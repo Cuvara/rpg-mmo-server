@@ -83,6 +83,39 @@ public sealed class NakamaClient : IDisposable
         }
     }
 
+    /// <summary>Reads this game's current catalog as a server caller, retaining server-only loot tables.</summary>
+    public Task<CatalogGetResponse> CatalogGetAsync(string? ifHash = null, CancellationToken ct = default) =>
+        CatalogGetAsync(GameId, ifHash, ct);
+
+    /// <summary>Reads the selected game's catalog using runtime.http_key and an optional conditional hash.</summary>
+    public async Task<CatalogGetResponse> CatalogGetAsync(string gameId, string? ifHash, CancellationToken ct = default)
+    {
+        var request = new CatalogGetRequest
+        {
+            GameId = global::GameServer.Games.GameId.GameOrDefault(gameId),
+            IfHash = ifHash
+        };
+        string payload = JsonSerializer.Serialize(request, NakamaJsonContext.Default.CatalogGetRequest);
+        string wrapped = JsonSerializer.Serialize(payload, NakamaJsonContext.Default.String);
+        using var content = new StringContent(wrapped, Encoding.UTF8, "application/json");
+        using var response = await _http.PostAsync(
+            $"{_baseUrl}/v2/rpc/catalog_get?http_key={Uri.EscapeDataString(_httpKey)}", content, ct);
+        response.EnsureSuccessStatusCode();
+        string body = await response.Content.ReadAsStringAsync(ct);
+        try
+        {
+            var envelope = JsonSerializer.Deserialize(body, NakamaJsonContext.Default.RpcEnvelope);
+            if (string.IsNullOrEmpty(envelope?.Payload))
+                throw new JsonException("catalog_get response has no payload.");
+            return JsonSerializer.Deserialize(envelope.Payload, NakamaJsonContext.Default.CatalogGetResponse)
+                ?? throw new JsonException("catalog_get response is null.");
+        }
+        catch (JsonException ex)
+        {
+            throw new Content.ContentLoadException("Invalid catalog_get response: " + ex.Message, ex);
+        }
+    }
+
     /// <summary>
     /// Grant gold and leaderboard score for a batch of kills in ONE Nakama call
     /// (the <c>reward_kills</c> RPC). Replaces the per-kill reward_kill + submit_kill
@@ -245,6 +278,28 @@ internal sealed class RpcEnvelope
     [JsonPropertyName("payload")] public string? Payload { get; set; }
 }
 
+internal sealed class CatalogGetRequest
+{
+    [JsonPropertyName("game_id")] public string GameId { get; set; } = "";
+    [JsonPropertyName("if_hash"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? IfHash { get; set; }
+}
+
+/// <summary>Nakama's catalog_get reply; an unpublished or unchanged reply carries no catalog.</summary>
+public sealed class CatalogGetResponse
+{
+    /// <summary>Published version, or zero before the first publish.</summary>
+    [JsonPropertyName("version")] public long Version { get; set; }
+    /// <summary>Stored catalog hash used for conditional polling.</summary>
+    [JsonPropertyName("hash")] public string? Hash { get; set; }
+    /// <summary>Whether this game has a published catalog.</summary>
+    [JsonRequired, JsonPropertyName("published")] public bool Published { get; set; }
+    /// <summary>True when the conditional hash matched and no document was returned.</summary>
+    [JsonPropertyName("not_modified")] public bool NotModified { get; set; }
+    /// <summary>Full server catalog, including loot tables.</summary>
+    [JsonPropertyName("catalog")] public JsonElement Catalog { get; set; }
+}
+
 internal sealed class RpcError
 {
     [JsonPropertyName("code")] public int? Code { get; set; }
@@ -284,6 +339,8 @@ internal sealed class SubmitKillRequest
 
 /// <summary>AOT-safe JSON serialization context for Nakama RPC payloads.</summary>
 [JsonSerializable(typeof(RewardKillRequest))]
+[JsonSerializable(typeof(CatalogGetRequest))]
+[JsonSerializable(typeof(CatalogGetResponse))]
 [JsonSerializable(typeof(RewardKillsRequest))]
 [JsonSerializable(typeof(SubmitKillRequest))]
 [JsonSerializable(typeof(RpcEnvelope))]

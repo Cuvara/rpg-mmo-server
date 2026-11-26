@@ -152,7 +152,8 @@ public interface ICharacterStore
     /// account's legacy <c>player_states</c> row (ADR-31.2): its map/position/HP are copied
     /// into a new <c>character_state</c> row (level 1, XP 0, z 0, yaw 0) in the same
     /// transaction, and the result has <see cref="CharacterState.FromLegacyPlayerState"/>
-    /// set. Returns null when neither row exists (a brand-new character).
+    /// set. Returns null when neither row exists (a brand-new character). XP comes
+    /// from the experience currency when present, otherwise the legacy xp column.
     /// </summary>
     /// <param name="characterId">Character to load.</param>
     /// <param name="userId">Account the caller believes owns it.</param>
@@ -165,6 +166,8 @@ public interface ICharacterStore
     /// <summary>
     /// Upsert the sweep-saved fields (map, position, yaw, HP, level, XP). Creates the row
     /// when absent, which is also how a brand-new character becomes eligible for items.
+    /// Writes XP to both the legacy column and the experience currency atomically;
+    /// negative XP is refused before writing.
     /// </summary>
     /// <param name="state">State to write.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -172,6 +175,27 @@ public interface ICharacterStore
     /// <see cref="CharacterStoreError.OwnershipMismatch"/> when the row belongs to another account.
     /// </exception>
     Task SaveCharacterAsync(CharacterState state, CancellationToken ct);
+
+    /// <summary>
+    /// Read a detached snapshot of every stored currency balance of a character.
+    /// An unknown character or one with no stored balances returns an empty map.
+    /// </summary>
+    /// <param name="characterId">Owning character.</param>
+    /// <param name="ct">Cancellation token.</param>
+    Task<IReadOnlyDictionary<string, long>> ListCurrenciesAsync(string characterId, CancellationToken ct);
+
+    /// <summary>
+    /// Upsert a set of absolute balances in one transaction; omitted currencies stay
+    /// unchanged. Empty ids and negative amounts are refused before writing anything.
+    /// An experience balance also updates the legacy xp column in the same transaction.
+    /// </summary>
+    /// <param name="characterId">Owning character, which must already exist.</param>
+    /// <param name="balances">Currency ids and their non-negative balances.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <exception cref="CharacterStoreException">
+    /// InvalidArgument for an invalid balance, or CharacterNotFound for an unknown character.
+    /// </exception>
+    Task SaveCurrenciesAsync(string characterId, IReadOnlyDictionary<string, long> balances, CancellationToken ct);
 
     /// <summary>
     /// Grant <paramref name="quantity"/> of <paramref name="itemId"/> into the bag as a new
@@ -244,6 +268,7 @@ public sealed class MemoryCharacterStore : ICharacterStore
 {
     private readonly object _gate = new();
     private readonly Dictionary<string, CharacterState> _states = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, long>> _currencies = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CharacterItem> _items = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (string CharacterId, string Kind, string? InstanceId)> _grants = new(StringComparer.Ordinal);
     private readonly IPlayerStore? _legacy;
@@ -264,7 +289,7 @@ public sealed class MemoryCharacterStore : ICharacterStore
         lock (_gate)
         {
             if (_states.TryGetValue(characterId, out var existing))
-                return CheckOwner(existing, userId);
+                return CheckOwner(WithExperience(existing), userId);
         }
 
         if (_legacy is null) return null;
@@ -278,7 +303,7 @@ public sealed class MemoryCharacterStore : ICharacterStore
             // A concurrent load may have materialised it first; the stored row wins, as
             // INSERT ... ON CONFLICT DO NOTHING does in Postgres.
             if (_states.TryGetValue(characterId, out var raced))
-                return CheckOwner(raced, userId);
+                return CheckOwner(WithExperience(raced), userId);
             _states[characterId] = copied;
         }
         return copied with { FromLegacyPlayerState = true };
@@ -290,13 +315,74 @@ public sealed class MemoryCharacterStore : ICharacterStore
         ArgumentNullException.ThrowIfNull(state);
         Require(state.CharacterId, nameof(state));
         Require(state.UserId, nameof(state));
+        RequireNonNegative(state.Xp, nameof(state.Xp));
+        ct.ThrowIfCancellationRequested();
         lock (_gate)
         {
             if (_states.TryGetValue(state.CharacterId, out var existing))
                 CheckOwner(existing, state.UserId);
             _states[state.CharacterId] = state with { FromLegacyPlayerState = false };
+            if (!_currencies.TryGetValue(state.CharacterId, out var balances))
+                _currencies[state.CharacterId] = balances = new(StringComparer.Ordinal);
+            balances["experience"] = state.Xp;
         }
         return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<string, long>> ListCurrenciesAsync(string characterId, CancellationToken ct)
+    {
+        Require(characterId, nameof(characterId));
+        ct.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            IReadOnlyDictionary<string, long> snapshot = _currencies.TryGetValue(characterId, out var balances)
+                ? new Dictionary<string, long>(balances, StringComparer.Ordinal)
+                : new Dictionary<string, long>(StringComparer.Ordinal);
+            return Task.FromResult(snapshot);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task SaveCurrenciesAsync(string characterId, IReadOnlyDictionary<string, long> balances, CancellationToken ct)
+    {
+        Require(characterId, nameof(characterId));
+        var validated = ValidateBalances(balances);
+        ct.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            RequireCharacter(characterId);
+            if (!_currencies.TryGetValue(characterId, out var stored))
+                _currencies[characterId] = stored = new(StringComparer.Ordinal);
+            foreach (var (currencyId, amount) in validated)
+                stored[currencyId] = amount;
+            if (validated.TryGetValue("experience", out long xp))
+                _states[characterId] = _states[characterId] with { Xp = xp };
+        }
+        return Task.CompletedTask;
+    }
+
+    private CharacterState WithExperience(CharacterState state)
+        => _currencies.TryGetValue(state.CharacterId, out var balances)
+            && balances.TryGetValue("experience", out long xp) ? state with { Xp = xp } : state;
+
+    internal static Dictionary<string, long> ValidateBalances(IReadOnlyDictionary<string, long> balances)
+    {
+        ArgumentNullException.ThrowIfNull(balances);
+        var validated = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var (currencyId, amount) in balances)
+        {
+            Require(currencyId, nameof(balances));
+            RequireNonNegative(amount, nameof(balances));
+            validated.Add(currencyId, amount);
+        }
+        return validated;
+    }
+
+    internal static void RequireNonNegative(long amount, string name)
+    {
+        if (amount < 0)
+            throw new CharacterStoreException(CharacterStoreError.InvalidArgument, $"{name} must be non-negative");
     }
 
     /// <inheritdoc />

@@ -1,0 +1,32 @@
+{
+  "schema": "cuvara.economy-catalog/1",
+  "default_locale": "en",
+  "currencies": [
+    {
+      "id": "gold",
+      "name": { "en": "Gold" },
+      "holder": "account",
+      "kind": "soft",
+      "cap": 0,
+      "hud_visible": true
+    },
+    {
+      "id": "experience",
+      "name": { "en": "Experience" },
+      "holder": "character",
+      "kind": "progression",
+      "cap": 0,
+      "hud_visible": true
+    }
+  ],
+  "reward_tables": [
+    {
+      "id": "default",
+      "mob_types": ["*"],
+      "entries": [{ "resource_id": "gold", "delta": 10 }]
+    }
+  ],
+  "vendors": [],
+  "offers": [],
+  "bundles": []
+}

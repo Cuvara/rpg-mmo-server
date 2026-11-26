@@ -158,6 +158,52 @@ Both default to level `info`. The gateway takes its level from its own configura
   line (`log line could not be encoded`, without the identity fields) rather than lose
   the event or throw out of a log call.
 
+## Economy catalog (ADR-34)
+
+The server's economy catalog (currencies, items, reward and loot tables, vendors,
+offers, level curve, bundles) comes from Nakama's `catalog_get`, read with
+`NAKAMA_URL` / `NAKAMA_HTTP_KEY` for this server's game. The repository's
+`backend/content/economy.json` (plus `items.json` and `loot.json`) is the seed used
+when nothing is published. Design: `docs/DESIGN.md`, "Live economy catalog".
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `GAMESERVER_CATALOG_POLL_SECONDS` | `30` | Seconds between `catalog_get` polls. `0` disables polling (the boot read still happens). A negative or non-integer value, or one over the timer range (about 49 days), logs a Critical line and **exits 1** at boot. Ignored when `NAKAMA_URL` is unset |
+
+### At boot
+
+The boot line `Content loaded from <dir>: catalog version N, source Seed|Nakama, ...`
+says which catalog is live.
+
+| Situation | What happens |
+|-----------|--------------|
+| `NAKAMA_URL` unset | Seed, version 0; no poller |
+| Nothing published for this game | Seed, version 0; the poller picks up the first publish |
+| Published catalog validates | That version, source `Nakama` |
+| **Published catalog is invalid**, or the `catalog_get` reply is not valid JSON | **The server refuses to start**: one Critical line listing every error, exit 1. Fix or republish the catalog in Nakama; the seed is **not** used in this case |
+| **Nakama unreachable**: connection failure, HTTP timeout, HTTP 408/429, or 5xx | Warning `Nakama catalog unavailable at boot; using seed and retrying on the poll interval (<reason>)`, then boots on the seed, version 0. The poller replaces it once Nakama answers with a valid version |
+
+A non-retryable HTTP 4xx, including 401 or 403, refuses boot with a configuration error. Check `NAKAMA_HTTP_KEY` and the Nakama configuration; HTTP 408 and 429 are retryable.
+
+### While running
+
+| Log line | Meaning |
+|----------|---------|
+| `Catalog version N validated and staged for game G` (Information) | A new version passed validation off the tick thread; it goes live on the tick thread after tick N's critical group (input, movement and combat), before that tick's scheduled phases and snapshot broadcast. The critical group sees the old version; subsequent work sees the new one. The swap never runs concurrently with a phase, and consumers capture `LiveCatalog.Current` once per operation; `/content` serves the new hash from then on |
+| `Rejected catalog version N for game G; keeping live version M: <errors>` (Error) | The published document is invalid. The old version stays live. The same hash is not re-validated or re-logged; publishing a fixed catalog (new hash) is picked up on the next poll |
+| `Catalog version N ignored: not newer than live version M or an already staged version for game G` (Information) | The version was not staged |
+| `Catalog poll failed for game G with HTTP S; keeping live version M and retrying next interval` (Error) | HTTP 4xx; check Nakama configuration and `NAKAMA_HTTP_KEY` |
+| `Catalog poll failed for game G (<exception type>); retrying next interval` (Warning) | Transport or other HTTP failure; the old version stays live. The exception text is deliberately not logged (the URL contains `http_key`) |
+
+There is no catalog metric yet. To see the live version, read `catalog_version` from
+`/content` (`curl -s http://127.0.0.1:9100/content | jq .catalog_version`).
+
+**A swap does not reach every consumer.** Item commands and loot rolls keep the boot
+catalog's items and loot tables until the server restarts; only `/content` (and code
+reading `LiveCatalog.Current`) sees a new version. Restart the map servers after a
+publish that changes items or loot tables if gameplay must follow it before gs-economy
+lands.
+
 ## Probing admission hardening
 
 `scripts/admission-probe.py` was removed with the TCP gameplay listener (ADR-32): it

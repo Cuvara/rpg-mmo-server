@@ -258,14 +258,26 @@ Kubernetes modes remain the default.
 ```
 backend/deploy/db/migrations/gamestate/001_init.sql              ops copy (psql, review)
 backend/deploy/db/migrations/gamestate/002_characters.sql        ops copy (psql, review)
+backend/deploy/db/migrations/gamestate/003_character_currencies.sql   ops copy (psql, review)
 backend/gameserver-dotnet/GameServer/Persistence/Migrations/001_init.sql         canonical, embedded
 backend/gameserver-dotnet/GameServer/Persistence/Migrations/002_characters.sql   canonical, embedded
+backend/gameserver-dotnet/GameServer/Persistence/Migrations/003_character_currencies.sql   canonical, embedded
 ```
 
 | Version | Name | Adds |
 |---------|------|------|
 | 1 | `001_init` | `player_states` (keyed by `user_id`) + `player_states_map_id_idx` |
 | 2 | `002_characters` | ADR-31: `character_state` (keyed by `character_id`, adds `z`, `yaw`, `level`, `xp`; index on `user_id`), `character_items` (bag/equipment by `instance_id`, FK to `character_state` `ON DELETE CASCADE`, `quantity > 0`, `container IN ('bag','equipped')`, one item per equipped slot via a partial unique index), `item_grants` (idempotency ledger keyed by `grant_id`, no FK). Expand only: `player_states` untouched and still read as the first-load fallback. Locks: only on its own new tables (the FKs take SHARE ROW EXCLUSIVE on the new, empty `character_state`). |
+| 3 | `003_character_currencies` | ADR-34: `character_currencies` keyed by `(character_id, currency_id)`, bigint `amount >= 0`, `updated_at`, FK to `character_state` `ON DELETE CASCADE`. Copies positive `character_state.xp` into `experience` balances with `ON CONFLICT DO NOTHING`; zero/negative XP creates no row. Expand only: keeps the `xp` column. The FK takes SHARE ROW EXCLUSIVE on `character_state` until the migration commits; allow for the backfill scan and blocked character saves. Per-game scope remains one game-state database per game (ADR-33 D5). |
+
+From migration 003, character loads prefer the `experience` currency row, including
+an explicit zero, and fall back to the legacy `xp` column only when no row exists.
+Character saves write both forms in one transaction. Currency balance batches
+upsert only the named currencies and synchronize `xp` when `experience` is included;
+negative amounts are rejected before any writes. An older binary can still read
+the retained `xp` column after rollback. Older binaries write only `xp`, so once
+character writes resume on a rolled-back binary, those writes must be reconciled
+with existing `experience` rows before rolling forward again.
 
 The gameserver embeds its migrations as assembly resources, so the binary is
 self-contained — nothing has to be shipped alongside it. The `deploy/` copies
@@ -311,9 +323,9 @@ Migrations run in two places, both idempotent:
 
 ### Adding a migration
 
-1. Create `backend/gameserver-dotnet/GameServer/Persistence/Migrations/002_<description>.sql`.
+1. Create `backend/gameserver-dotnet/GameServer/Persistence/Migrations/NNN_<description>.sql`.
    The `NNN_` prefix is the version and must be unique.
-2. Copy it verbatim to `backend/deploy/db/migrations/gamestate/002_<description>.sql`.
+2. Copy it verbatim to `backend/deploy/db/migrations/gamestate/NNN_<description>.sql`.
 3. `cd backend/gameserver-dotnet && dotnet test` — the sync and well-formedness
    tests will catch a mismatch or a bad name.
 

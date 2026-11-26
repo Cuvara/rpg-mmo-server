@@ -1724,8 +1724,8 @@ connection, character dead, or the store failed — retryable) was added with th
   back to the bag (store rule).
 - **Use (4/5).** Consumes exactly one from a bag stack (grant id
   `"{server_id}:{boot_nonce}:use:{join_jti}:{seq}"`, so a retransmitted request is a no-op).
-  **The effect of using an item is a placeholder no-op**: content defines no use effect yet,
-  so using an item only spends it.
+  **The effect of using an item is a placeholder no-op**: the catalog can declare a
+  `use_effect` (ADR-34), but the server does not apply it yet, so using an item only spends it.
 
 **Rate limit.** Per connection, a token bucket: **`CommandLimits.BurstCapacity` = 10**
 requests back to back, refilled at **`CommandLimits.RefillPerSecond` = 5/s**; at most
@@ -2010,3 +2010,28 @@ Attack cooldown is counted in **simulation ticks**, not wall-clock:
 `GameConstants.AttackCooldownTicks(tickRate)` = `ceil(AttackCooldownMs * tickRate / 1000)`,
 which is 8 ticks (533 ms) at the default 15 Hz. The Unity client must use the same
 function so predicted attacks match the server's ruling exactly.
+
+## `/content` — the content document (HTTP, metrics port)
+
+Not a wire message: `GET /content` on the metrics port, beside `/metrics`, `/healthz` and
+`/status`. The response carries the content hash in `ETag` and `X-Content-Hash`; a request
+with `?hash=<the hash the client holds>` gets `304 Not Modified` and no body when it still
+matches.
+
+The body is one JSON object with these top-level keys, in this order (ADR-34):
+
+| Key | Content |
+|---|---|
+| `items` | Item definitions in the legacy shape: `id`, `name` (a string: the default-locale name), `slot`, `rarity`, `stackMax`, `attack`, `defense`, `levelRequirement`. For the repository seed these are the bytes of `items.json` unchanged; for a published catalog they are written from the catalog's items |
+| `abilities` | Repository `abilities.json`, unchanged |
+| `stats` | Repository `stats.json`, unchanged |
+| `statuses` | Repository `statuses.json`, unchanged |
+| `economy` | The economy catalog in Nakama's snake_case schema (`schema`, `default_locale`, `currencies`, `items` with localized `name`/`description`, `icon`, `visual_key`, `use_effect`, `sell_value`, `reward_tables`, `vendors`, `offers`, `level_curve`, `bundles`). **`loot_tables` is never served** |
+| `catalog_version` | The catalog version this document was built from; `0` means the repository seed (nothing published in Nakama, or Nakama unreachable at boot) |
+
+Keys a client does not know must be ignored. The hash covers the exact served bytes, so it
+changes whenever a new catalog version goes live, even when the catalog data is identical
+(`catalog_version` alone differs). A new version goes live on the tick thread after tick N's critical group (input, movement and combat), before that tick's scheduled phases and snapshot broadcast. The critical group sees the old version; subsequent work sees the new one. The swap never runs concurrently with a phase, and consumers capture `LiveCatalog.Current` once per operation (`docs/DESIGN.md`, "Live economy catalog"), so the hash is no longer constant
+for the life of a server process: a client that caches by hash gets a `200` with the new
+document on its next fetch. Until gs-economy adds a push, a client learns about a new
+version only by fetching `/content` again.

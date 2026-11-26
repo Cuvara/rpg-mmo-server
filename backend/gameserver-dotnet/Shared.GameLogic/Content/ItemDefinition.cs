@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Shared.GameLogic.Content
 {
@@ -47,6 +48,7 @@ namespace Shared.GameLogic.Content
     /// </remarks>
     public sealed class ItemDefinition
     {
+        /// <summary>Creates an item using the legacy English display name and default economy metadata.</summary>
         public ItemDefinition(
             string id,
             string name,
@@ -56,15 +58,44 @@ namespace Shared.GameLogic.Content
             int attack,
             int defense,
             int levelRequirement)
+            : this(id, new LocalizedText(new Dictionary<string, string> { { "en", name ?? throw new ArgumentNullException(nameof(name)) } }),
+                slot, rarity, stackMax, attack, defense, levelRequirement, "en")
+        {
+        }
+
+        /// <summary>Creates a localized catalog item while preserving the legacy default-locale Name property.</summary>
+        public ItemDefinition(
+            string id,
+            LocalizedText localizedName,
+            ItemSlot slot,
+            ItemRarity rarity,
+            int stackMax,
+            int attack,
+            int defense,
+            int levelRequirement,
+            string defaultLocale,
+            LocalizedText? description = null,
+            IEnumerable<ResourceEntry>? sellValue = null,
+            AssetRef? icon = null,
+            string? visualKey = null,
+            ItemUseEffect? useEffect = null,
+            bool deprecated = false)
         {
             Id = id ?? throw new ArgumentNullException(nameof(id));
-            Name = name ?? throw new ArgumentNullException(nameof(name));
+            LocalizedName = localizedName ?? throw new ArgumentNullException(nameof(localizedName));
+            Name = localizedName.Get(defaultLocale, defaultLocale);
             Slot = slot;
             Rarity = rarity;
             StackMax = stackMax;
             Attack = attack;
             Defense = defense;
             LevelRequirement = levelRequirement;
+            Description = description;
+            SellValue = CatalogCollections.List(sellValue);
+            Icon = icon;
+            VisualKey = visualKey;
+            UseEffect = useEffect;
+            Deprecated = deprecated;
         }
 
         /// <summary>Stable identifier. Referenced by loot tables, inventories and saves.</summary>
@@ -77,6 +108,27 @@ namespace Shared.GameLogic.Content
 
         /// <summary>Display name. Free to change at any time — nothing references it.</summary>
         public string Name { get; }
+
+        /// <summary>Localized display name; Name remains the default-locale string.</summary>
+        public LocalizedText LocalizedName { get; }
+
+        /// <summary>Optional localized description.</summary>
+        public LocalizedText? Description { get; }
+
+        /// <summary>Positive resource amounts paid for one unit by a vendor.</summary>
+        public IReadOnlyList<ResourceEntry> SellValue { get; }
+
+        /// <summary>Optional content-addressed 2D icon.</summary>
+        public AssetRef? Icon { get; }
+
+        /// <summary>Optional Addressables key for the item's world visual.</summary>
+        public string? VisualKey { get; }
+
+        /// <summary>Optional effect applied when the item is used.</summary>
+        public ItemUseEffect? UseEffect { get; }
+
+        /// <summary>Retained for existing holdings but hidden from authoring choices.</summary>
+        public bool Deprecated { get; }
 
         public ItemSlot Slot { get; }
 

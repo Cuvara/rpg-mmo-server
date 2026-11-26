@@ -1,13 +1,15 @@
 # Game content
 
-Game data lives here as JSON. This directory is the **source of truth** for every content
-value the simulation uses — item stats, and whatever content types follow.
+Game data lives here as JSON. This directory supplies repository content and the economy
+seed used before the first catalog publish. Published economy catalogs come from Nakama;
+abilities, stats and statuses continue to come from these files.
 
 ## Files
 
 | File | Required | Key | Served at `/content` | What |
 |---|---|---|---|---|
 | `items.json` | **yes** | `items` | yes | Item definitions |
+| `economy.json` | **yes** for the catalog seed | catalog fields | under `economy` | Seed currencies and kill rewards (ADR-34) |
 | `abilities.json` | no | `abilities` | yes | Abilities (protocol 3 effect lists; legacy form still accepted) |
 | `stats.json` | no | `stats` | yes | Content stats: the replicated stat block (ADR-30) |
 | `statuses.json` | no | `statuses` | yes | Status effects: DoT/HoT, modifiers, crowd control (ADR-30) |
@@ -22,16 +24,43 @@ the boot (which one wins would depend on file order). A `"$comment"` key is igno
 > them — power, cooldowns, durations, drop chances, despawn times, geometry — is a placeholder
 > pending game design. Gameplay numbers are a human decision; do not balance against these.
 
-**What clients get.** With only `items.json` present the file is served byte for byte, as
-before. With more files the server serves ONE composed document,
-`{"items":…,"abilities":…,"stats":…,"statuses":…}`, whose values are the source files' JSON
-token streams (comments and whitespace dropped, nothing re-modelled). The hash is over the
-served bytes. `loot` is never in it.
+**What clients get.** The catalog endpoint serves one document with the existing `items`,
+`abilities`, `stats` and `statuses` keys, plus `economy` and `catalog_version`. The seed
+preserves the existing keys' JSON value bytes. `economy` uses Nakama's snake_case catalog
+schema, with localized names; legacy top-level `items` keeps string names and camelCase
+fields for existing clients. Neither `loot` nor `economy.loot_tables` is served. The content
+hash covers the entire served document, including its version, and changes with a new
+version even when catalog data is identical. The legacy `ContentLoader` still supports
+items-only documents byte for byte for callers outside the catalog pipeline.
+
+## Economy seed (`economy.json`)
+
+The seed uses schema `cuvara.economy-catalog/1` and default locale `en`. It declares
+`gold` as an account-held soft currency and `experience` as a character-held progression
+currency, both uncapped and HUD-visible. The `default` reward table selects `*` and grants
+exactly **10 gold per kill**. It grants **no experience**, and omits `level_curve`, so the
+seed cannot change a character's level. Vendors, offers and bundles are empty. These
+values reproduce existing behavior; they introduce no new gameplay rewards or thresholds.
+
+`economy.json` intentionally has no `items` or `loot_tables` keys. The snapshot factory
+composes its items from `items.json` (wrapping each name as `{ "en": name }`) and its loot
+tables from `loot.json`; these remain their single source before the first publish. A
+published catalog supplies its own items and loot tables instead. Every localized name,
+and each description when present, must include a non-empty default-locale translation.
+Asset references use `{url, sha256, width, height}`; item `visual_key` and `use_effect`
+follow the Nakama catalog contract.
+
+`CatalogSnapshotFactory` validates the shared content and economy catalog together before
+creating one immutable snapshot containing version, catalog hash, content hash, catalog,
+content database and server-only loot. Version `0` means seed; its catalog hash is the full
+SHA-256 of the composed seed's canonical bytes. Published versions keep Nakama's hash.
+The `/content` hash remains the existing 16-character SHA-256 cache key over served bytes.
 
 ## The loop
 
 ```
-edit a content file  ->  restart the game server  ->  clients pull the new set
+repository seed: edit a content file -> restart the game server -> clients pull the new set
+published economy: publish in Nakama -> poll and validate -> apply after the critical group on the tick thread
 ```
 
 No rebuild. No `sgl-v` tag. No `manifest.json` or `packages-lock.json` bump. That is the
@@ -79,7 +108,7 @@ Inventories, loot tables and saved rows store the **id** and nothing else. Renam
 is always safe. Renaming an `id` silently repoints every stored copy of that item, and there
 is nothing to detect it afterwards.
 
-Retire an item by removing it and never reusing the id.
+Published catalog entries are retained with `deprecated: true`; never reuse a resource id.
 
 ## How the server finds this directory
 
@@ -102,11 +131,18 @@ Both headers carry the hash because `UnityWebRequest` and several proxies rewrit
 `ETag` — a client that cannot read back its hash cannot ask for a 304, and every join
 silently becomes a full download.
 
-## No hot reload
+## Catalog changes during a tick
 
-`ContentDatabase` is immutable for the life of the process. Changing the rules underneath a
-running simulation would make every desync unreproducible, so a content change means a
-restart.
+`LiveCatalog.Current` returns one immutable snapshot. Consumers capture it once per
+operation and read its version and data together. A poller stages a validated newer
+snapshot off the tick thread; `CatalogSwapPhase` applies it on the tick thread after tick N's critical group (input, movement and combat), before that tick's scheduled phases and snapshot broadcast. The critical group sees the old version; subsequent work sees the new one. The swap never runs concurrently with a phase, and consumers capture `LiveCatalog.Current` once per operation and raises `Changed(previous, current)` on that thread. Invalid catalogs leave the
+current snapshot intact, and older or equal versions cannot replace it. Repository
+abilities, stats and statuses still require a restart.
+
+The server's existing `GameServerOptions.Content` and `.Loot` consumers capture the boot
+snapshot. Moving those gameplay consumers to `LiveCatalog.Current` belongs to gs-economy;
+until then, `/content` and subscribers see catalog swaps while those consumers keep their
+boot content.
 
 ## Abilities (`abilities.json`)
 
