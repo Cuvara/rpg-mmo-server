@@ -5615,3 +5615,116 @@ value as the default game. Writer before reader (2, then 3) is recommended, so t
   "(per game, ADR-33)" note to the statements in ADR-2 and ADR-18.
 - **S**: When leg 3 touches `gateway/registry/watcher.go`, fix the stale "Pub/Sub channel"
   comment at line 30.
+
+---
+
+## ADR-34 — Economy core: every value is a catalog resource, every change is a changeset, and the hub publishes the catalog
+
+**Status:** accepted 2026-11-26 (owner decision: data-driven economy managed from the web hub). Extends ADR-1, ADR-6, ADR-30, ADR-31 and
+ADR-33. Design source: `game-authoring` `GD-economy-system-001` and `GD-economy-handoff-001`.
+
+**Context.** The economy is one currency, `gold`, credited at a fixed 10 per mob kill by
+`reward_kills` (`backend/nakama/economy/reward_batch.go`). Experience is a `character_state.xp`
+column that never changes. Items and loot tables are repo content files loaded at boot.
+Nothing spends currency, there is no shop, no operator adjustment, no purchase validation and
+no ledger reader. The owner wants one economy flow between client, server and web hub in which
+any new currency (gold, gem, experience, ...) or item is added from the hub with no code change
+and no rebuild. Two placements were compared: moving the bag into Nakama storage so that every
+value move is one `MultiUpdate`, or keeping ADR-31.3 and joining the stores with a saga. All
+servers of one game share one game-state database (ADR-33 D5), items are not cached in the game
+server, and pickup, potion use and experience gain are hot paths that today never leave the
+game server and its database.
+
+**Decision.**
+
+1. **Resources are catalog data.** Currencies and items are definitions in a versioned
+   catalog, together with reward tables, loot tables, vendors and offers, the level curve and
+   purchase bundles. A currency declares `holder` (`account` or `character`), `kind` (`soft`,
+   `premium`, `progression`), an optional cap, an icon key and HUD visibility. An item keeps
+   today's fields and adds a sell value, an icon key and an optional use effect from a fixed list
+   of effect types. A new effect type is the only economy change that needs code.
+2. **The hub is the source of truth for the economy catalog** (amends ADR-30 for economy
+   content). The web hub authors the entries with its draft, review and publish flow and
+   publishes one validated catalog document per game and environment into Nakama storage through
+   the server-only RPC `admin_catalog_publish`. Publish refuses unresolved references, removing an
+   item or currency that players hold, and changing a held currency's holder (deprecate instead).
+   The repo content files become the seed the hub imports and the fallback before the first
+   publish, which reproduces today's behaviour (`gold`, 10 per kill, experience unchanged).
+3. **Live catalog.** Game servers read the catalog version from Nakama at boot and poll it; a
+   new version is validated and swapped in atomically between ticks, then served on the existing
+   `/content` endpoint with a new hash, and a catalog-version push tells connected clients to
+   refetch. Every economy operation records the catalog version it used.
+4. **Placement by holder; ADR-31.3 is kept.** Account-held currencies live in the Nakama wallet,
+   scoped per game. Character-held currencies (a new `character_currencies` table, which
+   experience migrates into) and items live in game-state Postgres, written only by the game
+   server. Rejected: inventory in Nakama, because it puts an HTTP call to Nakama on every pickup,
+   potion and experience gain and makes Nakama gameplay-critical for frequent operations. Revisit
+   when most item movement happens outside the world (web shop, auction).
+5. **One economy core applies changesets.** A changeset is a list of `{resource id, delta}`
+   with an operation id, a reason and the catalog version. No feature writes a wallet, a balance
+   or the bag directly. The core splits a changeset by store:
+   - character side only: one Postgres transaction keyed by the operation id;
+   - account side only: `economy_apply` on Nakama (server-only), one `MultiUpdate` with a
+     create-only receipt in `economy_receipts` and the wallet change with the ledger on;
+   - both: an `economy_ops` outbox row in game-state Postgres, the debit side first, then the
+     credit side, finished by a reconciler at boot and periodically, compensated with a derived
+     operation id when the second side refuses. Replays reuse the same operation id.
+
+   Balances never go negative or above a cap; such a changeset is refused as a whole.
+6. **Sources and sinks are changesets.** Kill rewards come from the mob type's reward table
+   (`reward_kills` v2 sends kills by mob type; v1 stays accepted). Vendor offers are a cost and a
+   give changeset (`ShopList`, `Buy`, `Sell` opcodes, interaction range checked). Level is derived
+   from experience through the level curve and replicated as the existing `level` stat (ADR-30).
+   After any applied changeset the game server pushes a resources-changed message with the
+   changed balances and bag rows. The client sends intents only, never prices or amounts.
+7. **Operator actions are server-only RPCs called by the hub.** `admin_wallet_adjust` (any
+   account currency) writes the change and an `admin_audit` object (actor, reason, before and
+   after) in one `MultiUpdate`. Character-held currencies and items go through `admin_deliver`:
+   a create-only `deliveries` object that the game server applies as a changeset with the
+   delivery id as operation id when the character is in the world, then acks.
+   `admin_ledger_list` and `admin_purchase_list` read the history. The Nakama console stays a
+   break-glass tool.
+8. **Purchases behind an interface.** `PurchaseValidator` has a fake for development and tests;
+   Apple, Google and Steam wrap Nakama's purchase validation and are tested with real store
+   accounts later. `purchase_validate` is keyed by the store transaction id and applies the
+   bundle: account currencies in one `MultiUpdate`, the rest as a delivery.
+9. **System collections are server-written only.** Before-hooks refuse client storage writes to
+   the catalog, receipts, audit, deliveries and purchases.
+10. **Localized catalog text.** Every name and description is a map by locale with a required
+    default locale; the client uses the device locale and falls back to the default.
+11. **Assets live outside the catalog, referenced by it.**
+    - 2D assets (icons, offer images) are uploaded in the hub to S3-compatible object storage
+      (MinIO on a VPS, or R2/S3), stored immutably by content hash, and referenced as
+      `{url, sha256, width, height}`. The client downloads them on first use into a hash-keyed
+      cache and shows a placeholder until then. No Unity build is involved.
+    - 3D assets (world models, drop prefabs, effects) go through Unity and ship as remote
+      Addressables content builds (remote catalog on) that client CI uploads to the same storage
+      under a content version, with a manifest of addressable keys. The catalog references them by
+      visual key; the hub offers and validates keys from the manifest of the content build the
+      environment targets; a missing key falls back to a generic placeholder. New 3D art is a
+      content build, not an app release.
+
+**Consequences.** Adding a currency or an item is a hub entry and a publish. Changesets that
+touch both stores are eventually consistent but exactly-once on each side; a stuck operation is a
+pending row and a metric, not lost value. Hot paths stay local. Economy content leaves the repo
+review flow and gains the hub's draft, review and audit flow instead. The shared `http_key`
+(ADR-33) now also guards operator RPCs, so key rotation and per-game keys matter more. Trading,
+mail, stash, auction and season rewards are out of scope for v1 and reuse changesets and the
+delivery inbox. The kill-reward batcher stays in memory in v1; its durable outbox is a follow-up.
+
+**Follow-ups.**
+
+- **M**: Nakama leg: catalog publish, validate and read; `economy_apply`; admin RPCs;
+  `reward_kills` v2; `PurchaseValidator` with the fake; the before-hooks; API and DESIGN docs.
+- **M**: Game server and `Shared.GameLogic` leg: catalog loader and live swap, the economy core,
+  outbox and reconciler, `character_currencies` with the experience migration and level curve,
+  `ShopList`, `Buy`, `Sell` and the resources-changed and catalog-version pushes (new SGL tag),
+  vendor points of interest, the delivery puller.
+- **M**: Hub leg (StudioHub): gamedata types for the catalog, the economy module and pages, the
+  Nakama RPC client, the asset upload to object storage, and the Addressables manifest reader.
+- **M**: Client leg: catalog-driven resource and shop services, generic currency HUD, shop
+  screen, the purchase flow on the IAP interface, the hash-keyed 2D asset cache, localized text,
+  and remote Addressables with a CI content build that uploads bundles and the key manifest.
+- **M**: Ops leg: S3-compatible object storage per environment (MinIO in the compose and k8s
+  stacks), bucket policy for public reads, credentials as secrets, a CDN in front later.
+- **S**: Durable outbox for the kill-reward batcher.
