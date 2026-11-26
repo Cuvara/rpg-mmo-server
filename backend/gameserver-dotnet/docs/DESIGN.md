@@ -2824,3 +2824,192 @@ stops booting (`GameManifestTests.RepositoryManifestMatchesDefaultGame`).
 Tests: `GameManifestTests` covers compatible versions, each refusal row above, both
 names in the mismatch messages, the absent-manifest rule for `cuvara`, empty and another
 game, the constant against `package.json`, and the repository manifest.
+
+## Live economy catalog and character currencies (2026-11-26, ADR-34)
+
+ADR-34 moves the economy catalog (currencies, items, reward and loot tables, vendors,
+offers, level curve, bundles) to Nakama, where it is published as numbered versions.
+The game server reads it, validates it, and makes a new version live without a
+restart. The repository content in `backend/content/` is still the source of
+abilities, stats and statuses, and is the catalog seed before the first publish.
+
+### One immutable snapshot per version
+
+`CatalogSnapshot` (`GameServer/Content/CatalogSnapshot.cs`) holds everything one
+catalog version means. It is built once and never changes:
+
+| Member | Meaning |
+|---|---|
+| `Version` | Published version; `0` is the repository seed |
+| `CatalogHash` | Nakama's catalog hash; for the seed, the full lowercase SHA-256 of the composed seed bytes |
+| `Source` | `Seed` or `Nakama` |
+| `Catalog` | The `Shared.GameLogic` `EconomyCatalog` |
+| `Content` | A `ContentDatabase`: the catalog's items plus the repository's abilities, stats and statuses |
+| `Loot` | `LootTables` built from the catalog's `loot_tables` (server-only) |
+| `ContentBytes` / `ContentHash` | The exact `/content` document and its hash |
+
+`CatalogSnapshotFactory.Create` is the only construction path. It copies the input
+bytes, parses them with `CatalogJson` (source-generated `System.Text.Json`, NativeAOT
+safe), runs `ContentValidation.ValidateCatalog` and `ContentValidation.Validate` over
+the composed `ContentDatabase`, checks the loot tables (one table per entity type,
+despawn ticks and entry counts in range, chance 1..1000, `1 <= min <= max`, `max`
+within the item's `stack_max`), and throws one `ContentLoadException` listing every
+error. A snapshot that exists has passed all of it. `ContentBytes` returns a copy, so
+no caller can change what is served.
+
+**The seed.** `CatalogSnapshotFactory.LoadSeed(contentDir)` loads the repository
+content as before (`ContentLoader.Load`), reads `economy.json` and composes the seed
+catalog from it. `economy.json` may not contain `items` or `loot_tables`: items come
+from `items.json` (each `name` wrapped as `{"en": name}`, `stackMax` and
+`levelRequirement` renamed to snake_case) and loot tables from `loot.json`, so those
+two files stay the single source until something is published. The seed's `default`
+reward table (`mob_types ["*"]`) holds exactly `gold +10` and no `experience` entry,
+and the seed has no `level_curve`, so it adds no gameplay number. No gameplay code
+reads the reward table or the level curve yet: kill rewards still go through
+`reward_kills` unchanged.
+
+### The `/content` document
+
+The served document keeps the existing keys `items`, `abilities`, `stats` and
+`statuses`, then adds `economy` (the catalog object in Nakama's snake_case schema,
+without `loot_tables` and `$comment`) and `catalog_version` (the snapshot's
+`Version`). For the seed, the four existing keys are copied as their original JSON
+value bytes. For a published catalog, `items` is rewritten from the catalog's items in
+the legacy shape (`name` as the default-locale string, camelCase `stackMax` and
+`levelRequirement`), so clients that read the old keys keep working. `ContentHash` is
+the existing 16-hex-digit SHA-256 prefix over the served bytes, so a new version
+changes it even when the catalog data is identical. Because `economy` and
+`catalog_version` are new keys, the hash also differs from the one a pre-ADR-34 server
+served for the same repository content. Loot is never served.
+
+### Boot: Nakama first, seed as the fallback
+
+`Program.cs` builds the seed, then `CatalogLoader.LoadBootAsync` asks Nakama once:
+
+| Situation | Result |
+|---|---|
+| `NAKAMA_URL` unset | Seed |
+| `catalog_get` answers `published: false` | Seed (a reply that also carries a non-zero version or `not_modified` is refused) |
+| `published: true` and the catalog validates | That version, `Source = Nakama` |
+| `published: true` and the catalog does not validate, or the reply is not valid JSON | **Boot refused**: Critical log with every error, exit 1 |
+| `HttpRequestException` (no connection, or a non-success HTTP status) or an HTTP timeout | Seed, with a Warning; the poller keeps trying |
+| The caller's own cancellation | Propagates; no fallback |
+
+`catalog_get` is called as a server caller (`runtime.http_key`) with this server's
+`game_id` (`NakamaClient.GameId`; default game per ADR-33), and the reply's
+`loot_tables` are kept, since they are server-only. The catalog reader is a separate
+`NakamaClient` with its own HTTP handler (pinned again when `NAKAMA_TLS_PIN` is set),
+so stopping it cannot close the reward client's connection pool. Each game reads its
+own catalog: two servers with different game ids on one Nakama never share one.
+
+The boot log line names the catalog version and source next to the content counts and
+hash.
+
+### Poll, validate off the tick thread, stage
+
+`CatalogPoller` (`GameServer/Nakama/CatalogPoller.cs`) runs a background `PeriodicTimer`
+loop every `GAMESERVER_CATALOG_POLL_SECONDS` (default `30`, `0` disables it; a
+negative, non-integer or out-of-range value exits 1 at boot). It exists only when
+`NAKAMA_URL` is set, starts just before the server runs, and is cancelled and joined
+first in the shutdown `finally`, before the Nakama client is disposed. Each poll sends
+`catalog_get` with `if_hash` set to the last hash it checked:
+
+- `published: false`, `not_modified`, or the same hash: nothing happens.
+- A new hash: the snapshot is built and validated inside `Task.Run`, never on the tick
+  thread, handed to `LiveCatalog.Stage`, and logged at Information.
+- A new hash that fails validation: logged at Error with every error and the version
+  that stays live. The rejected hash becomes the checked hash, so the same bad document
+  is not validated or logged again until Nakama's hash changes.
+- Any other failure: a Warning naming only the exception type (the request URL carries
+  the `http_key`, so the exception text is not logged); the next interval retries with
+  the same hash.
+
+Polls are serialised by a semaphore. There is no metric for any of this yet, only log
+lines.
+
+### Swapping between ticks
+
+`LiveCatalog` (`GameServer/Content/LiveCatalog.cs`) holds the current snapshot and at
+most one staged snapshot:
+
+- `Current` is a volatile read of one reference. A consumer captures it once per
+  operation and reads version and data from that same object, so a torn read (a new
+  version with old data) cannot happen.
+- `Stage(snapshot)` may be called from any thread. It accepts only a version newer than
+  `Current`, and a newer staged version replaces an older staged one (compare-and-swap,
+  so concurrent stagers keep the largest).
+- `ApplyStaged()` takes the staged snapshot and, if it is newer than `Current`, makes it
+  current with one reference write, then raises `Changed(previous, current)` on the
+  calling thread.
+
+`CatalogSwapPhase : ISimulationPhase` calls `ApplyStaged()` and nothing else.
+`Program.cs` puts it **first** in the simulation phase list, so a version becomes live
+at a tick boundary, before any gameplay phase of that tick runs. To make that
+unconditional, `ServerOptions.SimulationPhaseFactory` is now always set; before ADR-34
+it was null unless load-test entities, the enemy spawner, bots or debug entities were
+enabled. With none of those, the factory returns `CatalogSwapPhase` alone.
+
+`/content` reads `LiveCatalog.Current` per request, so it serves the new document and
+hash from the tick at which the swap happened. `Changed` is the hook gs-economy turns
+into the client catalog-version push; nothing subscribes to it yet.
+
+### Known limit: gameplay consumers keep the boot snapshot
+
+`ServerOptions.Content` and `ServerOptions.Loot` are set from the boot snapshot, and the
+item and loot consumers in `Server/` and `World/` (item commands, loot rolls) read
+those. After a swap they keep the boot version's items and loot tables until a
+restart; only `/content` and code that reads `LiveCatalog.Current` see the new version.
+Moving those consumers to `LiveCatalog.Current` is gs-economy's work. In the same way,
+an item's `use_effect` is parsed and validated but not applied: using an item still
+only spends it.
+
+### Character currencies (migration 003)
+
+Character-held currencies (ADR-34 holder `character`; today only `experience`) live in
+the game-state database, in `character_currencies (character_id, currency_id, amount,
+updated_at)`: primary key `(character_id, currency_id)`, `amount bigint` with
+`CHECK (amount >= 0)`, foreign key to `character_state` with `ON DELETE CASCADE`.
+Migration `003_character_currencies` creates it and copies every positive
+`character_state.xp` into an `experience` row with `ON CONFLICT DO NOTHING`; zero or
+negative XP creates no row. It is expand-only: `character_state.xp` stays. There is no
+`game_id` column, because per-game scoping is one game-state database per game (ADR-33
+D5). Locks and the rollback note are in `backend/deploy/docs/DATABASE.md`.
+
+`ICharacterStore` gains two methods, implemented by `PostgresCharacterStore` and
+`MemoryCharacterStore`:
+
+- `ListCurrenciesAsync(characterId)`: a detached map of every stored balance; empty for
+  an unknown character or one with no rows.
+- `SaveCurrenciesAsync(characterId, balances)`: upserts the named absolute balances in
+  one transaction and leaves other currencies alone. An empty currency id or a negative
+  amount is refused (`InvalidArgument`) before anything is written; an unknown character
+  is `CharacterNotFound`. Postgres locks the `character_state` row (`FOR UPDATE`) first.
+  A batch containing `experience` also writes `character_state.xp` in the same
+  transaction.
+
+Experience stays readable by the previous binary:
+
+- **Load.** `LoadCharacterAsync` takes `Xp` from the `experience` row when one exists
+  (an explicit zero included), otherwise from the `xp` column.
+- **Save.** `SaveCharacterAsync` dual-writes `xp` and the `experience` row in one
+  transaction (the character row first, the same lock order as `SaveCurrenciesAsync`)
+  and refuses a negative `Xp` before writing.
+
+A rollback to the previous binary therefore still sees current experience in `xp`. A
+rolled-back binary writes only `xp`, so its writes have to be reconciled with the
+`experience` rows before rolling forward again (DATABASE.md). Nothing in gameplay calls
+the currency methods yet; gs-economy builds its changeset transaction on them.
+
+Tests: `CatalogSnapshotTests` (the seed gives exactly 10 gold per kill and no experience
+or level change; seed composition keeps existing client values; a staged version goes
+live only at the swap phase, with `Changed` on that thread; version ordering;
+concurrent readers never see a version with another version's document; an invalid
+catalog is rejected and the old one stays live; the version alone changes the hash;
+loot is never served; localized text, asset refs and visual keys round-trip),
+`CatalogTests` (the boot rows above, polling with `if_hash`, rejected-hash suppression,
+retry after an HTTP failure, two games on one stack reading separate catalogs),
+`CharacterStoreTests` (currency round-trip, experience dual-write, refused batches
+write nothing, concurrent batches) and `MigratorTests`
+(`Migration003_BackfillsPositiveXpOnly_AndIsIdempotent`, rollback of a failed currency
+batch, embedded and deploy copies equal). The Postgres-backed tests need Docker and
+skip without it.
