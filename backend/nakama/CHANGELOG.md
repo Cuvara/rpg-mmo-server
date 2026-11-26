@@ -6,6 +6,55 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Economy v1, Nakama leg (ADR-34).** Contract: `docs/API.md` → *Economy v1*; rationale:
+  `docs/DESIGN.md` (2026-11-26). Nakama owns account-held currencies; character-held
+  currencies and items stay with the game server and are handed over as deliveries. With no
+  catalog published every path behaves as before: `gold` only, 10 gold per kill.
+  - **Package `econ`** — the contract: RPC and collection names, refusal reasons and codes,
+    request/response and stored-record types, catalog types and `DefaultCatalog()`,
+    `RequireServerCaller`, `ResolveGame`, and the `NK` subset of `runtime.NakamaModule`.
+    `internal/nkfake` is its in-memory fake for tests.
+  - **Catalog** (`catalog/`): one versioned document per game in `economy_catalog`
+    (`current` plus immutable `v<n>`). `admin_catalog_publish` (server-only) validates it
+    (unique ids, every reference resolves, default-locale text, asset refs
+    `{url, sha256, width, height}`, visual keys), requires `expected_version`, supports
+    `dry_run`, and refuses removing a published currency or item (`resource_removed`) or
+    changing a published currency's holder (`holder_changed`). `catalog_get` (client session,
+    1/s burst 10 per user, or server) returns the current or a history version, with an
+    `if_hash` not-modified poll.
+  - **Ledger** (`ledger/`): `economy_apply` (server-only) applies an account-side changeset
+    `{operation_id, reason, catalog_version, entries}` once: create-only receipt in
+    `economy_receipts`, version-checked `economy_state`, and the wallet change with the ledger
+    on, in one `MultiUpdate`; negatives and caps refused as a whole; a replay returns the
+    stored result. `ledger.Apply` is reused by the operator and purchase RPCs.
+  - **Operator RPCs** (`admin/`, server-only, `actor` and `reason` required):
+    `admin_wallet_adjust` (wallet + receipt + `admin_audit` record with before/after in one
+    `MultiUpdate`), `admin_deliver` (create-only `deliveries` object for character-held
+    resources), `delivery_list_pending` and `delivery_ack` for the game server,
+    `admin_ledger_list` and `admin_purchase_list` (paged).
+  - **Purchases** (`purchase/`): `PurchaseValidator` with a fake store (enabled only by the
+    runtime env `ECONOMY_FAKE_PURCHASES=true`), Apple and Google wrappers over Nakama's
+    validators and a Steam wrapper over an injected `SteamTxnClient` (no client wired in v1:
+    `store_unavailable`). `purchase_validate` (client session only, 1/s burst 5 per user)
+    grants a bundle once per `<store>.<transaction_id>`: account entries through
+    `ledger.Apply`, the rest as a delivery, with a system-owned `purchases` record in the same
+    `MultiUpdate`; a resubmission returns the stored result; a transaction of another user is
+    refused. Synthetic fixtures only.
+  - **`reward_kills` v2**: `kills_by_type` resolved through the catalog reward tables (table
+    for the mob type, else `*`, else the built-in 10 gold); v1 `kills` still accepted;
+    account-held entries only; caps clamp and are reported in `capped`; response adds
+    `granted`, `catalog_version`, `capped` and keeps `gold`.
+  - **Storage before-hooks**: client writes and deletes to `economy_catalog`,
+    `economy_receipts`, `economy_state`, `admin_audit`, `deliveries`, `purchases` and
+    `reward_receipts`, bare or game-scoped, are refused with `7 system_collection`.
+  - **Wiring** (`main.go`): every RPC above and both before-hooks are registered;
+    `ledger.CatalogSource` is set to `catalog.Load` at start-up. All collections and wallet
+    keys are scoped per game with `gamectx.Scoped`.
+  - **Docs and probe**: `docs/RUNBOOK.md` gains *Economy v1 operations* (publish, adjust,
+    deliver, inspect, fake validator, refusals); `scripts/probe-economy.sh` covers the new
+    flows (E0-E7, with `PROBE_GAME` and opt-in `PROBE_PUBLISH`); it has not been run against
+    a live stack yet.
+  - `go.mod`: `google.golang.org/protobuf` is now a direct dependency (`internal/nkfake`).
 - **Multi-game auth, ADR-33 leg 4 (D1 Option B).** One Nakama serves several games; the
   game travels as the Nakama session variable `game`. Default-game (`cuvara`) behaviour is
   unchanged.

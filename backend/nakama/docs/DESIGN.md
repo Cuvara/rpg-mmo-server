@@ -469,3 +469,110 @@ key, so on a shared stack any game's server can credit any game's wallet or
 write any game's board. ADR-33 D4/D7 accept this for games the studio itself
 operates; a game that needs isolation from it gets its own stack, and with it
 its own Nakama and key (D7 criteria).
+
+## 2026-11-26 — Economy v1: catalog, ledger, operator RPCs, purchases (ADR-34, Nakama leg)
+
+ADR-34 (`backend/docs/ARCHITECTURE-DECISIONS.md`) splits the economy between
+Nakama and the game server. This note records how the Nakama leg is built; the
+contract (names, payloads, errors, collections) is `API.md` → *Economy v1*.
+
+### Placement by holder
+
+Every currency in the catalog declares a `holder`: `account` or `character`.
+Nakama owns **account-held** currencies only — they live in the Nakama wallet,
+scoped per game (`gamectx.Scoped`). Character-held currencies and items live in
+the game server's game-state Postgres, which Nakama cannot see. That one rule
+decides every routing question:
+
+- `economy_apply` and `admin_wallet_adjust` accept account currencies only; an
+  item or a character currency is `wrong_holder`, never silently dropped.
+- `admin_deliver` is the opposite: character-held resources only. It writes a
+  `deliveries` object that the game server pulls (`delivery_list_pending`),
+  applies as its own changeset with the delivery id as operation id, and acks
+  (`delivery_ack`). Nakama never edits game-state.
+- `purchase_validate` splits a bundle: account entries go through
+  `ledger.Apply`, the rest becomes a delivery, both in the same `MultiUpdate`.
+- `reward_kills` v2 grants only the account entries of a reward table; the game
+  server grants the character entries and items from the same table itself.
+
+### Receipts and `economy_state` serialisation
+
+`ledger.Apply` is the single write path for account currencies (economy_apply,
+admin adjust, purchases). It copies the `reward_kills` idiom: a create-only
+receipt in `economy_receipts` written in the **same** `MultiUpdate` as the
+wallet change, so the receipt exists if and only if the grant happened, and a
+resend is answered from the receipt (`replayed: true`) without writing.
+
+Receipts alone do not make caps and the no-negative rule hold: two different
+operations for one user can both read balance 90 under a cap of 100 and both
+add 10. Nakama's wallet update has no compare-and-set, so every apply also
+writes a per-user `economy_state/state` object **with the version it read**
+(`*` when absent). Two concurrent applies for one user cannot both win that
+version check: the loser's whole `MultiUpdate` fails, it re-reads and retries
+(at most `econ.MaxApplyAttempts` = 3 attempts), and the checks run against the
+fresh balance. Nakama's own negative-balance refusal in `MultiUpdate` remains a
+second line of defence. `reward_kills` writes `economy_state` only when a
+granted currency has a cap, so the v1 path with no catalog is the unchanged
+transaction.
+
+### The conservative "previously published" held rule
+
+ADR-34 decision 2 forbids removing an item or currency that players hold and
+changing a held currency's holder. Nakama cannot count holdings: character
+currencies and items are in game-state Postgres, and scanning every wallet on
+publish does not scale. So "players hold it" is approximated by "it was in the
+current published catalog": a publish may never drop a currency or item id the
+current version has (`resource_removed`) nor change a present currency's holder
+(`holder_changed`). Content is retired with `deprecated: true` instead, and
+deprecated entries stay valid references. This refuses some removals that
+would have been safe (an item nobody ever got); that is the intended trade —
+a wrong refusal costs a deprecation flag, a wrong acceptance orphans player
+property. Publishes are serialised by `expected_version` plus the version check
+on `economy_catalog/current`; every version is also kept immutable under
+`v<n>` so a receipt's `catalog_version` can always be resolved.
+
+### Purchase idempotency
+
+A store transaction is granted at most once per game, keyed by
+`purchases/<store>.<transaction_id>` (system-owned, create-only) and written in
+the same `MultiUpdate` as the wallet change, the receipt (operation id
+`purchase.<store>.<transaction_id>`) and any delivery. A resubmitted receipt —
+the client retrying after a timeout, or a store resending — finds the record
+and returns the stored result; a record owned by another user is refused
+(`purchase_owned_by_other_user`), which stops a leaked receipt being redeemed
+on a second account. The beneficiary always comes from the session, never the
+payload. Apple and Google validation go through Nakama's own validators with
+`persist=true`; Steam is an interface (`SteamTxnClient`) with no wired client
+in v1. The `fake` store exists for dev and tests and is refused unless the
+runtime env `ECONOMY_FAKE_PURCHASES=true`.
+
+### Before-hooks on storage
+
+Every economy object is written with read/write permission `0`, so a client
+cannot read or overwrite one. Permission `0` does not stop a client **creating**
+an object in its own space — e.g. `economy_receipts/<operation id>` before the
+server writes it, which would turn the real grant into a "replay" of nothing.
+`BeforeWriteStorageObjects` and `BeforeDeleteStorageObjects` therefore refuse
+(code 7) any client request naming a system collection in any game scope; the
+match is on the part after the last `.`, so it fails closed for game ids not in
+`GAMES`. Server runtime writes do not go through before-hooks.
+
+### Wiring
+
+`InitModule` sets `ledger.CatalogSource = catalog.Load` before any RPC is
+registered; the package default is the built-in catalog so `ledger` has no
+import of `catalog` and its tests need no published document. Until the first
+publish every path behaves as before ADR-34: `gold` only, 10 gold per kill.
+
+### Out of scope (v1)
+
+- Game-state holdings: Nakama never reads or writes character currencies or
+  items; deliveries are the only hand-over.
+- A Steam HTTP client and any store credential; refunds and chargebacks
+  (store notifications) are not consumed yet.
+- Vendors, offers, loot and level curves are validated and published here but
+  executed by the game server.
+- Season resets, inventory in Nakama storage and the Redis Streams
+  `inventory_changed` event.
+- Multi-instance rate limits: `catalog_get` and `purchase_validate` limits are
+  per process, like the other limiters (ADR-8).

@@ -18,7 +18,13 @@ Depends on: `github.com/duycuong/rpg-mmo/shared` (via `replace ../shared`) and
 | Auth — multi-game: `GAMES` allow-list hooks on every auth method and refresh, `gid` in `gateway_token` (ADR-33 leg 4) | ✅ | `gamectx/`, `auth/hooks.go`, `auth/token.go` |
 | Multi-game data scoping of `character/`, `economy/`, `social/`: roster, wallet key, receipts, party, per-game `<game>.kills_alltime` (ADR-33 leg 4 data) | ✅ | `gamectx.Scoped` call sites; see `API.md` → *Game identity* |
 | Auth — social (Google/Apple/Facebook) | Planned | — |
-| Economy — atomic transactions, wallet, inventory | Planned | — |
+| Economy v1 contract — RPC/collection names, errors, catalog and record types, `NK` subset (ADR-34) | ✅ | `econ/` |
+| Economy — catalog: validate, publish rules, `admin_catalog_publish`, `catalog_get` | ✅ | `catalog/` |
+| Economy — ledger: `economy_apply` (`ledger.Apply`, receipts, `economy_state`), storage before-hooks | ✅ | `ledger/` |
+| Economy — operator RPCs: `admin_wallet_adjust` (+ `admin_audit`), `admin_deliver`, `delivery_list_pending`, `delivery_ack`, `admin_ledger_list`, `admin_purchase_list` | ✅ | `admin/` |
+| Economy — purchases: `PurchaseValidator` (fake, Apple, Google, Steam interface), `purchase_validate` | ✅ (Steam client not wired) | `purchase/` |
+| Economy — `reward_kills` v2 (kills by mob type through catalog reward tables) | ✅ | `economy/reward_v2.go` |
+| Economy — character inventory, vendors, loot execution | Game server (ADR-34) | — |
 | Leaderboard — `kills_alltime` (authoritative), server-only score writes | Done | season management planned |
 | Social — **party** (create/join/leave/get, max 4, storage-backed) | ✅ | `social/party.go` |
 | Social — friends, chat, guild, presence | Planned | — |
@@ -40,10 +46,17 @@ nakama/
     validate.go      # before-auth email hook + credential validation
   gamectx/
     gamectx.go       # GAMES allow-list, GameFromContext/GameFromVars, Scoped (ADR-33)
+  econ/              # economy v1 contract (ADR-34): names, errors, types, NK subset — no RPC logic
+  catalog/           # catalog validation, publish rules, admin_catalog_publish, catalog_get, Load
+  ledger/            # economy_apply + ledger.Apply (receipts, economy_state), storage before-hooks
+  admin/             # admin_wallet_adjust, admin_deliver, delivery_list_pending/ack, ledger + purchase lists
+  purchase/          # PurchaseValidator (fake/Apple/Google/Steam), purchase_validate
+  internal/nkfake/   # in-memory econ.NK for tests
   economy/
     reward.go        # reward_kill (legacy per-kill)
     reward_batch.go  # reward_kills — batched, exactly-once per batch_id
-    caller.go        # requireServerCaller — server-only guard
+    reward_v2.go     # reward_kills v2 — kills_by_type through catalog reward tables
+    caller.go        # requireServerCaller — delegates to econ.RequireServerCaller
     leaderboard.go   # kills_alltime setup, submit_kill, get_leaderboard
   social/
     party.go         # party_create / party_join / party_leave / party_get
@@ -107,6 +120,7 @@ nakama:
 | Env var | Default | Purpose |
 |---------|---------|---------|
 | `JWT_SECRET` | `dev-secret-change-me` (from `shared/config`) | HS256 secret for realtime tokens. MUST match the Gateway and gameserver-dotnet, otherwise every realtime token is rejected. |
+| `ECONOMY_FAKE_PURCHASES` | absent (off) | `true` enables the `fake` store of `purchase_validate` (any client can then grant itself a bundle that lists a `fake` product). **Dev and tests only — never on staging or production.** Runtime env only. |
 | `GAMES` | absent = `cuvara` only | ADR-33 allow-list of games this Nakama serves, comma-separated (`cuvara,foo`). When set it is **exactly** the listed games — `cuvara` is not implied, so list it to keep serving the existing game. Each entry must match `^[a-z][a-z0-9]{1,23}$`; an invalid entry makes `InitModule` fail at start-up (`configure allowed games: …`). The start-up log prints `allowed games: [...]`. |
 
 The plugin reads env vars from the Nakama runtime environment

@@ -403,6 +403,10 @@ player's joins throttle the whole cluster's dungeon allocations.
 > the two change together. The handlers live in `catalog/`, `ledger/`,
 > `admin/`, `purchase/` and `economy/` (reward_kills v2). The game server
 > (`gs-catalog`, `gs-economy`) and the hub (`hub-economy`) build on this part.
+>
+> **Registered in**: `main.go` registers every RPC below (the `econ.RPC*` names) and
+> both storage before-hooks, and sets `ledger.CatalogSource = catalog.Load` before any
+> RPC is served.
 
 ### Summary
 
@@ -1043,6 +1047,10 @@ per-process caveat as the other limiters (`shared/ratelimit`, ADR-8).
 | `econ.Entry`, `Changeset`, `Receipt`, `EconomyState`, `AuditRecord`, `Delivery`, `PurchaseRecord` | Changesets and stored records |
 | `econ.*Request`, `*Response`, `LedgerItem` | RPC payloads |
 | `internal/nkfake.Fake` | In-memory `econ.NK` for tests: versioned storage, all-or-nothing `MultiUpdate`, wallet ledger, cursors, `FailOn`, `Calls`, `OnCall` |
+| `catalog.PublishRPC`, `GetRPC`, `Load` | `admin_catalog_publish`, `catalog_get`; `Load(ctx, nk, game)` returns the current document or the built-in default at version 0 |
+| `ledger.ApplyRPC`, `Apply`, `CatalogSource`, `NewDeliveryWrite`, `BeforeWriteStorageObjects`, `BeforeDeleteStorageObjects` | `economy_apply`, the shared apply path, its catalog source (default: built-in catalog; `InitModule` sets it to `catalog.Load`), the delivery write helper and the storage before-hooks |
+| `admin.WalletAdjustRPC`, `DeliverRPC`, `DeliveryListPendingRPC`, `DeliveryAckRPC`, `LedgerListRPC`, `PurchaseListRPC` | The operator and delivery RPCs |
+| `purchase.ValidateRPC`, `NewValidateRPC(Validator)` | `purchase_validate` with the Apple/Google validators (no Steam client), or with an injected validator |
 
 ## Game identity (ADR-33)
 
