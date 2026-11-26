@@ -76,7 +76,9 @@
         "backend/deploy/docs/OBJECT-STORAGE.md",
         "backend/deploy/docs/README.md",
         "backend/deploy/tests/test_object_storage.py",
-        "backend/deploy/CHANGELOG.md"
+        "backend/deploy/CHANGELOG.md",
+        "backend/deploy/docs/MONITORING.md",
+        "backend/deploy/.env.example"
       ],
       "exclusions": [
         "backend/deploy/db/",
