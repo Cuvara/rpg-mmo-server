@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Shared.GameLogic.Components;
+using Shared.GameLogic.Content;
 using Shared.GameLogic.World;
 
 namespace GameServer.Gameplay;
@@ -21,6 +22,9 @@ public sealed class MapLoadException : Exception
 /// <param name="Path">The file that was read, or null when none existed.</param>
 public sealed record MapLoadResult(MapGeometry Geometry, string? Path)
 {
+    /// <summary>Validated vendor locations; live vendor definitions resolve at request time.</summary>
+    public IReadOnlyList<VendorPoint> Vendors { get; init; } = Array.Empty<VendorPoint>();
+
     /// <summary>True when the geometry came from a map file.</summary>
     public bool FromFile => Path != null;
 }
@@ -75,7 +79,8 @@ public static class MapLoader
             throw new MapLoadException($"Could not read map file '{path}': {ex.Message}", ex);
         }
 
-        return new MapLoadResult(LoadFromBytes(bytes, mapId, path), path);
+        MapGeometry geometry = LoadFromBytes(bytes, mapId, path, out var vendors);
+        return new MapLoadResult(geometry, path) { Vendors = vendors };
     }
 
     /// <summary>
@@ -99,8 +104,13 @@ public static class MapLoader
 
     /// <summary>Parse and validate a map document already in hand.</summary>
     /// <exception cref="MapLoadException">Malformed JSON, missing required fields, or failed validation.</exception>
-    public static MapGeometry LoadFromBytes(byte[] bytes, string mapId, string origin)
+    public static MapGeometry LoadFromBytes(byte[] bytes, string mapId, string origin) =>
+        LoadFromBytes(bytes, mapId, origin, out _);
+
+    /// <summary>Parse and validate geometry and optional vendor points from the same map document.</summary>
+    public static MapGeometry LoadFromBytes(byte[] bytes, string mapId, string origin, out IReadOnlyList<VendorPoint> vendors)
     {
+        vendors = Array.Empty<VendorPoint>();
         if (bytes == null) throw new ArgumentNullException(nameof(bytes));
 
         MapFileDto? dto;
@@ -118,6 +128,23 @@ public static class MapLoader
         var errors = new List<string>();
         MapGeometry? geometry = Build(dto, errors);
         if (geometry != null) MapGeometryValidation.Validate(mapId, geometry, errors);
+        var points = new List<VendorPoint>();
+        if (dto.Vendors != null)
+        {
+            for (int i = 0; i < dto.Vendors.Count; i++)
+            {
+                VendorPointDto? point = dto.Vendors[i];
+                if (point == null || point.X == null || point.Y == null || point.Z == null)
+                {
+                    errors.Add($"vendors[{i}] needs id, vendorId, x, y and z.");
+                    continue;
+                }
+
+                points.Add(new VendorPoint(point.Id ?? string.Empty, point.VendorId ?? string.Empty,
+                    point.X.Value, point.Y.Value, point.Z.Value));
+            }
+        }
+        ContentValidation.ValidateVendorPoints(points, errors);
 
         if (errors.Count > 0)
         {
@@ -130,6 +157,7 @@ public static class MapLoader
             throw new MapLoadException(sb.ToString());
         }
 
+        vendors = points.AsReadOnly();
         return geometry!;
     }
 
@@ -240,6 +268,18 @@ internal sealed class MapFileDto
 
     [JsonPropertyName("portals")]
     public List<PortalDto>? Portals { get; set; }
+
+    [JsonPropertyName("vendors")]
+    public List<VendorPointDto>? Vendors { get; set; }
+}
+
+internal sealed class VendorPointDto
+{
+    [JsonPropertyName("id")] public string? Id { get; set; }
+    [JsonPropertyName("vendorId")] public string? VendorId { get; set; }
+    [JsonPropertyName("x")] public float? X { get; set; }
+    [JsonPropertyName("y")] public float? Y { get; set; }
+    [JsonPropertyName("z")] public float? Z { get; set; }
 }
 
 internal sealed class BoundsDto

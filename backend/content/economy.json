@@ -11,6 +11,14 @@
       "hud_visible": true
     },
     {
+      "id": "gem",
+      "name": { "en": "Gem" },
+      "holder": "account",
+      "kind": "premium",
+      "cap": 0,
+      "hud_visible": true
+    },
+    {
       "id": "experience",
       "name": { "en": "Experience" },
       "holder": "character",

@@ -287,6 +287,7 @@ public sealed class GameplayState
     private HitboxHistory? _history;
     private readonly EntityIdPool _projectileIds = new("proj-");
     private readonly EntityIdPool _itemIds = new("item-");
+    private Func<CatalogSnapshot>? _catalog;
 
     /// <summary>Map collision world. Flat default bounds until configured.</summary>
     public MapGeometry Geometry { get; private set; } = MapGeometry.Flat(MapBounds.Default);
@@ -300,8 +301,11 @@ public sealed class GameplayState
     /// <summary>Content the stat defaults are read from.</summary>
     public ContentDatabase Content { get; private set; } = ContentDatabase.Empty;
 
-    /// <summary>Loot tables rolled on death.</summary>
+    /// <summary>Fixed loot tables used when no live catalog provider is configured.</summary>
     public LootTables Loot { get; private set; } = LootTables.Empty;
+
+    /// <summary>Capture once per item or loot operation; null keeps fixed-content callers working.</summary>
+    public CatalogSnapshot? CaptureCatalog() => _catalog?.Invoke();
 
     /// <summary>Base (critical) tick rate: the rate hitbox history, statuses and projectiles step at.</summary>
     public int BaseHz { get; private set; } = SimulationDefaults.CriticalHz;
@@ -344,7 +348,8 @@ public sealed class GameplayState
         ulong? lootSeed = null,
         MotorParams? motor = null,
         int? maxHitboxEntities = null,
-        int? maxRewindMs = null)
+        int? maxRewindMs = null,
+        Func<CatalogSnapshot>? catalog = null)
     {
         if (geometry != null)
         {
@@ -364,6 +369,7 @@ public sealed class GameplayState
         }
 
         if (loot != null) Loot = loot;
+        if (catalog != null) _catalog = catalog;
         if (baseHz is > 0) { BaseHz = baseHz.Value; _history = null; }
         if (lootSeed.HasValue) LootSeed = lootSeed.Value;
         if (motor.HasValue) Motor = motor.Value;

@@ -272,7 +272,9 @@ public sealed class CombatResolver
     internal void RollLoot(WorldWriter writer, in EntityHandle victim, SimRecord rec, ulong tick)
     {
         GameplayState g = writer.Gameplay;
-        if (!g.Loot.TryGetForType(rec.Type, out LootTable? table) || table == null) return;
+        CatalogSnapshot? snapshot = g.CaptureCatalog();
+        LootTables loot = snapshot?.Loot ?? g.Loot;
+        if (!loot.TryGetForType(rec.Type, out LootTable? table) || table == null) return;
 
         g.LootRolls++;
         int victimKey = writer.IdRefOf(victim).Stable;

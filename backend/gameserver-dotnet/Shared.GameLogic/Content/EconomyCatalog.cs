@@ -260,7 +260,7 @@ namespace Shared.GameLogic.Content
     /// <summary>Level thresholds for a character-held progression currency.</summary>
     public sealed class LevelCurve
     {
-        /// <summary>Copies thresholds; element i is the experience required for level i+2.</summary>
+        /// <summary>Copies thresholds; element i is the balance required for level i+1.</summary>
         public LevelCurve(string resourceId, IEnumerable<long> thresholds)
         {
             ResourceId = resourceId ?? throw new ArgumentNullException(nameof(resourceId));
@@ -268,10 +268,10 @@ namespace Shared.GameLogic.Content
         }
         /// <summary>Character-held progression currency.</summary>
         public string ResourceId { get; }
-        /// <summary>Non-decreasing thresholds beginning at zero; each reached threshold raises the level by one.</summary>
+        /// <summary>Non-decreasing thresholds beginning at zero for level one.</summary>
         public IReadOnlyList<long> Thresholds { get; }
 
-        /// <summary>One plus the number of thresholds at or below <paramref name="experience"/>.</summary>
+        /// <summary>Number of thresholds at or below <paramref name="experience"/>, at least one.</summary>
         public int LevelFor(long experience)
         {
             int lower = 0;
@@ -283,7 +283,7 @@ namespace Shared.GameLogic.Content
                 else upper = middle;
             }
 
-            return lower + 1;
+            return Math.Max(1, lower);
         }
     }
 

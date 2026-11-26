@@ -109,7 +109,7 @@ public class EconomyContentTests
     public void LevelCurve_CountsReachedThresholds_IncludingExactCrossings(long experience, int expected)
     {
         // Synthetic test data, not a published gameplay curve.
-        var curve = new LevelCurve("experience", new long[] { 100, 250, 500 });
+        var curve = new LevelCurve("experience", new long[] { 0, 100, 250, 500 });
 
         Assert.Equal(expected, curve.LevelFor(experience));
         Assert.Equal(expected, EconomyLevels.LevelFor(curve, experience, fallback: 17));
@@ -117,10 +117,10 @@ public class EconomyContentTests
 
     [Theory]
     [InlineData(-1, 1)]
-    [InlineData(0, 2)]
-    [InlineData(99, 2)]
-    [InlineData(100, 4)]
-    [InlineData(long.MaxValue, 5)]
+    [InlineData(0, 1)]
+    [InlineData(99, 1)]
+    [InlineData(100, 3)]
+    [InlineData(long.MaxValue, 4)]
     public void LevelCurve_CountsZeroAndEqualThresholds_AndTheMaximumExperience(long experience, int expected)
     {
         var curve = new LevelCurve("experience", new long[] { 0, 100, 100, long.MaxValue });
