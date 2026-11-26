@@ -177,7 +177,11 @@
         "backend/gameserver-dotnet/CHANGELOG.md",
         "backend/deploy/db/migrations/gamestate/",
         "backend/deploy/docs/DATABASE.md",
-        "backend/content/maps/"
+        "backend/content/maps/",
+        "backend/gameserver-dotnet/GameServer/Server/",
+        "backend/gameserver-dotnet/GameServer/World/",
+        "backend/content/economy.json",
+        "backend/content/README.md"
       ],
       "exclusions": [
         "backend/nakama/",
