@@ -278,7 +278,9 @@
         "e2e/support/index.ts",
         "e2e/README.md",
         "docs/architecture.md",
-        "docs/module-guide.md"
+        "docs/module-guide.md",
+        "apps/api/src/secrets.test.ts",
+        "packages/sdk/CONTRACT.md"
       ],
       "exclusions": [
         "modules/gamedata/",
