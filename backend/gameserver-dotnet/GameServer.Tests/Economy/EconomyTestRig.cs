@@ -155,7 +155,7 @@ internal sealed class EconomyHandler : HttpMessageHandler
         {
             long kills = root.GetProperty("kills_by_type").EnumerateObject().Sum(p => p.Value.GetInt64());
             Gold += kills * 10;
-            return Reply(new { status = "granted", gold_balance = Gold, granted = new { gold = kills * 10 }, catalog_version = 0 });
+            return Reply(new { status = "granted", balance = Gold, granted = new { gold = kills * 10 }, catalog_version = 0 });
         }
         string operation = root.GetProperty("operation_id").GetString()!;
         long delta = root.GetProperty("entries").EnumerateArray().Sum(e => e.GetProperty("delta").GetInt64());

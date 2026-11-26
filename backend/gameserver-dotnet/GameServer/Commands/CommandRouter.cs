@@ -112,6 +112,9 @@ public sealed partial class CommandRouter
     public string PickupGrantId(string itemEntityId, ulong despawnTick) =>
         $"{_grantPrefix}:{itemEntityId}:{despawnTick}";
 
+    /// <summary>Deterministic operation id for an item use in a session.</summary>
+    public string UseGrantId(string jti, uint seq) => $"{_grantPrefix}:use:{jti}:{seq}";
+
     /// <summary>
     /// Handle one <c>MSG_TYPE_COMMAND</c> envelope. Read loop only; never blocks. Every path
     /// ends in exactly one <c>CommandResult</c>, now or from the worker.
@@ -512,13 +515,13 @@ public sealed partial class CommandRouter
         }
         if (!snapshot.Catalog.TryGetItem(item.ItemId, out _))
         {
-            Reject(conn, seq, "unknown_resource");
+            Reject(conn, seq, EconomyError("unknown_resource"));
             return;
         }
 
         // Preserve the existing no-op use effect; only the one-unit spend changes.
         await ApplyAndAcceptAsync(conn, seq, store, characterId, snapshot,
-            new Changeset($"gs.use.{Guid.NewGuid():N}", conn.UserId, characterId, "use_item",
+            new Changeset(UseGrantId(conn.JoinJti, seq), conn.UserId, characterId, "use_item",
                 new[] { new ResourceEntry(item.ItemId, -1) }, instanceId));
     }
 

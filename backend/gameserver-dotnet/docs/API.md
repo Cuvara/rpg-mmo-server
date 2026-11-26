@@ -1699,7 +1699,7 @@ as Go's padded standard **base64** (`"payload":"CgVpdGVtMQ=="`), omitted when em
 | 2 | `PickupRequest {entity_id}` | `InventoryView` (complete) | 101, 100 | `not_found` (no such item entity, already taken, not an item), `out_of_range`, `unavailable`, an economy refusal (below) |
 | 3 | `EquipRequest {instance_id, slot}` | empty | 100 | `not_found`, `slot_mismatch`, `unavailable` |
 | 4 | `UnequipRequest {slot}` | empty | 100 | `not_found` (nothing worn there), `unavailable` |
-| 5 | `UseItemRequest {instance_id}` | empty | 101, 100 | `not_found` (not in the bag), `unknown_resource` (the item is not in the live catalog), `unavailable`, an economy refusal |
+| 5 | `UseItemRequest {instance_id}` | empty | 101, 100 | `not_found` (not in the bag or absent from the live catalog), `unavailable`, an economy refusal |
 | 6 | `ShopListRequest {vendor_id}` | `ShopView` | — | `not_found`, `out_of_range`, `unavailable` |
 | 7 | `BuyRequest {vendor_id, offer_id}` | empty | 101, then 100 if items changed | `not_found`, `out_of_range`, `not_for_sale`, `level_too_low`, `unavailable`, an economy refusal |
 | 8 | `SellRequest {vendor_id, instance_id}` | empty | 101, 100 | `not_found`, `out_of_range`, `not_for_sale`, `unavailable`, an economy refusal |
@@ -1713,13 +1713,9 @@ item than a debit needs), `cap_exceeded` (the result would pass a currency cap),
 `unavailable` are reused.
 
 **Economy refusals.** Pick-up, use, buy and sell go through the economy core
-(`docs/DESIGN.md`, "Economy core"). Its refusal reason is passed through as the error
-unchanged, except that an unknown outcome or `store_unavailable` is answered `unavailable`.
-Besides the codes above the reason can be `inventory_full`, `unknown_resource`,
-`wrong_holder`, `operation_id_reused`, `invalid_field`, `too_many_entries`,
-`duplicate_resource`, `zero_delta` or `delta_out_of_range`, or a reason Nakama's
-`economy_apply` gave for the account side (`backend/nakama/docs/API.md`, "Refusal reasons").
-A client should treat a code it does not know as a generic failure. A refusal means nothing
+(`docs/DESIGN.md`, "Economy core"). Supported gameplay error codes are passed through;
+`unknown_resource` becomes `not_found`, and an unknown outcome or any other internal refusal
+becomes `unavailable`. A refusal means nothing
 moved, with one exception: a buy or sell whose second store refused after the first had
 applied is refunded first (a `ResourcesChanged` for the refund, operation id `<op>:comp`, is
 pushed before the result), then answered with the second store's reason.
@@ -1749,7 +1745,8 @@ pushed before the result), then answered with the second store's reason.
   back to the bag (store rule).
 - **Use (5).** Consumes exactly one from the named bag stack through the economy core
   (changeset `{item -1}` with that instance, reason `use_item`, operation id
-  `gs.use.<32 hex>`, new for every request: **a resent request spends another unit**).
+  `{server_id}:{boot_nonce}:use:{session_jti}:{seq}`; a resend with the same session and
+  sequence reuses the operation id and does not spend another unit).
   **The effect of using an item is a placeholder no-op**: the catalog can declare a
   `use_effect` (ADR-34), but the server does not apply it yet, so using an item only spends it.
 - **Vendor checks (6/7/8).** The request names a vendor id. The map's vendor points

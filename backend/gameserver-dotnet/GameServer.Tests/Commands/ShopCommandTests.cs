@@ -42,6 +42,7 @@ public sealed class ShopCommandTests
             Connection = new("user", pair.ServerSide, NullLogger.Instance, WireEncoding.Proto)
             {
                 PeerProtocolVersion = protocolVersion,
+                JoinJti = "session-1",
             };
             Router = new(Simulation.World, Economy.Characters, Sessions, Simulation.Content.Database,
                 "test", "boot", null, NullLogger.Instance,
@@ -76,9 +77,9 @@ public sealed class ShopCommandTests
                 previous.Loot, previous.ContentBytes, previous.ContentHash);
         }
 
-        internal async Task<(CommandResult Result, List<ServerPush> Pushes)> SendAsync(uint opcode, byte[] payload)
+        internal async Task<(CommandResult Result, List<ServerPush> Pushes)> SendAsync(uint opcode, byte[] payload, uint? requestSeq = null)
         {
-            uint seq = ++_seq;
+            uint seq = requestSeq ?? ++_seq;
             Router.OnRequest(Connection, WireProtocol.NewEnvelope(MsgType.Command, new CommandRequest
             {
                 Seq = seq, Opcode = opcode, Payload = ByteString.CopyFrom(payload),
@@ -304,7 +305,7 @@ public sealed class ShopCommandTests
         string expected = failure switch
         {
             "missing_offer" or "unlisted_offer" => GameplayErrors.NotForSale,
-            "missing_vendor" or "missing_point" => GameplayErrors.NotFound,
+            "missing_vendor" or "missing_point" or "unknown_resource" => GameplayErrors.NotFound,
             "height_out_of_range" or "missing_position" => GameplayErrors.OutOfRange,
             "unbound_character" => GameplayErrors.Unavailable,
             _ => failure,
@@ -373,9 +374,39 @@ public sealed class ShopCommandTests
         var (used, pushes) = await fixture.SendAsync(GameplayOpcodes.UseItem,
             new UseItemRequest { InstanceId = instance }.ToByteArray());
         Assert.True(used.Ok);
-        Assert.StartsWith("gs.use.", Resources(pushes).OperationId);
+        Assert.Equal(fixture.Router.UseGrantId("session-1", 2), Resources(pushes).OperationId);
         Assert.Equal(1, Assert.Single(await fixture.Economy.Characters.ListItemsAsync("char", default)).Quantity);
         Assert.Equal(2, fixture.CatalogReads);
+    }
+
+    [Fact]
+    public async Task UseItem_SameSequenceConsumesOnlyOnce()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        string instance = await fixture.SeedItemAsync();
+        byte[] payload = new UseItemRequest { InstanceId = instance }.ToByteArray();
+        var (first, _) = await fixture.SendAsync(GameplayOpcodes.UseItem, payload, 42);
+        var (replay, _) = await fixture.SendAsync(GameplayOpcodes.UseItem, payload, 42);
+        Assert.True(first.Ok, first.Error);
+        Assert.True(replay.Ok, replay.Error);
+        Assert.Equal(1, Assert.Single(await fixture.Economy.Characters.ListItemsAsync("char", default)).Quantity);
+        Assert.Single(fixture.Economy.Characters.AppliedIds);
+    }
+
+    [Fact]
+    public async Task UseItem_ItemMissingFromCatalogReturnsNotFound()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        string instance = await fixture.SeedItemAsync();
+        var previous = fixture.Economy.Snapshot;
+        var catalog = new EconomyCatalog(EconomyCatalog.SchemaV1, "en", previous.Catalog.Currencies,
+            Array.Empty<ItemDefinition>(), Array.Empty<RewardTableDefinition>());
+        fixture.Economy.Snapshot = new(previous.Version + 1, "test", CatalogSource.Nakama, catalog,
+            previous.Content, previous.Loot, previous.ContentBytes, previous.ContentHash);
+        var (result, _) = await fixture.SendAsync(GameplayOpcodes.UseItem,
+            new UseItemRequest { InstanceId = instance }.ToByteArray());
+        Assert.Equal(GameplayErrors.NotFound, result.Error);
+        Assert.Equal(2, Assert.Single(await fixture.Economy.Characters.ListItemsAsync("char", default)).Quantity);
     }
 
     [Theory]

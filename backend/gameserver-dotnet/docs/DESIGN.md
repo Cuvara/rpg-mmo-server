@@ -3071,7 +3071,7 @@ is a removed stack.
 | Source | Operation id | Reason |
 |---|---|---|
 | Pick-up | the existing grant id `{server_id}:{boot_nonce}:{item_entity_id}:{despawn_tick}` | `pickup` |
-| Use item | `gs.use.<32 hex>` | `use_item` |
+| Use item | `{server_id}:{boot_nonce}:use:{session_jti}:{seq}` | `use_item` |
 | Buy / sell | `gs.buy.<32 hex>` / `gs.sell.<32 hex>` | `vendor_buy` / `vendor_sell` |
 | Character kill rewards | `gs.kill.<32 hex>` | `enemy_kills` |
 | Account kill rewards (`reward_kills` batch id) | `gs.kill.<32 hex>` | Nakama's |
@@ -3346,9 +3346,8 @@ primed at zero for the bounded label values (`docs/METRICS.md`):
   configured capacity.
 - The level cache in `EconomyCore` is per process; the join path re-derives the level from
   the stored balance.
-- Each `UseItem` request gets a new `gs.use` id, so a client that resends a use request
-  spends another unit. An item's `use_effect` is still not applied, and equip level
-  requirements are still not enforced.
+- A `UseItem` resend with the same session JTI and sequence uses the same operation id.
+  An item's `use_effect` is still not applied, and equip level requirements are still not enforced.
 
 ### Tests
 

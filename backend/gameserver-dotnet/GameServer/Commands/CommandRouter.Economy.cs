@@ -155,8 +155,22 @@ public sealed partial class CommandRouter
             Accept(conn, seq, Array.Empty<byte>());
     }
 
-    private static string EconomyError(ChangesetOutcome outcome) => outcome.Pending ||
-        outcome.RefusalReason is null or "store_unavailable" ? GameplayErrors.Unavailable : outcome.RefusalReason;
+    private static string EconomyError(ChangesetOutcome outcome) =>
+        EconomyError(outcome.Pending ? null : outcome.RefusalReason);
+
+    private static string EconomyError(string? reason) => reason switch
+    {
+        "unknown_resource" => GameplayErrors.NotFound,
+        GameplayErrors.InsufficientBalance => GameplayErrors.InsufficientBalance,
+        GameplayErrors.CapExceeded => GameplayErrors.CapExceeded,
+        GameplayErrors.InventoryFull => GameplayErrors.InventoryFull,
+        GameplayErrors.OutOfRange => GameplayErrors.OutOfRange,
+        GameplayErrors.NotForSale => GameplayErrors.NotForSale,
+        GameplayErrors.LevelTooLow => GameplayErrors.LevelTooLow,
+        GameplayErrors.NotFound => GameplayErrors.NotFound,
+        GameplayErrors.InvalidPayload => GameplayErrors.InvalidPayload,
+        _ => GameplayErrors.Unavailable,
+    };
 
     /// <summary>Builds the resource push shared by command replies and asynchronous core notifications.</summary>
     public static ResourcesChanged ToResourcesChanged(ChangesetOutcome outcome)
