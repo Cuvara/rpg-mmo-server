@@ -1000,6 +1000,7 @@ PostgresPlayerStore? postgresStore = null;
 // character named by the join token's cid through it, and the save sweep writes
 // character_state (plus the legacy player_states row for an account's default character).
 ICharacterStore characterStore = new MemoryCharacterStore(playerStore);
+IEconomyOutbox economyOutbox = new MemoryEconomyOutbox();
 
 if (!string.IsNullOrWhiteSpace(gameDbUrl))
 {
@@ -1011,6 +1012,7 @@ if (!string.IsNullOrWhiteSpace(gameDbUrl))
         await postgresStore.MigrateAsync(CancellationToken.None);
         playerStore = postgresStore;
         characterStore = PostgresCharacterStore.Over(postgresStore);
+        economyOutbox = PostgresEconomyOutbox.Over(postgresStore);
         logger.LogInformation("using postgres player store ({Dsn})", PostgresPlayerStore.MaskDsn(gameDbUrl));
     }
     catch (Exception ex)
@@ -1161,6 +1163,10 @@ var options = new ServerOptions
     SaveInterval = TimeSpan.FromSeconds(30),
     PlayerStore = playerStore,
     CharacterStore = characterStore,
+    EconomyOutbox = economyOutbox,
+    LiveCatalog = liveCatalog,
+    VendorPoints = map.Vendors,
+    BagCapacity = int.MaxValue, // Same existing unlimited stack policy as both character stores.
     AgonesSdk = agonesSdk,
     AdvertiseHost = advertiseHost,
     RegisterOnAllocated = registerOnAllocated,

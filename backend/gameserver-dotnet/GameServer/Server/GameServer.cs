@@ -295,6 +295,19 @@ public class ServerOptions
     /// </summary>
     public ICharacterStore? CharacterStore { get; set; }
 
+    /// <summary>The same live catalog served by /content and swapped by the simulation phase.</summary>
+    public Content.LiveCatalog? LiveCatalog { get; set; }
+
+    /// <summary>Durable with Postgres; memory for development hosts.</summary>
+    public IEconomyOutbox? EconomyOutbox { get; set; }
+
+    /// <summary>Must match the stack capacity configured on CharacterStore.</summary>
+    public int BagCapacity { get; set; } = int.MaxValue;
+
+    /// <summary>Validated vendor locations from this map's content.</summary>
+    public IReadOnlyList<Shared.GameLogic.Content.VendorPoint> VendorPoints { get; set; }
+        = Array.Empty<Shared.GameLogic.Content.VendorPoint>();
+
     /// <summary>
     /// Delta snapshots between full keyframes. 0 or less disables delta encoding
     /// (every snapshot is a full keyframe).
@@ -506,7 +519,7 @@ public class ServerOptions
 /// and periodically saves state.
 /// Port of Go server/server.go.
 /// </summary>
-public sealed class GameServerHost : IAsyncDisposable
+public sealed partial class GameServerHost : IAsyncDisposable
 {
     /// <summary>Join refusal when the token names another game (ADR-33).</summary>
     public const string ReasonDifferentGame = "Token is for a different game";
@@ -550,7 +563,7 @@ public sealed class GameServerHost : IAsyncDisposable
     private readonly MapBounds _bounds;
     private readonly IAgonesSdk _agonesSdk;
     private readonly EventPublisher? _publisher;
-    private readonly Nakama.NakamaClient? _nakamaClient;
+    private readonly Nakama.NakamaClient _nakamaClient;
     private readonly Nakama.KillRewardBatcher? _killBatcher;
     private readonly GameMetrics? _metrics;
 
@@ -905,22 +918,26 @@ public sealed class GameServerHost : IAsyncDisposable
 
         _playerStore = options.PlayerStore ?? new MemoryPlayerStore();
         _agonesSdk = options.AgonesSdk ?? new NoopAgonesSdk();
+        _liveCatalog = options.LiveCatalog ?? CreateLocalCatalog(options);
+        _liveCatalog.Changed += OnCatalogChanged;
 
+        _nakamaClient = new Nakama.NakamaClient(
+            string.IsNullOrWhiteSpace(options.NakamaUrl) ? "http://economy.disabled" : options.NakamaUrl,
+            options.NakamaHttpKey,
+            _loggerFactory.CreateLogger<Nakama.NakamaClient>(),
+            string.IsNullOrWhiteSpace(options.NakamaUrl) ? new DisabledEconomyHandler() : options.NakamaHttpHandler,
+            options.GameId);
         if (!string.IsNullOrWhiteSpace(options.NakamaUrl))
         {
-            _nakamaClient = new Nakama.NakamaClient(
-                options.NakamaUrl,
-                options.NakamaHttpKey,
-                _loggerFactory.CreateLogger<Nakama.NakamaClient>(),
-                options.NakamaHttpHandler,
-                options.GameId);
             // One reward_kills call per killer per flush, instead of two HTTP RPCs and
             // two meta-DB transactions per kill (#233).
             _killBatcher = new Nakama.KillRewardBatcher(
                 _nakamaClient,
                 options.MapId,
                 _loggerFactory.CreateLogger<Nakama.KillRewardBatcher>(),
-                _metrics);
+                _metrics,
+                catalogVersion: () => _liveCatalog.Current.Version,
+                granted: OnKillRewardsGranted);
         }
 
         var eventStream = options.EventStream ?? new NoopEventStream();
@@ -935,12 +952,30 @@ public sealed class GameServerHost : IAsyncDisposable
         _bounds = options.Geometry?.Bounds ?? options.MapBounds;
         _world.Gameplay.Configure(
             geometry: options.Geometry ?? Shared.GameLogic.World.MapGeometry.Flat(_bounds),
-            content: options.Content,
-            loot: options.Loot,
+            content: _liveCatalog.Current.Content,
+            loot: _liveCatalog.Current.Loot,
             baseHz: rates.BaseHz,
-            lootSeed: options.LootSeed ?? DeriveLootSeed(options.MapId));
+            lootSeed: options.LootSeed ?? DeriveLootSeed(options.MapId),
+            catalog: () => _liveCatalog.Current);
         _world.Gameplay.SpawnScatter = options.SpawnScatter;
         _characterStore = options.CharacterStore;
+        if (_characterStore != null)
+        {
+            var outbox = options.EconomyOutbox ?? new MemoryEconomyOutbox();
+            _economy = new Economy.EconomyCore(_characterStore, outbox, _nakamaClient,
+                () => _liveCatalog.Current, _loggerFactory.CreateLogger<Economy.EconomyCore>(),
+                _metrics, bagCapacity: options.BagCapacity);
+            _economy.Applied += OnEconomyApplied;
+            _economy.LevelChanged += OnLevelChanged;
+            _reconciler = new Economy.EconomyReconciler(_economy, outbox,
+                _loggerFactory.CreateLogger<Economy.EconomyReconciler>(), _metrics);
+            _characterRewards = new Economy.KillCharacterRewards(_economy, () => _liveCatalog.Current,
+                userId => _characterSessions.TryGet(userId, out var binding) ? binding.CharacterId : null,
+                _loggerFactory.CreateLogger<Economy.KillCharacterRewards>());
+            if (!string.IsNullOrWhiteSpace(options.NakamaUrl))
+                _deliveries = new Economy.DeliveryPuller(_economy, _nakamaClient, () => _liveCatalog.Current,
+                    EconomyBindings, _loggerFactory.CreateLogger<Economy.DeliveryPuller>(), _metrics);
+        }
 
         // Same two inputs the per-attack cooldown uses, so the audit's bound is derived
         // from the rule it is auditing rather than restated next to it.
@@ -1065,7 +1100,11 @@ public sealed class GameServerHost : IAsyncDisposable
             DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString("x"),
             _metrics,
             _loggerFactory.CreateLogger<Commands.CommandRouter>(),
-            _saver.SavePlayerAsync);
+            _saver.SavePlayerAsync,
+            economy: _economy,
+            catalog: () => _liveCatalog.Current,
+            vendorPoints: options.VendorPoints,
+            pushResourcesChanged: false);
 
         if (options.ServerRegistry != null)
         {
@@ -1308,6 +1347,9 @@ public sealed class GameServerHost : IAsyncDisposable
         }
 
         // Start background tasks
+        _reconciler?.Start(); // Includes the boot recovery pass.
+        _characterRewards?.Start();
+        _deliveries?.Start();
         var tickTask = _tickLoop.RunAsync(_cts.Token);
         var saveTask = _saver.RunAsync(_cts.Token);
         var deathDrainTask = DrainDeathEventsAsync(_cts.Token);
@@ -1412,6 +1454,9 @@ public sealed class GameServerHost : IAsyncDisposable
             {
                 await _registration.DeregisterAsync();
             }
+
+            // Finish economy writes before the final level save and pool disposal.
+            await StopEconomyAsync();
 
             // Final save
             await _saver.SaveAllAsync();
@@ -1788,6 +1833,8 @@ public sealed class GameServerHost : IAsyncDisposable
                     });
                 });
                 PlaceSpawnedPlayer(userId, spawn.Position.Z, spawn.Level, spawn.Yaw);
+                if (loaded == null && !await _saver.SavePlayerAsync(userId))
+                    throw new IOException("Could not create the joining character state");
             }
             else if (existing == null)
             {
@@ -1963,6 +2010,8 @@ public sealed class GameServerHost : IAsyncDisposable
             Volatile.Write(ref _everHadPlayer, 1);
             _logger.LogInformation("Player {UserId} joined (total: {Count})", userId, _connections.Count);
 
+            await RestoreEconomyLevelAsync(userId, characterId, ct);
+
             // Step 5: Send JoinTokenResp
             //
             // TickRate is the CRITICAL rate, not the world rate: it is the cadence of
@@ -2113,6 +2162,10 @@ public sealed class GameServerHost : IAsyncDisposable
             var writeTask = conn.WriteLoopAsync();
             var readTask = conn.ReadLoopAsync(OnMessageReceived);
             var heartbeatTask = conn.HeartbeatLoopAsync();
+
+            // The connection is fully negotiated and its control lane is running.
+            // This task is awaited on shutdown before the stores are disposed.
+            ScheduleJoinDeliveries(userId, characterId);
 
             await Task.WhenAny(readTask, writeTask, heartbeatTask);
         }
@@ -2969,6 +3022,13 @@ public sealed class GameServerHost : IAsyncDisposable
 
     private void OnEntityDeath(EntityState victim, EntityState killer)
     {
+        // EntityState.Type is the simulation's mob type (currently "mob"). Both
+        // paths retain it so exact tables and wildcard fallbacks resolve consistently.
+        if (killer.Type == "player" && victim.Type == "mob")
+        {
+            _killBatcher?.RecordKill(killer.Id, victim.Type);
+            _characterRewards?.Record(killer.Id, victim.Type);
+        }
         // Enqueue only — no serialization, no I/O on the tick thread.
         _deathChannel.Writer.TryWrite(new PendingDeath(
             victim.Id, victim.Type, killer.Id, killer.Type, _options.MapId, _options.ServerId));
@@ -2976,7 +3036,7 @@ public sealed class GameServerHost : IAsyncDisposable
 
     /// <summary>
     /// Background loop that drains <see cref="_deathChannel"/> and performs the
-    /// serialization + publish + Nakama reward calls that used to run inline in
+    /// serialization and publication that used to run inline in
     /// <see cref="OnEntityDeath"/> under the world write lock.
     /// </summary>
     private async Task DrainDeathEventsAsync(CancellationToken ct)
@@ -2987,13 +3047,6 @@ public sealed class GameServerHost : IAsyncDisposable
             {
                 var payload = new DeathPayload(d.VictimId, d.VictimType, d.KillerId, d.MapId, d.ServerId);
                 _publisher.QueueDeath("entity_killed", payload);
-            }
-
-            // Award gold + leaderboard score when a player kills a mob. Recorded, not sent:
-            // the batcher coalesces per killer and flushes on its own interval (#233).
-            if (_killBatcher != null && d.KillerType == "player" && d.VictimType == "mob")
-            {
-                _killBatcher.RecordKill(d.KillerId);
             }
         }
     }
@@ -3051,11 +3104,7 @@ public sealed class GameServerHost : IAsyncDisposable
         {
             await _registration.DisposeAsync();
         }
-        // Before the client: the batcher's final flush still needs the HttpClient.
-        if (_killBatcher != null)
-        {
-            await _killBatcher.DisposeAsync();
-        }
+        _liveCatalog.Changed -= OnCatalogChanged;
         _nakamaClient?.Dispose();
         // Disposed only here, once the run loop is guaranteed done with it — disposing
         // it inside ShutdownAsync would hand RunAsync's background tasks a dead token
