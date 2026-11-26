@@ -26,7 +26,9 @@ public static class CatalogLoader
                                    (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
             logger.LogWarning("Nakama catalog unavailable at boot; using seed and retrying on the poll interval ({Reason})",
-                ex is HttpRequestException http ? http.HttpRequestError.ToString() : "timeout");
+                ex is HttpRequestException http
+                    ? http.StatusCode is { } status ? $"HTTP {(int)status}" : http.HttpRequestError.ToString()
+                    : "timeout");
             return seed;
         }
         if (!response.Published)
@@ -42,7 +44,8 @@ public static class CatalogLoader
         ex.StatusCode is { } status && (int)status >= 400 && (int)status < 500;
 
     internal static bool IsNonRetryableClientError(HttpRequestException ex) =>
-        IsClientError(ex) && (int)ex.StatusCode!.Value != 408 && (int)ex.StatusCode.Value != 429;
+        ex.StatusCode is System.Net.HttpStatusCode.BadRequest or
+            System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden;
 
     internal static CatalogSnapshot BuildPublished(CatalogGetResponse response, CatalogSnapshot seed)
     {

@@ -22,7 +22,8 @@ public class KillRewardBatcherTests
     /// </summary>
     private sealed class ScriptedNakama : HttpMessageHandler
     {
-        public readonly ConcurrentQueue<(string UserId, long Kills, string BatchId)> Requests = new();
+        public readonly ConcurrentQueue<(string UserId, long Kills, string BatchId,
+            IReadOnlyDictionary<string, long> KillsByType, long CatalogVersion, string Payload)> Requests = new();
         public readonly ConcurrentQueue<(HttpStatusCode? Status, string Body)> Script = new();
 
         public static (HttpStatusCode?, string) Ok = (HttpStatusCode.OK, Envelope("{\"success\":true,\"status\":\"granted\"}"));
@@ -39,10 +40,14 @@ public class KillRewardBatcherTests
             string wrapped = await request.Content!.ReadAsStringAsync(ct);
             string inner = JsonSerializer.Deserialize<string>(wrapped)!;
             using var doc = JsonDocument.Parse(inner);
+            var counts = doc.RootElement.GetProperty("kills_by_type").EnumerateObject()
+                .ToDictionary(p => p.Name, p => p.Value.GetInt64());
+            Assert.False(doc.RootElement.TryGetProperty("kills", out _)); // v2 must never send both forms
             Requests.Enqueue((
                 doc.RootElement.GetProperty("user_id").GetString()!,
-                doc.RootElement.GetProperty("kills").GetInt64(),
-                doc.RootElement.GetProperty("batch_id").GetString()!));
+                counts.Values.Sum(),
+                doc.RootElement.GetProperty("batch_id").GetString()!, counts,
+                doc.RootElement.GetProperty("catalog_version").GetInt64(), inner));
 
             if (!Script.TryDequeue(out var answer))
             {
@@ -65,6 +70,9 @@ public class KillRewardBatcherTests
     }
 
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(3);
+
+    private static (HttpStatusCode?, string) V2(string payload) =>
+        (HttpStatusCode.OK, "{\"payload\":" + JsonSerializer.Serialize(payload) + "}");
 
     private static (KillRewardBatcher batcher, ScriptedNakama nakama, NakamaClient client, FakeClock clock) NewBatcher(
         int maxPerBatch = KillRewardBatcher.DefaultMaxKillsPerBatch)
@@ -302,6 +310,172 @@ public class KillRewardBatcherTests
         {
             nakama.Script.Enqueue((HttpStatusCode.OK, "{\"payload\":\"{}\"}"));
             batcher.RecordKill("alice");
+            await batcher.DisposeAsync();
+            Assert.Single(nakama.Requests);
+            Assert.Equal(0, batcher.PendingKills);
+        }
+    }
+
+    [Fact]
+    public async Task V2CoalescesMobTypesAndFreezesPayloadAndVersionAcrossRetry()
+    {
+        var nakama = new ScriptedNakama();
+        var clock = new FakeClock();
+        using var client = new NakamaClient("http://nakama.test:7350", "k", NullLogger.Instance, nakama);
+        long version = 4;
+        var batcher = new KillRewardBatcher(client, "map_01", NullLogger.Instance, Interval,
+            1000, clock, metrics: null, catalogVersion: () => version);
+        nakama.Script.Enqueue(ScriptedNakama.Timeout);
+        batcher.RecordKill("alice", "wolf");
+        batcher.RecordKill("alice", "wolf");
+        batcher.RecordKill("alice", "bat");
+        await batcher.FlushAsync();
+        version = 5;
+        batcher.RecordKill("alice", "bat");
+        await FlushLater(batcher, clock);
+        await batcher.DisposeAsync();
+
+        var requests = nakama.Requests.ToArray();
+        Assert.Equal(3, requests.Length);
+        Assert.Equal(requests[0].Payload, requests[1].Payload);
+        Assert.Equal(4, requests[0].CatalogVersion);
+        Assert.Equal(4, requests[1].CatalogVersion);
+        Assert.Equal(5, requests[2].CatalogVersion);
+        Assert.Equal(2, requests[0].KillsByType["wolf"]);
+        Assert.Equal(1, requests[0].KillsByType["bat"]);
+        Assert.Equal(1, requests[2].KillsByType["bat"]);
+        Assert.NotEqual(requests[0].BatchId, requests[2].BatchId);
+        Assert.All(requests, r => Assert.StartsWith("gs.kill.", r.BatchId));
+        Assert.Equal(0, batcher.PendingKills);
+    }
+
+    [Fact]
+    public async Task V2SplitsAcrossMobTypesWithoutLosingCountsAndKeepsEveryTotalUnder1000()
+    {
+        var (batcher, nakama, client, _) = NewBatcher();
+        using (client)
+        {
+            for (int i = 0; i < 1300; i++) batcher.RecordKill("alice", "wolf");
+            for (int i = 0; i < 1201; i++) batcher.RecordKill("alice", "bat");
+            await batcher.DisposeAsync();
+            var requests = nakama.Requests.ToArray();
+            Assert.Equal(3, requests.Length);
+            Assert.Equal(2501, requests.Sum(r => r.Kills));
+            Assert.All(requests, r => Assert.InRange(r.Kills, 1, 1000));
+            Assert.All(requests, r => Assert.All(r.KillsByType.Values, count => Assert.True(count > 0)));
+            Assert.Equal(1300, requests.Sum(r => r.KillsByType.GetValueOrDefault("wolf")));
+            Assert.Equal(1201, requests.Sum(r => r.KillsByType.GetValueOrDefault("bat")));
+            Assert.Equal(3, requests.Select(r => r.BatchId).Distinct().Count());
+        }
+    }
+
+    [Fact]
+    public async Task TooLargeV2PreservesMobTypesAndVersionInFreshSplitIds()
+    {
+        var nakama = new ScriptedNakama();
+        using var client = new NakamaClient("http://nakama.test:7350", "k", NullLogger.Instance, nakama);
+        var batcher = new KillRewardBatcher(client, "map_01", NullLogger.Instance,
+            TimeSpan.FromHours(1), catalogVersion: () => 7);
+        for (int i = 0; i < 29; i++) batcher.RecordKill("alice", "wolf");
+        for (int i = 0; i < 21; i++) batcher.RecordKill("alice", "bat");
+        nakama.Script.Enqueue(ScriptedNakama.TooLarge);
+        await batcher.DisposeAsync();
+        var requests = nakama.Requests.ToArray();
+        Assert.Equal(3, requests.Length);
+        Assert.Equal(50, requests[0].Kills);
+        var splits = requests.Skip(1).ToArray();
+        Assert.Equal(29, splits.Sum(r => r.KillsByType.GetValueOrDefault("wolf")));
+        Assert.Equal(21, splits.Sum(r => r.KillsByType.GetValueOrDefault("bat")));
+        Assert.All(splits, r => Assert.Equal(25, r.Kills));
+        Assert.All(requests, r => Assert.Equal(7, r.CatalogVersion));
+        Assert.Equal(3, requests.Select(r => r.BatchId).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task SingleKillOutOfRangeDoesNotSpinOrMintNewIds()
+    {
+        var (batcher, nakama, client, clock) = NewBatcher();
+        using (client)
+        {
+            nakama.Script.Enqueue(ScriptedNakama.TooLarge);
+            batcher.RecordKill("alice", "wolf");
+            await batcher.FlushAsync();
+            Assert.Single(nakama.Requests);
+            Assert.Equal(1, batcher.PendingKills);
+            await FlushLater(batcher, clock);
+            Assert.Single(nakama.Requests.Select(r => r.BatchId).Distinct());
+            Assert.Equal(0, batcher.PendingKills);
+            await batcher.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task GrantedCallbackRunsOnceAfterPartialRetryUsingTheKnownBalance()
+    {
+        var (batcher, nakama, client, clock) = NewBatcher();
+        using (client)
+        {
+            var callbacks = new List<(string UserId, IReadOnlyDictionary<string, long> Granted, long Balance, long Version)>();
+            batcher.Granted += (user, granted, balance, version) => callbacks.Add((user, granted, balance, version));
+            nakama.Script.Enqueue(V2("""{"success":true,"status":"partial","granted":{"gold":10},"balance":480,"catalog_version":4}"""));
+            nakama.Script.Enqueue(V2("""{"success":true,"status":"granted","replayed":true,"granted":{"gold":10},"catalog_version":4}"""));
+            batcher.RecordKill("alice", "wolf");
+            await batcher.FlushAsync();
+            Assert.Empty(callbacks);
+            await FlushLater(batcher, clock);
+            await batcher.DisposeAsync();
+            var callback = Assert.Single(callbacks);
+            Assert.Equal("alice", callback.UserId);
+            Assert.Equal(10, callback.Granted["gold"]);
+            Assert.Equal(480, callback.Balance);
+            Assert.Equal(4, callback.Version);
+            Assert.Single(nakama.Requests.Select(r => r.BatchId).Distinct());
+        }
+    }
+
+    [Fact]
+    public async Task ReplayWithoutKnownBalanceDoesNotInventAnAbsoluteZeroBalance()
+    {
+        var (batcher, nakama, client, clock) = NewBatcher();
+        using (client)
+        {
+            long? balance = null;
+            batcher.Granted += (_, _, goldBalance, _) => balance = goldBalance;
+            nakama.Script.Enqueue(ScriptedNakama.Timeout);
+            nakama.Script.Enqueue(ScriptedNakama.Replayed);
+            batcher.RecordKill("alice", "wolf");
+            await batcher.FlushAsync();
+            await FlushLater(batcher, clock);
+            await batcher.DisposeAsync();
+            Assert.Equal(-1L, balance);
+        }
+    }
+
+    [Fact]
+    public async Task V2ResponseIncludesCappedCurrenciesAndGrantedBalances()
+    {
+        var nakama = new ScriptedNakama();
+        using var client = new NakamaClient("http://nakama.test:7350", "k", NullLogger.Instance, nakama);
+        nakama.Script.Enqueue(V2("""{"success":true,"status":"granted","granted":{"gold":5,"gem":2},"balance":100,"catalog_version":4,"capped":["gold"]}"""));
+        var result = await client.RewardKillsAsync("alice", new Dictionary<string, long> { ["wolf"] = 1 },
+            "map_01", "gs.kill.test", 4);
+        Assert.Equal(KillRewardOutcome.Granted, result.Outcome);
+        Assert.Equal(5, result.Granted["gold"]);
+        Assert.Equal(2, result.Granted["gem"]);
+        Assert.Equal(100, result.GoldBalance);
+        Assert.Equal(4, result.CatalogVersion);
+        Assert.Equal("gold", Assert.Single(result.Capped));
+    }
+
+    [Fact]
+    public async Task CallbackFailureDoesNotReplayAnAcknowledgedBatch()
+    {
+        var (batcher, nakama, client, _) = NewBatcher();
+        using (client)
+        {
+            batcher.Granted += (_, _, _, _) => throw new InvalidOperationException("consumer failed");
+            batcher.RecordKill("alice", "wolf");
+            await batcher.FlushAsync();
             await batcher.DisposeAsync();
             Assert.Single(nakama.Requests);
             Assert.Equal(0, batcher.PendingKills);

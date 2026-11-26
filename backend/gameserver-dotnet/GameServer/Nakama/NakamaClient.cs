@@ -12,7 +12,7 @@ namespace GameServer.Nakama;
 /// by the Nakama Go plugin — primarily the batched <c>reward_kills</c>; the
 /// legacy per-kill pair (reward_kill, submit_kill) remains for compatibility.
 /// </summary>
-public sealed class NakamaClient : IDisposable
+public sealed partial class NakamaClient : IDisposable
 {
     private readonly HttpClient _http;
     private readonly ILogger _logger;
@@ -139,54 +139,57 @@ public sealed class NakamaClient : IDisposable
     /// <see cref="KillRewardOutcome.Unknown"/>: no answer arrived — the grant may or may not
     /// have committed, which is exactly the case the receipt exists for: resend the same id.
     /// </returns>
-    public async Task<KillRewardOutcome> RewardKillsAsync(string userId, long kills, string mapId, string batchId)
+    public async Task<KillRewardOutcome> RewardKillsAsync(string userId, long kills, string mapId, string batchId) =>
+        (await SendKillRewardsAsync(new RewardKillsRequest
+        {
+            UserId = userId, Kills = kills, MapId = mapId, BatchId = batchId, GameId = GameId
+        })).Outcome;
+
+    /// <summary>v2 rewards: a stable batch id, counts by mob type and the captured caller catalog version.</summary>
+    public Task<KillRewardResult> RewardKillsAsync(string userId, IReadOnlyDictionary<string, long> killsByType,
+        string mapId, string batchId, long catalogVersion, CancellationToken ct = default) =>
+        SendKillRewardsAsync(new RewardKillsRequest
+        {
+            UserId = userId, KillsByType = killsByType, CatalogVersion = catalogVersion,
+            MapId = mapId, BatchId = batchId, GameId = GameId
+        }, ct);
+
+    private async Task<KillRewardResult> SendKillRewardsAsync(RewardKillsRequest req, CancellationToken ct = default)
     {
-        var req = new RewardKillsRequest { UserId = userId, Kills = kills, MapId = mapId, BatchId = batchId, GameId = GameId };
         string payload = JsonSerializer.Serialize(req, NakamaJsonContext.Default.RewardKillsRequest);
         string wrappedPayload = JsonSerializer.Serialize(payload, NakamaJsonContext.Default.String);
-        var content = new StringContent(wrappedPayload, Encoding.UTF8, "application/json");
-        string url = $"{_baseUrl}/v2/rpc/reward_kills?http_key={_httpKey}";
+        using var content = new StringContent(wrappedPayload, Encoding.UTF8, "application/json");
+        string url = $"{_baseUrl}/v2/rpc/reward_kills?http_key={Uri.EscapeDataString(_httpKey)}";
 
-        HttpResponseMessage response;
         try
         {
-            response = await _http.PostAsync(url, content);
-        }
-        catch (HttpRequestException ex)
-        {
-            // Connect refused / DNS / reset: usually before delivery, occasionally after.
-            // Both are safe to retry under the same batch id thanks to the receipt.
-            _logger.LogWarning(ex, "Nakama reward_kills transport failure for {UserId} ({Kills} kills, batch {BatchId})",
-                userId, kills, batchId);
-            return KillRewardOutcome.Unknown;
-        }
-        catch (TaskCanceledException)
-        {
-            _logger.LogWarning(
-                "Nakama reward_kills timed out for {UserId} ({Kills} kills, batch {BatchId}) — " +
-                "outcome unknown, will resend the same batch id", userId, kills, batchId);
-            return KillRewardOutcome.Unknown;
-        }
-
-        using (response)
-        {
-            string body = await response.Content.ReadAsStringAsync();
+            using var response = await _http.PostAsync(url, content, ct);
+            string body = await response.Content.ReadAsStringAsync(ct);
             if (response.IsSuccessStatusCode)
-            {
-                return ParseSuccessBody(body, userId, batchId);
-            }
+                return ParseSuccessBody(body, req.UserId, req.BatchId);
 
             int code = ParseErrorCode(body);
-            _logger.LogWarning("Nakama reward_kills failed for {UserId} (batch {BatchId}): {Status} code={Code} {Body}",
-                userId, batchId, response.StatusCode, code, body);
-            return code == RpcCodeKillsOutOfRange ? KillRewardOutcome.TooLarge : KillRewardOutcome.NotGranted;
+            _logger.LogWarning("Nakama reward_kills failed for {UserId} (batch {BatchId}): {Status} code={Code}",
+                req.UserId, req.BatchId, response.StatusCode, code);
+            // Never split an ambiguous response, even if a proxy supplies a code 11 body.
+            bool transient = response.StatusCode is System.Net.HttpStatusCode.RequestTimeout or
+                System.Net.HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500;
+            return KillRewardResult.WithOutcome(!transient && code == RpcCodeKillsOutOfRange
+                ? KillRewardOutcome.TooLarge : KillRewardOutcome.NotGranted);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException)
+        {
+            _logger.LogWarning("Nakama reward_kills response unavailable for {UserId} (batch {BatchId}, {ErrorType}); will resend the same batch id",
+                req.UserId, req.BatchId, ex.GetType().Name);
+            return KillRewardResult.WithOutcome(KillRewardOutcome.Unknown);
         }
     }
 
     /// <summary>gRPC OUT_OF_RANGE — the plugin's <c>CodeKillsOutOfRange</c> for a batch over its cap.</summary>
     internal const int RpcCodeKillsOutOfRange = 11;
 
-    private KillRewardOutcome ParseSuccessBody(string body, string userId, string batchId)
+    private KillRewardResult ParseSuccessBody(string body, string userId, string batchId)
     {
         try
         {
@@ -194,7 +197,7 @@ public sealed class NakamaClient : IDisposable
             var envelope = JsonSerializer.Deserialize(body, NakamaJsonContext.Default.RpcEnvelope);
             if (string.IsNullOrEmpty(envelope?.Payload))
             {
-                return KillRewardOutcome.Granted;
+                return KillRewardResult.WithOutcome(KillRewardOutcome.Granted);
             }
             var resp = JsonSerializer.Deserialize(envelope.Payload, NakamaJsonContext.Default.RewardKillsResponse);
             if (resp is not null && string.Equals(resp.Status, "partial", StringComparison.Ordinal))
@@ -202,18 +205,22 @@ public sealed class NakamaClient : IDisposable
                 _logger.LogWarning(
                     "Nakama reward_kills partial for {UserId} (batch {BatchId}): gold granted, leaderboard failed ({Error}); will resend",
                     userId, batchId, resp.LeaderboardError);
-                return KillRewardOutcome.Partial;
+                return Result(KillRewardOutcome.Partial, resp);
             }
-            return KillRewardOutcome.Granted;
+            return Result(KillRewardOutcome.Granted, resp);
         }
         catch (JsonException ex)
         {
             // 2xx with an unparseable body: the grant happened (Nakama only answers 2xx
             // after commit); treat as granted rather than resend forever.
             _logger.LogWarning(ex, "Nakama reward_kills 2xx with unparseable body for {UserId} (batch {BatchId})", userId, batchId);
-            return KillRewardOutcome.Granted;
+            return KillRewardResult.WithOutcome(KillRewardOutcome.Granted);
         }
     }
+
+    private static KillRewardResult Result(KillRewardOutcome outcome, RewardKillsResponse? response) =>
+        new(outcome, response?.Granted ?? new Dictionary<string, long>(), response?.Balance,
+            response?.CatalogVersion ?? 0, response?.Capped ?? Array.Empty<string>());
 
     private static int ParseErrorCode(string body)
     {
@@ -312,13 +319,20 @@ internal sealed class RewardKillsResponse
     [JsonPropertyName("status")] public string? Status { get; set; }
     [JsonPropertyName("replayed")] public bool Replayed { get; set; }
     [JsonPropertyName("leaderboard_error")] public string? LeaderboardError { get; set; }
+    [JsonPropertyName("granted")] public Dictionary<string, long>? Granted { get; set; }
+    [JsonPropertyName("balance")] public long? Balance { get; set; }
+    [JsonPropertyName("catalog_version")] public long CatalogVersion { get; set; }
+    [JsonPropertyName("capped")] public string[]? Capped { get; set; }
 }
 
 internal sealed class RewardKillsRequest
 {
     [JsonPropertyName("game_id")] public string GameId { get; set; } = "";
     [JsonPropertyName("user_id")] public string UserId { get; set; } = "";
-    [JsonPropertyName("kills")] public long Kills { get; set; }
+    [JsonPropertyName("kills"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long Kills { get; set; }
+    [JsonPropertyName("kills_by_type"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, long>? KillsByType { get; set; }
+    [JsonPropertyName("catalog_version")] public long CatalogVersion { get; set; }
     [JsonPropertyName("map_id")] public string MapId { get; set; } = "";
     [JsonPropertyName("batch_id")] public string BatchId { get; set; } = "";
 }
