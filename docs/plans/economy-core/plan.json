@@ -15,7 +15,7 @@
       "base": "develop"
     },
     "studiohub": {
-      "path": "C:/Workspaces/UnityIndie/StudioHub",
+      "path": "../../../../StudioHub",
       "base": "main"
     }
   },
