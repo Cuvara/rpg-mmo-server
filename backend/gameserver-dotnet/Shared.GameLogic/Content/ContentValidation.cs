@@ -27,7 +27,7 @@ namespace Shared.GameLogic.Content
     /// reports "3 errors" and stops has moved the work to whoever reads the log.
     /// </para>
     /// </remarks>
-    public static class ContentValidation
+    public static partial class ContentValidation
     {
         /// <summary>Longest permitted id. Long enough for readable ids, short enough to index.</summary>
         public const int MaxIdLength = 64;

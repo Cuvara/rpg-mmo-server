@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (ADR-34 economy catalog)
+- Immutable localized economy catalog definitions for currencies, item presentation and use
+  effects, rewards, loot, vendors, offers, level curves and purchase bundles, with catalog
+  lookups and exact-mob then wildcard reward selection. Existing item constructors remain
+  supported; `ItemDefinition.Name` remains its default-locale display string.
+- `ContentValidation.ValidateCatalog` checks Nakama catalog rules (including changeset bounds,
+  duplicate resources and cross references) plus existing item rules. JSON size and comparisons
+  against the previous published version remain the publisher's responsibility.
+
 ### Added (0.7.0, wire protocol 3: ADR-28..30)
 - `GameplayErrors.Unavailable` (`unavailable`): the server cannot act on a command right now (no
   character bound, character dead, or the store failed); retryable. Listed in `gameplay.proto`.
