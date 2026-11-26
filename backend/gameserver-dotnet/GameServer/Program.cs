@@ -4,6 +4,7 @@ using Shared.GameLogic.Components;
 using GameServer;
 using GameServer.Agones;
 using GameServer.Content;
+using GameServer.Nakama;
 using GameServer.Events;
 using GameServer.Games;
 using GameServer.Observability;
@@ -567,6 +568,7 @@ logger.LogInformation("  Register:  {Register}",
 bool nakamaIsHttps = nakamaUrl is not null &&
     nakamaUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 HttpMessageHandler? nakamaHttpHandler = null;
+byte[]? nakamaPinnedCertificate = null;
 string nakamaTrust = "n/a";
 
 if (!string.IsNullOrWhiteSpace(nakamaTlsPinPath))
@@ -592,6 +594,7 @@ if (!string.IsNullOrWhiteSpace(nakamaTlsPinPath))
         try
         {
             byte[] pin = GameServer.Nakama.NakamaTlsPin.LoadDerFromPemFile(nakamaTlsPinPath);
+            nakamaPinnedCertificate = pin;
             nakamaHttpHandler = GameServer.Nakama.NakamaTlsPin.CreatePinnedHandler(pin);
             nakamaTrust = $"pinned to {nakamaTlsPinPath} (sha256:{GameServer.Nakama.NakamaTlsPin.Fingerprint(pin)})";
         }
@@ -899,7 +902,18 @@ metrics.PrimeCounters();
 // their own directory.
 string? contentDir = GetArg(args, "--content-dir") ?? Env("CONTENT_DIR")
     ?? ContentLoader.ResolveDefaultDirectory();
-LoadedContent content;
+CatalogSnapshot seed;
+CatalogSnapshot content;
+if (!int.TryParse(Env("GAMESERVER_CATALOG_POLL_SECONDS") ?? "30", out int catalogPollSeconds) ||
+    catalogPollSeconds < 0 || (long)catalogPollSeconds * 1000 > uint.MaxValue - 1)
+{
+    logger.LogCritical("GAMESERVER_CATALOG_POLL_SECONDS must be a non-negative integer within the timer range (0 disables polling).");
+    return 1;
+}
+// Each client owns its handler; catalog shutdown must not close the reward client's TLS connection pool.
+using var catalogClient = string.IsNullOrWhiteSpace(nakamaUrl) ? null : new NakamaClient(
+    nakamaUrl, nakamaHttpKey, loggerFactory.CreateLogger<NakamaClient>(),
+    nakamaPinnedCertificate == null ? null : NakamaTlsPin.CreatePinnedHandler(nakamaPinnedCertificate), gameId);
 if (contentDir == null)
 {
     logger.LogCritical(
@@ -911,12 +925,13 @@ if (contentDir == null)
 
 try
 {
-    content = ContentLoader.Load(contentDir);
+    seed = CatalogSnapshotFactory.LoadSeed(contentDir);
+    content = await CatalogLoader.LoadBootAsync(seed, catalogClient, logger);
     logger.LogInformation(
-        "Content loaded from {Dir}: {Items} items, {Abilities} abilities, {Stats} stats, {Statuses} statuses, " +
-        "{Loot} loot tables, hash {Hash}",
-        contentDir, content.Database.ItemCount, content.Database.AbilityCount, content.Database.StatCount,
-        content.Database.StatusCount, content.Loot.Count, content.Hash);
+        "Content loaded from {Dir}: catalog version {Version}, source {Source}, {Items} items, " +
+        "{Abilities} abilities, {Stats} stats, {Statuses} statuses, {Loot} loot tables, hash {Hash}",
+        contentDir, content.Version, content.Source, content.Content.ItemCount, content.Content.AbilityCount,
+        content.Content.StatCount, content.Content.StatusCount, content.Loot.Count, content.ContentHash);
 }
 catch (ContentLoadException ex)
 {
@@ -926,6 +941,7 @@ catch (ContentLoadException ex)
     logger.LogCritical("{Message}", ex.Message);
     return 1;
 }
+var liveCatalog = new LiveCatalog(content);
 
 GameManifestResult manifest = GameManifest.Check(contentDir, gameId);
 if (manifest.Refusal != null)
@@ -1126,7 +1142,7 @@ var options = new ServerOptions
     // The same database the /content endpoint serves. Abilities have to resolve against
     // exactly the set the client downloaded, or a cast the client believes in is refused as
     // "unknown ability" — the hash on both sides is what makes that checkable.
-    Content = content.Database,
+    Content = content.Content,
     Geometry = map.Geometry,
     Loot = content.Loot,
     HandshakeTimeout = TimeSpan.FromMilliseconds(handshakeTimeoutMs),
@@ -1165,10 +1181,9 @@ var options = new ServerOptions
     // Captured so /status can publish what enemy-side combat has actually done. The phase
     // is built by the factory below, inside the server's constructor, so there is no
     // instance to read until then — and nothing reads this before the server is running.
-    SimulationPhaseFactory = (loadTestEntities > 0 || enableEnemySpawner || bots.Enabled || debugEntities)
-        ? (world, loggerFactory, onGroupRan) =>
+    SimulationPhaseFactory = (world, loggerFactory, onGroupRan) =>
         {
-            var phases = new List<GameServer.Server.ISimulationPhase>(3);
+            var phases = new List<GameServer.Server.ISimulationPhase>(4) { new CatalogSwapPhase(liveCatalog) };
             if (loadTestEntities > 0)
             {
                 phases.Add(new GameServer.Scaffolding.LoadTestSpawner(world, simulationRates, loadTestEntities, loggerFactory.CreateLogger<GameServer.Scaffolding.LoadTestSpawner>(), onGroupRan));
@@ -1199,8 +1214,7 @@ var options = new ServerOptions
             return phases.Count == 1
                 ? phases[0]
                 : new GameServer.Scaffolding.CompositeSimulationPhase(phases.ToArray());
-        }
-        : null,
+        },
     // The composition root is the one place allowed to know what the game is, so it is
     // where the status endpoint's entity count comes from. The JSON field stays
     // `enemies_alive` — the Unity DOTS sample polls /status and reads it.
@@ -1285,7 +1299,11 @@ var uptime = System.Diagnostics.Stopwatch.StartNew();
 
 // Serve the content set clients need. The canonical bytes are handed over verbatim —
 // see SetContentProvider for why this is not a re-serialisation.
-metricsEndpoint?.SetContentProvider(() => (content.CanonicalBytes, content.Hash));
+metricsEndpoint?.SetContentProvider(() =>
+{
+    var snapshot = liveCatalog.Current;
+    return (snapshot.ContentBytes, snapshot.ContentHash);
+});
 
 // The debug surface (/debug/entities, /debug/kill), one switch. The kill hook exists only
 // where the world is already readable; it is applied on the tick thread by DebugKillPhase,
@@ -1438,8 +1456,11 @@ metricsEndpoint?.SetStatusProvider(() =>
     return status;
 });
 
+CatalogPoller? catalogPoller = catalogClient == null ? null : new CatalogPoller(
+    catalogClient, liveCatalog, seed, loggerFactory.CreateLogger<CatalogPoller>(), TimeSpan.FromSeconds(catalogPollSeconds));
 try
 {
+    catalogPoller?.Start(cts.Token);
     await server.RunAsync(addr, cts.Token);
 }
 catch (OperationCanceledException)
@@ -1453,6 +1474,7 @@ catch (Exception ex)
 }
 finally
 {
+    if (catalogPoller != null) await catalogPoller.DisposeAsync();
     // The kick consumer first: its handler calls into the server, so no supersede
     // event may land mid-teardown. Graceful dispose also destroys this server's
     // consumer group in Redis (see RedisKickConsumer).
