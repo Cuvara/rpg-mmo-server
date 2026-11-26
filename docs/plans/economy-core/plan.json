@@ -225,7 +225,8 @@
         "apps/console/package.json",
         "package-lock.json",
         "docs/architecture.md",
-        "docs/module-guide.md"
+        "docs/module-guide.md",
+        "modules/liveops/src/liveops.test.ts"
       ],
       "exclusions": [
         "modules/integration-nakama/",
