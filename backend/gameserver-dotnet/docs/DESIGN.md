@@ -2892,7 +2892,8 @@ served for the same repository content. Loot is never served.
 | `catalog_get` answers `published: false` | Seed (a reply that also carries a non-zero version or `not_modified` is refused) |
 | `published: true` and the catalog validates | That version, `Source = Nakama` |
 | `published: true` and the catalog does not validate, or the reply is not valid JSON | **Boot refused**: Critical log with every error, exit 1 |
-| `HttpRequestException` (no connection, or a non-success HTTP status) or an HTTP timeout | Seed, with a Warning; the poller keeps trying |
+| Non-retryable HTTP 4xx (including 401/403) | **Boot refused**: check Nakama configuration and `NAKAMA_HTTP_KEY` |
+| Network failure, timeout, HTTP 408/429 or 5xx | Seed, with a Warning; the poller keeps trying |
 | The caller's own cancellation | Propagates; no fallback |
 
 `catalog_get` is called as a server caller (`runtime.http_key`) with this server's
@@ -2920,6 +2921,7 @@ first in the shutdown `finally`, before the Nakama client is disposed. Each poll
 - A new hash that fails validation: logged at Error with every error and the version
   that stays live. The rejected hash becomes the checked hash, so the same bad document
   is not validated or logged again until Nakama's hash changes.
+- HTTP 4xx: an Error with the status, retaining the live version and retrying.
 - Any other failure: a Warning naming only the exception type (the request URL carries
   the `http_key`, so the exception text is not logged); the next interval retries with
   the same hash.
@@ -2927,7 +2929,7 @@ first in the shutdown `finally`, before the Nakama client is disposed. Each poll
 Polls are serialised by a semaphore. There is no metric for any of this yet, only log
 lines.
 
-### Swapping between ticks
+### Swapping after the critical group
 
 `LiveCatalog` (`GameServer/Content/LiveCatalog.cs`) holds the current snapshot and at
 most one staged snapshot:
@@ -2937,14 +2939,14 @@ most one staged snapshot:
   version with old data) cannot happen.
 - `Stage(snapshot)` may be called from any thread. It accepts only a version newer than
   `Current`, and a newer staged version replaces an older staged one (compare-and-swap,
-  so concurrent stagers keep the largest).
+  so concurrent stagers keep the largest). It returns false when live or staged is at least as new.
 - `ApplyStaged()` takes the staged snapshot and, if it is newer than `Current`, makes it
   current with one reference write, then raises `Changed(previous, current)` on the
   calling thread.
 
 `CatalogSwapPhase : ISimulationPhase` calls `ApplyStaged()` and nothing else.
 `Program.cs` puts it **first** in the simulation phase list, so a version becomes live
-at a tick boundary, before any gameplay phase of that tick runs. To make that
+on the tick thread after tick N's critical group (input, movement and combat), before that tick's scheduled phases and snapshot broadcast. The critical group sees the old version; subsequent work sees the new one. The swap never runs concurrently with a phase, and consumers capture `LiveCatalog.Current` once per operation. To make that
 unconditional, `ServerOptions.SimulationPhaseFactory` is now always set; before ADR-34
 it was null unless load-test entities, the enemy spawner, bots or debug entities were
 enabled. With none of those, the factory returns `CatalogSwapPhase` alone.

@@ -18,6 +18,10 @@ public static class CatalogLoader
         {
             response = await client.CatalogGetAsync(ct: ct);
         }
+        catch (HttpRequestException ex) when (IsNonRetryableClientError(ex))
+        {
+            throw new ContentLoadException($"catalog_get returned HTTP {(int)ex.StatusCode!.Value}; check Nakama configuration and NAKAMA_HTTP_KEY.", ex);
+        }
         catch (Exception ex) when (ex is HttpRequestException ||
                                    (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
@@ -33,6 +37,12 @@ public static class CatalogLoader
         }
         return BuildPublished(response, seed);
     }
+
+    internal static bool IsClientError(HttpRequestException ex) =>
+        ex.StatusCode is { } status && (int)status >= 400 && (int)status < 500;
+
+    internal static bool IsNonRetryableClientError(HttpRequestException ex) =>
+        IsClientError(ex) && (int)ex.StatusCode!.Value != 408 && (int)ex.StatusCode.Value != 429;
 
     internal static CatalogSnapshot BuildPublished(CatalogGetResponse response, CatalogSnapshot seed)
     {

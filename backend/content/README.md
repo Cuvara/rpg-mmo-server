@@ -60,7 +60,7 @@ The `/content` hash remains the existing 16-character SHA-256 cache key over ser
 
 ```
 repository seed: edit a content file -> restart the game server -> clients pull the new set
-published economy: publish in Nakama -> poll and validate -> apply at a tick boundary
+published economy: publish in Nakama -> poll and validate -> apply after the critical group on the tick thread
 ```
 
 No rebuild. No `sgl-v` tag. No `manifest.json` or `packages-lock.json` bump. That is the
@@ -131,12 +131,11 @@ Both headers carry the hash because `UnityWebRequest` and several proxies rewrit
 `ETag` — a client that cannot read back its hash cannot ask for a 304, and every join
 silently becomes a full download.
 
-## Catalog changes between ticks
+## Catalog changes during a tick
 
 `LiveCatalog.Current` returns one immutable snapshot. Consumers capture it once per
 operation and read its version and data together. A poller stages a validated newer
-snapshot off the tick thread; `CatalogSwapPhase` applies it before the other simulation
-phases and raises `Changed(previous, current)` on that thread. Invalid catalogs leave the
+snapshot off the tick thread; `CatalogSwapPhase` applies it on the tick thread after tick N's critical group (input, movement and combat), before that tick's scheduled phases and snapshot broadcast. The critical group sees the old version; subsequent work sees the new one. The swap never runs concurrently with a phase, and consumers capture `LiveCatalog.Current` once per operation and raises `Changed(previous, current)` on that thread. Invalid catalogs leave the
 current snapshot intact, and older or equal versions cannot replace it. Repository
 abilities, stats and statuses still require a restart.
 

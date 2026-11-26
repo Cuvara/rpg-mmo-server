@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace GameServer.Nakama;
 
-/// <summary>Checks Nakama in the background and stages validated versions for the next tick boundary.</summary>
+/// <summary>Checks Nakama in the background and stages validated versions for the tick thread after the critical group.</summary>
 public sealed class CatalogPoller : IAsyncDisposable
 {
     private readonly NakamaClient _client;
@@ -58,10 +58,14 @@ public sealed class CatalogPoller : IAsyncDisposable
             {
                 // Even callers invoking this seam directly never parse/validate on the tick thread.
                 var snapshot = await Task.Run(() => CatalogLoader.BuildPublished(response, _seed), ct);
-                _live.Stage(snapshot);
+                bool staged = _live.Stage(snapshot);
                 _checkedHash = snapshot.CatalogHash;
-                _logger.LogInformation("Catalog version {Version} validated and staged for game {GameId}",
-                    snapshot.Version, _client.GameId);
+                if (staged)
+                    _logger.LogInformation("Catalog version {Version} validated and staged for game {GameId}",
+                        snapshot.Version, _client.GameId);
+                else
+                    _logger.LogInformation("Catalog version {Version} ignored: not newer than live version {LiveVersion} or an already staged version for game {GameId}",
+                        snapshot.Version, _live.Current.Version, _client.GameId);
             }
             catch (ContentLoadException ex)
             {
@@ -72,6 +76,11 @@ public sealed class CatalogPoller : IAsyncDisposable
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (HttpRequestException ex) when (CatalogLoader.IsClientError(ex))
+        {
+            _logger.LogError("Catalog poll failed for game {GameId} with HTTP {StatusCode}; keeping live version {LiveVersion} and retrying next interval",
+                _client.GameId, (int)ex.StatusCode!.Value, _live.Current.Version);
+        }
         catch (Exception ex)
         {
             // Do not include request exception text: it can contain the http_key-bearing URL.

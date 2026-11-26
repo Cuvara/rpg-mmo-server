@@ -46,6 +46,64 @@ public sealed class CatalogTests
         Assert.Same(seed, await CatalogLoader.LoadBootAsync(seed, client, NullLogger.Instance));
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.NotFound)]
+    public async Task NonRetryableClientErrorsRefuseBoot(HttpStatusCode status)
+    {
+        using var client = Client(new CatalogHandler(_ => new HttpResponseMessage(status)));
+        var error = await Assert.ThrowsAsync<ContentLoadException>(() =>
+            CatalogLoader.LoadBootAsync(Seed(), client, NullLogger.Instance));
+        Assert.Contains(((int)status).ToString(), error.Message);
+        Assert.Contains("NAKAMA_HTTP_KEY", error.Message);
+        Assert.DoesNotContain("server-key", error.Message);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.RequestTimeout)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task RetryableHttpFailuresUseSeed(HttpStatusCode status)
+    {
+        var seed = Seed();
+        using var client = Client(new CatalogHandler(_ => new HttpResponseMessage(status)));
+        Assert.Same(seed, await CatalogLoader.LoadBootAsync(seed, client, NullLogger.Instance));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task ClientErrorDuringPollingIsLoggedAndKeepsLiveVersion(HttpStatusCode status)
+    {
+        var seed = Seed();
+        var live = new LiveCatalog(seed);
+        var logger = new RecordingLogger();
+        using var client = Client(new CatalogHandler(_ => new HttpResponseMessage(status)));
+        await using var poller = new CatalogPoller(client, live, seed, logger, TimeSpan.Zero);
+        await poller.PollOnceAsync();
+        Assert.Same(seed, live.Current);
+        Assert.Contains(((int)status).ToString(), Assert.Single(logger.Errors));
+    }
+
+    [Fact]
+    public async Task OlderPublishedVersionIsLoggedAsIgnoredNotStaged()
+    {
+        var seed = Seed();
+        using var initial = Client(new CatalogHandler(_ => Published(4, "four", "Fourth")));
+        var live = new LiveCatalog(await CatalogLoader.LoadBootAsync(seed, initial, NullLogger.Instance));
+        var logger = new RecordingLogger();
+        using var client = Client(new CatalogHandler(_ => Published(3, "three", "Third")));
+        await using var poller = new CatalogPoller(client, live, seed, logger, TimeSpan.Zero);
+        await poller.PollOnceAsync();
+        live.ApplyStaged();
+        Assert.Equal(4, live.Current.Version);
+        Assert.Contains("ignored: not newer than live version 4", Assert.Single(logger.Infos));
+        Assert.DoesNotContain(logger.Infos, line => line.Contains("validated and staged"));
+    }
+
     [Fact]
     public async Task CallerCancellationDoesNotFallBackToSeed()
     {
@@ -89,8 +147,10 @@ public sealed class CatalogTests
         var seed = Seed();
         var live = new LiveCatalog(seed);
         using var client = Client(new CatalogHandler(_ => Published(1, "new-hash", "New")));
-        await using var poller = Poller(client, live, seed);
+        var logger = new RecordingLogger();
+        await using var poller = new CatalogPoller(client, live, seed, logger, TimeSpan.Zero);
         await poller.PollOnceAsync();
+        Assert.Contains("Catalog version 1 validated and staged", Assert.Single(logger.Infos));
         Assert.Same(seed, live.Current);
         new CatalogSwapPhase(live).Tick(1);
         var snapshot = live.Current;
@@ -233,12 +293,14 @@ public sealed class CatalogTests
     private sealed class RecordingLogger : ILogger
     {
         public List<string> Errors { get; } = new();
+        public List<string> Infos { get; } = new();
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
             if (logLevel == LogLevel.Error) Errors.Add(formatter(state, exception));
+            if (logLevel == LogLevel.Information) Infos.Add(formatter(state, exception));
         }
     }
 }

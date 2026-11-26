@@ -1,6 +1,12 @@
 using System.Text;
 using System.Text.Json;
 using GameServer.Content;
+using GameServer.Input;
+using GameServer.Net;
+using GameServer.Server;
+using GameServer.World;
+using Microsoft.Extensions.Logging.Abstractions;
+using Shared.GameLogic.Components;
 using Shared.GameLogic.Content;
 
 namespace GameServer.Tests.Content;
@@ -92,6 +98,56 @@ public sealed class CatalogSnapshotTests
     }
 
     [Fact]
+    public void RealTickSwapsAfterCriticalAttackAndBeforeScheduledPhase()
+    {
+        var seed = Seed();
+        var live = new LiveCatalog(seed);
+        var next = Published(seed, 1);
+        using var world = new EcsWorld();
+        world.AddEntity(TestHelpers.CreateMob("m1", x: 1, y: 0, hp: 1000000, def: 0));
+        world.AddEntity(TestHelpers.CreatePlayer("p1", x: 0, y: 0, atk: 1));
+        CatalogSnapshot? duringAttack = null;
+        var handler = new InputHandler(world, NullLogger.Instance, null, 60, MapBounds.Default,
+            onAttackAccepted: (_, _) => duringAttack = live.Current);
+        var phase = new ObservingPhase(live);
+        var loop = new TickLoop(world, handler, new ConnectionManager(), 60,
+            GameConstants.DefaultAoiRadius, NullLogger.Instance, simulationPhase: phase);
+        Assert.True(live.Stage(next));
+        world.PushInput("p1", new InputData(tick: 1, moveX: 0, moveY: 0, attackTargetId: "m1"));
+        loop.TickOnce();
+        Assert.Same(seed, duringAttack);
+        Assert.Same(seed, phase.Before);
+        Assert.Same(next, phase.After);
+        Assert.Same(next, live.Current);
+    }
+
+    private sealed class ObservingPhase(LiveCatalog live) : ISimulationPhase
+    {
+        public CatalogSnapshot? Before { get; private set; }
+        public CatalogSnapshot? After { get; private set; }
+        public void Tick(ulong currentTick)
+        {
+            Before = live.Current;
+            new CatalogSwapPhase(live).Tick(currentTick);
+            After = live.Current;
+        }
+    }
+
+    [Fact]
+    public void NonPrimitiveEffectParametersAreRetainedAsRawJson()
+    {
+        string json = RichCatalog.Replace("\"text\":\"value\"", "\"text\":\"value\",\"object\":{\"a\":[1,null]},\"array\":[true,2],\"nothing\":null");
+        var snapshot = CatalogSnapshotFactory.FromPublished(1, "complex", Bytes(json), Seed());
+        var parameters = Assert.Single(snapshot.Catalog.Items).UseEffect!.Params;
+        Assert.Equal("{\"a\":[1,null]}", parameters["object"]);
+        Assert.Equal("[true,2]", parameters["array"]);
+        Assert.Equal("null", parameters["nothing"]);
+        using var served = JsonDocument.Parse(snapshot.ContentBytes);
+        var roundTrip = CatalogJson.Parse(Bytes(served.RootElement.GetProperty("economy").GetRawText()));
+        Assert.Equal(parameters["object"], Assert.Single(roundTrip.Items).UseEffect!.Params["object"]);
+    }
+
+    [Fact]
     public void NewestStagedVersionWinsAndOldOrEqualVersionsDoNothing()
     {
         var seed = Seed();
@@ -100,13 +156,13 @@ public sealed class CatalogSnapshotTests
         var live = new LiveCatalog(seed);
         int notifications = 0;
         live.Changed += (_, _) => notifications++;
-        live.Stage(second);
-        live.Stage(first);
+        Assert.True(live.Stage(second));
+        Assert.False(live.Stage(first));
         live.ApplyStaged();
         Assert.Same(second, live.Current);
-        live.Stage(seed);
-        live.Stage(first);
-        live.Stage(second);
+        Assert.False(live.Stage(seed));
+        Assert.False(live.Stage(first));
+        Assert.False(live.Stage(second));
         live.ApplyStaged();
         Assert.Same(second, live.Current);
         Assert.Equal(1, notifications);

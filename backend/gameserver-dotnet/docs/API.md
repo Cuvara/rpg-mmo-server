@@ -2031,8 +2031,7 @@ The body is one JSON object with these top-level keys, in this order (ADR-34):
 
 Keys a client does not know must be ignored. The hash covers the exact served bytes, so it
 changes whenever a new catalog version goes live, even when the catalog data is identical
-(`catalog_version` alone differs). A new version goes live at a tick boundary while the
-server runs (`docs/DESIGN.md`, "Live economy catalog"), so the hash is no longer constant
+(`catalog_version` alone differs). A new version goes live on the tick thread after tick N's critical group (input, movement and combat), before that tick's scheduled phases and snapshot broadcast. The critical group sees the old version; subsequent work sees the new one. The swap never runs concurrently with a phase, and consumers capture `LiveCatalog.Current` once per operation (`docs/DESIGN.md`, "Live economy catalog"), so the hash is no longer constant
 for the life of a server process: a client that caches by hash gets a `200` with the new
 document on its next fetch. Until gs-economy adds a push, a client learns about a new
 version only by fetching `/content` again.

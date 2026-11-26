@@ -165,7 +165,7 @@ public static class CatalogJson
                         break;
                     case JsonValueKind.True: parameters[key] = true; break;
                     case JsonValueKind.False: parameters[key] = false; break;
-                    default: errors.Add($"invalid_use_effect: params.{key} must be primitive"); break;
+                    default: parameters[key] = value.GetRawText(); break;
                 }
             }
         }
