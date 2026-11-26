@@ -366,7 +366,11 @@
         "Assets/Tests/Editor/",
         "docs/HUD-BRIDGE.md",
         "docs/ECONOMY.md",
-        "CHANGELOG.md"
+        "CHANGELOG.md",
+        "Assets/Scripts/Gameplay/Economy.meta",
+        "Assets/Scripts/Nakama/Economy.meta",
+        "Assets/Scripts/UI/Shop.meta",
+        "Assets/UI/Shop.meta"
       ],
       "exclusions": [
         "Packages/",
