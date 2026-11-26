@@ -85,7 +85,7 @@ func TestRewardKills_NonDefaultGameWritesScopedLeaderboardAndGold(t *testing.T) 
 		t.Fatalf("replay = %+v, wallet calls = %d, leaderboard calls = %d", response, g.multiCalls, g.lbCalls)
 	}
 	for _, read := range g.reads {
-		if read.Collection != "foo.reward_receipts" {
+		if read.Collection != "foo.reward_receipts" && read.Collection != "foo.economy_catalog" {
 			t.Fatalf("scoped replay read %q", read.Collection)
 		}
 	}
@@ -143,7 +143,7 @@ func TestRewardKills_NonDefaultGameReplayRetriesScopedLeaderboard(t *testing.T) 
 				t.Fatalf("leaderboards = %v, storage = %v", g.lbIDs, g.storage)
 			}
 			for _, read := range g.reads {
-				if read.Collection != "foo.reward_receipts" {
+				if read.Collection != "foo.reward_receipts" && read.Collection != "foo.economy_catalog" {
 					t.Fatalf("receipt read = %+v", read)
 				}
 			}
@@ -196,12 +196,12 @@ func TestMutationRPCs_DefaultGamePreservesDevelop(t *testing.T) {
 						t.Fatalf("metadata = %v, changeset = %v", g.walletMeta, g.walletChangeset)
 					}
 				case RPCRewardKills:
-					wantJSON = `{"success":true,"status":"granted","replayed":false,"gold":30,"balance":30,"score":3,"rank":0}`
+					wantJSON = `{"success":true,"status":"granted","replayed":false,"gold":30,"balance":30,"score":3,"rank":0,"granted":{"gold":30},"catalog_version":0,"capped":[]}`
 					wantMeta := map[string]interface{}{"source": "enemy_kills", "kills": int64(3), "map_id": "map_01", "batch_id": "b-1"}
 					if !reflect.DeepEqual(g.multiMeta, wantMeta) || !reflect.DeepEqual(g.walletChangeset, map[string]int64{"gold": 30}) {
 						t.Fatalf("metadata = %v, changeset = %v", g.multiMeta, g.walletChangeset)
 					}
-					wantReceipt := `{"batch_id":"b-1","user_id":"u1","kills":3,"gold":30,"map_id":"map_01","granted_at":1800000000,"leaderboard_done":true,"score":3}`
+					wantReceipt := `{"batch_id":"b-1","user_id":"u1","kills":3,"gold":30,"map_id":"map_01","granted_at":1800000000,"kills_by_type":{"*":3},"granted":{"gold":30},"catalog_version":0,"catalog_version_applied":0,"capped":[],"leaderboard_done":true,"score":3}`
 					if len(g.storage) != 1 || g.storage[skey("reward_receipts", "b-1", "u1")] != wantReceipt {
 						t.Fatalf("default receipt = %v", g.storage)
 					}

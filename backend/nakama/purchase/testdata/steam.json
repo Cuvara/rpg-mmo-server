@@ -1,0 +1,8 @@
+{
+  "transaction_id": "steam_fixture_001",
+  "product_id": "synthetic.steam.bundle",
+  "user_id": "fixture_user",
+  "status": "Succeeded",
+  "environment": "production",
+  "purchase_time": 1795000000
+}

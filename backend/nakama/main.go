@@ -9,10 +9,15 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/duycuong/rpg-mmo/nakama/admin"
 	"github.com/duycuong/rpg-mmo/nakama/auth"
+	"github.com/duycuong/rpg-mmo/nakama/catalog"
 	"github.com/duycuong/rpg-mmo/nakama/character"
+	"github.com/duycuong/rpg-mmo/nakama/econ"
 	"github.com/duycuong/rpg-mmo/nakama/economy"
 	"github.com/duycuong/rpg-mmo/nakama/gamectx"
+	"github.com/duycuong/rpg-mmo/nakama/ledger"
+	"github.com/duycuong/rpg-mmo/nakama/purchase"
 	"github.com/duycuong/rpg-mmo/nakama/social"
 	"github.com/heroiclabs/nakama-common/runtime"
 )
@@ -84,6 +89,44 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 	}
 	if err := initializer.RegisterRpc(economy.RPCGetLeaderboard, economy.GetLeaderboardRPC); err != nil {
 		return fmt.Errorf("register rpc %s: %w", economy.RPCGetLeaderboard, err)
+	}
+
+	// Economy v1 (ADR-34). ledger.CatalogSource defaults to the built-in
+	// catalog; point it at the published catalog before any RPC is served.
+	ledger.CatalogSource = catalog.Load
+
+	// Server-only RPCs check econ.RequireServerCaller first. catalog_get and
+	// purchase_validate are client-facing and rate-limited per user id inside
+	// their handlers (econ.CatalogGet* / econ.PurchaseValidate* limits);
+	// purchase_validate takes the user from the session only.
+	economyV1RPCs := []struct {
+		name    string
+		handler func(context.Context, runtime.Logger, *sql.DB, runtime.NakamaModule, string) (string, error)
+	}{
+		{econ.RPCCatalogPublish, catalog.PublishRPC},
+		{econ.RPCCatalogGet, catalog.GetRPC},
+		{econ.RPCEconomyApply, ledger.ApplyRPC},
+		{econ.RPCWalletAdjust, admin.WalletAdjustRPC},
+		{econ.RPCDeliver, admin.DeliverRPC},
+		{econ.RPCDeliveryListPending, admin.DeliveryListPendingRPC},
+		{econ.RPCDeliveryAck, admin.DeliveryAckRPC},
+		{econ.RPCLedgerList, admin.LedgerListRPC},
+		{econ.RPCPurchaseList, admin.PurchaseListRPC},
+		{econ.RPCPurchaseValidate, purchase.ValidateRPC},
+	}
+	for _, r := range economyV1RPCs {
+		if err := initializer.RegisterRpc(r.name, r.handler); err != nil {
+			return fmt.Errorf("register rpc %s: %w", r.name, err)
+		}
+	}
+
+	// Client storage writes and deletes to any economy system collection
+	// (any game scope) are refused; server runtime writes bypass these hooks.
+	if err := initializer.RegisterBeforeWriteStorageObjects(ledger.BeforeWriteStorageObjects); err != nil {
+		return fmt.Errorf("register before write storage objects: %w", err)
+	}
+	if err := initializer.RegisterBeforeDeleteStorageObjects(ledger.BeforeDeleteStorageObjects); err != nil {
+		return fmt.Errorf("register before delete storage objects: %w", err)
 	}
 
 	// Social RPCs (party). party_create/join/leave require a client session;

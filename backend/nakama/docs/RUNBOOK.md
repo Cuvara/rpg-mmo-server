@@ -63,8 +63,10 @@ admits.
 
 `scripts/probe-economy.sh` proves the economy boundary against a **running**
 Nakama, end to end, with nothing but bash, curl and python3. Run it after every
-plugin deploy that touches `economy/`; it takes a few seconds and exits non-zero
-on any failure.
+plugin deploy that touches `economy/`, `econ/`, `catalog/`, `ledger/`, `admin/`
+or `purchase/`; it takes a few seconds and exits non-zero on any failure. A
+`SKIP` line is a check the stack cannot run as configured (see below); it does
+not fail the probe.
 
 ```bash
 NAKAMA_URL=http://localhost:7350 NAKAMA_SERVER_KEY=defaultkey NAKAMA_HTTP_KEY=defaulthttpkey \
@@ -77,9 +79,16 @@ NAKAMA_URL=http://localhost:7350 NAKAMA_SERVER_KEY=defaultkey NAKAMA_HTTP_KEY=de
 | `NAKAMA_SERVER_KEY` | `defaultkey` | `--socket.server_key`; used to create the throwaway device account |
 | `NAKAMA_HTTP_KEY` | `defaulthttpkey` | `--runtime.http_key`; the server-to-server credential |
 | `NAKAMA_CONTAINER` | unset | Optional; if set and `docker` exists, tails the leaderboard start-up log lines |
+| `PROBE_GAME` | unset (`cuvara`) | Optional non-default game id (must be in `GAMES`): the account logs in with `vars.game` and every `http_key` call carries `game_id` |
+| `PROBE_PUBLISH` | unset | `1` publishes the probe catalog content for real (`probe_gem` account currency, `probe_token` character currency, `probe_gems` bundle with a `fake` product). A published currency can never be removed again, so **only on a throwaway dev stack or a probe game** |
 
-It creates one probe account and leaves it (and 30 gold) behind. What each
-`PASS` line proves:
+It creates one probe account and leaves it behind with its gold, plus (when
+those round trips run) a probe character, one acked delivery, a purchase
+record and one `probe_scratch` storage object. The delivery round trip needs a
+character-held resource in the catalog and the fake purchase round trip needs
+Nakama's `ECONOMY_FAKE_PURCHASES=true` and a bundle with a `fake` product;
+otherwise each prints `SKIP`. On a dev stack, `PROBE_PUBLISH=1` plus the fake
+flag runs everything. What each `PASS` line proves:
 
 | PASS line | Proves |
 |-----------|--------|
@@ -92,6 +101,16 @@ It creates one probe account and leaves it (and 30 gold) behind. What each
 | `missing batch_id rejected` | F06: the idempotency key is mandatory |
 | `client record write rejected` | F02: `kills_alltime` is authoritative — Nakama refuses a client's own `WriteLeaderboardRecord` |
 | `server-side score for probe user = 3` | F02/F06: the server path did write the score, exactly once (3 kills, not 6 after the replay) |
+| `<rpc> via session -> 403 server-only` (E0) | Every new server-only economy RPC refuses a client session before reading the payload |
+| `catalog_get via session / http_key` (E1) | The catalog read works for both callers; `if_hash` answers `not_modified` |
+| `publish dry run … -> unresolved_reference / catalog_version_conflict / resource_removed / holder_changed` (E1) | Validation and the ADR-34 decision 2 publish rules refuse, without writing |
+| `admin_catalog_publish -> version n+1` (E1, `PROBE_PUBLISH=1`) | A real publish writes the next version |
+| `economy_apply +25 gold`, `replay`, `operation_id_reused`, `insufficient_balance` (E2) | The ledger applies once per operation id, refuses a reused id with other entries, and refuses a negative result whole |
+| `admin_wallet_adjust`, `replay`, `without actor`, `admin_ledger_list … once` (E3) | Operator adjust with audit is exactly-once and shows up in the ledger with its actor |
+| `admin_deliver of an account currency -> wrong_holder`, deliver / list / ack / ack replay (E4) | Placement by holder, and the delivery hand-over to the game server |
+| `reward_kills v2 {probe_mob:2} -> gold=…`, replay, `ambiguous_kills` (E5) | v2 kills resolve through the catalog reward tables (20 gold with no catalog) exactly once |
+| `purchase_validate via http_key -> session_required`, fake grant, replay, `admin_purchase_list` (E6) | A purchase is granted once per store transaction id and recorded |
+| `client write to <collection> -> 403 system_collection`, delete, `non-system collection still allowed` (E7) | The storage before-hooks refuse client writes to every economy collection (also game-scoped) and nothing else |
 
 ## Serve another game (ADR-33)
 
@@ -173,6 +192,118 @@ gateway `gid`, and never switches to another game.
 3. Record the run (date, Nakama version, result) in the task evidence; until
    then the refresh guarantee stays HUMAN_REQUIRED.
 
+## Economy v1 operations (ADR-34)
+
+Every RPC here except `catalog_get` and `purchase_validate` is **server-only**:
+call it with `runtime.http_key`, never with a session (a session gets `403
+server-only rpc`). The payload and error contract is `API.md` → *Economy v1*;
+the examples use the probe's helper shape:
+
+```bash
+N=http://localhost:7350; HKEY=$NAKAMA_HTTP_KEY
+rpc(){ curl -s -H 'Content-Type: application/json' -X POST "$N/v2/rpc/$1?http_key=$HKEY&unwrap" --data-binary "$2"; }
+```
+
+Add `"game_id":"<game>"` to every payload for a non-default game. Every
+mutation is idempotent by its id: on a timeout or any error, **resend the same
+id**, never a new one.
+
+### Publish a catalog
+
+1. Read the current version: `rpc catalog_get '{}'` → `{"version": n, …}` (`0`,
+   `published: false` before the first publish).
+2. Edit the **whole** document (the server view, which includes
+   `loot_tables`), keeping every currency and item already published — retire
+   content with `"deprecated": true`, never by deleting it.
+3. Dry run: `rpc admin_catalog_publish '{"expected_version": n, "actor": "<you>", "reason": "<why>", "dry_run": true, "catalog": {…}}'`.
+   It validates and checks the publish rules without writing and answers the
+   would-be version and hash.
+4. The same call with `"dry_run": false` writes `current` and `v<n+1>` in one
+   transaction. Game servers and clients pick it up on their next
+   `catalog_get` poll (`if_hash`).
+
+There is no unpublish. To undo a bad publish, publish a corrected document as
+the next version (the earlier version stays readable under `v<n>`).
+
+### Adjust a wallet (support refund, correction)
+
+```bash
+rpc admin_wallet_adjust '{"user_id":"<uid>","operation_id":"ticket-1234-1","actor":"<you>","reason":"refund ticket 1234","entries":[{"resource_id":"gem","delta":100}]}'
+```
+
+Account-held currencies only, credit or debit. The wallet change, the receipt
+and an `admin_audit/<operation_id>` record (actor, reason, before, after) are
+one transaction. Use a deterministic operation id per ticket action so a
+double-click or a retry is a replay (`replayed: true`), not a second grant. A
+debit that would go negative is refused whole (`insufficient_balance`).
+
+### Deliver character-held resources or items
+
+```bash
+rpc admin_deliver '{"user_id":"<uid>","character_id":"<cid or omit>","delivery_id":"ticket-1234-2","actor":"<you>","reason":"event prize","entries":[{"resource_id":"iron_sword","delta":1}]}'
+```
+
+Nakama only records the delivery (`state: pending`); the game server pulls it
+(`delivery_list_pending`), applies it with the delivery id as operation id,
+and acks it (`delivery_ack`). Without `character_id` it goes to the user's next
+character in the world. To see whether it landed:
+`rpc delivery_list_pending '{"user_id":"<uid>"}'` — absent from the list
+means acked (or never created; `admin_deliver` with the same id answers
+`replayed: true` and shows its state).
+
+### Inspect the ledger and purchases
+
+```bash
+rpc admin_ledger_list   '{"user_id":"<uid>","limit":100}'               # wallet changes of this game
+rpc admin_purchase_list '{"user_id":"<uid>","limit":100,"cursor":""}'    # purchase records of this game
+```
+
+Each ledger item carries `metadata.operation_id`, `reason`, `source`
+(`economy_apply`, `admin`, `purchase`, …), `catalog_version` and, for operator
+actions, `actor`. A page can hold fewer than `limit` items and still return a
+cursor: keep paging until the cursor is empty. For one operation, the receipt
+is storage `economy_receipts` (`<game>.economy_receipts`), owner = the user,
+key = the operation id; the operator record is `admin_audit` with the same key.
+
+### Enable the fake purchase validator (dev only)
+
+The `fake` store validates any receipt of the form
+`{"transaction_id": "…", "product_id": "…"}`. It is refused
+(`fake_purchases_disabled`) unless the Nakama runtime env has
+`ECONOMY_FAKE_PURCHASES=true`:
+
+```bash
+nakama --runtime.env "ECONOMY_FAKE_PURCHASES=true" …
+```
+
+**Never set it on staging or production**: with it on, any client can grant
+itself any bundle that lists a `fake` product. Check a deployed environment's
+runtime env before every release. Apple and Google use Nakama's own validators
+and need Nakama's `iap` configuration; Steam has no client wired in v1 and
+answers `store_unavailable`. Apple and Google receipts containing several unfinished
+purchases grant one purchase per submission; have the client resubmit the receipt
+for each remaining purchase.
+
+### Refusals and what they mean
+
+| Refusal | Meaning | Action |
+|---------|---------|--------|
+| `403 server-only rpc` | The call carried a client session | Call with `?http_key=`; nothing changed |
+| `catalog_version_conflict: current=<n>` | Someone published since you read the catalog | Re-read with `catalog_get`, re-apply your edit, publish with `expected_version` = n |
+| `resource_removed: <id>` | The document drops a published currency or item | Put it back with `"deprecated": true` |
+| `holder_changed: <id>` | The document moves a published currency between account and character | Not allowed (ADR-34 decision 2); add a new currency instead |
+| `unresolved_reference`, `duplicate_id`, `missing_default_locale`, `invalid_asset_ref`, … | Document invalid (all errors listed, at most 20) | Fix the document; nothing was written |
+| `insufficient_balance: <id>` / `cap_exceeded: <id>` | The changeset would go negative / over a cap | Refused whole; nothing changed |
+| `wrong_holder: <id>` | Account RPC given a character resource, or `admin_deliver` given an account currency | Use `admin_deliver` for character resources and items, `admin_wallet_adjust` for account currencies |
+| `unknown_resource: <id>` | Not in the current catalog (`gold` only before the first publish) | Publish it first, or fix the id |
+| `operation_id_reused: <id>` | Same id, different entries | A different action needs a new id; a retry must resend the identical payload |
+| `unknown_character` / `unknown_delivery` | Not in the user's roster / no such delivery for the user | Check the ids and the game |
+| `fake_purchases_disabled` | Fake store off | Expected outside dev |
+| `unknown_product: <product>` | No bundle of the current catalog sells that store product | Add the product to a bundle and publish; the client may resubmit the same receipt |
+| `purchase_owned_by_other_user` | The store transaction was already granted to another account | Possible receipt sharing; investigate, do not grant manually |
+| `cap_exceeded` on `purchase_validate` | The paid bundle would pass a cap; nothing granted | Raise or remove the cap in the catalog, or grant manually with `admin_wallet_adjust` and record the ticket; the client can resubmit the same receipt after a cap change |
+| `system_collection: <collection>` | A client tried to write or delete an economy collection | Working as intended (before-hooks) |
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Action |
@@ -199,4 +330,8 @@ gateway `gid`, and never switches to another game.
 | A non-default game's kills reach the wallet but `reward_kills` answers `status: partial`, its `leaderboard_error` naming a missing leaderboard | `<game>.kills_alltime` does not exist: the game was added to `GAMES` without a restart, or a pre-ADR-33 plugin is loaded | Restart Nakama with the current plugin; resending the same batch id retries only the leaderboard |
 | A party lookup from the gateway returns `party not found` for a non-default game's party | `party_get` was sent without `game_id`, so it read `cuvara`'s `party` collection | Check the gateway sends the session's `gid` as `game_id` |
 | `party_join` / `party_get` from a client returns code 7 | Client sent a `game_id` other than its session's `vars.game` | Drop `game_id` from client calls; the session decides |
+| An economy RPC answers `RPC function not found` (`economy_apply`, `catalog_get`, `admin_*`, `delivery_*`, `purchase_validate`) | The loaded `.so` predates economy v1 | Rebuild and redeploy the plugin (see the `RPC function not found` row above) |
+| `economy_apply` / `admin_wallet_adjust` answer `unknown_resource` for a currency the designers say exists | The catalog containing it is not published for that game (before the first publish only `gold` exists) | `rpc catalog_get '{"game_id":"<game>"}'`; publish (*Economy v1 operations*) |
+| A purchase "did not arrive" | Look for `purchases/<store>.<transaction_id>` (system-owned, `<game>.purchases` for a non-default game) | Present: granted (account part in the wallet, rest as `deliveries/purchase.<store>.<transaction_id>`). Absent: never granted — the client may resubmit the same receipt safely |
+| Client storage write refused with `system_collection: …` | The client wrote to an economy collection | Working as intended; clients never write economy state |
 | Players log in with no profile | `StorageWrite` failing (DB pressure / permissions) | Check Nakama logs for `after authenticate …: ensure profile:` errors and PostgreSQL health |
