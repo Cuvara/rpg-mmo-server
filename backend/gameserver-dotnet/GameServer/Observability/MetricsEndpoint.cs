@@ -497,8 +497,8 @@ public sealed class MetricsEndpoint : IAsyncDisposable
     /// <para>
     /// A client that already holds the current set sends <c>?hash=</c> and gets
     /// <c>304 Not Modified</c> with no body. That is what keeps the content fetch off the
-    /// join path after the first time: content changes only when a server restarts, so the
-    /// steady-state answer is always 304 and costs one round trip of headers.
+    /// join path while the captured live catalog hash is unchanged. A published catalog
+    /// swaps atomically between tick phases; the next fetch returns its new document and hash.
     /// </para>
     /// <para>
     /// The hash is echoed in <c>ETag</c> and in <c>X-Content-Hash</c>. The second is not
