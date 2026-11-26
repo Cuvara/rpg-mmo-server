@@ -156,7 +156,7 @@ public sealed partial class GameServerHost
     }
 
     // Character-only commands remain available without a Nakama deployment. Account
-    // writes get the normal recoverable unavailable answer without attempting DNS/HTTP.
+    // writes are refused by EconomyCore before any outbox row or store mutation.
     private sealed class DisabledEconomyHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)

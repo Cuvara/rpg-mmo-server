@@ -215,6 +215,13 @@ transaction with a receipt in `character_changesets` and no outbox row. Both tab
 the game-state database (`GAME_DB_URL`); without it they are in memory and do not survive a
 restart.
 
+When `NAKAMA_URL` is unset, changesets with account entries are refused
+`store_unavailable` before an outbox row or any mutation.
+
+A join now aborts if a new character's first save fails or, when a level curve is
+published, if the currency read needed to restore its level fails. Check game-state
+database availability and retry the join after recovery.
+
 ### The reconciler
 
 `EconomyReconciler` runs one pass at boot, right after the stores are ready, then every
@@ -300,7 +307,9 @@ never touches `done` or `failed` rows again.
 - **Kill rewards** are memory-only on both sides (Nakama `reward_kills` batches and
   character rewards): a process crash loses unacknowledged kills, at most one 3 s flush
   interval in steady state. `Dropping character kill rewards for unbound user <id>`
-  (Warning) is a player who left before the flush.
+  (Warning) is a player who left before the flush. Refused character batches back off
+  per user from 3 s up to 60 s and are dropped with an Error after 6 refusals; the
+  `economy_refusals_total{reason}` counter records each refusal.
 
 ## Probing admission hardening
 

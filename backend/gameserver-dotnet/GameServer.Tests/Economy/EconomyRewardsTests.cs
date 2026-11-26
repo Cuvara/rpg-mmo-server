@@ -107,9 +107,10 @@ public sealed class EconomyRewardsTests
             rig.Characters.Inner.SaveCurrenciesAsync("char", new Dictionary<string, long> { ["experience"] = 12 }, default).GetAwaiter().GetResult();
             return RecordingCharacters.Refused("cap_exceeded");
         };
-        await using var rewards = new KillCharacterRewards(rig.Core, () => rig.Snapshot, _ => "char", NullLogger.Instance);
+        await using var rewards = new KillCharacterRewards(rig.Core, () => rig.Snapshot, _ => "char", NullLogger.Instance, rig.Clock);
         rewards.Record("user", "wolf");
         await rewards.FlushAsync();
+        rig.Clock.Advance(KillRewardBatcher.DefaultFlushInterval);
         await rewards.FlushAsync();
         Assert.Equal(2, rig.Characters.Requests.Count);
         Assert.NotEqual(rig.Characters.Requests[0].OperationId, rig.Characters.Requests[1].OperationId);
@@ -118,6 +119,36 @@ public sealed class EconomyRewardsTests
         Assert.Single(rig.Characters.AppliedIds);
         Assert.Empty(rig.Handler.AppliedIds);
         Assert.Equal(15, (await rig.Characters.ListCurrenciesAsync("char", default))["experience"]);
+    }
+
+    [Fact]
+    public async Task PersistentRefusalsBackOffPerUserAndEventuallyDropBatch()
+    {
+        using var rig = new EconomyTestRig();
+        await rig.InitializeAsync();
+        rig.PublishExperienceRewards();
+        rig.Characters.Refusal = _ => RecordingCharacters.Refused("store_unavailable");
+        await using var rewards = new KillCharacterRewards(rig.Core, () => rig.Snapshot, _ => "char", NullLogger.Instance, rig.Clock);
+        rewards.Record("user", "wolf");
+        for (int attempt = 1; attempt <= KillCharacterRewards.MaxConsecutiveRefusals; attempt++)
+        {
+            await rewards.FlushAsync();
+            Assert.Equal(attempt, rig.Characters.Requests.Count);
+            await rewards.FlushAsync();
+            Assert.Equal(attempt, rig.Characters.Requests.Count);
+            if (attempt < KillCharacterRewards.MaxConsecutiveRefusals)
+            {
+                var delay = TimeSpan.FromTicks(Math.Min(KillRewardBatcher.DefaultFlushInterval.Ticks * (1L << (attempt - 1)), KillRewardBatcher.MaxRetryBackoff.Ticks));
+                rig.Clock.Advance(delay - TimeSpan.FromTicks(1));
+                await rewards.FlushAsync();
+                Assert.Equal(attempt, rig.Characters.Requests.Count);
+                rig.Clock.Advance(TimeSpan.FromTicks(1));
+            }
+        }
+        rig.Clock.Advance(KillRewardBatcher.MaxRetryBackoff);
+        await rewards.FlushAsync();
+        Assert.Equal(KillCharacterRewards.MaxConsecutiveRefusals, rig.Characters.Requests.Count);
+        Assert.Empty(rig.Characters.AppliedIds);
     }
 
     [Fact]

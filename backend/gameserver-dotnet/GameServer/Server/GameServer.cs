@@ -964,7 +964,7 @@ public sealed partial class GameServerHost : IAsyncDisposable
             var outbox = options.EconomyOutbox ?? new MemoryEconomyOutbox();
             _economy = new Economy.EconomyCore(_characterStore, outbox, _nakamaClient,
                 () => _liveCatalog.Current, _loggerFactory.CreateLogger<Economy.EconomyCore>(),
-                _metrics, bagCapacity: options.BagCapacity);
+                _metrics, bagCapacity: options.BagCapacity, accountAvailable: !string.IsNullOrWhiteSpace(options.NakamaUrl));
             _economy.Applied += OnEconomyApplied;
             _economy.LevelChanged += OnLevelChanged;
             _reconciler = new Economy.EconomyReconciler(_economy, outbox,

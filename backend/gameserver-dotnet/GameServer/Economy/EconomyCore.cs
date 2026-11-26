@@ -43,6 +43,7 @@ public sealed class EconomyCore
     private readonly GameMetrics? _metrics;
     private readonly int _bagCapacity;
     private readonly TimeProvider _clock;
+    private readonly bool _accountAvailable;
     // Stripes bound lock memory while serializing a request with its reconciliation pass.
     private readonly SemaphoreSlim[] _operationGates = Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1)).ToArray();
     private readonly SemaphoreSlim[] _levelGates = Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1)).ToArray();
@@ -53,7 +54,7 @@ public sealed class EconomyCore
 
     public EconomyCore(ICharacterStore characters, IEconomyOutbox outbox, NakamaClient nakama,
         Func<CatalogSnapshot> catalog, ILogger logger, GameMetrics? metrics = null,
-        int bagCapacity = int.MaxValue, TimeProvider? clock = null)
+        int bagCapacity = int.MaxValue, TimeProvider? clock = null, bool accountAvailable = true)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(bagCapacity);
         _characters = characters;
@@ -64,6 +65,7 @@ public sealed class EconomyCore
         _metrics = metrics;
         _bagCapacity = bagCapacity;
         _clock = clock ?? TimeProvider.System;
+        _accountAvailable = accountAvailable;
     }
 
     /// <summary>Freeze reward entries once when cutting a batch; retries must reuse this result with Default options.</summary>
@@ -112,6 +114,8 @@ public sealed class EconomyCore
         {
             var resolved = Resolve(cs, snapshot);
             if (resolved.Error is not null) return Refuse(cs, snapshot.Version, resolved.Error, resolved.Resource);
+            if (resolved.Account.Count > 0 && !_accountAvailable)
+                return Refuse(cs, snapshot.Version, "store_unavailable");
             if (opts.ClampToCaps)
             {
                 // This convenience path is a one-shot batch preparation. Reward workers call

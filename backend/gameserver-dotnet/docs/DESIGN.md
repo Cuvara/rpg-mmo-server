@@ -3136,6 +3136,11 @@ an existing row with a different intent is refused `operation_id_reused`. Operat
 serialised in-process by 64 striped semaphores keyed by operation id, and across
 processes by the row's lease (`EconomyCore.OperationLease` = 60 s, set by every claim).
 
+Only the character side is pre-checked before a two-store operation. An account-side
+refusal on the second leg, including a cap refusal, is resolved by compensating the
+character debit; the account side cannot be pre-checked atomically. When `NAKAMA_URL`
+is unset, account entries are refused `store_unavailable` before an outbox row or mutation.
+
 ### Reconciler
 
 `EconomyReconciler` (`GameServer/Economy/EconomyReconciler.cs`) starts with the host, once
@@ -3205,7 +3210,9 @@ once, and keeps only the character-held entries of each mob type's reward table
 credit to the cap headroom and drops an item credit the bag cannot take (counting an
 `inventory_full` refusal), and the result is frozen: a `Pending` outcome is retried later
 with the same id, entries and snapshot; a refusal re-cuts the kills with a new id and the
-then-current catalog. With the seed the table holds no character entry, so nothing is
+then-current catalog. Consecutive refusals back off per user from 3 s, doubling up to
+60 s; the batch is dropped with an Error after 6 refusals, each counted by the refusal
+metric. Unknown outcomes retain their frozen batch. With the seed the table holds no character entry, so nothing is
 applied. Shutdown flushes once more.
 
 **Both kill paths are memory-only.** A process crash loses the kills Nakama or the

@@ -9,10 +9,13 @@ namespace GameServer.Economy;
 /// <summary>Memory-only character rewards; unacknowledged batches can be lost on a process crash, like reward_kills.</summary>
 public sealed class KillCharacterRewards : IAsyncDisposable
 {
+    public const int MaxConsecutiveRefusals = 6;
     private sealed record Batch(string UserId, string CharacterId, IReadOnlyDictionary<string, long> Kills,
-        Changeset Changeset, CatalogSnapshot Snapshot, bool Prepared = false);
+        Changeset Changeset, CatalogSnapshot Snapshot, bool Prepared = false, int Refusals = 0);
     private readonly ConcurrentQueue<(string UserId, string MobType)> _kills = new();
     private readonly List<Batch> _retry = new();
+    private readonly Dictionary<string, DateTimeOffset> _retryAfter = new(StringComparer.Ordinal);
+    private readonly TimeProvider _clock;
     private readonly EconomyCore _core;
     private readonly Func<CatalogSnapshot> _catalog;
     private readonly Func<string, string?> _characterForUser;
@@ -22,12 +25,13 @@ public sealed class KillCharacterRewards : IAsyncDisposable
     private Task? _loop;
 
     public KillCharacterRewards(EconomyCore core, Func<CatalogSnapshot> catalog,
-        Func<string, string?> characterForUser, ILogger logger)
+        Func<string, string?> characterForUser, ILogger logger, TimeProvider? clock = null)
     {
         _core = core;
         _catalog = catalog;
         _characterForUser = characterForUser;
         _logger = logger;
+        _clock = clock ?? TimeProvider.System;
     }
 
     /// <summary>Tick-thread path: only enqueue; do no store or Nakama I/O.</summary>
@@ -65,6 +69,11 @@ public sealed class KillCharacterRewards : IAsyncDisposable
             {
                 var batch = pending[processed];
                 if (batch.Changeset.Entries.Count == 0) continue;
+                if (_retryAfter.TryGetValue(batch.UserId, out var due) && _clock.GetUtcNow() < due)
+                {
+                    _retry.Add(batch);
+                    continue;
+                }
                 // A retry is pinned to the original character, never a newly selected one.
                 if (_characterForUser(batch.UserId) != batch.CharacterId)
                 {
@@ -81,11 +90,25 @@ public sealed class KillCharacterRewards : IAsyncDisposable
                 if (outcome.Pending) _retry.Add(batch); // exact frozen id, catalog, and entries
                 else if (!outcome.Applied)
                 {
-                    _logger.LogWarning("Character reward batch {OperationId} refused: {Reason}; resolving a new batch",
-                        batch.Changeset.OperationId, outcome.RefusalReason);
-                    _retry.Add(Cut(batch.UserId, batch.CharacterId, batch.Kills, _catalog()));
+                    int refusals = batch.Refusals + 1;
+                    if (refusals >= MaxConsecutiveRefusals)
+                    {
+                        // ApplyAsync has already recorded the refusal by reason.
+                        _logger.LogError("Dropping character reward batch {OperationId} after {Refusals} refusals: {Reason}",
+                            batch.Changeset.OperationId, refusals, outcome.RefusalReason);
+                        _retryAfter.Remove(batch.UserId);
+                        continue;
+                    }
+                    long ticks = Math.Min(KillRewardBatcher.DefaultFlushInterval.Ticks * (1L << (refusals - 1)),
+                        KillRewardBatcher.MaxRetryBackoff.Ticks);
+                    _retryAfter[batch.UserId] = _clock.GetUtcNow() + TimeSpan.FromTicks(ticks);
+                    _logger.LogWarning("Character reward batch {OperationId} refused: {Reason}; retrying after {Delay}",
+                        batch.Changeset.OperationId, outcome.RefusalReason, TimeSpan.FromTicks(ticks));
+                    _retry.Add(Cut(batch.UserId, batch.CharacterId, batch.Kills, _catalog()) with { Refusals = refusals });
                 }
             }
+            foreach (var userId in _retryAfter.Keys.Where(id => !_retry.Any(batch => batch.UserId == id)).ToArray())
+                _retryAfter.Remove(userId);
         }
         catch
         {

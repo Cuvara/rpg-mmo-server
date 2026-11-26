@@ -83,6 +83,24 @@ public sealed class EconomySagaTests
         Assert.Equal(0, await rig.Outbox.CountPendingAsync());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DisabledAccountStoreRefusesBeforeOutboxOrEitherStore(bool mixed)
+    {
+        using var rig = new EconomyTestRig();
+        await rig.InitializeAsync();
+        var core = new EconomyCore(rig.Characters, rig.Outbox, rig.Nakama, () => rig.Snapshot,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, rig.Metrics, clock: rig.Clock, accountAvailable: false);
+        var cs = mixed ? rig.Buy() : new Changeset("gs.account.disabled", "user", "char", "test",
+            new ResourceEntry[] { new("gold", 10) });
+        Assert.Equal("store_unavailable", (await core.ApplyAsync(cs, rig.Snapshot, ApplyOptions.Default)).RefusalReason);
+        Assert.Null(await rig.Outbox.GetAsync(cs.OperationId));
+        Assert.Empty(rig.Characters.Requests);
+        Assert.Empty(rig.Handler.Requests);
+        Assert.Equal(100, rig.Handler.Gold);
+    }
+
     [Fact]
     public async Task RefusedAccountDebitLeavesCharacterUntouched()
     {
