@@ -43,7 +43,7 @@
       "checks": [
         "cd backend/nakama && go vet ./... && go build ./...",
         "cd backend/nakama && go test ./... -race",
-        "python3 -B C:/Workspaces/UnityIndie/rpg-factory/scripts/run-checks.py --repo server --paths <changed files> (fast tier: server.nakama/go-vet, go-test, go-build)"
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo server --paths <changed files> (fast tier: server.nakama/go-vet, go-test, go-build)"
       ],
       "acceptance": [
         "AC2 (Nakama side): replaying economy_apply, admin_wallet_adjust, admin_deliver and purchase_validate with the same operation or transaction id changes the wallet and storage once; table-driven Go tests prove it with a non-zero test count.",
@@ -138,7 +138,7 @@
       "checks": [
         "cd backend/gameserver-dotnet && dotnet build GameServer.sln -c Release",
         "cd backend/gameserver-dotnet && dotnet test GameServer.Tests/GameServer.Tests.csproj -c Release --filter \"FullyQualifiedName~GameServer.Tests.Content|FullyQualifiedName~GameServer.Tests.Persistence|FullyQualifiedName~GameServer.Tests.Nakama\"",
-        "python3 -B C:/Workspaces/UnityIndie/rpg-factory/scripts/run-checks.py --repo server --paths <changed files> (fast tier: server.shared-gamelogic/check-metas, sgl-determinism, server.persistence/migrator-tests, server.gameserver-dotnet/dotnet-build)"
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo server --paths <changed files> (fast tier: server.shared-gamelogic/check-metas, sgl-determinism, server.persistence/migrator-tests, server.gameserver-dotnet/dotnet-build)"
       ],
       "acceptance": [
         "Migration 003 exists in both places, normalised-equal; MigratorTests EmbeddedMigrations_AreDiscoveredAndWellFormed, EmbeddedMigrations_MatchDeployCopies, InitGamestateSql_MatchesFirstMigration and Normalize_IgnoresCommentsAndWhitespace_ButNotStatements pass; the experience data migration is covered by a Docker-backed test or reported NOT_RUN with the reason.",
@@ -193,7 +193,7 @@
       "checks": [
         "cd backend/gameserver-dotnet && dotnet build GameServer.sln -c Release",
         "cd backend/gameserver-dotnet && dotnet test GameServer.Tests/GameServer.Tests.csproj -c Release --filter \"FullyQualifiedName~GameServer.Tests.Economy|FullyQualifiedName~GameServer.Tests.Commands|FullyQualifiedName~GameServer.Tests.Nakama|FullyQualifiedName~GameServer.Tests.Persistence|FullyQualifiedName~GameServer.Tests.Gameplay\"",
-        "python3 -B C:/Workspaces/UnityIndie/rpg-factory/scripts/run-checks.py --repo server --paths <changed files> (fast tier: server.shared-gamelogic/check-metas, sgl-determinism, server.persistence/migrator-tests, server.gameserver-dotnet/dotnet-test, verify-test-counters)"
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo server --paths <changed files> (fast tier: server.shared-gamelogic/check-metas, sgl-determinism, server.persistence/migrator-tests, server.gameserver-dotnet/dotnet-test, verify-test-counters)"
       ],
       "acceptance": [
         "AC2 (game server side): replaying a changeset with the same operation id changes balances and the bag once (test).",
@@ -325,7 +325,7 @@
         "unity-test"
       ],
       "checks": [
-        "python3 -B C:/Workspaces/UnityIndie/rpg-factory/scripts/run-checks.py --repo client --paths Packages/manifest.json Packages/packages-lock.json (fast tier: client.packages/package-pins)",
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo client --paths Packages/manifest.json Packages/packages-lock.json (fast tier: client.packages/package-pins)",
         "Unity Editor compile through unity-mcp, else HUMAN_REQUIRED (unity-batch)"
       ],
       "acceptance": [
@@ -374,7 +374,7 @@
       ],
       "checks": [
         "Unity EditMode tests through unity-mcp, filter Economy|Shop|Inventory|Purchase|AssetCache|Locale (client.scripts/unity-test-runner), else HUMAN_REQUIRED (unity-batch)",
-        "python3 -B C:/Workspaces/UnityIndie/rpg-factory/scripts/run-checks.py --repo client --paths <changed files>"
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo client --paths <changed files>"
       ],
       "acceptance": [
         "The HUD shows every HUD-visible catalog currency and updates from the resources-changed push; buy and sell send intents only (EditMode tests).",
