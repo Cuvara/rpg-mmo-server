@@ -2131,7 +2131,7 @@ Nakama's side already make that replay safe.
 
 | RPC | Sent by | Payload |
 |---|---|---|
-| `reward_kills` | `KillRewardBatcher`, via `RewardKillsAsync` | `{ game_id, user_id, kills, map_id, batch_id }` |
+| `reward_kills` | `KillRewardBatcher`, via `RewardKillsAsync` | `{ game_id, user_id, kills, map_id, batch_id }`; since 2026-11-26 the batcher sends v2 `{ game_id, user_id, kills_by_type, catalog_version, map_id, batch_id }` ("Economy core" below) |
 | `reward_kill` | `RewardKillAsync` | `{ game_id, user_id, victim_id, map_id }` |
 | `submit_kill` | `SubmitKillAsync` | `{ game_id, user_id }` |
 
@@ -2953,9 +2953,15 @@ enabled. With none of those, the factory returns `CatalogSwapPhase` alone.
 
 `/content` reads `LiveCatalog.Current` per request, so it serves the new document and
 hash from the tick at which the swap happened. `Changed` is the hook gs-economy turns
-into the client catalog-version push; nothing subscribes to it yet.
+into the client catalog-version push; nothing subscribes to it yet. (Since gs-economy,
+2026-11-26, the host subscribes and sends `CatalogVersionChanged`; see "Economy core"
+below.)
 
 ### Known limit: gameplay consumers keep the boot snapshot
+
+**Resolved 2026-11-26 by gs-economy** ("Economy core", "Live item and loot consumers"
+below): item commands and loot rolls now capture `LiveCatalog.Current` once per
+operation. `use_effect` is still not applied. The original text follows.
 
 `ServerOptions.Content` and `ServerOptions.Loot` are set from the boot snapshot, and the
 item and loot consumers in `Server/` and `World/` (item commands, loot rolls) read
@@ -3015,3 +3021,355 @@ write nothing, concurrent batches) and `MigratorTests`
 (`Migration003_BackfillsPositiveXpOnly_AndIsIdempotent`, rollback of a failed currency
 batch, embedded and deploy copies equal). The Postgres-backed tests need Docker and
 skip without it.
+
+## Economy core: changesets, the outbox saga, rewards, shops and deliveries (2026-11-26, ADR-34)
+
+ADR-34 decisions 5-7 on the game server. Every change to a balance or to the bag goes
+through one class, `EconomyCore` (`GameServer/Economy/EconomyCore.cs`). Features build a
+**changeset** (an intent resolved against one catalog snapshot) and hand it to the core;
+nothing else writes a wallet, a currency row or an item row. `GrantItemAsync` and
+`ConsumeItemAsync` were removed from `ICharacterStore`; the concrete stores keep them
+`internal` for the persistence tests only. Equip, unequip and bag moves are not value
+changes and still go straight to the store. The contract on the Nakama side
+(`economy_apply`, `delivery_list_pending`, `delivery_ack`, `reward_kills` v2) is
+`backend/nakama/docs/API.md`, "Economy v1 (ADR-34)". No gameplay number was added: the
+seed still grants 10 gold per kill, no experience, and has no level curve.
+
+### Changesets and the holder split
+
+```csharp
+record Changeset(string OperationId, string UserId, string CharacterId, string Reason,
+    IReadOnlyList<ResourceEntry> Entries, string? InstanceId = null);
+Task<ChangesetOutcome> ApplyAsync(Changeset cs, CatalogSnapshot snapshot, ApplyOptions opts, CancellationToken ct);
+```
+
+The caller captures `LiveCatalog.Current` once and passes that snapshot; its `Version`
+is the changeset's catalog version. `ApplyAsync` first validates against the snapshot,
+before any store is called:
+
+| Check | Refusal reason |
+|---|---|
+| Operation id matches `^[A-Za-z0-9_.:-]{1,128}$` | `invalid_field` (resource `operation_id`) |
+| User, character and reason non-empty | `invalid_field` |
+| 1..64 entries | `too_many_entries` |
+| No resource twice, no zero delta, no `long.MinValue` delta (it has no inverse for compensation) | `duplicate_resource`, `zero_delta`, `delta_out_of_range` |
+| Every resource is a currency or an item of the snapshot | `unknown_resource` |
+
+Then each entry goes to one side: a currency with holder `account` goes to Nakama
+(`economy_apply`); a currency with holder `character` (today `experience`) and every item
+go to the game-state database. A character entry carries the currency's cap, or the
+item's `stack_max`, from the snapshot; an item debit carries the request's `InstanceId`.
+
+`ChangesetOutcome` is `Applied`, `Replayed`, `Pending` (the outcome is unknown and the
+caller must keep the same id and entries) or a refusal (`RefusalReason`,
+`RefusalResource`), plus the catalog version, the after-balances and the changed item
+rows the stores returned, the operation id and the reason. A changed row with quantity 0
+is a removed stack.
+
+### Operation ids
+
+| Source | Operation id | Reason |
+|---|---|---|
+| Pick-up | the existing grant id `{server_id}:{boot_nonce}:{item_entity_id}:{despawn_tick}` | `pickup` |
+| Use item | `gs.use.<32 hex>` | `use_item` |
+| Buy / sell | `gs.buy.<32 hex>` / `gs.sell.<32 hex>` | `vendor_buy` / `vendor_sell` |
+| Character kill rewards | `gs.kill.<32 hex>` | `enemy_kills` |
+| Account kill rewards (`reward_kills` batch id) | `gs.kill.<32 hex>` | Nakama's |
+| Delivery | the delivery id, unchanged | the delivery's |
+| Compensation | `<op id>:comp`, the base truncated to 123 characters first | `<reason>:comp` |
+
+Every retry reuses the same id. A new id is minted only after a confirmed refusal (the
+reward paths re-resolve then; see below).
+
+### Three paths through the core
+
+- **Character only, not durable** (pick-up, use, character kill rewards, and any
+  changeset whose entries are all character-held): one call to
+  `ICharacterStore.ApplyCharacterChangesetAsync`, no outbox row. The
+  store's receipt in `character_changesets` makes a replay of the same id return the
+  stored result.
+- **Account only, or durable** (`ApplyOptions.Durable`, used by deliveries): an
+  `economy_ops` row is inserted **before** anything is sent, so a lost response can never
+  fall between the account commit and the creation of recovery work. An account-only
+  send is tried up to `EconomyCore.AccountAttempts` = 3 times with 100 ms then 200 ms
+  backoff before the outcome is `Pending`.
+- **Both sides** (buy, sell for gold): the saga below.
+
+Before a durable or two-sided changeset with character entries moves anything, the core
+loads the character (missing: `store_unavailable`), reads its balances and bag and runs
+the same planner the store uses. A certain character refusal (insufficient balance, cap,
+not enough items, bag capacity) refuses the whole changeset **before the account side is
+touched**.
+
+### The outbox saga
+
+`economy_ops` (migration 004) holds the resolved changeset (`CharacterEntries` with caps,
+stack limits and instance ids; `AccountEntries`), the catalog version, `state`,
+`first_side`, `attempts`, `last_error`, `compensated` and a lease. The first side is the
+side holding the debit: **account first** when the character side is empty, or when the
+account side has a negative entry and the character side has none; **character first**
+otherwise. A buy for gold debits the account first; a sell debits the character's item
+first.
+
+| State | Meaning | What re-driving it does |
+|---|---|---|
+| `pending` | Row written; the first side may or may not have applied | Send the first side again with the same id (a replay if it had applied). Refused: `failed`, nothing moved. Unknown: stays `pending`. Applied: `debited`, then the second side |
+| `debited` | First side applied | Replay the first side to recover its after-values, then send the second side. Applied: `done`. Unknown: stays `debited`. Refused: compensate |
+| `debited` with `last_error = compensating:<reason>[:<resource>]` | The second side refused; the refund is decided | Send only the refund. Never re-send the refused second side |
+| `done` | Both sides applied | A replay of the same id re-sends both sides, which return their stored receipts |
+| `failed` | Refused before anything moved, or refunded (`compensated = true`) | A replay returns the stored refusal |
+
+**Compensation.** When the second side refuses, the core first writes
+`last_error = compensating:<reason>[:<resource>]` with the state still `debited`, then
+sends the first side's inverted entries under `<op id>:comp` and reason `<reason>:comp`
+(character side through the same receipt transaction, without clamping; account side
+through `economy_apply`). A confirmed refund sets `failed` with `compensated = true`,
+counts `economy_compensations_total`, raises `Applied` for the refund's after-values and
+answers the caller with the second side's refusal. A refund that is unknown or refused
+leaves the row `debited` with the same `last_error` for the reconciler; a refused refund
+is logged at Error. A failed, uncompensated, character-only row (a refused delivery) is
+set back to `pending` when the same id is applied again, because nothing was committed.
+
+**Replays.** An existing row with the same user, character, reason and entries is
+re-driven or replayed **with its stored rules**, even after a catalog swap or a restart;
+an existing row with a different intent is refused `operation_id_reused`. Operations are
+serialised in-process by 64 striped semaphores keyed by operation id, and across
+processes by the row's lease (`EconomyCore.OperationLease` = 60 s, set by every claim).
+
+### Reconciler
+
+`EconomyReconciler` (`GameServer/Economy/EconomyReconciler.cs`) starts with the host, once
+the stores are ready. Its first pass runs immediately at boot, then every
+`DefaultInterval` = 30 s. A pass claims up to `BatchSize` = 100 `pending` or `debited`
+rows whose `updated_at` is at least `MinimumAge` = 10 s old and whose lease has expired
+(`FOR UPDATE SKIP LOCKED`; the claim sets a 60 s lease, increments `attempts` and touches
+`updated_at`), and re-drives each through `EconomyCore.ResumeAsync` from its stored state
+with the same ids. Each claimed row counts `economy_reconciler_retries_total`. A row at
+`ErrorAfterAttempts` = 10 or more attempts is logged at Error on every pass; **an attempt
+count is an alarm, never a reason to abandon a row**. After each pass the
+`economy_outbox_pending` gauge is set from `CountPendingAsync` (`pending` + `debited`).
+On shutdown the reconciler is stopped after the reward and delivery workers and before
+the final save sweep.
+
+### Character store transaction (migration 004)
+
+`ApplyCharacterChangesetAsync` is one transaction keyed by the operation id
+(Postgres: a transaction-scoped advisory lock on the id, then the character row, its
+currency rows and its items). An existing receipt with an equal changeset returns the
+stored result as `Replayed`; a different one is `operation_id_reused`. Otherwise every
+after-value is computed first and the whole changeset is refused, with nothing written,
+on a negative balance or not enough items (`insufficient_balance`), a balance above a
+non-zero cap (`cap_exceeded`) or no bag room for an item credit (`inventory_full`). Item
+credits fill existing bag stacks up to `stack_max`, then open new ones; item debits take
+the named instance first, then other bag stacks of that item, never equipped items. The
+receipt (`character_changesets`) stores the entries and the result. An `experience`
+balance is also written to `character_state.xp` in the same transaction. The core and
+the stores share one bag capacity (`ServerOptions.BagCapacity`), which is `int.MaxValue`
+today, the existing unlimited policy; `inventory_full` therefore only happens when a
+capacity is configured. Tables, indexes and locks: `backend/deploy/docs/DATABASE.md`,
+migration 4.
+
+**The save sweep no longer writes experience.** `SaveCharacterAsync` writes `xp` and the
+`experience` row only when it inserts a new `character_state` row; an update leaves both
+alone. Only changesets (and `SaveCurrenciesAsync`, now used by tests and migration paths)
+write experience, so the 30 s sweep of a stale in-memory `Xp` cannot overwrite a granted
+balance.
+
+### Kill rewards: account side v2 and character side
+
+The death callback (`GameServerHost.OnEntityDeath`, tick thread) records a kill when the
+killer is a `player` and the victim a `mob`, into both reward paths, before the bounded
+event-publication queue (it used to record from the drain loop, which a full queue could
+skip). Both calls only enqueue. **The mob type is the victim's `EntityState.Type`**, which
+is `mob` for every spawner today; reward tables are looked up by it exactly and then by
+the `*` wildcard, the same key the loot tables use.
+
+**Account side, `KillRewardBatcher` (reward_kills v2).** Pending kills are counted per
+(killer, mob type). A cut batch carries `kills_by_type` and `catalog_version`
+(`LiveCatalog.Current.Version` when the batch is cut) and keeps its id, now
+`gs.kill.<32 hex>`, for every retry. Splitting keeps at most 1000 kills per batch in total
+across types. A `TooLarge` answer for a single-kill batch is backed off instead of split,
+and an HTTP 408, 429 or 5xx is never read as `TooLarge`. Nakama applies the account
+entries of the mob type's reward table (the seed: `gold +10`). On `Granted` the batcher
+raises `Granted(userId, granted, goldBalance, catalogVersion)`, and the host pushes a
+`ResourcesChanged` with the gold balance only, reason `kill_reward` and **no operation
+id** (the callback carries none). When Nakama omitted the balance (a receipt replay) the
+balance is `-1` and no push is sent. `RecordKill(userId)` remains and means mob type `*`.
+
+**Character side, `KillCharacterRewards`.** Every 3 s (`KillRewardBatcher.DefaultFlushInterval`)
+it groups the queued kills per user and mob type, resolves the user's bound character
+(an unbound user's kills are dropped with a Warning), captures `LiveCatalog.Current`
+once, and keeps only the character-held entries of each mob type's reward table
+(character currencies and items) times the kill count: one changeset per user,
+`gs.kill.<32 hex>`, reason `enemy_kills`. `PrepareRewardsAsync` then clamps each currency
+credit to the cap headroom and drops an item credit the bag cannot take (counting an
+`inventory_full` refusal), and the result is frozen: a `Pending` outcome is retried later
+with the same id, entries and snapshot; a refusal re-cuts the kills with a new id and the
+then-current catalog. With the seed the table holds no character entry, so nothing is
+applied. Shutdown flushes once more.
+
+**Both kill paths are memory-only.** A process crash loses the kills Nakama or the
+character store has not acknowledged (at most one flush interval in steady state, more
+during an outage), the same window the batcher has had since 2026-09-07.
+
+### Level from experience
+
+`LevelCurve.LevelFor(experience)` is the number of thresholds at or below the experience,
+at least 1. Thresholds start at 0, so `[0, 100, 250]` is level 1 at 0, 2 at 100 and 3 at
+250. `EconomyLevels.LevelFor(curve, experience, fallback)` returns the fallback when no
+curve is published.
+
+- **After a changeset.** When an applied or replayed outcome's balances include the
+  curve's resource, the core reads the **current stored** balance (so replaying an old
+  receipt cannot lower the level), derives the level, compares it with the last level it
+  knows for that character (an in-memory cache seeded from the stored state) and raises
+  `LevelChanged(userId, characterId, level)` when it differs. The host sets the player's
+  replicated `level` stat (ADR-30) if the user is still bound to that character; the save
+  sweep persists it.
+- **On join.** With a curve, the level is derived from the stored balance of the curve's
+  resource (for `experience`, the loaded `Xp` when there is no row); without a curve the
+  saved level is kept. The seed has no curve, so levels do not change today.
+
+### Shops
+
+Opcodes `ShopList` (6), `Buy` (7) and `Sell` (8) on the command channel (wire contract:
+`docs/API.md`, "Command channel"). The client sends only ids: a vendor id, an offer id or
+a bag instance id. `CommandRouter` captures the live snapshot once per admitted request,
+checks that a vendor point with that vendor id is within `CommandLimits.PickupRange`
+(3.0, 3D) of the player and that the vendor exists in the snapshot, then builds the
+changeset from catalog values only: a buy is the offer's cost negated plus its gives; a
+sell is the named item `-1` plus the item's `sell_value`. A resource appearing on both
+sides is merged into one entry. Level requirements compare with the player's replicated
+`level` stat.
+
+### Pushes
+
+- **`ResourcesChanged` (101).** The host subscribes to `EconomyCore.Applied` and sends one
+  push for every applied or replayed changeset (commands, deliveries, character rewards,
+  reconciler completions, compensations) to the user's connection, if the user is still
+  bound to that character and the connection negotiated protocol 3. It goes on the
+  control lane. The router is built with `pushResourcesChanged: false` so a command does
+  not push twice; `CommandRouter.ToResourcesChanged` builds the payload for both.
+- **`CatalogVersionChanged` (102).** `LiveCatalog.Changed` (raised on the tick thread by
+  the swap phase) sends the new version and content hash to every protocol-3 connection.
+  It only enqueues on the control lanes.
+
+### Vendor points
+
+Map files may carry `"vendors": [{ "id", "vendorId", "x", "y", "z" }]`. `MapLoader` reads
+them into `MapLoadResult.Vendors` and validates them with
+`ContentValidation.ValidateVendorPoints` (valid and unique point ids, valid vendor ids,
+finite coordinates; a bad entry fails the map load like any other map error). A vendor
+point does not need its vendor in the catalog: the catalog is live, so a missing vendor is
+answered `not_found` at request time. `Program.cs` passes `map.Vendors` as
+`ServerOptions.VendorPoints`. `dev_arena` has one point, `dev_vendor` selling
+`general_store`, at (1, -10, 0) next to the default spawn; it answers `not_found` until a
+vendor `general_store` is published.
+
+### Delivery puller
+
+`DeliveryPuller` (`GameServer/Economy/DeliveryPuller.cs`) exists when `NAKAMA_URL` is set
+and a character store is configured. It pulls every 30 s for every connected, bound
+character, and once when a character joins (scheduled after the join has created the
+character's state row and the connection's write loop is running). Per character it
+pages `delivery_list_pending` 50 at a time and, for each delivery:
+
+- a delivery naming another user or character is skipped and logged at Error;
+- a delivery with an account-held entry is skipped, logged at Error and counted as a
+  `wrong_holder` refusal; it stays pending in Nakama;
+- otherwise it is applied as a durable character changeset whose operation id is the
+  delivery id. Applied or replayed: `delivery_ack` is sent, and a new application (not a
+  replay) counts `economy_deliveries_applied_total`. Refused (for example
+  `inventory_full`): not acknowledged, stays pending in Nakama, retried on a later pull.
+
+An acknowledgement that fails is logged at Warning; the next pull re-applies the delivery,
+which replays its receipt, and acknowledges it again. No delivery-ack table exists: the
+receipt keyed by the delivery id is what makes the re-application safe.
+
+### Live item and loot consumers
+
+Item rules and loot now follow the live catalog. `GameplayState.Configure(catalog: ...)`
+takes the snapshot provider; `CombatResolver.RollLoot` captures it once per death and uses
+that snapshot's loot tables; `CommandRouter` captures it once per request for pick-up,
+equip slot rules, use and the shops. Callers that pass a fixed `ContentDatabase` and
+`LootTables` without a provider keep working. Abilities, stats and statuses stay boot
+content. This resolves the "Known limit" in the catalog section above. A host built
+without `ServerOptions.LiveCatalog` (test fixtures) gets a local version-0 snapshot from
+`ServerOptions.Content`.
+
+### Wiring and shutdown
+
+`Program.cs` uses `PostgresEconomyOutbox.Over(postgresStore)` (the same pool) when
+`GAME_DB_URL` is set, `MemoryEconomyOutbox` otherwise, and passes the live catalog, the
+vendor points, the outbox and the bag capacity in `ServerOptions`. `GameServerHost` builds
+one `EconomyCore`, the reconciler and the character rewards whenever a character store is
+configured. Without `NAKAMA_URL` the core still runs: the account side goes to an
+in-process handler that always answers 503, so account work stays recoverable (`Pending`
+and an outbox row) without any DNS or network call, and the batcher and the delivery
+puller are not created. Shutdown, after deregistration: cancel and join the join-time
+pulls, stop the delivery puller, the character rewards (final flush), the kill batcher
+(final flush) and the reconciler, then run the final save sweep.
+
+### Catalog boot policy: only a broken call refuses boot
+
+`CatalogLoader.LoadBootAsync` refuses boot only on HTTP **400, 401 or 403** from
+`catalog_get` (a malformed or unauthorised call). Every other HTTP status, including
+**404** (a Nakama without the RPC, as during a rolling deploy), falls back to the seed with
+the Warning `Nakama catalog unavailable at boot; using seed and retrying on the poll
+interval (HTTP <status>)`, like a network failure; the poller keeps trying. An invalid
+published catalog still refuses boot. The poller itself is unchanged: an HTTP 4xx while
+running is an Error and the live version stays.
+
+### Metrics
+
+Registered on the existing meter, with `map_id` and `game` like every other series, and
+primed at zero for the bounded label values (`docs/METRICS.md`):
+
+| Metric | Type | Labels | Meaning |
+|---|---|---|---|
+| `economy_outbox_pending` | gauge | | `pending` + `debited` rows, refreshed after each reconciler pass |
+| `economy_reconciler_retries_total` | counter | | Rows claimed by the reconciler |
+| `economy_compensations_total` | counter | | Confirmed refunds |
+| `economy_refusals_total` | counter | `reason` | Refusals by reason; an unlisted reason is counted as `store_unavailable` |
+| `economy_changesets_total` | counter | `side`, `result` | Store answers: `side=account\|character`, `result=applied\|replayed\|refused\|unknown` |
+| `economy_deliveries_applied_total` | counter | | Deliveries newly applied (replays excluded) |
+
+### Known limitations
+
+- The mob type is the victim's entity type, which is always `mob` today; per-species
+  reward tables need distinct entity types from the spawners.
+- Kill-reward batches (account and character) live in memory and are lost on a crash
+  before acknowledgement.
+- The gold push after `reward_kills` carries no operation id and no other account
+  currency; it is skipped when Nakama omits the balance.
+- Bag capacity is unlimited by default, so `inventory_full` is only reachable with a
+  configured capacity.
+- The level cache in `EconomyCore` is per process; the join path re-derives the level from
+  the stored balance.
+- Each `UseItem` request gets a new `gs.use` id, so a client that resends a use request
+  spends another unit. An item's `use_effect` is still not applied, and equip level
+  requirements are still not enforced.
+
+### Tests
+
+`GameServer.Tests/Economy`: `EconomySagaTests` (replay of one id changes each store once
+(AC2), buy and sell order and replay, every pre-check refusal, missing character, an
+account timeout after the debit, a restart from `pending` and from `debited`, a refused
+character side after the debit compensated with `<op>:comp`, refused account credit,
+unknown and refused compensation, an account-only unknown retried three times then
+recovered, a reused id, a catalog swap before a replay, malformed changesets),
+`EconomyRewardsTests` (the seed gives 10 gold through Nakama and no experience (AC4),
+published character tables, exact and wildcard tables, clamping, frozen retries, re-cut
+after a refusal, a level crossing that raises `LevelChanged` once and an old receipt that
+cannot delevel (AC5)), `DeliveryPullerTests` (applied once and acknowledged, ack failure
+then replay, account entries and mismatched characters never applied, refused deliveries
+retried), `EconomyOutboxLookupTests`, `EconomyMetricsTests` and `ServerWiringTests`
+(level survives a reconnect, catalog push to protocol-3 connections only, a real kill
+sends v2 and 10 gold with no experience, the sweep keeps experience, one
+`ResourcesChanged` per buy, bag capacity reaches the core, a delivery on join, the boot
+reconciliation pass, character changesets without Nakama). `Commands/ShopCommandTests`,
+`Nakama/EconomyClientTests`, `Nakama/KillRewardBatcherTests`, `Nakama/CatalogTests` (404
+fallback, 401 refuses), `Persistence/EconomyPersistenceTests`, `MigratorTests` (004 copies
+equal), `Gameplay/EconomyContentTests`, `LiveContentTests`, `VendorPointMapTests` and
+`GameplayCodecParityTests` cover the rest. The Postgres-backed tests need Docker and skip
+without it.

@@ -1670,7 +1670,7 @@ client gets bits `0x0001`–`0x0100` only; bits `0x0200`–`0x2000` need protoco
 ## Command channel (32 / 33 / 34) — protocol 3, ADR-30
 
 Discrete gameplay requests that are not per-tick input: inventory, pick-up, equip, unequip,
-use. The realtime schema carries only `{seq, opcode, payload}`; each opcode's payload is a
+use, and the vendor shop (list, buy, sell; ADR-34). The realtime schema carries only `{seq, opcode, payload}`; each opcode's payload is a
 message of `Shared.GameLogic/Gameplay/gameplay.proto`, encoded by the dependency-free codec in
 the same library (the Unity client and the server share it). JSON connections carry `payload`
 as Go's padded standard **base64** (`"payload":"CgVpdGVtMQ=="`), omitted when empty.
@@ -1687,21 +1687,42 @@ as Go's padded standard **base64** (`"payload":"CgVpdGVtMQ=="`), omitted when em
   connection's worker; results and pushes go out on the control lane (below) in the order
   they are produced. After a successful mutation the **`server_push` InventoryChanged (opcode
   100, the complete new view) is sent BEFORE the `command_result`**, so a client that
-  refreshes when its command completes already holds the new inventory.
+  refreshes when its command completes already holds the new inventory. A command that
+  changes resources (pick-up, use, buy, sell) sends **`ResourcesChanged` (101) first, then
+  `InventoryChanged` (100) when bag rows changed, then the `command_result`**.
 - **Character binding.** Every handler acts on the character the connection joined as
   (`cid` claim, or the account's default character), never on an id the client names.
 
 | Opcode | Request | Result payload (ok) | Push | Refusals |
 |---|---|---|---|---|
 | 1 | `InventoryRequest {}` | `InventoryView` (complete) | — | `unavailable` |
-| 2 | `PickupRequest {entity_id}` | `InventoryView` (complete) | 100 | `not_found` (no such item entity, already taken, not an item), `out_of_range`, `unavailable` |
+| 2 | `PickupRequest {entity_id}` | `InventoryView` (complete) | 101, 100 | `not_found` (no such item entity, already taken, not an item), `out_of_range`, `unavailable`, an economy refusal (below) |
 | 3 | `EquipRequest {instance_id, slot}` | empty | 100 | `not_found`, `slot_mismatch`, `unavailable` |
 | 4 | `UnequipRequest {slot}` | empty | 100 | `not_found` (nothing worn there), `unavailable` |
-| 5 | `UseItemRequest {instance_id}` | empty | 100 | `not_found` (not in the bag), `unavailable` |
+| 5 | `UseItemRequest {instance_id}` | empty | 101, 100 | `not_found` (not in the bag), `unknown_resource` (the item is not in the live catalog), `unavailable`, an economy refusal |
+| 6 | `ShopListRequest {vendor_id}` | `ShopView` | — | `not_found`, `out_of_range`, `unavailable` |
+| 7 | `BuyRequest {vendor_id, offer_id}` | empty | 101, then 100 if items changed | `not_found`, `out_of_range`, `not_for_sale`, `level_too_low`, `unavailable`, an economy refusal |
+| 8 | `SellRequest {vendor_id, instance_id}` | empty | 101, 100 | `not_found`, `out_of_range`, `not_for_sale`, `unavailable`, an economy refusal |
 
 Every opcode can also answer `unknown_opcode`, `invalid_payload` and `rate_limited`. Error
 codes are `Shared.GameLogic.Gameplay.GameplayErrors`; `unavailable` (no character bound to the
 connection, character dead, or the store failed — retryable) was added with this channel.
+ADR-34 added `insufficient_balance` (a cost exceeds the balance, or the bag holds fewer of an
+item than a debit needs), `cap_exceeded` (the result would pass a currency cap),
+`not_for_sale` and `level_too_low`; `out_of_range`, `not_found`, `inventory_full` and
+`unavailable` are reused.
+
+**Economy refusals.** Pick-up, use, buy and sell go through the economy core
+(`docs/DESIGN.md`, "Economy core"). Its refusal reason is passed through as the error
+unchanged, except that an unknown outcome or `store_unavailable` is answered `unavailable`.
+Besides the codes above the reason can be `inventory_full`, `unknown_resource`,
+`wrong_holder`, `operation_id_reused`, `invalid_field`, `too_many_entries`,
+`duplicate_resource`, `zero_delta` or `delta_out_of_range`, or a reason Nakama's
+`economy_apply` gave for the account side (`backend/nakama/docs/API.md`, "Refusal reasons").
+A client should treat a code it does not know as a generic failure. A refusal means nothing
+moved, with one exception: a buy or sell whose second store refused after the first had
+applied is refunded first (a `ResourcesChanged` for the refund, operation id `<op>:comp`, is
+pushed before the result), then answered with the second store's reason.
 
 **Rules per opcode.**
 
@@ -1709,23 +1730,48 @@ connection, character dead, or the store failed — retryable) was added with th
   **`CommandLimits.PickupRange` = 3.0** world units (3D, feet to item) of the caller. It is
   removed from the world in the same locked step that checks it, so **an item can be taken
   once**: a second request — the same player's or anyone's — gets `not_found`. The grant is
-  written through immediately (ADR-6/ADR-31) with the deterministic grant id
+  written through immediately (ADR-6/ADR-31) as an economy changeset `{item +quantity}`, reason
+  `pickup`, whose operation id is the deterministic grant id
   `"{server_id}:{boot_nonce}:{item_entity_id}:{despawn_tick}"`: entity ids are recycled, the
   despawn tick names the drop, and the boot nonce (process start) keeps a restarted server from
-  reusing an earlier run's id. A grant the store **refuses** (it wrote nothing) puts the item
-  back in the world; a grant whose outcome is **unknown** (I/O failure) is retried with the same
-  id up to 3 times (idempotent) and, if still unknown, is logged with its grant id and the item is
-  **not** restored — the side that cannot duplicate an item. A brand-new character has no
-  `character_state` row until its first save; its first grant saves it first.
+  reusing an earlier run's id. A grant the core **refuses** (nothing moved) puts the item
+  back in the world and answers the refusal; a grant whose outcome is **unknown** is retried
+  with the same id up to 3 times (idempotent) and, if still unknown, is logged at Error with its
+  operation id (`Reconcile against character_changesets`), answered `unavailable`, and the item
+  is **not** restored — the side that cannot duplicate an item. A brand-new character has no
+  `character_state` row until its first save; the server saves it before the first grant.
+  The item rules come from the live catalog, captured once per request.
 - **Equip (3).** `slot` is a lowercase slot name (`weapon`, `head`, `chest`, `legs`,
-  `trinket`). The item's slot comes from **content** (`ItemDefinition.Slot`): an item content
+  `trinket`). The item's slot comes from the **live catalog** (`ItemDefinition.Slot` of the
+  snapshot captured for the request): an item the catalog
   does not define, or defines for another slot, is `slot_mismatch`; so is an unknown slot name.
   Level requirements are not enforced yet. Equipping into an occupied slot swaps the occupant
   back to the bag (store rule).
-- **Use (4/5).** Consumes exactly one from a bag stack (grant id
-  `"{server_id}:{boot_nonce}:use:{join_jti}:{seq}"`, so a retransmitted request is a no-op).
+- **Use (5).** Consumes exactly one from the named bag stack through the economy core
+  (changeset `{item -1}` with that instance, reason `use_item`, operation id
+  `gs.use.<32 hex>`, new for every request: **a resent request spends another unit**).
   **The effect of using an item is a placeholder no-op**: the catalog can declare a
   `use_effect` (ADR-34), but the server does not apply it yet, so using an item only spends it.
+- **Vendor checks (6/7/8).** The request names a vendor id. The map's vendor points
+  (`docs/DESIGN.md`, "Vendor points") must include one with that vendor id **within
+  `CommandLimits.PickupRange` = 3.0** world units (3D) of the caller, else `out_of_range`; no
+  such point, or no such vendor in the live catalog, is `not_found`. The live catalog is
+  captured once per request, and every price and quantity comes from it: **no request carries
+  an amount, a price or a quantity**.
+- **ShopList (6).** Returns `ShopView { vendor_id, catalog_version, offers }` with the vendor's
+  offers that exist in that catalog version, in the vendor's order. `ShopOffer.cost` and `give`
+  are the catalog's entries as published (costs are positive amounts the server will debit);
+  `level_requirement` is the offer's.
+- **Buy (7).** The offer must be listed by the vendor and exist in the catalog, else
+  `not_for_sale`. The caller's replicated `level` stat must be at least the offer's
+  `level_requirement`, else `level_too_low`. The changeset is the cost negated plus the gives
+  (a resource on both sides is merged), reason `vendor_buy`, operation id `gs.buy.<32 hex>`. A
+  certain refusal on the character side (insufficient items, cap, bag) is answered before the
+  account is touched.
+- **Sell (8).** Sells **one unit** of the named bag stack (an equipped or missing instance is
+  `not_found`). The item must exist in the catalog with a non-empty `sell_value`, else
+  `not_for_sale`. The changeset is `{item -1}` plus the `sell_value` entries, reason
+  `vendor_sell`, operation id `gs.sell.<32 hex>`.
 
 **Rate limit.** Per connection, a token bucket: **`CommandLimits.BurstCapacity` = 10**
 requests back to back, refilled at **`CommandLimits.RefillPerSecond` = 5/s**; at most
@@ -1741,6 +1787,31 @@ respawn) goes through the world's own locked API.
 **Metrics.** `gameserver_commands_received_total`, `gameserver_commands_accepted_total`,
 `gameserver_commands_rejected_total{reason}` (reason = the error code, or `protocol_version`);
 see `docs/METRICS.md`.
+
+### Pushes (`server_push`) — 100, 101, 102
+
+Pushes are unsolicited `server_push { opcode, payload }` messages on the control lane, sent only
+to connections that negotiated protocol 3 (a protocol-2 connection receives none of them).
+
+| Opcode | Payload | Sent when |
+|---|---|---|
+| 100 | `InventoryChanged { view }` — the complete inventory | After a command changed the bag or equipment |
+| 101 | `ResourcesChanged { catalog_version, balances, items, operation_id, reason }` | After **any** applied changeset for the character this connection plays: a command, a delivery, character kill rewards (`enemy_kills`), a reconciler completion, or a refund (`<op>:comp`); and after a granted `reward_kills` batch |
+| 102 | `CatalogVersionChanged { version, content_hash }` | A new catalog version went live (the swap phase, ADR-34) |
+
+**`ResourcesChanged` (101).** `balances` are the after-balances (`Balance { resource_id,
+amount }`) the stores returned for the changeset, not the whole wallet. `items` are only the
+bag or equipment rows that changed (`ItemStack`); **a row with `quantity = 0` means that stack
+is gone**. `operation_id` and `reason` name the changeset; a replayed changeset pushes its
+stored result again with the same `operation_id`, so a client can de-duplicate by it.
+`catalog_version` is the version the changeset was resolved against. The push after a granted
+`reward_kills` batch is narrower: it carries only `gold` with the balance Nakama returned,
+`reason = "kill_reward"`, the catalog version Nakama reported, and an **empty
+`operation_id`**; it is not sent when Nakama's answer has no balance (a receipt replay).
+
+**`CatalogVersionChanged` (102).** `version` is the new catalog version and `content_hash` the
+new `/content` hash. A client refetches `/content` with `?hash=` when its hash differs; prices,
+offers and item rules from the old version should not be shown after it.
 
 ## Control lane — what is never dropped
 
@@ -2033,5 +2104,7 @@ Keys a client does not know must be ignored. The hash covers the exact served by
 changes whenever a new catalog version goes live, even when the catalog data is identical
 (`catalog_version` alone differs). A new version goes live on the tick thread after tick N's critical group (input, movement and combat), before that tick's scheduled phases and snapshot broadcast. The critical group sees the old version; subsequent work sees the new one. The swap never runs concurrently with a phase, and consumers capture `LiveCatalog.Current` once per operation (`docs/DESIGN.md`, "Live economy catalog"), so the hash is no longer constant
 for the life of a server process: a client that caches by hash gets a `200` with the new
-document on its next fetch. Until gs-economy adds a push, a client learns about a new
-version only by fetching `/content` again.
+document on its next fetch. A protocol-3 connection is told about a new version by the
+`CatalogVersionChanged` push (102, "Pushes" under "Command channel") carrying the new version
+and hash; a protocol-2 client learns about it only by fetching `/content` again. (`catalog_version`
+`0` also covers a Nakama without `catalog_get`, HTTP 404, at boot.)
