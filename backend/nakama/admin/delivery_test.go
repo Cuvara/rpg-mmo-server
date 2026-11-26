@@ -20,8 +20,8 @@ func TestDeliverReplayCreatesOneObject(t *testing.T) {
 	}{
 		{"item", "cuvara", "", []econ.Entry{{ResourceID: "sword", Delta: 1}}},
 		{"character currency", "cuvara", "c-1", []econ.Entry{{ResourceID: "experience", Delta: 10}}},
-		{"removal", "other", "c-1", []econ.Entry{{ResourceID: "sword", Delta: -1}}},
-		{"multiple resources", "other", "", []econ.Entry{{ResourceID: "sword", Delta: 1}, {ResourceID: "experience", Delta: 10}}},
+		{"removal", "beta", "c-1", []econ.Entry{{ResourceID: "sword", Delta: -1}}},
+		{"multiple resources", "beta", "", []econ.Entry{{ResourceID: "sword", Delta: 1}, {ResourceID: "experience", Delta: 10}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			nk, req := nkfake.New(), deliverRequest()
@@ -68,7 +68,7 @@ func TestDeliverRefusals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			nk, req := nkfake.New(), deliverRequest()
 			seedCatalog(t, nk, "cuvara")
-			seedRoster(t, nk, "other", req.UserID, "other-only")
+			seedRoster(t, nk, "beta", req.UserID, "other-only")
 			req.Entries[0].ResourceID, req.CharacterID = tc.resource, tc.characterID
 			_, err := deliverCore(serverContext(), noopLogger{}, nk, mustJSON(t, req), fixedNow)
 			assertError(t, err, tc.code, tc.reason)
@@ -81,7 +81,7 @@ func TestDeliverRefusals(t *testing.T) {
 
 func TestDeliveryAckIdempotent(t *testing.T) {
 	for _, tc := range []struct{ name, target, game string }{
-		{"targeted", "c-1", "cuvara"}, {"untargeted", "", "cuvara"}, {"other game", "c-1", "other"},
+		{"targeted", "c-1", "cuvara"}, {"untargeted", "", "cuvara"}, {"other game", "c-1", "beta"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			nk, req := nkfake.New(), deliverRequest()

@@ -280,7 +280,9 @@ nakama --runtime.env "ECONOMY_FAKE_PURCHASES=true" …
 itself any bundle that lists a `fake` product. Check a deployed environment's
 runtime env before every release. Apple and Google use Nakama's own validators
 and need Nakama's `iap` configuration; Steam has no client wired in v1 and
-answers `store_unavailable`.
+answers `store_unavailable`. Apple and Google receipts containing several unfinished
+purchases grant one purchase per submission; have the client resubmit the receipt
+for each remaining purchase.
 
 ### Refusals and what they mean
 

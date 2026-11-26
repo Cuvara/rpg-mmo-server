@@ -227,7 +227,7 @@ func balances(ctx context.Context, nk econ.NK, game string, in ApplyInput) (map[
 		}
 		next := balance + entry.Delta
 		currency, _ := in.Catalog.CurrencyByID(entry.ResourceID)
-		if currency.Cap > 0 && next > currency.Cap {
+		if entry.Delta > 0 && currency.Cap > 0 && next > currency.Cap {
 			return nil, nil, nil, econ.Refuse(econ.CodeFailedPrecondition, econ.ReasonCapExceeded, entry.ResourceID)
 		}
 		before[entry.ResourceID], after[entry.ResourceID], changeset[key] = balance, next, entry.Delta

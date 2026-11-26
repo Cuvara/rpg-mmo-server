@@ -30,7 +30,7 @@ func fixedNow() time.Time { return time.Unix(1795000000, 0) }
 
 func serverContext() context.Context {
 	return context.WithValue(context.Background(), runtime.RUNTIME_CTX_ENV,
-		map[string]string{gamectx.EnvGames: "cuvara,other"})
+		map[string]string{gamectx.EnvGames: "cuvara,beta"})
 }
 
 func mustJSON(t *testing.T, value interface{}) string {
@@ -183,7 +183,7 @@ func TestAdjustReplayHasOneWalletChangeAndAudit(t *testing.T) {
 		name, game string
 		delta      int64
 	}{
-		{"grant", "cuvara", 10}, {"debit", "cuvara", -10}, {"other game", "other", 10},
+		{"grant", "cuvara", 10}, {"debit", "cuvara", -10}, {"other game", "beta", 10},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			nk := nkfake.New()
@@ -283,7 +283,11 @@ func TestAdjustCannotReplayWithoutAudit(t *testing.T) {
 				nk.Put(econ.CollectionAudit, req.OperationID, req.UserID, value)
 			}
 			_, err := walletAdjustCore(serverContext(), noopLogger{}, nk, mustJSON(t, req), fixedNow)
-			assertError(t, err, 13, econ.ReasonInternal)
+			if value == "" {
+				assertError(t, err, 9, econ.ReasonOperationIDReused)
+			} else {
+				assertError(t, err, 13, econ.ReasonInternal)
+			}
 			if nk.Calls(nkfake.MethodMultiUpdate) != 0 {
 				t.Fatal("replay attempted to manufacture an audit")
 			}

@@ -155,7 +155,7 @@ func TestFakePurchaseAppliesOnceAndReplaysStoredResult(t *testing.T) {
 			var record econ.PurchaseRecord
 			if !ok || json.Unmarshal([]byte(obj.Value), &record) != nil || record.Environment != econ.EnvironmentFake ||
 				record.CreatedAt != fixtureNow.Unix() || record.UserID != "fixture_user" || record.CatalogVersion != 1 ||
-				obj.UserID != nkfake.SystemUserID || obj.PermissionRead != 0 || obj.PermissionWrite != 0 {
+				obj.UserID != "" || obj.PermissionRead != 0 || obj.PermissionWrite != 0 {
 				t.Fatalf("purchase storage = %+v", obj)
 			}
 			if strings.Contains(obj.Value, "receipt") {

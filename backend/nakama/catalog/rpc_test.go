@@ -271,7 +271,7 @@ func TestCatalogRPCGameResolution(t *testing.T) {
 	}{
 		{"server disallowed", serverContext(), "unconfigured", 3},
 		{"server config failure", context.WithValue(serverContext(), runtime.RUNTIME_CTX_ENV, map[string]string{gamectx.EnvGames: "INVALID!"}), "", 13},
-		{"session game mismatch", context.WithValue(serverContext(), runtime.RUNTIME_CTX_USER_ID, "mismatch-client"), "other", 7},
+		{"session game mismatch", context.WithValue(serverContext(), runtime.RUNTIME_CTX_USER_ID, "mismatch-client"), "beta", 7},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -299,7 +299,7 @@ func TestGetUsesSessionGame(t *testing.T) {
 	resetCatalogLimiter(t)
 	nk := nkfake.New()
 	req := publishRequest()
-	req.GameID = "other"
+	req.GameID = "beta"
 	data, err := catalogPublishCore(serverContext(), noopLogger{}, nk, mustJSON(t, req), fixedNow)
 	if err != nil {
 		t.Fatal(err)
@@ -309,7 +309,7 @@ func TestGetUsesSessionGame(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.WithValue(serverContext(), runtime.RUNTIME_CTX_USER_ID, "other-game-client")
-	ctx = context.WithValue(ctx, runtime.RUNTIME_CTX_VARS, map[string]string{gamectx.VarGame: "other"})
+	ctx = context.WithValue(ctx, runtime.RUNTIME_CTX_VARS, map[string]string{gamectx.VarGame: "beta"})
 	data, err = catalogGetCore(ctx, noopLogger{}, nk, "{}", fixedNow)
 	if err != nil {
 		t.Fatal(err)

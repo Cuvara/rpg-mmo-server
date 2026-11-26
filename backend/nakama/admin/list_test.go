@@ -12,7 +12,7 @@ import (
 
 func TestTwoGamesIsolateAuditAndDeliveries(t *testing.T) {
 	nk := nkfake.New()
-	for _, game := range []string{"cuvara", "other"} {
+	for _, game := range []string{"cuvara", "beta"} {
 		seedCatalog(t, nk, game)
 		adjust := adjustRequest()
 		adjust.GameID, adjust.Actor = game, game+" operator"
@@ -25,10 +25,10 @@ func TestTwoGamesIsolateAuditAndDeliveries(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !reflect.DeepEqual(nk.Wallet("player"), map[string]int64{"gold": 10, "other.gold": 10}) {
+	if !reflect.DeepEqual(nk.Wallet("player"), map[string]int64{"gold": 10, "beta.gold": 10}) {
 		t.Fatalf("wallets crossed games: %v", nk.Wallet("player"))
 	}
-	for _, game := range []string{"cuvara", "other"} {
+	for _, game := range []string{"cuvara", "beta"} {
 		if len(nk.Objects(gamectx.Scoped(game, econ.CollectionAudit))) != 1 ||
 			len(nk.Objects(gamectx.Scoped(game, econ.CollectionDeliveries))) != 1 {
 			t.Fatalf("missing isolated records for %s", game)
@@ -78,14 +78,14 @@ func TestLedgerListScopesKeysAndPreservesPagination(t *testing.T) {
 	nk := nkfake.New()
 	for _, changeset := range []map[string]int64{
 		{"unrelated.gold": 10},
-		{"gold": 10, "other.gold": 10, "unrelated.gold": 10},
+		{"gold": 10, "beta.gold": 10, "unrelated.gold": 10},
 		{"otherworld.gold": 10},
 	} {
 		if _, _, err := nk.WalletUpdate(serverContext(), "player", changeset, map[string]interface{}{"actor": "operator", "reason": "test"}, true); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, game := range []string{"cuvara", "other"} {
+	for _, game := range []string{"cuvara", "beta"} {
 		t.Run(game, func(t *testing.T) {
 			req := econ.LedgerListRequest{GameID: game, UserID: "player", Limit: 1}
 			out, err := ledgerListCore(serverContext(), noopLogger{}, nk, mustJSON(t, req), fixedNow)
@@ -111,7 +111,7 @@ func TestLedgerListScopesKeysAndPreservesPagination(t *testing.T) {
 
 func TestPurchaseListSystemOwnerUserFilterAndGame(t *testing.T) {
 	nk := nkfake.New()
-	for _, game := range []string{"cuvara", "other"} {
+	for _, game := range []string{"cuvara", "beta"} {
 		for _, p := range []econ.PurchaseRecord{
 			{Store: econ.StoreFake, TransactionID: "a", UserID: "someone-else", BundleID: game},
 			{Store: econ.StoreFake, TransactionID: "b", UserID: "player", BundleID: game},
@@ -122,7 +122,7 @@ func TestPurchaseListSystemOwnerUserFilterAndGame(t *testing.T) {
 		nk.Put(gamectx.Scoped(game, econ.CollectionPurchases), "fake.c", "player",
 			mustJSON(t, econ.PurchaseRecord{UserID: "player", TransactionID: "c", BundleID: "wrong owner"}))
 	}
-	for _, game := range []string{"cuvara", "other"} {
+	for _, game := range []string{"cuvara", "beta"} {
 		t.Run(game, func(t *testing.T) {
 			req := econ.PurchaseListRequest{GameID: game, UserID: "player", Limit: 1}
 			out, err := purchaseListCore(serverContext(), noopLogger{}, nk, mustJSON(t, req), fixedNow)

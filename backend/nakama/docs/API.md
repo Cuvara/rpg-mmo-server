@@ -777,7 +777,12 @@ ledger metadata including `actor`, and an extra create-only write
 Response (`econ.WalletAdjustResponse`) = the `economy_apply` response plus
 `"audit_key": "hub.adj.77"`.
 
-Errors: as `economy_apply`, plus `3 invalid_field: actor|reason`.
+Errors: as `economy_apply`, plus:
+
+| Code | Reason | Cause |
+|------|--------|-------|
+| 3 | `invalid_field: actor\|reason` | Missing or invalid operator fields |
+| 9 | `operation_id_reused: <operation_id>` | Different entries, or a receipt without a matching audit |
 
 ### `admin_deliver`
 

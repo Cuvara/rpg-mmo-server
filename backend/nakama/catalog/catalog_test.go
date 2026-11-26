@@ -30,7 +30,7 @@ func (noopLogger) Fields() map[string]interface{}                     { return n
 func fixedNow() time.Time { return time.Unix(1795000000, 0) }
 
 func serverContext() context.Context {
-	return context.WithValue(context.Background(), runtime.RUNTIME_CTX_ENV, map[string]string{gamectx.EnvGames: "cuvara,other"})
+	return context.WithValue(context.Background(), runtime.RUNTIME_CTX_ENV, map[string]string{gamectx.EnvGames: "cuvara,beta"})
 }
 
 func publishRequest() econ.CatalogPublishRequest {
@@ -268,17 +268,17 @@ func TestPublishHistoryCreateOnly(t *testing.T) {
 func TestCatalogGameIsolation(t *testing.T) {
 	nk, ctx := nkfake.New(), serverContext()
 	first := mustPublish(t, nk, "cuvara", publishRequest())
-	other, err := Load(ctx, nk, "other")
+	other, err := Load(ctx, nk, "beta")
 	if err != nil || other.Version != 0 {
 		t.Fatalf("default game leaked into other: %+v %v", other, err)
 	}
 	req := publishRequest()
 	req.Catalog.Currencies[0].Name["en"] = "Other gold"
-	second := mustPublish(t, nk, "other", req)
+	second := mustPublish(t, nk, "beta", req)
 	if first.Version != 1 || second.Version != 1 || first.Hash == second.Hash {
 		t.Fatal("game versions or content shared")
 	}
-	for _, game := range []string{"cuvara", "other"} {
+	for _, game := range []string{"cuvara", "beta"} {
 		collection := gamectx.Scoped(game, econ.CollectionCatalog)
 		if len(nk.Objects(collection)) != 2 {
 			t.Fatalf("missing scoped catalog: %s", collection)
@@ -287,7 +287,7 @@ func TestCatalogGameIsolation(t *testing.T) {
 		if err != nil || document.Version != 1 {
 			t.Fatalf("load %s: %+v %v", game, document, err)
 		}
-		if game == "cuvara" && document.Hash != first.Hash || game == "other" && document.Hash != second.Hash {
+		if game == "cuvara" && document.Hash != first.Hash || game == "beta" && document.Hash != second.Hash {
 			t.Fatal("cross-game read")
 		}
 		responseJSON, err := catalogGetCore(ctx, noopLogger{}, nk, mustJSON(t, econ.CatalogGetRequest{GameID: game}), fixedNow)

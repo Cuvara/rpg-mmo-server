@@ -75,7 +75,13 @@ func walletAdjustCore(ctx context.Context, logger runtime.Logger, nk econ.NK, pa
 		objects, err := nk.StorageRead(ctx, []*runtime.StorageRead{{
 			Collection: gamectx.Scoped(game, econ.CollectionAudit), Key: req.OperationID, UserID: req.UserID,
 		}})
-		if err != nil || len(objects) != 1 {
+		if err != nil {
+			return "", econ.ErrInternal
+		}
+		if len(objects) == 0 {
+			return "", econ.Refuse(econ.CodeFailedPrecondition, econ.ReasonOperationIDReused, req.OperationID)
+		}
+		if len(objects) != 1 {
 			return "", econ.ErrInternal
 		}
 		var audit econ.AuditRecord

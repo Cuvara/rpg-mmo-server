@@ -125,6 +125,17 @@ func TestApplyRefusalsAreAtomic(t *testing.T) {
 	}
 }
 
+func TestApplySpendAboveLoweredCap(t *testing.T) {
+	fake, in := nkfake.New(), input()
+	in.Catalog.Currencies[0].Cap = 10
+	in.Entries[0].Delta = -1
+	fake.SetWallet(in.UserID, map[string]int64{"gold": 20})
+	result, err := Apply(context.Background(), fake, "cuvara", in)
+	if err != nil || result.Balances["gold"] != 19 || fake.Wallet(in.UserID)["gold"] != 19 {
+		t.Fatalf("spend above lowered cap: result=%+v err=%v", result, err)
+	}
+}
+
 func TestApplyOperationIDReused(t *testing.T) {
 	for _, change := range []struct {
 		name string
