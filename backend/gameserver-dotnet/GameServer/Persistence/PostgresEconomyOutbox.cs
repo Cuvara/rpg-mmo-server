@@ -33,6 +33,15 @@ public sealed class PostgresEconomyOutbox : IEconomyOutbox
     }
 
     /// <inheritdoc />
+    public async Task<EconomyOp?> GetAsync(string operationId, CancellationToken ct = default)
+    {
+        await using var command = Command($"SELECT {Columns} FROM economy_ops WHERE operation_id = @operation_id");
+        Add(command, "operation_id", NpgsqlDbType.Text, operationId);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct) ? Read(reader) : null;
+    }
+
+    /// <inheritdoc />
     public async Task<bool> InsertAsync(EconomyOp op, CancellationToken ct = default)
     {
         op = EconomyOutboxRules.Snapshot(op);

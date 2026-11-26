@@ -13,6 +13,8 @@ public sealed record EconomyOp(string OperationId, string CharacterId, string Us
 /// <summary>Durable, leased work queue for account/character economy operations.</summary>
 public interface IEconomyOutbox
 {
+    /// <summary>Read an operation, including terminal states, without claiming or changing it.</summary>
+    Task<EconomyOp?> GetAsync(string operationId, CancellationToken ct = default);
     /// <summary>Insert once; false on an identical replay, throws on conflicting operation-id reuse.</summary>
     Task<bool> InsertAsync(EconomyOp op, CancellationToken ct = default);
     /// <summary>Claim an unfinished, unleased operation and increment its attempts; null if unavailable.</summary>
@@ -67,6 +69,15 @@ public sealed class MemoryEconomyOutbox : IEconomyOutbox
 
     /// <summary>Build an empty outbox; the optional clock supports deterministic lease tests.</summary>
     public MemoryEconomyOutbox(TimeProvider? timeProvider = null) => _time = timeProvider ?? TimeProvider.System;
+
+    /// <inheritdoc />
+    public Task<EconomyOp?> GetAsync(string operationId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        lock (_gate)
+            return Task.FromResult(_ops.TryGetValue(operationId, out var op)
+                ? op with { Changeset = EconomyOutboxRules.Freeze(op.Changeset) } : null);
+    }
 
     /// <inheritdoc />
     public Task<bool> InsertAsync(EconomyOp op, CancellationToken ct = default)
