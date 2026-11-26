@@ -29,17 +29,32 @@ namespace Shared.GameLogic.Gameplay
         /// <summary><see cref="UseItemRequest"/> -> empty result; the change arrives as <see cref="InventoryChanged"/>.</summary>
         public const uint UseItem = 5;
 
+        /// <summary><see cref="ShopListRequest"/> -> <see cref="ShopView"/>.</summary>
+        public const uint ShopList = 6;
+
+        /// <summary><see cref="BuyRequest"/> -> empty result; resources arrive as push 101.</summary>
+        public const uint Buy = 7;
+
+        /// <summary><see cref="SellRequest"/> -> empty result; resources arrive as push 101.</summary>
+        public const uint Sell = 8;
+
         /// <summary>Push: <see cref="Gameplay.InventoryChanged"/>.</summary>
         public const uint InventoryChanged = 100;
+
+        /// <summary>Push: <see cref="Gameplay.ResourcesChanged"/>.</summary>
+        public const uint ResourcesChanged = 101;
+
+        /// <summary>Push: <see cref="Gameplay.CatalogVersionChanged"/>.</summary>
+        public const uint CatalogVersionChanged = 102;
 
         /// <summary>First opcode number reserved for server pushes.</summary>
         public const uint FirstPush = 100;
 
         /// <summary>True for a known request opcode.</summary>
-        public static bool IsKnownRequest(uint opcode) => opcode >= Inventory && opcode <= UseItem;
+        public static bool IsKnownRequest(uint opcode) => opcode >= Inventory && opcode <= Sell;
 
         /// <summary>True for a known push opcode.</summary>
-        public static bool IsKnownPush(uint opcode) => opcode == InventoryChanged;
+        public static bool IsKnownPush(uint opcode) => opcode >= InventoryChanged && opcode <= CatalogVersionChanged;
     }
 
     /// <summary>
@@ -78,6 +93,18 @@ namespace Shared.GameLogic.Gameplay
         /// connection, the character is dead, or the store failed. Retryable.
         /// </summary>
         public const string Unavailable = "unavailable";
+
+        /// <summary>A cost exceeds the available resource balance.</summary>
+        public const string InsufficientBalance = "insufficient_balance";
+
+        /// <summary>The result would exceed a resource cap.</summary>
+        public const string CapExceeded = "cap_exceeded";
+
+        /// <summary>The offer or item is not sold by this vendor.</summary>
+        public const string NotForSale = "not_for_sale";
+
+        /// <summary>The character does not meet the offer's level requirement.</summary>
+        public const string LevelTooLow = "level_too_low";
     }
 
     /// <summary>Values of <see cref="ItemStack.Container"/>.</summary>

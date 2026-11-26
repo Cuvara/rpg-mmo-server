@@ -26,6 +26,229 @@ public class GameplayCodecParityTests
         new string('z', 20000),             // length prefix 3 bytes
     };
 
+    private static readonly long[] Longs = { 0, 1, -1, 127, 128, int.MaxValue, int.MinValue, long.MaxValue, long.MinValue };
+    private static readonly ulong[] ULongs = { 0, 1, 127, 128, 16383, 16384, uint.MaxValue, (ulong)long.MaxValue, ulong.MaxValue };
+
+    // Each case compares independent SGL and generated fixtures, then decodes in both
+    // directions. Unknown fields must not alter the known fields of the SGL result.
+    private static void AssertEconomyParity(IMessage expected, byte[] encoded, Func<byte[], byte[]?> decode)
+    {
+        byte[] canonical = expected.ToByteArray();
+        Assert.Equal(canonical, encoded);
+        Assert.Equal(expected, expected.Descriptor.Parser.ParseFrom(encoded));
+        Assert.Equal(canonical, decode(canonical));
+        Assert.Equal(canonical, decode(WithUnknownFields(canonical, before: true)));
+        Assert.Equal(canonical, decode(WithUnknownFields(canonical, before: false)));
+    }
+
+    private static Pb.ShopOffer PbOffer(int seed)
+    {
+        var offer = new Pb.ShopOffer { OfferId = Strings[seed % Strings.Length], LevelRequirement = Longs[seed % Longs.Length] };
+        for (int i = 0; i < seed % 4; i++)
+        {
+            offer.Cost.Add(new Pb.ResourceDelta { ResourceId = Strings[(seed + i) % Strings.Length], Delta = Longs[(seed + i) % Longs.Length] });
+            offer.Give.Add(new Pb.ResourceDelta { ResourceId = "potion", Delta = Longs[(seed + i + 3) % Longs.Length] });
+        }
+        return offer;
+    }
+
+    private static Sgl.ShopOffer ToSgl(Pb.ShopOffer offer)
+    {
+        var result = new Sgl.ShopOffer { OfferId = offer.OfferId, LevelRequirement = offer.LevelRequirement };
+        foreach (var e in offer.Cost) result.Cost.Add(new Sgl.ResourceDelta { ResourceId = e.ResourceId, Delta = e.Delta });
+        foreach (var e in offer.Give) result.Give.Add(new Sgl.ResourceDelta { ResourceId = e.ResourceId, Delta = e.Delta });
+        return result;
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void ShopListRequest_MatchesProtoc_BothDirections(int seed)
+    {
+        var pb = new Pb.ShopListRequest { VendorId = Strings[seed % Strings.Length] };
+        var sgl = new Sgl.ShopListRequest { VendorId = pb.VendorId };
+        AssertEconomyParity(pb, sgl.ToByteArray(), bytes => Sgl.ShopListRequest.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void BuyRequest_MatchesProtoc_BothDirections(int seed)
+    {
+        var pb = new Pb.BuyRequest { VendorId = Strings[seed % Strings.Length], OfferId = Strings[(seed + 3) % Strings.Length] };
+        var sgl = new Sgl.BuyRequest { VendorId = pb.VendorId, OfferId = pb.OfferId };
+        AssertEconomyParity(pb, sgl.ToByteArray(), bytes => Sgl.BuyRequest.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void SellRequest_MatchesProtoc_BothDirections(int seed)
+    {
+        var pb = new Pb.SellRequest { VendorId = Strings[seed % Strings.Length], InstanceId = Strings[(seed + 3) % Strings.Length] };
+        var sgl = new Sgl.SellRequest { VendorId = pb.VendorId, InstanceId = pb.InstanceId };
+        AssertEconomyParity(pb, sgl.ToByteArray(), bytes => Sgl.SellRequest.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void Balance_MatchesProtoc_BothDirections(int seed)
+    {
+        var pb = new Pb.Balance { ResourceId = Strings[seed % Strings.Length], Amount = Longs[seed % Longs.Length] };
+        var sgl = new Sgl.Balance { ResourceId = pb.ResourceId, Amount = pb.Amount };
+        AssertEconomyParity(pb, sgl.ToByteArray(), bytes => Sgl.Balance.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void ResourceDelta_MatchesProtoc_BothDirections(int seed)
+    {
+        var pb = new Pb.ResourceDelta { ResourceId = Strings[seed % Strings.Length], Delta = Longs[seed % Longs.Length] };
+        var sgl = new Sgl.ResourceDelta { ResourceId = pb.ResourceId, Delta = pb.Delta };
+        AssertEconomyParity(pb, sgl.ToByteArray(), bytes => Sgl.ResourceDelta.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void ShopOffer_MatchesProtoc_BothDirections(int seed)
+    {
+        var pb = PbOffer(seed);
+        var sgl = ToSgl(pb);
+        AssertEconomyParity(pb, sgl.ToByteArray(), bytes => Sgl.ShopOffer.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void ShopView_MatchesProtoc_BothDirections(int seed)
+    {
+        var pb = new Pb.ShopView { VendorId = Strings[seed % Strings.Length], CatalogVersion = ULongs[seed % ULongs.Length] };
+        for (int i = 0; i < seed % 4; i++) pb.Offers.Add(PbOffer(seed + i));
+        var sgl = new Sgl.ShopView { VendorId = pb.VendorId, CatalogVersion = pb.CatalogVersion };
+        foreach (var offer in pb.Offers) sgl.Offers.Add(ToSgl(offer));
+        AssertEconomyParity(pb, sgl.ToByteArray(), bytes => Sgl.ShopView.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void ResourcesChanged_MatchesProtoc_BothDirections(int seed)
+    {
+        var pb = new Pb.ResourcesChanged { CatalogVersion = ULongs[seed % ULongs.Length], OperationId = Strings[seed % Strings.Length], Reason = Strings[(seed + 3) % Strings.Length] };
+        for (int i = 0; i < seed % 4; i++)
+        {
+            pb.Balances.Add(new Pb.Balance { ResourceId = Strings[(seed + i) % Strings.Length], Amount = Longs[(seed + i) % Longs.Length] });
+            pb.Items.Add(PbStack(seed + i));
+        }
+        var sgl = new Sgl.ResourcesChanged { CatalogVersion = pb.CatalogVersion, OperationId = pb.OperationId, Reason = pb.Reason };
+        foreach (var balance in pb.Balances) sgl.Balances.Add(new Sgl.Balance { ResourceId = balance.ResourceId, Amount = balance.Amount });
+        foreach (var item in pb.Items) sgl.Items.Add(ToSgl(item));
+        AssertEconomyParity(pb, sgl.ToByteArray(), bytes => Sgl.ResourcesChanged.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void CatalogVersionChanged_MatchesProtoc_BothDirections(int seed)
+    {
+        var pb = new Pb.CatalogVersionChanged { Version = ULongs[seed % ULongs.Length], ContentHash = Strings[seed % Strings.Length] };
+        var sgl = new Sgl.CatalogVersionChanged { Version = pb.Version, ContentHash = pb.ContentHash };
+        AssertEconomyParity(pb, sgl.ToByteArray(), bytes => Sgl.CatalogVersionChanged.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+    }
+
+    [Fact]
+    public void EconomyMessages_ElideAllDefaults_AndAcceptEmptyPayloads()
+    {
+        AssertEconomyParity(new Pb.ShopListRequest(), new Sgl.ShopListRequest().ToByteArray(), bytes => Sgl.ShopListRequest.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+        AssertEconomyParity(new Pb.BuyRequest(), new Sgl.BuyRequest().ToByteArray(), bytes => Sgl.BuyRequest.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+        AssertEconomyParity(new Pb.SellRequest(), new Sgl.SellRequest().ToByteArray(), bytes => Sgl.SellRequest.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+        AssertEconomyParity(new Pb.Balance(), new Sgl.Balance().ToByteArray(), bytes => Sgl.Balance.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+        AssertEconomyParity(new Pb.ResourceDelta(), new Sgl.ResourceDelta().ToByteArray(), bytes => Sgl.ResourceDelta.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+        AssertEconomyParity(new Pb.ShopOffer(), new Sgl.ShopOffer().ToByteArray(), bytes => Sgl.ShopOffer.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+        AssertEconomyParity(new Pb.ShopView(), new Sgl.ShopView().ToByteArray(), bytes => Sgl.ShopView.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+        AssertEconomyParity(new Pb.ResourcesChanged(), new Sgl.ResourcesChanged().ToByteArray(), bytes => Sgl.ResourcesChanged.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+        AssertEconomyParity(new Pb.CatalogVersionChanged(), new Sgl.CatalogVersionChanged().ToByteArray(), bytes => Sgl.CatalogVersionChanged.TryRead(bytes, out var decoded) ? decoded.ToByteArray() : null);
+    }
+
+    [Theory]
+    [MemberData(nameof(Malformed))]
+    public void EconomyMessages_RefuseMalformedPayloads_WithoutThrowing(string what, byte[] bytes)
+    {
+        _ = what;
+        Assert.False(Sgl.ShopListRequest.TryRead(bytes, out _));
+        Assert.False(Sgl.BuyRequest.TryRead(bytes, out _));
+        Assert.False(Sgl.SellRequest.TryRead(bytes, out _));
+        Assert.False(Sgl.Balance.TryRead(bytes, out _));
+        Assert.False(Sgl.ResourceDelta.TryRead(bytes, out _));
+        Assert.False(Sgl.ShopOffer.TryRead(bytes, out _));
+        Assert.False(Sgl.ShopView.TryRead(bytes, out _));
+        Assert.False(Sgl.ResourcesChanged.TryRead(bytes, out _));
+        Assert.False(Sgl.CatalogVersionChanged.TryRead(bytes, out _));
+    }
+
+    [Fact]
+    public void EconomyMessages_MergeScalarsLastWins_AndAppendRepeatedEntries()
+    {
+        var first = new Pb.ShopView { VendorId = "old", CatalogVersion = 1 };
+        first.Offers.Add(PbOffer(1));
+        var second = new Pb.ShopView { VendorId = "new", CatalogVersion = ulong.MaxValue };
+        second.Offers.Add(PbOffer(2));
+        byte[] bytes = first.ToByteArray().Concat(second.ToByteArray()).ToArray();
+        Assert.True(Sgl.ShopView.TryRead(bytes, out var shop));
+        Assert.Equal(Pb.ShopView.Parser.ParseFrom(bytes).ToByteArray(), shop.ToByteArray());
+        Assert.Equal("new", shop.VendorId);
+        Assert.Equal(2, shop.Offers.Count);
+
+        var a = new Pb.ResourcesChanged { CatalogVersion = 1, OperationId = "old", Reason = "old" };
+        a.Balances.Add(new Pb.Balance { ResourceId = "gold", Amount = 10 });
+        a.Items.Add(new Pb.ItemStack { InstanceId = "gone", Quantity = 0 });
+        var b = new Pb.ResourcesChanged { CatalogVersion = 2, OperationId = "new", Reason = "new" };
+        b.Balances.Add(new Pb.Balance { ResourceId = "experience", Amount = 100 });
+        b.Items.Add(PbStack(2));
+        byte[] pushed = a.ToByteArray().Concat(b.ToByteArray()).ToArray();
+        Assert.True(Sgl.ResourcesChanged.TryRead(pushed, out var resources));
+        Assert.Equal(Pb.ResourcesChanged.Parser.ParseFrom(pushed).ToByteArray(), resources.ToByteArray());
+        Assert.Equal(2, resources.Items.Count);
+        Assert.Equal(0u, resources.Items[0].Quantity);
+        Assert.Equal(2, resources.Balances.Count);
+    }
+
+    [Fact]
+    public void EconomyNestedMessages_RefuseTruncatedEntries()
+    {
+        // A well-framed entry contains a string whose length exceeds the nested slice.
+        byte[] malformedEntry = { 0x12, 0x02, 0x0A, 0x05 };
+        Assert.False(Sgl.ShopOffer.TryRead(malformedEntry, out _));
+        Assert.False(Sgl.ResourcesChanged.TryRead(malformedEntry, out _));
+        Assert.Throws<InvalidProtocolBufferException>(() => Pb.ShopOffer.Parser.ParseFrom(malformedEntry));
+        Assert.Throws<InvalidProtocolBufferException>(() => Pb.ResourcesChanged.Parser.ParseFrom(malformedEntry));
+        byte[] malformedOffer = { 0x1A, 0x02, 0x0A, 0x05 };
+        Assert.False(Sgl.ShopView.TryRead(malformedOffer, out _));
+        Assert.False(Sgl.ResourcesChanged.TryRead(malformedOffer, out _));
+        Assert.Throws<InvalidProtocolBufferException>(() => Pb.ShopView.Parser.ParseFrom(malformedOffer));
+        Assert.Throws<InvalidProtocolBufferException>(() => Pb.ResourcesChanged.Parser.ParseFrom(malformedOffer));
+    }
+
+    [Fact]
+    public void EconomyMessages_SkipKnownFieldsWithWrongWireTypes()
+    {
+        var w = new Sgl.ProtoWriter();
+        w.WriteUInt32Field(1, 42); // vendor_id is a string
+        w.WriteStringField(2, "wrong type"); // catalog_version is a uint64
+        w.WriteUInt32Field(3, 42); // offers is a message
+        byte[] bytes = w.ToArray();
+        Assert.True(Sgl.ShopView.TryRead(bytes, out var view));
+        Assert.Empty(view.ToByteArray());
+        Assert.Equal("", Pb.ShopView.Parser.ParseFrom(bytes).VendorId);
+        Assert.Equal(0UL, Pb.ShopView.Parser.ParseFrom(bytes).CatalogVersion);
+        Assert.Empty(Pb.ShopView.Parser.ParseFrom(bytes).Offers);
+    }
+
+    [Fact]
+    public void ShopRequests_ContainOnlyIntentIdentifiers()
+    {
+        Assert.Equal(new[] { "vendor_id" }, Pb.ShopListRequest.Descriptor.Fields.InFieldNumberOrder().Select(f => f.Name));
+        Assert.Equal(new[] { "vendor_id", "offer_id" }, Pb.BuyRequest.Descriptor.Fields.InFieldNumberOrder().Select(f => f.Name));
+        Assert.Equal(new[] { "vendor_id", "instance_id" }, Pb.SellRequest.Descriptor.Fields.InFieldNumberOrder().Select(f => f.Name));
+        Assert.Equal(new[] { "VendorId" }, typeof(Sgl.ShopListRequest).GetProperties().Select(p => p.Name).OrderBy(n => n));
+        Assert.Equal(new[] { "OfferId", "VendorId" }, typeof(Sgl.BuyRequest).GetProperties().Select(p => p.Name).OrderBy(n => n));
+        Assert.Equal(new[] { "InstanceId", "VendorId" }, typeof(Sgl.SellRequest).GetProperties().Select(p => p.Name).OrderBy(n => n));
+    }
+
     private static readonly uint[] UInts = { 0u, 1u, 127u, 128u, 16383u, 16384u, 0x7FFFFFFFu, uint.MaxValue };
 
     private static Pb.ItemStack PbStack(int seed)
@@ -544,7 +767,18 @@ public class GameplayCodecParityTests
         Assert.Equal(3u, Sgl.GameplayOpcodes.Equip);
         Assert.Equal(4u, Sgl.GameplayOpcodes.Unequip);
         Assert.Equal(5u, Sgl.GameplayOpcodes.UseItem);
+        Assert.Equal(6u, Sgl.GameplayOpcodes.ShopList);
+        Assert.Equal(7u, Sgl.GameplayOpcodes.Buy);
+        Assert.Equal(8u, Sgl.GameplayOpcodes.Sell);
         Assert.Equal(100u, Sgl.GameplayOpcodes.InventoryChanged);
+        Assert.Equal(101u, Sgl.GameplayOpcodes.ResourcesChanged);
+        Assert.Equal(102u, Sgl.GameplayOpcodes.CatalogVersionChanged);
+        for (uint opcode = 1; opcode <= 8; opcode++) Assert.True(Sgl.GameplayOpcodes.IsKnownRequest(opcode));
+        Assert.False(Sgl.GameplayOpcodes.IsKnownRequest(9));
+        Assert.False(Sgl.GameplayOpcodes.IsKnownPush(99));
+        Assert.True(Sgl.GameplayOpcodes.IsKnownPush(101));
+        Assert.True(Sgl.GameplayOpcodes.IsKnownPush(102));
+        Assert.False(Sgl.GameplayOpcodes.IsKnownPush(103));
         Assert.False(Sgl.GameplayOpcodes.IsKnownRequest(0));
         Assert.False(Sgl.GameplayOpcodes.IsKnownRequest(100));
         Assert.True(Sgl.GameplayOpcodes.IsKnownPush(100));
@@ -557,6 +791,10 @@ public class GameplayCodecParityTests
         Assert.Equal("slot_mismatch", Sgl.GameplayErrors.SlotMismatch);
         Assert.Equal("inventory_full", Sgl.GameplayErrors.InventoryFull);
         Assert.Equal("not_owner", Sgl.GameplayErrors.NotOwner);
+        Assert.Equal("insufficient_balance", Sgl.GameplayErrors.InsufficientBalance);
+        Assert.Equal("cap_exceeded", Sgl.GameplayErrors.CapExceeded);
+        Assert.Equal("not_for_sale", Sgl.GameplayErrors.NotForSale);
+        Assert.Equal("level_too_low", Sgl.GameplayErrors.LevelTooLow);
     }
 }
 
