@@ -1,0 +1,94 @@
+# The anonymous policy exposes only object reads under these two prefixes.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: minio-bucket-policy
+data:
+  public-read.json: |
+    {
+      "Version": "2012-10-17",
+      "Statement": [{
+        "Sid": "PublicReadAssetPrefixes",
+        "Effect": "Allow",
+        "Principal": {"AWS": ["*"]},
+        "Action": ["s3:GetObject"],
+        "Resource": ["arn:aws:s3:::rpg-assets/assets/*", "arn:aws:s3:::rpg-assets/content/*"]
+      }]
+    }
+  upload.json: |
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+          "Resource": ["arn:aws:s3:::rpg-assets/assets/*", "arn:aws:s3:::rpg-assets/content/*"]
+        },
+        {
+          "Effect": "Allow",
+          "Action": ["s3:ListBucket"],
+          "Resource": ["arn:aws:s3:::rpg-assets"]
+        }
+      ]
+    }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-buckets
+  labels:
+    app.kubernetes.io/part-of: rpg-mmo
+    rpg-mmo/tier: data
+spec:
+  backoffLimit: 2
+  # A later deployment can recreate the completed bootstrap job.
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: rpg-mmo
+        rpg-mmo/tier: data
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: mc
+          image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef: { name: minio }
+          # mc needs a writable config directory even with a read-only policy mount.
+          env:
+            - { name: MC_CONFIG_DIR, value: /tmp/mc }
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              # The Job can start before the StatefulSet is ready.
+              ready=false
+              for i in $(seq 1 60); do
+                if mc alias set storage http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"; then
+                  ready=true
+                  break
+                fi
+                echo "MinIO not ready, retrying ($i/60)"; sleep 2
+              done
+              [ "$ready" = true ] || exit 1
+              mc mb --ignore-existing storage/rpg-assets
+              mc anonymous set-json /policy/public-read.json storage/rpg-assets
+              mc admin policy create storage rpg-assets-upload /policy/upload.json
+              mc admin user add storage "$MINIO_UPLOAD_ACCESS_KEY" "$MINIO_UPLOAD_SECRET_KEY"
+              mc admin policy attach storage rpg-assets-upload --user "$MINIO_UPLOAD_ACCESS_KEY" ||
+                mc admin user info storage "$MINIO_UPLOAD_ACCESS_KEY" | grep -q rpg-assets-upload
+          volumeMounts:
+            - { name: policy, mountPath: /policy, readOnly: true }
+          resources:
+            requests: { cpu: 25m, memory: 64Mi }
+            limits: { memory: 256Mi }
+      volumes:
+        - name: policy
+          configMap: { name: minio-bucket-policy }
