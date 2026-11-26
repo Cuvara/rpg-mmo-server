@@ -36,8 +36,9 @@ items-only documents byte for byte for callers outside the catalog pipeline.
 ## Economy seed (`economy.json`)
 
 The seed uses schema `cuvara.economy-catalog/1` and default locale `en`. It declares
-`gold` as an account-held soft currency and `experience` as a character-held progression
-currency, both uncapped and HUD-visible. The `default` reward table selects `*` and grants
+`gold` as an account-held soft currency, `gem` as an account-held premium currency and
+`experience` as a character-held progression currency, all uncapped and HUD-visible.
+Gem has no reward source. The `default` reward table selects `*` and grants
 exactly **10 gold per kill**. It grants **no experience**, and omits `level_curve`, so the
 seed cannot change a character's level. Vendors, offers and bundles are empty. These
 values reproduce existing behavior; they introduce no new gameplay rewards or thresholds.
@@ -124,7 +125,7 @@ client that sends `?hash=<what it has>` gets `304 Not Modified` and no body.
 
 ```bash
 curl -s -D- http://127.0.0.1:9100/content | head -5
-curl -s -o /dev/null -D- "http://127.0.0.1:9100/content?hash=ceb2ad305246e76d"   # 304
+curl -s -o /dev/null -D- "http://127.0.0.1:9100/content?hash=<content hash>"   # 304 when it matches
 ```
 
 Both headers carry the hash because `UnityWebRequest` and several proxies rewrite or strip
@@ -139,10 +140,9 @@ snapshot off the tick thread; `CatalogSwapPhase` applies it on the tick thread a
 current snapshot intact, and older or equal versions cannot replace it. Repository
 abilities, stats and statuses still require a restart.
 
-The server's existing `GameServerOptions.Content` and `.Loot` consumers capture the boot
-snapshot. Moving those gameplay consumers to `LiveCatalog.Current` belongs to gs-economy;
-until then, `/content` and subscribers see catalog swaps while those consumers keep their
-boot content.
+Item operations and loot rolls capture the live snapshot once per operation, so a publish
+changes their rules without a restart. Fixed-content callers can still supply a content
+database and loot tables directly. Abilities, stats and statuses use boot content.
 
 ## Abilities (`abilities.json`)
 
@@ -226,6 +226,7 @@ validates the same file with the same rules). Example: `maps/dev_arena.json`.
                    "heights": [0, 0, 0,  0, 0, 0,  0, 0, 2] },
   "boxes":   [ { "minX": -4, "minY": 4, "minZ": 0, "maxX": -2, "maxY": 6, "maxZ": 0.3 } ],
   "spawns":  [ { "name": "default", "x": 0, "y": -10, "z": 0 } ],
+  "vendors": [ { "id": "dev_vendor", "vendorId": "general_store", "x": 1, "y": -10, "z": 0 } ],
   "portals": [ { "name": "to_map_01", "x": 15, "y": -15, "z": 0, "radius": 1.5, "height": 3,
                  "targetMapId": "map_01", "targetSpawn": "default" } ]
 }
@@ -238,6 +239,10 @@ validates the same file with the same rules). Example: `maps/dev_arena.json`.
 | `boxes[]` | Static axis-aligned colliders (at most 4096). Every axis needs a thickness. A box top within 0.4 units of the feet is a step; higher blocks |
 | `spawns[]` | Named points (`z` defaults to 0), inside the bounds, unique names. **`default`** is where new players and respawns appear |
 | `portals[]` | Named cylinders (`radius`, `height`) with a target map and spawn. Loaded and validated; not triggered yet |
+| `vendors[]` | Optional vendor points with a unique `id`, a `vendorId`, and required finite `x`, `y`, `z` coordinates. Both ids use lowercase letters, digits and underscores (1..64 characters). Vendor definitions resolve against the live catalog at request time |
+
+The `dev_vendor` point near the default spawn references `general_store`. The shop answers
+`not_found` until the hub publishes a vendor `general_store`; the map can load before that publish.
 
 Axes: x/y are the ground plane, z is up (a Unity renderer maps `(x, y, z)` to `(x, z, y)`).
 Map ids that are not plain file names (letters, digits, `_`, `-`, `.`) are never read from disk.

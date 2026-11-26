@@ -30,7 +30,7 @@ namespace GameServer.Nakama;
 /// that during an outage is cut into several batches, each under the cap with
 /// its own id, so the backlog is always sendable once Nakama is back.</para>
 ///
-/// <para><b>Memory.</b> Pending state is one <c>long</c> per killer with unsent
+/// <para><b>Memory.</b> Pending state is one <c>long</c> per killer and mob type with unsent
 /// kills plus, per killer with un-acknowledged batches, ⌈backlog / cap⌉ small
 /// records. During an outage that is bounded by the number of distinct killers
 /// seen since it began — not by the current online count — times their backlog
@@ -58,7 +58,10 @@ public sealed class KillRewardBatcher : IAsyncDisposable
     private sealed class PendingBatch
     {
         public required string Id { get; init; }
-        public required long Kills { get; init; }
+        public required IReadOnlyDictionary<string, long> KillsByType { get; init; }
+        public required long CatalogVersion { get; init; }
+        public long Kills => KillsByType.Values.Sum();
+        public long? LastKnownGoldBalance;
         public int Attempts;
         public DateTimeOffset NotBefore;
     }
@@ -70,7 +73,8 @@ public sealed class KillRewardBatcher : IAsyncDisposable
     private readonly TimeSpan _interval;
     private readonly int _maxKillsPerBatch;
     private readonly TimeProvider _clock;
-    private readonly ConcurrentDictionary<string, long> _pending = new();
+    private readonly Func<long> _catalogVersion;
+    private readonly ConcurrentDictionary<(string KillerId, string MobType), long> _pending = new();
     private readonly Dictionary<string, List<PendingBatch>> _batches = new();
     private readonly SemaphoreSlim _flushGate = new(1, 1);
     private readonly CancellationTokenSource _cts = new();
@@ -80,6 +84,12 @@ public sealed class KillRewardBatcher : IAsyncDisposable
 
     /// <summary>Batches re-queued after a non-Granted answer (any kind). Diagnostic.</summary>
     public long RequeuedBatches => Interlocked.Read(ref _requeued);
+
+    /// <summary>
+    /// Fires once when a batch finishes. Gold balance -1 means Nakama omitted it on a replay;
+    /// consumers must omit that balance from an absolute-balance push, rather than sending zero.
+    /// </summary>
+    public event Action<string, IReadOnlyDictionary<string, long>, long, long>? Granted;
 
     /// <summary>Kills recorded or cut into batches that Nakama has not acknowledged as granted. Diagnostic.</summary>
     public long PendingKills
@@ -97,8 +107,9 @@ public sealed class KillRewardBatcher : IAsyncDisposable
         }
     }
 
-    public KillRewardBatcher(NakamaClient client, string mapId, ILogger logger, TimeSpan? flushInterval = null)
-        : this(client, mapId, logger, flushInterval, maxKillsPerBatch: DefaultMaxKillsPerBatch, clock: null) { }
+    public KillRewardBatcher(NakamaClient client, string mapId, ILogger logger, TimeSpan? flushInterval = null,
+        Func<long>? catalogVersion = null, Action<string, IReadOnlyDictionary<string, long>, long, long>? granted = null)
+        : this(client, mapId, logger, flushInterval, DefaultMaxKillsPerBatch, null, null, catalogVersion, granted) { }
 
     /// <param name="metrics">
     /// Counts every answer Nakama gives (ADR-24 §8.1). Null in tests that do not assert on
@@ -106,9 +117,10 @@ public sealed class KillRewardBatcher : IAsyncDisposable
     /// to everything except a human reading pod logs.
     /// </param>
     public KillRewardBatcher(NakamaClient client, string mapId, ILogger logger,
-        Observability.GameMetrics? metrics, TimeSpan? flushInterval = null)
+        Observability.GameMetrics? metrics, TimeSpan? flushInterval = null, Func<long>? catalogVersion = null,
+        Action<string, IReadOnlyDictionary<string, long>, long, long>? granted = null)
         : this(client, mapId, logger, flushInterval, maxKillsPerBatch: DefaultMaxKillsPerBatch,
-               clock: null, metrics: metrics) { }
+               clock: null, metrics: metrics, catalogVersion: catalogVersion, granted: granted) { }
 
     /// <param name="maxKillsPerBatch">Test seam: the split threshold. Production uses Nakama's cap.</param>
     /// <param name="clock">Test seam: drives retry backoff. Null uses <see cref="TimeProvider.System"/>.</param>
@@ -118,16 +130,19 @@ public sealed class KillRewardBatcher : IAsyncDisposable
 
     /// <param name="metrics">See the other overload; null means the outcomes are not counted.</param>
     public KillRewardBatcher(NakamaClient client, string mapId, ILogger logger, TimeSpan? flushInterval,
-        int maxKillsPerBatch, TimeProvider? clock, Observability.GameMetrics? metrics)
+        int maxKillsPerBatch, TimeProvider? clock, Observability.GameMetrics? metrics,
+        Func<long>? catalogVersion = null, Action<string, IReadOnlyDictionary<string, long>, long, long>? granted = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxKillsPerBatch, 1);
         _client = client;
         _mapId = mapId;
         _logger = logger;
         _interval = flushInterval ?? DefaultFlushInterval;
-        _maxKillsPerBatch = maxKillsPerBatch;
+        _maxKillsPerBatch = Math.Min(maxKillsPerBatch, DefaultMaxKillsPerBatch);
         _clock = clock ?? TimeProvider.System;
         _metrics = metrics;
+        _catalogVersion = catalogVersion ?? (() => 0);
+        Granted = granted;
         _loop = Task.Run(RunAsync);
     }
 
@@ -135,8 +150,11 @@ public sealed class KillRewardBatcher : IAsyncDisposable
     /// Record one kill for <paramref name="killerId"/>. Called from the death
     /// callback on the tick thread: one dictionary increment, no I/O, no task.
     /// </summary>
-    public void RecordKill(string killerId) =>
-        _pending.AddOrUpdate(killerId, 1, static (_, n) => n + 1);
+    public void RecordKill(string killerId) => RecordKill(killerId, "*");
+
+    /// <summary>Records a mob-type count without doing I/O on the tick thread.</summary>
+    public void RecordKill(string killerUserId, string mobType) =>
+        _pending.AddOrUpdate((killerUserId, mobType), 1, static (_, n) => n + 1);
 
     private async Task RunAsync()
     {
@@ -183,19 +201,19 @@ public sealed class KillRewardBatcher : IAsyncDisposable
     /// </summary>
     private void CutPendingIntoBatches()
     {
-        foreach (string killerId in _pending.Keys)
+        foreach (var group in _pending.Keys.GroupBy(key => key.KillerId))
         {
-            if (!_pending.TryRemove(killerId, out long kills) || kills <= 0)
+            var counts = new Dictionary<string, long>(StringComparer.Ordinal);
+            foreach (var key in group)
             {
-                continue;
+                if (_pending.TryRemove(key, out long kills) && kills > 0) counts.Add(key.MobType, kills);
             }
+            if (counts.Count == 0) continue;
+            long version = _catalogVersion();
             lock (_batches)
             {
-                var list = ListFor(killerId);
-                for (long remaining = kills; remaining > 0; remaining -= _maxKillsPerBatch)
-                {
-                    list.Add(NewBatch(Math.Min(remaining, _maxKillsPerBatch)));
-                }
+                var list = ListFor(group.Key);
+                foreach (var part in SplitCounts(counts, _maxKillsPerBatch)) list.Add(NewBatch(part, version));
             }
         }
     }
@@ -219,7 +237,9 @@ public sealed class KillRewardBatcher : IAsyncDisposable
                     break; // nothing due for this killer
                 }
 
-                var outcome = await _client.RewardKillsAsync(killerId, batch.Kills, _mapId, batch.Id);
+                var result = await _client.RewardKillsAsync(killerId, batch.KillsByType, _mapId, batch.Id, batch.CatalogVersion);
+                var outcome = result.Outcome;
+                if (result.GoldBalance.HasValue) batch.LastKnownGoldBalance = result.GoldBalance;
 
                 // Counted here rather than inside NakamaClient: this is the one place that
                 // sees every answer exactly once, including the retries, which is what makes
@@ -238,10 +258,17 @@ public sealed class KillRewardBatcher : IAsyncDisposable
                         case KillRewardOutcome.TooLarge:
                             // Refused before any grant, so the id is unfiled and the halves
                             // may take new ids. Only reachable if Nakama's cap is below ours.
+                            if (batch.Kills == 1)
+                            {
+                                // No smaller valid batch exists. Keep it retryable without an infinite split loop.
+                                Backoff(list, batch);
+                                Interlocked.Increment(ref _requeued);
+                                break;
+                            }
                             list.Remove(batch);
                             long half = Math.Max(1, batch.Kills / 2);
-                            list.Add(NewBatch(half));
-                            if (batch.Kills - half > 0) list.Add(NewBatch(batch.Kills - half));
+                            foreach (var part in SplitCounts(batch.KillsByType, half))
+                                list.Add(NewBatch(part, batch.CatalogVersion));
                             _logger.LogWarning("Batch {BatchId} ({Kills} kills) for {KillerId} exceeds Nakama's cap; split",
                                 batch.Id, batch.Kills, killerId);
                             break;
@@ -257,6 +284,15 @@ public sealed class KillRewardBatcher : IAsyncDisposable
                             break;
                     }
                     if (list.Count == 0) _batches.Remove(killerId);
+                }
+                if (outcome == KillRewardOutcome.Granted)
+                {
+                    try { Granted?.Invoke(killerId, result.Granted, batch.LastKnownGoldBalance ?? -1, result.CatalogVersion); }
+                    catch (Exception ex)
+                    {
+                        // A consumer failure cannot put an acknowledged batch back in the retry queue.
+                        _logger.LogError(ex, "Kill reward notification failed for {UserId} (batch {BatchId})", killerId, batch.Id);
+                    }
                 }
                 if (outcome is KillRewardOutcome.Partial or KillRewardOutcome.NotGranted or KillRewardOutcome.Unknown)
                 {
@@ -276,12 +312,38 @@ public sealed class KillRewardBatcher : IAsyncDisposable
         return list;
     }
 
-    private PendingBatch NewBatch(long kills) => new()
+    private static PendingBatch NewBatch(IReadOnlyDictionary<string, long> counts, long catalogVersion) => new()
     {
-        Id = Guid.NewGuid().ToString("N"),
-        Kills = kills,
+        Id = "gs.kill." + Guid.NewGuid().ToString("N"),
+        KillsByType = counts,
+        CatalogVersion = catalogVersion,
         NotBefore = DateTimeOffset.MinValue,
     };
+
+    private static IEnumerable<IReadOnlyDictionary<string, long>> SplitCounts(
+        IReadOnlyDictionary<string, long> counts, long max)
+    {
+        var part = new Dictionary<string, long>(StringComparer.Ordinal);
+        long total = 0;
+        foreach (var (type, count) in counts)
+        {
+            long remaining = count;
+            while (remaining > 0)
+            {
+                long take = Math.Min(remaining, max - total);
+                part[type] = take;
+                total += take;
+                remaining -= take;
+                if (total == max)
+                {
+                    yield return part;
+                    part = new(StringComparer.Ordinal);
+                    total = 0;
+                }
+            }
+        }
+        if (total > 0) yield return part;
+    }
 
     private PendingBatch? FirstDue(string killerId)
     {

@@ -21,6 +21,9 @@
     { "name": "default", "x": 0, "y": -10, "z": 0 },
     { "name": "north_gate", "x": 0, "y": 15, "z": 0 }
   ],
+  "vendors": [
+    { "id": "dev_vendor", "vendorId": "general_store", "x": 1, "y": -10, "z": 0 }
+  ],
   "portals": [
     { "name": "to_map_01", "x": 15, "y": -15, "z": 0, "radius": 1.5, "height": 3,
       "targetMapId": "map_01", "targetSpawn": "default" }

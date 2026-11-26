@@ -29,7 +29,12 @@ syntax = "proto3";
 //   3        client->server   EquipRequest       empty; the change arrives as push 100
 //   4        client->server   UnequipRequest     empty; the change arrives as push 100
 //   5        client->server   UseItemRequest     empty; the change arrives as push 100
+//   6        client->server   ShopListRequest    ShopView
+//   7        client->server   BuyRequest         empty; the change arrives as push 101
+//   8        client->server   SellRequest        empty; the change arrives as push 101
 //   100      server->client   (ServerPush) InventoryChanged
+//   101      server->client   (ServerPush) ResourcesChanged
+//   102      server->client   (ServerPush) CatalogVersionChanged
 //
 // Opcode 0 is "not sent" and is refused. Opcodes 1-99 are requests, 100 and
 // up are pushes, so one number never names both a request and a push.
@@ -40,11 +45,15 @@ syntax = "proto3";
 //   invalid_payload  the payload did not decode as the opcode's message
 //   rate_limited     too many requests for this opcode
 //   not_found        a named entity, item instance or slot does not exist
-//   out_of_range     the target is too far away (pickup)
+//   out_of_range     the target is too far away (pickup or vendor)
 //   slot_mismatch    the item cannot be worn in the named slot
 //   inventory_full   no bag space for the result
 //   not_owner        the item instance belongs to someone else
 //   unavailable      no character bound, character dead, or the store failed (retryable)
+//   insufficient_balance  a cost exceeds the available resource balance
+//   cap_exceeded     the result would exceed a resource cap
+//   not_for_sale     the offer or item is not sold by this vendor
+//   level_too_low    the character does not meet the offer's level requirement
 
 package rpgmmo.gameplay.v1;
 
@@ -102,4 +111,63 @@ message InventoryView {
 // grant). Carries the complete new view.
 message InventoryChanged {
   InventoryView view = 1;
+}
+
+// Opcode 6. List the live offers of a nearby vendor.
+message ShopListRequest {
+  string vendor_id = 1;
+}
+
+// Opcode 7. Buy one offer. Prices and quantities come from the live catalog.
+message BuyRequest {
+  string vendor_id = 1;
+  string offer_id = 2;
+}
+
+// Opcode 8. Sell ONE unit from a bag stack at a nearby vendor.
+message SellRequest {
+  string vendor_id = 1;
+  string instance_id = 2;
+}
+
+// The current balance of one resource after a changeset.
+message Balance {
+  string resource_id = 1;
+  int64 amount = 2;
+}
+
+// A catalog trade entry; request messages never contain amounts.
+message ResourceDelta {
+  string resource_id = 1;
+  int64 delta = 2;
+}
+
+message ShopOffer {
+  string offer_id = 1;
+  repeated ResourceDelta cost = 2;
+  repeated ResourceDelta give = 3;
+  int64 level_requirement = 4;
+}
+
+// Result of opcode 6, resolved from one live catalog snapshot.
+message ShopView {
+  string vendor_id = 1;
+  uint64 catalog_version = 2;
+  repeated ShopOffer offers = 3;
+}
+
+// Push opcode 101: only changed balances and bag/equipment rows.
+// An item row with quantity 0 removes that stack from the client's view.
+message ResourcesChanged {
+  uint64 catalog_version = 1;
+  repeated Balance balances = 2;
+  repeated ItemStack items = 3;
+  string operation_id = 4;
+  string reason = 5;
+}
+
+// Push opcode 102: refetch content after the live catalog changes.
+message CatalogVersionChanged {
+  uint64 version = 1;
+  string content_hash = 2;
 }

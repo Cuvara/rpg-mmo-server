@@ -6,6 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-26
+
+### Added (ADR-34 economy gameplay)
+- Shop intents `ShopList` (6), `Buy` (7) and `Sell` (8), with `ShopView`, `ShopOffer`,
+  `ResourceDelta` and `Balance` messages in the schema and dependency-free codec. Clients
+  select vendors, offers and stack instances; the live catalog supplies prices and quantities.
+- `ResourcesChanged` (101) pushes changed balances and item rows (quantity zero removes a
+  stack); `CatalogVersionChanged` (102) pushes the version and content hash for a refetch.
+- Stable errors `insufficient_balance`, `cap_exceeded`, `not_for_sale` and `level_too_low`.
+- `VendorPoint` and `ContentValidation.ValidateVendorPoints` validate map vendor ids, unique
+  point ids and finite coordinates without requiring the vendor in the current catalog.
+- `LevelCurve.LevelFor` derives level from reached thresholds; `EconomyLevels.LevelFor`
+  preserves the saved level when no curve is published. No gameplay curve is supplied.
+
 ### Added (ADR-34 economy catalog)
 - Immutable localized economy catalog definitions for currencies, item presentation and use
   effects, rewards, loot, vendors, offers, level curves and purchase bundles, with catalog
@@ -14,6 +28,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `ContentValidation.ValidateCatalog` checks Nakama catalog rules (including changeset bounds,
   duplicate resources and cross references) plus existing item rules. JSON size and comparisons
   against the previous published version remain the publisher's responsibility.
+
+## [0.7.0]
 
 ### Added (0.7.0, wire protocol 3: ADR-28..30)
 - `GameplayErrors.Unavailable` (`unavailable`): the server cannot act on a command right now (no

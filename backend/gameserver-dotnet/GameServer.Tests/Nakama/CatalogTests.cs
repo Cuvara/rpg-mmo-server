@@ -50,7 +50,6 @@ public sealed class CatalogTests
     [InlineData(HttpStatusCode.Unauthorized)]
     [InlineData(HttpStatusCode.Forbidden)]
     [InlineData(HttpStatusCode.BadRequest)]
-    [InlineData(HttpStatusCode.NotFound)]
     public async Task NonRetryableClientErrorsRefuseBoot(HttpStatusCode status)
     {
         using var client = Client(new CatalogHandler(_ => new HttpResponseMessage(status)));
@@ -65,11 +64,35 @@ public sealed class CatalogTests
     [InlineData(HttpStatusCode.RequestTimeout)]
     [InlineData(HttpStatusCode.TooManyRequests)]
     [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.MethodNotAllowed)]
     public async Task RetryableHttpFailuresUseSeed(HttpStatusCode status)
     {
         var seed = Seed();
         using var client = Client(new CatalogHandler(_ => new HttpResponseMessage(status)));
         Assert.Same(seed, await CatalogLoader.LoadBootAsync(seed, client, NullLogger.Instance));
+    }
+
+    [Fact]
+    public async Task MissingCatalogRpcWarnsAtBootAndPollingCanRecoverAfterDeployment()
+    {
+        var seed = Seed();
+        int reads = 0;
+        var logger = new RecordingLogger();
+        var handler = new CatalogHandler(_ => ++reads <= 2
+            ? new HttpResponseMessage(HttpStatusCode.NotFound) : Published(1, "deployed", "Deployed"));
+        using var client = Client(handler);
+        var live = new LiveCatalog(await CatalogLoader.LoadBootAsync(seed, client, logger));
+        Assert.Same(seed, live.Current);
+        Assert.Contains("HTTP 404", Assert.Single(logger.Warnings));
+        await using var poller = new CatalogPoller(client, live, seed, logger, TimeSpan.Zero);
+        await poller.PollOnceAsync();
+        live.ApplyStaged();
+        Assert.Same(seed, live.Current);
+        await poller.PollOnceAsync();
+        live.ApplyStaged();
+        Assert.Equal(1, live.Current.Version);
+        Assert.Equal(3, handler.Requests.Count);
     }
 
     [Theory]
@@ -294,6 +317,7 @@ public sealed class CatalogTests
     {
         public List<string> Errors { get; } = new();
         public List<string> Infos { get; } = new();
+        public List<string> Warnings { get; } = new();
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
@@ -301,6 +325,7 @@ public sealed class CatalogTests
         {
             if (logLevel == LogLevel.Error) Errors.Add(formatter(state, exception));
             if (logLevel == LogLevel.Information) Infos.Add(formatter(state, exception));
+            if (logLevel == LogLevel.Warning) Warnings.Add(formatter(state, exception));
         }
     }
 }

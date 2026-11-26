@@ -268,8 +268,23 @@ namespace Shared.GameLogic.Content
         }
         /// <summary>Character-held progression currency.</summary>
         public string ResourceId { get; }
-        /// <summary>Non-decreasing thresholds beginning at zero.</summary>
+        /// <summary>Non-decreasing thresholds beginning at zero for level one.</summary>
         public IReadOnlyList<long> Thresholds { get; }
+
+        /// <summary>Number of thresholds at or below <paramref name="experience"/>, at least one.</summary>
+        public int LevelFor(long experience)
+        {
+            int lower = 0;
+            int upper = Thresholds.Count;
+            while (lower < upper)
+            {
+                int middle = lower + (upper - lower) / 2;
+                if (Thresholds[middle] <= experience) lower = middle + 1;
+                else upper = middle;
+            }
+
+            return Math.Max(1, lower);
+        }
     }
 
     /// <summary>A store product mapping and its resource grant.</summary>

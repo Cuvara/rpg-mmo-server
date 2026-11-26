@@ -441,6 +441,593 @@ namespace Shared.GameLogic.Gameplay
         }
     }
 
+    /// <summary>Opcode 6 request: list a nearby vendor's live offers.</summary>
+    public sealed class ShopListRequest
+    {
+        private string _vendorId = string.Empty;
+        /// <summary>Field 1: VendorId.</summary>
+        public string VendorId { get => _vendorId; set => _vendorId = value ?? string.Empty; }
+
+        /// <summary>Appends fields in field-number order, omitting proto3 defaults.</summary>
+        public void Write(ProtoWriter writer)
+        {
+            if (writer == null) throw new ArgumentNullException(nameof(writer));
+            writer.WriteStringField(1, VendorId);
+        }
+
+        /// <summary>Encodes to a new array.</summary>
+        public byte[] ToByteArray() => GameplayCodec.Encode(Write);
+
+        /// <summary>Merges scalar fields and appends repeated entries; false on malformed input.</summary>
+        public bool MergeFrom(ReadOnlySpan<byte> data)
+        {
+            var r = new ProtoReader(data);
+            while (!r.IsAtEnd)
+            {
+                if (!r.TryReadTag(out int field, out ProtoWireType wt)) return false;
+                if (field == 1 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadString(out string value)) return false;
+                    VendorId = value;
+                }
+                else if (!r.TrySkip(wt))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Decodes a complete payload; false with a null message on malformed input.</summary>
+        public static bool TryRead(ReadOnlySpan<byte> data, [NotNullWhen(true)] out ShopListRequest? message)
+        {
+            var m = new ShopListRequest();
+            message = m.MergeFrom(data) ? m : null;
+            return message != null;
+        }
+    }
+
+    /// <summary>Opcode 7 request: buy one live offer; no client-supplied prices or quantities.</summary>
+    public sealed class BuyRequest
+    {
+        private string _vendorId = string.Empty;
+        /// <summary>Field 1: VendorId.</summary>
+        public string VendorId { get => _vendorId; set => _vendorId = value ?? string.Empty; }
+
+        private string _offerId = string.Empty;
+        /// <summary>Field 2: OfferId.</summary>
+        public string OfferId { get => _offerId; set => _offerId = value ?? string.Empty; }
+
+        /// <summary>Appends fields in field-number order, omitting proto3 defaults.</summary>
+        public void Write(ProtoWriter writer)
+        {
+            if (writer == null) throw new ArgumentNullException(nameof(writer));
+            writer.WriteStringField(1, VendorId);
+            writer.WriteStringField(2, OfferId);
+        }
+
+        /// <summary>Encodes to a new array.</summary>
+        public byte[] ToByteArray() => GameplayCodec.Encode(Write);
+
+        /// <summary>Merges scalar fields and appends repeated entries; false on malformed input.</summary>
+        public bool MergeFrom(ReadOnlySpan<byte> data)
+        {
+            var r = new ProtoReader(data);
+            while (!r.IsAtEnd)
+            {
+                if (!r.TryReadTag(out int field, out ProtoWireType wt)) return false;
+                if (field == 1 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadString(out string value)) return false;
+                    VendorId = value;
+                }
+                else if (field == 2 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadString(out string value)) return false;
+                    OfferId = value;
+                }
+                else if (!r.TrySkip(wt))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Decodes a complete payload; false with a null message on malformed input.</summary>
+        public static bool TryRead(ReadOnlySpan<byte> data, [NotNullWhen(true)] out BuyRequest? message)
+        {
+            var m = new BuyRequest();
+            message = m.MergeFrom(data) ? m : null;
+            return message != null;
+        }
+    }
+
+    /// <summary>Opcode 8 request: sell one unit from the named bag stack.</summary>
+    public sealed class SellRequest
+    {
+        private string _vendorId = string.Empty;
+        /// <summary>Field 1: VendorId.</summary>
+        public string VendorId { get => _vendorId; set => _vendorId = value ?? string.Empty; }
+
+        private string _instanceId = string.Empty;
+        /// <summary>Field 2: InstanceId.</summary>
+        public string InstanceId { get => _instanceId; set => _instanceId = value ?? string.Empty; }
+
+        /// <summary>Appends fields in field-number order, omitting proto3 defaults.</summary>
+        public void Write(ProtoWriter writer)
+        {
+            if (writer == null) throw new ArgumentNullException(nameof(writer));
+            writer.WriteStringField(1, VendorId);
+            writer.WriteStringField(2, InstanceId);
+        }
+
+        /// <summary>Encodes to a new array.</summary>
+        public byte[] ToByteArray() => GameplayCodec.Encode(Write);
+
+        /// <summary>Merges scalar fields and appends repeated entries; false on malformed input.</summary>
+        public bool MergeFrom(ReadOnlySpan<byte> data)
+        {
+            var r = new ProtoReader(data);
+            while (!r.IsAtEnd)
+            {
+                if (!r.TryReadTag(out int field, out ProtoWireType wt)) return false;
+                if (field == 1 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadString(out string value)) return false;
+                    VendorId = value;
+                }
+                else if (field == 2 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadString(out string value)) return false;
+                    InstanceId = value;
+                }
+                else if (!r.TrySkip(wt))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Decodes a complete payload; false with a null message on malformed input.</summary>
+        public static bool TryRead(ReadOnlySpan<byte> data, [NotNullWhen(true)] out SellRequest? message)
+        {
+            var m = new SellRequest();
+            message = m.MergeFrom(data) ? m : null;
+            return message != null;
+        }
+    }
+
+    /// <summary>The balance of one resource after a changeset.</summary>
+    public sealed class Balance
+    {
+        private string _resourceId = string.Empty;
+        /// <summary>Field 1: ResourceId.</summary>
+        public string ResourceId { get => _resourceId; set => _resourceId = value ?? string.Empty; }
+
+        /// <summary>Field 2: Amount.</summary>
+        public long Amount { get; set; }
+
+        /// <summary>Appends fields in field-number order, omitting proto3 defaults.</summary>
+        public void Write(ProtoWriter writer)
+        {
+            if (writer == null) throw new ArgumentNullException(nameof(writer));
+            writer.WriteStringField(1, ResourceId);
+            writer.WriteInt64Field(2, Amount);
+        }
+
+        /// <summary>Encodes to a new array.</summary>
+        public byte[] ToByteArray() => GameplayCodec.Encode(Write);
+
+        /// <summary>Merges scalar fields and appends repeated entries; false on malformed input.</summary>
+        public bool MergeFrom(ReadOnlySpan<byte> data)
+        {
+            var r = new ProtoReader(data);
+            while (!r.IsAtEnd)
+            {
+                if (!r.TryReadTag(out int field, out ProtoWireType wt)) return false;
+                if (field == 1 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadString(out string value)) return false;
+                    ResourceId = value;
+                }
+                else if (field == 2 && wt == ProtoWireType.Varint)
+                {
+                    if (!r.TryReadVarint(out ulong value)) return false;
+                    Amount = unchecked((long)value);
+                }
+                else if (!r.TrySkip(wt))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Decodes a complete payload; false with a null message on malformed input.</summary>
+        public static bool TryRead(ReadOnlySpan<byte> data, [NotNullWhen(true)] out Balance? message)
+        {
+            var m = new Balance();
+            message = m.MergeFrom(data) ? m : null;
+            return message != null;
+        }
+    }
+
+    /// <summary>A catalog trade entry; never sent as a client request.</summary>
+    public sealed class ResourceDelta
+    {
+        private string _resourceId = string.Empty;
+        /// <summary>Field 1: ResourceId.</summary>
+        public string ResourceId { get => _resourceId; set => _resourceId = value ?? string.Empty; }
+
+        /// <summary>Field 2: Delta.</summary>
+        public long Delta { get; set; }
+
+        /// <summary>Appends fields in field-number order, omitting proto3 defaults.</summary>
+        public void Write(ProtoWriter writer)
+        {
+            if (writer == null) throw new ArgumentNullException(nameof(writer));
+            writer.WriteStringField(1, ResourceId);
+            writer.WriteInt64Field(2, Delta);
+        }
+
+        /// <summary>Encodes to a new array.</summary>
+        public byte[] ToByteArray() => GameplayCodec.Encode(Write);
+
+        /// <summary>Merges scalar fields and appends repeated entries; false on malformed input.</summary>
+        public bool MergeFrom(ReadOnlySpan<byte> data)
+        {
+            var r = new ProtoReader(data);
+            while (!r.IsAtEnd)
+            {
+                if (!r.TryReadTag(out int field, out ProtoWireType wt)) return false;
+                if (field == 1 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadString(out string value)) return false;
+                    ResourceId = value;
+                }
+                else if (field == 2 && wt == ProtoWireType.Varint)
+                {
+                    if (!r.TryReadVarint(out ulong value)) return false;
+                    Delta = unchecked((long)value);
+                }
+                else if (!r.TrySkip(wt))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Decodes a complete payload; false with a null message on malformed input.</summary>
+        public static bool TryRead(ReadOnlySpan<byte> data, [NotNullWhen(true)] out ResourceDelta? message)
+        {
+            var m = new ResourceDelta();
+            message = m.MergeFrom(data) ? m : null;
+            return message != null;
+        }
+    }
+
+    /// <summary>A live offer with the resources taken and granted by one purchase.</summary>
+    public sealed class ShopOffer
+    {
+        private string _offerId = string.Empty;
+        /// <summary>Field 1: OfferId.</summary>
+        public string OfferId { get => _offerId; set => _offerId = value ?? string.Empty; }
+
+        /// <summary>Field 2: ordered cost entries.</summary>
+        public List<ResourceDelta> Cost { get; } = new List<ResourceDelta>();
+
+        /// <summary>Field 3: ordered give entries.</summary>
+        public List<ResourceDelta> Give { get; } = new List<ResourceDelta>();
+
+        /// <summary>Field 4: LevelRequirement.</summary>
+        public long LevelRequirement { get; set; }
+
+        /// <summary>Appends fields in field-number order, omitting proto3 defaults.</summary>
+        public void Write(ProtoWriter writer)
+        {
+            if (writer == null) throw new ArgumentNullException(nameof(writer));
+            writer.WriteStringField(1, OfferId);
+            for (int i = 0; i < Cost.Count; i++)
+            {
+                ResourceDelta entry = Cost[i] ?? throw new InvalidOperationException("ShopOffer.Cost contains null.");
+                int token = writer.BeginLengthDelimited(2);
+                entry.Write(writer);
+                writer.EndLengthDelimited(token);
+            }
+            for (int i = 0; i < Give.Count; i++)
+            {
+                ResourceDelta entry = Give[i] ?? throw new InvalidOperationException("ShopOffer.Give contains null.");
+                int token = writer.BeginLengthDelimited(3);
+                entry.Write(writer);
+                writer.EndLengthDelimited(token);
+            }
+            writer.WriteInt64Field(4, LevelRequirement);
+        }
+
+        /// <summary>Encodes to a new array.</summary>
+        public byte[] ToByteArray() => GameplayCodec.Encode(Write);
+
+        /// <summary>Merges scalar fields and appends repeated entries; false on malformed input.</summary>
+        public bool MergeFrom(ReadOnlySpan<byte> data)
+        {
+            var r = new ProtoReader(data);
+            while (!r.IsAtEnd)
+            {
+                if (!r.TryReadTag(out int field, out ProtoWireType wt)) return false;
+                if (field == 1 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadString(out string value)) return false;
+                    OfferId = value;
+                }
+                else if (field == 2 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadLengthDelimited(out ReadOnlySpan<byte> body)) return false;
+                    if (!ResourceDelta.TryRead(body, out ResourceDelta? entry)) return false;
+                    Cost.Add(entry);
+                }
+                else if (field == 3 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadLengthDelimited(out ReadOnlySpan<byte> body)) return false;
+                    if (!ResourceDelta.TryRead(body, out ResourceDelta? entry)) return false;
+                    Give.Add(entry);
+                }
+                else if (field == 4 && wt == ProtoWireType.Varint)
+                {
+                    if (!r.TryReadVarint(out ulong value)) return false;
+                    LevelRequirement = unchecked((long)value);
+                }
+                else if (!r.TrySkip(wt))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Decodes a complete payload; false with a null message on malformed input.</summary>
+        public static bool TryRead(ReadOnlySpan<byte> data, [NotNullWhen(true)] out ShopOffer? message)
+        {
+            var m = new ShopOffer();
+            message = m.MergeFrom(data) ? m : null;
+            return message != null;
+        }
+    }
+
+    /// <summary>Opcode 6 result, captured from one live catalog snapshot.</summary>
+    public sealed class ShopView
+    {
+        private string _vendorId = string.Empty;
+        /// <summary>Field 1: VendorId.</summary>
+        public string VendorId { get => _vendorId; set => _vendorId = value ?? string.Empty; }
+
+        /// <summary>Field 2: CatalogVersion.</summary>
+        public ulong CatalogVersion { get; set; }
+
+        /// <summary>Field 3: ordered offers entries.</summary>
+        public List<ShopOffer> Offers { get; } = new List<ShopOffer>();
+
+        /// <summary>Appends fields in field-number order, omitting proto3 defaults.</summary>
+        public void Write(ProtoWriter writer)
+        {
+            if (writer == null) throw new ArgumentNullException(nameof(writer));
+            writer.WriteStringField(1, VendorId);
+            writer.WriteUInt64Field(2, CatalogVersion);
+            for (int i = 0; i < Offers.Count; i++)
+            {
+                ShopOffer entry = Offers[i] ?? throw new InvalidOperationException("ShopView.Offers contains null.");
+                int token = writer.BeginLengthDelimited(3);
+                entry.Write(writer);
+                writer.EndLengthDelimited(token);
+            }
+        }
+
+        /// <summary>Encodes to a new array.</summary>
+        public byte[] ToByteArray() => GameplayCodec.Encode(Write);
+
+        /// <summary>Merges scalar fields and appends repeated entries; false on malformed input.</summary>
+        public bool MergeFrom(ReadOnlySpan<byte> data)
+        {
+            var r = new ProtoReader(data);
+            while (!r.IsAtEnd)
+            {
+                if (!r.TryReadTag(out int field, out ProtoWireType wt)) return false;
+                if (field == 1 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadString(out string value)) return false;
+                    VendorId = value;
+                }
+                else if (field == 2 && wt == ProtoWireType.Varint)
+                {
+                    if (!r.TryReadVarint(out ulong value)) return false;
+                    CatalogVersion = value;
+                }
+                else if (field == 3 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadLengthDelimited(out ReadOnlySpan<byte> body)) return false;
+                    if (!ShopOffer.TryRead(body, out ShopOffer? entry)) return false;
+                    Offers.Add(entry);
+                }
+                else if (!r.TrySkip(wt))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Decodes a complete payload; false with a null message on malformed input.</summary>
+        public static bool TryRead(ReadOnlySpan<byte> data, [NotNullWhen(true)] out ShopView? message)
+        {
+            var m = new ShopView();
+            message = m.MergeFrom(data) ? m : null;
+            return message != null;
+        }
+    }
+
+    /// <summary>Push 101: changed balances and item rows; quantity zero removes a stack.</summary>
+    public sealed class ResourcesChanged
+    {
+        /// <summary>Field 1: CatalogVersion.</summary>
+        public ulong CatalogVersion { get; set; }
+
+        /// <summary>Field 2: ordered balances entries.</summary>
+        public List<Balance> Balances { get; } = new List<Balance>();
+
+        /// <summary>Field 3: ordered items entries.</summary>
+        public List<ItemStack> Items { get; } = new List<ItemStack>();
+
+        private string _operationId = string.Empty;
+        /// <summary>Field 4: OperationId.</summary>
+        public string OperationId { get => _operationId; set => _operationId = value ?? string.Empty; }
+
+        private string _reason = string.Empty;
+        /// <summary>Field 5: Reason.</summary>
+        public string Reason { get => _reason; set => _reason = value ?? string.Empty; }
+
+        /// <summary>Appends fields in field-number order, omitting proto3 defaults.</summary>
+        public void Write(ProtoWriter writer)
+        {
+            if (writer == null) throw new ArgumentNullException(nameof(writer));
+            writer.WriteUInt64Field(1, CatalogVersion);
+            for (int i = 0; i < Balances.Count; i++)
+            {
+                Balance entry = Balances[i] ?? throw new InvalidOperationException("ResourcesChanged.Balances contains null.");
+                int token = writer.BeginLengthDelimited(2);
+                entry.Write(writer);
+                writer.EndLengthDelimited(token);
+            }
+            for (int i = 0; i < Items.Count; i++)
+            {
+                ItemStack entry = Items[i] ?? throw new InvalidOperationException("ResourcesChanged.Items contains null.");
+                int token = writer.BeginLengthDelimited(3);
+                entry.Write(writer);
+                writer.EndLengthDelimited(token);
+            }
+            writer.WriteStringField(4, OperationId);
+            writer.WriteStringField(5, Reason);
+        }
+
+        /// <summary>Encodes to a new array.</summary>
+        public byte[] ToByteArray() => GameplayCodec.Encode(Write);
+
+        /// <summary>Merges scalar fields and appends repeated entries; false on malformed input.</summary>
+        public bool MergeFrom(ReadOnlySpan<byte> data)
+        {
+            var r = new ProtoReader(data);
+            while (!r.IsAtEnd)
+            {
+                if (!r.TryReadTag(out int field, out ProtoWireType wt)) return false;
+                if (field == 1 && wt == ProtoWireType.Varint)
+                {
+                    if (!r.TryReadVarint(out ulong value)) return false;
+                    CatalogVersion = value;
+                }
+                else if (field == 2 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadLengthDelimited(out ReadOnlySpan<byte> body)) return false;
+                    if (!Balance.TryRead(body, out Balance? entry)) return false;
+                    Balances.Add(entry);
+                }
+                else if (field == 3 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadLengthDelimited(out ReadOnlySpan<byte> body)) return false;
+                    if (!ItemStack.TryRead(body, out ItemStack? entry)) return false;
+                    Items.Add(entry);
+                }
+                else if (field == 4 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadString(out string value)) return false;
+                    OperationId = value;
+                }
+                else if (field == 5 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadString(out string value)) return false;
+                    Reason = value;
+                }
+                else if (!r.TrySkip(wt))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Decodes a complete payload; false with a null message on malformed input.</summary>
+        public static bool TryRead(ReadOnlySpan<byte> data, [NotNullWhen(true)] out ResourcesChanged? message)
+        {
+            var m = new ResourcesChanged();
+            message = m.MergeFrom(data) ? m : null;
+            return message != null;
+        }
+    }
+
+    /// <summary>Push 102: the version and content hash clients should refetch.</summary>
+    public sealed class CatalogVersionChanged
+    {
+        /// <summary>Field 1: Version.</summary>
+        public ulong Version { get; set; }
+
+        private string _contentHash = string.Empty;
+        /// <summary>Field 2: ContentHash.</summary>
+        public string ContentHash { get => _contentHash; set => _contentHash = value ?? string.Empty; }
+
+        /// <summary>Appends fields in field-number order, omitting proto3 defaults.</summary>
+        public void Write(ProtoWriter writer)
+        {
+            if (writer == null) throw new ArgumentNullException(nameof(writer));
+            writer.WriteUInt64Field(1, Version);
+            writer.WriteStringField(2, ContentHash);
+        }
+
+        /// <summary>Encodes to a new array.</summary>
+        public byte[] ToByteArray() => GameplayCodec.Encode(Write);
+
+        /// <summary>Merges scalar fields and appends repeated entries; false on malformed input.</summary>
+        public bool MergeFrom(ReadOnlySpan<byte> data)
+        {
+            var r = new ProtoReader(data);
+            while (!r.IsAtEnd)
+            {
+                if (!r.TryReadTag(out int field, out ProtoWireType wt)) return false;
+                if (field == 1 && wt == ProtoWireType.Varint)
+                {
+                    if (!r.TryReadVarint(out ulong value)) return false;
+                    Version = value;
+                }
+                else if (field == 2 && wt == ProtoWireType.LengthDelimited)
+                {
+                    if (!r.TryReadString(out string value)) return false;
+                    ContentHash = value;
+                }
+                else if (!r.TrySkip(wt))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Decodes a complete payload; false with a null message on malformed input.</summary>
+        public static bool TryRead(ReadOnlySpan<byte> data, [NotNullWhen(true)] out CatalogVersionChanged? message)
+        {
+            var m = new CatalogVersionChanged();
+            message = m.MergeFrom(data) ? m : null;
+            return message != null;
+        }
+    }
+
     /// <summary>Helpers shared by the gameplay message types.</summary>
     public static class GameplayCodec
     {

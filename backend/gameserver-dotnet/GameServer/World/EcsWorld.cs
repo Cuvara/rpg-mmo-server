@@ -2136,6 +2136,38 @@ public sealed class EcsWorld : IDisposable
         finally { _rwLock.ExitReadLock(); }
     }
 
+    /// <summary>Set a player's base replicated stat under the write lock; false for an unknown player or stat.</summary>
+    public bool TrySetPlayerStat(string userId, string statKey, int value)
+    {
+        _rwLock.EnterWriteLock();
+        try
+        {
+            EntityHandle h = ResolveLocked(userId);
+            if (!h.IsValid || !_arch.Has<PlayerTag>(h.Value)) return false;
+            uint statId = _gameplay.StatIdFor(statKey);
+            if (statId == 0) return false;
+            SimRecord? rec = _gameplay.Get(_arch.Get<EntityIdRef>(h.Value).Stable);
+            return rec is { Kind: SimKind.Actor } && _gameplay.TrySetBaseStat(rec, statId, value);
+        }
+        finally { _rwLock.ExitWriteLock(); }
+    }
+
+    /// <summary>Read a player's ground-plane coordinates and height under one read lock.</summary>
+    public bool TryGetPlayerPosition(string userId, out Vec3 position)
+    {
+        position = default;
+        _rwLock.EnterReadLock();
+        try
+        {
+            EntityHandle h = ResolveLocked(userId);
+            if (!h.IsValid || !_arch.Has<PlayerTag>(h.Value)) return false;
+            ref readonly Position p = ref _arch.Get<Position>(h.Value);
+            position = new Vec3(p.Value.X, p.Value.Y, p.Z);
+            return true;
+        }
+        finally { _rwLock.ExitReadLock(); }
+    }
+
     private PlayerPersistView PersistViewOf(Entity e, EntityState state, uint levelId)
     {
         float z = _arch.Get<Position>(e).Z;

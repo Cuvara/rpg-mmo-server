@@ -181,9 +181,11 @@ says which catalog is live.
 | Nothing published for this game | Seed, version 0; the poller picks up the first publish |
 | Published catalog validates | That version, source `Nakama` |
 | **Published catalog is invalid**, or the `catalog_get` reply is not valid JSON | **The server refuses to start**: one Critical line listing every error, exit 1. Fix or republish the catalog in Nakama; the seed is **not** used in this case |
-| **Nakama unreachable**: connection failure, HTTP timeout, HTTP 408/429, or 5xx | Warning `Nakama catalog unavailable at boot; using seed and retrying on the poll interval (<reason>)`, then boots on the seed, version 0. The poller replaces it once Nakama answers with a valid version |
+| **Nakama unreachable**: connection failure, HTTP timeout, or any HTTP status other than 400, 401 and 403 (404, 408, 429 and 5xx included) | Warning `Nakama catalog unavailable at boot; using seed and retrying on the poll interval (<reason>)`, where `<reason>` is `HTTP <status>`, the transport error, or `timeout`; then boots on the seed, version 0. The poller replaces it once Nakama answers with a valid version |
+| **HTTP 404**: the Nakama does not have `catalog_get` yet (for example during a rolling deploy of Nakama) | Same as unreachable: Warning with `(HTTP 404)`, seed, version 0. While the RPC is missing, every poll logs the HTTP 4xx Error line below; the first poll after Nakama has the RPC picks up the published version |
+| **HTTP 400, 401 or 403** | **The server refuses to start** (exit 1): `catalog_get returned HTTP <status>; check Nakama configuration and NAKAMA_HTTP_KEY.` The call itself is malformed or unauthorised |
 
-A non-retryable HTTP 4xx, including 401 or 403, refuses boot with a configuration error. Check `NAKAMA_HTTP_KEY` and the Nakama configuration; HTTP 408 and 429 are retryable.
+Only HTTP 400, 401 and 403 refuse boot. Check `NAKAMA_HTTP_KEY` and the Nakama configuration for those.
 
 ### While running
 
@@ -198,11 +200,116 @@ A non-retryable HTTP 4xx, including 401 or 403, refuses boot with a configuratio
 There is no catalog metric yet. To see the live version, read `catalog_version` from
 `/content` (`curl -s http://127.0.0.1:9100/content | jq .catalog_version`).
 
-**A swap does not reach every consumer.** Item commands and loot rolls keep the boot
-catalog's items and loot tables until the server restarts; only `/content` (and code
-reading `LiveCatalog.Current`) sees a new version. Restart the map servers after a
-publish that changes items or loot tables if gameplay must follow it before gs-economy
-lands.
+**A swap reaches item and loot gameplay without a restart.** Item commands, shops and
+loot rolls capture `LiveCatalog.Current` once per operation, so a published version changes
+their rules from the tick it goes live. Protocol-3 clients get a `CatalogVersionChanged`
+push. Abilities, stats and statuses are repository content and still need a restart.
+
+## Economy outbox and reconciler (ADR-34)
+
+Design: `docs/DESIGN.md`, "Economy core". Every balance and bag change goes through
+`EconomyCore`. A changeset that touches the account (Nakama `economy_apply`) or is a
+delivery gets a row in the game-state table `economy_ops` (migration 004) **before**
+anything is sent; a character-only changeset (pick-up, use, character kill rewards) is one
+transaction with a receipt in `character_changesets` and no outbox row. Both tables live in
+the game-state database (`GAME_DB_URL`); without it they are in memory and do not survive a
+restart.
+
+When `NAKAMA_URL` is unset, changesets with account entries are refused
+`store_unavailable` before an outbox row or any mutation.
+
+A join now aborts if a new character's first save fails or, when a level curve is
+published, if the currency read needed to restore its level fails. Check game-state
+database availability and retry the join after recovery.
+
+### The reconciler
+
+`EconomyReconciler` runs one pass at boot, right after the stores are ready, then every
+30 s. A pass claims at most 100 rows in state `pending` or `debited` that have not been
+updated for 10 s and whose lease has expired, gives each a 60 s lease, increments
+`attempts`, and re-drives it with the **same operation id** from its stored state:
+`pending` re-sends the first side, `debited` the second side, and a `debited` row whose
+`last_error` starts with `compensating:` only the refund (`<op>:comp`). There is no attempt
+limit: a row is never abandoned, and from 10 attempts on every pass logs
+`Economy operation <op> remains <state> after <n> attempts` at Error.
+
+### Is something stuck?
+
+| Signal | Meaning |
+|---|---|
+| `economy_outbox_pending` (gauge, refreshed after each reconciler pass) | `pending` + `debited` rows. Short spikes are normal; a value that stays above 0 for several passes is a stuck operation |
+| `economy_reconciler_retries_total` rising | Rows being re-driven; with a flat pending gauge, the cause is still there |
+| `economy_compensations_total` | Confirmed refunds after a second-side refusal |
+| `economy_changesets_total{side,result="unknown"}` | A store did not answer: `side="account"` is Nakama, `side="character"` the game-state database |
+| `economy_refusals_total{reason}` | Refusals by reason (insufficient balance, caps, `inventory_full`, `operation_id_reused`, ...) |
+
+| Log line | Meaning |
+|---|---|
+| `Nakama <rpc> response unavailable (<type>); retry using the same operation id` (Warning) | No answer from Nakama; the operation stays `pending`/`debited` |
+| `Character economy <op> unavailable (<type>)` (Warning) | The game-state database did not answer |
+| `Economy operation <op> unavailable (<type>); retain its id` (Warning) | The core could not finish the call; the caller gets a pending outcome and keeps the id (a command answers `unavailable`) |
+| `Economy compensation <op>:comp refused: <reason>; retained for reconciliation` (Error) | The refund itself was refused (for example the character's bag or a cap has no room for the returned value). The row stays `debited` and is retried every pass until the refund can apply |
+| `Economy reconciliation <op> unavailable (<type>); lease will expire` / `Economy recovery pass unavailable (<type>)` (Error) | A pass or one row failed; it is retried after the lease or on the next pass |
+| `Pick-up <op> has an unknown outcome; the world item was not restored. Reconcile against character_changesets` (Error) | A pick-up whose grant stayed unknown after 3 attempts. No outbox row exists for it: look up the receipt below |
+
+### Inspecting a row
+
+In the game-state database:
+
+```sql
+-- Unfinished operations, oldest first.
+SELECT operation_id, state, first_side, attempts, last_error, compensated,
+       lease_until, updated_at, user_id, character_id, reason, catalog_version
+FROM economy_ops WHERE state IN ('pending', 'debited') ORDER BY updated_at;
+
+-- The resolved changeset (CharacterEntries and AccountEntries, as stored at creation).
+SELECT jsonb_pretty(changeset) FROM economy_ops WHERE operation_id = '<op>';
+
+-- The character side's receipts for the operation and its refund.
+SELECT operation_id, reason, created_at, jsonb_pretty(result)
+FROM character_changesets WHERE operation_id IN ('<op>', '<op>:comp');
+```
+
+The account side's receipt for `<op>` (and `<op>:comp`) is in Nakama; see
+`backend/nakama/docs/API.md`, "Economy v1 (ADR-34)".
+
+How to read it:
+
+- `lease_until` in the future: a server is working on the row now. Leave it alone.
+- `state = 'pending'`: the first side (`first_side`) may or may not have applied.
+- `state = 'debited'`, `last_error` empty: the first side applied, the second side has not
+  answered yet.
+- `state = 'debited'`, `last_error = 'compensating:<reason>[:<resource>]'`: the second side
+  refused with `<reason>`; only the refund `<op>:comp` is still owed.
+- `state = 'failed'`, `compensated = true`: refunded; `failed`, `compensated = false`: refused
+  before anything moved. `done`: both sides applied. These three are never claimed again.
+
+### Resolving it
+
+Fix the cause and let the reconciler finish: Nakama or the database back, or room made for
+a refused refund. The next pass re-sends the same ids, and both stores answer a repeat with
+their stored receipt, so nothing applies twice. Do **not** delete a row, and never re-issue
+an operation under a new id. If an operator must settle a row by hand, check both stores'
+receipts first, and only then set it (with `lease_until = NULL`) to `done` (both sides
+applied) or `failed` (nothing applied, or the refund applied): a `pending` or `debited` row
+set to `failed` while one side holds the debit loses that value, because the reconciler
+never touches `done` or `failed` rows again.
+
+### Deliveries and kill rewards
+
+- **Deliveries** (`DeliveryPuller`, only with `NAKAMA_URL`): pulled every 30 s and when a
+  character joins, applied with the delivery id as the operation id, then acknowledged. A
+  refused delivery is not acknowledged and stays pending in Nakama for the next pull. A
+  failed acknowledgement logs `Delivery <id> acknowledgement unavailable (<outcome>); next
+  pull replays its receipt` (Warning). `Delivery <id> contains an account resource; leaving
+  it pending` and `Delivery <id> has a mismatched owner or character` (Error) are deliveries
+  the server will never apply: fix them in Nakama.
+- **Kill rewards** are memory-only on both sides (Nakama `reward_kills` batches and
+  character rewards): a process crash loses unacknowledged kills, at most one 3 s flush
+  interval in steady state. `Dropping character kill rewards for unbound user <id>`
+  (Warning) is a player who left before the flush. Refused character batches back off
+  per user from 3 s up to 60 s and are dropped with an Error after 6 refusals; the
+  `economy_refusals_total{reason}` counter records each refusal.
 
 ## Probing admission hardening
 

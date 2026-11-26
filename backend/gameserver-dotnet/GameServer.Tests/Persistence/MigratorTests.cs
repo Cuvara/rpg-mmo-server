@@ -68,6 +68,8 @@ public class MigratorTests
             "SELECT count(*) FROM information_schema.tables WHERE table_name = 'player_states'"));
         Assert.Equal(1, await ScalarAsync(ds,
             "SELECT count(*) FROM pg_indexes WHERE indexname = 'player_states_map_id_idx'"));
+        Assert.Equal(2, await ScalarAsync(ds,
+            "SELECT count(*) FROM information_schema.tables WHERE table_name IN ('character_changesets', 'economy_ops')"));
 
         // History rows carry the binary's checksums.
         await using var cmd = ds.CreateCommand("SELECT version, name, checksum FROM schema_migrations ORDER BY version");
@@ -296,9 +298,8 @@ public class MigratorTests
             """))
             await constraint.ExecuteNonQueryAsync();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveCharacterAsync(
-            state with { Xp = 13, Hp = 1 }, default));
-        Assert.Equal(state, await store.LoadCharacterAsync("char", "owner", default));
+        await store.SaveCharacterAsync(state with { Xp = 13, Hp = 1 }, default);
+        Assert.Equal(state with { Hp = 1 }, await store.LoadCharacterAsync("char", "owner", default));
         Assert.Equal(7, await ScalarAsync(ds, "SELECT xp FROM character_state WHERE character_id = 'char'"));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveCurrenciesAsync("char",
@@ -320,6 +321,36 @@ public class MigratorTests
         Assert.Null(await store.LoadCharacterAsync("new-char", "owner", default));
     }
 
+    [SkippableFact]
+    public async Task Migration004_IsExpandOnly_Idempotent_AndReceiptsSurviveCharacterDeletion()
+    {
+        _pg.SkipUnlessAvailable(nameof(Migration004_IsExpandOnly_Idempotent_AndReceiptsSurviveCharacterDeletion));
+        var (ds, _) = await FreshDatabaseAsync();
+        await using var owned = ds;
+        await MigratorFor(ds, Migrator.Embedded.Where(s => s.Version <= 3).ToArray()).ApplyAsync();
+        await using (var seed = ds.CreateCommand("INSERT INTO character_state (character_id, user_id, xp) VALUES ('char', 'owner', 7)"))
+            await seed.ExecuteNonQueryAsync();
+        var applied = await MigratorFor(ds).ApplyAsync();
+        Assert.Equal(new[] { 4 }, applied.Applied);
+        Assert.Equal(7, await ScalarAsync(ds, "SELECT xp FROM character_state WHERE character_id = 'char'"));
+        await using (var seed = ds.CreateCommand("""
+            INSERT INTO character_changesets (operation_id, character_id, reason, catalog_version, entries, result)
+                VALUES ('receipt', 'char', 'test', 1, '[]', '{}');
+            INSERT INTO economy_ops (operation_id, character_id, user_id, reason, catalog_version, changeset, state, first_side)
+                VALUES ('outbox', 'char', 'owner', 'buy', 1, '{}', 'pending', 'account');
+            DELETE FROM character_state WHERE character_id = 'char';
+            """))
+            await seed.ExecuteNonQueryAsync();
+        await using (var repeat = ds.CreateCommand(Migrator.Embedded.Single(s => s.Version == 4).Sql))
+            await repeat.ExecuteNonQueryAsync();
+        Assert.Equal(1, await ScalarAsync(ds, "SELECT count(*) FROM character_changesets"));
+        Assert.Equal(1, await ScalarAsync(ds, "SELECT count(*) FROM economy_ops"));
+        Assert.Equal(1, await ScalarAsync(ds, "SELECT count(*) FROM pg_indexes WHERE indexname = 'economy_ops_due_idx'"));
+        await using var invalidState = ds.CreateCommand("UPDATE economy_ops SET state = 'abandoned'");
+        var error = await Assert.ThrowsAsync<PostgresException>(() => invalidState.ExecuteNonQueryAsync());
+        Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+    }
+
     // ── Embedded resources ──
 
     [Fact]
@@ -334,6 +365,7 @@ public class MigratorTests
 
         Assert.Contains(Migrator.Embedded, s => s.Version == 1 && s.Name == "001_init");
         Assert.Contains(Migrator.Embedded, s => s.Version == 3 && s.Name == "003_character_currencies");
+        Assert.Contains(Migrator.Embedded, s => s.Version == 4 && s.Name == "004_economy_ops");
         foreach (var script in Migrator.Embedded)
         {
             Assert.False(string.IsNullOrWhiteSpace(script.Sql));
@@ -354,7 +386,7 @@ public class MigratorTests
         // Every embedded script has an identical ops copy, and vice versa — a
         // migration that exists only in the binary cannot be applied by hand, and
         // one that exists only on disk would never ship.
-        var deployFiles = Directory.GetFiles(deployDir, "*.sql").Select(Path.GetFileName).Order().ToList();
+        var deployFiles = Directory.GetFiles(deployDir, "*.sql").Select(path => Path.GetFileName(path)!).Order().ToList();
         var embeddedFiles = Migrator.Embedded.Select(s => s.Name + ".sql").Order().ToList();
         Assert.Equal(embeddedFiles, deployFiles);
 
@@ -362,6 +394,14 @@ public class MigratorTests
         {
             string onDisk = File.ReadAllText(Path.Combine(deployDir, script.Name + ".sql"));
             Assert.Equal(Migrator.Normalize(script.Sql), Migrator.Normalize(onDisk));
+            if (script.Version == 4)
+            {
+                using var embedded = typeof(Migrator).Assembly.GetManifestResourceStream(
+                    $"GameServer.Persistence.Migrations.{script.Name}.sql")!;
+                using var bytes = new MemoryStream();
+                embedded.CopyTo(bytes);
+                Assert.Equal(bytes.ToArray(), File.ReadAllBytes(Path.Combine(deployDir, script.Name + ".sql")));
+            }
         }
     }
 

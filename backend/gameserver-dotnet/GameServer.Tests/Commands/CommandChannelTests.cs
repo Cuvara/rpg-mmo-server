@@ -152,7 +152,8 @@ public class CommandChannelTests
         Assert.Equal("wolf_pelt", stack.ItemId);
         Assert.Equal(2u, stack.Quantity);
         Assert.Equal(ItemContainers.Bag, stack.Container);
-        ServerPush push = Assert.Single(pushes);
+        ServerPush push = Assert.Single(pushes.Where(p => p.Opcode == GameplayOpcodes.InventoryChanged));
+        Assert.Single(pushes.Where(p => p.Opcode == GameplayOpcodes.ResourcesChanged));
         Assert.Equal(View(result).ToByteArray(), PushedView(push).ToByteArray());
 
         // Gone from the world, granted under the deterministic id, exactly once.
@@ -249,11 +250,11 @@ public class CommandChannelTests
 
         var (first, pushes) = await c.CommandAsync(GameplayOpcodes.UseItem, new UseItemRequest { InstanceId = pelt }.ToByteArray());
         Assert.True(first.Ok, first.Error);
-        Assert.Equal(1u, PushedView(Assert.Single(pushes)).Items.Single().Quantity);
+        Assert.Equal(1u, PushedView(Assert.Single(pushes.Where(p => p.Opcode == GameplayOpcodes.InventoryChanged))).Items.Single().Quantity);
 
         var (second, pushes2) = await c.CommandAsync(GameplayOpcodes.UseItem, new UseItemRequest { InstanceId = pelt }.ToByteArray());
         Assert.True(second.Ok, second.Error);
-        Assert.Empty(PushedView(Assert.Single(pushes2)).Items);
+        Assert.Empty(PushedView(Assert.Single(pushes2.Where(p => p.Opcode == GameplayOpcodes.InventoryChanged))).Items);
 
         var (gone, _) = await c.CommandAsync(GameplayOpcodes.UseItem, new UseItemRequest { InstanceId = pelt }.ToByteArray());
         Assert.Equal(GameplayErrors.NotFound, gone.Error);

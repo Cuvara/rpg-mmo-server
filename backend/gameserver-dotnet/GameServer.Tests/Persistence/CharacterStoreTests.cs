@@ -78,7 +78,7 @@ public abstract class CharacterStoreContract : IAsyncLifetime
         await store.SaveCharacterAsync(updated, default);
         var loaded = await store.LoadCharacterAsync(cid, uid, default);
 
-        Assert.Equal(updated, loaded);
+        Assert.Equal(updated with { Xp = 1234 }, loaded);
     }
 
     [SkippableFact]
@@ -131,9 +131,9 @@ public abstract class CharacterStoreContract : IAsyncLifetime
 
         await store.SaveCharacterAsync(loaded with { Xp = 9_000_000_000 }, default);
         var balances = await store.ListCurrenciesAsync(cid, default);
-        Assert.Equal(9_000_000_000, balances["experience"]);
+        Assert.Equal(0, balances["experience"]);
         Assert.Equal(7, balances["tokens"]);
-        Assert.Equal(9_000_000_000, (await store.LoadCharacterAsync(cid, uid, default))!.Xp);
+        Assert.Equal(0, (await store.LoadCharacterAsync(cid, uid, default))!.Xp);
     }
 
     [SkippableFact]
@@ -173,18 +173,16 @@ public abstract class CharacterStoreContract : IAsyncLifetime
     }
 
     [SkippableFact]
-    public async Task Currencies_LegacyLoadHasNoBalancesUntilSaved()
+    public async Task Currencies_LegacyLoadAndSweepDoNotCreateExperienceRows()
     {
-        SkipUnlessAvailable(nameof(Currencies_LegacyLoadHasNoBalancesUntilSaved));
+        SkipUnlessAvailable(nameof(Currencies_LegacyLoadAndSweepDoNotCreateExperienceRows));
         var (store, players) = await CreateAsync();
         string cid = Id("char"), uid = Id("user");
         await players.SavePlayerAsync(new PlayerState(uid, 1, 2, 3, 4, "map_01"), default);
         var legacy = await store.LoadCharacterAsync(cid, uid, default);
         Assert.Empty(await store.ListCurrenciesAsync(cid, default));
         await store.SaveCharacterAsync(legacy!, default);
-        var balance = Assert.Single(await store.ListCurrenciesAsync(cid, default));
-        Assert.Equal("experience", balance.Key);
-        Assert.Equal(0, balance.Value);
+        Assert.Empty(await store.ListCurrenciesAsync(cid, default));
     }
 
     [SkippableFact]
@@ -447,7 +445,7 @@ public sealed class MemoryCharacterStoreTests : CharacterStoreContract
 
 /// <summary>
 /// <see cref="CharacterStoreContract"/> against <see cref="PostgresCharacterStore"/> on the
-/// shared ephemeral container, migrated through 003. Skips (really) without docker.
+/// shared ephemeral container, migrated through 004. Skips (really) without docker.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class PostgresCharacterStoreTests : CharacterStoreContract
@@ -497,9 +495,9 @@ public sealed class PostgresCharacterStoreTests : CharacterStoreContract
     }
 
     [SkippableFact]
-    public async Task ExperienceRowWinsOverLegacyXp_AndBothSavePathsDualWrite()
+    public async Task ExperienceRowWinsOverLegacyXp_AndSweepPreservesBothForms()
     {
-        SkipUnlessAvailable(nameof(ExperienceRowWinsOverLegacyXp_AndBothSavePathsDualWrite));
+        SkipUnlessAvailable(nameof(ExperienceRowWinsOverLegacyXp_AndSweepPreservesBothForms));
         var (store, players) = await CreateAsync();
         var ds = ((PostgresPlayerStore)players).DataSource;
         string cid = $"char-{Guid.NewGuid():N}", uid = $"user-{Guid.NewGuid():N}";
@@ -532,8 +530,29 @@ public sealed class PostgresCharacterStoreTests : CharacterStoreContract
         await using (var legacy = ds.CreateCommand("SELECT xp FROM character_state WHERE character_id = @cid"))
         {
             legacy.Parameters.AddWithValue("cid", cid);
-            Assert.Equal(7L, (long)(await legacy.ExecuteScalarAsync())!);
+            Assert.Equal(9_000_000_000, (long)(await legacy.ExecuteScalarAsync())!);
         }
-        Assert.Equal(7, (await store.ListCurrenciesAsync(cid, default))["experience"]);
+        Assert.Equal(9_000_000_000, (await store.ListCurrenciesAsync(cid, default))["experience"]);
     }
+}
+
+// The legacy receipt contract remains covered on the concrete stores; features cannot
+// call these helpers through ICharacterStore any more.
+internal static class LegacyCharacterStoreTestExtensions
+{
+    internal static Task<ItemGrantResult> GrantItemAsync(this ICharacterStore store, string grantId,
+        string characterId, string itemId, int quantity, CancellationToken ct) => store switch
+    {
+        MemoryCharacterStore memory => memory.GrantItemAsync(grantId, characterId, itemId, quantity, ct),
+        PostgresCharacterStore postgres => postgres.GrantItemAsync(grantId, characterId, itemId, quantity, ct),
+        _ => throw new NotSupportedException("Legacy grants are concrete-store test helpers only."),
+    };
+
+    internal static Task<ItemConsumeResult> ConsumeItemAsync(this ICharacterStore store, string grantId,
+        string characterId, string instanceId, int quantity, CancellationToken ct) => store switch
+    {
+        MemoryCharacterStore memory => memory.ConsumeItemAsync(grantId, characterId, instanceId, quantity, ct),
+        PostgresCharacterStore postgres => postgres.ConsumeItemAsync(grantId, characterId, instanceId, quantity, ct),
+        _ => throw new NotSupportedException("Legacy consumes are concrete-store test helpers only."),
+    };
 }
