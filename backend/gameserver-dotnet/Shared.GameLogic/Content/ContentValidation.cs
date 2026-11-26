@@ -36,6 +36,40 @@ namespace Shared.GameLogic.Content
         public const int MaxNameLength = 128;
 
         /// <summary>
+        /// Validates map vendor point identifiers and coordinates, appending every error.
+        /// Vendors are resolved against the live catalog only when a request arrives.
+        /// </summary>
+        public static bool ValidateVendorPoints(IReadOnlyList<VendorPoint> points, List<string> errors)
+        {
+            if (points == null) throw new ArgumentNullException(nameof(points));
+            if (errors == null) throw new ArgumentNullException(nameof(errors));
+
+            int before = errors.Count;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < points.Count; i++)
+            {
+                VendorPoint point = points[i];
+                if (point == null)
+                {
+                    errors.Add($"vendor point [{i}]: entry is null.");
+                    continue;
+                }
+
+                string where = $"vendor point '{point.Id}'";
+                if (!IsValidId(point.Id) || point.Id.Length > MaxIdLength)
+                    errors.Add(where + ": id must be 1..64 lowercase ASCII letters, digits or underscore.");
+                if (!ids.Add(point.Id)) errors.Add(where + ": duplicate point id.");
+                if (!IsValidId(point.VendorId) || point.VendorId.Length > MaxIdLength)
+                    errors.Add(where + ": vendorId must be 1..64 lowercase ASCII letters, digits or underscore.");
+                if (float.IsNaN(point.X) || float.IsInfinity(point.X)) errors.Add(where + ": x must be finite.");
+                if (float.IsNaN(point.Y) || float.IsInfinity(point.Y)) errors.Add(where + ": y must be finite.");
+                if (float.IsNaN(point.Z) || float.IsInfinity(point.Z)) errors.Add(where + ": z must be finite.");
+            }
+
+            return errors.Count == before;
+        }
+
+        /// <summary>
         /// Validates a database and appends a human-readable line per problem.
         /// Returns true when the database is usable.
         /// </summary>

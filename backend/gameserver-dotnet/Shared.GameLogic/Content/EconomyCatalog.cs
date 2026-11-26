@@ -260,7 +260,7 @@ namespace Shared.GameLogic.Content
     /// <summary>Level thresholds for a character-held progression currency.</summary>
     public sealed class LevelCurve
     {
-        /// <summary>Copies thresholds; element i is the balance required for level i+1.</summary>
+        /// <summary>Copies thresholds; element i is the experience required for level i+2.</summary>
         public LevelCurve(string resourceId, IEnumerable<long> thresholds)
         {
             ResourceId = resourceId ?? throw new ArgumentNullException(nameof(resourceId));
@@ -268,8 +268,23 @@ namespace Shared.GameLogic.Content
         }
         /// <summary>Character-held progression currency.</summary>
         public string ResourceId { get; }
-        /// <summary>Non-decreasing thresholds beginning at zero.</summary>
+        /// <summary>Non-decreasing thresholds beginning at zero; each reached threshold raises the level by one.</summary>
         public IReadOnlyList<long> Thresholds { get; }
+
+        /// <summary>One plus the number of thresholds at or below <paramref name="experience"/>.</summary>
+        public int LevelFor(long experience)
+        {
+            int lower = 0;
+            int upper = Thresholds.Count;
+            while (lower < upper)
+            {
+                int middle = lower + (upper - lower) / 2;
+                if (Thresholds[middle] <= experience) lower = middle + 1;
+                else upper = middle;
+            }
+
+            return lower + 1;
+        }
     }
 
     /// <summary>A store product mapping and its resource grant.</summary>
