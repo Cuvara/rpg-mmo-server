@@ -2,7 +2,7 @@ namespace GameServer.Persistence;
 
 /// <summary>
 /// Persistent state of one character (ADR-31.2): the <c>character_state</c> row.
-/// Position, HP, level and XP are written by the periodic save sweep
+/// Position, HP and level are written by the periodic save sweep
 /// (<see cref="ICharacterStore.SaveCharacterAsync"/>), so the ADR-6 loss window of at
 /// most 30 s applies to them. Items are NOT here: they are written through at grant time.
 /// </summary>
@@ -164,10 +164,10 @@ public interface ICharacterStore
     Task<CharacterState?> LoadCharacterAsync(string characterId, string userId, CancellationToken ct);
 
     /// <summary>
-    /// Upsert the sweep-saved fields (map, position, yaw, HP, level, XP). Creates the row
+    /// Upsert the sweep-saved fields (map, position, yaw, HP, level). Creates the row
     /// when absent, which is also how a brand-new character becomes eligible for items.
-    /// Writes XP to both the legacy column and the experience currency atomically;
-    /// negative XP is refused before writing.
+    /// XP initializes a new row only; updates preserve the stored XP and currencies.
+    /// Experience changes must go through ApplyCharacterChangesetAsync.
     /// </summary>
     /// <param name="state">State to write.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -196,6 +196,9 @@ public interface ICharacterStore
     /// InvalidArgument for an invalid balance, or CharacterNotFound for an unknown character.
     /// </exception>
     Task SaveCurrenciesAsync(string characterId, IReadOnlyDictionary<string, long> balances, CancellationToken ct);
+
+    /// <summary>Atomically apply character resources once by operation id, or refuse the entire changeset.</summary>
+    Task<CharacterChangesetResult> ApplyCharacterChangesetAsync(CharacterChangeset cs, CancellationToken ct);
 
     /// <summary>
     /// Grant <paramref name="quantity"/> of <paramref name="itemId"/> into the bag as a new
@@ -264,7 +267,7 @@ public interface ICharacterStore
 /// semantics as <see cref="PostgresCharacterStore"/>: one lock stands in for one
 /// transaction, so every operation is all-or-nothing.
 /// </summary>
-public sealed class MemoryCharacterStore : ICharacterStore
+public sealed partial class MemoryCharacterStore : ICharacterStore
 {
     private readonly object _gate = new();
     private readonly Dictionary<string, CharacterState> _states = new(StringComparer.Ordinal);
@@ -278,7 +281,13 @@ public sealed class MemoryCharacterStore : ICharacterStore
     /// Where the first-load fallback reads <c>player_states</c> rows from; null disables
     /// the fallback (every unknown character loads as null).
     /// </param>
-    public MemoryCharacterStore(IPlayerStore? legacyPlayers = null) => _legacy = legacyPlayers;
+    /// <param name="bagCapacity">Optional bag stack limit; defaults to the existing unlimited bag policy.</param>
+    public MemoryCharacterStore(IPlayerStore? legacyPlayers = null, int bagCapacity = int.MaxValue)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(bagCapacity);
+        _legacy = legacyPlayers;
+        _bagCapacity = bagCapacity;
+    }
 
     /// <inheritdoc />
     public async Task<CharacterState?> LoadCharacterAsync(string characterId, string userId, CancellationToken ct)
@@ -320,11 +329,17 @@ public sealed class MemoryCharacterStore : ICharacterStore
         lock (_gate)
         {
             if (_states.TryGetValue(state.CharacterId, out var existing))
+            {
                 CheckOwner(existing, state.UserId);
+                state = state with { Xp = existing.Xp };
+            }
+            else
+            {
+                if (!_currencies.TryGetValue(state.CharacterId, out var balances))
+                    _currencies[state.CharacterId] = balances = new(StringComparer.Ordinal);
+                balances["experience"] = state.Xp;
+            }
             _states[state.CharacterId] = state with { FromLegacyPlayerState = false };
-            if (!_currencies.TryGetValue(state.CharacterId, out var balances))
-                _currencies[state.CharacterId] = balances = new(StringComparer.Ordinal);
-            balances["experience"] = state.Xp;
         }
         return Task.CompletedTask;
     }
