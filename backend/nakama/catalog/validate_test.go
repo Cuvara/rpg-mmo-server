@@ -148,6 +148,62 @@ func grantEffect(entries interface{}) *econ.UseEffect {
 	return &econ.UseEffect{Type: econ.EffectGrantChangeset, Params: map[string]interface{}{"entries": entries}}
 }
 
+func TestValidateChangesetRules(t *testing.T) {
+	locations := []struct {
+		name     string
+		path     string
+		required bool
+		set      func(*econ.Catalog, []econ.Entry)
+	}{
+		{"sell value", "items[0].sell_value", false, func(c *econ.Catalog, e []econ.Entry) { c.Items[0].SellValue = e }},
+		{"reward", "reward_tables[0].entries", true, func(c *econ.Catalog, e []econ.Entry) { c.RewardTables[0].Entries = e }},
+		{"offer cost", "offers[0].cost", false, func(c *econ.Catalog, e []econ.Entry) { c.Offers[0].Cost = e }},
+		{"offer give", "offers[0].give", true, func(c *econ.Catalog, e []econ.Entry) { c.Offers[0].Give = e }},
+		{"bundle give", "bundles[0].give", true, func(c *econ.Catalog, e []econ.Entry) { c.Bundles[0].Give = e }},
+		{"grant effect", "items[0].use_effect.params.entries", false, func(c *econ.Catalog, e []econ.Entry) { c.Items[0].UseEffect = grantEffect(e) }},
+	}
+	tooMany := make([]econ.Entry, econ.MaxChangesetEntries+1)
+	for i := range tooMany {
+		tooMany[i] = econ.Entry{ResourceID: "gold", Delta: 1}
+	}
+	cases := []struct {
+		name    string
+		entries []econ.Entry
+		reason  string
+		suffix  string
+	}{
+		{"too many", tooMany, econ.ReasonInvalidField, ""},
+		{"zero", []econ.Entry{{ResourceID: "gold", Delta: 0}}, econ.ReasonInvalidDelta, "[0].delta"},
+		{"positive out of range", []econ.Entry{{ResourceID: "gold", Delta: econ.MaxDelta + 1}}, econ.ReasonInvalidDelta, "[0].delta"},
+		{"negative out of range", []econ.Entry{{ResourceID: "gold", Delta: -econ.MaxDelta - 1}}, econ.ReasonInvalidDelta, "[0].delta"},
+		{"duplicate", []econ.Entry{{ResourceID: "gold", Delta: 1}, {ResourceID: "gold", Delta: 2}}, econ.ReasonDuplicateResource, "[1].resource_id"},
+	}
+	for _, location := range locations {
+		for _, tc := range cases {
+			t.Run(location.name+"/"+tc.name, func(t *testing.T) {
+				c := validCatalog()
+				location.set(&c, tc.entries)
+				err := Validate(c)
+				assertError(t, err, econ.CodeInvalidArgument, tc.reason)
+				if !strings.Contains(err.Error(), tc.reason+": "+location.path+tc.suffix) {
+					t.Fatalf("missing reason and path in %v", err)
+				}
+			})
+		}
+		if location.required {
+			t.Run(location.name+"/empty", func(t *testing.T) {
+				c := validCatalog()
+				location.set(&c, nil)
+				err := Validate(c)
+				assertError(t, err, econ.CodeInvalidArgument, econ.ReasonInvalidField)
+				if !strings.Contains(err.Error(), econ.ReasonInvalidField+": "+location.path) {
+					t.Fatalf("missing reason and path in %v", err)
+				}
+			})
+		}
+	}
+}
+
 func TestValidateAcceptedCatalogs(t *testing.T) {
 	cases := []struct {
 		name string

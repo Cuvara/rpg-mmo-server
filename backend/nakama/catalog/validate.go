@@ -116,20 +116,28 @@ func Validate(c econ.Catalog) error {
 			failures.add(econ.ReasonInvalidStackMax, path+".stack_max")
 		}
 	}
-	entries := func(list []econ.Entry, positive bool, path string) {
+	entries := func(list []econ.Entry, positive, required bool, path string) {
+		if required && len(list) == 0 || len(list) > econ.MaxChangesetEntries {
+			failures.add(econ.ReasonInvalidField, path)
+		}
+		seen := make(map[string]bool, len(list))
 		for i, entry := range list {
 			p := fmt.Sprintf("%s[%d]", path, i)
+			if seen[entry.ResourceID] {
+				failures.add(econ.ReasonDuplicateResource, p+".resource_id")
+			}
+			seen[entry.ResourceID] = true
 			if !resources[entry.ResourceID] {
 				failures.add(econ.ReasonUnresolvedReference, p+".resource_id="+entry.ResourceID)
 			}
-			if entry.Delta == 0 || positive && entry.Delta < 0 {
+			if entry.Delta == 0 || entry.Delta > econ.MaxDelta || entry.Delta < -econ.MaxDelta || positive && entry.Delta < 0 {
 				failures.add(econ.ReasonInvalidDelta, p+".delta")
 			}
 		}
 	}
 	for i, item := range c.Items {
 		path := fmt.Sprintf("items[%d]", i)
-		entries(item.SellValue, true, path+".sell_value")
+		entries(item.SellValue, true, false, path+".sell_value")
 		if effect := item.UseEffect; effect != nil {
 			switch effect.Type {
 			case econ.EffectHeal, econ.EffectApplyStatus:
@@ -139,7 +147,7 @@ func Validate(c econ.Catalog) error {
 				if err != nil || json.Unmarshal(data, &list) != nil || list == nil {
 					failures.add(econ.ReasonInvalidUseEffect, path+".use_effect.params.entries")
 				} else {
-					entries(list, false, path+".use_effect.params.entries")
+					entries(list, false, false, path+".use_effect.params.entries")
 				}
 			default:
 				failures.add(econ.ReasonInvalidUseEffect, path+".use_effect.type")
@@ -163,7 +171,7 @@ func Validate(c econ.Catalog) error {
 			}
 			mobs[mob] = true
 		}
-		entries(table.Entries, true, path+".entries")
+		entries(table.Entries, true, true, path+".entries")
 	}
 	for i, table := range c.LootTables {
 		checkID("loot_tables", table.ID)
@@ -181,8 +189,8 @@ func Validate(c econ.Catalog) error {
 		checkID("offers", offer.ID)
 		offers[offer.ID] = true
 		localized(offer.Name, true, "offers."+offer.ID+".name")
-		entries(offer.Cost, true, fmt.Sprintf("offers[%d].cost", i))
-		entries(offer.Give, true, fmt.Sprintf("offers[%d].give", i))
+		entries(offer.Cost, true, false, fmt.Sprintf("offers[%d].cost", i))
+		entries(offer.Give, true, true, fmt.Sprintf("offers[%d].give", i))
 	}
 	for i, vendor := range c.Vendors {
 		checkID("vendors", vendor.ID)
@@ -212,7 +220,7 @@ func Validate(c econ.Catalog) error {
 		checkID("bundles", bundle.ID)
 		path := fmt.Sprintf("bundles[%d]", i)
 		localized(bundle.Name, true, "bundles."+bundle.ID+".name")
-		entries(bundle.Give, true, path+".give")
+		entries(bundle.Give, true, true, path+".give")
 		if len(bundle.Products) == 0 {
 			failures.add(econ.ReasonInvalidProduct, path+".products")
 		}
