@@ -232,6 +232,94 @@ public class MigratorTests
         Assert.Contains(2, result.AlreadyApplied);
     }
 
+    [SkippableFact]
+    public async Task Migration003_BackfillsPositiveXpOnly_AndIsIdempotent()
+    {
+        _pg.SkipUnlessAvailable(nameof(Migration003_BackfillsPositiveXpOnly_AndIsIdempotent));
+        var (ds, _) = await FreshDatabaseAsync();
+        await using var owned = ds;
+        await MigratorFor(ds, Migrator.Embedded.Where(s => s.Version <= 2).ToArray()).ApplyAsync();
+        await using (var seed = ds.CreateCommand("""
+            INSERT INTO character_state (character_id, user_id, xp) VALUES
+                ('positive', 'owner', 9000000000), ('zero', 'owner', 0), ('negative', 'owner', -1)
+            """))
+        {
+            await seed.ExecuteNonQueryAsync();
+        }
+
+        var applied = await MigratorFor(ds).ApplyAsync();
+        Assert.Contains(3, applied.Applied);
+        Assert.Equal(1, await ScalarAsync(ds, "SELECT count(*) FROM character_currencies"));
+        Assert.Equal(9_000_000_000, await ScalarAsync(ds, """
+            SELECT amount FROM character_currencies WHERE character_id = 'positive' AND currency_id = 'experience'
+            """));
+        Assert.Equal(9_000_000_000, await ScalarAsync(ds,
+            "SELECT xp FROM character_state WHERE character_id = 'positive'"));
+
+        // Reapplying the actual script must not replace a balance already migrated.
+        await using (var update = ds.CreateCommand("UPDATE character_state SET xp = 123 WHERE character_id = 'positive'"))
+            await update.ExecuteNonQueryAsync();
+        await using (var repeat = ds.CreateCommand(Migrator.Embedded.Single(s => s.Version == 3).Sql))
+            await repeat.ExecuteNonQueryAsync();
+        Assert.Equal(1, await ScalarAsync(ds, "SELECT count(*) FROM character_currencies"));
+        Assert.Equal(9_000_000_000, await ScalarAsync(ds, "SELECT amount FROM character_currencies"));
+        Assert.Equal(123, await ScalarAsync(ds, "SELECT xp FROM character_state WHERE character_id = 'positive'"));
+
+        await using (var negative = ds.CreateCommand("""
+            INSERT INTO character_currencies (character_id, currency_id, amount) VALUES ('positive', 'tokens', -1)
+            """))
+        {
+            var error = await Assert.ThrowsAsync<PostgresException>(() => negative.ExecuteNonQueryAsync());
+            Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+        }
+        await using (var delete = ds.CreateCommand("DELETE FROM character_state WHERE character_id = 'positive'"))
+            await delete.ExecuteNonQueryAsync();
+        Assert.Equal(0, await ScalarAsync(ds, "SELECT count(*) FROM character_currencies"));
+    }
+
+    [SkippableFact]
+    public async Task CurrencyStore_DatabaseFailureRollsBackStateAndEntireBalanceBatch()
+    {
+        _pg.SkipUnlessAvailable(nameof(CurrencyStore_DatabaseFailureRollsBackStateAndEntireBalanceBatch));
+        var (ds, _) = await FreshDatabaseAsync();
+        await using var owned = ds;
+        await MigratorFor(ds).ApplyAsync();
+        var store = new PostgresCharacterStore(ds);
+        var state = new CharacterState("char", "owner", "map_01", 1, 2, 3, 0, 80, 100, 1, 7);
+        await store.SaveCharacterAsync(state, default);
+
+        // Fail after a preceding write has succeeded, rather than at input validation.
+        // Each constraint exists only in this test's isolated throwaway database.
+        await using (var constraint = ds.CreateCommand("""
+            ALTER TABLE character_currencies ADD CONSTRAINT reject_thirteen CHECK (amount <> 13);
+            ALTER TABLE character_state ADD CONSTRAINT reject_fifteen CHECK (xp <> 15);
+            """))
+            await constraint.ExecuteNonQueryAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveCharacterAsync(
+            state with { Xp = 13, Hp = 1 }, default));
+        Assert.Equal(state, await store.LoadCharacterAsync("char", "owner", default));
+        Assert.Equal(7, await ScalarAsync(ds, "SELECT xp FROM character_state WHERE character_id = 'char'"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveCurrenciesAsync("char",
+            new Dictionary<string, long> { ["tokens"] = 9, ["experience"] = 13 }, default));
+        var balances = await store.ListCurrenciesAsync("char", default);
+        Assert.Equal("experience", Assert.Single(balances).Key);
+        Assert.Equal(7, balances["experience"]);
+
+        // Here both currency upserts succeed and the legacy xp update fails last.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveCurrenciesAsync("char",
+            new Dictionary<string, long> { ["tokens"] = 9, ["experience"] = 15 }, default));
+        balances = await store.ListCurrenciesAsync("char", default);
+        Assert.Equal("experience", Assert.Single(balances).Key);
+        Assert.Equal(7, balances["experience"]);
+        Assert.Equal(7, await ScalarAsync(ds, "SELECT xp FROM character_state WHERE character_id = 'char'"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveCharacterAsync(
+            state with { CharacterId = "new-char", Xp = 13 }, default));
+        Assert.Null(await store.LoadCharacterAsync("new-char", "owner", default));
+    }
+
     // ── Embedded resources ──
 
     [Fact]
@@ -245,6 +333,7 @@ public class MigratorTests
         Assert.Equal(versions.OrderBy(v => v).ToList(), versions);
 
         Assert.Contains(Migrator.Embedded, s => s.Version == 1 && s.Name == "001_init");
+        Assert.Contains(Migrator.Embedded, s => s.Version == 3 && s.Name == "003_character_currencies");
         foreach (var script in Migrator.Embedded)
         {
             Assert.False(string.IsNullOrWhiteSpace(script.Sql));
