@@ -43,6 +43,7 @@ public sealed class LootEntry
 public sealed class LootTable
 {
     private readonly LootEntry[] _entries;
+    private readonly IReadOnlyList<LootEntry> _readOnlyEntries;
 
     /// <summary>Builds a table.</summary>
     public LootTable(string id, string entityType, int despawnTicks, IReadOnlyList<LootEntry> entries)
@@ -53,6 +54,7 @@ public sealed class LootTable
         if (entries == null) throw new ArgumentNullException(nameof(entries));
         _entries = new LootEntry[entries.Count];
         for (int i = 0; i < _entries.Length; i++) _entries[i] = entries[i];
+        _readOnlyEntries = Array.AsReadOnly(_entries);
     }
 
     /// <summary>Authoring id, unique across tables.</summary>
@@ -71,7 +73,7 @@ public sealed class LootTable
     public int DespawnTicks { get; }
 
     /// <summary>Entries in authoring order; rolled in this order.</summary>
-    public IReadOnlyList<LootEntry> Entries => _entries;
+    public IReadOnlyList<LootEntry> Entries => _readOnlyEntries;
 
     /// <summary>Number of entries.</summary>
     public int EntryCount => _entries.Length;
@@ -87,6 +89,7 @@ public sealed class LootTables
 {
     private readonly Dictionary<string, LootTable> _byType;
     private readonly LootTable[] _tables;
+    private readonly IReadOnlyList<LootTable> _readOnlyTables;
 
     /// <summary>Builds the set; duplicate entity types throw (the loader reports them first).</summary>
     public LootTables(IReadOnlyList<LootTable> tables)
@@ -103,6 +106,7 @@ public sealed class LootTables
                     $"Two loot tables for entity type '{tables[i].EntityType}'.", nameof(tables));
             }
         }
+        _readOnlyTables = Array.AsReadOnly(_tables);
     }
 
     /// <summary>No loot at all.</summary>
@@ -112,7 +116,7 @@ public sealed class LootTables
     public int Count => _tables.Length;
 
     /// <summary>Every table, in authoring order.</summary>
-    public IReadOnlyList<LootTable> Tables => _tables;
+    public IReadOnlyList<LootTable> Tables => _readOnlyTables;
 
     /// <summary>The table for an entity type, if any. Allocation-free.</summary>
     public bool TryGetForType(string? entityType, out LootTable? table)
