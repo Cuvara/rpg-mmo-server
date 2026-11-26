@@ -2,7 +2,7 @@
 
 The stateful half of the backend, as cluster manifests: **PostgreSQL meta**
 (Nakama's own DB), **PostgreSQL gamestate** (`player_states`), **Redis**
-(sessions + server registry + event stream), and **Nakama** with our Go runtime
+(sessions + server registry + event stream), **MinIO** (asset object storage), and **Nakama** with our Go runtime
 plugin baked in.
 
 `../../docker-compose.yml` is the specification these reproduce. Where the two
@@ -60,7 +60,7 @@ NAME                   PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE
 local-path (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   ...
 ```
 
-So: no `storageClassName` is set on any `volumeClaimTemplate` and all three PVCs
+So: no `storageClassName` is set on any `volumeClaimTemplate` and the PVCs
 bind to **`local-path`**. Three consequences worth knowing before this leaves a
 laptop:
 
@@ -85,6 +85,22 @@ persistentvolumeclaim/data-redis-0           Bound   1Gi   RWO   local-path
 ```
 
 ---
+
+## MinIO object storage
+
+MinIO provides S3-compatible storage at `http://minio:9000` inside the data
+namespace. Its `data` PVC stores the `rpg-assets` bucket. Before deployment,
+create the `minio` Secret using the four keys in `secrets.example.yaml` and
+replace the password placeholders with generated values. The server reads only
+the root credentials; the bucket Job uses them to provision the separate
+uploader identity. `dev-up.sh` does not yet guard the `minio` Secret, so check
+it exists before deploying.
+
+The `minio-buckets` Job is idempotent: it creates the bucket and uploader and
+applies their policies on each run. Its finished Job is removed after its TTL;
+a subsequent deployment re-creates it. Anonymous object reads are restricted to
+`assets/` and `content/`; see `../../docs/OBJECT-STORAGE.md` for the key layout,
+credential rotation and public endpoint setup.
 
 ## Default game database role
 
@@ -229,11 +245,12 @@ Same namespace, short name is enough; the FQDN is what to use across namespaces.
 |---|---|---|
 | PostgreSQL meta | `postgres-meta:5432` | `postgres-meta.rpg-k8s-data.svc.cluster.local` |
 | PostgreSQL gamestate | `postgres-game:5432` | `GAME_DB_URL=postgres://gamestate:localdev-app@postgres-game:5432/gamestate?sslmode=disable` |
+| MinIO S3 / console | `minio:9000` / `minio:9001` | S3 API / administrative console |
 | Redis | `redis:6379` | `REDIS_ADDR=redis:6379` — same value as compose, so app env ports over unchanged |
 | Nakama HTTP | `nakama:7350` | `NAKAMA_URL=http://nakama:7350` — also unchanged from compose |
 | Nakama gRPC / console / metrics | `nakama:7349` / `:7351` / `:9100` | metrics for a future Prometheus scrape |
 
-The three stores use **headless** Services (`clusterIP: None`): a single-replica
+The stores use **headless** Services (`clusterIP: None`): a single-replica
 StatefulSet needs no load balancing, and headless also yields the stable per-pod
 name `postgres-game-0.postgres-game`, which is what a future replica or a
 restore procedure will want. Nakama gets an ordinary ClusterIP because it is a

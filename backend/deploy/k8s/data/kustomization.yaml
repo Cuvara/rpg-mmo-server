@@ -19,6 +19,8 @@ resources:
   - postgres-meta.yaml
   - postgres-game.yaml
   - redis.yaml
+  - minio.yaml
+  - job-minio-buckets.yaml
   - nakama.yaml
 # secrets.example.yaml is deliberately NOT a resource any more.
 #

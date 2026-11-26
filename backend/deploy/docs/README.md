@@ -22,8 +22,15 @@ All open-source, $0 license: Docker, k3s, Agones, PostgreSQL, Redis, Grafana, Pr
 | DB init + backup scripts, prod Redis config (Sentinel, eviction) | — | Planned |
 | Dev observability (Grafana + Prometheus + Loki + Tempo) | `docker-compose.yml` profile `monitoring`, `monitoring/` | ✅ Usable (`make monitoring-up`) |
 | Compose log shipping (container logs → Loki, 7-day retention) | `docker-compose.yml` services `alloy` and `docker-socket-proxy` (profile `monitoring`), `monitoring/alloy/config.alloy`, `monitoring/loki-config.yaml`, `monitoring/check-log-shipping.sh`, `tests/` | Authored and covered by offline tests that run in CI. **The live check has not been run yet** (`docs/MONITORING.md` §Logs). Needs the GitHub Environment variable `LOKI_PORT` set to `3120` (staging) and `3110` (production) before their next deploy |
+| Object storage for assets (MinIO, ADR-34 decision 11) | `docker-compose.yml` services `minio` and `minio-buckets` (profile `storage`, volume `minio-data`), `k8s/data/minio.yaml`, `k8s/data/job-minio-buckets.yaml`, Secret `minio` in `k8s/data/secrets.example.yaml`, ports in `environments.tsv`, `tests/test_object_storage.py` | Authored and covered by offline tests. **Nothing was started on a host or applied to a cluster.** Profile-gated because `cd.yml` does not pass the `MINIO_*` values yet; no CD deploy starts it until it does (`docs/OBJECT-STORAGE.md`, known gap) |
 
 Docs:
+- `OBJECT-STORAGE.md` — MinIO asset storage (ADR-34 decision 11): endpoints per stack
+  and environment, the GitHub Environment variables (`MINIO_PORT`,
+  `MINIO_CONSOLE_PORT`, `ASSET_PUBLIC_BASE_URL`), the bucket and key layout
+  (`assets/<game>/<sha256>.<ext>`, `content/<game>/<content version>/`), the anonymous
+  read policy and the uploader identity, setup and verification, credential
+  rotation, a CDN in front later, R2/S3 as an alternative, and the frozen-image risk.
 - `RUNBOOK-local-dev.md` — start/stop/debug/reset the local stack, verification steps, REDIS_ADDR wiring.
 - `RUNBOOK.md` — operator procedures for the k8s deployment. Today: the Studio hub's
   access to the cluster. Mint a time-bounded token bound to an empty Secret (and why

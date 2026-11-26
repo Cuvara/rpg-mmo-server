@@ -405,6 +405,9 @@ where the two differ.
 | Monitoring: Grafana, Prometheus, Loki | `lgtm` | `lgtm` | none (runs on the host, under compose) |
 | Monitoring: Docker socket proxy | `docker-socket-proxy` | `docker-socket-proxy` | none |
 | Monitoring: the collector | `alloy` | `alloy` | `alloy` |
+| MinIO object storage (asset bucket, docs/OBJECT-STORAGE.md) | `minio` | `minio` | `minio` |
+| MinIO bucket bootstrap (one-off, compose only) | `minio-buckets` | `minio-buckets` | none |
+| MinIO bucket bootstrap Job `minio-buckets` (k8s only) | `mc` | none | `mc` |
 | Game database role provisioning (one-off, compose only) | `postgres-game-roles` | `postgres-game-roles` | none |
 | Nakama migration (init container, k8s only) | `migrate` | none | `migrate` |
 | Agones SDK sidecar (added by Agones to every game server pod, k8s only) | `agones-gameserver-sidecar` | none | `agones-gameserver-sidecar` |
