@@ -280,7 +280,8 @@
         "docs/architecture.md",
         "docs/module-guide.md",
         "apps/api/src/secrets.test.ts",
-        "packages/sdk/CONTRACT.md"
+        "packages/sdk/CONTRACT.md",
+        "e2e/support/standin-host.ts"
       ],
       "exclusions": [
         "modules/gamedata/",
