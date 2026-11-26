@@ -6,7 +6,7 @@ namespace GameServer.Persistence;
 
 /// <summary>
 /// PostgreSQL-backed <see cref="ICharacterStore"/> over the tables migration
-/// <c>002_characters</c> and <c>003_character_currencies</c> create (ADR-31, ADR-34).
+/// <c>002_characters</c> through <c>004_economy_ops</c> create (ADR-31, ADR-34).
 ///
 /// <para>Every item operation is ONE transaction (ADR-6 grant-time persistence): the
 /// <c>item_grants</c> ledger row and the <c>character_items</c> change commit together or
@@ -18,7 +18,7 @@ namespace GameServer.Persistence;
 /// <para>Same NativeAOT posture as <see cref="PostgresPlayerStore"/>: raw commands, typed
 /// parameters, positional readers, no ORM or reflection.</para>
 /// </summary>
-public sealed class PostgresCharacterStore : ICharacterStore
+public sealed partial class PostgresCharacterStore : ICharacterStore
 {
     private const string ItemColumns =
         "instance_id, character_id, item_id, quantity, container, slot, bag_index, granted_by";
@@ -64,26 +64,31 @@ public sealed class PostgresCharacterStore : ICharacterStore
             hp         = EXCLUDED.hp,
             max_hp     = EXCLUDED.max_hp,
             level      = EXCLUDED.level,
-            xp         = EXCLUDED.xp,
             updated_at = now()
         WHERE character_state.user_id = EXCLUDED.user_id
+        RETURNING (xmax = 0)
         """;
 
     private readonly NpgsqlDataSource _dataSource;
     private readonly int _commandTimeoutSeconds;
+    private readonly int _bagCapacity;
 
     /// <summary>
     /// Build a store over an existing pool. The caller keeps ownership of
     /// <paramref name="dataSource"/> (this type is not disposable).
     /// </summary>
-    /// <param name="dataSource">Pool connected to the game-state database, migrated to 003 or later.</param>
+    /// <param name="dataSource">Pool connected to the game-state database, migrated to 004 or later.</param>
     /// <param name="commandTimeoutSeconds">Per-command timeout.</param>
+    /// <param name="bagCapacity">Optional bag stack limit; defaults to the existing unlimited bag policy.</param>
     public PostgresCharacterStore(NpgsqlDataSource dataSource,
-        int commandTimeoutSeconds = PostgresPlayerStore.DefaultCommandTimeoutSeconds)
+        int commandTimeoutSeconds = PostgresPlayerStore.DefaultCommandTimeoutSeconds,
+        int bagCapacity = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
+        ArgumentOutOfRangeException.ThrowIfNegative(bagCapacity);
         _dataSource = dataSource;
         _commandTimeoutSeconds = commandTimeoutSeconds;
+        _bagCapacity = bagCapacity;
     }
 
     /// <summary>
@@ -174,10 +179,12 @@ public sealed class PostgresCharacterStore : ICharacterStore
 
             // Upserting locks the character row before any currency row, the same order
             // as SaveCurrenciesAsync, so concurrent batches cannot interleave.
-            if (await cmd.ExecuteNonQueryAsync(ct) == 0)
+            var inserted = await cmd.ExecuteScalarAsync(ct);
+            if (inserted is null)
                 throw new CharacterStoreException(CharacterStoreError.OwnershipMismatch,
                     $"character {state.CharacterId} does not belong to user {state.UserId}");
-            await UpsertCurrencyAsync(conn, tx, state.CharacterId, "experience", state.Xp, ct);
+            if ((bool)inserted)
+                await UpsertCurrencyAsync(conn, tx, state.CharacterId, "experience", state.Xp, ct);
             return true;
         }, ct);
     }
