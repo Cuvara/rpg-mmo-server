@@ -153,7 +153,7 @@ class ObjectStorageTests(unittest.TestCase):
             self.assertNotIn(columns[0], rows)
             rows[columns[0]] = [int(port) for port in columns[4].split(",")]
         self.assertEqual(set(rows), {"dev", "staging", "production"})
-        for name, ports in {"dev": {9300, 9301}, "production": {9310, 9311}, "staging": {9320, 9321}}.items():
+        for name, ports in {"dev": {9400, 9401}, "production": {9410, 9411}, "staging": {9420, 9421}}.items():
             self.assertTrue(ports <= set(rows[name]), name)
         all_ports = [port for ports in rows.values() for port in ports]
         self.assertEqual(len(all_ports), len(set(all_ports)))

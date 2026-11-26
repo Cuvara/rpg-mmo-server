@@ -26,7 +26,7 @@ path to a CDN or a hosted store later.
 
 | Stack | Server | Bucket bootstrap | Persistent storage |
 |---|---|---|---|
-| Compose (`docker-compose.yml`) | service `minio`, `minio/minio:RELEASE.2025-04-22T22-12-26Z`, no profile (starts with the backing services) | one-shot service `minio-buckets`, `minio/mc:RELEASE.2025-04-16T18-13-26Z`, runs after `minio` is healthy | named volume `minio-data` |
+| Compose (`docker-compose.yml`) | service `minio`, `minio/minio:RELEASE.2025-04-22T22-12-26Z`, profile `storage` (not started by a plain `up`; see the known gap below) | one-shot service `minio-buckets`, `minio/mc:RELEASE.2025-04-16T18-13-26Z`, runs after `minio` is healthy | named volume `minio-data` |
 | k8s data tier (`k8s/data/`, namespace `rpg-k8s-data`) | `minio.yaml`: StatefulSet `minio` (1 replica, container `minio`) + headless Service `minio` | `job-minio-buckets.yaml`: Job `minio-buckets` (container `mc`) + ConfigMap `minio-bucket-policy` | `volumeClaimTemplates` `data`, 10Gi `ReadWriteOnce` |
 
 Both images are pinned by release tag, never `latest`. See
@@ -39,11 +39,12 @@ production.
 
 | What | Inside the compose network | From the host |
 |---|---|---|
-| S3 API | `http://minio:9000` | `http://<host>:${MINIO_PORT:-9300}` — published on **all interfaces**, because anonymous clients must reach it |
-| Admin console | `http://minio:9001` | `http://127.0.0.1:${MINIO_CONSOLE_PORT:-9301}` — **loopback only**; use an SSH forward to reach it on a VPS |
+| S3 API | `http://minio:9000` | `http://<host>:${MINIO_PORT:-9400}` — published on **all interfaces**, because anonymous clients must reach it |
+| Admin console | `http://minio:9001` | `http://127.0.0.1:${MINIO_CONSOLE_PORT:-9401}` — **loopback only**; use an SSH forward to reach it on a VPS |
 
-The host port is 9300, not 9000: 9000 is the canonical game server port (a host-run
-game server and `docker-compose.override.yml`).
+The host port is 9400, not 9000 or 9300: 9000 is the canonical game server port (a
+host-run game server and `docker-compose.override.yml`), and 9300/9301 are already
+used by `stack.sh --scratch` (its game server) and `loadtest/scripts/encoding-sweep.sh`.
 
 Per-environment host ports are reserved in [`../environments.tsv`](../environments.tsv)
 (`preflight-isolation.sh` refuses an environment that resolves to a port another row
@@ -51,9 +52,9 @@ reserves):
 
 | Environment | `MINIO_PORT` (S3 API) | `MINIO_CONSOLE_PORT` (console) |
 |---|---|---|
-| dev | 9300 | 9301 |
-| production | 9310 | 9311 |
-| staging | 9320 | 9321 |
+| dev | 9400 | 9401 |
+| production | 9410 | 9411 |
+| staging | 9420 | 9421 |
 
 ### k8s
 
@@ -74,28 +75,35 @@ Per-environment values are GitHub Environment configuration, not columns of
 
 | Name | Kind | dev | staging | production |
 |---|---|---|---|---|
-| `MINIO_PORT` | variable | `9300` | `9320` | `9310` |
-| `MINIO_CONSOLE_PORT` | variable | `9301` | `9321` | `9311` |
-| `ASSET_PUBLIC_BASE_URL` | variable | `http://<host>:9300/rpg-assets` | `http://<host>:9320/rpg-assets` | `http://<host>:9310/rpg-assets` until a TLS/CDN front exists, then the CDN URL |
+| `MINIO_PORT` | variable | `9400` | `9420` | `9410` |
+| `MINIO_CONSOLE_PORT` | variable | `9401` | `9421` | `9411` |
+| `ASSET_PUBLIC_BASE_URL` | variable | `http://<host>:9400/rpg-assets` | `http://<host>:9420/rpg-assets` | `http://<host>:9410/rpg-assets` until a TLS/CDN front exists, then the CDN URL |
 | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | secret | generated per environment | generated | generated |
 | `MINIO_UPLOAD_ACCESS_KEY`, `MINIO_UPLOAD_SECRET_KEY` | secret | generated per environment | generated | generated |
 
-`ASSET_PUBLIC_BASE_URL` (compose default `http://localhost:${MINIO_PORT:-9300}/rpg-assets`)
+`ASSET_PUBLIC_BASE_URL` (compose default `http://localhost:${MINIO_PORT:-9400}/rpg-assets`)
 is the prefix a client or the hub puts in front of an object key to build a public
 URL: `<ASSET_PUBLIC_BASE_URL>/<key>`. It includes the bucket, so swapping to a CDN or
 another provider changes this one value and no key. No service consumes it yet; the
 hub and client legs of ADR-34 will.
 
-> **Known gap (not fixed here).** `.github/workflows/cd.yml` does not yet write any
-> `MINIO_*` value into `deploy/.env`, and does not claim the MinIO ports in
-> `ISOLATION_PORTS`. Because `minio` has no profile, a staging or production compose
-> deploy would start it on the **defaults** (9300/9301, dev's ports) with the
-> **published dev placeholder credentials**. Before the first staging or production
-> deploy that carries this change, `cd.yml` must pass these values the way it passes
-> `LOKI_PORT`, and the four secrets must be set. Likewise `stack.sh --scratch` does
-> not offset `MINIO_PORT`, so a scratch stack next to the default one collides on
-> 9300/9301 (its game server's UDP 9300 does not collide; TCP and UDP ports are
-> separate).
+> **Known gap (not fixed here): CD does not carry MinIO yet.**
+> `.github/workflows/cd.yml` does not write any `MINIO_*` value into `deploy/.env` and
+> does not claim the MinIO ports in `ISOLATION_PORTS`. That is why `minio` and
+> `minio-buckets` sit behind the compose profile `storage`: a CD deploy (which never
+> enables that profile) cannot start MinIO on dev's ports with the published dev
+> placeholder credentials. Local dev starts it explicitly:
+>
+> ```bash
+> cd backend/deploy && docker compose --profile storage up -d minio minio-buckets
+> ```
+>
+> Before an environment runs MinIO from CD, `cd.yml` must pass `MINIO_PORT`,
+> `MINIO_CONSOLE_PORT` and `ASSET_PUBLIC_BASE_URL` the way it passes `LOKI_PORT`, set
+> the four secrets, claim the ports in `ISOLATION_PORTS`, and add `storage` to the
+> profiles that environment enables. `stack.sh --scratch` does not offset `MINIO_PORT`
+> either, so enabling `storage` on a scratch stack next to the default one collides on
+> 9400/9401.
 
 ## Bucket and key layout
 
@@ -285,7 +293,7 @@ docker compose exec minio sh -ec '
   echo probe   | mc pipe root/rpg-assets/assets/cuvara/probe.txt
   echo private | mc pipe root/rpg-assets/private/probe.txt'
 
-B="http://localhost:${MINIO_PORT:-9300}/rpg-assets"
+B="http://localhost:${MINIO_PORT:-9400}/rpg-assets"
 code() { curl -s -o /dev/null -w '%{http_code}\n' "$@"; }
 code "$B/assets/cuvara/probe.txt"                     # 200: anonymous GET under assets/
 code "$B/private/probe.txt"                           # 403: outside the prefixes
@@ -322,7 +330,7 @@ Remove the probes and stop the port-forward afterwards.
 
 ## Credential rotation
 
-The bootstrap re-runs on every `docker compose up` and every k8s apply and **re-creates
+The bootstrap re-runs on every `docker compose --profile storage up` and every k8s apply and **re-creates
 whatever the configured credentials name**. Always change the stored value (GitHub
 Environment secret / `deploy/.env`, k8s Secret `minio`) in the same step as the live
 change, or the next deploy undoes the rotation.

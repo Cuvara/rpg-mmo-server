@@ -97,9 +97,17 @@ services:
     command: ['tr -d "\r" < /mnt/provision-default-role.sh > /tmp/provision-default-role.sh && bash /tmp/provision-default-role.sh']
 
   # ADR-34 decision 11: immutable 2D assets and versioned Addressables live
-  # in S3-compatible storage, outside the catalog. Port 9300 avoids the game
-  # server's canonical host port 9000; the admin console stays on loopback.
+  # in S3-compatible storage, outside the catalog. Host port 9400: 9000 is the
+  # game server's canonical port and 9300/9301 are taken by `stack.sh --scratch`
+  # and loadtest/scripts/encoding-sweep.sh. The admin console stays on loopback.
+  #
+  # Profile-gated (`storage`) until cd.yml writes per-environment MINIO_* values
+  # into deploy/.env: without a profile, a staging or production deploy on the
+  # shared host would start MinIO on dev's ports with the placeholder
+  # credentials below. Start it with `docker compose --profile storage up -d`.
+  # See docs/OBJECT-STORAGE.md.
   minio:
+    profiles: ["storage"]
     image: minio/minio:RELEASE.2025-04-22T22-12-26Z
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-minio
     restart: unless-stopped
@@ -108,8 +116,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio-localdev}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-localdev-minio}
     ports:
-      - "${MINIO_PORT:-9300}:9000"
-      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9301}:9001"
+      - "${MINIO_PORT:-9400}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9401}:9001"
     volumes:
       - minio-data:/data
     healthcheck:
@@ -122,6 +130,7 @@ services:
   # One-shot, repeatable bootstrap. Root credentials provision a separate
   # uploader identity, which can write only the two asset prefixes.
   minio-buckets:
+    profiles: ["storage"]
     image: minio/mc:RELEASE.2025-04-16T18-13-26Z
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-minio-buckets
     restart: "no"
