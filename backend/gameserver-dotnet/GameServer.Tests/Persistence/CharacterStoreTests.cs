@@ -535,3 +535,24 @@ public sealed class PostgresCharacterStoreTests : CharacterStoreContract
         Assert.Equal(9_000_000_000, (await store.ListCurrenciesAsync(cid, default))["experience"]);
     }
 }
+
+// The legacy receipt contract remains covered on the concrete stores; features cannot
+// call these helpers through ICharacterStore any more.
+internal static class LegacyCharacterStoreTestExtensions
+{
+    internal static Task<ItemGrantResult> GrantItemAsync(this ICharacterStore store, string grantId,
+        string characterId, string itemId, int quantity, CancellationToken ct) => store switch
+    {
+        MemoryCharacterStore memory => memory.GrantItemAsync(grantId, characterId, itemId, quantity, ct),
+        PostgresCharacterStore postgres => postgres.GrantItemAsync(grantId, characterId, itemId, quantity, ct),
+        _ => throw new NotSupportedException("Legacy grants are concrete-store test helpers only."),
+    };
+
+    internal static Task<ItemConsumeResult> ConsumeItemAsync(this ICharacterStore store, string grantId,
+        string characterId, string instanceId, int quantity, CancellationToken ct) => store switch
+    {
+        MemoryCharacterStore memory => memory.ConsumeItemAsync(grantId, characterId, instanceId, quantity, ct),
+        PostgresCharacterStore postgres => postgres.ConsumeItemAsync(grantId, characterId, instanceId, quantity, ct),
+        _ => throw new NotSupportedException("Legacy consumes are concrete-store test helpers only."),
+    };
+}

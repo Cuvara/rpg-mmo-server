@@ -67,12 +67,12 @@ public sealed record CharacterItem(
     int? BagIndex,
     string? GrantedBy);
 
-/// <summary>Outcome of <see cref="ICharacterStore.GrantItemAsync"/>.</summary>
+/// <summary>Outcome of <see cref="MemoryCharacterStore.GrantItemAsync"/>.</summary>
 /// <param name="Applied">False when the grant id had already been applied (a replay; nothing changed).</param>
 /// <param name="InstanceId">The instance the grant created (on a replay: the one the original created).</param>
 public sealed record ItemGrantResult(bool Applied, string InstanceId);
 
-/// <summary>Outcome of <see cref="ICharacterStore.ConsumeItemAsync"/>.</summary>
+/// <summary>Outcome of <see cref="MemoryCharacterStore.ConsumeItemAsync"/>.</summary>
 /// <param name="Applied">False when the grant id had already been applied (a replay; nothing changed).</param>
 /// <param name="RemainingQuantity">
 /// Quantity left in the instance after this call (0 = the stack was deleted). On a replay,
@@ -201,18 +201,6 @@ public interface ICharacterStore
     Task<CharacterChangesetResult> ApplyCharacterChangesetAsync(CharacterChangeset cs, CancellationToken ct);
 
     /// <summary>
-    /// Grant <paramref name="quantity"/> of <paramref name="itemId"/> into the bag as a new
-    /// instance, in one transaction with its <c>item_grants</c> row. A grant id that was
-    /// already applied is a no-op returning <c>Applied = false</c> and the original instance id.
-    /// </summary>
-    /// <param name="grantId">Idempotency key, unique per grant.</param>
-    /// <param name="characterId">Receiving character (must have a <c>character_state</c> row).</param>
-    /// <param name="itemId">Content item id.</param>
-    /// <param name="quantity">Stack size, &gt; 0.</param>
-    /// <param name="ct">Cancellation token.</param>
-    Task<ItemGrantResult> GrantItemAsync(string grantId, string characterId, string itemId, int quantity, CancellationToken ct);
-
-    /// <summary>
     /// Equip an instance into <paramref name="slot"/>. An item already in that slot goes back
     /// to the end of the bag in the same transaction (a swap). Equipping an item into the
     /// slot it already occupies is a no-op. Slot names are content's and are not validated
@@ -243,18 +231,6 @@ public interface ICharacterStore
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The instance as stored after the operation.</returns>
     Task<CharacterItem> MoveItemAsync(string characterId, string instanceId, int bagIndex, CancellationToken ct);
-
-    /// <summary>
-    /// Consume <paramref name="quantity"/> from an instance in one transaction with its
-    /// <c>item_grants</c> row; an emptied stack is deleted. A grant id that was already
-    /// applied is a no-op returning <c>Applied = false</c>.
-    /// </summary>
-    /// <param name="grantId">Idempotency key, unique per consume.</param>
-    /// <param name="characterId">Owning character.</param>
-    /// <param name="instanceId">Instance to consume from.</param>
-    /// <param name="quantity">Amount, &gt; 0 and &lt;= the instance's quantity.</param>
-    /// <param name="ct">Cancellation token.</param>
-    Task<ItemConsumeResult> ConsumeItemAsync(string grantId, string characterId, string instanceId, int quantity, CancellationToken ct);
 
     /// <summary>All item instances of a character: equipped first (by slot), then bag (by index).</summary>
     /// <param name="characterId">Owning character.</param>
@@ -401,7 +377,7 @@ public sealed partial class MemoryCharacterStore : ICharacterStore
     }
 
     /// <inheritdoc />
-    public Task<ItemGrantResult> GrantItemAsync(string grantId, string characterId, string itemId, int quantity, CancellationToken ct)
+    internal Task<ItemGrantResult> GrantItemAsync(string grantId, string characterId, string itemId, int quantity, CancellationToken ct)
     {
         Require(grantId, nameof(grantId));
         Require(characterId, nameof(characterId));
@@ -482,7 +458,7 @@ public sealed partial class MemoryCharacterStore : ICharacterStore
     }
 
     /// <inheritdoc />
-    public Task<ItemConsumeResult> ConsumeItemAsync(string grantId, string characterId, string instanceId, int quantity, CancellationToken ct)
+    internal Task<ItemConsumeResult> ConsumeItemAsync(string grantId, string characterId, string instanceId, int quantity, CancellationToken ct)
     {
         Require(grantId, nameof(grantId));
         Require(characterId, nameof(characterId));

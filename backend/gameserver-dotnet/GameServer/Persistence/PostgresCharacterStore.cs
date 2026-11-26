@@ -252,7 +252,7 @@ public sealed partial class PostgresCharacterStore : ICharacterStore
     }
 
     /// <inheritdoc />
-    public async Task<ItemGrantResult> GrantItemAsync(string grantId, string characterId, string itemId, int quantity, CancellationToken ct)
+    internal async Task<ItemGrantResult> GrantItemAsync(string grantId, string characterId, string itemId, int quantity, CancellationToken ct)
     {
         MemoryCharacterStore.Require(grantId, nameof(grantId));
         MemoryCharacterStore.Require(characterId, nameof(characterId));
@@ -369,7 +369,7 @@ public sealed partial class PostgresCharacterStore : ICharacterStore
     }
 
     /// <inheritdoc />
-    public async Task<ItemConsumeResult> ConsumeItemAsync(string grantId, string characterId, string instanceId, int quantity, CancellationToken ct)
+    internal async Task<ItemConsumeResult> ConsumeItemAsync(string grantId, string characterId, string instanceId, int quantity, CancellationToken ct)
     {
         MemoryCharacterStore.Require(grantId, nameof(grantId));
         MemoryCharacterStore.Require(characterId, nameof(characterId));
