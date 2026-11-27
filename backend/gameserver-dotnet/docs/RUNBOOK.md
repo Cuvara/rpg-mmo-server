@@ -205,6 +205,28 @@ loot rolls capture `LiveCatalog.Current` once per operation, so a published vers
 their rules from the tick it goes live. Protocol-3 clients get a `CatalogVersionChanged`
 push. Abilities, stats and statuses are repository content and still need a restart.
 
+### Finding vendors
+
+Clients find shops through `/content`: its last key, `vendor_points`, lists the loaded
+map's vendor points (`map_id`, point `id`, `vendor_id`, `position` `{x, y, z}` and
+`interaction_radius`, the 3D range the server checks for `ShopList`/`Buy`/`Sell`, 3.0
+today). The client no longer needs the `-cuvara-vendor-point` flag. To see what a server
+serves:
+
+```bash
+curl -s http://127.0.0.1:9100/content | jq .vendor_points
+```
+
+- The points come from the map file (`"vendors"`), are read once at boot and never change
+  while the process runs; they survive catalog swaps. Moving, adding or removing a point
+  takes a restart with the edited map file, and changes the content hash (clients that
+  cache by hash re-download).
+- `[]` means the map has no vendor points. A point may name a `vendor_id` the live catalog
+  does not have yet: it is listed anyway, and shop commands there answer `not_found` until
+  that vendor is published (`dev_arena`'s `dev_vendor` / `general_store` on the seed).
+- The `Content loaded from ...` boot line is logged after the map load; its `hash` is the
+  one `/content` serves, vendor points included.
+
 ## Economy outbox and reconciler (ADR-34)
 
 Design: `docs/DESIGN.md`, "Economy core". Every balance and bag change goes through
@@ -215,8 +237,34 @@ transaction with a receipt in `character_changesets` and no outbox row. Both tab
 the game-state database (`GAME_DB_URL`); without it they are in memory and do not survive a
 restart.
 
-When `NAKAMA_URL` is unset, changesets with account entries are refused
+When `NAKAMA_URL` is unset, new changesets with account entries are refused
 `store_unavailable` before an outbox row or any mutation.
+
+**Starting without `NAKAMA_URL` over rows from an earlier run.** Account rows left in
+`economy_ops` no longer stay `pending` forever. The reconciler's first pass at boot settles
+them (design: `docs/DESIGN.md`, "The outbox saga"):
+
+| Row before | Row after | What the operator sees |
+|---|---|---|
+| `pending`, `first_side = 'account'` | `failed`, `last_error = 'store_unavailable'`, `compensated = false` | `economy_refusals_total{reason="store_unavailable"}` rises (no `economy_changesets_total{side="account"}` sample: nothing is sent) |
+| `pending`/`debited`, `first_side = 'character'` (a sell) | `failed`, `compensated = true`, `last_error = 'compensating:store_unavailable'` | The character got its item back (`<op>:comp` receipt in `character_changesets`); `economy_compensations_total` and `economy_refusals_total{reason="store_unavailable"}` rise |
+| `debited`, `first_side = 'account'` (a buy) | `done` | The character leg applied; the gold was already taken in Nakama |
+| `debited`, `last_error = 'compensating:...'`, refund owed to the account | unchanged `debited` | Stays in `economy_outbox_pending` until the server runs with `NAKAMA_URL` again |
+
+**Check every row settled this way (`last_error` ending in `store_unavailable`).** If the
+earlier run sent the account leg and lost Nakama's answer, Nakama may hold the debit or
+credit while the row now says it never happened: a `pending` account-first row, or a
+`debited` character-first sell whose gold credit may already be in Nakama when the item
+was refunded. Look up its receipt in Nakama under the operation
+id (`backend/nakama/docs/API.md`, "Economy v1 (ADR-34)"); if it applied, the account
+holds a change the character side never received (for a buy: gold taken, no item), and
+an operator has to settle it, for example by refunding in Nakama or granting the
+character side under a recorded reason. The reconciler never touches a `failed` row again. The clean way to avoid this is to start the server with
+`NAKAMA_URL` until `economy_outbox_pending` reads 0, and only then without it.
+
+A client resending an operation id whose row is `done` gets the operation reported done
+(a replay) even while Nakama is unset or unreachable; the push then carries no account
+balances.
 
 A join now aborts if a new character's first save fails or, when a level curve is
 published, if the currency read needed to restore its level fails. Check game-state
@@ -309,7 +357,13 @@ never touches `done` or `failed` rows again.
   interval in steady state. `Dropping character kill rewards for unbound user <id>`
   (Warning) is a player who left before the flush. Refused character batches back off
   per user from 3 s up to 60 s and are dropped with an Error after 6 refusals; the
-  `economy_refusals_total{reason}` counter records each refusal.
+  `economy_refusals_total{reason}` counter records each refusal. The refusal count belongs
+  to the **user**, not the batch: new kills for a user who is backing off are held with
+  the rest of that user's work and do not restart the delay at 3 s. Expect at most one
+  `Character reward batch <op> refused: <reason>; retrying after <delay>` (Warning) per
+  refusal with a growing delay, then `Dropping character reward batch <op> after 6
+  refusals: <reason>` (Error); the count starts again from zero once one of the user's
+  batches applies or the user has nothing left to retry.
 
 ## Probing admission hardening
 
