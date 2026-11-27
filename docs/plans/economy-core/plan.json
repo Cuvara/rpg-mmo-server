@@ -412,7 +412,9 @@
         "Assets/Editor/ContentBuild/",
         "docs/CONTENT-BUILD.md",
         "CLAUDE.md",
-        "CHANGELOG.md"
+        "CHANGELOG.md",
+        "Assets/Editor.meta",
+        "Assets/Editor/ContentBuild.meta"
       ],
       "exclusions": [
         "unity-build-workflows/",
