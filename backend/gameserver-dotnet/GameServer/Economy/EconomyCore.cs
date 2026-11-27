@@ -114,8 +114,6 @@ public sealed class EconomyCore
         {
             var resolved = Resolve(cs, snapshot);
             if (resolved.Error is not null) return Refuse(cs, snapshot.Version, resolved.Error, resolved.Resource);
-            if (resolved.Account.Count > 0 && !_accountAvailable)
-                return Refuse(cs, snapshot.Version, "store_unavailable");
             if (opts.ClampToCaps)
             {
                 // This convenience path is a one-shot batch preparation. Reward workers call
@@ -145,6 +143,8 @@ public sealed class EconomyCore
                 }
                 return await DriveOrReplayAsync(existing, snapshot, ct);
             }
+            if (resolved.Account.Count > 0 && !_accountAvailable)
+                return Refuse(cs, snapshot.Version, "store_unavailable");
             if (resolved.Account.Count == 0 && !opts.Durable)
             {
                 var result = await ApplyCharacterAsync(op, compensation: false, ct);
@@ -202,14 +202,20 @@ public sealed class EconomyCore
         if (stored?.State == "done")
         {
             var character = await ApplyCharacterAsync(stored, false, ct);
-            var account = await ApplyAccountAsync(stored, false, 1, ct);
-            return await FinishAsync(stored, Merge(character, account) with { Replayed = true }, snapshot, ct);
+            // The durable terminal state proves completion even if a receipt store is offline.
+            if (character.Unknown || character.Refused) character = SideResult.Empty;
+            return await FinishAsync(stored, character with { Replayed = true }, snapshot, ct);
         }
         return Outcome(Intent(op), op.CatalogVersion, pending: true);
     }
 
     private async Task<ChangesetOutcome> DriveClaimedAsync(EconomyOp op, CatalogSnapshot snapshot, CancellationToken ct)
     {
+        if (!_accountAvailable && op.Changeset.AccountEntries.Count > 0)
+        {
+            await _outbox.UpdateStateAsync(op.OperationId, "failed", "store_unavailable", false, ct);
+            return Refuse(Intent(op), op.CatalogVersion, "store_unavailable");
+        }
         if (op.LastError?.StartsWith(Compensating, StringComparison.Ordinal) == true)
             return await CompensateAsync(op, snapshot, ct);
         SideResult first = SideResult.Empty;
