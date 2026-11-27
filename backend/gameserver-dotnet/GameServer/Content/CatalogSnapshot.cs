@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using GameServer.Commands;
 using Shared.GameLogic.Content;
 
 namespace GameServer.Content;
@@ -54,6 +55,51 @@ public static class CatalogSnapshotFactory
 {
     /// <summary>Repository seed document beside items.json.</summary>
     public const string EconomyFileName = "economy.json";
+
+    /// <summary>Adds the loaded map's vendor points to the served snapshot and its hash.</summary>
+    public static CatalogSnapshot WithVendorPoints(CatalogSnapshot snapshot, string mapId, IReadOnlyList<VendorPoint> points)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(mapId);
+        ArgumentNullException.ThrowIfNull(points);
+        using var document = JsonDocument.Parse(snapshot.ContentBytes);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (property.Name == "vendor_points") continue;
+                writer.WritePropertyName(property.Name);
+                writer.WriteRawValue(property.Value.GetRawText(), skipInputValidation: true);
+            }
+            writer.WritePropertyName("vendor_points");
+            writer.WriteStartArray();
+            foreach (var point in points)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("map_id", mapId);
+                writer.WriteString("id", point.Id);
+                writer.WriteString("vendor_id", point.VendorId);
+                writer.WritePropertyName("position");
+                writer.WriteStartObject();
+                writer.WriteNumber("x", point.X);
+                writer.WriteNumber("y", point.Y);
+                writer.WriteNumber("z", point.Z);
+                writer.WriteEndObject();
+                writer.WriteNumber("interaction_radius", CommandLimits.PickupRange);
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+        byte[] bytes = stream.ToArray();
+        string hash = ContentLoader.ComputeHash(bytes);
+        var content = new ContentDatabase(snapshot.Catalog.Items, snapshot.Content.Abilities,
+            snapshot.Content.Stats, snapshot.Content.Statuses, hash);
+        return new CatalogSnapshot(snapshot.Version, snapshot.CatalogHash, snapshot.Source, snapshot.Catalog,
+            content, snapshot.Loot, bytes, hash);
+    }
 
     /// <summary>Composes economy.json with repository items and server-only loot.</summary>
     public static CatalogSnapshot LoadSeed(string contentDirectory)
@@ -248,6 +294,12 @@ public static class CatalogSnapshotFactory
                 if (property.Name is not ("loot_tables" or "$comment")) property.WriteTo(writer);
             writer.WriteEndObject();
             writer.WriteNumber("catalog_version", version);
+            var vendorPoints = Property(legacy.RootElement, "vendor_points");
+            if (vendorPoints.ValueKind != JsonValueKind.Undefined)
+            {
+                writer.WritePropertyName("vendor_points");
+                writer.WriteRawValue(vendorPoints.GetRawText(), skipInputValidation: true);
+            }
             writer.WriteEndObject();
         }
         return stream.ToArray();

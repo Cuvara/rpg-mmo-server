@@ -2096,9 +2096,10 @@ The body is one JSON object with these top-level keys, in this order (ADR-34):
 | `statuses` | Repository `statuses.json`, unchanged |
 | `economy` | The economy catalog in Nakama's snake_case schema (`schema`, `default_locale`, `currencies`, `items` with localized `name`/`description`, `icon`, `visual_key`, `use_effect`, `sell_value`, `reward_tables`, `vendors`, `offers`, `level_curve`, `bundles`). **`loot_tables` is never served** |
 | `catalog_version` | The catalog version this document was built from; `0` means the repository seed (nothing published in Nakama, or Nakama unreachable at boot) |
+| `vendor_points` | The loaded map's vendor locations, or an empty array. Each entry has `map_id`, point `id`, catalog `vendor_id`, `position` (`x`, `y`, `z` in world units), and `interaction_radius` in world units. The radius is the server's three-dimensional vendor interaction limit. A point may name a vendor not yet present in the live catalog. |
 
 Keys a client does not know must be ignored. The hash covers the exact served bytes, so it
-changes whenever a new catalog version goes live, even when the catalog data is identical
+changes when vendor points change or whenever a new catalog version goes live, even when the catalog data is identical
 (`catalog_version` alone differs). A new version goes live on the tick thread after tick N's critical group (input, movement and combat), before that tick's scheduled phases and snapshot broadcast. The critical group sees the old version; subsequent work sees the new one. The swap never runs concurrently with a phase, and consumers capture `LiveCatalog.Current` once per operation (`docs/DESIGN.md`, "Live economy catalog"), so the hash is no longer constant
 for the life of a server process: a client that caches by hash gets a `200` with the new
 document on its next fetch. A protocol-3 connection is told about a new version by the

@@ -927,11 +927,6 @@ try
 {
     seed = CatalogSnapshotFactory.LoadSeed(contentDir);
     content = await CatalogLoader.LoadBootAsync(seed, catalogClient, logger);
-    logger.LogInformation(
-        "Content loaded from {Dir}: catalog version {Version}, source {Source}, {Items} items, " +
-        "{Abilities} abilities, {Stats} stats, {Statuses} statuses, {Loot} loot tables, hash {Hash}",
-        contentDir, content.Version, content.Source, content.Content.ItemCount, content.Content.AbilityCount,
-        content.Content.StatCount, content.Content.StatusCount, content.Loot.Count, content.ContentHash);
 }
 catch (ContentLoadException ex)
 {
@@ -941,8 +936,6 @@ catch (ContentLoadException ex)
     logger.LogCritical("{Message}", ex.Message);
     return 1;
 }
-var liveCatalog = new LiveCatalog(content);
-
 GameManifestResult manifest = GameManifest.Check(contentDir, gameId);
 if (manifest.Refusal != null)
 {
@@ -991,6 +984,15 @@ else
     logger.LogInformation("No map file for {MapId}; flat world {Width}x{Height} (protocol 2 geometry)",
         mapId, mapWidth, mapHeight);
 }
+
+seed = CatalogSnapshotFactory.WithVendorPoints(seed, mapId, map.Vendors);
+content = CatalogSnapshotFactory.WithVendorPoints(content, mapId, map.Vendors);
+var liveCatalog = new LiveCatalog(content);
+logger.LogInformation(
+    "Content loaded from {Dir}: catalog version {Version}, source {Source}, {Items} items, " +
+    "{Abilities} abilities, {Stats} stats, {Statuses} statuses, {Loot} loot tables, hash {Hash}",
+    contentDir, content.Version, content.Source, content.Content.ItemCount, content.Content.AbilityCount,
+    content.Content.StatCount, content.Content.StatusCount, content.Loot.Count, content.ContentHash);
 
 // ── Player store (postgres when GAME_DB_URL is set, otherwise in-memory) ──
 
