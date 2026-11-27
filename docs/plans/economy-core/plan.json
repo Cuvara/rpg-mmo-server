@@ -440,6 +440,129 @@
         "AC10 (review): a new drop model shipped as a content build appears as a visual key in the hub and loads in an installed client; recorded as an owner review step, not run by the task.",
         "docs/CONTENT-BUILD.md, CLAUDE.md CI/CD section and CHANGELOG.md updated."
       ]
+    },
+    {
+      "id": "hub-followups",
+      "repo": "studiohub",
+      "kind": "code",
+      "grade": "standard",
+      "grade_reason": "Small fixes in an already reviewed module; the use_effect encoding affects the in-sync check against Nakama.",
+      "objective": "Fix the non-blocking findings of hub-economy verify and integration QA in StudioHub. (1) modules/economy/src/catalog/build.ts: omit use_effect.params when it is empty, matching the Go omitempty encoding in rpg-mmo-server backend/nakama/docs/API.md, so a re-encoded catalog from catalog_get does not diff as changed and the overview can report in sync; add a test that an item with a parameterless effect round-trips with no diff. (2) Apply NakamaCatalogSchema to the built document before the publish RPC so a malformed build fails locally with a clear error. (3) modules/integration-nakama/src/rpc.ts: keep the HTTP status on a non-JSON error response. (4) packages/sdk/src/roles.ts: the qa_engineer description mentions the new economy edit grant. (5) Console confirmed-call dialog: show structured refusal details (code and reason, e.g. production_approval_required) instead of only error.message. Update CHANGELOG and module READMEs.",
+      "paths": [
+        "modules/economy/",
+        "modules/integration-nakama/src/",
+        "packages/sdk/src/roles.ts",
+        "apps/console/src/lib/",
+        "apps/console/src/modules/economy/",
+        "CHANGELOG.md"
+      ],
+      "exclusions": [
+        "modules/gamedata/",
+        "modules/integration-object-storage/",
+        "e2e/support/",
+        "no call to a real Nakama, cluster or fleet target",
+        "no credential in code, fixtures or logs"
+      ],
+      "deps": [
+        "hub-economy"
+      ],
+      "checks": [
+        "npm run typecheck",
+        "npm test",
+        "cd apps/console && npx vitest run",
+        "npx playwright test e2e/journeys/k-economy.spec.ts (verify session only, against the fake Nakama)"
+      ],
+      "acceptance": [
+        "An item whose use effect has no parameters publishes without params and a catalog_get echo of it reports no diff (test).",
+        "A malformed built catalog is refused before any RPC (test).",
+        "A non-JSON Nakama error keeps its HTTP status (test).",
+        "The confirm dialog shows a structured refusal code and reason (console test).",
+        "typecheck, npm test and the console vitest pass; journey K passes."
+      ]
+    },
+    {
+      "id": "gs-followups",
+      "repo": "server",
+      "kind": "code",
+      "grade": "standard",
+      "grade_reason": "Bounded fixes plus one additive field on the /content endpoint that the client reads; no wire or SGL change.",
+      "objective": "Fix the non-blocking findings of gs-economy verify and expose vendor points to clients, in backend/gameserver-dotnet without changing Shared.GameLogic (sgl-v0.8.0 is tagged and pinned). (1) Vendor points: serve the live map vendor points (map id, vendor id, vendor key, position, interaction radius) on the existing /content endpoint as an additive field included in the content hash, so the client can place vendors without the -cuvara-vendor-point flag; document it in the game server docs. (2) KillCharacterRewards.cs: track refusals per user so a younger batch cannot reset the backoff; keep retries bounded. (3) EconomyCore.cs: with NAKAMA_URL unset, account rows left in the outbox from an earlier run end refused (store_unavailable) instead of staying pending; a replay of a done operation reports Done (not Pending) while Nakama is unreachable. (4) GameServerHost.Economy.cs: SetEconomyLevel reuses EcsWorld.TrySetPlayerStat instead of duplicating it. Tests for each; CHANGELOG, DESIGN and RUNBOOK updated.",
+      "paths": [
+        "backend/gameserver-dotnet/GameServer/",
+        "backend/gameserver-dotnet/GameServer.Tests/",
+        "backend/gameserver-dotnet/docs/",
+        "backend/gameserver-dotnet/CHANGELOG.md"
+      ],
+      "exclusions": [
+        "backend/gameserver-dotnet/Shared.GameLogic/",
+        "backend/gameserver-dotnet/GameServer/Net/Generated/",
+        "backend/nakama/",
+        "backend/shared/proto/",
+        "no new migration",
+        "no sgl-v* tag",
+        "no new gameplay values (human gate gameplay-rules)"
+      ],
+      "deps": [
+        "gs-economy"
+      ],
+      "checks": [
+        "cd backend/gameserver-dotnet && dotnet build GameServer.sln -c Release",
+        "cd backend/gameserver-dotnet && dotnet test GameServer.Tests/GameServer.Tests.csproj -c Release --filter \"FullyQualifiedName~GameServer.Tests.Economy|FullyQualifiedName~GameServer.Tests.Content|FullyQualifiedName~GameServer.Tests.Gameplay|FullyQualifiedName~GameServer.Tests.Server\"",
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo server --paths <changed files>"
+      ],
+      "acceptance": [
+        "/content lists the live map vendor points and its hash changes when they change (test).",
+        "A younger kill batch does not reset a user's refusal backoff (test).",
+        "Without NAKAMA_URL, leftover account outbox rows end refused, and a done replay reports Done (tests).",
+        "dotnet build and the filtered dotnet test pass with 0 failed."
+      ]
+    },
+    {
+      "id": "client-followups",
+      "repo": "client",
+      "kind": "code",
+      "grade": "standard",
+      "grade_reason": "Bounded client fixes across services already reviewed; reads one additive server field.",
+      "objective": "Fix the non-blocking findings of client-economy verify and read vendor points from the server. (1) Read vendor points from the game server /content field added by gs-followups (contract in rpg-mmo-server backend/gameserver-dotnet docs on feat/economy/core); -cuvara-vendor-point stays as a dev override; a malformed flag value is logged and ignored instead of stopping the player. (2) AssetCache: a Failed entry is retried later in the session with bounded backoff; hashes are normalised to lowercase instead of throwing inside a HUD handler; the decode-failure path does not throw in EditMode. (3) /content is downloaded once and shared by GameContentService and GameServerCatalogSource. (4) A definitive purchase refusal clears the pending bundle. (5) Pin com.unity.nuget.newtonsoft-json 3.2.1 in Packages/manifest.json and packages-lock.json (already resolved transitively). EditMode tests for each; docs/ECONOMY.md and CHANGELOG updated.",
+      "paths": [
+        "Assets/Scripts/Gameplay/Economy/",
+        "Assets/Scripts/Gameplay/Content/",
+        "Assets/Scripts/UI/Shop/",
+        "Assets/Scripts/DI/",
+        "Assets/Scripts/Nakama/Economy/",
+        "Assets/Tests/Editor/Economy/",
+        "Packages/manifest.json",
+        "Packages/packages-lock.json",
+        "docs/ECONOMY.md",
+        "CHANGELOG.md"
+      ],
+      "exclusions": [
+        "ProjectSettings/",
+        "Assets/UI/PenpotTest/",
+        "Assets/Scripts/UI/Hud/Generated/",
+        "Assets/Scripts/UI/Gameplay/Resources/Generated/",
+        "unity-build-workflows/",
+        "never hand-edit scene, prefab or Addressables YAML (Unity MCP only)",
+        "never stage the user's baseline files",
+        "no file: pin"
+      ],
+      "deps": [
+        "gs-followups",
+        "client-content-build"
+      ],
+      "resources": [
+        "unity-test"
+      ],
+      "checks": [
+        "Unity EditMode tests through unity-mcp, filter Economy|Shop|AssetCache|Content (client.scripts/unity-test-runner), else HUMAN_REQUIRED (unity-batch)",
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo client --paths <changed files>"
+      ],
+      "acceptance": [
+        "Vendor points come from /content with the flag as an override; a malformed flag does not stop the player (EditMode tests).",
+        "A failed asset is retried; an uppercase hash is accepted (tests).",
+        "/content is fetched once per load (test).",
+        "newtonsoft-json is pinned in the manifest and the lock; package-pins check PASS."
+      ]
     }
   ]
 }
