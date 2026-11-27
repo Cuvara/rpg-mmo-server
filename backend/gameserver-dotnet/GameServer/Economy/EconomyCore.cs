@@ -204,18 +204,15 @@ public sealed class EconomyCore
             var character = await ApplyCharacterAsync(stored, false, ct);
             // The durable terminal state proves completion even if a receipt store is offline.
             if (character.Unknown || character.Refused) character = SideResult.Empty;
-            return await FinishAsync(stored, character with { Replayed = true }, snapshot, ct);
+            var account = _accountAvailable ? await ApplyAccountAsync(stored, false, 1, ct) : SideResult.Empty;
+            if (account.Unknown || account.Refused) account = SideResult.Empty;
+            return await FinishAsync(stored, Merge(character, account) with { Replayed = true }, snapshot, ct);
         }
         return Outcome(Intent(op), op.CatalogVersion, pending: true);
     }
 
     private async Task<ChangesetOutcome> DriveClaimedAsync(EconomyOp op, CatalogSnapshot snapshot, CancellationToken ct)
     {
-        if (!_accountAvailable && op.Changeset.AccountEntries.Count > 0)
-        {
-            await _outbox.UpdateStateAsync(op.OperationId, "failed", "store_unavailable", false, ct);
-            return Refuse(Intent(op), op.CatalogVersion, "store_unavailable");
-        }
         if (op.LastError?.StartsWith(Compensating, StringComparison.Ordinal) == true)
             return await CompensateAsync(op, snapshot, ct);
         SideResult first = SideResult.Empty;
@@ -241,7 +238,8 @@ public sealed class EconomyCore
         {
             // Replaying the first receipt recovers the changed rows and after-balances
             // for a complete push even when a process died between the two stores.
-            first = await ApplySideAsync(op, op.FirstSide, false, ct);
+            first = op.FirstSide == "account" && !_accountAvailable
+                ? SideResult.Empty : await ApplySideAsync(op, op.FirstSide, false, ct);
             if (first.Unknown) return await LeavePendingAsync(op, null, ct);
             if (first.Refused) return await LeavePendingAsync(op, Error(first), ct);
         }
@@ -323,6 +321,8 @@ public sealed class EconomyCore
     private async Task<SideResult> ApplyAccountAsync(EconomyOp op, bool compensation, int attempts, CancellationToken ct)
     {
         if (op.Changeset.AccountEntries.Count == 0) return SideResult.Empty;
+        if (!_accountAvailable)
+            return compensation ? SideResult.Unavailable : SideResult.Empty with { Refused = true, Reason = "store_unavailable" };
         var entries = compensation ? op.Changeset.AccountEntries.Select(e => new ResourceEntry(e.ResourceId, checked(-e.Delta))).ToArray()
             : op.Changeset.AccountEntries;
         for (int attempt = 0; ; attempt++)
