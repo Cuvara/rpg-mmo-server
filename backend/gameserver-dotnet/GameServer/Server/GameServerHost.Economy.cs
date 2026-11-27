@@ -91,15 +91,8 @@ public sealed partial class GameServerHost
         SetEconomyLevel(userId, level);
     }
 
-    private void SetEconomyLevel(string userId, int level)
-    {
-        _world.WithEntity(userId, level, static (writer, in handle, value) =>
-        {
-            if (writer.RecordOf(in handle) is not { } record) return;
-            uint stat = writer.Gameplay.StatIdFor("level");
-            if (stat != 0) writer.Gameplay.TrySetBaseStat(record, stat, value);
-        });
-    }
+    internal void SetEconomyLevel(string userId, int level)
+        => _world.TrySetPlayerStat(userId, "level", level);
 
     private async Task RestoreEconomyLevelAsync(string userId, string characterId, CancellationToken ct)
     {

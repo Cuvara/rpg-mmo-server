@@ -2880,7 +2880,9 @@ the legacy shape (`name` as the default-locale string, camelCase `stackMax` and
 the existing 16-hex-digit SHA-256 prefix over the served bytes, so a new version
 changes it even when the catalog data is identical. Because `economy` and
 `catalog_version` are new keys, the hash also differs from the one a pre-ADR-34 server
-served for the same repository content. Loot is never served.
+served for the same repository content. Loot is never served. Since gs-followups the
+document ends with a `vendor_points` key, the loaded map's vendor points (see "Vendor
+points" in the economy core section); they are part of the hashed bytes.
 
 ### Boot: Nakama first, seed as the fallback
 
@@ -3139,7 +3141,34 @@ processes by the row's lease (`EconomyCore.OperationLease` = 60 s, set by every 
 Only the character side is pre-checked before a two-store operation. An account-side
 refusal on the second leg, including a cap refusal, is resolved by compensating the
 character debit; the account side cannot be pre-checked atomically. When `NAKAMA_URL`
-is unset, account entries are refused `store_unavailable` before an outbox row or mutation.
+is unset, a **new** changeset with account entries is refused `store_unavailable` before an
+outbox row or mutation. That check runs after the existing-row lookup, so an id that
+already has a row is re-driven or replayed instead (below).
+
+**Without `NAKAMA_URL` (account store disabled).** `EconomyCore` is built with
+`accountAvailable: false`, and the account side answers a forward leg with a confirmed
+refusal `store_unavailable` (nothing reached Nakama) and a refund leg with an unknown
+outcome. Rows left in `economy_ops` by an earlier run that had Nakama therefore settle
+through the ordinary saga instead of staying `pending` forever:
+
+| Leftover row | Result without Nakama |
+|---|---|
+| `pending`, first side account (account-only, or a buy) | First side refused: `failed`, `last_error = store_unavailable`, nothing refunded |
+| `pending` or `debited`, first side character (a sell) | Character debit applied or replayed, account credit refused: compensated (`<op>:comp`), `failed` with `compensated = true` |
+| `debited`, first side account (a buy whose gold Nakama took) | The account receipt replay is skipped; the character leg applies: `done` (the push carries no account after-balance) |
+| `debited` with `compensating:`, refund owed to the account | Refund unknown: stays `debited` for the reconciler until Nakama is configured again |
+
+Two cases may hide an account leg the earlier run committed in Nakama with the response
+lost: a `pending` account-first row, and a `debited` character-first row whose account
+credit was already sent. Settling them without asking Nakama is the accepted trade for not
+leaving rows stuck; `docs/RUNBOOK.md` tells the operator how to check them.
+
+**Replaying a `done` row.** The durable `done` state proves both sides applied, so a
+replay (`ApplyAsync` with an existing id, or `ResumeAsync` on a finished row) always
+reports applied and `Replayed`. It re-reads the character receipt and, only when the
+account store is enabled, the account receipt for their after-values; a side that answers
+unknown or refused is treated as empty instead of turning the outcome `Pending`. A replay
+while Nakama is unreachable therefore reports Done without account balances.
 
 ### Reconciler
 
@@ -3210,9 +3239,16 @@ once, and keeps only the character-held entries of each mob type's reward table
 credit to the cap headroom and drops an item credit the bag cannot take (counting an
 `inventory_full` refusal), and the result is frozen: a `Pending` outcome is retried later
 with the same id, entries and snapshot; a refusal re-cuts the kills with a new id and the
-then-current catalog. Consecutive refusals back off per user from 3 s, doubling up to
+then-current catalog. Consecutive refusals back off **per user** from 3 s, doubling up to
 60 s; the batch is dropped with an Error after 6 refusals, each counted by the refusal
-metric. Unknown outcomes retain their frozen batch. With the seed the table holds no character entry, so nothing is
+metric. The consecutive-refusal count is kept per user (`_refusals`), not per batch: every
+refusal of any of the user's batches raises it, so a younger batch cut for the same user
+while an older one is waiting inherits the delay instead of resetting it (before
+gs-followups each batch carried its own count and a fresh batch started at zero). While
+the user's delay runs, each of their batches is held back unsent. The count and the
+delay are cleared when one of the user's batches applies, when the dropping refusal is
+reached, or when the user has no batch left to retry, so retries stay bounded at 6
+consecutive refusals per user. Unknown outcomes retain their frozen batch. With the seed the table holds no character entry, so nothing is
 applied. Shutdown flushes once more.
 
 **Both kill paths are memory-only.** A process crash loses the kills Nakama or the
@@ -3273,6 +3309,22 @@ answered `not_found` at request time. `Program.cs` passes `map.Vendors` as
 `general_store`, at (1, -10, 0) next to the default spawn; it answers `not_found` until a
 vendor `general_store` is published.
 
+**Served on `/content` (gs-followups).** Once the map is loaded, `Program.cs` calls
+`CatalogSnapshotFactory.WithVendorPoints(snapshot, mapId, map.Vendors)` on both the seed
+and the boot snapshot. It rewrites the served document with every existing key unchanged
+and a last key `vendor_points`: one object per point with `map_id`, the point `id`,
+`vendor_id`, `position` `{ x, y, z }` and `interaction_radius` =
+`CommandLimits.PickupRange` (the same 3D radius the shop commands check), or `[]`. It
+recomputes `ContentHash` over the new bytes, so the points are covered by the hash and the
+`304` cache. A published catalog composed later (`FromPublished` over the seed's bytes)
+copies `vendor_points` from the seed, so the points survive every live swap. Points come
+from the map file and are fixed for the life of the process; a different map file changes
+the hash at the next boot. The client places vendors from this key (it no longer needs
+the `-cuvara-vendor-point` flag) and still has to ask the server, which re-checks range and
+the live catalog. A host built without `Program.cs` (test fixtures) serves no
+`vendor_points` key. The boot `Content loaded` log line moved after the map load so the
+hash it reports includes the points.
+
 ### Delivery puller
 
 `DeliveryPuller` (`GameServer/Economy/DeliveryPuller.cs`) exists when `NAKAMA_URL` is set
@@ -3310,10 +3362,11 @@ without `ServerOptions.LiveCatalog` (test fixtures) gets a local version-0 snaps
 `GAME_DB_URL` is set, `MemoryEconomyOutbox` otherwise, and passes the live catalog, the
 vendor points, the outbox and the bag capacity in `ServerOptions`. `GameServerHost` builds
 one `EconomyCore`, the reconciler and the character rewards whenever a character store is
-configured. Without `NAKAMA_URL` the core still runs: the account side goes to an
-in-process handler that always answers 503, so account work stays recoverable (`Pending`
-and an outbox row) without any DNS or network call, and the batcher and the delivery
-puller are not created. Shutdown, after deregistration: cancel and join the join-time
+configured. Without `NAKAMA_URL` the core still runs with `accountAvailable: false`: the
+`NakamaClient` it holds points at an in-process handler that always answers 503 (no DNS or
+network call), but the core never sends account work to it. New account changesets are
+refused `store_unavailable`, leftover account rows settle as described in "The outbox
+saga", and the batcher and the delivery puller are not created. Shutdown, after deregistration: cancel and join the join-time
 pulls, stop the delivery puller, the character rewards (final flush), the kill batcher
 (final flush) and the reconciler, then run the final save sweep.
 
