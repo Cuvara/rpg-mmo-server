@@ -78,7 +78,7 @@ public abstract class CharacterStoreContract : IAsyncLifetime
         await store.SaveCharacterAsync(updated, default);
         var loaded = await store.LoadCharacterAsync(cid, uid, default);
 
-        Assert.Equal(updated, loaded);
+        Assert.Equal(updated with { Xp = 1234 }, loaded);
     }
 
     [SkippableFact]
@@ -95,6 +95,146 @@ public abstract class CharacterStoreContract : IAsyncLifetime
 
         var unchanged = await store.LoadCharacterAsync(cid, uid, default);
         Assert.Equal(80, unchanged!.Hp);
+    }
+
+    [SkippableFact]
+    public async Task Currencies_RoundTripLargeAndZeroBalances_AndKeepOmittedCurrencies()
+    {
+        SkipUnlessAvailable(nameof(Currencies_RoundTripLargeAndZeroBalances_AndKeepOmittedCurrencies));
+        var (store, cid, _) = await WithCharacterAsync();
+        await store.SaveCurrenciesAsync(cid, new Dictionary<string, long>
+        {
+            ["tokens"] = 9_000_000_000, ["honor"] = 12,
+        }, default);
+        await store.SaveCurrenciesAsync(cid, new Dictionary<string, long> { ["honor"] = 0 }, default);
+        await store.SaveCurrenciesAsync(cid, new Dictionary<string, long>(), default);
+
+        var balances = await store.ListCurrenciesAsync(cid, default);
+        Assert.Equal(3, balances.Count);
+        Assert.Equal(9_000_000_000, balances["tokens"]);
+        Assert.Equal(0, balances["honor"]);
+        Assert.Equal(1234, balances["experience"]);
+    }
+
+    [SkippableFact]
+    public async Task Currencies_ExperienceAndCharacterSavesStaySynchronized()
+    {
+        SkipUnlessAvailable(nameof(Currencies_ExperienceAndCharacterSavesStaySynchronized));
+        var (store, cid, uid) = await WithCharacterAsync();
+        await store.SaveCurrenciesAsync(cid, new Dictionary<string, long>
+        {
+            ["experience"] = 0, ["tokens"] = 7,
+        }, default);
+        var loaded = await store.LoadCharacterAsync(cid, uid, default);
+        Assert.Equal(0, loaded!.Xp);
+        Assert.Equal(3, loaded.Level); // Currency writes do not change gameplay state.
+
+        await store.SaveCharacterAsync(loaded with { Xp = 9_000_000_000 }, default);
+        var balances = await store.ListCurrenciesAsync(cid, default);
+        Assert.Equal(0, balances["experience"]);
+        Assert.Equal(7, balances["tokens"]);
+        Assert.Equal(0, (await store.LoadCharacterAsync(cid, uid, default))!.Xp);
+    }
+
+    [SkippableFact]
+    public async Task Currencies_NegativeBatchIsRefusedWithoutPartialWrites()
+    {
+        SkipUnlessAvailable(nameof(Currencies_NegativeBatchIsRefusedWithoutPartialWrites));
+        var (store, cid, uid) = await WithCharacterAsync();
+        Assert.Equal(CharacterStoreError.InvalidArgument, await ErrorOf(() => store.SaveCurrenciesAsync(cid,
+            new Dictionary<string, long> { ["experience"] = 99, ["tokens"] = 4, ["honor"] = -1 }, default)));
+
+        var balances = await store.ListCurrenciesAsync(cid, default);
+        Assert.Equal(1234, Assert.Single(balances).Value);
+        Assert.Equal(1234, (await store.LoadCharacterAsync(cid, uid, default))!.Xp);
+    }
+
+    [SkippableFact]
+    public async Task Currencies_EmptyIdIsRefusedWithoutPartialWrites()
+    {
+        SkipUnlessAvailable(nameof(Currencies_EmptyIdIsRefusedWithoutPartialWrites));
+        var (store, cid, _) = await WithCharacterAsync();
+        Assert.Equal(CharacterStoreError.InvalidArgument, await ErrorOf(() => store.SaveCurrenciesAsync(cid,
+            new Dictionary<string, long> { ["tokens"] = 4, [""] = 1 }, default)));
+        Assert.Equal(1234, Assert.Single(await store.ListCurrenciesAsync(cid, default)).Value);
+    }
+
+    [SkippableFact]
+    public async Task Currencies_UnknownCharacterWriteIsRefused()
+    {
+        SkipUnlessAvailable(nameof(Currencies_UnknownCharacterWriteIsRefused));
+        var (store, _) = await CreateAsync();
+        string cid = Id("missing");
+        Assert.Equal(CharacterStoreError.CharacterNotFound, await ErrorOf(() => store.SaveCurrenciesAsync(cid,
+            new Dictionary<string, long> { ["experience"] = 1 }, default)));
+        Assert.Equal(CharacterStoreError.CharacterNotFound, await ErrorOf(() => store.SaveCurrenciesAsync(cid,
+            new Dictionary<string, long>(), default)));
+        Assert.Empty(await store.ListCurrenciesAsync(cid, default));
+    }
+
+    [SkippableFact]
+    public async Task Currencies_LegacyLoadAndSweepDoNotCreateExperienceRows()
+    {
+        SkipUnlessAvailable(nameof(Currencies_LegacyLoadAndSweepDoNotCreateExperienceRows));
+        var (store, players) = await CreateAsync();
+        string cid = Id("char"), uid = Id("user");
+        await players.SavePlayerAsync(new PlayerState(uid, 1, 2, 3, 4, "map_01"), default);
+        var legacy = await store.LoadCharacterAsync(cid, uid, default);
+        Assert.Empty(await store.ListCurrenciesAsync(cid, default));
+        await store.SaveCharacterAsync(legacy!, default);
+        Assert.Empty(await store.ListCurrenciesAsync(cid, default));
+    }
+
+    [SkippableFact]
+    public async Task Currencies_ReadsAreDetached_AndCharactersStayIsolated()
+    {
+        SkipUnlessAvailable(nameof(Currencies_ReadsAreDetached_AndCharactersStayIsolated));
+        var (store, cid, uid) = await WithCharacterAsync();
+        string other = Id("char");
+        await store.SaveCharacterAsync(NewState(other, uid), default);
+        var input = new Dictionary<string, long> { ["tokens"] = 8 };
+        await store.SaveCurrenciesAsync(cid, input, default);
+        input["tokens"] = 999;
+        var snapshot = await store.ListCurrenciesAsync(cid, default);
+        await store.SaveCurrenciesAsync(cid, new Dictionary<string, long> { ["tokens"] = 9 }, default);
+        Assert.Equal(8, snapshot["tokens"]);
+        if (snapshot is IDictionary<string, long> mutable && !mutable.IsReadOnly) mutable["tokens"] = 123;
+        Assert.Equal(9, (await store.ListCurrenciesAsync(cid, default))["tokens"]);
+        Assert.Equal("experience", Assert.Single(await store.ListCurrenciesAsync(other, default)).Key);
+    }
+
+    [SkippableFact]
+    public async Task Save_NegativeXpIsRefusedWithoutChangingStateOrCurrencies()
+    {
+        SkipUnlessAvailable(nameof(Save_NegativeXpIsRefusedWithoutChangingStateOrCurrencies));
+        var (store, cid, uid) = await WithCharacterAsync();
+        Assert.Equal(CharacterStoreError.InvalidArgument, await ErrorOf(() => store.SaveCharacterAsync(
+            NewState(cid, uid) with { Xp = -1, Hp = 1 }, default)));
+        Assert.Equal(NewState(cid, uid), await store.LoadCharacterAsync(cid, uid, default));
+        Assert.Equal(1234, Assert.Single(await store.ListCurrenciesAsync(cid, default)).Value);
+        string missing = Id("char");
+        Assert.Equal(CharacterStoreError.InvalidArgument, await ErrorOf(() => store.SaveCharacterAsync(
+            NewState(missing, uid) with { Xp = -1 }, default)));
+        Assert.Null(await store.LoadCharacterAsync(missing, uid, default));
+    }
+
+    [SkippableFact]
+    public async Task Currencies_ConcurrentBatchesAreReadAsWholeSets()
+    {
+        SkipUnlessAvailable(nameof(Currencies_ConcurrentBatchesAreReadAsWholeSets));
+        var (store, cid, _) = await WithCharacterAsync();
+        await store.SaveCurrenciesAsync(cid, new Dictionary<string, long> { ["a"] = 0, ["b"] = 0 }, default);
+        var writers = Enumerable.Range(1, 16).Select(i => Task.Run(() => store.SaveCurrenciesAsync(cid,
+            new Dictionary<string, long> { ["a"] = i, ["b"] = i }, default))).ToArray();
+        for (int i = 0; i < 16; i++)
+        {
+            var snapshot = await store.ListCurrenciesAsync(cid, default);
+            Assert.Equal(snapshot["a"], snapshot["b"]);
+        }
+        await Task.WhenAll(writers);
+        var final = await store.ListCurrenciesAsync(cid, default);
+        Assert.InRange(final["a"], 1L, 16L);
+        Assert.Equal(final["a"], final["b"]);
     }
 
     [SkippableFact]
@@ -305,7 +445,7 @@ public sealed class MemoryCharacterStoreTests : CharacterStoreContract
 
 /// <summary>
 /// <see cref="CharacterStoreContract"/> against <see cref="PostgresCharacterStore"/> on the
-/// shared ephemeral container, migrated through 002. Skips (really) without docker.
+/// shared ephemeral container, migrated through 004. Skips (really) without docker.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class PostgresCharacterStoreTests : CharacterStoreContract
@@ -353,4 +493,66 @@ public sealed class PostgresCharacterStoreTests : CharacterStoreContract
             "SELECT count(*) FROM information_schema.columns WHERE table_name = 'player_states'");
         Assert.Equal(7L, (long)(await cols.ExecuteScalarAsync())!); // exactly 001's columns
     }
+
+    [SkippableFact]
+    public async Task ExperienceRowWinsOverLegacyXp_AndSweepPreservesBothForms()
+    {
+        SkipUnlessAvailable(nameof(ExperienceRowWinsOverLegacyXp_AndSweepPreservesBothForms));
+        var (store, players) = await CreateAsync();
+        var ds = ((PostgresPlayerStore)players).DataSource;
+        string cid = $"char-{Guid.NewGuid():N}", uid = $"user-{Guid.NewGuid():N}";
+        await using (var seed = ds.CreateCommand("""
+            INSERT INTO character_state (character_id, user_id, xp) VALUES (@cid, @uid, 81)
+            """))
+        {
+            seed.Parameters.AddWithValue("cid", cid);
+            seed.Parameters.AddWithValue("uid", uid);
+            await seed.ExecuteNonQueryAsync();
+        }
+        Assert.Equal(81, (await store.LoadCharacterAsync(cid, uid, default))!.Xp);
+        await using (var seed = ds.CreateCommand("""
+            INSERT INTO character_currencies (character_id, currency_id, amount) VALUES (@cid, 'experience', 0)
+            """))
+        {
+            seed.Parameters.AddWithValue("cid", cid);
+            await seed.ExecuteNonQueryAsync();
+        }
+        Assert.Equal(0, (await store.LoadCharacterAsync(cid, uid, default))!.Xp);
+
+        await store.SaveCurrenciesAsync(cid, new Dictionary<string, long> { ["experience"] = 9_000_000_000 }, default);
+        await using (var legacy = ds.CreateCommand("SELECT xp FROM character_state WHERE character_id = @cid"))
+        {
+            legacy.Parameters.AddWithValue("cid", cid);
+            Assert.Equal(9_000_000_000, (long)(await legacy.ExecuteScalarAsync())!);
+        }
+        var loaded = await store.LoadCharacterAsync(cid, uid, default);
+        await store.SaveCharacterAsync(loaded! with { Xp = 7 }, default);
+        await using (var legacy = ds.CreateCommand("SELECT xp FROM character_state WHERE character_id = @cid"))
+        {
+            legacy.Parameters.AddWithValue("cid", cid);
+            Assert.Equal(9_000_000_000, (long)(await legacy.ExecuteScalarAsync())!);
+        }
+        Assert.Equal(9_000_000_000, (await store.ListCurrenciesAsync(cid, default))["experience"]);
+    }
+}
+
+// The legacy receipt contract remains covered on the concrete stores; features cannot
+// call these helpers through ICharacterStore any more.
+internal static class LegacyCharacterStoreTestExtensions
+{
+    internal static Task<ItemGrantResult> GrantItemAsync(this ICharacterStore store, string grantId,
+        string characterId, string itemId, int quantity, CancellationToken ct) => store switch
+    {
+        MemoryCharacterStore memory => memory.GrantItemAsync(grantId, characterId, itemId, quantity, ct),
+        PostgresCharacterStore postgres => postgres.GrantItemAsync(grantId, characterId, itemId, quantity, ct),
+        _ => throw new NotSupportedException("Legacy grants are concrete-store test helpers only."),
+    };
+
+    internal static Task<ItemConsumeResult> ConsumeItemAsync(this ICharacterStore store, string grantId,
+        string characterId, string instanceId, int quantity, CancellationToken ct) => store switch
+    {
+        MemoryCharacterStore memory => memory.ConsumeItemAsync(grantId, characterId, instanceId, quantity, ct),
+        PostgresCharacterStore postgres => postgres.ConsumeItemAsync(grantId, characterId, instanceId, quantity, ct),
+        _ => throw new NotSupportedException("Legacy consumes are concrete-store test helpers only."),
+    };
 }

@@ -2,7 +2,7 @@ namespace GameServer.Persistence;
 
 /// <summary>
 /// Persistent state of one character (ADR-31.2): the <c>character_state</c> row.
-/// Position, HP, level and XP are written by the periodic save sweep
+/// Position, HP and level are written by the periodic save sweep
 /// (<see cref="ICharacterStore.SaveCharacterAsync"/>), so the ADR-6 loss window of at
 /// most 30 s applies to them. Items are NOT here: they are written through at grant time.
 /// </summary>
@@ -67,12 +67,12 @@ public sealed record CharacterItem(
     int? BagIndex,
     string? GrantedBy);
 
-/// <summary>Outcome of <see cref="ICharacterStore.GrantItemAsync"/>.</summary>
+/// <summary>Outcome of <see cref="MemoryCharacterStore.GrantItemAsync"/>.</summary>
 /// <param name="Applied">False when the grant id had already been applied (a replay; nothing changed).</param>
 /// <param name="InstanceId">The instance the grant created (on a replay: the one the original created).</param>
 public sealed record ItemGrantResult(bool Applied, string InstanceId);
 
-/// <summary>Outcome of <see cref="ICharacterStore.ConsumeItemAsync"/>.</summary>
+/// <summary>Outcome of <see cref="MemoryCharacterStore.ConsumeItemAsync"/>.</summary>
 /// <param name="Applied">False when the grant id had already been applied (a replay; nothing changed).</param>
 /// <param name="RemainingQuantity">
 /// Quantity left in the instance after this call (0 = the stack was deleted). On a replay,
@@ -152,7 +152,8 @@ public interface ICharacterStore
     /// account's legacy <c>player_states</c> row (ADR-31.2): its map/position/HP are copied
     /// into a new <c>character_state</c> row (level 1, XP 0, z 0, yaw 0) in the same
     /// transaction, and the result has <see cref="CharacterState.FromLegacyPlayerState"/>
-    /// set. Returns null when neither row exists (a brand-new character).
+    /// set. Returns null when neither row exists (a brand-new character). XP comes
+    /// from the experience currency when present, otherwise the legacy xp column.
     /// </summary>
     /// <param name="characterId">Character to load.</param>
     /// <param name="userId">Account the caller believes owns it.</param>
@@ -163,8 +164,10 @@ public interface ICharacterStore
     Task<CharacterState?> LoadCharacterAsync(string characterId, string userId, CancellationToken ct);
 
     /// <summary>
-    /// Upsert the sweep-saved fields (map, position, yaw, HP, level, XP). Creates the row
+    /// Upsert the sweep-saved fields (map, position, yaw, HP, level). Creates the row
     /// when absent, which is also how a brand-new character becomes eligible for items.
+    /// XP initializes a new row only; updates preserve the stored XP and currencies.
+    /// Experience changes must go through ApplyCharacterChangesetAsync.
     /// </summary>
     /// <param name="state">State to write.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -174,16 +177,28 @@ public interface ICharacterStore
     Task SaveCharacterAsync(CharacterState state, CancellationToken ct);
 
     /// <summary>
-    /// Grant <paramref name="quantity"/> of <paramref name="itemId"/> into the bag as a new
-    /// instance, in one transaction with its <c>item_grants</c> row. A grant id that was
-    /// already applied is a no-op returning <c>Applied = false</c> and the original instance id.
+    /// Read a detached snapshot of every stored currency balance of a character.
+    /// An unknown character or one with no stored balances returns an empty map.
     /// </summary>
-    /// <param name="grantId">Idempotency key, unique per grant.</param>
-    /// <param name="characterId">Receiving character (must have a <c>character_state</c> row).</param>
-    /// <param name="itemId">Content item id.</param>
-    /// <param name="quantity">Stack size, &gt; 0.</param>
+    /// <param name="characterId">Owning character.</param>
     /// <param name="ct">Cancellation token.</param>
-    Task<ItemGrantResult> GrantItemAsync(string grantId, string characterId, string itemId, int quantity, CancellationToken ct);
+    Task<IReadOnlyDictionary<string, long>> ListCurrenciesAsync(string characterId, CancellationToken ct);
+
+    /// <summary>
+    /// Upsert a set of absolute balances in one transaction; omitted currencies stay
+    /// unchanged. Empty ids and negative amounts are refused before writing anything.
+    /// An experience balance also updates the legacy xp column in the same transaction.
+    /// </summary>
+    /// <param name="characterId">Owning character, which must already exist.</param>
+    /// <param name="balances">Currency ids and their non-negative balances.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <exception cref="CharacterStoreException">
+    /// InvalidArgument for an invalid balance, or CharacterNotFound for an unknown character.
+    /// </exception>
+    Task SaveCurrenciesAsync(string characterId, IReadOnlyDictionary<string, long> balances, CancellationToken ct);
+
+    /// <summary>Atomically apply character resources once by operation id, or refuse the entire changeset.</summary>
+    Task<CharacterChangesetResult> ApplyCharacterChangesetAsync(CharacterChangeset cs, CancellationToken ct);
 
     /// <summary>
     /// Equip an instance into <paramref name="slot"/>. An item already in that slot goes back
@@ -217,18 +232,6 @@ public interface ICharacterStore
     /// <returns>The instance as stored after the operation.</returns>
     Task<CharacterItem> MoveItemAsync(string characterId, string instanceId, int bagIndex, CancellationToken ct);
 
-    /// <summary>
-    /// Consume <paramref name="quantity"/> from an instance in one transaction with its
-    /// <c>item_grants</c> row; an emptied stack is deleted. A grant id that was already
-    /// applied is a no-op returning <c>Applied = false</c>.
-    /// </summary>
-    /// <param name="grantId">Idempotency key, unique per consume.</param>
-    /// <param name="characterId">Owning character.</param>
-    /// <param name="instanceId">Instance to consume from.</param>
-    /// <param name="quantity">Amount, &gt; 0 and &lt;= the instance's quantity.</param>
-    /// <param name="ct">Cancellation token.</param>
-    Task<ItemConsumeResult> ConsumeItemAsync(string grantId, string characterId, string instanceId, int quantity, CancellationToken ct);
-
     /// <summary>All item instances of a character: equipped first (by slot), then bag (by index).</summary>
     /// <param name="characterId">Owning character.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -240,10 +243,11 @@ public interface ICharacterStore
 /// semantics as <see cref="PostgresCharacterStore"/>: one lock stands in for one
 /// transaction, so every operation is all-or-nothing.
 /// </summary>
-public sealed class MemoryCharacterStore : ICharacterStore
+public sealed partial class MemoryCharacterStore : ICharacterStore
 {
     private readonly object _gate = new();
     private readonly Dictionary<string, CharacterState> _states = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, long>> _currencies = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CharacterItem> _items = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (string CharacterId, string Kind, string? InstanceId)> _grants = new(StringComparer.Ordinal);
     private readonly IPlayerStore? _legacy;
@@ -253,7 +257,13 @@ public sealed class MemoryCharacterStore : ICharacterStore
     /// Where the first-load fallback reads <c>player_states</c> rows from; null disables
     /// the fallback (every unknown character loads as null).
     /// </param>
-    public MemoryCharacterStore(IPlayerStore? legacyPlayers = null) => _legacy = legacyPlayers;
+    /// <param name="bagCapacity">Optional bag stack limit; defaults to the existing unlimited bag policy.</param>
+    public MemoryCharacterStore(IPlayerStore? legacyPlayers = null, int bagCapacity = int.MaxValue)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(bagCapacity);
+        _legacy = legacyPlayers;
+        _bagCapacity = bagCapacity;
+    }
 
     /// <inheritdoc />
     public async Task<CharacterState?> LoadCharacterAsync(string characterId, string userId, CancellationToken ct)
@@ -264,7 +274,7 @@ public sealed class MemoryCharacterStore : ICharacterStore
         lock (_gate)
         {
             if (_states.TryGetValue(characterId, out var existing))
-                return CheckOwner(existing, userId);
+                return CheckOwner(WithExperience(existing), userId);
         }
 
         if (_legacy is null) return null;
@@ -278,7 +288,7 @@ public sealed class MemoryCharacterStore : ICharacterStore
             // A concurrent load may have materialised it first; the stored row wins, as
             // INSERT ... ON CONFLICT DO NOTHING does in Postgres.
             if (_states.TryGetValue(characterId, out var raced))
-                return CheckOwner(raced, userId);
+                return CheckOwner(WithExperience(raced), userId);
             _states[characterId] = copied;
         }
         return copied with { FromLegacyPlayerState = true };
@@ -290,17 +300,84 @@ public sealed class MemoryCharacterStore : ICharacterStore
         ArgumentNullException.ThrowIfNull(state);
         Require(state.CharacterId, nameof(state));
         Require(state.UserId, nameof(state));
+        RequireNonNegative(state.Xp, nameof(state.Xp));
+        ct.ThrowIfCancellationRequested();
         lock (_gate)
         {
             if (_states.TryGetValue(state.CharacterId, out var existing))
+            {
                 CheckOwner(existing, state.UserId);
+                state = state with { Xp = existing.Xp };
+            }
+            else
+            {
+                if (!_currencies.TryGetValue(state.CharacterId, out var balances))
+                    _currencies[state.CharacterId] = balances = new(StringComparer.Ordinal);
+                balances["experience"] = state.Xp;
+            }
             _states[state.CharacterId] = state with { FromLegacyPlayerState = false };
         }
         return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    public Task<ItemGrantResult> GrantItemAsync(string grantId, string characterId, string itemId, int quantity, CancellationToken ct)
+    public Task<IReadOnlyDictionary<string, long>> ListCurrenciesAsync(string characterId, CancellationToken ct)
+    {
+        Require(characterId, nameof(characterId));
+        ct.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            IReadOnlyDictionary<string, long> snapshot = _currencies.TryGetValue(characterId, out var balances)
+                ? new Dictionary<string, long>(balances, StringComparer.Ordinal)
+                : new Dictionary<string, long>(StringComparer.Ordinal);
+            return Task.FromResult(snapshot);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task SaveCurrenciesAsync(string characterId, IReadOnlyDictionary<string, long> balances, CancellationToken ct)
+    {
+        Require(characterId, nameof(characterId));
+        var validated = ValidateBalances(balances);
+        ct.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            RequireCharacter(characterId);
+            if (!_currencies.TryGetValue(characterId, out var stored))
+                _currencies[characterId] = stored = new(StringComparer.Ordinal);
+            foreach (var (currencyId, amount) in validated)
+                stored[currencyId] = amount;
+            if (validated.TryGetValue("experience", out long xp))
+                _states[characterId] = _states[characterId] with { Xp = xp };
+        }
+        return Task.CompletedTask;
+    }
+
+    private CharacterState WithExperience(CharacterState state)
+        => _currencies.TryGetValue(state.CharacterId, out var balances)
+            && balances.TryGetValue("experience", out long xp) ? state with { Xp = xp } : state;
+
+    internal static Dictionary<string, long> ValidateBalances(IReadOnlyDictionary<string, long> balances)
+    {
+        ArgumentNullException.ThrowIfNull(balances);
+        var validated = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var (currencyId, amount) in balances)
+        {
+            Require(currencyId, nameof(balances));
+            RequireNonNegative(amount, nameof(balances));
+            validated.Add(currencyId, amount);
+        }
+        return validated;
+    }
+
+    internal static void RequireNonNegative(long amount, string name)
+    {
+        if (amount < 0)
+            throw new CharacterStoreException(CharacterStoreError.InvalidArgument, $"{name} must be non-negative");
+    }
+
+    /// <inheritdoc />
+    internal Task<ItemGrantResult> GrantItemAsync(string grantId, string characterId, string itemId, int quantity, CancellationToken ct)
     {
         Require(grantId, nameof(grantId));
         Require(characterId, nameof(characterId));
@@ -381,7 +458,7 @@ public sealed class MemoryCharacterStore : ICharacterStore
     }
 
     /// <inheritdoc />
-    public Task<ItemConsumeResult> ConsumeItemAsync(string grantId, string characterId, string instanceId, int quantity, CancellationToken ct)
+    internal Task<ItemConsumeResult> ConsumeItemAsync(string grantId, string characterId, string instanceId, int quantity, CancellationToken ct)
     {
         Require(grantId, nameof(grantId));
         Require(characterId, nameof(characterId));

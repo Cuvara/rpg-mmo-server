@@ -1,0 +1,568 @@
+{
+  "schema": "rpg-factory.pipeline-plan/1",
+  "id": "economy-core",
+  "title": "feat(economy): economy core v1 - catalog resources, changesets, hub publish (ADR-34)",
+  "goal": "Deliver the economy core v1 of ADR-34 across Nakama, the game server and Shared.GameLogic, deploy (object storage), StudioHub and the Unity client: every currency and item is a catalog resource the hub publishes, every value change is an exactly-once changeset applied by one economy core, operator actions and purchases are server-only RPCs, 2D assets live in S3-compatible storage and 3D assets ship as remote Addressables. Acceptance criteria AC1-AC10 of game-authoring GD-economy-handoff-001. Gameplay numbers stay the ADR defaults (gold 10 per kill, experience unchanged) until the owner publishes a catalog.",
+  "topic": "feat/economy/core",
+  "deliver": "none",
+  "repos": {
+    "server": {
+      "registry": "server",
+      "base": "develop"
+    },
+    "client": {
+      "registry": "client",
+      "base": "develop"
+    },
+    "studiohub": {
+      "path": "../../../../StudioHub",
+      "base": "main"
+    }
+  },
+  "tasks": [
+    {
+      "id": "nakama-economy",
+      "repo": "server",
+      "kind": "code",
+      "grade": "heavy",
+      "grade_reason": "Contract (nakama-rpc) plus security-sensitive server-only RPCs and exactly-once storage writes that every other task builds on; a wrong guess is costly to find.",
+      "objective": "Implement the Nakama leg of ADR-34 in backend/nakama (lead server-services, tech go-backend). (1) Catalog: one versioned document per game and environment in a per-game system collection (gamectx.Scoped); `admin_catalog_publish` validates it (unique ids, every reference resolves, localized text maps carry the default locale, asset refs are {url, sha256, width, height}, visual keys are strings) and refuses removing an item or currency that players hold and changing a held currency's holder (ADR-34 decision 2); a read RPC for the current catalog and version (server and client). (2) `economy_apply` (server-only): account-side changeset {operation_id, reason, catalog_version, entries[{resource_id, delta}]} as one MultiUpdate with a create-only receipt in `economy_receipts` and the wallet change with the ledger on; refuses negative balances and caps as a whole; a replay returns the stored result. (3) Operator RPCs (server-only, require `actor` and `reason`): `admin_wallet_adjust` (change plus `admin_audit` object with actor, reason, before and after in one MultiUpdate, idempotent by operation id), `admin_deliver` (create-only `deliveries` object for character-held currencies and items) with a list-pending and an ack RPC for the game server, `admin_ledger_list` and `admin_purchase_list` (paged). (4) `reward_kills` v2: kills by mob type resolved through the catalog reward tables, v1 payloads still accepted; with no published catalog both reproduce today's 10 gold per kill. (5) `PurchaseValidator` interface with a fake (dev and tests) and Apple/Google/Steam wrappers over Nakama purchase validation stopping at code plus fixture unit tests; `purchase_validate` keyed by store transaction id applies the bundle (account currencies in one MultiUpdate, the rest as a delivery), a second submission returns the stored result. (6) Before-hooks refuse client storage writes to the catalog, receipts, audit, deliveries and purchases collections. Register everything in main.go with rate limits on client-facing RPCs. `docs/API.md` is the contract every other task builds on: exact RPC names, payloads, errors and collection names. Update DESIGN.md, RUNBOOK.md, CHANGELOG.md and extend scripts/probe-economy.sh (grant, replay, negative refusal, adjust, deliver, publish, reward v2, purchase replay).",
+      "paths": [
+        "backend/nakama/"
+      ],
+      "exclusions": [
+        "backend/gameserver-dotnet/",
+        "backend/gateway/",
+        "backend/shared/",
+        "backend/deploy/",
+        "backend/docs/ARCHITECTURE-DECISIONS.md",
+        "no Docker stack start or plugin load on the user's running stack (human gate local-stack)",
+        "no gameplay values beyond the ADR defaults"
+      ],
+      "deps": [],
+      "checks": [
+        "cd backend/nakama && go vet ./... && go build ./...",
+        "cd backend/nakama && go test ./... -race",
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo server --paths <changed files> (fast tier: server.nakama/go-vet, go-test, go-build)"
+      ],
+      "acceptance": [
+        "AC2 (Nakama side): replaying economy_apply, admin_wallet_adjust, admin_deliver and purchase_validate with the same operation or transaction id changes the wallet and storage once; table-driven Go tests prove it with a non-zero test count.",
+        "AC4 (Nakama side): reward_kills v2 applies the mob type's reward table; v1 payloads are accepted; with no published catalog a kill credits exactly 10 gold (test).",
+        "AC6 (Nakama side): admin_wallet_adjust writes the wallet change and an admin_audit object with actor, reason, before and after in one MultiUpdate; admin_ledger_list returns it (test).",
+        "AC7 (Nakama side): a fake-validated purchase applies its bundle once per store transaction id; the second call returns the stored result (test).",
+        "admin_catalog_publish refuses unresolved references, removing a held item or currency, and changing a held currency's holder; each refusal has a test.",
+        "Every admin and economy RPC rejects non-server callers through requireServerCaller; client storage writes to every system collection are refused by a before-hook (tests).",
+        "Two games on one stack never share catalogs, receipts, audit, deliveries or purchases (gamectx scoping tests).",
+        "docs/API.md documents every new or changed RPC (name, payload, response, errors, caller), DESIGN.md has a dated note, CHANGELOG.md [Unreleased] is updated, probe-economy.sh covers the new flows (not run against a live stack by the implementer).",
+        "No secret, store credential or real receipt in code, fixtures or logs."
+      ]
+    },
+    {
+      "id": "deploy-storage",
+      "repo": "server",
+      "kind": "code",
+      "grade": "standard",
+      "grade_reason": "Ordinary ops change inside backend/deploy following the existing compose and k8s data-tier patterns, with a new service, example secrets and a runbook.",
+      "objective": "Add S3-compatible object storage (MinIO) to the backend deploy stacks for ADR-34 decision 11 (lead server-ops): a MinIO service in the compose stack and a k8s data-tier manifest (StatefulSet or Deployment with a PVC and a Service) added to the data kustomization, a one-shot bucket job creating the asset bucket with a public-read policy limited to the asset prefixes (`assets/<game>/` for hash-keyed 2D assets, `content/<game>/<content version>/` for Addressables bundles and key manifests) and private everything else, credentials only as secret references with values in secrets.example.yaml and environment examples (never a real secret), per-environment endpoint and public base URL in environments.tsv if that is where per-environment settings live, a runbook (object storage setup, bucket policy, credential rotation, a CDN in front later, R2/S3 as an alternative), CHANGELOG. Never applied to any host or cluster (human gates shared-infra, secrets).",
+      "paths": [
+        "backend/deploy/docker-compose.yml",
+        "backend/deploy/docker-compose.override.yml",
+        "backend/deploy/k8s/data/minio.yaml",
+        "backend/deploy/k8s/data/job-minio-buckets.yaml",
+        "backend/deploy/k8s/data/kustomization.yaml",
+        "backend/deploy/k8s/data/secrets.example.yaml",
+        "backend/deploy/k8s/data/README.md",
+        "backend/deploy/environments.tsv",
+        "backend/deploy/docs/OBJECT-STORAGE.md",
+        "backend/deploy/docs/README.md",
+        "backend/deploy/tests/test_object_storage.py",
+        "backend/deploy/CHANGELOG.md",
+        "backend/deploy/docs/MONITORING.md",
+        "backend/deploy/.env.example"
+      ],
+      "exclusions": [
+        "backend/deploy/db/",
+        "backend/nakama/",
+        "backend/gameserver-dotnet/",
+        "no docker compose up, kubectl apply or any change to a real host or cluster (human gates shared-infra, local-stack)",
+        "no real credentials anywhere (human gate secrets)"
+      ],
+      "deps": [],
+      "checks": [
+        "cd backend/deploy && python3 -m pytest tests/test_object_storage.py tests/test_service_labels.py -q",
+        "docker compose -f backend/deploy/docker-compose.yml config --quiet (syntax only, no up)",
+        "kubectl kustomize backend/deploy/k8s/data (render only) when kubectl is available, else NOT_AVAILABLE"
+      ],
+      "acceptance": [
+        "The compose stack and the k8s data kustomization each define an object storage service with persistent storage and a bucket bootstrap whose policy allows anonymous reads only under the asset and content prefixes (render test).",
+        "Credentials are referenced from secrets; only example values exist in secrets.example.yaml and env examples (test greps for no real key material).",
+        "OBJECT-STORAGE.md documents endpoints, prefixes and key layout (assets/<game>/<sha256>.<ext>, content/<game>/<content version>/), the bucket policy, rotation and the CDN follow-up; CHANGELOG.md [Unreleased] updated.",
+        "Nothing is applied to a host or cluster."
+      ]
+    },
+    {
+      "id": "gs-catalog",
+      "repo": "server",
+      "kind": "code",
+      "grade": "heavy",
+      "grade_reason": "Data migration of experience into a new table, live atomic catalog swap between ticks (concurrency with the tick loop) and Shared.GameLogic content types consumed by the client.",
+      "objective": "Game server and Shared.GameLogic catalog leg of ADR-34 decisions 1-4 and 10-11 (lead server-realtime with server-services for the migration; tech dotnet-gameserver). (1) Shared.GameLogic content types for the catalog: currency (holder account|character, kind soft|premium|progression, optional cap, icon asset ref, HUD visibility), item extensions (sell value, icon asset ref {url, sha256, width, height}, visual key, optional use effect from a fixed effect-type list), reward table, loot table (extended), vendor and offer (cost and give changesets), level curve, bundle; every name and description a locale map with a required default locale; ContentValidation for all of them; C# 9 limits of shared code respected. (2) Catalog loader: at boot read the catalog and version from Nakama (the read RPC in nakama-economy docs/API.md) with fallback to the repo content seed before the first publish; poll the version; validate a new version and swap it atomically between ticks; `/content` serves the live catalog with a new hash; a catalog-changed event the economy task turns into the client push; every consumer reads one immutable snapshot with its version. (3) Seed: backend/content gains the economy seed reproducing today's behaviour (currency gold account-held, currency experience character-held, a default reward table of 10 gold per kill, no experience gain) - no new gameplay numbers; if a level curve seed needs values, keep it empty or flat so no character changes level, and ask the run lead. (4) Migration 003 (new numbered file in GameServer/Persistence/Migrations and the byte-identical copy in backend/deploy/db/migrations/gamestate/): `character_currencies (character, currency id, amount)` with a non-negative check, and the data migration copying `character_state.xp` into experience rows (expand/contract: the xp column is kept, not dropped); PostgresCharacterStore reads and writes character currencies. Per-game scoping kept (ADR-33). Docs: gameserver DESIGN.md dated note, backend/deploy/docs/DATABASE.md migration entry, content README, both CHANGELOGs.",
+      "paths": [
+        "backend/gameserver-dotnet/Shared.GameLogic/Content/",
+        "backend/gameserver-dotnet/Shared.GameLogic/CHANGELOG.md",
+        "backend/gameserver-dotnet/GameServer/Content/",
+        "backend/gameserver-dotnet/GameServer/Persistence/",
+        "backend/gameserver-dotnet/GameServer/Nakama/",
+        "backend/gameserver-dotnet/GameServer/Program.cs",
+        "backend/gameserver-dotnet/GameServer.Tests/Content/",
+        "backend/gameserver-dotnet/GameServer.Tests/Persistence/",
+        "backend/gameserver-dotnet/GameServer.Tests/Nakama/",
+        "backend/gameserver-dotnet/docs/",
+        "backend/gameserver-dotnet/CHANGELOG.md",
+        "backend/deploy/db/migrations/gamestate/",
+        "backend/deploy/docs/DATABASE.md",
+        "backend/content/"
+      ],
+      "exclusions": [
+        "backend/nakama/",
+        "backend/gameserver-dotnet/Shared.GameLogic/Gameplay/",
+        "backend/gameserver-dotnet/Shared.GameLogic/package.json",
+        "backend/deploy/db/init-gamestate.sql",
+        "no edit of shipped migrations 001 and 002",
+        "no psql or --migrate-only run against a non-throwaway database (human gate db-schema-write)",
+        "no new gameplay values (human gate gameplay-rules)"
+      ],
+      "deps": [
+        "nakama-economy"
+      ],
+      "checks": [
+        "cd backend/gameserver-dotnet && dotnet build GameServer.sln -c Release",
+        "cd backend/gameserver-dotnet && dotnet test GameServer.Tests/GameServer.Tests.csproj -c Release --filter \"FullyQualifiedName~GameServer.Tests.Content|FullyQualifiedName~GameServer.Tests.Persistence|FullyQualifiedName~GameServer.Tests.Nakama\"",
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo server --paths <changed files> (fast tier: server.shared-gamelogic/check-metas, sgl-determinism, server.persistence/migrator-tests, server.gameserver-dotnet/dotnet-build)"
+      ],
+      "acceptance": [
+        "Migration 003 exists in both places, normalised-equal; MigratorTests EmbeddedMigrations_AreDiscoveredAndWellFormed, EmbeddedMigrations_MatchDeployCopies, InitGamestateSql_MatchesFirstMigration and Normalize_IgnoresCommentsAndWhitespace_ButNotStatements pass; the experience data migration is covered by a Docker-backed test or reported NOT_RUN with the reason.",
+        "With no published catalog the loader uses the repo seed and behaviour is unchanged: 10 gold per kill, no experience gain (test).",
+        "A new catalog version is validated and swapped between ticks with no torn read; an invalid version is rejected and the old one stays live; /content serves the new hash (tests).",
+        "Catalog text is localized with a required default locale; asset refs and visual keys round-trip through Shared.GameLogic content types; every new Shared.GameLogic file has its .meta (check-metas).",
+        "Two games on one stack load separate catalogs (test).",
+        "DESIGN.md, DATABASE.md, content README and both CHANGELOGs updated."
+      ]
+    },
+    {
+      "id": "gs-economy",
+      "repo": "server",
+      "kind": "code",
+      "grade": "heavy",
+      "grade_reason": "Cross-store saga with outbox, reconciler and compensation (concurrency and exactly-once), a new migration, and new gameplay opcodes in gameplay.proto shipped through an SGL tag.",
+      "objective": "Economy core in the game server per ADR-34 decisions 5-7 (lead server-realtime, server-services for the migration and the nakama-rpc caller; tech dotnet-gameserver). (1) EconomyCore applies changesets {operation id, reason, catalog version, entries}: character side only in one Postgres transaction keyed by the operation id; account side only through `economy_apply`; both through an `economy_ops` outbox row (operation id, character, user, changeset, state pending/debited/done/failed, attempts, timestamps; migration 004 in both places, plus a delivery-ack table if needed), debit side first, a reconciler at boot and periodically, compensation with a derived operation id when the second side refuses. Negative balances and caps refuse the whole changeset before anything moves. No feature writes a wallet, a balance or the bag directly any more (GrantItemAsync/ConsumeItemAsync become core internals). (2) Kill rewards: KillRewardBatcher sends kills by mob type (reward_kills v2); character-held rewards (experience) are applied as character changesets from the mob type's reward table. (3) Level derived from experience through the level curve and replicated as the existing `level` stat (ADR-30); it survives a reconnect. (4) Opcodes ShopList, Buy, Sell with messages in Shared.GameLogic/Gameplay/gameplay.proto and GameplayOpcodes.cs, handlers in CommandRouter with interaction range and live-catalog checks, intents only (the client never sends prices or amounts); a resources-changed push with changed balances and bag rows after any applied changeset, and a catalog-version push on the gs-catalog changed event. (5) Vendor POI in map content validated by ContentValidation. (6) Delivery puller: pulls pending `deliveries` for characters in the world, applies each as a changeset with the delivery id as operation id, then acks. (7) Metrics: pending outbox rows, reconciler retries, compensations, refusals by reason. (8) Saga tests for every failure branch. Bump Shared.GameLogic package.json and its CHANGELOG and stop at READY_TO_TAG for a new sgl-v* (the owner creates the tag, human gate sgl-release). Docs: DESIGN.md, DATABASE.md, CHANGELOGs.",
+      "paths": [
+        "backend/gameserver-dotnet/GameServer/Economy/",
+        "backend/gameserver-dotnet/GameServer/Commands/",
+        "backend/gameserver-dotnet/GameServer/Nakama/",
+        "backend/gameserver-dotnet/GameServer/Persistence/",
+        "backend/gameserver-dotnet/GameServer/Gameplay/",
+        "backend/gameserver-dotnet/GameServer/Observability/",
+        "backend/gameserver-dotnet/GameServer/Program.cs",
+        "backend/gameserver-dotnet/Shared.GameLogic/Gameplay/",
+        "backend/gameserver-dotnet/Shared.GameLogic/Content/",
+        "backend/gameserver-dotnet/Shared.GameLogic/package.json",
+        "backend/gameserver-dotnet/Shared.GameLogic/CHANGELOG.md",
+        "backend/gameserver-dotnet/GameServer.Tests/Economy/",
+        "backend/gameserver-dotnet/GameServer.Tests/Commands/",
+        "backend/gameserver-dotnet/GameServer.Tests/Nakama/",
+        "backend/gameserver-dotnet/GameServer.Tests/Persistence/",
+        "backend/gameserver-dotnet/GameServer.Tests/Gameplay/",
+        "backend/gameserver-dotnet/docs/",
+        "backend/gameserver-dotnet/CHANGELOG.md",
+        "backend/deploy/db/migrations/gamestate/",
+        "backend/deploy/docs/DATABASE.md",
+        "backend/content/maps/",
+        "backend/gameserver-dotnet/GameServer/Server/",
+        "backend/gameserver-dotnet/GameServer/World/",
+        "backend/content/economy.json",
+        "backend/content/README.md",
+        "backend/gameserver-dotnet/GameServer/Content/GameManifest.cs",
+        "backend/content/game.json"
+      ],
+      "exclusions": [
+        "backend/nakama/",
+        "backend/shared/proto/",
+        "backend/gameserver-dotnet/GameServer/Net/Generated/",
+        "no sgl-v* tag (human gate sgl-release); stop at READY_TO_TAG",
+        "no edit of shipped migrations",
+        "no new gameplay values beyond the ADR defaults (human gate gameplay-rules)"
+      ],
+      "deps": [
+        "gs-catalog"
+      ],
+      "checks": [
+        "cd backend/gameserver-dotnet && dotnet build GameServer.sln -c Release",
+        "cd backend/gameserver-dotnet && dotnet test GameServer.Tests/GameServer.Tests.csproj -c Release --filter \"FullyQualifiedName~GameServer.Tests.Economy|FullyQualifiedName~GameServer.Tests.Commands|FullyQualifiedName~GameServer.Tests.Nakama|FullyQualifiedName~GameServer.Tests.Persistence|FullyQualifiedName~GameServer.Tests.Gameplay\"",
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo server --paths <changed files> (fast tier: server.shared-gamelogic/check-metas, sgl-determinism, server.persistence/migrator-tests, server.gameserver-dotnet/dotnet-test, verify-test-counters)"
+      ],
+      "acceptance": [
+        "AC2 (game server side): replaying a changeset with the same operation id changes balances and the bag once (test).",
+        "AC3: buy, sell and compensation paths, including a Nakama timeout after the account debit, a crash between steps (reconciler finishes at next boot) and a refused character side (compensation with a derived operation id), end with exactly one change per store (saga tests, one per branch).",
+        "AC4: a kill applies the mob type's reward table for gold and experience; before any publish it reproduces 10 gold per kill and no experience change (test).",
+        "AC5: experience crossing a level-curve threshold raises the level stat, and the level survives a reconnect (test).",
+        "Insufficient balance, a cap, out-of-range vendor or an offer missing from the live catalog is refused before anything moves (tests).",
+        "ShopList/Buy/Sell and the resources-changed and catalog-version push are in gameplay.proto and GameplayOpcodes.cs; the client sends intents only; deliveries are applied once and acked (tests).",
+        "Migration 004 in both places, MigratorTests sync tests pass; metrics registered; DESIGN.md, DATABASE.md, CHANGELOGs updated; Shared.GameLogic version bumped and READY_TO_TAG reported, no tag created."
+      ]
+    },
+    {
+      "id": "hub-catalog",
+      "repo": "studiohub",
+      "kind": "code",
+      "grade": "heavy",
+      "grade_reason": "Cross-module change across gamedata types, a new object-storage integration with a write capability (upload) and console UI; the catalog shape is a contract with the game server and client.",
+      "objective": "StudioHub catalog authoring for ADR-34 (follow README.md, docs/architecture.md, packages/sdk/CONTRACT.md, docs/module-guide.md). (1) modules/gamedata TYPE_DEFS: currency (holder, kind, cap, icon ref, HUD visibility), item extended (sell value, icon ref, visual key, use effect from the fixed effect list, localized name and description), reward_table, loot_table (extend), vendor, offer (cost and give changesets), level_curve, bundle; references between them and release checks (references resolve, default locale present, held-currency holder unchanged, no removal of a released item or currency - deprecate instead), all on the existing versioning kernel. The catalog shape matches nakama-economy docs/API.md where it exists by then, else ADR-34 and the handoff, and the economy task aligns it. (2) A new integration module for S3-compatible object storage (adapter configured per environment, credentials from the hub secret store, never logged) with an asset upload capability: content-hash keys assets/<game>/<sha256>.<ext>, immutable (re-upload of the same hash is a no-op), type, size and dimension checks, returns {url, sha256, width, height}; a console upload UI and an asset picker used by the gamedata item and currency forms. (3) An Addressables manifest reader for the content build an environment targets (content/<game>/<content version>/ manifest of keys and labels) that feeds a visual-key picker and a release warning when a key is missing. (4) modules/liveops validation checks currency rewards against the currency definitions. Per-game scoping everywhere. Tests for every type, check, the adapter (fake S3) and the capability; module docs.",
+      "paths": [
+        "modules/gamedata/",
+        "modules/liveops/src/validation.ts",
+        "modules/liveops/src/validation.test.ts",
+        "modules/integration-object-storage/",
+        "apps/console/src/modules/gamedata/",
+        "apps/console/src/modules/integration-object-storage/",
+        "apps/console/src/lib/nav.ts",
+        "apps/api/src/modules.ts",
+        "apps/api/package.json",
+        "apps/console/package.json",
+        "package-lock.json",
+        "docs/architecture.md",
+        "docs/module-guide.md",
+        "modules/liveops/src/liveops.test.ts",
+        "apps/api/src/secrets.test.ts"
+      ],
+      "exclusions": [
+        "modules/integration-nakama/",
+        "modules/players/",
+        "packages/sdk/src/roles.ts",
+        "e2e/",
+        "no real bucket, endpoint credential or upload to a real store"
+      ],
+      "deps": [],
+      "checks": [
+        "npm run typecheck",
+        "npm test",
+        "cd apps/console && npx vitest run"
+      ],
+      "acceptance": [
+        "Every new or extended gamedata type versions through draft, review and publish, with references and release checks covered by tests (unresolved reference, missing default locale, holder change and removal of a released resource are refused).",
+        "AC9 (hub side): an icon upload stores an immutable hash-keyed object and returns {url, sha256, width, height}; wrong type, oversize or wrong dimensions are refused; the item form references the uploaded asset (tests with a fake S3).",
+        "AC10 (hub side): the manifest reader lists the visual keys of the targeted content build and a release with a key missing from it warns (test).",
+        "LiveOps currency rewards are validated against currency definitions (test).",
+        "No credential in code, fixtures or logs; module docs updated; typecheck, npm test and console vitest pass in the verify session."
+      ]
+    },
+    {
+      "id": "hub-economy",
+      "repo": "studiohub",
+      "kind": "code",
+      "grade": "heavy",
+      "grade_reason": "Security-sensitive write capabilities (catalog publish, wallet adjust, deliver) with re-auth, confirm and production protection over a new Nakama RPC client; a wrong guess moves real player value.",
+      "objective": "StudioHub economy operations for ADR-34 decisions 2 and 7 against nakama-economy docs/API.md. (1) modules/integration-nakama: an RPC client over the configured apiUrl and httpKey (server-to-server, the key never sent to the browser or logged) with its own allow-list of the economy and admin RPCs, separate from the console GET-only allow-list in src/console.ts. (2) New module `economy`: `economy.catalog.publish` builds one catalog document from the published gamedata entries per target with dryRun, confirm and production protection (refuses anything not approved), surfacing Nakama refusals; `economy.wallet.adjust` and `economy.item.deliver` with edit permission, confirm, re-authentication, dryRun and an idempotency key, following modules/releases/src/deploy.ts and modules/fleet/src/operator.ts (internal confirmed half, production protection); `economy.ledger.list`, `economy.purchase.list`, `economy.overview`; roles and grants in packages/sdk/src/roles.ts. (3) Console: Overview, Ledger, Purchases and Publish pages under apps/console/src/modules/economy; an Adjust/Deliver dialog modelled on K8sActionDialog.tsx (form, re-auth, dry run, typed target, apply) through lib/confirmed-call.tsx; Adjust and Deliver actions on Player detail (modules/players and its console page). (4) Tests: a fake Nakama RPC (fixture plus fetchImpl, reuse targetedStudio/fixtureConsole), unit tests for every capability, and e2e journey K (economy) against the fake Nakama. Per-game and per-target scoping everywhere. Module docs.",
+      "paths": [
+        "modules/integration-nakama/",
+        "modules/economy/",
+        "modules/players/",
+        "packages/sdk/src/roles.ts",
+        "apps/console/src/modules/economy/",
+        "apps/console/src/modules/players/",
+        "apps/console/src/lib/nav.ts",
+        "apps/api/src/modules.ts",
+        "apps/api/package.json",
+        "apps/console/package.json",
+        "package-lock.json",
+        "e2e/journeys/k-economy.spec.ts",
+        "e2e/support/fake-nakama.ts",
+        "e2e/support/index.ts",
+        "e2e/README.md",
+        "docs/architecture.md",
+        "docs/module-guide.md",
+        "apps/api/src/secrets.test.ts",
+        "packages/sdk/CONTRACT.md",
+        "e2e/support/standin-host.ts"
+      ],
+      "exclusions": [
+        "modules/gamedata/",
+        "modules/integration-object-storage/",
+        "no call to a real Nakama, cluster or fleet target",
+        "no credential in code, fixtures or logs"
+      ],
+      "deps": [
+        "hub-catalog",
+        "nakama-economy"
+      ],
+      "checks": [
+        "npm run typecheck",
+        "npm test",
+        "cd apps/console && npx vitest run",
+        "npx playwright test e2e/journeys/k-economy.spec.ts (verify session only, against the fake Nakama)"
+      ],
+      "acceptance": [
+        "AC6 (hub side): an operator adjustment requires re-authentication and confirmation, is refused on a production target without approval, and appears in the ledger page with operator, reason and balance before and after (unit tests and journey K against the fake Nakama).",
+        "AC1 (hub side): a catalog publish builds one document from published gamedata entries, dryRun shows the diff and Nakama refusals are surfaced; the payload matches nakama-economy docs/API.md (test).",
+        "The RPC client sends only allow-listed RPCs with the http key server-side; the key never reaches the console or logs (test).",
+        "Deliver, ledger, purchases and overview work against the fake Nakama; roles grant the new capabilities to the right roles only (tests).",
+        "Module docs updated; typecheck, npm test, console vitest and journey K pass in the verify session."
+      ]
+    },
+    {
+      "id": "client-sgl-pin",
+      "repo": "client",
+      "kind": "code",
+      "grade": "light",
+      "grade_reason": "Mechanical pin move of com.rpgmmo.shared-gamelogic to the owner's new sgl-v* tag through pin-bump.",
+      "objective": "Move the client's com.rpgmmo.shared-gamelogic pin in Packages/manifest.json and packages-lock.json from sgl-v0.7.0 to the sgl-v* tag the owner creates from gs-economy (lead pin-bump). Blocked until that tag exists: if it does not, the task lead escalates to the run lead and stops. No file: pin committed (human gate client-package-toggle). Client CHANGELOG entry.",
+      "paths": [
+        "Packages/manifest.json",
+        "Packages/packages-lock.json",
+        "CHANGELOG.md"
+      ],
+      "exclusions": [
+        "Assets/",
+        "ProjectSettings/",
+        "Packages/com.gdk.3rd/",
+        "Packages/com.gdk.core/",
+        "unity-build-workflows/",
+        "never create the sgl tag"
+      ],
+      "deps": [
+        "gs-economy"
+      ],
+      "resources": [
+        "unity-test"
+      ],
+      "checks": [
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo client --paths Packages/manifest.json Packages/packages-lock.json (fast tier: client.packages/package-pins)",
+        "Unity Editor compile through unity-mcp, else HUMAN_REQUIRED (unity-batch)"
+      ],
+      "acceptance": [
+        "The pin names the new sgl-v* tag and packages-lock.json agrees with it; package-pins passes.",
+        "The client compiles against the new Shared.GameLogic, or the compile is reported HUMAN_REQUIRED.",
+        "CHANGELOG.md [Unreleased] updated; no file: pin committed."
+      ]
+    },
+    {
+      "id": "client-economy",
+      "repo": "client",
+      "kind": "code",
+      "grade": "heavy",
+      "grade_reason": "Cross-module client change (services, UI Toolkit screens, IAP flow, asset cache, remote Addressables settings) on new gameplay opcodes; ECS-to-UI bridge and async/main-thread rules make wrong guesses costly.",
+      "objective": "Unity client leg of ADR-34 (lead client-integration; tech unity-client-tech, UI through ui-orchestrator). (1) A catalog-driven resource service: reads the live catalog (game server /content or the Nakama read RPC), account balances from the Nakama wallet and character balances and bag rows from the resources-changed push; refetches on the catalog-version push. (2) A generic currency HUD built from the catalog's HUD-visible currencies (no hard-coded gold). (3) A shop service on the ShopList/Buy/Sell opcodes beside InventoryService, sending intents only, and a UI Toolkit shop screen opened at a vendor POI. (4) Localized catalog text by device locale with fallback to the default locale. (5) A hash-keyed on-device 2D asset cache: download on first use, verify sha256, placeholder until loaded, retry on failure, reject a corrupted file. (6) A purchase flow on IIapServices with the Dummy implementation calling purchase_validate; com.unity.purchasing stays absent. (7) Remote Addressables: remote catalog on and a remote group for drop models, effects and world visuals loaded by visual key with a generic placeholder fallback (AddressableAssetsData edits through Unity MCP only, human gate unity-asset-edit). VContainer registrations, EditMode tests with FakeNakamaHttp for the resource, shop, purchase, locale and cache services. Docs (HUD-BRIDGE.md and a new economy section) and CHANGELOG. The user's uncommitted baseline (Assets/Scripts/UI/Hud/Generated/HudView.uxml.g.cs, GameplayPanelView.uxml.g.cs, PenpotTest fonts, ProjectSettings) is never staged, reset or overwritten: stop and ask the run lead if the HUD work needs those files.",
+      "paths": [
+        "Assets/Scripts/Gameplay/Economy/",
+        "Assets/Scripts/Gameplay/Inventory/",
+        "Assets/Scripts/Nakama/Economy/",
+        "Assets/Scripts/Nakama/DI/",
+        "Assets/Scripts/DI/",
+        "Assets/Scripts/UI/Shop/",
+        "Assets/Scripts/UI/Hud/",
+        "Assets/Scripts/UI/AddressableAssetLoader.cs",
+        "Assets/UI/Shop/",
+        "Assets/AddressableAssetsData/",
+        "Assets/Tests/Editor/",
+        "docs/HUD-BRIDGE.md",
+        "docs/ECONOMY.md",
+        "CHANGELOG.md",
+        "Assets/Scripts/Gameplay/Economy.meta",
+        "Assets/Scripts/Nakama/Economy.meta",
+        "Assets/Scripts/UI/Shop.meta",
+        "Assets/UI/Shop.meta"
+      ],
+      "exclusions": [
+        "Packages/",
+        "ProjectSettings/",
+        "Assets/UI/PenpotTest/",
+        "unity-build-workflows/",
+        "never hand-edit scene, prefab or Addressables YAML (Unity MCP only)",
+        "never stage the user's baseline files"
+      ],
+      "deps": [
+        "client-sgl-pin",
+        "hub-catalog"
+      ],
+      "resources": [
+        "unity-test"
+      ],
+      "checks": [
+        "Unity EditMode tests through unity-mcp, filter Economy|Shop|Inventory|Purchase|AssetCache|Locale (client.scripts/unity-test-runner), else HUMAN_REQUIRED (unity-batch)",
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo client --paths <changed files>"
+      ],
+      "acceptance": [
+        "The HUD shows every HUD-visible catalog currency and updates from the resources-changed push; buy and sell send intents only (EditMode tests).",
+        "AC8 (review): in Play Mode against a local backend a player opens a vendor, buys and sells and the HUD balances update; recorded as HUMAN_REQUIRED evidence for the owner when the local stack or Play Mode is not available.",
+        "AC9 (client side): an icon referenced by the live catalog downloads into the hash-keyed cache with a placeholder until loaded and a corrupted file rejected; the item name follows the device locale with default-locale fallback (tests).",
+        "A Dummy-validated purchase calls purchase_validate once per transaction id and refreshes balances (test).",
+        "Remote catalog is on; a missing visual key loads the generic placeholder (test or Play Mode evidence).",
+        "VContainer resolution tests pass; HUD-BRIDGE.md, ECONOMY.md and CHANGELOG.md updated; the user's baseline files are untouched."
+      ]
+    },
+    {
+      "id": "client-content-build",
+      "repo": "client",
+      "kind": "code",
+      "grade": "standard",
+      "grade_reason": "Ordinary CI feature following the existing unity-build-workflows patterns: a content build job, an upload step and docs.",
+      "objective": "Client CI content build for remote Addressables (ADR-34 decision 11, AC10): a workflow that runs an Addressables content build (new build or content update against the previous state), uploads the bundles and a manifest of addressable keys and labels to object storage under content/<game>/<content version>/ using repository secrets (names only, no values), and keeps the content state file needed for updates; uses the unity-build-workflows reusable workflows where they fit without changing the submodule (a submodule change is a pin-bump follow-up, reported, not done). The manifest format matches what hub-catalog's manifest reader expects. Docs in CLAUDE.md CI/CD section and docs/CONTENT-BUILD.md; CHANGELOG. Never run the workflow (human gates workflow-dispatch, publish).",
+      "paths": [
+        ".github/workflows/30-content-build.yml",
+        "Assets/Editor/ContentBuild/",
+        "docs/CONTENT-BUILD.md",
+        "CLAUDE.md",
+        "CHANGELOG.md",
+        "Assets/Editor.meta",
+        "Assets/Editor/ContentBuild.meta"
+      ],
+      "exclusions": [
+        "unity-build-workflows/",
+        "Packages/",
+        "ProjectSettings/",
+        "Assets/AddressableAssetsData/",
+        "no workflow dispatch, no upload to real storage, no secret values"
+      ],
+      "deps": [
+        "client-economy",
+        "deploy-storage"
+      ],
+      "resources": [
+        "unity-test"
+      ],
+      "checks": [
+        "actionlint .github/workflows/30-content-build.yml when available, else a YAML parse",
+        "Unity EditMode tests through unity-mcp for the manifest writer (filter ContentBuild), else HUMAN_REQUIRED (unity-batch)"
+      ],
+      "acceptance": [
+        "The workflow builds remote Addressables content and uploads bundles plus a key manifest under content/<game>/<content version>/ with secrets referenced by name only (review and YAML check).",
+        "The manifest writer emits every addressable key with its labels in the format the hub reader parses (EditMode test).",
+        "AC10 (review): a new drop model shipped as a content build appears as a visual key in the hub and loads in an installed client; recorded as an owner review step, not run by the task.",
+        "docs/CONTENT-BUILD.md, CLAUDE.md CI/CD section and CHANGELOG.md updated."
+      ]
+    },
+    {
+      "id": "hub-followups",
+      "repo": "studiohub",
+      "kind": "code",
+      "grade": "standard",
+      "grade_reason": "Small fixes in an already reviewed module; the use_effect encoding affects the in-sync check against Nakama.",
+      "objective": "Fix the non-blocking findings of hub-economy verify and integration QA in StudioHub. (1) modules/economy/src/catalog/build.ts: omit use_effect.params when it is empty, matching the Go omitempty encoding in rpg-mmo-server backend/nakama/docs/API.md, so a re-encoded catalog from catalog_get does not diff as changed and the overview can report in sync; add a test that an item with a parameterless effect round-trips with no diff. (2) Apply NakamaCatalogSchema to the built document before the publish RPC so a malformed build fails locally with a clear error. (3) modules/integration-nakama/src/rpc.ts: keep the HTTP status on a non-JSON error response. (4) packages/sdk/src/roles.ts: the qa_engineer description mentions the new economy edit grant. (5) Console confirmed-call dialog: show structured refusal details (code and reason, e.g. production_approval_required) instead of only error.message. Update CHANGELOG and module READMEs.",
+      "paths": [
+        "modules/economy/",
+        "modules/integration-nakama/src/",
+        "packages/sdk/src/roles.ts",
+        "apps/console/src/lib/",
+        "apps/console/src/modules/economy/",
+        "CHANGELOG.md"
+      ],
+      "exclusions": [
+        "modules/gamedata/",
+        "modules/integration-object-storage/",
+        "e2e/support/",
+        "no call to a real Nakama, cluster or fleet target",
+        "no credential in code, fixtures or logs"
+      ],
+      "deps": [
+        "hub-economy"
+      ],
+      "checks": [
+        "npm run typecheck",
+        "npm test",
+        "cd apps/console && npx vitest run",
+        "npx playwright test e2e/journeys/k-economy.spec.ts (verify session only, against the fake Nakama)"
+      ],
+      "acceptance": [
+        "An item whose use effect has no parameters publishes without params and a catalog_get echo of it reports no diff (test).",
+        "A malformed built catalog is refused before any RPC (test).",
+        "A non-JSON Nakama error keeps its HTTP status (test).",
+        "The confirm dialog shows a structured refusal code and reason (console test).",
+        "typecheck, npm test and the console vitest pass; journey K passes."
+      ]
+    },
+    {
+      "id": "gs-followups",
+      "repo": "server",
+      "kind": "code",
+      "grade": "standard",
+      "grade_reason": "Bounded fixes plus one additive field on the /content endpoint that the client reads; no wire or SGL change.",
+      "objective": "Fix the non-blocking findings of gs-economy verify and expose vendor points to clients, in backend/gameserver-dotnet without changing Shared.GameLogic (sgl-v0.8.0 is tagged and pinned). (1) Vendor points: serve the live map vendor points (map id, vendor id, vendor key, position, interaction radius) on the existing /content endpoint as an additive field included in the content hash, so the client can place vendors without the -cuvara-vendor-point flag; document it in the game server docs. (2) KillCharacterRewards.cs: track refusals per user so a younger batch cannot reset the backoff; keep retries bounded. (3) EconomyCore.cs: with NAKAMA_URL unset, account rows left in the outbox from an earlier run end refused (store_unavailable) instead of staying pending; a replay of a done operation reports Done (not Pending) while Nakama is unreachable. (4) GameServerHost.Economy.cs: SetEconomyLevel reuses EcsWorld.TrySetPlayerStat instead of duplicating it. Tests for each; CHANGELOG, DESIGN and RUNBOOK updated.",
+      "paths": [
+        "backend/gameserver-dotnet/GameServer/",
+        "backend/gameserver-dotnet/GameServer.Tests/",
+        "backend/gameserver-dotnet/docs/",
+        "backend/gameserver-dotnet/CHANGELOG.md"
+      ],
+      "exclusions": [
+        "backend/gameserver-dotnet/Shared.GameLogic/",
+        "backend/gameserver-dotnet/GameServer/Net/Generated/",
+        "backend/nakama/",
+        "backend/shared/proto/",
+        "no new migration",
+        "no sgl-v* tag",
+        "no new gameplay values (human gate gameplay-rules)"
+      ],
+      "deps": [
+        "gs-economy"
+      ],
+      "checks": [
+        "cd backend/gameserver-dotnet && dotnet build GameServer.sln -c Release",
+        "cd backend/gameserver-dotnet && dotnet test GameServer.Tests/GameServer.Tests.csproj -c Release --filter \"FullyQualifiedName~GameServer.Tests.Economy|FullyQualifiedName~GameServer.Tests.Content|FullyQualifiedName~GameServer.Tests.Gameplay|FullyQualifiedName~GameServer.Tests.Server\"",
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo server --paths <changed files>"
+      ],
+      "acceptance": [
+        "/content lists the live map vendor points and its hash changes when they change (test).",
+        "A younger kill batch does not reset a user's refusal backoff (test).",
+        "Without NAKAMA_URL, leftover account outbox rows end refused, and a done replay reports Done (tests).",
+        "dotnet build and the filtered dotnet test pass with 0 failed."
+      ]
+    },
+    {
+      "id": "client-followups",
+      "repo": "client",
+      "kind": "code",
+      "grade": "standard",
+      "grade_reason": "Bounded client fixes across services already reviewed; reads one additive server field.",
+      "objective": "Fix the non-blocking findings of client-economy verify and read vendor points from the server. (1) Read vendor points from the game server /content field added by gs-followups (contract in rpg-mmo-server backend/gameserver-dotnet docs on feat/economy/core); -cuvara-vendor-point stays as a dev override; a malformed flag value is logged and ignored instead of stopping the player. (2) AssetCache: a Failed entry is retried later in the session with bounded backoff; hashes are normalised to lowercase instead of throwing inside a HUD handler; the decode-failure path does not throw in EditMode. (3) /content is downloaded once and shared by GameContentService and GameServerCatalogSource. (4) A definitive purchase refusal clears the pending bundle. (5) Pin com.unity.nuget.newtonsoft-json 3.2.1 in Packages/manifest.json and packages-lock.json (already resolved transitively). EditMode tests for each; docs/ECONOMY.md and CHANGELOG updated.",
+      "paths": [
+        "Assets/Scripts/Gameplay/Economy/",
+        "Assets/Scripts/Gameplay/Content/",
+        "Assets/Scripts/UI/Shop/",
+        "Assets/Scripts/DI/",
+        "Assets/Scripts/Nakama/Economy/",
+        "Assets/Tests/Editor/Economy/",
+        "Packages/manifest.json",
+        "Packages/packages-lock.json",
+        "docs/ECONOMY.md",
+        "CHANGELOG.md"
+      ],
+      "exclusions": [
+        "ProjectSettings/",
+        "Assets/UI/PenpotTest/",
+        "Assets/Scripts/UI/Hud/Generated/",
+        "Assets/Scripts/UI/Gameplay/Resources/Generated/",
+        "unity-build-workflows/",
+        "never hand-edit scene, prefab or Addressables YAML (Unity MCP only)",
+        "never stage the user's baseline files",
+        "no file: pin"
+      ],
+      "deps": [
+        "gs-followups",
+        "client-content-build"
+      ],
+      "resources": [
+        "unity-test"
+      ],
+      "checks": [
+        "Unity EditMode tests through unity-mcp, filter Economy|Shop|AssetCache|Content (client.scripts/unity-test-runner), else HUMAN_REQUIRED (unity-batch)",
+        "python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/run-checks.py --repo client --paths <changed files>"
+      ],
+      "acceptance": [
+        "Vendor points come from /content with the flag as an override; a malformed flag does not stop the player (EditMode tests).",
+        "A failed asset is retried; an uppercase hash is accepted (tests).",
+        "/content is fetched once per load (test).",
+        "newtonsoft-json is pinned in the manifest and the lock; package-pins check PASS."
+      ]
+    }
+  ]
+}

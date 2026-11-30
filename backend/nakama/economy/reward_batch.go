@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/duycuong/rpg-mmo/nakama/catalog"
+	"github.com/duycuong/rpg-mmo/nakama/econ"
 	"github.com/duycuong/rpg-mmo/nakama/gamectx"
 	"github.com/duycuong/rpg-mmo/shared/gameid"
-	"github.com/heroiclabs/nakama-common/api"
 	"github.com/heroiclabs/nakama-common/runtime"
 )
 
@@ -58,17 +59,9 @@ const (
 	StatusPartial = "partial"
 )
 
-// RewardKillsRequest is the payload the game server sends.
-type RewardKillsRequest struct {
-	GameID string `json:"game_id,omitempty"`
-	UserID string `json:"user_id"`
-	Kills  int64  `json:"kills"`
-	MapID  string `json:"map_id"`
-	// BatchID is the idempotency key. It must be stable across retries of the
-	// same batch: a batch id that has already been granted is replayed from
-	// its receipt without touching the wallet again.
-	BatchID string `json:"batch_id"`
-}
+// RewardKillsRequest is the shared v1/v2 payload. BatchID must stay stable
+// across retries: an existing receipt replays without touching the wallet.
+type RewardKillsRequest = econ.RewardKillsRequest
 
 // RewardKillsResponse is returned to the caller.
 type RewardKillsResponse struct {
@@ -78,8 +71,8 @@ type RewardKillsResponse struct {
 	// Replayed is true when this batch id had already been granted by an
 	// earlier call: the wallet was not touched again.
 	Replayed bool `json:"replayed"`
-	// Gold granted for this batch (GoldPerKill * kills), on the original call
-	// and on replays alike.
+	// Gold granted for this batch after catalog resolution and cap clamping,
+	// on the original call and on replays alike.
 	Gold int64 `json:"gold"`
 	// Balance is the wallet's gold after the grant; only known on the call that
 	// performed it, omitted on replays.
@@ -87,17 +80,25 @@ type RewardKillsResponse struct {
 	Score   int64 `json:"score"`
 	Rank    int64 `json:"rank"`
 	// LeaderboardError is set with StatusPartial.
-	LeaderboardError string `json:"leaderboard_error,omitempty"`
+	LeaderboardError string           `json:"leaderboard_error,omitempty"`
+	Granted          map[string]int64 `json:"granted"`
+	CatalogVersion   int64            `json:"catalog_version"`
+	Capped           []string         `json:"capped"`
 }
 
 // rewardReceipt is the stored per-batch record.
 type rewardReceipt struct {
-	BatchID   string `json:"batch_id"`
-	UserID    string `json:"user_id"`
-	Kills     int64  `json:"kills"`
-	Gold      int64  `json:"gold"`
-	MapID     string `json:"map_id,omitempty"`
-	GrantedAt int64  `json:"granted_at"`
+	BatchID               string           `json:"batch_id"`
+	UserID                string           `json:"user_id"`
+	Kills                 int64            `json:"kills"`
+	Gold                  int64            `json:"gold"`
+	MapID                 string           `json:"map_id,omitempty"`
+	GrantedAt             int64            `json:"granted_at"`
+	KillsByType           map[string]int64 `json:"kills_by_type"`
+	Granted               map[string]int64 `json:"granted"`
+	CatalogVersion        int64            `json:"catalog_version"`
+	CatalogVersionApplied int64            `json:"catalog_version_applied"`
+	Capped                []string         `json:"capped"`
 	// LeaderboardDone flips to true once the score increment for this batch
 	// has been written; until then a replay retries the leaderboard.
 	LeaderboardDone bool  `json:"leaderboard_done"`
@@ -108,16 +109,7 @@ type rewardReceipt struct {
 // killGranter is the slice of runtime.NakamaModule the reward RPCs actually
 // use, narrow so tests can implement it without mocking the whole module.
 type killGranter interface {
-	WalletUpdate(ctx context.Context, userID string, changeset map[string]int64,
-		metadata map[string]interface{}, updateLedger bool) (map[string]int64, map[string]int64, error)
-	LeaderboardRecordWrite(ctx context.Context, id, ownerID, username string,
-		score, subscore int64, metadata map[string]interface{},
-		overrideOperator *int) (*api.LeaderboardRecord, error)
-	StorageRead(ctx context.Context, reads []*runtime.StorageRead) ([]*api.StorageObject, error)
-	StorageWrite(ctx context.Context, writes []*runtime.StorageWrite) ([]*api.StorageObjectAck, error)
-	MultiUpdate(ctx context.Context, accountUpdates []*runtime.AccountUpdate, storageWrites []*runtime.StorageWrite,
-		storageDeletes []*runtime.StorageDelete, walletUpdates []*runtime.WalletUpdate, updateLedger bool,
-	) ([]*api.StorageObjectAck, []*runtime.WalletUpdateResult, error)
+	econ.NK
 }
 
 // RewardKillsRPC grants gold and leaderboard score for a batch of kills,
@@ -161,10 +153,11 @@ func rewardKillsCore(ctx context.Context, logger runtime.Logger, nk killGranter,
 	if req.BatchID == "" {
 		return "", runtime.NewError("batch_id is required", 3)
 	}
-	if req.Kills <= 0 || req.Kills > MaxKillsPerBatch {
-		return "", runtime.NewError(
-			fmt.Sprintf("kills must be in 1..%d", MaxKillsPerBatch), CodeKillsOutOfRange)
+	killsByType, total, err := parseRewardKills(payload, req)
+	if err != nil {
+		return "", err
 	}
+	req.Kills = total
 	game, err := gamectx.GameFromContext(ctx, req.GameID)
 	if errors.Is(err, gamectx.ErrGamesConfig) {
 		logger.Error("resolve reward_kills game: %v", err)
@@ -183,16 +176,25 @@ func rewardKillsCore(ctx context.Context, logger runtime.Logger, nk killGranter,
 		return replayFromReceipt(ctx, logger, nk, game, receipt)
 	}
 
-	gold := GoldPerKill * req.Kills
-	receipt = &rewardReceipt{
-		BatchID:   req.BatchID,
-		UserID:    req.UserID,
-		Kills:     req.Kills,
-		Gold:      gold,
-		MapID:     req.MapID,
-		GrantedAt: now().Unix(),
+	document, err := catalog.Load(ctx, nk, game)
+	if err != nil {
+		logger.Error("load reward catalog: %v", err)
+		return "", econ.ErrInternal
 	}
-	receiptJSON, _ := json.Marshal(receipt)
+	requested, err := resolveKillRewards(document.Catalog, killsByType)
+	if err != nil {
+		return "", err
+	}
+	receipt = &rewardReceipt{
+		BatchID:               req.BatchID,
+		UserID:                req.UserID,
+		Kills:                 req.Kills,
+		KillsByType:           killsByType,
+		CatalogVersion:        req.CatalogVersion,
+		CatalogVersionApplied: document.Version,
+		MapID:                 req.MapID,
+		GrantedAt:             now().Unix(),
+	}
 	metadata := map[string]interface{}{
 		"source":   "enemy_kills",
 		"kills":    req.Kills,
@@ -206,9 +208,17 @@ func rewardKillsCore(ctx context.Context, logger runtime.Logger, nk killGranter,
 	// Receipt (create-only: Version "*") and wallet update in ONE transaction.
 	// Either both commit or neither does; a concurrent duplicate loses on the
 	// version check and the whole update, wallet included, rolls back.
-	_, results, err := nk.MultiUpdate(ctx,
-		nil,
-		[]*runtime.StorageWrite{{
+	var results []*runtime.WalletUpdateResult
+	var plan killRewardPlan
+	for attempt := 0; attempt < econ.MaxApplyAttempts; attempt++ {
+		var planErr error
+		plan, planErr = planKillRewards(ctx, nk, game, req.UserID, req.BatchID, document.Catalog, requested, receipt.GrantedAt)
+		if planErr != nil {
+			return "", planErr
+		}
+		receipt.Granted, receipt.Capped, receipt.Gold = plan.Granted, plan.Capped, plan.Granted[CurrencyGold]
+		receiptJSON, _ := json.Marshal(receipt)
+		writes := []*runtime.StorageWrite{{
 			Collection:      gamectx.Scoped(game, ReceiptCollection),
 			Key:             req.BatchID,
 			UserID:          req.UserID,
@@ -216,26 +226,39 @@ func rewardKillsCore(ctx context.Context, logger runtime.Logger, nk killGranter,
 			Version:         "*",
 			PermissionRead:  0, // server only; the receipt is an audit record, not player data
 			PermissionWrite: 0,
-		}},
-		nil,
-		[]*runtime.WalletUpdate{{
-			UserID:    req.UserID,
-			Changeset: map[string]int64{gamectx.Scoped(game, CurrencyGold): gold},
-			Metadata:  metadata,
-		}},
-		true)
-	if err != nil {
+		}}
+		if plan.StateWrite != nil {
+			writes = append(writes, plan.StateWrite)
+		}
+		var wallets []*runtime.WalletUpdate
+		if len(plan.Changeset) > 0 {
+			wallets = []*runtime.WalletUpdate{{
+				UserID:    req.UserID,
+				Changeset: plan.Changeset,
+				Metadata:  metadata,
+			}}
+		}
+		_, results, err = nk.MultiUpdate(ctx, nil, writes, nil, wallets, true)
+		if err == nil {
+			break
+		}
 		// Two duplicates racing: the loser's write is rejected on the version
 		// check. Whether that or a real failure, the transaction rolled back;
 		// the receipt tells the two apart.
 		if existing, rerr := readReceipt(ctx, nk, game, req.UserID, req.BatchID); rerr == nil && existing != nil {
 			return replayFromReceipt(ctx, logger, nk, game, existing)
 		}
+		if plan.StateWrite != nil && errors.Is(err, runtime.ErrStorageRejectedVersion) && attempt+1 < econ.MaxApplyAttempts {
+			continue
+		}
 		logger.Error("batch grant failed for %s (%d kills, batch %s): %v", req.UserID, req.Kills, req.BatchID, err)
 		return "", runtime.NewError(fmt.Sprintf("wallet update failed: %v", err), 13) // INTERNAL
 	}
 
-	resp := RewardKillsResponse{Success: true, Gold: gold}
+	resp := rewardResponse(receipt)
+	if plan.StateWrite != nil {
+		resp.Balance = plan.GoldBalance
+	}
 	if len(results) > 0 && results[0] != nil {
 		resp.Balance = results[0].Updated[gamectx.Scoped(game, CurrencyGold)]
 	}
@@ -244,7 +267,7 @@ func rewardKillsCore(ctx context.Context, logger runtime.Logger, nk killGranter,
 	// One line per FLUSH, not per kill — reward_kill's per-kill Info line was
 	// itself part of the amplification this RPC removes.
 	logger.Debug("Awarded %d gold to %s for %d kills on %s (batch %s, status %s)",
-		gold, req.UserID, req.Kills, req.MapID, req.BatchID, resp.Status)
+		receipt.Gold, req.UserID, req.Kills, req.MapID, req.BatchID, resp.Status)
 
 	out, _ := json.Marshal(resp)
 	return string(out), nil
@@ -253,7 +276,8 @@ func rewardKillsCore(ctx context.Context, logger runtime.Logger, nk killGranter,
 // replayFromReceipt answers a re-sent batch id: gold is never granted twice;
 // the leaderboard is retried only if the receipt says it is still pending.
 func replayFromReceipt(ctx context.Context, logger runtime.Logger, nk killGranter, game string, receipt *rewardReceipt) (string, error) {
-	resp := RewardKillsResponse{Success: true, Replayed: true, Gold: receipt.Gold}
+	resp := rewardResponse(receipt)
+	resp.Replayed = true
 	if receipt.LeaderboardDone {
 		resp.Status = StatusGranted
 		resp.Score = receipt.Score

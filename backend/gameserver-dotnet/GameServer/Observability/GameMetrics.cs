@@ -54,6 +54,12 @@ namespace GameServer.Observability;
 /// gameserver.commands.received        -> gameserver_commands_received_total
 /// gameserver.commands.accepted        -> gameserver_commands_accepted_total
 /// gameserver.commands.rejected        -> gameserver_commands_rejected_total{reason}
+/// economy.outbox.pending              -> economy_outbox_pending
+/// economy.reconciler.retries          -> economy_reconciler_retries_total
+/// economy.compensations               -> economy_compensations_total
+/// economy.refusals                    -> economy_refusals_total{reason}
+/// economy.changesets                  -> economy_changesets_total{side,result}
+/// economy.deliveries.applied           -> economy_deliveries_applied_total
 /// </code>
 ///
 /// All record paths are allocation-free: tag sets are pre-built once in the
@@ -123,6 +129,12 @@ public sealed class GameMetrics : IDisposable
     private readonly Counter<long> _commandsReceived;
     private readonly Counter<long> _commandsAccepted;
     private readonly Counter<long> _commandsRejected;
+    private readonly Counter<long> _economyRetries;
+    private readonly Counter<long> _economyCompensations;
+    private readonly Counter<long> _economyRefusals;
+    private readonly Counter<long> _economyChangesets;
+    private readonly Counter<long> _economyDeliveries;
+    private long _economyOutboxPending;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TagList> _commandRejectTags = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long[]> _commandRejectCounts = new();
 
@@ -473,6 +485,15 @@ public sealed class GameMetrics : IDisposable
             "gameserver.commands.rejected",
             description: "CommandRequests answered ok = false, labelled by reason (the CommandResult " +
                          "error code, or protocol_version for a peer below protocol 3).");
+
+        _economyRetries = _meter.CreateCounter<long>("economy.reconciler.retries", description: "Outbox recovery attempts; unfinished rows are never abandoned.");
+        _economyCompensations = _meter.CreateCounter<long>("economy.compensations", description: "Confirmed cross-store refunds.");
+        _economyRefusals = _meter.CreateCounter<long>("economy.refusals", description: "Economy refusals by bounded machine-readable reason.");
+        _economyChangesets = _meter.CreateCounter<long>("economy.changesets", description: "Store changeset responses by side and result.");
+        _economyDeliveries = _meter.CreateCounter<long>("economy.deliveries.applied", description: "Deliveries newly applied to a character, excluding replays.");
+        _meter.CreateObservableGauge("economy.outbox.pending",
+            () => new Measurement<long>(Interlocked.Read(ref _economyOutboxPending), _mapTags),
+            description: "Pending and debited economy operations, refreshed by the reconciler.");
 
         _meter.CreateObservableGauge(
             "gameserver.handshakes.pending",
@@ -1323,6 +1344,13 @@ public sealed class GameMetrics : IDisposable
     /// </remarks>
     public void PrimeCounters()
     {
+        _economyRetries.Add(0, _mapTags);
+        _economyCompensations.Add(0, _mapTags);
+        _economyDeliveries.Add(0, _mapTags);
+        foreach (string reason in EconomyRefusalReasons) _economyRefusals.Add(0, With("reason", reason));
+        foreach (string side in new[] { "account", "character" })
+        foreach (string result in new[] { "applied", "replayed", "refused", "unknown" })
+            _economyChangesets.Add(0, EconomyChangesetTags(side, result));
         foreach (var reason in GameServer.Input.InputRejection.All)
             _inputsRejected.Add(0, _inputRejectionTags[(int)reason]);
         _messagesRejected.Add(0, _unknownMessageTypeTags);
@@ -1466,6 +1494,29 @@ public sealed class GameMetrics : IDisposable
     /// <summary>Commands refused for one reason since start.</summary>
     public long CommandsRejectedFor(string reason) =>
         _commandRejectCounts.TryGetValue(reason, out long[]? c) ? Interlocked.Read(ref c[0]) : 0;
+
+    private static readonly string[] EconomyRefusalReasons =
+    [
+        "insufficient_balance", "cap_exceeded", "inventory_full", "unknown_resource", "wrong_holder",
+        "not_for_sale", "level_too_low", "out_of_range", "operation_id_reused", "store_unavailable",
+        "invalid_field", "too_many_entries", "duplicate_resource", "zero_delta", "delta_out_of_range",
+        "invalid_payload", "catalog_version_conflict"
+    ];
+
+    public void SetEconomyOutboxPending(long value) => Interlocked.Exchange(ref _economyOutboxPending, value);
+    public long EconomyOutboxPending => Interlocked.Read(ref _economyOutboxPending);
+    public void RecordEconomyReconcilerRetry() => _economyRetries.Add(1, _mapTags);
+    public void RecordEconomyCompensation() => _economyCompensations.Add(1, _mapTags);
+    public void RecordEconomyDeliveryApplied() => _economyDeliveries.Add(1, _mapTags);
+    public void RecordEconomyRefusal(string reason) => _economyRefusals.Add(1,
+        With("reason", Array.IndexOf(EconomyRefusalReasons, reason) >= 0 ? reason : "store_unavailable"));
+    public void RecordEconomyChangeset(string side, string result) => _economyChangesets.Add(1, EconomyChangesetTags(side, result));
+    private TagList EconomyChangesetTags(string side, string result)
+    {
+        var tags = With("side", side);
+        tags.Add("result", result);
+        return tags;
+    }
 
     /// <summary>Increment the connected-player gauge.</summary>
     public void PlayerJoined() => Interlocked.Increment(ref _playersOnline);

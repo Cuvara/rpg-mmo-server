@@ -96,6 +96,74 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command: ['tr -d "\r" < /mnt/provision-default-role.sh > /tmp/provision-default-role.sh && bash /tmp/provision-default-role.sh']
 
+  # ADR-34 decision 11: immutable 2D assets and versioned Addressables live
+  # in S3-compatible storage, outside the catalog. Host port 9400: 9000 is the
+  # game server's canonical port and 9300/9301 are taken by `stack.sh --scratch`
+  # and loadtest/scripts/encoding-sweep.sh. The admin console stays on loopback.
+  #
+  # Profile-gated (`storage`) until cd.yml writes per-environment MINIO_* values
+  # into deploy/.env: without a profile, a staging or production deploy on the
+  # shared host would start MinIO on dev's ports with the placeholder
+  # credentials below. Start it with `docker compose --profile storage up -d`.
+  # See docs/OBJECT-STORAGE.md.
+  minio:
+    profiles: ["storage"]
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-minio
+    restart: unless-stopped
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio-localdev}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-localdev-minio}
+    ports:
+      - "${MINIO_PORT:-9400}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9401}:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # One-shot, repeatable bootstrap. Root credentials provision a separate
+  # uploader identity, which can write only the two asset prefixes.
+  minio-buckets:
+    profiles: ["storage"]
+    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-minio-buckets
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio-localdev}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-localdev-minio}
+      MINIO_UPLOAD_ACCESS_KEY: ${MINIO_UPLOAD_ACCESS_KEY:-rpg-assets-uploader}
+      MINIO_UPLOAD_SECRET_KEY: ${MINIO_UPLOAD_SECRET_KEY:-localdev-uploader}
+      MINIO_BUCKET: ${MINIO_BUCKET:-rpg-assets}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "local/$$MINIO_BUCKET"
+        # set-json limits anonymous reads to these prefixes; anonymous set download
+        # would expose the entire bucket, including objects outside those prefixes.
+        cat > /tmp/public-read.json <<EOF
+        {"Version":"2012-10-17","Statement":[{"Sid":"PublicReadAssetPrefixes","Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::$$MINIO_BUCKET/assets/*","arn:aws:s3:::$$MINIO_BUCKET/content/*"]}]}
+        EOF
+        mc anonymous set-json /tmp/public-read.json "local/$$MINIO_BUCKET"
+        cat > /tmp/upload.json <<EOF
+        {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:PutObject","s3:GetObject","s3:DeleteObject"],"Resource":["arn:aws:s3:::$$MINIO_BUCKET/assets/*","arn:aws:s3:::$$MINIO_BUCKET/content/*"]},{"Effect":"Allow","Action":["s3:ListBucket"],"Resource":["arn:aws:s3:::$$MINIO_BUCKET"]}]}
+        EOF
+        mc admin policy create local rpg-assets-upload /tmp/upload.json
+        mc admin user add local "$$MINIO_UPLOAD_ACCESS_KEY" "$$MINIO_UPLOAD_SECRET_KEY"
+        # attach errors when the policy is already attached, so a re-run checks
+        # the user's policy instead of failing under `sh -e`.
+        mc admin policy attach local rpg-assets-upload --user "$$MINIO_UPLOAD_ACCESS_KEY" \
+          || mc admin user info local "$$MINIO_UPLOAD_ACCESS_KEY" | grep -q rpg-assets-upload
+
   nakama:
     image: heroiclabs/nakama:${NAKAMA_VERSION:-3.40.0}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-nakama
@@ -890,5 +958,6 @@ volumes:
   postgres-data:
   postgres-game-data:
   redis-data:
+  minio-data:
   lgtm-data:
   alloy-data:

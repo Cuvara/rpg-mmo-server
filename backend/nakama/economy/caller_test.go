@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/duycuong/rpg-mmo/nakama/econ"
 	"github.com/heroiclabs/nakama-common/runtime"
 )
 
@@ -46,6 +47,14 @@ func TestErrServerOnly_IsPermissionDenied(t *testing.T) {
 	var rerr *runtime.Error
 	if !errors.As(ErrServerOnly, &rerr) || rerr.Code != 7 {
 		t.Fatalf("ErrServerOnly = %#v, want runtime.Error code 7", ErrServerOnly)
+	}
+}
+
+// economy.ErrServerOnly is econ.ErrServerOnly, so callers matching either
+// keep working after the move to package econ.
+func TestErrServerOnly_IsEconValue(t *testing.T) {
+	if !errors.Is(ErrServerOnly, econ.ErrServerOnly) || !errors.Is(econ.ErrServerOnly, ErrServerOnly) {
+		t.Fatal("economy.ErrServerOnly must be econ.ErrServerOnly")
 	}
 }
 

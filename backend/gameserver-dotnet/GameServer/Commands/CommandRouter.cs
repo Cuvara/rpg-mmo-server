@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Threading.Channels;
 using Google.Protobuf;
 using GameServer.Gameplay;
+using GameServer.Content;
+using GameServer.Economy;
 using GameServer.Net;
 using GameServer.Observability;
 using GameServer.Persistence;
@@ -36,7 +38,7 @@ namespace GameServer.Commands;
 /// (<see cref="CharacterSessions"/>, ADR-31), never on an id the client names.
 /// </para>
 /// </remarks>
-public sealed class CommandRouter
+public sealed partial class CommandRouter
 {
     /// <summary>Metrics reason for a request from a peer below protocol 3 (answered <c>unknown_opcode</c>).</summary>
     public const string ReasonProtocolVersion = "protocol_version";
@@ -44,7 +46,6 @@ public sealed class CommandRouter
     private readonly EcsWorld _world;
     private readonly ICharacterStore? _store;
     private readonly CharacterSessions _sessions;
-    private readonly ContentDatabase? _content;
     private readonly GameMetrics? _metrics;
     private readonly ILogger _logger;
     private readonly Func<string, Task<bool>>? _saveCharacter;
@@ -55,7 +56,7 @@ public sealed class CommandRouter
     /// <param name="world">The world (item pick-up and its rollback).</param>
     /// <param name="store">Character store; null answers every inventory command <c>unavailable</c>.</param>
     /// <param name="sessions">Which character each user plays.</param>
-    /// <param name="content">Item definitions (equip slot validation).</param>
+    /// <param name="content">Legacy constructor argument; item rules come from the captured live catalog.</param>
     /// <param name="serverId">This server's id, the first part of every grant id.</param>
     /// <param name="bootNonce">
     /// Distinguishes this process from an earlier one with the same server id: item entity ids
@@ -69,15 +70,28 @@ public sealed class CommandRouter
     /// brand-new character, which has no row until its first save, receives its first item.
     /// </param>
     /// <param name="clock">Monotonic timestamp source (<see cref="Stopwatch.GetTimestamp"/>); tests inject one.</param>
+    /// <param name="economy">The shared economy core; required for resource mutations.</param>
+    /// <param name="catalog">Live snapshot provider, captured once per admitted request.</param>
+    /// <param name="vendorPoints">Validated map vendor locations.</param>
+    /// <param name="positionLookup">Optional position source; defaults to the world's locked player lookup.</param>
+    /// <param name="pushResourcesChanged">False when the host forwards the core's Applied event to connections.</param>
     public CommandRouter(
         EcsWorld world, ICharacterStore? store, CharacterSessions sessions, ContentDatabase? content,
         string serverId, string bootNonce, GameMetrics? metrics, ILogger logger,
-        Func<string, Task<bool>>? saveCharacter = null, Func<long>? clock = null)
+        Func<string, Task<bool>>? saveCharacter = null, Func<long>? clock = null,
+        EconomyCore? economy = null, Func<CatalogSnapshot>? catalog = null,
+        IReadOnlyList<VendorPoint>? vendorPoints = null,
+        Func<string, Shared.GameLogic.Components.Vec3?>? positionLookup = null,
+        bool pushResourcesChanged = true)
     {
+        _economy = economy;
+        _catalog = catalog;
+        _vendorPoints = vendorPoints ?? Array.Empty<VendorPoint>();
+        _positionLookup = positionLookup;
+        _pushResourcesChanged = pushResourcesChanged;
         _world = world;
         _store = store;
         _sessions = sessions;
-        _content = content;
         _metrics = metrics;
         _logger = logger;
         _saveCharacter = saveCharacter;
@@ -98,7 +112,7 @@ public sealed class CommandRouter
     public string PickupGrantId(string itemEntityId, ulong despawnTick) =>
         $"{_grantPrefix}:{itemEntityId}:{despawnTick}";
 
-    /// <summary>Grant id of consuming one item for request <paramref name="seq"/> of session <paramref name="jti"/>.</summary>
+    /// <summary>Deterministic operation id for an item use in a session.</summary>
     public string UseGrantId(string jti, uint seq) => $"{_grantPrefix}:use:{jti}:{seq}";
 
     /// <summary>
@@ -180,6 +194,7 @@ public sealed class CommandRouter
     /// <summary>Run one admitted request. Exposed for tests; production goes through <see cref="OnRequest"/>.</summary>
     internal async Task ExecuteAsync(Connection conn, CommandRequest request)
     {
+        CatalogSnapshot? snapshot = _catalog?.Invoke();
         ReadOnlySpan<byte> payload = request.Payload.Span;
         switch (request.Opcode)
         {
@@ -198,7 +213,7 @@ public sealed class CommandRouter
                     Reject(conn, request.Seq, GameplayErrors.InvalidPayload);
                     return;
                 }
-                await PickupAsync(conn, request.Seq, pickup.EntityId);
+                await PickupAsync(conn, request.Seq, pickup.EntityId, snapshot);
                 return;
 
             case GameplayOpcodes.Equip:
@@ -207,7 +222,7 @@ public sealed class CommandRouter
                     Reject(conn, request.Seq, GameplayErrors.InvalidPayload);
                     return;
                 }
-                await EquipAsync(conn, request.Seq, equip.InstanceId, equip.Slot);
+                await EquipAsync(conn, request.Seq, equip.InstanceId, equip.Slot, snapshot);
                 return;
 
             case GameplayOpcodes.Unequip:
@@ -225,7 +240,34 @@ public sealed class CommandRouter
                     Reject(conn, request.Seq, GameplayErrors.InvalidPayload);
                     return;
                 }
-                await UseAsync(conn, request.Seq, use.InstanceId);
+                await UseAsync(conn, request.Seq, use.InstanceId, snapshot);
+                return;
+
+            case GameplayOpcodes.ShopList:
+                if (!ShopListRequest.TryRead(payload, out var shop) || shop.VendorId.Length == 0)
+                {
+                    Reject(conn, request.Seq, GameplayErrors.InvalidPayload);
+                    return;
+                }
+                ShopList(conn, request.Seq, shop.VendorId, snapshot);
+                return;
+
+            case GameplayOpcodes.Buy:
+                if (!BuyRequest.TryRead(payload, out var buy) || buy.VendorId.Length == 0 || buy.OfferId.Length == 0)
+                {
+                    Reject(conn, request.Seq, GameplayErrors.InvalidPayload);
+                    return;
+                }
+                await BuyAsync(conn, request.Seq, buy.VendorId, buy.OfferId, snapshot);
+                return;
+
+            case GameplayOpcodes.Sell:
+                if (!SellRequest.TryRead(payload, out var sell) || sell.VendorId.Length == 0 || sell.InstanceId.Length == 0)
+                {
+                    Reject(conn, request.Seq, GameplayErrors.InvalidPayload);
+                    return;
+                }
+                await SellAsync(conn, request.Seq, sell.VendorId, sell.InstanceId, snapshot);
                 return;
 
             default:
@@ -256,11 +298,17 @@ public sealed class CommandRouter
         public Shared.GameLogic.Components.Vec2 Position;
     }
 
-    private async Task PickupAsync(Connection conn, uint seq, string itemEntityId)
+    private async Task PickupAsync(Connection conn, uint seq, string itemEntityId, CatalogSnapshot? snapshot)
     {
         // Resolve the character BEFORE taking anything: an item must never leave the world for
         // a connection that has nowhere to put it.
         if (!TryCharacter(conn, out string characterId, out ICharacterStore store))
+        {
+            Reject(conn, seq, GameplayErrors.Unavailable);
+            return;
+        }
+
+        if (_economy == null || snapshot == null)
         {
             Reject(conn, seq, GameplayErrors.Unavailable);
             return;
@@ -296,82 +344,70 @@ public sealed class CommandRouter
         int quantity = take.Result.Quantity;
         string grantId = PickupGrantId(itemEntityId, take.Result.DespawnTick);
 
-        GrantOutcome outcome = await GrantAsync(conn, store, grantId, characterId, itemId, quantity);
-        if (outcome == GrantOutcome.Refused)
+        var changeset = new Changeset(grantId, conn.UserId, characterId, "pickup",
+            new[] { new ResourceEntry(itemId, quantity) });
+        ChangesetOutcome outcome = await GrantAsync(conn, store, changeset, snapshot);
+        if (!outcome.Applied && !outcome.Replayed)
         {
-            // The store refused and wrote nothing (every item operation is one transaction), so
-            // putting the item back cannot duplicate it.
-            RestoreItem(itemId, quantity, take.Position, take.Result.DespawnTick);
-            Reject(conn, seq, GameplayErrors.Unavailable);
+            if (!outcome.Pending)
+                RestoreItem(itemId, quantity, take.Position, take.Result.DespawnTick);
+            else
+                _logger.LogError("Pick-up {OperationId} has an unknown outcome; the world item was not restored. " +
+                    "Reconcile against character_changesets", grantId);
+            Reject(conn, seq, EconomyError(outcome));
             return;
         }
 
-        if (outcome == GrantOutcome.Unknown)
+        PushResources(conn, outcome);
+        // Preserve the pickup result's inventory view for existing clients.
+        byte[] viewBytes = Array.Empty<byte>();
+        try
         {
-            // The grant may or may not have committed. Not restoring is the side that cannot
-            // duplicate an item; the grant id names it for reconciliation.
-            _logger.LogError(
-                "Pick-up grant {GrantId} ({ItemId} x{Quantity}) for character {CharacterId} has an UNKNOWN outcome " +
-                "after {Attempts} attempts; the world item was not restored. Reconcile against item_grants.",
-                grantId, itemId, quantity, characterId, CommandLimits.GrantAttempts);
-            Reject(conn, seq, GameplayErrors.Unavailable);
-            return;
+            viewBytes = ToView(await store.ListItemsAsync(characterId, CancellationToken.None)).ToByteArray();
+            Push(conn, viewBytes);
         }
-
-        InventoryView view = ToView(await store.ListItemsAsync(characterId, conn.Closing));
-        byte[] viewBytes = view.ToByteArray();
-        Push(conn, viewBytes);
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Inventory push failed after committed pickup {OperationId}", grantId);
+        }
         Accept(conn, seq, viewBytes);
     }
 
-    private enum GrantOutcome
+    private async Task<ChangesetOutcome?> MaterializeCharacterAsync(
+        Connection conn, ICharacterStore store, string characterId, CatalogSnapshot snapshot)
     {
-        Applied,
-        Refused,
-        Unknown,
+        // Materialize a new character before applying: the core returns Pending for an
+        // unavailable store, so a missing state row must be resolved before the first send.
+        try
+        {
+            if (await store.LoadCharacterAsync(characterId, conn.UserId, CancellationToken.None) == null &&
+                (_saveCharacter == null || !await _saveCharacter(conn.UserId)))
+                return new(false, false, false, "store_unavailable", null, snapshot.Version,
+                    new Dictionary<string, long>(), Array.Empty<CharacterItem>());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not materialize character {CharacterId} before applying resources", characterId);
+            return new(false, false, false, "store_unavailable", null, snapshot.Version,
+                new Dictionary<string, long>(), Array.Empty<CharacterItem>());
+        }
+        return null;
     }
 
-    private async Task<GrantOutcome> GrantAsync(
-        Connection conn, ICharacterStore store, string grantId, string characterId, string itemId, int quantity)
+    private async Task<ChangesetOutcome> GrantAsync(
+        Connection conn, ICharacterStore store, Changeset changeset, CatalogSnapshot snapshot)
     {
-        bool savedRow = false;
+        var refusal = await MaterializeCharacterAsync(conn, store, changeset.CharacterId, snapshot);
+        if (refusal != null) return refusal;
+        ChangesetOutcome outcome = null!;
         for (int attempt = 1; attempt <= CommandLimits.GrantAttempts; attempt++)
         {
-            try
-            {
-                // Not the connection's token: a client that disconnects mid-grant must not
-                // abort a write whose item has already left the world.
-                await store.GrantItemAsync(grantId, characterId, itemId, quantity, CancellationToken.None);
-                return GrantOutcome.Applied;
-            }
-            catch (CharacterStoreException ex) when (ex.Error == CharacterStoreError.CharacterNotFound
-                                                     && !savedRow && _saveCharacter != null)
-            {
-                // A brand-new character has no character_state row until its first save, and
-                // item rows need one (FK). Save it now, once, and retry.
-                savedRow = true;
-                if (!await _saveCharacter(conn.UserId)) return GrantOutcome.Refused;
-                attempt--;
-            }
-            catch (CharacterStoreException ex)
-            {
-                _logger.LogWarning("Pick-up grant {GrantId} refused by the store: {Error} {Message}",
-                    grantId, ex.Error, ex.Message);
-                return GrantOutcome.Refused;
-            }
-            catch (Exception ex) when (attempt < CommandLimits.GrantAttempts)
-            {
-                _logger.LogWarning(ex, "Pick-up grant {GrantId} attempt {Attempt} failed; retrying with the same grant id",
-                    grantId, attempt);
-                await Task.Delay(100 * attempt * attempt);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Pick-up grant {GrantId} failed on the last attempt", grantId);
-            }
+            // The item has left the world. Disconnecting must not cancel this grant.
+            outcome = await _economy!.ApplyAsync(changeset, snapshot, ApplyOptions.Default, CancellationToken.None);
+            if (!outcome.Pending) return outcome;
+            if (attempt < CommandLimits.GrantAttempts) await Task.Delay(100 * attempt * attempt);
         }
-
-        return GrantOutcome.Unknown;
+        return outcome;
     }
 
     private void RestoreItem(string itemId, int quantity, Shared.GameLogic.Components.Vec2 position, ulong despawnTick)
@@ -387,7 +423,7 @@ public sealed class CommandRouter
         }
     }
 
-    private async Task EquipAsync(Connection conn, uint seq, string instanceId, string slot)
+    private async Task EquipAsync(Connection conn, uint seq, string instanceId, string slot, CatalogSnapshot? snapshot)
     {
         if (!TryCharacter(conn, out string characterId, out ICharacterStore store))
         {
@@ -411,7 +447,8 @@ public sealed class CommandRouter
 
         // The slot is content's to decide (ADR-19): an item content does not define, or defines
         // for another slot, cannot be worn there.
-        if (_content == null || !_content.TryGetItem(item.ItemId, out ItemDefinition? def) || def == null
+        ContentDatabase? content = snapshot?.Content;
+        if (content == null || !content.TryGetItem(item.ItemId, out ItemDefinition? def) || def == null
             || def.Slot != wanted)
         {
             Reject(conn, seq, GameplayErrors.SlotMismatch);
@@ -455,7 +492,7 @@ public sealed class CommandRouter
         await PushAndAcceptAsync(conn, seq, store, characterId);
     }
 
-    private async Task UseAsync(Connection conn, uint seq, string instanceId)
+    private async Task UseAsync(Connection conn, uint seq, string instanceId, CatalogSnapshot? snapshot)
     {
         if (!TryCharacter(conn, out string characterId, out ICharacterStore store))
         {
@@ -471,14 +508,21 @@ public sealed class CommandRouter
             return;
         }
 
-        // Consume exactly one. The EFFECT of using an item is a placeholder no-op: content
-        // (ItemDefinition) defines no use effect yet, so using an item only spends it. When
-        // content grows one, it is applied here, after the consume committed.
-        string grantId = UseGrantId(conn.JoinJti, seq);
-        if (!await MutateAsync(conn, seq, () => store.ConsumeItemAsync(grantId, characterId, instanceId, 1, CancellationToken.None)))
+        if (_economy == null || snapshot == null)
+        {
+            Reject(conn, seq, GameplayErrors.Unavailable);
             return;
+        }
+        if (!snapshot.Catalog.TryGetItem(item.ItemId, out _))
+        {
+            Reject(conn, seq, EconomyError("unknown_resource"));
+            return;
+        }
 
-        await PushAndAcceptAsync(conn, seq, store, characterId);
+        // Preserve the existing no-op use effect; only the one-unit spend changes.
+        await ApplyAndAcceptAsync(conn, seq, store, characterId, snapshot,
+            new Changeset(UseGrantId(conn.JoinJti, seq), conn.UserId, characterId, "use_item",
+                new[] { new ResourceEntry(item.ItemId, -1) }, instanceId));
     }
 
     /// <summary>Run one store mutation, answering the refusal itself when there is one.</summary>

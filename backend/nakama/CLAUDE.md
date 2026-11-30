@@ -16,6 +16,12 @@ This module contains Nakama Go runtime plugins. All code runs inside Nakama proc
 - Account creation and validation against PostgreSQL (meta)
 
 ### 2. Economy & Transactions (Drawio Page 5)
+- **Implemented as economy v1 (ADR-34), 2026-11-26** — packages `econ/` (contract), `catalog/`,
+  `ledger/`, `admin/`, `purchase/`, `economy/reward_v2.go`; contract in `docs/API.md` →
+  *Economy v1*, rationale in `docs/DESIGN.md`. Nakama owns **account-held** currencies only;
+  character currencies and items are the game server's (handed over through `deliveries`).
+  Every account change goes through `ledger.Apply` (receipt + `economy_state` + wallet in one
+  `MultiUpdate`). The bullets below are the original target sketch.
 - `BuyItem` RPC: rate limit check -> idempotency guard -> BEGIN TX -> check balance -> deduct + add -> COMMIT
 - Atomic transactions with idempotency_key guard
 - Wallet operations: credit, debit, balance check
@@ -94,6 +100,7 @@ nakama/
     DESIGN.md
     RUNBOOK.md
   main.go              # InitModule — register all hooks/RPCs
+  econ/ catalog/ ledger/ admin/ purchase/ internal/nkfake/   # economy v1 (ADR-34) — as built
   auth/
     auth.go            # device, email, social handlers
     session.go         # token management

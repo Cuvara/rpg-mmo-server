@@ -1,0 +1,11 @@
+{
+  "validated_purchases": [{
+    "user_id": "fixture_user",
+    "product_id": "synthetic.google.bundle",
+    "transaction_id": "google_fixture_001",
+    "store": 1,
+    "environment": 2,
+    "purchase_time": {"seconds": 1795000000},
+    "seen_before": false
+  }]
+}

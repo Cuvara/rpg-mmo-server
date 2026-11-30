@@ -8,7 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
+	"github.com/duycuong/rpg-mmo/nakama/catalog"
+	"github.com/duycuong/rpg-mmo/nakama/econ"
 	"github.com/duycuong/rpg-mmo/nakama/gamectx"
 	"github.com/duycuong/rpg-mmo/shared/gameid"
 	"github.com/heroiclabs/nakama-common/runtime"
@@ -17,11 +20,11 @@ import (
 // RPCRewardKill is the RPC name the game server calls when a player kills an enemy.
 const RPCRewardKill = "reward_kill"
 
-// GoldPerKill is the gold awarded per enemy kill.
-const GoldPerKill = 10
+// GoldPerKill is the built-in gold reward when no catalog table matches.
+const GoldPerKill = econ.DefaultGoldPerKill
 
 // CurrencyGold is the game's wallet currency, scoped before every wallet access.
-const CurrencyGold = "gold"
+const CurrencyGold = econ.CurrencyGold
 
 // RewardKillRequest is the payload the game server sends.
 type RewardKillRequest struct {
@@ -68,8 +71,15 @@ func rewardKillCore(ctx context.Context, logger runtime.Logger, nk killGranter, 
 		return "", err
 	}
 
-	// Award gold via Nakama wallet — atomic, handles concurrent updates.
-	changeset := map[string]int64{gamectx.Scoped(game, CurrencyGold): GoldPerKill}
+	document, err := catalog.Load(ctx, nk, game)
+	if err != nil {
+		logger.Error("load legacy reward catalog: %v", err)
+		return "", econ.ErrInternal
+	}
+	requested, err := resolveKillRewards(document.Catalog, map[string]int64{econ.MobTypeAny: 1})
+	if err != nil {
+		return "", err
+	}
 	metadata := map[string]interface{}{
 		"source":    "enemy_kill",
 		"victim_id": req.VictimID,
@@ -79,7 +89,35 @@ func rewardKillCore(ctx context.Context, logger runtime.Logger, nk killGranter, 
 		metadata["game_id"] = game
 	}
 
-	updated, _, err := nk.WalletUpdate(ctx, req.UserID, changeset, metadata, true)
+	var updated map[string]int64
+	for attempt := 0; attempt < econ.MaxApplyAttempts; attempt++ {
+		plan, planErr := planKillRewards(ctx, nk, game, req.UserID, "reward_kill", document.Catalog, requested, time.Now().Unix())
+		if planErr != nil {
+			return "", planErr
+		}
+		if plan.StateWrite == nil {
+			if len(plan.Changeset) > 0 {
+				updated, _, err = nk.WalletUpdate(ctx, req.UserID, plan.Changeset, metadata, true)
+			}
+			break
+		}
+		var wallets []*runtime.WalletUpdate
+		if len(plan.Changeset) > 0 {
+			wallets = []*runtime.WalletUpdate{{UserID: req.UserID, Changeset: plan.Changeset, Metadata: metadata}}
+		}
+		_, results, updateErr := nk.MultiUpdate(ctx, nil, []*runtime.StorageWrite{plan.StateWrite}, nil, wallets, true)
+		err = updateErr
+		if err == nil {
+			updated = map[string]int64{gamectx.Scoped(game, CurrencyGold): plan.GoldBalance}
+			if len(results) > 0 && results[0] != nil {
+				updated = results[0].Updated
+			}
+			break
+		}
+		if !errors.Is(err, runtime.ErrStorageRejectedVersion) {
+			break
+		}
+	}
 	if err != nil {
 		logger.Error("wallet update failed for %s: %v", req.UserID, err)
 		return "", runtime.NewError(fmt.Sprintf("wallet update failed: %v", err), 13) // INTERNAL
@@ -94,8 +132,8 @@ func rewardKillCore(ctx context.Context, logger runtime.Logger, nk killGranter, 
 	// log lines per second of pure noise — part of the per-kill amplification
 	// the batched reward_kills RPC replaces (rpg-mmo-server#233). This RPC is
 	// kept for compatibility; new callers should use reward_kills.
-	logger.Debug("Awarded %d gold to %s (kill %s on %s), balance: %d",
-		GoldPerKill, req.UserID, req.VictimID, req.MapID, gold)
+	logger.Debug("Rewarded %s (kill %s on %s), gold balance: %d",
+		req.UserID, req.VictimID, req.MapID, gold)
 
 	resp := RewardKillResponse{Gold: gold, Success: true}
 	out, _ := json.Marshal(resp)

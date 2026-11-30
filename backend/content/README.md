@@ -1,13 +1,15 @@
 # Game content
 
-Game data lives here as JSON. This directory is the **source of truth** for every content
-value the simulation uses — item stats, and whatever content types follow.
+Game data lives here as JSON. This directory supplies repository content and the economy
+seed used before the first catalog publish. Published economy catalogs come from Nakama;
+abilities, stats and statuses continue to come from these files.
 
 ## Files
 
 | File | Required | Key | Served at `/content` | What |
 |---|---|---|---|---|
 | `items.json` | **yes** | `items` | yes | Item definitions |
+| `economy.json` | **yes** for the catalog seed | catalog fields | under `economy` | Seed currencies and kill rewards (ADR-34) |
 | `abilities.json` | no | `abilities` | yes | Abilities (protocol 3 effect lists; legacy form still accepted) |
 | `stats.json` | no | `stats` | yes | Content stats: the replicated stat block (ADR-30) |
 | `statuses.json` | no | `statuses` | yes | Status effects: DoT/HoT, modifiers, crowd control (ADR-30) |
@@ -22,16 +24,44 @@ the boot (which one wins would depend on file order). A `"$comment"` key is igno
 > them — power, cooldowns, durations, drop chances, despawn times, geometry — is a placeholder
 > pending game design. Gameplay numbers are a human decision; do not balance against these.
 
-**What clients get.** With only `items.json` present the file is served byte for byte, as
-before. With more files the server serves ONE composed document,
-`{"items":…,"abilities":…,"stats":…,"statuses":…}`, whose values are the source files' JSON
-token streams (comments and whitespace dropped, nothing re-modelled). The hash is over the
-served bytes. `loot` is never in it.
+**What clients get.** The catalog endpoint serves one document with the existing `items`,
+`abilities`, `stats` and `statuses` keys, plus `economy` and `catalog_version`. The seed
+preserves the existing keys' JSON value bytes. `economy` uses Nakama's snake_case catalog
+schema, with localized names; legacy top-level `items` keeps string names and camelCase
+fields for existing clients. Neither `loot` nor `economy.loot_tables` is served. The content
+hash covers the entire served document, including its version, and changes with a new
+version even when catalog data is identical. The legacy `ContentLoader` still supports
+items-only documents byte for byte for callers outside the catalog pipeline.
+
+## Economy seed (`economy.json`)
+
+The seed uses schema `cuvara.economy-catalog/1` and default locale `en`. It declares
+`gold` as an account-held soft currency, `gem` as an account-held premium currency and
+`experience` as a character-held progression currency, all uncapped and HUD-visible.
+Gem has no reward source. The `default` reward table selects `*` and grants
+exactly **10 gold per kill**. It grants **no experience**, and omits `level_curve`, so the
+seed cannot change a character's level. Vendors, offers and bundles are empty. These
+values reproduce existing behavior; they introduce no new gameplay rewards or thresholds.
+
+`economy.json` intentionally has no `items` or `loot_tables` keys. The snapshot factory
+composes its items from `items.json` (wrapping each name as `{ "en": name }`) and its loot
+tables from `loot.json`; these remain their single source before the first publish. A
+published catalog supplies its own items and loot tables instead. Every localized name,
+and each description when present, must include a non-empty default-locale translation.
+Asset references use `{url, sha256, width, height}`; item `visual_key` and `use_effect`
+follow the Nakama catalog contract.
+
+`CatalogSnapshotFactory` validates the shared content and economy catalog together before
+creating one immutable snapshot containing version, catalog hash, content hash, catalog,
+content database and server-only loot. Version `0` means seed; its catalog hash is the full
+SHA-256 of the composed seed's canonical bytes. Published versions keep Nakama's hash.
+The `/content` hash remains the existing 16-character SHA-256 cache key over served bytes.
 
 ## The loop
 
 ```
-edit a content file  ->  restart the game server  ->  clients pull the new set
+repository seed: edit a content file -> restart the game server -> clients pull the new set
+published economy: publish in Nakama -> poll and validate -> apply after the critical group on the tick thread
 ```
 
 No rebuild. No `sgl-v` tag. No `manifest.json` or `packages-lock.json` bump. That is the
@@ -79,7 +109,7 @@ Inventories, loot tables and saved rows store the **id** and nothing else. Renam
 is always safe. Renaming an `id` silently repoints every stored copy of that item, and there
 is nothing to detect it afterwards.
 
-Retire an item by removing it and never reusing the id.
+Published catalog entries are retained with `deprecated: true`; never reuse a resource id.
 
 ## How the server finds this directory
 
@@ -95,18 +125,24 @@ client that sends `?hash=<what it has>` gets `304 Not Modified` and no body.
 
 ```bash
 curl -s -D- http://127.0.0.1:9100/content | head -5
-curl -s -o /dev/null -D- "http://127.0.0.1:9100/content?hash=ceb2ad305246e76d"   # 304
+curl -s -o /dev/null -D- "http://127.0.0.1:9100/content?hash=<content hash>"   # 304 when it matches
 ```
 
 Both headers carry the hash because `UnityWebRequest` and several proxies rewrite or strip
 `ETag` — a client that cannot read back its hash cannot ask for a 304, and every join
 silently becomes a full download.
 
-## No hot reload
+## Catalog changes during a tick
 
-`ContentDatabase` is immutable for the life of the process. Changing the rules underneath a
-running simulation would make every desync unreproducible, so a content change means a
-restart.
+`LiveCatalog.Current` returns one immutable snapshot. Consumers capture it once per
+operation and read its version and data together. A poller stages a validated newer
+snapshot off the tick thread; `CatalogSwapPhase` applies it on the tick thread after tick N's critical group (input, movement and combat), before that tick's scheduled phases and snapshot broadcast. The critical group sees the old version; subsequent work sees the new one. The swap never runs concurrently with a phase, and consumers capture `LiveCatalog.Current` once per operation and raises `Changed(previous, current)` on that thread. Invalid catalogs leave the
+current snapshot intact, and older or equal versions cannot replace it. Repository
+abilities, stats and statuses still require a restart.
+
+Item operations and loot rolls capture the live snapshot once per operation, so a publish
+changes their rules without a restart. Fixed-content callers can still supply a content
+database and loot tables directly. Abilities, stats and statuses use boot content.
 
 ## Abilities (`abilities.json`)
 
@@ -190,6 +226,7 @@ validates the same file with the same rules). Example: `maps/dev_arena.json`.
                    "heights": [0, 0, 0,  0, 0, 0,  0, 0, 2] },
   "boxes":   [ { "minX": -4, "minY": 4, "minZ": 0, "maxX": -2, "maxY": 6, "maxZ": 0.3 } ],
   "spawns":  [ { "name": "default", "x": 0, "y": -10, "z": 0 } ],
+  "vendors": [ { "id": "dev_vendor", "vendorId": "general_store", "x": 1, "y": -10, "z": 0 } ],
   "portals": [ { "name": "to_map_01", "x": 15, "y": -15, "z": 0, "radius": 1.5, "height": 3,
                  "targetMapId": "map_01", "targetSpawn": "default" } ]
 }
@@ -202,6 +239,10 @@ validates the same file with the same rules). Example: `maps/dev_arena.json`.
 | `boxes[]` | Static axis-aligned colliders (at most 4096). Every axis needs a thickness. A box top within 0.4 units of the feet is a step; higher blocks |
 | `spawns[]` | Named points (`z` defaults to 0), inside the bounds, unique names. **`default`** is where new players and respawns appear |
 | `portals[]` | Named cylinders (`radius`, `height`) with a target map and spawn. Loaded and validated; not triggered yet |
+| `vendors[]` | Optional vendor points with a unique `id`, a `vendorId`, and required finite `x`, `y`, `z` coordinates. Both ids use lowercase letters, digits and underscores (1..64 characters). Vendor definitions resolve against the live catalog at request time |
+
+The `dev_vendor` point near the default spawn references `general_store`. The shop answers
+`not_found` until the hub publishes a vendor `general_store`; the map can load before that publish.
 
 Axes: x/y are the ground plane, z is up (a Unity renderer maps `(x, y, z)` to `(x, z, y)`).
 Map ids that are not plain file names (letters, digits, `_`, `-`, `.`) are never read from disk.

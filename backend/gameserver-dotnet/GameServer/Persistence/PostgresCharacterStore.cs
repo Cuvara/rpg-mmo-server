@@ -6,7 +6,7 @@ namespace GameServer.Persistence;
 
 /// <summary>
 /// PostgreSQL-backed <see cref="ICharacterStore"/> over the tables migration
-/// <c>002_characters</c> creates (ADR-31).
+/// <c>002_characters</c> through <c>004_economy_ops</c> create (ADR-31, ADR-34).
 ///
 /// <para>Every item operation is ONE transaction (ADR-6 grant-time persistence): the
 /// <c>item_grants</c> ledger row and the <c>character_items</c> change commit together or
@@ -18,7 +18,7 @@ namespace GameServer.Persistence;
 /// <para>Same NativeAOT posture as <see cref="PostgresPlayerStore"/>: raw commands, typed
 /// parameters, positional readers, no ORM or reflection.</para>
 /// </summary>
-public sealed class PostgresCharacterStore : ICharacterStore
+public sealed partial class PostgresCharacterStore : ICharacterStore
 {
     private const string ItemColumns =
         "instance_id, character_id, item_id, quantity, container, slot, bag_index, granted_by";
@@ -28,12 +28,22 @@ public sealed class PostgresCharacterStore : ICharacterStore
         "(SELECT COALESCE(MAX(bag_index), -1) + 1 FROM character_items WHERE character_id = @character_id AND container = 'bag')";
 
     private const string SelectStateSql = """
-        SELECT character_id, user_id, map_id, x, y, z, yaw, hp, max_hp, level, xp
-        FROM character_state WHERE character_id = @character_id
+        SELECT s.character_id, s.user_id, s.map_id, s.x, s.y, s.z, s.yaw,
+               s.hp, s.max_hp, s.level, COALESCE(c.amount, s.xp)
+        FROM character_state s
+        LEFT JOIN character_currencies c ON c.character_id = s.character_id AND c.currency_id = 'experience'
+        WHERE s.character_id = @character_id
         """;
 
     private const string SelectLegacySql = """
         SELECT map_id, x, y, hp, max_hp FROM player_states WHERE user_id = @user_id
+        """;
+
+    private const string UpsertCurrencySql = """
+        INSERT INTO character_currencies (character_id, currency_id, amount, updated_at)
+        VALUES (@character_id, @currency_id, @amount, now())
+        ON CONFLICT (character_id, currency_id) DO UPDATE SET
+            amount = EXCLUDED.amount, updated_at = now()
         """;
 
     private const string InsertFromLegacySql = """
@@ -54,26 +64,31 @@ public sealed class PostgresCharacterStore : ICharacterStore
             hp         = EXCLUDED.hp,
             max_hp     = EXCLUDED.max_hp,
             level      = EXCLUDED.level,
-            xp         = EXCLUDED.xp,
             updated_at = now()
         WHERE character_state.user_id = EXCLUDED.user_id
+        RETURNING (xmax = 0)
         """;
 
     private readonly NpgsqlDataSource _dataSource;
     private readonly int _commandTimeoutSeconds;
+    private readonly int _bagCapacity;
 
     /// <summary>
     /// Build a store over an existing pool. The caller keeps ownership of
     /// <paramref name="dataSource"/> (this type is not disposable).
     /// </summary>
-    /// <param name="dataSource">Pool connected to the game-state database, migrated to 002 or later.</param>
+    /// <param name="dataSource">Pool connected to the game-state database, migrated to 004 or later.</param>
     /// <param name="commandTimeoutSeconds">Per-command timeout.</param>
+    /// <param name="bagCapacity">Optional bag stack limit; defaults to the existing unlimited bag policy.</param>
     public PostgresCharacterStore(NpgsqlDataSource dataSource,
-        int commandTimeoutSeconds = PostgresPlayerStore.DefaultCommandTimeoutSeconds)
+        int commandTimeoutSeconds = PostgresPlayerStore.DefaultCommandTimeoutSeconds,
+        int bagCapacity = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
+        ArgumentOutOfRangeException.ThrowIfNegative(bagCapacity);
         _dataSource = dataSource;
         _commandTimeoutSeconds = commandTimeoutSeconds;
+        _bagCapacity = bagCapacity;
     }
 
     /// <summary>
@@ -145,38 +160,99 @@ public sealed class PostgresCharacterStore : ICharacterStore
         ArgumentNullException.ThrowIfNull(state);
         MemoryCharacterStore.Require(state.CharacterId, nameof(state));
         MemoryCharacterStore.Require(state.UserId, nameof(state));
+        MemoryCharacterStore.RequireNonNegative(state.Xp, nameof(state.Xp));
 
-        await using var cmd = _dataSource.CreateCommand(UpsertStateSql);
-        cmd.CommandTimeout = _commandTimeoutSeconds;
-        cmd.Parameters.Add(Text("character_id", state.CharacterId));
-        cmd.Parameters.Add(Text("user_id", state.UserId));
-        cmd.Parameters.Add(Text("map_id", state.MapId ?? ""));
-        cmd.Parameters.Add(Real("x", state.X));
-        cmd.Parameters.Add(Real("y", state.Y));
-        cmd.Parameters.Add(Real("z", state.Z));
-        cmd.Parameters.Add(Real("yaw", state.Yaw));
-        cmd.Parameters.Add(Int("hp", state.Hp));
-        cmd.Parameters.Add(Int("max_hp", state.MaxHp));
-        cmd.Parameters.Add(Int("level", state.Level));
-        cmd.Parameters.Add(new NpgsqlParameter("xp", NpgsqlDbType.Bigint) { Value = state.Xp });
+        await InTransactionAsync($"save character {state.CharacterId}", async (conn, tx) =>
+        {
+            await using var cmd = Command(conn, tx, UpsertStateSql);
+            cmd.Parameters.Add(Text("character_id", state.CharacterId));
+            cmd.Parameters.Add(Text("user_id", state.UserId));
+            cmd.Parameters.Add(Text("map_id", state.MapId ?? ""));
+            cmd.Parameters.Add(Real("x", state.X));
+            cmd.Parameters.Add(Real("y", state.Y));
+            cmd.Parameters.Add(Real("z", state.Z));
+            cmd.Parameters.Add(Real("yaw", state.Yaw));
+            cmd.Parameters.Add(Int("hp", state.Hp));
+            cmd.Parameters.Add(Int("max_hp", state.MaxHp));
+            cmd.Parameters.Add(Int("level", state.Level));
+            cmd.Parameters.Add(new NpgsqlParameter("xp", NpgsqlDbType.Bigint) { Value = state.Xp });
 
-        int affected;
-        try
-        {
-            affected = await cmd.ExecuteNonQueryAsync(ct);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            throw new InvalidOperationException($"pgstore save character {state.CharacterId}: {ex.Message}", ex);
-        }
-        // The DO UPDATE's WHERE filtered the row out: it belongs to another account.
-        if (affected == 0)
-            throw new CharacterStoreException(CharacterStoreError.OwnershipMismatch,
-                $"character {state.CharacterId} does not belong to user {state.UserId}");
+            // Upserting locks the character row before any currency row, the same order
+            // as SaveCurrenciesAsync, so concurrent batches cannot interleave.
+            var inserted = await cmd.ExecuteScalarAsync(ct);
+            if (inserted is null)
+                throw new CharacterStoreException(CharacterStoreError.OwnershipMismatch,
+                    $"character {state.CharacterId} does not belong to user {state.UserId}");
+            if ((bool)inserted)
+                await UpsertCurrencyAsync(conn, tx, state.CharacterId, "experience", state.Xp, ct);
+            return true;
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task<ItemGrantResult> GrantItemAsync(string grantId, string characterId, string itemId, int quantity, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<string, long>> ListCurrenciesAsync(string characterId, CancellationToken ct)
+    {
+        MemoryCharacterStore.Require(characterId, nameof(characterId));
+        await using var cmd = _dataSource.CreateCommand("""
+            SELECT currency_id, amount FROM character_currencies WHERE character_id = @character_id
+            """);
+        cmd.CommandTimeout = _commandTimeoutSeconds;
+        cmd.Parameters.Add(Text("character_id", characterId));
+        try
+        {
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            var balances = new Dictionary<string, long>(StringComparer.Ordinal);
+            while (await reader.ReadAsync(ct)) balances.Add(reader.GetString(0), reader.GetInt64(1));
+            return balances;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new InvalidOperationException($"pgstore list currencies {characterId}: {ex.Message}", ex);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task SaveCurrenciesAsync(string characterId, IReadOnlyDictionary<string, long> balances, CancellationToken ct)
+    {
+        MemoryCharacterStore.Require(characterId, nameof(characterId));
+        var validated = MemoryCharacterStore.ValidateBalances(balances);
+        await InTransactionAsync($"save currencies {characterId}", async (conn, tx) =>
+        {
+            await using (var cmd = Command(conn, tx,
+                "SELECT character_id FROM character_state WHERE character_id = @character_id FOR UPDATE"))
+            {
+                cmd.Parameters.Add(Text("character_id", characterId));
+                if (await cmd.ExecuteScalarAsync(ct) is null)
+                    throw new CharacterStoreException(CharacterStoreError.CharacterNotFound,
+                        $"no character {characterId}");
+            }
+
+            foreach (var (currencyId, amount) in validated)
+                await UpsertCurrencyAsync(conn, tx, characterId, currencyId, amount, ct);
+            if (validated.TryGetValue("experience", out long xp))
+            {
+                await using var cmd = Command(conn, tx,
+                    "UPDATE character_state SET xp = @xp, updated_at = now() WHERE character_id = @character_id");
+                cmd.Parameters.Add(Text("character_id", characterId));
+                cmd.Parameters.Add(new NpgsqlParameter("xp", NpgsqlDbType.Bigint) { Value = xp });
+                await cmd.ExecuteNonQueryAsync(ct);
+            }
+            return true;
+        }, ct);
+    }
+
+    private async Task UpsertCurrencyAsync(NpgsqlConnection conn, NpgsqlTransaction tx,
+        string characterId, string currencyId, long amount, CancellationToken ct)
+    {
+        await using var cmd = Command(conn, tx, UpsertCurrencySql);
+        cmd.Parameters.Add(Text("character_id", characterId));
+        cmd.Parameters.Add(Text("currency_id", currencyId));
+        cmd.Parameters.Add(new NpgsqlParameter("amount", NpgsqlDbType.Bigint) { Value = amount });
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <inheritdoc />
+    internal async Task<ItemGrantResult> GrantItemAsync(string grantId, string characterId, string itemId, int quantity, CancellationToken ct)
     {
         MemoryCharacterStore.Require(grantId, nameof(grantId));
         MemoryCharacterStore.Require(characterId, nameof(characterId));
@@ -293,7 +369,7 @@ public sealed class PostgresCharacterStore : ICharacterStore
     }
 
     /// <inheritdoc />
-    public async Task<ItemConsumeResult> ConsumeItemAsync(string grantId, string characterId, string instanceId, int quantity, CancellationToken ct)
+    internal async Task<ItemConsumeResult> ConsumeItemAsync(string grantId, string characterId, string instanceId, int quantity, CancellationToken ct)
     {
         MemoryCharacterStore.Require(grantId, nameof(grantId));
         MemoryCharacterStore.Require(characterId, nameof(characterId));

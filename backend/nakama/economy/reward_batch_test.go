@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/duycuong/rpg-mmo/nakama/econ"
 	"github.com/heroiclabs/nakama-common/api"
 	"github.com/heroiclabs/nakama-common/runtime"
 )
@@ -30,6 +32,7 @@ var errVersionConflict = errors.New("Storage write rejected - version check fail
 // mockGranter implements killGranter with an in-memory storage collection and
 // records every mutation, so tests can assert exactly-once behaviour.
 type mockGranter struct {
+	econ.NK             // Unused economy APIs fail loudly if unexpectedly called.
 	walletCalls     int // legacy WalletUpdate (reward_kill)
 	walletUser      string
 	walletGold      int64
@@ -94,7 +97,7 @@ func (m *mockGranter) StorageRead(_ context.Context, reads []*runtime.StorageRea
 	var out []*api.StorageObject
 	for _, r := range reads {
 		if v, ok := m.storage[skey(r.Collection, r.Key, r.UserID)]; ok {
-			out = append(out, &api.StorageObject{Collection: r.Collection, Key: r.Key, UserId: r.UserID, Value: v})
+			out = append(out, &api.StorageObject{Collection: r.Collection, Key: r.Key, UserId: r.UserID, Value: v, Version: "mock-version"})
 		}
 	}
 	return out, nil
@@ -213,8 +216,9 @@ func TestRewardKills_GrantsGoldAndScoreInOneCall(t *testing.T) {
 	if g.walletGold != 3*GoldPerKill || g.lbScore != 3 {
 		t.Fatalf("gold = %d, score = %d", g.walletGold, g.lbScore)
 	}
-	want := RewardKillsResponse{Success: true, Status: StatusGranted, Gold: 3 * GoldPerKill, Balance: 3 * GoldPerKill, Score: 3, Rank: 4}
-	if resp != want {
+	want := RewardKillsResponse{Success: true, Status: StatusGranted, Gold: 3 * GoldPerKill, Balance: 3 * GoldPerKill, Score: 3, Rank: 4,
+		Granted: map[string]int64{"gold": 30}, Capped: []string{}}
+	if !reflect.DeepEqual(resp, want) {
 		t.Fatalf("response = %+v, want %+v", resp, want)
 	}
 	// The batch id must reach the wallet metadata: it is the audit trail for a
