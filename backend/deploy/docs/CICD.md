@@ -721,8 +721,14 @@ docker build --progress=plain --no-cache --target rid-probe --build-arg TARGETAR
   build platform, so a native arm64 build yields an arm64 binary.
 - `Dockerfile.nakama` builds the CGO Nakama plugin: build it on the same architecture as
   the Nakama runtime that loads it.
-- An arm64 build on an amd64 host needs QEMU binfmt. The dev host has none (`docker buildx ls`
-  shows only `linux/amd64`), so the authoritative arm64 build runs natively on the Oracle A1 VM.
+- An arm64 build on an amd64 host runs every build step under QEMU emulation. Docker Desktop
+  ships QEMU binfmt (`docker buildx ls` lists `linux/arm64` while it runs); a plain Docker
+  Engine host needs `docker run --privileged --rm tonistiigi/binfmt --install arm64` first.
+  An emulated NativeAOT compile is slow and not representative, so the authoritative arm64
+  build runs natively on the Oracle A1 VM.
+- The builds need BuildKit (the default since Docker 23 and in Docker Desktop): the legacy
+  builder (`DOCKER_BUILDKIT=0`) leaves `TARGETARCH` empty, and the gameserver build then
+  fails with `Unsupported TARGETARCH ''`.
 - Published images (`publish-images.yml`, `cd.yml`) are still amd64-only. Multi-arch
   publishing is a follow-up.
 
