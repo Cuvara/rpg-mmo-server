@@ -699,6 +699,32 @@ optional `TEST_CLOUD_AUTO_DEPLOY` (chains it after every green `develop` deploy)
 `GAMESERVER_PUBLIC_ADDR`, the Elastic IP. The UDP packets leave through the
 internet gateway and come back, so the security group must allow the VM's own
 Elastic IP as a source for `9230/udp`, or the smoke join times out.
+### Building for arm64
+
+The backend images build for `linux/amd64` (default) and `linux/arm64`; BuildKit sets
+`TARGETARCH` from `--platform`. Run from `backend/`:
+
+```bash
+docker build --platform linux/arm64 -f deploy/docker/Dockerfile.gameserver-dotnet -t rpg-mmo/gameserver-dotnet:arm64 .
+docker build --platform linux/arm64 -f deploy/docker/Dockerfile.gateway -t rpg-mmo/gateway:arm64 .
+docker build --platform linux/arm64 -f deploy/docker/Dockerfile.nakama -t rpg-mmo/nakama:arm64 .
+
+# Check the RID mapping without compiling (prints "Selected NativeAOT RID: linux-musl-arm64"):
+docker build --progress=plain --no-cache --target rid-probe --build-arg TARGETARCH=arm64 -f deploy/docker/Dockerfile.gameserver-dotnet .
+```
+
+- `Dockerfile.gameserver-dotnet` maps `amd64` to `linux-musl-x64` and `arm64` to
+  `linux-musl-arm64`; any other `TARGETARCH` fails the build with an explicit message.
+  The SDK stages run on the target platform, because NativeAOT does not cross-compile
+  across architectures on Linux without a cross toolchain.
+- `Dockerfile.gateway` is a static `CGO_ENABLED=0` Go build; `GOARCH` defaults to the
+  build platform, so a native arm64 build yields an arm64 binary.
+- `Dockerfile.nakama` builds the CGO Nakama plugin: build it on the same architecture as
+  the Nakama runtime that loads it.
+- An arm64 build on an amd64 host needs QEMU binfmt. The dev host has none (`docker buildx ls`
+  shows only `linux/amd64`), so the authoritative arm64 build runs natively on the Oracle A1 VM.
+- Published images (`publish-images.yml`, `cd.yml`) are still amd64-only. Multi-arch
+  publishing is a follow-up.
 
 ### Concurrency
 
