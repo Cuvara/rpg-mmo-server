@@ -19,6 +19,7 @@
 # ABI-locked to the exact Go toolchain + nakama-common version used by the
 # server binary; a mismatch fails at load with
 # "plugin was built with a different version of package ...".
+# The CGO plugin must be built for the same architecture as the Nakama runtime that loads it.
 ARG NAKAMA_VERSION=3.40.0
 
 # ---------------------------------------------------------------------------

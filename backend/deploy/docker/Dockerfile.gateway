@@ -15,6 +15,7 @@
 #     -t ghcr.io/dycuong03/rpg-mmo-gateway:latest backend/
 #
 # Runtime base: gcr.io/distroless/static-debian12:nonroot.
+# An arm64 build runs natively on the arm64 builder; GOARCH defaults to that build platform.
 #   - The binary is fully static (CGO_ENABLED=0), so no libc is needed.
 #   - distroless/static has no shell and no package manager => smallest
 #     attack surface, ~2MB base. Chosen over alpine because nothing in the
