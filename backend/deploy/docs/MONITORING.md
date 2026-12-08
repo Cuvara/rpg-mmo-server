@@ -15,7 +15,7 @@ make monitoring-up          # docker compose --profile monitoring up -d
 | `localhost:4317` / `localhost:4318` | OTLP gRPC / HTTP ingest (traces, logs, metrics — for later) |
 | `127.0.0.1:3100` | Bundled Loki query API (`LOKI_PORT`), loopback only, no authentication. Container logs (compose) and pod logs (k8s) are shipped here by Alloy — see "Logs" below |
 
-`make monitoring-down` stops it, `make monitoring-logs` tails it, `make monitoring-targets` prints target health from the CLI.
+`make monitoring-down` stops LGTM, Alertmanager and the exporters, `make monitoring-logs` tails LGTM, `make monitoring-targets` prints target health from the CLI.
 
 > **Port already in use?** Grafana's 3000 is a popular port (Cocos Creator, Node dev
 > servers…). Set `GRAFANA_PORT=3001` in `backend/deploy/.env` and re-run
@@ -414,6 +414,10 @@ where the two differ.
 | Postgres, meta database | `postgres` | `postgres` | `postgres` (`postgres-meta`) |
 | Postgres, game database | `postgres-game` | `postgres-game` | `postgres` (`postgres-game`) |
 | Monitoring: Grafana, Prometheus, Loki | `lgtm` | `lgtm` | none (runs on the host, under compose) |
+| Monitoring: Alertmanager | `alertmanager` | `alertmanager` | none |
+| Monitoring: Redis exporter | `redis-exporter` | `redis-exporter` | none |
+| Monitoring: Postgres meta exporter | `postgres-exporter-meta` | `postgres-exporter-meta` | none |
+| Monitoring: Postgres game exporter | `postgres-exporter-game` | `postgres-exporter-game` | none |
 | Monitoring: Docker socket proxy | `docker-socket-proxy` | `docker-socket-proxy` | none |
 | Monitoring: the collector | `alloy` | `alloy` | `alloy` |
 | MinIO object storage (asset bucket, docs/OBJECT-STORAGE.md) | `minio` | `minio` | `minio` |
@@ -1022,7 +1026,7 @@ to exclude, then add a rule on `node_filesystem_avail_bytes` /
 the table above needs the same exporter.
 
 Follow-up: a gateway auth latency rule on `gateway_auth_duration_seconds` /
-`gateway_session_setup_duration_seconds` (histograms merged from task g5) is not
+`gateway_session_setup_duration_seconds` (histograms added by task g5, not yet merged) is not
 part of this change.
 
 ### Behaviour per deploy mode

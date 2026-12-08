@@ -215,4 +215,4 @@ groups:
 # exclusions, then add a sustained >80% host disk usage rule. Do not substitute
 # an application or exporter process metric for host filesystem usage.
 # Follow-up: a gateway auth latency rule on gateway_auth_duration_seconds /
-# gateway_session_setup_duration_seconds (histograms merged from task g5) is not part of this change.
+# gateway_session_setup_duration_seconds (histograms added by task g5, not yet merged) is not part of this change.
