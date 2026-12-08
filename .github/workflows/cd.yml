@@ -8,6 +8,13 @@ name: CD — Build & Deploy
 # workflow_dispatch lets you deploy any ref to a chosen environment (also the
 # rollback path: re-run a previous successful run of this workflow).
 #
+# test-cloud (the single-host cloud test VM, runner labels: self-hosted,
+# test-cloud) is reached ONLY by workflow_dispatch, or by the trigger-test-cloud
+# job after a green develop deploy. It is OFF until the repository variable
+# TEST_CLOUD_ENABLED is exactly 'true': `resolve` then reports deploy_enabled=false
+# with a notice, and db-migrate / deploy / post-deploy-smoke are skipped, never red.
+# See backend/deploy/docs/CICD.md ("test-cloud") and RUNBOOK-CLOUD-VM.md.
+#
 # ci.yml still owns PR/main validation — this workflow does not replace it.
 #
 # Job graph (each box is one job; per-module test/build jobs are calls of the
@@ -55,7 +62,7 @@ on:
         type: choice
         required: true
         default: dev
-        options: [dev, staging, production]
+        options: [dev, staging, production, test-cloud]
       skip_tests:
         description: Skip Go tests in the test jobs (emergency only)
         type: boolean
@@ -83,12 +90,18 @@ jobs:
     outputs:
       environment: ${{ steps.map.outputs.environment }}
       runner_labels: ${{ steps.map.outputs.runner_labels }}
+      deploy_enabled: ${{ steps.map.outputs.deploy_enabled }}
     steps:
       - id: map
         name: Map ref -> environment + runner labels
         env:
           DISPATCH_ENV: ${{ github.event.inputs.environment }}
           REF_NAME: ${{ github.ref_name }}
+          # A REPOSITORY variable on purpose: an Environment variable is readable
+          # only inside a job bound to that Environment, and this guard must decide
+          # before any job binds to `test-cloud` or queues for its runner label
+          # (a job waiting for a runner that does not exist yet is not skipped).
+          TEST_CLOUD_ENABLED: ${{ vars.TEST_CLOUD_ENABLED }}
         run: |
           set -euo pipefail
           if [ -n "${DISPATCH_ENV}" ]; then
@@ -105,11 +118,24 @@ jobs:
             dev)        labels='["self-hosted","dev"]' ;;
             staging)    labels='["self-hosted","staging"]' ;;
             production) labels='["self-hosted","production"]' ;;
+            test-cloud) labels='["self-hosted","test-cloud"]' ;;
             *) echo "::error::unknown environment '${target}'"; exit 1 ;;
           esac
-          echo "environment=${target}"       >> "$GITHUB_OUTPUT"
-          echo "runner_labels=${labels}"     >> "$GITHUB_OUTPUT"
-          echo "Deploying ref '${REF_NAME}' to '${target}' on runner ${labels}" >> "$GITHUB_STEP_SUMMARY"
+          # dev, staging and production always deploy. test-cloud deploys only
+          # when the owner has turned it on; until then it is skipped, not red.
+          deploy_enabled=true
+          if [ "${target}" = "test-cloud" ] && [ "${TEST_CLOUD_ENABLED:-}" != "true" ]; then
+            deploy_enabled=false
+          fi
+          echo "environment=${target}"           >> "$GITHUB_OUTPUT"
+          echo "runner_labels=${labels}"         >> "$GITHUB_OUTPUT"
+          echo "deploy_enabled=${deploy_enabled}" >> "$GITHUB_OUTPUT"
+          if [ "${deploy_enabled}" = "true" ]; then
+            echo "Deploying ref '${REF_NAME}' to '${target}' on runner ${labels}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::test-cloud deploy skipped: repository variable TEST_CLOUD_ENABLED is not 'true' (see backend/deploy/docs/RUNBOOK-CLOUD-VM.md, section 12)."
+            echo "Skipped ref '${REF_NAME}' for 'test-cloud': repository variable TEST_CLOUD_ENABLED is not 'true'." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   # ----------------------------------------------------------- module tests
   # Independent of `resolve` — they start immediately, in parallel with it.
@@ -466,6 +492,9 @@ jobs:
     # deploy.
     name: Back up databases
     needs: [resolve, bundle]
+    # Always true for dev, staging and production. False only for a test-cloud run
+    # while the repository variable TEST_CLOUD_ENABLED is not 'true' (see resolve).
+    if: needs.resolve.outputs.deploy_enabled == 'true'
     runs-on: ${{ fromJSON(needs.resolve.outputs.runner_labels) }}
     environment: ${{ needs.resolve.outputs.environment }}
     steps:
@@ -540,6 +569,9 @@ jobs:
   deploy:
     name: Deploy to ${{ needs.resolve.outputs.environment }}
     needs: [resolve, bundle, db-migrate]
+    # Same guard as db-migrate; stated here too so the skip does not depend on
+    # how a skipped dependency propagates.
+    if: needs.resolve.outputs.deploy_enabled == 'true'
     runs-on: ${{ fromJSON(needs.resolve.outputs.runner_labels) }}
     environment: ${{ needs.resolve.outputs.environment }}
     outputs:
@@ -587,10 +619,11 @@ jobs:
       # FIRST thing after the checkout, and deliberately before the bundle sync:
       # everything below this point writes to the deploy directory or claims a
       # port, and neither is reversible once another environment's stack has
-      # been taken over. All three environments are stacks on ONE host, so a
-      # deploy that resolves to someone else's directory / compose project /
-      # container names / ports does not fail — it wins, silently. `staging`
-      # shipped with dev's values for all four.
+      # been taken over. dev, staging and production are stacks on ONE host
+      # (test-cloud is its own VM but is held to the same reserved-identity
+      # registry), so a deploy that resolves to someone else's directory /
+      # compose project / container names / ports does not fail — it wins,
+      # silently. `staging` shipped with dev's values for all four.
       #
       # See backend/deploy/preflight-isolation.sh for exactly what this proves
       # and, at the bottom of that file, what it cannot.
@@ -621,7 +654,7 @@ jobs:
           PROMETHEUS_PORT: ${{ vars.PROMETHEUS_PORT || '9090' }}
           OTLP_GRPC_PORT: ${{ vars.OTLP_GRPC_PORT || '4317' }}
           OTLP_HTTP_PORT: ${{ vars.OTLP_HTTP_PORT || '4318' }}
-          LOKI_PORT: ${{ vars.LOKI_PORT || (needs.resolve.outputs.environment == 'staging' && '3120') || (needs.resolve.outputs.environment == 'production' && '3110') || '3100' }}
+          LOKI_PORT: ${{ vars.LOKI_PORT || (needs.resolve.outputs.environment == 'staging' && '3120') || (needs.resolve.outputs.environment == 'production' && '3110') || (needs.resolve.outputs.environment == 'test-cloud' && '3130') || '3100' }}
         run: |
           set -euo pipefail
           # Same derivation the "Write environment file" step uses, so the ports
@@ -814,11 +847,11 @@ jobs:
           # Loki (bundled in lgtm) is published on loopback ONLY: the compose file
           # hard-codes 127.0.0.1, there is deliberately no LOKI_BIND, because Loki
           # has no authentication. The per-environment value is the one reserved in
-          # environments.tsv (dev 3100, staging 3120, production 3110) and is the
+          # environments.tsv (dev 3100, staging 3120, production 3110, test-cloud 3130) and is the
           # default HERE, so no GitHub Environment variable has to be set first; an
           # explicit vars.LOKI_PORT still wins. The same expression is in the
           # isolation preflight step above and a test keeps both equal to the tsv.
-          LOKI_PORT: ${{ vars.LOKI_PORT || (needs.resolve.outputs.environment == 'staging' && '3120') || (needs.resolve.outputs.environment == 'production' && '3110') || '3100' }}
+          LOKI_PORT: ${{ vars.LOKI_PORT || (needs.resolve.outputs.environment == 'staging' && '3120') || (needs.resolve.outputs.environment == 'production' && '3110') || (needs.resolve.outputs.environment == 'test-cloud' && '3130') || '3100' }}
           OTEL_LGTM_VERSION: ${{ vars.OTEL_LGTM_VERSION || '0.11.15' }}
           # Empty = leave ALLOY_VERSION out of deploy/.env so compose's own pinned
           # default applies (single source of truth for the default).
@@ -1810,6 +1843,49 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: bash .github/scripts/cd-red-alert.sh
 
+  # ------------------------------------------------------- trigger-test-cloud
+  # Optional auto-deploy of develop to the cloud test VM, AFTER the dev deploy is
+  # green. Both repository variables must be 'true': TEST_CLOUD_ENABLED turns the
+  # test-cloud path on at all, TEST_CLOUD_AUTO_DEPLOY additionally chains it to
+  # every develop push. Without them this job is skipped.
+  #
+  # post-deploy-smoke is SKIPPED on dev (dev runs DEPLOY_MODE=k8s), so a plain
+  # `needs` would skip this job too; the condition accepts a skipped smoke and
+  # refuses a failed or cancelled one.
+  #
+  # It dispatches a NEW run of this workflow for test-cloud (a GITHUB_TOKEN may
+  # trigger workflow_dispatch; it may not trigger other event types). That run is
+  # not a push, so this job cannot re-trigger itself. workflow_dispatch needs a
+  # branch or tag ref, so it deploys develop's HEAD at dispatch time, which may be
+  # newer than this run's sha; the dispatched run's concurrency group
+  # (cd-test-cloud) keeps only the newest. dev and test-cloud never cancel each
+  # other because their concurrency groups differ.
+  trigger-test-cloud:
+    name: Chain test-cloud deploy after develop
+    needs: [resolve, deploy, post-deploy-smoke]
+    if: >-
+      always()
+      && github.event_name == 'push'
+      && github.ref_name == 'develop'
+      && needs.deploy.result == 'success'
+      && needs.post-deploy-smoke.result != 'failure'
+      && needs.post-deploy-smoke.result != 'cancelled'
+      && vars.TEST_CLOUD_ENABLED == 'true'
+      && vars.TEST_CLOUD_AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Dispatch the test-cloud deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh workflow run cd.yml --repo "$REPO" --ref develop -f environment=test-cloud
+          echo "Dispatched cd.yml for test-cloud from develop." >> "$GITHUB_STEP_SUMMARY"
+
   summary:
     name: Pipeline summary
     needs: [resolve, deploy, post-deploy-smoke]
@@ -1826,6 +1902,7 @@ jobs:
             echo "| ref | \`${{ github.ref_name }}\` |"
             echo "| commit | \`${{ github.sha }}\` |"
             echo "| runner | \`${{ join(fromJSON(needs.resolve.outputs.runner_labels), ', ') }}\` |"
+            echo "| deploy enabled | ${{ needs.resolve.outputs.deploy_enabled }} |"
             echo "| deploy dir | \`${{ needs.deploy.outputs.deploy_dir }}\` |"
             echo "| deploy mode | \`${{ needs.deploy.outputs.deploy_mode }}\` |"
             echo "| deploy | ${{ needs.deploy.result }} |"

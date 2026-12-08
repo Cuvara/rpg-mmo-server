@@ -1,7 +1,10 @@
 # Reserved stack identities, one row per GitHub Environment.
 #
 # WHY THIS FILE EXISTS
-# All three environments are stacks on ONE host, and their real configuration
+# dev, staging and production are stacks on ONE host (test-cloud is a separate
+# cloud VM, but it is held to the same disjointness so the guard stays
+# host-agnostic: the preflight compares every row regardless of host).
+# Their real configuration
 # lives in GitHub Environment variables, which are not reviewable in a PR and
 # not diffable. `staging` shipped pointing at dev's deploy directory, dev's
 # compose project and dev's ports; nothing anywhere said that was wrong.
@@ -26,3 +29,4 @@ environment	deploy_dir	compose_project	name_prefix	ports
 dev	/mnt/e/rpg-mmo-deploy	rpg-mmo-meta	rpg	8000,9102,9200,9101,5432,5433,6379,7349,7350,7351,9100,3001,9090,4317,4318,3100,9400,9401
 staging	/mnt/e/rpg-mmo-deploy-staging	rpg-mmo-staging	rpg-stg	8020,9122,9220,9121,5452,5453,6399,7369,7370,7371,9120,3003,9092,4337,4338,3120,9420,9421
 production	/mnt/e/rpg-mmo-deploy-prod	rpg-mmo-prod	rpg-prod	8010,9112,9210,9111,5442,5443,6389,7359,7360,7361,9110,3002,9091,4327,4328,3110,9410,9411
+test-cloud	/opt/rpg-mmo-test-cloud	rpg-mmo-test-cloud	rpg-tc	8030,9132,9230,9131,5462,5463,6409,7379,7380,7381,9130,3004,9093,4347,4348,3130,9430,9431
