@@ -717,6 +717,83 @@ public sealed class ServerStatus
     public long SnapshotTraceRowsDropped { get; set; }
 
     /// <summary>
+    /// Largest KCP <c>snd_queue</c> (segments accepted but outside the send window) over live
+    /// sessions at the latest 1 Hz sample. Above 0 means a window stall (#473).
+    /// </summary>
+    [JsonPropertyName("kcp_snd_queue_max")]
+    public int KcpSndQueueMax { get; set; }
+
+    /// <summary>Largest count of sent segments waiting for an ACK at the latest 1 Hz sample (#473).</summary>
+    [JsonPropertyName("kcp_unacked_max")]
+    public int KcpUnackedMax { get; set; }
+
+    /// <summary>Largest server-measured smoothed RTT, in ms, at the latest 1 Hz sample (#473).</summary>
+    [JsonPropertyName("kcp_srtt_max_ms")]
+    public int KcpSrttMaxMs { get; set; }
+
+    /// <summary>
+    /// Age of the 1 Hz KCP sample the <c>kcp_snd_queue_max</c>, <c>kcp_unacked_max</c>,
+    /// <c>kcp_srtt_max_ms</c> and <c>kcp_connections</c> fields come from, in ms; -1 before the
+    /// first sample. Well above 1000 means the sampler thread is not running.
+    /// </summary>
+    [JsonPropertyName("kcp_sample_age_ms")]
+    public long KcpSampleAgeMs { get; set; } = -1;
+
+    /// <summary>One entry per live KCP connection at the latest 1 Hz sample (#473).</summary>
+    [JsonPropertyName("kcp_connections")]
+    public KcpConnectionStatus[] KcpConnections { get; set; } = [];
+
+    /// <summary>
+    /// Rows the per-frame KCP delivery file (<c>&lt;GAMESERVER_SNAPSHOT_TRACE&gt;.delivery.csv</c>)
+    /// has written; -1 when the trace is off (#473).
+    /// </summary>
+    [JsonPropertyName("snapshot_delivery_rows_written")]
+    public long SnapshotDeliveryRowsWritten { get; set; } = -1;
+
+    /// <summary>Rows the delivery file dropped (ring full, or the file failed); -1 when off.</summary>
+    [JsonPropertyName("snapshot_delivery_rows_dropped")]
+    public long SnapshotDeliveryRowsDropped { get; set; } = -1;
+
+    /// <summary>
+    /// Rows the 1 Hz KCP sample file (<c>&lt;GAMESERVER_SNAPSHOT_TRACE&gt;.kcp.csv</c>) has
+    /// written; -1 when the trace is off (#473).
+    /// </summary>
+    [JsonPropertyName("kcp_sample_rows_written")]
+    public long KcpSampleRowsWritten { get; set; } = -1;
+
+    /// <summary>Rows the KCP sample file dropped (ring full, or the file failed); -1 when off.</summary>
+    [JsonPropertyName("kcp_sample_rows_dropped")]
+    public long KcpSampleRowsDropped { get; set; } = -1;
+
+    /// <summary>
+    /// Fill the #473 KCP sample and delivery-trace fields. Reads only the sampler's published
+    /// sample (no KCP session lock) and the traces' counters. Scrape thread; allocates the
+    /// <see cref="KcpConnections"/> array.
+    /// </summary>
+    /// <param name="sampler">The 1 Hz sampler, or null when none runs (every sample field stays empty).</param>
+    /// <param name="nowTs">Stopwatch timestamp of the scrape, for <see cref="KcpSampleAgeMs"/>.</param>
+    /// <param name="deliveryTrace">The delivery file writer, or null when the trace is off.</param>
+    /// <param name="kcpTrace">The KCP sample file writer, or null when the trace is off.</param>
+    public void ApplyKcpSample(GameServer.Diagnostics.KcpCounterSampler? sampler, long nowTs,
+        SnapshotDeliveryTrace? deliveryTrace, KcpSampleTrace? kcpTrace)
+    {
+        SnapshotDeliveryRowsWritten = deliveryTrace?.RowsWritten ?? -1;
+        SnapshotDeliveryRowsDropped = deliveryTrace?.RowsDropped ?? -1;
+        KcpSampleRowsWritten = kcpTrace?.RowsWritten ?? -1;
+        KcpSampleRowsDropped = kcpTrace?.RowsDropped ?? -1;
+        if (sampler == null) return;
+
+        var samples = sampler.CopyLatest(out var agg, out long sampleTs);
+        KcpSndQueueMax = agg.SndQueueMax;
+        KcpUnackedMax = agg.UnackedMax;
+        KcpSrttMaxMs = agg.SrttMaxMs;
+        KcpSampleAgeMs = GameServer.Diagnostics.KcpCounterSampler.AgeMs(sampleTs, nowTs);
+        var connections = new KcpConnectionStatus[samples.Length];
+        for (int i = 0; i < samples.Length; i++) connections[i] = KcpConnectionStatus.From(in samples[i]);
+        KcpConnections = connections;
+    }
+
+    /// <summary>
     /// <c>MsgTransferMap</c> requests refused because a transfer was already running on
     /// that connection. Same value as <c>gameserver_transfers_rejected_total</c>.
     /// </summary>
@@ -900,6 +977,93 @@ public sealed class AnomalousAccount
     /// <summary>Refused inputs by reason, keyed by the metric label.</summary>
     [JsonPropertyName("by_reason")]
     public Dictionary<string, long> ByReason { get; set; } = new();
+}
+
+/// <summary>
+/// One live KCP connection at the latest 1 Hz sample, for <c>/status</c>'s
+/// <c>kcp_connections</c> (#473). Same columns as the <c>.kcp.csv</c> sample file.
+/// </summary>
+public sealed class KcpConnectionStatus
+{
+    /// <summary>Process-unique connection number (the trace files' <c>conn_id</c>).</summary>
+    [JsonPropertyName("conn_id")]
+    public long ConnId { get; set; }
+
+    /// <summary>The connection's user id.</summary>
+    [JsonPropertyName("user_id")]
+    public string UserId { get; set; } = "";
+
+    /// <summary>Segments queued or in flight, not yet acknowledged.</summary>
+    [JsonPropertyName("wait_snd")]
+    public int WaitSnd { get; set; }
+
+    /// <summary>Segments accepted but outside the send window, never sent.</summary>
+    [JsonPropertyName("snd_queue")]
+    public int SndQueue { get; set; }
+
+    /// <summary>Segments inside the send window, not yet removed by <c>una</c>.</summary>
+    [JsonPropertyName("snd_buf")]
+    public int SndBuf { get; set; }
+
+    /// <summary>Sent segments waiting for an ACK.</summary>
+    [JsonPropertyName("unacked")]
+    public int Unacked { get; set; }
+
+    /// <summary>Local send window, in segments.</summary>
+    [JsonPropertyName("snd_wnd")]
+    public int SndWnd { get; set; }
+
+    /// <summary>Receive window the peer last advertised, in segments.</summary>
+    [JsonPropertyName("rmt_wnd")]
+    public int RmtWnd { get; set; }
+
+    /// <summary>Current retransmission timeout, in ms.</summary>
+    [JsonPropertyName("rto_ms")]
+    public int RtoMs { get; set; }
+
+    /// <summary>Server-measured smoothed RTT, in ms; 0 before the first ACK.</summary>
+    [JsonPropertyName("srtt_ms")]
+    public int SrttMs { get; set; }
+
+    /// <summary>Cumulative fast and early retransmissions on this session.</summary>
+    [JsonPropertyName("retrans_fast_total")]
+    public long RetransFastTotal { get; set; }
+
+    /// <summary>Cumulative RTO-expiry retransmissions on this session.</summary>
+    [JsonPropertyName("retrans_timeout_total")]
+    public long RetransTimeoutTotal { get; set; }
+
+    /// <summary>Cumulative application bytes accepted for sending (stream offset).</summary>
+    [JsonPropertyName("bytes_queued")]
+    public long BytesQueued { get; set; }
+
+    /// <summary>Cumulative payload bytes on their first transmission (stream offset).</summary>
+    [JsonPropertyName("bytes_first_sent")]
+    public long BytesFirstSent { get; set; }
+
+    /// <summary>Cumulative payload bytes acknowledged in order (stream offset).</summary>
+    [JsonPropertyName("bytes_acked")]
+    public long BytesAcked { get; set; }
+
+    /// <summary>Builds the entry from one sampler reading.</summary>
+    public static KcpConnectionStatus From(in GameServer.Diagnostics.KcpConnectionSample s) => new()
+    {
+        ConnId = s.ConnId,
+        UserId = s.UserId ?? "",
+        WaitSnd = s.Counters.WaitSnd,
+        SndQueue = s.Counters.SndQueue,
+        SndBuf = s.Counters.SndBuf,
+        Unacked = s.Counters.Unacked,
+        SndWnd = s.Counters.SendWindow,
+        RmtWnd = s.Counters.RemoteWindow,
+        RtoMs = s.Counters.RtoMs,
+        SrttMs = s.Counters.SrttMs,
+        RetransFastTotal = s.Counters.FastRetransmits,
+        RetransTimeoutTotal = s.Counters.TimeoutRetransmits,
+        BytesQueued = s.Counters.BytesQueued,
+        BytesFirstSent = s.Counters.BytesFirstSent,
+        BytesAcked = s.Counters.BytesAcked,
+    };
 }
 
 /// <summary>The play-area rectangle on <c>/status</c> (<see cref="ServerStatus.MapBounds"/>).</summary>

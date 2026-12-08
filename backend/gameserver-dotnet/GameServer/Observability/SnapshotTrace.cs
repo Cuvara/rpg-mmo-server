@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 using GameServer.Net.Transport;
 
 namespace GameServer.Observability;
@@ -100,7 +99,7 @@ public struct SnapshotTraceRow
 /// <para><b>Wire bytes are untouched</b>: the trace reads timestamps and counters around the
 /// write and never sees the frame.</para>
 /// </remarks>
-public sealed class SnapshotTrace : IDisposable
+public sealed class SnapshotTrace : CsvTraceWriter<SnapshotTraceRow>
 {
     /// <summary>The environment variable naming the trace file. Unset or empty = off.</summary>
     public const string EnvVar = GameServer.ServerEnv.SnapshotTrace;
@@ -111,148 +110,42 @@ public sealed class SnapshotTrace : IDisposable
         "queue_depth,dropped_oldest_total,kcp_wait_snd,kcp_snd_wnd,kcp_rmt_wnd,kcp_retrans_total,kcp_rto_ms";
 
     /// <summary>
-    /// Rows the ring holds between flushes. 65 536 rows is ~70 s of 3 clients at 15 Hz with
-    /// the flusher stalled entirely, or ~22 s at 200 clients; about 6 MB.
+    /// The per-frame KCP delivery file written next to the trace (<c>&lt;path&gt;.delivery.csv</c>,
+    /// <see cref="SnapshotDeliveryTrace"/>).
     /// </summary>
-    public const int DefaultCapacity = 1 << 16;
+    public static string DeliveryPathFor(string tracePath) => tracePath + ".delivery.csv";
 
-    /// <summary>Flush cadence of the background thread.</summary>
-    public const int FlushIntervalMs = 250;
-
-    private readonly SnapshotTraceRow[] _ring;
-    private readonly SnapshotTraceRow[] _batch;
-    private readonly object _lock = new();
-    private int _head;
-    private int _count;
-    private long _rowsDropped;
-    private long _rowsWritten;
-    private volatile string? _failure;
-
-    private readonly TextWriter _writer;
-    private readonly char[] _line = new char[512];
-    private readonly Thread? _flusher;
-    private readonly ManualResetEventSlim _stop = new(false);
-    private int _disposed;
-
-    /// <summary>The trace file's path, or null for a writer-backed (test) trace.</summary>
-    public string? Path { get; }
-
-    /// <summary>Rows dropped because the ring was full or the file failed.</summary>
-    public long RowsDropped => Interlocked.Read(ref _rowsDropped);
-
-    /// <summary>Rows written to the file so far.</summary>
-    public long RowsWritten => Interlocked.Read(ref _rowsWritten);
-
-    /// <summary>Why writing stopped (an I/O error), or null while healthy.</summary>
-    public string? Failure => _failure;
+    /// <summary>
+    /// The 1 Hz KCP session sample file written next to the trace (<c>&lt;path&gt;.kcp.csv</c>,
+    /// <see cref="KcpSampleTrace"/>).
+    /// </summary>
+    public static string KcpSamplePathFor(string tracePath) => tracePath + ".kcp.csv";
 
     /// <summary>
     /// Create (truncate) <paramref name="path"/>, write the header and start the flusher.
     /// Throws when the file cannot be opened, so a bad path fails at startup rather than
     /// producing an empty trace nobody notices.
     /// </summary>
-    public static SnapshotTrace Open(string path, int capacity = DefaultCapacity)
-    {
-        var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 64 * 1024);
-        var writer = new StreamWriter(fs, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), 64 * 1024)
-        {
-            NewLine = "\n",
-        };
-        return new SnapshotTrace(writer, capacity, startFlusher: true, path);
-    }
+    public static SnapshotTrace Open(string path, int capacity = DefaultCapacity) =>
+        new(OpenFile(path), capacity, startFlusher: true, path);
 
     /// <summary>A trace over any writer. <paramref name="startFlusher"/> false = flush only via
-    /// <see cref="FlushPending"/> and <see cref="Dispose"/> (deterministic tests).</summary>
+    /// <see cref="CsvTraceWriter{TRow}.FlushPending"/> and <see cref="CsvTraceWriter{TRow}.Dispose"/>
+    /// (deterministic tests).</summary>
     internal SnapshotTrace(TextWriter writer, int capacity, bool startFlusher, string? path = null)
+        : base(writer, Header, capacity, startFlusher, path, "snapshot-trace")
     {
-        if (capacity <= 0) throw new ArgumentOutOfRangeException(nameof(capacity));
-        // Pin the origin before any row can be stamped. Program.cs touches it first anyway;
-        // without this, a host that did not would get its origin at the first flush and
-        // every earlier stamp would read negative.
-        _ = ProcessClock.Origin;
-        _writer = writer;
-        Path = path;
-        _ring = new SnapshotTraceRow[capacity];
-        _batch = new SnapshotTraceRow[capacity];
-        _writer.Write(Header);
-        _writer.Write('\n');
-        _writer.Flush();
-        if (startFlusher)
-        {
-            _flusher = new Thread(FlushLoop) { IsBackground = true, Name = "snapshot-trace" };
-            _flusher.Start();
-        }
     }
 
-    /// <summary>Record one row. Any thread; never blocks on I/O, never allocates.</summary>
-    public void Record(in SnapshotTraceRow row)
+    /// <inheritdoc />
+    protected override void WriteRow(TextWriter writer, char[] line, in SnapshotTraceRow r)
     {
-        lock (_lock)
-        {
-            if (_count == _ring.Length || _failure != null)
-            {
-                _rowsDropped++;
-                return;
-            }
-            int slot = _head + _count;
-            if (slot >= _ring.Length) slot -= _ring.Length;
-            _ring[slot] = row;
-            _count++;
-        }
-    }
-
-    private void FlushLoop()
-    {
-        while (!_stop.Wait(FlushIntervalMs)) FlushPending();
-    }
-
-    /// <summary>Write every recorded row to the file and flush it. Flusher thread or tests.</summary>
-    internal void FlushPending()
-    {
-        lock (_writer)
-        {
-            int n;
-            lock (_lock)
-            {
-                n = _count;
-                int first = Math.Min(n, _ring.Length - _head);
-                Array.Copy(_ring, _head, _batch, 0, first);
-                if (n > first) Array.Copy(_ring, 0, _batch, first, n - first);
-                // Release the user id references the ring was holding.
-                Array.Clear(_ring, _head, first);
-                if (n > first) Array.Clear(_ring, 0, n - first);
-                _head = (_head + n) % _ring.Length;
-                _count = 0;
-            }
-            if (n == 0 || _failure != null)
-            {
-                if (_failure != null) Interlocked.Add(ref _rowsDropped, n);
-                return;
-            }
-
-            try
-            {
-                for (int i = 0; i < n; i++) WriteRow(in _batch[i]);
-                _writer.Flush();
-                Interlocked.Add(ref _rowsWritten, n);
-            }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException or UnauthorizedAccessException)
-            {
-                _failure = ex.Message;
-                Interlocked.Add(ref _rowsDropped, n);
-            }
-            Array.Clear(_batch, 0, n);
-        }
-    }
-
-    private void WriteRow(in SnapshotTraceRow r)
-    {
-        Span<char> b = _line;
+        Span<char> b = line;
         int p = 0;
         Long(b, ref p, r.ConnId);
         b[p++] = ',';
-        _writer.Write(b[..p]);
-        WriteUserId(r.UserId);
+        writer.Write(b[..p]);
+        WriteCsvString(writer, r.UserId);
 
         p = 0;
         b[p++] = ',';
@@ -270,49 +163,6 @@ public sealed class SnapshotTrace : IDisposable
         Long(b, ref p, r.Kcp.RetransmittedSegments); b[p++] = ',';
         Long(b, ref p, r.Kcp.RtoMs);
         b[p++] = '\n';
-        _writer.Write(b[..p]);
-    }
-
-    /// <summary>The user id, quoted with quotes doubled only if it holds a CSV metacharacter.</summary>
-    private void WriteUserId(string? id)
-    {
-        if (string.IsNullOrEmpty(id)) return;
-        if (id.AsSpan().IndexOfAny(",\"\n\r") < 0)
-        {
-            _writer.Write(id);
-            return;
-        }
-        _writer.Write('"');
-        foreach (char c in id)
-        {
-            if (c == '"') _writer.Write('"');
-            _writer.Write(c);
-        }
-        _writer.Write('"');
-    }
-
-    private static long Us(long timestamp) => timestamp == 0 ? -1 : ProcessClock.ToMicroseconds(timestamp);
-
-    private static void Long(Span<char> b, ref int p, long v)
-    {
-        v.TryFormat(b[p..], out int w, default, System.Globalization.CultureInfo.InvariantCulture);
-        p += w;
-    }
-
-    private static void ULong(Span<char> b, ref int p, ulong v)
-    {
-        v.TryFormat(b[p..], out int w, default, System.Globalization.CultureInfo.InvariantCulture);
-        p += w;
-    }
-
-    /// <summary>Stop the flusher, write what is left and close the file. Idempotent.</summary>
-    public void Dispose()
-    {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        _stop.Set();
-        _flusher?.Join(TimeSpan.FromSeconds(5));
-        FlushPending();
-        try { _writer.Dispose(); } catch (IOException) { /* best effort at shutdown */ }
-        _stop.Dispose();
+        writer.Write(b[..p]);
     }
 }
