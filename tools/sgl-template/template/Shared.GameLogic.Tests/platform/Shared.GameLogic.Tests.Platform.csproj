@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    PLATFORM-OWNED FILE. Do not edit: the platform build replaces it, and the platform
+    builds from its own copy of this file, never from one in your repository
+    (ADR 0002 section 2). Edits here change nothing about what is built or deployed.
+
+    Runs the test sources in Shared.GameLogic.Tests/ (this folder's parent) against the
+    platform-compiled Shared.GameLogic (Sgl.Platform.csproj). Add your own tests as .cs
+    files next to the golden vector tests; they are picked up automatically.
+
+      dotnet test Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Platform.csproj
+
+    Package versions are pinned exactly. A floating version would let the same commit
+    test differently on two days.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Shared.GameLogic.Tests</AssemblyName>
+    <RootNamespace>Shared.GameLogic.Tests</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../**/*.cs"
+             Exclude="../platform/**;../**/bin/**;../**/obj/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="Sgl.Platform.csproj" />
+  </ItemGroup>
+
+</Project>

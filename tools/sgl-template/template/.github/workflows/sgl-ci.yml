@@ -1,0 +1,70 @@
+# Customer CI (ADR 0002). Platform-provided; the customer may extend it but the platform build does not read it.
+name: sgl-ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Golden vector tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # Uses the platform-owned project files under Shared.GameLogic.Tests/platform/,
+      # never a project file the customer edited elsewhere.
+      - name: dotnet test
+        run: dotnet test Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Platform.csproj -c Release
+
+  sgl-scan:
+    name: Banned-API scan (sgl-scan)
+    runs-on: ubuntu-latest
+    env:
+      SGL_SCAN_TOKEN: ${{ secrets.SGL_SCAN_TOKEN }}
+    steps:
+      - name: Check token
+        id: gate
+        run: |
+          if [ -z "$SGL_SCAN_TOKEN" ]; then
+            # Deliberately not a failure: customers without the token still get the tests.
+            # The skip is made visible instead.
+            echo "::warning::sgl-scan SKIPPED: SGL_SCAN_TOKEN not set (Cuvara/hosting-platform is private). Ask the platform for a read token to enable it."
+            echo "sgl-scan SKIPPED: SGL_SCAN_TOKEN not set" >> "$GITHUB_STEP_SUMMARY"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-dotnet@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          dotnet-version: 10.0.x
+      - name: Fetch sgl-scan at the pinned commit
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: Cuvara/hosting-platform
+          ref: 9f26f40884c274eaccb92fd3e11e0e23e8d8c909
+          token: ${{ secrets.SGL_SCAN_TOKEN }}
+          path: .sgl-scan-src
+          sparse-checkout: builder/sgl-scan
+      - name: Run sgl-scan
+        if: steps.gate.outputs.run == 'true'
+        # Exit codes: 0 clean, 1 findings, 2 error. The directory holds Shared.GameLogic/.
+        run: dotnet run --project .sgl-scan-src/builder/sgl-scan/src/SglScan -- "$GITHUB_WORKSPACE"
+
+  unity-client:
+    name: Unity client compile check (customer gate)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Placeholder
+        run: |
+          echo "This job is the customer's own gate: it must prove that the Unity client still compiles against Shared.GameLogic."
+          echo "Wire it to your Unity build or compile workflow (for example game-ci/unity-builder). The platform does not run it for you."
