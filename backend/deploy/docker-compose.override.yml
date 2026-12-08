@@ -13,6 +13,28 @@
 # to allow host-run binaries alongside. This override puts them on the
 # canonical ports since no host-run binaries are competing.
 
+# Game server runtime hardening for gameserver-dotnet-map02. A COPY of
+# x-gameserver-hardening in docker-compose.yml, because YAML anchors do not cross
+# files: keep the two identical. The key has its own name so that merging the two
+# files does not concatenate the two extension blocks in the rendered config.
+# The reasons, the measured values and what is and is not enforced (the egress
+# part above all) are written there, next to the anchor and at the
+# gameserver-data / gameserver-edge networks, which docker-compose.yml declares.
+# gameserver-dotnet itself gets the controls from docker-compose.yml, and this
+# file does not override any of them.
+x-gameserver-hardening-override: &gameserver-hardening
+  user: "65532:65532"
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=16m
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  networks:
+    - gameserver-data
+    - gameserver-edge
+
 services:
   gateway:
     deploy:
@@ -44,11 +66,22 @@ services:
   # Second game server for map_02. Same image, different map_id + ports.
   # Gateway routes MsgEnterWorld{MapID: "map_02"} to this server via Redis.
   gameserver-dotnet-map02:
+    # user, read_only, tmpfs /tmp, cap_drop ALL, no-new-privileges and the
+    # gameserver-data/gameserver-edge networks: see x-gameserver-hardening-override
+    # above.
+    <<: *gameserver-hardening
     deploy:
       resources:
         limits:
           cpus: "${GAMESERVER_CPU_LIMIT:-1.0}"
           memory: "${GAMESERVER_MEM_LIMIT:-256M}"
+          # Process/thread cap (runtime hardening). Here and NOT as `pids_limit`:
+          # Compose v5.3.1 refuses `pids_limit` next to deploy.resources.limits
+          # ("can't set distinct values on 'pids_limit' and
+          # 'deploy.resources.limits.pids'"). Applied as HostConfig.PidsLimit 256
+          # by `docker compose create` (checked). Value: see x-gameserver-hardening
+          # in docker-compose.yml.
+          pids: 256
     profiles: ["realtime"]
     image: ${GAMESERVER_IMAGE:-rpg-mmo/gameserver-dotnet:dev}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-gameserver-map02
@@ -182,6 +215,7 @@ services:
       # Dev/test only: serves /debug/entities (whole world state). Never set on a fleet.
       GAMESERVER_DEBUG_ENTITIES: ${GAMESERVER_DEBUG_ENTITIES:-}
       # Dev/test only: snapshot delivery trace CSV path inside the container (#473). Never set on a fleet.
+      # The root filesystem is read-only: the path must be under /tmp (16 MiB tmpfs).
       GAMESERVER_SNAPSHOT_TRACE: ${GAMESERVER_SNAPSHOT_TRACE:-}
       GAMESERVER_KEYFRAME_INTERVAL: ${GAMESERVER_KEYFRAME_INTERVAL:-}
       GAMESERVER_ENEMIES: ${GAMESERVER_ENEMIES:-true}
