@@ -1,0 +1,155 @@
+VSTest version 18.7.0 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+C:\Users\duycu\AppData\Local\Temp\bwi2\bin/GameServer.Tests.dll
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 10.0.11)
+[xUnit.net 00:00:00.08]   Discovering: GameServer.Tests
+[xUnit.net 00:00:00.29]   Discovered:  GameServer.Tests
+[xUnit.net 00:00:00.29]   Starting:    GameServer.Tests
+[xUnit.net 00:11:50.41]   Finished:    GameServer.Tests
+  Passed GameServer.Tests.Bench.SnapshotBandwidthBench.SnapshotBandwidthPerClient [11 m 50 s]
+  Standard Output Messages:
+ run id: bwi2-w20-engaged-01, arm: w20, movement: engaged (circle radius 20 u)
+ arm config: world 20 Hz, AOI 50, keyframe 30, max_snapshot_bytes 8192, importance legacy, schedule off, input rate 15 Hz
+ clock: simulated ticks only (no wall clock). rates 60/20/5 Hz, warmup 5s, measured 60s, AOI radius 50, keyframe interval 30
+ viewer config: protocol 3, intern on, field delta on, max_snapshot_bytes 8192, importance legacy, replication schedule off
+ cores: 20, GC workstation, runtime 10.0.11
+ 
+ == Per-client downstream (KiB/s = bytes/s / 1024; mean, p50, max across clients) ==
+  players  payload mean      p50      max  framed mean  sealed est.  D1 measured  gap vs D1
+       25          84.3     84.3     84.4         84.5         85.0         29.7    +186.2%
+       50          93.7     93.7     93.8         93.9         94.4         36.8    +156.5%
+      100         111.4    111.4    111.5        111.6        112.1         57.6     +94.6%
+      200         148.6    148.6    148.7        148.8        149.3         93.5     +59.7%
+ (payload = SnapshotMessage bytes; framed = + 4B length prefix + Envelope; sealed est. = framed + 26 B per frame, an ESTIMATE from SEALED-FRAMING.md section 2; D1 = loadtest rx column, sealed frames)
+ 
+ == Machine-readable (BWRESULT|run|arm|movement|players|sealedKiBps|payloadKiBps|snapsPerClientS|aoiMean|shedPerClientS|shedPct|maxShedAge|kfSharePct|gapP99ms|gapMaxMs|gapSamples|serverMaxGapMs|attacksDecided) ==
+ BWRESULT|bwi2-w20-engaged-01|w20|engaged|25|85.0|84.3|20.00|325.0|70.1|1.08|1|6.1|50.0|100.0|7063124|100.0|19
+ BWRESULT|bwi2-w20-engaged-01|w20|engaged|50|94.4|93.7|20.00|350.0|97.9|1.40|1|5.5|100.0|100.0|15513042|100.0|13
+ BWRESULT|bwi2-w20-engaged-01|w20|engaged|100|112.1|111.4|20.00|400.0|234.2|2.93|1|4.6|100.0|100.0|36191703|100.0|13
+ BWRESULT|bwi2-w20-engaged-01|w20|engaged|200|149.3|148.6|20.00|500.0|525.7|5.26|2|3.5|100.0|150.0|94315389|150.0|12
+ (gap = per-entity wait of a changed entity, simulated ms, windowed; serverMaxGap = SnapshotDeltaState.MaxUpdateGap, a high-water since join that includes the warm-up and the join keyframe; maxShedAge likewise)
+ 
+ world check: mean player x at end -10 (walking +X from the origin), enemy attacks decided 19 / throttled 69 over the whole run (D1 server-wide: 220/408/814/1944 at 25/50/100/200)
+ -- 25 players -- world entities at end 325 (enemies 300), snapshots/client/s 20.00, coalesced 0
+ AOI population: mean 325.0, max 325, per-client mean min/p50/max 325/325/325; mean players 25.0, mean enemies 300.0
+ payload KiB/s per client and mean AOI by 5 s window of the measured period (start:KiB/s/AOI): 0s:83.9K/325 5s:90.3K/325 10s:92.4K/325 15s:84.7K/325 20s:76.4K/325 25s:83.8K/325 30s:83.2K/325 35s:84.7K/325 40s:83.0K/325 45s:83.1K/325 50s:84.1K/325 55s:82.3K/325
+ payload per snapshot: mean 4317 B, max 8194 B (cap 8192); keyframes 970 (3.2% of snapshots, 6.1% of payload bytes)
+ frame overhead per snapshot (length prefix + envelope): 9.0 B
+ shed (measured window): entities_shed 105158 (70.11/client/s, 1.08% of gathered AOI entries), removals_deferred 0, budgeted_snapshots 970, deferred_by_interval 0, max_shed_age 1
+ entity mentions per snapshot (measured window):
+   player: 25.0/snapshot; full 0.8, partial 24.2 (x/y only 6.0, with facing_brad 18.1); carrying facing_brad (any mention) 19.0
+   enemy : 218.2/snapshot; full 9.7, partial 208.5 (x/y only 208.5, with facing_brad 0.0); carrying facing_brad (any mention) 0.0
+   other-type mentions 0, unresolved 0
+ payload byte attribution (all clients, measured window; total 129517308 B, residual 0):
+   field                                                bytes  % of payload  B/client/s
+   x                                                 36474660         28.2%       24316
+   y                                                 36474420         28.2%       24316
+   handle                                            18520277         14.3%       12347
+   entity wrapper (tag+len)                          14590004         11.3%        9727
+   changed_fields                                    13960104         10.8%        9307
+   id                                                 3481936          2.7%        2321
+   facing_brad                                        2142275          1.7%        1428
+   speed                                              1575160          1.2%        1050
+   hp                                                  630204          0.5%         420
+   type                                                630064          0.5%         420
+   max_hp                                              630064          0.5%         420
+   message header (tick,ack,full,ack_applied)          270190          0.2%         180
+   action_seq                                           68216          0.1%          45
+   action                                               67984          0.1%          45
+   events                                                1750          0.0%           1
+ 
+ world check: mean player x at end -10 (walking +X from the origin), enemy attacks decided 13 / throttled 51 over the whole run (D1 server-wide: 220/408/814/1944 at 25/50/100/200)
+ -- 50 players -- world entities at end 350 (enemies 300), snapshots/client/s 20.00, coalesced 0
+ AOI population: mean 350.0, max 350, per-client mean min/p50/max 350/350/350; mean players 50.0, mean enemies 300.0
+ payload KiB/s per client and mean AOI by 5 s window of the measured period (start:KiB/s/AOI): 0s:93.6K/350 5s:101.2K/350 10s:102.8K/350 15s:94.1K/350 20s:84.1K/350 25s:93.9K/350 30s:93.9K/350 35s:92.7K/350 40s:91.2K/350 45s:92.7K/350 50s:91.2K/350 55s:93.3K/350
+ payload per snapshot: mean 4798 B, max 8192 B (cap 8192); keyframes 1941 (3.2% of snapshots, 5.5% of payload bytes)
+ frame overhead per snapshot (length prefix + envelope): 9.0 B
+ shed (measured window): entities_shed 293714 (97.90/client/s, 1.40% of gathered AOI entries), removals_deferred 0, budgeted_snapshots 3294, deferred_by_interval 0, max_shed_age 1
+ entity mentions per snapshot (measured window):
+   player: 50.0/snapshot; full 1.6, partial 48.4 (x/y only 12.1, with facing_brad 36.3); carrying facing_brad (any mention) 37.9
+   enemy : 216.2/snapshot; full 9.7, partial 206.5 (x/y only 206.4, with facing_brad 0.0); carrying facing_brad (any mention) 0.0
+   other-type mentions 0, unresolved 0
+ payload byte attribution (all clients, measured window; total 287891613 B, residual 0):
+   field                                                bytes  % of payload  B/client/s
+   x                                                 79846715         27.7%       26616
+   y                                                 79845995         27.7%       26615
+   handle                                            40883108         14.2%       13628
+   entity wrapper (tag+len)                          31938686         11.1%       10646
+   changed_fields                                    30580039         10.6%       10193
+   facing_brad                                        8568800          3.0%        2856
+   id                                                 7748438          2.7%        2583
+   speed                                              3396740          1.2%        1132
+   hp                                                 1358794          0.5%         453
+   type                                               1358696          0.5%         453
+   max_hp                                             1358696          0.5%         453
+   message header (tick,ack,full,ack_applied)          540382          0.2%         180
+   action                                              233012          0.1%          78
+   action_seq                                          233012          0.1%          78
+   events                                                 500          0.0%           0
+ 
+ world check: mean player x at end -10 (walking +X from the origin), enemy attacks decided 13 / throttled 56 over the whole run (D1 server-wide: 220/408/814/1944 at 25/50/100/200)
+ -- 100 players -- world entities at end 400 (enemies 300), snapshots/client/s 20.00, coalesced 0
+ AOI population: mean 400.0, max 400, per-client mean min/p50/max 400/400/400; mean players 100.0, mean enemies 300.0
+ payload KiB/s per client and mean AOI by 5 s window of the measured period (start:KiB/s/AOI): 0s:111.8K/400 5s:119.8K/400 10s:121.0K/400 15s:112.0K/400 20s:98.4K/400 25s:110.9K/400 30s:111.9K/400 35s:112.7K/400 40s:109.3K/400 45s:108.3K/400 50s:111.6K/400 55s:109.3K/400
+ payload per snapshot: mean 5705 B, max 8199 B (cap 8192); keyframes 3878 (3.2% of snapshots, 4.6% of payload bytes)
+ frame overhead per snapshot (length prefix + envelope): 9.0 B
+ shed (measured window): entities_shed 1405108 (234.18/client/s, 2.93% of gathered AOI entries), removals_deferred 0, budgeted_snapshots 7756, deferred_by_interval 0, max_shed_age 1
+ entity mentions per snapshot (measured window):
+   player: 97.6/snapshot; full 3.2, partial 94.3 (x/y only 23.0, with facing_brad 71.3); carrying facing_brad (any mention) 74.6
+   enemy : 211.3/snapshot; full 9.7, partial 201.7 (x/y only 201.7, with facing_brad 0.0); carrying facing_brad (any mention) 0.0
+   other-type mentions 0, unresolved 0
+ payload byte attribution (all clients, measured window; total 684595830 B, residual 0):
+   field                                                bytes  % of payload  B/client/s
+   x                                                185353610         27.1%       30892
+   y                                                185352685         27.1%       30892
+   handle                                            96589147         14.1%       16098
+   entity wrapper (tag+len)                          74141630         10.8%       12357
+   changed_fields                                    71039345         10.4%       11840
+   facing_brad                                       33715635          4.9%        5619
+   id                                                18583286          2.7%        3097
+   speed                                              7755955          1.1%        1293
+   hp                                                 3102576          0.5%         517
+   type                                               3102382          0.5%         517
+   max_hp                                             3102382          0.5%         517
+   message header (tick,ack,full,ack_applied)         1080756          0.2%         180
+   action_seq                                          837812          0.1%         140
+   action                                              837618          0.1%         140
+   events                                                1011          0.0%           0
+ 
+ world check: mean player x at end -10 (walking +X from the origin), enemy attacks decided 12 / throttled 47 over the whole run (D1 server-wide: 220/408/814/1944 at 25/50/100/200)
+ -- 200 players -- world entities at end 500 (enemies 300), snapshots/client/s 20.00, coalesced 0
+ AOI population: mean 500.0, max 500, per-client mean min/p50/max 500/500/500; mean players 200.0, mean enemies 300.0
+ payload KiB/s per client and mean AOI by 5 s window of the measured period (start:KiB/s/AOI): 0s:148.8K/500 5s:156.7K/500 10s:155.6K/500 15s:147.6K/500 20s:138.7K/500 25s:146.7K/500 30s:149.2K/500 35s:150.0K/500 40s:148.2K/500 45s:144.1K/500 50s:149.1K/500 55s:148.5K/500
+ payload per snapshot: mean 7608 B, max 8192 B (cap 8192); keyframes 7740 (3.2% of snapshots, 3.5% of payload bytes)
+ frame overhead per snapshot (length prefix + envelope): 9.0 B
+ shed (measured window): entities_shed 6308251 (525.69/client/s, 5.26% of gathered AOI entries), removals_deferred 0, budgeted_snapshots 47335, deferred_by_interval 0, max_shed_age 2
+ entity mentions per snapshot (measured window):
+   player: 193.0/snapshot; full 6.5, partial 186.5 (x/y only 45.2, with facing_brad 141.4); carrying facing_brad (any mention) 147.8
+   enemy : 206.2/snapshot; full 9.7, partial 196.6 (x/y only 196.6, with facing_brad 0.0); carrying facing_brad (any mention) 0.0
+   other-type mentions 0, unresolved 0
+ payload byte attribution (all clients, measured window; total 1826000239 B, residual 0):
+   field                                                bytes  % of payload  B/client/s
+   x                                                479067350         26.2%       39922
+   y                                                479067350         26.2%       39922
+   handle                                           258021374         14.1%       21502
+   entity wrapper (tag+len)                         191626940         10.5%       15969
+   changed_fields                                   183886028         10.1%       15324
+   facing_brad                                      133644308          7.3%       11137
+   id                                                49479393          2.7%        4123
+   speed                                             19352280          1.1%        1613
+   type                                               7740912          0.4%         645
+   hp                                                 7740912          0.4%         645
+   max_hp                                             7740912          0.4%         645
+   action                                             3235500          0.2%         270
+   action_seq                                         3235500          0.2%         270
+   message header (tick,ack,full,ack_applied)         2161480          0.1%         180
+ 
+
+
+
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 11.8474 Minutes
