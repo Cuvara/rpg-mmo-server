@@ -421,6 +421,17 @@ that *looks* like a usable backup. Retention prunes only after a successful dump
 
 CD also takes one before every migration, so deploys are already checkpointed.
 
+### Off-host copy
+
+All dumps above live on the same host as the databases, so losing the VM loses
+the backups too. `db/offsite-backup.sh` encrypts the newest dump set with age
+and copies it to an S3-compatible bucket; `db/offsite-restore.sh` downloads,
+verifies the sha256 and decrypts a set before handing it to `restore.sh`. Setup,
+the systemd timer, bucket notes, the restore walkthrough and the RPO/RTO
+**targets** (separate from the measured numbers) are in
+**`DISASTER-RECOVERY.md`**, section
+[Off-host backups](DISASTER-RECOVERY.md#off-host-backups).
+
 ### Redis
 
 Redis is a system of record too — it holds the server registry and the event
