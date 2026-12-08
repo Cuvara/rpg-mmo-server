@@ -23,14 +23,19 @@
 #   GAMESERVER_SEALED=require ./stack.sh up
 #   GAMESERVER_SEALED=require ./stack.sh check
 #
-# (or `make flow-up-sealed`). There is deliberately no `flow-check-sealed`: the
-# smoke test speaks JSON and a JSON client cannot seal, so it is REFUSED by a
-# `require` server rather than checking it. Use the load generator instead:
+# (or `make flow-up-sealed` / `make flow-check-sealed`). `check` derives the
+# smoke test's protobuf encoding and sealed handshake from GAMESERVER_SEALED, so
+# a sealed stack is checked by the same command (see the note in do_check).
 #
-#   cd ../loadtest && go run ./cmd/loadtest -sealed -encoding proto ...
-#
-# See the note in do_check for why this is a property of the smoke test and not
-# a missing flag.
+# TLS (opt-in, off by default). TLS_DIR=<dir holding tls.crt + tls.key> adds the
+# checked-in docker-compose.tls.yml overlay (and docker-compose.override.tls.yml
+# when the default override is in use), which mounts the certificate into
+# nakama, gateway and the game servers. The NAKAMA_TLS_* / GATEWAY_TLS_* /
+# NAKAMA_URL / NAKAMA_TLS_PIN keys still decide which hop is TLS; `check` and
+# `health` then speak https to Nakama and pin $TLS_DIR/tls.crt automatically.
+# Generate a test certificate with tls/make-self-signed.sh. TLS_DIR unset = the
+# compose file set and every command line are exactly what they were before.
+# Runbook: docs/RUNBOOK-CLOUD-VM.md §13.
 #   ./stack.sh health    # probe every health endpoint + the server registry
 #   ./stack.sh logs      # tail gateway + gameserver
 #   ./stack.sh ps        # service status
@@ -207,7 +212,9 @@ fi
 # .env.example writes the name, and a file value of "" would silently turn a
 # pinned run back into a platform-validation run that then refuses the self-signed
 # certificate, several steps away from the variable that caused it.
-STACK_OVERRIDABLE="GAMESERVER_SEALED SMOKE_SEALED SMOKE_ENCODING GATEWAY_TLS_CERT GATEWAY_TLS_KEY NAKAMA_TLS_CERT NAKAMA_TLS_KEY NAKAMA_TLS_PIN NAKAMA_URL STACK_SECRETS_STRICT"
+# TLS_DIR selects the TLS mount overlay (see "TLS overlay" below) and is
+# overridable for the same reason as the certificate paths it serves.
+STACK_OVERRIDABLE="GAMESERVER_SEALED SMOKE_SEALED SMOKE_ENCODING GATEWAY_TLS_CERT GATEWAY_TLS_KEY NAKAMA_TLS_CERT NAKAMA_TLS_KEY NAKAMA_TLS_PIN NAKAMA_URL TLS_DIR STACK_SECRETS_STRICT"
 _stack_saved=""
 for _n in $STACK_OVERRIDABLE; do
 	eval "_set=\${$_n+yes}"
@@ -225,6 +232,30 @@ set +a
 for _n in $_stack_saved; do
 	eval "export $_n=\$_stack_save_$_n"
 done
+
+# ------------------------------------------------------------------ TLS overlay
+# Compose cannot mount conditionally: a bind mount whose source is empty is a
+# parse error, and one whose source does not exist makes Docker create an empty
+# DIRECTORY there. So the TLS mounts live in checked-in overlay files that are
+# added only when TLS_DIR is set, and the base files never mention a certificate:
+#   docker-compose.tls.yml           nakama, gateway, gameserver-dotnet
+#   docker-compose.override.tls.yml  gameserver-dotnet-map02, which exists only
+#                                    in docker-compose.override.yml (so a scratch
+#                                    stack, which never loads the override, must
+#                                    not load this one either)
+# Naming any -f turns off compose's automatic docker-compose.override.yml, so the
+# default stack names it explicitly here. TLS_DIR unset leaves COMPOSE_FILES as
+# it was: the default stack keeps `-f`-less auto-loading, byte for byte.
+if [ -n "${TLS_DIR:-}" ]; then
+	if [ "$SCRATCH" -eq 1 ]; then
+		COMPOSE_FILES="-f docker-compose.yml -f docker-compose.tls.yml"
+	else
+		COMPOSE_FILES="-f docker-compose.yml -f docker-compose.override.yml -f docker-compose.tls.yml -f docker-compose.override.tls.yml"
+	fi
+	# Compose interpolates TLS_DIR from --env-file, but a command-line TLS_DIR
+	# must reach it too; it reads the process environment first.
+	export TLS_DIR
+fi
 
 # Match compose's :- defaults, then compare the two keyrings key by key: the
 # gateway reads JWT_SECRET and JOIN_TOKEN_SECRET as comma-separated rotation
@@ -381,6 +412,70 @@ GAME_PORT=${GAMESERVER_CONTAINER_PORT:-9200}
 NAKAMA_PORT=${NAKAMA_HTTP_PORT:-7350}
 MAP_ID=${GAMESERVER_MAP_ID:-map_01}
 
+# ------------------------------------------------------- TLS, as seen from host
+# The certificate decides the scheme, exactly as CD derives it: Nakama is https
+# when NAKAMA_TLS_CERT is set (the nakama entrypoint refuses half a pair), and
+# the gateway hop is TLS when GATEWAY_TLS_CERT is. Those two values are paths
+# INSIDE the containers, so the host-side probes cannot pin them; they pin the
+# host copy, $TLS_DIR/tls.crt, which is the file the overlay mounts.
+NAKAMA_SCHEME=http
+[ -z "${NAKAMA_TLS_CERT:-}" ] || NAKAMA_SCHEME=https
+TLS_HOST_CERT=""
+[ -z "${TLS_DIR:-}" ] || TLS_HOST_CERT="${TLS_DIR%/}/tls.crt"
+
+# smoke_path PATH -> the same file as seen from ../smoketest, where `check` runs.
+smoke_path() {
+	case "$1" in
+	/* | [A-Za-z]:*) printf '%s' "$1" ;;
+	*) printf '../deploy/%s' "${1#./}" ;;
+	esac
+}
+
+# Offline TLS preflight for `up`: the combinations that would start a stack that
+# looks healthy and is not. Errors stop before compose runs; nothing is printed
+# from inside the certificate or the key.
+check_tls() {
+	local faults=0
+	if [ -n "${TLS_DIR:-}" ]; then
+		# -e, not -r: the key is 0400 and owned by 65532, so the operator running
+		# this may legitimately be unable to read it.
+		for f in tls.crt tls.key; do
+			if [ ! -e "${TLS_DIR%/}/$f" ]; then
+				echo "ERROR: TLS_DIR=$TLS_DIR has no $f. A missing bind-mount source becomes an empty directory in the container." >&2
+				echo "  Generate one: tls/make-self-signed.sh <vm-public-ip-or-dns>" >&2
+				faults=1
+			fi
+		done
+		if [ -z "${NAKAMA_TLS_CERT:-}${GATEWAY_TLS_CERT:-}${NAKAMA_TLS_PIN:-}" ]; then
+			echo "WARNING: TLS_DIR is set but NAKAMA_TLS_CERT, GATEWAY_TLS_CERT and NAKAMA_TLS_PIN are all empty:" >&2
+			echo "  the certificate is mounted and every hop is still PLAINTEXT." >&2
+		fi
+	fi
+	if [ -n "${NAKAMA_TLS_CERT:-}" ]; then
+		case "${NAKAMA_URL:-}" in
+		https://*) ;;
+		*)
+			echo "ERROR: NAKAMA_TLS_CERT is set (Nakama speaks TLS only) but NAKAMA_URL='${NAKAMA_URL:-}' is not https://." >&2
+			echo "  The game servers would call a TLS-only listener in plaintext. Set NAKAMA_URL=https://nakama:7350." >&2
+			faults=1
+			;;
+		esac
+		if [ -z "${TLS_DIR:-}" ]; then
+			echo "WARNING: NAKAMA_TLS_CERT is set but TLS_DIR is empty: nothing in the tracked compose files mounts it," >&2
+			echo "  and \`check\`/\`health\` have no host copy of the certificate to pin." >&2
+		fi
+	fi
+	case "${NAKAMA_URL:-}" in
+	https://*)
+		if [ -z "${NAKAMA_TLS_PIN:-}" ]; then
+			echo "WARNING: NAKAMA_URL is https:// and NAKAMA_TLS_PIN is empty: the game servers use the platform trust store," >&2
+			echo "  which refuses a self-signed Nakama. Set NAKAMA_TLS_PIN=/nakama/tls/tls.crt for a self-signed certificate." >&2
+		fi
+		;;
+	esac
+	return "$faults"
+}
+
 # ------------------------------------------------- advertised gameplay address
 # The game server's port is KCP over UDP (ADR-32), and GAMESERVER_PUBLIC_ADDR is
 # what the gateway hands the client in EnterWorldResponse.ServerAddr.
@@ -447,6 +542,7 @@ redis_cli() {
 # ------------------------------------------------------------------ subcommands
 do_up() {
 	check_secrets
+	check_tls || exit 1
 	if [ "$NO_BUILD" -eq 0 ]; then
 		# Nakama runtime plugin (gateway_token RPC). Built into ./modules,
 		# which the nakama service bind-mounts.
@@ -527,7 +623,10 @@ do_up() {
 	else
 		echo "   kcp key     none (plaintext datagrams, dev only)"
 	fi
-	echo "   nakama      http localhost:$NAKAMA_PORT   console http://localhost:${NAKAMA_CONSOLE_PORT:-7351}"
+	echo "   nakama      $NAKAMA_SCHEME localhost:$NAKAMA_PORT   console http://localhost:${NAKAMA_CONSOLE_PORT:-7351}"
+	if [ -n "$TLS_HOST_CERT" ]; then
+		echo "   tls         certificate $TLS_HOST_CERT — give the client this PEM to pin"
+	fi
 	echo "   secrets     JWT_SECRET / JOIN_TOKEN_SECRET — read them from ./.env"
 	echo
 	echo "next: ./stack.sh check"
@@ -535,8 +634,20 @@ do_up() {
 
 do_health() {
 	rc=0
-	curl -fsS "http://localhost:$NAKAMA_PORT/healthcheck" >/dev/null &&
-		echo "nakama      OK" || { echo "nakama      FAIL"; rc=1; }
+	if [ "$NAKAMA_SCHEME" = https ]; then
+		# Pinned via --cacert, never -k: the self-signed certificate is the only
+		# trust anchor, so a different certificate on :7350 FAILs this line.
+		if [ -z "$TLS_HOST_CERT" ]; then
+			echo "nakama      FAIL (NAKAMA_TLS_CERT is set but TLS_DIR is empty: no host certificate to pin)"
+			rc=1
+		else
+			curl -fsS --cacert "$TLS_HOST_CERT" "https://localhost:$NAKAMA_PORT/healthcheck" >/dev/null &&
+				echo "nakama      OK (https)" || { echo "nakama      FAIL (https)"; rc=1; }
+		fi
+	else
+		curl -fsS "http://localhost:$NAKAMA_PORT/healthcheck" >/dev/null &&
+			echo "nakama      OK" || { echo "nakama      FAIL"; rc=1; }
+	fi
 	curl -fsS "http://localhost:${GATEWAY_METRICS_PORT:-9102}/healthz" >/dev/null &&
 		echo "gateway     OK" || { echo "gateway     FAIL"; rc=1; }
 	curl -fsS "http://localhost:${GAMESERVER_METRICS_PORT:-9101}/healthz" >/dev/null &&
@@ -614,13 +725,37 @@ do_check() {
 		fi
 	fi
 
+	# TLS, derived like sealing above and for the same reason: the scheme and the
+	# pin are one decision. The smoke test would otherwise read NAKAMA_TLS_CERT from
+	# the environment this script loaded from .env -- an IN-CONTAINER path -- so the
+	# host copy is passed as a flag. Explicit SMOKE_FLAGS come last and still win.
+	# With TLS off the array is empty and the command line is the one it always was.
+	local -a tls_args=()
+	if [ "$NAKAMA_SCHEME" = https ]; then
+		if [ -z "$TLS_HOST_CERT" ]; then
+			echo "error: Nakama TLS is on (NAKAMA_TLS_CERT is set) but TLS_DIR is empty, so there is no" >&2
+			echo "       host copy of the certificate to pin. Set TLS_DIR to the directory holding tls.crt." >&2
+			return 1
+		fi
+		tls_args+=(-nakama-tls-cert "$(smoke_path "$TLS_HOST_CERT")")
+	fi
+	if [ -n "${GATEWAY_TLS_CERT:-}" ]; then
+		if [ -z "$TLS_HOST_CERT" ]; then
+			echo "error: gateway TLS is on (GATEWAY_TLS_CERT is set) but TLS_DIR is empty, so there is no" >&2
+			echo "       host copy of the certificate to pin. Set TLS_DIR to the directory holding tls.crt." >&2
+			return 1
+		fi
+		tls_args+=(-gateway-tls-cert "$(smoke_path "$TLS_HOST_CERT")")
+	fi
+
 	(
 		cd ../smoketest
 		# shellcheck disable=SC2086
 		go run ./cmd/smoketest \
-			-nakama-url "http://localhost:$NAKAMA_PORT" \
+			-nakama-url "$NAKAMA_SCHEME://localhost:$NAKAMA_PORT" \
 			-gateway-addr ":$GATEWAY_PORT" \
 			-map-id "$MAP_ID" \
+			${tls_args[@]+"${tls_args[@]}"} \
 			${SMOKE_FLAGS:-}
 	)
 }

@@ -1,0 +1,14 @@
+# TLS mount overlay for the services that exist only in
+# docker-compose.override.yml. The twin of docker-compose.tls.yml, split out
+# because a service named here must already exist in an earlier file: a scratch
+# stack (stack.sh --scratch) never loads the override, so it loads
+# docker-compose.tls.yml alone and this file not at all. stack.sh picks the set.
+#
+# Same rule as the map_01 server: the public certificate FILE only, never the
+# directory, because the key is owned by uid 65532 and so is this process.
+
+services:
+  gameserver-dotnet-map02:
+    volumes:
+      # The file NAKAMA_TLS_PIN names.
+      - ${TLS_DIR:?TLS_DIR must name the directory holding tls.crt and tls.key}/tls.crt:/nakama/tls/tls.crt:ro

@@ -296,10 +296,12 @@ services:
       # encrypted while buying nothing (ADR-23's argument, unchanged). The
       # moment a real edge exists, front Nakama and turn this off.
       #
-      # Mount the PEMs in via the volumes block below. Note a bind mount from a
-      # /tmp WSL path silently creates an empty DIRECTORY at the mount point
-      # ("is a directory" at startup) — put certs on a Windows-visible path or
-      # use a named volume.
+      # The PEMs are mounted by the opt-in docker-compose.tls.yml overlay at
+      # /nakama/tls (TLS_DIR=<dir> ./stack.sh up adds it), so the values are
+      # /nakama/tls/tls.crt and /nakama/tls/tls.key. A bind mount whose source
+      # does not exist makes Docker create an empty DIRECTORY at the mount point
+      # ("is a directory" at startup), which is why stack.sh checks the files
+      # first. Runbook: docs/RUNBOOK-CLOUD-VM.md §13.
       NAKAMA_TLS_CERT: ${NAKAMA_TLS_CERT:-}
       NAKAMA_TLS_KEY: ${NAKAMA_TLS_KEY:-}
     entrypoint:
@@ -348,12 +350,9 @@ services:
     volumes:
       # Compiled Go plugin (nakama.so) is dropped here by `make plugin`.
       - ./modules:/nakama/data/modules:ro
-      # Meta-hop TLS (ADR-24). Uncomment together with NAKAMA_TLS_CERT/_KEY above
-      # and the matching mount on gameserver-dotnet; the paths those variables name
-      # are the ones this mount creates. `./tls` and NOT a /tmp path -- a bind mount
-      # from a /tmp WSL path silently creates an empty DIRECTORY at the mount point
-      # and Nakama exits with "is a directory".
-      # - ./tls:/nakama/tls:ro
+      # Meta-hop TLS (ADR-24): the certificate pair is mounted at /nakama/tls by
+      # docker-compose.tls.yml, not here. Compose cannot mount conditionally, and
+      # a mount in this file would exist on every stack, TLS or not.
     healthcheck:
       # THE PORT ARGUMENT IS LOAD-BEARING, AND IT IS 9100 ON PURPOSE.
       #
@@ -492,20 +491,25 @@ services:
       # both of these to PEM paths inside the container makes the gateway
       # terminate TLS itself and closes that.
       #
-      # It is empty here for one reason, and it is not caution: THE UNITY
-      # CLIENT CANNOT SPEAK TLS TO THE GATEWAY YET. Turning this on with the
-      # current client refuses every player — there is deliberately no
-      # plaintext fallback (ADR-23 decision 3), because a listener that accepts
-      # both is a downgrade attack with a friendly name.
+      # Empty by default. The Unity client CAN speak TLS to the gateway now
+      # (-cuvara-gateway-tls 1 -cuvara-gateway-tls-cert <PEM>, pinned), but
+      # there is deliberately no plaintext fallback (ADR-23 decision 3): turning
+      # this on refuses every client launched without those flags, because a
+      # listener that accepts both is a downgrade attack with a friendly name.
+      # So it is a per-stack decision made together with the clients.
+      #
+      # The PEMs are mounted by the opt-in docker-compose.tls.yml overlay at
+      # /etc/gateway/tls (TLS_DIR=<dir> ./stack.sh up), so the values are
+      # /etc/gateway/tls/tls.crt and /etc/gateway/tls/tls.key — the same paths
+      # as k8s/app/40-gateway.yaml. Runbook: docs/RUNBOOK-CLOUD-VM.md §13.
       #
       # Setting exactly ONE of the two is a startup ERROR, not a fall back to
       # plaintext.
       #
       # It does NOT cover the client→Nakama hop, which MINTS that auth token
-      # and is plain HTTP in this file (the nakama service has no
-      # --socket.ssl_certificate). That hop also carries a TWO-HOUR reusable
-      # Nakama session token, so it is the higher-value half and turning this
-      # on alone buys less than it looks like it does.
+      # and is configured separately (NAKAMA_TLS_CERT/_KEY on the nakama
+      # service). That hop also carries a TWO-HOUR reusable Nakama session
+      # token, so it is the higher-value half: turn both on together.
       GATEWAY_TLS_CERT: ${GATEWAY_TLS_CERT:-}
       GATEWAY_TLS_KEY: ${GATEWAY_TLS_KEY:-}
       # Prometheus endpoint (/metrics, /healthz). Scraped in-network by the
@@ -647,13 +651,14 @@ services:
       # NOTE on verifying a sealed stack: the smoke test defaults to JSON, and a
       # JSON client can never carry a sealed frame, so a `require` server refuses
       # it at the join with `encoding_cannot_seal` -- measured live, not inferred.
-      # It CAN seal, over protobuf, and `stack.sh check` derives BOTH halves for
-      # you when the stack is sealed:
+      # The smoke test CAN seal, over protobuf (-sealed -encoding proto), and
+      # `stack.sh check` derives BOTH halves for you when the stack is sealed:
       #   GAMESERVER_SEALED=require ./stack.sh check     (or: make flow-check-sealed)
       #
-      # That is also why no ENVIRONMENT can be set to `require` yet: the deploy
-      # verifier is the same JSON smoke test, so requiring encryption currently
-      # deprecates the thing that gates every deploy.
+      # So a stack CAN run `require` and still be verified; what it needs is that
+      # every client is launched with -cuvara-sealed 1 (protobuf, the client's
+      # default encoding). The cloud test VM procedure, with TLS on both other
+      # hops, is docs/RUNBOOK-CLOUD-VM.md §13.
       GAMESERVER_SEALED: ${GAMESERVER_SEALED:-off}
       GAMESERVER_MODE: map
       GAMESERVER_MAP_ID: ${GAMESERVER_MAP_ID:-map_01}
@@ -878,18 +883,10 @@ services:
       # Set together with an https URL or the server refuses to start.
       NAKAMA_TLS_PIN: ${NAKAMA_TLS_PIN:-}
       GAME_DB_URL: postgres://${POSTGRES_GAME_APP_USER:-gamestate}:${POSTGRES_GAME_APP_PASSWORD:-localdev-app}@postgres-game:5432/${POSTGRES_GAME_DB:-gamestate}?sslmode=disable
-    # Meta-hop TLS (ADR-24): the file NAKAMA_TLS_PIN names. Uncomment with that
-    # variable. The certificate is PUBLIC and the key is not needed here -- do not
-    # mount the pair into a service that terminates no TLS.
-    #
-    # This block is a sibling of `environment:` and not a line inside it, which is
-    # not a formatting preference: `volumes:` indented into the mapping above
-    # closes it, and the next environment entry then fails to parse. A commented
-    # block is only as correct as the file it becomes when uncommented, and
-    # nothing in CI reads comments -- so this one was verified by uncommenting it
-    # and parsing the result, not by reading it.
-    # volumes:
-    #   - ./tls/tls.crt:/nakama/tls/tls.crt:ro
+    # Meta-hop TLS (ADR-24): the file NAKAMA_TLS_PIN names (/nakama/tls/tls.crt)
+    # is mounted by the opt-in docker-compose.tls.yml overlay, not here. It
+    # mounts the certificate FILE only: this process runs as uid 65532, the
+    # same uid that owns the key, so only the mount keeps the key out of it.
     ports:
       # Game port: KCP over UDP only. Publishing it without /udp publishes TCP,
       # and every client join then times out. Metrics/status stay TCP.
