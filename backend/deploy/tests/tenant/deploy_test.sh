@@ -1,0 +1,539 @@
+#!/usr/bin/env bash
+# Offline contract tests for `tenant.sh deploy` and `tenant.sh history`.
+# Every docker, curl and go call goes to a shim on PATH that answers from fixture files
+# under mktemp; nothing real is started or pulled.
+# Run from the repository root: bash backend/deploy/tests/tenant/deploy_test.sh
+# tenant_test.sh runs this file as one case; both print RESULT=PASS (N cases, 0 failures).
+set -uo pipefail
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+DEPLOY=$(cd -- "$HERE/../.." && pwd)
+TENANT=$DEPLOY/tenant/tenant.sh
+DEPLOY_VERB=$DEPLOY/tenant/deploy-tenant.sh
+WORK=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$WORK"' EXIT
+export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip TENANT_DEPLOY_ROOT=$WORK/deploy
+export TENANT_DEPLOY_POLL=0 TENANT_LOCK_TIMEOUT=0
+export FX=$WORK/fx FX_PROJECT=rpg-t-alpha
+unset TENANT_ENVIRONMENTS_TSV TENANT_ENV_EXAMPLE TENANT_DEPLOY_TIMEOUT TENANT_IMAGE_KEEP TENANT_SMOKE_TIMEOUT TENANT_SMOKE_FLAGS
+mkdir "$WORK/bin" || exit 1
+
+# ---------------------------------------------------------------- shims ---
+# Fixture files (all under $FX, rebuilt by new_case):
+#   calls.log            every docker/curl/go call, one line each
+#   images.tsv           ref<TAB>id of local images (an id maps to itself)
+#   container-<project>  cid<TAB>image-ref<TAB>image-id<TAB>state of the game server container
+#   pull-ok-<n>          `docker pull` of the ref listed inside succeeds and adds id from line 2
+#   unhealthy-ids        image ids whose container never gets a heartbeat or /status
+#   smoke-fail-ids       image ids whose smoketest fails
+#   ancestor.list        refs that still have a container (docker ps -a --filter ancestor)
+#   stop-fail, up-fail, rm-fail   make that command fail
+#   arm-up-fail          the smoketest fails and makes every later `compose up` fail
+cat > "$WORK/bin/docker" <<'SHIM'
+#!/usr/bin/env bash
+printf 'docker %s\n' "$*" >> "$FX/calls.log"
+lookup() { awk -F '\t' -v r="$1" '$1 == r { print $2; f = 1; exit } END { exit !f }' "$FX/images.tsv"; }
+case "${1:-}" in
+    image)
+        case "${2:-}" in
+            inspect) lookup "${@: -1}" || exit 1 ;;
+            rm) [[ ! -e $FX/rm-fail ]] || exit 1
+                ref=${3:-}
+                awk -F '\t' -v r="$ref" '$1 != r' "$FX/images.tsv" > "$FX/images.tmp" && mv "$FX/images.tmp" "$FX/images.tsv" ;;
+            *) exit 99 ;;
+        esac ;;
+    pull)
+        ref=${2:-}
+        for f in "$FX"/pull-ok-*; do
+            [[ -f $f ]] || continue
+            if [[ $(sed -n 1p "$f") == "$ref" ]]; then
+                printf '%s\t%s\n' "$ref" "$(sed -n 2p "$f")" >> "$FX/images.tsv"
+                exit 0
+            fi
+        done
+        exit 1 ;;
+    inspect)
+        fmt=${3:-} cid=${4:-}
+        for f in "$FX"/container-*; do
+            [[ -f $f ]] || continue
+            IFS=$'\t' read -r c ref id state < "$f"
+            [[ $c == "$cid" ]] || continue
+            case "$fmt" in
+                *Config.Image*) printf '%s\t%s\n' "$ref" "$id" ;;
+                *State.Status*) printf '%s\t%s\n' "$state" "$id" ;;
+            esac
+            exit 0
+        done
+        exit 1 ;;
+    ps)
+        if [[ ${2:-} == -a ]]; then
+            ref=
+            for a in "$@"; do case "$a" in ancestor=*) ref=${a#ancestor=} ;; esac; done
+            if [[ -f $FX/ancestor.list ]] && grep -Fxq -- "$ref" "$FX/ancestor.list"; then printf 'deadbeef\n'; fi
+        fi ;;
+    compose)
+        project='' envfile='' sub='' prev=''
+        for a in "$@"; do
+            case "$prev" in -p) project=$a ;; --env-file) envfile=$a ;; esac
+            if [[ -z $sub ]]; then case "$a" in ps|stop|up|exec) sub=$a ;; esac; fi
+            prev=$a
+        done
+        cfile=$FX/container-$project
+        case "$sub" in
+            ps) [[ ! -f $cfile ]] || cut -f1 "$cfile" ;;
+            stop)
+                [[ ! -e $FX/stop-fail ]] || exit 1
+                if [[ -f $cfile ]]; then
+                    IFS=$'\t' read -r c ref id state < "$cfile"
+                    printf '%s\t%s\t%s\texited\n' "$c" "$ref" "$id" > "$cfile"
+                fi ;;
+            up)
+                [[ ! -e $FX/up-fail ]] || exit 1
+                ref=$(awk -F= '/^GAMESERVER_IMAGE=/ { v = $0; sub(/^GAMESERVER_IMAGE=/, "", v); sub(/\r$/, "", v); val = v } END { print val }' "$envfile")
+                [[ -n $ref ]] || ref=rpg-mmo/gameserver-dotnet:dev
+                id=$(lookup "$ref") || exit 1
+                printf 'cid-%s\t%s\t%s\trunning\n' "$RANDOM" "$ref" "$id" > "$cfile" ;;
+            exec)
+                if [[ -f $cfile ]]; then
+                    IFS=$'\t' read -r c ref id state < "$cfile"
+                    if [[ $state == running ]] && ! grep -Fxq -- "$id" "$FX/unhealthy-ids" 2> /dev/null; then printf '10.0.0.1:9000\n'; fi
+                fi ;;
+            *) exit 99 ;;
+        esac ;;
+    *) exit 99 ;;
+esac
+exit 0
+SHIM
+cat > "$WORK/bin/curl" <<'SHIM'
+#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >> "$FX/calls.log"
+cfile=$FX/container-$FX_PROJECT
+[[ -f $cfile ]] || exit 7
+IFS=$'\t' read -r c ref id state < "$cfile"
+[[ $state == running ]] || exit 7
+! grep -Fxq -- "$id" "$FX/unhealthy-ids" 2> /dev/null || exit 22
+exit 0
+SHIM
+cat > "$WORK/bin/go" <<'SHIM'
+#!/usr/bin/env bash
+printf 'go cwd=%s %s\n' "$(basename -- "$(pwd)")" "$*" >> "$FX/calls.log"
+[[ ! -e $FX/arm-up-fail ]] || { : > "$FX/up-fail"; exit 1; }
+IFS=$'\t' read -r c ref id state < "$FX/container-$FX_PROJECT" || exit 1
+! grep -Fxq -- "$id" "$FX/smoke-fail-ids" 2> /dev/null || { echo 'smoketest: scenario failed' >&2; exit 1; }
+exit 0
+SHIM
+chmod +x "$WORK/bin/docker" "$WORK/bin/curl" "$WORK/bin/go" || exit 1
+export PATH=$WORK/bin:$PATH
+
+# -------------------------------------------------------------- fixtures ---
+OLD=rpg/gs:v1 OLD_ID=sha256:old NEW=rpg/gs:v2 NEW_ID=sha256:new
+PORTS_ALPHA=20100,20101,20102,20103,20104,20105,20106,20107,20108,20109,20110,20111,20112,20113,20114,20115,20116,20117
+PORTS_BRAVO=20300,20301,20302,20303,20304,20305,20306,20307,20308,20309,20310,20311,20312,20313,20314,20315,20316,20317
+REG_HEADER=$'environment\tdeploy_dir\tcompose_project\tname_prefix\tports'
+ENV_ALPHA="$WORK/state/env/alpha.env"
+HIST_ALPHA="$WORK/state/history/alpha.tsv"
+CALLS=$FX/calls.log
+
+add_image() { printf '%s\t%s\n' "$1" "$2" >> "$FX/images.tsv"; }
+set_container() { printf 'cid-%s\t%s\t%s\t%s\n' "$RANDOM" "$2" "$3" "${4:-running}" > "$FX/container-$1"; }
+write_env() { # ID IMAGE-LINE(or empty) PORT-BASE
+    local id=$1 image=$2 base=$3
+    {
+        printf '# tenant %s\n' "$id"
+        printf 'COMPOSE_PROJECT_NAME=rpg-t-%s\n' "$id"
+        printf 'GATEWAY_CONTAINER_PORT=%d\nGAMESERVER_METRICS_PORT=%d\nNAKAMA_HTTP_PORT=%d\n' "$base" "$((base+3))" "$((base+8))"
+        printf 'GAMESERVER_MAP_ID=map_01\nREDIS_PASSWORD=s3cret\n'
+        [[ -z $image ]] || printf 'GAMESERVER_IMAGE=%s\n' "$image"
+        printf 'GRAFANA_PORT=%d\n# trailing comment\n' "$((base+11))"
+    } > "$WORK/state/env/$id.env"
+}
+add_tenant() { # ID PORTS BASE IMAGE
+    printf 'tenant-%s\t%s/%s\trpg-t-%s\trpgt-%s\t%s\n' "$1" "$TENANT_DEPLOY_ROOT" "$1" "$1" "$1" "$2" >> "$WORK/state/tenants.tsv"
+    write_env "$1" "$4" "$3"
+}
+new_case() {
+    rm -rf -- "$WORK/state" "$FX"
+    mkdir -p "$WORK/state/env" "$WORK/state/history" "$FX" || return 1
+    : > "$FX/images.tsv"
+    : > "$CALLS"
+    printf '%s\n' "$REG_HEADER" > "$WORK/state/tenants.tsv"
+    add_tenant alpha "$PORTS_ALPHA" 20100 "$OLD"
+    add_image "$OLD" "$OLD_ID"; add_image "$OLD_ID" "$OLD_ID"
+    add_image "$NEW" "$NEW_ID"; add_image "$NEW_ID" "$NEW_ID"
+    set_container "$FX_PROJECT" "$OLD" "$OLD_ID"
+    cp "$ENV_ALPHA" "$WORK/env.orig"
+}
+seed_row() { # TENANT FROM TO RESULT REASON
+    local file=$WORK/state/history/$1.tsv
+    [[ -s $file ]] || printf 'time\ttenant\tfrom_image\tto_image\tresult\treason\n' > "$file"
+    printf '2026-01-01T00:00:00Z\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "${5:-seeded}" >> "$file"
+}
+snapshot() {
+    (cd "$WORK/state" && find . -print | sort && find . -type f -print0 | sort -z | xargs -0 -r sha256sum)
+}
+run_exit() { # EXPECTED CMD...
+    local expected=$1 actual
+    shift
+    "$@" > "$WORK/stdout" 2> "$WORK/stderr"
+    actual=$?
+    [[ $actual == "$expected" ]] || { printf '    expected exit %s, got %s\n    stderr: %s\n' "$expected" "$actual" "$(head -c 400 "$WORK/stderr")"; return 1; }
+}
+deploy() { bash "$TENANT" deploy alpha --image "$@"; }
+hist_field() { awk -F '\t' -v r="$1" -v c="$2" 'NR == r { print $c }' "$HIST_ALPHA"; }
+hist_rows() { awk 'END { print NR - 1 }' "$HIST_ALPHA"; }
+no_calls() { [[ ! -s $CALLS ]]; }
+no_lock() { [[ ! -d $WORK/state/.lock ]]; }
+call_count() { grep -c -- "$1" "$CALLS" || true; }
+container_id() { awk -F '\t' '{ print $3 }' "$FX/container-$FX_PROJECT"; }
+container_state() { awk -F '\t' '{ print $4 }' "$FX/container-$FX_PROJECT"; }
+
+# ----------------------------------------------------------------- cases ---
+good_image_live() {
+    new_case || return 1
+    run_exit 0 deploy "$NEW" --apply || return 1
+    grep -q "^APPLIED: gameserver-dotnet live on $NEW$" "$WORK/stdout" || return 1
+    # env: only the image line changed, every other line byte for byte
+    sed "s#^GAMESERVER_IMAGE=.*#GAMESERVER_IMAGE=$NEW#" "$WORK/env.orig" | cmp -s - "$ENV_ALPHA" || return 1
+    [[ $(container_id) == "$NEW_ID" && $(container_state) == running ]] || return 1
+    [[ $(hist_rows) == 1 && $(hist_field 2 2) == alpha && $(hist_field 2 3) == "$OLD" && $(hist_field 2 4) == "$NEW" && $(hist_field 2 5) == live ]] || return 1
+    [[ $(head -1 "$HIST_ALPHA") == $'time\ttenant\tfrom_image\tto_image\tresult\treason' ]] || return 1
+    [[ $(hist_field 2 1) =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || return 1
+    no_lock || return 1
+    # graceful stop (no -t) comes before the start; every command was printed
+    local stop_line up_line
+    stop_line=$(grep -n -- ' stop gameserver-dotnet$' "$CALLS" | head -1 | cut -d: -f1)
+    up_line=$(grep -n -- ' up -d --no-deps gameserver-dotnet$' "$CALLS" | head -1 | cut -d: -f1)
+    [[ -n $stop_line && -n $up_line && $stop_line -lt $up_line ]] || return 1
+    ! grep -Eq -- ' stop (-t|--timeout)' "$CALLS" || return 1
+    grep -Fq 'stop gameserver-dotnet' "$WORK/stdout" && grep -Fq 'up -d --no-deps gameserver-dotnet' "$WORK/stdout" || return 1
+    # health checks and smoketest ran against the tenant's own ports
+    grep -Fq 'hget servers:id:gs-dotnet-map_01 addr' "$CALLS" || return 1
+    grep -Fxq 'curl -fsS --max-time 5 http://127.0.0.1:20103/status' "$CALLS" || return 1
+    grep -Fxq 'go cwd=smoketest run ./cmd/smoketest -nakama-url http://localhost:20108 -gateway-addr :20100 -map-id map_01' "$CALLS" || return 1
+}
+
+pull_then_live() {
+    new_case || return 1
+    printf 'rpg/gs:v3\nsha256:three\n' > "$FX/pull-ok-1"
+    run_exit 0 deploy rpg/gs:v3 --apply || return 1
+    grep -Fq 'docker pull rpg/gs:v3' "$CALLS" || return 1
+    [[ $(hist_field 2 5) == live && $(hist_field 2 4) == rpg/gs:v3 && $(container_id) == sha256:three ]] || return 1
+    grep -Fxq 'GAMESERVER_IMAGE=rpg/gs:v3' "$ENV_ALPHA"
+}
+
+already_live() {
+    new_case || return 1
+    run_exit 0 deploy "$OLD" --apply || return 1
+    grep -Fxq "NO CHANGE: $OLD already live" "$WORK/stdout" || return 1
+    [[ ! -e $HIST_ALPHA ]] && cmp -s "$WORK/env.orig" "$ENV_ALPHA" || return 1
+    [[ $(call_count ' stop ') == 0 && $(call_count ' up ') == 0 ]] && no_lock
+}
+
+rollback_case() { # health|smoke
+    local mode=$1
+    new_case || return 1
+    if [[ $mode == health ]]; then printf '%s\n' "$NEW_ID" > "$FX/unhealthy-ids"; else printf '%s\n' "$NEW_ID" > "$FX/smoke-fail-ids"; fi
+    run_exit 1 deploy "$NEW" --apply || return 1
+    grep -q 'ROLLED BACK' "$WORK/stderr" || return 1
+    # old image serves again and the env file is byte-identical to the original
+    cmp -s "$WORK/env.orig" "$ENV_ALPHA" || return 1
+    [[ $(container_id) == "$OLD_ID" && $(container_state) == running ]] || return 1
+    [[ $(hist_rows) == 1 && $(hist_field 2 3) == "$OLD" && $(hist_field 2 4) == "$NEW" && $(hist_field 2 5) == rolled-back ]] || return 1
+    # rollback re-ran the health checks and never pruned anything
+    [[ $(call_count ' stop gameserver-dotnet$') == 2 && $(call_count ' up -d --no-deps gameserver-dotnet$') == 2 ]] || return 1
+    [[ $(call_count 'docker image rm') == 0 ]] || return 1
+    no_lock || return 1
+    if [[ $mode == health ]]; then
+        [[ $(call_count '^go ') == 0 ]] && grep -q 'health:' <<< "$(hist_field 2 6)" || return 1
+    else
+        [[ $(call_count '^go ') == 1 ]] && grep -q 'smoketest' <<< "$(hist_field 2 6)" || return 1
+    fi
+}
+
+failed_rollback() {
+    new_case || return 1
+    printf '%s\n%s\n' "$NEW_ID" "$OLD_ID" > "$FX/unhealthy-ids"
+    run_exit 1 deploy "$NEW" --apply || return 1
+    grep -q 'ROLLBACK FAILED' "$WORK/stderr" && grep -q 'alpha' "$WORK/stderr" && grep -Fq "$NEW" "$WORK/stderr" && grep -Fq "$OLD" "$WORK/stderr" || return 1
+    [[ $(hist_rows) == 1 && $(hist_field 2 5) == failed-rollback && $(hist_field 2 3) == "$OLD" && $(hist_field 2 4) == "$NEW" ]] || return 1
+    ! grep -q 'ROLLED BACK' "$WORK/stderr" || return 1
+    no_lock
+}
+
+failed_rollback_up() {
+    # the previous image cannot be started again: the smoketest fails and arms a failing `compose up`
+    new_case || return 1
+    : > "$FX/arm-up-fail"
+    run_exit 1 deploy "$NEW" --apply || return 1
+    grep -q 'ROLLBACK FAILED' "$WORK/stderr" && [[ $(hist_field 2 5) == failed-rollback ]] &&
+        grep -q 'rollback: compose up failed' <<< "$(hist_field 2 6)" && no_lock
+}
+
+pull_failure_aborts() {
+    new_case || return 1
+    run_exit 1 deploy rpg/gs:missing --apply || return 1
+    grep -q 'not found and pull failed' "$WORK/stderr" || return 1
+    cmp -s "$WORK/env.orig" "$ENV_ALPHA" || return 1
+    [[ $(hist_rows) == 1 && $(hist_field 2 5) == aborted && $(hist_field 2 4) == rpg/gs:missing ]] || return 1
+    grep -q 'image not found and pull failed' <<< "$(hist_field 2 6)" || return 1
+    [[ $(call_count ' stop ') == 0 && $(call_count ' up ') == 0 && $(container_id) == "$OLD_ID" && $(container_state) == running ]] && no_lock
+}
+
+stop_failure_aborts() {
+    new_case || return 1
+    : > "$FX/stop-fail"
+    run_exit 1 deploy "$NEW" --apply || return 1
+    cmp -s "$WORK/env.orig" "$ENV_ALPHA" || return 1
+    [[ $(hist_field 2 5) == aborted ]] && grep -q 'graceful stop failed' <<< "$(hist_field 2 6)" || return 1
+    # it tried to bring the old state back
+    [[ $(call_count ' up -d --no-deps gameserver-dotnet$') == 1 && $(container_state) == running && $(container_id) == "$OLD_ID" ]] && no_lock
+}
+
+dry_run_changes_nothing() {
+    new_case || return 1
+    local before after
+    before=$(snapshot)
+    run_exit 0 deploy "$NEW" || return 1
+    after=$(snapshot)
+    [[ $before == "$after" ]] && no_calls && [[ ! -e $WORK/state/history/alpha.tsv ]] && no_lock || return 1
+    grep -Fxq 'DRY RUN: nothing executed (re-run with --apply)' "$WORK/stdout" || return 1
+    grep -Fq "docker pull $NEW" "$WORK/stdout" && grep -Fq ' stop gameserver-dotnet' "$WORK/stdout" &&
+        grep -Fq ' up -d --no-deps gameserver-dotnet' "$WORK/stdout" && grep -Fq 'servers:id:gs-dotnet-map_01' "$WORK/stdout" &&
+        grep -Fq '/status' "$WORK/stdout" && grep -Fq './cmd/smoketest' "$WORK/stdout"
+}
+
+dry_run_by_delegation_identical() {
+    new_case || return 1
+    run_exit 0 bash "$DEPLOY_VERB" alpha --image "$NEW" || return 1
+    cp "$WORK/stdout" "$WORK/out.direct"
+    run_exit 0 deploy "$NEW" || return 1
+    cmp -s "$WORK/out.direct" "$WORK/stdout" && no_calls
+}
+
+concurrent_blocked() {
+    new_case || return 1
+    mkdir -p "$WORK/state/.lock" && printf '%s\n' 4242 > "$WORK/state/.lock/pid" || return 1
+    local before after
+    before=$(snapshot)
+    run_exit 1 deploy "$NEW" --apply || return 1
+    after=$(snapshot)
+    [[ $before == "$after" ]] && grep -q 'locked by another operation' "$WORK/stderr" && no_calls || return 1
+    [[ $(cat "$WORK/state/.lock/pid") == 4242 && ! -e $HIST_ALPHA ]]
+}
+
+seed_images() { local n; : > "$FX/images.tsv"; for n in "$@"; do add_image "rpg/gs:v$n" "sha256:v$n"; add_image "sha256:v$n" "sha256:v$n"; done; }
+use_running() { # N: tenant alpha runs rpg/gs:vN
+    sed -i "s#^GAMESERVER_IMAGE=.*#GAMESERVER_IMAGE=rpg/gs:v$1#" "$ENV_ALPHA"
+    set_container "$FX_PROJECT" "rpg/gs:v$1" "sha256:v$1"
+}
+rm_targets() { grep '^docker image rm ' "$CALLS" | sed 's/^docker image rm //' | sort | tr '\n' ' '; }
+
+retention_keeps_last_n() {
+    new_case || return 1
+    seed_images 0 1 2 3 4 5
+    use_running 4
+    local n
+    for n in 0 1 2 3; do seed_row alpha "rpg/gs:v$n" "rpg/gs:v$((n+1))" live; done
+    TENANT_IMAGE_KEEP=2 run_exit 0 deploy rpg/gs:v5 --apply || return 1
+    # kept: v5 and v4 (last two live); everything older goes
+    [[ $(rm_targets) == 'rpg/gs:v0 rpg/gs:v1 rpg/gs:v2 rpg/gs:v3 ' ]] || { printf '    removed: %s\n' "$(rm_targets)"; return 1; }
+    grep -Fq 'docker image rm rpg/gs:v0' "$WORK/stdout" || return 1
+    [[ $(hist_field "$(($(hist_rows)+1))" 5) == live ]]
+}
+
+retention_default_is_three() {
+    new_case || return 1
+    seed_images 1 2 3 4
+    use_running 3
+    seed_row alpha '' rpg/gs:v1 live
+    seed_row alpha rpg/gs:v1 rpg/gs:v2 live
+    seed_row alpha rpg/gs:v2 rpg/gs:v3 live
+    run_exit 0 deploy rpg/gs:v4 --apply || return 1
+    # kept: v4 v3 v2
+    [[ $(rm_targets) == 'rpg/gs:v1 ' ]] || { printf '    removed: %s\n' "$(rm_targets)"; return 1; }
+}
+
+retention_spares_other_tenants() {
+    new_case || return 1
+    seed_images 0 1 2 3 4 5
+    use_running 4
+    local n
+    for n in 0 1 2 3; do seed_row alpha "rpg/gs:v$n" "rpg/gs:v$((n+1))" live; done
+    add_tenant bravo "$PORTS_BRAVO" 20300 rpg/gs:v2       # bravo runs v2
+    seed_row bravo '' rpg/gs:v3 live                      # bravo keeps v3
+    printf 'rpg/gs:v1\n' > "$FX/ancestor.list"            # a container still uses v1
+    TENANT_IMAGE_KEEP=2 run_exit 0 deploy rpg/gs:v5 --apply || return 1
+    [[ $(rm_targets) == 'rpg/gs:v0 ' ]] || { printf '    removed: %s\n' "$(rm_targets)"; return 1; }
+    grep -Fq 'Keeping rpg/gs:v1' "$WORK/stdout"
+}
+
+retention_rm_failure_is_warning() {
+    new_case || return 1
+    seed_images 0 1 2 3 4
+    use_running 3
+    seed_row alpha rpg/gs:v0 rpg/gs:v1 live
+    seed_row alpha rpg/gs:v1 rpg/gs:v2 live
+    seed_row alpha rpg/gs:v2 rpg/gs:v3 live
+    : > "$FX/rm-fail"
+    TENANT_IMAGE_KEEP=1 run_exit 0 deploy rpg/gs:v4 --apply || return 1
+    grep -q 'WARNING: could not remove image' "$WORK/stderr" && grep -Fq 'APPLIED:' "$WORK/stdout" &&
+        [[ $(hist_field "$(($(hist_rows)+1))" 5) == live ]]
+}
+
+retagged_ref_rolls_back_by_id() {
+    new_case || return 1
+    # the running container was started from rpg/gs:latest = old id; the tag now points at the new image
+    sed -i "s#^GAMESERVER_IMAGE=.*#GAMESERVER_IMAGE=rpg/gs:latest#" "$ENV_ALPHA"
+    cp "$ENV_ALPHA" "$WORK/env.orig"
+    set_container "$FX_PROJECT" rpg/gs:latest "$OLD_ID"
+    add_image rpg/gs:latest "$NEW_ID"
+    printf '%s\n' "$NEW_ID" > "$FX/smoke-fail-ids"
+    run_exit 1 deploy rpg/gs:latest --apply || return 1
+    grep -Fxq "GAMESERVER_IMAGE=$OLD_ID" "$ENV_ALPHA" || return 1
+    [[ $(container_id) == "$OLD_ID" && $(container_state) == running && $(hist_field 2 5) == rolled-back && $(hist_field 2 3) == rpg/gs:latest ]]
+}
+
+absent_image_key_restored() {
+    new_case || return 1
+    write_env alpha '' 20100
+    cp "$ENV_ALPHA" "$WORK/env.orig"
+    add_image rpg-mmo/gameserver-dotnet:dev "$OLD_ID"
+    set_container "$FX_PROJECT" rpg-mmo/gameserver-dotnet:dev "$OLD_ID"
+    printf '%s\n' "$NEW_ID" > "$FX/smoke-fail-ids"
+    run_exit 1 deploy "$NEW" --apply || return 1
+    cmp -s "$WORK/env.orig" "$ENV_ALPHA" && ! grep -q '^GAMESERVER_IMAGE=' "$ENV_ALPHA" &&
+        [[ $(container_id) == "$OLD_ID" && $(hist_field 2 5) == rolled-back ]]
+}
+
+health_timeout_polls() {
+    new_case || return 1
+    printf '%s\n' "$NEW_ID" > "$FX/unhealthy-ids"
+    TENANT_DEPLOY_TIMEOUT=1 TENANT_DEPLOY_POLL=1 run_exit 1 deploy "$NEW" --apply || return 1
+    [[ $(grep -c '^health gameserver-dotnet attempt' "$WORK/stdout") -ge 2 && $(hist_field 2 5) == rolled-back ]] || return 1
+    grep -q 'container=ok heartbeat=FAIL status=FAIL' "$WORK/stdout"
+}
+
+history_text() {
+    new_case || return 1
+    seed_row alpha "$OLD" "$NEW" live 'healthy and smoke passed'
+    seed_row alpha "$NEW" rpg/gs:v3 rolled-back 'smoketest: failed (exit 1)'
+    run_exit 0 bash "$TENANT" history alpha || return 1
+    cmp -s "$HIST_ALPHA" "$WORK/stdout" && [[ $(wc -l < "$WORK/stdout") == 3 ]] && no_calls && no_lock
+}
+
+history_without_file() {
+    new_case || return 1
+    run_exit 0 bash "$TENANT" history ghost || return 1
+    [[ $(cat "$WORK/stdout") == $'time\ttenant\tfrom_image\tto_image\tresult\treason' ]] || return 1
+    run_exit 0 bash "$TENANT" history ghost --json || return 1
+    [[ $(cat "$WORK/stdout") == '{"tenant_id":"ghost","deploys":[]}' ]] && no_calls && [[ ! -e $WORK/state/history/ghost.tsv ]]
+}
+
+history_json() {
+    new_case || return 1
+    seed_row alpha "$OLD" "$NEW" live 'healthy and smoke passed'
+    seed_row alpha '' rpg/gs:v3 aborted 'say "hi" \ done'
+    run_exit 0 bash "$TENANT" history alpha --json || return 1
+    local expected='{"tenant_id":"alpha","deploys":['
+    expected+='{"time":"2026-01-01T00:00:00Z","tenant":"alpha","from_image":"rpg/gs:v1","to_image":"rpg/gs:v2","result":"live","reason":"healthy and smoke passed"},'
+    expected+='{"time":"2026-01-01T00:00:00Z","tenant":"alpha","from_image":"","to_image":"rpg/gs:v3","result":"aborted","reason":"say \"hi\" \\ done"}]}'
+    [[ $(cat "$WORK/stdout") == "$expected" ]] || { printf '    got: %s\n' "$(cat "$WORK/stdout")"; return 1; }
+    # option order does not matter
+    run_exit 0 bash "$TENANT" history --json alpha && [[ $(cat "$WORK/stdout") == "$expected" ]] && no_calls
+}
+
+history_both_outcomes_via_deploys() {
+    new_case || return 1
+    printf '%s\n' "$NEW_ID" > "$FX/smoke-fail-ids"
+    run_exit 1 deploy "$NEW" --apply || return 1
+    rm -f "$FX/smoke-fail-ids"
+    printf 'rpg/gs:v3\nsha256:three\n' > "$FX/pull-ok-1"
+    run_exit 0 deploy rpg/gs:v3 --apply || return 1
+    run_exit 0 bash "$TENANT" history alpha || return 1
+    [[ $(wc -l < "$WORK/stdout") == 3 ]] || return 1
+    # every row has exactly 6 tab-separated fields
+    [[ $(awk -F '\t' 'NF != 6' "$WORK/stdout" | wc -l) == 0 ]] || return 1
+    [[ $(awk -F '\t' 'NR == 2 { print $5 }' "$WORK/stdout") == rolled-back && $(awk -F '\t' 'NR == 3 { print $5 }' "$WORK/stdout") == live ]] || return 1
+    # second deploy started from the image the rollback restored
+    [[ $(awk -F '\t' 'NR == 3 { print $3 }' "$WORK/stdout") == "$OLD" ]]
+}
+
+unregistered_refused() {
+    new_case || return 1
+    run_exit 1 bash "$TENANT" deploy nobody --image "$NEW" || return 1
+    grep -q 'not registered' "$WORK/stderr" || return 1
+    run_exit 1 bash "$TENANT" deploy nobody --image "$NEW" --apply || return 1
+    grep -q 'not registered' "$WORK/stderr" && no_calls && no_lock
+}
+
+bad_settings_refused() {
+    new_case || return 1
+    local var value
+    for pair in TENANT_DEPLOY_TIMEOUT=0 TENANT_DEPLOY_TIMEOUT=abc TENANT_IMAGE_KEEP=0 TENANT_IMAGE_KEEP=x TENANT_DEPLOY_POLL=-1 TENANT_SMOKE_TIMEOUT=0; do
+        var=${pair%%=*} value=${pair#*=}
+        env "$var=$value" bash "$TENANT" deploy alpha --image "$NEW" --apply > "$WORK/stdout" 2> "$WORK/stderr"
+        [[ $? == 1 ]] && grep -q "$var" "$WORK/stderr" || { printf '    not refused: %s\n' "$pair"; return 1; }
+    done
+    no_calls && no_lock
+}
+
+usage_exit_2() {
+    new_case || return 1
+    run_exit 2 bash "$TENANT" "$@" || return 1
+    [[ -s $WORK/stderr ]] && no_calls && no_lock && [[ ! -e $HIST_ALPHA ]]
+}
+
+dummy_256() { printf 'a%.0s' $(seq 1 256); }
+
+# ------------------------------------------------------------------- run ---
+cases=0 failures=0
+run_case() {
+    local name=$1
+    shift
+    cases=$((cases+1))
+    if ( "$@" ); then
+        printf '%02d PASS %s\n' "$cases" "$name"
+    else
+        printf '%02d FAIL %s\n' "$cases" "$name"
+        failures=$((failures+1))
+    fi
+}
+
+run_case 'good image goes live: graceful stop, swap, heartbeat, /status, smoketest; env key and history updated' good_image_live
+run_case 'an image missing locally is pulled and goes live' pull_then_live
+run_case 'deploying the image that already runs is NO CHANGE: no stop, no history' already_live
+run_case 'broken image (no heartbeat, no /status) rolls back by itself; old image serves again; history rolled-back' rollback_case health
+run_case 'broken image (smoketest fails) rolls back by itself; old image serves again; history rolled-back' rollback_case smoke
+run_case 'rollback that is itself unhealthy ends as failed-rollback with a loud message naming both images' failed_rollback
+run_case 'rollback whose start fails ends as failed-rollback' failed_rollback_up
+run_case 'image not found and pull failed: aborted, env untouched, old container never stopped' pull_failure_aborts
+run_case 'graceful stop failure: aborted, restart attempted, env untouched' stop_failure_aborts
+run_case 'a ref retagged to the new image rolls back by image id' retagged_ref_rolls_back_by_id
+run_case 'rollback of a tenant without a GAMESERVER_IMAGE key removes the key again' absent_image_key_restored
+run_case 'health polling honours TENANT_DEPLOY_TIMEOUT / TENANT_DEPLOY_POLL and names the failing checks' health_timeout_polls
+run_case 'a rolled-back and a live deploy both appear in the history, 6 fields per row' history_both_outcomes_via_deploys
+run_case 'dry run (default) changes nothing and calls no docker, curl or go; prints every planned command' dry_run_changes_nothing
+run_case 'tenant.sh deploy delegates to deploy-tenant.sh with identical dry-run output' dry_run_by_delegation_identical
+run_case 'a concurrent deploy is blocked by the state lock and writes nothing' concurrent_blocked
+run_case 'retention keeps the last TENANT_IMAGE_KEEP live images and prunes older ones' retention_keeps_last_n
+run_case 'retention keeps 3 images by default' retention_default_is_three
+run_case 'retention never prunes the image another tenant runs or keeps, nor one with a container' retention_spares_other_tenants
+run_case 'a failed image rm is a warning, the deploy stays live' retention_rm_failure_is_warning
+run_case 'history prints the file as is; no docker, no lock' history_text
+run_case 'history of an id without a file is the header only (JSON: empty list), tenant need not exist' history_without_file
+run_case 'history --json has the documented shape and escapes quotes and backslashes' history_json
+run_case 'deploy of an unregistered tenant is refused (dry run and --apply) without docker' unregistered_refused
+run_case 'invalid TENANT_DEPLOY_TIMEOUT / IMAGE_KEEP / DEPLOY_POLL / SMOKE_TIMEOUT are refused before any docker call' bad_settings_refused
+for args in 'deploy alpha' 'deploy' 'deploy alpha --image' 'deploy --image x' 'deploy alpha --image x --bogus' 'deploy alpha --image x extra' 'deploy Upper --image x' 'deploy dev --image x' \
+    'deploy alpha --image -x' 'deploy alpha --image a;b' 'deploy alpha --image a$b' 'deploy alpha --image .x' 'deploy alpha --json --image x' 'history' 'history alpha --apply' 'history alpha extra' 'history Upper' 'history alpha --bogus'; do
+    # shellcheck disable=SC2086
+    run_case "tenant.sh usage error exits 2: $args" usage_exit_2 $args
+done
+run_case 'tenant.sh deploy rejects an image reference with a space' usage_exit_2 deploy alpha --image 'a b'
+run_case 'tenant.sh deploy rejects an image reference with a newline' usage_exit_2 deploy alpha --image $'a\nb'
+run_case 'tenant.sh deploy rejects an image reference longer than 255 characters' usage_exit_2 deploy alpha --image "$(dummy_256)"
+
+if (( failures != 0 || cases == 0 )); then
+    printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"
+    exit 1
+fi
+printf 'RESULT=PASS (%d cases, 0 failures)\n' "$cases"
