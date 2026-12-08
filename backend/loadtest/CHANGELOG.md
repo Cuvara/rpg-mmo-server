@@ -17,6 +17,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   order. `TestSealedSendIsSerialisedAcrossGoroutines` covers it.
 
 ### Added
+- `results/2026-12-09-develop-e594667-load-d1/`: the first separate-host load run (generator on its own EC2 host,
+  sealed, 25/50/100/200 players plus an idle control), raw server and generator evidence. Write-up in
+  `docs/measurements/2026-12-09-load-d1.md`.
 - `server.kcp_receive_busy_ratio` and `server.kcp_datagrams_in_per_sec`: the game server's KCP
   receive-thread utilisation and inbound datagram rate over the window.
 - **Server runtime cost and KCP listener counters in every result** (`server.*`): CPU cores,
