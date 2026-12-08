@@ -87,7 +87,7 @@ How to read the tables:
 
 ### G7. Memory (carried from ADR-7)
 
-`< 128Mi` per pod at target capacity (the Agones pod limit; `ARCHITECTURE-DECISIONS.md:772`). Instrument: pod RSS; the older Part IV-era run on `cb31656` measured ~82 MiB at 200 (`BENCHMARK.md:176`, `:253-256`), while the later Part XIII item 24 run measured 48 MiB at 200 (`BENCHMARK.md:1842`); ~30 MiB idle is from the `CLAUDE.md` capacity table (same older source). Listed so the set is complete; it is not one of the six
+`< 256Mi` per pod at target capacity: the Agones game server container memory limit is 256Mi and its request is 128Mi (`backend/deploy/k8s/app/50-fleet-map.yaml:812`/`:815`, `backend/deploy/agones/fleet-map-dotnet-dev.yaml:895`/`:898`; the dungeon fleet requests 96Mi and has the same 256Mi limit, `backend/deploy/k8s/app/60-fleet-dungeon.yaml:866`/`:869`). Instrument: pod RSS; the older Part IV-era run on `cb31656` measured ~82 MiB at 200 (`BENCHMARK.md:176`, `:253-256`), while the later Part XIII item 24 run measured 48 MiB at 200 (`BENCHMARK.md:1842`); ~30 MiB idle is from the `CLAUDE.md` capacity table (same older source). Listed so the set is complete; it is not one of the six
 requested gates and has no open decision.
 
 ---
