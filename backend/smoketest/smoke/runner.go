@@ -60,20 +60,27 @@ type Runner struct {
 	// the smoke test must stay green against an older backend.
 	serverPublicKey []byte
 
+	// serverPublicKeyHopAuthenticated is whether the gateway hop that delivered
+	// serverPublicKey was authenticated: true only over TLS pinned to the
+	// certificate given by -gateway-tls-cert (ADR-23), false over plaintext.
+	serverPublicKeyHopAuthenticated bool
+
 	// sealedIdentityChecked records that the server's identity signature verified
 	// under serverPublicKey.
 	//
 	// It is deliberately NOT named "verified". The smoke test reaches the gateway
-	// over plaintext HTTP/TCP like every environment today, so the key it checked
-	// against is one an attacker on its path could have chosen. Checking the
-	// signature therefore proves the gameplay peer holds THAT key -- not that the
-	// key is the real server's. The strong claim needs ADR-23's gateway TLS, and
-	// sealedIdentityHopAuthenticated is the field that would carry it.
+	// over plaintext HTTP/TCP unless -gateway-tls-cert pins the gateway's TLS
+	// certificate (ADR-23), so the key it checked against may be one an attacker
+	// on its path could have chosen. Checking the signature therefore proves the
+	// gameplay peer holds THAT key -- not that the key is the real server's. The
+	// strong claim needs the pinned gateway TLS, and
+	// sealedIdentityHopAuthenticated carries it.
 	sealedIdentityChecked bool
 
 	// sealedIdentityHopAuthenticated is whether the hop that delivered the key was
-	// authenticated. False everywhere today; it is reported rather than omitted so
-	// that a green run says WHY the strong claim is absent.
+	// authenticated. True only when the gateway hop ran over pinned TLS
+	// (-gateway-tls-cert), false over plaintext; it is reported rather than omitted
+	// so that a green run says WHY the strong claim is absent.
 	sealedIdentityHopAuthenticated bool
 
 	// runStart is the wall clock at Run(); every persisted row this run asserts
@@ -365,6 +372,10 @@ func (r *Runner) stepGatewayAuthEnter() (string, error) {
 	// require identity, and an empty key against an older backend must leave the
 	// run green rather than refuse the join.
 	r.serverPublicKey = enterResp.ServerPublicKey
+	// Whether THIS hop, the one that just carried the key, was authenticated
+	// (pinned gateway TLS, ADR-23). Read from the connection, not from config, so
+	// the claim cannot drift from what was actually dialled.
+	r.serverPublicKeyHopAuthenticated = gatewayHopAuthenticated(conn)
 	// The gateway names the game server's transport; dialServer refuses
 	// anything but kcp, so a stale server fails this step by name.
 	r.serverTrans = enterResp.Transport
@@ -535,7 +546,10 @@ drain:
 		// "server_identity_verified" -- the only one that means "this is the real
 		// game server" -- is their conjunction. While the gateway hop is plaintext
 		// a passing run prints checked=true, authenticated=false, verified=false,
-		// and that is the honest result, not a degraded one.
+		// and that is the honest result, not a degraded one. With
+		// -gateway-tls-cert pinning the gateway certificate the hop is
+		// authenticated, so key_hop_authenticated=true and, when the identity
+		// signature also verified, server_identity_verified=true.
 		detail += fmt.Sprintf(
 			" identity_key=%v identity_checked=%v key_hop_authenticated=%v server_identity_verified=%v",
 			len(r.serverPublicKey) > 0, r.sealedIdentityChecked,
@@ -691,12 +705,12 @@ func (r *Runner) sealSession(conn net.Conn, joinToken string) error {
 			// gets it. Non-empty makes the handshake REQUIRE a verifying signature,
 			// so a forged or missing one ends the run rather than being reported.
 			ServerPublicKey: r.serverPublicKey,
-			// FALSE, hard-coded, and it must stay false until ADR-23's gateway TLS
-			// is on AND this client validates the certificate. The smoke test talks
-			// plaintext to the gateway, so asserting otherwise here would fabricate
-			// the one field anyone would trust. This is the line to change when the
-			// hop changes -- not before.
-			KeyHopAuthenticated: false,
+			// True exactly when the gateway hop that delivered the key ran over
+			// ADR-23 TLS with the certificate pinned (WrapGatewayTLS refuses the
+			// connection on a mismatch, so a completed handshake is a verified
+			// peer). Over plaintext it stays false: asserting otherwise would
+			// fabricate the one field anyone would trust.
+			KeyHopAuthenticated: r.serverPublicKeyHopAuthenticated,
 		},
 		func(pub []byte) error {
 			env, err := messages.NewEnvelopeAs(r.enc, messages.MsgSealedClientHello,

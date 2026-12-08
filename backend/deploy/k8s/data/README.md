@@ -745,10 +745,16 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 365 -keyout tls.key -out tls.crt
 cd ..
 ```
 
-Mount the pair into the `nakama` service (a `./tls:/nakama/tls:ro` volume) and
-into the gameserver service, then:
+Do not hand-mount the pair into the services. Set `TLS_DIR` to the absolute path
+of the directory that holds `tls.crt` and `tls.key`. `stack.sh` then adds the
+checked-in overlays `docker-compose.tls.yml` and `docker-compose.override.tls.yml`
+(PR #531): `nakama` gets the directory at `/nakama/tls`, the gateway gets it at
+`/etc/gateway/tls`, and the game servers get `tls.crt` only (never the key), at
+`/nakama/tls/tls.crt`. `tls/make-self-signed.sh` writes a pair into
+`tls/certs/` in the same layout.
 
 ```bash
+TLS_DIR=<absolute path to the tls dir> \
 NAKAMA_TLS_CERT=/nakama/tls/tls.crt \
 NAKAMA_TLS_KEY=/nakama/tls/tls.key \
 NAKAMA_URL=https://nakama:7350 \
@@ -756,8 +762,15 @@ NAKAMA_TLS_PIN=/nakama/tls/tls.crt \
   ./stack.sh up
 ```
 
-All four names are in `STACK_OVERRIDABLE`, so a `.env` on disk does not clobber
-them. The compose healthcheck already probes `:9100` and needs no change.
+`TLS_DIR` and the four `NAKAMA_*` names are all in `STACK_OVERRIDABLE`, so a `.env`
+on disk does not clobber them. Without `TLS_DIR`, `stack.sh up` warns "NAKAMA_TLS_CERT
+is set but TLS_DIR is empty": nothing in the tracked compose files mounts the
+certificate. If the gateway also terminates TLS (`GATEWAY_TLS_CERT` and
+`GATEWAY_TLS_KEY`), `tls.key` must be owned by uid 65532, because the gateway runs
+as that uid and cannot read a 0400 key owned by another user; `stack.sh up` warns
+when it is not. The full procedure, with the verification steps, is
+[`docs/RUNBOOK-CLOUD-VM.md`](../../docs/RUNBOOK-CLOUD-VM.md) section 13. The compose
+healthcheck already probes `:9100` and needs no change.
 
 **What this does NOT cover**, and must not be described as covered: the Nakama
 console `:7351` and metrics `:9100` stay plaintext (ADR-24 §4), the
