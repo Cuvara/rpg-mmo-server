@@ -23,6 +23,13 @@
 #                                     Also a PROPOSAL; the probes include docker-exec overhead.
 #   --keep                            leave both tenants running at the end
 #
+# Environment: ISOLATION_CLIENT_CPUS (default 1.0) caps the load-generator containers
+# (connection flood, pgbench, redis-benchmark). The cpu burn is capped at A's
+# GAMESERVER_CPU_LIMIT, so no phase asks for more CPU than a tenant could use.
+#
+# Cleanup: a run stops the tenants it provisioned but does not deprovision them. Remove
+# them with: bash tenant/tenant.sh deprovision <id> --apply (see docs/TENANT-ISOLATION.md).
+#
 # Exit: 0 no FAIL and nothing NOT_MEASURED; 1 a metric or probe FAILed or the run
 # aborted; 2 usage error or refused to run; 3 no FAIL but something is NOT_MEASURED
 # (the run proves nothing about that metric).
@@ -41,6 +48,10 @@ STRESS_IMAGE=${ISOLATION_STRESS_IMAGE:-alpine:3.20}
 PG_IMAGE=${ISOLATION_PG_IMAGE:-postgres:16.4-alpine}
 REDIS_IMAGE=${ISOLATION_REDIS_IMAGE:-redis:7.4-alpine}
 LABEL_KEY=cuvara.isolation.run
+# Client-side stress containers (connection flood, pgbench, redis-benchmark) are capped at this
+# many CPUs so the load generator cannot exceed tenant A's own budget by much.
+CLIENT_CPUS=${ISOLATION_CLIENT_CPUS:-1.0}
+TAB=$'\t'
 PHASES=(cpu memory connections pgbench redis kill)
 
 # ------------------------------------------------------------- shimmable calls
@@ -144,6 +155,8 @@ tv() {
 }
 project() { printf 'rpg-t-%s' "${SIDE_ID[$1]}"; }
 prefix() { printf 'rpgt-%s' "${SIDE_ID[$1]}"; }
+# Assumes the compose default network <project>_default (docker-compose.yml declares no
+# top-level networks:). A tenant on other networks is still probed by every IP, see run_probes.
 network() { printf 'rpg-t-%s_default' "${SIDE_ID[$1]}"; }
 cname() { printf 'rpgt-%s-%s' "${SIDE_ID[$1]}" "$2"; }
 stress_name() { printf 'isorun-%s-%s' "$RUN_ID" "$1"; }
@@ -163,31 +176,47 @@ b_redis_probe() {
         CMD=(docker exec "$(cname B redis)" redis-cli PING)
     fi
 }
-b_stats() { CMD=(docker stats --no-stream --format '{{.Name}}	{{.CPUPerc}}	{{.MemPerc}}' "$(cname B gameserver)" "$(cname B postgres-game)" "$(cname B redis)"); }
-b_inspect() { CMD=(docker inspect -f '{{.Name}}	{{.RestartCount}}	{{.State.OOMKilled}}	{{.State.Running}}' "$@"); }
+b_stats() { CMD=(docker stats --no-stream --format "{{.Name}}${TAB}{{.CPUPerc}}${TAB}{{.MemPerc}}" "$(cname B gameserver)" "$(cname B postgres-game)" "$(cname B redis)"); }
+b_inspect() { CMD=(docker inspect -f "{{.Name}}${TAB}{{.RestartCount}}${TAB}{{.State.OOMKilled}}${TAB}{{.State.Running}}" "$@"); }
+# Every stress container carries the run-id label (cleanup) and tenant A's compose project
+# label, so docker ps lists it with A. The label is bookkeeping, not a limit: what bounds
+# each container is its own --cpus / --memory, set per phase below.
+stress_flags() { # <phase>: sets FLAGS (name and labels)
+    FLAGS=(--name "$(stress_name "$1")" --label "$LABEL" --label "com.docker.compose.project=$(project A)")
+}
+# cpu_loops <cpus>: busy loops that fill a --cpus quota (rounded up, at least one).
+cpu_loops() { awk -v c="$1" 'BEGIN { n = int(c); if (n < c) n++; if (n < 1) n = 1; print n }'; }
 b_stress() {
-    local phase=$1 net_a mem pw_arg
+    local phase=$1 net_a mem cpu_a
     net_a=$(network A)
     mem=$(tv A GAMESERVER_MEM_LIMIT 256M)
+    cpu_a=$(tv A GAMESERVER_CPU_LIMIT 1.0)
+    stress_flags "$phase"
     case $phase in
         cpu)
-            CMD=(docker run -d --name "$(stress_name cpu)" --label "$LABEL" --network "$net_a" "$STRESS_IMAGE"
-                timeout "$((DURATION + 30))" sh -c 'i=0; while [ "$i" -lt "$1" ]; do (while :; do :; done) & i=$((i+1)); done; wait' sh "$(host_cpus)") ;;
+            # Bounded to A's game server CPU budget (GAMESERVER_CPU_LIMIT): the most CPU one
+            # of A's services may use. One busy loop per started CPU of the cap.
+            CMD=(docker run -d "${FLAGS[@]}" --network "$net_a" --cpus "$cpu_a" "$STRESS_IMAGE"
+                timeout "$((DURATION + 30))" sh -c 'i=0; while [ "$i" -lt "$1" ]; do (while :; do :; done) & i=$((i+1)); done; wait' sh "$(cpu_loops "$cpu_a")") ;;
         memory)
             # `tail /dev/zero` buffers an endless line, so the container grows until its
-            # own cgroup limit (A's GAMESERVER_MEM_LIMIT) kills it. Swap is capped equal.
-            CMD=(docker run -d --name "$(stress_name memory)" --label "$LABEL" --network "$net_a"
-                --memory "$mem" --memory-swap "$mem" "$STRESS_IMAGE"
+            # own cgroup limit (A's GAMESERVER_MEM_LIMIT) kills it. Swap is capped equal;
+            # the CPU it burns while growing is capped at A's game server CPU budget.
+            CMD=(docker run -d "${FLAGS[@]}" --network "$net_a"
+                --memory "$mem" --memory-swap "$mem" --cpus "$cpu_a" "$STRESS_IMAGE"
                 timeout "$((DURATION + 30))" tail /dev/zero) ;;
         connections)
-            CMD=(docker run -d --name "$(stress_name connections)" --label "$LABEL" --network host "$STRESS_IMAGE"
+            # Host network: floods the ports A publishes on the host loopback. The client CPU
+            # is capped at CLIENT_CPUS; the flood itself is bounded by the host, not by A.
+            CMD=(docker run -d "${FLAGS[@]}" --network host --cpus "$CLIENT_CPUS" "$STRESS_IMAGE"
                 timeout "$((DURATION + 30))" sh -c 'while :; do i=0; while [ "$i" -lt 50 ]; do nc -w1 127.0.0.1 "$1" < /dev/null > /dev/null 2>&1 & head -c 256 /dev/urandom | nc -u -w1 127.0.0.1 "$2" > /dev/null 2>&1 & i=$((i+1)); done; wait; done' sh "$(tv A GATEWAY_CONTAINER_PORT)" "$(tv A GAMESERVER_CONTAINER_PORT)") ;;
         pgbench)
-            CMD=(docker run -d --name "$(stress_name pgbench)" --label "$LABEL" --network "$net_a" -e PGPASSWORD "$PG_IMAGE"
+            # The load lands on A's capped Postgres; the client container is capped at CLIENT_CPUS.
+            CMD=(docker run -d "${FLAGS[@]}" --network "$net_a" --cpus "$CLIENT_CPUS" -e PGPASSWORD "$PG_IMAGE"
                 sh -c 'pgbench -i -s 5 -h "$1" -U "$2" "$3" && timeout "$4" pgbench -c 16 -j 2 -T "$5" -h "$1" -U "$2" "$3"' sh
                 "$(cname A postgres-game)" "$(tv A POSTGRES_GAME_USER)" "$(tv A POSTGRES_GAME_DB)" "$((DURATION + 30))" "$DURATION") ;;
         redis)
-            CMD=(docker run -d --name "$(stress_name redis)" --label "$LABEL" --network "$net_a" -e REDIS_PW "$REDIS_IMAGE"
+            CMD=(docker run -d "${FLAGS[@]}" --network "$net_a" --cpus "$CLIENT_CPUS" -e REDIS_PW "$REDIS_IMAGE"
                 sh -c 'timeout "$2" redis-benchmark -h "$1" ${REDIS_PW:+-a "$REDIS_PW"} -q -c 50 -P 16 -t set,get -n 1000000000' sh
                 "$(cname A redis)" "$((DURATION + 5))") ;;
         kill)
@@ -243,7 +272,7 @@ emit_plan() {
     show_b b_stats
     printf '    $ docker ps -a --filter label=com.docker.compose.project=%s --format {{.Names}}   # then docker inspect: RestartCount, OOMKilled, Running\n' "$(project B)"
     for phase in cpu memory connections pgbench redis; do
-        step "Stress A: $phase for ${DURATION}s; measure B halfway, then stop the stress container (label $LABEL)"
+        step "Stress A: $phase for ${DURATION}s; measure B halfway, then stop the stress container (labels $LABEL and compose project $(project A))"
         show_b b_stress "$phase"
     done
     step 'Stress A: kill -9 of the game server; measure B afterwards, B game server must still be up'
@@ -253,7 +282,7 @@ emit_plan() {
     for svc in "${PROBE_TARGETS[@]}"; do
         show_b b_probe "$(cname B "${svc%%:*}")" "${svc##*:}"
     done
-    printf '    # and the same ports by tenant B container IP (docker inspect of each B container)\n'
+    printf '    # and the same ports by EVERY IP of each B container (docker inspect, one per network)\n'
     step 'Write report.md and report.tsv: per metric baseline / stressed / delta / PASS|FAIL|NOT_MEASURED, per probe PASS (refused) or FAIL (reached), overall verdict'
     printf '    exit 1 on any FAIL, 3 when nothing FAILed but a metric is NOT_MEASURED\n'
     step 'Cleanup (trap): remove stress containers by run-id label, stop both tenants unless --keep'
@@ -513,7 +542,7 @@ probe_one() { # <label> <host> <port>: sets PROBE_VERDICT
     else PROBE_VERDICT=REFUSED; fi
 }
 run_probes() {
-    local svc name port host ip control_ok=1 verdict
+    local svc name port host ips ipl hosts control_ok=1 verdict
     md ''
     md "## Cross-tenant reachability (probe container on A's network $(network A))"
     md ''
@@ -530,15 +559,20 @@ run_probes() {
     fi
     for svc in "${PROBE_TARGETS[@]}"; do
         name=$(cname B "${svc%%:*}") port=${svc##*:}
-        ip=$(dk inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$name" 2> /dev/null | tr -d '\r' | awk '{print $1}')
-        for host in "$name" "${ip:-}"; do
-            if [[ -z $host ]]; then
-                md "| by IP | $name:$port | no IP found | NOT_MEASURED |"
-                printf '%s\tprobe\t-\t%s:%s by IP\t-\tno-ip\t-\t-\tNOT_MEASURED\n' "$RUN_ID" "$name" "$port" >> "$TSV"
-                NOTMEAS=$((NOTMEAS + 1))
-                continue
-            fi
-            if [[ $control_ok == 0 ]]; then continue; fi
+        # Every IP of the B container, one per network it is attached to.
+        ips=$(dk inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$name" 2> /dev/null | tr -d '\r')
+        ipl=()
+        read -r -a ipl <<< "$ips"
+        hosts=("$name")
+        if ((${#ipl[@]} == 0)); then
+            md "| by IP | $name:$port | no IP found | NOT_MEASURED |"
+            printf '%s\tprobe\t-\t%s:%s by IP\t-\tno-ip\t-\t-\tNOT_MEASURED\n' "$RUN_ID" "$name" "$port" >> "$TSV"
+            NOTMEAS=$((NOTMEAS + 1))
+        else
+            hosts+=("${ipl[@]}")
+        fi
+        if [[ $control_ok == 0 ]]; then continue; fi
+        for host in "${hosts[@]}"; do
             probe_one "$svc" "$host" "$port"
             case $PROBE_VERDICT in
                 REFUSED) verdict=PASS ;;

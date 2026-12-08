@@ -69,21 +69,23 @@ Steps of a run:
 4. Run `isolation-check.sh` on the two env files. FAIL aborts the run.
 5. Wait for B's game server to answer `/status`.
 6. Record B's baseline.
-7. For each stress phase, start the stress container in A's compose network, measure B halfway through, then remove the stress container.
+7. For each stress phase, start the stress container (what bounds each one is in the table below), measure B halfway through, then remove it.
 8. Run the cross-tenant reachability probes.
 9. Write the verdict.
-10. Cleanup: a trap removes every stress container by run-id label and stops the tenants this run provisioned, unless `--keep`.
+10. Cleanup: a trap removes every stress container by run-id label and stops the tenants this run provisioned, unless `--keep`. The run does **not** deprovision them (see Cleanup below).
 
-Stress phases, all against A:
+Stress phases, all against A. Every stress container carries two labels: `cuvara.isolation.run=<run id>` (cleanup) and `com.docker.compose.project=<A's project>` (so `docker ps` lists it with A). **The project label is bookkeeping only. It does not limit anything.** What bounds each container is its own `--cpus` and `--memory`, in the table. `GAMESERVER_CPU_LIMIT` and `GAMESERVER_MEM_LIMIT` are read from A's env file (defaults 1.0 and 256M).
 
-| Phase | What runs |
-|-------|-----------|
-| `cpu` | A container in A's project that burns one busy loop per host CPU. |
-| `memory` | A container with A's `GAMESERVER_MEM_LIMIT` as its own limit that allocates until its cgroup limit kills it. **This exercises only that container's limit, not A's game server memory.** |
-| `connections` | A host-network container that opens many TCP connections to A's gateway port and sends UDP datagrams to A's game port. |
-| `pgbench` | `pgbench` against A's game Postgres (16 clients). |
-| `redis` | `redis-benchmark` against A's Redis. |
-| `kill` | `docker kill -s KILL` of A's game server (kill -9). |
+| Phase | What runs | What bounds it |
+|-------|-----------|----------------|
+| `cpu` | A container on A's network that runs one busy loop per started CPU of its cap. | `--cpus` = A's `GAMESERVER_CPU_LIMIT` (the most CPU one of A's services may use). Loops are the cap rounded up, at least one. It does not saturate the host: a tenant cannot, so the phase does not claim to. |
+| `memory` | A container on A's network that allocates until its cgroup limit kills it. **This exercises only that container's limit, not A's game server memory.** | `--memory` and `--memory-swap` = A's `GAMESERVER_MEM_LIMIT`; `--cpus` = A's `GAMESERVER_CPU_LIMIT`. |
+| `connections` | A container on the **host network** that opens many TCP connections to A's gateway port and sends UDP datagrams to A's game port on the host loopback. | `--cpus` = `ISOLATION_CLIENT_CPUS` (default 1.0). The packet rate is bounded by the client CPU and the host, not by A. |
+| `pgbench` | `pgbench` (16 clients) from a client container on A's network against A's game Postgres. | Client container `--cpus` = `ISOLATION_CLIENT_CPUS` (default 1.0). The load it creates lands on A's Postgres, which has its own `POSTGRES_GAME_CPU_LIMIT` and `POSTGRES_GAME_MEM_LIMIT`. |
+| `redis` | `redis-benchmark` from a client container on A's network against A's Redis. | Client container `--cpus` = `ISOLATION_CLIENT_CPUS` (default 1.0). The target has `REDIS_CPU_LIMIT` and `REDIS_MEM_LIMIT`. |
+| `kill` | `docker kill -s KILL` of A's game server (kill -9). | Nothing to bound; one container. |
+
+The client CPU of the load generators is therefore capped, but it is still host CPU that tenant A's own services could not use. A full host-saturation phase (no cap) is **not** part of the harness: it would measure the kernel scheduler under a load no tenant configuration can produce, and B's result would not say anything about isolation between tenants. It stays a known gap (CPU limits are quotas, below).
 
 Metrics recorded for B at baseline and in each phase:
 
@@ -93,9 +95,23 @@ Metrics recorded for B at baseline and in each phase:
 - Restart count, OOM-killed containers and whether B's game server is up.
 - CPU and memory percent per B container. These are recorded but not judged, because a neighbour on shared cores may legitimately move them.
 
-Cross-tenant reachability probes run from a throwaway container on **A's network**. They try B's Postgres (5432), game Postgres (5432), Redis (6379), gateway (8000), game server metrics port (9101) and Nakama (7350), each by container name and by container IP. Every probe must be REFUSED. A **control probe** first connects to A's own Redis. If the control fails, the probe container cannot reach anything, a refusal would prove nothing, and the probes are `NOT_MEASURED`.
+Cross-tenant reachability probes run from a throwaway container on **A's network**. They try B's Postgres (5432), game Postgres (5432), Redis (6379), gateway (8000), game server metrics port (9101) and Nakama (7350), each by container name and by **every IP** of that container (one per network it is attached to, read from `.NetworkSettings.Networks`). Every probe must be REFUSED. A **control probe** first connects to A's own Redis. If the control fails, the probe container cannot reach anything, a refusal would prove nothing, and the probes are `NOT_MEASURED`.
+
+The probe container and the stress containers join the network `<project>_default` of A. That name is an assumption: `docker-compose.yml` declares no top-level `networks:` today, so compose creates the default network. If the compose file later splits services over several networks (for example separate data and edge networks), the harness keeps using `<project>_default` for its own containers. The probes by IP still try every IP of B, but a path through a new network is not exercised from A's side until `network()` in `noisy-neighbour.sh` is changed.
 
 The probes do **not** cover ports that a tenant publishes on `0.0.0.0` of the host. Those are reachable from A's containers through the host address by design, so they are not probed. This is a gap (see below), not a pass.
+
+## Cleanup
+
+`noisy-neighbour.sh` stops the tenants it provisioned (unless `--keep`) and removes its stress containers by label. It does **not** deprovision the tenants. Their registry rows, env files and volumes stay, so a second run with the default ids stops at `provision iso-a failed`. Remove them, one command per tenant, from `backend/deploy`:
+
+```bash
+bash tenant/tenant.sh deprovision iso-a            # dry run: prints the teardown commands
+bash tenant/tenant.sh deprovision iso-a --apply    # deletes the tenant databases and other named volumes
+bash tenant/tenant.sh deprovision iso-b --apply
+```
+
+`deprovision` refuses while containers of the tenant still exist (`--keep` leaves them). Run `tenant.sh stop <id> --apply` first. Alternatively pick other `--tenant-a` and `--tenant-b` ids for the next run. If a run is killed hard, remove leftover stress containers with `docker rm -f $(docker ps -aq --filter label=cuvara.isolation.run=<run id>)`.
 
 ## How to read the report
 
@@ -130,7 +146,7 @@ A compose-per-tenant setup on one host separates names, networks, volumes, crede
 | Writable shared `./modules` bind | The Nakama service binds `./modules` writable from the compose directory, so every tenant started from `backend/deploy` shares it. `--compose-config` FAILs real tenants because of it. | Change the bind to `:ro` (compose change, outside this harness). |
 | Host ports published on `0.0.0.0` | Reachable from A's containers through the host address by design. The reachability probes do not cover them. | Bind published ports to `127.0.0.1` or a per-tenant interface, plus host firewall rules. |
 | Memory overcommit | Limits can sum to more than host RAM. When the host runs out, the kernel OOM killer picks a victim from any tenant, and the memory phase does not test this (it only hits one container's own limit). | Keep the sum of limits below host RAM (the harness does not check this), or give tenants separate hosts. |
-| CPU limits are quotas, not reservations | A quota caps a tenant. It does not guarantee it cores, so A's burn on shared cores can still slow B under contention. | CPU pinning (`cpuset`) or reserved shares, measured, or separate hosts. |
+| CPU limits are quotas, not reservations | A quota caps a tenant. It does not guarantee it cores, so A's burn on shared cores can still slow B under contention. The `cpu` phase burns exactly A's quota, so it measures that case; whole-host saturation is not measured. | CPU pinning (`cpuset`) or reserved shares, measured, or separate hosts. |
 
 ## Related
 

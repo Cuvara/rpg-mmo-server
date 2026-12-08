@@ -478,8 +478,7 @@ check_compose_config() {
     begin
     local tool kind val t key rec_a rec_b
     if ! tool=$(json_tool); then
-        printf 'SKIP compose-config: no json tool
-'
+        printf 'SKIP compose-config: no json tool\n'
         return 0
     fi
     if ! rec_a=$(cfg_extract "$CFG_A" "$tool"); then
@@ -489,7 +488,7 @@ check_compose_config() {
         fail compose-config "cannot parse $CFG_B as compose config JSON"; end_check compose-config; return 0
     fi
     for t in A B; do
-        while IFS=$'	' read -r kind val; do
+        while IFS=$'\t' read -r kind val; do
             [[ -n $kind ]] || continue
             case $kind in
                 hostns) fail compose-config "$t: service ${val%%:*} sets ${val##*:}: host" ;;
@@ -509,8 +508,7 @@ check_compose_config() {
             volume) fail compose-config "volume '${key#* }' is used by A and B" ;;
             bindrw) fail compose-config "writable bind source '${key#* }' is used by A and B" ;;
         esac
-    done < <(printf '%s
-' "${!SEEN_A[@]}" | LC_ALL=C sort)
+    done < <(printf '%s\n' "${!SEEN_A[@]}" | LC_ALL=C sort)
     end_check compose-config
 }
 

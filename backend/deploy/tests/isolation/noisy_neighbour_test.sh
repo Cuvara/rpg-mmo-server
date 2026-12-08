@@ -44,7 +44,7 @@ case "${1:-}" in
         esac ;;
     inspect)
         case " $* " in
-            *IPAddress*) echo "172.30.0.9 " ;;
+            *IPAddress*) if [[ -f $w/b-ips ]]; then cat "$w/b-ips"; else echo "172.30.0.9 "; fi ;;
             *)
                 shift 2
                 restarts=0
@@ -122,10 +122,7 @@ case "$1" in
     stop) docker compose -p "rpg-t-$2" --profile realtime down ;;
 esac
 FAKE
-printf '#!/usr/bin/env bash
-echo PASS
-exit 0
-' > "$WORK/fake-check-ok.sh"
+printf '#!/usr/bin/env bash\necho PASS\nexit 0\n' > "$WORK/fake-check-ok.sh"
 chmod +x "$WORK/fake-tenant.sh" "$WORK/fake-check-ok.sh"
 
 cases=0 failures=0
@@ -144,7 +141,7 @@ run_case() {
 # ------------------------------------------------------------------- fixtures
 status_json() { printf '{"ok": true, "achieved_tick_hz": %s, "tick_p99_ms": %s, "players_online": 0}\n' "$1" "$2"; }
 reset() {
-    rm -rf -- "$TENANT_STATE_DIR" "$WORK/run" "$WORK/cwd"/* "$WORK/stressed" "$WORK/metrics-hist" "$WORK/metrics.n" "$WORK/restarts.stress" "$WORK/curl-fail" "$WORK/docker-fail"
+    rm -rf -- "$TENANT_STATE_DIR" "$WORK/run" "$WORK/cwd"/* "$WORK/stressed" "$WORK/metrics-hist" "$WORK/metrics.n" "$WORK/restarts.stress" "$WORK/curl-fail" "$WORK/docker-fail" "$WORK/b-ips"
     : > "$WORK/calls.log"
     : > "$WORK/docker-ps.out"
     printf 'rpgt-iso-b-gameserver\nrpgt-iso-b-postgres\nrpgt-iso-b-postgres-game\nrpgt-iso-b-redis\nrpgt-iso-b-nakama\nrpgt-iso-b-gateway\n' > "$WORK/b-names.out"
@@ -420,11 +417,73 @@ stress_containers_labelled() {
     done
     grep -q 'docker kill -s KILL rpgt-iso-a-gameserver' "$WORK/calls.log"
 }
+cpu_burn_capped_to_tenant_a_budget() {
+    reset; fast
+    # Last assignment wins in the env file: A's game server budget is 2.5 CPUs.
+    echo 'GAMESERVER_CPU_LIMIT=2.5' >> "$TENANT_STATE_DIR/env/iso-a.env"
+    live; rc_is 0 $? || return 1
+    local line
+    line=$(grep -F 'docker run -d --name isorun-test1-cpu ' "$WORK/calls.log")
+    [[ -n $line ]] || { echo '    no cpu stress call'; return 1; }
+    # Cap equals A's limit, loops are the cap rounded up, never an unbounded per-host-CPU burn.
+    [[ $line == *' --cpus 2.5 '* && $line == *'--label com.docker.compose.project=rpg-t-iso-a '* ]] &&
+        [[ $line == *'--label cuvara.isolation.run=test1 '* && $line =~ \ sh\ 3$ ]] || { printf '    bad cpu call: %s\n' "$line"; return 1; }
+    # A sub-CPU budget still runs one loop.
+    reset; fast
+    echo 'GAMESERVER_CPU_LIMIT=0.5' >> "$TENANT_STATE_DIR/env/iso-a.env"
+    live; rc_is 0 $? || return 1
+    line=$(grep -F 'docker run -d --name isorun-test1-cpu ' "$WORK/calls.log")
+    [[ $line == *' --cpus 0.5 '* && $line =~ \ sh\ 1$ ]] || { printf '    bad 0.5 cpu call: %s\n' "$line"; return 1; }
+}
+cpu_cap_defaults_to_one_cpu() {
+    reset
+    nn; rc_is 0 $? || return 1
+    has '--cpus 1.0' && has 'com.docker.compose.project=rpg-t-iso-a'
+}
+stress_containers_carry_project_label_and_cpu_cap() {
+    reset; fast
+    live; rc_is 0 $? || return 1
+    local phase line
+    for phase in cpu memory connections pgbench redis; do
+        line=$(grep -F "docker run -d --name isorun-test1-$phase " "$WORK/calls.log")
+        [[ $line == *'--label com.docker.compose.project=rpg-t-iso-a '* ]] || { echo "    no project label: $phase"; return 1; }
+        [[ $line == *' --cpus '* ]] || { echo "    no --cpus: $phase"; return 1; }
+    done
+    # Client-side generators are capped at 1.0 CPU by default.
+    for phase in connections pgbench redis; do
+        grep -F "docker run -d --name isorun-test1-$phase " "$WORK/calls.log" | grep -Fq -- ' --cpus 1.0 ' || { echo "    client not capped: $phase"; return 1; }
+    done
+}
+client_cpu_cap_overridable() {
+    reset; fast
+    ISOLATION_CLIENT_CPUS=0.5 live; rc_is 0 $? || return 1
+    grep -F 'docker run -d --name isorun-test1-pgbench ' "$WORK/calls.log" | grep -Fq -- ' --cpus 0.5 '
+}
+every_b_ip_is_probed() {
+    reset; fast
+    printf '172.30.0.9 172.31.0.9 \n' > "$WORK/b-ips"
+    live; rc_is 0 $? || return 1
+    tsv_row probe 172.30.0.9:6379 PASS && tsv_row probe 172.31.0.9:6379 PASS &&
+        tsv_row probe 172.31.0.9:5432 PASS && tsv_row probe rpgt-iso-b-redis:6379 PASS
+}
+second_b_ip_reached_fails() {
+    reset; fast
+    printf '172.30.0.9 172.31.0.9 \n' > "$WORK/b-ips"
+    printf 'rpgt-iso-a-redis\n172.31.0.9\n' > "$WORK/reach"
+    live; rc_is 1 $? || return 1
+    tsv_row probe 172.31.0.9:6379 FAIL && tsv_row probe 172.30.0.9:6379 PASS
+}
+no_b_ip_is_not_measured() {
+    reset; fast
+    : > "$WORK/b-ips"
+    live; rc_is 3 $? || return 1
+    report_has 'no IP found' && tsv_row probe 'rpgt-iso-b-redis:6379 by IP' NOT_MEASURED && tsv_row probe rpgt-iso-b-redis:6379 PASS
+}
 report_files_written() {
     reset; fast
     live; rc_is 0 $? || return 1
     [[ -s $WORK/run/report.md && -s $WORK/run/report.tsv ]] &&
-        head -1 "$WORK/run/report.tsv" | grep -q '^run_id	kind	phase	metric	baseline	stressed	delta_pct	limit	verdict$' &&
+        head -1 "$WORK/run/report.tsv" | grep -q $'^run_id\tkind\tphase\tmetric\tbaseline\tstressed\tdelta_pct\tlimit\tverdict$' &&
         report_has 'run id: test1' && report_has 'git SHA' && report_has 'host:'
 }
 real_tenants_end_to_end() {
@@ -471,6 +530,13 @@ run_case 'cleanup removes stress containers and stops both tenants' cleanup_remo
 run_case '--keep leaves the tenants running' keep_leaves_tenants_running
 run_case 'cleanup also runs after a FAIL' cleanup_runs_on_failure
 run_case 'stress containers carry the run-id label' stress_containers_labelled
+run_case 'cpu burn is capped at the tenant A GAMESERVER_CPU_LIMIT, sized loops, labelled' cpu_burn_capped_to_tenant_a_budget
+run_case 'plan shows the default 1.0 CPU cap and the compose project label' cpu_cap_defaults_to_one_cpu
+run_case 'every stress container carries the A project label and a --cpus cap' stress_containers_carry_project_label_and_cpu_cap
+run_case 'client generator CPU cap is overridable' client_cpu_cap_overridable
+run_case 'every IP of each B container is probed' every_b_ip_is_probed
+run_case 'a second B IP that connects: FAIL, exit 1' second_b_ip_reached_fails
+run_case 'a B container with no IP is NOT_MEASURED, never PASS' no_b_ip_is_not_measured
 run_case 'report.md and report.tsv are written with the run header' report_files_written
 run_case 'real tenant.sh, provision-tenant.sh and isolation-check.sh end to end (docker shimmed)' real_tenants_end_to_end
 run_case 'bash -n on noisy-neighbour.sh and this test' shell_syntax

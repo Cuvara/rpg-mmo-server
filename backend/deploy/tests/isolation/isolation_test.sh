@@ -90,7 +90,14 @@ passes_listed() {
 no_fail() { ! grep -q '^FAIL' "$WORK/out"; }
 
 # ------------------------------------------------------------------ real tenants
+# "Real dry-run tenants": a plain dry run of provision-tenant.sh writes no env file and
+# prints <random> placeholders for every secret, which the credentials check rejects. So
+# the tenants are provisioned with --apply into a mktemp state dir (TENANT_STATE_DIR);
+# that makes no docker call and touches nothing outside $WORK.
 provision() { bash "$PROVISION" "$1" --apply > "$WORK/prov-$1.out" 2> "$WORK/prov-$1.err" && [[ -f $TENANT_STATE_DIR/env/$1.env ]]; }
+# The warning count is pinned on purpose: it equals the read-only host binds
+# (:ro) in docker-compose.yml today. A new host bind changes it and breaks this test, so
+# every new bind is looked at by a person and then re-pinned here (drift detection).
 real_pair_passes() {
     check 0 "$ALPHA" "$BRAVO" && passes_listed && no_fail && has_line 'RESULT: PASS (0 failures, 5 known-gap warnings)' || return 1
 }
@@ -163,11 +170,9 @@ secret_not_printed() {
     # Fixture pair too: values are readable strings, so a leak is easy to grep for.
     check 1 "$FIX/clash-a.env" "$FIX/clash-b.env" || return 1
     for key in JWT_SECRET POSTGRES_PASSWORD; do
-        if grep -Fq -- "$(val "$FIX/clash-a.env" "$key")" "$WORK/out" "$WORK/err"; then printf '    fixture secret %s was printed
-' "$key"; return 1; fi
+        if grep -Fq -- "$(val "$FIX/clash-a.env" "$key")" "$WORK/out" "$WORK/err"; then printf '    fixture secret %s was printed\n' "$key"; return 1; fi
     done
-    if grep -Fq -- 'fixture-shared-redis-password-9d2a' "$WORK/out" "$WORK/err"; then printf '    shared fixture Redis password was printed
-'; return 1; fi
+    if grep -Fq -- 'fixture-shared-redis-password-9d2a' "$WORK/out" "$WORK/err"; then printf '    shared fixture Redis password was printed\n'; return 1; fi
 }
 db_same_name_info() {
     local a b
