@@ -1,5 +1,6 @@
 using GameServer.Net;
 using GameServer.Snapshot;
+using GameServer.Tests.Infrastructure;
 using GameServer.World;
 using RpgMmo.Wire.V1;
 using Shared.GameLogic.Components;
@@ -194,6 +195,44 @@ public class SnapshotAllocationTests(ITestOutputHelper output)
             $"expected the pooled path to allocate far less; legacy {legacy}, pooled {pooled}");
     }
 
+    /// <summary>
+    /// Steady-state delta encode and frame write allocate exactly zero bytes, on every
+    /// measured call, for protocol 2 and protocol 3 peers.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Why this test used to flake, and what fixed it.</b> CI run 48127387822
+    /// (attempt 1) failed once with "50 viewers, v3, encode 7848 B, frame 0 B" and passed on
+    /// rerun. The 7848 B was not an object the encoder allocated. It was the unused tail of
+    /// this thread's allocation context, credited to the counter by a background GC: at the
+    /// end of <c>gc_heap::background_mark_phase</c> the runtime calls
+    /// <c>repair_allocation_contexts(FALSE)</c>, whose <c>void_allocation</c> zeroes every
+    /// thread's <c>alloc_ptr</c>/<c>alloc_limit</c> without subtracting the tail from
+    /// <c>alloc_bytes</c>. <see cref="GC.GetAllocatedBytesForCurrentThread"/> is
+    /// <c>alloc_bytes - (alloc_limit - alloc_ptr)</c>, so it jumps by that tail on a thread
+    /// that allocated nothing. Full mechanism and source references: <see cref="ThreadAllocation"/>
+    /// (SC-003). This test was missed by the SC-003 sweep because it read the counter per call
+    /// with no empty-context start. It failed only when a background GC, triggered by other
+    /// test classes allocating in parallel, finished its mark phase inside this window before
+    /// any blocking GC had emptied the context the balanced way.</para>
+    /// <para><b>How that was proved.</b> A scratch copy of this test (not committed) ran on
+    /// .NET 10.0.11 Release with forced background GCs from a helper thread
+    /// (<c>GC.Collect(2, Forced, blocking: false)</c> in a loop). Without an empty-context start,
+    /// 20 of 60 windows failed, each with a single jump of 8192 B minus the bytes the thread
+    /// had allocated into its current context before the window (6472, 1672, 7240, 4424, 776 B),
+    /// split arbitrarily between encode and frame. With <see cref="ThreadAllocation.Begin"/> as
+    /// the last statement before the window, 0 of 60 windows failed although every one of
+    /// them overlapped a gen2 GC. Allocating a 4000 B array after the empty-context start
+    /// brought the failure back as one jump of 4200 B (8192 - 3992), which is the voided tail
+    /// that the mechanism predicts. With <c>DOTNET_gcConcurrent=0</c> the unfixed loop also
+    /// read 0 of 180. Tiered JIT, Dynamic PGO, pool growth and the tick counter going back
+    /// from 102 to 23 were ruled out: the voided-tail jump explains every observed value,
+    /// and the empty-context start alone removes the failures while those factors are unchanged.</para>
+    /// <para><b>Why the assertion is not weakened.</b> The window still asserts exactly zero
+    /// for encode and frame on every call. <c>void_allocation</c> returns early on an empty
+    /// context, and nothing in the window allocates, so the context stays empty and cannot be
+    /// inflated. A real allocation inside the window refills the context and is still counted
+    /// as at least its own size, so it still fails this test.</para>
+    /// </remarks>
     [Theory]
     [InlineData(50, 0)]
     [InlineData(200, 0)]
@@ -222,15 +261,21 @@ public class SnapshotAllocationTests(ITestOutputHelper output)
                 global::Shared.GameLogic.Components.EntityAction.Moving, 1);
         }
 
-        // Allocate pools and buffers first. Dynamic TieredPGO can defer profile
-        // instrumentation while the encode and frame methods tier up, so warm each
-        // state/writer well past the transition before measuring steady-state deltas.
+        // Allocate pools and buffers first (the keyframe at tick 2 sizes every per-viewer
+        // pool), then run delta calls so the encode and frame methods have been called many
+        // times before the window. This warmup was not the cause of the CI flake (see remarks).
         RunDeltaEncodeAndFrame(states, writers, views, 2);
         for (int i = 0; i < WarmupCalls; i++)
             RunDeltaEncodeAndFrame(states, writers, views, (ulong)i + 3);
 
         long encodeBytes = 0;
         long frameBytes = 0;
+
+        // Last statement before the window, with nothing allocating after it: empty this
+        // thread's allocation context the balanced way, so a background GC that ends its mark
+        // phase during the window has no unused tail to credit to the counter (SC-003).
+        // Every per-call read below then sees only what the call itself allocated.
+        ThreadAllocation.Begin();
         for (int tick = 0; tick < Calls; tick++)
         {
             for (int viewer = 0; viewer < viewers; viewer++)
