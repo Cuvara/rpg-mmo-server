@@ -15,7 +15,7 @@
 #
 # SGL tree id recipe (printed by --print-sgl-id as "<kind> <id>"):
 #   git-tree      DIR is inside a git work tree and
-#                 `git status --porcelain --ignored --untracked-files=all -- DIR` shows
+#                 `git status --porcelain --no-renames --ignored --untracked-files=all -- DIR` shows
 #                 nothing outside bin/ and obj/ (no modified, untracked or git-ignored
 #                 file): id = `git rev-parse HEAD:<DIR path relative to the repo top>`.
 #   sha256-files  otherwise: id = sha256 over the byte stream made of one record per
@@ -72,7 +72,9 @@ sgl_tree_id() {
     # whatever status.showUntrackedFiles says) enters the build context, so it must not
     # be claimed as the commit tree. status failing counts as dirty.
     local dirty
-    if dirty="$(git -C "$sgl_dir" status --porcelain --ignored --untracked-files=all -- . 2>/dev/null)"; then
+    # --no-renames: a staged rename prints as one "old -> new" line, and an old path under
+    # bin/ would hide a new path that is built. Each side must show as its own line.
+    if dirty="$(git -C "$sgl_dir" status --porcelain --no-renames --ignored --untracked-files=all -- . 2>/dev/null)"; then
       dirty="$(printf '%s\n' "$dirty" | grep -Ev '^.. (.*/)?(bin|obj)(/|$)' | grep -v '^$' || true)"
     else
       dirty="status-failed"

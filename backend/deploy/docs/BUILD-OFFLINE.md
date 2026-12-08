@@ -49,7 +49,9 @@ and `9101/tcp`, entrypoint `./GameServer`. The title label differs (it ends in "
 ## Network rules
 
 - **Prefetch** is the only stage with network. It sees no customer file, so a customer cannot
-  influence what is fetched, and nothing but nuget.org is contacted.
+  influence what is fetched. The only NuGet source is nuget.org. The stage has other network
+  use that the customer cannot influence either: `apk add` contacts the Alpine package mirrors,
+  and the base image pulls (`dotnet/sdk`, `dotnet/runtime-deps`) contact mcr.microsoft.com.
 - **Compile** runs the publish with `RUN --network=none`. The same `RUN` first makes two
   checks. (1) `ls /sys/class/net` must list only `lo`. (2) `wget` to
   `https://api.nuget.org/v3/index.json` must fail. A failed `wget` alone is not proof,
@@ -61,27 +63,35 @@ and `9101/tcp`, entrypoint `./GameServer`. The title label differs (it ends in "
 
 ### Why customer build files are discarded
 
-MSBuild and NuGet run code and fetch from the network based on project files. A customer
-`.csproj`, `.props` or `.targets` can run arbitrary tasks, and a customer `NuGet.config`
-can add package sources. So the customer contributes C# source files only.
+MSBuild and NuGet run code, fetch from the network and read files based on the project tree.
+A customer `.csproj`, `.props` or `.targets` can run arbitrary tasks, a customer `NuGet.config`
+can add package sources, and a customer `.resx` can name any path (a `ResXFileRef`) that
+MSBuild reads at build time and embeds in the assembly. So the customer contributes C# source
+files only, and the strip is an allowlist, not a list of bad names.
 
-Before the publish, the `compile` stage first deletes every symbolic link in the SGL tree.
-A named context keeps symlinks and MSBuild follows them, so a symlink called
-`Directory.Build.targets` would be imported, and the copy of the platform csproj would write
-through a symlink called `Shared.GameLogic.csproj`. Deleting links first closes both.
+Before the publish, the `compile` stage runs these commands on the SGL tree:
 
-It then deletes by name, for any file type (the match does not use `-type f`):
+```
+find Shared.GameLogic -type l -delete
+find Shared.GameLogic -type f ! -name '*.cs' -delete
+find Shared.GameLogic \( -name bin -o -name obj \) -type d -prune -exec rm -rf {} +
+```
 
-- `*.csproj`, `*.props`, `*.targets`, `Directory.Build.*`, `Directory.Packages.props`
-- `*.user` (this covers `Shared.GameLogic.csproj.user`, which MSBuild imports unconditionally)
-- `*.globalconfig` (auto-discovered analyzer config)
-- `nuget.config`, `global.json`
-- `*.sln`, `*.slnx`, `*.rsp`, `.editorconfig`
-- all `bin/` and `obj/` directories
+1. It deletes every symbolic link first. A named context keeps symlinks and MSBuild follows
+   them, so a symlink called `Directory.Build.targets` would be imported, and the copy of the
+   platform csproj would write through a symlink called `Shared.GameLogic.csproj`.
+2. It deletes every regular file whose name does not end in `.cs` (case-sensitive, so
+   `Upper.CS` goes too). Nothing is matched by name, so no list can be incomplete. The files
+   this removes include, for example: `*.resx`, `*.csproj`, `*.csproj.user` (MSBuild imports
+   it unconditionally), `*.props`, `*.targets`, `Directory.Build.*`, `NuGet.config`,
+   `global.json`, `*.globalconfig`, `.editorconfig`, `*.rsp`, `*.sln`, `*.slnx`, and data
+   files such as `*.json`, `*.meta`, `*.asmdef`, `*.md` and `*.proto`.
+3. It deletes all `bin/` and `obj/` directories.
 
-A non-empty directory with one of these names makes `find -delete` fail, which fails the
-build. Names match case-insensitively. The platform `Shared.GameLogic.csproj` is then copied back.
-The platform restore output is also put back, so a customer cannot forge `project.assets.json`.
+The platform `Shared.GameLogic.csproj` is then copied back. The platform restore output is
+also put back, so a customer cannot forge `project.assets.json`. The platform csproj has no
+`EmbeddedResource`, `Content` or `None` item that needs a non-`.cs` file, so the strip does
+not change what compiles.
 
 A customer SGL that needs a NuGet package the platform restore did not fetch fails to compile.
 That is intended.
@@ -105,7 +115,7 @@ Without the build args, every provenance label is `unknown`.
 ### SGL tree id
 
 - `git-tree`: the SGL directory is inside a git work tree and
-  `git status --porcelain --ignored --untracked-files=all -- <dir>` shows nothing outside
+  `git status --porcelain --no-renames --ignored --untracked-files=all -- <dir>` shows nothing outside
   `bin/` and `obj/`. So there is no modified, untracked or git-ignored file, and a user
   setting such as `status.showUntrackedFiles=no` has no effect. The id is
   `git rev-parse HEAD:<path of the directory relative to the repo top>`.

@@ -92,39 +92,77 @@ class DockerfileTests(unittest.TestCase):
         self.assertIn("--configfile /platform-nuget.config", restore.group(0))
         self.assertIn("--packages /nuget", restore.group(0))
 
-    def test_customer_build_files_deleted_then_platform_csproj_restored(self):
-        compile_stage = self.stages["compile"]
-        copy_sgl = compile_stage.index("COPY --from=sgl")
-        delete = compile_stage.index("-delete")
-        restore_csproj = compile_stage.index("cp /platform/Shared.GameLogic.csproj")
-        self.assertLess(copy_sgl, delete)
-        self.assertLess(delete, restore_csproj)
-        for pattern in ("*.csproj", "*.props", "*.targets", "nuget.config", "global.json"):
-            self.assertIn(pattern, compile_stage)
-
     def strip_block(self):
         match = re.search(r"^RUN find Shared\.GameLogic -type l -delete.*?(?=^\S)",
                           self.stages["compile"], re.M | re.S)
         self.assertIsNotNone(match, "no symlink-delete + strip RUN in compile stage")
         return match.group(0)
 
-    def test_strip_deletes_user_and_globalconfig_files(self):
+    def run_commands(self):
+        """The strip RUN split into its && separated commands."""
         block = self.strip_block()
-        self.assertIn("-iname '*.user'", block)
-        self.assertIn("-iname '*.globalconfig'", block)
+        block = block[len("RUN "):].replace("\\" + chr(10), " ")
+        return [c.strip() for c in block.split("&&")]
 
-    def test_strip_deletes_symlinks_first_and_name_delete_is_not_type_f(self):
+    def test_customer_files_deleted_then_platform_csproj_restored(self):
+        compile_stage = self.stages["compile"]
+        copy_sgl = compile_stage.index("COPY --from=sgl")
+        delete = compile_stage.index("! -name '*.cs' -delete")
+        restore_csproj = compile_stage.index("cp /platform/Shared.GameLogic.csproj")
+        self.assertLess(copy_sgl, delete)
+        self.assertLess(delete, restore_csproj)
+
+    def test_strip_is_an_allowlist_of_dot_cs(self):
+        commands = self.run_commands()
+        deletes = [c for c in commands if c.startswith("find") and "-delete" in c]
+        self.assertIn("find Shared.GameLogic -type f ! -name '*.cs' -delete", deletes)
+        # Allowlist, not a name denylist: no build-file name is matched in the strip.
+        block = self.strip_block()
+        for name in ("*.csproj", "*.props", "*.targets", "*.resx", "*.user",
+                     "nuget.config", "global.json", "*.globalconfig", ".editorconfig",
+                     "*.rsp", "Directory.Build"):
+            self.assertNotIn(name, block)
+
+    def test_strip_removes_resx_and_csproj_user_in_a_real_find(self):
+        # Run the strip's own find commands on a scratch tree: .cs survives, everything
+        # else (a resx, a csproj.user, a props, a case-variant .CS) goes.
+        if shutil.which("find") is None or BASH is None:
+            self.skipTest("find or bash not available")
+        deletes = [c for c in self.run_commands()
+                   if c.startswith("find") and "-delete" in c]
+        with tempfile.TemporaryDirectory() as root:
+            tree = Path(root) / "Shared.GameLogic"
+            (tree / "sub").mkdir(parents=True)
+            keep = ["A.cs", "sub/B.cs"]
+            drop = ["Leak.resx", "Shared.GameLogic.csproj.user", "Directory.Build.props",
+                    "Evil.targets", "NuGet.config", "global.json", "x.globalconfig",
+                    ".editorconfig", "r.rsp", "sub/Upper.CS", "sub/notes.json"]
+            for rel in keep + drop:
+                (tree / rel).write_text("x", encoding="utf-8")
+            for command in deletes:
+                result = subprocess.run([BASH, "-c", command], cwd=root,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            for rel in keep:
+                self.assertTrue((tree / rel).exists(), rel + " was deleted")
+            for rel in drop:
+                self.assertFalse((tree / rel).exists(), rel + " survived the strip")
+
+    def test_strip_deletes_symlinks_first_and_has_no_name_delete(self):
         block = self.strip_block()
         links = block.index("-type l -delete")
-        names = block.index("-iname '*.csproj'")
+        allow = block.index("! -name '*.cs' -delete")
         restore = block.index("cp /platform/Shared.GameLogic.csproj")
-        self.assertLess(links, names)
-        self.assertLess(names, restore)
-        name_delete = block[names:block.index("-delete", names) + len("-delete")]
-        self.assertNotIn("-type f", name_delete)
-        # No -type f anywhere in the strip command: a symlink or special file must not
-        # slip past a name match.
-        self.assertNotIn("-type f", block)
+        self.assertLess(links, allow)
+        self.assertLess(allow, restore)
+        self.assertNotIn("-iname", block)
+
+    def test_doc_lists_denylist_names_as_examples_of_the_allowlist(self):
+        doc = (DEPLOY / "docs" / "BUILD-OFFLINE.md").read_text(encoding="utf-8")
+        self.assertIn("! -name '*.cs'", doc)
+        for name in ("resx", "csproj.user", "props", "targets", "NuGet.config",
+                     "global.json", "globalconfig", "editorconfig", "rsp"):
+            self.assertIn(name, doc)
 
     def test_offline_proof_checks_interfaces_and_fetch(self):
         match = re.search(r"^RUN --network=none\b.*?(?=^\S)", self.stages["compile"],
@@ -279,6 +317,21 @@ class ScriptRunTests(unittest.TestCase):
             self.assertEqual(kind, "sha256-files")
             self.assertRegex(tree_id, r"^[0-9a-f]{64}$")
 
+    def test_staged_rename_out_of_bin_forces_sha256_files(self):
+        with tempfile.TemporaryDirectory() as root:
+            repo, sgl = self.make_repo(root)
+            (sgl / "bin").mkdir()
+            (sgl / "bin" / "Old.cs").write_text("class O {}\n", encoding="utf-8",
+                                                  newline="\n")
+            git = ["-c", "user.name=t", "-c", "user.email=t@example.com",
+                   "-c", "commit.gpgsign=false"]
+            for args in (["add", "-f", "-A"], [*git, "commit", "-q", "-m", "bin"],
+                         ["mv", "sgl/bin/Old.cs", "sgl/Evil.cs"]):
+                self.assertEqual(git_out(repo, *args).returncode, 0, args)
+            kind, _ = self.sgl_id(sgl)
+            self.assertEqual(kind, "sha256-files",
+                             "a rename out of bin/ must not hide the built file")
+
     def test_hidden_untracked_file_forces_sha256_files(self):
         with tempfile.TemporaryDirectory() as root:
             repo, sgl = self.make_repo(root)
@@ -291,9 +344,15 @@ class ScriptRunTests(unittest.TestCase):
     def test_print_sgl_id_in_tree_is_git_tree_when_clean(self):
         if git_out(IN_TREE_SGL, "rev-parse", "--show-toplevel").returncode != 0:
             self.skipTest("in-tree SGL is not in a git work tree")
-        status = git_out(IN_TREE_SGL, "status", "--porcelain", "--", ".")
-        if status.stdout.strip():
-            self.skipTest("in-tree SGL has uncommitted changes")
+        # The script's exact status command, with its bin/ and obj/ filter.
+        status = git_out(IN_TREE_SGL, "status", "--porcelain", "--no-renames", "--ignored",
+                         "--untracked-files=all", "--", ".")
+        if status.returncode != 0:
+            self.skipTest("git status failed in the in-tree SGL")
+        shown = [line for line in status.stdout.splitlines()
+                 if line.strip() and not re.match(r"^.. (.*/)?(bin|obj)(/|$)", line)]
+        if shown:
+            self.skipTest("in-tree SGL has uncommitted, untracked or ignored files")
         prefix = git_out(IN_TREE_SGL, "rev-parse", "--show-prefix").stdout.strip().rstrip("/")
         expected = git_out(IN_TREE_SGL, "rev-parse", "HEAD:" + prefix)
         if expected.returncode != 0:

@@ -17,11 +17,11 @@
 #   * `prefetch` sees platform-owned files only (the in-tree csproj files and a
 #     platform NuGet.config) and is the only stage with network. It restores from
 #     nuget.org into /nuget.
-#   * `compile` is the only stage that sees customer source. Every customer build file
-#     (csproj, props, targets, NuGet.config, global.json, ...) is deleted and the
-#     platform Shared.GameLogic.csproj is copied back, so the customer contributes C#
-#     source files and nothing that MSBuild or NuGet would execute or fetch. The publish
-#     runs under RUN --network=none with --no-restore.
+#   * `compile` is the only stage that sees customer source. Every customer file that
+#     is not a .cs file (csproj, props, targets, resx, NuGet.config, ...) is deleted and
+#     the platform Shared.GameLogic.csproj is copied back, so the customer contributes
+#     C# source files and nothing that MSBuild or NuGet would execute, fetch or read.
+#     The publish runs under RUN --network=none with --no-restore.
 #   * `runtime` is the same shape as Dockerfile.gameserver-dotnet.
 #
 # The default `sgl` context is the in-tree Shared.GameLogic, so a build with no
@@ -81,24 +81,20 @@ FROM prefetch AS compile
 COPY gameserver-dotnet/GameServer/ GameServer/
 COPY --from=sgl / Shared.GameLogic/
 
-# Strip every customer-supplied build file, then restore the platform project.
+# Strip everything from the customer tree except C# source. This is an ALLOWLIST: a
+# regular file survives only if its name ends in .cs (case-sensitive).
 #  1. Delete EVERY symlink first. A named context keeps symlinks, and MSBuild follows
 #     them: a symlink named Directory.Build.targets (or Shared.GameLogic.csproj.user)
 #     would be imported, and the platform csproj copy below would write THROUGH a symlink
 #     named Shared.GameLogic.csproj onto a platform file.
-#  2. Delete build files by name with no -type f (a name match of any type goes), so a
-#     path cannot dodge the filter by being a non-regular file. find -iname covers case
-#     variants on any file system. *.user covers Shared.GameLogic.csproj.user, which
-#     MSBuild imports unconditionally when present. *.globalconfig is the auto-discovered
-#     analyzer config. A non-empty directory with a matching name makes -delete fail,
-#     which fails the build (closed).
+#  2. Delete every regular file whose name does not end in .cs. This removes what MSBuild
+#     or NuGet would read or run, for example *.resx (a ResXFileRef reads any path at
+#     build time), *.csproj, *.csproj.user, *.props, *.targets, Directory.Build.*,
+#     NuGet.config, global.json, *.globalconfig, .editorconfig, *.rsp, and anything else
+#     that is not a .cs file. No name list can be incomplete, because nothing is named.
+#  3. Delete bin/ and obj/ directories (stale build output, forged restore results).
 RUN find Shared.GameLogic -type l -delete && \
-    find Shared.GameLogic \
-      \( -iname '*.csproj' -o -iname '*.props' -o -iname '*.targets' \
-         -o -iname 'Directory.Build.*' -o -iname 'Directory.Packages.props' \
-         -o -iname 'nuget.config' -o -iname 'global.json' -o -iname '*.sln' -o -iname '*.slnx' \
-         -o -iname '*.rsp' -o -iname '.editorconfig' -o -iname '*.globalconfig' \
-         -o -iname '*.user' \) -delete && \
+    find Shared.GameLogic -type f ! -name '*.cs' -delete && \
     find Shared.GameLogic \( -name bin -o -name obj \) -type d -prune -exec rm -rf {} + && \
     cp /platform/Shared.GameLogic.csproj Shared.GameLogic/Shared.GameLogic.csproj && \
     rm -rf GameServer/bin GameServer/obj && \
