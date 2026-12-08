@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `GameManifest.CompiledSharedGameLogicVersion` and `backend/content/game.json` `shared_gamelogic_version` move to `0.9.0` with the Shared.GameLogic 0.9.0 bump (new `SglIdentity`). Same major, so existing content trees still boot. Guard test: `GameManifestTests.CompiledVersionMatchesPackage`.
+
 ### Fixed
 
 - `SnapshotAllocationTests.DeltaEncodeAndFrameWrite_AllocateNothingAfterWarmup` no longer flakes under background GC. In CI run 48127387822 it failed with "50 viewers, v3, encode 7848 B" and passed on rerun. The encoder did not allocate: a background GC that ended its mark phase inside the window voided the thread's allocation context, and `GC.GetAllocatedBytesForCurrentThread` then counted the unused tail of that context as allocated (the SC-003 mechanism). The test now opens its window with `ThreadAllocation.Begin()`, which empties the context with a blocking gen0 collection. The assertion is still exactly zero bytes for encode and frame on every measured call. Under forced background GCs the measured window went from 20/60 failures to 0/60. No product code changed.

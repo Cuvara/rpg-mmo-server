@@ -17,6 +17,7 @@ All paths are relative to your Unity project root (the folder that holds `Assets
 | `SglTools/Shared.GameLogic.Tests/platform/` | **platform (frozen)** | Platform-owned project files and build props. Do not edit. |
 | `SglTools/engine-contract.txt` | platform (frozen) | Engine contract `MAJOR.MINOR` and the engine commit. |
 | `SglTools/sgl-id.sh` | platform (frozen) | Prints the SGL identity. |
+| `SglTools/sgl-identity.py` | platform (frozen) | Computes and checks the SGL content id (`SglIdentity.cs`). Needs Python 3, nothing else. |
 | `.github/workflows/sgl-ci.yml` | platform template | Customer CI; you may extend it. Goes to your repository root. |
 
 Unity imports only `Assets/` and `Packages/`. `GameContent/` and `SglTools/` are top-level folders outside both, so
@@ -51,13 +52,16 @@ If the Unity project is not the repository root, set `UNITY_PROJECT` in `.github
 ## What you may change
 
 - C# sources, `GoldenVectors/` and the `package.json` version under the SGL package (keep the version meaningful; it
-  is part of the identity).
+  is part of the identity). After you change any `.cs` file or the version, regenerate `SglIdentity.cs` (see
+  "SGL content id" below), or the `sgl-ci` check fails.
 - Test sources in `SglTools/Shared.GameLogic.Tests/` and your own additional tests there.
 - Game content under `GameContent/`.
 
 ## What is frozen
 
-- `SglTools/Shared.GameLogic.Tests/platform/`, `SglTools/engine-contract.txt` and `SglTools/sgl-id.sh`.
+- `SglTools/Shared.GameLogic.Tests/platform/`, `SglTools/engine-contract.txt`, `SglTools/sgl-id.sh` and
+  `SglTools/sgl-identity.py`.
+- `Packages/com.rpgmmo.shared-gamelogic/SglIdentity.cs` is generated. Never edit it by hand; regenerate it.
 - The engine's wire protocol and the server runtime. You cannot change them from here.
 - Banned APIs: the `sgl-scan` check rejects code that is not deterministic or not safe to run on the server (for
   example reflection, file or network access, wall-clock time, unsupervised threads).
@@ -100,6 +104,27 @@ The tree id changes whenever any file in the package folder changes. The server 
 section 5): until that check exists, a client that does not match the server joins and diverges silently. Compare the
 tree id of the commit you build your client from with the tree id of the deployed build yourself.
 
+## SGL content id
+
+`SglIdentity.cs` at the package root holds the SGL content id and the package version as constants
+(`SglIdentity.Id`, `SglIdentity.Version`). The id is `sgl1-sha256:` plus a SHA-256 over one record per `*.cs` file in
+the package: the file's path relative to the package root, a NUL byte, the SHA-256 of the file with CRLF replaced by LF,
+and an LF; records sorted by path. `.meta`, `.json`, `bin/`, `obj/` and `SglIdentity.cs` itself are not part of it. It
+is a content id, not a git tree id: it does not change with line endings (Windows checkout with `autocrlf`) or with
+`.meta` files, and it is the same for the engine's folder and your copy. Run from the Unity project root:
+
+```
+python3 SglTools/sgl-identity.py --sgl-dir Packages/com.rpgmmo.shared-gamelogic --write   # regenerate SglIdentity.cs
+python3 SglTools/sgl-identity.py --sgl-dir Packages/com.rpgmmo.shared-gamelogic --check   # exit 1 when it is stale
+python3 SglTools/sgl-identity.py --sgl-dir Packages/com.rpgmmo.shared-gamelogic --print   # print the id
+```
+
+Use your own folder for `--sgl-dir` if you moved the package. Run `--write` after every change to a `.cs` file or to
+the `package.json` version, and commit the result. The `sgl-ci` workflow runs `--check` and fails on a stale file. A
+fresh export passes `--check` unchanged. A failing `--check` prints the exact `--write` command to run. The header of
+`SglIdentity.cs` names the engine's script path `tools/sgl-identity/`; it is the same text in every copy, so in your
+project use the `SglTools/sgl-identity.py` form above.
+
 ## Connecting the repository in the Hub
 
 Planned flow (ADR 0002 as amended, hosting API 0.3.0; not live yet): in the Hub you connect this repository and name two
@@ -132,8 +157,10 @@ exporter at a newer engine commit into a new, empty directory). Take it like a v
 3. Merge `sgl-engine` into your branch and open a pull request in your own repository. Git sees only what the engine
    changed since the last drop, so files you did not change update cleanly and only files changed on both sides
    conflict. Resolve those by keeping your logic and porting the engine change.
-4. Run the tests and `sgl-id.sh`, then merge.
+4. Run the tests, `sgl-id.sh` and `sgl-identity.py --check`, then merge.
 
 Take the platform-owned files (`SglTools/Shared.GameLogic.Tests/platform/`, `SglTools/engine-contract.txt`,
-`SglTools/sgl-id.sh`, the workflow) from the engine side as they are. You choose when to merge, so you decide which
+`SglTools/sgl-id.sh`, `SglTools/sgl-identity.py`, the workflow) from the engine side as they are. After you merge a
+change that touches both the engine's and your `.cs` files, run `--write` again: `SglIdentity.cs` is generated, so
+resolve a conflict in it by regenerating, not by merging. You choose when to merge, so you decide which
 contract version you run.

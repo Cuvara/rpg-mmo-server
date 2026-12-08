@@ -1,0 +1,44 @@
+name: SGL identity
+
+# SglIdentity.cs holds the content id of the Shared.GameLogic sources. It is
+# generated, so an edit to any SGL .cs file without a regenerate leaves a stale id.
+# This workflow runs the generator's unit tests and fails when the checked-in file
+# is stale. Fix: python3 tools/sgl-identity/sgl-identity.py --write
+
+on:
+  push:
+    paths:
+      - 'backend/gameserver-dotnet/Shared.GameLogic/**'
+      - 'tools/sgl-identity/**'
+      - '.github/workflows/sgl-identity.yml'
+  pull_request:
+    paths:
+      - 'backend/gameserver-dotnet/Shared.GameLogic/**'
+      - 'tools/sgl-identity/**'
+      - '.github/workflows/sgl-identity.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sgl-identity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  identity:
+    name: SglIdentity.cs is fresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Unit tests
+        run: python3 -m unittest discover tools/sgl-identity
+
+      - name: Checked-in id matches the sources
+        run: python3 tools/sgl-identity/sgl-identity.py --check

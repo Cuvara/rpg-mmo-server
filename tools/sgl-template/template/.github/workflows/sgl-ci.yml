@@ -33,6 +33,15 @@ jobs:
       - name: SGL identity
         working-directory: ${{ env.UNITY_PROJECT }}
         run: bash SglTools/sgl-id.sh "$SGL_PATH" | tee -a "$GITHUB_STEP_SUMMARY"
+      # SglIdentity.cs inside the package carries the SGL content id. Fails when a .cs file changed
+      # and the file was not regenerated: python3 SglTools/sgl-identity.py --sgl-dir "$SGL_PATH" --write
+      - name: SGL content id is current
+        working-directory: ${{ env.UNITY_PROJECT }}
+        run: |
+          python3 SglTools/sgl-identity.py --sgl-dir "$SGL_PATH" --check
+          {
+            echo "sgl_content_id=$(python3 SglTools/sgl-identity.py --sgl-dir "$SGL_PATH" --print)"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   sgl-scan:
     name: Banned-API scan (sgl-scan)
