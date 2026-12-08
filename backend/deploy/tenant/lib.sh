@@ -49,17 +49,7 @@ tenant_setup() {
     trap 'exit 143' TERM
 }
 
-# Diagnostic trace of lock events (only when TENANT_LOCK_TRACE names a file); builtins only.
-tenant_ltrace() {
-    [[ -n ${TENANT_LOCK_TRACE:-} ]] || return 0
-    local d=no p=-
-    [[ ! -d $STATE_DIR/.lock ]] || d=yes
-    [[ ! -r $STATE_DIR/.lock/pid ]] || IFS= read -r p < "$STATE_DIR/.lock/pid" || true
-    printf '%s %s pid=%s bp=%s %s | dir=%s pidfile=%s\n' "$EPOCHREALTIME" "$TENANT_ID" "$$" "${BASHPID:-}" "$*" "$d" "$p" >> "$TENANT_LOCK_TRACE"
-}
-
 tenant_cleanup() {
-    tenant_ltrace cleanup-enter
     [[ -z $TEMP_ENV ]] || rm -f -- "$TEMP_ENV"
     [[ -z $TEMP_REGISTRY ]] || rm -f -- "$TEMP_REGISTRY"
     # Release only a lock this process itself holds: never a lock another
@@ -67,7 +57,6 @@ tenant_cleanup() {
     if [[ $LOCKED == 1 && ${BASHPID:-$$} == "$$" ]] && tenant_lock_held; then
         rm -f -- "$STATE_DIR/.lock/pid"
         rmdir -- "$STATE_DIR/.lock" 2> /dev/null || true
-        tenant_ltrace released
     fi
     return 0
 }
@@ -84,7 +73,6 @@ tenant_lock_held() {
 # concurrent provision read the same registry and allocate the same port block.
 tenant_assert_locked() {
     [[ $APPLY == 1 ]] || return 0
-    tenant_ltrace assert
     tenant_lock_held || tenant_fail "State lock lost while holding it (expected pid $$ in $STATE_DIR/.lock/pid); nothing published"
 }
 
@@ -95,19 +83,19 @@ tenant_lock() {
     timeout=$((10#$timeout))
     umask 077
     mkdir -p -- "$STATE_DIR"
-    tenant_ltrace lock-start
-    while ! mkdir -- "$STATE_DIR/.lock" 2>/dev/null; do
+    # mkdir alone is not a safe lock: uutils coreutils mkdir (the default on newer
+    # Ubuntu, e.g. GitHub runners) reports success when a concurrent mkdir of the same
+    # directory wins the race, so two processes could both "create" .lock. Ownership is
+    # therefore claimed by creating .lock/pid exclusively (noclobber opens with O_EXCL):
+    # exactly one process can succeed, the others keep waiting.
+    while ! { mkdir -- "$STATE_DIR/.lock" 2>/dev/null && (set -o noclobber; printf '%s\n' "$$" > "$STATE_DIR/.lock/pid") 2>/dev/null; }; do
         if (( waits >= timeout * 5 )); then
             tenant_fail 'State is locked by another operation; retry after it finishes (inspect a stale .lock manually)'
         fi
-        tenant_ltrace mkdir-failed-waiting
         sleep 0.2
         waits=$((waits+1))
     done
-    tenant_ltrace mkdir-ok
     LOCKED=1
-    printf '%s\n' "$$" > "$STATE_DIR/.lock/pid"
-    tenant_ltrace lock-acquired; [[ -z ${TENANT_LOCK_TRACE:-} ]] || { ls -di "$STATE_DIR/.lock" "$STATE_DIR" >> "$TENANT_LOCK_TRACE" 2>&1; }
 }
 
 # Check reserved identities as well as ports before allocating or writing state.

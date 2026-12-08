@@ -870,13 +870,27 @@ race_report() {
             "$(registry_rows "$id")" "$([[ -f $env_file ]] && echo yes || echo no)" \
             "$([[ -f $env_file ]] && env_value "$id" GATEWAY_CONTAINER_PORT)"
     done
-    cat "$TENANT_LOCK_TRACE"
     cat "$WORK/$1.out" "$WORK/$2.out"
+}
+# uutils coreutils mkdir (GitHub's Ubuntu runners) reports success when a concurrent
+# mkdir of the same directory wins. Emulate that worst case: mkdir exits 0 for an
+# existing directory. A lock held by another pid must still keep us out.
+lock_survives_lying_mkdir() {
+    local rc
+    mkdir -p "$WORK/lie" "$TENANT_STATE_DIR/.lock" || return 1
+    printf '#!/usr/bin/env bash\nfor a; do last=$a; done\n[[ -d $last ]] && exit 0\nexec /bin/mkdir "$@"\n' > "$WORK/lie/mkdir"
+    chmod +x "$WORK/lie/mkdir"
+    printf '%s\n' 999999 > "$TENANT_STATE_DIR/.lock/pid"
+    PATH=$WORK/lie:$PATH TENANT_LOCK_TIMEOUT=0 expect_exit 1 bash "$PROVISION" liar --apply
+    rc=$?
+    grep -q 'State is locked by another operation' "$WORK/stderr" || rc=1
+    [[ $(< "$TENANT_STATE_DIR/.lock/pid") == 999999 && ! -e $TENANT_STATE_DIR/env/liar.env ]] || rc=1
+    rm -f -- "$TENANT_STATE_DIR/.lock/pid"
+    rmdir "$TENANT_STATE_DIR/.lock"
+    return "$rc"
 }
 concurrent_provision() {
     local round id1 id2 pid1 pid2 rc1 rc2 total=0
-    export TENANT_LOCK_TRACE=$WORK/lock.trace
-    : > "$TENANT_LOCK_TRACE"
     reset_docker
     for round in 1 2 3; do
         id1=race$round-a id2=race$round-b
@@ -888,7 +902,6 @@ concurrent_provision() {
         wait "$pid2"; rc2=$?
         if (( rc1 != 0 || rc2 != 0 )); then
             printf '    round %s exit codes %s/%s\n' "$round" "$rc1" "$rc2"
-            { type -a mkdir; df -T "$WORK"; mkdir --version | head -1; cat "$TENANT_LOCK_TRACE"; }
             cat "$WORK/$id1.out" "$WORK/$id2.out"
             return 1
         fi
@@ -1015,6 +1028,7 @@ run_case 'tenant.sh provision and deprovision delegate to the existing scripts' 
 run_case 'TENANT_LOCK_TIMEOUT=0 fails at once on a held lock and leaves that lock alone' lock_held_fails_fast
 run_case 'TENANT_LOCK_TIMEOUT must be an integer >= 0' lock_timeout_invalid
 run_case 'a held lock that is released in time lets provision --apply succeed' lock_wait_succeeds
+run_case 'a held lock stays held even when mkdir lies about an existing directory' lock_survives_lying_mkdir
 run_case 'three rounds of two concurrent provisions all succeed with distinct port blocks' concurrent_provision
 run_case 'registry port blocks are pairwise disjoint after all provisioning' registry_ports_unique
 run_case 'environments.tsv stayed byte-identical and no lock is left behind' final_registry_untouched

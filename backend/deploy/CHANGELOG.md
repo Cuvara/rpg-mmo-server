@@ -68,7 +68,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `monitoring/alerts.yaml` no longer lists "no host disk rule" as a known gap.
 
 ### Fixed
-- Tenant scripts: the state lock is now released only by the process that owns it (pid recorded in `.lock/pid`, main shell only), and provision/deprovision verify they still hold it before publishing state. The concurrent-provision test failed on CI Linux (two provisions got the same port block, one `rmdir` of a vanished `.lock` exited 1) and now prints the compared values when a round fails.
+- Tenant scripts: the state lock no longer relies on `mkdir` being atomic. uutils coreutils `mkdir` (the default on GitHub's newer Ubuntu runners) returns success when a concurrent `mkdir` of the same directory wins, so two provisions could hold `.lock` at once, allocate the same port block and lose a registry row. Ownership is now claimed by creating `.lock/pid` exclusively (noclobber/O_EXCL), release happens only from the owning main shell, and provision/deprovision verify they still hold the lock before publishing. New test: a held lock stays held even when `mkdir` lies; the concurrent-provision test prints the compared values on failure.
 - Re-provisioning a tenant id that has a registry row, env file, retired env file or Docker volumes is refused by default. `--reuse-secrets` reuses the stored secrets and never generates new ones against old databases.
 - A hand-set Alertmanager webhook in `deploy/.env` was wiped by every deploy; CD now supplies it.
 - `READINESS-GATES.md` G7 and the ADR-7 threshold table (`backend/docs/ARCHITECTURE-DECISIONS.md`) now state the game server pod memory threshold as < 256Mi, the Agones memory limit (request 128Mi), matching the fleet manifests.
