@@ -78,6 +78,15 @@ scrape_configs:
         labels:
           service: postgres
 
+  # Host filesystem and memory, read by node-exporter from the host's /proc, /sys
+  # and root filesystem (compose service, `monitoring` profile). Feeds the
+  # Host* rules in alerts.yaml.
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+        labels:
+          service: host
+
   # Nakama meta server — runs in this compose project, reachable by service name.
   - job_name: nakama
     static_configs:

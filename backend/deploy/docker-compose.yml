@@ -978,6 +978,39 @@ services:
       DATA_SOURCE_USER: ${POSTGRES_GAME_USER:-game}
       DATA_SOURCE_PASS: ${POSTGRES_GAME_PASSWORD:-localdev}
 
+  # Host metrics (filesystem, memory) for the host-disk and host-memory alerts.
+  # Same rules as the other exporters: in-network only (no `ports:`), Prometheus
+  # scrapes node-exporter:9100.
+  #
+  # It stays on the bridge network with its own PID namespace: the rules need
+  # /proc, /sys and the root filesystem, all of which it reads through read-only
+  # bind mounts, so `network_mode: host` and `pid: host` would add exposure and
+  # buy nothing. The cost is that network-interface collectors describe the
+  # container's own namespace, not the host's; no rule reads them.
+  #
+  # --path.rootfs makes the filesystem collector report the host's root as
+  # mountpoint="/" (the rules select on it). The exclude pattern drops pseudo and
+  # container-runtime mounts so they never reach the series.
+  node-exporter:
+    deploy:
+      resources:
+        limits:
+          cpus: "${NODE_EXPORTER_CPU_LIMIT:-0.25}"
+          memory: "${NODE_EXPORTER_MEM_LIMIT:-64M}"
+    profiles: ["monitoring"]
+    image: quay.io/prometheus/node-exporter:${NODE_EXPORTER_VERSION:-v1.10.2}
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-node-exporter
+    restart: unless-stopped
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/rootfs
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+|var/lib/containers/storage/.+)($$|/)
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro,rslave
+
   # ------------------------------------------------------------ log shipping
   # Container logs -> the Loki inside `lgtm`. Two services, one decision: the
   # collector must never hold a writable Docker socket.
