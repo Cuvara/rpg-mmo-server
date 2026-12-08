@@ -102,6 +102,40 @@ class DockerfileTests(unittest.TestCase):
         for pattern in ("*.csproj", "*.props", "*.targets", "nuget.config", "global.json"):
             self.assertIn(pattern, compile_stage)
 
+    def strip_block(self):
+        match = re.search(r"^RUN find Shared\.GameLogic -type l -delete.*?(?=^\S)",
+                          self.stages["compile"], re.M | re.S)
+        self.assertIsNotNone(match, "no symlink-delete + strip RUN in compile stage")
+        return match.group(0)
+
+    def test_strip_deletes_user_and_globalconfig_files(self):
+        block = self.strip_block()
+        self.assertIn("-iname '*.user'", block)
+        self.assertIn("-iname '*.globalconfig'", block)
+
+    def test_strip_deletes_symlinks_first_and_name_delete_is_not_type_f(self):
+        block = self.strip_block()
+        links = block.index("-type l -delete")
+        names = block.index("-iname '*.csproj'")
+        restore = block.index("cp /platform/Shared.GameLogic.csproj")
+        self.assertLess(links, names)
+        self.assertLess(names, restore)
+        name_delete = block[names:block.index("-delete", names) + len("-delete")]
+        self.assertNotIn("-type f", name_delete)
+        # No -type f anywhere in the strip command: a symlink or special file must not
+        # slip past a name match.
+        self.assertNotIn("-type f", block)
+
+    def test_offline_proof_checks_interfaces_and_fetch(self):
+        match = re.search(r"^RUN --network=none\b.*?(?=^\S)", self.stages["compile"],
+                          re.M | re.S)
+        block = match.group(0)
+        self.assertIn("/sys/class/net", block)
+        self.assertRegex(block, r'\[ "\$ifaces" != "lo" \]')
+        self.assertIn("wget", block)
+        self.assertLess(block.index("/sys/class/net"), block.index("OFFLINE_OK"))
+        self.assertLess(block.index("wget"), block.index("OFFLINE_OK"))
+
     def test_platform_restore_output_replaces_customer_obj(self):
         compile_stage = self.stages["compile"]
         self.assertIn("rm -rf GameServer/bin GameServer/obj", compile_stage)
@@ -213,6 +247,46 @@ class ScriptRunTests(unittest.TestCase):
             (sgl / "obj" / "junk.txt").write_text("x", encoding="utf-8")
             _, after = self.sgl_id(sgl)
             self.assertEqual(before, after)
+
+    def make_repo(self, root):
+        repo = Path(root) / "repo"
+        sgl = repo / "sgl"
+        sgl.mkdir(parents=True)
+        (sgl / "a.cs").write_text("class A {}\n", encoding="utf-8", newline="\n")
+        (repo / ".gitignore").write_text("*.secret\n", encoding="utf-8", newline="\n")
+        git = ["-c", "user.name=t", "-c", "user.email=t@example.com",
+               "-c", "commit.gpgsign=false"]
+        for args in (["init", "-q"], ["add", "-A"], [*git, "commit", "-q", "-m", "init"]):
+            self.assertEqual(git_out(repo, *args).returncode, 0, args)
+        return repo, sgl
+
+    def test_git_tree_only_when_nothing_shows_in_status(self):
+        with tempfile.TemporaryDirectory() as root:
+            repo, sgl = self.make_repo(root)
+            kind, tree_id = self.sgl_id(sgl)
+            self.assertEqual(kind, "git-tree")
+            self.assertEqual(tree_id, git_out(repo, "rev-parse", "HEAD:sgl").stdout.strip())
+            # bin/ and obj/ are discarded by the compile stage: they do not dirty the id.
+            (sgl / "obj").mkdir()
+            (sgl / "obj" / "junk.cs").write_text("x", encoding="utf-8")
+            self.assertEqual(self.sgl_id(sgl), (kind, tree_id))
+
+    def test_git_ignored_file_forces_sha256_files(self):
+        with tempfile.TemporaryDirectory() as root:
+            _, sgl = self.make_repo(root)
+            (sgl / "Hidden.secret").write_text("class H {}\n", encoding="utf-8", newline="\n")
+            kind, tree_id = self.sgl_id(sgl)
+            self.assertEqual(kind, "sha256-files")
+            self.assertRegex(tree_id, r"^[0-9a-f]{64}$")
+
+    def test_hidden_untracked_file_forces_sha256_files(self):
+        with tempfile.TemporaryDirectory() as root:
+            repo, sgl = self.make_repo(root)
+            self.assertEqual(
+                git_out(repo, "config", "status.showUntrackedFiles", "no").returncode, 0)
+            (sgl / "New.cs").write_text("class N {}\n", encoding="utf-8", newline="\n")
+            kind, _ = self.sgl_id(sgl)
+            self.assertEqual(kind, "sha256-files")
 
     def test_print_sgl_id_in_tree_is_git_tree_when_clean(self):
         if git_out(IN_TREE_SGL, "rev-parse", "--show-toplevel").returncode != 0:

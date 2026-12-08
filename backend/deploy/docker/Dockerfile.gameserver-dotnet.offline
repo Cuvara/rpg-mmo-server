@@ -81,22 +81,39 @@ FROM prefetch AS compile
 COPY gameserver-dotnet/GameServer/ GameServer/
 COPY --from=sgl / Shared.GameLogic/
 
-# Strip every customer-supplied build file, then restore the platform project. find
-# -iname covers case variants of NuGet.config / Directory.Build.* on any file system.
-RUN find Shared.GameLogic \
+# Strip every customer-supplied build file, then restore the platform project.
+#  1. Delete EVERY symlink first. A named context keeps symlinks, and MSBuild follows
+#     them: a symlink named Directory.Build.targets (or Shared.GameLogic.csproj.user)
+#     would be imported, and the platform csproj copy below would write THROUGH a symlink
+#     named Shared.GameLogic.csproj onto a platform file.
+#  2. Delete build files by name with no -type f (a name match of any type goes), so a
+#     path cannot dodge the filter by being a non-regular file. find -iname covers case
+#     variants on any file system. *.user covers Shared.GameLogic.csproj.user, which
+#     MSBuild imports unconditionally when present. *.globalconfig is the auto-discovered
+#     analyzer config. A non-empty directory with a matching name makes -delete fail,
+#     which fails the build (closed).
+RUN find Shared.GameLogic -type l -delete && \
+    find Shared.GameLogic \
       \( -iname '*.csproj' -o -iname '*.props' -o -iname '*.targets' \
          -o -iname 'Directory.Build.*' -o -iname 'Directory.Packages.props' \
          -o -iname 'nuget.config' -o -iname 'global.json' -o -iname '*.sln' -o -iname '*.slnx' \
-         -o -iname '*.rsp' -o -iname '.editorconfig' \) -type f -delete && \
+         -o -iname '*.rsp' -o -iname '.editorconfig' -o -iname '*.globalconfig' \
+         -o -iname '*.user' \) -delete && \
     find Shared.GameLogic \( -name bin -o -name obj \) -type d -prune -exec rm -rf {} + && \
     cp /platform/Shared.GameLogic.csproj Shared.GameLogic/Shared.GameLogic.csproj && \
     rm -rf GameServer/bin GameServer/obj && \
     cp -a /platform/sgl-obj Shared.GameLogic/obj && \
     cp -a /platform/gameserver-obj GameServer/obj
 
-# The compile. First prove the sandbox has no network (the fetch must FAIL), then publish
-# with --no-restore against the prefetched packages. NuGet is never contacted.
+# The compile. First prove the sandbox has no network, then publish with --no-restore
+# against the prefetched packages. NuGet is never contacted. Two checks, both must hold:
+# no network interface except loopback (a failed wget alone could be a missing TLS helper
+# or DNS), and the fetch itself fails.
 RUN --network=none \
+    ifaces="$(ls /sys/class/net)"; \
+    if [ "$ifaces" != "lo" ]; then \
+      echo "NETWORK_AVAILABLE: interfaces: $ifaces"; exit 1; \
+    fi; \
     if wget -q -T 5 -O /dev/null https://api.nuget.org/v3/index.json; then \
       echo NETWORK_AVAILABLE; exit 1; \
     fi; \

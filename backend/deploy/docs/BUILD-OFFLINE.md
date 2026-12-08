@@ -50,9 +50,11 @@ and `9101/tcp`, entrypoint `./GameServer`. The title label differs (it ends in "
 
 - **Prefetch** is the only stage with network. It sees no customer file, so a customer cannot
   influence what is fetched, and nothing but nuget.org is contacted.
-- **Compile** runs the publish with `RUN --network=none`. The same `RUN` first tries
-  `wget` to `https://api.nuget.org/v3/index.json`. If that succeeds, it prints
-  `NETWORK_AVAILABLE` and fails the build. If it fails (the expected case), it prints
+- **Compile** runs the publish with `RUN --network=none`. The same `RUN` first makes two
+  checks. (1) `ls /sys/class/net` must list only `lo`. (2) `wget` to
+  `https://api.nuget.org/v3/index.json` must fail. A failed `wget` alone is not proof,
+  because it can fail for other reasons (no TLS helper, no DNS). If either check shows a
+  network, the step prints `NETWORK_AVAILABLE` and fails the build. If both pass, it prints
   `OFFLINE_OK` and the publish continues. Look for `OFFLINE_OK` in the build log
   (the script uses `--progress=plain` for this).
 - The publish uses `--no-restore` and `NUGET_PACKAGES=/nuget`, so NuGet is never called.
@@ -63,14 +65,22 @@ MSBuild and NuGet run code and fetch from the network based on project files. A 
 `.csproj`, `.props` or `.targets` can run arbitrary tasks, and a customer `NuGet.config`
 can add package sources. So the customer contributes C# source files only.
 
-Before the publish, the `compile` stage deletes from the SGL tree:
+Before the publish, the `compile` stage first deletes every symbolic link in the SGL tree.
+A named context keeps symlinks and MSBuild follows them, so a symlink called
+`Directory.Build.targets` would be imported, and the copy of the platform csproj would write
+through a symlink called `Shared.GameLogic.csproj`. Deleting links first closes both.
+
+It then deletes by name, for any file type (the match does not use `-type f`):
 
 - `*.csproj`, `*.props`, `*.targets`, `Directory.Build.*`, `Directory.Packages.props`
+- `*.user` (this covers `Shared.GameLogic.csproj.user`, which MSBuild imports unconditionally)
+- `*.globalconfig` (auto-discovered analyzer config)
 - `nuget.config`, `global.json`
 - `*.sln`, `*.slnx`, `*.rsp`, `.editorconfig`
 - all `bin/` and `obj/` directories
 
-Names match case-insensitively. The platform `Shared.GameLogic.csproj` is then copied back.
+A non-empty directory with one of these names makes `find -delete` fail, which fails the
+build. Names match case-insensitively. The platform `Shared.GameLogic.csproj` is then copied back.
 The platform restore output is also put back, so a customer cannot forge `project.assets.json`.
 
 A customer SGL that needs a NuGet package the platform restore did not fetch fails to compile.
@@ -94,10 +104,14 @@ Without the build args, every provenance label is `unknown`.
 
 ### SGL tree id
 
-- `git-tree`: the SGL directory is inside a git work tree and `git status --porcelain -- <dir>`
-  is empty. The id is `git rev-parse HEAD:<path of the directory relative to the repo top>`.
+- `git-tree`: the SGL directory is inside a git work tree and
+  `git status --porcelain --ignored --untracked-files=all -- <dir>` shows nothing outside
+  `bin/` and `obj/`. So there is no modified, untracked or git-ignored file, and a user
+  setting such as `status.showUntrackedFiles=no` has no effect. The id is
+  `git rev-parse HEAD:<path of the directory relative to the repo top>`.
   If the directory is the repo top, the id is `git rev-parse HEAD^{tree}`.
-- `sha256-files`: any other case (not a git work tree, or uncommitted changes in the directory).
+- `sha256-files`: any other case (not a git work tree, or anything shown by that status
+  command, or the command fails).
   The id is the sha256 of a byte stream. The stream has one record per regular file under the
   directory, excluding `bin/`, `obj/` and `.git/` directories. Records are sorted by relative
   path with `LC_ALL=C`. Each record is:
@@ -178,7 +192,10 @@ of the customer commit to confirm which source went into the image.
 ## Limitations
 
 - The image id depends on the build id, because it is a label in the image config. Two builds
-  of the same inputs with different build ids have different image ids. Base image updates
+  of the same inputs with different build ids have different image ids. To show that two SGL
+  inputs give different compiled output, build both with the same `--build-id` (the image ids
+  then differ only because of the SGL), or compare the sha256 of `/app/GameServer` in each
+  image. Base image updates
   (`dotnet/sdk`, `dotnet/runtime-deps`) and nuget.org package updates between builds also
   change the result. The base images are tags, not digests.
 - Bit-for-bit reproducibility is not claimed.

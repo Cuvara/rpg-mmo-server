@@ -14,8 +14,10 @@
 #                         [--content-dir DIR] [--dry-run] [--print-sgl-id] [-h|--help]
 #
 # SGL tree id recipe (printed by --print-sgl-id as "<kind> <id>"):
-#   git-tree      DIR is inside a git work tree and `git status --porcelain -- DIR` is
-#                 empty: id = `git rev-parse HEAD:<DIR path relative to the repo top>`.
+#   git-tree      DIR is inside a git work tree and
+#                 `git status --porcelain --ignored --untracked-files=all -- DIR` shows
+#                 nothing outside bin/ and obj/ (no modified, untracked or git-ignored
+#                 file): id = `git rev-parse HEAD:<DIR path relative to the repo top>`.
 #   sha256-files  otherwise: id = sha256 over the byte stream made of one record per
 #                 regular file under DIR (excluding bin/, obj/ and .git/ directories),
 #                 sorted by relative path with LC_ALL=C, each record being
@@ -66,7 +68,16 @@ sha256_of() {
 sgl_tree_id() {
   local top rel
   if top="$(git -C "$sgl_dir" rev-parse --show-toplevel 2>/dev/null)" && [ -n "$top" ]; then
-    if [ -z "$(git -C "$sgl_dir" status --porcelain -- . 2>/dev/null)" ]; then
+    # Anything git status shows outside bin/ and obj/ (modified, untracked, git-ignored,
+    # whatever status.showUntrackedFiles says) enters the build context, so it must not
+    # be claimed as the commit tree. status failing counts as dirty.
+    local dirty
+    if dirty="$(git -C "$sgl_dir" status --porcelain --ignored --untracked-files=all -- . 2>/dev/null)"; then
+      dirty="$(printf '%s\n' "$dirty" | grep -Ev '^.. (.*/)?(bin|obj)(/|$)' | grep -v '^$' || true)"
+    else
+      dirty="status-failed"
+    fi
+    if [ -z "$dirty" ]; then
       rel="$(git -C "$sgl_dir" rev-parse --show-prefix)"
       rel="${rel%/}"
       local id
