@@ -779,6 +779,385 @@ docker.exe exec rpg-redis redis-cli TTL servers:id:gs-dotnet-map_01
 
 ---
 
+## Off-host backups
+
+Everything above writes its dumps to a directory **on the same host** as the
+databases (`BACKUP_DIR`, default `/var/backups/rpg-mmo`). Losing the VM, its disk
+or the provider account loses the live data **and** every backup of it. Off-host
+backups close that gap: `db/offsite-backup.sh` encrypts the newest local dump
+set and copies it to an S3-compatible bucket, and `db/offsite-restore.sh` brings
+a set back.
+
+> **Status: written and unit-tested against shims only.** The tests in
+> `db/tests/` replace `age` and the `aws` CLI with local fakes, so they prove the
+> script logic (nothing unencrypted is uploaded, a bad checksum is refused,
+> retention picks only old sets). **No run against a real bucket has been
+> recorded, and no timing exists for it.** Every time in the RPO/RTO table below
+> that involves the bucket is therefore marked UNMEASURED.
+
+### What is copied
+
+The newest file of each kind, picked by the UTC stamp in its name (the names
+`backup.sh` and `redis-backup.sh` already write):
+
+| Local file | Written by |
+|---|---|
+| `$BACKUP_DIR/meta/meta-<stamp>.dump` | `db/backup.sh` |
+| `$BACKUP_DIR/gamestate/gamestate-<stamp>.dump` | `db/backup.sh` |
+| `$REDIS_BACKUP_DIR/redis-<stamp>.rdb` (default `$BACKUP_DIR/redis`) | `db/redis-backup.sh` (skip with `--no-redis` or `OFFSITE_INCLUDE_REDIS=0`) |
+
+Each one becomes one remote object. A run is one **set**, named by the UTC time
+of the offsite run:
+
+```
+<OFFSITE_S3_URI>/<SET_ID>/meta-<stamp>.dump.age
+<OFFSITE_S3_URI>/<SET_ID>/gamestate-<stamp>.dump.age
+<OFFSITE_S3_URI>/<SET_ID>/redis-<stamp>.rdb.age
+<OFFSITE_S3_URI>/<SET_ID>/manifest.txt             # uploaded last
+```
+
+`manifest.txt` is plain text: the set id, creation time, git sha of the deploy
+repo, host name, and one line per object with the **ciphertext** sha256, size and
+the source dump name. It is uploaded last, so **a set without `manifest.txt` is
+incomplete** and restore ignores it. It holds no secret, but it does reveal the
+host name and file sizes to anyone who can read the bucket.
+
+**Not in the set:** `.env` files, TLS keys, JWT/Nakama secrets and the MinIO
+object-storage buckets (`OBJECT-STORAGE.md`). A restored database is useless
+without the secrets the services were running with: keep those in your secret
+store, separately from this bucket.
+
+### Encryption: age, public keys only
+
+Files are encrypted with [age](https://age-encryption.org) to one or more
+**recipient public keys** before they leave the host. The VM holds public keys
+only. **The private key (the age identity) must never be on the VM.** Anyone who
+roots the VM can then read the bucket credentials but still cannot decrypt the
+backups.
+
+Create the identity on an operator workstation, never on the server:
+
+```bash
+age-keygen -o rpg-offsite-identity.txt     # prints "Public key: age1..."; the file holds the private key
+age-keygen -y rpg-offsite-identity.txt     # print the public key again
+```
+
+- Put **only the `age1...` public key** on the VM (`OFFSITE_AGE_RECIPIENTS` or a
+  recipients file, `OFFSITE_AGE_RECIPIENTS_FILE`).
+- Keep the identity file in at least **two** places held by different people
+  (password manager plus an offline copy). **A lost identity means every
+  off-host backup is unreadable.** That is the price of the VM never holding it.
+- Use **two recipients** from the start (the operator's key and an escrow key
+  kept by someone else). Either identity can decrypt. To rotate, add the new
+  public key, run, and keep the old identity until the last set encrypted only to
+  it has aged out (`OFFSITE_RETENTION_DAYS`).
+
+The script is **fail closed**: no recipient, a missing tool (`age`, `aws`,
+`sha256sum`), an unset `OFFSITE_S3_URI`, an encryption failure, an upload failure
+or a size mismatch after upload all exit non-zero with a message naming the step.
+It never falls back to uploading plaintext, and refuses to upload any file that
+is not an age ciphertext produced in the same run.
+
+### Why the `aws` CLI and not rclone
+
+Both would work. The `aws` CLI is the smaller change: one binary, nothing to
+configure, and credentials come only from the standard environment
+(`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`,
+`AWS_DEFAULT_REGION`), an `AWS_PROFILE`, or the instance role. The same CLI
+talks to AWS S3, Cloudflare R2, Backblaze B2 (S3 API) and MinIO by adding
+`--endpoint-url`, which the script does when `OFFSITE_S3_ENDPOINT` is set.
+rclone needs a remote definition in `rclone.conf`: one more file on the VM that
+holds credentials.
+
+Credentials are **never accepted as arguments and never printed**. Install
+`aws` (v2), `age` and `sha256sum` on the VM; the scripts check for them first.
+
+### Configuration
+
+All keys are optional until you enable the feature. `.env.example` lists them,
+commented and empty.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `OFFSITE_S3_URI` | none (required) | `s3://bucket/prefix`. One prefix per stack or tenant |
+| `OFFSITE_S3_ENDPOINT` | AWS S3 | Endpoint URL for R2, B2, MinIO |
+| `OFFSITE_AGE_RECIPIENTS` | none | Space- or comma-separated `age1...` public keys |
+| `OFFSITE_AGE_RECIPIENTS_FILE` | none | Recipients file, one key per line. Use either or both; none at all fails |
+| `OFFSITE_RETENTION_DAYS` | `30` | Remote sets older than this are deleted. Integer >= 1 |
+| `OFFSITE_MAX_AGE_HOURS` | `26` | The newest local dump older than this fails the run instead of shipping a stale set |
+| `OFFSITE_INCLUDE_REDIS` | `1` | `0` skips the Redis RDB |
+| `BACKUP_DIR`, `REDIS_BACKUP_DIR` | as in `backup.sh` / `redis-backup.sh` | Where to find the local dumps |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | none | Bucket credentials. Not needed on AWS with an instance role |
+
+Set the credentials in the environment of the backup job (see
+[Scheduling](#scheduling-systemd-timer-preferred)), **not** in a file inside the
+repository checkout.
+
+### Bucket notes
+
+Use a dedicated bucket, or at least a dedicated prefix per stack, and a key that
+can reach only that prefix: **put, get, list and delete on the prefix, nothing
+else.** Delete is needed because the script prunes old sets. For restore use a
+second key that can only **get and list**.
+
+| Provider | `OFFSITE_S3_ENDPOINT` | `AWS_DEFAULT_REGION` | Notes |
+|---|---|---|---|
+| AWS S3 | leave empty | bucket region | IAM policy below. Prefer an instance role over a stored key |
+| Cloudflare R2 | `https://<account-id>.r2.cloudflarestorage.com` | `auto` | Create an API token scoped to the one bucket |
+| Backblaze B2 | `https://s3.<region>.backblazeb2.com` | the region in the endpoint | Create an application key restricted to the one bucket and a file-name prefix |
+| MinIO | `https://<host>:9000` (your URL) | `us-east-1` | Policy limited to the prefix |
+
+AWS IAM policy for the backup key (placeholders: `my-bucket`, `rpg-mmo/tenant-a`):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::my-bucket",
+      "Condition": { "StringLike": { "s3:prefix": ["rpg-mmo/tenant-a/*", "rpg-mmo/tenant-a/"] } } },
+    { "Effect": "Allow", "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::my-bucket/rpg-mmo/tenant-a/*" }
+  ]
+}
+```
+
+`GetObject` is needed on the backup key too, because the script verifies each
+upload with a `head-object` call.
+
+Two cautions that have not been exercised here (no real bucket run exists yet):
+
+- Recent `aws` CLI v2 releases add integrity checksums to uploads by default, and
+  some S3-compatible providers reject them. If a provider answers with a checksum
+  or "not implemented" error, set `AWS_REQUEST_CHECKSUM_CALCULATION=when_required`
+  in the job environment.
+- The backup key can delete, so whoever takes the VM can delete the remote
+  backups too. **Optional hardening:** enable bucket versioning or object lock
+  (R2, B2 and MinIO have equivalents) so deleted or overwritten objects stay
+  recoverable for a period. It costs extra storage and is not required by the
+  scripts.
+
+### Dry run and `--apply`
+
+**The default is a dry run.** It validates the configuration and the tools,
+prints the plan (which local files, which remote keys, which remote sets
+retention would delete) and changes nothing remote. It does not encrypt. Listing
+the bucket for the prune plan is read-only and is allowed; if that listing fails
+the dry run prints a warning.
+
+```bash
+cd backend/deploy
+db/offsite-backup.sh                      # dry run: print the plan only
+db/offsite-backup.sh --apply              # encrypt, upload, verify, write manifest, prune
+db/offsite-backup.sh --apply --no-redis   # PostgreSQL only
+db/offsite-backup.sh --apply --dir /tmp/bk
+```
+
+`--apply` encrypts each file into a private temporary directory (mode 0700,
+removed on exit), uploads each `.age` object, checks the remote size with
+`head-object` against the local ciphertext size, uploads `manifest.txt` last, and
+only then prunes. Exit codes: `0` ok, `1` failure, `2` bad usage.
+
+**Run the dry run first on every new host**, check the plan, then `--apply` once
+by hand before scheduling it.
+
+### Retention
+
+After a successful upload, remote sets whose `SET_ID` is older than
+`OFFSITE_RETENTION_DAYS` (default 30) are deleted. The age comes from the
+`SET_ID` in the prefix name, **not** the object's `LastModified`. Prefixes that
+are not a set id are never touched, and the set uploaded in this run is never
+pruned. A failed upload prunes nothing. The local retention (`BACKUP_KEEP`,
+default 7 per database) is independent.
+
+### Restore walkthrough
+
+Run it on the host that will receive the data, with `age`, `aws` and `sha256sum`
+installed and the **get/list** key in the environment. Bring the identity file
+from where you keep it for the duration of the restore only.
+
+```bash
+cd backend/deploy
+
+# 1. What is there? Lists sets that have a manifest.txt, newest first, with file counts.
+db/offsite-restore.sh --list
+
+# 2. Download, verify, decrypt. Prints the restore commands and runs none of them.
+db/offsite-restore.sh --set latest --identity /secure/rpg-offsite-identity.txt --dir /restore/set
+
+# 3. Rehearse first: restore one dump into a scratch database (live data untouched).
+db/restore.sh --file /restore/set/gamestate-<stamp>.dump --db gamestate --target gamestate_scratch --yes
+
+# 4. The real restore: the same command with --yes runs them in order meta, gamestate, redis.
+db/offsite-restore.sh --set <SET_ID> --identity /secure/rpg-offsite-identity.txt --dir /restore/set --yes
+```
+
+What it does, in order: downloads `manifest.txt` and every object it lists;
+checks the **sha256 and byte size of each ciphertext against the manifest before
+decrypting anything**; on any mismatch it exits 1 and decrypts nothing; then
+decrypts with `age -d -i <identity>`. It finally prints the `db/restore.sh` and
+`db/redis-restore.sh` commands for the decrypted files. **Without `--yes` it does
+not run them** (`not run: pass --yes`), the same rule as `db/restore.sh`: a
+restore overwrites live data.
+
+After the restore, follow the same checks as the on-host procedures above
+([PostgreSQL](#postgresql-meta-and-game), [Redis](#after-any-redis-restore--the-step-people-forget)).
+
+Afterwards **delete the restore directory**: it holds the decrypted dumps in
+plain text. The identity is passed by file path only and is never copied.
+
+### Scheduling: systemd timer (preferred)
+
+Run the off-host copy **after** `backup.sh` and `redis-backup.sh`. The examples
+elsewhere in these docs run both at 03:17, so the timer fires at 04:15. If the
+local dump is missing or older than `OFFSITE_MAX_AGE_HOURS`, the run fails
+instead of shipping an old set, which makes a missed local backup visible.
+
+Credentials live in a root-only environment file outside the repository:
+
+```bash
+sudo install -d -m 0750 /etc/rpg-mmo
+sudo install -m 0600 /dev/null /etc/rpg-mmo/offsite.env   # then edit; owner root, mode 0600
+```
+
+`/etc/rpg-mmo/offsite.env` (plain `KEY=value` lines; fill in on the host, never commit):
+
+```
+OFFSITE_S3_URI=s3://my-bucket/rpg-mmo/tenant-a
+OFFSITE_S3_ENDPOINT=
+OFFSITE_AGE_RECIPIENTS=age1...operator age1...escrow
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+AWS_DEFAULT_REGION=
+```
+
+`/etc/systemd/system/rpg-offsite-backup.service`:
+
+```ini
+[Unit]
+Description=Encrypt and copy the newest rpg-mmo backup set off-host
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/rpg-mmo/deploy
+EnvironmentFile=/etc/rpg-mmo/offsite.env
+ExecStart=/opt/rpg-mmo/deploy/db/offsite-backup.sh --apply
+Nice=10
+IOSchedulingClass=idle
+```
+
+`/etc/systemd/system/rpg-offsite-backup.timer`:
+
+```ini
+[Unit]
+Description=Daily off-host backup of the rpg-mmo dump set
+
+[Timer]
+OnCalendar=*-*-* 04:15:00
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now rpg-offsite-backup.timer
+systemctl list-timers rpg-offsite-backup.timer
+sudo systemctl start rpg-offsite-backup.service      # first run by hand
+journalctl -u rpg-offsite-backup.service -n 50
+```
+
+A non-zero exit leaves the unit in the `failed` state: alert on
+`systemctl is-failed rpg-offsite-backup.service` (or add `OnFailure=` pointing at
+your notifier). **A job nobody is told about failing is the same as no backup.**
+
+Cron equivalent (same schedule; the credentials file is read with `set -a`):
+
+```cron
+15 4 * * * cd /opt/rpg-mmo/deploy && set -a && . /etc/rpg-mmo/offsite.env && set +a && db/offsite-backup.sh --apply >> /var/log/rpg-offsite-backup.log 2>&1
+```
+
+This is deliberately **not** part of `cd.yml`: CD runs on the CI runner, while
+the copy has to run on the host that holds the dumps and as the user that can
+read them.
+
+### RPO and RTO targets for a hosted customer stack
+
+> **These are TARGETS, not results.** They are what the stack should meet, derived
+> from the backup cadence and the restore times already measured in this
+> document. Nothing in this section has been measured against a bucket. Do not
+> quote a target as a measurement, and do not promise one to a customer before the
+> UNMEASURED rows have a number.
+
+**Cadence the targets are derived from:** local `backup.sh` and `redis-backup.sh`
+once a day at 03:17 (plus one dump before every deploy, `DATABASE.md` §5);
+off-host copy once a day at 04:15.
+
+#### Targets
+
+| Scenario | RPO target | RTO target | Basis |
+|---|---|---|---|
+| One database or volume lost, host alive, local dumps intact | **<= 24h** (one backup interval; less if a deploy dump is newer) | **<= 1h** | Local dump interval. Restore steps: `DATABASE.md` §4 |
+| **Host or VM lost, off-host set available** | **<= 26h**: 24h cadence plus the upload window; equals the `OFFSITE_MAX_AGE_HOURS` default | **<= 4h** from the decision to restore | Allocation below |
+| Off-host job failed and nobody noticed for one cycle | <= 50h (two cadences + window) | as above | Why the failure alert above is part of the target: the target holds only if a failed run is noticed within a day |
+| Redis only | same as the row above that applies | **<= 15 min** | Redis is reconstructible (ADR-4); servers re-register by themselves within one heartbeat |
+| Bucket or provider account lost together with the host | **not covered** | not covered | One bucket is one copy. A second bucket or object lock is a separate decision |
+
+The PostgreSQL RPO is the weak point and covers the valuable data (accounts,
+currency, inventory). Tightening it needs a shorter dump interval or WAL
+archiving, which this change does not add.
+
+**RTO allocation for "host or VM lost"** — how the 4h is spent. This is a
+budget, not a prediction:
+
+| Step | Budget | Measured? |
+|---|---|---|
+| Notice, decide, find the identity file | 15 min | **UNMEASURED.** The existing planning figure for a Redis outage is 2–5 min to notice (above); that is a Redis figure |
+| Provision a replacement VM, install Docker, `age`, `aws` | 60 min | **UNMEASURED** |
+| Bring the stack up with empty databases, restore `.env` and secrets | 30 min | **UNMEASURED** |
+| Download the set from the bucket | 30 min | **UNMEASURED** (depends on set size and bandwidth) |
+| sha256 verify and `age` decrypt | within the 30 min above | **UNMEASURED** |
+| PostgreSQL restore (`restore.sh`, meta and gamestate) | 30 min | **UNMEASURED** at realistic data size; see the table below for what was measured |
+| Redis restore (`redis-restore.sh --mode live`) | 5 min | measured **8.5s** on a 5-key dataset |
+| Smoke test, DNS or address change, announce | 30 min | **UNMEASURED** (registry self-heal after Redis is back: ~4s, measured) |
+| **Margin** | ~1h | — |
+
+#### Measured numbers these targets lean on (kept separate)
+
+All taken from this document. None involves the off-host copy.
+
+| Measurement | Value | Source |
+|---|---|---|
+| Redis restart, volume intact, to verified joinable | **2.3s** | Drill 2026-08-06, [Recovery](#2-recovery-clean-restart-data-intact) |
+| `redis-backup.sh` | **1.24s** (5 keys, 4.0K RDB) | Drill 2026-08-06, [§3](#3-backup-and-restore-scripts--first-real-runtime-exercise) |
+| `redis-restore.sh` scratch rehearsal | **2.49s** (5 keys) | Same |
+| `redis-restore.sh --mode live` | **8.5s** wall clock (5 keys) | [§4](#4-the-bug-the-drill-found---mode-live-restored-nothing-and-said-done) |
+| Registry self-heal after Redis returns | **~4s** | [Re-run after G1](#re-run-after-g1-shipped--this-result-inverted) |
+| PostgreSQL restore, size only | meta archive 133030 bytes (~130 KiB); gamestate ~16 KiB; both restored and compared exact | [PostgreSQL restore drill](#failure-drill-postgresql-restore), 2026-09-24. **No wall-clock time was recorded** |
+
+These datasets are tiny. A hosted customer's dumps will be larger, so **do not
+extrapolate** restore time from the figures above.
+
+#### What is still UNMEASURED
+
+- `offsite-backup.sh --apply` duration, upload throughput and the bucket round trip.
+- Download time from the bucket for a real set.
+- sha256 verification and `age` decryption time at real size.
+- PostgreSQL restore time at a realistic data size, on compose or on k3s.
+- Provisioning a replacement VM and bringing the stack up on it.
+- The end-to-end host-loss recovery from an off-host set.
+
+**To turn the targets into measurements:** do a rehearsal from a real bucket onto
+a scratch host, run `db/offsite-restore.sh` under `time`, record each step, and
+replace the UNMEASURED cells above with the numbers, the date and the data size.
+Until then the targets stand as targets.
+
+---
+
 ## Per-dependency recovery procedures
 
 All commands assume `cd backend/deploy` (compose needs a cwd-relative context;
@@ -969,6 +1348,12 @@ Rehearse, do not assume. Minimum:
   its own**: it starts Redis with different flags than production does, which is
   exactly how a completely broken `--mode live` survived code review (drill §4).
   At least once per release, rehearse `--mode live` against a throwaway stack.
+- **Monthly, once off-host backups are enabled**: restore the newest off-host set
+  with `db/offsite-restore.sh` (without `--yes`, then a scratch restore of each
+  file) using the identity from where it is kept. This is the only thing that
+  proves the identity still opens the backups, and it is how the UNMEASURED rows
+  in [Off-host backups](#rpo-and-rto-targets-for-a-hosted-customer-stack) get
+  their numbers.
 - **Per release milestone**: re-run the [Redis failure drill](#failure-drill-redis)
   and update the measured table. The numbers only stay true until the next
   change to the gateway's Redis paths.
