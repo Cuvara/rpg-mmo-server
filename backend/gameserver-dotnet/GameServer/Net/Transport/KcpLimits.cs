@@ -164,6 +164,8 @@ public sealed class KcpListenerStats
     internal long _datagramsReceived;
     internal long _receiveBusyTicks;
     internal long _segmentsRetransmitted;
+    internal long _fastRetransmits;
+    internal long _timeoutRetransmits;
     private Func<int>? _liveProvider;
 
     internal void SetLiveProvider(Func<int> provider) => _liveProvider = provider;
@@ -179,6 +181,20 @@ public sealed class KcpListenerStats
     /// inbound drops means loss (or an ACK delay past the RTO) on the path, not in the process.
     /// </summary>
     public long SegmentsRetransmitted => Interlocked.Read(ref _segmentsRetransmitted);
+
+    /// <summary>
+    /// The duplicate-ACK share of <see cref="SegmentsRetransmitted"/>: fast and early
+    /// retransmissions summed over every session, closed ones included. Rising alone means
+    /// reordering or isolated loss that the peer's later ACKs exposed quickly.
+    /// </summary>
+    public long FastRetransmits => Interlocked.Read(ref _fastRetransmits);
+
+    /// <summary>
+    /// The RTO-expiry share of <see cref="SegmentsRetransmitted"/>, summed over every session,
+    /// closed ones included. Rising means ACKs stopped arriving within the RTO: burst loss or an
+    /// ACK path delay, each costing at least one RTO of latency.
+    /// </summary>
+    public long TimeoutRetransmits => Interlocked.Read(ref _timeoutRetransmits);
     /// <summary>Sessions replaced by a new conversation from the same endpoint (peer restart).</summary>
     public long SessionsReplaced => Interlocked.Read(ref _sessionsReplaced);
     /// <summary>New sessions refused because <see cref="KcpListenerOptions.MaxSessions"/> was reached.</summary>

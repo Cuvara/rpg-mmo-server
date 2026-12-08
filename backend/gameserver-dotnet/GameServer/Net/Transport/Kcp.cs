@@ -87,6 +87,11 @@ public sealed class Kcp
         public uint Fastack;
         public bool Acked;
         public byte[] Data = [];
+        /// <summary>
+        /// Payload length fixed when the segment enters the send buffer. Diagnostics only:
+        /// <see cref="ParseAck"/> clears <see cref="Data"/>, and the byte counters still need it.
+        /// </summary>
+        public int Len;
 
         public void EncodeHeader(Span<byte> ptr)
         {
@@ -122,7 +127,11 @@ public sealed class Kcp
     private readonly uint _deadLink = DeadLink;
     private int _fastresend;
     private int _nocwnd;
-    private long _retransmitted;
+
+    // Diagnostics only (#473): none of these is ever encoded on the wire.
+    private long _fastRetransmits, _timeoutRetransmits;
+    private int _unacked;
+    private long _bytesQueued, _bytesFirstSent, _bytesAcked;
 
     private readonly List<Segment> _sndQueue = [];
     private readonly List<Segment> _sndBuf = [];
@@ -223,7 +232,53 @@ public sealed class Kcp
     /// fast retransmits, early retransmits and RTO timeouts together. Diagnostics only
     /// (snapshot delivery trace, #473); the wire is unaffected.
     /// </summary>
-    public long RetransmittedSegments => _retransmitted;
+    public long RetransmittedSegments => _fastRetransmits + _timeoutRetransmits;
+
+    /// <summary>
+    /// Segments retransmitted on duplicate-ACK evidence, cumulative: fast retransmits (at least
+    /// the configured resend count of later ACKs) plus early retransmits (some later ACK and
+    /// nothing new to send). Diagnostics only.
+    /// </summary>
+    public long FastRetransmits => _fastRetransmits;
+
+    /// <summary>
+    /// Segments retransmitted because their retransmission timeout expired, cumulative.
+    /// <see cref="RetransmittedSegments"/> always equals this plus <see cref="FastRetransmits"/>.
+    /// Diagnostics only.
+    /// </summary>
+    public long TimeoutRetransmits => _timeoutRetransmits;
+
+    /// <summary>Segments waiting in <c>snd_queue</c>: accepted by <see cref="Send"/> but outside the send window, never transmitted.</summary>
+    public int SndQueueCount => _sndQueue.Count;
+
+    /// <summary>Segments in <c>snd_buf</c>: inside the send window, sent at least once or about to be, not yet removed by <c>una</c>.</summary>
+    public int SndBufCount => _sndBuf.Count;
+
+    /// <summary>
+    /// Segments in <c>snd_buf</c> the peer has not acknowledged, neither selectively nor
+    /// cumulatively: the waiting-for-ACK count. Maintained incrementally, not by a walk.
+    /// </summary>
+    public int UnackedCount => _unacked;
+
+    /// <summary>
+    /// Application bytes accepted by <see cref="Send"/>, cumulative. The stream offset just past
+    /// the last byte queued, so the end offset of a frame is this value right after its write.
+    /// </summary>
+    public long BytesQueued => _bytesQueued;
+
+    /// <summary>
+    /// Payload bytes of segments on their first transmission, cumulative. First transmissions
+    /// leave in <c>sn</c> order, so this is a monotonic stream offset: every byte below it has
+    /// been put on the wire at least once.
+    /// </summary>
+    public long BytesFirstSent => _bytesFirstSent;
+
+    /// <summary>
+    /// Payload bytes of segments removed from <c>snd_buf</c> by the cumulative <c>una</c>,
+    /// cumulative. A monotonic stream offset: every byte below it is acknowledged in order.
+    /// Selective ACKs ahead of a gap do not move it.
+    /// </summary>
+    public long BytesAcked => _bytesAcked;
 
     /// <summary>Local send window, in segments (<see cref="WndSize"/>).</summary>
     public uint SendWindow => _sndWnd;
@@ -310,6 +365,7 @@ public sealed class Kcp
                 buffer[..extend].CopyTo(grown.AsSpan(last.Data.Length));
                 last.Data = grown;
                 buffer = buffer[extend..];
+                _bytesQueued += extend;
             }
             if (buffer.Length == 0) return 0;
         }
@@ -320,6 +376,7 @@ public sealed class Kcp
         if (count > 255) return -2;
         if (count == 0) count = 1;
 
+        _bytesQueued += buffer.Length;
         for (int i = 0; i < count; i++)
         {
             int size = Math.Min(buffer.Length, (int)_mss);
@@ -373,6 +430,7 @@ public sealed class Kcp
             {
                 // Mark rather than remove: the segment is dropped when una advances
                 // past it, which avoids shifting everything behind it.
+                if (!seg.Acked) _unacked--;
                 seg.Acked = true;
                 seg.Data = [];
                 break;
@@ -406,7 +464,12 @@ public sealed class Kcp
         int count = 0;
         foreach (var seg in _sndBuf)
         {
-            if (Diff(una, seg.Sn) > 0) count++;
+            if (Diff(una, seg.Sn) > 0)
+            {
+                count++;
+                if (!seg.Acked) _unacked--;
+                _bytesAcked += seg.Len;
+            }
             else break;
         }
         if (count > 0) _sndBuf.RemoveRange(0, count);
@@ -670,7 +733,9 @@ public sealed class Kcp
             newseg.Conv = _conv;
             newseg.Cmd = CmdPush;
             newseg.Sn = _sndNxt;
+            newseg.Len = newseg.Data.Length;
             _sndBuf.Add(newseg);
+            _unacked++;
             _sndNxt++;
             newSegsCount++;
         }
@@ -689,6 +754,7 @@ public sealed class Kcp
                 if (segment.Acked) continue;
 
                 bool needsend = false;
+                bool timedOut = false;
                 if (segment.Xmit == 0)
                 {
                     needsend = true;
@@ -720,12 +786,15 @@ public sealed class Kcp
                     segment.Fastack = 0;
                     segment.Resendts = current + segment.Rto;
                     lostSegs++;
+                    timedOut = true;
                 }
 
                 if (needsend)
                 {
                     current = _clock();
-                    if (segment.Xmit > 0) _retransmitted++;
+                    if (segment.Xmit == 0) _bytesFirstSent += segment.Len;
+                    else if (timedOut) _timeoutRetransmits++;
+                    else _fastRetransmits++;
                     segment.Xmit++;
                     segment.Ts = current;
                     segment.Wnd = seg.Wnd;
