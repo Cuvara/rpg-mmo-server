@@ -49,11 +49,17 @@ tenant_setup() {
     trap 'exit 143' TERM
 }
 
-tenant_ltrace() { [[ -z ${TENANT_LOCK_TRACE:-} ]] || printf '%s %s pid=%s bp=%s %s | %s
-' "$(date +%s.%N)" "$TENANT_ID" "$$" "${BASHPID:-}" "$*" "$(ls -lid "$STATE_DIR/.lock" "$STATE_DIR/.lock/pid" 2>&1 | tr '
-' ';'; cat "$STATE_DIR/.lock/pid" 2>&1)" >> "$TENANT_LOCK_TRACE"; }
+# Diagnostic trace of lock events (only when TENANT_LOCK_TRACE names a file); builtins only.
+tenant_ltrace() {
+    [[ -n ${TENANT_LOCK_TRACE:-} ]] || return 0
+    local d=no p=-
+    [[ ! -d $STATE_DIR/.lock ]] || d=yes
+    [[ ! -r $STATE_DIR/.lock/pid ]] || IFS= read -r p < "$STATE_DIR/.lock/pid" || true
+    printf '%s %s pid=%s bp=%s %s | dir=%s pidfile=%s\n' "$EPOCHREALTIME" "$TENANT_ID" "$$" "${BASHPID:-}" "$*" "$d" "$p" >> "$TENANT_LOCK_TRACE"
+}
+
 tenant_cleanup() {
-    tenant_ltrace cleanup-enter locked=$LOCKED
+    tenant_ltrace cleanup-enter
     [[ -z $TEMP_ENV ]] || rm -f -- "$TEMP_ENV"
     [[ -z $TEMP_REGISTRY ]] || rm -f -- "$TEMP_REGISTRY"
     # Release only a lock this process itself holds: never a lock another
@@ -61,6 +67,7 @@ tenant_cleanup() {
     if [[ $LOCKED == 1 && ${BASHPID:-$$} == "$$" ]] && tenant_lock_held; then
         rm -f -- "$STATE_DIR/.lock/pid"
         rmdir -- "$STATE_DIR/.lock" 2> /dev/null || true
+        tenant_ltrace released
     fi
     return 0
 }
