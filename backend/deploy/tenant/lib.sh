@@ -52,11 +52,28 @@ tenant_setup() {
 tenant_cleanup() {
     [[ -z $TEMP_ENV ]] || rm -f -- "$TEMP_ENV"
     [[ -z $TEMP_REGISTRY ]] || rm -f -- "$TEMP_REGISTRY"
-    if [[ $LOCKED == 1 ]]; then
+    # Release only a lock this process itself holds: never a lock another
+    # process took over, and never from a forked subshell that inherited the trap.
+    if [[ $LOCKED == 1 && ${BASHPID:-$$} == "$$" ]] && tenant_lock_held; then
         rm -f -- "$STATE_DIR/.lock/pid"
-        rmdir -- "$STATE_DIR/.lock"
+        rmdir -- "$STATE_DIR/.lock" 2> /dev/null || true
     fi
     return 0
+}
+
+# True while this process owns the state lock (its pid is recorded in the lock).
+tenant_lock_held() {
+    local owner=
+    [[ -r $STATE_DIR/.lock/pid ]] || return 1
+    IFS= read -r owner < "$STATE_DIR/.lock/pid" || true
+    [[ $owner == "$$" ]]
+}
+
+# Abort before publishing state if the lock was lost: a lost lock would let a
+# concurrent provision read the same registry and allocate the same port block.
+tenant_assert_locked() {
+    [[ $APPLY == 1 ]] || return 0
+    tenant_lock_held || tenant_fail "State lock lost while holding it (expected pid $$ in $STATE_DIR/.lock/pid); nothing published"
 }
 
 tenant_lock() {

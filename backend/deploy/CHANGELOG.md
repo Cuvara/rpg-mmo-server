@@ -68,6 +68,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `monitoring/alerts.yaml` no longer lists "no host disk rule" as a known gap.
 
 ### Fixed
+- Tenant scripts: the state lock is now released only by the process that owns it (pid recorded in `.lock/pid`, main shell only), and provision/deprovision verify they still hold it before publishing state. The concurrent-provision test failed on CI Linux (two provisions got the same port block, one `rmdir` of a vanished `.lock` exited 1) and now prints the compared values when a round fails.
 - Re-provisioning a tenant id that has a registry row, env file, retired env file or Docker volumes is refused by default. `--reuse-secrets` reuses the stored secrets and never generates new ones against old databases.
 - A hand-set Alertmanager webhook in `deploy/.env` was wiped by every deploy; CD now supplies it.
 - `READINESS-GATES.md` G7 and the ADR-7 threshold table (`backend/docs/ARCHITECTURE-DECISIONS.md`) now state the game server pod memory threshold as < 256Mi, the Agones memory limit (request 128Mi), matching the fleet manifests.

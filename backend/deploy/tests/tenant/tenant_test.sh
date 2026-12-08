@@ -853,6 +853,25 @@ lifecycle_lock() {
     rmdir "$TENANT_STATE_DIR/.lock" 2> /dev/null
     (( held == 0 )) && [[ $(log_lines) == "$lines_before" ]]
 }
+race_round_ok() {
+    local id1=$1 id2=$2
+    [[ $(ports_for "$id1") != "$(ports_for "$id2")" &&
+       $(ports_for "$id1" | cut -d, -f1) != "$(ports_for "$id2" | cut -d, -f1)" &&
+       $(registry_rows "$id1") == 1 && $(registry_rows "$id2") == 1 &&
+       -f $TENANT_STATE_DIR/env/$id1.env && -f $TENANT_STATE_DIR/env/$id2.env &&
+       $(env_value "$id1" GATEWAY_CONTAINER_PORT) != "$(env_value "$id2" GATEWAY_CONTAINER_PORT)" ]]
+}
+# Print every value race_round_ok compares, so a failure names its condition.
+race_report() {
+    local id env_file
+    for id in "$@"; do
+        env_file=$TENANT_STATE_DIR/env/$id.env
+        printf '    %s: ports=%s registry_rows=%s env_file=%s gateway_port=%s\n' "$id" "$(ports_for "$id")" \
+            "$(registry_rows "$id")" "$([[ -f $env_file ]] && echo yes || echo no)" \
+            "$([[ -f $env_file ]] && env_value "$id" GATEWAY_CONTAINER_PORT)"
+    done
+    cat "$WORK/$1.out" "$WORK/$2.out"
+}
 concurrent_provision() {
     local round id1 id2 pid1 pid2 rc1 rc2 total=0
     reset_docker
@@ -869,11 +888,11 @@ concurrent_provision() {
             cat "$WORK/$id1.out" "$WORK/$id2.out"
             return 1
         fi
-        [[ $(ports_for "$id1") != "$(ports_for "$id2")" &&
-           $(ports_for "$id1" | cut -d, -f1) != "$(ports_for "$id2" | cut -d, -f1)" &&
-           $(registry_rows "$id1") == 1 && $(registry_rows "$id2") == 1 &&
-           -f $TENANT_STATE_DIR/env/$id1.env && -f $TENANT_STATE_DIR/env/$id2.env &&
-           $(env_value "$id1" GATEWAY_CONTAINER_PORT) != "$(env_value "$id2" GATEWAY_CONTAINER_PORT)" ]] || return 1
+        if ! race_round_ok "$id1" "$id2"; then
+            printf '    round %s post-conditions failed\n' "$round"
+            race_report "$id1" "$id2"
+            return 1
+        fi
         total=$((total+2))
     done
     registry_ports_unique && [[ ! -d $TENANT_STATE_DIR/.lock ]] &&
