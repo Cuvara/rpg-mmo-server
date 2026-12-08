@@ -1000,6 +1000,18 @@ decrypts with `age -d -i <identity>`. It finally prints the `db/restore.sh` and
 not run them** (`not run: pass --yes`), the same rule as `db/restore.sh`: a
 restore overwrites live data.
 
+**`--yes` is a LIVE restore of all three stores.** It runs, in order and stopping
+at the first failure:
+
+```bash
+db/restore.sh --file <dir>/meta-<stamp>.dump --db meta --yes
+db/restore.sh --file <dir>/gamestate-<stamp>.dump --db gamestate --yes
+db/redis-restore.sh --file <dir>/redis-<stamp>.rdb --mode live --yes   # only if the set has a Redis RDB
+```
+
+There is no scratch mode behind `--yes`. To rehearse, run without `--yes` and
+use the printed files with the scratch-target commands (step 3 above).
+
 After the restore, follow the same checks as the on-host procedures above
 ([PostgreSQL](#postgresql-meta-and-game), [Redis](#after-any-redis-restore--the-step-people-forget)).
 
