@@ -50,6 +50,10 @@ type ClientConn struct {
 	characterID  string
 	game         string
 	joinTokenJTI string
+	// sessionSetupStart is the MsgAuth receipt time awaiting its first
+	// enter-world reply. Guarded by mu; identity expiry preserves it so the
+	// refusal reply can still consume the pending measurement.
+	sessionSetupStart time.Time
 
 	sendCh chan messages.Envelope
 	done   chan struct{}
@@ -274,6 +278,10 @@ func (c *ClientConn) SetAuthenticatedCharacter(userID, characterID string) {
 
 // SetAuthenticatedGame latches the verified account, character and game together.
 func (c *ClientConn) SetAuthenticatedGame(userID, characterID, game string) {
+	c.setAuthenticatedGameAt(userID, characterID, game, time.Time{})
+}
+
+func (c *ClientConn) setAuthenticatedGameAt(userID, characterID, game string, start time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.userID = userID
@@ -281,6 +289,16 @@ func (c *ClientConn) SetAuthenticatedGame(userID, characterID, game string) {
 	c.game = constants.GameOrDefault(game)
 	c.joinTokenJTI = ""
 	c.state = StateAuthenticated
+	c.sessionSetupStart = start
+}
+
+// takeSessionSetupStart consumes the pending auth-to-redirect measurement.
+func (c *ClientConn) takeSessionSetupStart() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	start := c.sessionSetupStart
+	c.sessionSetupStart = time.Time{}
+	return start
 }
 
 // CharacterID returns the character the authenticated gateway token named, or

@@ -1,18 +1,109 @@
 package metrics
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/duycuong/rpg-mmo/shared/constants"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
+	dto "github.com/prometheus/client_model/go"
 
 	"github.com/duycuong/rpg-mmo/shared/transport"
 )
+
+func TestMetrics_LatencyObservers(t *testing.T) {
+	for _, register := range []bool{false, true} {
+		var reg *prometheus.Registry
+		var m *Metrics
+		if register {
+			reg = prometheus.NewRegistry()
+			m = New(reg)
+		} else {
+			m = New(nil)
+		}
+		for _, tc := range []struct {
+			name    string
+			vec     *prometheus.HistogramVec
+			observe func(string, time.Duration)
+			labels  []string
+		}{
+			{"auth", m.AuthDurationSeconds, m.ObserveAuthDuration, []string{LatencyOK, LatencyMalformedRequest, LatencyProtocolVersionMismatch, LatencyInvalidToken, LatencyGameNotConfigured, LatencySessionStore}},
+			{"session_setup", m.SessionSetupDurationSeconds, m.ObserveSessionSetupDuration, []string{LatencyOK, LatencyNotAuthenticated, LatencyMalformedRequest, LatencyInvalidMapID, LatencyGameNotRoutable, LatencyCharacterMismatch, LatencyNoAssignment}},
+		} {
+			t.Run(fmt.Sprintf("%s/registered_%t", tc.name, register), func(t *testing.T) {
+				if got := testutil.CollectAndCount(tc.vec); got != len(tc.labels) {
+					t.Fatalf("pre-created series = %d, want %d", got, len(tc.labels))
+				}
+				for _, label := range tc.labels {
+					t.Run(label, func(t *testing.T) {
+						metric := tc.vec.WithLabelValues(label).(prometheus.Metric)
+						var before dto.Metric
+						if err := metric.Write(&before); err != nil {
+							t.Fatal(err)
+						}
+						if before.GetHistogram().GetSampleCount() != 0 {
+							t.Fatal("initial count is not zero")
+						}
+						tc.observe(label, 250*time.Millisecond)
+						var after dto.Metric
+						if err := metric.Write(&after); err != nil {
+							t.Fatal(err)
+						}
+						if got := after.GetHistogram().GetSampleCount(); got != 1 {
+							t.Errorf("count = %d, want 1", got)
+						}
+						if got := after.GetHistogram().GetSampleSum(); got != 0.25 {
+							t.Errorf("sum = %v, want 0.25 seconds", got)
+						}
+					})
+				}
+				tc.observe("untrusted_error_text", time.Second)
+				if got := testutil.CollectAndCount(tc.vec); got != len(tc.labels) {
+					t.Errorf("unknown result created a series: %d", got)
+				}
+				if reg != nil {
+					families, err := reg.Gather()
+					if err != nil {
+						t.Fatal(err)
+					}
+					found := false
+					for _, family := range families {
+						if family.GetName() == "gateway_"+tc.name+"_duration_seconds" {
+							found = true
+							for _, metric := range family.Metric {
+								if len(metric.Label) != 1 || metric.Label[0].GetName() != "result" {
+									t.Errorf("unexpected labels: %v", metric.Label)
+								}
+							}
+						}
+					}
+					if !found {
+						t.Fatal("histogram was not registered")
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestMetrics_NilLatencyObservers(t *testing.T) {
+	var m *Metrics
+	for _, tc := range []struct {
+		name    string
+		observe func(string, time.Duration)
+	}{
+		{"auth", m.ObserveAuthDuration},
+		{"session_setup", m.ObserveSessionSetupDuration},
+	} {
+		t.Run(tc.name, func(t *testing.T) { tc.observe(LatencyOK, time.Second) })
+	}
+}
 
 func TestMetrics_RecordersUpdateCollectors(t *testing.T) {
 	reg := prometheus.NewRegistry()
