@@ -324,6 +324,16 @@ curl localhost:9102/readyz      # 200 "ready", or 503 "not ready: redis"
 | `gateway_session_checks_total` | counter | `game`, `result=ok\|expired\|store_error` |
 | `gateway_stream_group_loss_total` | counter | — |
 | `gateway_kick_publish_total` | counter | `result=ok\|fail` |
+| `gateway_auth_duration_seconds` | histogram | `result=ok\|malformed_request\|protocol_version_mismatch\|invalid_token\|game_not_configured\|session_store` |
+| `gateway_session_setup_duration_seconds` | histogram | `result=ok\|not_authenticated\|malformed_request\|invalid_map_id\|game_not_routable\|character_mismatch\|no_assignment` |
+
+**Latency histograms (READINESS-GATES G6).** `gateway_auth_duration_seconds` measures
+`MsgAuth` received to `MsgAuthResp` sent. Read the auth p99 gate as
+`histogram_quantile(0.99, sum by (le) (rate(gateway_auth_duration_seconds_bucket{result="ok"}[5m])))`.
+`gateway_session_setup_duration_seconds` measures `MsgAuth` received to the first
+`MsgEnterWorldResp` after it. It includes client think time between the two messages and
+the registry/allocation wait, so it is not a pure server cost. Neither carries a `game`
+label. No value has been measured yet.
 
 **The `game` label (ADR-33)** is set from the verified `gid` claim only, mapped
 through `GAMES`: a configured game reports its id, anything else reports `other`.

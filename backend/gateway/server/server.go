@@ -799,7 +799,7 @@ func (g *Gateway) checkSession(cc *ClientConn, msgType messages.MsgType) bool {
 	if connState == StateConnected || connUser == "" {
 		if msgType == messages.MsgEnterWorld {
 			g.metrics.EnterWorldResult("", false)
-			g.sendEnterWorldError(cc, "not authenticated")
+			g.sendEnterWorldError(cc, "not authenticated", metrics.LatencyNotAuthenticated)
 		} else {
 			g.sendAuthError(cc, "not authenticated")
 		}
@@ -823,7 +823,7 @@ func (g *Gateway) checkSession(cc *ClientConn, msgType messages.MsgType) bool {
 		g.untrackUser(oldGame, oldUser, cc)
 		if msgType == messages.MsgEnterWorld {
 			g.metrics.EnterWorldResult(game, false)
-			g.sendEnterWorldError(cc, "session expired")
+			g.sendEnterWorldError(cc, "session expired", metrics.LatencyNotAuthenticated)
 		} else {
 			g.sendAuthError(cc, "session expired")
 		}
@@ -847,8 +847,11 @@ func (g *Gateway) checkSession(cc *ClientConn, msgType messages.MsgType) bool {
 // quoting it) and nothing else.
 func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 	start := time.Now()
+	latencyResult := metrics.LatencyOK
+	defer func() { g.metrics.ObserveAuthDuration(latencyResult, time.Since(start)) }()
 	var req messages.AuthRequest
 	if err := env.UnmarshalPayload(&req); err != nil {
+		latencyResult = metrics.LatencyMalformedRequest
 		g.metrics.AuthResult("", false)
 		g.logAuthFailure(cc, slog.LevelWarn, "", "malformed_request", err)
 		g.sendAuthError(cc, "invalid auth request")
@@ -882,6 +885,7 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 		}
 
 	case messages.VersionRefused:
+		latencyResult = metrics.LatencyProtocolVersionMismatch
 		g.metrics.AuthResult("", false)
 		g.metrics.ProtocolVersionRefused()
 		g.logAuthFailure(cc, slog.LevelWarn, "", messages.ReasonProtocolVersionMismatch,
@@ -896,6 +900,7 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 
 	claims, err := session.VerifyClientClaimsKeyring(req.Token, g.authKeys)
 	if err != nil {
+		latencyResult = metrics.LatencyInvalidToken
 		g.metrics.AuthResult("", false)
 		g.logAuthFailure(cc, slog.LevelWarn, "", "invalid_token", err)
 		g.sendAuthError(cc, "invalid token")
@@ -903,6 +908,7 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 	}
 	game := claims.Game()
 	if !g.games.Allowed(game) {
+		latencyResult = metrics.LatencyGameNotConfigured
 		g.metrics.AuthResult("", false)
 		g.logAuthFailure(cc, slog.LevelWarn, claims.UserID, "game_not_configured", nil, "game", game)
 		g.sendAuthError(cc, "game not configured")
@@ -959,6 +965,7 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 
 	_, err = g.sessions.CreateGameSession(ctx, game, userID)
 	if err != nil {
+		latencyResult = metrics.LatencySessionStore
 		g.metrics.AuthResult(game, false)
 		g.logAuthFailure(cc, slog.LevelError, userID, "session_store", err)
 		g.sendAuthError(cc, "session creation failed")
@@ -975,7 +982,7 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 			g.untrackUser(previousGame, previousUser, cc)
 		}
 	}
-	cc.SetAuthenticatedGame(userID, characterID, game)
+	cc.setAuthenticatedGameAt(userID, characterID, game, start)
 	g.trackUser(game, userID, cc)
 
 	// Once per session: MsgAuth is sent once per connection, and a client that
@@ -1139,7 +1146,7 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 		g.metrics.EnterWorldResult("", false)
 		g.logger.Warn("enter world failed",
 			"conn", cc.ID(), "ip", cc.RemoteIP(), "reason", "not_authenticated")
-		g.sendEnterWorldError(cc, "not authenticated")
+		g.sendEnterWorldError(cc, "not authenticated", metrics.LatencyNotAuthenticated)
 		return
 	}
 
@@ -1148,7 +1155,7 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 		g.metrics.EnterWorldResult(game, false)
 		g.logger.Warn("enter world failed",
 			"conn", cc.ID(), "user", userID, "reason", "malformed_request", "err", err)
-		g.sendEnterWorldError(cc, "invalid enter world request")
+		g.sendEnterWorldError(cc, "invalid enter world request", metrics.LatencyMalformedRequest)
 		return
 	}
 
@@ -1158,7 +1165,7 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 		g.metrics.EnterWorldResult(game, false)
 		g.logger.Warn("enter world failed",
 			"conn", cc.ID(), "user", userID, "game", game, "reason", "invalid_map_id")
-		g.sendEnterWorldError(cc, "invalid map id")
+		g.sendEnterWorldError(cc, "invalid map id", metrics.LatencyInvalidMapID)
 		return
 	}
 	joinKeys, ok := g.joinKeyrings.For(game)
@@ -1166,7 +1173,7 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 		g.metrics.EnterWorldResult(game, false)
 		g.logger.Warn("enter world failed",
 			"conn", cc.ID(), "user", userID, "game", game, "reason", "game_not_routable")
-		g.sendEnterWorldError(cc, "game not routable")
+		g.sendEnterWorldError(cc, "game not routable", metrics.LatencyGameNotRoutable)
 		return
 	}
 
@@ -1183,7 +1190,7 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 		g.logger.Warn("enter world failed",
 			"conn", cc.ID(), "user", userID, "reason", msgCharacterMismatch,
 			"requested_character", req.CharacterID, "token_character", characterID)
-		g.sendEnterWorldError(cc, msgCharacterMismatch)
+		g.sendEnterWorldError(cc, msgCharacterMismatch, metrics.LatencyCharacterMismatch)
 		return
 	}
 
@@ -1217,7 +1224,7 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 			"conn", cc.ID(), "user", userID, "game", game, "map", req.MapID, "party", req.PartyID,
 			"reason", "no_assignment", "err", err,
 			"dur_ms", time.Since(start).Milliseconds())
-		g.sendEnterWorldError(cc, clientSafeAssignError(err))
+		g.sendEnterWorldError(cc, clientSafeAssignError(err), metrics.LatencyNoAssignment)
 		return
 	}
 	g.metrics.EnterWorldResult(game, true)
@@ -1273,6 +1280,7 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 		return
 	}
 	cc.Send(resp)
+	g.observeSessionSetup(cc, metrics.LatencyOK)
 }
 
 // handleDisconnect processes an explicit client MsgDisconnect: destroy the
@@ -1429,7 +1437,7 @@ func (g *Gateway) handlePing(cc *ClientConn, env messages.Envelope) {
 	cc.Send(resp)
 }
 
-func (g *Gateway) sendEnterWorldError(cc *ClientConn, msg string) {
+func (g *Gateway) sendEnterWorldError(cc *ClientConn, msg, result string) {
 	resp, err := cc.Reply(messages.MsgEnterWorldResp, messages.EnterWorldResponse{
 		Error: msg,
 	})
@@ -1437,4 +1445,11 @@ func (g *Gateway) sendEnterWorldError(cc *ClientConn, msg string) {
 		return
 	}
 	cc.Send(resp)
+	g.observeSessionSetup(cc, result)
+}
+
+func (g *Gateway) observeSessionSetup(cc *ClientConn, result string) {
+	if start := cc.takeSessionSetupStart(); !start.IsZero() {
+		g.metrics.ObserveSessionSetupDuration(result, time.Since(start))
+	}
 }
