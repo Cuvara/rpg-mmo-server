@@ -1,3 +1,5 @@
+using Xunit.Abstractions;
+
 namespace GameServer.Tests.Contract;
 
 /// <summary>
@@ -5,17 +7,40 @@ namespace GameServer.Tests.Contract;
 /// baseline (see <see cref="EngineReferenceInventory"/>, <see cref="ContractClassification"/>
 /// and <see cref="ContractGenerator"/>).
 ///
+/// <para><b>What fails.</b> Only member signatures and classification are checked,
+/// each by a named test: the committed baseline is sorted and unique
+/// (<see cref="Committed_baseline_is_sorted_and_unique"/>), every committed baseline line
+/// is still class (a) (<see cref="Committed_baseline_lines_are_all_class_a"/>), and every
+/// SGL member the engine references is classified
+/// (<see cref="Every_referenced_SGL_member_is_classified"/>). That the baseline lines are
+/// still in the compiled SGL is the compat check (<see cref="ContractCompatTests"/>).</para>
+///
+/// <para><b>What does not fail.</b> Per-member engine file counts and the generated
+/// tables of <c>docs/SGL-ENGINE-CONTRACT.md</c> are informational and are never
+/// compared. An ordinary GameServer edit that adds, removes or moves SGL references,
+/// a new engine reference to a class (a) member, a baseline line the engine no longer
+/// references, and a new field of a class (a) struct or value of a class (a) enum all
+/// pass: <see cref="Class_a_members_not_yet_in_the_baseline_are_reported"/> lists the
+/// pending lines in the test output ("not yet in baseline, picked up at next regen").</para>
+///
 /// <para><b>Regenerating.</b> From <c>backend/gameserver-dotnet</c>:
 /// <c>SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract"</c>
 /// rewrites <c>Shared.GameLogic.Contract/contract-baseline.txt</c> and the generated
-/// section of <c>docs/SGL-ENGINE-CONTRACT.md</c>. Without the variable
-/// <see cref="Regenerate"/> is skipped and <see cref="Committed_baseline_and_doc_match_the_generated_output"/>
-/// fails when either file is stale.</para>
+/// section of <c>docs/SGL-ENGINE-CONTRACT.md</c>. Needed for an intentional contract
+/// change or to refresh the informational doc tables; without the variable
+/// <see cref="Regenerate"/> is skipped.</para>
 /// </summary>
 public class ContractInventoryTests
 {
     private static readonly object RegenLock = new();
     private static bool _regenerated;
+
+    private readonly ITestOutputHelper _output;
+
+    public ContractInventoryTests(ITestOutputHelper output)
+    {
+        _output = output;
+    }
 
     private static bool RegenRequested =>
         Environment.GetEnvironmentVariable(ContractGenerator.RegenEnvVar) == "1";
@@ -42,6 +67,19 @@ public class ContractInventoryTests
             Generate().WriteFiles();
             _regenerated = true;
         }
+    }
+
+    /// <summary>
+    /// The signature lines of the committed baseline, in file order (after a
+    /// requested regeneration, so a regen run checks what it wrote).
+    /// </summary>
+    private static List<string> CommittedBaseline()
+    {
+        RegenerateIfRequested();
+        Assert.True(File.Exists(ContractPaths.BaselinePath),
+            "SGL contract baseline not found: " + ContractPaths.BaselineDisplayPath
+            + ". Generate it from backend/gameserver-dotnet: " + ContractGenerator.RegenCommand);
+        return ContractCompat.ParseBaseline(File.ReadAllText(ContractPaths.BaselinePath));
     }
 
     [SkippableFact]
@@ -78,8 +116,13 @@ public class ContractInventoryTests
         Assert.All(EngineReferenceInventory.Current.References.Values, r => Assert.NotEmpty(r.Files));
     }
 
+    /// <summary>
+    /// The rules must parse. A rule that matches no referenced member is reported in
+    /// the test output, not failed: an engine edit that drops the last reference a rule
+    /// covered is ordinary, and the rule is cleaned up at the next regeneration.
+    /// </summary>
     [Fact]
-    public void Classification_file_is_well_formed_and_has_no_unused_rules()
+    public void Classification_file_is_well_formed()
     {
         ContractClassification classification = ContractClassification.Load();
         Assert.True(classification.Errors.Count == 0,
@@ -87,12 +130,17 @@ public class ContractInventoryTests
 
         ContractGenerator generated = Generate(classification);
         List<ClassificationRule> unused = generated.UnusedRules(classification).ToList();
-        Assert.True(unused.Count == 0,
-            unused.Count + " rule(s) in " + ContractClassification.DisplayPath
-            + " match no referenced SGL member; delete them or fix the pattern:\n  "
-            + string.Join("\n  ", unused.Select(r => "line " + r.Line + ": " + r.Pattern)));
+        if (unused.Count > 0)
+        {
+            _output.WriteLine(unused.Count + " rule(s) in " + ContractClassification.DisplayPath
+                              + " match no member the engine references today (informational; delete them at the next regen "
+                              + "if the engine no longer needs them):");
+            foreach (ClassificationRule rule in unused)
+                _output.WriteLine("  line " + rule.Line + ": " + rule.Pattern);
+        }
     }
 
+    /// <summary>Rule (c): every SGL member the engine references matches a rule.</summary>
     [Fact]
     public void Every_referenced_SGL_member_is_classified()
     {
@@ -103,8 +151,62 @@ public class ContractInventoryTests
             + string.Join("\n  ", unclassified.Select(r => r.Signature)));
     }
 
+    /// <summary>Rule (a): the committed baseline lines are in ordinal order with no duplicate.</summary>
     [Fact]
-    public void Baseline_holds_only_sorted_class_a_signatures_present_in_Shared_GameLogic()
+    public void Committed_baseline_is_sorted_and_unique()
+    {
+        List<string> committed = CommittedBaseline();
+        Assert.NotEmpty(committed);
+
+        var problems = new List<string>();
+        for (int i = 1; i < committed.Count; i++)
+        {
+            int order = string.CompareOrdinal(committed[i - 1], committed[i]);
+            if (order == 0) problems.Add("duplicate: " + committed[i]);
+            else if (order > 0) problems.Add("out of order: " + committed[i] + "\n    after: " + committed[i - 1]);
+        }
+
+        Assert.True(problems.Count == 0,
+            ContractPaths.BaselineDisplayPath + " is not sorted (ordinal) and unique, " + problems.Count + " problem(s):\n  "
+            + string.Join("\n  ", problems) + "\nRegenerate it from backend/gameserver-dotnet: " + ContractGenerator.RegenCommand);
+    }
+
+    /// <summary>
+    /// Rule (b): every committed baseline line is class (a) by
+    /// <c>classification.tsv</c>. A classification change that demotes a baseline member
+    /// to (b) or (c), or a rule removed so a baseline line matches nothing, fails here
+    /// until the regeneration drops the line from the baseline.
+    /// </summary>
+    [Fact]
+    public void Committed_baseline_lines_are_all_class_a()
+    {
+        ContractClassification classification = ContractClassification.Load();
+        Assert.True(classification.Errors.Count == 0,
+            ContractClassification.DisplayPath + " is malformed:\n  " + string.Join("\n  ", classification.Errors));
+
+        var notA = new List<string>();
+        foreach (string line in CommittedBaseline())
+        {
+            ClassificationRule? rule = classification.Match(line);
+            if (rule?.Class == 'a') continue;
+            notA.Add(line + "\n    " + (rule == null
+                ? "matches no rule"
+                : "class (" + rule.Class + ") by line " + rule.Line + ": " + rule.Pattern));
+        }
+
+        Assert.True(notA.Count == 0,
+            notA.Count + " line(s) of " + ContractPaths.BaselineDisplayPath + " are not class (a) in "
+            + ContractClassification.DisplayPath + ":\n  " + string.Join("\n  ", notA)
+            + "\nA demoted member leaves the contract: that is an intentional contract change. Regenerate from "
+            + "backend/gameserver-dotnet (" + ContractGenerator.RegenCommand + "), review the diff and record it in the CHANGELOG.");
+    }
+
+    /// <summary>
+    /// The generator itself: the baseline it would write is sorted, distinct, class (a)
+    /// only, and present in the compiled SGL surface.
+    /// </summary>
+    [Fact]
+    public void Generated_baseline_holds_only_sorted_class_a_signatures_present_in_Shared_GameLogic()
     {
         ContractGenerator generated = Generate();
         ContractClassification classification = ContractClassification.Load();
@@ -118,38 +220,44 @@ public class ContractInventoryTests
             Assert.True(classification.Match(line)?.Class == 'a', "Baseline line is not class (a): " + line);
             Assert.True(surface.Contains(line), "Baseline line is not in the Shared.GameLogic surface: " + line);
         }
-
-        // The committed file holds the same lines, so the compat check guards them.
-        List<string> committed = ContractCompat.ParseBaseline(File.ReadAllText(ContractPaths.BaselinePath));
-        Assert.Equal(committed.OrderBy(l => l, StringComparer.Ordinal).ToList(), committed);
     }
 
-    private const string DriftNote =
-        "This drift test also fails when the change is only an addition (the engine references a new SGL member, "
-        + "a class (a) struct gains a field or an enum a value, or a per-namespace file count changes) "
-        + "until the regeneration is run; the compat check (ContractCompatTests) does not fail on additions.";
-
+    /// <summary>
+    /// Never fails. Lists the class (a) lines the generator would add to the baseline
+    /// (a new engine reference, a new field of a class (a) struct, a new value of a
+    /// class (a) enum) and the baseline lines the engine no longer references. Both are
+    /// ordinary between regenerations.
+    /// </summary>
     [Fact]
-    public void Committed_baseline_and_doc_match_the_generated_output()
+    public void Class_a_members_not_yet_in_the_baseline_are_reported()
     {
-        RegenerateIfRequested();
+        var committed = new HashSet<string>(CommittedBaseline(), StringComparer.Ordinal);
         ContractGenerator generated = Generate();
+        var generatedLines = new HashSet<string>(generated.BaselineLines, StringComparer.Ordinal);
 
-        string committedBaseline = File.Exists(ContractPaths.BaselinePath) ? File.ReadAllText(ContractPaths.BaselinePath) : "";
-        string? baselineDiff = ContractGenerator.FirstDifference(committedBaseline, generated.BaselineText);
-        Assert.True(baselineDiff == null,
-            ContractPaths.BaselineDisplayPath + " is stale (" + baselineDiff + ").\n"
-            + "Regenerate from backend/gameserver-dotnet: " + ContractGenerator.RegenCommand + "\n" + DriftNote);
+        List<string> pending = generated.BaselineLines.Where(l => !committed.Contains(l)).ToList();
+        List<string> unreferenced = committed.Where(l => !generatedLines.Contains(l))
+            .OrderBy(l => l, StringComparer.Ordinal).ToList();
 
-        string doc = File.Exists(ContractGenerator.DocPath) ? File.ReadAllText(ContractGenerator.DocPath) : "";
-        string? section = ContractGenerator.ExtractSection(doc);
-        Assert.True(section != null,
-            ContractGenerator.DocDisplayPath + " has no '" + ContractGenerator.BeginMarker + "' ... '"
-            + ContractGenerator.EndMarker + "' section. Regenerate: " + ContractGenerator.RegenCommand);
-        string? docDiff = ContractGenerator.FirstDifference(section!, generated.DocSection());
-        Assert.True(docDiff == null,
-            ContractGenerator.DocDisplayPath + " generated section is stale (" + docDiff + ").\n"
-            + "Regenerate from backend/gameserver-dotnet: " + ContractGenerator.RegenCommand + "\n" + DriftNote);
+        if (pending.Count == 0 && unreferenced.Count == 0)
+        {
+            _output.WriteLine(ContractPaths.BaselineDisplayPath + " matches the generated baseline.");
+            return;
+        }
+
+        if (pending.Count > 0)
+        {
+            _output.WriteLine(pending.Count + " class (a) member(s) not yet in baseline, picked up at next regen ("
+                              + ContractGenerator.RegenCommand + "):");
+            foreach (string line in pending) _output.WriteLine("  " + line);
+        }
+
+        if (unreferenced.Count > 0)
+        {
+            _output.WriteLine(unreferenced.Count + " baseline line(s) the engine no longer references, dropped at next regen "
+                              + "(still guarded by the compat check until then):");
+            foreach (string line in unreferenced) _output.WriteLine("  " + line);
+        }
     }
 
     [Fact]

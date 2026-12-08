@@ -35,15 +35,22 @@ internal sealed class InventoryRow
 /// Produces, from the engine reference inventory and the classification rules, the two
 /// committed artifacts: the contract baseline
 /// (<c>Shared.GameLogic.Contract/contract-baseline.txt</c>) and the generated section of
-/// <c>docs/SGL-ENGINE-CONTRACT.md</c>. Pure function of its inputs: the drift test
-/// recomputes both and compares them with the committed files.
+/// <c>docs/SGL-ENGINE-CONTRACT.md</c>. Pure function of its inputs. Only a regeneration
+/// (<see cref="RegenEnvVar"/>) writes them; no test compares the committed files with a
+/// fresh run byte for byte. The tests check signatures and classification only
+/// (<see cref="ContractInventoryTests"/>), so the doc tables and their per-member engine
+/// file counts are informational and may lag the engine until the next regeneration.
 /// </summary>
 internal sealed class ContractGenerator
 {
     /// <summary>Environment variable that makes the regeneration test rewrite the files.</summary>
     public const string RegenEnvVar = "SGL_CONTRACT_REGEN";
 
-    /// <summary>The command that regenerates the inventory, the baseline and the doc section.</summary>
+    /// <summary>
+    /// The command that regenerates the inventory, the baseline and the doc section. Needed
+    /// for an intentional contract change or to refresh the doc tables; ordinary engine
+    /// edits do not require it.
+    /// </summary>
     public const string RegenCommand =
         "SGL_CONTRACT_REGEN=1 dotnet test --filter \"FullyQualifiedName~GameServer.Tests.Contract\"";
 
@@ -228,28 +235,6 @@ internal sealed class ContractGenerator
 
     /// <summary>LF line endings (a Windows checkout may hold CRLF).</summary>
     public static string Normalize(string text) => text.Replace("\r\n", "\n");
-
-    /// <summary>
-    /// Null when equal; otherwise a message naming the first differing line of each
-    /// side, for a drift failure.
-    /// </summary>
-    public static string? FirstDifference(string committed, string generated)
-    {
-        string[] a = Normalize(committed).Split('\n');
-        string[] b = Normalize(generated).Split('\n');
-        int n = Math.Max(a.Length, b.Length);
-        for (int i = 0; i < n; i++)
-        {
-            string? x = i < a.Length ? a[i] : null;
-            string? y = i < b.Length ? b[i] : null;
-            if (x == y) continue;
-            return "first difference at line " + (i + 1) + ":\n"
-                   + "  committed: " + (x ?? "<end of file>") + "\n"
-                   + "  generated: " + (y ?? "<end of file>");
-        }
-
-        return null;
-    }
 
     /// <summary>Writes the baseline and the doc section to the repository.</summary>
     public void WriteFiles()

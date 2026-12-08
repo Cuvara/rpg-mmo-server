@@ -27,6 +27,11 @@ dotnet test
 # Run tests with output
 dotnet test --verbosity normal
 
+# Regenerate the SGL engine contract baseline and the doc tables (docs/SGL-ENGINE-CONTRACT.md).
+# Needed only for an intentional contract change or to refresh the informational doc tables;
+# ordinary GameServer edits do not require it (the Contract tests stay green without it).
+SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract"
+
 # Run server locally
 dotnet run --project GameServer -- --addr=:9000 --map-id=map_01
 
