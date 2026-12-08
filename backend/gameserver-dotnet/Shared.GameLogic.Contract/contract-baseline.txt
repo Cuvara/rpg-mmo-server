@@ -1,0 +1,13 @@
+# SGL engine contract baseline.
+#
+# One signature line per Shared.GameLogic type or member the game server engine
+# depends on (class (a) in backend/gameserver-dotnet/docs/SGL-ENGINE-CONTRACT.md).
+# Format: produced by GameServer.Tests/Contract/SglSignature.cs; do not hand-format.
+# Checked by GameServer.Tests.Contract.ContractCompatTests: a line here that is
+# missing from the compiled Shared.GameLogic surface fails the build (removed or
+# changed member). Members only added to Shared.GameLogic never fail it.
+#
+# To change the contract intentionally: run the contract tests with
+# SGL_CONTRACT_DUMP=<file> to write the full current surface, then replace or
+# delete the affected lines here and record the change in the CHANGELOG.
+# Lines starting with '#' and blank lines are ignored.
