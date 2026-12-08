@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
+### Added
+- `SglIdentity` (`SglIdentity.Id`, `SglIdentity.Version`): the content id of these sources,
+  `sgl1-sha256:<hex>`. One record per `*.cs` file (path relative to this package root, a NUL
+  byte, the sha256 of the file with CRLF turned into LF, a LF), sorted by path bytes; `bin/`,
+  `obj/` and `SglIdentity.cs` itself are skipped. Line endings, `.meta` files and build output
+  do not change it. The file is generated: run
+  `python3 tools/sgl-identity/sgl-identity.py --write` after any `.cs` change and after a
+  version bump. `--check` fails when it is stale; the `sgl-identity` workflow checks it.
+  Golden vectors are unchanged.
+
 ## [0.8.0] - 2026-11-26
 
 ### Added (ADR-34 economy gameplay)
