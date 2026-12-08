@@ -804,6 +804,31 @@ silently gives that up. The game server no longer reads `JWT_SECRET` at all
 `k8s/dev-up.sh` check on `rpg-app-secrets` and `./stack.sh check-secrets` (also
 run by `./stack.sh up`) are where it is caught.
 
+**`NAKAMA_TLS_CERT` and `NAKAMA_TLS_KEY` are variables, not secrets.** Both are
+in-container file paths (compose passes them to `nakama --socket.ssl_certificate` and
+`--socket.ssl_private_key`; CD trims them because they are paths). The private key
+file must be provisioned on the host. Never put key content in a variable.
+
+**`stack.sh` secure-defaults guard.** CD does not run `stack.sh` (it uses
+`compose-stack.sh` and already refuses the Nakama defaults), but `./stack.sh up` and
+`./stack.sh check-secrets` run `check_secrets`, which refuses well-known dev values
+on a non-dev stack:
+
+- A stack is a **dev stack** when `--scratch` is used, or when `DEPLOY_ENVIRONMENT`
+  is unset, empty, `local` or `scratch`. Local dev with `.env` from `.env.example`
+  works unchanged.
+- Any other `DEPLOY_ENVIRONMENT` (`dev`, `staging`, `production`, a tenant name) is
+  **strict**. `STACK_SECRETS_STRICT=1` forces strict anywhere.
+- Strict refuses, naming the variable and suggesting `openssl rand -hex 32`:
+  `NAKAMA_SERVER_KEY` empty or `defaultkey`; `NAKAMA_HTTP_KEY` empty or
+  `defaulthttpkey`; `JWT_SECRET` empty or containing `dev-secret-change-me`;
+  `JOIN_TOKEN_SECRET` empty or containing `dev-join-secret-change-me`;
+  `POSTGRES_GAME_APP_PASSWORD` empty or `localdev-app`.
+- An empty `TRANSPORT_KEY` only warns: the client must be given the same key, and
+  `GAMESERVER_SEALED=require` gives confidentiality without it.
+
+No new GitHub variable or secret name is introduced by this guard.
+
 **Handling.** Secrets are passed to the step as environment variables, checked
 for emptiness *by name only*, and written to `$RPG_DEPLOY_DIR/deploy/.env` under
 `umask 077` + `chmod 600`. The log prints the variable count, never a value.
