@@ -82,8 +82,8 @@ How to read the tables:
 |---|---|
 | Gate | Gateway auth p99 `< 100 ms`. Enter-world and join-token-to-in-world latency: **no target exists** (outside this operating profile). |
 | Source | Auth p99 `< 100ms`: `ARCHITECTURE-DECISIONS.md:773` (ADR-7 acceptance table). Enter-world/join: **unmeasured**. |
-| Instrument | `backend/loadtest` login -> enter-world -> join loop with latency histograms (ADR-7 benchmark plan item 5, `ARCHITECTURE-DECISIONS.md:754`); testlab S01 bootstrap/connect timings. The gateway has no auth-latency histogram of its own at this baseline; if one is needed for production alerting, that is a separate change. |
-| Status | No auth-latency reading at the current baseline is recorded in this repo's docs, and none is claimed here. |
+| Instrument | `backend/loadtest` login -> enter-world -> join loop with latency histograms (ADR-7 benchmark plan item 5, `ARCHITECTURE-DECISIONS.md:754`); testlab S01 bootstrap/connect timings. The gateway exports `gateway_auth_duration_seconds{result}` (`MsgAuth` received to `MsgAuthResp` sent); the auth p99 `< 100 ms` gate reads as `histogram_quantile(0.99, ...)` over its `result="ok"` buckets. It also exports `gateway_session_setup_duration_seconds{result}` (`MsgAuth` received to the first `MsgEnterWorldResp`, including client think time and the registry/allocation wait). |
+| Status | The metrics exist; no value has been measured. No auth-latency reading at the current baseline is recorded in this repo's docs, and none is claimed here: the reading is still unmeasured. |
 
 ### G7. Memory (carried from ADR-7)
 
