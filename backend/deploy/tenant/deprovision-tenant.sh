@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Print teardown commands; --apply forgets local state only after containers are
+# Print teardown commands; --apply retires local state only after containers are
 # gone. --force overrides the read-only Docker guard; never stops containers.
 set -euo pipefail
 # shellcheck source=lib.sh
@@ -17,8 +17,7 @@ declare -A RESERVED=()
 tenant_read_registry "$ENVIRONMENTS"
 tenant_lock
 [[ -f $REGISTRY ]] || tenant_fail 'Tenant is not registered'
-ROW=$(awk -F '\t' -v name="$ENVIRONMENT" '$1 == name { print; found=1 } END { if (!found) exit 1 }' "$REGISTRY") || tenant_fail 'Tenant is not registered'
-[[ $ROW != *$'\n'* ]] || tenant_fail 'Duplicate tenant registry rows; repair registry first'
+ROW=$(tenant_row "$TENANT_ID") || tenant_fail 'Tenant is not registered'
 IFS=$'\t' read -r ENVIRONMENT TENANT_DIR PROJECT PREFIX PORTS <<< "$ROW"
 tenant_commands down
 printf 'WARNING: the following command deletes the tenant databases and other named volumes.\n'
@@ -28,11 +27,11 @@ if [[ $APPLY == 1 ]]; then
     CONTAINERS=$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Names}}') || DOCKER_FAILED=1
     if [[ $FORCE == 1 ]]; then
         if [[ $DOCKER_FAILED == 1 ]]; then
-            printf 'WARNING: --force is deleting the env file the down commands need; Docker is unavailable or docker ps failed, so remaining containers are unknown.\n' >&2
+            printf 'WARNING: --force is retiring the env file the down commands need; Docker is unavailable or docker ps failed, so remaining containers are unknown.\n' >&2
         elif [[ -n $CONTAINERS ]]; then
-            printf 'WARNING: --force is deleting the env file the down commands need; these containers remain for %s:\n%s\n' "$PROJECT" "$CONTAINERS" >&2
+            printf 'WARNING: --force is retiring the env file the down commands need; these containers remain for %s:\n%s\n' "$PROJECT" "$CONTAINERS" >&2
         else
-            printf 'WARNING: --force is deleting the env file the down commands need; no containers remain for %s.\n' "$PROJECT" >&2
+            printf 'WARNING: --force is retiring the env file the down commands need; no containers remain for %s.\n' "$PROJECT" >&2
         fi
     elif [[ $DOCKER_FAILED == 1 ]]; then
         printf 'tenant: Cannot check containers for %s: Docker is unavailable or docker ps failed; refusing to delete local state.\n' "$PROJECT" >&2
@@ -45,10 +44,15 @@ if [[ $APPLY == 1 ]]; then
     fi
     TEMP_REGISTRY=$(mktemp "$STATE_DIR/.registry.XXXXXX")
     awk -F '\t' -v name="$ENVIRONMENT" '$1 != name' "$REGISTRY" > "$TEMP_REGISTRY"
+    mkdir -p -- "$STATE_DIR/retired"
+    if [[ -e $ENV_FILE ]]; then
+        chmod 600 "$ENV_FILE"
+        mv -- "$ENV_FILE" "$RETIRED_ENV_FILE"
+    fi
     mv -- "$TEMP_REGISTRY" "$REGISTRY"
     TEMP_REGISTRY=''
-    rm -f -- "$ENV_FILE"
-    printf 'APPLIED: removed tenant registry row and env file; containers and volumes unchanged\n'
+    printf 'APPLIED: removed tenant registry row; env file retired to state/retired/%s.env; containers and volumes unchanged\n' "$TENANT_ID"
 else
+    printf 'Env file would be retired to state/retired/%s.env\n' "$TENANT_ID"
     printf 'DRY RUN: nothing written (re-run with --apply)\n'
 fi
