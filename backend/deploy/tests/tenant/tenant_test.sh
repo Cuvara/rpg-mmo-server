@@ -888,6 +888,7 @@ concurrent_provision() {
         wait "$pid2"; rc2=$?
         if (( rc1 != 0 || rc2 != 0 )); then
             printf '    round %s exit codes %s/%s\n' "$round" "$rc1" "$rc2"
+            cat "$TENANT_LOCK_TRACE"
             cat "$WORK/$id1.out" "$WORK/$id2.out"
             return 1
         fi
