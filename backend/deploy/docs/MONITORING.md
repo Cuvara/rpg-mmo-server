@@ -952,8 +952,9 @@ Prometheus' Alerts page and in Grafana; nobody was notified.
 
 ### Services and ports
 
-All four are in the `monitoring` profile of `docker-compose.yml`, so they start
-and stop with `make monitoring-up` / `make monitoring-down`.
+All four are in the `monitoring` profile of `docker-compose.yml`, so
+`make monitoring-up` starts them. `make monitoring-down` stops and removes them
+along with `lgtm`, preserving their data volumes.
 
 | Service | Port | Exposure | Purpose |
 |---------|------|----------|---------|
@@ -983,6 +984,9 @@ reads through `webhook_url_file`. Alertmanager does not expand environment
 variables in its config, which is why the file indirection exists. With the
 variable empty the stack still runs: alerts show in the UI and the failed Discord
 delivery is logged (`docker compose --profile monitoring logs alertmanager`).
+
+When the monitoring directory hash changes, CD restarts both `lgtm` and
+`alertmanager` to load the updated bind-mounted configuration.
 
 > **Follow-up: CD does not inject the webhook yet.** `cd.yml` writes no
 > `ALERTMANAGER_*` value into `deploy/.env`, so a CD-deployed environment starts
@@ -1016,6 +1020,10 @@ an application metric is no substitute). Follow-up: add a `node_exporter` job
 to exclude, then add a rule on `node_filesystem_avail_bytes` /
 `node_filesystem_size_bytes`. The import-by-ID "Node Exporter Full" dashboard in
 the table above needs the same exporter.
+
+Follow-up: a gateway auth latency rule on `gateway_auth_duration_seconds` /
+`gateway_session_setup_duration_seconds` (histograms merged from task g5) is not
+part of this change.
 
 ### Behaviour per deploy mode
 
@@ -1095,12 +1103,10 @@ No running stack needed, only Docker. Run from `backend/deploy`:
 docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint promtool \
   prom/prometheus check rules /m/alerts.yaml
 
-# Alertmanager config (amtool ships in the alertmanager image). check-config
-# looks for the webhook file, which the service creates only at startup, so the
-# command creates a dummy one first.
-docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint /bin/sh \
-  quay.io/prometheus/alertmanager:v0.35.1 -c \
-  'mkdir -p /run/alertmanager-secrets && echo x > /run/alertmanager-secrets/discord-webhook-url && amtool check-config /m/alertmanager.yml'
+# Alertmanager config (amtool ships in the alertmanager image). On v0.35.1,
+# check-config succeeds without the webhook file that the service creates at startup.
+docker run --rm -v ./monitoring:/m:ro --entrypoint amtool \
+  quay.io/prometheus/alertmanager:v0.35.1 check-config /m/alertmanager.yml
 
 # Compose still resolves
 docker compose --env-file .env.example --profile monitoring config -q

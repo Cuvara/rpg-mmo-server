@@ -788,64 +788,6 @@ services:
   # Scraping: the image reads /otel-lgtm/prometheus.yaml, so ours is mounted
   # over it (monitoring/prometheus.yaml). Host-run gateway/gameserver are
   # scraped via host.docker.internal (extra_hosts makes that work on Linux too).
-  # Alertmanager has no authentication. Keep its UI/API on loopback unless an
-  # authenticated reverse proxy or an equivalent access boundary protects it.
-  alertmanager:
-    profiles: ["monitoring"]
-    image: quay.io/prometheus/alertmanager:${ALERTMANAGER_VERSION:-v0.35.1}
-    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-alertmanager
-    restart: unless-stopped
-    environment:
-      ALERTMANAGER_DISCORD_WEBHOOK_URL: ${ALERTMANAGER_DISCORD_WEBHOOK_URL:-}
-    ports:
-      - "${ALERTMANAGER_BIND:-127.0.0.1}:${ALERTMANAGER_PORT:-9093}:9093"
-    volumes:
-      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-      - alertmanager-data:/alertmanager
-    # Writable by the image's non-root nobody user; only the owner can read the
-    # secret file (umask below). Nothing persists the webhook to a named volume.
-    tmpfs:
-      - /run/alertmanager-secrets:mode=1777
-    entrypoint: ["/bin/sh", "-ec"]
-    command:
-      - |
-        umask 077
-        printf '%s' "$$ALERTMANAGER_DISCORD_WEBHOOK_URL" > /run/alertmanager-secrets/discord-webhook-url
-        if [ -z "$$ALERTMANAGER_DISCORD_WEBHOOK_URL" ]; then
-          echo "alertmanager: Discord webhook is empty; alerts remain in the UI, Discord delivery will fail and be logged" >&2
-        fi
-        exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager
-
-  # Exporters stay inside the compose network; only Prometheus scrapes them.
-  redis-exporter:
-    profiles: ["monitoring"]
-    image: oliver006/redis_exporter:${REDIS_EXPORTER_VERSION:-v1.99.0}
-    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-redis-exporter
-    restart: unless-stopped
-    environment:
-      REDIS_ADDR: redis://redis:6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-
-  postgres-exporter-meta:
-    profiles: ["monitoring"]
-    image: quay.io/prometheuscommunity/postgres-exporter:${POSTGRES_EXPORTER_VERSION:-v0.21.1}
-    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-postgres-exporter-meta
-    restart: unless-stopped
-    environment:
-      DATA_SOURCE_URI: "postgres:5432/${POSTGRES_DB:-nakama}?sslmode=disable"
-      DATA_SOURCE_USER: ${POSTGRES_USER:-nakama}
-      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:-localdev}
-
-  postgres-exporter-game:
-    profiles: ["monitoring"]
-    image: quay.io/prometheuscommunity/postgres-exporter:${POSTGRES_EXPORTER_VERSION:-v0.21.1}
-    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-postgres-exporter-game
-    restart: unless-stopped
-    environment:
-      DATA_SOURCE_URI: "postgres-game:5432/${POSTGRES_GAME_DB:-gamestate}?sslmode=disable"
-      DATA_SOURCE_USER: ${POSTGRES_GAME_USER:-game}
-      DATA_SOURCE_PASS: ${POSTGRES_GAME_PASSWORD:-localdev}
-
   lgtm:
     profiles: ["monitoring"]
     image: grafana/otel-lgtm:${OTEL_LGTM_VERSION:-0.11.15}
@@ -905,6 +847,64 @@ services:
       timeout: 5s
       retries: 12
       start_period: 30s
+
+  # Alertmanager has no authentication. Keep its UI/API on loopback unless an
+  # authenticated reverse proxy or an equivalent access boundary protects it.
+  alertmanager:
+    profiles: ["monitoring"]
+    image: quay.io/prometheus/alertmanager:${ALERTMANAGER_VERSION:-v0.35.1}
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-alertmanager
+    restart: unless-stopped
+    environment:
+      ALERTMANAGER_DISCORD_WEBHOOK_URL: ${ALERTMANAGER_DISCORD_WEBHOOK_URL:-}
+    ports:
+      - "${ALERTMANAGER_BIND:-127.0.0.1}:${ALERTMANAGER_PORT:-9093}:9093"
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    # Writable by the image's non-root nobody user; only the owner can read the
+    # secret file (umask below). Nothing persists the webhook to a named volume.
+    tmpfs:
+      - /run/alertmanager-secrets:mode=1777
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        printf '%s' "$$ALERTMANAGER_DISCORD_WEBHOOK_URL" > /run/alertmanager-secrets/discord-webhook-url
+        if [ -z "$$ALERTMANAGER_DISCORD_WEBHOOK_URL" ]; then
+          echo "alertmanager: Discord webhook is empty; alerts remain in the UI, Discord delivery will fail and be logged" >&2
+        fi
+        exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager --cluster.listen-address=
+
+  # Exporters stay inside the compose network; only Prometheus scrapes them.
+  redis-exporter:
+    profiles: ["monitoring"]
+    image: oliver006/redis_exporter:${REDIS_EXPORTER_VERSION:-v1.99.0}
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-redis-exporter
+    restart: unless-stopped
+    environment:
+      REDIS_ADDR: redis://redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+
+  postgres-exporter-meta:
+    profiles: ["monitoring"]
+    image: quay.io/prometheuscommunity/postgres-exporter:${POSTGRES_EXPORTER_VERSION:-v0.21.1}
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-postgres-exporter-meta
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: "postgres:5432/${POSTGRES_DB:-nakama}?sslmode=disable"
+      DATA_SOURCE_USER: ${POSTGRES_USER:-nakama}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:-localdev}
+
+  postgres-exporter-game:
+    profiles: ["monitoring"]
+    image: quay.io/prometheuscommunity/postgres-exporter:${POSTGRES_EXPORTER_VERSION:-v0.21.1}
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-postgres-exporter-game
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: "postgres-game:5432/${POSTGRES_GAME_DB:-gamestate}?sslmode=disable"
+      DATA_SOURCE_USER: ${POSTGRES_GAME_USER:-game}
+      DATA_SOURCE_PASS: ${POSTGRES_GAME_PASSWORD:-localdev}
 
   # ------------------------------------------------------------ log shipping
   # Container logs -> the Loki inside `lgtm`. Two services, one decision: the
