@@ -31,6 +31,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   interface (ADR-33 leg 3 widened it) and drops the notes saying it was a concrete method only.
 
 ### Added
+- **`sgl_id` on the join handshake.** `wire.proto` adds `JoinTokenRequest.sgl_id = 3`
+  (the client's Shared.GameLogic content id, `SglIdentity.Id`) and
+  `JoinTokenResponse.sgl_id = 7` (the game server's own id, echoed on success and on
+  every refusal), with contract comments. Additive: `WireProtocolVersion` is unchanged.
+  Both generated trees regenerated with libprotoc 29.3 and protoc-gen-go v1.36.6.
+  `messages.JoinTokenRequest.SglID` / `JoinTokenResponse.SglID` carry it in the
+  legacy JSON encoding (`sgl_id`, omitted when empty) and in the protobuf mapping;
+  `messages.ReasonSglVersionMismatch = "sgl_version_mismatch"` names the game
+  server's refusal. Tests: `sgl_id_wire_test.go`.
 - Add 153 deterministic shared JWT golden vectors in `testdata/jwt/vectors.json`,
   read by both the Go and the C# test suites so the parsers cannot drift.
   Regenerate from `backend/shared` with `go test ./jwt/ -update-jwt-vectors`.

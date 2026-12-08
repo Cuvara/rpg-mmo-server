@@ -668,6 +668,27 @@ cost and is accepted: the alternative is generating the constant from the proto,
 which would put a build step between three repos that currently share only
 committed artefacts.
 
+### The SGL content id rides the same handshake (2026-12-09)
+
+`JoinTokenRequest.sgl_id` (field 3) and `JoinTokenResponse.sgl_id` (field 7)
+carry the Shared.GameLogic content id, `SglIdentity.Id`
+(`sgl1-sha256:<64 hex>`). It answers a question `protocol_version` cannot: two
+builds that agree on what every field means can still step movement or combat
+differently, and that shows up only as constant reconciliation error. It names the
+**build of the deterministic logic**, not the semantics of the schema, so it is
+additive and does **not** bump `protocol_version`.
+
+The game server owns the check: an equal id is admitted, a different one is
+refused with the bare token `sgl_version_mismatch` (constant
+`messages.ReasonSglVersionMismatch`) on the same refusal path as
+`protocol_version_mismatch`, and an empty id means "not advertised" (a client
+predating the field) and is admitted and counted unless
+`GAMESERVER_REQUIRE_SGL_ID=1`. `GAMESERVER_SGL_MISMATCH=warn` admits a mismatch
+for a rollout window. The response echoes the server's id on success and on every
+refusal, for the same reason `protocol_version` is echoed. The gateway does not
+read or check it: it never runs the simulation. Both fields are also in the
+legacy JSON encoding as `sgl_id`. Normative text: `gameserver-dotnet/docs/API.md`.
+
 ## Entity facing and action state on the wire (2026-09-09)
 
 ### The gap
