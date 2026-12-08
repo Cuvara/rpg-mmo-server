@@ -849,10 +849,11 @@ spec:
               #
               # Revisit with a real measurement once a dungeon has run under
               # load. Until then these are bounds, not findings.
-              # Meta-hop TLS (ADR-24), the game server's end. Uncomment
-              # TOGETHER with `nakama-tls-pin` in 20-configmaps.yaml and the
-              # pod-level `volumes:` block below; the configmap value is the
-              # path this mount creates.
+              # Meta-hop TLS (ADR-24), the game server's end. Always mounted and
+              # never edited: the pod-level `volumes:` block below is `optional`,
+              # so with no `nakama-tls-pin` Secret this is an empty directory
+              # that nothing reads. The `nakama-tls-pin` value in
+              # 20-configmaps.yaml is the path this mount creates.
               #
               # The Secret holds ONLY the public certificate -- the same PEM
               # Nakama presents. The private key stays in the `nakama-tls`
@@ -868,8 +869,9 @@ spec:
                 limits:
                   memory: "256Mi"
                   cpu: "1000m"
-          # Meta-hop TLS (ADR-24), pod level. Uncomment with the volumeMount in
-          # the container above. `nakama-tls-pin` is created by the recipe in
+          # Meta-hop TLS (ADR-24), pod level. Always present, never edited; it
+          # backs the volumeMount in the container above. `nakama-tls-pin` is
+          # created by the recipe in
           # k8s/data/README.md and lives in THIS namespace -- a Secret cannot
           # cross one, which is the same reason NAKAMA_HTTP_KEY exists twice.
           volumes:

@@ -109,7 +109,8 @@ data:
   # the HTTP API (7349 is gRPC, 7351 the console).
   #
   # The scheme follows ADR-24's meta-hop TLS decision. It is http:// here
-  # because this cluster's Nakama terminates no TLS; move BOTH together, or the
+  # because Nakama terminates no TLS by default (it is opt-in per cluster, see
+  # k8s/data/README.md); move BOTH together, or the
   # server speaks plaintext to a listener that no longer answers it. For game
   # namespaces render.py derives this and the pin from --nakama-tls; dev-up.sh
   # also repairs both there from the stack TLS decision.

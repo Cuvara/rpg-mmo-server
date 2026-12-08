@@ -69,11 +69,12 @@ type Runner struct {
 	// under serverPublicKey.
 	//
 	// It is deliberately NOT named "verified". The smoke test reaches the gateway
-	// over plaintext HTTP/TCP like every environment today, so the key it checked
-	// against is one an attacker on its path could have chosen. Checking the
-	// signature therefore proves the gameplay peer holds THAT key -- not that the
-	// key is the real server's. The strong claim needs ADR-23's gateway TLS, and
-	// sealedIdentityHopAuthenticated is the field that would carry it.
+	// over plaintext HTTP/TCP unless -gateway-tls-cert pins the gateway's TLS
+	// certificate (ADR-23), so the key it checked against may be one an attacker
+	// on its path could have chosen. Checking the signature therefore proves the
+	// gameplay peer holds THAT key -- not that the key is the real server's. The
+	// strong claim needs the pinned gateway TLS, and
+	// sealedIdentityHopAuthenticated carries it.
 	sealedIdentityChecked bool
 
 	// sealedIdentityHopAuthenticated is whether the hop that delivered the key was
@@ -545,7 +546,10 @@ drain:
 		// "server_identity_verified" -- the only one that means "this is the real
 		// game server" -- is their conjunction. While the gateway hop is plaintext
 		// a passing run prints checked=true, authenticated=false, verified=false,
-		// and that is the honest result, not a degraded one.
+		// and that is the honest result, not a degraded one. With
+		// -gateway-tls-cert pinning the gateway certificate the hop is
+		// authenticated, so key_hop_authenticated=true and, when the identity
+		// signature also verified, server_identity_verified=true.
 		detail += fmt.Sprintf(
 			" identity_key=%v identity_checked=%v key_hop_authenticated=%v server_identity_verified=%v",
 			len(r.serverPublicKey) > 0, r.sealedIdentityChecked,
