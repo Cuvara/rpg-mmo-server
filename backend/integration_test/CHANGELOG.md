@@ -27,6 +27,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   refusal tests assert that no further frame arrives within the window instead of a socket EOF.
 
 ### Added
+- **SGL identity interop (`sgl_id_interop_test.go`, `TestDotnetInterop_SglIdentity`)**: a join whose
+  `JoinTokenRequest.sgl_id` is the C# server's own `SglIdentity.Id` is admitted and the response
+  echoes it; a join with a different well-formed id (`sgl1-sha256:` + 64 zeros) is refused with
+  `sgl_version_mismatch` and the response still carries the server's id. Both cases run in JSON and
+  protobuf. The server id is parsed from `Shared.GameLogic/SglIdentity.cs` at test time, never
+  hard-coded.
 - **ADR-33 multi-game e2e (legs 2-3)**: client and join tokens are minted directly with
   `shared/jwt` (`jwt.SignWithGame`), with no Nakama in the loop.
   - **`multigame_harness_test.go`**: shared harness. It runs an in-process gateway with

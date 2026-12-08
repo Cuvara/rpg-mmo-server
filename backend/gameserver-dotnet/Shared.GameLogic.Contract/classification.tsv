@@ -18,6 +18,9 @@
 # one member (ContractInventoryTests). After editing, regenerate from backend/gameserver-dotnet:
 #   SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract"
 
+# ── Identity: the build id of the SGL sources, read at the join ─────────────────────────
+Shared.GameLogic.SglIdentity	b	Content id of the Shared.GameLogic sources (const, inlined at compile time); the join handshake compares it with the client's, it is not a shape the engine depends on
+
 # ── Components: the plain structs the simulation is written over (ADR-10) ───────────────
 Shared.GameLogic.Components	a	Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes)
 Shared.GameLogic.Components.GameEventData	a	Game event payload shape the engine emits and replicates

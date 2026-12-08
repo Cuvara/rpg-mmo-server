@@ -3509,3 +3509,16 @@ ADR 0002 identifies an SGL release by the git tree id of the package folder. Tha
 - A git tree id cannot be embedded in the tree it names. Writing the id into `SglIdentity.cs` changes the tree, so the id changes. The content id avoids this by excluding `SglIdentity.cs` from its input.
 - UPM and editor clients have no git metadata at run time: the package arrives as plain files, and compiled code cannot ask git for a tree id.
 - A git tree id changes with `.meta` files, line-ending settings and build output. A content id ignores them, so equal sources give equal ids on every checkout.
+
+### The join handshake check
+
+The game server compares the client's `JoinTokenRequest.sgl_id` with `SglIdentity.Id`
+(ordinal) in step 1c of the join, right after the protocol version check and before the
+JWT (`GameServer/Server/SglIdCheck.cs`, `GameServerHost` join path). Equal ids join. A
+different id is refused with `sgl_version_mismatch` through the same `SendError` path as
+`protocol_version_mismatch`, unless `GAMESERVER_SGL_MISMATCH=warn`, which admits it, logs
+both ids once per connection and counts it. An empty id (a client from before the field)
+is admitted and counted unless `GAMESERVER_REQUIRE_SGL_ID=1`. Every join reply, success
+and refusal alike, carries the server's id in `JoinTokenResponse.sgl_id`. The field is
+additive, so `WireProtocol.ProtocolVersion` does not change. Normative rules:
+`docs/API.md`, "Shared.GameLogic identity".

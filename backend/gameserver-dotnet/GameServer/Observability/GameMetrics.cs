@@ -125,6 +125,8 @@ public sealed class GameMetrics : IDisposable
     private readonly Counter<long> _playersKicked;
     private readonly Counter<long> _handshakesRejected;
     private readonly Counter<long> _unversionedHandshakes;
+    private readonly Counter<long> _sglUnidentifiedHandshakes;
+    private readonly Counter<long> _sglMismatchWarnedHandshakes;
     private readonly Counter<long> _nakamaRewardOutcomes;
     private readonly Counter<long> _inputsRejected;
     private readonly Counter<long> _messagesRejected;
@@ -152,6 +154,7 @@ public sealed class GameMetrics : IDisposable
     private readonly TagList _handshakeTimeoutTags;
     private readonly TagList _handshakeMalformedTags;
     private readonly TagList _handshakeProtocolVersionTags;
+    private readonly TagList _handshakeSglVersionTags;
     private readonly TagList _rewardGrantedTags;
     private readonly TagList _rewardPartialTags;
     private readonly TagList _rewardNotGrantedTags;
@@ -227,6 +230,7 @@ public sealed class GameMetrics : IDisposable
         _handshakeTimeoutTags = With("reason", "timeout");
         _handshakeMalformedTags = With("reason", "malformed");
         _handshakeProtocolVersionTags = With("reason", "protocol_version");
+        _handshakeSglVersionTags = With("reason", "sgl_version");
         _rewardGrantedTags = With("outcome", "granted");
         _rewardPartialTags = With("outcome", "partial");
         _rewardNotGrantedTags = With("outcome", "not_granted");
@@ -381,7 +385,9 @@ public sealed class GameMetrics : IDisposable
                          "GAMESERVER_HANDSHAKE_TIMEOUT_MS), malformed (first frame was not a " +
                          "well-formed MsgJoinToken), protocol_version (the client advertised a " +
                          "wire protocol version this build cannot serve, or advertised none while " +
-                         "GAMESERVER_MIN_PROTOCOL_VERSION required one). Not a capacity refusal: " +
+                         "GAMESERVER_MIN_PROTOCOL_VERSION required one), sgl_version (the client's " +
+                         "sgl_id names other Shared.GameLogic sources under GAMESERVER_SGL_MISMATCH=refuse, " +
+                         "or it sent none while GAMESERVER_REQUIRE_SGL_ID=1). Not a capacity refusal: " +
                          "those are authenticated and logged separately.");
 
         _unversionedHandshakes = _meter.CreateCounter<long>(
@@ -391,6 +397,20 @@ public sealed class GameMetrics : IDisposable
                          "trust, since a pre-versioning build is indistinguishable from a " +
                          "non-conforming one. This going flat at zero is the evidence that raising " +
                          "GAMESERVER_MIN_PROTOCOL_VERSION will not lock out real players.");
+
+        _sglUnidentifiedHandshakes = _meter.CreateCounter<long>(
+            "gameserver.handshakes.sgl_unidentified",
+            description: "Clients admitted without advertising a Shared.GameLogic content id " +
+                         "(JoinTokenRequest.sgl_id), i.e. builds from before the field. A migration " +
+                         "instrument like gameserver.handshakes.unversioned: this going flat at zero is " +
+                         "the evidence that GAMESERVER_REQUIRE_SGL_ID=1 will not lock out real players.");
+
+        _sglMismatchWarnedHandshakes = _meter.CreateCounter<long>(
+            "gameserver.handshakes.sgl_mismatch_warned",
+            description: "Clients admitted although their sgl_id names other Shared.GameLogic " +
+                         "sources, because GAMESERVER_SGL_MISMATCH=warn. Each one predicts with logic " +
+                         "this server does not run. Always zero under the default refuse policy, where " +
+                         "the same client is counted in gameserver.handshakes.rejected{reason=sgl_version}.");
 
         // THE COUNTER THAT CLOSES ADR-24 §8.1's OPEN ITEM, and it is on the CONSUMER
         // side on purpose. Nakama's own probes cannot see this: they answer for the
@@ -1204,6 +1224,9 @@ public sealed class GameMetrics : IDisposable
     private long _handshakesRejectedMalformed;
     private long _handshakesRejectedProtocolVersion;
     private long _unversionedHandshakeCount;
+    private long _handshakesRejectedSglVersion;
+    private long _sglUnidentifiedHandshakeCount;
+    private long _sglMismatchWarnedCount;
 
     /// <summary>
     /// Register the callback used by the <c>gameserver_handshakes_pending</c> gauge:
@@ -1257,6 +1280,10 @@ public sealed class GameMetrics : IDisposable
                 Interlocked.Increment(ref _handshakesRejectedProtocolVersion);
                 _handshakesRejected.Add(1, _handshakeProtocolVersionTags);
                 break;
+            case HandshakeRejectReason.SglVersion:
+                Interlocked.Increment(ref _handshakesRejectedSglVersion);
+                _handshakesRejected.Add(1, _handshakeSglVersionTags);
+                break;
             default:
                 Interlocked.Increment(ref _handshakesRejectedMalformed);
                 _handshakesRejected.Add(1, _handshakeMalformedTags);
@@ -1278,6 +1305,32 @@ public sealed class GameMetrics : IDisposable
 
     /// <summary>Clients admitted without advertising a wire protocol version.</summary>
     public long UnversionedHandshakes => Interlocked.Read(ref _unversionedHandshakeCount);
+
+    /// <summary>
+    /// Handshakes refused with <c>sgl_version_mismatch</c>: a different SGL id under the
+    /// refuse policy, or none while <c>GAMESERVER_REQUIRE_SGL_ID=1</c>.
+    /// </summary>
+    public long HandshakesRejectedSglVersion => Interlocked.Read(ref _handshakesRejectedSglVersion);
+
+    /// <summary>Clients admitted without advertising an SGL content id.</summary>
+    public long SglUnidentifiedHandshakes => Interlocked.Read(ref _sglUnidentifiedHandshakeCount);
+
+    /// <summary>Clients admitted with a different SGL id because <c>GAMESERVER_SGL_MISMATCH=warn</c>.</summary>
+    public long SglMismatchWarnedHandshakes => Interlocked.Read(ref _sglMismatchWarnedCount);
+
+    /// <summary>Record one client admitted without advertising an SGL content id.</summary>
+    public void RecordSglUnidentifiedHandshake()
+    {
+        Interlocked.Increment(ref _sglUnidentifiedHandshakeCount);
+        _sglUnidentifiedHandshakes.Add(1, _mapTags);
+    }
+
+    /// <summary>Record one client admitted with a mismatched SGL id under the warn policy.</summary>
+    public void RecordSglMismatchWarned()
+    {
+        Interlocked.Increment(ref _sglMismatchWarnedCount);
+        _sglMismatchWarnedHandshakes.Add(1, _mapTags);
+    }
 
     // ── The Nakama reward path (ADR-24 §8.1) ─────────────────────────────────
 
@@ -1348,7 +1401,7 @@ public sealed class GameMetrics : IDisposable
     /// <summary>All pre-authentication handshake rejections, every reason.</summary>
     public long HandshakesRejected
         => HandshakesRejectedPoolFull + HandshakesRejectedTimeout + HandshakesRejectedMalformed
-           + HandshakesRejectedProtocolVersion;
+           + HandshakesRejectedProtocolVersion + HandshakesRejectedSglVersion;
 
     // ── Bounded ingestion (workspace audit F04) ──────────────────────────────
 
@@ -1634,4 +1687,12 @@ public enum HandshakeRejectReason
     /// "a rollout is skewed".
     /// </summary>
     ProtocolVersion,
+
+    /// <summary>
+    /// The client's <c>sgl_id</c> names other <c>Shared.GameLogic</c> sources under
+    /// <c>GAMESERVER_SGL_MISMATCH=refuse</c>, or it advertised none while
+    /// <c>GAMESERVER_REQUIRE_SGL_ID=1</c>. Refused with <c>sgl_version_mismatch</c>.
+    /// Distinct from <see cref="ProtocolVersion"/>: the wire agrees, the predicted logic does not.
+    /// </summary>
+    SglVersion,
 }

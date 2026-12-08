@@ -47,6 +47,13 @@ int maxPendingHandshakes = int.TryParse(
 uint minProtocolVersion = uint.TryParse(
     GetArg(args, "--min-protocol-version") ?? Env(ServerEnv.MinProtocolVersion), out var mpv)
     ? mpv : 0u;
+// Shared.GameLogic content id check at the join (JoinTokenRequest.sgl_id). Both parsed
+// strictly: a typo silently read as the default would leave an operator believing the
+// fleet refuses (or tolerates) something it does not. Validated after the logger exists.
+bool sglKnobsOk = SglIdCheck.TryParseRequire(
+        GetArg(args, "--require-sgl-id") ?? Env(ServerEnv.RequireSglId), out bool requireSglId, out string? sglKnobError)
+    & SglIdCheck.TryParseMismatchPolicy(
+        GetArg(args, "--sgl-mismatch") ?? Env(ServerEnv.SglMismatch), out SglMismatchPolicy sglMismatch, out string? sglMismatchError);
 int handshakeTimeoutMs = int.TryParse(
     GetArg(args, "--handshake-timeout-ms") ?? Env(ServerEnv.HandshakeTimeoutMs), out var hto) && hto > 0
     ? hto : (int)ServerOptions.DefaultHandshakeTimeout.TotalMilliseconds;
@@ -256,6 +263,21 @@ if (!gameOk)
     logger.LogCritical("{Error}", gameError);
     return 2;
 }
+
+// An unknown GAMESERVER_REQUIRE_SGL_ID / GAMESERVER_SGL_MISMATCH value fails startup.
+if (!sglKnobsOk)
+{
+    // Report every invalid knob, not just the first, so one restart fixes them all.
+    if (sglKnobError is not null) logger.LogCritical("{Error}", sglKnobError);
+    if (sglMismatchError is not null) logger.LogCritical("{Error}", sglMismatchError);
+    return 2;
+}
+logger.LogInformation(
+    "SGL identity {SglId}: joins without sgl_id are {Unidentified}, mismatched joins are {Mismatch} " +
+    "(GAMESERVER_REQUIRE_SGL_ID, GAMESERVER_SGL_MISMATCH)",
+    Shared.GameLogic.SglIdentity.Id,
+    requireSglId ? "refused" : "admitted and counted",
+    sglMismatch == SglMismatchPolicy.Warn ? "admitted with a warning" : "refused");
 
 // A server that cannot speak the transport its clients will dial must not get as far
 // as migrations, registration or Agones Ready.
@@ -1156,6 +1178,8 @@ var options = new ServerOptions
     Capacity = capacity,
     MaxPendingHandshakes = maxPendingHandshakes,
     MinProtocolVersion = minProtocolVersion,
+    RequireSglId = requireSglId,
+    SglMismatch = sglMismatch,
     // The same database the /content endpoint serves. Abilities have to resolve against
     // exactly the set the client downloaded, or a cast the client believes in is refused as
     // "unknown ability" — the hash on both sides is what makes that checkable.

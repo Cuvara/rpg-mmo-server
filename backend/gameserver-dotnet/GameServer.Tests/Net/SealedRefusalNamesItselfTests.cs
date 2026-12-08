@@ -90,6 +90,9 @@ public class SealedRefusalNamesItselfTests
         // connection died later with nothing attached to it.
         Assert.False(resp.Ok);
         Assert.Equal(SealedRefusalReason.EncodingCannotSeal, resp.Error);
+        // Every refusal names the Shared.GameLogic build it came from (sgl_id), this one
+        // included, although it is built outside GameServerHost.SendError.
+        Assert.Equal(global::Shared.GameLogic.SglIdentity.Id, resp.SglId);
 
         // The refusal also arrives BEFORE the player is counted -- the counter increment
         // now sits after this branch. That ordering is asserted by the live smoke run

@@ -33,82 +33,83 @@ namespace RpgMmo.Wire.V1 {
             "CgxjaGFyYWN0ZXJfaWQYAyABKAkijQEKEkVudGVyV29ybGRSZXNwb25zZRIT",
             "CgtzZXJ2ZXJfYWRkchgBIAEoCRISCgpqb2luX3Rva2VuGAIgASgJEhEKCXRy",
             "YW5zcG9ydBgDIAEoCRINCgVlcnJvchgEIAEoCRIZChFzZXJ2ZXJfcHVibGlj",
-            "X2tleRgGIAEoDEoECAUQBlILc2Vzc2lvbl9rZXkiOwoQSm9pblRva2VuUmVx",
+            "X2tleRgGIAEoDEoECAUQBlILc2Vzc2lvbl9rZXkiSwoQSm9pblRva2VuUmVx",
             "dWVzdBINCgV0b2tlbhgBIAEoCRIYChBwcm90b2NvbF92ZXJzaW9uGAIgASgN",
-            "IoIBChFKb2luVG9rZW5SZXNwb25zZRIKCgJvaxgBIAEoCBIPCgd1c2VyX2lk",
-            "GAIgASgJEg0KBWVycm9yGAMgASgJEhEKCXRpY2tfcmF0ZRgEIAEoDRIYChBw",
-            "cm90b2NvbF92ZXJzaW9uGAUgASgNEhQKDGNoYXJhY3Rlcl9pZBgGIAEoCSL+",
-            "AQoMSW5wdXRNZXNzYWdlEgwKBHRpY2sYASABKAQSDgoGbW92ZV94GAIgASgC",
-            "Eg4KBm1vdmVfeRgDIAEoAhIYChBhdHRhY2tfdGFyZ2V0X2lkGAQgASgJEhIK",
-            "CmFiaWxpdHlfaWQYBSABKA0SGQoRYWJpbGl0eV90YXJnZXRfaWQYBiABKAkS",
-            "DQoFYWltX3gYByABKAISDQoFYWltX3kYCCABKAISDQoFYWltX3oYCSABKAIS",
-            "EwoLcmVuZGVyX3RpY2sYCiABKAQSDAoEanVtcBgLIAEoCBIRCglzcGF3bl9z",
-            "ZXEYDCABKA0SFAoMcmVuZGVyX2FscGhhGA0gASgCIp8ECg5FbnRpdHlTbmFw",
-            "c2hvdBIKCgJpZBgBIAEoCRIRCgl0eXBlX25hbWUYAiABKAkSCQoBeBgDIAEo",
-            "AhIJCgF5GAQgASgCEgoKAmhwGAUgASgFEg4KBm1heF9ocBgGIAEoBRIoCgR0",
-            "eXBlGAcgASgOMhoucnBnbW1vLndpcmUudjEuRW50aXR5VHlwZRIOCgZoYW5k",
-            "bGUYCCABKA0SEgoFc3BlZWQYCSABKAJIAIgBARITCgtmYWNpbmdfYnJhZBgK",
-            "IAEoDRIsCgZhY3Rpb24YCyABKA4yHC5ycGdtbW8ud2lyZS52MS5FbnRpdHlB",
-            "Y3Rpb24SEgoKYWN0aW9uX3NlcRgMIAEoDRIWCg5jaGFuZ2VkX2ZpZWxkcxgN",
-            "IAEoDRIJCgF6GA4gASgCEg0KBXZlbF94GA8gASgCEg0KBXZlbF95GBAgASgC",
-            "Eg0KBXZlbF96GBEgASgCEg0KBW93bmVyGBIgASgNEhEKCXNwYXduX3NlcRgT",
-            "IAEoDRIoCgVzdGF0cxgUIAMoCzIZLnJwZ21tby53aXJlLnYxLlN0YXRWYWx1",
-            "ZRIVCg1zdGF0c19yZW1vdmVkGBUgAygNEi4KCHN0YXR1c2VzGBYgAygLMhwu",
-            "cnBnbW1vLndpcmUudjEuU3RhdHVzRWZmZWN0EhgKEHN0YXR1c2VzX3JlbW92",
-            "ZWQYFyADKA0SEAoIb3duZXJfaWQYGCABKAlCCAoGX3NwZWVkIisKCVN0YXRW",
-            "YWx1ZRIPCgdzdGF0X2lkGAEgASgNEg0KBXZhbHVlGAIgASgRIlcKDFN0YXR1",
-            "c0VmZmVjdBIRCgllZmZlY3RfaWQYASABKA0SDgoGc3RhY2tzGAIgASgNEhQK",
-            "DGV4cGlyZXNfdGljaxgDIAEoBBIOCgZzb3VyY2UYBCABKA0ixAEKCUdhbWVF",
-            "dmVudBIrCgR0eXBlGAEgASgOMh0ucnBnbW1vLndpcmUudjEuR2FtZUV2ZW50",
-            "VHlwZRIOCgZzb3VyY2UYAiABKA0SDgoGdGFyZ2V0GAMgASgNEg4KBmFtb3Vu",
-            "dBgEIAEoERISCgphYmlsaXR5X2lkGAUgASgNEg0KBWZsYWdzGAYgASgNEhEK",
-            "CXNvdXJjZV9pZBgHIAEoCRIRCgl0YXJnZXRfaWQYCCABKAkSEQoJZWZmZWN0",
-            "X2lkGAkgASgNIscBCg9TbmFwc2hvdE1lc3NhZ2USDAoEdGljaxgBIAEoBBIQ",
-            "CghhY2tfdGljaxgCIAEoBBIMCgRmdWxsGAMgASgIEjAKCGVudGl0aWVzGAQg",
-            "AygLMh4ucnBnbW1vLndpcmUudjEuRW50aXR5U25hcHNob3QSDwoHcmVtb3Zl",
-            "ZBgFIAMoCRIpCgZldmVudHMYBiADKAsyGS5ycGdtbW8ud2lyZS52MS5HYW1l",
-            "RXZlbnQSGAoQYWNrX2FwcGxpZWRfdGljaxgHIAEoBCIjChFEaXNjb25uZWN0",
-            "TWVzc2FnZRIOCgZyZWFzb24YASABKAkiDwoNUmVzeW5jUmVxdWVzdCI+Cg5D",
-            "b21tYW5kUmVxdWVzdBILCgNzZXEYASABKA0SDgoGb3Bjb2RlGAIgASgNEg8K",
-            "B3BheWxvYWQYAyABKAwiSAoNQ29tbWFuZFJlc3VsdBILCgNzZXEYASABKA0S",
-            "CgoCb2sYAiABKAgSDQoFZXJyb3IYAyABKAkSDwoHcGF5bG9hZBgEIAEoDCIt",
-            "CgpTZXJ2ZXJQdXNoEg4KBm9wY29kZRgBIAEoDRIPCgdwYXlsb2FkGAIgASgM",
-            "IiQKElRyYW5zZmVyTWFwUmVxdWVzdBIOCgZtYXBfaWQYASABKAkiMAoTVHJh",
-            "bnNmZXJNYXBSZXNwb25zZRIKCgJvaxgBIAEoCBINCgVlcnJvchgCIAEoCSIg",
-            "CgtQaW5nTWVzc2FnZRIRCgl0aW1lc3RhbXAYASABKAMiNQoLUG9uZ01lc3Nh",
-            "Z2USEQoJdGltZXN0YW1wGAEgASgDEhMKC3NlcnZlcl90aW1lGAIgASgDIh0K",
-            "C0tpY2tNZXNzYWdlEg4KBnJlYXNvbhgBIAEoCSInChFTZWFsZWRDbGllbnRI",
-            "ZWxsbxISCgpwdWJsaWNfa2V5GAEgASgMImEKEVNlYWxlZFNlcnZlckhlbGxv",
-            "EhIKCnB1YmxpY19rZXkYASABKAwSDwoHYmluZGluZxgCIAEoDBINCgVlcnJv",
-            "chgDIAEoCRIYChBzZXJ2ZXJfc2lnbmF0dXJlGAQgASgMKpwECgdNc2dUeXBl",
-            "EhgKFE1TR19UWVBFX1VOU1BFQ0lGSUVEEAASEQoNTVNHX1RZUEVfQVVUSBAB",
-            "EhYKEk1TR19UWVBFX0FVVEhfUkVTUBACEhgKFE1TR19UWVBFX0VOVEVSX1dP",
-            "UkxEEAMSHQoZTVNHX1RZUEVfRU5URVJfV09STERfUkVTUBAEEhcKE01TR19U",
-            "WVBFX0pPSU5fVE9LRU4QBRIcChhNU0dfVFlQRV9KT0lOX1RPS0VOX1JFU1AQ",
-            "BhISCg5NU0dfVFlQRV9JTlBVVBAHEhUKEU1TR19UWVBFX1NOQVBTSE9UEAgS",
-            "FwoTTVNHX1RZUEVfRElTQ09OTkVDVBAJEhMKD01TR19UWVBFX1JFU1lOQxAK",
-            "EhkKFU1TR19UWVBFX1RSQU5TRkVSX01BUBANEh4KGk1TR19UWVBFX1RSQU5T",
-            "RkVSX01BUF9SRVNQEA4SEQoNTVNHX1RZUEVfUElORxALEhEKDU1TR19UWVBF",
-            "X1BPTkcQDBIRCg1NU0dfVFlQRV9LSUNLEA8SIAocTVNHX1RZUEVfU0VBTEVE",
-            "X0NMSUVOVF9IRUxMTxAQEiAKHE1TR19UWVBFX1NFQUxFRF9TRVJWRVJfSEVM",
-            "TE8QERIUChBNU0dfVFlQRV9DT01NQU5EECASGwoXTVNHX1RZUEVfQ09NTUFO",
-            "RF9SRVNVTFQQIRIYChRNU0dfVFlQRV9TRVJWRVJfUFVTSBAiKp0BCgpFbnRp",
-            "dHlUeXBlEhsKF0VOVElUWV9UWVBFX1VOU1BFQ0lGSUVEEAASFgoSRU5USVRZ",
-            "X1RZUEVfUExBWUVSEAESEwoPRU5USVRZX1RZUEVfTU9CEAISEwoPRU5USVRZ",
-            "X1RZUEVfTlBDEAMSFAoQRU5USVRZX1RZUEVfSVRFTRAEEhoKFkVOVElUWV9U",
-            "WVBFX1BST0pFQ1RJTEUQBSqUAQoMRW50aXR5QWN0aW9uEh0KGUVOVElUWV9B",
-            "Q1RJT05fVU5TUEVDSUZJRUQQABIWChJFTlRJVFlfQUNUSU9OX0lETEUQARIY",
-            "ChRFTlRJVFlfQUNUSU9OX01PVklORxACEhsKF0VOVElUWV9BQ1RJT05fQVRU",
-            "QUNLSU5HEAMSFgoSRU5USVRZX0FDVElPTl9ERUFEEAQqygIKDUdhbWVFdmVu",
-            "dFR5cGUSHwobR0FNRV9FVkVOVF9UWVBFX1VOU1BFQ0lGSUVEEAASGgoWR0FN",
-            "RV9FVkVOVF9UWVBFX0RBTUFHRRABEhgKFEdBTUVfRVZFTlRfVFlQRV9IRUFM",
-            "EAISGQoVR0FNRV9FVkVOVF9UWVBFX0RFQVRIEAMSIAocR0FNRV9FVkVOVF9U",
-            "WVBFX0FCSUxJVFlfQ0FTVBAEEhsKF0dBTUVfRVZFTlRfVFlQRV9YUF9HQUlO",
-            "EAUSHAoYR0FNRV9FVkVOVF9UWVBFX0xFVkVMX1VQEAYSIgoeR0FNRV9FVkVO",
-            "VF9UWVBFX1NUQVRVU19BUFBMSUVEEAcSIgoeR0FNRV9FVkVOVF9UWVBFX1NU",
-            "QVRVU19SRU1PVkVEEAgSIgoeR0FNRV9FVkVOVF9UWVBFX1BST0pFQ1RJTEVf",
-            "SElUEAlCRlozZ2l0aHViLmNvbS9kdXljdW9uZy9ycGctbW1vL3NoYXJlZC9w",
-            "cm90by9nZW47d2lyZXBiqgIOUnBnTW1vLldpcmUuVjFiBnByb3RvMw=="));
+            "Eg4KBnNnbF9pZBgDIAEoCSKSAQoRSm9pblRva2VuUmVzcG9uc2USCgoCb2sY",
+            "ASABKAgSDwoHdXNlcl9pZBgCIAEoCRINCgVlcnJvchgDIAEoCRIRCgl0aWNr",
+            "X3JhdGUYBCABKA0SGAoQcHJvdG9jb2xfdmVyc2lvbhgFIAEoDRIUCgxjaGFy",
+            "YWN0ZXJfaWQYBiABKAkSDgoGc2dsX2lkGAcgASgJIv4BCgxJbnB1dE1lc3Nh",
+            "Z2USDAoEdGljaxgBIAEoBBIOCgZtb3ZlX3gYAiABKAISDgoGbW92ZV95GAMg",
+            "ASgCEhgKEGF0dGFja190YXJnZXRfaWQYBCABKAkSEgoKYWJpbGl0eV9pZBgF",
+            "IAEoDRIZChFhYmlsaXR5X3RhcmdldF9pZBgGIAEoCRINCgVhaW1feBgHIAEo",
+            "AhINCgVhaW1feRgIIAEoAhINCgVhaW1fehgJIAEoAhITCgtyZW5kZXJfdGlj",
+            "axgKIAEoBBIMCgRqdW1wGAsgASgIEhEKCXNwYXduX3NlcRgMIAEoDRIUCgxy",
+            "ZW5kZXJfYWxwaGEYDSABKAIinwQKDkVudGl0eVNuYXBzaG90EgoKAmlkGAEg",
+            "ASgJEhEKCXR5cGVfbmFtZRgCIAEoCRIJCgF4GAMgASgCEgkKAXkYBCABKAIS",
+            "CgoCaHAYBSABKAUSDgoGbWF4X2hwGAYgASgFEigKBHR5cGUYByABKA4yGi5y",
+            "cGdtbW8ud2lyZS52MS5FbnRpdHlUeXBlEg4KBmhhbmRsZRgIIAEoDRISCgVz",
+            "cGVlZBgJIAEoAkgAiAEBEhMKC2ZhY2luZ19icmFkGAogASgNEiwKBmFjdGlv",
+            "bhgLIAEoDjIcLnJwZ21tby53aXJlLnYxLkVudGl0eUFjdGlvbhISCgphY3Rp",
+            "b25fc2VxGAwgASgNEhYKDmNoYW5nZWRfZmllbGRzGA0gASgNEgkKAXoYDiAB",
+            "KAISDQoFdmVsX3gYDyABKAISDQoFdmVsX3kYECABKAISDQoFdmVsX3oYESAB",
+            "KAISDQoFb3duZXIYEiABKA0SEQoJc3Bhd25fc2VxGBMgASgNEigKBXN0YXRz",
+            "GBQgAygLMhkucnBnbW1vLndpcmUudjEuU3RhdFZhbHVlEhUKDXN0YXRzX3Jl",
+            "bW92ZWQYFSADKA0SLgoIc3RhdHVzZXMYFiADKAsyHC5ycGdtbW8ud2lyZS52",
+            "MS5TdGF0dXNFZmZlY3QSGAoQc3RhdHVzZXNfcmVtb3ZlZBgXIAMoDRIQCghv",
+            "d25lcl9pZBgYIAEoCUIICgZfc3BlZWQiKwoJU3RhdFZhbHVlEg8KB3N0YXRf",
+            "aWQYASABKA0SDQoFdmFsdWUYAiABKBEiVwoMU3RhdHVzRWZmZWN0EhEKCWVm",
+            "ZmVjdF9pZBgBIAEoDRIOCgZzdGFja3MYAiABKA0SFAoMZXhwaXJlc190aWNr",
+            "GAMgASgEEg4KBnNvdXJjZRgEIAEoDSLEAQoJR2FtZUV2ZW50EisKBHR5cGUY",
+            "ASABKA4yHS5ycGdtbW8ud2lyZS52MS5HYW1lRXZlbnRUeXBlEg4KBnNvdXJj",
+            "ZRgCIAEoDRIOCgZ0YXJnZXQYAyABKA0SDgoGYW1vdW50GAQgASgREhIKCmFi",
+            "aWxpdHlfaWQYBSABKA0SDQoFZmxhZ3MYBiABKA0SEQoJc291cmNlX2lkGAcg",
+            "ASgJEhEKCXRhcmdldF9pZBgIIAEoCRIRCgllZmZlY3RfaWQYCSABKA0ixwEK",
+            "D1NuYXBzaG90TWVzc2FnZRIMCgR0aWNrGAEgASgEEhAKCGFja190aWNrGAIg",
+            "ASgEEgwKBGZ1bGwYAyABKAgSMAoIZW50aXRpZXMYBCADKAsyHi5ycGdtbW8u",
+            "d2lyZS52MS5FbnRpdHlTbmFwc2hvdBIPCgdyZW1vdmVkGAUgAygJEikKBmV2",
+            "ZW50cxgGIAMoCzIZLnJwZ21tby53aXJlLnYxLkdhbWVFdmVudBIYChBhY2tf",
+            "YXBwbGllZF90aWNrGAcgASgEIiMKEURpc2Nvbm5lY3RNZXNzYWdlEg4KBnJl",
+            "YXNvbhgBIAEoCSIPCg1SZXN5bmNSZXF1ZXN0Ij4KDkNvbW1hbmRSZXF1ZXN0",
+            "EgsKA3NlcRgBIAEoDRIOCgZvcGNvZGUYAiABKA0SDwoHcGF5bG9hZBgDIAEo",
+            "DCJICg1Db21tYW5kUmVzdWx0EgsKA3NlcRgBIAEoDRIKCgJvaxgCIAEoCBIN",
+            "CgVlcnJvchgDIAEoCRIPCgdwYXlsb2FkGAQgASgMIi0KClNlcnZlclB1c2gS",
+            "DgoGb3Bjb2RlGAEgASgNEg8KB3BheWxvYWQYAiABKAwiJAoSVHJhbnNmZXJN",
+            "YXBSZXF1ZXN0Eg4KBm1hcF9pZBgBIAEoCSIwChNUcmFuc2Zlck1hcFJlc3Bv",
+            "bnNlEgoKAm9rGAEgASgIEg0KBWVycm9yGAIgASgJIiAKC1BpbmdNZXNzYWdl",
+            "EhEKCXRpbWVzdGFtcBgBIAEoAyI1CgtQb25nTWVzc2FnZRIRCgl0aW1lc3Rh",
+            "bXAYASABKAMSEwoLc2VydmVyX3RpbWUYAiABKAMiHQoLS2lja01lc3NhZ2US",
+            "DgoGcmVhc29uGAEgASgJIicKEVNlYWxlZENsaWVudEhlbGxvEhIKCnB1Ymxp",
+            "Y19rZXkYASABKAwiYQoRU2VhbGVkU2VydmVySGVsbG8SEgoKcHVibGljX2tl",
+            "eRgBIAEoDBIPCgdiaW5kaW5nGAIgASgMEg0KBWVycm9yGAMgASgJEhgKEHNl",
+            "cnZlcl9zaWduYXR1cmUYBCABKAwqnAQKB01zZ1R5cGUSGAoUTVNHX1RZUEVf",
+            "VU5TUEVDSUZJRUQQABIRCg1NU0dfVFlQRV9BVVRIEAESFgoSTVNHX1RZUEVf",
+            "QVVUSF9SRVNQEAISGAoUTVNHX1RZUEVfRU5URVJfV09STEQQAxIdChlNU0df",
+            "VFlQRV9FTlRFUl9XT1JMRF9SRVNQEAQSFwoTTVNHX1RZUEVfSk9JTl9UT0tF",
+            "ThAFEhwKGE1TR19UWVBFX0pPSU5fVE9LRU5fUkVTUBAGEhIKDk1TR19UWVBF",
+            "X0lOUFVUEAcSFQoRTVNHX1RZUEVfU05BUFNIT1QQCBIXChNNU0dfVFlQRV9E",
+            "SVNDT05ORUNUEAkSEwoPTVNHX1RZUEVfUkVTWU5DEAoSGQoVTVNHX1RZUEVf",
+            "VFJBTlNGRVJfTUFQEA0SHgoaTVNHX1RZUEVfVFJBTlNGRVJfTUFQX1JFU1AQ",
+            "DhIRCg1NU0dfVFlQRV9QSU5HEAsSEQoNTVNHX1RZUEVfUE9ORxAMEhEKDU1T",
+            "R19UWVBFX0tJQ0sQDxIgChxNU0dfVFlQRV9TRUFMRURfQ0xJRU5UX0hFTExP",
+            "EBASIAocTVNHX1RZUEVfU0VBTEVEX1NFUlZFUl9IRUxMTxAREhQKEE1TR19U",
+            "WVBFX0NPTU1BTkQQIBIbChdNU0dfVFlQRV9DT01NQU5EX1JFU1VMVBAhEhgK",
+            "FE1TR19UWVBFX1NFUlZFUl9QVVNIECIqnQEKCkVudGl0eVR5cGUSGwoXRU5U",
+            "SVRZX1RZUEVfVU5TUEVDSUZJRUQQABIWChJFTlRJVFlfVFlQRV9QTEFZRVIQ",
+            "ARITCg9FTlRJVFlfVFlQRV9NT0IQAhITCg9FTlRJVFlfVFlQRV9OUEMQAxIU",
+            "ChBFTlRJVFlfVFlQRV9JVEVNEAQSGgoWRU5USVRZX1RZUEVfUFJPSkVDVElM",
+            "RRAFKpQBCgxFbnRpdHlBY3Rpb24SHQoZRU5USVRZX0FDVElPTl9VTlNQRUNJ",
+            "RklFRBAAEhYKEkVOVElUWV9BQ1RJT05fSURMRRABEhgKFEVOVElUWV9BQ1RJ",
+            "T05fTU9WSU5HEAISGwoXRU5USVRZX0FDVElPTl9BVFRBQ0tJTkcQAxIWChJF",
+            "TlRJVFlfQUNUSU9OX0RFQUQQBCrKAgoNR2FtZUV2ZW50VHlwZRIfChtHQU1F",
+            "X0VWRU5UX1RZUEVfVU5TUEVDSUZJRUQQABIaChZHQU1FX0VWRU5UX1RZUEVf",
+            "REFNQUdFEAESGAoUR0FNRV9FVkVOVF9UWVBFX0hFQUwQAhIZChVHQU1FX0VW",
+            "RU5UX1RZUEVfREVBVEgQAxIgChxHQU1FX0VWRU5UX1RZUEVfQUJJTElUWV9D",
+            "QVNUEAQSGwoXR0FNRV9FVkVOVF9UWVBFX1hQX0dBSU4QBRIcChhHQU1FX0VW",
+            "RU5UX1RZUEVfTEVWRUxfVVAQBhIiCh5HQU1FX0VWRU5UX1RZUEVfU1RBVFVT",
+            "X0FQUExJRUQQBxIiCh5HQU1FX0VWRU5UX1RZUEVfU1RBVFVTX1JFTU9WRUQQ",
+            "CBIiCh5HQU1FX0VWRU5UX1RZUEVfUFJPSkVDVElMRV9ISVQQCUJGWjNnaXRo",
+            "dWIuY29tL2R1eWN1b25nL3JwZy1tbW8vc2hhcmVkL3Byb3RvL2dlbjt3aXJl",
+            "cGKqAg5ScGdNbW8uV2lyZS5WMWIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::RpgMmo.Wire.V1.MsgType), typeof(global::RpgMmo.Wire.V1.EntityType), typeof(global::RpgMmo.Wire.V1.EntityAction), typeof(global::RpgMmo.Wire.V1.GameEventType), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -117,8 +118,8 @@ namespace RpgMmo.Wire.V1 {
             new pbr::GeneratedClrTypeInfo(typeof(global::RpgMmo.Wire.V1.AuthResponse), global::RpgMmo.Wire.V1.AuthResponse.Parser, new[]{ "Ok", "UserId", "Error", "ProtocolVersion" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::RpgMmo.Wire.V1.EnterWorldRequest), global::RpgMmo.Wire.V1.EnterWorldRequest.Parser, new[]{ "MapId", "PartyId", "CharacterId" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::RpgMmo.Wire.V1.EnterWorldResponse), global::RpgMmo.Wire.V1.EnterWorldResponse.Parser, new[]{ "ServerAddr", "JoinToken", "Transport", "Error", "ServerPublicKey" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::RpgMmo.Wire.V1.JoinTokenRequest), global::RpgMmo.Wire.V1.JoinTokenRequest.Parser, new[]{ "Token", "ProtocolVersion" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::RpgMmo.Wire.V1.JoinTokenResponse), global::RpgMmo.Wire.V1.JoinTokenResponse.Parser, new[]{ "Ok", "UserId", "Error", "TickRate", "ProtocolVersion", "CharacterId" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::RpgMmo.Wire.V1.JoinTokenRequest), global::RpgMmo.Wire.V1.JoinTokenRequest.Parser, new[]{ "Token", "ProtocolVersion", "SglId" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::RpgMmo.Wire.V1.JoinTokenResponse), global::RpgMmo.Wire.V1.JoinTokenResponse.Parser, new[]{ "Ok", "UserId", "Error", "TickRate", "ProtocolVersion", "CharacterId", "SglId" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::RpgMmo.Wire.V1.InputMessage), global::RpgMmo.Wire.V1.InputMessage.Parser, new[]{ "Tick", "MoveX", "MoveY", "AttackTargetId", "AbilityId", "AbilityTargetId", "AimX", "AimY", "AimZ", "RenderTick", "Jump", "SpawnSeq", "RenderAlpha" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::RpgMmo.Wire.V1.EntitySnapshot), global::RpgMmo.Wire.V1.EntitySnapshot.Parser, new[]{ "Id", "TypeName", "X", "Y", "Hp", "MaxHp", "Type", "Handle", "Speed", "FacingBrad", "Action", "ActionSeq", "ChangedFields", "Z", "VelX", "VelY", "VelZ", "Owner", "SpawnSeq", "Stats", "StatsRemoved", "Statuses", "StatusesRemoved", "OwnerId" }, new[]{ "Speed" }, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::RpgMmo.Wire.V1.StatValue), global::RpgMmo.Wire.V1.StatValue.Parser, new[]{ "StatId", "Value" }, null, null, null, null),
@@ -1923,6 +1924,7 @@ namespace RpgMmo.Wire.V1 {
     public JoinTokenRequest(JoinTokenRequest other) : this() {
       token_ = other.token_;
       protocolVersion_ = other.protocolVersion_;
+      sglId_ = other.sglId_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -1970,6 +1972,43 @@ namespace RpgMmo.Wire.V1 {
       }
     }
 
+    /// <summary>Field number for the "sgl_id" field.</summary>
+    public const int SglIdFieldNumber = 3;
+    private string sglId_ = "";
+    /// <summary>
+    /// The Shared.GameLogic content id this client was built against:
+    /// `SglIdentity.Id`, format `sgl1-sha256:&lt;64 lowercase hex>` (see
+    /// gameserver-dotnet/docs/DESIGN.md "SGL content identity"). It names the
+    /// exact deterministic simulation sources the client predicts with, which the
+    /// protocol version cannot: two builds can agree on every field's meaning and
+    /// still step movement or combat differently, and that disagreement shows up
+    /// only as constant reconciliation error.
+    ///
+    /// ADDITIVE, and deliberately NOT a protocol version bump: proto3 skips the
+    /// unknown field on an old server, and `protocol_version` names the semantics
+    /// of the schema, not the build of the logic behind it.
+    ///
+    /// The game server compares it with its own `SglIdentity.Id`:
+    ///   - equal: admitted.
+    ///   - different: refused with `error = "sgl_version_mismatch"`, on the same
+    ///     named-refusal path as `protocol_version_mismatch`.
+    ///   - empty: "not advertised" (a client predating this field). Admitted and
+    ///     counted, unless the server runs with GAMESERVER_REQUIRE_SGL_ID=1, which
+    ///     refuses it with the same `sgl_version_mismatch`.
+    /// GAMESERVER_SGL_MISMATCH=warn turns the "different" refusal into an admit
+    /// that logs both ids and is counted, for a rollout window in which old and
+    /// new client builds overlap. The legacy JSON encoding carries the same field
+    /// as `sgl_id`.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string SglId {
+      get { return sglId_; }
+      set {
+        sglId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -1987,6 +2026,7 @@ namespace RpgMmo.Wire.V1 {
       }
       if (Token != other.Token) return false;
       if (ProtocolVersion != other.ProtocolVersion) return false;
+      if (SglId != other.SglId) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -1996,6 +2036,7 @@ namespace RpgMmo.Wire.V1 {
       int hash = 1;
       if (Token.Length != 0) hash ^= Token.GetHashCode();
       if (ProtocolVersion != 0) hash ^= ProtocolVersion.GetHashCode();
+      if (SglId.Length != 0) hash ^= SglId.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -2022,6 +2063,10 @@ namespace RpgMmo.Wire.V1 {
         output.WriteRawTag(16);
         output.WriteUInt32(ProtocolVersion);
       }
+      if (SglId.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(SglId);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -2040,6 +2085,10 @@ namespace RpgMmo.Wire.V1 {
         output.WriteRawTag(16);
         output.WriteUInt32(ProtocolVersion);
       }
+      if (SglId.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(SglId);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -2055,6 +2104,9 @@ namespace RpgMmo.Wire.V1 {
       }
       if (ProtocolVersion != 0) {
         size += 1 + pb::CodedOutputStream.ComputeUInt32Size(ProtocolVersion);
+      }
+      if (SglId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(SglId);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -2073,6 +2125,9 @@ namespace RpgMmo.Wire.V1 {
       }
       if (other.ProtocolVersion != 0) {
         ProtocolVersion = other.ProtocolVersion;
+      }
+      if (other.SglId.Length != 0) {
+        SglId = other.SglId;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -2101,6 +2156,10 @@ namespace RpgMmo.Wire.V1 {
             ProtocolVersion = input.ReadUInt32();
             break;
           }
+          case 26: {
+            SglId = input.ReadString();
+            break;
+          }
         }
       }
     #endif
@@ -2126,6 +2185,10 @@ namespace RpgMmo.Wire.V1 {
           }
           case 16: {
             ProtocolVersion = input.ReadUInt32();
+            break;
+          }
+          case 26: {
+            SglId = input.ReadString();
             break;
           }
         }
@@ -2179,6 +2242,7 @@ namespace RpgMmo.Wire.V1 {
       tickRate_ = other.tickRate_;
       protocolVersion_ = other.protocolVersion_;
       characterId_ = other.characterId_;
+      sglId_ = other.sglId_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -2285,6 +2349,33 @@ namespace RpgMmo.Wire.V1 {
       }
     }
 
+    /// <summary>Field number for the "sgl_id" field.</summary>
+    public const int SglIdFieldNumber = 7;
+    private string sglId_ = "";
+    /// <summary>
+    /// The game server's own Shared.GameLogic content id (`SglIdentity.Id`, see
+    /// JoinTokenRequest.sgl_id), echoed so a client can tell which simulation
+    /// build it is talking to. Additive; no protocol version bump.
+    ///
+    /// Like `protocol_version`, and unlike `tick_rate`, this IS sent on a rejected
+    /// join (`ok = false`), on every refusal and not only on
+    /// `sgl_version_mismatch`: a client refused for a build mismatch must learn
+    /// which build it failed against, or the refusal tells neither the player nor
+    /// the operator what to update. It is a build fingerprint, not tuning, so
+    /// revealing it to an unauthenticated peer costs nothing.
+    ///
+    /// Empty means an old server that does not advertise it; a client must then
+    /// not assume the builds match.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string SglId {
+      get { return sglId_; }
+      set {
+        sglId_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -2306,6 +2397,7 @@ namespace RpgMmo.Wire.V1 {
       if (TickRate != other.TickRate) return false;
       if (ProtocolVersion != other.ProtocolVersion) return false;
       if (CharacterId != other.CharacterId) return false;
+      if (SglId != other.SglId) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -2319,6 +2411,7 @@ namespace RpgMmo.Wire.V1 {
       if (TickRate != 0) hash ^= TickRate.GetHashCode();
       if (ProtocolVersion != 0) hash ^= ProtocolVersion.GetHashCode();
       if (CharacterId.Length != 0) hash ^= CharacterId.GetHashCode();
+      if (SglId.Length != 0) hash ^= SglId.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -2361,6 +2454,10 @@ namespace RpgMmo.Wire.V1 {
         output.WriteRawTag(50);
         output.WriteString(CharacterId);
       }
+      if (SglId.Length != 0) {
+        output.WriteRawTag(58);
+        output.WriteString(SglId);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -2395,6 +2492,10 @@ namespace RpgMmo.Wire.V1 {
         output.WriteRawTag(50);
         output.WriteString(CharacterId);
       }
+      if (SglId.Length != 0) {
+        output.WriteRawTag(58);
+        output.WriteString(SglId);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -2422,6 +2523,9 @@ namespace RpgMmo.Wire.V1 {
       }
       if (CharacterId.Length != 0) {
         size += 1 + pb::CodedOutputStream.ComputeStringSize(CharacterId);
+      }
+      if (SglId.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(SglId);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -2452,6 +2556,9 @@ namespace RpgMmo.Wire.V1 {
       }
       if (other.CharacterId.Length != 0) {
         CharacterId = other.CharacterId;
+      }
+      if (other.SglId.Length != 0) {
+        SglId = other.SglId;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -2496,6 +2603,10 @@ namespace RpgMmo.Wire.V1 {
             CharacterId = input.ReadString();
             break;
           }
+          case 58: {
+            SglId = input.ReadString();
+            break;
+          }
         }
       }
     #endif
@@ -2537,6 +2648,10 @@ namespace RpgMmo.Wire.V1 {
           }
           case 50: {
             CharacterId = input.ReadString();
+            break;
+          }
+          case 58: {
+            SglId = input.ReadString();
             break;
           }
         }
