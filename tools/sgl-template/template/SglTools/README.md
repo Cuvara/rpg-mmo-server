@@ -29,7 +29,8 @@ Unity never imports them: no `.meta` files appear there, the test sources do not
 Your project already uses com.cuvara.netcode (and usually com.cuvara.dots and com.cuvara.uitoolkit). Netcode needs
 the package `com.rpgmmo.shared-gamelogic` but does not pull it in itself.
 
-1. Copy the exported folders into the Unity project root: `Packages/com.rpgmmo.shared-gamelogic/`, `GameContent/`,
+1. The export is made into a new, empty directory (the exporter refuses a non-empty one, so it never writes into
+   your project). Copy the exported folders from there into the Unity project root: `Packages/com.rpgmmo.shared-gamelogic/`, `GameContent/`,
    `SglTools/`. Copy `.github/workflows/sgl-ci.yml` to the repository root (see "Unity project in a subfolder").
 2. Open `Packages/manifest.json`. If it has a line `"com.rpgmmo.shared-gamelogic": "https://...#sgl-v..."` (a git URL
    dependency, as the reference client uses), delete that line. A package folder inside `Packages/` is an
@@ -121,7 +122,7 @@ was generated from (`engine_commit=`). The engine does not publish a contract ve
 ## Updating from the engine
 
 A new engine version arrives as a new export of these same folders (the platform gives you the export, or you run the
-exporter at a newer engine commit). Take it like a vendor drop, on a branch:
+exporter at a newer engine commit into a new, empty directory). Take it like a vendor drop, on a branch:
 
 1. Keep a branch, for example `sgl-engine`, that only ever holds pristine exports. The first time, create it from the
    commit where you added the export and commit the untouched export there if your main branch already has changes.

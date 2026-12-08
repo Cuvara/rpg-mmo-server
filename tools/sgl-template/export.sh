@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Export the customer SGL drop-in for a Unity project from a git ref of rpg-mmo-server (ADR 0002 section 2).
-# <out-dir> stands for the root of the customer's Unity project; it receives:
+# <out-dir> must be a NEW or EMPTY directory (a non-empty one is refused); never point it at a Unity project.
+# Its layout mirrors a Unity project root; copy its contents into the project root afterwards. It receives:
 #   Packages/com.rpgmmo.shared-gamelogic/  the SGL package, verbatim (same git tree id as the engine)
 #   GameContent/                           default game content (backend/content)
 #   SglTools/                              tests, sgl-id.sh, engine-contract.txt, customer README (Unity ignores it)

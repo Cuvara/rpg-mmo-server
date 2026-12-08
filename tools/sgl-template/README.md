@@ -21,7 +21,9 @@ also fails, and so does a ref older than this layout.
 
 ## Exported layout
 
-`<out-dir>` stands for the root of the customer's Unity project. Exactly these entries, nothing else:
+Export into a new or empty directory, never into a Unity project (the script refuses a non-empty directory). The
+export's layout mirrors a Unity project root; its contents are then copied into the project root. Exactly these
+entries, nothing else:
 
 | Path | Source |
 |---|---|
@@ -83,7 +85,8 @@ The last line is `export_test: N passed, M failed[, dotnet-test NOT_RUN]`. The e
 
 ## Giving the export to a customer
 
-1. Export at the engine ref you support: `bash tools/sgl-template/export.sh /tmp/sgl-<contract>-<sha> --ref <ref>`.
+1. Export into a new, empty directory at the engine ref you support:
+   `bash tools/sgl-template/export.sh /tmp/sgl-<contract>-<sha> --ref <ref>`.
 2. Hand over the folder (archive or a release asset). The customer copies it into their Unity project root as
    described in `SglTools/README.md` and removes any `com.rpgmmo.shared-gamelogic` git URL from `manifest.json`.
 3. Name each export with the contract version and the engine commit (for example `contract 0.1, engine <short sha>`).

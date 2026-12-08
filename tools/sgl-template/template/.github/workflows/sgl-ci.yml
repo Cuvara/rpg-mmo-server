@@ -19,8 +19,10 @@ jobs:
     name: Golden vector tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 10.0.x
       # Uses the platform-owned project files under SglTools/Shared.GameLogic.Tests/platform/,
@@ -50,16 +52,19 @@ jobs:
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.gate.outputs.run == 'true'
-      - uses: actions/setup-dotnet@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         if: steps.gate.outputs.run == 'true'
         with:
           dotnet-version: 10.0.x
       - name: Fetch sgl-scan at the pinned commit
         if: steps.gate.outputs.run == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           repository: Cuvara/hosting-platform
           ref: 9f26f40884c274eaccb92fd3e11e0e23e8d8c909
           token: ${{ secrets.SGL_SCAN_TOKEN }}
@@ -69,10 +74,14 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         # Exit codes: 0 clean, 1 findings, 2 error. sgl-scan at this pin wants a folder named
         # Shared.GameLogic (or one that contains it), so the package folder is copied under that name.
+        # The scanner is moved out of the workspace and built under $RUNNER_TEMP, so no
+        # Directory.Build.props, Directory.Packages.props or NuGet.config of the customer reaches its build.
         run: |
+          mv .sgl-scan-src "$RUNNER_TEMP/sgl-scan-src"
           mkdir -p "$RUNNER_TEMP/sgl-scan-in"
           cp -a "$UNITY_PROJECT/$SGL_PATH" "$RUNNER_TEMP/sgl-scan-in/Shared.GameLogic"
-          dotnet run --project .sgl-scan-src/builder/sgl-scan/src/SglScan -- "$RUNNER_TEMP/sgl-scan-in"
+          cd "$RUNNER_TEMP"
+          dotnet run --project "$RUNNER_TEMP/sgl-scan-src/builder/sgl-scan/src/SglScan" -- "$RUNNER_TEMP/sgl-scan-in"
 
   unity-client:
     name: Unity client compile check (customer gate)
