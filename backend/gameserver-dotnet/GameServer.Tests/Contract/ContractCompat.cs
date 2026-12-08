@@ -105,9 +105,9 @@ internal static class ContractCompat
         sb.Append('\n')
           .Append("If the change is NOT intended, restore the member in Shared.GameLogic: the game server engine depends on it.\n")
           .Append("If the change IS intended (an engine contract change):\n")
-          .Append("  1. Edit ").Append(baselinePath).Append(": replace or delete each MISSING line above\n")
-          .Append("     (set ").Append(ContractCompatTests.DumpEnvVar)
-          .Append("=<file> and rerun this test to write the full current surface to <file>).\n")
+          .Append("  1. From backend/gameserver-dotnet run: ").Append(ContractGenerator.RegenCommand).Append('\n')
+          .Append("     (edit Shared.GameLogic.Contract/classification.tsv first if a member's class changes).\n")
+          .Append("     It regenerates ").Append(baselinePath).Append(" and the doc section; review the baseline diff.\n")
           .Append("  2. Record the contract change in backend/gameserver-dotnet/CHANGELOG.md and docs/SGL-ENGINE-CONTRACT.md.\n")
           .Append("  3. A contract change is a breaking SGL change for the engine: follow the SGL versioning rules (ADR-10).");
         return sb.ToString();
