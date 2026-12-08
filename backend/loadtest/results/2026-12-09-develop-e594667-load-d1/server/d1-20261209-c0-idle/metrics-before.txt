@@ -1,0 +1,217 @@
+# TYPE target_info gauge
+# HELP target_info Target metadata
+target_info{service_name="gameserver",service_instance_id="gs-dotnet-map_01",telemetry_sdk_name="opentelemetry",telemetry_sdk_language="dotnet",telemetry_sdk_version="1.17.0"} 1
+# TYPE economy_changesets_total counter
+# HELP economy_changesets_total Store changeset responses by side and result.
+economy_changesets_total{game="cuvara",map_id="map_01",result="applied",side="account"} 0
+economy_changesets_total{game="cuvara",map_id="map_01",result="replayed",side="account"} 0
+economy_changesets_total{game="cuvara",map_id="map_01",result="refused",side="account"} 0
+economy_changesets_total{game="cuvara",map_id="map_01",result="unknown",side="account"} 0
+economy_changesets_total{game="cuvara",map_id="map_01",result="applied",side="character"} 0
+economy_changesets_total{game="cuvara",map_id="map_01",result="replayed",side="character"} 0
+economy_changesets_total{game="cuvara",map_id="map_01",result="refused",side="character"} 0
+economy_changesets_total{game="cuvara",map_id="map_01",result="unknown",side="character"} 0
+# TYPE economy_compensations_total counter
+# HELP economy_compensations_total Confirmed cross-store refunds.
+economy_compensations_total{game="cuvara",map_id="map_01"} 0
+# TYPE economy_deliveries_applied_total counter
+# HELP economy_deliveries_applied_total Deliveries newly applied to a character, excluding replays.
+economy_deliveries_applied_total{game="cuvara",map_id="map_01"} 0
+# TYPE economy_outbox_pending gauge
+# HELP economy_outbox_pending Pending and debited economy operations, refreshed by the reconciler.
+economy_outbox_pending{game="cuvara",map_id="map_01"} 0
+# TYPE economy_reconciler_retries_total counter
+# HELP economy_reconciler_retries_total Outbox recovery attempts; unfinished rows are never abandoned.
+economy_reconciler_retries_total{game="cuvara",map_id="map_01"} 0
+# TYPE economy_refusals_total counter
+# HELP economy_refusals_total Economy refusals by bounded machine-readable reason.
+economy_refusals_total{game="cuvara",map_id="map_01",reason="insufficient_balance"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="cap_exceeded"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="inventory_full"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="unknown_resource"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="wrong_holder"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="not_for_sale"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="level_too_low"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="out_of_range"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="operation_id_reused"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="store_unavailable"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="invalid_field"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="too_many_entries"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="duplicate_resource"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="zero_delta"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="delta_out_of_range"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="invalid_payload"} 0
+economy_refusals_total{game="cuvara",map_id="map_01",reason="catalog_version_conflict"} 0
+# TYPE gameserver_achieved_tick_hz gauge
+# HELP gameserver_achieved_tick_hz Measured base-tick rate over the last window, from the MONOTONIC clock. Compare with the configured SIM_CRITICAL_HZ: a healthy server has them equal. Deliberately not derived from wall time — a wall-clock rate on a host with a fast CLOCK_REALTIME reports a healthy loop as slow, which is issue #147. 0 = not measured yet.
+gameserver_achieved_tick_hz{game="cuvara",map_id="map_01"} 60.016908717455294
+# TYPE gameserver_combat_attack_rate_violations_total counter
+# HELP gameserver_combat_attack_rate_violations_total Times an ACCOUNT landed more ACCEPTED attacks inside the audit window than one entity's cooldown permits. Every attack counted here PASSED validation, so this is the one signal the rejection counters cannot produce: the cooldown check is exact for one entity and blind to anything handing an account a different one. No live exploit is claimed -- a reconnect reattaches the same entity, cooldown intact. Read a rise as a path that should not exist now doing so, cheat or bug. OBSERVATION ONLY: nothing is done to the player.
+gameserver_combat_attack_rate_violations_total{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_connections gauge
+# HELP gameserver_connections Connections registered on this server — the set the snapshot broadcast iterates, and therefore what snapshot bandwidth is paid per. Deliberately distinct from players_online, which is an independently balanced counter and not derived from this set: the two disagreeing is the signal that one of them is lying (#401).
+gameserver_connections{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_entities gauge
+# HELP gameserver_entities Entities currently present in the world.
+gameserver_entities{game="cuvara",map_id="map_01"} 6
+# TYPE gameserver_gc_allocated_bytes_total counter
+# HELP gameserver_gc_allocated_bytes_total Bytes allocated on the managed heap since process start. Its rate during a run is the allocation pressure the hot paths are meant to keep near zero.
+gameserver_gc_allocated_bytes_total{game="cuvara",map_id="map_01"} 18637880
+# TYPE gameserver_gc_collections_total counter
+# HELP gameserver_gc_collections_total Garbage collections since process start, labelled by generation (0, 1, 2).
+gameserver_gc_collections_total{game="cuvara",generation="0",map_id="map_01"} 1
+gameserver_gc_collections_total{game="cuvara",generation="1",map_id="map_01"} 1
+gameserver_gc_collections_total{game="cuvara",generation="2",map_id="map_01"} 1
+# TYPE gameserver_gc_heap_bytes gauge
+# HELP gameserver_gc_heap_bytes Managed heap size after the last collection.
+gameserver_gc_heap_bytes{game="cuvara",map_id="map_01"} 4509264
+# TYPE gameserver_gc_pause_seconds_total counter
+# HELP gameserver_gc_pause_seconds_total Total time the runtime paused the process for garbage collection since start. Every second here is a second the tick thread could not run.
+gameserver_gc_pause_seconds_total{game="cuvara",map_id="map_01"} 0.0043200000000000001
+# TYPE gameserver_handshakes_pending gauge
+# HELP gameserver_handshakes_pending Accepted transports that have not completed the join handshake. Bounded by GAMESERVER_MAX_PENDING_HANDSHAKES and outside players_online, which counts only authenticated connections.
+gameserver_handshakes_pending{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_input_anomaly_alerts_total counter
+# HELP gameserver_input_anomaly_alerts_total Times an account's decaying input-anomaly score first crossed the alert threshold. OBSERVATION ONLY: nothing is done to the player. The threshold is not yet tuned against a measured honest-player baseline, so treat a non-zero rate as a prompt to look, not as a verdict -- see docs/METRICS.md.
+gameserver_input_anomaly_alerts_total{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_inputs_rejected_total counter
+# HELP gameserver_inputs_rejected_total Client inputs REFUSED by validation, labelled by reason. Not the same as gameserver.inputs.dropped, which is ingest backpressure: these reached the tick and the server declined to act on them. Most reasons are latency-explicable and rise on an honest client with a bad connection; invalid_direction is the exception, being something the shipped client cannot emit. See docs/METRICS.md.
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="entity_gone"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="dead_entity"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="stale_tick"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="invalid_direction"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="attack_target_unresolved"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="attack_target_dead"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="attack_out_of_range"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="attack_on_cooldown"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="attack_other"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="ability_unknown"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="ability_on_cooldown"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="ability_out_of_range"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="ability_target_unresolved"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="ability_target_dead"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="ability_caster_dead"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="ability_other"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="attack_target_untargetable"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="attack_cannot_act"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="ability_cannot_cast"} 0
+gameserver_inputs_rejected_total{game="cuvara",map_id="map_01",reason="ability_missing_aim"} 0
+# TYPE gameserver_kcp_datagrams_dropped_total counter
+# HELP gameserver_kcp_datagrams_dropped_total Inbound UDP datagrams dropped by the KCP listener, labelled by reason: oversize (over 1500 bytes), undersize, rate (per-session token bucket), bad_crypto, fec, no_session (not a session opener from an unknown endpoint), conv_mismatch, malformed.
+gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="oversize"} 0
+gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="undersize"} 0
+gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="rate"} 0
+gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="bad_crypto"} 0
+gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="fec"} 0
+gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="no_session"} 0
+gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="conv_mismatch"} 0
+gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="malformed"} 0
+# TYPE gameserver_kcp_datagrams_received_total counter
+# HELP gameserver_kcp_datagrams_received_total UDP datagrams the listener's receive thread took off the socket (handled or dropped).
+gameserver_kcp_datagrams_received_total{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_kcp_receive_busy_seconds_total counter
+# HELP gameserver_kcp_receive_busy_seconds_total Time the single KCP receive thread spent handling datagrams. Its rate is that thread's utilisation; every session shares it, and near 1.0 the kernel drops datagrams (UDP RcvbufErrors) on every connection at once.
+gameserver_kcp_receive_busy_seconds_total{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_kcp_segments_retransmitted_total counter
+# HELP gameserver_kcp_segments_retransmitted_total KCP segments sent more than once (fast, early and timeout retransmissions), all sessions, closed ones included. Rising while inbound drops stay flat means loss or ACK delay on the path, not in the process (#473).
+gameserver_kcp_segments_retransmitted_total{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_kcp_sessions gauge
+# HELP gameserver_kcp_sessions KCP sessions in the listener's table, pre-authentication included. Bounded by GAMESERVER_KCP_MAX_SESSIONS.
+gameserver_kcp_sessions{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_kcp_sessions_closed_total counter
+# HELP gameserver_kcp_sessions_closed_total KCP sessions closed by the transport itself, labelled by reason: idle (no datagram within the idle timeout), dead_link (retransmission limit) or slow_consumer (send queue past its hard limit).
+gameserver_kcp_sessions_closed_total{game="cuvara",map_id="map_01",reason="idle"} 0
+gameserver_kcp_sessions_closed_total{game="cuvara",map_id="map_01",reason="dead_link"} 0
+gameserver_kcp_sessions_closed_total{game="cuvara",map_id="map_01",reason="slow_consumer"} 0
+# TYPE gameserver_kcp_sessions_created_total counter
+# HELP gameserver_kcp_sessions_created_total KCP sessions opened (a PUSH sn=0 from a new endpoint or a new conversation).
+gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_kcp_sessions_rejected_total counter
+# HELP gameserver_kcp_sessions_rejected_total New KCP sessions refused before any state was created, labelled by reason: global_cap, per_ip_cap, rate (new-session token bucket) or backlog (accept queue full).
+gameserver_kcp_sessions_rejected_total{game="cuvara",map_id="map_01",reason="global_cap"} 0
+gameserver_kcp_sessions_rejected_total{game="cuvara",map_id="map_01",reason="per_ip_cap"} 0
+gameserver_kcp_sessions_rejected_total{game="cuvara",map_id="map_01",reason="rate"} 0
+gameserver_kcp_sessions_rejected_total{game="cuvara",map_id="map_01",reason="backlog"} 0
+# TYPE gameserver_kcp_writes_rejected_total counter
+# HELP gameserver_kcp_writes_rejected_total Application frames KCP could not carry (larger than the maximum message size); each one closes its session.
+gameserver_kcp_writes_rejected_total{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_messages_rejected_total counter
+# HELP gameserver_messages_rejected_total Client messages ignored because their message type is unsupported. This dispatch-level protocol observation is separate from inputs refused by tick validation and handshakes rejected before authentication.
+gameserver_messages_rejected_total{game="cuvara",map_id="map_01",reason="unknown_type"} 0
+# TYPE gameserver_players_online gauge
+# HELP gameserver_players_online Players currently connected to this server.
+gameserver_players_online{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_process_cpu_seconds_total counter
+# HELP gameserver_process_cpu_seconds_total CPU time (user + system) this process has used since start, all threads.
+gameserver_process_cpu_seconds_total{game="cuvara",map_id="map_01"} 0.54077600000000003
+# TYPE gameserver_process_working_set_bytes gauge
+# HELP gameserver_process_working_set_bytes Physical memory mapped to the process (resident set).
+gameserver_process_working_set_bytes{game="cuvara",map_id="map_01"} 40337408
+# TYPE gameserver_sim_group_duration_seconds histogram
+# HELP gameserver_sim_group_duration_seconds Wall-clock duration of one run of a simulation group, labelled by group.
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="0.00050000000000000001"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="0.001"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="0.0025000000000000001"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="0.0050000000000000001"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="0.01"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="0.025000000000000001"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="0.050000000000000003"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="0.074999999999999997"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="0.10000000000000001"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="0.25"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="0.5"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="1"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="critical",map_id="map_01",le="+Inf"} 3176
+gameserver_sim_group_duration_seconds_sum{game="cuvara",group="critical",map_id="map_01"} 0.029917504000000032
+gameserver_sim_group_duration_seconds_count{game="cuvara",group="critical",map_id="map_01"} 3176
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="0.00050000000000000001"} 794
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="0.001"} 794
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="0.0025000000000000001"} 794
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="0.0050000000000000001"} 794
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="0.01"} 794
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="0.025000000000000001"} 794
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="0.050000000000000003"} 794
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="0.074999999999999997"} 794
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="0.10000000000000001"} 794
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="0.25"} 794
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="0.5"} 794
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="1"} 794
+gameserver_sim_group_duration_seconds_bucket{game="cuvara",group="world",map_id="map_01",le="+Inf"} 794
+gameserver_sim_group_duration_seconds_sum{game="cuvara",group="world",map_id="map_01"} 0.0082759310000000003
+gameserver_sim_group_duration_seconds_count{game="cuvara",group="world",map_id="map_01"} 794
+# TYPE gameserver_sim_group_runs_total counter
+# HELP gameserver_sim_group_runs_total Times a simulation group has run, labelled by group. The ratio between groups is the configured rate ratio, so a drift here is a scheduler bug rather than a load symptom.
+gameserver_sim_group_runs_total{game="cuvara",group="critical",map_id="map_01"} 3176
+gameserver_sim_group_runs_total{game="cuvara",group="world",map_id="map_01"} 794
+# TYPE gameserver_snapshots_max_shed_age gauge
+# HELP gameserver_snapshots_max_shed_age Longest deferral, in snapshots, any entity on any live connection has reached since that connection was opened. High-water mark, so it never falls while a connection lives. The budget schedules strictly oldest-first, so this is bounded by the number of dirty entities in one observer's AOI, not by session length -- a value that keeps climbing means the budget is too small for the crowd.
+gameserver_snapshots_max_shed_age{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_snapshots_max_state_age gauge
+# HELP gameserver_snapshots_max_state_age Longest gap, in BASE TICKS (SIM_CRITICAL_HZ, 60 by default -- not world ticks), between an entity's state going stale for some client and being re-sent. The cost side of the replication schedule. NOT the same number as max_shed_age: that counts budget deferrals and this counts schedule deferrals, and a schedule deferral never touches the budget's bookkeeping -- so reading one for the other reports a healthy zero while entities go seconds without an update.
+gameserver_snapshots_max_state_age{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_snapshots_max_update_gap_ms gauge
+# HELP gameserver_snapshots_max_update_gap_ms Longest wait, in MILLISECONDS, between an entity's last send and the send that delivered an update it was owed, WHATEVER withheld it -- the replication schedule, the byte budget, or both in turn. The server's share of the client's interpolation cover: it must stay under 150ms minus the link's spread. max_state_age and max_shed_age each see one source only and neither bounds this (#421).
+gameserver_snapshots_max_update_gap_ms{game="cuvara",map_id="map_01"} 0
+# TYPE gameserver_tick_duration_seconds histogram
+# HELP gameserver_tick_duration_seconds Wall-clock duration of a single simulation tick.
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="0.00050000000000000001"} 3176
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="0.001"} 3176
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="0.0025000000000000001"} 3176
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="0.0050000000000000001"} 3176
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="0.01"} 3176
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="0.025000000000000001"} 3176
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="0.050000000000000003"} 3176
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="0.074999999999999997"} 3176
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="0.10000000000000001"} 3176
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="0.25"} 3176
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="0.5"} 3176
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="1"} 3176
+gameserver_tick_duration_seconds_bucket{game="cuvara",map_id="map_01",le="+Inf"} 3176
+gameserver_tick_duration_seconds_sum{game="cuvara",map_id="map_01"} 0.082009519000000239
+gameserver_tick_duration_seconds_count{game="cuvara",map_id="map_01"} 3176
+# TYPE gameserver_transport_authenticated gauge
+# HELP gameserver_transport_authenticated 1 when tampering with a packet in flight is detectable. Currently 0 on every supported configuration: the KCP path is AES-CFB with a CRC32, and a CRC32 is linear, not a MAC. Deliberately separate from transport.encrypted so encryption cannot be read as integrity.
+gameserver_transport_authenticated{cipher="none",game="cuvara",map_id="map_01",transport="kcp"} 0
+# TYPE gameserver_transport_encrypted gauge
+# HELP gameserver_transport_encrypted 1 when packets leave this server as ciphertext, 0 when they are in cleartext. 0 is the DEFAULT (TRANSPORT_KEY defaults to empty, and KCP without a key is cleartext) -- alert on it rather than assuming it. Labelled with the transport and cipher in force.
+gameserver_transport_encrypted{cipher="none",game="cuvara",map_id="map_01",transport="kcp"} 0
