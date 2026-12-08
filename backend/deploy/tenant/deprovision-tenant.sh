@@ -42,6 +42,7 @@ if [[ $APPLY == 1 ]]; then
         tenant_commands down >&2
         exit 1
     fi
+    tenant_assert_locked
     TEMP_REGISTRY=$(mktemp "$STATE_DIR/.registry.XXXXXX")
     awk -F '\t' -v name="$ENVIRONMENT" '$1 != name' "$REGISTRY" > "$TEMP_REGISTRY"
     mkdir -p -- "$STATE_DIR/retired"

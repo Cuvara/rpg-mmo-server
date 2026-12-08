@@ -52,11 +52,28 @@ tenant_setup() {
 tenant_cleanup() {
     [[ -z $TEMP_ENV ]] || rm -f -- "$TEMP_ENV"
     [[ -z $TEMP_REGISTRY ]] || rm -f -- "$TEMP_REGISTRY"
-    if [[ $LOCKED == 1 ]]; then
+    # Release only a lock this process itself holds: never a lock another
+    # process took over, and never from a forked subshell that inherited the trap.
+    if [[ $LOCKED == 1 && ${BASHPID:-$$} == "$$" ]] && tenant_lock_held; then
         rm -f -- "$STATE_DIR/.lock/pid"
-        rmdir -- "$STATE_DIR/.lock"
+        rmdir -- "$STATE_DIR/.lock" 2> /dev/null || true
     fi
     return 0
+}
+
+# True while this process owns the state lock (its pid is recorded in the lock).
+tenant_lock_held() {
+    local owner=
+    [[ -r $STATE_DIR/.lock/pid ]] || return 1
+    IFS= read -r owner < "$STATE_DIR/.lock/pid" || true
+    [[ $owner == "$$" ]]
+}
+
+# Abort before publishing state if the lock was lost: a lost lock would let a
+# concurrent provision read the same registry and allocate the same port block.
+tenant_assert_locked() {
+    [[ $APPLY == 1 ]] || return 0
+    tenant_lock_held || tenant_fail "State lock lost while holding it (expected pid $$ in $STATE_DIR/.lock/pid); nothing published"
 }
 
 tenant_lock() {
@@ -66,7 +83,12 @@ tenant_lock() {
     timeout=$((10#$timeout))
     umask 077
     mkdir -p -- "$STATE_DIR"
-    while ! mkdir -- "$STATE_DIR/.lock" 2>/dev/null; do
+    # mkdir alone is not a safe lock: uutils coreutils mkdir (the default on newer
+    # Ubuntu, e.g. GitHub runners) reports success when a concurrent mkdir of the same
+    # directory wins the race, so two processes could both "create" .lock. Ownership is
+    # therefore claimed by creating .lock/pid exclusively (noclobber opens with O_EXCL):
+    # exactly one process can succeed, the others keep waiting.
+    while ! { mkdir -- "$STATE_DIR/.lock" 2>/dev/null && (set -o noclobber; printf '%s\n' "$$" > "$STATE_DIR/.lock/pid") 2>/dev/null; }; do
         if (( waits >= timeout * 5 )); then
             tenant_fail 'State is locked by another operation; retry after it finishes (inspect a stale .lock manually)'
         fi
@@ -74,7 +96,6 @@ tenant_lock() {
         waits=$((waits+1))
     done
     LOCKED=1
-    printf '%s\n' "$$" > "$STATE_DIR/.lock/pid"
 }
 
 # Check reserved identities as well as ports before allocating or writing state.

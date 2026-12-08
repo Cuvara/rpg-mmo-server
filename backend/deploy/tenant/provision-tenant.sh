@@ -186,6 +186,7 @@ if [[ $APPLY == 1 ]]; then
         if [[ -f $REGISTRY ]]; then cat -- "$REGISTRY" > "$TEMP_REGISTRY"; else printf '%s\n' "$HEADER" > "$TEMP_REGISTRY"; fi
         printf '%s\n' "$ROW" >> "$TEMP_REGISTRY"
     fi
+    tenant_assert_locked
     mv -- "$TEMP_ENV" "$ENV_FILE"
     TEMP_ENV=''
     if [[ $REGISTERED == 0 ]]; then
