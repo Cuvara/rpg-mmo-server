@@ -42,10 +42,9 @@ for p in "$SGL" "$TPL/Shared.GameLogic.Tests" "$TPL/README.md" "$TPL/scripts/sgl
 done
 git cat-file -e "$commit:$VER" 2>/dev/null || { echo "ref $ref lacks $VER" >&2; exit 1; }
 contract="$(git show "$commit:$VER" | tr -d '\r' | head -n1 | tr -d '[:space:]')"
-case "$contract" in
-  [0-9]*.[0-9]*) ;;
-  *) echo "invalid contract version in $VER: '$contract' (want MAJOR.MINOR)" >&2; exit 1 ;;
-esac
+if ! printf '%s\n' "$contract" | grep -Eqx '[0-9]+\.[0-9]+'; then
+  echo "invalid contract version in $VER: '$contract' (want MAJOR.MINOR)" >&2; exit 1
+fi
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT

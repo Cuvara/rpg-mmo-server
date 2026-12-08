@@ -44,9 +44,9 @@ not shipped: regenerate vectors for your own logic your own way and keep the JSO
 
 ## Requesting a build
 
-Builds are requested through the Hub, never from this repository. In the Hub, pick this repository and a commit, then request a build.
-The platform checks out the commit, scans it, builds it with its own project files and runs the golden vectors. A commit that fails
-the scan or the tests is not deployed.
+Planned flow (ADR 0002 section 3, status Proposed; none of it exists yet): builds are requested through the Hub, never from this repository. In the Hub, you pick this repository and a commit, then request a build.
+The platform would check out the commit, scan it, build it with its own project files and run the golden vectors. A commit that fails
+the scan or the tests would not be deployed.
 
 ## Printing the SGL identity
 
@@ -61,7 +61,7 @@ sgl_tree_id=<git tree id of Shared.GameLogic/>
 sgl_version=<version from Shared.GameLogic/package.json>
 ```
 
-The tree id changes whenever any file under `Shared.GameLogic/` changes. It is the identity the Hub shows and the server verifies.
+The tree id changes whenever any file under `Shared.GameLogic/` changes. The server does not check it yet (ADR 0002 section 5, Follow-up 10): until that check exists, a client that does not match the server joins and diverges silently. Compare the tree id of your client's pin (`scripts/sgl-id.sh` on the pinned commit) with the tree id of the deployed build yourself.
 
 ## Engine contract version (provisional)
 
@@ -70,5 +70,9 @@ The tree id changes whenever any file under `Shared.GameLogic/` changes. It is t
 
 ## Updating from the engine
 
-When the platform publishes a new engine version, you receive a pull request or a documented diff of the engine-owned parts
-(`Shared.GameLogic.Tests/platform/`, `engine-contract.txt`, `scripts/`, workflow). Review and merge it; your own logic is not overwritten.
+When the platform publishes a new engine version, it is a new commit in the template repository, titled with the contract version and engine commit.
+Your repository shares no history with the template, so the first time you do a one-off merge on a branch:
+`git remote add template <url>`, `git fetch template`, `git merge --allow-unrelated-histories template/main`. Files that differ conflict:
+for files you have not changed take the template side; for `Shared.GameLogic/` files you changed keep yours and port the engine changes. Commit and open a pull request in your own repository.
+After that the histories share a base and later updates are ordinary `git fetch template` and `git merge template/<branch-or-tag>`, opened as a pull request at the contract version you choose.
+The engine-owned parts are `Shared.GameLogic.Tests/platform/`, `engine-contract.txt`, `scripts/` and the workflow; your own logic is not overwritten unless you take the template side of a file you changed.

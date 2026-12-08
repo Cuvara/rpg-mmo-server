@@ -53,7 +53,13 @@ tree_digest() {
 }
 
 # --- export HEAD ---
-if bash "$EXPORT" "$out" --ref HEAD >"$work/export.log" 2>&1; then ok "export-head"; else bad "export-head" "$(cat "$work/export.log")"; fi
+if bash "$EXPORT" "$out" --ref HEAD >"$work/export.log" 2>&1; then
+  ok "export-head"
+else
+  bad "export-head" "$(cat "$work/export.log")"
+  echo "export_test: $pass passed, $fail failed"
+  exit 1
+fi
 
 # --- shape ---
 d="$(shape_diff "$out")"

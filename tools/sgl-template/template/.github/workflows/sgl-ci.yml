@@ -32,7 +32,10 @@ jobs:
         id: gate
         run: |
           if [ -z "$SGL_SCAN_TOKEN" ]; then
-            echo "::notice::Secret SGL_SCAN_TOKEN is not set (Cuvara/hosting-platform is private); sgl-scan is skipped. Ask the platform for a read token to enable it."
+            # Deliberately not a failure: customers without the token still get the tests.
+            # The skip is made visible instead.
+            echo "::warning::sgl-scan SKIPPED: SGL_SCAN_TOKEN not set (Cuvara/hosting-platform is private). Ask the platform for a read token to enable it."
+            echo "sgl-scan SKIPPED: SGL_SCAN_TOKEN not set" >> "$GITHUB_STEP_SUMMARY"
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"

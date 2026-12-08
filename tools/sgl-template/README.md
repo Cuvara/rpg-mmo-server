@@ -50,16 +50,25 @@ The exporter never creates a repository. You do this by hand.
 2. Create a new, empty repository in the Cuvara organization on GitHub (for example `Cuvara/sgl-template`). Do not add a README or license, so the first commit is the export.
 3. In `/tmp/sgl-template` run `git init`, `git add -A`, `git commit -m "Initial export"`, add the remote and push the default branch.
 4. Open Settings > General and tick "Template repository".
-5. Visibility: choose private if the engine's `Shared.GameLogic` source must not be public, and grant customers access as ADR 0002 section 2 describes. Choose public only if you accept that the source is public. Either way customers use "Use this template", not a fork. A fork of a public repository stays public and shares the network of the upstream, and the SGL source must stay inside the customer's own repository.
+5. Visibility: choose private if the engine's `Shared.GameLogic` source must not be public, and give each customer read access to it directly (organization membership or outside-collaborator read access). The GitHub App of ADR 0002 section 2 is separate: it is the platform's access to the customer's repository, not the customer's access to the template. Choose public only if you accept that the source is public. Either way customers use "Use this template", not a fork. A fork of a public repository stays public and shares the network of the upstream, and the SGL source must stay inside the customer's own repository.
 
 ## How engine updates reach customers
 
-1. Re-export at the new engine ref: `bash tools/sgl-template/export.sh /tmp/sgl-next --ref <ref>`.
-2. Replace the content of a working copy of the template repository with the export, commit it and push it. This is the new template state, at the engine contract version you choose.
-3. A customer adds the template repository as a remote (`git remote add template <url>`), fetches it and opens a pull request that merges the template branch or tag they want. They review and merge it themselves.
-4. The customer keeps their own changes in `Shared.GameLogic/` and `content/`. Merge conflicts in those files are theirs to resolve. The platform-owned files (`Shared.GameLogic.Tests/platform/`, `.github/workflows/sgl-ci.yml`, `scripts/`) come from the template and should be taken as is.
+Each template commit is one export. Title or tag it with the contract version and the engine commit (for example `contract 0.1, engine <short sha>`), so a customer can pick a version.
 
-The customer chooses when to merge, so a customer decides at which contract version they run.
+1. Re-export at the new engine ref: `bash tools/sgl-template/export.sh /tmp/sgl-next --ref <ref>`.
+2. Replace the content of a working copy of the template repository with the export, commit it (with the title above) and push it. This is the new template state, at the engine contract version you choose.
+3. First sync of a customer. A repository made with "Use this template" starts from one fresh commit and shares no history with the template, so a plain `git merge` is refused ("refusing to merge unrelated histories"). The customer does this once, on a branch:
+   ```
+   git remote add template <template-url>
+   git fetch template
+   git merge --allow-unrelated-histories template/main
+   ```
+   Every file that is identical on both sides merges cleanly. A file that differs is an add/add conflict. For files the customer has not changed, take the template side (`git checkout --theirs <file>`). For `Shared.GameLogic/` and `content/` files the customer changed, keep theirs (`git checkout --ours <file>`) and port the engine changes by hand. Then commit and open a pull request in the customer's own repository.
+4. Later updates. After that merge the two histories share a base, so `git fetch template` and `git merge template/<branch-or-tag>` are ordinary merges (only files changed on both sides conflict). The customer opens each as a pull request in their own repository at the contract version they choose, reviews and merges it themselves.
+5. The platform-owned files (`Shared.GameLogic.Tests/platform/`, `.github/workflows/sgl-ci.yml`, `scripts/`) come from the template and should be taken as is.
+
+The customer chooses when to merge, so a customer decides at which contract version they run. (The merge behaviour above was checked in a throwaway repository: plain merge refused, `--allow-unrelated-histories` conflicts only on files that differ, and the next merge is ordinary.)
 
 ## engine-contract.txt
 
@@ -87,7 +96,7 @@ It reads git objects only. Because `Shared.GameLogic/` is exported verbatim, the
 
 ## Customer CI notes
 
-- The `sgl-scan` job checks out `Cuvara/hosting-platform` at a pinned commit. That repository is private, so the job needs a read token in the repository secret `SGL_SCAN_TOKEN`. Without the secret the job prints a notice and is skipped.
+- The `sgl-scan` job checks out `Cuvara/hosting-platform` at a pinned commit. That repository is private, so the job needs a read token in the repository secret `SGL_SCAN_TOKEN`. Without the secret the job does not fail, so customers without the token still get the tests; it is skipped visibly instead: a `::warning::` annotation and a line `sgl-scan SKIPPED: SGL_SCAN_TOKEN not set` in the job summary.
 - The `unity-client` job is a placeholder. It prints what the customer must wire for their own Unity client.
 
 ## Limitations
