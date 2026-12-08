@@ -3,6 +3,11 @@
 set -euo pipefail
 
 tenant_fail() { printf 'tenant: %s\n' "$*" >&2; exit 1; }
+# Game server services of a tenant stack. The tenant stack excludes
+# docker-compose.override.yml, so gameserver-dotnet-map02 never runs.
+TENANT_GAMESERVER_SERVICES=(gameserver-dotnet)
+TENANT_DEFAULT_GAMESERVER_IMAGE=rpg-mmo/gameserver-dotnet:dev
+TENANT_HISTORY_HEADER=$'time\ttenant\tfrom_image\tto_image\tresult\treason'
 tenant_init() {
     APPLY=0
     TENANT_ID=''
@@ -31,6 +36,7 @@ tenant_setup() {
     REGISTRY=$STATE_DIR/tenants.tsv
     ENV_FILE=$STATE_DIR/env/$TENANT_ID.env
     RETIRED_ENV_FILE=$STATE_DIR/retired/$TENANT_ID.env
+    HISTORY_FILE=$STATE_DIR/history/$TENANT_ID.tsv
     EXAMPLE=${TENANT_ENV_EXAMPLE:-$DEPLOY_DIR/.env.example}
     ENVIRONMENTS=${TENANT_ENVIRONMENTS_TSV:-$DEPLOY_DIR/environments.tsv}
     ENVIRONMENT=tenant-$TENANT_ID
@@ -167,4 +173,97 @@ tenant_preflight() {
     DEPLOY_ENVIRONMENT=$ENVIRONMENT RPG_DEPLOY_DIR=$TENANT_DIR \
         COMPOSE_PROJECT_NAME=$PROJECT COMPOSE_NAME_PREFIX=$PREFIX \
         ISOLATION_PORTS=$ISOLATION_PORTS bash "$DEPLOY_DIR/preflight-isolation.sh" || tenant_fail 'Isolation preflight failed; nothing written or started'
+}
+
+# Load one registry row into ENVIRONMENT, TENANT_DIR, PROJECT, PREFIX, PORTS, ROW_PORTS.
+load_row() {
+    local row=$1 port
+    IFS=$'\t' read -r ENVIRONMENT TENANT_DIR PROJECT PREFIX PORTS <<< "$row"
+    TENANT_ID=${ENVIRONMENT#tenant-}
+    ENV_FILE=$STATE_DIR/env/$TENANT_ID.env
+    IFS=, read -r -a ROW_PORTS <<< "$PORTS"
+    [[ ${#ROW_PORTS[@]} == ${#PORT_LABELS[@]} ]] || tenant_fail 'Malformed tenant port block'
+    for port in "${ROW_PORTS[@]}"; do
+        [[ $port =~ ^[0-9]{1,5}$ ]] || tenant_fail 'Malformed tenant port block'
+        ((10#$port > 0 && 10#$port <= 65535)) || tenant_fail 'Malformed tenant port block'
+    done
+}
+
+require_row() {
+    local row
+    row=$(tenant_row "$TENANT_ID") || tenant_fail 'Tenant is not registered'
+    load_row "$row"
+    [[ -f $ENV_FILE && -r $ENV_FILE ]] || tenant_fail "Cannot read tenant env file: $ENV_FILE"
+}
+
+# Print the value of the last active KEY=value line of an env file (never sourced).
+# Returns 1 when the key has no active assignment.
+tenant_env_get() {
+    local file=$1 key=$2 line found=1 value=''
+    while IFS= read -r line || [[ -n $line ]]; do
+        line=${line%$'\r'}
+        if [[ $line =~ ^[[:space:]]*([A-Z0-9_]+)=(.*)$ && ${BASH_REMATCH[1]} == "$key" ]]; then
+            value=${BASH_REMATCH[2]}
+            found=0
+        fi
+    done < "$file"
+    printf '%s' "$value"
+    return "$found"
+}
+
+# Rewrite one key of an env file atomically (temp file in the same directory, mode
+# 600, then mv). set: replace the last active KEY= line or append one. unset: drop
+# the last active KEY= line. Every other line is kept byte for byte.
+tenant_env_rewrite() {
+    local file=$1 key=$2 mode=$3 value=${4:-} line i last=-1 plain tmp
+    local -a lines=()
+    while IFS= read -r line || [[ -n $line ]]; do lines+=("$line"); done < "$file"
+    for ((i=0; i<${#lines[@]}; i++)); do
+        plain=${lines[i]%$'\r'}
+        if [[ $plain =~ ^[[:space:]]*([A-Z0-9_]+)= && ${BASH_REMATCH[1]} == "$key" ]]; then last=$i; fi
+    done
+    tmp=$(umask 077 && mktemp "$(dirname -- "$file")/.tenant.XXXXXX") || return 1
+    TEMP_ENV=$tmp
+    {
+        for ((i=0; i<${#lines[@]}; i++)); do
+            if ((i == last)); then
+                if [[ $mode == set ]]; then printf '%s=%s\n' "$key" "$value"; fi
+                continue
+            fi
+            printf '%s\n' "${lines[i]}"
+        done
+        if [[ $mode == set && $last == -1 ]]; then printf '%s=%s\n' "$key" "$value"; fi
+    } > "$tmp" || { rm -f -- "$tmp"; TEMP_ENV=''; return 1; }
+    if ! { chmod 600 "$tmp" && mv -- "$tmp" "$file"; }; then rm -f -- "$tmp"; TEMP_ENV=''; return 1; fi
+    TEMP_ENV=''
+}
+
+# Release history: one TSV file per tenant, kept after deprovision.
+tenant_history_clean() {
+    local value=$1
+    value=${value//$'\t'/ }
+    value=${value//$'\n'/ }
+    value=${value//$'\r'/ }
+    printf '%s' "$value"
+}
+
+# tenant_history_append FROM TO RESULT REASON (call while holding the state lock).
+tenant_history_append() {
+    local from to result reason
+    from=$(tenant_history_clean "$1") to=$(tenant_history_clean "$2")
+    result=$(tenant_history_clean "$3") reason=$(tenant_history_clean "$4")
+    (umask 077 && mkdir -p -- "$(dirname -- "$HISTORY_FILE")") || return 1
+    if [[ ! -s $HISTORY_FILE ]]; then
+        (umask 077 && printf '%s\n' "$TENANT_HISTORY_HEADER" > "$HISTORY_FILE") || return 1
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$TENANT_ID" "$from" "$to" "$result" "$reason" >> "$HISTORY_FILE" || return 1
+    chmod 600 "$HISTORY_FILE" 2> /dev/null || true
+}
+
+# tenant_history_live_images FILE N: the last N distinct images of live deploys, newest first.
+tenant_history_live_images() {
+    local file=$1 keep=$2
+    [[ -f $file ]] || return 0
+    awk -F '\t' -v n="$keep" 'NR > 1 { sub(/\r$/, ""); if ($5 == "live" && $4 != "") rows[++c] = $4 }
+        END { for (i = c; i >= 1 && k < n; i--) if (!(rows[i] in seen)) { seen[rows[i]] = 1; print rows[i]; k++ } }' "$file"
 }
