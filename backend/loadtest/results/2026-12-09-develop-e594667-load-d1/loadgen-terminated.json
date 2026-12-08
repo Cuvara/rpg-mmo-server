@@ -1,0 +1,6 @@
+{
+    "InstanceId": "i-05860f90c113e8bd8",
+    "State": "terminated",
+    "StateTransitionReason": "User initiated (2026-12-08 17:51:44 GMT)",
+    "Name": "rpg-mmo-loadgen"
+}
