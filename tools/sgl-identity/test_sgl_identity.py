@@ -105,7 +105,8 @@ class SglIdentityTests(unittest.TestCase):
     def test_check_fails_when_missing_then_passes_after_write(self):
         code, _, err = self.run_main("--check")
         self.assertEqual(1, code)
-        self.assertIn("python3 tools/sgl-identity/sgl-identity.py --write", err)
+        # The hint names the script as reachable from the cwd, so only its tail is fixed.
+        self.assertRegex(err, r"Fix: python3 \S*sgl-identity\.py --write")
         self.assertEqual(0, self.run_main("--write")[0])
         self.assertEqual(0, self.run_main("--check")[0])
 

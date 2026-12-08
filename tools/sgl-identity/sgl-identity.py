@@ -137,7 +137,12 @@ def main(argv=None):
     state = "missing" if current is None else "stale"
     print("error: " + GENERATED_NAME + " is " + state + " (expected " + sgl_id + ").", file=sys.stderr)
     # Name the script as the caller can run it (the engine path or a customer SglTools/ copy).
-    script = os.path.relpath(os.path.abspath(__file__)).replace(os.sep, "/")
+    script = os.path.abspath(__file__)
+    try:
+        script = os.path.relpath(script)
+    except ValueError:  # Windows: the script and the cwd are on different drives
+        pass
+    script = script.replace(os.sep, "/")
     print("Fix: python3 " + script + " --write" + (" --sgl-dir " + args.sgl_dir if args.sgl_dir else ""), file=sys.stderr)
     return 1
 
