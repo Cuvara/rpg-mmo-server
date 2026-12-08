@@ -6,6 +6,8 @@ HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 DEPLOY=$(cd -- "$HERE/../.." && pwd)
 PROVISION=$DEPLOY/tenant/provision-tenant.sh
 DEPROVISION=$DEPLOY/tenant/deprovision-tenant.sh
+TENANT=$DEPLOY/tenant/tenant.sh
+DEPLOY_P=$(cd -- "$DEPLOY" && pwd -P)
 WORK=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$WORK"' EXIT
 export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip
@@ -14,13 +16,38 @@ export TENANT_ENV_EXAMPLE=$WORK/env.example TENANT_DEPLOY_ROOT=$WORK/deploy
 export TENANT_DOCKER_LOG=$WORK/docker.log
 export TENANT_DOCKER_WORK=$WORK
 : > "$WORK/docker-ps.out"
-mkdir "$WORK/bin" || exit 1
+: > "$WORK/compose-ps.out"
+: > "$WORK/docker-calls.log"
+mkdir "$WORK/bin" "$WORK/pytools" || exit 1
+# The shim records every call (docker.log: arguments; docker-callers.log: calling
+# script; docker-calls.log: caller, working directory, arguments) and answers from
+# fixture files: docker-ps.out for `ps`, volumes-<project>.out for `volume ls`,
+# compose-ps.out for `compose ... ps`. docker-fail, volume-fail and compose-fail
+# make the matching command fail.
 cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
+w=$TENANT_DOCKER_WORK caller=${TENANT_DOCKER_CALLER:-unknown}
 printf '%s\n' "$*" >> "$TENANT_DOCKER_LOG"
-printf '%s\n' "${TENANT_DOCKER_CALLER:-unknown}" >> "$TENANT_DOCKER_WORK/docker-callers.log"
-[[ ! -e $TENANT_DOCKER_WORK/docker-fail && ${1:-} == ps ]] || exit 99
-cat "$TENANT_DOCKER_WORK/docker-ps.out"
+printf '%s\n' "$caller" >> "$w/docker-callers.log"
+printf '%s\t%s\t%s\n' "$caller" "$(pwd -P)" "$*" >> "$w/docker-calls.log"
+case "${1:-}" in
+    ps)
+        [[ ! -e $w/docker-fail ]] || exit 99
+        cat "$w/docker-ps.out" ;;
+    volume)
+        [[ ! -e $w/volume-fail && ${2:-} == ls ]] || exit 98
+        for arg in "$@"; do
+            case "$arg" in
+                label=com.docker.compose.project=*)
+                    [[ ! -f $w/volumes-${arg#*project=}.out ]] || cat "$w/volumes-${arg#*project=}.out" ;;
+            esac
+        done ;;
+    compose)
+        [[ ! -e $w/compose-fail ]] || exit 97
+        case " $* " in *" ps "*) cat "$w/compose-ps.out" ;; esac ;;
+    *) exit 99 ;;
+esac
+exit 0
 SHIM
 chmod +x "$WORK/bin/docker" || exit 1
 export PATH=$WORK/bin:$PATH
@@ -251,10 +278,19 @@ force_deprovision() {
     fi
 }
 docker_calls_read_only() {
-    [[ -s $TENANT_DOCKER_LOG && -s $WORK/docker-callers.log ]] || return 1
-    ! grep -Fxq "$PROVISION" "$WORK/docker-callers.log" || return 1
-    # Every invocation must be exactly the guarded read-only project query.
-    ! grep -Ev '^ps -a --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+ --format \{\{\.Names\}\}$' "$TENANT_DOCKER_LOG"
+    local caller cwd args
+    [[ -s $WORK/docker-calls.log ]] || return 1
+    # Each script may only run its own guarded read-only project query.
+    while IFS=$'\t' read -r caller cwd args; do
+        case "$caller" in
+            "$PROVISION")
+                printf '%s\n' "$args" | grep -Eq '^volume ls -q --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+$' || return 1 ;;
+            "$DEPROVISION")
+                printf '%s\n' "$args" | grep -Eq '^ps -a --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+ --format \{\{\.Names\}\}$' || return 1 ;;
+            *) printf '    unexpected docker caller: %s\n' "$caller"; return 1 ;;
+        esac
+    done < "$WORK/docker-calls.log"
+    grep -Fxq "$PROVISION" "$WORK/docker-callers.log" && grep -Fxq "$DEPROVISION" "$WORK/docker-callers.log"
 }
 cleanup_one() {
     local before_alpha before_charlie
@@ -286,7 +322,605 @@ reserved_identity() {
     TENANT_ENVIRONMENTS_TSV=$WORK/identity.tsv expect_exit 2 bash "$PROVISION" reserved
 }
 
+### Helpers for the provisioner verbs (re-provision, reuse, list/status, start/stop, locks).
+PORT_LABELS=(gateway gateway-metrics gameserver gameserver-metrics postgres postgres-game redis nakama-grpc nakama-http nakama-console nakama-metrics grafana prometheus otlp-grpc otlp-http loki minio minio-console)
+# A JSON parser is optional: structural greps always run, python adds a real parse.
+PY=''
+for candidate in python3 python 'C:\Users\duycu\AppData\Local\Python\pythoncore-3.14-64\python.exe'; do
+    if "$candidate" -I -c 'import json' > /dev/null 2>&1; then PY=$candidate; break; fi
+done
+cat > "$WORK/pytools/list_flat.py" <<'PY'
+import json, sys
+doc = json.load(sys.stdin)
+assert list(doc) == ["tenants"] and isinstance(doc["tenants"], list)
+TOP = ["tenant_id", "environment", "compose_project", "name_prefix", "deploy_dir",
+       "env_file", "env_file_present", "port_block", "ports", "endpoints"]
+for t in doc["tenants"]:
+    assert list(t) == TOP, list(t)
+    i = t["tenant_id"]
+    for k in TOP[1:6]:
+        assert isinstance(t[k], str)
+        print(i, k, t[k], sep="\t")
+    assert isinstance(t["env_file_present"], bool)
+    print(i, "env_file_present", str(t["env_file_present"]).lower(), sep="\t")
+    assert list(t["port_block"]) == ["start", "end"]
+    for k, v in t["port_block"].items():
+        assert type(v) is int
+        print(i, k, v, sep="\t")
+    assert len(t["ports"]) == 18
+    for k, v in t["ports"].items():
+        assert type(v) is int
+        print(i, "port:" + k, v, sep="\t")
+    assert list(t["endpoints"]) == ["gateway_tcp", "game_udp", "nakama_http"]
+    for k, v in t["endpoints"].items():
+        assert type(v) is int
+        print(i, "endpoint:" + k, v, sep="\t")
+PY
+cat > "$WORK/pytools/status_flat.py" <<'PY'
+import json, sys
+doc = json.load(sys.stdin)
+assert list(doc) == ["tenant_id", "compose_project", "state", "services"]
+assert doc["state"] in ("running", "stopped", "partial")
+assert isinstance(doc["services"], list)
+for k in ("tenant_id", "compose_project", "state"):
+    print(k, doc[k], sep="\t")
+for s in doc["services"]:
+    assert list(s) == ["service", "state", "health"]
+    assert all(isinstance(v, str) for v in s.values())
+    print("service", s["service"], s["state"], s["health"], sep="\t")
+PY
+log_lines() { if [[ -f $TENANT_DOCKER_LOG ]]; then wc -l < "$TENANT_DOCKER_LOG" | tr -d ' '; else echo 0; fi; }
+file_value() {
+    awk -v key="$2=" 'index($0, key) == 1 {value=substr($0, length(key)+1); sub(/\r$/, "", value)} END {print value}' "$1"
+}
+secret_keys() {
+    printf '%s\n' POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD REDIS_PASSWORD JWT_SECRET JOIN_TOKEN_SECRET NAKAMA_CONSOLE_PASSWORD NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY GRAFANA_ADMIN_PASSWORD TRANSPORT_KEY
+    sed -nE 's/^[[:space:]]*#?[[:space:]]*(MINIO_[A-Z0-9_]*(USER|PASSWORD|ACCESS_KEY|SECRET_KEY|TOKEN|CREDENTIALS?))=.*/\1/p' "$TENANT_ENV_EXAMPLE" | sort -u
+}
+# KEY=value for every secret key of an env file, in a stable order.
+secrets_of() {
+    local key
+    while IFS= read -r key; do printf '%s=%s\n' "$key" "$(file_value "$1" "$key")"; done < <(secret_keys)
+}
+# No secret value of the given KEY=value lines may appear in the last run's output.
+no_leak() {
+    local line value
+    while IFS= read -r line; do
+        value=${line#*=}
+        [[ -n $value ]] || return 1
+        if grep -Fq -- "$value" "$WORK/stdout" "$WORK/stderr"; then printf '    secret leaked: %s\n' "${line%%=*}"; return 1; fi
+    done <<< "$1"
+}
+# Provision must exit 1, change nothing, hold no lock, and match $1 on stderr.
+refused() {
+    local pattern=$1 before after
+    shift
+    before=$(snapshot)
+    expect_exit 1 bash "$PROVISION" "$@" || return 1
+    after=$(snapshot)
+    [[ $before == "$after" && ! -d $TENANT_STATE_DIR/.lock ]] || { printf '    state changed or lock left behind\n'; return 1; }
+    grep -Eq -- "$pattern" "$WORK/stderr" || { printf '    stderr lacks /%s/: %s\n' "$pattern" "$(cat "$WORK/stderr")"; return 1; }
+}
+reset_docker() { rm -f -- "$WORK/docker-fail" "$WORK/volume-fail" "$WORK/compose-fail"; : > "$WORK/docker-ps.out"; }
+make_retired() {
+    reset_docker
+    apply_tenant "$1" && expect_exit 0 bash "$DEPROVISION" "$1" --apply
+}
+registry_ports_unique() {
+    awk -F '\t' '$1 ~ /^tenant-/ {n=split($5, p, ","); for (i=1; i<=n; i++) c[p[i]]++}
+        END {for (k in c) if (c[k] > 1) bad=1; exit bad}' "$TENANT_STATE_DIR/tenants.tsv"
+}
+registry_rows() { awk -F '\t' -v id="tenant-$1" '$1 == id' "$TENANT_STATE_DIR/tenants.tsv" | wc -l | tr -d ' '; }
+balanced() {
+    [[ $(tr -cd '{' < "$1" | wc -c) == "$(tr -cd '}' < "$1" | wc -c)" &&
+       $(tr -cd '[' < "$1" | wc -c) == "$(tr -cd ']' < "$1" | wc -c)" ]]
+}
+# Flat key/value dump the list JSON must produce, built from the registry only.
+list_expected_flat() {
+    local env dir proj prefix csv id i rel present
+    local -a p
+    [[ -f $TENANT_STATE_DIR/tenants.tsv ]] || return 0
+    while IFS=$'\t' read -r env dir proj prefix csv; do
+        csv=${csv%$'\r'}
+        [[ $env == tenant-* ]] || continue
+        id=${env#tenant-}
+        IFS=, read -r -a p <<< "$csv"
+        rel=$(realpath -m --relative-to="$DEPLOY_P" -- "$TENANT_STATE_DIR/env/$id.env")
+        present=false
+        [[ ! -f $TENANT_STATE_DIR/env/$id.env ]] || present=true
+        printf '%s\t%s\t%s\n' "$id" environment "$env" "$id" compose_project "$proj" "$id" name_prefix "$prefix" \
+            "$id" deploy_dir "$dir" "$id" env_file "$rel" "$id" env_file_present "$present" \
+            "$id" start "${p[0]}" "$id" end "${p[17]}"
+        for ((i=0; i<18; i++)); do printf '%s\tport:%s\t%s\n' "$id" "${PORT_LABELS[i]}" "${p[i]}"; done
+        printf '%s\t%s\t%s\n' "$id" endpoint:gateway_tcp "${p[0]}" "$id" endpoint:game_udp "${p[2]}" "$id" endpoint:nakama_http "${p[8]}"
+    done < "$TENANT_STATE_DIR/tenants.tsv"
+}
+# `list --json` for the current TENANT_STATE_DIR: shape, one document, no stderr.
+list_json_check() {
+    local rows
+    expect_exit 0 bash "$TENANT" list --json || return 1
+    [[ ! -s $WORK/stderr && $(wc -l < "$WORK/stdout" | tr -d ' ') == 1 ]] || return 1
+    grep -Eq '^\{"tenants":\[.*\]\}$' "$WORK/stdout" && balanced "$WORK/stdout" || return 1
+    rows=$(list_expected_flat | awk -F '\t' '$2 == "environment"' | wc -l | tr -d ' ')
+    [[ $(grep -o '"tenant_id":' "$WORK/stdout" | wc -l | tr -d ' ') == "$rows" ]] || return 1
+    [[ -z $PY ]] && return 0
+    list_expected_flat > "$WORK/flat.expected"
+    "$PY" -I "$WORK/pytools/list_flat.py" < "$WORK/stdout" | tr -d '\r' > "$WORK/flat.actual" || return 1
+    cmp -s "$WORK/flat.expected" "$WORK/flat.actual" || { diff "$WORK/flat.expected" "$WORK/flat.actual" | head -n 10; return 1; }
+}
+# Fixture lines (printf format) -> compose ps output; check one status call.
+status_check() {
+    local id=$1 want=$2 content=$3 rel expected_cmd before lines_before fragment first=1 service state health
+    # shellcheck disable=SC2059
+    printf "$content" > "$WORK/compose-ps.out"
+    rel=$(realpath -m --relative-to="$DEPLOY_P" -- "$TENANT_STATE_DIR/env/$id.env")
+    expected_cmd="compose -p rpg-t-$id -f docker-compose.yml --env-file $rel --profile realtime ps --all --format "'{{.Service}}\t{{.State}}\t{{.Health}}'
+    before=$(snapshot)
+    lines_before=$(log_lines)
+    expect_exit 0 bash "$TENANT" status "$id" || return 1
+    [[ $(snapshot) == "$before" && ! -d $TENANT_STATE_DIR/.lock && $(log_lines) == $((lines_before+1)) ]] || return 1
+    [[ $(tail -n 1 "$TENANT_DOCKER_LOG") == "$expected_cmd" ]] || { printf '    docker args: %s\n' "$(tail -n 1 "$TENANT_DOCKER_LOG")"; return 1; }
+    [[ $(tail -n 1 "$WORK/docker-calls.log") == "$TENANT"$'\t'"$DEPLOY_P"$'\t'"$expected_cmd" ]] || return 1
+    [[ $(sed -n 1p "$WORK/stdout") == "TENANT $id PROJECT rpg-t-$id" ]] || return 1
+    tail -n +2 "$WORK/stdout" | cmp -s - "$WORK/compose-ps.out" || return 1
+    grep -q "^+ docker compose -p rpg-t-$id -f docker-compose.yml --env-file .* --profile realtime ps --all --format " "$WORK/stderr" || return 1
+    # JSON form: the echoed command stays on stderr, stdout is a single document.
+    expect_exit 0 bash "$TENANT" status "$id" --json || return 1
+    grep -q '^+ docker compose ' "$WORK/stderr" && ! grep -q '^+ ' "$WORK/stdout" || return 1
+    [[ $(wc -l < "$WORK/stdout" | tr -d ' ') == 1 ]] && balanced "$WORK/stdout" || return 1
+    fragment=''
+    while IFS=$'\t' read -r service state health; do
+        [[ -n $service ]] || continue
+        [[ $first == 1 ]] || fragment+=,
+        first=0
+        fragment+="{\"service\":\"$service\",\"state\":\"$state\",\"health\":\"$health\"}"
+    done < "$WORK/compose-ps.out"
+    grep -Fxq "{\"tenant_id\":\"$id\",\"compose_project\":\"rpg-t-$id\",\"state\":\"$want\",\"services\":[$fragment]}" "$WORK/stdout" || {
+        printf '    json: %s\n' "$(cat "$WORK/stdout")"; return 1; }
+    [[ -z $PY ]] && return 0
+    {
+        printf 'tenant_id\t%s\ncompose_project\trpg-t-%s\nstate\t%s\n' "$id" "$id" "$want"
+        awk -F '\t' 'NF {print "service\t" $1 "\t" $2 "\t" $3}' "$WORK/compose-ps.out"
+    } > "$WORK/flat.expected"
+    "$PY" -I "$WORK/pytools/status_flat.py" < "$WORK/stdout" | tr -d '\r' > "$WORK/flat.actual" || return 1
+    cmp -s "$WORK/flat.expected" "$WORK/flat.actual" || { diff "$WORK/flat.expected" "$WORK/flat.actual" | head -n 10; return 1; }
+}
+printed_command() { awk '/^Run from backend\/deploy:$/ {getline; print; exit}' "$WORK/stdout"; }
+lifecycle_dry() {
+    local verb=$1 id=ops suffix before lines_before printed
+    suffix='up -d'
+    [[ $verb == start ]] || suffix=down
+    reset_docker
+    before=$(snapshot)
+    lines_before=$(log_lines)
+    # A held lock must not matter for a dry run (it never takes the lock).
+    mkdir "$TENANT_STATE_DIR/.lock" || return 1
+    TENANT_LOCK_TIMEOUT=0 expect_exit 0 bash "$TENANT" "$verb" "$id"
+    local rc=$?
+    rmdir "$TENANT_STATE_DIR/.lock"
+    (( rc == 0 )) || return 1
+    [[ $(snapshot) == "$before" && $(log_lines) == "$lines_before" ]] || return 1
+    printed=$(printed_command)
+    [[ $printed == "docker compose -p rpg-t-$id -f docker-compose.yml --env-file "*" --profile realtime $suffix" ]] || {
+        printf '    printed: %s\n' "$printed"; return 1; }
+    grep -Fxq 'DRY RUN: nothing executed (re-run with --apply)' "$WORK/stdout" || return 1
+    ! grep -q '^APPLIED' "$WORK/stdout" || return 1
+    ! grep -q -- '--volumes' "$WORK/stdout" || return 1
+}
+lifecycle_apply() {
+    local verb=$1 id=ops lines_before printed expected preflight_line applied_line
+    local -a words
+    reset_docker
+    lines_before=$(log_lines)
+    expect_exit 0 bash "$TENANT" "$verb" "$id" --apply || return 1
+    printed=$(printed_command)
+    eval "words=($printed)"
+    expected="${words[*]:1}"
+    [[ ${words[0]} == docker && $expected == "compose -p rpg-t-$id -f docker-compose.yml --env-file "*" --profile realtime "* ]] || return 1
+    [[ $(log_lines) == $((lines_before+1)) && $(tail -n 1 "$TENANT_DOCKER_LOG") == "$expected" ]] || {
+        printf '    docker log tail: %s (wanted: %s)\n' "$(tail -n 1 "$TENANT_DOCKER_LOG")" "$expected"; return 1; }
+    [[ $(tail -n 1 "$WORK/docker-calls.log") == "$TENANT"$'\t'"$DEPLOY_P"$'\t'"$expected" ]] || return 1
+    ! grep -q -- '--volumes' "$TENANT_DOCKER_LOG" || return 1
+    [[ ! -d $TENANT_STATE_DIR/.lock ]] || return 1
+    if [[ $verb == start ]]; then
+        [[ $expected == *" --profile realtime up -d" ]] || return 1
+        grep -Fxq 'APPLIED: started rpg-t-ops' "$WORK/stdout" || return 1
+        # The preflight runs before the stack starts.
+        preflight_line=$(grep -n '^Isolation preflight: skipped (TENANT_PREFLIGHT=skip)$' "$WORK/stdout" | head -n 1 | cut -d: -f1)
+        applied_line=$(grep -n '^APPLIED: started' "$WORK/stdout" | cut -d: -f1)
+        [[ -n $preflight_line && $preflight_line -lt $applied_line ]]
+    else
+        [[ $expected == *" --profile realtime down" ]] || return 1
+        grep -Fxq 'APPLIED: stopped rpg-t-ops' "$WORK/stdout" || return 1
+        ! grep -q 'Isolation preflight' "$WORK/stdout"
+    fi
+}
+start_preflight_blocks() {
+    local root=$TENANT_DEPLOY_ROOT/ops lines_before printed
+    reset_docker
+    mkdir -p "$root/deploy" && printf 'DEPLOY_ENVIRONMENT=other\n' > "$root/deploy/.env" || return 1
+    lines_before=$(log_lines)
+    TENANT_PREFLIGHT=auto expect_exit 1 bash "$TENANT" start ops --apply
+    local rc=$?
+    rm -rf -- "$root"
+    (( rc == 0 )) || return 1
+    grep -Fq "owned by environment 'other', not 'tenant-ops'" "$WORK/stdout" &&
+        grep -q 'Isolation preflight failed' "$WORK/stderr" &&
+        ! grep -q '^APPLIED' "$WORK/stdout" || return 1
+    printed=$(printed_command)
+    [[ $printed == *" --profile realtime up -d" ]] || return 1
+    # The preflight may query docker, but the stack must never be brought up.
+    ! tail -n +"$((lines_before+1))" "$TENANT_DOCKER_LOG" | grep -q ' up -d$'
+}
+start_preflight_passes() {
+    local root=$TENANT_DEPLOY_ROOT/ops lines_before
+    local -a p
+    reset_docker
+    mkdir -p "$root/deploy" && printf 'DEPLOY_ENVIRONMENT=tenant-ops\n' > "$root/deploy/.env" || return 1
+    IFS=, read -r -a p <<< "$(ports_for ops)"
+    lines_before=$(log_lines)
+    TENANT_PREFLIGHT=auto expect_exit 0 bash "$TENANT" start ops --apply
+    local rc=$?
+    rm -rf -- "$root"
+    (( rc == 0 )) || { cat "$WORK/stdout"; return 1; }
+    # The isolation ports come from the registry row, one pair per label.
+    grep -q "isolation preflight: environment='tenant-ops'" "$WORK/stdout" &&
+        grep -Eq "port ${p[0]} \(gateway\)" "$WORK/stdout" &&
+        grep -Eq "port ${p[2]} \(gameserver\)" "$WORK/stdout" &&
+        grep -Eq "port ${p[17]} \(minio-console\)" "$WORK/stdout" &&
+        tail -n +"$((lines_before+1))" "$TENANT_DOCKER_LOG" | grep -q ' --profile realtime up -d$' &&
+        grep -Fxq 'APPLIED: started rpg-t-ops' "$WORK/stdout"
+}
+compose_failure() {
+    local verb=$1
+    reset_docker
+    : > "$WORK/compose-fail"
+    expect_exit 1 bash "$TENANT" "$verb" ops --apply
+    local rc=$?
+    rm -f -- "$WORK/compose-fail"
+    (( rc == 0 )) || return 1
+    grep -q "Docker compose $verb failed" "$WORK/stderr" &&
+        ! grep -q '^APPLIED' "$WORK/stdout" && [[ ! -d $TENANT_STATE_DIR/.lock ]]
+}
+unregistered_verbs() {
+    local verb lines_before
+    reset_docker
+    lines_before=$(log_lines)
+    for verb in start stop status; do
+        expect_exit 1 bash "$TENANT" "$verb" nosuch || return 1
+        grep -q 'Tenant is not registered' "$WORK/stderr" || return 1
+    done
+    expect_exit 1 bash "$TENANT" start nosuch --apply || return 1
+    expect_exit 1 bash "$TENANT" stop nosuch --apply || return 1
+    [[ $(log_lines) == "$lines_before" && ! -d $TENANT_STATE_DIR/.lock ]]
+}
+missing_env_file() {
+    local s=$WORK/state-noenv verb
+    reset_docker
+    TENANT_STATE_DIR=$s apply_tenant noenv && rm -f -- "$s/env/noenv.env" || return 1
+    for verb in status start stop; do
+        TENANT_STATE_DIR=$s expect_exit 1 bash "$TENANT" "$verb" noenv || return 1
+        grep -q 'Cannot read tenant env file' "$WORK/stderr" || return 1
+    done
+    TENANT_STATE_DIR=$s expect_exit 1 bash "$TENANT" start noenv --apply
+}
+status_failure() {
+    reset_docker
+    : > "$WORK/compose-fail"
+    expect_exit 1 bash "$TENANT" status alpha
+    local rc=$?
+    rm -f -- "$WORK/compose-fail"
+    (( rc == 0 )) || return 1
+    grep -q 'Docker compose status failed' "$WORK/stderr" && [[ ! -s $WORK/stdout ]]
+}
+list_text() {
+    local before lines_before csv first last
+    local -a p
+    reset_docker
+    before=$(snapshot)
+    lines_before=$(log_lines)
+    expect_exit 0 bash "$TENANT" list || return 1
+    [[ $(snapshot) == "$before" && $(log_lines) == "$lines_before" && ! -d $TENANT_STATE_DIR/.lock && ! -s $WORK/stderr ]] || return 1
+    [[ $(sed -n 1p "$WORK/stdout") == $'TENANT\tPROJECT\tPORT_BLOCK\tGATEWAY\tGAME_UDP\tNAKAMA_HTTP' ]] || return 1
+    # One line per tenant row, in registry order.
+    diff <(tail -n +2 "$WORK/stdout" | cut -f1) \
+        <(awk -F '\t' '$1 ~ /^tenant-/ {sub(/^tenant-/, "", $1); print $1}' "$TENANT_STATE_DIR/tenants.tsv") > /dev/null || return 1
+    csv=$(ports_for alpha)
+    IFS=, read -r -a p <<< "$csv"
+    first=${p[0]} last=${p[17]}
+    grep -Fxq -- "$(printf 'alpha\trpg-t-alpha\t%s-%s\t%s\t%s\t%s' "$first" "$last" "${p[0]}" "${p[2]}" "${p[8]}")" "$WORK/stdout"
+}
+list_empty() {
+    local s=$WORK/state-none
+    TENANT_STATE_DIR=$s expect_exit 0 bash "$TENANT" list --json || return 1
+    [[ $(cat "$WORK/stdout") == '{"tenants":[]}' && ! -e $s ]] || return 1
+    TENANT_STATE_DIR=$s expect_exit 0 bash "$TENANT" list || return 1
+    [[ $(cat "$WORK/stdout") == $'TENANT\tPROJECT\tPORT_BLOCK\tGATEWAY\tGAME_UDP\tNAKAMA_HTTP' ]]
+}
+list_json_weird() {
+    local s=$WORK/state-weird ports dir='/x/"q"\b'
+    ports=$(seq -s, 20700 20717)
+    mkdir -p "$s" || return 1
+    {
+        printf 'environment\tdeploy_dir\tcompose_project\tname_prefix\tports\n'
+        printf '%s\t%s\t%s\t%s\t%s\n' tenant-q "$dir" rpg-t-q rpgt-q "$ports"
+        printf '%s\t%s\t%s\t%s\t%s\n' fixture-other /fixture/other fixture-other fixture-other 20800
+        printf '%s\t%s\t%s\t%s\t%s\n' tenant-r /x/r rpg-t-r rpgt-r "$(seq -s, 20900 20917)"
+    } > "$s/tenants.tsv"
+    TENANT_STATE_DIR=$s list_json_check || return 1
+    grep -Fq '"deploy_dir":"/x/\"q\"\\b"' "$WORK/stdout" &&
+        grep -Fq '"env_file_present":false' "$WORK/stdout" &&
+        ! grep -q 'fixture-other' "$WORK/stdout"
+}
+reuse_registered() {
+    local before_secrets reg_before ports_before base pw snap_before
+    local -a p
+    reset_docker
+    before_secrets=$(secrets_of "$TENANT_STATE_DIR/env/alpha.env")
+    reg_before=$(sha256sum < "$TENANT_STATE_DIR/tenants.tsv")
+    ports_before=$(ports_for alpha)
+    IFS=, read -r -a p <<< "$ports_before"
+    base=${p[0]}
+    pw=$(env_value alpha POSTGRES_GAME_APP_PASSWORD)
+    # Dry run: reports reuse, never prints values, writes nothing.
+    snap_before=$(snapshot)
+    expect_exit 0 bash "$PROVISION" alpha --reuse-secrets || return 1
+    [[ $(snapshot) == "$snap_before" ]] || return 1
+    grep -Eq '^Secrets: reused from .*alpha\.env$' "$WORK/stdout" &&
+        grep -Fxq 'POSTGRES_PASSWORD=<reused>' "$WORK/stdout" &&
+        ! grep -q '<random>' "$WORK/stdout" &&
+        grep -q '^DRY RUN: nothing written' "$WORK/stdout" && no_leak "$before_secrets" || return 1
+    expect_exit 0 bash "$PROVISION" alpha --reuse-secrets --apply || return 1
+    grep -Eq '^Secrets: reused from .*alpha\.env$' "$WORK/stdout" &&
+        grep -q '^APPLIED: tenant state written' "$WORK/stdout" && no_leak "$before_secrets" || return 1
+    [[ $(secrets_of "$TENANT_STATE_DIR/env/alpha.env") == "$before_secrets" &&
+       $(sha256sum < "$TENANT_STATE_DIR/tenants.tsv") == "$reg_before" &&
+       $(ports_for alpha) == "$ports_before" && $(registry_rows alpha) == 1 ]] || return 1
+    # Derived values follow the kept ports and the reused password.
+    [[ $(env_value alpha GAMESERVER_PUBLIC_ADDR) == ":$((base+2))" &&
+       $(env_value alpha GAME_DB_URL) == *":$pw@localhost:$((base+5))/"* ]] || return 1
+    check_identity alpha && ! compgen -G "$TENANT_STATE_DIR/env/.tenant.*" > /dev/null
+}
+reuse_keeps_free_block() {
+    local id=keep ports_before secrets_before
+    reset_docker
+    apply_tenant $id || return 1
+    ports_before=$(ports_for $id)
+    secrets_before=$(secrets_of "$TENANT_STATE_DIR/env/$id.env")
+    expect_exit 0 bash "$DEPROVISION" $id --apply || return 1
+    [[ ! -e $TENANT_STATE_DIR/env/$id.env && -f $TENANT_STATE_DIR/retired/$id.env && -z $(ports_for $id) ]] || return 1
+    expect_exit 0 bash "$PROVISION" $id --reuse-secrets --apply || return 1
+    grep -Eq '^Secrets: reused from .*retired/keep\.env$' "$WORK/stdout" && no_leak "$secrets_before" || return 1
+    [[ $(ports_for $id) == "$ports_before" && $(registry_rows $id) == 1 &&
+       $(secrets_of "$TENANT_STATE_DIR/env/$id.env") == "$secrets_before" &&
+       -f $TENANT_STATE_DIR/env/$id.env && ! -e $TENANT_STATE_DIR/retired/$id.env ]] || return 1
+    check_identity $id && registry_ports_unique
+}
+reuse_moves_taken_block() {
+    local ports_before secrets_before base newbase pw
+    local -a p
+    reset_docker
+    apply_tenant moved || return 1
+    ports_before=$(ports_for moved)
+    secrets_before=$(secrets_of "$TENANT_STATE_DIR/env/moved.env")
+    expect_exit 0 bash "$DEPROVISION" moved --apply || return 1
+    # First fit hands the freed block to the next tenant.
+    apply_tenant taker || return 1
+    [[ $(ports_for taker) == "$ports_before" ]] || { printf '    precondition: taker did not take the freed block\n'; return 1; }
+    expect_exit 0 bash "$PROVISION" moved --reuse-secrets --apply || return 1
+    IFS=, read -r -a p <<< "$(ports_for moved)"
+    newbase=${p[0]}
+    base=${ports_before%%,*}
+    pw=$(env_value moved POSTGRES_GAME_APP_PASSWORD)
+    [[ $newbase != "$base" && $(secrets_of "$TENANT_STATE_DIR/env/moved.env") == "$secrets_before" &&
+       $(registry_rows moved) == 1 && ! -e $TENANT_STATE_DIR/retired/moved.env ]] || return 1
+    [[ $(env_value moved GATEWAY_CONTAINER_PORT) == "$newbase" &&
+       $(env_value moved GAMESERVER_PUBLIC_ADDR) == ":$((newbase+2))" &&
+       $(env_value moved GAME_DB_URL) == *":$pw@localhost:$((newbase+5))/"* ]] || return 1
+    registry_ports_unique
+}
+reuse_incomplete_secrets() {
+    local retired=$TENANT_STATE_DIR/retired/partial.env
+    make_retired partial || return 1
+    cp -- "$retired" "$WORK/partial.good" || return 1
+    grep -v '^JWT_SECRET=' "$WORK/partial.good" > "$retired"
+    refused 'missing or empty secret: JWT_SECRET' partial --reuse-secrets --apply || return 1
+    refused 'missing or empty secret: JWT_SECRET' partial --reuse-secrets || return 1
+    sed 's/^JWT_SECRET=.*/JWT_SECRET=/' "$WORK/partial.good" > "$retired"
+    refused 'missing or empty secret: JWT_SECRET' partial --reuse-secrets --apply || return 1
+    # A refusal must leave the retired file in place for a later, complete retry.
+    [[ -f $retired && ! -e $TENANT_STATE_DIR/env/partial.env && -z $(ports_for partial) ]]
+}
+reuse_foreign_identity() {
+    local s=$WORK/state-foreign ports dir
+    [[ -f $TENANT_STATE_DIR/retired/retonly.env ]] || return 1
+    ports=$(seq -s, 20900 20917)
+    dir=$(realpath -m -- "$TENANT_DEPLOY_ROOT/zeta")
+    mkdir -p "$s/retired" && cp -- "$TENANT_STATE_DIR/retired/retonly.env" "$s/retired/zeta.env" || return 1
+    # Another tenant owns zeta's deploy directory: the flag must not override that.
+    printf 'environment\tdeploy_dir\tcompose_project\tname_prefix\tports\ntenant-foo\t%s\trpg-t-foo\trpgt-foo\t%s\n' "$dir" "$ports" > "$s/tenants.tsv"
+    TENANT_STATE_DIR=$s refused 'identity already exists' zeta --reuse-secrets --apply || return 1
+    # zeta's own row, but with another identity, is not reusable either.
+    printf 'environment\tdeploy_dir\tcompose_project\tname_prefix\tports\ntenant-zeta\t/elsewhere\trpg-t-zeta\trpgt-zeta\t%s\n' "$ports" > "$s/tenants.tsv"
+    TENANT_STATE_DIR=$s refused 'different registry identity' zeta --reuse-secrets --apply
+}
+deprovision_retires() {
+    local id=retire sha
+    reset_docker
+    apply_tenant $id || return 1
+    sha=$(sha256sum < "$TENANT_STATE_DIR/env/$id.env")
+    expect_exit 0 bash "$DEPROVISION" $id || return 1
+    grep -Fxq "Env file would be retired to state/retired/$id.env" "$WORK/stdout" &&
+        [[ -f $TENANT_STATE_DIR/env/$id.env && ! -e $TENANT_STATE_DIR/retired/$id.env ]] || return 1
+    expect_exit 0 bash "$DEPROVISION" $id --apply || return 1
+    grep -Fxq "APPLIED: removed tenant registry row; env file retired to state/retired/$id.env; containers and volumes unchanged" "$WORK/stdout" &&
+        [[ ! -e $TENANT_STATE_DIR/env/$id.env && $(sha256sum < "$TENANT_STATE_DIR/retired/$id.env") == "$sha" &&
+           -z $(ports_for $id) ]] || return 1
+    # Second cycle: reuse consumes the retired file, a new retirement replaces a stale one.
+    expect_exit 0 bash "$PROVISION" $id --reuse-secrets --apply || return 1
+    [[ ! -e $TENANT_STATE_DIR/retired/$id.env && $(sha256sum < "$TENANT_STATE_DIR/env/$id.env") == "$sha" ]] || return 1
+    printf 'STALE=1\n' > "$TENANT_STATE_DIR/retired/$id.env"
+    expect_exit 0 bash "$DEPROVISION" $id --apply || return 1
+    [[ ! -e $TENANT_STATE_DIR/env/$id.env && $(sha256sum < "$TENANT_STATE_DIR/retired/$id.env") == "$sha" ]] &&
+        ! grep -q STALE "$TENANT_STATE_DIR/retired/$id.env"
+}
+envfile_only_refused() {
+    local file=$TENANT_STATE_DIR/env/envonly.env rc
+    mkdir -p "$TENANT_STATE_DIR/env" && printf 'POSTGRES_PASSWORD=stored\n' > "$file" || return 1
+    refused 'existing state \(live env file .*envonly\.env\)' envonly --apply &&
+        refused 'existing state \(live env file .*envonly\.env\).*--reuse-secrets' envonly &&
+        refused 'missing or empty secret: POSTGRES_GAME_PASSWORD' envonly --reuse-secrets --apply
+    rc=$?
+    rm -f -- "$file"
+    return $rc
+}
+volumes_only_refused() {
+    local id=volonly rc
+    printf 'rpg-t-%s_postgres-data\n' "$id" > "$WORK/volumes-rpg-t-$id.out"
+    refused 'existing state \(Docker volumes for rpg-t-volonly\)' $id --apply &&
+        refused 'existing state \(Docker volumes for rpg-t-volonly\)' $id &&
+        refused 'Cannot reuse secrets without a stored env file' $id --reuse-secrets --apply &&
+        refused 'Cannot reuse secrets without a stored env file' $id --reuse-secrets
+    rc=$?
+    rm -f -- "$WORK/volumes-rpg-t-$id.out"
+    (( rc == 0 )) || return $rc
+    # The query is scoped to the tenant's compose project.
+    grep -Fq "$PROVISION"$'\t' "$WORK/docker-calls.log" &&
+        grep -Fq $'\t'"volume ls -q --filter label=com.docker.compose.project=rpg-t-$id" "$WORK/docker-calls.log"
+}
+volume_check_unavailable() {
+    local before
+    : > "$WORK/volume-fail"
+    before=$(snapshot)
+    expect_exit 0 bash "$PROVISION" vcheck
+    local rc=$?
+    (( rc == 0 )) && [[ $(snapshot) == "$before" ]] && grep -q '^WARNING: Cannot check existing Docker volumes' "$WORK/stderr"
+    rc=$?
+    (( rc == 0 )) && refused 'Cannot check existing Docker volumes' vcheck --apply
+    rc=$?
+    if (( rc == 0 )); then
+        TENANT_VOLUME_CHECK=skip expect_exit 0 bash "$PROVISION" vcheck --apply &&
+            grep -Fxq 'Volume check: skipped (TENANT_VOLUME_CHECK=skip)' "$WORK/stdout" &&
+            [[ -f $TENANT_STATE_DIR/env/vcheck.env ]]
+        rc=$?
+    fi
+    rm -f -- "$WORK/volume-fail"
+    (( rc == 0 )) || return 1
+    TENANT_VOLUME_CHECK=bogus refused 'TENANT_VOLUME_CHECK must be auto or skip' vcheck --apply
+}
+lock_held_fails_fast() {
+    local before start elapsed
+    mkdir -p "$TENANT_STATE_DIR" && mkdir "$TENANT_STATE_DIR/.lock" || return 1
+    before=$(snapshot)
+    start=$SECONDS
+    TENANT_LOCK_TIMEOUT=0 expect_exit 1 bash "$PROVISION" locked --apply
+    local rc1=$?
+    TENANT_LOCK_TIMEOUT=0 expect_exit 1 bash "$DEPROVISION" alpha --apply
+    local rc2=$?
+    elapsed=$((SECONDS-start))
+    local held=0
+    [[ -d $TENANT_STATE_DIR/.lock ]] || held=1
+    rmdir "$TENANT_STATE_DIR/.lock" 2> /dev/null
+    (( rc1 == 0 && rc2 == 0 && held == 0 && elapsed <= 5 )) || return 1
+    [[ $(snapshot) == "$before" && -n $(ports_for alpha) ]]
+}
+lock_timeout_invalid() {
+    TENANT_LOCK_TIMEOUT=abc refused 'TENANT_LOCK_TIMEOUT must be an integer' locked --apply &&
+        TENANT_LOCK_TIMEOUT=-1 refused 'TENANT_LOCK_TIMEOUT must be an integer' locked --apply
+}
+lock_wait_succeeds() {
+    local start elapsed
+    mkdir -p "$TENANT_STATE_DIR" && mkdir "$TENANT_STATE_DIR/.lock" || return 1
+    ( sleep 1; rmdir "$TENANT_STATE_DIR/.lock" ) &
+    start=$SECONDS
+    TENANT_LOCK_TIMEOUT=15 expect_exit 0 bash "$PROVISION" lockwait --apply
+    local rc=$?
+    wait
+    elapsed=$((SECONDS-start))
+    (( rc == 0 && elapsed >= 1 )) && [[ -f $TENANT_STATE_DIR/env/lockwait.env && ! -d $TENANT_STATE_DIR/.lock ]]
+}
+lifecycle_lock() {
+    local verb lines_before
+    reset_docker
+    lines_before=$(log_lines)
+    mkdir "$TENANT_STATE_DIR/.lock" || return 1
+    for verb in start stop; do
+        TENANT_LOCK_TIMEOUT=0 expect_exit 1 bash "$TENANT" "$verb" ops --apply || { rmdir "$TENANT_STATE_DIR/.lock"; return 1; }
+        grep -q 'State is locked by another operation' "$WORK/stderr" || { rmdir "$TENANT_STATE_DIR/.lock"; return 1; }
+    done
+    local held=0
+    [[ -d $TENANT_STATE_DIR/.lock ]] || held=1
+    rmdir "$TENANT_STATE_DIR/.lock" 2> /dev/null
+    (( held == 0 )) && [[ $(log_lines) == "$lines_before" ]]
+}
+race_round_ok() {
+    local id1=$1 id2=$2
+    [[ $(ports_for "$id1") != "$(ports_for "$id2")" &&
+       $(ports_for "$id1" | cut -d, -f1) != "$(ports_for "$id2" | cut -d, -f1)" &&
+       $(registry_rows "$id1") == 1 && $(registry_rows "$id2") == 1 &&
+       -f $TENANT_STATE_DIR/env/$id1.env && -f $TENANT_STATE_DIR/env/$id2.env &&
+       $(env_value "$id1" GATEWAY_CONTAINER_PORT) != "$(env_value "$id2" GATEWAY_CONTAINER_PORT)" ]]
+}
+# Print every value race_round_ok compares, so a failure names its condition.
+race_report() {
+    local id env_file
+    for id in "$@"; do
+        env_file=$TENANT_STATE_DIR/env/$id.env
+        printf '    %s: ports=%s registry_rows=%s env_file=%s gateway_port=%s\n' "$id" "$(ports_for "$id")" \
+            "$(registry_rows "$id")" "$([[ -f $env_file ]] && echo yes || echo no)" \
+            "$([[ -f $env_file ]] && env_value "$id" GATEWAY_CONTAINER_PORT)"
+    done
+    cat "$WORK/$1.out" "$WORK/$2.out"
+}
+# uutils coreutils mkdir (GitHub's Ubuntu runners) reports success when a concurrent
+# mkdir of the same directory wins. Emulate that worst case: mkdir exits 0 for an
+# existing directory. A lock held by another pid must still keep us out.
+lock_survives_lying_mkdir() {
+    local rc
+    mkdir -p "$WORK/lie" "$TENANT_STATE_DIR/.lock" || return 1
+    printf '#!/usr/bin/env bash\nfor a; do last=$a; done\n[[ -d $last ]] && exit 0\nexec /bin/mkdir "$@"\n' > "$WORK/lie/mkdir"
+    chmod +x "$WORK/lie/mkdir"
+    printf '%s\n' 999999 > "$TENANT_STATE_DIR/.lock/pid"
+    PATH=$WORK/lie:$PATH TENANT_LOCK_TIMEOUT=0 expect_exit 1 bash "$PROVISION" liar --apply
+    rc=$?
+    grep -q 'State is locked by another operation' "$WORK/stderr" || rc=1
+    [[ $(< "$TENANT_STATE_DIR/.lock/pid") == 999999 && ! -e $TENANT_STATE_DIR/env/liar.env ]] || rc=1
+    rm -f -- "$TENANT_STATE_DIR/.lock/pid"
+    rmdir "$TENANT_STATE_DIR/.lock"
+    return "$rc"
+}
+concurrent_provision() {
+    local round id1 id2 pid1 pid2 rc1 rc2 total=0
+    reset_docker
+    for round in 1 2 3; do
+        id1=race$round-a id2=race$round-b
+        TENANT_DOCKER_CALLER=race bash "$PROVISION" "$id1" --apply > "$WORK/$id1.out" 2>&1 &
+        pid1=$!
+        TENANT_DOCKER_CALLER=race bash "$PROVISION" "$id2" --apply > "$WORK/$id2.out" 2>&1 &
+        pid2=$!
+        wait "$pid1"; rc1=$?
+        wait "$pid2"; rc2=$?
+        if (( rc1 != 0 || rc2 != 0 )); then
+            printf '    round %s exit codes %s/%s\n' "$round" "$rc1" "$rc2"
+            cat "$WORK/$id1.out" "$WORK/$id2.out"
+            return 1
+        fi
+        if ! race_round_ok "$id1" "$id2"; then
+            printf '    round %s post-conditions failed\n' "$round"
+            race_report "$id1" "$id2"
+            return 1
+        fi
+        total=$((total+2))
+    done
+    registry_ports_unique && [[ ! -d $TENANT_STATE_DIR/.lock ]] &&
+        [[ $(awk -F '\t' '$1 ~ /^tenant-race/' "$TENANT_STATE_DIR/tenants.tsv" | wc -l | tr -d ' ') == "$total" ]]
+}
+usage_exit_2() {
+    expect_exit 2 bash "$TENANT" "$@"
+}
+
 echo '== tenant scripts, offline fixtures (no containers touched) =='
+printf '   json parser: %s\n' "${PY:-none (structural greps only)}"
 for id in a 7 acme-42 abcdefghijklmnopqrstuvwx; do
     run_case "valid id: $id" expect_exit 0 bash "$PROVISION" "$id"
 done
@@ -321,11 +955,83 @@ run_case 'deprovision apply removes only selected tenant' cleanup_one
 run_case 'first-fit reuses deprovisioned slot' reuse_slot
 run_case 'deprovision unknown tenant exits 1' expect_exit 1 bash "$DEPROVISION" unknown
 run_case 'reserved environment registry remains byte-identical' cmp -s "$WORK/environments.before" "$TENANT_ENVIRONMENTS_TSV"
-run_case 'provision never invokes docker; all deprovision calls are read-only project queries' docker_calls_read_only
+run_case 'provision only runs volume ls; deprovision only runs the read-only project ps' docker_calls_read_only
 run_case 'commented template limits become uncommented tenant defaults' fixture_limits commented
 run_case 'repeated CRLF limit assignments use the final value exactly once' fixture_limits repeated
 run_case 'missing template limits fail closed without state changes' fixture_limits missing
 run_case 'empty final template limit fails closed without state changes' fixture_limits empty
+
+echo '== provisioner v0: re-provision rule, --reuse-secrets, verbs, locks =='
+reprovision_registered() {
+    refused 'existing state \(registry row; live env file .*alpha\.env\).*--reuse-secrets' alpha --apply &&
+        refused 'existing state \(registry row; live env file .*alpha\.env\).*--reuse-secrets' alpha
+}
+retired_only_refused() {
+    make_retired retonly || return 1
+    refused 'existing state \(retired env file .*retonly\.env\)' retonly --apply &&
+        refused 'existing state \(retired env file .*retonly\.env\)' retonly
+}
+tenant_wrappers() {
+    expect_exit 0 bash "$TENANT" provision wrapdry || return 1
+    grep -Fxq 'DRY RUN: nothing written (re-run with --apply)' "$WORK/stdout" || return 1
+    expect_exit 1 bash "$TENANT" provision alpha || return 1
+    expect_exit 1 bash "$TENANT" deprovision unknown || return 1
+    expect_exit 0 bash "$TENANT" deprovision alpha || return 1
+    grep -Fxq 'DRY RUN: nothing written (re-run with --apply)' "$WORK/stdout" &&
+        grep -Fxq 'Env file would be retired to state/retired/alpha.env' "$WORK/stdout"
+}
+final_registry_untouched() {
+    cmp -s "$WORK/environments.before" "$TENANT_ENVIRONMENTS_TSV" && [[ ! -d $TENANT_STATE_DIR/.lock ]]
+}
+run_case 're-provision of a registered id refuses with the reuse hint; state untouched' reprovision_registered
+run_case 're-provision refuses when only an env file exists' envfile_only_refused
+run_case 're-provision refuses when only a retired env file exists' retired_only_refused
+run_case 're-provision refuses when only Docker volumes exist, with or without --reuse-secrets' volumes_only_refused
+run_case 'volume check failure: dry run warns, --apply refuses, TENANT_VOLUME_CHECK=skip bypasses' volume_check_unavailable
+run_case '--reuse-secrets with no existing state refuses: nothing to reuse' refused 'nothing to reuse' brandnew --reuse-secrets --apply
+run_case '--reuse-secrets dry run with no existing state refuses too' refused 'nothing to reuse' brandnew --reuse-secrets
+run_case '--reuse-secrets on a registered tenant keeps secrets, ports and registry byte-identical' reuse_registered
+run_case '--reuse-secrets from the retired file keeps secrets and a still-free port block' reuse_keeps_free_block
+run_case '--reuse-secrets moves to a free block when the stored block was taken' reuse_moves_taken_block
+run_case '--reuse-secrets refuses a stored env file with a missing or empty secret' reuse_incomplete_secrets
+run_case '--reuse-secrets never overrides a foreign or mismatched registry identity' reuse_foreign_identity
+run_case 'deprovision retires the env file; reuse consumes it; a stale retired file is replaced' deprovision_retires
+
+run_case 'list prints a header and one line per tenant in registry order; no docker, no lock' list_text
+run_case 'list --json has the documented shape for every registered tenant' list_json_check
+run_case 'list on a missing state directory is an empty list and writes nothing' list_empty
+run_case 'list --json escapes quotes and backslashes and reports a missing env file' list_json_weird
+run_case 'status prints the exact compose ps command; running fixture reports running' status_check alpha running 'gateway\trunning\thealthy\nredis\trunning\thealthy\n'
+run_case 'status reports partial when only some services run' status_check alpha partial 'gateway\trunning\thealthy\nnakama\texited\t\n'
+run_case 'status reports stopped when no service runs' status_check alpha stopped 'gateway\texited\t\nredis\texited\t\n'
+run_case 'status reports stopped with an empty service list' status_check alpha stopped ''
+run_case 'status fails when docker compose fails' status_failure
+run_case 'status, start and stop refuse an unregistered tenant without calling docker' unregistered_verbs
+run_case 'status, start and stop refuse a registered tenant whose env file is missing' missing_env_file
+
+run_case 'provision a tenant for the lifecycle cases' apply_tenant ops
+run_case 'start without --apply prints the up command and never calls docker' lifecycle_dry start
+run_case 'stop without --apply prints the down command, no --volumes, never calls docker' lifecycle_dry stop
+run_case 'start --apply runs preflight, then exactly the printed up command from backend/deploy' lifecycle_apply start
+run_case 'stop --apply runs exactly the printed down command, never with --volumes' lifecycle_apply stop
+run_case 'start --apply aborts before docker compose when the isolation preflight fails' start_preflight_blocks
+run_case 'start --apply preflight is built from the registry ports and passes' start_preflight_passes
+run_case 'start --apply fails when docker compose up fails' compose_failure start
+run_case 'stop --apply fails when docker compose down fails' compose_failure stop
+run_case 'start and stop --apply wait for a held lock and fail fast with TENANT_LOCK_TIMEOUT=0' lifecycle_lock
+for args in '' bogus 'list alpha' 'list --apply' status 'status alpha --apply' start 'start alpha --json' 'stop alpha --json' 'start alpha --bogus' 'start alpha extra' 'start Upper' 'status dev' 'provision --json' 'deprovision --json'; do
+    # shellcheck disable=SC2086
+    run_case "tenant.sh usage error exits 2: ${args:-<no arguments>}" usage_exit_2 $args
+done
+run_case 'tenant.sh provision and deprovision delegate to the existing scripts' tenant_wrappers
+
+run_case 'TENANT_LOCK_TIMEOUT=0 fails at once on a held lock and leaves that lock alone' lock_held_fails_fast
+run_case 'TENANT_LOCK_TIMEOUT must be an integer >= 0' lock_timeout_invalid
+run_case 'a held lock that is released in time lets provision --apply succeed' lock_wait_succeeds
+run_case 'a held lock stays held even when mkdir lies about an existing directory' lock_survives_lying_mkdir
+run_case 'three rounds of two concurrent provisions all succeed with distinct port blocks' concurrent_provision
+run_case 'registry port blocks are pairwise disjoint after all provisioning' registry_ports_unique
+run_case 'environments.tsv stayed byte-identical and no lock is left behind' final_registry_untouched
 
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"

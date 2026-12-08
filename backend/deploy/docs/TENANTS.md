@@ -6,66 +6,260 @@ already runs `dev`, `staging` and `production`. Live stack isolation has not bee
 verified by the offline tests. It is not
 wired into CD and has not been load tested. See [Limitations](#limitations).
 
-The scripts only prepare files and **print** commands. They never run
-`docker compose`, `stack.sh up/down`, or any container start or stop.
-`deprovision-tenant.sh --apply` makes one read-only `docker ps -a` query
-(see [Teardown order](#teardown-order)). Provisioning runs
-`preflight-isolation.sh` unless `TENANT_PREFLIGHT=skip`; that preflight makes
-read-only `docker ps`, `docker inspect` and `docker port` queries when Docker
-is on PATH.
+**Provisioner v0.** `tenant/tenant.sh` is the single entry point and its verbs
+match the hosting-platform API operations (see
+[OpenAPI mapping](#openapi-mapping)). Docker use is limited and explicit:
+
+- `provision` and `deprovision` never start or stop containers. `provision`
+  makes one read-only `docker volume ls` query and `deprovision --apply` one
+  read-only `docker ps -a` query.
+- `status` runs one read-only `docker compose ... ps --all`.
+- `start --apply` and `stop --apply` are the only verbs that run
+  `docker compose up -d` and `docker compose down`. Without `--apply` they only
+  print the command. `stop` never passes `--volumes`.
+- `start --apply` and `provision` run `preflight-isolation.sh` unless
+  `TENANT_PREFLIGHT=skip`; that preflight makes read-only `docker ps`,
+  `docker inspect` and `docker port` queries when Docker is on PATH.
 
 ## Files
 
 | Path | Role |
 |------|------|
-| `tenant/provision-tenant.sh <id> [--apply]` | Allocate ports, build the env file, add the registry row, print the up command |
-| `tenant/deprovision-tenant.sh <id> [--apply [--force]]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and env file |
-| `tenant/lib.sh` | Shared helpers, sourced by both scripts |
+| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop` |
+| `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets]` | Allocate ports, build the env file, add the registry row, print the up command |
+| `tenant/deprovision-tenant.sh <id> [--apply [--force]]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and retire the env file |
+| `tenant/lib.sh` | Shared helpers (id validation, paths, lock, registry lookup, compose command), sourced by all scripts |
 | `tenant/state/tenants.tsv` | Tenant registry (gitignored) |
 | `tenant/state/env/<id>.env` | Per-tenant env file, mode 600 (gitignored) |
+| `tenant/state/retired/<id>.env` | Env file of a deprovisioned tenant, mode 600 (gitignored) |
+| `tenant/state/.lock/` | Lock directory held during `--apply` operations; contains `pid` (informational) |
 | `tests/tenant/tenant_test.sh` | Bash tests |
 
 `tenant/state/` is listed in `backend/deploy/.gitignore`. Nothing under it is committed.
+`provision-tenant.sh` and `deprovision-tenant.sh` can still be run directly; `tenant.sh provision`
+and `tenant.sh deprovision` `exec` them with the same arguments.
 
-## Usage
+## Verbs
 
-Run from `backend/deploy`.
+Run from `backend/deploy`. Every script exits `0` ok, `1` refused or failed, `2` usage
+or invalid id. The tenant id rules are in [Identity derivation](#identity-derivation).
+
+| Verb | Flags | Writes state | Runs Docker | Takes lock | Exit `1` when |
+|------|-------|--------------|-------------|------------|---------------|
+| `provision <id>` | `--apply`, `--reuse-secrets` | Only with `--apply`: env file, registry row | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
+| `deprovision <id>` | `--apply`, `--force` | Only with `--apply`: removes row, retires env file | `docker ps -a` (read only) with `--apply` unless `--force` | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); lock timeout |
+| `list` | `--json` | No | No | No | Malformed registry row |
+| `status <id>` | `--json` | No | `docker compose ps --all` (read only) | No | Tenant not registered; env file unreadable; compose failed or printed malformed output |
+| `start <id>` | `--apply` | No | `docker compose up -d` only with `--apply` | With `--apply` | Tenant not registered; env file unreadable; preflight failed; compose failed; lock timeout |
+| `stop <id>` | `--apply` | No | `docker compose down` only with `--apply` | With `--apply` | Tenant not registered; env file unreadable; compose failed; lock timeout |
+
+`--json` is accepted only by `list` and `status`; `--apply` only by `start`, `stop`
+(and `provision`/`deprovision` through their scripts). Any other combination, an unknown
+verb or a missing id exits `2` with usage on stderr.
 
 ```bash
 # Dry run (default): prints everything, writes nothing
-./tenant/provision-tenant.sh acme
+./tenant/tenant.sh provision acme
 
-# Write the env file and registry row
-./tenant/provision-tenant.sh acme --apply
+# Write the env file and registry row, then start the stack
+./tenant/tenant.sh provision acme --apply
+./tenant/tenant.sh start acme            # prints the command only
+./tenant/tenant.sh start acme --apply    # preflight, then docker compose up -d
 
-# Teardown: run the printed down command FIRST, then --apply
-./tenant/deprovision-tenant.sh acme
-./tenant/deprovision-tenant.sh acme --apply
-./tenant/deprovision-tenant.sh acme --apply --force   # skip the container check
+# Inspect
+./tenant/tenant.sh list
+./tenant/tenant.sh list --json
+./tenant/tenant.sh status acme --json
+
+# Teardown: stop first, then deprovision
+./tenant/tenant.sh stop acme --apply
+./tenant/tenant.sh deprovision acme
+./tenant/tenant.sh deprovision acme --apply
+./tenant/tenant.sh deprovision acme --apply --force   # skip the container check
+
+# Provision a deprovisioned id again, reusing its stored secrets
+./tenant/tenant.sh provision acme --apply --reuse-secrets
 ```
 
-Exit codes: `0` ok, `1` refused (tenant exists, no free port block, preflight failed,
-missing or empty resource limits in the template, tenant unknown on deprovision,
-containers still present or `docker ps` failed on
-`--apply` without `--force`), `2` usage or invalid id.
+`start` and `stop` print `Run from backend/deploy:` and the exact command, in the same
+format as the provisioning output. Without `--apply` they end with
+`DRY RUN: nothing executed (re-run with --apply)` and never call Docker. With `--apply`
+they take the lock, `start` runs the isolation preflight with the registered ports (it
+aborts with exit `1` on failure; `TENANT_PREFLIGHT=skip` omits it), then the command
+runs from `backend/deploy`. Success prints `APPLIED: started <project>` or
+`APPLIED: stopped <project>`.
 
-`--apply` on provision writes the env file and appends the row (temp file plus `mv`).
-If the id already exists it exits 1 and changes nothing. `--apply` on deprovision
-removes the row (other rows stay byte-identical) and the env file. A dry run never
-writes.
+`status` prints `+ <exact command>` on **stderr** before it runs, so `--json` stdout
+stays one pure JSON document.
+
+### Re-provisioning rule
+
+A tenant id has **existing state** when any of these holds:
+
+- a registry row for `tenant-<id>` in `tenants.tsv`;
+- the env file `state/env/<id>.env`;
+- a retired env file `state/retired/<id>.env`;
+- Docker volumes labelled `com.docker.compose.project=rpg-t-<id>`.
+
+`provision` of an id with existing state **refuses with exit 1** and names what exists and
+the flag. Reason: a new provision would generate new secrets, but the old Postgres and
+Nakama volumes still hold the old passwords, so the stack could not log in. Secrets are
+never regenerated silently.
+
+`--reuse-secrets` is the explicit opt-in:
+
+- Stored secrets come from the live env file, else the retired env file. Every key in the
+  secret list (see [Env file and secrets](#env-file-and-secrets)) is copied verbatim.
+- With the flag but no existing state, it refuses ("nothing to reuse").
+- With the flag but only volumes and no stored env file, it refuses; restore the env file
+  or purge the volumes manually. It never generates.
+- If a secret key is missing or empty in the stored file, it refuses.
+- Port block: if the registry row still exists, its ports are kept and no second row is
+  appended (only the env file is rewritten). Without a row, the ports in the stored file
+  are kept when all 18 form a free block against `environments.tsv`, the registry and
+  the reserved list; otherwise the lowest free block is allocated.
+- `GAME_DB_URL` and `GAMESERVER_PUBLIC_ADDR` are recomputed from the chosen ports and the
+  reused password. Limits and other template lines are regenerated from the template.
+- Output says `Secrets: reused from <relative path>` (otherwise `Secrets: generated`). Secret
+  values are never printed; both modes print `<reused>` or `<random>`.
+- Under `--apply`, a retired env file is removed once its secrets live in the env file.
+
+All checks run inside the lock under `--apply`. The volume check needs Docker: in a dry
+run a missing Docker or a failed `docker volume ls` prints a `WARNING` and continues;
+under `--apply` it refuses with exit `1`, because old volumes cannot be ruled out. Set
+`TENANT_VOLUME_CHECK=skip` to bypass the check explicitly (the tests do).
+
+### Retired env files and manual purge
+
+`deprovision --apply` removes the registry row and **moves** the env file to
+`state/retired/<id>.env` (mode 600, directory created with umask 077, an older retired file
+is replaced). Containers and volumes are unchanged. It prints
+`APPLIED: removed tenant registry row; env file retired to state/retired/<id>.env; containers and volumes unchanged`.
+A dry run prints that the env file would be retired.
+
+The retired file keeps the tenant's secrets on the host so the volumes stay usable with
+`provision --reuse-secrets`. There is no purge verb in v0. To remove a tenant for good, an
+operator runs the printed `down --volumes` command (this **deletes the tenant databases**)
+and then deletes `state/retired/<id>.env` by hand. Until both are done, the id counts as
+existing state.
+
+### Concurrency and the lock
+
+`--apply` operations (provision, deprovision, start, stop) serialize on the
+`tenant/state/.lock` directory. Registry read, port-block allocation and publish all
+happen while it is held, so two concurrent `provision --apply` runs get distinct port
+blocks. A waiting run retries every 0.2 s for up to `TENANT_LOCK_TIMEOUT` seconds (default
+`30`, integer `>= 0`; `0` fails at once), then exits `1` with
+`State is locked by another operation`. The holder writes its PID to `.lock/pid`
+(informational only). A crash can leave a stale `.lock`; inspect it, then remove it by
+hand. Dry runs and read-only verbs (`list`, `status`) take no lock.
 
 ### Teardown order
 
-Run the printed `down` (or `down --volumes`) command **before**
-`deprovision-tenant.sh --apply`. Those commands read `tenant/state/env/<id>.env`,
-and `--apply` deletes that file. Without it the project's containers and volumes
-cannot be addressed by the printed commands.
+Run `tenant.sh stop <id> --apply` (or the printed `down` / `down --volumes` command)
+**before** `deprovision-tenant.sh --apply`. Those commands read the env file, and
+`--apply` retires it from `state/env/`. After that the printed
+commands no longer find it at the path they use. To address the containers of a
+retired tenant, run compose by hand with `--env-file tenant/state/retired/<id>.env`.
 
 `--apply` therefore checks first. It runs one read-only
 `docker ps -a --filter label=com.docker.compose.project=rpg-t-<id>`. If any
 container exists, or `docker` fails, it exits 1 and changes nothing. `--force` skips
 that refusal and prints a warning; use it only when the containers are already
 handled or Docker is unavailable. A dry run does not call Docker.
+
+## Machine-readable output
+
+`list --json` and `status <id> --json` print exactly one JSON document on stdout. Strings
+are escaped (backslash, quote and control characters as `\u00XX`). No `jq` or Python is
+needed to produce them.
+
+### `list`
+
+Reads `tenants.tsv`; takes the rows whose environment is `tenant-<id>`, in registry order.
+It never calls Docker and takes no lock. A missing or empty registry prints
+`{"tenants":[]}` and exits `0`.
+
+Text form: a tab-separated header `TENANT PROJECT PORT_BLOCK GATEWAY GAME_UDP NAKAMA_HTTP`
+and one line per tenant, `PORT_BLOCK` as `first-last`.
+
+JSON schema (the `ports` object holds all 18 labels from the
+[port table](#port-block-scheme)):
+
+```json
+{"tenants":[{
+  "tenant_id":"acme",
+  "environment":"tenant-acme",
+  "compose_project":"rpg-t-acme",
+  "name_prefix":"rpgt-acme",
+  "deploy_dir":"/opt/rpg-mmo-tenants/acme",
+  "env_file":"tenant/state/env/acme.env",
+  "env_file_present":true,
+  "port_block":{"start":20000,"end":20017},
+  "ports":{"gateway":20000,"gateway-metrics":20001,"gameserver":20002,"gameserver-metrics":20003,
+           "postgres":20004,"postgres-game":20005,"redis":20006,"nakama-grpc":20007,
+           "nakama-http":20008,"nakama-console":20009,"nakama-metrics":20010,"grafana":20011,
+           "prometheus":20012,"otlp-grpc":20013,"otlp-http":20014,"loki":20015,"minio":20016,
+           "minio-console":20017},
+  "endpoints":{"gateway_tcp":20000,"game_udp":20002,"nakama_http":20008}
+}]}
+```
+
+`env_file` is relative to `backend/deploy`. `env_file_present` is `false` when the
+registry row exists but the file is gone. `endpoints` are host ports, not public
+addresses. No secret value appears.
+
+### `status`
+
+Requires a registry row (otherwise exit `1`, `Tenant is not registered`) and a readable
+env file. It runs, from `backend/deploy`:
+
+```bash
+docker compose -p rpg-t-<id> -f docker-compose.yml \
+  --env-file tenant/state/env/<id>.env --profile realtime \
+  ps --all --format '{{.Service}}\t{{.State}}\t{{.Health}}'
+```
+
+A Docker failure exits `1`. Text form: `TENANT <id> PROJECT <project>`, then one
+`service<TAB>state<TAB>health` line per container.
+
+```json
+{"tenant_id":"acme","compose_project":"rpg-t-acme","state":"partial",
+ "services":[{"service":"gateway","state":"running","health":"healthy"},
+             {"service":"postgres-game-roles","state":"exited","health":""}]}
+```
+
+Top-level `state`: `stopped` when there are no services or none is `running`, `running`
+when every service is `running`, otherwise `partial`. `health` is an empty string when
+the container has no health check. The one-shot `postgres-game-roles` service exits after
+its job, so a healthy stack can report `partial`; read `services` for the detail.
+
+## OpenAPI mapping
+
+Source: hosting-platform `api/openapi.yaml` and `docs/mapping-rpg-mmo.md` (gap numbers
+refer to that file). The provisioner is a CLI; the platform adapter calls these verbs.
+Rows with no verb are gaps, not features.
+
+| operationId | Verb behind it |
+|-------------|----------------|
+| `listTenants` | `tenant.sh list --json` |
+| `getTenant` | `tenant.sh list --json`, filter by `tenant_id` |
+| `listStacks` | `tenant.sh list --json` |
+| `getStack` | `tenant.sh list --json`, filter by `tenant_id` |
+| `createStack` | `tenant.sh provision <id>` (dry run), `provision <id> --apply`, then `start <id> --apply` |
+| `startStack` | `tenant.sh start <id> --apply` |
+| `stopStack` | `tenant.sh stop <id> --apply` |
+| `deleteStack` | `tenant.sh stop <id> --apply`, `tenant.sh status <id>` shows `stopped`, then `tenant.sh deprovision <id> --apply` (volumes stay; no purge verb) |
+| `getStackHealth` | `tenant.sh status <id> --json` (container state and health only; partial backing) |
+| `listStackEvents` | No verb (gap) |
+| `revealStackCredentials` | No verb (gap); secrets are only in the host env file |
+| `listAuditEvents` | No verb (gap) |
+| `getOperation` | No verb (gap); every verb is synchronous |
+
+Error mapping: exit `1` because the tenant already has state (including a deprovisioned
+id whose volumes remain, mapping gap 12) maps to a `409` lifecycle conflict. Re-creating
+such a stack is refused by default; the adapter may pass `--reuse-secrets` to reuse the
+retired secrets. Exit `2` is a usage or invalid-id error, not a conflict.
 
 ## Identity derivation
 
@@ -149,11 +343,13 @@ appends the key when absent.
 
 After generation the script checks that no secret key still holds a value found in
 `.env.example`. It aborts if one does. The file is created with mode 600. Secret
-values are never printed: a dry run shows the key names with `<random>`.
+values are never printed: a dry run shows the key names with `<random>`, or
+`<reused>` with `--reuse-secrets` (see [Re-provisioning rule](#re-provisioning-rule),
+which copies the stored values instead of generating).
 
 ## Resource limits
 
-The printed tenant command enables only `--profile realtime` in
+The tenant `up` command enables only `--profile realtime` in
 `docker-compose.yml`. It starts these services, including the services without a
 profile and the one-shot database-role provisioner:
 
@@ -177,7 +373,8 @@ print one sorted `Limits:` line with the resolved defaults.
 To override a tenant's limits, edit the corresponding `KEY=value` in
 `tenant/state/env/<id>.env`, then re-run its printed `up -d` command. Compose
 recreates the affected container with the new limits. Do this before the first
-start or repeat it for an existing tenant; provisioning an existing id is refused.
+start or repeat it for an existing tenant; provisioning an existing id is refused
+unless `--reuse-secrets` is given (which regenerates limits from the template).
 
 Defaults are partly sourced from k8s manifest resource limits and partly
 **PROVISIONAL and unmeasured**; `.env.example` records the source for each value.
@@ -187,7 +384,9 @@ stacks still need to fit the host's resources.
 
 ## Printed commands
 
-Run from `backend/deploy`. The scripts print these; the operator runs them.
+Run from `backend/deploy`. `provision`, `deprovision` and the `start`/`stop` dry runs print
+these; `start --apply` and `stop --apply` run the `up -d` and `down` forms. The
+`down --volumes` form is only ever printed.
 
 ```bash
 # up
@@ -218,12 +417,12 @@ tenants cannot share state.
 
 ## Preflight
 
-Unless `TENANT_PREFLIGHT=skip`, provisioning runs `../preflight-isolation.sh`
+Unless `TENANT_PREFLIGHT=skip`, provisioning and `start --apply` run `../preflight-isolation.sh`
 ([source](../preflight-isolation.sh)) with `DEPLOY_ENVIRONMENT=tenant-<id>`,
 `RPG_DEPLOY_DIR`, `COMPOSE_PROJECT_NAME`, `COMPOSE_NAME_PREFIX` and
 `ISOLATION_PORTS="label:port ..."` for the 18 ports. The script is read only
 (`docker ps/inspect/port`, `ss`). A failure fails provisioning with exit 1 before
-anything is written.
+anything is written. A failure of `start --apply` aborts with exit 1 before Docker runs.
 
 ## Environment overrides
 
@@ -234,6 +433,8 @@ anything is written.
 | `TENANT_ENV_EXAMPLE` | `<deploy>/.env.example` (read only) |
 | `TENANT_DEPLOY_ROOT` | `/opt/rpg-mmo-tenants` |
 | `TENANT_PREFLIGHT` | `auto` (run preflight); `skip` to omit |
+| `TENANT_LOCK_TIMEOUT` | `30` seconds to wait for the state lock; integer `>= 0`, `0` fails at once |
+| `TENANT_VOLUME_CHECK` | `auto` (query `docker volume ls`); `skip` bypasses the existing-volume check |
 
 The tests set these to run in a temp dir.
 
@@ -249,18 +450,22 @@ validation, dry runs, port allocation across 3 tenants with no overlap or
 reserved-port hit, fresh distinct secrets, identity keys, duplicate refusal,
 resource defaults (including commented and repeated assignments), missing or empty
 limit refusal, deprovision cleanup, the deprovision `--apply` refusal while
-containers exist
-(and its `--force` override) and slot reuse. Fixtures and state stay in a `mktemp`
-directory. A Docker shim stands in for `docker`: provision must never call it, and
-deprovision `--apply` makes exactly one read-only `docker ps` call. The tests need no
-Docker and no network (`TENANT_PREFLIGHT=skip`).
+containers exist (and its `--force` override) and slot reuse. For provisioner v0 it
+also covers the re-provision refusal and the `--reuse-secrets` path, `list` and `status`
+JSON shape, `start`/`stop` dry run versus `--apply`, and distinct port blocks under two
+concurrent provisions. Fixtures and state stay in a `mktemp` directory. A Docker shim
+stands in for `docker` and records its calls. The tests need no Docker and no network
+(`TENANT_PREFLIGHT=skip`, `TENANT_VOLUME_CHECK=skip` where the shim is not used).
 
 ## Limitations
 
 This is a spike. Do not read it as a hosting product.
 
 - **No CD integration.** Nothing in `cd.yml` provisions, deploys or removes a tenant.
-  An operator runs the printed commands by hand.
+  An operator, or later the platform adapter, runs `tenant.sh` by hand.
+- **No volume purge.** `deprovision` keeps containers' volumes and the retired env
+  file. Deleting a tenant for good is a manual `down --volumes` plus removing
+  `state/retired/<id>.env`.
 - **Single host.** All tenants share one machine, one Docker daemon and one kernel.
   Per-service CPU and memory limits constrain each container, but there is no
   aggregate tenant budget or host admission check; disk and network remain shared.

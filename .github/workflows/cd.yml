@@ -797,6 +797,11 @@ jobs:
           # --- monitoring (compose `monitoring` profile / grafana-otel-lgtm) ---
           MONITORING_ENABLED: ${{ vars.MONITORING_ENABLED || 'true' }}
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          # Optional Discord webhook for Alertmanager (per environment, so dev,
+          # staging and production can post to different channels). Deliberately
+          # NOT the repo-level DISCORD_WEBHOOK_URL, which only the `alert` job
+          # uses for CD-red notices. Empty = a ::warning:: and no Discord delivery.
+          ALERTMANAGER_DISCORD_WEBHOOK_URL: ${{ secrets.ALERTMANAGER_DISCORD_WEBHOOK_URL }}
           GRAFANA_USER: ${{ vars.GRAFANA_USER || 'admin' }}
           GRAFANA_ANONYMOUS: ${{ vars.GRAFANA_ANONYMOUS || 'false' }}
           GRAFANA_PORT: ${{ vars.GRAFANA_PORT || '3000' }}
@@ -991,6 +996,19 @@ jobs:
             echo "         environment configured for TLS. Set both or neither." >&2
             exit 1
           fi
+          # ---- Alertmanager Discord webhook ----------------------------------
+          # The alertmanager container's entrypoint copies this value into a tmpfs
+          # file that alertmanager.yml reads through webhook_url_file. It travels
+          # in deploy/.env (mode 600, written below) because the container runs as
+          # `nobody`: a mode-600 host file owned by the deploy user would be
+          # unreadable to it. deploy/.env is regenerated WHOLESALE on every deploy,
+          # so a value set by hand on the host used to be wiped by the next deploy.
+          # Empty only warns, so the first deploy of an environment is not blocked;
+          # alerts then have no Discord delivery. The value is never printed.
+          alertmanager_webhook=$(trim_ends "${ALERTMANAGER_DISCORD_WEBHOOK_URL:-}")
+          if [ "${MONITORING_ENABLED}" != "false" ] && [ -z "$alertmanager_webhook" ]; then
+            echo "::warning::environment secret ALERTMANAGER_DISCORD_WEBHOOK_URL is not set; Alertmanager will run without Discord delivery"
+          fi
           if [ -n "$nakama_tls_cert" ]; then
             nakama_scheme=https
           else
@@ -1117,6 +1135,7 @@ jobs:
             echo "OTEL_LGTM_VERSION=${OTEL_LGTM_VERSION}"
             echo "GRAFANA_USER=${GRAFANA_USER}"
             echo "GRAFANA_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}"
+            echo "ALERTMANAGER_DISCORD_WEBHOOK_URL=${alertmanager_webhook}"
             echo "GRAFANA_ANONYMOUS=${GRAFANA_ANONYMOUS}"
             echo "GRAFANA_PORT=${GRAFANA_PORT}"
             echo "GRAFANA_BIND=${GRAFANA_BIND}"

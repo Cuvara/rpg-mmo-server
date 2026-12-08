@@ -827,6 +827,23 @@ in-container file paths (compose passes them to `nakama --socket.ssl_certificate
 `--socket.ssl_private_key`; CD trims them because they are paths). The private key
 file must be provisioned on the host. Never put key content in a variable.
 
+**`ALERTMANAGER_DISCORD_WEBHOOK_URL` is an optional environment secret.**
+
+| | |
+|---|---|
+| Scope | GitHub Environment secret (`dev`, `staging`, `production`) |
+| Required | No. Empty never fails the deploy |
+| Empty means | The deploy prints one `::warning::` naming the secret (never a value) while `vars.MONITORING_ENABLED` is not `false`, and Alertmanager runs without Discord delivery. Prometheus still evaluates the rules and the Alertmanager UI still lists them |
+| Where it goes | `deploy/.env` (mode 600, never echoed). The alertmanager container entrypoint copies it to a tmpfs file that `monitoring/alertmanager.yml` reads through `webhook_url_file`. A host file would not work: the container runs as `nobody` and cannot read a mode-600 file owned by the deploy user |
+| Why CD sets it | `deploy/.env` is regenerated wholesale on every deploy, so a value set by hand on the host was wiped by the next deploy |
+
+It is separate from `DISCORD_WEBHOOK_URL` on purpose. `DISCORD_WEBHOOK_URL` is
+repository-level and only the `alert` job uses it, for CD-red notices on
+`develop`. Alertmanager alerts are per environment, so each environment can post
+to its own channel, and `ALERTMANAGER_DISCORD_WEBHOOK_URL` is already the
+variable name that `docker-compose.yml` and
+[`MONITORING.md`](MONITORING.md) ("Routing and the Discord webhook") use.
+
 **`stack.sh` secure-defaults guard.** CD does not run `stack.sh` (it uses
 `compose-stack.sh` and already refuses the Nakama defaults), but `./stack.sh up` and
 `./stack.sh check-secrets` run `check_secrets`, which refuses well-known dev values

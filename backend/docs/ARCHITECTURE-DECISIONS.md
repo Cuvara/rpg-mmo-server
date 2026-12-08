@@ -771,7 +771,7 @@ this PR**; specced as a follow-up so the ADR is not blocked on it.
 | Tick p99 hard fail | ≥ 66ms — the simulation is late and clients rubber-band |
 | Tick overrun warnings | zero at steady state |
 | Snapshot bandwidth | < 50 KB/s per client at typical AOI density (mobile-network assumption) |
-| RAM | < 128Mi per pod at target capacity — the existing Agones pod limit |
+| RAM | < 256Mi per pod at target capacity — the Agones game server memory limit (request 128Mi) |
 | Auth p99 | < 100ms |
 
 A tier's CCU claim is only publishable once a run at that CCU holds every threshold.
