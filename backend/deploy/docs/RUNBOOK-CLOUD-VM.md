@@ -172,11 +172,13 @@ The `MINIO_*` keys are commented out because the `storage` profile is not part o
 this stack. `ALLOCATOR` stays `none` (no Agones).
 
 **Refuse to start with any default left.** `cd.yml` rejects default Nakama keys;
-`stack.sh` does not. Check yourself (this greps for the published dev defaults, it
-prints no secret):
+`stack.sh` does not. Check yourself. The pattern matches only active `KEY=value`
+lines whose value is exactly a published dev default, so comments that quote a default
+(they stay in `.env.example`) and the commented-out `MINIO_*` lines never match. It
+prints no secret you generated:
 
 ```bash
-grep -nE 'localdev|defaultkey|defaulthttpkey|dev-secret-change-me|dev-join-secret-change-me|^NAKAMA_CONSOLE_PASSWORD=password$' .env \
+grep -nE '^(POSTGRES_PASSWORD=localdev|POSTGRES_GAME_PASSWORD=localdev|POSTGRES_GAME_APP_PASSWORD=localdev-app|JWT_SECRET=dev-secret-change-me|JOIN_TOKEN_SECRET=dev-join-secret-change-me|NAKAMA_CONSOLE_PASSWORD=password|NAKAMA_SERVER_KEY=defaultkey|NAKAMA_HTTP_KEY=defaulthttpkey|GRAFANA_ADMIN_PASSWORD=localdev)$|^GAME_DB_URL=[^ ]*:localdev-app@' .env \
   && echo "DEFAULTS LEFT IN .env — fix before up" || echo "no dev defaults found"
 grep -nE '^(REDIS_PASSWORD|TRANSPORT_KEY)=$' .env \
   && echo "EMPTY SECRET — fix before up" || echo "no empty secrets"
@@ -455,7 +457,7 @@ disk until the VM goes; `docker system prune -a` reclaims them and, without
 | `up` exits at `check_secrets` | `JOIN_TOKEN_SECRET` empty or shares a key with `JWT_SECRET` | `./stack.sh check-secrets` |
 | `check` says `go` not found | Go not installed on the VM | §2 |
 | `check` database legs SKIP | `GAME_DB_URL` unset or stale | §4 |
-| Game server cannot reach PostgreSQL after a password edit | `POSTGRES_GAME_APP_PASSWORD` changed on an initialised volume | PostgreSQL ignores it after first init; either restore the old value or re-provision the role (`db/provision-default-role.sh`, `DATABASE.md`) |
+| Game server cannot reach PostgreSQL after a password edit | Only `POSTGRES_GAME_PASSWORD` (and `POSTGRES_PASSWORD`) are init-only. `POSTGRES_GAME_APP_PASSWORD` is reapplied by the one-shot `postgres-game-roles` service (`ALTER ROLE gamestate PASSWORD`, `db/provision-default-role.sh`) on every `up`, so a failure means that service failed, or `POSTGRES_GAME_PASSWORD` was edited so it cannot log in as the admin user | `docker compose ps -a postgres-game-roles` and `docker compose logs postgres-game-roles` for its exit status; restore the old `POSTGRES_GAME_PASSWORD`, then re-run `./stack.sh up`; see `DATABASE.md` |
 | WARNING `net.core.rmem_max=...` in `up` output | UDP buffer cap | §2 |
 | Build killed during `up` | Out of memory on the VM | §0 |
 
