@@ -107,8 +107,8 @@ services:
       GAMESERVER_ADDR: ":9000"
       # PINNED OFF ON PURPOSE, and it must stay in step with the map_01 service in
       # docker-compose.yml -- see the long note there for why. In short: the binary
-      # now defaults to `require`, and a stack that requires encryption cannot be
-      # verified by the Go smoketest, which speaks JSON and can never seal.
+      # defaults to `require`, and this stack only follows it when every client it
+      # serves is launched sealed (`stack.sh check` then seals the smoke test too).
       #
       # This file is the second map server, so leaving it unpinned would produce
       # the worst version of the mistake: map_01 unsealed and map_02 sealed on the
@@ -200,6 +200,7 @@ services:
       # NAKAMA_URL is https and Nakama's certificate is self-signed. Empty means
       # .NET's own validation, which refuses a self-signed Nakama -- correctly.
       # Set together with an https URL or the server refuses to start.
+      # The file itself is mounted by docker-compose.override.tls.yml (TLS_DIR).
       NAKAMA_TLS_PIN: ${NAKAMA_TLS_PIN:-}
       GAME_DB_URL: postgres://${POSTGRES_GAME_APP_USER:-gamestate}:${POSTGRES_GAME_APP_PASSWORD:-localdev-app}@postgres-game:5432/${POSTGRES_GAME_DB:-gamestate}?sslmode=disable
       # Enemy AI and synthetic players. Repeated here rather than inherited: this service
