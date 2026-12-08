@@ -1,0 +1,57 @@
+# SGL engine contract classification: which Shared.GameLogic types and members the game
+# server engine references are its contract.
+#
+# One rule per line: pattern<TAB>class<TAB>one-line reason. A pattern is a qualified name
+# (namespace, type or member; it also covers everything nested under it, and every
+# overload of a member) or one exact signature line. The most specific rule wins: an exact
+# signature first, then the longest name. Read by GameServer.Tests/Contract/ContractClassification.cs.
+#
+# Classes:
+#   a  engine contract: shape the engine depends on (component structs, EntityState/Vec2,
+#      content schema types, wire-shared codes and payloads, system entry points with frozen
+#      'in' signatures). Recorded in contract-baseline.txt and checked on every test run.
+#   b  rule implementation: formulas, tuning constants and validation. The engine reaches
+#      them directly today; their bodies and values are game rules, not shape.
+#   c  unclear: neither class fits without a decision (named in the reason).
+#
+# Every member the engine references must match a rule, and every rule must match at least
+# one member (ContractInventoryTests). After editing, regenerate from backend/gameserver-dotnet:
+#   SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract"
+
+# ── Components: the plain structs the simulation is written over (ADR-10) ───────────────
+Shared.GameLogic.Components	a	Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes)
+Shared.GameLogic.Components.GameEventData	a	Game event payload shape the engine emits and replicates
+Shared.GameLogic.Components.GameConstants	b	Tuning constants and timing formulas: game rules, inlined into the engine at compile time
+Shared.GameLogic.Components.GameConstants.DefaultTickRate	c	Server runtime default the client also assumes; undecided whether it is shared contract or server configuration (ADR-13)
+Shared.GameLogic.Components.GameConstants.DefaultKeyframeInterval	c	Replication default kept in SGL; undecided whether it is shared contract or server configuration
+Shared.GameLogic.Components.GameConstants.DefaultAoiRadius	c	Server-side AOI default kept in SGL; the AOI query is server-only, so its home is undecided
+Shared.GameLogic.Components.GameConstants.DefaultMapWidth	c	Server configuration default kept in SGL; map size now comes from map geometry
+Shared.GameLogic.Components.GameConstants.DefaultMapHeight	c	Server configuration default kept in SGL; map size now comes from map geometry
+
+# ── Content: the schema of authored game data (ADR-19, ADR-30, ADR-34) ─────────────────
+Shared.GameLogic.Content	a	Content schema type the engine loads, indexes and reads (ADR-19)
+Shared.GameLogic.Content.ContentValidation	b	Content validation rules the engine runs at boot; rule implementation behind the schema
+Shared.GameLogic.Content.EconomyLevels	b	Level-from-progression formula over the level curve
+
+# ── Gameplay: the command channel payloads and codes (ADR-30) ──────────────────────────
+Shared.GameLogic.Gameplay	a	Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30)
+
+# ── Systems: the simulation entry points the engine's Arch systems call (ADR-10, ADR-12) ─
+Shared.GameLogic.Systems	a	Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures
+Shared.GameLogic.Systems.SnapshotFieldBits	a	Snapshot delta field bits the server encoder and client merger must agree on (wire)
+Shared.GameLogic.Systems.CombatLogic.CalculateDamage	b	Damage formula the engine applies directly instead of through an entry point
+Shared.GameLogic.Systems.AbilityLogic.CalculateEffectDamage	b	Ability damage formula the engine applies directly
+Shared.GameLogic.Systems.AbilityLogic.CalculateEffectHeal	b	Ability heal formula the engine applies directly
+Shared.GameLogic.Systems.AbilityLogic.ClampHeal	b	Heal clamping rule the engine applies directly
+Shared.GameLogic.Systems.HitboxHistory.MaxRewindMs	b	Lag-compensation limit (ADR-29 rule value), inlined into the engine
+Shared.GameLogic.Systems.HitboxHistory.ClampRewind	b	Lag-compensation rewind clamping rule the engine calls directly
+Shared.GameLogic.Systems.StatusSet.DefaultCapacity	b	Sizing constant, inlined into the engine
+Shared.GameLogic.Systems.StatusSet.EffectiveAttack	b	Status modifier formula the engine applies directly
+Shared.GameLogic.Systems.StatusSet.EffectiveDefense	b	Status modifier formula the engine applies directly
+Shared.GameLogic.Systems.StatusSet.EffectiveMaxHp	b	Status modifier formula the engine applies directly
+Shared.GameLogic.Systems.StatusSet.EffectiveSpeed	b	Status modifier formula the engine applies directly
+Shared.GameLogic.Systems.StatusSet.EffectiveStat	b	Status modifier formula the engine applies directly
+
+# ── World: static map geometry and its collision queries (ADR-28) ──────────────────────
+Shared.GameLogic.World	a	Map geometry schema or collision query shared by server and client (ADR-28)
+Shared.GameLogic.World.MapGeometryValidation	b	Map geometry validation rules the engine runs at load

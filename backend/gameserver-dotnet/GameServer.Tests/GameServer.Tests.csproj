@@ -17,6 +17,12 @@
     <PackageReference Include="OpenTelemetry" Version="1.17.0" />
     <PackageReference Include="OpenTelemetry.Exporter.InMemory" Version="1.17.0" />
     <PackageReference Include="Xunit.SkippableFact" Version="1.5.61" />
+    <!-- Roslyn reads the compiled Shared.GameLogic metadata for the SGL engine
+         contract check (Contract/). Pinned exactly: the signature strings in
+         Shared.GameLogic.Contract/contract-baseline.txt are produced through its
+         display APIs, so a floating version could reformat them. Test-only; the
+         game server itself does not reference it. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="[4.14.0]" />
   </ItemGroup>
 
   <ItemGroup>

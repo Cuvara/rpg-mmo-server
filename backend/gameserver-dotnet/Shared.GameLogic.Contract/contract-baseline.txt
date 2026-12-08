@@ -1,0 +1,538 @@
+# SGL engine contract baseline. GENERATED - do not edit by hand.
+#
+# One signature line per Shared.GameLogic type or member the game server engine
+# depends on (class (a) in backend/gameserver-dotnet/docs/SGL-ENGINE-CONTRACT.md),
+# plus the instance fields of referenced class (a) structs and the values of
+# referenced class (a) enums. Format: GameServer.Tests/Contract/SglSignature.cs.
+# Checked by GameServer.Tests.Contract.ContractCompatTests: a line here that is
+# missing from the compiled Shared.GameLogic surface fails the build (removed or
+# changed member). Members only added to Shared.GameLogic never fail it.
+#
+# To change the contract intentionally: change Shared.GameLogic (and, if a member
+# changes class, Shared.GameLogic.Contract/classification.tsv), then regenerate
+# this file and the inventory in docs/SGL-ENGINE-CONTRACT.md from
+# backend/gameserver-dotnet with:
+#   SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract"
+# review the diff and record the change in the CHANGELOG.
+# Lines starting with '#' and blank lines are ignored.
+const Shared.GameLogic.Content.EconomyCatalog.SchemaV1 : public string = "cuvara.economy-catalog/1"
+const Shared.GameLogic.Gameplay.GameplayErrors.CapExceeded : public string = "cap_exceeded"
+const Shared.GameLogic.Gameplay.GameplayErrors.InsufficientBalance : public string = "insufficient_balance"
+const Shared.GameLogic.Gameplay.GameplayErrors.InvalidPayload : public string = "invalid_payload"
+const Shared.GameLogic.Gameplay.GameplayErrors.InventoryFull : public string = "inventory_full"
+const Shared.GameLogic.Gameplay.GameplayErrors.LevelTooLow : public string = "level_too_low"
+const Shared.GameLogic.Gameplay.GameplayErrors.NotForSale : public string = "not_for_sale"
+const Shared.GameLogic.Gameplay.GameplayErrors.NotFound : public string = "not_found"
+const Shared.GameLogic.Gameplay.GameplayErrors.NotOwner : public string = "not_owner"
+const Shared.GameLogic.Gameplay.GameplayErrors.OutOfRange : public string = "out_of_range"
+const Shared.GameLogic.Gameplay.GameplayErrors.RateLimited : public string = "rate_limited"
+const Shared.GameLogic.Gameplay.GameplayErrors.SlotMismatch : public string = "slot_mismatch"
+const Shared.GameLogic.Gameplay.GameplayErrors.Unavailable : public string = "unavailable"
+const Shared.GameLogic.Gameplay.GameplayErrors.UnknownOpcode : public string = "unknown_opcode"
+const Shared.GameLogic.Gameplay.GameplayOpcodes.Buy : public uint = 7
+const Shared.GameLogic.Gameplay.GameplayOpcodes.CatalogVersionChanged : public uint = 102
+const Shared.GameLogic.Gameplay.GameplayOpcodes.Equip : public uint = 3
+const Shared.GameLogic.Gameplay.GameplayOpcodes.Inventory : public uint = 1
+const Shared.GameLogic.Gameplay.GameplayOpcodes.InventoryChanged : public uint = 100
+const Shared.GameLogic.Gameplay.GameplayOpcodes.Pickup : public uint = 2
+const Shared.GameLogic.Gameplay.GameplayOpcodes.ResourcesChanged : public uint = 101
+const Shared.GameLogic.Gameplay.GameplayOpcodes.Sell : public uint = 8
+const Shared.GameLogic.Gameplay.GameplayOpcodes.ShopList : public uint = 6
+const Shared.GameLogic.Gameplay.GameplayOpcodes.Unequip : public uint = 4
+const Shared.GameLogic.Gameplay.GameplayOpcodes.UseItem : public uint = 5
+const Shared.GameLogic.Gameplay.ItemContainers.Bag : public string = "bag"
+const Shared.GameLogic.Gameplay.ItemContainers.Equipped : public string = "equipped"
+const Shared.GameLogic.Systems.AbilityLogic.CannotCastRejection : public string = "caster cannot cast"
+const Shared.GameLogic.Systems.AbilityLogic.CasterDeadRejection : public string = "caster is dead"
+const Shared.GameLogic.Systems.AbilityLogic.CooldownRejection : public string = "ability on cooldown"
+const Shared.GameLogic.Systems.AbilityLogic.MissingAimRejection : public string = "ability needs an aim point"
+const Shared.GameLogic.Systems.AbilityLogic.MissingTargetRejection : public string = "ability needs a target"
+const Shared.GameLogic.Systems.AbilityLogic.OutOfRangeRejection : public string = "ability target out of range"
+const Shared.GameLogic.Systems.AbilityLogic.TargetDeadRejection : public string = "ability target is already dead"
+const Shared.GameLogic.Systems.AbilityLogic.UnknownAbilityRejection : public string = "unknown ability"
+const Shared.GameLogic.Systems.CombatLogic.OutOfRangeRejection : public string = "target out of range"
+const Shared.GameLogic.Systems.SnapshotFieldBits.Action : public uint = 128
+const Shared.GameLogic.Systems.SnapshotFieldBits.ActionSeq : public uint = 256
+const Shared.GameLogic.Systems.SnapshotFieldBits.FacingBrad : public uint = 64
+const Shared.GameLogic.Systems.SnapshotFieldBits.Hp : public uint = 4
+const Shared.GameLogic.Systems.SnapshotFieldBits.MaxHp : public uint = 8
+const Shared.GameLogic.Systems.SnapshotFieldBits.Owner : public uint = 2048
+const Shared.GameLogic.Systems.SnapshotFieldBits.Speed : public uint = 32
+const Shared.GameLogic.Systems.SnapshotFieldBits.Stats : public uint = 4096
+const Shared.GameLogic.Systems.SnapshotFieldBits.Statuses : public uint = 8192
+const Shared.GameLogic.Systems.SnapshotFieldBits.Type : public uint = 16
+const Shared.GameLogic.Systems.SnapshotFieldBits.Velocity : public uint = 1024
+const Shared.GameLogic.Systems.SnapshotFieldBits.X : public uint = 1
+const Shared.GameLogic.Systems.SnapshotFieldBits.Y : public uint = 2
+const Shared.GameLogic.Systems.SnapshotFieldBits.Z : public uint = 512
+ctor Shared.GameLogic.Components.GameEventData(Shared.GameLogic.Components.GameEventType, string, string, int, uint, Shared.GameLogic.Components.GameEventFlags, uint) : public
+ctor Shared.GameLogic.Components.InputData(ulong, float, float, string) : public
+ctor Shared.GameLogic.Components.InputData(ulong, float, float, string, uint, string, Shared.GameLogic.Components.Vec2) : public
+ctor Shared.GameLogic.Components.MapBounds(float, float, float, float) : public
+ctor Shared.GameLogic.Components.StatValueData(uint, int) : public
+ctor Shared.GameLogic.Components.Vec2(float, float) : public
+ctor Shared.GameLogic.Components.Vec3(float, float, float) : public
+ctor Shared.GameLogic.Content.AbilityDefinition(uint, string, Shared.GameLogic.Content.AbilityDelivery, System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.EffectSpec>, float, float, int, Shared.GameLogic.Content.ProjectileSpec) : public
+ctor Shared.GameLogic.Content.AbilityDefinition(uint, string, Shared.GameLogic.Content.AbilityTargeting, Shared.GameLogic.Content.AbilityEffect, float, float, int, int) : public
+ctor Shared.GameLogic.Content.AssetRef(string, string, int, int) : public
+ctor Shared.GameLogic.Content.BundleDefinition(string, Shared.GameLogic.Content.LocalizedText, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, string>>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ResourceEntry>) : public
+ctor Shared.GameLogic.Content.ContentDatabase(System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ItemDefinition>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.AbilityDefinition>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.StatDefinition>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.StatusDefinition>, string) : public
+ctor Shared.GameLogic.Content.CurrencyDefinition(string, Shared.GameLogic.Content.LocalizedText, Shared.GameLogic.Content.CurrencyHolder, Shared.GameLogic.Content.CurrencyKind, long = 0, Shared.GameLogic.Content.AssetRef = null, bool = false, bool = false, Shared.GameLogic.Content.LocalizedText = null) : public
+ctor Shared.GameLogic.Content.EconomyCatalog(string, string, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.CurrencyDefinition> = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ItemDefinition> = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.RewardTableDefinition> = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.LootTableDefinition> = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.VendorDefinition> = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.OfferDefinition> = null, Shared.GameLogic.Content.LevelCurve = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.BundleDefinition> = null) : public
+ctor Shared.GameLogic.Content.ItemDefinition(string, Shared.GameLogic.Content.LocalizedText, Shared.GameLogic.Content.ItemSlot, Shared.GameLogic.Content.ItemRarity, int, int, int, int, string, Shared.GameLogic.Content.LocalizedText = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ResourceEntry> = null, Shared.GameLogic.Content.AssetRef = null, string = null, Shared.GameLogic.Content.ItemUseEffect = null, bool = false) : public
+ctor Shared.GameLogic.Content.ItemDefinition(string, string, Shared.GameLogic.Content.ItemSlot, Shared.GameLogic.Content.ItemRarity, int, int, int, int) : public
+ctor Shared.GameLogic.Content.ItemUseEffect(Shared.GameLogic.Content.ItemUseEffectType, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, object>> = null, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ResourceEntry> = null) : public
+ctor Shared.GameLogic.Content.LevelCurve(string, System.Collections.Generic.IEnumerable<long>) : public
+ctor Shared.GameLogic.Content.LocalizedText(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, string>>) : public
+ctor Shared.GameLogic.Content.LootEntryDefinition(string, long, long, long) : public
+ctor Shared.GameLogic.Content.LootTableDefinition(string, string, long, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.LootEntryDefinition>) : public
+ctor Shared.GameLogic.Content.OfferDefinition(string, Shared.GameLogic.Content.LocalizedText, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ResourceEntry>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ResourceEntry>, long = 0) : public
+ctor Shared.GameLogic.Content.PeriodicSpec(Shared.GameLogic.Content.PeriodicKind, int, int) : public
+ctor Shared.GameLogic.Content.ProjectileSpec(float, float, float) : public
+ctor Shared.GameLogic.Content.ResourceEntry(string, long) : public
+ctor Shared.GameLogic.Content.RewardTableDefinition(string, System.Collections.Generic.IEnumerable<string>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ResourceEntry>) : public
+ctor Shared.GameLogic.Content.StatDefinition(uint, string, int) : public
+ctor Shared.GameLogic.Content.StatModifier(Shared.GameLogic.Content.StatModifierTarget, uint, int, int) : public
+ctor Shared.GameLogic.Content.StatusDefinition(uint, string, int, int, Shared.GameLogic.Content.PeriodicSpec, System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.StatModifier>, Shared.GameLogic.Content.CrowdControl, int) : public
+ctor Shared.GameLogic.Content.VendorDefinition(string, Shared.GameLogic.Content.LocalizedText, System.Collections.Generic.IEnumerable<string>) : public
+ctor Shared.GameLogic.Content.VendorPoint(string, string, float, float, float) : public
+ctor Shared.GameLogic.Gameplay.Balance() : public
+ctor Shared.GameLogic.Gameplay.CatalogVersionChanged() : public
+ctor Shared.GameLogic.Gameplay.InventoryChanged() : public
+ctor Shared.GameLogic.Gameplay.InventoryView() : public
+ctor Shared.GameLogic.Gameplay.ItemStack() : public
+ctor Shared.GameLogic.Gameplay.ResourceDelta() : public
+ctor Shared.GameLogic.Gameplay.ResourcesChanged() : public
+ctor Shared.GameLogic.Gameplay.ShopOffer() : public
+ctor Shared.GameLogic.Gameplay.ShopView() : public
+ctor Shared.GameLogic.Systems.HitboxHistory(int, int, int = 200) : public
+ctor Shared.GameLogic.Systems.MotorState(in Shared.GameLogic.Components.Vec3, float, bool) : public
+ctor Shared.GameLogic.Systems.StatusSet() : public
+ctor Shared.GameLogic.World.HeightField(float, float, float, int, int, float[]) : public
+ctor Shared.GameLogic.World.MapGeometry(in Shared.GameLogic.Components.MapBounds, Shared.GameLogic.World.HeightField, Shared.GameLogic.World.StaticBox[], Shared.GameLogic.World.SpawnPoint[], Shared.GameLogic.World.Portal[]) : public
+ctor Shared.GameLogic.World.Portal(string, in Shared.GameLogic.Components.Vec3, float, float, string, string) : public
+ctor Shared.GameLogic.World.SpawnPoint(string, in Shared.GameLogic.Components.Vec3) : public
+ctor Shared.GameLogic.World.StaticBox(float, float, float, float, float, float) : public
+enumvalue Shared.GameLogic.Components.EntityAction.Attacking : int = 3
+enumvalue Shared.GameLogic.Components.EntityAction.Dead : int = 4
+enumvalue Shared.GameLogic.Components.EntityAction.Idle : int = 1
+enumvalue Shared.GameLogic.Components.EntityAction.Moving : int = 2
+enumvalue Shared.GameLogic.Components.EntityAction.Unspecified : int = 0
+enumvalue Shared.GameLogic.Components.GameEventFlags.Critical : uint = 1
+enumvalue Shared.GameLogic.Components.GameEventFlags.Immune : uint = 2
+enumvalue Shared.GameLogic.Components.GameEventFlags.None : uint = 0
+enumvalue Shared.GameLogic.Components.GameEventFlags.Periodic : uint = 4
+enumvalue Shared.GameLogic.Components.GameEventType.AbilityCast : int = 4
+enumvalue Shared.GameLogic.Components.GameEventType.Damage : int = 1
+enumvalue Shared.GameLogic.Components.GameEventType.Death : int = 3
+enumvalue Shared.GameLogic.Components.GameEventType.Heal : int = 2
+enumvalue Shared.GameLogic.Components.GameEventType.LevelUp : int = 6
+enumvalue Shared.GameLogic.Components.GameEventType.ProjectileHit : int = 9
+enumvalue Shared.GameLogic.Components.GameEventType.StatusApplied : int = 7
+enumvalue Shared.GameLogic.Components.GameEventType.StatusRemoved : int = 8
+enumvalue Shared.GameLogic.Components.GameEventType.Unspecified : int = 0
+enumvalue Shared.GameLogic.Components.GameEventType.XpGain : int = 5
+enumvalue Shared.GameLogic.Content.AbilityDelivery.Entity : int = 1
+enumvalue Shared.GameLogic.Content.AbilityDelivery.Ground : int = 2
+enumvalue Shared.GameLogic.Content.AbilityDelivery.Projectile : int = 3
+enumvalue Shared.GameLogic.Content.AbilityDelivery.Self : int = 0
+enumvalue Shared.GameLogic.Content.AbilityEffect.Damage : int = 0
+enumvalue Shared.GameLogic.Content.AbilityEffect.Heal : int = 1
+enumvalue Shared.GameLogic.Content.AbilityTargeting.Entity : int = 1
+enumvalue Shared.GameLogic.Content.AbilityTargeting.Ground : int = 2
+enumvalue Shared.GameLogic.Content.AbilityTargeting.Self : int = 0
+enumvalue Shared.GameLogic.Content.CrowdControl.All : int = 15
+enumvalue Shared.GameLogic.Content.CrowdControl.None : int = 0
+enumvalue Shared.GameLogic.Content.CrowdControl.Root : int = 2
+enumvalue Shared.GameLogic.Content.CrowdControl.Silence : int = 4
+enumvalue Shared.GameLogic.Content.CrowdControl.Slow : int = 8
+enumvalue Shared.GameLogic.Content.CrowdControl.Stun : int = 1
+enumvalue Shared.GameLogic.Content.CurrencyHolder.Account : int = 0
+enumvalue Shared.GameLogic.Content.CurrencyHolder.Character : int = 1
+enumvalue Shared.GameLogic.Content.CurrencyKind.Premium : int = 1
+enumvalue Shared.GameLogic.Content.CurrencyKind.Progression : int = 2
+enumvalue Shared.GameLogic.Content.CurrencyKind.Soft : int = 0
+enumvalue Shared.GameLogic.Content.EffectKind.ApplyStatus : int = 2
+enumvalue Shared.GameLogic.Content.EffectKind.Damage : int = 0
+enumvalue Shared.GameLogic.Content.EffectKind.Heal : int = 1
+enumvalue Shared.GameLogic.Content.ItemRarity.Common : int = 0
+enumvalue Shared.GameLogic.Content.ItemRarity.Epic : int = 3
+enumvalue Shared.GameLogic.Content.ItemRarity.Legendary : int = 4
+enumvalue Shared.GameLogic.Content.ItemRarity.Rare : int = 2
+enumvalue Shared.GameLogic.Content.ItemRarity.Uncommon : int = 1
+enumvalue Shared.GameLogic.Content.ItemSlot.Chest : int = 3
+enumvalue Shared.GameLogic.Content.ItemSlot.Head : int = 2
+enumvalue Shared.GameLogic.Content.ItemSlot.Legs : int = 4
+enumvalue Shared.GameLogic.Content.ItemSlot.None : int = 0
+enumvalue Shared.GameLogic.Content.ItemSlot.Trinket : int = 5
+enumvalue Shared.GameLogic.Content.ItemSlot.Weapon : int = 1
+enumvalue Shared.GameLogic.Content.ItemUseEffectType.ApplyStatus : int = 1
+enumvalue Shared.GameLogic.Content.ItemUseEffectType.GrantChangeset : int = 2
+enumvalue Shared.GameLogic.Content.ItemUseEffectType.Heal : int = 0
+enumvalue Shared.GameLogic.Content.PeriodicKind.Damage : int = 1
+enumvalue Shared.GameLogic.Content.PeriodicKind.Heal : int = 2
+enumvalue Shared.GameLogic.Content.PeriodicKind.None : int = 0
+enumvalue Shared.GameLogic.Content.StatModifierTarget.Attack : int = 0
+enumvalue Shared.GameLogic.Content.StatModifierTarget.ContentStat : int = 4
+enumvalue Shared.GameLogic.Content.StatModifierTarget.Defense : int = 1
+enumvalue Shared.GameLogic.Content.StatModifierTarget.MaxHp : int = 3
+enumvalue Shared.GameLogic.Content.StatModifierTarget.Speed : int = 2
+enumvalue Shared.GameLogic.Systems.MoveResult.Accepted : int = 1
+enumvalue Shared.GameLogic.Systems.MoveResult.Blocked : int = 4
+enumvalue Shared.GameLogic.Systems.MoveResult.Clamped : int = 2
+enumvalue Shared.GameLogic.Systems.MoveResult.None : int = 0
+enumvalue Shared.GameLogic.Systems.MoveResult.Rejected : int = 3
+enumvalue Shared.GameLogic.Systems.StatusApplyResult.Added : int = 1
+enumvalue Shared.GameLogic.Systems.StatusApplyResult.Refreshed : int = 3
+enumvalue Shared.GameLogic.Systems.StatusApplyResult.Rejected : int = 0
+enumvalue Shared.GameLogic.Systems.StatusApplyResult.Stacked : int = 2
+enumvalue Shared.GameLogic.Systems.StatusTickKind.Expired : int = 3
+enumvalue Shared.GameLogic.Systems.StatusTickKind.None : int = 0
+enumvalue Shared.GameLogic.Systems.StatusTickKind.PeriodicDamage : int = 1
+enumvalue Shared.GameLogic.Systems.StatusTickKind.PeriodicHeal : int = 2
+field Shared.GameLogic.Components.EntityState.AbilityCooldownUntilTick : public ulong
+field Shared.GameLogic.Components.EntityState.Action : public Shared.GameLogic.Components.EntityAction
+field Shared.GameLogic.Components.EntityState.ActionSeq : public uint
+field Shared.GameLogic.Components.EntityState.Attack : public int
+field Shared.GameLogic.Components.EntityState.CooldownUntilTick : public ulong
+field Shared.GameLogic.Components.EntityState.Dead : public bool
+field Shared.GameLogic.Components.EntityState.Defense : public int
+field Shared.GameLogic.Components.EntityState.FacingBrad : public uint
+field Shared.GameLogic.Components.EntityState.Hp : public int
+field Shared.GameLogic.Components.EntityState.Id : public string
+field Shared.GameLogic.Components.EntityState.LastInputTick : public ulong
+field Shared.GameLogic.Components.EntityState.MaxHp : public int
+field Shared.GameLogic.Components.EntityState.Position : public Shared.GameLogic.Components.Vec2
+field Shared.GameLogic.Components.EntityState.Speed : public float
+field Shared.GameLogic.Components.EntityState.Type : public string
+field Shared.GameLogic.Components.InputData.AbilityId : public readonly uint
+field Shared.GameLogic.Components.InputData.AbilityTargetId : public readonly string
+field Shared.GameLogic.Components.InputData.Aim : public readonly Shared.GameLogic.Components.Vec2
+field Shared.GameLogic.Components.InputData.AttackTargetId : public readonly string
+field Shared.GameLogic.Components.InputData.MoveX : public readonly float
+field Shared.GameLogic.Components.InputData.MoveY : public readonly float
+field Shared.GameLogic.Components.InputData.Tick : public readonly ulong
+field Shared.GameLogic.Components.MapBounds.MaxX : public readonly float
+field Shared.GameLogic.Components.MapBounds.MaxY : public readonly float
+field Shared.GameLogic.Components.MapBounds.MinX : public readonly float
+field Shared.GameLogic.Components.MapBounds.MinY : public readonly float
+field Shared.GameLogic.Components.Vec2.X : public readonly float
+field Shared.GameLogic.Components.Vec2.Y : public readonly float
+field Shared.GameLogic.Components.Vec2.Zero : public static readonly Shared.GameLogic.Components.Vec2
+field Shared.GameLogic.Components.Vec3.X : public readonly float
+field Shared.GameLogic.Components.Vec3.Y : public readonly float
+field Shared.GameLogic.Components.Vec3.Z : public readonly float
+field Shared.GameLogic.Systems.MotorParams.CapsuleHeight : public float
+field Shared.GameLogic.Systems.MotorParams.CapsuleRadius : public float
+field Shared.GameLogic.Systems.MotorParams.Gravity : public float
+field Shared.GameLogic.Systems.MotorParams.JumpSpeed : public float
+field Shared.GameLogic.Systems.MotorParams.MaxSlopeRise : public float
+field Shared.GameLogic.Systems.MotorParams.StepHeight : public float
+field Shared.GameLogic.Systems.MotorState.Grounded : public bool
+field Shared.GameLogic.Systems.MotorState.Position : public Shared.GameLogic.Components.Vec3
+field Shared.GameLogic.Systems.MotorState.VelocityZ : public float
+field Shared.GameLogic.Systems.ProjectileState.Position : public Shared.GameLogic.Components.Vec3
+field Shared.GameLogic.Systems.ProjectileState.Radius : public float
+field Shared.GameLogic.Systems.ProjectileState.RemainingRange : public float
+field Shared.GameLogic.Systems.ProjectileState.Velocity : public Shared.GameLogic.Components.Vec3
+field Shared.GameLogic.World.Portal.Height : public readonly float
+field Shared.GameLogic.World.Portal.Name : public readonly string
+field Shared.GameLogic.World.Portal.Position : public readonly Shared.GameLogic.Components.Vec3
+field Shared.GameLogic.World.Portal.Radius : public readonly float
+field Shared.GameLogic.World.Portal.TargetMapId : public readonly string
+field Shared.GameLogic.World.Portal.TargetSpawn : public readonly string
+field Shared.GameLogic.World.SpawnPoint.Name : public readonly string
+field Shared.GameLogic.World.SpawnPoint.Position : public readonly Shared.GameLogic.Components.Vec3
+field Shared.GameLogic.World.StaticBox.MaxX : public readonly float
+field Shared.GameLogic.World.StaticBox.MaxY : public readonly float
+field Shared.GameLogic.World.StaticBox.MaxZ : public readonly float
+field Shared.GameLogic.World.StaticBox.MinX : public readonly float
+field Shared.GameLogic.World.StaticBox.MinY : public readonly float
+field Shared.GameLogic.World.StaticBox.MinZ : public readonly float
+method Shared.GameLogic.Components.GameEventData.AbilityCast(string, string, uint) : public static Shared.GameLogic.Components.GameEventData
+method Shared.GameLogic.Components.GameEventData.Damage(string, string, int, uint = 0, Shared.GameLogic.Components.GameEventFlags = 0) : public static Shared.GameLogic.Components.GameEventData
+method Shared.GameLogic.Components.GameEventData.Death(string, string) : public static Shared.GameLogic.Components.GameEventData
+method Shared.GameLogic.Components.GameEventData.ProjectileHit(string, string, uint) : public static Shared.GameLogic.Components.GameEventData
+method Shared.GameLogic.Components.GameEventData.StatusApplied(string, string, uint, int, uint = 0) : public static Shared.GameLogic.Components.GameEventData
+method Shared.GameLogic.Components.GameEventData.StatusRemoved(string, uint) : public static Shared.GameLogic.Components.GameEventData
+method Shared.GameLogic.Components.MapBounds.Clamp(in Shared.GameLogic.Components.Vec2) : public readonly Shared.GameLogic.Components.Vec2
+method Shared.GameLogic.Components.MapBounds.FromSize(float, float) : public static Shared.GameLogic.Components.MapBounds
+method Shared.GameLogic.Components.Vec2.Distance(in Shared.GameLogic.Components.Vec2, in Shared.GameLogic.Components.Vec2) : public static float
+method Shared.GameLogic.Components.Vec2.DistanceSq(in Shared.GameLogic.Components.Vec2, in Shared.GameLogic.Components.Vec2) : public static float
+method Shared.GameLogic.Components.Vec3.Distance(in Shared.GameLogic.Components.Vec3, in Shared.GameLogic.Components.Vec3) : public static float
+method Shared.GameLogic.Components.Vec3.DistanceSq(in Shared.GameLogic.Components.Vec3, in Shared.GameLogic.Components.Vec3) : public static float
+method Shared.GameLogic.Components.Vec3.Lerp(in Shared.GameLogic.Components.Vec3, in Shared.GameLogic.Components.Vec3, float) : public static Shared.GameLogic.Components.Vec3
+method Shared.GameLogic.Content.AbilityDefinition.GetEffect(int) : public Shared.GameLogic.Content.EffectSpec
+method Shared.GameLogic.Content.ContentDatabase.GetStat(uint) : public Shared.GameLogic.Content.StatDefinition
+method Shared.GameLogic.Content.ContentDatabase.TryGetAbility(uint, out Shared.GameLogic.Content.AbilityDefinition) : public bool
+method Shared.GameLogic.Content.ContentDatabase.TryGetItem(string, out Shared.GameLogic.Content.ItemDefinition) : public bool
+method Shared.GameLogic.Content.ContentDatabase.TryGetStatus(uint, out Shared.GameLogic.Content.StatusDefinition) : public bool
+method Shared.GameLogic.Content.EconomyCatalog.RewardTableFor(string) : public Shared.GameLogic.Content.RewardTableDefinition
+method Shared.GameLogic.Content.EconomyCatalog.TryGetCurrency(string, out Shared.GameLogic.Content.CurrencyDefinition) : public bool
+method Shared.GameLogic.Content.EconomyCatalog.TryGetItem(string, out Shared.GameLogic.Content.ItemDefinition) : public bool
+method Shared.GameLogic.Content.EconomyCatalog.TryGetOffer(string, out Shared.GameLogic.Content.OfferDefinition) : public bool
+method Shared.GameLogic.Content.EffectSpec.ApplyStatus(uint) : public static Shared.GameLogic.Content.EffectSpec
+method Shared.GameLogic.Content.EffectSpec.Damage(int) : public static Shared.GameLogic.Content.EffectSpec
+method Shared.GameLogic.Content.EffectSpec.Heal(int) : public static Shared.GameLogic.Content.EffectSpec
+method Shared.GameLogic.Content.StatusDefinition.GetModifier(int) : public Shared.GameLogic.Content.StatModifier
+method Shared.GameLogic.Gameplay.BuyRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.BuyRequest) : public static bool
+method Shared.GameLogic.Gameplay.CatalogVersionChanged.ToByteArray() : public byte[]
+method Shared.GameLogic.Gameplay.EquipRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.EquipRequest) : public static bool
+method Shared.GameLogic.Gameplay.GameplayOpcodes.IsKnownRequest(uint) : public static bool
+method Shared.GameLogic.Gameplay.InventoryChanged.ToByteArray() : public byte[]
+method Shared.GameLogic.Gameplay.InventoryRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.InventoryRequest) : public static bool
+method Shared.GameLogic.Gameplay.InventoryView.ToByteArray() : public byte[]
+method Shared.GameLogic.Gameplay.InventoryView.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.InventoryView) : public static bool
+method Shared.GameLogic.Gameplay.PickupRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.PickupRequest) : public static bool
+method Shared.GameLogic.Gameplay.ResourcesChanged.ToByteArray() : public byte[]
+method Shared.GameLogic.Gameplay.SellRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.SellRequest) : public static bool
+method Shared.GameLogic.Gameplay.ShopListRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.ShopListRequest) : public static bool
+method Shared.GameLogic.Gameplay.ShopView.ToByteArray() : public byte[]
+method Shared.GameLogic.Gameplay.UnequipRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.UnequipRequest) : public static bool
+method Shared.GameLogic.Gameplay.UseItemRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.UseItemRequest) : public static bool
+method Shared.GameLogic.Systems.AbilityLogic.CooldownUntil(Shared.GameLogic.Content.AbilityDefinition, ulong) : public static ulong
+method Shared.GameLogic.Systems.AbilityLogic.ValidateCast(in Shared.GameLogic.Components.EntityState, Shared.GameLogic.Content.AbilityDefinition, in Shared.GameLogic.Components.EntityState, bool, in Shared.GameLogic.Components.Vec2, ulong, Shared.GameLogic.Systems.StatusSet) : public static string
+method Shared.GameLogic.Systems.ActionStateLogic.Advance(ref Shared.GameLogic.Components.EntityAction, ref uint, Shared.GameLogic.Components.EntityAction) : public static bool
+method Shared.GameLogic.Systems.ActionStateLogic.IsRetriggerable(Shared.GameLogic.Components.EntityAction) : public static bool
+method Shared.GameLogic.Systems.CharacterMotor.Step(in Shared.GameLogic.Systems.MotorState, float, float, bool, float, float, Shared.GameLogic.World.MapGeometry, in Shared.GameLogic.Systems.MotorParams, out Shared.GameLogic.Systems.MotorState) : public static Shared.GameLogic.Systems.MoveResult
+method Shared.GameLogic.Systems.CombatLogic.HandleDeath(ref Shared.GameLogic.Components.EntityState) : public static bool
+method Shared.GameLogic.Systems.CombatLogic.ValidateAttack(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Components.EntityState, ulong) : public static string
+method Shared.GameLogic.Systems.HitboxHistory.BeginTick(ulong) : public void
+method Shared.GameLogic.Systems.HitboxHistory.Record(ulong, int, in Shared.GameLogic.Components.Vec3) : public bool
+method Shared.GameLogic.Systems.HitboxHistory.TryGetAt(int, ulong, float, out Shared.GameLogic.Components.Vec3) : public bool
+method Shared.GameLogic.Systems.MovementSystem.DeltaTimeForTickRate(int) : public static float
+method Shared.GameLogic.Systems.MovementSystem.ResolveDirection(float, float, out Shared.GameLogic.Components.Vec2) : public static Shared.GameLogic.Systems.MoveResult
+method Shared.GameLogic.Systems.ProjectileLogic.SegmentCapsuleHit(in Shared.GameLogic.Components.Vec3, in Shared.GameLogic.Components.Vec3, float, in Shared.GameLogic.Components.Vec3, float, float, out float) : public static bool
+method Shared.GameLogic.Systems.ProjectileLogic.Spawn(in Shared.GameLogic.Components.Vec3, in Shared.GameLogic.Components.Vec3, float, float, float, out Shared.GameLogic.Systems.ProjectileState) : public static bool
+method Shared.GameLogic.Systems.ProjectileLogic.Step(in Shared.GameLogic.Systems.ProjectileState, float, Shared.GameLogic.World.MapGeometry, out Shared.GameLogic.Systems.ProjectileState, out bool) : public static bool
+method Shared.GameLogic.Systems.StatusSet.Apply(Shared.GameLogic.Content.StatusDefinition, ulong, string) : public Shared.GameLogic.Systems.StatusApplyResult
+method Shared.GameLogic.Systems.StatusSet.Clear() : public void
+method Shared.GameLogic.Systems.StatusSet.CopyTo(System.Span<Shared.GameLogic.Components.StatusEffectData>) : public int
+method Shared.GameLogic.Systems.StatusSet.GetAt(int) : public Shared.GameLogic.Systems.StatusInstance
+method Shared.GameLogic.Systems.StatusSet.Remove(uint) : public bool
+method Shared.GameLogic.Systems.StatusSet.Tick(ulong, System.Span<Shared.GameLogic.Systems.StatusTickResult>) : public int
+method Shared.GameLogic.Systems.StatusSet.TryGet(uint, out Shared.GameLogic.Systems.StatusInstance) : public bool
+method Shared.GameLogic.World.MapGeometry.FindSpawn(string, out Shared.GameLogic.World.SpawnPoint) : public bool
+method Shared.GameLogic.World.MapGeometry.Flat(in Shared.GameLogic.Components.MapBounds) : public static Shared.GameLogic.World.MapGeometry
+method Shared.GameLogic.World.MapGeometry.SupportHeight(float, float, float, float) : public float
+property Shared.GameLogic.Components.GameEventData.AbilityId : public uint { get; }
+property Shared.GameLogic.Components.GameEventData.Amount : public int { get; }
+property Shared.GameLogic.Components.GameEventData.EffectId : public uint { get; }
+property Shared.GameLogic.Components.GameEventData.Flags : public Shared.GameLogic.Components.GameEventFlags { get; }
+property Shared.GameLogic.Components.GameEventData.IsPrivate : public bool { get; }
+property Shared.GameLogic.Components.GameEventData.SourceId : public string { get; }
+property Shared.GameLogic.Components.GameEventData.TargetId : public string { get; }
+property Shared.GameLogic.Components.GameEventData.Type : public Shared.GameLogic.Components.GameEventType { get; }
+property Shared.GameLogic.Components.InputData.HasAbility : public bool { get; }
+property Shared.GameLogic.Components.MapBounds.Default : public static Shared.GameLogic.Components.MapBounds { get; }
+property Shared.GameLogic.Components.StatValueData.StatId : public uint { get; }
+property Shared.GameLogic.Components.StatValueData.Value : public int { get; }
+property Shared.GameLogic.Components.StatusEffectData.EffectId : public uint { get; }
+property Shared.GameLogic.Components.StatusEffectData.ExpiresTick : public ulong { get; }
+property Shared.GameLogic.Components.StatusEffectData.SourceId : public string { get; }
+property Shared.GameLogic.Components.StatusEffectData.Stacks : public uint { get; }
+property Shared.GameLogic.Content.AbilityDefinition.Delivery : public Shared.GameLogic.Content.AbilityDelivery { get; }
+property Shared.GameLogic.Content.AbilityDefinition.EffectCount : public int { get; }
+property Shared.GameLogic.Content.AbilityDefinition.Id : public uint { get; }
+property Shared.GameLogic.Content.AbilityDefinition.Projectile : public Shared.GameLogic.Content.ProjectileSpec { get; }
+property Shared.GameLogic.Content.AbilityDefinition.Radius : public float { get; }
+property Shared.GameLogic.Content.ContentDatabase.Abilities : public System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.AbilityDefinition> { get; }
+property Shared.GameLogic.Content.ContentDatabase.AbilityCount : public int { get; }
+property Shared.GameLogic.Content.ContentDatabase.Empty : public static Shared.GameLogic.Content.ContentDatabase { get; }
+property Shared.GameLogic.Content.ContentDatabase.Hash : public string { get; }
+property Shared.GameLogic.Content.ContentDatabase.ItemCount : public int { get; }
+property Shared.GameLogic.Content.ContentDatabase.Items : public System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ItemDefinition> { get; }
+property Shared.GameLogic.Content.ContentDatabase.StatCount : public int { get; }
+property Shared.GameLogic.Content.ContentDatabase.Stats : public System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.StatDefinition> { get; }
+property Shared.GameLogic.Content.ContentDatabase.StatusCount : public int { get; }
+property Shared.GameLogic.Content.ContentDatabase.Statuses : public System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.StatusDefinition> { get; }
+property Shared.GameLogic.Content.CurrencyDefinition.Cap : public long { get; }
+property Shared.GameLogic.Content.CurrencyDefinition.Holder : public Shared.GameLogic.Content.CurrencyHolder { get; }
+property Shared.GameLogic.Content.EconomyCatalog.Items : public System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.ItemDefinition> { get; }
+property Shared.GameLogic.Content.EconomyCatalog.LevelCurve : public Shared.GameLogic.Content.LevelCurve { get; }
+property Shared.GameLogic.Content.EconomyCatalog.LootTables : public System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.LootTableDefinition> { get; }
+property Shared.GameLogic.Content.EconomyCatalog.Vendors : public System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.VendorDefinition> { get; }
+property Shared.GameLogic.Content.EffectSpec.Kind : public Shared.GameLogic.Content.EffectKind { get; }
+property Shared.GameLogic.Content.EffectSpec.StatusId : public uint { get; }
+property Shared.GameLogic.Content.ItemDefinition.Attack : public int { get; }
+property Shared.GameLogic.Content.ItemDefinition.Defense : public int { get; }
+property Shared.GameLogic.Content.ItemDefinition.Id : public string { get; }
+property Shared.GameLogic.Content.ItemDefinition.LevelRequirement : public int { get; }
+property Shared.GameLogic.Content.ItemDefinition.Name : public string { get; }
+property Shared.GameLogic.Content.ItemDefinition.Rarity : public Shared.GameLogic.Content.ItemRarity { get; }
+property Shared.GameLogic.Content.ItemDefinition.SellValue : public System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.ResourceEntry> { get; }
+property Shared.GameLogic.Content.ItemDefinition.Slot : public Shared.GameLogic.Content.ItemSlot { get; }
+property Shared.GameLogic.Content.ItemDefinition.StackMax : public int { get; }
+property Shared.GameLogic.Content.LevelCurve.ResourceId : public string { get; }
+property Shared.GameLogic.Content.LootEntryDefinition.ChancePermille : public long { get; }
+property Shared.GameLogic.Content.LootEntryDefinition.ItemId : public string { get; }
+property Shared.GameLogic.Content.LootEntryDefinition.Max : public long { get; }
+property Shared.GameLogic.Content.LootEntryDefinition.Min : public long { get; }
+property Shared.GameLogic.Content.LootTableDefinition.DespawnTicks : public long { get; }
+property Shared.GameLogic.Content.LootTableDefinition.EntityType : public string { get; }
+property Shared.GameLogic.Content.LootTableDefinition.Entries : public System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.LootEntryDefinition> { get; }
+property Shared.GameLogic.Content.LootTableDefinition.Id : public string { get; }
+property Shared.GameLogic.Content.OfferDefinition.Cost : public System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.ResourceEntry> { get; }
+property Shared.GameLogic.Content.OfferDefinition.Give : public System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.ResourceEntry> { get; }
+property Shared.GameLogic.Content.OfferDefinition.Id : public string { get; }
+property Shared.GameLogic.Content.OfferDefinition.LevelRequirement : public long { get; }
+property Shared.GameLogic.Content.PeriodicSpec.None : public static Shared.GameLogic.Content.PeriodicSpec { get; }
+property Shared.GameLogic.Content.ProjectileSpec.None : public static Shared.GameLogic.Content.ProjectileSpec { get; }
+property Shared.GameLogic.Content.ProjectileSpec.Radius : public float { get; }
+property Shared.GameLogic.Content.ProjectileSpec.Range : public float { get; }
+property Shared.GameLogic.Content.ProjectileSpec.Speed : public float { get; }
+property Shared.GameLogic.Content.ResourceEntry.Delta : public long { get; }
+property Shared.GameLogic.Content.ResourceEntry.ResourceId : public string { get; }
+property Shared.GameLogic.Content.RewardTableDefinition.Entries : public System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.ResourceEntry> { get; }
+property Shared.GameLogic.Content.StatDefinition.DefaultValue : public int { get; }
+property Shared.GameLogic.Content.StatDefinition.Id : public uint { get; }
+property Shared.GameLogic.Content.StatDefinition.Key : public string { get; }
+property Shared.GameLogic.Content.StatModifier.Target : public Shared.GameLogic.Content.StatModifierTarget { get; }
+property Shared.GameLogic.Content.StatusDefinition.ModifierCount : public int { get; }
+property Shared.GameLogic.Content.VendorDefinition.Id : public string { get; }
+property Shared.GameLogic.Content.VendorDefinition.OfferIds : public System.Collections.Generic.IReadOnlyList<string> { get; }
+property Shared.GameLogic.Content.VendorPoint.Id : public string { get; }
+property Shared.GameLogic.Content.VendorPoint.VendorId : public string { get; }
+property Shared.GameLogic.Content.VendorPoint.X : public float { get; }
+property Shared.GameLogic.Content.VendorPoint.Y : public float { get; }
+property Shared.GameLogic.Content.VendorPoint.Z : public float { get; }
+property Shared.GameLogic.Gameplay.Balance.Amount : public long { get; set; }
+property Shared.GameLogic.Gameplay.Balance.ResourceId : public string { get; set; }
+property Shared.GameLogic.Gameplay.BuyRequest.OfferId : public string { get; set; }
+property Shared.GameLogic.Gameplay.BuyRequest.VendorId : public string { get; set; }
+property Shared.GameLogic.Gameplay.CatalogVersionChanged.ContentHash : public string { get; set; }
+property Shared.GameLogic.Gameplay.CatalogVersionChanged.Version : public ulong { get; set; }
+property Shared.GameLogic.Gameplay.EquipRequest.InstanceId : public string { get; set; }
+property Shared.GameLogic.Gameplay.EquipRequest.Slot : public string { get; set; }
+property Shared.GameLogic.Gameplay.InventoryChanged.View : public Shared.GameLogic.Gameplay.InventoryView { get; set; }
+property Shared.GameLogic.Gameplay.InventoryView.Items : public System.Collections.Generic.List<Shared.GameLogic.Gameplay.ItemStack> { get; }
+property Shared.GameLogic.Gameplay.ItemStack.BagIndex : public uint { get; set; }
+property Shared.GameLogic.Gameplay.ItemStack.Container : public string { get; set; }
+property Shared.GameLogic.Gameplay.ItemStack.InstanceId : public string { get; set; }
+property Shared.GameLogic.Gameplay.ItemStack.ItemId : public string { get; set; }
+property Shared.GameLogic.Gameplay.ItemStack.Quantity : public uint { get; set; }
+property Shared.GameLogic.Gameplay.ItemStack.Slot : public string { get; set; }
+property Shared.GameLogic.Gameplay.PickupRequest.EntityId : public string { get; set; }
+property Shared.GameLogic.Gameplay.ResourceDelta.Delta : public long { get; set; }
+property Shared.GameLogic.Gameplay.ResourceDelta.ResourceId : public string { get; set; }
+property Shared.GameLogic.Gameplay.ResourcesChanged.Balances : public System.Collections.Generic.List<Shared.GameLogic.Gameplay.Balance> { get; }
+property Shared.GameLogic.Gameplay.ResourcesChanged.CatalogVersion : public ulong { get; set; }
+property Shared.GameLogic.Gameplay.ResourcesChanged.Items : public System.Collections.Generic.List<Shared.GameLogic.Gameplay.ItemStack> { get; }
+property Shared.GameLogic.Gameplay.ResourcesChanged.OperationId : public string { get; set; }
+property Shared.GameLogic.Gameplay.ResourcesChanged.Reason : public string { get; set; }
+property Shared.GameLogic.Gameplay.SellRequest.InstanceId : public string { get; set; }
+property Shared.GameLogic.Gameplay.SellRequest.VendorId : public string { get; set; }
+property Shared.GameLogic.Gameplay.ShopListRequest.VendorId : public string { get; set; }
+property Shared.GameLogic.Gameplay.ShopOffer.Cost : public System.Collections.Generic.List<Shared.GameLogic.Gameplay.ResourceDelta> { get; }
+property Shared.GameLogic.Gameplay.ShopOffer.Give : public System.Collections.Generic.List<Shared.GameLogic.Gameplay.ResourceDelta> { get; }
+property Shared.GameLogic.Gameplay.ShopOffer.LevelRequirement : public long { get; set; }
+property Shared.GameLogic.Gameplay.ShopOffer.OfferId : public string { get; set; }
+property Shared.GameLogic.Gameplay.ShopView.CatalogVersion : public ulong { get; set; }
+property Shared.GameLogic.Gameplay.ShopView.Offers : public System.Collections.Generic.List<Shared.GameLogic.Gameplay.ShopOffer> { get; }
+property Shared.GameLogic.Gameplay.ShopView.VendorId : public string { get; set; }
+property Shared.GameLogic.Gameplay.UnequipRequest.Slot : public string { get; set; }
+property Shared.GameLogic.Gameplay.UseItemRequest.InstanceId : public string { get; set; }
+property Shared.GameLogic.Systems.MotorParams.Default : public static Shared.GameLogic.Systems.MotorParams { get; }
+property Shared.GameLogic.Systems.StatusInstance.Definition : public Shared.GameLogic.Content.StatusDefinition { get; }
+property Shared.GameLogic.Systems.StatusInstance.Stacks : public int { get; }
+property Shared.GameLogic.Systems.StatusInstance.StatusId : public uint { get; }
+property Shared.GameLogic.Systems.StatusSet.CanAct : public bool { get; }
+property Shared.GameLogic.Systems.StatusSet.CanMove : public bool { get; }
+property Shared.GameLogic.Systems.StatusSet.Count : public int { get; }
+property Shared.GameLogic.Systems.StatusTickResult.Amount : public int { get; }
+property Shared.GameLogic.Systems.StatusTickResult.Kind : public Shared.GameLogic.Systems.StatusTickKind { get; }
+property Shared.GameLogic.Systems.StatusTickResult.SourceId : public string { get; }
+property Shared.GameLogic.Systems.StatusTickResult.StatusId : public uint { get; }
+property Shared.GameLogic.World.MapGeometry.Bounds : public Shared.GameLogic.Components.MapBounds { get; }
+property Shared.GameLogic.World.MapGeometry.Boxes : public System.ReadOnlySpan<Shared.GameLogic.World.StaticBox> { get; }
+property Shared.GameLogic.World.MapGeometry.HeightField : public Shared.GameLogic.World.HeightField { get; }
+property Shared.GameLogic.World.MapGeometry.Portals : public System.ReadOnlySpan<Shared.GameLogic.World.Portal> { get; }
+property Shared.GameLogic.World.MapGeometry.Spawns : public System.ReadOnlySpan<Shared.GameLogic.World.SpawnPoint> { get; }
+type class Shared.GameLogic.Content.AbilityDefinition : public sealed
+type class Shared.GameLogic.Content.AssetRef : public sealed
+type class Shared.GameLogic.Content.BundleDefinition : public sealed
+type class Shared.GameLogic.Content.ContentDatabase : public sealed
+type class Shared.GameLogic.Content.CurrencyDefinition : public sealed
+type class Shared.GameLogic.Content.EconomyCatalog : public sealed
+type class Shared.GameLogic.Content.ItemDefinition : public sealed
+type class Shared.GameLogic.Content.ItemUseEffect : public sealed
+type class Shared.GameLogic.Content.LevelCurve : public sealed
+type class Shared.GameLogic.Content.LocalizedText : public sealed
+type class Shared.GameLogic.Content.LootEntryDefinition : public sealed
+type class Shared.GameLogic.Content.LootTableDefinition : public sealed
+type class Shared.GameLogic.Content.OfferDefinition : public sealed
+type class Shared.GameLogic.Content.ResourceEntry : public sealed
+type class Shared.GameLogic.Content.RewardTableDefinition : public sealed
+type class Shared.GameLogic.Content.StatDefinition : public sealed
+type class Shared.GameLogic.Content.StatusDefinition : public sealed
+type class Shared.GameLogic.Content.VendorDefinition : public sealed
+type class Shared.GameLogic.Content.VendorPoint : public sealed
+type class Shared.GameLogic.Gameplay.Balance : public sealed
+type class Shared.GameLogic.Gameplay.BuyRequest : public sealed
+type class Shared.GameLogic.Gameplay.CatalogVersionChanged : public sealed
+type class Shared.GameLogic.Gameplay.EquipRequest : public sealed
+type class Shared.GameLogic.Gameplay.GameplayErrors : public static
+type class Shared.GameLogic.Gameplay.GameplayOpcodes : public static
+type class Shared.GameLogic.Gameplay.InventoryChanged : public sealed
+type class Shared.GameLogic.Gameplay.InventoryRequest : public sealed
+type class Shared.GameLogic.Gameplay.InventoryView : public sealed
+type class Shared.GameLogic.Gameplay.ItemContainers : public static
+type class Shared.GameLogic.Gameplay.ItemStack : public sealed
+type class Shared.GameLogic.Gameplay.PickupRequest : public sealed
+type class Shared.GameLogic.Gameplay.ResourceDelta : public sealed
+type class Shared.GameLogic.Gameplay.ResourcesChanged : public sealed
+type class Shared.GameLogic.Gameplay.SellRequest : public sealed
+type class Shared.GameLogic.Gameplay.ShopListRequest : public sealed
+type class Shared.GameLogic.Gameplay.ShopOffer : public sealed
+type class Shared.GameLogic.Gameplay.ShopView : public sealed
+type class Shared.GameLogic.Gameplay.UnequipRequest : public sealed
+type class Shared.GameLogic.Gameplay.UseItemRequest : public sealed
+type class Shared.GameLogic.Systems.AbilityLogic : public static
+type class Shared.GameLogic.Systems.ActionStateLogic : public static
+type class Shared.GameLogic.Systems.CharacterMotor : public static
+type class Shared.GameLogic.Systems.CombatLogic : public static
+type class Shared.GameLogic.Systems.HitboxHistory : public sealed
+type class Shared.GameLogic.Systems.MovementSystem : public static
+type class Shared.GameLogic.Systems.ProjectileLogic : public static
+type class Shared.GameLogic.Systems.SnapshotFieldBits : public static
+type class Shared.GameLogic.Systems.StatusSet : public sealed
+type class Shared.GameLogic.World.HeightField : public sealed
+type class Shared.GameLogic.World.MapGeometry : public sealed
+type enum Shared.GameLogic.Components.EntityAction : public underlying int
+type enum Shared.GameLogic.Components.GameEventFlags : public underlying uint
+type enum Shared.GameLogic.Components.GameEventType : public underlying int
+type enum Shared.GameLogic.Content.AbilityDelivery : public underlying int
+type enum Shared.GameLogic.Content.AbilityEffect : public underlying int
+type enum Shared.GameLogic.Content.AbilityTargeting : public underlying int
+type enum Shared.GameLogic.Content.CrowdControl : public underlying int
+type enum Shared.GameLogic.Content.CurrencyHolder : public underlying int
+type enum Shared.GameLogic.Content.CurrencyKind : public underlying int
+type enum Shared.GameLogic.Content.EffectKind : public underlying int
+type enum Shared.GameLogic.Content.ItemRarity : public underlying int
+type enum Shared.GameLogic.Content.ItemSlot : public underlying int
+type enum Shared.GameLogic.Content.ItemUseEffectType : public underlying int
+type enum Shared.GameLogic.Content.PeriodicKind : public underlying int
+type enum Shared.GameLogic.Content.StatModifierTarget : public underlying int
+type enum Shared.GameLogic.Systems.MoveResult : public underlying int
+type enum Shared.GameLogic.Systems.StatusApplyResult : public underlying int
+type enum Shared.GameLogic.Systems.StatusTickKind : public underlying int
+type struct Shared.GameLogic.Components.EntityState : public
+type struct Shared.GameLogic.Components.GameEventData : public readonly
+type struct Shared.GameLogic.Components.InputData : public readonly
+type struct Shared.GameLogic.Components.MapBounds : public readonly implements System.IEquatable<Shared.GameLogic.Components.MapBounds>
+type struct Shared.GameLogic.Components.StatValueData : public readonly implements System.IEquatable<Shared.GameLogic.Components.StatValueData>
+type struct Shared.GameLogic.Components.StatusEffectData : public readonly implements System.IEquatable<Shared.GameLogic.Components.StatusEffectData>
+type struct Shared.GameLogic.Components.Vec2 : public readonly implements System.IEquatable<Shared.GameLogic.Components.Vec2>
+type struct Shared.GameLogic.Components.Vec3 : public readonly implements System.IEquatable<Shared.GameLogic.Components.Vec3>
+type struct Shared.GameLogic.Content.EffectSpec : public readonly implements System.IEquatable<Shared.GameLogic.Content.EffectSpec>
+type struct Shared.GameLogic.Content.PeriodicSpec : public readonly
+type struct Shared.GameLogic.Content.ProjectileSpec : public readonly
+type struct Shared.GameLogic.Content.StatModifier : public readonly
+type struct Shared.GameLogic.Systems.MotorParams : public
+type struct Shared.GameLogic.Systems.MotorState : public
+type struct Shared.GameLogic.Systems.ProjectileState : public
+type struct Shared.GameLogic.Systems.StatusInstance : public readonly
+type struct Shared.GameLogic.Systems.StatusTickResult : public readonly
+type struct Shared.GameLogic.World.Portal : public readonly
+type struct Shared.GameLogic.World.SpawnPoint : public readonly
+type struct Shared.GameLogic.World.StaticBox : public readonly implements System.IEquatable<Shared.GameLogic.World.StaticBox>

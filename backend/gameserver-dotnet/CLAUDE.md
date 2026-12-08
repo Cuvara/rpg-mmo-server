@@ -10,6 +10,7 @@
 - `GameServer/` — Server application (.NET 10 console, NativeAOT)
 - `GameServer.Tests/` — xUnit test suite
 - `docs/` — Module documentation (README, DESIGN)
+- `docs/SGL-ENGINE-CONTRACT.md` — which `Shared.GameLogic` members the engine depends on (classes a/b/c), the compat baseline in `Shared.GameLogic.Contract/`, and how to update it
 
 ## Commands
 
@@ -131,4 +132,5 @@ there is a real signal, not background noise.
 - `System.Text.Json` — JSON serialization (AOT-compatible with source generators)
 - `Microsoft.Extensions.Logging` — Structured logging
 - `xunit` — Test framework
+- `Microsoft.CodeAnalysis.CSharp` `[4.14.0]` — test-only (GameServer.Tests), SGL contract inventory
 - No other external dependencies (keep the dependency tree minimal)
