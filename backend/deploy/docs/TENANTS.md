@@ -424,6 +424,22 @@ Unless `TENANT_PREFLIGHT=skip`, provisioning and `start --apply` run `../preflig
 (`docker ps/inspect/port`, `ss`). A failure fails provisioning with exit 1 before
 anything is written. A failure of `start --apply` aborts with exit 1 before Docker runs.
 
+## Security
+
+A tenant runs `docker-compose.yml`, so its game server inherits the runtime hardening
+in [SECURITY.md](SECURITY.md): user 65532, read-only root filesystem with a `/tmp`
+tmpfs, `cap_drop` ALL, `no-new-privileges`, default seccomp, a `pids` limit of 256, and
+the `gameserver-data` (internal) plus `gameserver-edge` networks. Networks are scoped
+to the compose project, so each tenant gets its own copies. The preflight script run by
+`tenant.sh` contains the check for these settings; it renders base plus override from
+its own deploy directory, and was not tested against a tenant stack.
+
+Not inherited, because `docker-compose.override.yml` is excluded: `gameserver-dotnet-map02`.
+
+Not enforced: internet and host egress. The network allowlist has no firewall and the
+DOCKER-USER host rule is documented only. Follow-up 13 (database login split) and
+Agones fleets are open. SECURITY.md has the exact list.
+
 ## Environment overrides
 
 | Variable | Default |
