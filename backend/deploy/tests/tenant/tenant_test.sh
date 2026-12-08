@@ -1033,6 +1033,18 @@ run_case 'three rounds of two concurrent provisions all succeed with distinct po
 run_case 'registry port blocks are pairwise disjoint after all provisioning' registry_ports_unique
 run_case 'environments.tsv stayed byte-identical and no lock is left behind' final_registry_untouched
 
+# The deploy and history verbs have their own suite with its own fixtures (deploy_test.sh).
+# Run it standalone with: bash backend/deploy/tests/tenant/deploy_test.sh
+deploy_suite() {
+    local out
+    out=$(env -u TENANT_ENVIRONMENTS_TSV -u TENANT_ENV_EXAMPLE bash "$HERE/deploy_test.sh" 2>&1) || {
+        printf '%s\n' "$out" | grep -v ' PASS ' | sed 's/^/    /'
+        return 1
+    }
+    printf '    deploy_test.sh: %s\n' "$(printf '%s\n' "$out" | tail -n 1)"
+}
+run_case 'deploy and history verbs: deploy_test.sh passes (good, rollback, dry run, lock, retention, history, usage)' deploy_suite
+
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"
     exit 1
