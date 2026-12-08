@@ -623,8 +623,20 @@ each other, and a newer `test-cloud` run supersedes an older one.
   `cd.yml` has no `pull_request` trigger; the runner sits in a runner group
   limited to this repository (and, where the plan allows, to the `cd.yml`
   workflow); keep "Require approval for all outside collaborators" for fork
-  workflows; no other workflow uses the `test-cloud` label. This is the same
-  exposure class as the existing `dev` / `staging` / `production` runners.
+  workflows; no other workflow uses the `test-cloud` label.
+- *Weaker posture than dev (accepted risk).* `dev` uses repo-scoped, one-job,
+  ephemeral JIT runners ([RUNNER.md](RUNNER.md)). `test-cloud` uses a
+  **persistent** registered runner, which is a weaker posture. Anyone with write
+  access who can dispatch `cd.yml` from a branch with a modified workflow could
+  run code on the VM: the `docker` group is root, and `deploy/.env` holds every
+  `test-cloud` secret. This is accepted **only** because the VM is a disposable
+  test host that holds no production data or credentials. The stronger option is
+  the JIT procedure in [RUNNER.md](RUNNER.md).
+- *Required owner step: deployment branch policy.* The Environment `test-cloud`
+  **must** have a deployment branch policy that allows `develop` only (and
+  required reviewers are recommended). Enable it **before** setting
+  `TEST_CLOUD_ENABLED=true`. The `trigger-test-cloud` job dispatches with
+  `--ref develop`, so the branch rule does not block it.
 
 **Rejected: an SSH deploy job on a GitHub-hosted runner.** It would need a
 long-lived private key in a GitHub secret (a standing credential readable by any
@@ -949,7 +961,8 @@ one command. This section covers only how the pipeline *treats* them.
 Environments are `dev`, `staging`, `production` and `test-cloud` (Settings → Environments).
 Put protection rules (required reviewers, branch restriction to `release-*`) on
 **production**. `test-cloud` is off until `TEST_CLOUD_ENABLED=true`; a
-deployment-branch rule limiting it to `develop` is optional.
+deployment-branch rule limiting it to `develop` is **required** (enable it before
+setting that variable), and required reviewers are recommended.
 
 **Repository variables for the cloud test VM** (Settings → Secrets and variables →
 Actions → Variables, not an Environment): `TEST_CLOUD_ENABLED` (the exact string

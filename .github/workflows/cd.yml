@@ -619,10 +619,11 @@ jobs:
       # FIRST thing after the checkout, and deliberately before the bundle sync:
       # everything below this point writes to the deploy directory or claims a
       # port, and neither is reversible once another environment's stack has
-      # been taken over. All three environments are stacks on ONE host, so a
-      # deploy that resolves to someone else's directory / compose project /
-      # container names / ports does not fail — it wins, silently. `staging`
-      # shipped with dev's values for all four.
+      # been taken over. dev, staging and production are stacks on ONE host
+      # (test-cloud is its own VM but is held to the same reserved-identity
+      # registry), so a deploy that resolves to someone else's directory /
+      # compose project / container names / ports does not fail — it wins,
+      # silently. `staging` shipped with dev's values for all four.
       #
       # See backend/deploy/preflight-isolation.sh for exactly what this proves
       # and, at the bottom of that file, what it cannot.

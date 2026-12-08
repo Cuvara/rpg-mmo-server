@@ -570,8 +570,15 @@ provider.
    has no `pull_request` trigger and no other workflow uses the `test-cloud`
    label, which is what limits the exposure.
 4. **Create the GitHub Environment `test-cloud`** (Settings → Environments → New
-   environment). Optionally add a deployment branch rule that allows `develop`
-   only.
+   environment). **Required:** add a deployment branch policy that allows
+   `develop` only, and enable it **before** step 8 sets `TEST_CLOUD_ENABLED=true`.
+   Required reviewers are recommended. The runner in step 3 is persistent (a weaker
+   posture than the JIT runners in `RUNNER.md`): without the branch policy, anyone
+   with write access could dispatch `cd.yml` from a branch with a modified
+   workflow and run code on this VM (docker group = root; `deploy/.env` holds every
+   secret). This risk is accepted only because the VM is a disposable test host
+   with no production data or credentials. The auto-deploy job dispatches with
+   `--ref develop`, so the branch policy does not block it.
 5. **Set the Environment variables** (Environment → Variables). Values come from the
    `test-cloud` row of `backend/deploy/environments.tsv`; the isolation preflight
    fails the deploy if they disagree with that row.
