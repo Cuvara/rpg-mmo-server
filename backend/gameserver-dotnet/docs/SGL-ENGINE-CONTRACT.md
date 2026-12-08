@@ -52,7 +52,17 @@ member the engine references, plus the declared shape that keeps them meaningful
 instance fields of a referenced class (a) struct and all values of a referenced class (a)
 enum ("shape" rows below, engine file count `shape`). `ContractCompatTests` fails, naming
 the member, when a baseline line is missing from the compiled SGL (removed member or
-changed signature); members only added to SGL never fail it.
+changed signature); members only added to SGL never fail that check.
+
+Additions do not fail the compat check, but they can fail the drift test
+(`ContractInventoryTests.Committed_baseline_and_doc_match_the_generated_output`). It fails
+whenever the engine's SGL references, a referenced class (a) struct's fields or class (a)
+enum's values, or the per-namespace engine file counts change, until the regeneration
+command below (`SGL_CONTRACT_REGEN=1`) is run and the diff committed. Its failure message
+says so.
+
+A missing `contract-baseline.txt` fails the compat check, naming the path and the
+regeneration command; the check never creates the file.
 
 **Why `Shared.GameLogic.Contract/` and not inside `Shared.GameLogic/`.** `Shared.GameLogic/`
 is the Unity package folder the client consumes as a UPM git dependency (ADR-10): every

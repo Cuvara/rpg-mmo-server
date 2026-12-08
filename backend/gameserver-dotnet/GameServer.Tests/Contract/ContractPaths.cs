@@ -47,9 +47,8 @@ internal static class ContractPaths
 
     /// <summary>
     /// Comment header of the baseline file. The regeneration test writes it above the
-    /// generated signature lines; the compat check writes it alone into a missing
-    /// baseline file. Every line is a comment, so a header-only baseline holds no
-    /// members and the check passes until members are recorded.
+    /// generated signature lines. Every line is a comment, so the header holds no
+    /// members. The compat check never writes the file: a missing baseline fails it.
     /// </summary>
     public const string BaselineHeader =
         "# SGL engine contract baseline. GENERATED - do not edit by hand.\n"
@@ -69,7 +68,4 @@ internal static class ContractPaths
         + "#   " + ContractGenerator.RegenCommand + "\n"
         + "# review the diff and record the change in the CHANGELOG.\n"
         + "# Lines starting with '#' and blank lines are ignored.\n";
-
-    /// <summary>The header alone: what the compat check writes into a missing baseline file.</summary>
-    public const string PlaceholderHeader = BaselineHeader;
 }

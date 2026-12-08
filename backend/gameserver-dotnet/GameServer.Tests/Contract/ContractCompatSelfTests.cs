@@ -104,7 +104,8 @@ namespace Fake.Contract
         // A changed member points at its current signature.
         Assert.Contains("      now const Fake.Contract.Rules.MaxHp : public int = 120", message);
         Assert.Contains("      now method Fake.Contract.Rules.Step(Fake.Contract.Pos, float) : public static float", message);
-        Assert.Contains(ContractCompatTests.DumpEnvVar, message);
+        // The update path is the regeneration command.
+        Assert.Contains(ContractGenerator.RegenCommand, message);
     }
 
     [Theory]
@@ -187,7 +188,7 @@ namespace Fake.Det
 
         Assert.Equal(new[] { "field A.B.C : public int", "method A.B.M() : public void" },
             ContractCompat.ParseBaseline(text));
-        Assert.Empty(ContractCompat.ParseBaseline(ContractPaths.PlaceholderHeader));
+        Assert.Empty(ContractCompat.ParseBaseline(ContractPaths.BaselineHeader));
     }
 
     [Fact]

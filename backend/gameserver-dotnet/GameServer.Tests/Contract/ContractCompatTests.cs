@@ -13,8 +13,10 @@ namespace GameServer.Tests.Contract;
 /// <c>SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract"</c>
 /// from <c>backend/gameserver-dotnet</c> (see <see cref="ContractGenerator"/>), review the
 /// diff of the baseline and of <c>docs/SGL-ENGINE-CONTRACT.md</c>, and record the change in
-/// the CHANGELOG. <c>SGL_CONTRACT_DUMP=&lt;file&gt;</c> additionally writes the full current
-/// surface, one signature per line, to that file, to look up a member's new signature.</para>
+/// the CHANGELOG. A missing baseline file fails the check; it is never created here.
+/// <c>SGL_CONTRACT_DUMP=&lt;file&gt;</c> is an optional side output only: it writes the full
+/// current surface, one signature per line, to that file, to look up a member's new
+/// signature. It is not part of the update path.</para>
 /// </summary>
 public class ContractCompatTests
 {
@@ -28,13 +30,9 @@ public class ContractCompatTests
     public void Baseline_members_are_all_present_in_Shared_GameLogic()
     {
         string baselinePath = ContractPaths.BaselinePath;
-        if (!File.Exists(baselinePath))
-        {
-            // First run on a tree without a baseline: create the comment-only
-            // placeholder so the file exists to be filled; it holds no members.
-            Directory.CreateDirectory(Path.GetDirectoryName(baselinePath)!);
-            File.WriteAllText(baselinePath, ContractPaths.PlaceholderHeader);
-        }
+        Assert.True(File.Exists(baselinePath),
+            "SGL contract baseline not found: " + ContractPaths.BaselineDisplayPath + " (looked at " + baselinePath + ").\n"
+            + "The check never creates it. Generate it from backend/gameserver-dotnet: " + ContractGenerator.RegenCommand);
 
         List<string> baseline = ContractCompat.ParseBaseline(File.ReadAllText(baselinePath));
         SortedSet<string> current = SglSurface.ReadSgl();

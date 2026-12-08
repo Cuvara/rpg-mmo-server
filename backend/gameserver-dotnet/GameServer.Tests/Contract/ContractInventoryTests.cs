@@ -124,6 +124,11 @@ public class ContractInventoryTests
         Assert.Equal(committed.OrderBy(l => l, StringComparer.Ordinal).ToList(), committed);
     }
 
+    private const string DriftNote =
+        "This drift test also fails when the change is only an addition (the engine references a new SGL member, "
+        + "a class (a) struct gains a field or an enum a value, or a per-namespace file count changes) "
+        + "until the regeneration is run; the compat check (ContractCompatTests) does not fail on additions.";
+
     [Fact]
     public void Committed_baseline_and_doc_match_the_generated_output()
     {
@@ -134,7 +139,7 @@ public class ContractInventoryTests
         string? baselineDiff = ContractGenerator.FirstDifference(committedBaseline, generated.BaselineText);
         Assert.True(baselineDiff == null,
             ContractPaths.BaselineDisplayPath + " is stale (" + baselineDiff + ").\n"
-            + "Regenerate from backend/gameserver-dotnet: " + ContractGenerator.RegenCommand);
+            + "Regenerate from backend/gameserver-dotnet: " + ContractGenerator.RegenCommand + "\n" + DriftNote);
 
         string doc = File.Exists(ContractGenerator.DocPath) ? File.ReadAllText(ContractGenerator.DocPath) : "";
         string? section = ContractGenerator.ExtractSection(doc);
@@ -144,7 +149,7 @@ public class ContractInventoryTests
         string? docDiff = ContractGenerator.FirstDifference(section!, generated.DocSection());
         Assert.True(docDiff == null,
             ContractGenerator.DocDisplayPath + " generated section is stale (" + docDiff + ").\n"
-            + "Regenerate from backend/gameserver-dotnet: " + ContractGenerator.RegenCommand);
+            + "Regenerate from backend/gameserver-dotnet: " + ContractGenerator.RegenCommand + "\n" + DriftNote);
     }
 
     [Fact]
