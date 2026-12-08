@@ -54,12 +54,22 @@ enum ("shape" rows below, engine file count `shape`). `ContractCompatTests` fail
 the member, when a baseline line is missing from the compiled SGL (removed member or
 changed signature); members only added to SGL never fail that check.
 
-Additions do not fail the compat check, but they can fail the drift test
-(`ContractInventoryTests.Committed_baseline_and_doc_match_the_generated_output`). It fails
-whenever the engine's SGL references, a referenced class (a) struct's fields or class (a)
-enum's values, or the per-namespace engine file counts change, until the regeneration
-command below (`SGL_CONTRACT_REGEN=1`) is run and the diff committed. Its failure message
-says so.
+**Drift between regenerations is allowed.** No test compares the committed baseline or
+this document's generated section with a fresh run. The tests check member signatures and
+classification only: the committed baseline is sorted and unique, every baseline line is
+still class (a) in `classification.tsv` (a rule change that demotes a baseline member
+fails, naming it), every member the engine references is classified, and every baseline
+line is still in the compiled SGL (the compat check). So these all pass without a
+regeneration: an ordinary GameServer edit that adds, removes or moves SGL references
+(engine file counts change), a new engine reference to a class (a) member, a baseline line
+the engine no longer references, and a new field of a class (a) struct or a new value of a
+class (a) enum. `ContractInventoryTests.Class_a_members_not_yet_in_the_baseline_are_reported`
+lists the pending lines in the test output ("not yet in baseline, picked up at next
+regen") and never fails. The tables below, including the per-member engine file counts,
+are informational and may lag the engine until the regeneration command below
+(`SGL_CONTRACT_REGEN=1`) is run, which is needed only for an intentional contract change or
+to refresh them. A pending class (a) member is not guarded by the compat check until a
+regeneration adds it to the baseline.
 
 A missing `contract-baseline.txt` fails the compat check, naming the path and the
 regeneration command; the check never creates the file.
@@ -80,9 +90,11 @@ them) and can be run alone with
 |------|-----------|
 | `ContractInventoryTests.GameServer_compilation_has_zero_errors` | the in-memory GameServer compilation has any error |
 | `ContractInventoryTests.Every_referenced_SGL_member_is_classified` | a referenced SGL member matches no rule (each is named) |
-| `ContractInventoryTests.Classification_file_is_well_formed_and_has_no_unused_rules` | a rule is malformed, duplicated, or matches nothing |
-| `ContractInventoryTests.Baseline_holds_only_sorted_class_a_signatures_present_in_Shared_GameLogic` | the baseline is unsorted, holds a non-(a) line, or a line SGL does not have |
-| `ContractInventoryTests.Committed_baseline_and_doc_match_the_generated_output` | the committed baseline or this document's generated section is stale (first differing line named) |
+| `ContractInventoryTests.Classification_file_is_well_formed` | a rule is malformed or duplicated (rules that match nothing are listed in the output, not failed) |
+| `ContractInventoryTests.Committed_baseline_is_sorted_and_unique` | the committed baseline is out of ordinal order or holds a duplicate (each line named) |
+| `ContractInventoryTests.Committed_baseline_lines_are_all_class_a` | a committed baseline line is not class (a) in `classification.tsv`, e.g. a demoted member (each line named) |
+| `ContractInventoryTests.Generated_baseline_holds_only_sorted_class_a_signatures_present_in_Shared_GameLogic` | the generator would write an unsorted baseline, a non-(a) line, or a line SGL does not have |
+| `ContractInventoryTests.Class_a_members_not_yet_in_the_baseline_are_reported` | never; reports pending and no-longer-referenced baseline lines in the output |
 | `ContractCompatTests.Baseline_members_are_all_present_in_Shared_GameLogic` | a baseline member was removed from SGL or changed signature |
 | `ContractCompatSelfTests` | the check itself cannot fail (deliberate-break self-test) |
 
@@ -131,7 +143,11 @@ full member list is in `stub-proof.txt`.
 - The inventory compiles the engine in memory with the SDK reference pack's source
   generators. These generators must load in Roslyn 4.14. If an SDK update breaks that,
   `GameServer_compilation_has_zero_errors` fails and lists the errors; it does not
-  silently produce a partial inventory.
+  silently produce a partial inventory. This is a standing risk, not a one-off:
+  `Microsoft.CodeAnalysis.CSharp` is pinned to `[4.14.0]`, but `ci-dotnet.yml` installs a
+  floating `dotnet-version: 10.0.x` SDK, so a CI SDK patch can ship generators built
+  against a newer Roslyn than 4.14 and turn the Contract tests red with no change in this
+  repository. The fix is to raise the pin to the SDK's Roslyn version (or pin the SDK).
 - The check covers members the engine references today. A class (a) member the engine does
   not use yet is not in the baseline, so removing it does not fail the check.
 
