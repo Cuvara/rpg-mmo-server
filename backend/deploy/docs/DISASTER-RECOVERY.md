@@ -956,8 +956,10 @@ Two cautions that have not been exercised here (no real bucket run exists yet):
 
 This is the variant used on the cloud test VM. It is a supported alternative to
 the delete-capable key above (variant A, which stays valid). Whoever takes the
-VM can add objects but cannot remove or overwrite-then-purge backups, because the
-role holds no `s3:DeleteObject` and the bucket keeps old versions.
+VM can add objects but cannot delete them, because the role holds no
+`s3:DeleteObject`. `PutObject` can still overwrite a current version. An
+overwritten or expired object stays recoverable as a noncurrent version for 7
+days, until the noncurrent lifecycle rule purges it.
 
 | Part | Setting |
 |---|---|

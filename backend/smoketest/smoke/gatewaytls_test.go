@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/duycuong/rpg-mmo/shared/messages"
 )
 
 // The pin is the whole point: a gateway presenting a DIFFERENT certificate must
@@ -89,8 +91,12 @@ func TestGatewayTLSPin(t *testing.T) {
 
 // key_hop_authenticated is the field a reader trusts most, so it is true ONLY
 // when the connection that carried the key is a completed, pinned TLS session.
-// Both directions are asserted through Runner.dial -- the path stepGatewayAuthEnter
-// uses -- so a regression that hard-codes either value fails one case.
+// The test runs the real stepGatewayAuthEnter against a fake gateway that answers
+// MsgAuth and MsgEnterWorld, then reads the Runner field that sealSession copies
+// into sealed.Options.KeyHopAuthenticated (serverPublicKeyHopAuthenticated). A
+// regression that hard-codes either value, or reads it from config instead of the
+// dialled connection, fails one case. sealSession itself is not run: it needs a
+// game server and only forwards this field.
 func TestGatewayHopAuthenticated(t *testing.T) {
 	dir := t.TempDir()
 	serverCert, serverPEM := selfSigned(t, "the-gateway")
@@ -120,32 +126,72 @@ func TestGatewayHopAuthenticated(t *testing.T) {
 			}
 			defer ln.Close()
 
-			go func() {
-				c, aerr := ln.Accept()
-				if aerr != nil {
-					return
-				}
-				if tc, ok := c.(*tls.Conn); ok {
-					_ = tc.Handshake()
-				}
-				// Hold the socket open until the client is done with it.
-				buf := make([]byte, 1)
-				_, _ = c.Read(buf)
-				_ = c.Close()
-			}()
+			go fakeGateway(ln, "user-1")
 
-			r := &Runner{cfg: Config{GatewayTLSCertPath: tt.pinPath, Timeout: 5 * time.Second}}
-			conn, err := r.dial(ln.Addr().String())
-			if err != nil {
-				t.Fatalf("dial: %v", err)
+			r := &Runner{
+				cfg: Config{
+					GatewayAddr:        ln.Addr().String(),
+					GatewayTLSCertPath: tt.pinPath,
+					MapID:              "map_01",
+					Timeout:            5 * time.Second,
+				},
+				enc:        messages.EncodingJSON,
+				gatewayJWT: "jwt",
+				userID:     "user-1",
 			}
-			defer conn.Close()
+			// Start from the opposite of the expectation so an untouched field
+			// cannot pass by accident.
+			r.serverPublicKeyHopAuthenticated = !tt.want
 
-			if got := gatewayHopAuthenticated(conn); got != tt.want {
-				t.Fatalf("gatewayHopAuthenticated = %v, want %v", got, tt.want)
+			if _, err := r.stepGatewayAuthEnter(); err != nil {
+				t.Fatalf("stepGatewayAuthEnter: %v", err)
+			}
+			if r.serverPublicKeyHopAuthenticated != tt.want {
+				t.Fatalf("serverPublicKeyHopAuthenticated = %v, want %v",
+					r.serverPublicKeyHopAuthenticated, tt.want)
 			}
 		})
 	}
+}
+
+// fakeGateway serves one client: MsgAuth answered with an OK response for
+// userID, then MsgEnterWorld answered with a server address and join token.
+// Frames are JSON, the encoding the test Runner uses.
+func fakeGateway(ln net.Listener, userID string) {
+	c, err := ln.Accept()
+	if err != nil {
+		return
+	}
+	defer c.Close()
+	if tc, ok := c.(*tls.Conn); ok {
+		if tc.Handshake() != nil {
+			return
+		}
+	}
+	reply := func(want, send messages.MsgType, payload any) bool {
+		req, derr := messages.Decode(c)
+		if derr != nil || req.Type != want {
+			return false
+		}
+		env, eerr := messages.NewEnvelope(send, payload)
+		if eerr != nil {
+			return false
+		}
+		data, merr := messages.Encode(env)
+		if merr != nil {
+			return false
+		}
+		_, werr := c.Write(data)
+		return werr == nil
+	}
+	if !reply(messages.MsgAuth, messages.MsgAuthResp, messages.AuthResponse{OK: true, UserID: userID}) {
+		return
+	}
+	reply(messages.MsgEnterWorld, messages.MsgEnterWorldResp, messages.EnterWorldResponse{
+		ServerAddr: "127.0.0.1:9000",
+		JoinToken:  "join-token",
+		Transport:  "kcp",
+	})
 }
 
 // A non-TLS net.Conn, and a TLS conn that never completed its handshake, are

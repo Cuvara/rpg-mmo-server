@@ -154,9 +154,11 @@ spec:
             # separate meta-hop opt-in (ADR-24, NAKAMA_TLS_*) is turned on.
             #
             # The two variables are not literals here, they read an OPTIONAL
-            # ConfigMap key. An absent variable is indistinguishable from an
-            # unconsidered one, so the default is a deliberate empty value, not
-            # an omission.
+            # ConfigMap key. gateway-config (20-configmaps.yaml) carries no
+            # tls-cert-path or tls-key-path key, and Kubernetes leaves an env
+            # var with an optional configMapKeyRef UNSET when the key is
+            # absent, which the gateway treats as TLS off. Declaring them here
+            # is what shows the setting was considered.
             #
             # MEASURED on k3d-rpg-dev, 2026-09-12: with those set the gateway
             # logs `"tls":true,"encrypted":true,"authenticated":true` and three
