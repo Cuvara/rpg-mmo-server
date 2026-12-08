@@ -46,6 +46,10 @@ Docs:
   `kubectl auth can-i --list` and `verify`'s `cluster.hub_rbac`. The rule table of what
   the hub can and cannot do is in [`../k8s/README.md`](../k8s/README.md), "The Studio
   hub identity".
+- `BUILD-OFFLINE.md` — offline game server image with a substituted Shared.GameLogic
+  (customer SGL): `docker/build-offline.sh`, prefetch stage then a compile stage under
+  `RUN --network=none`, the strip that keeps only `.cs` customer files, SGL labels, the
+  per-step build timeout, and what the hosting-platform builder will call.
 - `CICD.md` — `build-all.sh` / `deploy-local.sh` usage, `cd.yml` job matrix, self-hosted
   runner registration + labels, Environment secrets, branch strategy, rollback.
 - `DATABASE.md` — per-game game-state database provisioning
