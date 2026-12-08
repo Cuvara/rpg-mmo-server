@@ -693,9 +693,10 @@ provider.
 
 Turns on all three hop protections for the manual stack of §1-§11: gateway TLS
 (ADR-23), Nakama TLS (ADR-24) and the sealed gameplay session
-(`GAMESERVER_SEALED=require`, ADR-22). Every client of this stack then needs the
-flags in step 5; a client without them is **refused**, by design, with no plaintext
-fallback. It does not apply to the CD stack of §12, whose `.env` is rewritten by
+(`GAMESERVER_SEALED=require`, ADR-22), in two separately verified stages: TLS on
+both hops first (steps 2-3, B1), sealing only after that has passed (step 4, B2).
+Every client of this stack then needs the flags of the stage it is on; a client
+without them is **refused**, by design, with no plaintext fallback. It does not apply to the CD stack of §12, whose `.env` is rewritten by
 every deploy.
 
 How it fits together: `TLS_DIR` names a host directory with `tls.crt` and
@@ -723,17 +724,19 @@ sudo tls/make-self-signed.sh <vm-public-ip>          # add a DNS name too if cli
 ```
 
 It writes `tls/certs/tls.crt` (0644) and `tls/certs/tls.key` (0400, owned by
-`65532:65532` because it ran as root; without `sudo` it prints the `chown` to run).
+`65532:65532` because it ran as root; without `sudo` it prints the `chown` to run,
+and `stack.sh up` warns, naming the same command, while the key is owned by any uid
+other than 65532 — the gateway could not read it).
 SANs: your arguments plus `nakama`, `gateway`, `localhost` and `127.0.0.1`. It
 prints the SHA-256 fingerprint and never the key. `tls/certs/` is git-ignored. It
-refuses to overwrite an existing pair (`TLS_FORCE=1` replaces it, and every client
-must then get the new `tls.crt`).
+refuses to overwrite an existing pair (`TLS_FORCE=1` replaces it; see step 6).
 
-### 2. Set the keys in `.env`
+### 2. Set the TLS keys in `.env` (B1)
 
 Paths are **inside** the containers, except `TLS_DIR`. `set_env` from §4 only
 rewrites a line that exists, and `.env.example` has no `NAKAMA_URL` or
-`GAMESERVER_SEALED` line, so this variant appends a missing key:
+`GAMESERVER_SEALED` line, so this variant appends a missing key. Leave
+`GAMESERVER_SEALED` alone in this step:
 
 ```bash
 set_env() { grep -q "^$1=" .env && sed -i "s|^$1=.*|$1=$2|" .env || echo "$1=$2" >> .env; }
@@ -744,7 +747,6 @@ set_env NAKAMA_URL        https://nakama:7350
 set_env NAKAMA_TLS_PIN    /nakama/tls/tls.crt
 set_env GATEWAY_TLS_CERT  /etc/gateway/tls/tls.crt
 set_env GATEWAY_TLS_KEY   /etc/gateway/tls/tls.key
-set_env GAMESERVER_SEALED require
 grep -E '^(TLS_DIR|NAKAMA_TLS_|NAKAMA_URL|GATEWAY_TLS_|GAMESERVER_SEALED)' .env   # paths and modes only, no secrets
 ```
 
@@ -752,43 +754,52 @@ grep -E '^(TLS_DIR|NAKAMA_TLS_|NAKAMA_URL|GATEWAY_TLS_|GAMESERVER_SEALED)' .env 
 reward RPC over that hop, and `stack.sh up` refuses `NAKAMA_TLS_CERT` with a plain
 `http://` URL. `up` also refuses a `TLS_DIR` without `tls.crt` or `tls.key` (a missing
 bind-mount source would become an empty directory in the container), and warns about
-an `https://` `NAKAMA_URL` with no `NAKAMA_TLS_PIN`.
+an `https://` `NAKAMA_URL` with no `NAKAMA_TLS_PIN` and about a key not owned by 65532.
 
-### 3. Bring it up
+### 3. Bring up and verify TLS (B1)
 
 ```bash
 export STACK_ADVERTISE_HOST=<vm-public-ip>
 ./stack.sh up --no-build          # only .env changed; drop --no-build after a code update
+./stack.sh health                 # "nakama      OK (https)": curl --cacert tls/certs/tls.crt, never -k
+./stack.sh check                  # smoke test: https + pinned Nakama, pinned gateway TLS (unsealed, JSON)
 ```
 
 `up` prints `nakama https localhost:7350` and the certificate to hand to clients.
-
-### 4. Verify
-
-```bash
-./stack.sh health                 # "nakama      OK (https)": curl --cacert tls/certs/tls.crt, never -k
-./stack.sh check                  # smoke test: https + pinned Nakama, pinned gateway TLS, sealed protobuf join
-```
-
-`check` derives everything from `.env`: the Nakama scheme from `NAKAMA_TLS_CERT`, the
-pins (`-nakama-tls-cert`, `-gateway-tls-cert`) from `TLS_DIR`, and
-`SMOKE_SEALED=1 SMOKE_ENCODING=proto` from `GAMESERVER_SEALED=require`. No
-`SMOKE_FLAGS` are needed; any you pass still come last and win.
-
-Then read the startup lines (`docker compose logs` needs the same file set `stack.sh`
-uses, so use its own `logs` verb, or `docker logs`):
+`check` derives the Nakama scheme from `NAKAMA_TLS_CERT` and the pins
+(`-nakama-tls-cert`, `-gateway-tls-cert`) from `TLS_DIR`; no `SMOKE_FLAGS` are needed,
+and any you pass still come last and win. Then read the startup lines (`docker
+compose logs` needs the same file set `stack.sh` uses, so use `docker logs`):
 
 ```bash
 docker logs rpg-nakama 2>&1 | grep 'nakama: TLS ON'
 docker logs rpg-gateway 2>&1 | grep '"msg":"gateway listening"'   # expect "tls":true,"encrypted":true
-docker logs rpg-gameserver 2>&1 | grep -E 'NakamaTLS:|Sealed session: REQUIRED'
-docker logs rpg-gameserver-map02 2>&1 | grep -E 'NakamaTLS:|Sealed session: REQUIRED'
+docker logs rpg-gameserver 2>&1 | grep 'NakamaTLS:'
+docker logs rpg-gameserver-map02 2>&1 | grep 'NakamaTLS:'
 ```
 
 Expected: `nakama: TLS ON for :7350 (console :7351 and metrics :9100 stay PLAINTEXT — ADR-24)`;
 `NakamaTLS:` naming the pinned certificate (not "platform trust store" and not
-"PLAINTEXT"); `Sealed session: REQUIRED (chacha20-poly1305 over authenticated X25519)`.
-Console 7351 and metrics 9100/9101/9102 stay plaintext; 7351 stays closed (§5).
+"PLAINTEXT"). Console 7351 and metrics 9100/9101/9102 stay plaintext; 7351 stays
+closed (§5). From the operator machine the firewall check of §6 changes scheme:
+`curl -fsS --cacert tls.crt https://<vm-public-ip>:7350/healthcheck` (with the copied
+certificate; the public IP is in its SANs).
+
+Launch a client with the B1 flags of step 5 and log in before going on. **Do not
+start step 4 until `health`, `check`, the log lines and a client login all pass.**
+
+### 4. Then seal the gameplay hop (B2)
+
+```bash
+set_env GAMESERVER_SEALED require
+./stack.sh up --no-build
+./stack.sh check                  # now also SMOKE_SEALED=1 SMOKE_ENCODING=proto, derived from GAMESERVER_SEALED
+docker logs rpg-gameserver 2>&1 | grep 'Sealed session: REQUIRED'
+docker logs rpg-gameserver-map02 2>&1 | grep 'Sealed session: REQUIRED'
+```
+
+Expected: `Sealed session: REQUIRED (chacha20-poly1305 over authenticated X25519)` on
+both game servers, and `check` exits 0 over a sealed protobuf join.
 
 **Negative test** (must FAIL): an unsealed JSON client is refused at the join.
 
@@ -799,22 +810,19 @@ docker logs --since 2m rpg-gameserver 2>&1 | grep encoding_cannot_seal
 
 `stack.sh` warns first that the run will be refused; the exit status must be non-zero
 and the game server log must name `encoding_cannot_seal`. A zero exit here means the
-stack is not sealed.
-
-From the operator machine, the firewall checks of §6 change scheme:
-`curl -fsS --cacert tls.crt https://<vm-public-ip>:7350/healthcheck` (with the copied
-certificate; the public IP is in its SANs).
+stack is not sealed. Clients now also need `-cuvara-sealed 1` (step 5).
 
 ### 5. Clients
 
-Copy `tls/certs/tls.crt` (public; **never** `tls.key`) to each client machine and add
-to the §7 command line:
+Copy `tls/certs/tls.crt` (public; **never** `tls.key`) to each client machine. After
+B1, add to the §7 command line:
 
 ```text
 -cuvara-nakama-scheme https -cuvara-nakama-tls-cert <path>/tls.crt \
--cuvara-gateway-tls 1 -cuvara-gateway-tls-cert <path>/tls.crt \
--cuvara-sealed 1
+-cuvara-gateway-tls 1 -cuvara-gateway-tls-cert <path>/tls.crt
 ```
+
+After B2, also `-cuvara-sealed 1`.
 
 The client pins both hops to that exact file (byte for byte, stricter than a CA);
 `-cuvara-sealed 1` needs the protobuf encoding, which is the client default (do not
@@ -825,13 +833,35 @@ pass `-cuvara-encoding json`). Environment equivalents: `CUVARA_NAKAMA_SCHEME`,
 `CUVARA_NAKAMA_TLS_CERT` and `CUVARA_GATEWAY_TLS_CERT` set to that file's on-device path
 in `backend.env`. The client's `[transport-security]` log lines report each hop.
 
-### 6. Rollback (reverse order)
+### 6. Replacing the certificate
+
+`sudo TLS_FORCE=1 tls/make-self-signed.sh <vm-public-ip>` replaces the pair, but the
+running containers keep the old one: each process reads its certificate at startup,
+the game servers bind-mount `tls.crt` as a file (the new file is a new inode they do
+not see), and a plain `./stack.sh up` changes no configuration, so compose recreates
+nothing. `stack.sh` does not pass flags through to compose, so recreate the four
+services directly, with the file set `stack.sh` uses (the script prints this too):
+
+```bash
+LOCAL_ADVERTISE_HOST=<vm-public-ip> docker compose -p rpg-mmo-meta \
+  -f docker-compose.yml -f docker-compose.override.yml \
+  -f docker-compose.tls.yml -f docker-compose.override.tls.yml \
+  --env-file .env --profile realtime \
+  up -d --force-recreate nakama gateway gameserver-dotnet gameserver-dotnet-map02
+./stack.sh health && ./stack.sh check
+```
+
+`LOCAL_ADVERTISE_HOST` is what `stack.sh` derives from `STACK_ADVERTISE_HOST`;
+without it the game servers are recreated advertising `127.0.0.1`. Then give every
+client the new `tls.crt`: a client pinning the old one is refused.
+
+### 7. Rollback (reverse order)
 
 Switch off in the reverse order of the dependencies, one `up` per step, so each step
 can be checked on its own:
 
 ```bash
-set_env GAMESERVER_SEALED off                                    # 1. gameplay hop
+set_env GAMESERVER_SEALED off                                    # 1. gameplay hop (undo B2)
 ./stack.sh up --no-build && ./stack.sh check
 set_env GATEWAY_TLS_CERT ''; set_env GATEWAY_TLS_KEY ''          # 2. gateway hop
 ./stack.sh up --no-build && ./stack.sh check

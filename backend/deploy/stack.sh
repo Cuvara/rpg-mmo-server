@@ -446,6 +446,18 @@ check_tls() {
 				faults=1
 			fi
 		done
+		# The gateway runs as uid 65532 and reads the 0400 key, so any other owner
+		# fails at gateway startup, after the rest of the stack is up. A warning, not
+		# an error: Nakama (root) still reads it, and a gateway without TLS does not
+		# open it at all. `stat -c` is GNU; where it is unavailable this is skipped.
+		local key_owner
+		if [ -e "${TLS_DIR%/}/tls.key" ]; then
+			key_owner=$(stat -c %u "${TLS_DIR%/}/tls.key" 2>/dev/null || true)
+			if [ -n "$key_owner" ] && [ "$key_owner" != 65532 ]; then
+				echo "WARNING: ${TLS_DIR%/}/tls.key is owned by uid $key_owner, not 65532: the gateway (uid 65532) cannot read a 0400 key." >&2
+				echo "  Fix: sudo chown 65532:65532 ${TLS_DIR%/}/tls.key" >&2
+			fi
+		fi
 		if [ -z "${NAKAMA_TLS_CERT:-}${GATEWAY_TLS_CERT:-}${NAKAMA_TLS_PIN:-}" ]; then
 			echo "WARNING: TLS_DIR is set but NAKAMA_TLS_CERT, GATEWAY_TLS_CERT and NAKAMA_TLS_PIN are all empty:" >&2
 			echo "  the certificate is mounted and every hop is still PLAINTEXT." >&2

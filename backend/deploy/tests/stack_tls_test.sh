@@ -49,6 +49,11 @@ case "$*" in
 esac
 STUB
 chmod +x "$WORK/bin/"*
+# Only used by the key-owner cases: reports uid 65532 for `stat -c %u`.
+mkdir "$WORK/owner65532"
+printf '%s
+' '#!/usr/bin/env bash' '[ "$1 $2" = "-c %u" ] && { echo 65532; exit 0; }' 'exec /usr/bin/stat "$@"' > "$WORK/owner65532/stat"
+chmod +x "$WORK/owner65532/stat"
 
 # run_stack ENVFILE-LINES... -- ARGS...   (.env rebuilt from .env.example + lines)
 run_stack() {
@@ -63,7 +68,7 @@ run_stack() {
 		unset TLS_DIR NAKAMA_TLS_CERT NAKAMA_TLS_KEY NAKAMA_TLS_PIN NAKAMA_URL
 		unset GATEWAY_TLS_CERT GATEWAY_TLS_KEY GAMESERVER_SEALED SMOKE_SEALED SMOKE_ENCODING SMOKE_FLAGS
 		unset DEPLOY_ENVIRONMENT STACK_SECRETS_STRICT
-		export PATH="$WORK/bin:$PATH" COMPOSE=stack-compose-stub STACK_ADVERTISE_HOST=keep
+		export PATH="${EXTRA_BIN:+$EXTRA_BIN:}$WORK/bin:$PATH" COMPOSE=stack-compose-stub STACK_ADVERTISE_HOST=keep
 		export STACK_TLS_LOG="$WORK/log"
 		[ -z "${RUN_ENV:-}" ] || export $RUN_ENV
 		bash "$WORK/deploy/stack.sh" "$@"
@@ -173,6 +178,18 @@ run_stack TLS_DIR=./tls/certs -- up --no-build
 check "mounts only: up proceeds (got $STATUS)" test "$STATUS" -eq 0
 check "mounts only: warns every hop is still plaintext" grep -q 'still PLAINTEXT' "$WORK/log/stderr"
 
+# Key ownership: the gateway (uid 65532) must be able to read the 0400 key.
+if [ "$(id -u)" != 65532 ]; then
+	run_stack "${TLS_ON[@]}" -- up --no-build
+	check "key owner: up still proceeds (warning only, got $STATUS)" test "$STATUS" -eq 0
+	check "key owner: warns the key is not owned by 65532" grep -q 'not 65532' "$WORK/log/stderr"
+	check "key owner: names the chown fix" grep -Fq 'sudo chown 65532:65532 ./tls/certs/tls.key' "$WORK/log/stderr"
+fi
+EXTRA_BIN="$WORK/owner65532" run_stack "${TLS_ON[@]}" -- up --no-build
+check "key owned by 65532: no ownership warning" absent 'not 65532' "$WORK/log/stderr"
+run_stack -- up --no-build
+check "TLS off: no ownership check" absent 'not 65532' "$WORK/log/stderr"
+
 # ---------------------------------------------------------------- make-self-signed.sh
 if command -v openssl >/dev/null 2>&1; then
 	OUT="$WORK/certs"
@@ -201,6 +218,11 @@ if command -v openssl >/dev/null 2>&1; then
 	CSTATUS=0
 	TLS_OUT_DIR="$OUT" bash "$MAKE_CERT" 203.0.113.7 > "$WORK/cert2.out" 2>&1 || CSTATUS=$?
 	check "cert: refuses to overwrite a pinned pair (got $CSTATUS)" test "$CSTATUS" -ne 0
+	CSTATUS=0
+	TLS_FORCE=1 TLS_OUT_DIR="$OUT" bash "$MAKE_CERT" 203.0.113.7 > "$WORK/cert3.out" 2>&1 || CSTATUS=$?
+	check "cert: TLS_FORCE=1 replaces the pair (got $CSTATUS)" test "$CSTATUS" -eq 0
+	check "cert: after a replacement, tells the operator to force-recreate" grep -q -- '--force-recreate' "$WORK/cert3.out"
+	check "cert: a first generation does not ask for a recreate" absent '--force-recreate' "$WORK/cert.out"
 	CSTATUS=0
 	bash "$MAKE_CERT" > /dev/null 2>&1 || CSTATUS=$?
 	check "cert: no arguments exits 2 (got $CSTATUS)" test "$CSTATUS" -eq 2

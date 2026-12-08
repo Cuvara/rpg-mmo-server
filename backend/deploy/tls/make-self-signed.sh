@@ -53,7 +53,9 @@ OWNER=${TLS_OWNER:-65532:65532}
 CRT="$OUT/tls.crt"
 KEY="$OUT/tls.key"
 
-if [ "${TLS_FORCE:-0}" != 1 ] && { [ -e "$CRT" ] || [ -e "$KEY" ]; }; then
+REPLACING=0
+{ [ -e "$CRT" ] || [ -e "$KEY" ]; } && REPLACING=1
+if [ "${TLS_FORCE:-0}" != 1 ] && [ "$REPLACING" -eq 1 ]; then
 	echo "error: $OUT already holds tls.crt or tls.key. Every client pinning it breaks when it changes." >&2
 	echo "       Re-run with TLS_FORCE=1 to replace both, then redistribute tls.crt." >&2
 	exit 1
@@ -124,4 +126,18 @@ if [ "$(id -u)" = 0 ]; then
 else
 	echo "  not root, so the key is still owned by $(id -un). The gateway runs as 65532 and cannot read it until:"
 	echo "    sudo chown $OWNER $KEY"
+fi
+if [ "$REPLACING" -eq 1 ]; then
+	# Every process reads its certificate at startup, and the game servers bind-mount
+	# tls.crt as a FILE: the replaced file is a new inode they do not see. A plain
+	# `stack.sh up` changes no configuration, so compose recreates nothing.
+	echo
+	echo "REPLACED an existing pair. Running containers still use the old certificate until recreated:"
+	echo "  (LOCAL_ADVERTISE_HOST is what stack.sh derives from STACK_ADVERTISE_HOST; without it the game"
+	echo "   servers are recreated advertising 127.0.0.1.)"
+	echo "  cd backend/deploy && LOCAL_ADVERTISE_HOST=<vm-public-ip> docker compose -p rpg-mmo-meta -f docker-compose.yml -f docker-compose.override.yml \\"
+	echo "    -f docker-compose.tls.yml -f docker-compose.override.tls.yml --env-file .env --profile realtime \\"
+	echo "    up -d --force-recreate nakama gateway gameserver-dotnet gameserver-dotnet-map02"
+	echo "  (stack.sh --scratch: -p rpg-mmo-scratch -f docker-compose.yml -f docker-compose.tls.yml --env-file .env.scratch,"
+	echo "   without gameserver-dotnet-map02.) Then ./stack.sh check, and give every client the new tls.crt."
 fi
