@@ -1,0 +1,28 @@
+# Alert delivery for the compose monitoring stack.
+#
+# Prometheus rules used to be visible only to someone watching a dashboard.
+# Warning and critical alerts now notify Discord; informational alerts remain
+# visible in Alertmanager without paging a channel. Alertmanager does not expand
+# environment variables in this file: compose writes the webhook secret to tmpfs
+# at startup, and the Discord notifier reads that file when delivering alerts.
+
+route:
+  receiver: "null"
+  group_by: [alertname, job, game, map_id]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - receiver: "null"
+      matchers:
+        - severity="info"
+    - receiver: discord
+      matchers:
+        - severity=~"warning|critical"
+
+receivers:
+  - name: "null"
+  - name: discord
+    discord_configs:
+      - webhook_url_file: /run/alertmanager-secrets/discord-webhook-url
+        send_resolved: true

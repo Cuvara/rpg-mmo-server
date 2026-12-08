@@ -1,16 +1,13 @@
 # Prometheus alerting rules.
 #
-# THIS IS THE FIRST ALERT RULE IN THIS REPOSITORY, and that is the point of the
-# file. Until now monitoring was one scrape config and one dashboard: every
-# number was visible to someone already looking at it, and nothing said anything
-# to anyone who was not. ADR-24 §8.1 named that as the reason the meta hop's
+# These rules turn dashboard signals into notifications. ADR-24 §8.1 named
+# the lack of alerting as the reason the meta hop's
 # quiet failures were only ever found by a human reading pod logs.
 #
 # Loaded by the bundled Prometheus inside grafana/otel-lgtm via `rule_files:` in
-# prometheus.yaml, and mounted next to it in docker-compose.yml. There is no
-# Alertmanager in this stack, so a firing rule surfaces in Prometheus' own Alerts
-# page and in Grafana rather than paging anyone -- which is honest about what it
-# is: a signal for whoever is looking at the stack, not an on-call rotation.
+# prometheus.yaml, and mounted next to it in docker-compose.yml. Alertmanager
+# routes warning/critical alerts to Discord and drops info alerts. All severities
+# remain visible on Prometheus' Alerts page.
 
 groups:
   - name: nakama-reward-path
@@ -84,3 +81,138 @@ groups:
             is exactly how the k8s fleet ran for weeks with every deploy green). Info,
             not warning: an empty map is a normal state and this rule cannot tell the
             two apart on its own.
+
+  - name: realtime-availability
+    rules:
+      # Dev scrapes host and container variants; only one need be running.
+      # Two minutes filters brief restarts. Check the process and /metrics first;
+      # a missing scrape is not proof that the gameplay listener itself is down.
+      - alert: GatewayTargetDown
+        expr: max(up{service="gateway"}) == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: No gateway scrape target has been up for 2 minutes.
+          description: >-
+            All configured gateway targets are unreachable. Check whether the
+            gateway process is running and its metrics listener on :9102 is
+            reachable from Prometheus, then inspect startup logs and networking.
+            In a partial dev stack this also fires when no gateway was started.
+
+      - alert: GameServerTargetDown
+        expr: max(up{service="gameserver"}) == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: No game server scrape target has been up for 2 minutes.
+          description: >-
+            All configured game server targets are unreachable. Check whether
+            the game server process is running and its metrics listener on :9101
+            is reachable from Prometheus, then inspect startup logs and networking.
+            In a partial dev stack this also fires when no game server was started.
+
+  - name: gameserver-tick-budget
+    rules:
+      # GameMetrics.cs: gameserver.tick.overruns is a counter; tick.duration is
+      # a seconds histogram. The underscores escaping on both scrape jobs gives
+      # the names below. TickLoop records duration once per base tick, including
+      # the early return on non-world ticks; overruns count missed base budgets.
+      # More than 5% over a 5m window for 10m means sustained missed deadlines,
+      # rather than a single GC pause. Group by game/map, independent of base Hz.
+      # Both metrics are scraped by the same host/container jobs, so duplicate
+      # scrapes contribute to both sides of this ratio.
+      - alert: GameServerTickOverrun
+        expr: |
+          sum by (game, map_id) (rate(gameserver_tick_overruns_total[5m]))
+          /
+          sum by (game, map_id) (rate(gameserver_tick_duration_seconds_count[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: >-
+            More than 5% of base ticks on {{ $labels.game }}/{{ $labels.map_id }}
+            have overrun their budget for 10 minutes.
+          description: >-
+            The configured base simulation rate is not sustainable with the
+            current workload. Check CPU saturation and throttling, GC pauses,
+            and simulation-group durations first; compare SIM_CRITICAL_HZ with
+            the available CPU budget before changing rates or capacity.
+
+  - name: data-tier-health
+    rules:
+      # Exporter connectivity and database connectivity are separate failures.
+      # Keep each Postgres job/instance: meta can fail while game remains healthy.
+      # Two minutes tolerates a short scrape outage or database restart.
+      - alert: PostgresDown
+        expr: |
+          pg_up{job=~"postgres-meta|postgres-game"} == 0
+          or up{job=~"postgres-meta|postgres-game"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Postgres or its exporter is down for {{ $labels.job }}.
+          description: >-
+            The {{ $labels.job }} exporter on {{ $labels.instance }} cannot
+            connect to Postgres, or Prometheus cannot scrape the exporter.
+            Check target health first, then the database process, exporter
+            connection settings, credentials and database logs.
+
+      # redis_up is the exporter's Redis connection; up is the scrape itself.
+      - alert: RedisDown
+        expr: redis_up{job="redis"} == 0 or up{job="redis"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Redis or its exporter has been down for 2 minutes.
+          description: >-
+            Redis on {{ $labels.instance }} is unreachable from its exporter,
+            or Prometheus cannot scrape that exporter. Check target health,
+            Redis process health, authentication and networking first. Sessions,
+            registry and event streams depend on this system of record (ADR-4).
+
+      # The gateway's own readiness probe catches a broken consumer-side path
+      # even when the exporter can still reach Redis. Check that path first.
+      - alert: GatewayRedisUnreachable
+        expr: gateway_redis_up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Gateway {{ $labels.instance }} cannot reach Redis.
+          description: >-
+            The gateway Redis readiness probe has failed for 2 minutes. Check
+            gateway readiness and its Redis address, credentials and network
+            path first, then Redis logs. Login and map assignment depend on this
+            connection even if the Redis exporter reports healthy.
+
+      # ADR-4: Redis is a system of record, not an evictable cache. Compose sets
+      # maxmemory 128mb and noeviction: at the limit Redis refuses writes.
+      # Warn at 80% for 5m to leave response time before that outage. A zero
+      # maxmemory means unlimited, so explicitly exclude it from this ratio.
+      - alert: RedisMemoryNearMax
+        expr: |
+          (redis_memory_used_bytes{job="redis"} / redis_memory_max_bytes{job="redis"} > 0.8)
+          and (redis_memory_max_bytes{job="redis"} > 0)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Redis memory has exceeded 80% of maxmemory for 5 minutes.
+          description: >-
+            Redis on {{ $labels.instance }} is approaching its configured memory
+            ceiling (128mb in compose). With noeviction it refuses writes at the
+            limit. Check memory growth, stream lengths, session TTLs and registry
+            cleanup first; retain ADR-4's noeviction policy when planning headroom.
+
+# Host disk usage >80% is a known monitoring gap: prometheus.yaml scrapes no
+# node_exporter or cAdvisor job, so no host filesystem metric is available.
+# Follow-up: add node_exporter, verify its filesystem metrics and mount/device
+# exclusions, then add a sustained >80% host disk usage rule. Do not substitute
+# an application or exporter process metric for host filesystem usage.
+# Follow-up: a gateway auth latency rule on gateway_auth_duration_seconds /
+# gateway_session_setup_duration_seconds (histograms added by task g5, not yet merged) is not part of this change.

@@ -389,8 +389,12 @@ class ComposeMonitoringTests(unittest.TestCase):
         cls.merged, cls.merged_nets, _ = load_compose(True)
 
     def test_monitoring_profile_has_the_expected_services(self):
+        # Keep the full observability profile explicit, including alert delivery
+        # and data-tier exporters alongside LGTM and log shipping.
         self.assertEqual(set(monitoring_services(self.base)),
-                         {"lgtm", "docker-socket-proxy", "alloy"})
+                         {"lgtm", "alertmanager", "redis-exporter",
+                          "postgres-exporter-meta", "postgres-exporter-game",
+                          "docker-socket-proxy", "alloy"})
 
     def test_monitoring_images_are_pinned_by_version(self):
         for name, svc in monitoring_services(self.base).items():
