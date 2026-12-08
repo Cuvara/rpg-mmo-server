@@ -145,6 +145,16 @@ public class FleetEnvPassthroughTests
                 "port is declared `protocol: UDP`, which is what actually decides the wire; " +
                 "forwarding this would only offer a knob whose every other setting makes the " +
                 "pod exit at boot, so the fleets deliberately omit it.",
+
+            ["GAMESERVER_SGL_TREE_ID"] =
+                "Build provenance set by the image, not a deploy knob. Declaring it on a " +
+                "fleet would override the value the image sets with an empty one.",
+            ["GAMESERVER_SGL_TREE_ID_KIND"] =
+                "Build provenance set by the image, not a deploy knob. Declaring it on a " +
+                "fleet would override the value the image sets with an empty one.",
+            ["GAMESERVER_BUILD_ID"] =
+                "Build provenance set by the image, not a deploy knob. Declaring it on a " +
+                "fleet would override the value the image sets with an empty one.",
         };
 
     private static readonly IReadOnlyDictionary<string, string> MapFleetExclusions =
