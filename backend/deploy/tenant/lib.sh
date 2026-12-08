@@ -145,5 +145,5 @@ tenant_preflight() {
     fi
     DEPLOY_ENVIRONMENT=$ENVIRONMENT RPG_DEPLOY_DIR=$TENANT_DIR \
         COMPOSE_PROJECT_NAME=$PROJECT COMPOSE_NAME_PREFIX=$PREFIX \
-        ISOLATION_PORTS=$ISOLATION_PORTS bash "$DEPLOY_DIR/preflight-isolation.sh" || tenant_fail 'Isolation preflight failed; nothing provisioned'
+        ISOLATION_PORTS=$ISOLATION_PORTS bash "$DEPLOY_DIR/preflight-isolation.sh" || tenant_fail 'Isolation preflight failed; nothing written or started'
 }
