@@ -35,6 +35,22 @@ namespace GameServer.Registry;
 /// Game that owns this entry. Omitted or empty values mean the default game, preserving
 /// existing constructors and the default game's map-index keys.
 /// </param>
+/// <param name="SglId">
+/// The Shared.GameLogic identity this pod was built against,
+/// <see cref="global::Shared.GameLogic.SglIdentity.Id"/> (<c>sgl1-sha256:&lt;hex&gt;</c>),
+/// published in the hash field <c>sgl_id</c>. A cross-language contract with
+/// <c>shared/storage.ServerInfo.SglID</c>.
+///
+/// Provenance only: it tells an operator which logic build a live pod runs. Empty is
+/// legal and means a pod predating the field; the gateway never compares it, and the
+/// join-time SGL check lives in the game server, not in the registry.
+/// </param>
+/// <param name="SglVersion">
+/// The Shared.GameLogic package version this pod was built against,
+/// <see cref="global::Shared.GameLogic.SglIdentity.Version"/>, published in the hash
+/// field <c>sgl_version</c> (Go <c>shared/storage.ServerInfo.SglVersion</c>). Provenance
+/// only, same rules as <paramref name="SglId"/>: empty means an older pod, never compared.
+/// </param>
 public sealed record ServerInfo(
     string ServerId,
     string MapId,
@@ -43,4 +59,6 @@ public sealed record ServerInfo(
     int Capacity,
     int PlayerCount,
     string IdentityKey = "",
-    string GameId = global::GameServer.Games.GameId.DefaultGameId);
+    string GameId = global::GameServer.Games.GameId.DefaultGameId,
+    string SglId = "",
+    string SglVersion = "");

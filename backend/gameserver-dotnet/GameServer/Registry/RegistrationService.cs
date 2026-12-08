@@ -74,6 +74,25 @@ public sealed record RegistrationOptions
     /// rebuilt by <c>BuildInfo</c> rather than being written once at first registration.
     /// </remarks>
     public string IdentityKey { get; init; } = "";
+
+    /// <summary>
+    /// The Shared.GameLogic identity published in the registry's <c>sgl_id</c> field.
+    /// Defaults to the identity compiled into this binary,
+    /// <see cref="global::Shared.GameLogic.SglIdentity.Id"/>, so the composition root
+    /// does not have to pass it. Provenance only: the gateway never compares it.
+    /// </summary>
+    /// <remarks>
+    /// Like <see cref="IdentityKey"/> it lives on the options and is rebuilt by
+    /// <c>BuildInfo</c>, so an entry re-created by a heartbeat repair still carries it.
+    /// </remarks>
+    public string SglId { get; init; } = global::Shared.GameLogic.SglIdentity.Id;
+
+    /// <summary>
+    /// The Shared.GameLogic package version published in the registry's
+    /// <c>sgl_version</c> field. Defaults to
+    /// <see cref="global::Shared.GameLogic.SglIdentity.Version"/>. Provenance only.
+    /// </summary>
+    public string SglVersion { get; init; } = global::Shared.GameLogic.SglIdentity.Version;
 }
 
 /// <summary>
@@ -179,7 +198,9 @@ public sealed class RegistrationService : IAsyncDisposable
         _options.Capacity,
         _playerCount(),
         _options.IdentityKey,
-        GameServer.Games.GameId.GameOrDefault(_options.GameId));
+        GameServer.Games.GameId.GameOrDefault(_options.GameId),
+        _options.SglId,
+        _options.SglVersion);
 
     /// <summary>
     /// Register immediately, then start the heartbeat loop.
