@@ -141,6 +141,87 @@ groups:
             and simulation-group durations first; compare SIM_CRITICAL_HZ with
             the available CPU budget before changing rates or capacity.
 
+  - name: host-resources
+    rules:
+      # Host metrics come from node-exporter (job "node"), which reports the
+      # host's root filesystem as mountpoint="/" because it runs with
+      # --path.rootfs. Selecting on the mountpoint plus a fstype exclusion keeps
+      # tmpfs, overlay and other pseudo filesystems out even if a mount-points
+      # exclude is loosened. Usage is 1 - avail/size, i.e. what an unprivileged
+      # writer can no longer use, which is the number that predicts ENOSPC.
+      # Postgres, Redis AOF/RDB and Loki all write here: a full root filesystem
+      # stops them all at once.
+      - alert: HostRootFilesystemUsageHigh
+        expr: |
+          (
+            1 - node_filesystem_avail_bytes{job="node",mountpoint="/",fstype!~"tmpfs|overlay|squashfs|ramfs"}
+            / node_filesystem_size_bytes{job="node",mountpoint="/",fstype!~"tmpfs|overlay|squashfs|ramfs"}
+          ) > 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Host root filesystem on {{ $labels.instance }} has been over 80% used for 10 minutes.
+          description: >-
+            Usage is {{ $value | humanizePercentage }}. Check what grew first
+            (`docker system df`, Postgres and Loki volumes, Redis AOF, logs under
+            /var/log), then prune or extend the disk before the 90% critical
+            rule fires. Both rules fire above 90%; the warning is the early notice.
+
+      # Short `for`: at 90% a growing database or log volume can fill the disk
+      # within minutes, and the writers stop with it.
+      - alert: HostRootFilesystemUsageCritical
+        expr: |
+          (
+            1 - node_filesystem_avail_bytes{job="node",mountpoint="/",fstype!~"tmpfs|overlay|squashfs|ramfs"}
+            / node_filesystem_size_bytes{job="node",mountpoint="/",fstype!~"tmpfs|overlay|squashfs|ramfs"}
+          ) > 0.9
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Host root filesystem on {{ $labels.instance }} has been over 90% used for 5 minutes.
+          description: >-
+            Usage is {{ $value | humanizePercentage }}. Postgres, Redis and Loki
+            fail writes when the disk is full. Free space now: prune unused images
+            and volumes, rotate or delete logs, and check backup and dump
+            directories on the host.
+
+      # MemAvailable already counts reclaimable page cache, so under 10% means
+      # real pressure and the OOM killer is the next step. Warning, not
+      # critical: the container limits are PROVISIONAL (unmeasured), and paging
+      # Discord at critical on an unmeasured baseline would train people to
+      # ignore it. A sustained 10 minutes is the signal; promote it to critical
+      # once the memory baseline of a deployed host is known.
+      - alert: HostMemoryAvailableLow
+        expr: |
+          node_memory_MemAvailable_bytes{job="node"}
+          / node_memory_MemTotal_bytes{job="node"} < 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Host {{ $labels.instance }} has had under 10% of memory available for 10 minutes.
+          description: >-
+            Available memory is {{ $value | humanizePercentage }} of the total.
+            Check `docker stats` for the container using the most, compare it with
+            its *_MEM_LIMIT, and look for OOM kills in `dmesg` or
+            `docker inspect` (OOMKilled). Redis uses noeviction (ADR-4), so a
+            Redis that grows is not trimmed.
+
+      # Without this the three rules above go silent when node-exporter dies.
+      - alert: HostMetricsDown
+        expr: up{job="node"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: The host metrics target {{ $labels.instance }} has been down for 2 minutes.
+          description: >-
+            Prometheus cannot scrape node-exporter, so the host disk and memory
+            alerts cannot fire. Check `docker compose ps node-exporter` and its
+            logs.
+
   - name: data-tier-health
     rules:
       # Exporter connectivity and database connectivity are separate failures.
@@ -209,10 +290,5 @@ groups:
             limit. Check memory growth, stream lengths, session TTLs and registry
             cleanup first; retain ADR-4's noeviction policy when planning headroom.
 
-# Host disk usage >80% is a known monitoring gap: prometheus.yaml scrapes no
-# node_exporter or cAdvisor job, so no host filesystem metric is available.
-# Follow-up: add node_exporter, verify its filesystem metrics and mount/device
-# exclusions, then add a sustained >80% host disk usage rule. Do not substitute
-# an application or exporter process metric for host filesystem usage.
 # Follow-up: a gateway auth latency rule on gateway_auth_duration_seconds /
 # gateway_session_setup_duration_seconds (histograms added by task g5, not yet merged) is not part of this change.
