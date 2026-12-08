@@ -1,0 +1,8 @@
+# Fixture: 4-space indentation must be understood as well.
+services:
+    a:
+        image: example/a
+        container_name: ${COMPOSE_NAME_PREFIX:-rpg}-a
+        network_mode: host
+        volumes:
+            - /srv/shared:/data

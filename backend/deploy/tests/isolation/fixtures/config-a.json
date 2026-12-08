@@ -1,0 +1,15 @@
+{
+  "name": "fx-a",
+  "services": {
+    "app": {
+      "container_name": "fxt-a-app",
+      "volumes": [
+        {"type": "volume", "source": "app-data", "target": "/data"},
+        {"type": "bind", "source": "/opt/fx/a/db", "target": "/init", "read_only": true},
+        {"type": "bind", "source": "/opt/fx/a/modules", "target": "/modules"}
+      ]
+    }
+  },
+  "networks": {"default": {"name": "fx-a_default"}, "backend": {"name": "fx-a_backend"}},
+  "volumes": {"app-data": {"name": "fx-a_app-data"}}
+}
