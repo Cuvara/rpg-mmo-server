@@ -193,7 +193,9 @@ handled or Docker is unavailable. A dry run does not call Docker.
 `--image` is required. The reference must match `^[A-Za-z0-9][A-Za-z0-9._/:@-]*$` and be at
 most 255 characters, otherwise exit `2`. The tenant's game server image is the
 `GAMESERVER_IMAGE` key of `tenant/state/env/<id>.env` (compose default
-`rpg-mmo/gameserver-dotnet:dev`). The game server service of a tenant is
+`rpg-mmo/gameserver-dotnet:dev`). A `GAMESERVER_IMAGE` exported in the operator's shell would
+override the env file in compose interpolation, so `deploy` unsets it first and prints a
+`NOTE` on stderr; the env file always decides. The game server service of a tenant is
 `gameserver-dotnet`; `deploy` never touches another service.
 
 A dry run needs a registered tenant with a readable env file. It prints the plan and ends with
@@ -283,7 +285,11 @@ After a `live` deploy the tenant keeps its last `TENANT_IMAGE_KEEP` distinct `li
 removed with `docker image rm <ref>` (printed) only when no tenant uses it. It is never
 removed when it is the new image, the previous image or the rollback target, the current
 `GAMESERVER_IMAGE` of any registered tenant, in another tenant's kept list, or used by any
-container (`docker ps -a --filter ancestor=<ref> -q` is not empty). A failed `image rm` prints a
+container (`docker ps -a --filter ancestor=<ref> -q` is not empty). It is also never removed
+when it is the compose default `rpg-mmo/gameserver-dotnet:dev` (the image the `dev`, `staging`
+and `production` stacks run), or the `GAMESERVER_IMAGE` of a readable
+`<deploy_dir>/backend/deploy/.env` for an `environments.tsv` row (parsed, never sourced or
+printed). A failed `image rm` prints a
 warning and does not change the deploy result. Pruning runs only after a `live` result.
 
 ### Locking and signals

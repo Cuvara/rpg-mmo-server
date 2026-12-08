@@ -29,6 +29,11 @@ if [[ ! $IMAGE =~ ^[A-Za-z0-9][A-Za-z0-9._/:@-]*$ || ${#IMAGE} -gt 255 ]]; then
     exit 2
 fi
 tenant_setup "$TENANT_ID"
+# An exported GAMESERVER_IMAGE beats --env-file in compose interpolation: the env file decides.
+if [[ -n ${GAMESERVER_IMAGE+x} ]]; then
+    printf 'NOTE: GAMESERVER_IMAGE is set in this shell and is ignored; the tenant env file decides the image\n' >&2
+    unset GAMESERVER_IMAGE
+fi
 
 TIMEOUT=${TENANT_DEPLOY_TIMEOUT:-120}
 POLL=${TENANT_DEPLOY_POLL:-2}
@@ -283,13 +288,25 @@ rollback() {
 
 # Keep the last KEEP live images per tenant; prune older ones that no tenant uses.
 prune_images() {
-    local img row env id other_env
+    local img row env id other_env dir
     local -A protect=()
     local -a kept=() cands=()
     mapfile -t kept < <(tenant_history_live_images "$HISTORY_FILE" "$KEEP")
     for img in ${kept[@]+"${kept[@]}"} "$IMAGE" "$FROM_REF" "$FROM_ID" "$ROLLBACK_TARGET"; do
         if [[ -n $img ]]; then protect[$img]=1; fi
     done
+    # The image the dev/staging/production stacks run, and what environments.tsv deploy dirs name.
+    protect[$TENANT_DEFAULT_GAMESERVER_IMAGE]=1
+    if [[ -r $ENVIRONMENTS ]]; then
+        while IFS= read -r row || [[ -n $row ]]; do
+            row=${row%$'\r'}
+            [[ -n $row && $row != '#'* && $row != environment$'\t'* ]] || continue
+            IFS=$'\t' read -r _ dir _ <<< "$row"
+            if [[ -n $dir && -r $dir/backend/deploy/.env ]] && other_env=$(tenant_env_get "$dir/backend/deploy/.env" GAMESERVER_IMAGE) && [[ -n $other_env ]]; then
+                protect[$other_env]=1
+            fi
+        done < "$ENVIRONMENTS"
+    fi
     if [[ -f $REGISTRY ]]; then
         while IFS= read -r row || [[ -n $row ]]; do
             row=${row%$'\r'}

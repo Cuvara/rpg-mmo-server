@@ -28,6 +28,7 @@ mkdir "$WORK/bin" || exit 1
 #   ancestor.list        refs that still have a container (docker ps -a --filter ancestor)
 #   stop-fail, up-fail, rm-fail   make that command fail
 #   arm-up-fail          the smoketest fails and makes every later `compose up` fail
+#   compose-env.log      one line per compose call that had GAMESERVER_IMAGE in its environment
 cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 printf 'docker %s\n' "$*" >> "$FX/calls.log"
@@ -71,6 +72,8 @@ case "${1:-}" in
             if [[ -f $FX/ancestor.list ]] && grep -Fxq -- "$ref" "$FX/ancestor.list"; then printf 'deadbeef\n'; fi
         fi ;;
     compose)
+        [[ -z ${GAMESERVER_IMAGE+x} ]] || printf 'compose call saw GAMESERVER_IMAGE
+' >> "$FX/compose-env.log"
         project='' envfile='' sub='' prev=''
         for a in "$@"; do
             case "$prev" in -p) project=$a ;; --env-file) envfile=$a ;; esac
@@ -366,6 +369,67 @@ retention_spares_other_tenants() {
     grep -Fq 'Keeping rpg/gs:v1' "$WORK/stdout"
 }
 
+retention_spares_default_image() {
+    new_case || return 1
+    local dflt=rpg-mmo/gameserver-dotnet:dev
+    seed_images 1 2 3 4 5
+    add_image "$dflt" sha256:dflt; add_image sha256:dflt sha256:dflt
+    use_running 4
+    seed_row alpha "$dflt" rpg/gs:v1 live
+    seed_row alpha rpg/gs:v1 rpg/gs:v2 live
+    seed_row alpha rpg/gs:v2 rpg/gs:v3 live
+    seed_row alpha rpg/gs:v3 rpg/gs:v4 live
+    TENANT_IMAGE_KEEP=1 run_exit 0 deploy rpg/gs:v5 --apply || return 1
+    # the default image is in the history and outside the kept list, yet never removed
+    [[ $(rm_targets) == 'rpg/gs:v1 rpg/gs:v2 rpg/gs:v3 ' ]] || { printf '    removed: %s
+' "$(rm_targets)"; return 1; }
+    ! grep -Fq "docker image rm $dflt" "$CALLS"
+}
+
+retention_spares_other_tenant_env_image() {
+    new_case || return 1
+    seed_images 1 2 3 4 5
+    use_running 4
+    seed_row alpha rpg/gs:v1 rpg/gs:v2 live
+    seed_row alpha rpg/gs:v2 rpg/gs:v3 live
+    seed_row alpha rpg/gs:v3 rpg/gs:v4 live
+    add_tenant bravo "$PORTS_BRAVO" 20300 rpg/gs:v2       # bravo's env file names v2, bravo has no history
+    TENANT_IMAGE_KEEP=1 run_exit 0 deploy rpg/gs:v5 --apply || return 1
+    [[ $(rm_targets) == 'rpg/gs:v1 rpg/gs:v3 ' ]] || { printf '    removed: %s
+' "$(rm_targets)"; return 1; }
+}
+
+retention_spares_environments_tsv_image() {
+    new_case || return 1
+    seed_images 1 2 3 4 5
+    use_running 4
+    seed_row alpha rpg/gs:v1 rpg/gs:v2 live
+    seed_row alpha rpg/gs:v2 rpg/gs:v3 live
+    seed_row alpha rpg/gs:v3 rpg/gs:v4 live
+    # a copy of environments.tsv whose dev deploy dir holds an .env that names v2
+    local envdir=$WORK/envdir/dev
+    mkdir -p "$envdir/backend/deploy" || return 1
+    printf 'POSTGRES_PASSWORD=do-not-print
+GAMESERVER_IMAGE=rpg/gs:v2
+' > "$envdir/backend/deploy/.env"
+    awk -F '	' -v d="$envdir" 'BEGIN { OFS = FS } $1 == "dev" { $2 = d } { print }' "$DEPLOY/environments.tsv" > "$WORK/environments.tsv"
+    TENANT_ENVIRONMENTS_TSV=$WORK/environments.tsv TENANT_IMAGE_KEEP=1 run_exit 0 deploy rpg/gs:v5 --apply || return 1
+    [[ $(rm_targets) == 'rpg/gs:v1 rpg/gs:v3 ' ]] || { printf '    removed: %s
+' "$(rm_targets)"; return 1; }
+    ! grep -Fq 'do-not-print' "$WORK/stdout" "$WORK/stderr"
+}
+
+exported_image_env_is_ignored() {
+    new_case || return 1
+    GAMESERVER_IMAGE=rpg/gs:other run_exit 0 deploy "$NEW" --apply || return 1
+    grep -Fq 'NOTE: GAMESERVER_IMAGE is set in this shell' "$WORK/stderr" || return 1
+    [[ $(call_count ' compose ') -gt 0 && ! -s $FX/compose-env.log ]] || return 1
+    [[ $(container_id) == "$NEW_ID" && $(hist_field 2 5) == live && $(hist_field 2 4) == "$NEW" ]] || return 1
+    # without the variable there is no NOTE
+    new_case || return 1
+    run_exit 0 deploy "$NEW" --apply && ! grep -q 'NOTE: GAMESERVER_IMAGE' "$WORK/stderr"
+}
+
 retention_rm_failure_is_warning() {
     new_case || return 1
     seed_images 0 1 2 3 4
@@ -517,6 +581,10 @@ run_case 'a concurrent deploy is blocked by the state lock and writes nothing' c
 run_case 'retention keeps the last TENANT_IMAGE_KEEP live images and prunes older ones' retention_keeps_last_n
 run_case 'retention keeps 3 images by default' retention_default_is_three
 run_case 'retention never prunes the image another tenant runs or keeps, nor one with a container' retention_spares_other_tenants
+run_case 'retention never prunes the default image, though it falls out of the kept list' retention_spares_default_image
+run_case 'retention never prunes an image named by another tenant env file' retention_spares_other_tenant_env_image
+run_case 'retention never prunes an image named by an environments.tsv deploy dir .env' retention_spares_environments_tsv_image
+run_case 'an exported GAMESERVER_IMAGE is unset with a NOTE; compose never sees it; deploy goes live' exported_image_env_is_ignored
 run_case 'a failed image rm is a warning, the deploy stays live' retention_rm_failure_is_warning
 run_case 'history prints the file as is; no docker, no lock' history_text
 run_case 'history of an id without a file is the header only (JSON: empty list), tenant need not exist' history_without_file
