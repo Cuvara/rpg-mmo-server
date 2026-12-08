@@ -1,0 +1,155 @@
+# Tenant isolation harness
+
+Evidence tool for ClickUp J1: **load or a crash in tenant A must not affect tenant B** when both run on one host as separate compose projects.
+
+The harness lives in `backend/deploy/tests/isolation/`:
+
+| File | What it does |
+|------|--------------|
+| `isolation-check.sh` | Static check. Reads two tenant env files (and optionally resolved compose config) and reports every place A and B share something. Never calls docker. |
+| `noisy-neighbour.sh` | Live procedure. Prints a plan by default. With `--apply` it provisions two tenants, stresses A, measures B and writes a report. |
+| `isolation_test.sh`, `noisy_neighbour_test.sh` | Offline shell tests with shims. They need no docker. |
+| `fixtures/` | Env files used by the tests, including a deliberately clashing pair. |
+
+**Status: the live run has not been done.** It is a human-gated step for the owner, on a scratch host. Until a first run exists, no isolation claim and no tolerance in this document is measured. The static check proves only that the configuration of two tenants does not collide. It proves nothing about behaviour under load.
+
+Related: `backend/deploy/tenant/` (the scripts that provision, start and stop tenants; the harness uses them as they are), `backend/deploy/preflight-isolation.sh` (host preflight, owned separately), and `docs/TENANTS.md`.
+
+## What is checked statically
+
+Run:
+
+```bash
+cd backend/deploy
+bash tests/isolation/isolation-check.sh <tenantA.env> <tenantB.env>
+# optional: compare fully resolved compose output too
+bash tests/isolation/isolation-check.sh A.env B.env --compose-config a.json b.json [--compose-file docker-compose.yml]
+```
+
+Env files are the ones written by `tenant/provision-tenant.sh`. They are parsed as `KEY=VALUE` text and never sourced. The last active assignment of a key wins; commented lines are ignored. For `--compose-config`, produce each JSON with `docker compose ... config --format json` for that tenant. That needs `jq` or `python3`; without either the check prints `SKIP compose-config`.
+
+Output is one line per result: `PASS <check>`, `FAIL <check>: <detail>`, `WARN known-gap <bind>`, or `INFO ...`. Details name keys, never secret values (secrets are compared by hash). Exit codes: `0` no FAIL, `1` at least one FAIL (the line names the clash), `2` usage error or unreadable input.
+
+| Check | A clash (FAIL) is |
+|-------|-------------------|
+| `project` | `COMPOSE_PROJECT_NAME` empty, or the same in A and B. Volumes and networks are per project, so the same project means the same Postgres data. |
+| `prefix` | `COMPOSE_NAME_PREFIX` empty (the compose default `rpg` is shared) or equal in A and B; any `container_name` in the compose file that does not use the prefix; any resolved container name used by both. |
+| `ports` | Any of the 18 port keys (gateway, game server, both Postgres, Redis, Nakama, Grafana, Prometheus, OTLP, Loki, MinIO) missing, invalid, duplicated inside one tenant, or equal between A and B. `GAMESERVER_PUBLIC_ADDR` port is included. |
+| `db` | Postgres host ports (`POSTGRES_PORT`, `POSTGRES_GAME_PORT`, the port in `GAME_DB_URL`) shared, or the same project name. The same database name in two distinct instances is only an `INFO`. |
+| `credentials` | A secret key empty, a `<random>` or `<reused>` placeholder, or equal (by hash) between A and B. Keys: Postgres and game DB passwords, `REDIS_PASSWORD`, `JWT_SECRET`, `JOIN_TOKEN_SECRET`, Nakama console/server/HTTP keys, Grafana admin password, `TRANSPORT_KEY`, and any `MINIO_*` user, password, key or token present. |
+| `redis` | `REDIS_PORT` missing, shared; `REDIS_PASSWORD` empty (Redis would run without auth), a placeholder, or shared. |
+| `networks-volumes` | A top-level network or volume in the compose file with an explicit `name:` that does not use the project or prefix variable, or `external: true`. Both are shared across projects. |
+| `host-namespaces` | A service with `network_mode: host`, `pid: host` or `ipc: host`. |
+| `bind-mounts` | A writable absolute host bind (for example `/var/lib/...:/data`). |
+| `compose-config` (only with `--compose-config`) | Resolved project name, container name, network name, volume name or writable bind source used by both tenants, or a host namespace. |
+
+Allowed binds, reported as `WARN known-gap` and not as FAIL:
+
+- Read-only host binds (`:ro`), such as the Docker socket proxy and node-exporter's `/proc`, `/sys` and `/`. They cannot be written, but they expose host-global state to the container. See the gaps below.
+- A **writable repo-relative bind** such as the `./modules` bind of the Nakama service in `docker-compose.yml`. Every tenant started from `backend/deploy` shares that directory. With `--compose-config` the same bind FAILs real tenants, because the resolved source is identical for A and B. It stops failing when that bind becomes `:ro`. That is a compose change outside the harness, and it is an open gap today.
+
+## Live procedure
+
+`noisy-neighbour.sh` without `--apply` prints the numbered plan with every command, resolved from the tenant env files when they exist and with placeholders otherwise. It makes no docker call and writes no file. Use it to review exactly what a run would do.
+
+```bash
+bash tests/isolation/noisy-neighbour.sh                                  # plan only
+bash tests/isolation/noisy-neighbour.sh --apply --scratch-host-ack       # the run
+```
+
+`--apply` provisions two tenants, floods ports and kills a game server. It is refused without `--scratch-host-ack` (or `ISOLATION_SCRATCH_HOST=1`), and refused while a non-tenant compose project listed in `environments.tsv` is running on the host. **Run it on a scratch host only.**
+
+Options: `--tenant-a` and `--tenant-b` (defaults `iso-a` and `iso-b`; A is stressed, B is measured), `--run-id`, `--out` (default `./isolation-runs/<run id>`), `--duration` (seconds per stress phase, default 30), `--samples` (probes per measurement, default 20), `--tolerance-pct` (default 20), `--floor-ms` (default 10), `--keep` (leave both tenants running).
+
+Steps of a run:
+
+1. Check the scratch-host acknowledgement and that no registered non-tenant stack runs.
+2. Write the report header, including the expected values, **before any measurement**.
+3. Provision and start both tenants with `tenant/tenant.sh`.
+4. Run `isolation-check.sh` on the two env files. FAIL aborts the run.
+5. Wait for B's game server to answer `/status`.
+6. Record B's baseline.
+7. For each stress phase, start the stress container (what bounds each one is in the table below), measure B halfway through, then remove it.
+8. Run the cross-tenant reachability probes.
+9. Write the verdict.
+10. Cleanup: a trap removes every stress container by run-id label and stops the tenants this run provisioned, unless `--keep`. The run does **not** deprovision them (see Cleanup below).
+
+Stress phases, all against A. Every stress container carries two labels: `cuvara.isolation.run=<run id>` (cleanup) and `com.docker.compose.project=<A's project>` (so `docker ps` lists it with A). **The project label is bookkeeping only. It does not limit anything.** What bounds each container is its own `--cpus` and `--memory`, in the table. `GAMESERVER_CPU_LIMIT` and `GAMESERVER_MEM_LIMIT` are read from A's env file (defaults 1.0 and 256M).
+
+| Phase | What runs | What bounds it |
+|-------|-----------|----------------|
+| `cpu` | A container on A's network that runs one busy loop per started CPU of its cap. | `--cpus` = A's `GAMESERVER_CPU_LIMIT` (the most CPU one of A's services may use). Loops are the cap rounded up, at least one. It does not saturate the host: a tenant cannot, so the phase does not claim to. |
+| `memory` | A container on A's network that allocates until its cgroup limit kills it. **This exercises only that container's limit, not A's game server memory.** | `--memory` and `--memory-swap` = A's `GAMESERVER_MEM_LIMIT`; `--cpus` = A's `GAMESERVER_CPU_LIMIT`. |
+| `connections` | A container on the **host network** that opens many TCP connections to A's gateway port and sends UDP datagrams to A's game port on the host loopback. | `--cpus` = `ISOLATION_CLIENT_CPUS` (default 1.0). The packet rate is bounded by the client CPU and the host, not by A. |
+| `pgbench` | `pgbench` (16 clients) from a client container on A's network against A's game Postgres. | Client container `--cpus` = `ISOLATION_CLIENT_CPUS` (default 1.0). The load it creates lands on A's Postgres, which has its own `POSTGRES_GAME_CPU_LIMIT` and `POSTGRES_GAME_MEM_LIMIT`. |
+| `redis` | `redis-benchmark` from a client container on A's network against A's Redis. | Client container `--cpus` = `ISOLATION_CLIENT_CPUS` (default 1.0). The target has `REDIS_CPU_LIMIT` and `REDIS_MEM_LIMIT`. |
+| `kill` | `docker kill -s KILL` of A's game server (kill -9). | Nothing to bound; one container. |
+
+The client CPU of the load generators is therefore capped, but it is still host CPU that tenant A's own services could not use. A full host-saturation phase (no cap) is **not** part of the harness: it would measure the kernel scheduler under a load no tenant configuration can produce, and B's result would not say anything about isolation between tenants. It stays a known gap (CPU limits are quotas, below).
+
+Metrics recorded for B at baseline and in each phase:
+
+- Tick rate from `/status` (`achieved_tick_hz`).
+- Tick p99. `/status` has no tick p99 field today, so `tick_p99_ms` comes from the `/metrics` tick-duration histogram, computed between two scrapes. If neither works, the metric is `NOT_MEASURED`.
+- Postgres and Redis latency: `--samples` timed probes through `docker exec`, with median, p95 and failed-probe count. The probes include docker-exec overhead, which is why a latency floor exists.
+- Restart count, OOM-killed containers and whether B's game server is up.
+- CPU and memory percent per B container. These are recorded but not judged, because a neighbour on shared cores may legitimately move them.
+
+Cross-tenant reachability probes run from a throwaway container on **A's network**. They try B's Postgres (5432), game Postgres (5432), Redis (6379), gateway (8000), game server metrics port (9101) and Nakama (7350), each by container name and by **every IP** of that container (one per network it is attached to, read from `.NetworkSettings.Networks`). Every probe must be REFUSED. A **control probe** first connects to A's own Redis. If the control fails, the probe container cannot reach anything, a refusal would prove nothing, and the probes are `NOT_MEASURED`.
+
+The probe container and the stress containers join the network `<project>_default` of A. That name is an assumption: `docker-compose.yml` declares no top-level `networks:` today, so compose creates the default network. If the compose file later splits services over several networks (for example separate data and edge networks), the harness keeps using `<project>_default` for its own containers. The probes by IP still try every IP of B, but a path through a new network is not exercised from A's side until `network()` in `noisy-neighbour.sh` is changed.
+
+The probes do **not** cover ports that a tenant publishes on `0.0.0.0` of the host. Those are reachable from A's containers through the host address by design, so they are not probed. This is a gap (see below), not a pass.
+
+## Cleanup
+
+`noisy-neighbour.sh` stops the tenants it provisioned (unless `--keep`) and removes its stress containers by label. It does **not** deprovision the tenants. Their registry rows, env files and volumes stay, so a second run with the default ids stops at `provision iso-a failed`. Remove them, one command per tenant, from `backend/deploy`:
+
+```bash
+bash tenant/tenant.sh deprovision iso-a            # dry run: prints the teardown commands
+bash tenant/tenant.sh deprovision iso-a --apply    # deletes the tenant databases and other named volumes
+bash tenant/tenant.sh deprovision iso-b --apply
+```
+
+`deprovision` refuses while containers of the tenant still exist (`--keep` leaves them). Run `tenant.sh stop <id> --apply` first. Alternatively pick other `--tenant-a` and `--tenant-b` ids for the next run. If a run is killed hard, remove leftover stress containers with `docker rm -f $(docker ps -aq --filter label=cuvara.isolation.run=<run id>)`.
+
+## How to read the report
+
+The run writes `<out>/report.md` (for people) and `<out>/report.tsv` (columns `run_id kind phase metric baseline stressed delta_pct limit verdict`), plus raw `measure-<phase>.tsv` and metrics scrapes.
+
+- **Run id**, git SHA, host, date, durations and the tolerance are at the top of `report.md`.
+- **Expected values** come next. They are written before the first measurement, so the verdict cannot be adjusted to fit the result.
+- Each metric has a verdict:
+  - `PASS`: B is within the limit.
+  - `FAIL`: B moved outside the limit.
+  - `NOT_MEASURED`: the baseline or the stressed value could not be read, or the stress command failed. This is never a pass.
+  - `INFO`: recorded, not judged (CPU and memory percent).
+- Limits: tick rate must stay at or above baseline minus the tolerance. Tick p99 and the latency medians and p95 must stay at or below baseline plus the tolerance, or baseline plus the floor, whichever is larger. Failed probes and restarts must not exceed baseline. OOM-killed containers must be 0. B's game server must be up.
+- **The tolerance (20%) and the latency floor (10 ms) are a PROPOSAL and UNMEASURED.** No hardware run has set them. The first live run on the real host class should calibrate them; until then a PASS means "within an unvalidated guess".
+- A run that stops early ends with `Verdict: ABORTED`. Nothing above that line proves isolation.
+
+Exit codes of `noisy-neighbour.sh`: `0` PASS (nothing FAILed and nothing NOT_MEASURED), `1` FAIL or the run aborted, `2` usage error or refused to run, `3` INCOMPLETE (no FAIL, but some metric or probe is NOT_MEASURED, so the run proves nothing about it).
+
+A PASS from one run on one scratch host does not prove isolation under production load. It shows the absence of an effect at this stress level and this tolerance.
+
+## Known gaps
+
+A compose-per-tenant setup on one host separates names, networks, volumes, credentials and cgroup limits. It cannot close the gaps below. The harness does not measure them away, and a PASS does not cover them.
+
+| Gap | Why it stays open | What would close it |
+|-----|-------------------|---------------------|
+| Shared kernel | Containers are cgroups and namespaces. A kernel bug, a kernel panic or an escape hits every tenant. | A separate VM or host per tenant (or a microVM runtime). |
+| Shared disk I/O | No `blkio`/io limits are set. One tenant's `pgbench` or fsync storm can starve another's WAL fsync, and the memory and CPU limits do not help. The harness probes latency but does not isolate the disk. | A separate disk or volume per tenant, or io limits (`blkio` weights and `device_*_bps/iops`) with a measured value. |
+| Shared NIC and host network stack | Bandwidth, the conntrack table, UDP receive buffers and the ephemeral port range are host-global. A UDP or connection flood on A can fill conntrack or drop B's packets. | Per-tenant NIC or VLAN, traffic shaping (`tc`) per tenant, per-tenant conntrack limits, or separate hosts. |
+| Shared Docker daemon | A daemon restart or hang stops every tenant. The Docker socket is reachable through the socket-proxy bind, and a compromise there reaches all tenants. | A daemon per tenant (VM or rootless daemon), or separate hosts. |
+| Host-global read-only binds | node-exporter binds `/proc`, `/sys` and `/` read-only. The static check only WARNs. They expose host state of every tenant to that container. | Run the exporter once per host, outside tenant projects, or drop the binds. |
+| Writable shared `./modules` bind | The Nakama service binds `./modules` writable from the compose directory, so every tenant started from `backend/deploy` shares it. `--compose-config` FAILs real tenants because of it. | Change the bind to `:ro` (compose change, outside this harness). |
+| Host ports published on `0.0.0.0` | Reachable from A's containers through the host address by design. The reachability probes do not cover them. | Bind published ports to `127.0.0.1` or a per-tenant interface, plus host firewall rules. |
+| Memory overcommit | Limits can sum to more than host RAM. When the host runs out, the kernel OOM killer picks a victim from any tenant, and the memory phase does not test this (it only hits one container's own limit). | Keep the sum of limits below host RAM (the harness does not check this), or give tenants separate hosts. |
+| CPU limits are quotas, not reservations | A quota caps a tenant. It does not guarantee it cores, so A's burn on shared cores can still slow B under contention. The `cpu` phase burns exactly A's quota, so it measures that case; whole-host saturation is not measured. | CPU pinning (`cpuset`) or reserved shares, measured, or separate hosts. |
+
+## Related
+
+- `backend/deploy/tenant/`: provision, start, stop and deprovision scripts used by the live run.
+- `backend/deploy/preflight-isolation.sh`: host-level preflight, separate from this harness.
+- `backend/deploy/docs/TENANTS.md`: tenant model.

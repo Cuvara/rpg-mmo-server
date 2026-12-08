@@ -1,0 +1,8 @@
+# Fixture: a container_name that ignores COMPOSE_NAME_PREFIX.
+services:
+  a:
+    image: example/a
+    container_name: shared-literal-name
+  b:
+    image: example/b
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-b

@@ -1,0 +1,16 @@
+# Fixture: one volume with a fixed name, one external volume.
+services:
+  a:
+    image: example/a
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-a
+    volumes:
+      - fixed-data:/data
+      - ext-data:/ext
+      - ok-data:/ok
+
+volumes:
+  fixed-data:
+    name: company-fixed-data
+  ext-data:
+    external: true
+  ok-data:

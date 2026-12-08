@@ -1,0 +1,374 @@
+#!/usr/bin/env bash
+# Offline contract tests for isolation-check.sh. Needs no docker: a shim stands in
+# for it and the run fails if anything calls it. All mutable state lives under mktemp.
+# Run from the repository root: bash backend/deploy/tests/isolation/isolation_test.sh
+set -uo pipefail
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+DEPLOY=$(cd -- "$HERE/../.." && pwd)
+CHECK=$HERE/isolation-check.sh
+FIX=$HERE/fixtures
+PROVISION=$DEPLOY/tenant/provision-tenant.sh
+WORK=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$WORK"' EXIT
+export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip
+export TENANT_ENVIRONMENTS_TSV=$WORK/environments.tsv
+export TENANT_ENV_EXAMPLE=$WORK/env.example TENANT_DEPLOY_ROOT=$WORK/deploy
+export DOCKER_SHIM_LOG=$WORK/docker.log
+: > "$DOCKER_SHIM_LOG"
+mkdir "$WORK/bin" || exit 1
+# Any docker call is recorded and fails: the static check and provisioning (with
+# the volume check skipped) must never need it.
+cat > "$WORK/bin/docker" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$DOCKER_SHIM_LOG"
+exit 99
+SHIM
+chmod +x "$WORK/bin/docker" || exit 1
+# provision-tenant.sh --apply needs `openssl rand -hex 32`; shim it only if missing.
+if ! command -v openssl > /dev/null 2>&1; then
+    cat > "$WORK/bin/openssl" <<'SHIM'
+#!/usr/bin/env bash
+[[ ${1:-} == rand && ${2:-} == -hex ]] || exit 1
+od -An -N"${3:-32}" -tx1 /dev/urandom | tr -d ' \n'
+printf '\n'
+SHIM
+    chmod +x "$WORK/bin/openssl" || exit 1
+fi
+export PATH=$WORK/bin:$PATH
+cp "$DEPLOY/.env.example" "$TENANT_ENV_EXAMPLE" || exit 1
+cp "$DEPLOY/environments.tsv" "$TENANT_ENVIRONMENTS_TSV" || exit 1
+
+cases=0 failures=0
+run_case() {
+    local name=$1
+    shift
+    cases=$((cases+1))
+    if ( "$@" ); then
+        printf '%02d PASS %s\n' "$cases" "$name"
+    else
+        printf '%02d FAIL %s\n' "$cases" "$name"
+        failures=$((failures+1))
+    fi
+}
+
+ALPHA=$TENANT_STATE_DIR/env/alpha.env
+BRAVO=$TENANT_STATE_DIR/env/bravo.env
+# check <expected-exit> <args...>: run the check, keep stdout in out and stderr in err.
+check() {
+    local expected=$1 actual
+    shift
+    bash "$CHECK" "$@" > "$WORK/out" 2> "$WORK/err"
+    actual=$?
+    [[ $actual == "$expected" ]] || {
+        printf '    expected exit %s, got %s\n' "$expected" "$actual"
+        sed 's/^/    | /' "$WORK/out" "$WORK/err" | head -20
+        return 1
+    }
+}
+has() { grep -Fq -- "$1" "$WORK/out"; }
+has_line() { grep -Fxq -- "$1" "$WORK/out"; }
+has_err() { grep -Fq -- "$1" "$WORK/err"; }
+val() { awk -v key="$2=" 'index($0, key) == 1 {value=substr($0, length(key)+1); sub(/\r$/, "", value)} END {print value}' "$1"; }
+# set_kv <file> <KEY> <value>: replace every active assignment, or append one.
+set_kv() {
+    local file=$1 key=$2 value=$3
+    if grep -q "^$key=" "$file"; then
+        awk -v key="$key" -v value="$value" 'index($0, key "=") == 1 {print key "=" value; next} {print}' "$file" > "$file.tmp" && mv "$file.tmp" "$file"
+    else
+        printf '%s=%s\n' "$key" "$value" >> "$file"
+    fi
+}
+# b_copy <name>: a private copy of bravo's env to damage.
+b_copy() { cp "$BRAVO" "$WORK/$1.env" && printf '%s' "$WORK/$1.env"; }
+have_json_tool() {
+    command -v jq > /dev/null 2>&1 || { command -v python3 > /dev/null 2>&1 && python3 -I -c 'import json' > /dev/null 2>&1; }
+}
+passes_listed() {
+    local c
+    for c in project prefix ports db credentials redis networks-volumes host-namespaces bind-mounts; do has_line "PASS $c" || { printf '    missing PASS %s\n' "$c"; return 1; }; done
+}
+no_fail() { ! grep -q '^FAIL' "$WORK/out"; }
+
+# ------------------------------------------------------------------ real tenants
+# "Real dry-run tenants": a plain dry run of provision-tenant.sh writes no env file and
+# prints <random> placeholders for every secret, which the credentials check rejects. So
+# the tenants are provisioned with --apply into a mktemp state dir (TENANT_STATE_DIR);
+# that makes no docker call and touches nothing outside $WORK.
+provision() { bash "$PROVISION" "$1" --apply > "$WORK/prov-$1.out" 2> "$WORK/prov-$1.err" && [[ -f $TENANT_STATE_DIR/env/$1.env ]]; }
+# The warning count is pinned on purpose: it equals the read-only host binds
+# (:ro) in docker-compose.yml today. A new host bind changes it and breaks this test, so
+# every new bind is looked at by a person and then re-pinned here (drift detection).
+real_pair_passes() {
+    check 0 "$ALPHA" "$BRAVO" && passes_listed && no_fail && has_line 'RESULT: PASS (0 failures, 5 known-gap warnings)' || return 1
+}
+real_pair_swapped() { check 0 "$BRAVO" "$ALPHA" && passes_listed && no_fail; }
+real_pair_warns() {
+    check 0 "$ALPHA" "$BRAVO" || return 1
+    local b
+    for b in /var/run/docker.sock /proc /sys / ./modules; do has "WARN known-gap $b " || { printf '    missing WARN for %s\n' "$b"; return 1; }; done
+}
+same_file_twice() {
+    check 1 "$ALPHA" "$ALPHA" &&
+        has 'FAIL project: A.COMPOSE_PROJECT_NAME == B.COMPOSE_PROJECT_NAME' &&
+        has 'FAIL prefix: A.COMPOSE_NAME_PREFIX == B.COMPOSE_NAME_PREFIX' &&
+        has 'FAIL credentials: A.JWT_SECRET == B.JWT_SECRET'
+}
+
+# --------------------------------------------------------------------- fixtures
+fixture_pair_passes() { check 0 "$FIX/ok-a.env" "$FIX/ok-b.env" && passes_listed && no_fail; }
+fixture_pair_clashes() {
+    check 1 "$FIX/clash-a.env" "$FIX/clash-b.env" || return 1
+    local line
+    for line in \
+        'FAIL project: A.COMPOSE_PROJECT_NAME == B.COMPOSE_PROJECT_NAME' \
+        'FAIL prefix: A.COMPOSE_NAME_PREFIX == B.COMPOSE_NAME_PREFIX' \
+        'FAIL prefix: container name fxt-shared-redis is used by A and B' \
+        'FAIL ports: A.REDIS_PORT == B.REDIS_PORT (port 21206)' \
+        'FAIL ports: A.POSTGRES_PORT == B.POSTGRES_PORT (port 21204)' \
+        'FAIL db: A.POSTGRES_PORT == B.POSTGRES_PORT' \
+        'FAIL redis: A.REDIS_PASSWORD == B.REDIS_PASSWORD' \
+        'FAIL credentials: A.REDIS_PASSWORD == B.REDIS_PASSWORD'; do
+        has "$line" || { printf '    missing: %s\n' "$line"; return 1; }
+    done
+}
+
+# ------------------------------------------------------- one clash per category
+single_clash() { # <mutation> <expected FAIL text> -- the other categories must still PASS
+    local mutation=$1 expect=$2 other=$3 b
+    b=$(b_copy "single-$mutation") || return 1
+    case $mutation in
+        port) set_kv "$b" REDIS_PORT "$(val "$ALPHA" REDIS_PORT)" ;;
+        portcross) set_kv "$b" GRAFANA_PORT "$(val "$ALPHA" LOKI_PORT)" ;;
+        publicaddr) set_kv "$b" GAMESERVER_PUBLIC_ADDR ":$(val "$ALPHA" GATEWAY_CONTAINER_PORT)" ;;
+        portdup) set_kv "$b" LOKI_PORT "$(val "$b" GRAFANA_PORT)" ;;
+        portmissing) sed -i '/^LOKI_PORT=/d' "$b" ;;
+        project) set_kv "$b" COMPOSE_PROJECT_NAME "$(val "$ALPHA" COMPOSE_PROJECT_NAME)" ;;
+        prefix) set_kv "$b" COMPOSE_NAME_PREFIX "$(val "$ALPHA" COMPOSE_NAME_PREFIX)" ;;
+        secret) set_kv "$b" JWT_SECRET "$(val "$ALPHA" JWT_SECRET)" ;;
+        minio) set_kv "$b" MINIO_ROOT_PASSWORD "$(val "$ALPHA" MINIO_ROOT_PASSWORD)" ;;
+        redispw) set_kv "$b" REDIS_PASSWORD '' ;;
+        placeholder) set_kv "$b" JWT_SECRET '<random>' ;;
+        dbport) set_kv "$b" POSTGRES_PORT "$(val "$ALPHA" POSTGRES_PORT)" ;;
+        dburl) set_kv "$b" GAME_DB_URL 'postgres://gamestate:x@localhost:'"$(val "$ALPHA" POSTGRES_GAME_PORT)"'/gamestate' ;;
+    esac
+    check 1 "$ALPHA" "$b" || return 1
+    has "$expect" || { printf '    missing: %s\n' "$expect"; return 1; }
+    # The clash must be reported in its own category and leave the others alone.
+    [[ -z $other ]] || has_line "PASS $other" || { printf '    category %s should still PASS\n' "$other"; return 1; }
+}
+secret_not_printed() {
+    local b key
+    b=$(b_copy leak) || return 1
+    for key in POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD REDIS_PASSWORD JWT_SECRET JOIN_TOKEN_SECRET NAKAMA_CONSOLE_PASSWORD NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY GRAFANA_ADMIN_PASSWORD TRANSPORT_KEY MINIO_ROOT_PASSWORD; do
+        set_kv "$b" "$key" "$(val "$ALPHA" "$key")"
+    done
+    check 1 "$ALPHA" "$b" || return 1
+    has 'FAIL credentials: A.JWT_SECRET == B.JWT_SECRET' || return 1
+    for key in POSTGRES_PASSWORD REDIS_PASSWORD JWT_SECRET TRANSPORT_KEY MINIO_ROOT_PASSWORD; do
+        if grep -Fq -- "$(val "$ALPHA" "$key")" "$WORK/out" "$WORK/err"; then printf '    secret value of %s was printed\n' "$key"; return 1; fi
+    done
+    # Fixture pair too: values are readable strings, so a leak is easy to grep for.
+    check 1 "$FIX/clash-a.env" "$FIX/clash-b.env" || return 1
+    for key in JWT_SECRET POSTGRES_PASSWORD; do
+        if grep -Fq -- "$(val "$FIX/clash-a.env" "$key")" "$WORK/out" "$WORK/err"; then printf '    fixture secret %s was printed\n' "$key"; return 1; fi
+    done
+    if grep -Fq -- 'fixture-shared-redis-password-9d2a' "$WORK/out" "$WORK/err"; then printf '    shared fixture Redis password was printed\n'; return 1; fi
+}
+db_same_name_info() {
+    local a b
+    a=$WORK/dbname-a.env b=$(b_copy dbname-b) || return 1
+    cp "$ALPHA" "$a"
+    set_kv "$a" POSTGRES_DB shared_meta; set_kv "$b" POSTGRES_DB shared_meta
+    check 0 "$a" "$b" || return 1
+    has 'INFO db: POSTGRES_DB has the same name in A and B, in distinct instances' && has_line 'PASS db'
+}
+last_assignment_wins() {
+    local b
+    b=$(b_copy last) || return 1
+    printf 'REDIS_PORT=%s\n' "$(val "$ALPHA" REDIS_PORT)" >> "$b"
+    check 1 "$ALPHA" "$b" && has 'FAIL ports: A.REDIS_PORT == B.REDIS_PORT'
+}
+commented_line_ignored() {
+    local b
+    b=$(b_copy commented) || return 1
+    printf '# REDIS_PORT=%s\n   # JWT_SECRET=%s\n' "$(val "$ALPHA" REDIS_PORT)" "$(val "$ALPHA" JWT_SECRET)" >> "$b"
+    check 0 "$ALPHA" "$b" && no_fail
+}
+crlf_env_parsed() {
+    local b
+    b=$(b_copy crlf) || return 1
+    sed -i 's/$/\r/' "$b"
+    check 0 "$ALPHA" "$b" && no_fail
+}
+quoted_value_parsed() {
+    local b
+    b=$(b_copy quoted) || return 1
+    set_kv "$b" REDIS_PORT "\"$(val "$ALPHA" REDIS_PORT)\""
+    check 1 "$ALPHA" "$b" && has 'FAIL ports: A.REDIS_PORT == B.REDIS_PORT'
+}
+env_never_sourced() {
+    local b
+    b=$(b_copy sourced) || return 1
+    printf 'EVIL=$(touch %s/pwned)\nEVIL2=`touch %s/pwned2`\n; touch %s/pwned3\nREDIS_HINT=a;touch %s/pwned4\n' "$WORK" "$WORK" "$WORK" "$WORK" >> "$b"
+    check 0 "$ALPHA" "$b" || return 1
+    [[ ! -e $WORK/pwned && ! -e $WORK/pwned2 && ! -e $WORK/pwned3 && ! -e $WORK/pwned4 ]]
+}
+
+# ---------------------------------------------------------------- compose files
+compose_clean() {
+    check 0 "$ALPHA" "$BRAVO" --compose-file "$FIX/compose-clean.yml" && no_fail &&
+        has 'WARN known-gap ./data ' && has 'WARN known-gap /var/run/docker.sock ' &&
+        ! has 'WARN known-gap ./config/app.yaml' && ! has 'WARN known-gap ./db/init.sql'
+}
+compose_fails() { # <fixture> <expected text>...
+    local fixture=$1 line
+    shift
+    check 1 "$ALPHA" "$BRAVO" --compose-file "$FIX/$fixture" || return 1
+    for line in "$@"; do has "$line" || { printf '    missing: %s\n' "$line"; return 1; }; done
+}
+real_compose_unchanged_binds() {
+    # The real file: every PASS, five documented gaps and not one FAIL.
+    check 0 "$ALPHA" "$BRAVO" --compose-file "$DEPLOY/docker-compose.yml" && no_fail && has 'WARN known-gap / (read-only host bind in service node-exporter)'
+}
+
+# --------------------------------------------------------------- compose config
+config_ok() {
+    have_json_tool || { echo '    SKIP: no jq or python3'; return 0; }
+    check 0 "$FIX/ok-a.env" "$FIX/ok-b.env" --compose-config "$FIX/config-a.json" "$FIX/config-b.json" && has_line 'PASS compose-config'
+}
+config_clash() {
+    have_json_tool || { echo '    SKIP: no jq or python3'; return 0; }
+    check 1 "$FIX/ok-a.env" "$FIX/ok-b.env" --compose-config "$FIX/config-a.json" "$FIX/config-clash-b.json" || return 1
+    local line
+    for line in \
+        "FAIL compose-config: project name 'fx-a' is used by A and B" \
+        "FAIL compose-config: container name 'fxt-a-app' is used by A and B" \
+        "FAIL compose-config: network 'fx-a_backend' is used by A and B" \
+        "FAIL compose-config: volume 'fx-a_app-data' is used by A and B" \
+        "FAIL compose-config: writable bind source '/opt/fx/a/modules' is used by A and B" \
+        'FAIL compose-config: B: service app sets network_mode: host' \
+        'FAIL compose-config: B: service app sets pid: host'; do
+        has "$line" || { printf '    missing: %s\n' "$line"; return 1; }
+    done
+    # A read-only bind of the same host path in both projects is not a clash.
+    ! has "bind source '/opt/fx/a/db'"
+}
+config_python_path() {
+    command -v python3 > /dev/null 2>&1 && python3 -I -c 'import json' > /dev/null 2>&1 || { echo '    SKIP: no python3'; return 0; }
+    ISOLATION_JSON_TOOL=python3 check 0 "$FIX/ok-a.env" "$FIX/ok-b.env" --compose-config "$FIX/config-a.json" "$FIX/config-b.json" || return 1
+    ISOLATION_JSON_TOOL=python3 check 1 "$FIX/ok-a.env" "$FIX/ok-b.env" --compose-config "$FIX/config-a.json" "$FIX/config-clash-b.json" &&
+        has "FAIL compose-config: writable bind source '/opt/fx/a/modules' is used by A and B" &&
+        has 'FAIL compose-config: B: service app sets pid: host'
+}
+config_jq_path() {
+    command -v jq > /dev/null 2>&1 || { echo '    SKIP: no jq'; return 0; }
+    ISOLATION_JSON_TOOL=jq check 1 "$FIX/ok-a.env" "$FIX/ok-b.env" --compose-config "$FIX/config-a.json" "$FIX/config-clash-b.json" &&
+        has "FAIL compose-config: network 'fx-a_backend' is used by A and B"
+}
+config_no_tool() {
+    ISOLATION_JSON_TOOL=none check 0 "$FIX/ok-a.env" "$FIX/ok-b.env" --compose-config "$FIX/config-a.json" "$FIX/config-clash-b.json" &&
+        has_line 'SKIP compose-config: no json tool'
+}
+config_bad_json() {
+    have_json_tool || { echo '    SKIP: no jq or python3'; return 0; }
+    printf '{ not json' > "$WORK/bad.json"
+    check 1 "$FIX/ok-a.env" "$FIX/ok-b.env" --compose-config "$WORK/bad.json" "$FIX/config-b.json" && has 'FAIL compose-config: cannot parse'
+}
+
+# ----------------------------------------------------------------------- usage
+usage_error() { # <args...>: exit 2, a message on stderr, nothing on stdout
+    check 2 "$@" && [[ -s $WORK/err && ! -s $WORK/out ]]
+}
+help_exits_zero() { check 0 --help && has 'Usage: isolation-check.sh'; }
+shell_syntax() {
+    local f
+    for f in "$CHECK" "$HERE/isolation_test.sh" "$HERE"/noisy-neighbour.sh "$HERE"/noisy_neighbour_test.sh; do
+        [[ -f $f ]] || continue
+        bash -n "$f" || { printf '    syntax error: %s\n' "$f"; return 1; }
+    done
+}
+docker_never_called() { [[ ! -s $DOCKER_SHIM_LOG ]] || { cat "$DOCKER_SHIM_LOG"; return 1; }; }
+check_is_read_only() {
+    # The check must not write: run it on a read-only copy of its inputs.
+    local dir=$WORK/ro
+    mkdir "$dir" && cp "$ALPHA" "$dir/a.env" && cp "$BRAVO" "$dir/b.env" && chmod a-w "$dir/a.env" "$dir/b.env" "$dir" &&
+        (cd "$dir" && check 0 a.env b.env) ; local rc=$?
+    chmod u+w "$dir" 2> /dev/null
+    return $rc
+}
+
+run_case 'provision tenant alpha (--apply, temp state dir)' provision alpha
+run_case 'provision tenant bravo (--apply, temp state dir)' provision bravo
+run_case 'two real provisioned tenants pass every check' real_pair_passes
+run_case 'real pair passes in swapped order' real_pair_swapped
+run_case 'real pair: host-global binds and ./modules are WARN known-gap' real_pair_warns
+run_case 'real docker-compose.yml: no FAIL, five known-gap warnings' real_compose_unchanged_binds
+run_case 'the same tenant against itself clashes on project, prefix and secrets' same_file_twice
+run_case 'fixture pair ok-a/ok-b passes' fixture_pair_passes
+run_case 'deliberately clashing fixture pair fails and names every clash' fixture_pair_clashes
+run_case 'single clash: port (REDIS_PORT)' single_clash port 'FAIL ports: A.REDIS_PORT == B.REDIS_PORT (port' project
+run_case 'single clash: port shared across different keys' single_clash portcross 'FAIL ports: A.LOKI_PORT == B.GRAFANA_PORT' project
+run_case 'single clash: GAMESERVER_PUBLIC_ADDR port' single_clash publicaddr 'FAIL ports: A.GATEWAY_CONTAINER_PORT == B.GAMESERVER_PUBLIC_ADDR' project
+run_case 'single clash: port duplicated inside one tenant' single_clash portdup 'FAIL ports: B.GRAFANA_PORT == B.LOKI_PORT' project
+run_case 'single clash: port key missing' single_clash portmissing 'FAIL ports: B.LOKI_PORT missing' project
+run_case 'single clash: compose project' single_clash project 'FAIL project: A.COMPOSE_PROJECT_NAME == B.COMPOSE_PROJECT_NAME' prefix
+run_case 'single clash: name prefix' single_clash prefix 'FAIL prefix: A.COMPOSE_NAME_PREFIX == B.COMPOSE_NAME_PREFIX' project
+run_case 'single clash: JWT secret reused' single_clash secret 'FAIL credentials: A.JWT_SECRET == B.JWT_SECRET' ports
+run_case 'single clash: MinIO secret reused' single_clash minio 'FAIL credentials: A.MINIO_ROOT_PASSWORD == B.MINIO_ROOT_PASSWORD' ports
+run_case 'single clash: empty Redis password' single_clash redispw 'FAIL redis: B.REDIS_PASSWORD empty or missing' ports
+run_case 'single clash: placeholder secret' single_clash placeholder 'FAIL credentials: B.JWT_SECRET is a placeholder' ports
+run_case 'single clash: same meta DB instance' single_clash dbport 'FAIL db: A.POSTGRES_PORT == B.POSTGRES_PORT' project
+run_case 'single clash: GAME_DB_URL host port points at the other tenant' single_clash dburl 'FAIL db: A.POSTGRES_GAME_PORT == B.GAME_DB_URL' project
+run_case 'same DB name in distinct instances is INFO, not FAIL' db_same_name_info
+run_case 'last active assignment wins' last_assignment_wins
+run_case 'commented-out lines are ignored' commented_line_ignored
+run_case 'CRLF env file is parsed' crlf_env_parsed
+run_case 'quoted values are unquoted before comparing' quoted_value_parsed
+run_case 'env files are never sourced as shell code' env_never_sourced
+run_case 'no secret value appears in the output of a failing run' secret_not_printed
+run_case 'compose fixture: clean file passes (comment, tmpfs, ro binds, name with project var)' compose_clean
+run_case 'compose fixture: network_mode/pid/ipc host fail' compose_fails compose-host-namespaces.yml \
+    'FAIL host-namespaces: service a sets network_mode: host' 'FAIL host-namespaces: service b sets pid: host' 'FAIL host-namespaces: service c sets ipc: host'
+run_case 'compose fixture: 4-space indentation is understood' compose_fails compose-indent4.yml \
+    'FAIL host-namespaces: service a sets network_mode: host' 'FAIL bind-mounts: /srv/shared is a writable host bind'
+run_case 'compose fixture: named external network fails' compose_fails compose-external-network.yml \
+    'FAIL networks-volumes: network shared-net' 'FAIL networks-volumes: network fixed-net' 'FAIL networks-volumes: network inline-net'
+run_case 'compose fixture: named and external volumes fail' compose_fails compose-named-volume.yml \
+    'FAIL networks-volumes: volume fixed-data' 'FAIL networks-volumes: volume ext-data'
+run_case 'compose fixture: writable bind fails (short and long syntax)' compose_fails compose-writable-bind.yml \
+    'FAIL bind-mounts: /srv/shared-data is a writable host bind' 'FAIL bind-mounts: ~/cache is a writable host bind' 'FAIL bind-mounts: /srv/long-form is a writable host bind'
+run_case 'compose fixture: container_name without the prefix fails' compose_fails compose-literal-name.yml \
+    "FAIL prefix: container_name 'shared-literal-name' does not use COMPOSE_NAME_PREFIX"
+run_case '--compose-config: distinct projects pass' config_ok
+run_case '--compose-config: clashing projects fail and name each clash' config_clash
+run_case '--compose-config: jq path' config_jq_path
+run_case '--compose-config: python3 path' config_python_path
+run_case '--compose-config: no json tool is a SKIP' config_no_tool
+run_case '--compose-config: unparsable JSON fails' config_bad_json
+run_case 'usage: no arguments exits 2' usage_error
+run_case 'usage: one env file exits 2' usage_error "$ALPHA"
+run_case 'usage: three env files exit 2' usage_error "$ALPHA" "$BRAVO" "$ALPHA"
+run_case 'usage: unknown option exits 2' usage_error "$ALPHA" "$BRAVO" --bogus
+run_case 'usage: missing env file exits 2' usage_error "$ALPHA" "$WORK/does-not-exist.env"
+run_case 'usage: --compose-config with one file exits 2' usage_error "$ALPHA" "$BRAVO" --compose-config "$FIX/config-a.json"
+run_case 'usage: --compose-config with a missing file exits 2' usage_error "$ALPHA" "$BRAVO" --compose-config "$FIX/config-a.json" "$WORK/nope.json"
+run_case 'usage: --compose-file without a value exits 2' usage_error "$ALPHA" "$BRAVO" --compose-file
+run_case 'usage: unreadable compose file exits 2' usage_error "$ALPHA" "$BRAVO" --compose-file "$WORK/nope.yml"
+run_case '--help exits 0' help_exits_zero
+run_case 'the check works on read-only inputs' check_is_read_only
+run_case 'bash -n on every script in this directory' shell_syntax
+run_case 'docker was never called' docker_never_called
+
+# The noisy-neighbour harness has its own offline test; fold its result in.
+if [[ -f $HERE/noisy_neighbour_test.sh ]]; then
+    cases=$((cases+1))
+    if bash "$HERE/noisy_neighbour_test.sh"; then
+        printf '%02d PASS noisy_neighbour_test.sh\n' "$cases"
+    else
+        printf '%02d FAIL noisy_neighbour_test.sh\n' "$cases"
+        failures=$((failures+1))
+    fi
+fi
+
+printf '%d cases, %d passed, %d failed\n' "$cases" "$((cases-failures))" "$failures"
+(( failures == 0 ))
