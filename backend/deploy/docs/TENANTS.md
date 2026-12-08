@@ -7,14 +7,17 @@ verified by the offline tests. It is not
 wired into CD and has not been load tested. See [Limitations](#limitations).
 
 The scripts only prepare files and **print** commands. They never run
-`docker compose`, `stack.sh up/down`, or any container start or stop.
+`docker compose`, `stack.sh up/down`, or any container start or stop. The only
+Docker call is one read-only `docker ps -a` in `deprovision-tenant.sh --apply`
+(see [Teardown order](#teardown-order)). Provisioning never calls Docker itself;
+its preflight runs the read-only `preflight-isolation.sh`.
 
 ## Files
 
 | Path | Role |
 |------|------|
 | `tenant/provision-tenant.sh <id> [--apply]` | Allocate ports, build the env file, add the registry row, print the up command |
-| `tenant/deprovision-tenant.sh <id> [--apply]` | Print the down and volume-removal commands, remove the row and env file |
+| `tenant/deprovision-tenant.sh <id> [--apply [--force]]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and env file |
 | `tenant/lib.sh` | Shared helpers, sourced by both scripts |
 | `tenant/state/tenants.tsv` | Tenant registry (gitignored) |
 | `tenant/state/env/<id>.env` | Per-tenant env file, mode 600 (gitignored) |
@@ -33,18 +36,33 @@ Run from `backend/deploy`.
 # Write the env file and registry row
 ./tenant/provision-tenant.sh acme --apply
 
-# Teardown: dry run prints the commands, --apply removes the row and env file
+# Teardown: run the printed down command FIRST, then --apply
 ./tenant/deprovision-tenant.sh acme
 ./tenant/deprovision-tenant.sh acme --apply
+./tenant/deprovision-tenant.sh acme --apply --force   # skip the container check
 ```
 
 Exit codes: `0` ok, `1` refused (tenant exists, no free port block, preflight failed,
-tenant unknown on deprovision), `2` usage or invalid id.
+tenant unknown on deprovision, containers still present or `docker ps` failed on
+`--apply` without `--force`), `2` usage or invalid id.
 
 `--apply` on provision writes the env file and appends the row (temp file plus `mv`).
 If the id already exists it exits 1 and changes nothing. `--apply` on deprovision
 removes the row (other rows stay byte-identical) and the env file. A dry run never
 writes.
+
+### Teardown order
+
+Run the printed `down` (or `down --volumes`) command **before**
+`deprovision-tenant.sh --apply`. Those commands read `tenant/state/env/<id>.env`,
+and `--apply` deletes that file. Without it the project's containers and volumes
+cannot be addressed by the printed commands.
+
+`--apply` therefore checks first. It runs one read-only
+`docker ps -a --filter label=com.docker.compose.project=rpg-t-<id>`. If any
+container exists, or `docker` fails, it exits 1 and changes nothing. `--force` skips
+that refusal and prints a warning; use it only when the containers are already
+handled or Docker is unavailable. A dry run does not call Docker.
 
 ## Identity derivation
 
@@ -192,8 +210,10 @@ The file prints numbered cases, then `RESULT=PASS` or `RESULT=FAIL` and a case c
 It exits 0 only when every case passes and the count is above 0. It covers id
 validation, dry runs, port allocation across 3 tenants with no overlap or
 reserved-port hit, fresh distinct secrets, identity keys, duplicate refusal,
-deprovision cleanup and slot reuse. Fixtures and state stay in a `mktemp`
-directory. A Docker shim records any unexpected invocation; the tests need no
+deprovision cleanup, the deprovision `--apply` refusal while containers exist
+(and its `--force` override) and slot reuse. Fixtures and state stay in a `mktemp`
+directory. A Docker shim stands in for `docker`: provision must never call it, and
+deprovision `--apply` makes exactly one read-only `docker ps` call. The tests need no
 Docker and no network (`TENANT_PREFLIGHT=skip`).
 
 ## Limitations
@@ -211,8 +231,15 @@ This is a spike. Do not read it as a hosting product.
 - **Agones and k3d ports.** The allocator avoids the k3d range 7000 to 7100 and the
   fixed ports listed above. Agones fleets and other cluster ports are not modelled.
   A host running them may need more reserved ports.
-- **Per-tenant monitoring cost.** Each tenant runs its own Grafana, Prometheus, Loki
-  and MinIO, with 18 ports and their memory. Sharing the monitoring stack was not tried.
+- **Per-tenant stack and unused ports.** The printed command enables only
+  `--profile realtime`. Per `docker-compose.yml`, a tenant therefore starts
+  `postgres`, `postgres-game`, `postgres-game-roles`, `nakama`, `redis`, `gateway`
+  and `gameserver-dotnet`. Grafana (`lgtm`), Prometheus, Loki, Alertmanager, the
+  exporters and Alloy sit in the `monitoring` profile, and MinIO in the `storage`
+  profile; none runs. The grafana, prometheus, otlp, loki and minio ports are still
+  allocated and written to the env file, so every tenant reserves 18 ports even
+  though about 7 are in use. Enabling a monitoring or storage profile per tenant
+  was not tried, and sharing one monitoring stack was not tried either.
 - **Secrets at rest on the host.** The env file holds every secret in plain text,
   mode 600, on the host disk. There is no vault, rotation or encryption at rest.
 - **No backup integration.** `db/` backup scripts and
