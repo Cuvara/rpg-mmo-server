@@ -46,22 +46,30 @@ internal static class ContractPaths
         "backend/gameserver-dotnet/" + ContractFolderName + "/" + BaselineFileName;
 
     /// <summary>
-    /// Header written into a missing baseline file. Every line is a comment, so a
-    /// placeholder baseline holds no members and the check passes until members
-    /// are recorded.
+    /// Comment header of the baseline file. The regeneration test writes it above the
+    /// generated signature lines; the compat check writes it alone into a missing
+    /// baseline file. Every line is a comment, so a header-only baseline holds no
+    /// members and the check passes until members are recorded.
     /// </summary>
-    public const string PlaceholderHeader =
-        "# SGL engine contract baseline.\n"
+    public const string BaselineHeader =
+        "# SGL engine contract baseline. GENERATED - do not edit by hand.\n"
         + "#\n"
         + "# One signature line per Shared.GameLogic type or member the game server engine\n"
-        + "# depends on (class (a) in backend/gameserver-dotnet/docs/SGL-ENGINE-CONTRACT.md).\n"
-        + "# Format: produced by GameServer.Tests/Contract/SglSignature.cs; do not hand-format.\n"
+        + "# depends on (class (a) in backend/gameserver-dotnet/docs/SGL-ENGINE-CONTRACT.md),\n"
+        + "# plus the instance fields of referenced class (a) structs and the values of\n"
+        + "# referenced class (a) enums. Format: GameServer.Tests/Contract/SglSignature.cs.\n"
         + "# Checked by GameServer.Tests.Contract.ContractCompatTests: a line here that is\n"
         + "# missing from the compiled Shared.GameLogic surface fails the build (removed or\n"
         + "# changed member). Members only added to Shared.GameLogic never fail it.\n"
         + "#\n"
-        + "# To change the contract intentionally: run the contract tests with\n"
-        + "# SGL_CONTRACT_DUMP=<file> to write the full current surface, then replace or\n"
-        + "# delete the affected lines here and record the change in the CHANGELOG.\n"
+        + "# To change the contract intentionally: change Shared.GameLogic (and, if a member\n"
+        + "# changes class, Shared.GameLogic.Contract/classification.tsv), then regenerate\n"
+        + "# this file and the inventory in docs/SGL-ENGINE-CONTRACT.md from\n"
+        + "# backend/gameserver-dotnet with:\n"
+        + "#   " + ContractGenerator.RegenCommand + "\n"
+        + "# review the diff and record the change in the CHANGELOG.\n"
         + "# Lines starting with '#' and blank lines are ignored.\n";
+
+    /// <summary>The header alone: what the compat check writes into a missing baseline file.</summary>
+    public const string PlaceholderHeader = BaselineHeader;
 }

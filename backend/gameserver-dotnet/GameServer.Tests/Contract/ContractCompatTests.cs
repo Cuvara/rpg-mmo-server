@@ -9,12 +9,12 @@ namespace GameServer.Tests.Contract;
 /// <para>Runs in the ordinary <c>dotnet test</c> of GameServer.Tests, so ci-dotnet.yml
 /// enforces it with no extra step.</para>
 ///
-/// <para><b>Updating the baseline intentionally.</b> Run
-/// <c>dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract"</c> with
-/// <c>SGL_CONTRACT_DUMP=&lt;file&gt;</c> set; the check writes the full current surface,
-/// one signature per line, to that file. Copy the new signature of each changed
-/// contract member into the baseline (or delete the line of a member the engine no
-/// longer depends on) and record the change in the CHANGELOG.</para>
+/// <para><b>Updating the baseline intentionally.</b> The baseline is generated: run
+/// <c>SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract"</c>
+/// from <c>backend/gameserver-dotnet</c> (see <see cref="ContractGenerator"/>), review the
+/// diff of the baseline and of <c>docs/SGL-ENGINE-CONTRACT.md</c>, and record the change in
+/// the CHANGELOG. <c>SGL_CONTRACT_DUMP=&lt;file&gt;</c> additionally writes the full current
+/// surface, one signature per line, to that file, to look up a member's new signature.</para>
 /// </summary>
 public class ContractCompatTests
 {
