@@ -63,7 +63,10 @@ variables hold server-side listen addresses and in-container paths, not client v
 | `SMOKE_SEALED` | no, default `0` | Sealed session on the gameplay hop. Must match the server's `GAMESERVER_SEALED`. Needs `SMOKE_ENCODING=proto` | `1` |
 | `SMOKE_MAP_ID` | no, default `map_01` | Map to enter | `map_01` |
 
-A certificate PEM is public data, so it is a variable and not a secret.
+A certificate PEM is public data, so it is a variable and not a secret. The
+smoketest reads each pin from a file, so the workflow writes the PEM to a temp
+file (`nakama-tls.pem` or `gateway-tls.pem` in `$RUNNER_TEMP`) and passes the path
+(`NAKAMA_TLS_CERT`, `SMOKE_GATEWAY_TLS_CERT`). Put PEM text in the variable, not a path.
 
 ### Secrets
 
@@ -100,16 +103,26 @@ The workflow file must exist on the ref you pass. The artifact keeps the log for
 
 ## Read a failure
 
-The job stays red on any failure. If `SMOKE_DISCORD_WEBHOOK_URL` is set, one
-Discord message arrives with:
+The job stays red on any failure, and on a cancel or a timeout. If
+`SMOKE_DISCORD_WEBHOOK_URL` is set, one Discord message arrives with:
 
 - the run URL;
-- the failing workflow step: `Build smoketest`, `Run smoketest` or another step;
+- the failing workflow step: `Build smoketest`, `Run smoketest`
+  (`Run smoketest (cancelled or timed out)` after a cancel or the 15 minute
+  timeout) or another step;
 - the names of the smoketest steps that reported `FAIL`;
 - the final `SMOKE=` line.
 
 The message never contains a secret, a token, a host credential or the webhook
-URL. For detail, open the run URL, or download the artifact and read
+URL.
+
+This repository is public. The run log and the 7-day artifact are visible to
+anyone, not only to collaborators. They show the target host, the ports and the
+game server address the stack advertises. These are not credentials: clients dial
+them anyway. No key, token or webhook URL is ever in the log or the artifact.
+Do not put a secret in `SMOKE_HOST` or in any variable.
+
+For detail, open the run URL, or download the artifact and read
 `smoketest.log`. Search it for `FAIL` and `SMOKE=`. Each line shows the step, its
 latency and the error text.
 

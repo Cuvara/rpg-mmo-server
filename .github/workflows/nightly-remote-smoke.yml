@@ -82,8 +82,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: backend/smoketest/go.mod
-          # No external deps -> no go.sum; key the module cache on go.mod.
-          cache-dependency-path: backend/smoketest/go.mod
+          cache-dependency-path: backend/smoketest/go.sum
 
       - name: Build smoketest
         id: build
@@ -118,10 +117,12 @@ jobs:
           nakama_port="${SMOKE_NAKAMA_PORT:-7350}"
           gateway_port="${SMOKE_GATEWAY_PORT:-8000}"
 
-          # Nakama: a pinned leaf certificate means https, otherwise plain http.
+          # Nakama: a pinned leaf certificate means https, otherwise plain http. The
+          # smoketest reads NAKAMA_TLS_CERT as a file path, not as PEM text.
           if [ -n "$SMOKE_NAKAMA_TLS_CERT_PEM" ]; then
             export NAKAMA_URL="https://${SMOKE_HOST}:${nakama_port}"
-            export NAKAMA_TLS_CERT="$SMOKE_NAKAMA_TLS_CERT_PEM"
+            printf '%s\n' "$SMOKE_NAKAMA_TLS_CERT_PEM" > "$RUNNER_TEMP/nakama-tls.pem"
+            export NAKAMA_TLS_CERT="$RUNNER_TEMP/nakama-tls.pem"
           else
             export NAKAMA_URL="http://${SMOKE_HOST}:${nakama_port}"
             unset NAKAMA_TLS_CERT
@@ -147,7 +148,10 @@ jobs:
           "$RUNNER_TEMP/smoketest" --skip-db --strict-addr 2>&1 \
             | tee "$RUNNER_TEMP/smoke-output/smoketest.log"
 
-      # The log holds step names, latencies and the target address; it carries no key.
+      # This repository is PUBLIC: the run log and this 7-day artifact are visible to
+      # anyone. They show the target host, the ports and the game server address the
+      # stack advertises. They hold no credential: clients dial those addresses anyway,
+      # and no key, token or webhook URL is ever printed into them.
       - name: Upload smoketest output
         if: always() && steps.config.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
@@ -157,11 +161,11 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      # Posts names and outcomes only: run URL, failing step, FAIL step names and the
+      # Runs on failure and on cancel or timeout. Posts names and outcomes only: run URL, failing step, FAIL step names and the
       # SMOKE= line. Never the log detail, host, keys or the webhook URL. A failed post
       # only warns: the job is already red because an earlier step failed.
       - name: Notify Discord on failure
-        if: failure() && steps.config.outputs.configured == 'true'
+        if: (failure() || cancelled()) && steps.config.outputs.configured == 'true'
         env:
           WEBHOOK_URL: ${{ secrets.SMOKE_DISCORD_WEBHOOK_URL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -178,6 +182,8 @@ jobs:
             failing_step="Build smoketest"
           elif [ "$SMOKE_OUTCOME" = "failure" ]; then
             failing_step="Run smoketest"
+          elif [ "$SMOKE_OUTCOME" = "cancelled" ]; then
+            failing_step="Run smoketest (cancelled or timed out)"
           else
             failing_step="Setup (checkout or Go toolchain) or a later step"
           fi
