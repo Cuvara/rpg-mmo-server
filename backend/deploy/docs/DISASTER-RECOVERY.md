@@ -822,6 +822,13 @@ the source dump name. It is uploaded last, so **a set without `manifest.txt` is
 incomplete** and restore ignores it. It holds no secret, but it does reveal the
 host name and file sizes to anyone who can read the bucket.
 
+The manifest and its sha256 values guard against **corruption** (a truncated or
+damaged download), not against **forgery**. `manifest.txt` is not signed: a party
+that can write to the bucket can replace a set together with its manifest, and
+restore will accept it if the hashes match and it decrypts. Protect the bucket
+write key accordingly: keep it on the VM only in a root-only file, scope it to
+this prefix, and rotate it if the VM is ever suspected of compromise.
+
 **Not in the set:** `.env` files, TLS keys, JWT/Nakama secrets and the MinIO
 object-storage buckets (`OBJECT-STORAGE.md`). A restored database is useless
 without the secrets the services were running with: keep those in your secret
@@ -1037,7 +1044,7 @@ sudo install -m 0600 /dev/null /etc/rpg-mmo/offsite.env   # then edit; owner roo
 ```
 OFFSITE_S3_URI=s3://my-bucket/rpg-mmo/tenant-a
 OFFSITE_S3_ENDPOINT=
-OFFSITE_AGE_RECIPIENTS=age1...operator age1...escrow
+OFFSITE_AGE_RECIPIENTS=age1...operator,age1...escrow
 AWS_ACCESS_KEY_ID=
 AWS_SECRET_ACCESS_KEY=
 AWS_DEFAULT_REGION=
@@ -1128,7 +1135,7 @@ budget, not a prediction:
 
 | Step | Budget | Measured? |
 |---|---|---|
-| Notice, decide, find the identity file | 15 min | **UNMEASURED.** The existing planning figure for a Redis outage is 2–5 min to notice (above); that is a Redis figure |
+| Notice, decide, find the identity file | 15 min | **UNMEASURED.** The existing planning figure for a Redis outage is 2–5 min to notice (below); that is a Redis figure |
 | Provision a replacement VM, install Docker, `age`, `aws` | 60 min | **UNMEASURED** |
 | Bring the stack up with empty databases, restore `.env` and secrets | 30 min | **UNMEASURED** |
 | Download the set from the bucket | 30 min | **UNMEASURED** (depends on set size and bandwidth) |
