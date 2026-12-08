@@ -12,11 +12,15 @@ export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip
 export TENANT_ENVIRONMENTS_TSV=$WORK/environments.tsv
 export TENANT_ENV_EXAMPLE=$WORK/env.example TENANT_DEPLOY_ROOT=$WORK/deploy
 export TENANT_DOCKER_LOG=$WORK/docker.log
+export TENANT_DOCKER_WORK=$WORK
+: > "$WORK/docker-ps.out"
 mkdir "$WORK/bin" || exit 1
 cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$TENANT_DOCKER_LOG"
-exit 99
+printf '%s\n' "${TENANT_DOCKER_CALLER:-unknown}" >> "$TENANT_DOCKER_WORK/docker-callers.log"
+[[ ! -e $TENANT_DOCKER_WORK/docker-fail && ${1:-} == ps ]] || exit 99
+cat "$TENANT_DOCKER_WORK/docker-ps.out"
 SHIM
 chmod +x "$WORK/bin/docker" || exit 1
 export PATH=$WORK/bin:$PATH
@@ -40,7 +44,7 @@ run_case() {
 expect_exit() {
     local expected=$1 actual
     shift
-    "$@" > "$WORK/stdout" 2> "$WORK/stderr"
+    TENANT_DOCKER_CALLER="${2:-unknown}" "$@" > "$WORK/stdout" 2> "$WORK/stderr"
     actual=$?
     [[ $actual == "$expected" ]] || {
         printf '    expected exit %s, got %s\n' "$expected" "$actual"
@@ -65,6 +69,56 @@ dry_provision() {
     [[ ! -e $TENANT_STATE_DIR ]] || return 1
     grep -q '^DRY RUN: nothing written (re-run with --apply)$' "$WORK/stdout" &&
         grep -q 'docker compose -p rpg-t-preview -f docker-compose.yml .*--profile realtime up -d$' "$WORK/stdout"
+}
+check_limits() {
+    local id=$1 line key value count expected='Limits:'
+    local -A limits=()
+    while IFS= read -r line || [[ -n $line ]]; do
+        line=${line%$'\r'}
+        if [[ $line =~ ^[[:space:]]*#?[[:space:]]*([A-Z0-9_]+_(CPU|MEM)_LIMIT)=(.*)$ ]]; then
+            limits[${BASH_REMATCH[1]}]=${BASH_REMATCH[3]}
+        fi
+    done < "$TENANT_ENV_EXAMPLE"
+    (( ${#limits[@]} > 0 )) || return 1
+    while IFS= read -r key; do
+        value=${limits[$key]}
+        expected+=" $key=$value"
+        if [[ -n $id ]]; then
+            count=$(grep -Ec "^[[:space:]]*#?[[:space:]]*$key=" "$TENANT_STATE_DIR/env/$id.env")
+            [[ $count == 1 && $(env_value "$id" "$key") == "$value" ]] || return 1
+            grep -Fxq "$key=$value" "$TENANT_STATE_DIR/env/$id.env" || return 1
+        fi
+    done < <(printf '%s\n' "${!limits[@]}" | LC_ALL=C sort)
+    [[ $(grep -c '^Limits:' "$WORK/stdout") == 1 ]] &&
+        grep -Fxq "$expected" "$WORK/stdout"
+}
+dry_limits() {
+    dry_provision && check_limits ''
+}
+fixture_limits() {
+    local mode=$1 before after
+    export TENANT_ENV_EXAMPLE=$WORK/limits-$mode.example
+    case "$mode" in
+        commented)
+            sed -E 's/^([A-Z0-9_]+_(CPU|MEM)_LIMIT=)/# \1/' "$DEPLOY/.env.example" > "$TENANT_ENV_EXAMPLE" ;;
+        repeated)
+            cp "$DEPLOY/.env.example" "$TENANT_ENV_EXAMPLE"
+            printf '\n# GATEWAY_CPU_LIMIT=0.75\r\nGATEWAY_MEM_LIMIT=192M\r\n' >> "$TENANT_ENV_EXAMPLE" ;;
+        missing)
+            sed -E '/^[[:space:]]*#?[[:space:]]*[A-Z0-9_]+_(CPU|MEM)_LIMIT=/d' "$DEPLOY/.env.example" > "$TENANT_ENV_EXAMPLE" ;;
+        empty)
+            cp "$DEPLOY/.env.example" "$TENANT_ENV_EXAMPLE"
+            printf '\nGATEWAY_CPU_LIMIT=\r\n' >> "$TENANT_ENV_EXAMPLE" ;;
+    esac
+    if [[ $mode == missing || $mode == empty ]]; then
+        before=$(snapshot)
+        expect_exit 1 bash "$PROVISION" "limits-$mode" --apply || return 1
+        after=$(snapshot)
+        [[ $before == "$after" && ! -d $TENANT_STATE_DIR/.lock ]] &&
+            grep -q 'resource limit' "$WORK/stderr"
+    else
+        apply_tenant "limits-$mode" && check_limits "limits-$mode"
+    fi
 }
 apply_tenant() { expect_exit 0 bash "$PROVISION" "$1" --apply; }
 check_ports() {
@@ -135,17 +189,77 @@ duplicate_unchanged() {
     [[ $before == "$after" ]]
 }
 dry_deprovision() {
-    local before after
+    local before after docker_before docker_after
     before=$(snapshot)
-    expect_exit 0 bash "$DEPROVISION" bravo || return 1
+    docker_before=$(cat "$TENANT_DOCKER_LOG" 2>/dev/null || true)
+    expect_exit 0 bash "$DEPROVISION" bravo "$@" || return 1
     after=$(snapshot)
-    [[ $before == "$after" ]] &&
+    docker_after=$(cat "$TENANT_DOCKER_LOG" 2>/dev/null || true)
+    [[ $before == "$after" && $docker_before == "$docker_after" ]] &&
         grep -q -- '--profile realtime down$' "$WORK/stdout" &&
         grep -q -- '--profile realtime down --volumes$' "$WORK/stdout" &&
-        grep -q '^DRY RUN: nothing written' "$WORK/stdout"
+        grep -q '^DRY RUN: nothing written' "$WORK/stdout" || return 1
+    if [[ ${1:-} == --force ]]; then
+        grep -Fxq 'NOTE: --force has no effect without --apply; this is a dry run.' "$WORK/stderr"
+    else
+        [[ ! -s $WORK/stderr ]]
+    fi
+}
+refuse_deprovision() {
+    local mode=$1 before after
+    if [[ $mode == containers ]]; then
+        printf 'rpg-t-bravo-gateway-1\nrpg-t-bravo-redis-1\n' > "$WORK/docker-ps.out"
+    else
+        : > "$WORK/docker-fail"
+    fi
+    before=$(snapshot)
+    expect_exit 1 bash "$DEPROVISION" bravo --apply || return 1
+    after=$(snapshot)
+    [[ $before == "$after" && ! -d $TENANT_STATE_DIR/.lock ]] || return 1
+    grep -q -- '--profile realtime down$' "$WORK/stderr" || return 1
+    if [[ $mode == containers ]]; then
+        grep -q 'rpg-t-bravo-gateway-1' "$WORK/stderr" &&
+            grep -q 'rpg-t-bravo-redis-1' "$WORK/stderr"
+    else
+        grep -q 'Docker is unavailable or docker ps failed' "$WORK/stderr"
+    fi
+}
+force_deprovision() {
+    local id=$1 mode=$2 before
+    rm -f -- "$WORK/docker-fail"
+    if [[ $mode == containers ]]; then
+        printf 'rpg-t-%s-gateway-1\nrpg-t-%s-redis-1\n' "$id" "$id" > "$WORK/docker-ps.out"
+    else
+        : > "$WORK/docker-fail"
+    fi
+    apply_tenant "$id" || return 1
+    awk -F '\t' -v id="tenant-$id" '$1 != id' "$TENANT_STATE_DIR/tenants.tsv" > "$WORK/force-remaining.tsv"
+    before=$(sha256sum "$TENANT_STATE_DIR/env/bravo.env")
+    expect_exit 0 bash "$DEPROVISION" --force "$id" --apply || return 1
+    [[ ! -e $TENANT_STATE_DIR/env/$id.env ]] &&
+        cmp -s "$WORK/force-remaining.tsv" "$TENANT_STATE_DIR/tenants.tsv" &&
+        [[ $(sha256sum "$TENANT_STATE_DIR/env/bravo.env") == "$before" ]] &&
+        grep -q '^WARNING:.*env file the down commands need' "$WORK/stderr" || return 1
+    if [[ $mode == containers ]]; then
+        grep -q "these containers remain for rpg-t-$id:" "$WORK/stderr" &&
+            grep -Fxq "rpg-t-$id-gateway-1" "$WORK/stderr" &&
+            grep -Fxq "rpg-t-$id-redis-1" "$WORK/stderr" &&
+            ! grep -q 'Docker is unavailable' "$WORK/stderr"
+    else
+        grep -q 'Docker is unavailable or docker ps failed, so remaining containers are unknown' "$WORK/stderr" &&
+            ! grep -q 'these containers remain' "$WORK/stderr"
+    fi
+}
+docker_calls_read_only() {
+    [[ -s $TENANT_DOCKER_LOG && -s $WORK/docker-callers.log ]] || return 1
+    ! grep -Fxq "$PROVISION" "$WORK/docker-callers.log" || return 1
+    # Every invocation must be exactly the guarded read-only project query.
+    ! grep -Ev '^ps -a --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+ --format \{\{\.Names\}\}$' "$TENANT_DOCKER_LOG"
 }
 cleanup_one() {
     local before_alpha before_charlie
+    rm -f -- "$WORK/docker-fail"
+    : > "$WORK/docker-ps.out"
     before_alpha=$(sha256sum "$TENANT_STATE_DIR/env/alpha.env")
     before_charlie=$(sha256sum "$TENANT_STATE_DIR/env/charlie.env")
     awk -F '\t' '$1 != "tenant-bravo"' "$TENANT_STATE_DIR/tenants.tsv" > "$WORK/remaining.tsv"
@@ -186,8 +300,10 @@ for column in 0 1 2 3; do
     run_case "derived identity reserved by column $column" reserved_identity "$column"
 done
 run_case 'provision dry run prints commands and writes nothing' dry_provision
+run_case 'dry run prints sorted template limits and writes nothing' dry_limits
 for id in alpha bravo charlie; do
     run_case "apply $id" apply_tenant "$id"
+    run_case "template limits appear exactly once and uncommented: $id" check_limits "$id"
 done
 run_case 'three first-fit blocks: 54 unique ports, no reserved collision' check_ports
 run_case 'all tenant secrets fresh, distinct, and free of template defaults' check_secrets
@@ -196,11 +312,20 @@ for id in alpha bravo charlie; do
 done
 run_case 'duplicate id refused without state changes' duplicate_unchanged
 run_case 'deprovision dry run preserves state and prints both commands' dry_deprovision
+run_case 'force without apply notes dry run and preserves state without Docker calls' dry_deprovision --force
+run_case 'deprovision apply refuses containers without state changes' refuse_deprovision containers
+run_case 'force deprovision with containers succeeds and warns' force_deprovision force-containers containers
+run_case 'deprovision apply fails closed on Docker failure' refuse_deprovision failure
+run_case 'force deprovision with Docker failure succeeds and warns' force_deprovision force-failure failure
 run_case 'deprovision apply removes only selected tenant' cleanup_one
 run_case 'first-fit reuses deprovisioned slot' reuse_slot
 run_case 'deprovision unknown tenant exits 1' expect_exit 1 bash "$DEPROVISION" unknown
 run_case 'reserved environment registry remains byte-identical' cmp -s "$WORK/environments.before" "$TENANT_ENVIRONMENTS_TSV"
-run_case 'neither script invoked docker (shim records every call)' test ! -e "$TENANT_DOCKER_LOG"
+run_case 'provision never invokes docker; all deprovision calls are read-only project queries' docker_calls_read_only
+run_case 'commented template limits become uncommented tenant defaults' fixture_limits commented
+run_case 'repeated CRLF limit assignments use the final value exactly once' fixture_limits repeated
+run_case 'missing template limits fail closed without state changes' fixture_limits missing
+run_case 'empty final template limit fails closed without state changes' fixture_limits empty
 
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"

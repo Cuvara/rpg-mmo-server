@@ -1,3 +1,5 @@
+# Every service has CPU and memory limits (Docker Compose v2+). Override the
+# per-service *_CPU_LIMIT / *_MEM_LIMIT defaults in each stack or tenant .env.
 # Local dev meta stack: PostgreSQL (meta DB) + Nakama (with our Go plugin).
 #
 # Realtime services (gateway, gameserver) are NOT in the default stack — plain
@@ -26,6 +28,11 @@ name: rpg-mmo-meta
 
 services:
   postgres:
+    deploy:
+      resources:
+        limits:
+          cpus: "${POSTGRES_META_CPU_LIMIT:-1.0}"
+          memory: "${POSTGRES_META_MEM_LIMIT:-512M}"
     image: postgres:16.4-alpine
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-postgres
     restart: unless-stopped
@@ -52,6 +59,11 @@ services:
   # Host-run gameserver connects with:
   #   GAME_DB_URL=postgres://gamestate:localdev-app@localhost:5433/gamestate?sslmode=disable
   postgres-game:
+    deploy:
+      resources:
+        limits:
+          cpus: "${POSTGRES_GAME_CPU_LIMIT:-1.0}"
+          memory: "${POSTGRES_GAME_MEM_LIMIT:-512M}"
     image: postgres:16.4-alpine
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-postgres-game
     restart: unless-stopped
@@ -78,6 +90,11 @@ services:
 
   # The script creates the fixed role gamestate; POSTGRES_GAME_APP_USER must match it.
   postgres-game-roles:
+    deploy:
+      resources:
+        limits:
+          cpus: "${POSTGRES_GAME_ROLES_CPU_LIMIT:-0.25}"
+          memory: "${POSTGRES_GAME_ROLES_MEM_LIMIT:-128M}"
     image: postgres:16.4-alpine
     restart: "no"
     depends_on:
@@ -107,6 +124,11 @@ services:
   # credentials below. Start it with `docker compose --profile storage up -d`.
   # See docs/OBJECT-STORAGE.md.
   minio:
+    deploy:
+      resources:
+        limits:
+          cpus: "${MINIO_CPU_LIMIT:-1.0}"
+          memory: "${MINIO_MEM_LIMIT:-1G}"
     profiles: ["storage"]
     image: minio/minio:RELEASE.2025-04-22T22-12-26Z
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-minio
@@ -130,6 +152,11 @@ services:
   # One-shot, repeatable bootstrap. Root credentials provision a separate
   # uploader identity, which can write only the two asset prefixes.
   minio-buckets:
+    deploy:
+      resources:
+        limits:
+          cpus: "${MINIO_BUCKETS_CPU_LIMIT:-0.25}"
+          memory: "${MINIO_BUCKETS_MEM_LIMIT:-256M}"
     profiles: ["storage"]
     image: minio/mc:RELEASE.2025-04-16T18-13-26Z
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-minio-buckets
@@ -165,6 +192,11 @@ services:
           || mc admin user info local "$$MINIO_UPLOAD_ACCESS_KEY" | grep -q rpg-assets-upload
 
   nakama:
+    deploy:
+      resources:
+        limits:
+          cpus: "${NAKAMA_CPU_LIMIT:-1.0}"
+          memory: "${NAKAMA_MEM_LIMIT:-1G}"
     image: heroiclabs/nakama:${NAKAMA_VERSION:-3.40.0}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-nakama
     restart: unless-stopped
@@ -291,6 +323,11 @@ services:
       start_period: 20s
 
   redis:
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDIS_CPU_LIMIT:-0.5}"
+          memory: "${REDIS_MEM_LIMIT:-256M}"
     image: redis:7.4-alpine
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-redis
     restart: unless-stopped
@@ -358,6 +395,11 @@ services:
   # GATEWAY_CONTAINER_PORT=8000 in deploy/.env so the containers own the
   # canonical ports instead.
   gateway:
+    deploy:
+      resources:
+        limits:
+          cpus: "${GATEWAY_CPU_LIMIT:-0.5}"
+          memory: "${GATEWAY_MEM_LIMIT:-128M}"
     profiles: ["realtime"]
     image: ${GATEWAY_IMAGE:-rpg-mmo/gateway:dev}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-gateway
@@ -475,6 +517,11 @@ services:
   # Service name stays `gameserver-dotnet` because monitoring/prometheus.yaml
   # scrapes it by service DNS name; the container is named rpg-gameserver.
   gameserver-dotnet:
+    deploy:
+      resources:
+        limits:
+          cpus: "${GAMESERVER_CPU_LIMIT:-1.0}"
+          memory: "${GAMESERVER_MEM_LIMIT:-256M}"
     profiles: ["realtime"]
     image: ${GAMESERVER_IMAGE:-rpg-mmo/gameserver-dotnet:dev}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-gameserver
@@ -789,6 +836,11 @@ services:
   # over it (monitoring/prometheus.yaml). Host-run gateway/gameserver are
   # scraped via host.docker.internal (extra_hosts makes that work on Linux too).
   lgtm:
+    deploy:
+      resources:
+        limits:
+          cpus: "${LGTM_CPU_LIMIT:-1.0}"
+          memory: "${LGTM_MEM_LIMIT:-2G}"
     profiles: ["monitoring"]
     image: grafana/otel-lgtm:${OTEL_LGTM_VERSION:-0.11.15}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-lgtm
@@ -851,6 +903,11 @@ services:
   # Alertmanager has no authentication. Keep its UI/API on loopback unless an
   # authenticated reverse proxy or an equivalent access boundary protects it.
   alertmanager:
+    deploy:
+      resources:
+        limits:
+          cpus: "${ALERTMANAGER_CPU_LIMIT:-0.25}"
+          memory: "${ALERTMANAGER_MEM_LIMIT:-128M}"
     profiles: ["monitoring"]
     image: quay.io/prometheus/alertmanager:${ALERTMANAGER_VERSION:-v0.35.1}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-alertmanager
@@ -878,6 +935,11 @@ services:
 
   # Exporters stay inside the compose network; only Prometheus scrapes them.
   redis-exporter:
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDIS_EXPORTER_CPU_LIMIT:-0.25}"
+          memory: "${REDIS_EXPORTER_MEM_LIMIT:-64M}"
     profiles: ["monitoring"]
     image: oliver006/redis_exporter:${REDIS_EXPORTER_VERSION:-v1.99.0}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-redis-exporter
@@ -887,6 +949,11 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
 
   postgres-exporter-meta:
+    deploy:
+      resources:
+        limits:
+          cpus: "${POSTGRES_EXPORTER_CPU_LIMIT:-0.25}"
+          memory: "${POSTGRES_EXPORTER_MEM_LIMIT:-64M}"
     profiles: ["monitoring"]
     image: quay.io/prometheuscommunity/postgres-exporter:${POSTGRES_EXPORTER_VERSION:-v0.21.1}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-postgres-exporter-meta
@@ -897,6 +964,11 @@ services:
       DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:-localdev}
 
   postgres-exporter-game:
+    deploy:
+      resources:
+        limits:
+          cpus: "${POSTGRES_EXPORTER_CPU_LIMIT:-0.25}"
+          memory: "${POSTGRES_EXPORTER_MEM_LIMIT:-64M}"
     profiles: ["monitoring"]
     image: quay.io/prometheuscommunity/postgres-exporter:${POSTGRES_EXPORTER_VERSION:-v0.21.1}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-postgres-exporter-game
@@ -925,6 +997,11 @@ services:
   # `internal` network that only it and alloy join, publishes no port and has no
   # route out.
   docker-socket-proxy:
+    deploy:
+      resources:
+        limits:
+          cpus: "${DOCKER_SOCKET_PROXY_CPU_LIMIT:-0.25}"
+          memory: "${DOCKER_SOCKET_PROXY_MEM_LIMIT:-64M}"
     profiles: ["monitoring"]
     image: tecnativa/docker-socket-proxy:${DOCKER_SOCKET_PROXY_VERSION:-0.3.0}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-docker-proxy
@@ -973,6 +1050,11 @@ services:
   # labels (monitoring/alloy/config.alloy) and pushes to Loki. No published port:
   # its UI (:12345) stays inside the network.
   alloy:
+    deploy:
+      resources:
+        limits:
+          cpus: "${ALLOY_CPU_LIMIT:-0.3}"
+          memory: "${ALLOY_MEM_LIMIT:-256M}"
     profiles: ["monitoring"]
     image: grafana/alloy:${ALLOY_VERSION:-v1.11.3}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-alloy

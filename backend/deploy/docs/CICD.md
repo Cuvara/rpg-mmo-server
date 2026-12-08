@@ -37,6 +37,24 @@ per-module commands directly so each module is its own job with its own log,
 cache and failure signal. Keep the module list in `build-all.sh` and the job
 list in the workflows in sync when adding a module.
 
+### CI job `test-deploy-scripts`
+
+`ci.yml` job `test-deploy-scripts` ("Test deploy shell scripts offline") runs the
+deploy shell tests on `ubuntu-latest`, in two steps:
+
+1. `bash backend/deploy/tests/tenant/tenant_test.sh` — the tenant provision and
+   deprovision scripts.
+2. `bash backend/deploy/tests/stack_advertise_test.sh` — the `stack.sh` advertise
+   logic.
+
+It uses `bash`, coreutils and `openssl` from the runner image (OpenSSL generates
+the tenant secret fixtures). It uses no Docker, no
+services and no secrets, installs no toolchain, and has no `needs:`, so it runs in
+parallel with every other job and fails independently of them.
+
+The isolation preflight (`preflight-isolation.sh`) also warns when a compose service
+has no cpu or memory limit. The warning is non-fatal: it never fails the deploy.
+
 ---
 
 ## 1. `scripts/build-all.sh` — build everything
@@ -803,6 +821,31 @@ silently gives that up. The game server no longer reads `JWT_SECRET` at all
 (ADR-33 D7), so it cannot detect the reuse itself; this CD check, the
 `k8s/dev-up.sh` check on `rpg-app-secrets` and `./stack.sh check-secrets` (also
 run by `./stack.sh up`) are where it is caught.
+
+**`NAKAMA_TLS_CERT` and `NAKAMA_TLS_KEY` are variables, not secrets.** Both are
+in-container file paths (compose passes them to `nakama --socket.ssl_certificate` and
+`--socket.ssl_private_key`; CD trims them because they are paths). The private key
+file must be provisioned on the host. Never put key content in a variable.
+
+**`stack.sh` secure-defaults guard.** CD does not run `stack.sh` (it uses
+`compose-stack.sh` and already refuses the Nakama defaults), but `./stack.sh up` and
+`./stack.sh check-secrets` run `check_secrets`, which refuses well-known dev values
+on a non-dev stack:
+
+- A stack is a **dev stack** when `--scratch` is used, or when `DEPLOY_ENVIRONMENT`
+  is unset, empty, `local` or `scratch`. Local dev with `.env` from `.env.example`
+  works unchanged.
+- Any other `DEPLOY_ENVIRONMENT` (`dev`, `staging`, `production`, a tenant name) is
+  **strict**. `STACK_SECRETS_STRICT=1` forces strict anywhere.
+- Strict refuses, naming the variable and suggesting `openssl rand -hex 32`:
+  `NAKAMA_SERVER_KEY` empty or `defaultkey`; `NAKAMA_HTTP_KEY` empty or
+  `defaulthttpkey`; `JWT_SECRET` empty or containing `dev-secret-change-me`;
+  `JOIN_TOKEN_SECRET` empty or containing `dev-join-secret-change-me`;
+  `POSTGRES_GAME_APP_PASSWORD` empty or `localdev-app`.
+- An empty `TRANSPORT_KEY` only warns: the client must be given the same key, and
+  `GAMESERVER_SEALED=require` gives confidentiality without it.
+
+No new GitHub variable or secret name is introduced by this guard.
 
 **Handling.** Secrets are passed to the step as environment variables, checked
 for emptiness *by name only*, and written to `$RPG_DEPLOY_DIR/deploy/.env` under
