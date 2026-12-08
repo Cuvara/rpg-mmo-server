@@ -40,6 +40,18 @@ public class ServerOptions
     /// </summary>
     public Observability.SnapshotTrace? SnapshotTrace { get; set; }
     /// <summary>
+    /// Per-frame KCP delivery trace (<c>&lt;GAMESERVER_SNAPSHOT_TRACE&gt;.delivery.csv</c>, #473),
+    /// attached to every joined connection's KCP session. Null = off. Owned (and disposed) by
+    /// the caller.
+    /// </summary>
+    public Observability.SnapshotDeliveryTrace? SnapshotDeliveryTrace { get; set; }
+    /// <summary>
+    /// 1 Hz KCP session sample file (<c>&lt;GAMESERVER_SNAPSHOT_TRACE&gt;.kcp.csv</c>, #473) the
+    /// always-on <see cref="Diagnostics.KcpCounterSampler"/> appends to. Null = no file (the
+    /// sampler still runs for <c>/status</c> and the gauges). Owned (and disposed) by the caller.
+    /// </summary>
+    public Observability.KcpSampleTrace? KcpSampleTrace { get; set; }
+    /// <summary>
     /// Flood-protection and backpressure limits for the KCP listener (session caps, rate
     /// limits, idle timeout, queue bounds). Defaults are the production values.
     /// </summary>
@@ -568,6 +580,12 @@ public sealed partial class GameServerHost : IAsyncDisposable
     private readonly GameMetrics? _metrics;
 
     /// <summary>
+    /// 1 Hz KCP counter sampler (#473): always on, its own thread, started once the listener is
+    /// bound and stopped at shutdown. Never touched by the tick thread.
+    /// </summary>
+    private readonly Diagnostics.KcpCounterSampler _kcpSampler;
+
+    /// <summary>
     /// Per-account refused-input tracking. Keyed by user id so it survives a reconnect —
     /// the existing per-connection input budget does not, which is the gap this closes.
     /// </summary>
@@ -741,6 +759,13 @@ public sealed partial class GameServerHost : IAsyncDisposable
         return stats;
     }
 
+    /// <summary>
+    /// The always-on 1 Hz KCP counter sampler (#473). Its published sample is what
+    /// <c>/status</c>'s <c>kcp_connections</c> and the <c>gameserver_kcp_*_max</c> gauges read;
+    /// reading it never takes a KCP session lock.
+    /// </summary>
+    public Diagnostics.KcpCounterSampler KcpSampler => _kcpSampler;
+
     /// <summary>See <see cref="ReadDeliveryStats"/>.</summary>
     public sealed class DeliveryStats
     {
@@ -904,6 +929,9 @@ public sealed partial class GameServerHost : IAsyncDisposable
         _handshakes = new HandshakeGate(options.MaxPendingHandshakes);
         _metrics?.SetPendingHandshakesProvider(() => _handshakes.Pending);
         _metrics?.SetConnectionCountProvider(() => _connections.Count);
+        _kcpSampler = new Diagnostics.KcpCounterSampler(_connections, options.KcpSampleTrace,
+            _loggerFactory.CreateLogger<Diagnostics.KcpCounterSampler>());
+        _metrics?.SetKcpSampler(_kcpSampler);
 
         // Ingestion bounds (F04). The world-wide bound defaults to "every admitted player
         // spending their whole per-tick budget at once", which is the largest drain a
@@ -1144,6 +1172,7 @@ public sealed partial class GameServerHost : IAsyncDisposable
                 _options.KcpLimits);
             var listener = _listener;
             _metrics?.SetKcpStatsProvider(() => listener.Stats);
+            _kcpSampler.Start();
         }
         catch (Exception ex)
         {
@@ -1434,6 +1463,7 @@ public sealed partial class GameServerHost : IAsyncDisposable
             // shutdown notification for every client. Cancelling _cts already stopped
             // the accept loop; disposing also closes any session still mid-handshake.
             try { _listener?.Dispose(); } catch { /* ignore */ }
+            _kcpSampler.Dispose();
 
             // Settle the allocation gate before deregistering. It is already cancelled by
             // the Cancel above, but it can be mid-flight between "state read said Allocated"
@@ -1944,6 +1974,8 @@ public sealed partial class GameServerHost : IAsyncDisposable
             };
             conn.DeltaState.MaxSnapshotBytes = _options.MaxSnapshotBytes;
             conn.SnapshotTrace = _options.SnapshotTrace;
+            // Attaches this connection's sink to its KCP session; null leaves tracking off.
+            conn.DeliveryTrace = _options.SnapshotDeliveryTrace;
         conn.DeltaState.ImportanceWeights = _options.Importance.Weights;
         // The distance factor normalises by this, so a connection scored against the wrong
         // radius would weight distance wrongly on every candidate -- invisibly, because the
