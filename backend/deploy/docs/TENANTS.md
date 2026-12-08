@@ -45,7 +45,8 @@ Run from `backend/deploy`.
 ```
 
 Exit codes: `0` ok, `1` refused (tenant exists, no free port block, preflight failed,
-tenant unknown on deprovision, containers still present or `docker ps` failed on
+missing or empty resource limits in the template, tenant unknown on deprovision,
+containers still present or `docker ps` failed on
 `--apply` without `--force`), `2` usage or invalid id.
 
 `--apply` on provision writes the env file and appends the row (temp file plus `mv`).
@@ -150,6 +151,40 @@ After generation the script checks that no secret key still holds a value found 
 `.env.example`. It aborts if one does. The file is created with mode 600. Secret
 values are never printed: a dry run shows the key names with `<random>`.
 
+## Resource limits
+
+The printed tenant command enables only `--profile realtime` in
+`docker-compose.yml`. It starts these services, including the services without a
+profile and the one-shot database-role provisioner:
+
+| Service | CPU variable | Memory variable |
+|---------|--------------|-----------------|
+| `postgres` | `POSTGRES_META_CPU_LIMIT` | `POSTGRES_META_MEM_LIMIT` |
+| `postgres-game` | `POSTGRES_GAME_CPU_LIMIT` | `POSTGRES_GAME_MEM_LIMIT` |
+| `postgres-game-roles` | `POSTGRES_GAME_ROLES_CPU_LIMIT` | `POSTGRES_GAME_ROLES_MEM_LIMIT` |
+| `nakama` | `NAKAMA_CPU_LIMIT` | `NAKAMA_MEM_LIMIT` |
+| `redis` | `REDIS_CPU_LIMIT` | `REDIS_MEM_LIMIT` |
+| `gateway` | `GATEWAY_CPU_LIMIT` | `GATEWAY_MEM_LIMIT` |
+| `gameserver-dotnet` | `GAMESERVER_CPU_LIMIT` | `GAMESERVER_MEM_LIMIT` |
+
+Each tenant env file carries every `*_CPU_LIMIT` and `*_MEM_LIMIT` default from
+`.env.example`, including those for inactive monitoring and storage services.
+Commented assignments are included, the last assignment wins, and each limit
+appears once, uncommented. Provisioning refuses a template with no limit keys or
+an empty final limit value before writing anything. Both dry run and `--apply`
+print one sorted `Limits:` line with the resolved defaults.
+
+To override a tenant's limits, edit the corresponding `KEY=value` in
+`tenant/state/env/<id>.env`, then re-run its printed `up -d` command. Compose
+recreates the affected container with the new limits. Do this before the first
+start or repeat it for an existing tenant; provisioning an existing id is refused.
+
+Defaults are partly sourced from k8s manifest resource limits and partly
+**PROVISIONAL and unmeasured**; `.env.example` records the source for each value.
+Manifest limits are sizing choices, not idle measurements. Setting a memory
+limit too low OOM-kills a service. These are per-service limits; the combined
+stacks still need to fit the host's resources.
+
 ## Printed commands
 
 Run from `backend/deploy`. The scripts print these; the operator runs them.
@@ -212,7 +247,9 @@ The file prints numbered cases, then `RESULT=PASS` or `RESULT=FAIL` and a case c
 It exits 0 only when every case passes and the count is above 0. It covers id
 validation, dry runs, port allocation across 3 tenants with no overlap or
 reserved-port hit, fresh distinct secrets, identity keys, duplicate refusal,
-deprovision cleanup, the deprovision `--apply` refusal while containers exist
+resource defaults (including commented and repeated assignments), missing or empty
+limit refusal, deprovision cleanup, the deprovision `--apply` refusal while
+containers exist
 (and its `--force` override) and slot reuse. Fixtures and state stay in a `mktemp`
 directory. A Docker shim stands in for `docker`: provision must never call it, and
 deprovision `--apply` makes exactly one read-only `docker ps` call. The tests need no
@@ -225,8 +262,8 @@ This is a spike. Do not read it as a hosting product.
 - **No CD integration.** Nothing in `cd.yml` provisions, deploys or removes a tenant.
   An operator runs the printed commands by hand.
 - **Single host.** All tenants share one machine, one Docker daemon and one kernel.
-  A noisy tenant affects the others. There is no resource limit per tenant beyond
-  what `docker-compose.yml` already sets.
+  Per-service CPU and memory limits constrain each container, but there is no
+  aggregate tenant budget or host admission check; disk and network remain shared.
 - **Preflight static check is blind to tenants.** It reads `environments.tsv`, not
   `tenants.tsv`. Only its live checks (containers, ports in use) see a tenant. Tenant
   uniqueness is enforced by these scripts alone.

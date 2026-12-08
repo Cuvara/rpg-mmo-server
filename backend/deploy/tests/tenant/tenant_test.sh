@@ -70,6 +70,56 @@ dry_provision() {
     grep -q '^DRY RUN: nothing written (re-run with --apply)$' "$WORK/stdout" &&
         grep -q 'docker compose -p rpg-t-preview -f docker-compose.yml .*--profile realtime up -d$' "$WORK/stdout"
 }
+check_limits() {
+    local id=$1 line key value count expected='Limits:'
+    local -A limits=()
+    while IFS= read -r line || [[ -n $line ]]; do
+        line=${line%$'\r'}
+        if [[ $line =~ ^[[:space:]]*#?[[:space:]]*([A-Z0-9_]+_(CPU|MEM)_LIMIT)=(.*)$ ]]; then
+            limits[${BASH_REMATCH[1]}]=${BASH_REMATCH[3]}
+        fi
+    done < "$TENANT_ENV_EXAMPLE"
+    (( ${#limits[@]} > 0 )) || return 1
+    while IFS= read -r key; do
+        value=${limits[$key]}
+        expected+=" $key=$value"
+        if [[ -n $id ]]; then
+            count=$(grep -Ec "^[[:space:]]*#?[[:space:]]*$key=" "$TENANT_STATE_DIR/env/$id.env")
+            [[ $count == 1 && $(env_value "$id" "$key") == "$value" ]] || return 1
+            grep -Fxq "$key=$value" "$TENANT_STATE_DIR/env/$id.env" || return 1
+        fi
+    done < <(printf '%s\n' "${!limits[@]}" | LC_ALL=C sort)
+    [[ $(grep -c '^Limits:' "$WORK/stdout") == 1 ]] &&
+        grep -Fxq "$expected" "$WORK/stdout"
+}
+dry_limits() {
+    dry_provision && check_limits ''
+}
+fixture_limits() {
+    local mode=$1 before after
+    export TENANT_ENV_EXAMPLE=$WORK/limits-$mode.example
+    case "$mode" in
+        commented)
+            sed -E 's/^([A-Z0-9_]+_(CPU|MEM)_LIMIT=)/# \1/' "$DEPLOY/.env.example" > "$TENANT_ENV_EXAMPLE" ;;
+        repeated)
+            cp "$DEPLOY/.env.example" "$TENANT_ENV_EXAMPLE"
+            printf '\n# GATEWAY_CPU_LIMIT=0.75\r\nGATEWAY_MEM_LIMIT=192M\r\n' >> "$TENANT_ENV_EXAMPLE" ;;
+        missing)
+            sed -E '/^[[:space:]]*#?[[:space:]]*[A-Z0-9_]+_(CPU|MEM)_LIMIT=/d' "$DEPLOY/.env.example" > "$TENANT_ENV_EXAMPLE" ;;
+        empty)
+            cp "$DEPLOY/.env.example" "$TENANT_ENV_EXAMPLE"
+            printf '\nGATEWAY_CPU_LIMIT=\r\n' >> "$TENANT_ENV_EXAMPLE" ;;
+    esac
+    if [[ $mode == missing || $mode == empty ]]; then
+        before=$(snapshot)
+        expect_exit 1 bash "$PROVISION" "limits-$mode" --apply || return 1
+        after=$(snapshot)
+        [[ $before == "$after" && ! -d $TENANT_STATE_DIR/.lock ]] &&
+            grep -q 'resource limit' "$WORK/stderr"
+    else
+        apply_tenant "limits-$mode" && check_limits "limits-$mode"
+    fi
+}
 apply_tenant() { expect_exit 0 bash "$PROVISION" "$1" --apply; }
 check_ports() {
     local id csv port i base row ignored
@@ -250,8 +300,10 @@ for column in 0 1 2 3; do
     run_case "derived identity reserved by column $column" reserved_identity "$column"
 done
 run_case 'provision dry run prints commands and writes nothing' dry_provision
+run_case 'dry run prints sorted template limits and writes nothing' dry_limits
 for id in alpha bravo charlie; do
     run_case "apply $id" apply_tenant "$id"
+    run_case "template limits appear exactly once and uncommented: $id" check_limits "$id"
 done
 run_case 'three first-fit blocks: 54 unique ports, no reserved collision' check_ports
 run_case 'all tenant secrets fresh, distinct, and free of template defaults' check_secrets
@@ -270,6 +322,10 @@ run_case 'first-fit reuses deprovisioned slot' reuse_slot
 run_case 'deprovision unknown tenant exits 1' expect_exit 1 bash "$DEPROVISION" unknown
 run_case 'reserved environment registry remains byte-identical' cmp -s "$WORK/environments.before" "$TENANT_ENVIRONMENTS_TSV"
 run_case 'provision never invokes docker; all deprovision calls are read-only project queries' docker_calls_read_only
+run_case 'commented template limits become uncommented tenant defaults' fixture_limits commented
+run_case 'repeated CRLF limit assignments use the final value exactly once' fixture_limits repeated
+run_case 'missing template limits fail closed without state changes' fixture_limits missing
+run_case 'empty final template limit fails closed without state changes' fixture_limits empty
 
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"
