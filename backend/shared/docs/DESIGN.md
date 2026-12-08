@@ -886,3 +886,34 @@ the map changed. `Deregister` remains the game-blind graceful path.
 - **Leg 3 widens the interface.** `storage.ServerRegistry.FindByGameAndMapID` makes the
   game-scoped lookup available to the gateway and its test fakes; `FindByMapID` keeps its
   existing signature for default-game callers.
+
+## Registry: Shared.GameLogic provenance in the server hash (2026-12-09, sgl-identity)
+
+**Decision**: the registry hash gains two fields after `game_id`, written by the C# game
+server and read by the Go registry:
+
+```
+servers:id:{server_id}        HASH  server_id, map_id, addr, transport, capacity,
+                                    player_count, identity_key, game_id,
+                                    sgl_id, sgl_version (+ TTL)
+```
+
+`sgl_id` is `Shared.GameLogic.SglIdentity.Id` (`sgl1-sha256:<hex>`) and `sgl_version` is
+`SglIdentity.Version` of the pod's build. The register script appends them to its single
+`HSET` as `ARGV[11]` and `ARGV[12]`; the script text stays identical in Go, C# and
+`testdata/multigame/register.lua`, and `registry.json` lists ten fields.
+
+**Why**:
+
+- **Provenance, not policy.** An operator (and the gateway's logs) can see which logic
+  build each live pod runs. The decision whether a client may join stays in the game
+  server, which compares the join's `sgl_id` with its own; the registry reader never
+  compares, so a fleet mid-rollout is never taken offline by this field.
+- **Absent means unknown.** Entries written by pods that predate the fields have neither;
+  `infoFromFields` reads them as `""`, the same tolerance rule as `identity_key` and
+  `game_id`. Readers shipped before writers is therefore safe, and so is the reverse:
+  an old Go reader ignores fields it does not know.
+- **In the one script, not a second write.** A separate `HSET` after registration could
+  run after the entry expired and resurrect it without a TTL. Every writer passes both
+  arguments, as empty strings when unknown, because an `HSET` with a missing `ARGV` value
+  fails the whole script.

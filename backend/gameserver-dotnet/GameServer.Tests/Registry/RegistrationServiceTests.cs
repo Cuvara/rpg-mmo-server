@@ -144,6 +144,10 @@ public class RegistrationServiceTests
         // gateway reporting a perfectly healthy registration.
         Assert.Equal(TestIdentityKey,
             (await db.HashGetAsync($"servers:id:{serverId}", "identity_key")).ToString());
+        // The repaired entry keeps its Shared.GameLogic provenance too: BuildInfo rebuilds it
+        // from the options on every registration, not only the first one.
+        Assert.Equal(global::Shared.GameLogic.SglIdentity.Id,
+            (await db.HashGetAsync($"servers:id:{serverId}", "sgl_id")).ToString());
         Assert.True(await db.SetContainsAsync("servers:map:map_heal", serverId),
             "the map index was not rebuilt, so the gateway still cannot find this server");
 
@@ -287,6 +291,42 @@ public class RegistrationServiceUnitTests
             Assert.Equal(expected, registry.LastInfo!.GameId);
             Assert.Equal(7, registry.LastInfo.PlayerCount);
             Assert.Equal(1, service.RegisterCount);
+        }
+        finally { cts.Cancel(); }
+    }
+
+    // The composition root never names the SGL identity: the options default to the one
+    // compiled into this binary, so every registration publishes it without Program.cs.
+    [Fact]
+    public async Task BuildInfo_DefaultsTheSglIdentityToTheCompiledOne()
+    {
+        var registry = new MemoryRegistry();
+        using var cts = new CancellationTokenSource();
+        await using var service = new RegistrationService(registry, Options, () => 0,
+            NullLogger.Instance, TimeSpan.FromDays(1));
+        try
+        {
+            await service.StartAsync(cts.Token);
+            Assert.Equal(global::Shared.GameLogic.SglIdentity.Id, registry.LastInfo!.SglId);
+            Assert.Equal(global::Shared.GameLogic.SglIdentity.Version, registry.LastInfo.SglVersion);
+            Assert.StartsWith("sgl1-sha256:", registry.LastInfo.SglId);
+        }
+        finally { cts.Cancel(); }
+    }
+
+    [Fact]
+    public async Task BuildInfo_CarriesAnExplicitSglIdentity()
+    {
+        var registry = new MemoryRegistry();
+        using var cts = new CancellationTokenSource();
+        await using var service = new RegistrationService(registry,
+            Options with { SglId = "sgl1-sha256:" + new string('a', 64), SglVersion = "9.9.9" },
+            () => 0, NullLogger.Instance, TimeSpan.FromDays(1));
+        try
+        {
+            await service.StartAsync(cts.Token);
+            Assert.Equal("sgl1-sha256:" + new string('a', 64), registry.LastInfo!.SglId);
+            Assert.Equal("9.9.9", registry.LastInfo.SglVersion);
         }
         finally { cts.Cancel(); }
     }

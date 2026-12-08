@@ -57,12 +57,14 @@ public class DungeonRegistrationTests
         Assert.Equal(serverId, hash["server_id"]);
         Assert.Equal("10.0.0.9:9200", hash["addr"]);
         Assert.Equal(mapId, hash["map_id"]);
-        // Eight since ADR-33: a dungeon instance publishes its identity and game like any other
-        // server. Scope changes only whether the MAP INDEX is joined, never what the hash
-        // carries -- a dungeon pod a client cannot authenticate would be a worse instance,
-        // not a more private one.
-        Assert.Equal(8, hash.Count);
+        // Ten since the SGL identity fields: a dungeon instance publishes its identity, game and
+        // Shared.GameLogic provenance like any other server. Scope changes only whether the MAP
+        // INDEX is joined, never what the hash carries -- a dungeon pod a client cannot
+        // authenticate would be a worse instance, not a more private one.
+        Assert.Equal(10, hash.Count);
         Assert.True(hash.ContainsKey("identity_key"));
+        Assert.True(hash.ContainsKey("sgl_id"));
+        Assert.True(hash.ContainsKey("sgl_version"));
         Assert.Equal(GameId.DefaultGameId, hash["game_id"]);
 
         // ...with its heartbeat TTL armed, so a dead instance still disappears by itself.

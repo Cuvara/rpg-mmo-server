@@ -155,6 +155,12 @@ check-and-set script are pinned by the shared fixtures in
   and an explicit `cuvara` for the default game, never an empty field. A reader
   treats an absent or empty `game_id` (an entry written before ADR-33) as
   `cuvara`.
+- **Every entry carries `sgl_id` and `sgl_version`.** `RedisServerRegistry` writes
+  `Shared.GameLogic.SglIdentity.Id` as `sgl_id` and `SglIdentity.Version` as
+  `sgl_version`. They are informational for operators and the gateway: nothing
+  refuses a registration or a lookup because of them. A reader treats an absent or
+  empty field (an entry written by an older pod) as "unknown", not as a mismatch.
+  The same values are on `/status` under `sgl` (`docs/METRICS.md`).
 - **The map index is per game.** A map-indexed server adds its id to
   `servers:map:{map_id}` for the default game and to
   `servers:map:{game}:{map_id}` for any other game. A dungeon pod writes the hash

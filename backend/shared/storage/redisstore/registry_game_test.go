@@ -35,8 +35,8 @@ func readRegistryFixture(t *testing.T) registryFixture {
 	if err := json.Unmarshal(data, &fixture); err != nil {
 		t.Fatalf("parse registry fixture: %v", err)
 	}
-	if len(fixture.HashFields) != 8 || len(fixture.MapIndexKeys) != 4 {
-		t.Fatalf("fixture has %d fields and %d map keys, want 8 and 4", len(fixture.HashFields), len(fixture.MapIndexKeys))
+	if len(fixture.HashFields) != 10 || len(fixture.MapIndexKeys) != 4 {
+		t.Fatalf("fixture has %d fields and %d map keys, want 10 and 4", len(fixture.HashFields), len(fixture.MapIndexKeys))
 	}
 	return fixture
 }
@@ -99,6 +99,8 @@ func TestRedisServerRegistry_DefaultGameHashFields(t *testing.T) {
 				"server_id": info.ServerID, "map_id": info.MapID, "addr": info.Addr,
 				"transport": "kcp", "capacity": "100", "player_count": "7",
 				"identity_key": "identity", "game_id": constants.DefaultGameID,
+				// Written empty, never omitted, by a writer without SGL provenance.
+				"sgl_id": "", "sgl_version": "",
 			}
 			if !reflect.DeepEqual(fields, want) {
 				t.Errorf("hash = %v, want %v", fields, want)

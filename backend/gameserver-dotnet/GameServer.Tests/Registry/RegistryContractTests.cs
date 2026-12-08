@@ -37,7 +37,7 @@ public class RegistryContractTests
         var expected = document.RootElement.GetProperty("hash_fields").EnumerateArray()
             .Select(field => field.GetString()!).ToArray();
         Assert.Equal(expected, RedisServerRegistry.HashFields);
-        Assert.Equal(8, RedisServerRegistry.HashFields.Length);
+        Assert.Equal(10, RedisServerRegistry.HashFields.Length);
     }
 
     [Fact]
@@ -81,23 +81,30 @@ public class RegistryContractTests
         if (gameId != null) info = info with { GameId = gameId };
         var args = RedisServerRegistry.BuildRegisterArgs(info, TimeSpan.FromMilliseconds(15001));
 
-        Assert.Equal(10, args.Length);
+        Assert.Equal(12, args.Length);
         Assert.Equal(FixtureDefaultGame(), args[0].ToString());
         Assert.Equal(15001L, (long)args[1]);
         Assert.Equal(FixtureDefaultGame(), args[9].ToString());
+        // A ServerInfo built without SGL provenance writes empty fields, never omits them.
+        Assert.Equal("", args[10].ToString());
+        Assert.Equal("", args[11].ToString());
     }
 
     [Fact]
     public void BuildRegisterArgs_KeepsTheGoFieldOrderForAnotherGame()
     {
-        var info = new ServerInfo("foo-1", "map_01", "localhost:9200", "kcp", 100, 7, "public-key", "foo");
+        var info = new ServerInfo("foo-1", "map_01", "localhost:9200", "kcp", 100, 7, "public-key", "foo",
+            TestSglId, "0.9.0");
         var args = RedisServerRegistry.BuildRegisterArgs(info, TimeSpan.FromMilliseconds(15001));
 
         Assert.Equal(new RedisValue[]
         {
             GameId.DefaultGameId, 15001L, "foo-1", "map_01", "localhost:9200", "kcp", 100, 7, "public-key", "foo",
+            TestSglId, "0.9.0",
         }, args);
     }
+
+    private const string TestSglId = "sgl1-sha256:381899a3ec72d6b8fba3d684eacfb4f5cf74c461a149fdb398a1e3f4e5c488b5";
 
     [Theory]
     [InlineData(null)]
@@ -114,13 +121,31 @@ public class RegistryContractTests
         var info = RedisServerRegistry.FromHashEntries(entries.ToArray());
         Assert.Equal(FixtureDefaultGame(), info.GameId);
         Assert.Equal("", info.IdentityKey);
+        Assert.Equal("", info.SglId);
+        Assert.Equal("", info.SglVersion);
         Assert.Equal("gs-legacy", info.ServerId);
         Assert.Equal(100, info.Capacity);
         Assert.Equal(7, info.PlayerCount);
     }
 
     [Fact]
-    public void FromHashEntries_ReadsAllEightFields()
+    public void FromHashEntries_ReadsAllTenFields()
+    {
+        var info = RedisServerRegistry.FromHashEntries(
+        [
+            new("server_id", "foo-1"), new("map_id", "map_01"), new("addr", "localhost:9200"),
+            new("transport", "kcp"), new("capacity", "100"), new("player_count", "7"),
+            new("identity_key", "public-key"), new("game_id", "foo"),
+            new("sgl_id", TestSglId), new("sgl_version", "0.9.0"),
+        ]);
+        Assert.Equal(new ServerInfo("foo-1", "map_01", "localhost:9200", "kcp", 100, 7, "public-key", "foo",
+            TestSglId, "0.9.0"), info);
+    }
+
+    // An entry written by a pod that predates the SGL fields (the eight-field ADR-33 hash)
+    // still reads back, with empty provenance and nothing else changed.
+    [Fact]
+    public void FromHashEntries_WithoutSglFieldsReadsEmptyProvenance()
     {
         var info = RedisServerRegistry.FromHashEntries(
         [
@@ -129,6 +154,26 @@ public class RegistryContractTests
             new("identity_key", "public-key"), new("game_id", "foo"),
         ]);
         Assert.Equal(new ServerInfo("foo-1", "map_01", "localhost:9200", "kcp", 100, 7, "public-key", "foo"), info);
+        Assert.Equal("", info.SglId);
+        Assert.Equal("", info.SglVersion);
+    }
+
+    // Round trip through the write-side argument builder: the values BuildRegisterArgs hands
+    // the script, paired with the field names in the script's HSET order (HashFields), read
+    // back by FromHashEntries as the record they came from. No Redis needed.
+    [Theory]
+    [InlineData("", "")]
+    [InlineData(TestSglId, "0.9.0")]
+    public void BuildRegisterArgs_RoundTripsThroughFromHashEntries(string sglId, string sglVersion)
+    {
+        var info = new ServerInfo("foo-1", "map_01", "localhost:9200", "kcp", 100, 7, "public-key", "foo",
+            sglId, sglVersion);
+        var args = RedisServerRegistry.BuildRegisterArgs(info, TimeSpan.FromMilliseconds(15001));
+        var entries = RedisServerRegistry.HashFields
+            .Select((field, i) => new HashEntry(field, args[i + 2]))
+            .ToArray();
+
+        Assert.Equal(info, RedisServerRegistry.FromHashEntries(entries));
     }
 
     // RegisterLua spans servers:id:{id} and the map index key (different slots). With CLUSTER
