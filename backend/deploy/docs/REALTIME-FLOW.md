@@ -506,7 +506,7 @@ exist in this repository — there is no `k8s/` directory.
 | What | Today | Kubernetes equivalent needed |
 |---|---|---|
 | Data volumes | four named volumes: `postgres-data`, `postgres-game-data`, `redis-data`, `lgtm-data` (`docker-compose.yml:341-345`) | PVCs + StorageClass, and PostgreSQL as a StatefulSet |
-| Nakama plugin | host bind mount `./modules:/nakama/data/modules` (`:118`), populated by `cd.yml`'s sync step | bake `nakama.so` into an image, or an init container — a ConfigMap cannot carry a shared object |
+| Nakama plugin | host bind mount `./modules:/nakama/data/modules:ro` (`docker-compose.yml`), populated by `cd.yml`'s sync step | bake `nakama.so` into an image, or an init container — a ConfigMap cannot carry a shared object |
 | Game DB bootstrap | `./db/init-gamestate.sql` mounted into the entrypoint dir (`:71`) | ConfigMap + init container, or drop it and rely on the numbered migrations |
 | Monitoring config | three mounts: `prometheus.yaml`, `grafana-dashboards.yaml`, `dashboards/` (`:327-329`) | three ConfigMaps — and note compose needs an explicit `restart lgtm` when they change (`cd.yml:875-881`); a k8s rollout would need the same trigger |
 | Secrets | seven values written into `deploy/.env` mode 0600: `JWT_SECRET`, `JOIN_TOKEN_SECRET`, `POSTGRES_PASSWORD`, `NAKAMA_CONSOLE_PASSWORD`, `REDIS_PASSWORD`, `NAKAMA_SERVER_KEY`, `GRAFANA_ADMIN_PASSWORD` (`cd.yml:532-560`) | Secrets. `setup-dev.sh:102-107` already creates `rpg-realtime-secrets`, but with **two** of the seven and hardcoded dev literals |

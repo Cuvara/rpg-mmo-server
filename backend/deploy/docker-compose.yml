@@ -347,7 +347,7 @@ services:
       - "${NAKAMA_METRICS_PORT:-9100}:9100"   # Prometheus metrics
     volumes:
       # Compiled Go plugin (nakama.so) is dropped here by `make plugin`.
-      - ./modules:/nakama/data/modules
+      - ./modules:/nakama/data/modules:ro
       # Meta-hop TLS (ADR-24). Uncomment together with NAKAMA_TLS_CERT/_KEY above
       # and the matching mount on gameserver-dotnet; the paths those variables name
       # are the ones this mount creates. `./tls` and NOT a /tmp path -- a bind mount
