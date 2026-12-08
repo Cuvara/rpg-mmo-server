@@ -87,13 +87,17 @@ COPY --from=sgl / Shared.GameLogic/
 #     them: a symlink named Directory.Build.targets (or Shared.GameLogic.csproj.user)
 #     would be imported, and the platform csproj copy below would write THROUGH a symlink
 #     named Shared.GameLogic.csproj onto a platform file.
-#  2. Delete every regular file whose name does not end in .cs. This removes what MSBuild
+#  2. Delete every other entry that is neither a regular file nor a directory: FIFOs,
+#     sockets and device nodes. A FIFO named Directory.Build.props is not a regular
+#     file, so step 3 would keep it, and MSBuild would block on reading it forever.
+#  3. Delete every regular file whose name does not end in .cs. This removes what MSBuild
 #     or NuGet would read or run, for example *.resx (a ResXFileRef reads any path at
 #     build time), *.csproj, *.csproj.user, *.props, *.targets, Directory.Build.*,
 #     NuGet.config, global.json, *.globalconfig, .editorconfig, *.rsp, and anything else
 #     that is not a .cs file. No name list can be incomplete, because nothing is named.
-#  3. Delete bin/ and obj/ directories (stale build output, forged restore results).
+#  4. Delete bin/ and obj/ directories (stale build output, forged restore results).
 RUN find Shared.GameLogic -type l -delete && \
+    find Shared.GameLogic ! -type f ! -type d -delete && \
     find Shared.GameLogic -type f ! -name '*.cs' -delete && \
     find Shared.GameLogic \( -name bin -o -name obj \) -type d -prune -exec rm -rf {} + && \
     cp /platform/Shared.GameLogic.csproj Shared.GameLogic/Shared.GameLogic.csproj && \

@@ -11,7 +11,12 @@
 # It NEVER pushes. Every command is printed as "+ cmd" before it runs.
 #
 # Usage: build-offline.sh [--sgl DIR] [--tag TAG] [--build-id ID] [--revision SHA]
-#                         [--content-dir DIR] [--dry-run] [--print-sgl-id] [-h|--help]
+#                         [--content-dir DIR] [--timeout SECONDS] [--dry-run]
+#                         [--print-sgl-id] [-h|--help]
+#
+# --timeout bounds each docker build step (default 3600 s, or BUILD_OFFLINE_TIMEOUT;
+# 0 disables). A step that runs longer is killed through `timeout` and the script
+# exits non-zero, so a hostile or broken SGL tree cannot hang the builder.
 #
 # SGL tree id recipe (printed by --print-sgl-id as "<kind> <id>"):
 #   git-tree      DIR is inside a git work tree and
@@ -33,6 +38,7 @@ tag="rpg-mmo/gameserver-dotnet:offline-dev"
 build_id=""
 revision=""
 content_dir="content"
+build_timeout="${BUILD_OFFLINE_TIMEOUT:-3600}"
 dry_run=0
 print_id=0
 
@@ -49,6 +55,7 @@ while [ $# -gt 0 ]; do
     --build-id)    [ $# -ge 2 ] || die "--build-id needs a value"; build_id="$2"; shift 2 ;;
     --revision)    [ $# -ge 2 ] || die "--revision needs a value"; revision="$2"; shift 2 ;;
     --content-dir) [ $# -ge 2 ] || die "--content-dir needs a value"; content_dir="$2"; shift 2 ;;
+    --timeout)     [ $# -ge 2 ] || die "--timeout needs a value"; build_timeout="$2"; shift 2 ;;
     --dry-run)     dry_run=1; shift ;;
     --print-sgl-id) print_id=1; shift ;;
     -h|--help)     usage; exit 0 ;;
@@ -56,6 +63,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+case "$build_timeout" in
+  ""|*[!0-9]*) die "--timeout must be a whole number of seconds: $build_timeout" ;;
+esac
 [ -d "$sgl_dir" ] || die "SGL directory not found: $sgl_dir"
 sgl_dir="$(cd "$sgl_dir" && pwd)"
 
@@ -133,22 +143,34 @@ run() {
   if [ "$dry_run" = 0 ]; then "$@"; fi
 }
 
+# run_timed: like run, but bounded by --timeout when it is not 0. Without a `timeout`
+# command the step runs unbounded and a warning says so.
+run_timed() {
+  if [ "$build_timeout" = 0 ]; then run "$@"; return; fi
+  if ! command -v timeout >/dev/null 2>&1; then
+    echo "# warning: no timeout command; this step is not time-bounded" >&2
+    run "$@"; return
+  fi
+  run timeout --kill-after=30 "$build_timeout" "$@"
+}
+
 echo "# SGL dir:     $sgl_native"
 echo "# SGL tree id: $tree_kind $tree_id"
 echo "# SGL version: $version"
 echo "# revision:    $revision"
 echo "# build id:    $build_id"
 echo "# tag:         $tag"
+echo "# timeout:     ${build_timeout}s per docker build (0 = none)"
 
 # Step 1: prefetch. Network allowed, platform-owned files only.
-run docker build \
+run_timed docker build \
   -f "$dockerfile_native" \
   --target prefetch \
   -t "${tag}-prefetch" \
   "$backend_native"
 
 # Step 2: full build. The compile stage runs under RUN --network=none.
-run docker build \
+run_timed docker build \
   -f "$dockerfile_native" \
   --build-context "sgl=$sgl_native" \
   --build-arg "CONTENT_DIR=$content_dir" \

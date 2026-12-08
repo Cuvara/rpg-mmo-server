@@ -73,6 +73,7 @@ Before the publish, the `compile` stage runs these commands on the SGL tree:
 
 ```
 find Shared.GameLogic -type l -delete
+find Shared.GameLogic ! -type f ! -type d -delete
 find Shared.GameLogic -type f ! -name '*.cs' -delete
 find Shared.GameLogic \( -name bin -o -name obj \) -type d -prune -exec rm -rf {} +
 ```
@@ -80,13 +81,16 @@ find Shared.GameLogic \( -name bin -o -name obj \) -type d -prune -exec rm -rf {
 1. It deletes every symbolic link first. A named context keeps symlinks and MSBuild follows
    them, so a symlink called `Directory.Build.targets` would be imported, and the copy of the
    platform csproj would write through a symlink called `Shared.GameLogic.csproj`.
-2. It deletes every regular file whose name does not end in `.cs` (case-sensitive, so
+2. It deletes every entry that is neither a regular file nor a directory: FIFOs, sockets
+   and device nodes. A FIFO called `Directory.Build.props` is not a regular file, so the
+   next step would keep it, and MSBuild would block forever reading it.
+3. It deletes every regular file whose name does not end in `.cs` (case-sensitive, so
    `Upper.CS` goes too). Nothing is matched by name, so no list can be incomplete. The files
    this removes include, for example: `*.resx`, `*.csproj`, `*.csproj.user` (MSBuild imports
    it unconditionally), `*.props`, `*.targets`, `Directory.Build.*`, `NuGet.config`,
    `global.json`, `*.globalconfig`, `.editorconfig`, `*.rsp`, `*.sln`, `*.slnx`, and data
    files such as `*.json`, `*.meta`, `*.asmdef`, `*.md` and `*.proto`.
-3. It deletes all `bin/` and `obj/` directories.
+4. It deletes all `bin/` and `obj/` directories.
 
 The platform `Shared.GameLogic.csproj` is then copied back. The platform restore output is
 also put back, so a customer cannot forge `project.assets.json`. The platform csproj has no
@@ -149,7 +153,8 @@ Run from any directory:
 
 ```
 backend/deploy/docker/build-offline.sh [--sgl DIR] [--tag TAG] [--build-id ID] [--revision SHA]
-                                       [--content-dir DIR] [--dry-run] [--print-sgl-id] [-h|--help]
+                                       [--content-dir DIR] [--timeout SECONDS] [--dry-run]
+                                       [--print-sgl-id] [-h|--help]
 ```
 
 | Option | Default | Meaning |
@@ -159,10 +164,12 @@ backend/deploy/docker/build-offline.sh [--sgl DIR] [--tag TAG] [--build-id ID] [
 | `--build-id ID` | UTC timestamp and random suffix | Value of `io.cuvara.build.id`. |
 | `--revision SHA` | `git rev-parse HEAD` of `backend/` | Value of `org.opencontainers.image.revision`. |
 | `--content-dir DIR` | `content` | `CONTENT_DIR` build arg: content directory relative to `backend/`. |
+| `--timeout SECONDS` | `3600` or `BUILD_OFFLINE_TIMEOUT` | Upper bound for each `docker build` step, run as `timeout --kill-after=30 SECONDS docker build ...`. A step that runs longer is killed and the script exits non-zero. `0` disables the bound. Without a `timeout` command the step runs unbounded and a warning is printed. |
 | `--dry-run` | off | Print every command, run none of the `docker build` or `docker image inspect` commands. |
 | `--print-sgl-id` | off | Print `<kind> <id>` for the SGL directory and exit. No docker call. |
 
-The script runs two `docker build` commands and prints each as `+ <command>` first:
+The script runs two `docker build` commands, each under the `--timeout` bound, and prints
+each as `+ <command>` first:
 
 1. `--target prefetch`, tag `<TAG>-prefetch`. Restores NuGet packages.
 2. The full build with `--build-context`, the build args and `--progress=plain`, tag `<TAG>`.

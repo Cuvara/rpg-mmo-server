@@ -148,6 +148,28 @@ class DockerfileTests(unittest.TestCase):
             for rel in drop:
                 self.assertFalse((tree / rel).exists(), rel + " survived the strip")
 
+    def test_strip_removes_fifo_in_a_real_find(self):
+        # A FIFO named Directory.Build.props is not a regular file; the strip must delete
+        # it, or MSBuild blocks on reading it and the build hangs.
+        if not hasattr(os, "mkfifo") or shutil.which("find") is None or BASH is None:
+            self.skipTest("mkfifo, find or bash not available")
+        self.assertIn("find Shared.GameLogic ! -type f ! -type d -delete", self.run_commands())
+        deletes = [c for c in self.run_commands()
+                   if c.startswith("find") and "-delete" in c]
+        with tempfile.TemporaryDirectory() as root:
+            tree = Path(root) / "Shared.GameLogic"
+            (tree / "sub").mkdir(parents=True)
+            (tree / "A.cs").write_text("x", encoding="utf-8")
+            os.mkfifo(tree / "Directory.Build.props")
+            os.mkfifo(tree / "sub" / "Pipe.cs")
+            for command in deletes:
+                result = subprocess.run([BASH, "-c", command], cwd=root,
+                                        capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((tree / "A.cs").exists())
+            self.assertFalse(os.path.lexists(tree / "Directory.Build.props"))
+            self.assertFalse(os.path.lexists(tree / "sub" / "Pipe.cs"))
+
     def test_strip_deletes_symlinks_first_and_has_no_name_delete(self):
         block = self.strip_block()
         links = block.index("-type l -delete")
@@ -231,7 +253,8 @@ class ScriptRunTests(unittest.TestCase):
             result = run_script("--dry-run", "--build-id", "test-id", "--revision", "abc123",
                                 env=env)
             self.assertEqual(result.returncode, 0, result.stderr)
-            lines = [l for l in result.stdout.splitlines() if l.startswith("+ docker build")]
+            lines = [l for l in result.stdout.splitlines() if " docker build " in l + " "
+                     and l.startswith("+ ")]
             self.assertEqual(len(lines), 2, result.stdout)
             self.assertIn("--target prefetch", lines[0])
             self.assertNotIn("--build-context", lines[0])
@@ -244,6 +267,31 @@ class ScriptRunTests(unittest.TestCase):
                 if line.startswith("+ "):
                     self.assertNotIn("docker push", line)
                     self.assertNotIn("--push", line)
+
+    def build_lines(self, *args, env=None):
+        result = run_script("--dry-run", *args, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return [l for l in result.stdout.splitlines()
+                if l.startswith("+ ") and "docker build" in l]
+
+    def test_docker_builds_are_time_bounded_by_default(self):
+        if shutil.which("timeout") is None and BASH is not None:
+            probe = subprocess.run([BASH, "-c", "command -v timeout"], capture_output=True)
+            if probe.returncode != 0:
+                self.skipTest("no timeout command")
+        lines = self.build_lines()
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertTrue(line.startswith("+ timeout --kill-after=30 3600 docker build"), line)
+
+    def test_timeout_option_and_zero_disables(self):
+        lines = self.build_lines("--timeout", "0")
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertTrue(line.startswith("+ docker build"), line)
+        result = run_script("--dry-run", "--timeout", "abc")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--timeout must be a whole number", result.stderr)
 
     def sgl_id(self, directory):
         result = run_script("--print-sgl-id", "--sgl", Path(directory).as_posix())
