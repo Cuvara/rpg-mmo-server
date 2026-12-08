@@ -345,16 +345,17 @@ wsl_nat() {
 }
 advertise_gameplay_addr() {
 	if [ "${STACK_ADVERTISE_HOST:-}" = keep ]; then
-		return
+		return 0
 	fi
 	_adv=${STACK_ADVERTISE_HOST:-}
 	if [ -z "$_adv" ] && wsl_nat; then
 		_adv=$(hostname -I 2>/dev/null | awk '{print $1}')
-		[ -n "$_adv" ] || return
+		[ -n "$_adv" ] || return 0
 		echo "stack: WSL2 NAT detected; advertising gameplay at $_adv (UDP)" \
 			"because Windows localhost forwarding is TCP-only. STACK_ADVERTISE_HOST=keep to disable."
 	fi
-	[ -n "$_adv" ] || return
+	# No override is needed outside WSL NAT; this is a successful no-op.
+	[ -n "$_adv" ] || return 0
 	# docker-compose.override.yml builds each local game server's address
 	# from this host and its own published port.
 	export LOCAL_ADVERTISE_HOST="$_adv"
