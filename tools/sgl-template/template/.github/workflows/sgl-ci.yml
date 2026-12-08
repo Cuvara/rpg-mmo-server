@@ -1,0 +1,93 @@
+# Customer CI (ADR 0002). Platform-provided; the customer may extend it but the platform build does not read it.
+# Lives in the repository's .github/workflows/. If the Unity project is not the repository root,
+# set UNITY_PROJECT to its folder; SGL_PATH and the test project are relative to that folder.
+name: sgl-ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  UNITY_PROJECT: .
+  SGL_PATH: Packages/com.rpgmmo.shared-gamelogic
+
+jobs:
+  test:
+    name: Golden vector tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+      # Uses the platform-owned project files under SglTools/Shared.GameLogic.Tests/platform/,
+      # never a project file the customer edited elsewhere.
+      - name: dotnet test
+        working-directory: ${{ env.UNITY_PROJECT }}
+        run: dotnet test SglTools/Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Platform.csproj -c Release "-p:SglPath=$SGL_PATH"
+      - name: SGL identity
+        working-directory: ${{ env.UNITY_PROJECT }}
+        run: bash SglTools/sgl-id.sh "$SGL_PATH" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  sgl-scan:
+    name: Banned-API scan (sgl-scan)
+    runs-on: ubuntu-latest
+    env:
+      SGL_SCAN_TOKEN: ${{ secrets.SGL_SCAN_TOKEN }}
+    steps:
+      - name: Check token
+        id: gate
+        run: |
+          if [ -z "$SGL_SCAN_TOKEN" ]; then
+            # Deliberately not a failure: customers without the token still get the tests.
+            # The skip is made visible instead.
+            echo "::warning::sgl-scan SKIPPED: SGL_SCAN_TOKEN not set (Cuvara/hosting-platform is private). Ask the platform for a read token to enable it."
+            echo "sgl-scan SKIPPED: SGL_SCAN_TOKEN not set" >> "$GITHUB_STEP_SUMMARY"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          dotnet-version: 10.0.x
+      - name: Fetch sgl-scan at the pinned commit
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: Cuvara/hosting-platform
+          ref: 9f26f40884c274eaccb92fd3e11e0e23e8d8c909
+          token: ${{ secrets.SGL_SCAN_TOKEN }}
+          path: .sgl-scan-src
+          sparse-checkout: builder/sgl-scan
+      - name: Run sgl-scan
+        if: steps.gate.outputs.run == 'true'
+        # Exit codes: 0 clean, 1 findings, 2 error. sgl-scan at this pin wants a folder named
+        # Shared.GameLogic (or one that contains it), so the package folder is copied under that name.
+        # The scanner is moved out of the workspace and built under $RUNNER_TEMP, so no
+        # Directory.Build.props, Directory.Packages.props or NuGet.config of the customer reaches its build.
+        run: |
+          mv .sgl-scan-src "$RUNNER_TEMP/sgl-scan-src"
+          mkdir -p "$RUNNER_TEMP/sgl-scan-in"
+          cp -a "$UNITY_PROJECT/$SGL_PATH" "$RUNNER_TEMP/sgl-scan-in/Shared.GameLogic"
+          cd "$RUNNER_TEMP"
+          dotnet run --project "$RUNNER_TEMP/sgl-scan-src/builder/sgl-scan/src/SglScan" -- "$RUNNER_TEMP/sgl-scan-in"
+
+  unity-client:
+    name: Unity client compile check (customer gate)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Placeholder
+        run: |
+          echo "This job is the customer's own gate: it must prove that the Unity client still compiles against the embedded SGL package."
+          echo "Wire it to your Unity build or compile workflow (for example game-ci/unity-builder). The platform does not run it for you."

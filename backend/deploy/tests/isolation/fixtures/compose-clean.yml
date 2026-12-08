@@ -1,0 +1,41 @@
+# Fixture: passes every compose check. Read as text by isolation-check.sh.
+# A comment may mention network_mode: host or pid: host without failing the check.
+services:
+  app:
+    image: example/app
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-app
+    ports:
+      - "${APP_PORT:-8000}:8000"   # published port, not a bind mount
+    volumes:
+      - app-data:/data
+      - ./config/app.yaml:/etc/app.yaml:ro
+      - ./data:/scratch
+    tmpfs:
+      - /run/app:mode=1777
+    healthcheck:
+      test: ["CMD-SHELL", "true # not a comment"]
+  db:
+    image: example/db
+    container_name: ${COMPOSE_NAME_PREFIX}-db
+    networks:
+      - backend
+    volumes:
+      - type: bind
+        source: ./db/init.sql
+        target: /init.sql
+        read_only: true
+      - ${DB_INIT_DIR:-./db}:/init:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+networks:
+  backend:
+    internal: true
+  scoped:
+    name: ${COMPOSE_PROJECT_NAME}-scoped
+
+volumes:
+  app-data:
+  db-data:
+    driver: local
+  scoped-data:
+    name: ${COMPOSE_NAME_PREFIX:-rpg}-scoped-data

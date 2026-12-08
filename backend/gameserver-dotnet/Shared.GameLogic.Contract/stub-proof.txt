@@ -1,0 +1,92 @@
+# SGL stub proof. GENERATED - do not edit by hand.
+#
+# Question: does the game server engine (GameServer/) still compile against a
+# Shared.GameLogic that keeps only the class (a) baseline members, every kept body
+# replaced by 'throw null'? The members the engine references that the stub lacks are
+# the ones that block a class-(a)-only SGL. Method: GameServer.Tests/Contract/StubProof.cs
+# (in memory; nothing under Shared.GameLogic/ or GameServer/ is written).
+# Regenerate from backend/gameserver-dotnet with:
+#   SGL_STUB_PROOF=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract.StubProofTests"
+
+RESULT: NOT FEASIBLE as the baseline stands. The engine has 50 compile error(s) against the class-(a)-only stub; 31 of the 526 SGL types and members it references are not in the stub.
+
+## Stub
+SGL source files read:                       41
+SGL source compile errors (control, must be 0): 0
+baseline lines:                              521
+baseline lines found in the SGL sources:     512
+  of the unmatched, implicit struct default constructors (no source declaration; the stub has them too): 9
+kept types (baseline):                       88
+shell types (named by a kept signature, no other members): 0
+kept members (baseline + obligations):       431
+  of which kept only to satisfy an interface or abstract base: 7
+
+## Stub compile errors: 0
+The stubbed SGL compiled on its own. Errors here mean a kept declaration still names
+something the rewrite dropped.
+  (none)
+
+## Engine references absent from the stub: 31 of 526
+The engine reaches these SGL members directly, so they are what blocks a class-(a)-only SGL.
+Class is from Shared.GameLogic.Contract/classification.tsv; 'files' is the number of GameServer
+source files that reference the member.
+
+### Shared.GameLogic.Components (10)
+  [b] files=3  const Shared.GameLogic.Components.GameConstants.AttackRange : public float = 3f
+  [c] files=3  const Shared.GameLogic.Components.GameConstants.DefaultAoiRadius : public float = 50f
+  [c] files=3  const Shared.GameLogic.Components.GameConstants.DefaultKeyframeInterval : public int = 30
+  [c] files=1  const Shared.GameLogic.Components.GameConstants.DefaultMapHeight : public float = 1000f
+  [c] files=1  const Shared.GameLogic.Components.GameConstants.DefaultMapWidth : public float = 1000f
+  [c] files=3  const Shared.GameLogic.Components.GameConstants.DefaultTickRate : public int = 15
+  [b] files=1  const Shared.GameLogic.Components.GameConstants.InputDeadzoneSq : public float = 1E-08f
+  [b] files=2  method Shared.GameLogic.Components.GameConstants.AttackCooldownTicks(int) : public static int
+  [b] files=1  method Shared.GameLogic.Components.GameConstants.MaxBankedMovementTicks(int) : public static int
+  [b] files=9  type class Shared.GameLogic.Components.GameConstants : public static
+
+### Shared.GameLogic.Content (7)
+  [b] files=1  method Shared.GameLogic.Content.ContentValidation.IsValidId(string) : public static bool
+  [b] files=2  method Shared.GameLogic.Content.ContentValidation.Validate(Shared.GameLogic.Content.ContentDatabase, System.Collections.Generic.List<string>) : public static bool
+  [b] files=2  method Shared.GameLogic.Content.ContentValidation.ValidateCatalog(Shared.GameLogic.Content.EconomyCatalog, System.Collections.Generic.List<string>) : public static bool
+  [b] files=1  method Shared.GameLogic.Content.ContentValidation.ValidateVendorPoints(System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.VendorPoint>, System.Collections.Generic.List<string>) : public static bool
+  [b] files=2  method Shared.GameLogic.Content.EconomyLevels.LevelFor(Shared.GameLogic.Content.LevelCurve, long, int) : public static int
+  [b] files=4  type class Shared.GameLogic.Content.ContentValidation : public static
+  [b] files=2  type class Shared.GameLogic.Content.EconomyLevels : public static
+
+### Shared.GameLogic.Systems (12)
+  [b] files=1  const Shared.GameLogic.Systems.HitboxHistory.MaxRewindMs : public int = 200
+  [b] files=1  const Shared.GameLogic.Systems.StatusSet.DefaultCapacity : public int = 16
+  [b] files=1  method Shared.GameLogic.Systems.AbilityLogic.CalculateEffectDamage(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int
+  [b] files=1  method Shared.GameLogic.Systems.AbilityLogic.CalculateEffectHeal(in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int
+  [b] files=1  method Shared.GameLogic.Systems.AbilityLogic.ClampHeal(int, in Shared.GameLogic.Components.EntityState) : public static int
+  [b] files=1  method Shared.GameLogic.Systems.CombatLogic.CalculateDamage(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Components.EntityState) : public static int
+  [b] files=1  method Shared.GameLogic.Systems.HitboxHistory.ClampRewind(ulong, ulong, float, int, int, out ulong, out float) : public static void
+  [b] files=1  method Shared.GameLogic.Systems.StatusSet.EffectiveAttack(int) : public int
+  [b] files=1  method Shared.GameLogic.Systems.StatusSet.EffectiveDefense(int) : public int
+  [b] files=2  method Shared.GameLogic.Systems.StatusSet.EffectiveMaxHp(int) : public int
+  [b] files=3  method Shared.GameLogic.Systems.StatusSet.EffectiveSpeed(float) : public float
+  [b] files=1  method Shared.GameLogic.Systems.StatusSet.EffectiveStat(uint, int) : public int
+
+### Shared.GameLogic.World (2)
+  [b] files=1  method Shared.GameLogic.World.MapGeometryValidation.Validate(string, Shared.GameLogic.World.MapGeometry, System.Collections.Generic.List<string>) : public static bool
+  [b] files=1  type class Shared.GameLogic.World.MapGeometryValidation : public static
+
+## Engine compile errors against the stub: 50
+Grouped by what is missing (count, then the first 3 places). A cascade from one
+missing type shows up as several groups; the section above is the root-cause list.
+  24x  CS0103: GameConstants  [9 file(s): Input/InputHandler.cs(210), Input/InputHandler.cs(230), Input/InputHandler.cs(232)]
+  6x  CS0103: ContentValidation  [4 file(s): Content/CatalogJson.cs(42), Content/CatalogSnapshot.cs(141), Content/CatalogSnapshot.cs(153)]
+  3x  CS1061: StatusSet.EffectiveMaxHp  [2 file(s): Gameplay/CombatResolver.cs(361), Gameplay/CombatResolver.cs(67), World/EcsWorld.cs(925)]
+  3x  CS1061: StatusSet.EffectiveSpeed  [3 file(s): Gameplay/CombatResolver.cs(68), Scaffolding/EnemyAiSystems.cs(321), World/EcsWorld.cs(17)]
+  2x  CS0103: EconomyLevels  [2 file(s): Economy/EconomyCore.cs(360), Server/GameServerHost.Economy.cs(107)]
+  1x  CS0103: MapGeometryValidation  [1 file(s): Gameplay/MapLoader.cs(130)]
+  1x  CS0117: AbilityLogic.CalculateEffectDamage  [1 file(s): Gameplay/CombatResolver.cs(99)]
+  1x  CS0117: AbilityLogic.CalculateEffectHeal  [1 file(s): Gameplay/CombatResolver.cs(107)]
+  1x  CS0117: AbilityLogic.ClampHeal  [1 file(s): Gameplay/GameplaySystems.cs(287)]
+  1x  CS0117: CombatLogic.CalculateDamage  [1 file(s): Input/InputHandler.cs(811)]
+  1x  CS0117: HitboxHistory.ClampRewind  [1 file(s): Input/InputHandler.cs(981)]
+  1x  CS0117: HitboxHistory.MaxRewindMs  [1 file(s): World/GameplayState.cs(314)]
+  1x  CS0117: StatusSet.DefaultCapacity  [1 file(s): Gameplay/GameplaySystems.cs(44)]
+  1x  CS0234: Shared.GameLogic.Components.GameConstants  [1 file(s): Server/GameServer.cs(984)]
+  1x  CS1061: StatusSet.EffectiveAttack  [1 file(s): Gameplay/CombatResolver.cs(65)]
+  1x  CS1061: StatusSet.EffectiveDefense  [1 file(s): Gameplay/CombatResolver.cs(66)]
+  1x  CS1061: StatusSet.EffectiveStat  [1 file(s): World/WorldReader.cs(165)]

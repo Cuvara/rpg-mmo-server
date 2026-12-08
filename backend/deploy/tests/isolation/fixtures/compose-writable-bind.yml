@@ -1,0 +1,18 @@
+# Fixture: writable host binds (short and long syntax, absolute and home paths).
+services:
+  a:
+    image: example/a
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-a
+    volumes:
+      - /srv/shared-data:/data
+      - "~/cache:/cache:rw"
+      - ./local:/local:ro
+      - type: bind
+        source: /srv/long-form
+        target: /long
+      - type: bind
+        source: /srv/long-form-ro
+        target: /long-ro
+        read_only: true
+      - type: tmpfs
+        target: /scratch

@@ -1,0 +1,50 @@
+# TLS mount overlay (ADR-23 gateway hop, ADR-24 meta hop). OPT-IN.
+#
+#   TLS_DIR=./tls/certs ./stack.sh up        # stack.sh adds this file when TLS_DIR is set
+#
+# or by hand, with the default override (and its TLS twin) named explicitly,
+# because naming any -f turns off compose's automatic docker-compose.override.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml \
+#     -f docker-compose.tls.yml -f docker-compose.override.tls.yml --profile realtime up -d
+#
+# WHY AN OVERLAY. Compose has no conditional mounts. A bind mount with an empty
+# source is a parse error and one with a missing source makes Docker create an
+# empty DIRECTORY at that path, so the mounts cannot sit in docker-compose.yml
+# behind a default. Keeping them here leaves the base files, and every stack that
+# does not set TLS_DIR, exactly as they were.
+#
+# WHAT IT DOES. Mounts only. Which hop actually speaks TLS is still decided by the
+# environment keys in .env (both empty = plaintext, as before):
+#   nakama             NAKAMA_TLS_CERT=/nakama/tls/tls.crt  NAKAMA_TLS_KEY=/nakama/tls/tls.key
+#   gateway            GATEWAY_TLS_CERT=/etc/gateway/tls/tls.crt  GATEWAY_TLS_KEY=/etc/gateway/tls/tls.key
+#   game servers       NAKAMA_URL=https://nakama:7350  NAKAMA_TLS_PIN=/nakama/tls/tls.crt
+# The gateway path matches k8s/app/40-gateway.yaml; the nakama path is the one
+# docker-compose.yml has always named.
+#
+# TLS_DIR holds tls.crt (0644) and tls.key (0400, owned by 65532), as written by
+# tls/make-self-signed.sh. The gateway runs as 65532 (distroless :nonroot) and
+# reads the key; Nakama runs as root in its image and reads it through
+# CAP_DAC_OVERRIDE. The GAME SERVERS ALSO RUN AS 65532 and must never see the
+# key, which is why they get the single certificate FILE and not the directory:
+# file ownership cannot separate two services with one uid, only the mount can.
+# Mounts are read-only, which also suits the game servers' read-only root
+# filesystem (the mount target lives under a directory the image does not own,
+# so the runtime creates it).
+#
+# Relative TLS_DIR resolves against this directory (compose's project dir), the
+# same as stack.sh resolves it, so ./tls/certs means backend/deploy/tls/certs.
+
+services:
+  nakama:
+    volumes:
+      - ${TLS_DIR:?TLS_DIR must name the directory holding tls.crt and tls.key}:/nakama/tls:ro
+
+  gateway:
+    volumes:
+      - ${TLS_DIR:?TLS_DIR must name the directory holding tls.crt and tls.key}:/etc/gateway/tls:ro
+
+  gameserver-dotnet:
+    volumes:
+      # The public certificate only: the file NAKAMA_TLS_PIN names.
+      - ${TLS_DIR:?TLS_DIR must name the directory holding tls.crt and tls.key}/tls.crt:/nakama/tls/tls.crt:ro

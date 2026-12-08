@@ -64,8 +64,8 @@ are the check and its helper:
 | `alloy/config.alloy` | `/etc/alloy/config.alloy` (in `alloy`) | Log collector: discovery, labels, push to Loki (see "Logs") |
 | `check-log-shipping.sh` | not mounted | Live check of log shipping against a running stack |
 
-The `alertmanager`, `redis-exporter`, `postgres-exporter-meta` and
-`postgres-exporter-game` services (see "Alerting"), and the `alloy` and
+The `alertmanager`, `redis-exporter`, `postgres-exporter-meta`,
+`postgres-exporter-game` and `node-exporter` services (see "Alerting"), and the `alloy` and
 `docker-socket-proxy` services in `docker-compose.yml`
 (profile `monitoring`) are ours too, and `tests/test_log_shipping.py` holds the
 offline tests for all of the above. The k8s collector is a second Alloy under
@@ -101,6 +101,7 @@ Targets:
 | `redis` | `redis-exporter:9121` | compose service (`monitoring` profile), `service="redis"` |
 | `postgres-meta` | `postgres-exporter-meta:9187` | compose service (`monitoring` profile), `service="postgres"` |
 | `postgres-game` | `postgres-exporter-game:9187` | compose service (`monitoring` profile), `service="postgres"` |
+| `node` | `node-exporter:9100` | compose service (`monitoring` profile), `service="host"`. Host filesystem and memory; feeds the `Host*` alerts |
 | `gateway` | `host.docker.internal:9102` | host-run `go run ./cmd/gateway/` |
 | `gameserver` | `host.docker.internal:9101` | host-run C# `dotnet run` |
 | `gateway-container` | `gateway:9102` | up with `--profile realtime` (i.e. `DEPLOY_MODE=containers`) |
@@ -418,6 +419,7 @@ where the two differ.
 | Monitoring: Redis exporter | `redis-exporter` | `redis-exporter` | none |
 | Monitoring: Postgres meta exporter | `postgres-exporter-meta` | `postgres-exporter-meta` | none |
 | Monitoring: Postgres game exporter | `postgres-exporter-game` | `postgres-exporter-game` | none |
+| Monitoring: Node exporter | `node-exporter` | `node-exporter` | none |
 | Monitoring: Docker socket proxy | `docker-socket-proxy` | `docker-socket-proxy` | none |
 | Monitoring: the collector | `alloy` | `alloy` | `alloy` |
 | MinIO object storage (asset bucket, docs/OBJECT-STORAGE.md) | `minio` | `minio` | `minio` |
@@ -956,7 +958,7 @@ Prometheus' Alerts page and in Grafana; nobody was notified.
 
 ### Services and ports
 
-All four are in the `monitoring` profile of `docker-compose.yml`, so
+All five are in the `monitoring` profile of `docker-compose.yml`, so
 `make monitoring-up` starts them. `make monitoring-down` stops and removes them
 along with `lgtm`, preserving their data volumes.
 
@@ -966,9 +968,33 @@ along with `lgtm`, preserving their data volumes.
 | `redis-exporter` | `9121`, in-network only | Not published | `redis_up`, `redis_memory_used_bytes`, `redis_memory_max_bytes` |
 | `postgres-exporter-meta` | `9187`, in-network only | Not published | `pg_up` for the meta DB (`postgres`) |
 | `postgres-exporter-game` | `9187`, in-network only | Not published | `pg_up` for the game state DB (`postgres-game`) |
+| `node-exporter` | `9100`, in-network only | Not published | `node_filesystem_*` (root filesystem, `mountpoint="/"`) and `node_memory_*` for the host alerts |
 
-Image tags are `ALERTMANAGER_VERSION`, `REDIS_EXPORTER_VERSION` and
-`POSTGRES_EXPORTER_VERSION` in `.env.example`.
+Image tags are `ALERTMANAGER_VERSION`, `REDIS_EXPORTER_VERSION`,
+`POSTGRES_EXPORTER_VERSION` and `NODE_EXPORTER_VERSION` in `.env.example`.
+Every service has `*_CPU_LIMIT` / `*_MEM_LIMIT` keys there; `node-exporter` uses
+`NODE_EXPORTER_CPU_LIMIT` (0.25) and `NODE_EXPORTER_MEM_LIMIT` (64M), both
+PROVISIONAL (unmeasured) like the other exporters.
+
+#### node-exporter
+
+`node-exporter` runs on the compose bridge network with its own PID namespace,
+not `network_mode: host` or `pid: host`: the host alerts need only `/proc`,
+`/sys` and the root filesystem, which it reads through three **read-only** bind
+mounts (`/proc` to `/host/proc`, `/sys` to `/host/sys`, `/` to `/rootfs` with
+`rslave`) selected by `--path.procfs`, `--path.sysfs` and `--path.rootfs`. With
+`--path.rootfs` the host's root filesystem is reported as `mountpoint="/"`, which
+is what the disk rules select on. A `--collector.filesystem.mount-points-exclude`
+pattern drops `/dev`, `/proc`, `/sys`, `/run` and the container-runtime storage
+mounts, and the rules additionally exclude `tmpfs|overlay|squashfs|ramfs`.
+Limitation: network-interface collectors describe the container's namespace, not
+the host's; no rule reads them. The "Node Exporter Full" dashboard (ID 1860)
+works for filesystem and memory panels, and its network panels are not the
+host's.
+
+Prometheus scrapes it as job `node` (`node-exporter:9100`, `service="host"`). To
+check it: `docker compose --profile monitoring ps node-exporter`, and
+http://localhost:9090/targets should list `node` as UP.
 
 ### Routing and the Discord webhook
 
@@ -980,24 +1006,29 @@ Image tags are `ALERTMANAGER_VERSION`, `REDIS_EXPORTER_VERSION` and
 Alerts are grouped by `alertname, job, game, map_id`, first notification after
 30s, a changed group after 5m, a repeat every 4h while still firing.
 
-The webhook URL is a secret. Set `ALERTMANAGER_DISCORD_WEBHOOK_URL` in
-`backend/deploy/.env` (never in git; `.env.example` ships it empty). Compose passes
-it to the `alertmanager` container, whose entrypoint writes it to a tmpfs file
+The webhook URL is a secret. CD writes it from the GitHub **Environment** secret
+`ALERTMANAGER_DISCORD_WEBHOOK_URL` into the `deploy/.env` it regenerates on every
+deploy (mode 600, never echoed). It is a separate secret from the repo-level
+`DISCORD_WEBHOOK_URL`, which the CD-red `alert` job uses for pipeline failures:
+one is a per-environment alert channel, the other a repo-wide CI channel, and
+they need not be the same channel. Compose passes the value to the
+`alertmanager` container, whose entrypoint writes it to a tmpfs file
 (`/run/alertmanager-secrets/discord-webhook-url`, mode 0600) that `alertmanager.yml`
 reads through `webhook_url_file`. Alertmanager does not expand environment
-variables in its config, which is why the file indirection exists. With the
-variable empty the stack still runs: alerts show in the UI and the failed Discord
-delivery is logged (`docker compose --profile monitoring logs alertmanager`).
+variables in its config, which is why the file indirection exists.
+
+An empty secret does not block the deploy. CD logs a `::warning::` in the deploy
+log and continues; Alertmanager then starts with an empty webhook, alerts show in
+the UI, and each Discord delivery fails and is logged
+(`docker compose --profile monitoring logs alertmanager`).
+
+A value edited by hand in `deploy/.env` on the host is **overwritten by the next
+deploy**: change the Environment secret, not the file. For a local stack that CD
+does not manage, set the value in `backend/deploy/.env` (never in git;
+`.env.example` ships it empty).
 
 When the monitoring directory hash changes, CD restarts both `lgtm` and
 `alertmanager` to load the updated bind-mounted configuration.
-
-> **Follow-up: CD does not inject the webhook yet.** `cd.yml` writes no
-> `ALERTMANAGER_*` value into `deploy/.env`, so a CD-deployed environment starts
-> Alertmanager with an empty webhook and delivers nothing to Discord. Until a
-> secret and the env-file step exist, put the value into
-> `$RPG_DEPLOY_DIR/deploy/.env` on the host by hand and recreate the service
-> (`docker compose --profile monitoring up -d alertmanager`).
 
 ### Rules
 
@@ -1014,16 +1045,16 @@ else; each rule's `description` annotation has the longer list.
 | `PostgresDown` | critical | `pg_up == 0 or up == 0` for `job=~"postgres-meta\|postgres-game"` | 2m | The exporter cannot reach that Postgres, or Prometheus cannot scrape the exporter. Meta and game are separate series | `docker compose ps`, then the database and exporter logs and credentials |
 | `RedisDown` | critical | `redis_up{job="redis"} == 0 or up{job="redis"} == 0` | 2m | Redis, or its exporter, is unreachable. Sessions, registry and event streams depend on it (ADR-4) | `docker compose ps redis redis-exporter`, Redis auth and logs |
 | `GatewayRedisUnreachable` | critical | `gateway_redis_up == 0` | 2m | The gateway's own Redis readiness probe fails, even if the exporter still reaches Redis. Login and map assignment break | Gateway `REDIS_ADDR` and credentials, network path from the gateway, then Redis logs |
+| `HostRootFilesystemUsageHigh` | warning | root filesystem used `1 - node_filesystem_avail_bytes / node_filesystem_size_bytes` > 0.8 (80%), `job="node"`, `mountpoint="/"`, tmpfs/overlay/squashfs/ramfs excluded | 10m | Host root disk is filling. Postgres, Redis AOF/RDB and Loki all write there | `docker system df`, Postgres and Loki volumes, logs; prune or extend the disk |
+| `HostRootFilesystemUsageCritical` | critical | same expression, > 0.9 (90%) | 5m | Writers are about to fail with ENOSPC. Both host disk rules fire above 90%; the warning is the early notice | Free space now: images, volumes, logs, backup and dump directories |
+| `HostMemoryAvailableLow` | warning | `node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1` (10%), `job="node"` | 10m | Real memory pressure (MemAvailable already counts reclaimable cache); the OOM killer is next. Warning rather than critical because the container limits are still unmeasured | `docker stats`, compare with each `*_MEM_LIMIT`, look for `OOMKilled` |
+| `HostMetricsDown` | warning | `up{job="node"} == 0` | 2m | Prometheus cannot scrape `node-exporter`, so the three host rules above cannot fire | `docker compose ps node-exporter`, its logs |
 | `RedisMemoryNearMax` | warning | `redis_memory_used_bytes / redis_memory_max_bytes > 0.8`, only when `redis_memory_max_bytes > 0` | 5m | Redis is near the 128mb `maxmemory` set in compose. With `noeviction` (ADR-4) it refuses writes at the limit | Memory growth, stream lengths, session TTLs, registry cleanup. Do not switch to an evicting policy |
 
-**No rule for host disk usage.** The request was an alert at > 80% host disk, but
-`prometheus.yaml` scrapes no `node_exporter` or cAdvisor, so no filesystem metric
-exists and the rule was not written (a rule on an absent metric never fires, and
-an application metric is no substitute). Follow-up: add a `node_exporter` job
-(and the compose service or host unit), check which mounts and filesystem types
-to exclude, then add a rule on `node_filesystem_avail_bytes` /
-`node_filesystem_size_bytes`. The import-by-ID "Node Exporter Full" dashboard in
-the table above needs the same exporter.
+**Host disk and memory** rules read `node-exporter` (job `node`). The disk rules
+watch the root filesystem only (`mountpoint="/"`); a separate data volume mounted
+elsewhere has no rule yet. Memory is the host total, not per container: for one
+container use `docker stats` and its `*_MEM_LIMIT`.
 
 Follow-up: a gateway auth latency rule on `gateway_auth_duration_seconds` /
 `gateway_session_setup_duration_seconds` (histograms added by task g5, not yet merged) is not
@@ -1040,7 +1071,7 @@ Read from `prometheus.yaml`, `docker-compose.yml`, `cd.yml` and `CICD.md`
 |---------------|-----------------|-------------------|
 | `host` | Host processes through `host.docker.internal:9102` / `:9101` (`gateway`, `gameserver`). The `*-container` jobs read DOWN, harmless | Correct. They fire when the process is stopped |
 | `containers` | The containers through `gateway:9102` / `gameserver-dotnet:9101` (`*-container` jobs), and also through the published host ports (`gateway`, `gameserver` jobs). All four share `service` | Correct. `max(up)` is 1 while either path is up, so they fire only when the container is gone |
-| `k8s` | CD skips the compose steps, so it starts no `lgtm`, `alertmanager` or exporter. A compose stack started by hand cannot reach the pods' metrics ports: k3d publishes only the 7000–7100 range (`k8s/dev-up.sh`), and the compose data tier is not running | On such a hand-started stack `GatewayTargetDown` and `GameServerTargetDown` fire permanently, and so do `RedisDown` and `PostgresDown`. `GatewayRedisUnreachable` has no series and stays silent |
+| `k8s` | CD skips the compose steps, so it starts no `lgtm`, `alertmanager` or exporter (`node-exporter` included, so there are no host disk or memory alerts either). A compose stack started by hand cannot reach the pods' metrics ports: k3d publishes only the 7000–7100 range (`k8s/dev-up.sh`), and the compose data tier is not running | On such a hand-started stack `GatewayTargetDown` and `GameServerTargetDown` fire permanently, and so do `RedisDown` and `PostgresDown`. `GatewayRedisUnreachable` has no series and stays silent |
 
 On a CD-deployed `k8s` environment nothing is evaluated or delivered today, so
 there is no false page, and also no alerting at all. **Open limitation:** the k8s
@@ -1091,6 +1122,9 @@ own default timeout of 5 minutes).
 | `RedisDown` | `docker compose stop redis` | `docker compose up -d redis` |
 | `GatewayRedisUnreachable` | Needs the gateway running. Stop Redis as in `RedisDown`; the gateway probe flips `gateway_redis_up` to 0 and this alert fires with `RedisDown`. Seeing it alone needs a gateway pointed at a wrong `REDIS_ADDR` | Restore Redis and the gateway's address |
 | `RedisMemoryNearMax` | Lower the ceiling instead of filling 100mb: read `used_memory` with `docker compose exec redis sh -c 'redis-cli ${REDIS_PASSWORD:+-a "$REDIS_PASSWORD"} --no-auth-warning INFO memory'`, then run the same command with `CONFIG SET maxmemory <used_memory * 1.1>` (bytes). Ratio is about 0.9 for 5m. Redis refuses writes above that ceiling, so use a dev stack only | The same command with `CONFIG SET maxmemory 128mb` |
+| `HostRootFilesystemUsageHigh` / `HostRootFilesystemUsageCritical` | Do not fill a real disk. Test the expression instead: open http://localhost:9090/graph and run `1 - node_filesystem_avail_bytes{job="node",mountpoint="/"} / node_filesystem_size_bytes{job="node",mountpoint="/"}`; it must return one series close to `df /` on the host. To see the alert fire, temporarily lower the threshold (`> 0.8` to `> 0.01`) and the `for:` in `monitoring/alerts.yaml`, then `docker compose --profile monitoring restart lgtm`. Or use the amtool route with `alertname=HostRootFilesystemUsageHigh severity=warning` to test only the Discord side | Revert the edit to `alerts.yaml` and restart `lgtm` |
+| `HostMemoryAvailableLow` | Same approach: run `node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"}` in the Prometheus UI and compare with `free -m` on the host, then lower the threshold from `< 0.1` to `< 0.99` temporarily. Do not exhaust real memory on a shared host | Revert the edit and restart `lgtm` |
+| `HostMetricsDown` | `docker compose --profile monitoring stop node-exporter`; fires after about 2 minutes | `docker compose --profile monitoring up -d node-exporter` |
 | `NakamaRewardsNotLanding` | Needs players or bots killing enemies. Point the game server's `NAKAMA_URL` at the wrong scheme (the real failure) and restart it, or break the reward path some other way, for 10m | Fix `NAKAMA_URL`, restart the game server |
 | `NakamaRewardPathSilent` | Players online with no reward answers for 30m, e.g. a game server with `NAKAMA_URL` unset and a connected bot. Info only: it shows in the UIs and never in Discord | Set `NAKAMA_URL` |
 
@@ -1112,7 +1146,7 @@ docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint promtool \
 docker run --rm -v ./monitoring:/m:ro --entrypoint amtool \
   quay.io/prometheus/alertmanager:v0.35.1 check-config /m/alertmanager.yml
 
-# Compose still resolves
+# Compose still resolves (includes node-exporter)
 docker compose --env-file .env.example --profile monitoring config -q
 ```
 
@@ -1137,7 +1171,10 @@ hand on the box.
    previous copies wholesale, so a file deleted in git disappears on the host).
 3. The env-file step writes the `GRAFANA_*` / `PROMETHEUS_*` / `OTLP_*` /
    `LOKI_PORT` values (and `ALLOY_VERSION` when set) into
-   `$RPG_DEPLOY_DIR/deploy/.env` (mode 0600).
+   `$RPG_DEPLOY_DIR/deploy/.env` (mode 0600). It also writes
+   `ALERTMANAGER_DISCORD_WEBHOOK_URL` from the Environment secret of the same
+   name, without echoing it; an empty secret logs a `::warning::` and the deploy
+   continues (see "Routing and the Discord webhook").
 4. The data-tier step and the compose step bring the stack up through
    `backend/deploy/compose-stack.sh`, in **two commands**: every service of the
    active profiles except the log collector as one fatal `up -d` (`lgtm`, the data
@@ -1170,7 +1207,7 @@ environment secret** — no new workflow, no manual `make monitoring-up`.
 | Kind | Name | Default | Notes |
 |------|------|---------|-------|
 | **secret** | `GRAFANA_ADMIN_PASSWORD` | *(none — required)* | `GF_SECURITY_ADMIN_PASSWORD`. The deploy **fails** with `::error` if unset while monitoring is enabled. |
-| secret | `ALERTMANAGER_DISCORD_WEBHOOK_URL` | *(empty)* | **Not wired into `cd.yml` yet** — a follow-up. Today it is set by hand in `deploy/.env` on the host; empty means no Discord delivery. See "Alerting". |
+| secret | `ALERTMANAGER_DISCORD_WEBHOOK_URL` | *(empty)* | GitHub **Environment** secret, separate from the repo-level `DISCORD_WEBHOOK_URL` (the CD-red `alert` job). CD writes it into the regenerated `deploy/.env` (mode 600, never echoed). Empty: a `::warning::` in the deploy log, the deploy continues, Discord delivery fails and is logged. A hand edit of `deploy/.env` is overwritten by the next deploy. See "Alerting". |
 | var | `ALERTMANAGER_PORT` / `ALERTMANAGER_BIND` | `9093` / `127.0.0.1` | Loopback-only: Alertmanager has no auth. Also not passed by CD yet, so the compose defaults apply. |
 | var | `MONITORING_ENABLED` | `true` | Set to exactly `false` to deploy the plain meta stack; `--remove-orphans` then tears the running lgtm container down. |
 | var | `GRAFANA_USER` | `admin` | |

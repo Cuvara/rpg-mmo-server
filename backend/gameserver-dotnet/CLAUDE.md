@@ -10,6 +10,7 @@
 - `GameServer/` — Server application (.NET 10 console, NativeAOT)
 - `GameServer.Tests/` — xUnit test suite
 - `docs/` — Module documentation (README, DESIGN)
+- `docs/SGL-ENGINE-CONTRACT.md` — which `Shared.GameLogic` members the engine depends on (classes a/b/c), the compat baseline in `Shared.GameLogic.Contract/`, and how to update it
 
 ## Commands
 
@@ -25,6 +26,11 @@ dotnet test
 
 # Run tests with output
 dotnet test --verbosity normal
+
+# Regenerate the SGL engine contract baseline and the doc tables (docs/SGL-ENGINE-CONTRACT.md).
+# Needed only for an intentional contract change or to refresh the informational doc tables;
+# ordinary GameServer edits do not require it (the Contract tests stay green without it).
+SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract"
 
 # Run server locally
 dotnet run --project GameServer -- --addr=:9000 --map-id=map_01
@@ -131,4 +137,5 @@ there is a real signal, not background noise.
 - `System.Text.Json` — JSON serialization (AOT-compatible with source generators)
 - `Microsoft.Extensions.Logging` — Structured logging
 - `xunit` — Test framework
+- `Microsoft.CodeAnalysis.CSharp` `[4.14.0]` — test-only (GameServer.Tests), SGL contract inventory
 - No other external dependencies (keep the dependency tree minimal)

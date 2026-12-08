@@ -178,8 +178,8 @@ monitoring-up: ## Start the observability stack, alert delivery and exporters
 
 .PHONY: monitoring-down
 monitoring-down: ## Stop LGTM, alert delivery and exporters (keeps data volumes)
-	$(COMPOSE) --profile monitoring stop lgtm alertmanager redis-exporter postgres-exporter-meta postgres-exporter-game
-	$(COMPOSE) --profile monitoring rm -f lgtm alertmanager redis-exporter postgres-exporter-meta postgres-exporter-game
+	$(COMPOSE) --profile monitoring stop lgtm alertmanager redis-exporter postgres-exporter-meta postgres-exporter-game node-exporter
+	$(COMPOSE) --profile monitoring rm -f lgtm alertmanager redis-exporter postgres-exporter-meta postgres-exporter-game node-exporter
 
 .PHONY: monitoring-logs
 monitoring-logs: ## Tail otel-lgtm logs

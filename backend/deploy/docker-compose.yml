@@ -26,6 +26,49 @@
 
 name: rpg-mmo-meta
 
+# ── Game server runtime hardening (ADR 0002 section 7, Follow-up 14) ─────────
+# Merged into every game server service in THIS file with `<<: *gameserver-hardening`.
+# YAML anchors do not cross files, so docker-compose.override.yml declares its own
+# copy for gameserver-dotnet-map02; keep the two identical. preflight-isolation.sh
+# checks the rendered config of a stack for every control below.
+#
+# What each line enforces, measured on rpg-mmo/gameserver-dotnet:dev (2026-12-08):
+# - user 65532:65532: the image already ends with `USER 65532:65532`; stating it
+#   here makes the rendered config checkable without inspecting the image, and
+#   keeps a rebuilt image without that line from running as root.
+# - read_only + tmpfs /tmp: the root filesystem is mounted read-only. The server
+#   started and served /healthz with it; `docker diff` showed no write and /tmp
+#   stayed empty at idle. The only file the server writes on request is the
+#   GAMESERVER_SNAPSHOT_TRACE CSV (dev only): point it under /tmp or the write
+#   fails. /tmp is noexec, 16 MiB, and lost on restart.
+# - cap_drop ALL: the server binds 9000/udp and 9101/tcp, both above 1024, so it
+#   needs no capability. Measured CapEff and CapBnd 0 with no-new-privileges set.
+# - no-new-privileges: setuid binaries in the image cannot raise privileges.
+# - Default seccomp profile: kept on purpose (no `seccomp:unconfined` anywhere).
+# - pids 256, set as deploy.resources.limits.pids on each game server service and
+#   not in this anchor (see the note there). Measured 10 threads with --cpus 1.0
+#   (the default limit), 31 with no CPU limit on a 20-CPU host, 33 on a live
+#   stack talking to Redis, Postgres and Nakama. The .NET runtime sizes its
+#   pools from the CPU count, so 256 leaves room for a raised
+#   GAMESERVER_CPU_LIMIT and thread-pool growth under load while still stopping
+#   a fork or thread bomb.
+x-gameserver-hardening: &gameserver-hardening
+  user: "65532:65532"
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=16m
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  # Egress allowlist through networks: gameserver-data (internal) reaches only
+  # redis, postgres-game, nakama and lgtm; gameserver-edge carries the published
+  # ports. NOT on `default`. What this does and does not enforce is stated at the
+  # `networks:` block at the end of this file.
+  networks:
+    - gameserver-data
+    - gameserver-edge
+
 services:
   postgres:
     deploy:
@@ -59,6 +102,12 @@ services:
   # Host-run gameserver connects with:
   #   GAME_DB_URL=postgres://gamestate:localdev-app@localhost:5433/gamestate?sslmode=disable
   postgres-game:
+    # `default` for the rest of the stack; gameserver-data so the game servers
+    # reach it (game-state DB, GAME_DB_URL). Naming `networks:` replaces
+    # the implicit default, so `default` is listed.
+    networks:
+      - default
+      - gameserver-data
     deploy:
       resources:
         limits:
@@ -192,6 +241,12 @@ services:
           || mc admin user info local "$$MINIO_UPLOAD_ACCESS_KEY" | grep -q rpg-assets-upload
 
   nakama:
+    # `default` for the rest of the stack; gameserver-data so the game servers
+    # reach it (reward_kills RPC, NAKAMA_URL). Naming `networks:` replaces
+    # the implicit default, so `default` is listed.
+    networks:
+      - default
+      - gameserver-data
     deploy:
       resources:
         limits:
@@ -241,10 +296,12 @@ services:
       # encrypted while buying nothing (ADR-23's argument, unchanged). The
       # moment a real edge exists, front Nakama and turn this off.
       #
-      # Mount the PEMs in via the volumes block below. Note a bind mount from a
-      # /tmp WSL path silently creates an empty DIRECTORY at the mount point
-      # ("is a directory" at startup) — put certs on a Windows-visible path or
-      # use a named volume.
+      # The PEMs are mounted by the opt-in docker-compose.tls.yml overlay at
+      # /nakama/tls (TLS_DIR=<dir> ./stack.sh up adds it), so the values are
+      # /nakama/tls/tls.crt and /nakama/tls/tls.key. A bind mount whose source
+      # does not exist makes Docker create an empty DIRECTORY at the mount point
+      # ("is a directory" at startup), which is why stack.sh checks the files
+      # first. Runbook: docs/RUNBOOK-CLOUD-VM.md §13.
       NAKAMA_TLS_CERT: ${NAKAMA_TLS_CERT:-}
       NAKAMA_TLS_KEY: ${NAKAMA_TLS_KEY:-}
     entrypoint:
@@ -292,13 +349,10 @@ services:
       - "${NAKAMA_METRICS_PORT:-9100}:9100"   # Prometheus metrics
     volumes:
       # Compiled Go plugin (nakama.so) is dropped here by `make plugin`.
-      - ./modules:/nakama/data/modules
-      # Meta-hop TLS (ADR-24). Uncomment together with NAKAMA_TLS_CERT/_KEY above
-      # and the matching mount on gameserver-dotnet; the paths those variables name
-      # are the ones this mount creates. `./tls` and NOT a /tmp path -- a bind mount
-      # from a /tmp WSL path silently creates an empty DIRECTORY at the mount point
-      # and Nakama exits with "is a directory".
-      # - ./tls:/nakama/tls:ro
+      - ./modules:/nakama/data/modules:ro
+      # Meta-hop TLS (ADR-24): the certificate pair is mounted at /nakama/tls by
+      # docker-compose.tls.yml, not here. Compose cannot mount conditionally, and
+      # a mount in this file would exist on every stack, TLS or not.
     healthcheck:
       # THE PORT ARGUMENT IS LOAD-BEARING, AND IT IS 9100 ON PURPOSE.
       #
@@ -323,6 +377,12 @@ services:
       start_period: 20s
 
   redis:
+    # `default` for the rest of the stack; gameserver-data so the game servers
+    # reach it (registry heartbeat and events, REDIS_ADDR). Naming `networks:` replaces
+    # the implicit default, so `default` is listed.
+    networks:
+      - default
+      - gameserver-data
     deploy:
       resources:
         limits:
@@ -431,20 +491,25 @@ services:
       # both of these to PEM paths inside the container makes the gateway
       # terminate TLS itself and closes that.
       #
-      # It is empty here for one reason, and it is not caution: THE UNITY
-      # CLIENT CANNOT SPEAK TLS TO THE GATEWAY YET. Turning this on with the
-      # current client refuses every player — there is deliberately no
-      # plaintext fallback (ADR-23 decision 3), because a listener that accepts
-      # both is a downgrade attack with a friendly name.
+      # Empty by default. The Unity client CAN speak TLS to the gateway now
+      # (-cuvara-gateway-tls 1 -cuvara-gateway-tls-cert <PEM>, pinned), but
+      # there is deliberately no plaintext fallback (ADR-23 decision 3): turning
+      # this on refuses every client launched without those flags, because a
+      # listener that accepts both is a downgrade attack with a friendly name.
+      # So it is a per-stack decision made together with the clients.
+      #
+      # The PEMs are mounted by the opt-in docker-compose.tls.yml overlay at
+      # /etc/gateway/tls (TLS_DIR=<dir> ./stack.sh up), so the values are
+      # /etc/gateway/tls/tls.crt and /etc/gateway/tls/tls.key — the same paths
+      # as k8s/app/40-gateway.yaml. Runbook: docs/RUNBOOK-CLOUD-VM.md §13.
       #
       # Setting exactly ONE of the two is a startup ERROR, not a fall back to
       # plaintext.
       #
       # It does NOT cover the client→Nakama hop, which MINTS that auth token
-      # and is plain HTTP in this file (the nakama service has no
-      # --socket.ssl_certificate). That hop also carries a TWO-HOUR reusable
-      # Nakama session token, so it is the higher-value half and turning this
-      # on alone buys less than it looks like it does.
+      # and is configured separately (NAKAMA_TLS_CERT/_KEY on the nakama
+      # service). That hop also carries a TWO-HOUR reusable Nakama session
+      # token, so it is the higher-value half: turn both on together.
       GATEWAY_TLS_CERT: ${GATEWAY_TLS_CERT:-}
       GATEWAY_TLS_KEY: ${GATEWAY_TLS_KEY:-}
       # Prometheus endpoint (/metrics, /healthz). Scraped in-network by the
@@ -517,11 +582,21 @@ services:
   # Service name stays `gameserver-dotnet` because monitoring/prometheus.yaml
   # scrapes it by service DNS name; the container is named rpg-gameserver.
   gameserver-dotnet:
+    # user, read_only, tmpfs /tmp, cap_drop ALL, no-new-privileges and
+    # the gameserver-data/gameserver-edge networks: see x-gameserver-hardening at
+    # the top of this file.
+    <<: *gameserver-hardening
     deploy:
       resources:
         limits:
           cpus: "${GAMESERVER_CPU_LIMIT:-1.0}"
           memory: "${GAMESERVER_MEM_LIMIT:-256M}"
+          # Process/thread cap (runtime hardening). Here and NOT as `pids_limit`:
+          # Compose v5.3.1 refuses `pids_limit` next to deploy.resources.limits
+          # ("can't set distinct values on 'pids_limit' and
+          # 'deploy.resources.limits.pids'"). Applied as HostConfig.PidsLimit 256
+          # by `docker compose create` (checked). Value: see x-gameserver-hardening.
+          pids: 256
     profiles: ["realtime"]
     image: ${GAMESERVER_IMAGE:-rpg-mmo/gameserver-dotnet:dev}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-gameserver
@@ -576,13 +651,14 @@ services:
       # NOTE on verifying a sealed stack: the smoke test defaults to JSON, and a
       # JSON client can never carry a sealed frame, so a `require` server refuses
       # it at the join with `encoding_cannot_seal` -- measured live, not inferred.
-      # It CAN seal, over protobuf, and `stack.sh check` derives BOTH halves for
-      # you when the stack is sealed:
+      # The smoke test CAN seal, over protobuf (-sealed -encoding proto), and
+      # `stack.sh check` derives BOTH halves for you when the stack is sealed:
       #   GAMESERVER_SEALED=require ./stack.sh check     (or: make flow-check-sealed)
       #
-      # That is also why no ENVIRONMENT can be set to `require` yet: the deploy
-      # verifier is the same JSON smoke test, so requiring encryption currently
-      # deprecates the thing that gates every deploy.
+      # So a stack CAN run `require` and still be verified; what it needs is that
+      # every client is launched with -cuvara-sealed 1 (protobuf, the client's
+      # default encoding). The cloud test VM procedure, with TLS on both other
+      # hops, is docs/RUNBOOK-CLOUD-VM.md §13.
       GAMESERVER_SEALED: ${GAMESERVER_SEALED:-off}
       GAMESERVER_MODE: map
       GAMESERVER_MAP_ID: ${GAMESERVER_MAP_ID:-map_01}
@@ -687,6 +763,7 @@ services:
       # Dev/test only: serves /debug/entities (whole world state). Never set on a fleet.
       GAMESERVER_DEBUG_ENTITIES: ${GAMESERVER_DEBUG_ENTITIES:-}
       # Dev/test only: snapshot delivery trace CSV path inside the container (#473). Never set on a fleet.
+      # The root filesystem is read-only: the path must be under /tmp (16 MiB tmpfs).
       GAMESERVER_SNAPSHOT_TRACE: ${GAMESERVER_SNAPSHOT_TRACE:-}
       GAMESERVER_KEYFRAME_INTERVAL: ${GAMESERVER_KEYFRAME_INTERVAL:-}
       # ── Admission, pre-join and ingestion bounds ──────────────────────────
@@ -806,18 +883,10 @@ services:
       # Set together with an https URL or the server refuses to start.
       NAKAMA_TLS_PIN: ${NAKAMA_TLS_PIN:-}
       GAME_DB_URL: postgres://${POSTGRES_GAME_APP_USER:-gamestate}:${POSTGRES_GAME_APP_PASSWORD:-localdev-app}@postgres-game:5432/${POSTGRES_GAME_DB:-gamestate}?sslmode=disable
-    # Meta-hop TLS (ADR-24): the file NAKAMA_TLS_PIN names. Uncomment with that
-    # variable. The certificate is PUBLIC and the key is not needed here -- do not
-    # mount the pair into a service that terminates no TLS.
-    #
-    # This block is a sibling of `environment:` and not a line inside it, which is
-    # not a formatting preference: `volumes:` indented into the mapping above
-    # closes it, and the next environment entry then fails to parse. A commented
-    # block is only as correct as the file it becomes when uncommented, and
-    # nothing in CI reads comments -- so this one was verified by uncommenting it
-    # and parsing the result, not by reading it.
-    # volumes:
-    #   - ./tls/tls.crt:/nakama/tls/tls.crt:ro
+    # Meta-hop TLS (ADR-24): the file NAKAMA_TLS_PIN names (/nakama/tls/tls.crt)
+    # is mounted by the opt-in docker-compose.tls.yml overlay, not here. It
+    # mounts the certificate FILE only: this process runs as uid 65532, the
+    # same uid that owns the key, so only the mount keeps the key out of it.
     ports:
       # Game port: KCP over UDP only. Publishing it without /udp publishes TCP,
       # and every client join then times out. Metrics/status stay TCP.
@@ -836,6 +905,12 @@ services:
   # over it (monitoring/prometheus.yaml). Host-run gateway/gameserver are
   # scraped via host.docker.internal (extra_hosts makes that work on Linux too).
   lgtm:
+    # `default` for the rest of the stack; gameserver-data so it can scrape
+    # gameserver-dotnet:9101 and the game servers can reach its OTLP ports.
+    # Naming `networks:` replaces the implicit default, so `default` is listed.
+    networks:
+      - default
+      - gameserver-data
     deploy:
       resources:
         limits:
@@ -978,6 +1053,39 @@ services:
       DATA_SOURCE_USER: ${POSTGRES_GAME_USER:-game}
       DATA_SOURCE_PASS: ${POSTGRES_GAME_PASSWORD:-localdev}
 
+  # Host metrics (filesystem, memory) for the host-disk and host-memory alerts.
+  # Same rules as the other exporters: in-network only (no `ports:`), Prometheus
+  # scrapes node-exporter:9100.
+  #
+  # It stays on the bridge network with its own PID namespace: the rules need
+  # /proc, /sys and the root filesystem, all of which it reads through read-only
+  # bind mounts, so `network_mode: host` and `pid: host` would add exposure and
+  # buy nothing. The cost is that network-interface collectors describe the
+  # container's own namespace, not the host's; no rule reads them.
+  #
+  # --path.rootfs makes the filesystem collector report the host's root as
+  # mountpoint="/" (the rules select on it). The exclude pattern drops pseudo and
+  # container-runtime mounts so they never reach the series.
+  node-exporter:
+    deploy:
+      resources:
+        limits:
+          cpus: "${NODE_EXPORTER_CPU_LIMIT:-0.25}"
+          memory: "${NODE_EXPORTER_MEM_LIMIT:-64M}"
+    profiles: ["monitoring"]
+    image: quay.io/prometheus/node-exporter:${NODE_EXPORTER_VERSION:-v1.10.2}
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-node-exporter
+    restart: unless-stopped
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/rootfs
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+|var/lib/containers/storage/.+)($$|/)
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro,rslave
+
   # ------------------------------------------------------------ log shipping
   # Container logs -> the Loki inside `lgtm`. Two services, one decision: the
   # collector must never hold a writable Docker socket.
@@ -1093,6 +1201,53 @@ services:
 networks:
   log-collector:
     internal: true
+
+  # ── Game server egress allowlist (ADR 0002 section 7, Follow-up 14) ─────────
+  # The game servers join ONLY these two networks, never `default`.
+  #
+  # gameserver-data: `internal: true`, so it has no gateway and no route out.
+  # Members: the game servers plus redis, postgres-game, nakama and lgtm (each of
+  # those four also stays on `default`). This is the only path from a game server
+  # to another service of the stack.
+  #
+  # gameserver-edge: a bridge with IP masquerade turned off. Only the game servers
+  # join it. It carries the published UDP game port and the metrics port, and
+  # gives the container its default route. Docker writes no MASQUERADE (SNAT)
+  # rule for its subnet.
+  #
+  # ENFORCED by Docker with this file alone (measured 2026-12-08, Docker 29.6.2,
+  # throwaway alpine containers on two networks built the same way):
+  # - A game server reaches redis, postgres-game, nakama and lgtm by name.
+  # - It has no route to other services of the stack (postgres meta, minio,
+  #   gateway, alloy, docker-socket-proxy, exporters): they are not on its
+  #   networks, and an unpublished port of a container on another bridge did not
+  #   answer.
+  # - The published UDP port works on the non-masquerade bridge: a datagram sent
+  #   from the host to the published port was answered.
+  # - Connections from the game server leave the edge bridge without SNAT.
+  #
+  # NOT ENFORCED by this file (measured or stated, never claim otherwise):
+  # - Internet egress. No SNAT is the only obstacle. On Docker Desktop the same
+  #   container reached 1.1.1.1:80 and pinged 8.8.8.8, because the VM's upstream
+  #   network translates the traffic again. On a Linux host the packets still
+  #   leave with a private source address; whether replies return depends on the
+  #   upstream network (untested on a Linux VPS).
+  # - The host's own addresses: the edge gateway address and the host's other
+  #   addresses answered, so every port the host publishes (this stack's and other
+  #   stacks') is reachable.
+  # - Published ports of other containers: a published port answered on that
+  #   container's own address from the edge network (Docker 29 behaviour).
+  # - Ports on the allowed services: every port of redis, postgres-game, nakama
+  #   and lgtm is reachable, not only the one the server uses.
+  # Closing these takes host firewall rules (DOCKER-USER: drop NEW flows that
+  # enter from the edge bridge; INPUT: drop from the edge subnet), documented in
+  # docs/SECURITY.md and applied by a human only.
+  gameserver-data:
+    internal: true
+  gameserver-edge:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
 
 volumes:
   postgres-data:

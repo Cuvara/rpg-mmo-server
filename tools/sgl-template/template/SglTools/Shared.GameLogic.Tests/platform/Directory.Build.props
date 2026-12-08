@@ -1,0 +1,30 @@
+<Project>
+
+  <!--
+    PLATFORM-OWNED FILE. Do not edit (ADR 0002 section 2).
+
+    1. Gives each project its own obj/ and bin/ folder. Both projects live in this
+       folder, and with the default obj/ they would overwrite each other's
+       project.assets.json.
+    2. Being the NEAREST Directory.Build.props, it shadows any Directory.Build.props
+       a customer places higher up the tree, so a customer props file cannot change
+       how the platform builds. Directory.Build.targets and Directory.Packages.props
+       next to it do the same for their kind.
+    3. Defines where the SGL package lives. SglPath is relative to the Unity project
+       root (three levels above this folder: SglTools/Shared.GameLogic.Tests/platform/)
+       or absolute. Default: the embedded package folder. Override it on the command
+       line, never by editing this file:
+         dotnet test SglTools/Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Platform.csproj -p:SglPath=Packages/my.sgl
+  -->
+
+  <PropertyGroup>
+    <SglPath Condition="'$(SglPath)' == ''">Packages/com.rpgmmo.shared-gamelogic</SglPath>
+    <SglUnityProjectRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../'))</SglUnityProjectRoot>
+    <SglDir>$([System.IO.Path]::GetFullPath($([System.IO.Path]::Combine('$(SglUnityProjectRoot)', '$(SglPath)'))))</SglDir>
+    <SglDir Condition="!HasTrailingSlash('$(SglDir)')">$(SglDir)/</SglDir>
+
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)bin/$(MSBuildProjectName)/</BaseOutputPath>
+  </PropertyGroup>
+
+</Project>

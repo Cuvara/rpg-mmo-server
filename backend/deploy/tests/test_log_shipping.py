@@ -194,6 +194,10 @@ def is_bind(source):
     return source.startswith((".", "/", "~", "$"))
 
 
+# Host paths node-exporter may bind (read-only) instead of repo files.
+HOST_PATH_MOUNTS = frozenset({"/proc", "/sys", "/"})
+
+
 # --------------------------------------------------------------------------
 # Alloy configuration parser (just enough of the syntax to check structure)
 # --------------------------------------------------------------------------
@@ -394,7 +398,7 @@ class ComposeMonitoringTests(unittest.TestCase):
         self.assertEqual(set(monitoring_services(self.base)),
                          {"lgtm", "alertmanager", "redis-exporter",
                           "postgres-exporter-meta", "postgres-exporter-game",
-                          "docker-socket-proxy", "alloy"})
+                          "node-exporter", "docker-socket-proxy", "alloy"})
 
     def test_monitoring_images_are_pinned_by_version(self):
         for name, svc in monitoring_services(self.base).items():
@@ -513,6 +517,14 @@ class ComposeMonitoringTests(unittest.TestCase):
                 with self.subTest(service=name, source=source):
                     if "docker.sock" in source:
                         self.assertEqual(name, "docker-socket-proxy")
+                        continue
+                    if name == "node-exporter" and source in HOST_PATH_MOUNTS:
+                        # Narrow exemption: node-exporter reads the host's own
+                        # /proc, /sys and / (not repo files), so there is nothing
+                        # to ship in the bundle. Only these exact sources, and
+                        # only read-only, so a writable host mount still fails.
+                        self.assertIn("ro", mode.split(","),
+                                      f"host mount {source} must be read-only")
                         continue
                     self.assertTrue(source.startswith("./"), "bind source must be relative")
                     self.assertNotIn("$", source, "bind source must be a literal path")
@@ -878,8 +890,10 @@ class EnvironmentRegistryTests(unittest.TestCase):
             rows.append({"environment": cols[0], "ports": [int(p) for p in cols[4].split(",")]})
         cls.rows = rows
 
-    def test_registry_has_the_three_environments(self):
-        self.assertEqual([r["environment"] for r in self.rows], ["dev", "staging", "production"])
+    def test_registry_has_the_four_environments(self):
+        self.assertEqual(
+            [r["environment"] for r in self.rows], ["dev", "staging", "production", "test-cloud"]
+        )
 
     def test_each_environment_reserves_one_loki_port(self):
         loki = {}

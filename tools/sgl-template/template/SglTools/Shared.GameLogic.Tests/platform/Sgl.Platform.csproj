@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    PLATFORM-OWNED FILE. Do not edit: the platform build replaces it, and the platform
+    builds from its own copy of this file, never from one in your repository
+    (ADR 0002 section 2). Edits here change nothing about what is built or deployed.
+
+    Compiles the customer's SGL package SOURCE (folder $(SglDir), set in Directory.Build.props) with the same settings the engine
+    uses for Shared.GameLogic.csproj (netstandard2.1 is the Unity-compatible surface,
+    C# 9, no implicit usings, no unsafe code). It deliberately does NOT use the
+    Shared.GameLogic.csproj that ships inside the package folder: that file is kept only
+    for engine identity and Unity parity, and a customer edit to it never reaches a build.
+  -->
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
+    <AssemblyName>Shared.GameLogic</AssemblyName>
+    <RootNamespace>Shared.GameLogic</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <LangVersion>9.0</LangVersion>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(SglDir)**/*.cs"
+             Exclude="$(SglDir)**/bin/**;$(SglDir)**/obj/**" />
+  </ItemGroup>
+
+</Project>
