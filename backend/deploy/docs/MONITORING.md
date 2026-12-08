@@ -11,6 +11,7 @@ make monitoring-up          # docker compose --profile monitoring up -d
 |-----|------|
 | http://localhost:3000 | Grafana (`admin` / `localdev`, override with `GRAFANA_USER` / `GRAFANA_ADMIN_PASSWORD`) |
 | http://localhost:9090/targets | Bundled Prometheus — scrape health |
+| http://127.0.0.1:9093 | Alertmanager (`ALERTMANAGER_PORT`), loopback only, no authentication. Delivers warning/critical alerts to Discord — see "Alerting" below |
 | `localhost:4317` / `localhost:4318` | OTLP gRPC / HTTP ingest (traces, logs, metrics — for later) |
 | `127.0.0.1:3100` | Bundled Loki query API (`LOKI_PORT`), loopback only, no authentication. Container logs (compose) and pod logs (k8s) are shipped here by Alloy — see "Logs" below |
 
@@ -48,19 +49,24 @@ kube-prometheus-stack — see the graduation paths at the bottom.
 
 ## What we own
 
-Files under `backend/deploy/monitoring/`. Four are mounted into the `lgtm` image
-and one into the `alloy` container; two more are the check and its helper:
+Files under `backend/deploy/monitoring/`. Five are mounted into the `lgtm` image,
+one into the `alertmanager` container and one into the `alloy` container; two more
+are the check and its helper:
 
 | File | Mounted at | Purpose |
 |------|-----------|---------|
-| `prometheus.yaml` | `/otel-lgtm/prometheus.yaml` | Scrape config (the documented override point of the image) |
+| `prometheus.yaml` | `/otel-lgtm/prometheus.yaml` | Scrape config (the documented override point of the image), `rule_files:` and the `alerting:` block that points at Alertmanager |
+| `alerts.yaml` | `/otel-lgtm/alerts.yaml` | Prometheus alerting rules (see "Alerting") |
+| `alertmanager.yml` | `/etc/alertmanager/alertmanager.yml` (in `alertmanager`) | Alert routing: info is dropped, warning/critical go to Discord |
 | `grafana-dashboards.yaml` | `/otel-lgtm/grafana/conf/provisioning/dashboards/rpg-dashboards.yaml` | Extra dashboard provider, added *alongside* the image's own |
 | `dashboards/rpg-gameplay.json` | `/otel-lgtm/dashboards-rpg/` | The "RPG Gameplay" dashboard |
 | `loki-config.yaml` | `/otel-lgtm/loki-config.yaml` | Replaces the image's Loki config to turn on 7-day retention (see "Logs") |
 | `alloy/config.alloy` | `/etc/alloy/config.alloy` (in `alloy`) | Log collector: discovery, labels, push to Loki (see "Logs") |
 | `check-log-shipping.sh` | not mounted | Live check of log shipping against a running stack |
 
-The `alloy` and `docker-socket-proxy` services in `docker-compose.yml`
+The `alertmanager`, `redis-exporter`, `postgres-exporter-meta` and
+`postgres-exporter-game` services (see "Alerting"), and the `alloy` and
+`docker-socket-proxy` services in `docker-compose.yml`
 (profile `monitoring`) are ours too, and `tests/test_log_shipping.py` holds the
 offline tests for all of the above. The k8s collector is a second Alloy under
 `k8s/logging/` (see "Logs on k8s"); its `level` stage is the block of
@@ -92,6 +98,9 @@ Targets:
 | Job | Target | Notes |
 |-----|--------|-------|
 | `nakama` | `nakama:9100` | compose service, `--metrics.prometheus_port 9100` |
+| `redis` | `redis-exporter:9121` | compose service (`monitoring` profile), `service="redis"` |
+| `postgres-meta` | `postgres-exporter-meta:9187` | compose service (`monitoring` profile), `service="postgres"` |
+| `postgres-game` | `postgres-exporter-game:9187` | compose service (`monitoring` profile), `service="postgres"` |
 | `gateway` | `host.docker.internal:9102` | host-run `go run ./cmd/gateway/` |
 | `gameserver` | `host.docker.internal:9101` | host-run C# `dotnet run` |
 | `gateway-container` | `gateway:9102` | up with `--profile realtime` (i.e. `DEPLOY_MODE=containers`) |
@@ -183,8 +192,10 @@ Owned by the game server module (`GameServer/Observability/GameMetrics.cs`
 lists every instrument). The dashboard consumes
 `gameserver_tick_duration_seconds` (histogram), `gameserver_players_online`
 (gauge) and `gameserver_player_saves_total{status="error"}` (counter); the
-alerts consume `gameserver_nakama_reward_outcomes_total{outcome}` and
-`gameserver_players_online`. Panels stay empty until that exporter is live.
+alerts consume `gameserver_nakama_reward_outcomes_total{outcome}`,
+`gameserver_players_online`, `gameserver_tick_overruns_total` and the
+`gameserver_tick_duration_seconds_count` series of the same histogram. Panels
+stay empty until that exporter is live.
 
 **Every `gameserver_*` series carries `map_id` and `game`** (ADR-33 D3), from
 one base tag set, so no instrument can drop either. `game` is the process's
@@ -931,6 +942,174 @@ owner's go-ahead) has to show, and record, that:
 10. `cluster.log_collector` PASSes on a healthy cluster and FAILs with the collector
     deleted. Offline it is shown against fixtures only.
 
+## Alerting
+
+Rules live in `monitoring/alerts.yaml` and are evaluated by the bundled
+Prometheus (`rule_files:` in `prometheus.yaml`). Prometheus forwards firing alerts
+to Alertmanager (`alerting:` block, target `alertmanager:9093`), which routes them
+by the `severity` label. Before this existed, rules were visible only on
+Prometheus' Alerts page and in Grafana; nobody was notified.
+
+### Services and ports
+
+All four are in the `monitoring` profile of `docker-compose.yml`, so they start
+and stop with `make monitoring-up` / `make monitoring-down`.
+
+| Service | Port | Exposure | Purpose |
+|---------|------|----------|---------|
+| `alertmanager` | `127.0.0.1:${ALERTMANAGER_PORT:-9093}` (`ALERTMANAGER_BIND`) | Loopback. **No authentication**: the UI and API can silence or inject alerts. Never set `ALERTMANAGER_BIND` to a public address without an authenticated reverse proxy in front | Routing and Discord delivery |
+| `redis-exporter` | `9121`, in-network only | Not published | `redis_up`, `redis_memory_used_bytes`, `redis_memory_max_bytes` |
+| `postgres-exporter-meta` | `9187`, in-network only | Not published | `pg_up` for the meta DB (`postgres`) |
+| `postgres-exporter-game` | `9187`, in-network only | Not published | `pg_up` for the game state DB (`postgres-game`) |
+
+Image tags are `ALERTMANAGER_VERSION`, `REDIS_EXPORTER_VERSION` and
+`POSTGRES_EXPORTER_VERSION` in `.env.example`.
+
+### Routing and the Discord webhook
+
+| `severity` | Receiver | Result |
+|------------|----------|--------|
+| `info` | `null` | Visible in Alertmanager and on Prometheus' Alerts page; nothing is sent |
+| `warning`, `critical` | `discord` | Sent to the Discord channel, with resolved notices (`send_resolved: true`) |
+
+Alerts are grouped by `alertname, job, game, map_id`, first notification after
+30s, a changed group after 5m, a repeat every 4h while still firing.
+
+The webhook URL is a secret. Set `ALERTMANAGER_DISCORD_WEBHOOK_URL` in
+`backend/deploy/.env` (never in git; `.env.example` ships it empty). Compose passes
+it to the `alertmanager` container, whose entrypoint writes it to a tmpfs file
+(`/run/alertmanager-secrets/discord-webhook-url`, mode 0600) that `alertmanager.yml`
+reads through `webhook_url_file`. Alertmanager does not expand environment
+variables in its config, which is why the file indirection exists. With the
+variable empty the stack still runs: alerts show in the UI and the failed Discord
+delivery is logged (`docker compose --profile monitoring logs alertmanager`).
+
+> **Follow-up: CD does not inject the webhook yet.** `cd.yml` writes no
+> `ALERTMANAGER_*` value into `deploy/.env`, so a CD-deployed environment starts
+> Alertmanager with an empty webhook and delivers nothing to Discord. Until a
+> secret and the env-file step exist, put the value into
+> `$RPG_DEPLOY_DIR/deploy/.env` on the host by hand and recreate the service
+> (`docker compose --profile monitoring up -d alertmanager`).
+
+### Rules
+
+All durations are the rule's `for:`. First check is where to look before anything
+else; each rule's `description` annotation has the longer list.
+
+| Alert | Severity | Expression (summary) | For | What it means | First check |
+|-------|----------|----------------------|-----|---------------|-------------|
+| `NakamaRewardsNotLanding` | warning | per `(game, map_id)`: failed reward outcomes (`partial\|not_granted\|unknown`) over all outcomes of `gameserver_nakama_reward_outcomes_total`, 5m rates, > 0.5 | 10m | Players kill things and are not paid while the game looks healthy (ADR-24 §8.1) | `NAKAMA_URL` scheme on the game server matches what Nakama serves; `NAKAMA_TLS_PIN`; Nakama `:7350` answers |
+| `NakamaRewardPathSilent` | info | no `reward_kills` answers in 15m while `gameserver_players_online` > 0 | 30m | Either nothing is dying or the reward path is not reached (`Nakama: disabled` at boot). Not an incident on its own, so it never reaches Discord | Read together with `NakamaRewardsNotLanding`; check the game server boot log for `Nakama: disabled` |
+| `GatewayTargetDown` | critical | `max(up{service="gateway"}) == 0` | 2m | No gateway scrape target is up. The `gateway` (host) and `gateway-container` jobs share `service="gateway"`, so one live target keeps it quiet | Is the gateway running; does `:9102` answer from the Prometheus container; see "Behaviour per deploy mode" |
+| `GameServerTargetDown` | critical | `max(up{service="gameserver"}) == 0` | 2m | No game server scrape target is up (`gameserver` and `gameserver-container` jobs). Does not prove the KCP/UDP listener is down | Is the game server running; does `:9101` answer; see "Behaviour per deploy mode" |
+| `GameServerTickOverrun` | warning | per `(game, map_id)`: `rate(gameserver_tick_overruns_total[5m]) / rate(gameserver_tick_duration_seconds_count[5m]) > 0.05` | 10m | More than 5% of base ticks missed their budget: sustained, not a single GC pause | CPU saturation and throttling, GC pauses, simulation-group durations; `SIM_CRITICAL_HZ` against the CPU budget |
+| `PostgresDown` | critical | `pg_up == 0 or up == 0` for `job=~"postgres-meta\|postgres-game"` | 2m | The exporter cannot reach that Postgres, or Prometheus cannot scrape the exporter. Meta and game are separate series | `docker compose ps`, then the database and exporter logs and credentials |
+| `RedisDown` | critical | `redis_up{job="redis"} == 0 or up{job="redis"} == 0` | 2m | Redis, or its exporter, is unreachable. Sessions, registry and event streams depend on it (ADR-4) | `docker compose ps redis redis-exporter`, Redis auth and logs |
+| `GatewayRedisUnreachable` | critical | `gateway_redis_up == 0` | 2m | The gateway's own Redis readiness probe fails, even if the exporter still reaches Redis. Login and map assignment break | Gateway `REDIS_ADDR` and credentials, network path from the gateway, then Redis logs |
+| `RedisMemoryNearMax` | warning | `redis_memory_used_bytes / redis_memory_max_bytes > 0.8`, only when `redis_memory_max_bytes > 0` | 5m | Redis is near the 128mb `maxmemory` set in compose. With `noeviction` (ADR-4) it refuses writes at the limit | Memory growth, stream lengths, session TTLs, registry cleanup. Do not switch to an evicting policy |
+
+**No rule for host disk usage.** The request was an alert at > 80% host disk, but
+`prometheus.yaml` scrapes no `node_exporter` or cAdvisor, so no filesystem metric
+exists and the rule was not written (a rule on an absent metric never fires, and
+an application metric is no substitute). Follow-up: add a `node_exporter` job
+(and the compose service or host unit), check which mounts and filesystem types
+to exclude, then add a rule on `node_filesystem_avail_bytes` /
+`node_filesystem_size_bytes`. The import-by-ID "Node Exporter Full" dashboard in
+the table above needs the same exporter.
+
+### Behaviour per deploy mode
+
+The rules do not know the deploy mode. They read whatever this compose stack
+scrapes, so on a host whose realtime tier is not scraped they fire permanently.
+Read from `prometheus.yaml`, `docker-compose.yml`, `cd.yml` and `CICD.md`
+§3b; not observed on a live host.
+
+| `DEPLOY_MODE` | What is scraped | Target-down rules |
+|---------------|-----------------|-------------------|
+| `host` | Host processes through `host.docker.internal:9102` / `:9101` (`gateway`, `gameserver`). The `*-container` jobs read DOWN, harmless | Correct. They fire when the process is stopped |
+| `containers` | The containers through `gateway:9102` / `gameserver-dotnet:9101` (`*-container` jobs), and also through the published host ports (`gateway`, `gameserver` jobs). All four share `service` | Correct. `max(up)` is 1 while either path is up, so they fire only when the container is gone |
+| `k8s` | CD skips the compose steps, so it starts no `lgtm`, `alertmanager` or exporter. A compose stack started by hand cannot reach the pods' metrics ports: k3d publishes only the 7000–7100 range (`k8s/dev-up.sh`), and the compose data tier is not running | On such a hand-started stack `GatewayTargetDown` and `GameServerTargetDown` fire permanently, and so do `RedisDown` and `PostgresDown`. `GatewayRedisUnreachable` has no series and stays silent |
+
+On a CD-deployed `k8s` environment nothing is evaluated or delivered today, so
+there is no false page, and also no alerting at all. **Open limitation:** the k8s
+tier has no scrape path into this Prometheus and no alerting of its own. Fixing it
+needs either a scrape route into the cluster (and rules gated per mode) or
+`kube-prometheus-stack` (see "Graduation paths"). Do not read a quiet Discord
+channel on a `k8s` environment as health.
+
+In a partial dev stack (`make monitoring-up` with nothing else running) the same
+rules also fire after 2 minutes. That is expected.
+
+### How to test-fire each rule
+
+Every step below **needs a running stack and is a human step**; none run in CI or
+offline. Start with `make monitoring-up` plus whatever the row needs, run from
+`backend/deploy`. Container names assume `COMPOSE_NAME_PREFIX=rpg`. Watch the
+result at http://localhost:9090/alerts (`PROMETHEUS_PORT`) and
+http://127.0.0.1:9093 (`ALERTMANAGER_PORT`). Rules with `for: 2m` need about 2
+minutes plus one evaluation (15s); Discord lags by the 30s `group_wait`.
+
+**Test Discord delivery first, without breaking anything.** A synthetic alert
+exercises routing and the webhook and touches no rule. Either:
+
+```bash
+# amtool ships in the alertmanager image
+docker compose --profile monitoring exec alertmanager amtool \
+  --alertmanager.url=http://localhost:9093 alert add \
+  alertname=SyntheticTest severity=warning \
+  --annotation=summary="synthetic test alert" --end="$(date -u -d '+5 minutes' +%Y-%m-%dT%H:%M:%SZ)"
+
+# or the HTTP API (the loopback port is published)
+curl -fsS -X POST http://127.0.0.1:9093/api/v2/alerts \
+  -H 'Content-Type: application/json' \
+  -d '[{"labels":{"alertname":"SyntheticTest","severity":"warning"},"annotations":{"summary":"synthetic test alert"}}]'
+```
+
+With `severity=info` nothing must reach Discord (routing check). A synthetic alert
+resolves by itself at its end time (the `amtool` form sets 5 minutes; for the
+`curl` form add `"endsAt"`, an RFC 3339 time, or Alertmanager resolves it after its
+own default timeout of 5 minutes).
+
+| Alert | How to fire it | Restore |
+|-------|----------------|---------|
+| `GatewayTargetDown` | Host mode: stop the `go run ./cmd/gateway/` process. Containers mode: `docker compose --profile realtime stop gateway` | Start it again |
+| `GameServerTargetDown` | Host mode: stop the `dotnet run` process. Containers mode: `docker compose --profile realtime stop gameserver-dotnet` | Start it again |
+| `GameServerTickOverrun` | Needs a running game server with load. Containers mode: raise load with `GAMESERVER_BOTS=<n>` in `.env` (bots count as players for the spawner, see the compose comment) and throttle with `docker update --cpus 0.1 rpg-gameserver`. Expect `gameserver_tick_overruns_total` to climb on `:9101/metrics` and the alert after 10m. No cheaper trigger exists; this rule cannot be fired synthetically except through the amtool route above | `docker compose --profile realtime up -d --force-recreate gameserver-dotnet` after removing `GAMESERVER_BOTS` |
+| `PostgresDown` | `docker compose stop postgres-game` fires the `postgres-game` series; `docker compose stop postgres` fires `postgres-meta` (this also stops Nakama's DB) | `docker compose up -d postgres-game postgres` |
+| `RedisDown` | `docker compose stop redis` | `docker compose up -d redis` |
+| `GatewayRedisUnreachable` | Needs the gateway running. Stop Redis as in `RedisDown`; the gateway probe flips `gateway_redis_up` to 0 and this alert fires with `RedisDown`. Seeing it alone needs a gateway pointed at a wrong `REDIS_ADDR` | Restore Redis and the gateway's address |
+| `RedisMemoryNearMax` | Lower the ceiling instead of filling 100mb: read `used_memory` with `docker compose exec redis sh -c 'redis-cli ${REDIS_PASSWORD:+-a "$REDIS_PASSWORD"} --no-auth-warning INFO memory'`, then run the same command with `CONFIG SET maxmemory <used_memory * 1.1>` (bytes). Ratio is about 0.9 for 5m. Redis refuses writes above that ceiling, so use a dev stack only | The same command with `CONFIG SET maxmemory 128mb` |
+| `NakamaRewardsNotLanding` | Needs players or bots killing enemies. Point the game server's `NAKAMA_URL` at the wrong scheme (the real failure) and restart it, or break the reward path some other way, for 10m | Fix `NAKAMA_URL`, restart the game server |
+| `NakamaRewardPathSilent` | Players online with no reward answers for 30m, e.g. a game server with `NAKAMA_URL` unset and a connected bot. Info only: it shows in the UIs and never in Discord | Set `NAKAMA_URL` |
+
+To see that a rule is loaded and healthy without firing it, open
+http://localhost:9090/rules, or run
+`curl -s http://localhost:9090/api/v1/rules | head`.
+
+### Offline validation
+
+No running stack needed, only Docker. Run from `backend/deploy`:
+
+```bash
+# Rule syntax and expressions (promtool ships in the prom/prometheus image)
+docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint promtool \
+  prom/prometheus check rules /m/alerts.yaml
+
+# Alertmanager config (amtool ships in the alertmanager image). check-config
+# looks for the webhook file, which the service creates only at startup, so the
+# command creates a dummy one first.
+docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint /bin/sh \
+  quay.io/prometheus/alertmanager:v0.35.1 -c \
+  'mkdir -p /run/alertmanager-secrets && echo x > /run/alertmanager-secrets/discord-webhook-url && amtool check-config /m/alertmanager.yml'
+
+# Compose still resolves
+docker compose --env-file .env.example --profile monitoring config -q
+```
+
+Do not run `promtool check config` on `prometheus.yaml`: it resolves
+`rule_files:` at `/otel-lgtm/alerts.yaml`, a path that exists only inside the
+`lgtm` container. Check the rules file directly as above.
+
 ## Deploying to a VPS
 
 The monitoring stack is **not** a localhost-only convenience — `cd.yml` deploys
@@ -981,6 +1160,8 @@ environment secret** — no new workflow, no manual `make monitoring-up`.
 | Kind | Name | Default | Notes |
 |------|------|---------|-------|
 | **secret** | `GRAFANA_ADMIN_PASSWORD` | *(none — required)* | `GF_SECURITY_ADMIN_PASSWORD`. The deploy **fails** with `::error` if unset while monitoring is enabled. |
+| secret | `ALERTMANAGER_DISCORD_WEBHOOK_URL` | *(empty)* | **Not wired into `cd.yml` yet** — a follow-up. Today it is set by hand in `deploy/.env` on the host; empty means no Discord delivery. See "Alerting". |
+| var | `ALERTMANAGER_PORT` / `ALERTMANAGER_BIND` | `9093` / `127.0.0.1` | Loopback-only: Alertmanager has no auth. Also not passed by CD yet, so the compose defaults apply. |
 | var | `MONITORING_ENABLED` | `true` | Set to exactly `false` to deploy the plain meta stack; `--remove-orphans` then tears the running lgtm container down. |
 | var | `GRAFANA_USER` | `admin` | |
 | var | `GRAFANA_ANONYMOUS` | `false` | See "Anonymous access" below — leave off unless the stack is unreachable from outside the host. |
@@ -1085,7 +1266,7 @@ first non-dev deploy — in rough order of preference:
 
 Whatever the exposure, `GRAFANA_ADMIN_PASSWORD` must be a real generated secret
 per environment — never the `localdev` compose default. Prometheus (`:9090`),
-OTLP (`:4317`/`:4318`) and Loki (`:3100`) have **no authentication whatsoever**;
+Alertmanager (`:9093`), OTLP (`:4317`/`:4318`) and Loki (`:3100`) have **no authentication whatsoever**;
 leave them on loopback. Loki cannot be widened by a setting: its bind address is
 a literal in the compose file.
 
@@ -1108,5 +1289,6 @@ Free tier covers ~10k series / 50GB logs — enough through soft launch.
   game: `rpg-k8s-realtime-<game>`; keep `game`/`map_id`/`server_id` as labels)
 - Agones ships its own controller metrics + a published Grafana dashboard set
 
-Alerting starts there too: tick p99 over budget, allocation failure rate,
-save errors > 0, gateway auth failure spike.
+The compose rules ("Alerting") do not carry over by themselves: move them to
+`PrometheusRule` objects. Add what the compose stack lacks: tick p99 over budget,
+allocation failure rate, save errors > 0, gateway auth failure spike, host disk.
