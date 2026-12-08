@@ -47,7 +47,8 @@ deploy shell tests on `ubuntu-latest`, in two steps:
 2. `bash backend/deploy/tests/stack_advertise_test.sh` — the `stack.sh` advertise
    logic.
 
-It needs only `bash` and coreutils from the runner image. It uses no Docker, no
+It uses `bash`, coreutils and `openssl` from the runner image (OpenSSL generates
+the tenant secret fixtures). It uses no Docker, no
 services and no secrets, installs no toolchain, and has no `needs:`, so it runs in
 parallel with every other job and fails independently of them.
 
