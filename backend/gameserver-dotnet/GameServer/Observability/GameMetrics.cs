@@ -34,6 +34,14 @@ namespace GameServer.Observability;
 /// gameserver.kcp.datagrams.received   -> gameserver_kcp_datagrams_received_total
 /// gameserver.kcp.receive.busy.seconds -> gameserver_kcp_receive_busy_seconds_total
 /// gameserver.kcp.segments.retransmitted -> gameserver_kcp_segments_retransmitted_total
+/// gameserver.kcp.retransmits          -> gameserver_kcp_retransmits_total{kind}
+/// gameserver.kcp.snd_queue_max        -> gameserver_kcp_snd_queue_max
+/// gameserver.kcp.snd_buf_max          -> gameserver_kcp_snd_buf_max
+/// gameserver.kcp.unacked_max          -> gameserver_kcp_unacked_max
+/// gameserver.kcp.rto_max_ms           -> gameserver_kcp_rto_max_ms
+/// gameserver.kcp.srtt_max_ms          -> gameserver_kcp_srtt_max_ms
+/// gameserver.kcp.srtt_avg_ms          -> gameserver_kcp_srtt_avg_ms
+/// gameserver.kcp.rmt_wnd_min          -> gameserver_kcp_rmt_wnd_min
 /// gameserver.gc.collections          -> gameserver_gc_collections_total{generation}
 /// gameserver.gc.allocated.bytes      -> gameserver_gc_allocated_bytes_total
 /// gameserver.gc.pause.seconds        -> gameserver_gc_pause_seconds_total
@@ -633,6 +641,49 @@ public sealed class GameMetrics : IDisposable
             description: "KCP segments sent more than once (fast, early and timeout retransmissions), " +
                          "all sessions, closed ones included. Rising while inbound drops stay flat means " +
                          "loss or ACK delay on the path, not in the process (#473).");
+        _meter.CreateObservableCounter(
+            "gameserver.kcp.retransmits",
+            ObserveKcpRetransmits,
+            description: "KCP retransmissions split by kind: fast (duplicate-ACK evidence, fast and early " +
+                         "retransmits) or timeout (RTO expiry). All sessions, closed ones included. The " +
+                         "sum equals gameserver_kcp_segments_retransmitted_total (#473).");
+
+        // 1 Hz KCP session sample (#473), folded over live connections by KcpCounterSampler on
+        // its own thread. These callbacks read the published sample only: a scrape never takes
+        // a KCP session lock for them. Per-connection values are on /status, never labels here.
+        _meter.CreateObservableGauge(
+            "gameserver.kcp.snd_queue_max",
+            () => new Measurement<int>(KcpSample.SndQueueMax, _mapTags),
+            description: "Largest KCP snd_queue (segments accepted but outside the send window, never " +
+                         "sent) over live sessions, at the latest 1 Hz sample. Above 0 means a window stall.");
+        _meter.CreateObservableGauge(
+            "gameserver.kcp.snd_buf_max",
+            () => new Measurement<int>(KcpSample.SndBufMax, _mapTags),
+            description: "Largest KCP snd_buf (segments inside the send window, not yet removed by una) " +
+                         "over live sessions, at the latest 1 Hz sample.");
+        _meter.CreateObservableGauge(
+            "gameserver.kcp.unacked_max",
+            () => new Measurement<int>(KcpSample.UnackedMax, _mapTags),
+            description: "Largest count of sent KCP segments waiting for an ACK over live sessions, at the " +
+                         "latest 1 Hz sample.");
+        _meter.CreateObservableGauge(
+            "gameserver.kcp.rto_max_ms",
+            () => new Measurement<int>(KcpSample.RtoMaxMs, _mapTags),
+            description: "Largest KCP retransmission timeout, in ms, over live sessions, at the latest 1 Hz sample.");
+        _meter.CreateObservableGauge(
+            "gameserver.kcp.srtt_max_ms",
+            () => new Measurement<int>(KcpSample.SrttMaxMs, _mapTags),
+            description: "Largest server-measured smoothed RTT, in ms, over live sessions, at the latest 1 Hz sample.");
+        _meter.CreateObservableGauge(
+            "gameserver.kcp.srtt_avg_ms",
+            () => new Measurement<double>(KcpSample.SrttAvgMs, _mapTags),
+            description: "Mean server-measured smoothed RTT, in ms, over live sessions that have measured " +
+                         "one, at the latest 1 Hz sample; 0 when none has.");
+        _meter.CreateObservableGauge(
+            "gameserver.kcp.rmt_wnd_min",
+            () => new Measurement<int>(KcpSample.RemoteWindowMin, _mapTags),
+            description: "Smallest receive window, in segments, a peer advertises over live sessions, at the " +
+                         "latest 1 Hz sample; -1 with no session. 0 means a client stopped reading.");
 
         _meter.CreateObservableGauge(
             "gameserver.achieved_tick_hz",
@@ -961,6 +1012,28 @@ public sealed class GameMetrics : IDisposable
         => _kcpStatsProvider = provider;
 
     private GameServer.Net.Transport.KcpListenerStats? KcpStats => _kcpStatsProvider?.Invoke();
+
+    private GameServer.Diagnostics.KcpCounterSampler? _kcpSampler;
+
+    /// <summary>
+    /// Register the 1 Hz KCP sampler whose latest sample the <c>gameserver_kcp_*_max</c>,
+    /// <c>_avg</c> and <c>_min</c> gauges report. Until then they report the empty sample
+    /// (0, and -1 for the window minimum).
+    /// </summary>
+    public void SetKcpSampler(GameServer.Diagnostics.KcpCounterSampler? sampler) => _kcpSampler = sampler;
+
+    private GameServer.Diagnostics.KcpSampleAggregates KcpSample =>
+        _kcpSampler?.LatestAggregates ?? GameServer.Diagnostics.KcpSampleAggregates.Empty;
+
+    private IEnumerable<Measurement<long>> ObserveKcpRetransmits()
+    {
+        var s = KcpStats;
+        return
+        [
+            new(s?.FastRetransmits ?? 0, With("kind", "fast")),
+            new(s?.TimeoutRetransmits ?? 0, With("kind", "timeout")),
+        ];
+    }
 
     private TagList KcpTags(string reason) => With("reason", reason);
 

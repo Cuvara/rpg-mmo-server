@@ -85,6 +85,24 @@ public interface IKcpCountersSource
     KcpSessionCounters ReadKcpCounters();
 }
 
+/// <summary>
+/// A transport connection whose KCP session can trace snapshot delivery (#473). Implemented by
+/// the KCP transport only; a test double need not implement it.
+/// </summary>
+public interface IKcpDeliveryTracking
+{
+    /// <summary>
+    /// Where delivery records go; null turns tracking off. See <see cref="KcpSession.DeliverySink"/>
+    /// for the threading contract (the sink is called under the session lock).
+    /// </summary>
+    IKcpDeliverySink? DeliverySink { get; set; }
+
+    /// <summary>Track the snapshot frame just written and flushed. See <see cref="KcpSession.TrackDelivery"/>.</summary>
+    /// <param name="worldTick">World tick of the snapshot.</param>
+    /// <param name="handedTs"><see cref="System.Diagnostics.Stopwatch.GetTimestamp"/> when the write returned.</param>
+    void TrackDelivery(ulong worldTick, long handedTs);
+}
+
 /// <summary>A listener that yields <see cref="ITransportConnection"/>s.</summary>
 public interface ITransportListener : IDisposable
 {
@@ -167,9 +185,20 @@ internal sealed class KcpTransportListener : ITransportListener
 }
 
 /// <summary>A single accepted KCP session.</summary>
-internal sealed class KcpTransportConnection(KcpSession session) : ITransportConnection, IKcpCountersSource, ITransportDrain
+internal sealed class KcpTransportConnection(KcpSession session)
+    : ITransportConnection, IKcpCountersSource, IKcpDeliveryTracking, ITransportDrain
 {
     public KcpSessionCounters ReadKcpCounters() => session.ReadCounters();
+
+    /// <inheritdoc />
+    public IKcpDeliverySink? DeliverySink
+    {
+        get => session.DeliverySink;
+        set => session.DeliverySink = value;
+    }
+
+    /// <inheritdoc />
+    public void TrackDelivery(ulong worldTick, long handedTs) => session.TrackDelivery(worldTick, handedTs);
     public Task<bool> DrainAsync(TimeSpan timeout, CancellationToken ct) => session.WaitForSendDrainAsync(timeout, ct);
 
     private readonly KcpStream _stream = new(session);

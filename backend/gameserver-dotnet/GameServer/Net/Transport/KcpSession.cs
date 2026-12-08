@@ -100,23 +100,284 @@ public sealed class KcpSession : IDisposable
         {
             return new KcpSessionCounters(
                 _kcp.WaitSnd, (int)_kcp.SendWindow, (int)_kcp.RemoteWindow,
-                _kcp.RetransmittedSegments, (int)_kcp.RtoMs);
+                _kcp.RetransmittedSegments, (int)_kcp.RtoMs,
+                _kcp.SndQueueCount, _kcp.SndBufCount, _kcp.UnackedCount,
+                _kcp.FastRetransmits, _kcp.TimeoutRetransmits, _kcp.SmoothedRttMs,
+                _kcp.BytesQueued, _kcp.BytesFirstSent, _kcp.BytesAcked);
         }
     }
 
     /// <summary>
-    /// Fold this session's new retransmissions into the listener-wide counter. Caller holds
+    /// Fold this session's new retransmissions into the listener-wide counters. Caller holds
     /// <see cref="_lock"/>; called after every ARQ step that can transmit.
     /// </summary>
     private void PublishRetransmitsLocked()
     {
-        long r = _kcp.RetransmittedSegments;
-        if (r == _reportedRetransmits) return;
-        if (_stats != null) Interlocked.Add(ref _stats._segmentsRetransmitted, r - _reportedRetransmits);
-        _reportedRetransmits = r;
+        long fast = _kcp.FastRetransmits;
+        long timeout = _kcp.TimeoutRetransmits;
+        if (fast == _reportedFastRetransmits && timeout == _reportedTimeoutRetransmits) return;
+        if (_stats != null)
+        {
+            long dFast = fast - _reportedFastRetransmits;
+            long dTimeout = timeout - _reportedTimeoutRetransmits;
+            Interlocked.Add(ref _stats._segmentsRetransmitted, dFast + dTimeout);
+            if (dFast != 0) Interlocked.Add(ref _stats._fastRetransmits, dFast);
+            if (dTimeout != 0) Interlocked.Add(ref _stats._timeoutRetransmits, dTimeout);
+        }
+        _reportedFastRetransmits = fast;
+        _reportedTimeoutRetransmits = timeout;
     }
 
-    private long _reportedRetransmits;
+    private long _reportedFastRetransmits;
+    private long _reportedTimeoutRetransmits;
+
+    // ── Snapshot delivery tracking (#473) ────────────────────────────────────
+
+    /// <summary>Capacity of the per-session delivery ring. Fixed: the ring never grows.</summary>
+    public const int DeliveryRingCapacity = 128;
+
+    /// <summary>One pending delivery record; mutable so the stamping walk updates it in place.</summary>
+    private struct DeliverySlot
+    {
+        public ulong WorldTick;
+        public long EndOffset;
+        public long Bytes;
+        public long HandedTs;
+        public long FirstSentTs;
+        public long FastRetransAtHand;
+        public long TimeoutRetransAtHand;
+    }
+
+    private static readonly Func<long> s_stopwatchTimestamp = Stopwatch.GetTimestamp;
+    private readonly Func<long> _timestamp;
+    private IKcpDeliverySink? _deliverySink;
+    private DeliverySlot[]? _deliveryRing;
+    private int _ringHead;
+    private int _ringCount;
+    // Records [head, head + _ringSent) carry a first-sent stamp. End offsets grow along the
+    // ring, so the stamped records are always a prefix and the walk never looks behind it.
+    private int _ringSent;
+    private long _lastTrackedEnd = -1;
+    private long _seenFirstSent;
+    private long _seenAcked;
+    private long _lastFirstSentTs;
+    private long _lastAckedTs;
+    private long _deliverySinkFaults;
+
+    /// <summary>
+    /// Receives each tracked snapshot frame's delivery record once it leaves the ring (acknowledged,
+    /// evicted or closed). Null (the default) turns tracking off: <see cref="TrackDelivery"/> is a
+    /// no-op that costs one null check, and no ARQ step stamps anything.
+    /// </summary>
+    /// <remarks>
+    /// The sink is called <b>under the session lock</b>, from the listener's receive or update
+    /// thread or from the writer. It must not block, must not throw, and must not take any lock
+    /// that can wait on a session lock (in particular it must not call back into this session).
+    /// The first non-null sink allocates the fixed ring once; setting null drops pending records
+    /// without handing them anywhere.
+    /// </remarks>
+    public IKcpDeliverySink? DeliverySink
+    {
+        get => Volatile.Read(ref _deliverySink);
+        set
+        {
+            lock (_lock)
+            {
+                if (value != null)
+                {
+                    _deliveryRing ??= new DeliverySlot[DeliveryRingCapacity];
+                    if (_deliverySink == null)
+                    {
+                        _seenFirstSent = _kcp.BytesFirstSent;
+                        _seenAcked = _kcp.BytesAcked;
+                    }
+                }
+                else
+                {
+                    _ringHead = _ringCount = _ringSent = 0;
+                    _lastTrackedEnd = -1;
+                }
+                Volatile.Write(ref _deliverySink, value);
+            }
+        }
+    }
+
+    /// <summary>Delivery sink calls that threw (the exception is swallowed). Diagnostics and tests.</summary>
+    internal long DeliverySinkFaults => Interlocked.Read(ref _deliverySinkFaults);
+
+    /// <summary>Delivery records waiting in the ring for their acknowledgement. Diagnostics and tests.</summary>
+    internal int PendingDeliveries { get { lock (_lock) return _ringCount; } }
+
+    /// <summary>
+    /// Records a snapshot frame for delivery tracking. Call right after the frame's
+    /// <see cref="Write"/> (and the stream flush) returned: the frame's end offset is the stream
+    /// offset queued so far, and the record is stamped when KCP first transmits that offset and
+    /// when the peer cumulatively acknowledges it. A no-op when <see cref="DeliverySink"/> is null
+    /// or the session is closed. Allocation-free; takes the session lock once.
+    /// </summary>
+    /// <param name="worldTick">World tick of the snapshot, the key the client correlates by.</param>
+    /// <param name="handedTs"><see cref="Stopwatch.GetTimestamp"/> when the write returned.</param>
+    public void TrackDelivery(ulong worldTick, long handedTs)
+    {
+        if (Volatile.Read(ref _deliverySink) == null) return;
+        lock (_lock)
+        {
+            TrackDeliveryLocked(worldTick, handedTs, _kcp.BytesQueued, _kcp.BytesFirstSent, _kcp.BytesAcked);
+        }
+    }
+
+    /// <summary>
+    /// Test seam for the allocation proof: <see cref="TrackDelivery"/> against explicit stream
+    /// offsets instead of the ARQ's, so the measurement excludes KCP's own send-path allocations.
+    /// </summary>
+    internal void TrackDeliveryAt(ulong worldTick, long handedTs, long endOffset, long firstSent, long acked)
+    {
+        lock (_lock) TrackDeliveryLocked(worldTick, handedTs, endOffset, firstSent, acked);
+    }
+
+    /// <summary>Test seam: the post-ARQ-step stamp against explicit stream offsets.</summary>
+    internal void StampDeliveriesAt(long firstSent, long acked)
+    {
+        lock (_lock) StampDeliveriesLocked(firstSent, acked);
+    }
+
+    private void TrackDeliveryLocked(ulong worldTick, long handedTs, long end, long firstSent, long acked)
+    {
+        var sink = _deliverySink;
+        var ring = _deliveryRing;
+        if (sink == null || ring == null || IsClosed) return;
+
+        StampDeliveriesLocked(firstSent, acked);
+
+        long bytes = _lastTrackedEnd < 0 ? -1 : end - _lastTrackedEnd;
+        _lastTrackedEnd = end;
+        bool alreadySent = firstSent >= end;
+        var slot = new DeliverySlot
+        {
+            WorldTick = worldTick,
+            EndOffset = end,
+            Bytes = bytes,
+            HandedTs = handedTs,
+            // Already on the wire (the write's inline flush): the stamp of that flush.
+            FirstSentTs = alreadySent ? _lastFirstSentTs : 0,
+            FastRetransAtHand = _kcp.FastRetransmits,
+            TimeoutRetransAtHand = _kcp.TimeoutRetransmits,
+        };
+
+        if (acked >= end)
+        {
+            // Everything before it was handed out by the stamp above, so order holds.
+            EmitLocked(sink, in slot, _lastAckedTs, KcpDeliveryOutcome.Acked);
+            return;
+        }
+
+        if (_ringCount == DeliveryRingCapacity)
+        {
+            EmitLocked(sink, in ring[_ringHead], 0, KcpDeliveryOutcome.Evicted);
+            PopHeadLocked();
+        }
+
+        ring[(_ringHead + _ringCount) % DeliveryRingCapacity] = slot;
+        _ringCount++;
+        // The stamp above resolved every older record up to firstSent, so when this one is
+        // already sent the sent prefix is the whole ring.
+        if (alreadySent) _ringSent = _ringCount;
+    }
+
+    /// <summary>
+    /// Stamps pending records whose end offset KCP has now first-sent or had acknowledged, and
+    /// hands acknowledged ones to the sink. Caller holds <see cref="_lock"/>; runs after every
+    /// ARQ step. Walks only the unresolved head of the ring, so it is amortised O(1), and reads
+    /// the clock only when an offset moved.
+    /// </summary>
+    private void StampDeliveriesLocked()
+    {
+        if (_deliverySink == null) return;
+        StampDeliveriesLocked(_kcp.BytesFirstSent, _kcp.BytesAcked);
+    }
+
+    private void StampDeliveriesLocked(long sent, long acked)
+    {
+        var sink = _deliverySink;
+        if (sink == null) return;
+        if (sent == _seenFirstSent && acked == _seenAcked) return;
+
+        long now = _timestamp();
+        var ring = _deliveryRing!;
+        if (sent != _seenFirstSent)
+        {
+            _seenFirstSent = sent;
+            _lastFirstSentTs = now;
+            while (_ringSent < _ringCount)
+            {
+                ref var slot = ref ring[(_ringHead + _ringSent) % DeliveryRingCapacity];
+                if (slot.EndOffset > sent) break;
+                slot.FirstSentTs = now;
+                _ringSent++;
+            }
+        }
+        if (acked != _seenAcked)
+        {
+            _seenAcked = acked;
+            _lastAckedTs = now;
+            while (_ringCount > 0)
+            {
+                ref var slot = ref ring[_ringHead];
+                if (slot.EndOffset > acked) break;
+                EmitLocked(sink, in slot, now, KcpDeliveryOutcome.Acked);
+                PopHeadLocked();
+            }
+        }
+    }
+
+    private void PopHeadLocked()
+    {
+        _ringHead = (_ringHead + 1) % DeliveryRingCapacity;
+        _ringCount--;
+        if (_ringSent > 0) _ringSent--;
+    }
+
+    /// <summary>Hands one record to the sink. Caller holds <see cref="_lock"/>.</summary>
+    private void EmitLocked(IKcpDeliverySink sink, in DeliverySlot slot, long ackedTs, KcpDeliveryOutcome outcome)
+    {
+        var record = new KcpDeliveryRecord
+        {
+            WorldTick = slot.WorldTick,
+            EndOffset = slot.EndOffset,
+            Bytes = slot.Bytes,
+            HandedTs = slot.HandedTs,
+            FirstSentTs = slot.FirstSentTs,
+            AckedTs = ackedTs,
+            FastRetransAtHand = slot.FastRetransAtHand,
+            TimeoutRetransAtHand = slot.TimeoutRetransAtHand,
+            FastRetransAtAck = _kcp.FastRetransmits,
+            TimeoutRetransAtAck = _kcp.TimeoutRetransmits,
+            Outcome = outcome,
+        };
+        try
+        {
+            sink.OnDelivered(in record);
+        }
+        catch (Exception)
+        {
+            // A faulty sink must not break the ARQ step it rides on. Counted, not logged:
+            // this runs under the session lock.
+            Interlocked.Increment(ref _deliverySinkFaults);
+        }
+    }
+
+    /// <summary>Hands every pending record to the sink with <paramref name="outcome"/>. Caller holds <see cref="_lock"/>.</summary>
+    private void DrainDeliveriesLocked(KcpDeliveryOutcome outcome)
+    {
+        var sink = _deliverySink;
+        var ring = _deliveryRing;
+        if (sink == null || ring == null) return;
+        while (_ringCount > 0)
+        {
+            EmitLocked(sink, in ring[_ringHead], 0, outcome);
+            PopHeadLocked();
+        }
+    }
 
     /// <summary>Reassembled bytes waiting for the reader.</summary>
     public long PendingReceiveBytes => Interlocked.Read(ref _pendingRecvBytes);
@@ -136,8 +397,20 @@ public sealed class KcpSession : IDisposable
     /// <summary>Creates a session bound by <paramref name="limits"/>, counting into <paramref name="stats"/>.</summary>
     public KcpSession(uint conv, IPEndPoint remote, Action<ReadOnlyMemory<byte>> send, int headerSize,
         KcpListenerOptions limits, KcpListenerStats? stats, ILogger logger)
+        : this(conv, remote, send, headerSize, limits, stats, logger, kcpClock: null, timestamp: null)
+    {
+    }
+
+    /// <summary>
+    /// Test seam: <paramref name="kcpClock"/> drives the ARQ's millisecond clock and
+    /// <paramref name="timestamp"/> the delivery stamps; null means the real clocks.
+    /// </summary>
+    internal KcpSession(uint conv, IPEndPoint remote, Action<ReadOnlyMemory<byte>> send, int headerSize,
+        KcpListenerOptions limits, KcpListenerStats? stats, ILogger logger,
+        Func<uint>? kcpClock, Func<long>? timestamp)
     {
         Remote = remote;
+        _timestamp = timestamp ?? s_stopwatchTimestamp;
         _send = send;
         _limits = limits;
         _stats = stats;
@@ -150,14 +423,15 @@ public sealed class KcpSession : IDisposable
         // returns. Allocating a fresh array per datagram cost one allocation per packet for
         // every player at the snapshot rate.
         var outBuf = new byte[headerSize + KcpTuning.Mtu + Kcp.Overhead];
-        _kcp = new Kcp(conv, (buf, size) =>
+        Action<byte[], int> output = (buf, size) =>
         {
             // Reserve room for the crypt header the caller fills in; below the KCP
             // layer the datagram is opaque, which is exactly kcp-go's split.
             var packet = headerSize + size <= outBuf.Length ? outBuf : new byte[headerSize + size];
             buf.AsSpan(0, size).CopyTo(packet.AsSpan(headerSize));
             _send(packet.AsMemory(0, headerSize + size));
-        });
+        };
+        _kcp = kcpClock == null ? new Kcp(conv, output) : new Kcp(conv, output, kcpClock);
 
         KcpTuning.Apply(_kcp, headerSize);
     }
@@ -178,6 +452,7 @@ public sealed class KcpSession : IDisposable
         {
             if (_kcp.Input(data, ackNoDelay: true) < 0) return false;
             PublishRetransmitsLocked();
+            StampDeliveriesLocked();
             DrainLocked();
             ReleaseSendWaitersLocked();
         }
@@ -192,6 +467,7 @@ public sealed class KcpSession : IDisposable
         {
             _kcp.Update();
             PublishRetransmitsLocked();
+            StampDeliveriesLocked();
             dead = _kcp.DeadLinkReached;
             if (!dead) ReleaseSendWaitersLocked();
         }
@@ -328,6 +604,7 @@ public sealed class KcpSession : IDisposable
             {
                 _kcp.Flush();
                 PublishRetransmitsLocked();
+                StampDeliveriesLocked();
             }
         }
 
@@ -413,6 +690,7 @@ public sealed class KcpSession : IDisposable
             {
                 _sendSpace?.TrySetException(new IOException("KCP session closed"));
                 _sendSpace = null;
+                DrainDeliveriesLocked(KcpDeliveryOutcome.Closed);
             }
             Closed?.Invoke(this);
         }
@@ -442,14 +720,99 @@ public sealed class KcpSession : IDisposable
 /// <summary>
 /// One reading of a session's ARQ state (see <see cref="KcpSession.ReadCounters"/>).
 /// </summary>
+/// <remarks>
+/// The first five members are positional in the snapshot trace CSV
+/// (<c>GAMESERVER_SNAPSHOT_TRACE</c>), whose columns are a contract with the testlab
+/// analyzer: keep them first and in this order. -1 in any field means "not reported".
+/// </remarks>
 /// <param name="WaitSnd">Segments queued or in flight, not yet acknowledged.</param>
 /// <param name="SendWindow">Local send window, in segments.</param>
 /// <param name="RemoteWindow">Receive window the peer last advertised, in segments.</param>
-/// <param name="RetransmittedSegments">Cumulative segments sent more than once.</param>
+/// <param name="RetransmittedSegments">Cumulative segments sent more than once (fast plus timeout).</param>
 /// <param name="RtoMs">Current retransmission timeout, in milliseconds.</param>
+/// <param name="SndQueue">Segments in <c>snd_queue</c>: accepted but outside the send window, never sent.</param>
+/// <param name="SndBuf">Segments in <c>snd_buf</c>: inside the send window, not yet removed by <c>una</c>.</param>
+/// <param name="Unacked">Segments in <c>snd_buf</c> the peer has not acknowledged (waiting for ACK).</param>
+/// <param name="FastRetransmits">Cumulative fast and early retransmissions (duplicate-ACK evidence).</param>
+/// <param name="TimeoutRetransmits">Cumulative retransmissions on RTO expiry.</param>
+/// <param name="SrttMs">Smoothed round-trip time this side measures, in milliseconds; 0 before the first ACK.</param>
+/// <param name="BytesQueued">Cumulative application bytes accepted for sending (stream offset).</param>
+/// <param name="BytesFirstSent">Cumulative payload bytes on their first transmission (stream offset).</param>
+/// <param name="BytesAcked">Cumulative payload bytes acknowledged in order by <c>una</c> (stream offset).</param>
 public readonly record struct KcpSessionCounters(
-    int WaitSnd, int SendWindow, int RemoteWindow, long RetransmittedSegments, int RtoMs)
+    int WaitSnd, int SendWindow, int RemoteWindow, long RetransmittedSegments, int RtoMs,
+    int SndQueue, int SndBuf, int Unacked, long FastRetransmits, long TimeoutRetransmits, int SrttMs,
+    long BytesQueued, long BytesFirstSent, long BytesAcked)
 {
+    /// <summary>
+    /// The original five-field reading; every newer field is -1 (not reported). Kept for callers
+    /// and test doubles that only know the trace columns.
+    /// </summary>
+    public KcpSessionCounters(int WaitSnd, int SendWindow, int RemoteWindow, long RetransmittedSegments, int RtoMs)
+        : this(WaitSnd, SendWindow, RemoteWindow, RetransmittedSegments, RtoMs, -1, -1, -1, -1, -1, -1, -1, -1, -1)
+    {
+    }
+
     /// <summary>Every field -1: the transport is not KCP (an in-process test double).</summary>
-    public static KcpSessionCounters Unavailable => new(-1, -1, -1, -1, -1);
+    public static KcpSessionCounters Unavailable => new(-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+}
+
+/// <summary>How a <see cref="KcpDeliveryRecord"/> left its session's delivery ring.</summary>
+public enum KcpDeliveryOutcome
+{
+    /// <summary>The peer cumulatively acknowledged every byte of the frame.</summary>
+    Acked,
+    /// <summary>The ring was full when a newer frame was tracked; the oldest record was handed out unresolved.</summary>
+    Evicted,
+    /// <summary>The session closed with the record still pending.</summary>
+    Closed,
+}
+
+/// <summary>
+/// The delivery history of one tracked snapshot frame on one KCP session (#473): when the writer
+/// handed it to the session, when KCP first put its last byte on the wire, and when the peer
+/// acknowledged it. Timestamps are <see cref="Stopwatch.GetTimestamp"/> ticks; 0 means "never".
+/// </summary>
+/// <remarks>
+/// <c>FirstSentTs - HandedTs</c> above zero is time the frame waited in <c>snd_queue</c> for the
+/// send window (a window stall); <c>AckedTs - FirstSentTs</c> is the path round trip plus any
+/// retransmission. A retransmit counter that moved between hand and ack means a segment of this
+/// frame, or one before it, was resent while it was pending.
+/// </remarks>
+public readonly struct KcpDeliveryRecord
+{
+    /// <summary>World tick of the snapshot; the client correlates its arrival log by it.</summary>
+    public ulong WorldTick { get; init; }
+    /// <summary>Stream offset just past the frame's last byte (<see cref="Kcp.BytesQueued"/> at hand time).</summary>
+    public long EndOffset { get; init; }
+    /// <summary>Stream bytes since the previous tracked record's end offset, or -1 for the first record.</summary>
+    public long Bytes { get; init; }
+    /// <summary>When the write that queued the frame returned.</summary>
+    public long HandedTs { get; init; }
+    /// <summary>When KCP first transmitted the frame's last byte; 0 = never.</summary>
+    public long FirstSentTs { get; init; }
+    /// <summary>When the peer's cumulative ACK covered the frame's last byte; 0 = never (evicted or closed).</summary>
+    public long AckedTs { get; init; }
+    /// <summary>Session fast and early retransmissions when the frame was handed.</summary>
+    public long FastRetransAtHand { get; init; }
+    /// <summary>Session timeout retransmissions when the frame was handed.</summary>
+    public long TimeoutRetransAtHand { get; init; }
+    /// <summary>Session fast and early retransmissions when the record left the ring (ack, eviction or close).</summary>
+    public long FastRetransAtAck { get; init; }
+    /// <summary>Session timeout retransmissions when the record left the ring (ack, eviction or close).</summary>
+    public long TimeoutRetransAtAck { get; init; }
+    /// <summary>How the record left the ring.</summary>
+    public KcpDeliveryOutcome Outcome { get; init; }
+}
+
+/// <summary>
+/// Receives <see cref="KcpDeliveryRecord"/>s from a <see cref="KcpSession"/>. Called under the
+/// session lock: an implementation must not block, must not throw, and must not take any lock
+/// that can wait on a session lock.
+/// </summary>
+public interface IKcpDeliverySink
+{
+    /// <summary>One record left the session's delivery ring.</summary>
+    /// <param name="record">The record; valid only for the duration of the call.</param>
+    void OnDelivered(in KcpDeliveryRecord record);
 }

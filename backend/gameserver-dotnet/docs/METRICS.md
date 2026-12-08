@@ -155,6 +155,13 @@ so it reported the compiled-in default of 15 on servers whose prediction rate wa
 | `kcp_rmt_wnd_min` | Smallest receive window, in segments, any client last advertised. `0` means that client stopped reading and the server stopped sending to it until a window probe or update. `-1` with no live KCP session (#473) |
 | `kcp_segments_retransmitted` | KCP segments sent more than once since start, every session including closed ones: fast, early and timeout retransmissions together. Same value as `gameserver_kcp_segments_retransmitted_total` (#473) |
 | `snapshot_trace_rows_written` / `snapshot_trace_rows_dropped` | Rows the snapshot delivery trace (`GAMESERVER_SNAPSHOT_TRACE`) wrote and dropped; both `-1` when the trace is off. A non-zero drop count means the trace has holes: a missing row is then not evidence of a missing snapshot. See "Snapshot delivery trace" below |
+| `kcp_snd_queue_max` | Largest KCP `snd_queue` (segments accepted but outside the send window, never sent) over live sessions at the latest **1 Hz sample**. Above 0 means a send-window stall on that session (#473) |
+| `kcp_unacked_max` | Largest count of sent segments waiting for an ACK over live sessions at the latest 1 Hz sample (#473) |
+| `kcp_srtt_max_ms` | Largest smoothed RTT the server measures from ACKs, in ms, at the latest 1 Hz sample (#473) |
+| `kcp_sample_age_ms` | Age of the 1 Hz sample that `kcp_snd_queue_max`, `kcp_unacked_max`, `kcp_srtt_max_ms` and `kcp_connections` come from, in ms; `-1` before the first sample. Normally 0-1000; well above 1000 means the sampler thread is not running (#473) |
+| `kcp_connections` | Array, one object per live KCP connection at the latest 1 Hz sample: `conn_id`, `user_id`, `wait_snd`, `snd_queue`, `snd_buf`, `unacked`, `snd_wnd`, `rmt_wnd`, `rto_ms`, `srtt_ms`, `retrans_fast_total`, `retrans_timeout_total`, `bytes_queued`, `bytes_first_sent`, `bytes_acked` (meanings as the `.kcp.csv` columns below). Per-connection values live here and in the CSV only, never as metric labels (#473) |
+| `snapshot_delivery_rows_written` / `snapshot_delivery_rows_dropped` | Rows `<trace>.delivery.csv` wrote and dropped; both `-1` when the trace is off (#473) |
+| `kcp_sample_rows_written` / `kcp_sample_rows_dropped` | Rows `<trace>.kcp.csv` wrote and dropped; both `-1` when the trace is off (#473) |
 | `snapshot_max_state_age` | Longest gap, in **base ticks** (the base rate, `SIM_CRITICAL_HZ`, 60 by default — **not** world ticks; the encoder is handed the base tick), between an entity's state going stale for a client and being re-sent — the cost side of the schedule. **Not the same number as `snapshot_max_shed_age`**: a not-due entity is not a shed entity, so the budget's bookkeeping is blind to schedule deferrals, and reading one for the other reports a healthy zero while entities go seconds without an update. |
 | `inputs_dropped` | Client inputs discarded at ingest since process start (per-connection budget or world-wide queue cap, summed). Same value as `sum(gameserver_inputs_dropped_total)`. Movement coalesced in place is **not** a drop and not counted here |
 | `transfers_rejected` | `MsgTransferMap` requests refused because a transfer was already running on that connection. Same value as `gameserver_transfers_rejected_total` |
@@ -208,6 +215,66 @@ wait for the write task plus the encode, `write_end_us - write_start_us` is the 
 the session lock. A client gap with these flat and `kcp_retrans_total` / `kcp_wait_snd` stepping
 up on every connection at once is on the path; with them flat and `kcp_wait_snd` low (ACKs
 arriving on time) it is above the client's KCP layer.
+
+#### The two KCP files next to the trace
+
+The same variable, with no knob of its own, also makes the server truncate and write two more
+files next to `<path>` (#473). Both use the same monotonic `*_us` clock as the trace, the same
+`conn_id`, the same bounded ring (65 536 rows; a full ring drops the new row and counts it) and
+the same 250 ms background flush. Neither changes a wire byte.
+
+**`<path>.delivery.csv`**: one line per tracked snapshot frame per connection, written when the
+frame leaves its KCP session's delivery ring (128 records per session):
+
+```
+conn_id,user_id,world_tick,handed_us,first_sent_us,acked_us,stream_end_offset,bytes,retrans_fast_at_hand,retrans_timeout_at_hand,retrans_fast_at_ack,retrans_timeout_at_ack,outcome
+```
+
+| Column | Meaning |
+|--------|---------|
+| `conn_id`, `user_id` | As in the trace |
+| `world_tick` | The snapshot's tick: the key the client's arrival log is joined on, and the trace's `world_tick` |
+| `handed_us` | When the write task handed the frame to KCP, stamped inside the stream write mutex right after the write and flush. **Equals the trace's `write_end_us`** for the same frame |
+| `first_sent_us` | When KCP first put the frame's last byte in a datagram. Normally a few microseconds **before** `handed_us`, because the write flushes inline. `first_sent_us - handed_us > 0` is time the frame waited in `snd_queue` for the send window |
+| `acked_us` | When the client's cumulative ACK (`una`) covered the frame's last byte; `-1` for `evicted` and `closed`. A loopback-fast ACK processed between the write and the hand-over stamp can put it a few microseconds before `handed_us`. It is never before `first_sent_us` |
+| `stream_end_offset` | KCP stream byte offset just past the frame |
+| `bytes` | Stream bytes since the previous tracked frame's end (the frame plus any heartbeat between); `-1` on a connection's first row |
+| `retrans_fast_at_hand` / `retrans_timeout_at_hand` | The session's cumulative fast and timeout retransmissions when the frame was handed over |
+| `retrans_fast_at_ack` / `retrans_timeout_at_ack` | The same counters when the record left the ring. A difference from `*_at_hand` means a segment of this frame, or of one before it, was resent while it was pending |
+| `outcome` | `acked`; `evicted` (the session ring was full when a newer frame was tracked: 128 frames unacknowledged); or `closed` (the session closed with the frame pending) |
+
+**`<path>.kcp.csv`**: one line per live KCP connection per 1 Hz sample, written by the
+always-on sampler below when the trace is on:
+
+```
+sample_us,conn_id,user_id,wait_snd,snd_queue,snd_buf,unacked,snd_wnd,rmt_wnd,rto_ms,srtt_ms,retrans_fast_total,retrans_timeout_total,bytes_queued,bytes_first_sent,bytes_acked
+```
+
+| Column | Meaning |
+|--------|---------|
+| `sample_us` | The sample's time; every row of one sample has the same value |
+| `conn_id`, `user_id` | As in the trace |
+| `wait_snd` | `snd_queue + snd_buf`: segments queued or in flight, not yet acknowledged |
+| `snd_queue` | Segments accepted but outside the send window, never sent |
+| `snd_buf` | Segments inside the send window, not yet removed by `una` |
+| `unacked` | Segments in `snd_buf` the client has not acknowledged |
+| `snd_wnd` / `rmt_wnd` | Local send window (128) and the receive window the client last advertised, in segments |
+| `rto_ms` / `srtt_ms` | Current retransmission timeout and server-measured smoothed RTT, in ms (`srtt_ms` is 0 before the first ACK) |
+| `retrans_fast_total` / `retrans_timeout_total` | Cumulative fast (duplicate-ACK) and timeout (RTO expiry) retransmissions on this session |
+| `bytes_queued` / `bytes_first_sent` / `bytes_acked` | Cumulative stream offsets: accepted for sending, sent at least once, acknowledged in order. `bytes_queued - bytes_first_sent` is bytes held behind the window; `bytes_first_sent - bytes_acked` is bytes in flight |
+
+#### The 1 Hz KCP sampler (always on)
+
+`KcpCounterSampler` (`GameServer/Diagnostics/`) runs on its own background thread, never the
+tick thread, from the moment the listener binds. Once a second it reads each live connection's
+KCP counters (one session lock each, in turn), folds them, and publishes the result as a
+swapped view. `/status`'s `kcp_snd_queue_max`, `kcp_unacked_max`, `kcp_srtt_max_ms`,
+`kcp_sample_age_ms` and `kcp_connections`, and the `gameserver_kcp_*_max`, `_avg` and `_min`
+gauges, read only that view: a scrape never takes a KCP session lock for them. A steady-state
+sample allocates nothing (`KcpCounterSamplerTests.ASteadyStateSample_AllocatesNothing`), and
+the delivery sink the KCP session calls under its lock allocates nothing either
+(`SnapshotDeliveryTraceTests.TheSinkRecordPath_AllocatesNothing`). The older `kcp_wait_snd_max`,
+`kcp_rto_max_ms` and `kcp_rmt_wnd_min` fields still read every session at scrape time, as before.
 
 ### Do not compute a rate — read `achieved_tick_hz`
 
@@ -335,6 +402,14 @@ a counter and a gauge recorded with `map_id` only must be reported.
 | `gameserver_kcp_writes_rejected_total` | counter | `map_id`, `game` | Application frames larger than one maximum wire frame; each one closes its session. Zero forever on a healthy server |
 | `gameserver_kcp_datagrams_received_total` | counter | `map_id`, `game` | Datagrams the single KCP receive thread took off the socket (handled or dropped) |
 | `gameserver_kcp_segments_retransmitted_total` | counter | `map_id`, `game` | KCP segments sent more than once (fast, early and timeout retransmissions), every session, closed ones included. Rising while `gameserver_kcp_datagrams_dropped_total` stays flat means loss or ACK delay on the **path**, not in the process (#473) |
+| `gameserver_kcp_retransmits_total` | counter | `map_id`, `game`, `kind` | KCP retransmissions split by `kind=fast` (fast and early retransmits: duplicate-ACK evidence of reordering or isolated loss) or `kind=timeout` (RTO expiry: burst loss or an ACK delay past the RTO, each costing at least one RTO of latency). Every session, closed ones included; the two sum to `gameserver_kcp_segments_retransmitted_total` (#473) |
+| `gameserver_kcp_snd_queue_max` | gauge | `map_id`, `game` | Largest `snd_queue` (segments outside the send window, never sent) over live sessions at the latest 1 Hz sample. Above 0 means a send-window stall (#473) |
+| `gameserver_kcp_snd_buf_max` | gauge | `map_id`, `game` | Largest `snd_buf` (segments inside the window, not yet removed by `una`) at the latest 1 Hz sample (#473) |
+| `gameserver_kcp_unacked_max` | gauge | `map_id`, `game` | Largest count of sent segments waiting for an ACK at the latest 1 Hz sample (#473) |
+| `gameserver_kcp_rto_max_ms` | gauge | `map_id`, `game` | Largest retransmission timeout, in ms, at the latest 1 Hz sample (#473) |
+| `gameserver_kcp_srtt_max_ms` | gauge | `map_id`, `game` | Largest server-measured smoothed RTT, in ms, at the latest 1 Hz sample (#473) |
+| `gameserver_kcp_srtt_avg_ms` | gauge | `map_id`, `game` | Mean server-measured smoothed RTT, in ms, over live sessions that have measured one, at the latest 1 Hz sample; 0 when none has (#473) |
+| `gameserver_kcp_rmt_wnd_min` | gauge | `map_id`, `game` | Smallest receive window, in segments, a client advertises at the latest 1 Hz sample; `-1` with no session. 0 means a client stopped reading (#473) |
 | `gameserver_kcp_receive_busy_seconds_total` | counter | `map_id`, `game` | Time that receive thread spent handling datagrams. **Its rate is the thread's utilisation**: every session shares it, and near 1.0 the kernel drops datagrams for every player at once (`/proc/net/snmp` `Udp: RcvbufErrors`), seen as mass `dead_link` closes. Measured ~0.4-0.55 at 95 players with AI enemies on the WSL dev box |
 | `gameserver_gc_collections_total` | counter | `map_id`, `game`, `generation=0\|1\|2` | Garbage collections since process start. A gen-2 rate during a load run is the first thing to read when tick p99 jumps |
 | `gameserver_gc_allocated_bytes_total` | counter | `map_id`, `game` | Managed bytes allocated since start; its rate over a run is the allocation pressure the hot paths are meant to keep near zero |
@@ -396,6 +471,7 @@ stated, so it is stated here rather than left to be re-derived:
 | `gameserver_inputs_rejected_total{reason}`, `gameserver_input_anomaly_alerts_total` | `Counter.Add()` — a measurement **pushed** once | **Must** be primed *after* `MetricsEndpoint.TryStart` builds the provider. `GameMetrics.PrimeCounters()` |
 | `gameserver_transport_encrypted`, `gameserver_transport_authenticated` | `CreateObservableGauge` — a callback **pulled** at scrape time | None. `GameMetrics.SetTransportPosture` may be called before `TryStart`, and is |
 | `gameserver_kcp_*` | `CreateObservableGauge` / `CreateObservableCounter` — pulled from the listener's `KcpListenerStats` at scrape time | None. They report 0 until `GameServerHost.RunAsync` binds the listener and registers it with `SetKcpStatsProvider` |
+| `gameserver_kcp_*_max`, `gameserver_kcp_srtt_avg_ms`, `gameserver_kcp_rmt_wnd_min` | `CreateObservableGauge` — pulled from `KcpCounterSampler`'s latest published 1 Hz sample | None. `SetKcpSampler` runs in the `GameServerHost` constructor; until the first sample (about 1 s after the listener binds) they report 0, and -1 for the window minimum |
 
 A push with nothing subscribed to the meter is silently dropped; a pull runs whenever the
 scrape happens, so when its backing state was set is irrelevant. That is why

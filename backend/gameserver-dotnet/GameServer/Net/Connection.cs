@@ -951,6 +951,41 @@ public sealed class Connection : IDisposable
     /// </summary>
     public GameServer.Observability.SnapshotTrace? SnapshotTrace { get; set; }
 
+    /// <summary>
+    /// Per-frame KCP delivery trace (<c>&lt;GAMESERVER_SNAPSHOT_TRACE&gt;.delivery.csv</c>, #473), or
+    /// null when off. Setting it attaches a sink for this connection to the KCP session (a
+    /// transport that is not KCP ignores it) and makes the write task track every snapshot
+    /// frame. Set before the write task starts.
+    /// </summary>
+    public GameServer.Observability.SnapshotDeliveryTrace? DeliveryTrace
+    {
+        get => _deliveryTrace;
+        set
+        {
+            _deliveryTrace = value;
+            if (_transport is not IKcpDeliveryTracking tracking) return;
+            tracking.DeliverySink = value?.CreateSink(ConnectionId, UserId);
+            _deliveryTracking = value != null ? tracking : null;
+        }
+    }
+
+    private GameServer.Observability.SnapshotDeliveryTrace? _deliveryTrace;
+    private IKcpDeliveryTracking? _deliveryTracking;
+
+    /// <summary>
+    /// Track the snapshot frame just written and flushed for delivery (#473). Caller holds
+    /// <see cref="_streamWriteMutex"/>, so the session's queued-byte offset is this frame's end.
+    /// Returns the hand-over timestamp, or 0 when delivery tracking is off (nothing is read).
+    /// </summary>
+    private long TrackDeliveryInWriteMutex(ulong worldTick)
+    {
+        var tracking = _deliveryTracking;
+        if (tracking == null) return 0;
+        long handedTs = System.Diagnostics.Stopwatch.GetTimestamp();
+        tracking.TrackDelivery(worldTick, handedTs);
+        return handedTs;
+    }
+
     private readonly IKcpCountersSource? _kcpCounters;
     private long _sendDroppedOldest;
 
@@ -1138,16 +1173,20 @@ public sealed class Connection : IDisposable
                         ReadOnlyMemory<byte> pooledFrame =
                             _frameWriter.WriteFrame((byte)MsgType.Snapshot, snapshot);
                         long pooledWriteStart = SnapshotTrace != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+                        long pooledWriteEnd;
                         await _streamWriteMutex.WaitAsync(_cts.Token);
                         try
                         {
                             await _stream.WriteAsync(pooledFrame, _cts.Token);
                             await _stream.FlushAsync(_cts.Token);
+                            // Inside the mutex: no other frame can be queued between the write
+                            // and the offset the session records as this frame's end.
+                            pooledWriteEnd = TrackDeliveryInWriteMutex(snapshotTick);
                         }
                         finally { _streamWriteMutex.Release(); }
                         Interlocked.Increment(ref _snapshotFramesWritten);
                         Interlocked.Add(ref _snapshotBytesWritten, pooledFrame.Length);
-                        if (pooledWriteStart != 0) RecordTrace(snapshotTick, pooledWriteStart, pooledFrame.Length);
+                        if (pooledWriteStart != 0) RecordTrace(snapshotTick, pooledWriteStart, pooledWriteEnd, pooledFrame.Length);
                         continue;
                     }
 
@@ -1157,18 +1196,21 @@ public sealed class Connection : IDisposable
 
                 byte[] frame = EncodeFrame(env);
                 long writeStart = isSnapshot && SnapshotTrace != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+                long writeEnd = 0;
                 await _streamWriteMutex.WaitAsync(_cts.Token);
                 try
                 {
                     await _stream.WriteAsync(frame, _cts.Token);
                     await _stream.FlushAsync(_cts.Token);
+                    // Snapshots only: a heartbeat on this lane is not a tracked frame.
+                    if (isSnapshot) writeEnd = TrackDeliveryInWriteMutex(snapshotTick);
                 }
                 finally { _streamWriteMutex.Release(); }
                 if (isSnapshot)
                 {
                     Interlocked.Increment(ref _snapshotFramesWritten);
                     Interlocked.Add(ref _snapshotBytesWritten, frame.Length);
-                    if (writeStart != 0) RecordTrace(snapshotTick, writeStart, frame.Length);
+                    if (writeStart != 0) RecordTrace(snapshotTick, writeStart, writeEnd, frame.Length);
                 }
             }
         }
@@ -1184,11 +1226,16 @@ public sealed class Connection : IDisposable
     /// One trace row for the snapshot just written. Write task only, trace on only. The KCP
     /// counters are read here, at write end, so they describe the session the frame went into.
     /// </summary>
-    private void RecordTrace(ulong worldTick, long writeStartTs, int bytes)
+    /// <param name="writeEndTs">
+    /// The hand-over stamp the delivery trace recorded inside the write mutex, so
+    /// <c>write_end_us</c> equals that file's <c>handed_us</c> for the same frame; 0 (delivery
+    /// tracking off) means "now".
+    /// </param>
+    private void RecordTrace(ulong worldTick, long writeStartTs, long writeEndTs, int bytes)
     {
         var trace = SnapshotTrace;
         if (trace == null) return;
-        long writeEndTs = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (writeEndTs == 0) writeEndTs = System.Diagnostics.Stopwatch.GetTimestamp();
         var row = new GameServer.Observability.SnapshotTraceRow
         {
             ConnId = ConnectionId,

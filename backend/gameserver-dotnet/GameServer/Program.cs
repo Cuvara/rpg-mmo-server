@@ -377,24 +377,37 @@ switch (Env(ServerEnv.DebugEntities)?.Trim().ToLowerInvariant())
 // Snapshot delivery trace (dev/test only, see ServerEnv.SnapshotTrace, #473). A path that
 // cannot be opened is fatal rather than a silent "off": a test run that asked for a trace and
 // got none would report a clean server for a reason that names nothing.
+// The same knob also turns on the two KCP files next to it (no knob of their own):
+// <path>.delivery.csv, one line per tracked snapshot frame as KCP sent and acknowledged it,
+// and <path>.kcp.csv, one line per live KCP connection per 1 Hz sample.
 SnapshotTrace? snapshotTrace = null;
+SnapshotDeliveryTrace? snapshotDeliveryTrace = null;
+KcpSampleTrace? kcpSampleTrace = null;
 string? snapshotTracePath = Env(ServerEnv.SnapshotTrace)?.Trim();
 if (!string.IsNullOrEmpty(snapshotTracePath))
 {
+    string openingPath = snapshotTracePath;
     try
     {
-        snapshotTrace = SnapshotTrace.Open(snapshotTracePath);
+        snapshotTrace = SnapshotTrace.Open(openingPath);
+        openingPath = SnapshotTrace.DeliveryPathFor(snapshotTracePath);
+        snapshotDeliveryTrace = SnapshotDeliveryTrace.Open(openingPath);
+        openingPath = SnapshotTrace.KcpSamplePathFor(snapshotTracePath);
+        kcpSampleTrace = KcpSampleTrace.Open(openingPath);
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
     {
-        logger.LogCritical("invalid {Name}={Value}: cannot create the trace file: {Error}",
-            ServerEnv.SnapshotTrace, snapshotTracePath, ex.Message);
+        snapshotTrace?.Dispose();
+        snapshotDeliveryTrace?.Dispose();
+        logger.LogCritical("invalid {Name}={Value}: cannot create the trace file {Path}: {Error}",
+            ServerEnv.SnapshotTrace, snapshotTracePath, openingPath, ex.Message);
         return 2;
     }
     logger.LogWarning(
-        "{Name} is set: writing one CSV line per sent snapshot per connection to {Path}. " +
+        "{Name} is set: writing one CSV line per sent snapshot per connection to {Path}, " +
+        "per-frame KCP delivery to {DeliveryPath} and 1 Hz KCP session samples to {KcpPath}. " +
         "Dev/test diagnostics; leave it unset in production",
-        ServerEnv.SnapshotTrace, snapshotTracePath);
+        ServerEnv.SnapshotTrace, snapshotTracePath, snapshotDeliveryTrace.Path, kcpSampleTrace.Path);
 }
 
 if (!GameServer.Server.ImportanceSettings.TryCreate(
@@ -1154,6 +1167,8 @@ var options = new ServerOptions
     MaxPendingInputs = maxPendingInputs,
     MaxSnapshotBytes = maxSnapshotBytes,
     SnapshotTrace = snapshotTrace,
+    SnapshotDeliveryTrace = snapshotDeliveryTrace,
+    KcpSampleTrace = kcpSampleTrace,
     Aoi = aoi,
     Importance = importance,
     ReplicationSchedule = replicationSchedule,
@@ -1461,6 +1476,9 @@ metricsEndpoint?.SetStatusProvider(() =>
         UptimeSeconds = (long)uptime.Elapsed.TotalSeconds
     };
     status.ApplyRates(simulationRates);
+    // The 1 Hz sample's published view: no KCP session lock on this scrape thread.
+    status.ApplyKcpSample(server.KcpSampler, System.Diagnostics.Stopwatch.GetTimestamp(),
+        snapshotDeliveryTrace, kcpSampleTrace);
     return status;
 });
 
@@ -1503,6 +1521,24 @@ finally
             "Snapshot trace closed: {Written} rows written, {Dropped} dropped{Failure}",
             snapshotTrace.RowsWritten, snapshotTrace.RowsDropped,
             snapshotTrace.Failure is { } f ? $", write failed: {f}" : "");
+    }
+    if (snapshotDeliveryTrace is not null)
+    {
+        // After the server: closing the connections drained every pending record into it.
+        snapshotDeliveryTrace.Dispose();
+        logger.LogInformation(
+            "Snapshot delivery trace closed: {Written} rows written, {Dropped} dropped{Failure}",
+            snapshotDeliveryTrace.RowsWritten, snapshotDeliveryTrace.RowsDropped,
+            snapshotDeliveryTrace.Failure is { } f ? $", write failed: {f}" : "");
+    }
+    if (kcpSampleTrace is not null)
+    {
+        // After the server: its shutdown stopped the sampler.
+        kcpSampleTrace.Dispose();
+        logger.LogInformation(
+            "KCP sample trace closed: {Written} rows written, {Dropped} dropped{Failure}",
+            kcpSampleTrace.RowsWritten, kcpSampleTrace.RowsDropped,
+            kcpSampleTrace.Failure is { } f ? $", write failed: {f}" : "");
     }
 }
 

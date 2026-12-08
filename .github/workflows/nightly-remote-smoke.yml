@@ -1,0 +1,210 @@
+name: Nightly remote smoke
+
+# Runs the Go smoketest (backend/smoketest) from a GitHub-hosted runner against the
+# cloud test stack over the public internet, once a night, so a broken hosted stack
+# shows up by morning instead of when someone next logs in. It covers what a real
+# client does before gameplay: Nakama health + device login, the gateway_token RPC,
+# gateway auth + redirect, the KCP/UDP game server join, and the input/snapshot loop.
+#
+# Target host, ports and TLS pins come from the GitHub Environment `remote-smoke`
+# (variables); keys come from its secrets. The environment is dedicated on purpose:
+# dev/staging/production carry GATEWAY_ADDR and NAKAMA_TLS_CERT values that are
+# server-side listen addresses and in-container paths, not values a client can dial.
+# Create `remote-smoke` with NO required reviewers, or the nightly waits for an approval.
+#
+# Until SMOKE_HOST and JWT_SECRET exist the job prints a notice and succeeds, so
+# there is no red nightly before the owner has configured it.
+#
+# Variables (Environment `remote-smoke`):
+#   SMOKE_HOST                 required  public DNS name or IP of the cloud test stack
+#   SMOKE_NAKAMA_PORT          optional  published Nakama HTTP port         (default 7350)
+#   SMOKE_GATEWAY_PORT         optional  published gateway TCP port         (default 8000)
+#   SMOKE_NAKAMA_TLS_CERT_PEM  optional  PEM of Nakama's leaf cert; set => https + pin
+#   SMOKE_GATEWAY_TLS_CERT_PEM optional  PEM of the gateway's leaf cert; set => TLS hop
+#   SMOKE_ENCODING             optional  json | proto                       (default json)
+#   SMOKE_SEALED               optional  0 | 1, must match GAMESERVER_SEALED (default 0)
+#   SMOKE_MAP_ID               optional  map to enter                       (default map_01)
+# Secrets (Environment `remote-smoke`):
+#   JWT_SECRET                 required  same value as the target stack's JWT_SECRET
+#   NAKAMA_SERVER_KEY          optional  Nakama server key (smoketest default: defaultkey)
+#   TRANSPORT_KEY              optional  KCP pre-shared key; empty = plaintext KCP
+#   SMOKE_DISCORD_WEBHOOK_URL  optional  failure notification target
+#
+# Out of scope (follow-ups): a headless Unity client join, and the game-state DB
+# checks (--skip-db is set; the runner cannot reach the remote GAME_DB_URL).
+# Full guide: backend/deploy/docs/REMOTE-SMOKE.md
+
+on:
+  schedule:
+    # 22:17 UTC = 05:17 ICT: before the owner's morning, off the top of the hour.
+    - cron: '17 22 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two runs never overlap; a late one queues instead of cancelling a smoke in flight.
+concurrency:
+  group: nightly-remote-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Remote smoke test
+    runs-on: ubuntu-latest
+    environment: remote-smoke
+    timeout-minutes: 15
+    steps:
+      # Names of missing settings are printed, never values.
+      - name: Check configuration
+        id: config
+        env:
+          SMOKE_HOST: ${{ vars.SMOKE_HOST }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+        run: |
+          missing=""
+          [ -n "$SMOKE_HOST" ] || missing="$missing SMOKE_HOST(variable)"
+          [ -n "$JWT_SECRET" ] || missing="$missing JWT_SECRET(secret)"
+          if [ -n "$missing" ]; then
+            echo "::notice title=Nightly remote smoke not configured::Skipped. Missing in Environment 'remote-smoke':${missing}. See backend/deploy/docs/REMOTE-SMOKE.md."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The smoketest module uses `replace ../shared`, so the full backend is needed.
+      - name: Checkout
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/smoketest/go.mod
+          cache-dependency-path: backend/smoketest/go.sum
+
+      - name: Build smoketest
+        id: build
+        if: steps.config.outputs.configured == 'true'
+        working-directory: backend/smoketest
+        run: go build -o "$RUNNER_TEMP/smoketest" ./cmd/smoketest/
+
+      # No continue-on-error: any smoke failure keeps the job red. The runner cannot
+      # reach the remote game-state DB, hence --skip-db. --strict-addr because a
+      # listen-style ServerAddr rewritten to the runner's loopback would prove nothing.
+      # Values are never echoed and `set -x` is never used.
+      - name: Run smoketest
+        id: smoke
+        if: steps.config.outputs.configured == 'true'
+        env:
+          SMOKE_HOST: ${{ vars.SMOKE_HOST }}
+          SMOKE_NAKAMA_PORT: ${{ vars.SMOKE_NAKAMA_PORT }}
+          SMOKE_GATEWAY_PORT: ${{ vars.SMOKE_GATEWAY_PORT }}
+          SMOKE_NAKAMA_TLS_CERT_PEM: ${{ vars.SMOKE_NAKAMA_TLS_CERT_PEM }}
+          SMOKE_GATEWAY_TLS_CERT_PEM: ${{ vars.SMOKE_GATEWAY_TLS_CERT_PEM }}
+          SMOKE_ENCODING: ${{ vars.SMOKE_ENCODING }}
+          SMOKE_SEALED: ${{ vars.SMOKE_SEALED }}
+          SMOKE_MAP_ID: ${{ vars.SMOKE_MAP_ID }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          NAKAMA_SERVER_KEY: ${{ secrets.NAKAMA_SERVER_KEY }}
+          TRANSPORT_KEY: ${{ secrets.TRANSPORT_KEY }}
+        run: |
+          set -eu
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/smoke-output"
+
+          nakama_port="${SMOKE_NAKAMA_PORT:-7350}"
+          gateway_port="${SMOKE_GATEWAY_PORT:-8000}"
+
+          # Nakama: a pinned leaf certificate means https, otherwise plain http. The
+          # smoketest reads NAKAMA_TLS_CERT as a file path, not as PEM text.
+          if [ -n "$SMOKE_NAKAMA_TLS_CERT_PEM" ]; then
+            export NAKAMA_URL="https://${SMOKE_HOST}:${nakama_port}"
+            printf '%s\n' "$SMOKE_NAKAMA_TLS_CERT_PEM" > "$RUNNER_TEMP/nakama-tls.pem"
+            export NAKAMA_TLS_CERT="$RUNNER_TEMP/nakama-tls.pem"
+          else
+            export NAKAMA_URL="http://${SMOKE_HOST}:${nakama_port}"
+            unset NAKAMA_TLS_CERT
+          fi
+
+          # Gateway: the smoketest reads the pin from a file path.
+          export GATEWAY_ADDR="${SMOKE_HOST}:${gateway_port}"
+          if [ -n "$SMOKE_GATEWAY_TLS_CERT_PEM" ]; then
+            printf '%s\n' "$SMOKE_GATEWAY_TLS_CERT_PEM" > "$RUNNER_TEMP/gateway-tls.pem"
+            export SMOKE_GATEWAY_TLS_CERT="$RUNNER_TEMP/gateway-tls.pem"
+          else
+            unset SMOKE_GATEWAY_TLS_CERT
+          fi
+
+          # Optional settings arrive as empty strings when unset: drop those so the
+          # smoketest defaults apply.
+          [ -n "$SMOKE_ENCODING" ] || unset SMOKE_ENCODING
+          [ -n "$SMOKE_SEALED" ] || unset SMOKE_SEALED
+          [ -n "$SMOKE_MAP_ID" ] || unset SMOKE_MAP_ID
+          [ -n "$NAKAMA_SERVER_KEY" ] || unset NAKAMA_SERVER_KEY
+          [ -n "$TRANSPORT_KEY" ] || unset TRANSPORT_KEY
+
+          "$RUNNER_TEMP/smoketest" --skip-db --strict-addr 2>&1 \
+            | tee "$RUNNER_TEMP/smoke-output/smoketest.log"
+
+      # This repository is PUBLIC: the run log and this 7-day artifact are visible to
+      # anyone. They show the target host, the ports and the game server address the
+      # stack advertises. They hold no credential: clients dial those addresses anyway,
+      # and no key, token or webhook URL is ever printed into them.
+      - name: Upload smoketest output
+        if: always() && steps.config.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-remote-smoke-${{ github.run_id }}
+          path: ${{ runner.temp }}/smoke-output/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # Runs on failure and on cancel or timeout. Posts names and outcomes only: run URL, failing step, FAIL step names and the
+      # SMOKE= line. Never the log detail, host, keys or the webhook URL. A failed post
+      # only warns: the job is already red because an earlier step failed.
+      - name: Notify Discord on failure
+        if: (failure() || cancelled()) && steps.config.outputs.configured == 'true'
+        env:
+          WEBHOOK_URL: ${{ secrets.SMOKE_DISCORD_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
+        run: |
+          set -u
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "::notice::SMOKE_DISCORD_WEBHOOK_URL is not set; no Discord notification sent."
+            exit 0
+          fi
+
+          if [ "$BUILD_OUTCOME" = "failure" ]; then
+            failing_step="Build smoketest"
+          elif [ "$SMOKE_OUTCOME" = "failure" ]; then
+            failing_step="Run smoketest"
+          elif [ "$SMOKE_OUTCOME" = "cancelled" ]; then
+            failing_step="Run smoketest (cancelled or timed out)"
+          else
+            failing_step="Setup (checkout or Go toolchain) or a later step"
+          fi
+
+          log="$RUNNER_TEMP/smoke-output/smoketest.log"
+          fail_steps="none recorded"
+          smoke_line="SMOKE= line not found"
+          if [ -f "$log" ]; then
+            names="$(awk '$1 == "FAIL" { print $2 }' "$log" | paste -sd, -)"
+            [ -z "$names" ] || fail_steps="$names"
+            last="$(grep -E '^SMOKE=' "$log" | tail -n 1 || true)"
+            [ -z "$last" ] || smoke_line="$last"
+          fi
+
+          content="$(printf 'Nightly remote smoke FAILED\nRun: %s\nFailing step: %s\nFAIL steps: %s\n%s' \
+            "$RUN_URL" "$failing_step" "$fail_steps" "$smoke_line")"
+          payload="$(jq -n --arg c "${content:0:1800}" '{content: $c}')"
+
+          code="$(curl --fail-with-body -sS -o /dev/null -w '%{http_code}' \
+            -H 'Content-Type: application/json' -d "$payload" "$WEBHOOK_URL" 2>/dev/null || true)"
+          case "$code" in
+            2??) echo "Discord notification sent." ;;
+            *) echo "::warning::Discord notification failed (HTTP ${code:-none})." ;;
+          esac

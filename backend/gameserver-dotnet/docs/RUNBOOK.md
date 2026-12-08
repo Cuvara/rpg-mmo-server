@@ -61,6 +61,12 @@ On shutdown the server sends `disconnect{reason=server_shutdown}` to every clien
 waits 2 s, closes the connections and only then closes the UDP socket — every
 session shares that socket, so closing it first would discard the notice.
 
+### Snapshots arrive late or unevenly
+
+To tell server queueing from a KCP window stall from path loss (#473), follow
+`docs/SNAPSHOT-DELIVERY-TRACE.md`: it covers the `GAMESERVER_SNAPSHOT_TRACE` files, the
+`gameserver_kcp_*` metrics and `/status` `kcp_connections`, and the correlation by `world_tick`.
+
 ## Logs
 
 The server writes **one JSON object per line on stdout** and nothing else. A log
