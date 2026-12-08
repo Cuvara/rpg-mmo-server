@@ -6,8 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `SnapshotAllocationTests.DeltaEncodeAndFrameWrite_AllocateNothingAfterWarmup` no longer flakes under background GC. In CI run 48127387822 it failed with "50 viewers, v3, encode 7848 B" and passed on rerun. The encoder did not allocate: a background GC that ended its mark phase inside the window voided the thread's allocation context, and `GC.GetAllocatedBytesForCurrentThread` then counted the unused tail of that context as allocated (the SC-003 mechanism). The test now opens its window with `ThreadAllocation.Begin()`, which empties the context with a blocking gen0 collection. The assertion is still exactly zero bytes for encode and frame on every measured call. Under forced background GCs the measured window went from 20/60 failures to 0/60. No product code changed.
+
 ### Added
 
+- `SnapshotBandwidthBench` (`GameServer.Tests/Bench/`, gated by `BENCH_TICK=1`, never runs in CI): in-process per-client downstream snapshot bandwidth for the D1 entity mix, with a per-field byte attribution and a per-entity update-gap tracker. It runs the real `TickLoop`, `EnemySpawner`, `Connection.DeltaState.Encode` and `SnapshotFrameWriter` on simulated ticks and counts the bytes. Knobs: `BENCH_BW_LEVELS`, `BENCH_BW_SECONDS`, `BENCH_BW_WARMUP_SECONDS`, `BENCH_BW_RUN_ID`, `BENCH_BW_MOVEMENT` (`cluster`, `engaged`, `engaged-tight`, `still`) and `BENCH_BW_ARM` (`control`, `kf60`, `kf150`, `aoi40`, `aoi35`, `w20`, `w20bt`, `w15bt`, `cap3300`). Test-only: no product change, no new `GAMESERVER_*` knob, wire unchanged, golden vectors unchanged. Results and the G2 decision: `backend/docs/measurements/2026-12-09-bandwidth-i2.md`, `backend/docs/READINESS-GATES.md` G2.
 - Snapshot delivery evidence for #473 (arrival gaps of up to 1.2 s on every client at once, RTT creeping 10 to 27 ms in a one-hour soak). **No wire change, no `wire.proto` edit and no new `GAMESERVER_*` knob**; the root cause remains unknown and this change only adds what the next soak needs. Procedure and reading guide: `docs/SNAPSHOT-DELIVERY-TRACE.md`.
   - **KCP session counters:** retransmissions split into fast and timeout, plus `snd_queue`, `snd_buf`, unacked count, smoothed RTT and cumulative queued, first-sent and acknowledged byte offsets.
   - **Per-snapshot delivery tracking:** each KCP session follows its last 128 handed-over snapshot frames and stamps when the last byte first left in a datagram and when the client's cumulative ACK covered it; zero allocation on the path.
