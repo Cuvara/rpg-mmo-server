@@ -1,8 +1,9 @@
 # Tenants: one customer = one isolated stack on one host
 
-**Status: spike.** This documents `backend/deploy/tenant/`. It proves that a customer
-can get a fully separate compose stack (own project, containers, volumes, ports,
-secrets) on a host that already runs `dev`, `staging` and `production`. It is not
+**Status: spike.** This documents `backend/deploy/tenant/`. It prepares separate
+compose identities, port blocks and secrets for customer stacks on a host that
+already runs `dev`, `staging` and `production`. Live stack isolation has not been
+verified by the offline tests. It is not
 wired into CD and has not been load tested. See [Limitations](#limitations).
 
 The scripts only prepare files and **print** commands. They never run
@@ -17,7 +18,7 @@ The scripts only prepare files and **print** commands. They never run
 | `tenant/lib.sh` | Shared helpers, sourced by both scripts |
 | `tenant/state/tenants.tsv` | Tenant registry (gitignored) |
 | `tenant/state/env/<id>.env` | Per-tenant env file, mode 600 (gitignored) |
-| `tests/tenant_test.sh` | Bash tests |
+| `tests/tenant/tenant_test.sh` | Bash tests |
 
 `tenant/state/` is listed in `backend/deploy/.gitignore`. Nothing under it is committed.
 
@@ -65,8 +66,9 @@ derived environment, project, prefix or deploy dir equals a value already in
 ## Port block scheme
 
 Each tenant owns a block of 18 consecutive host ports. Slot `n` (0 to 99) has base
-`20000 + 100*n`, and port `i` is `base + i`. The whole range stays below 32768, so it
-does not meet the Linux ephemeral range.
+`20000 + 100*n`, and port `i` is `base + i`. The whole range stays below 32768, the
+usual Linux ephemeral-range start; a host with a customized ephemeral range needs
+a separate check.
 
 Fixed order, same as the `environments.tsv` `ports` column:
 
@@ -183,14 +185,16 @@ The tests set these to run in a temp dir.
 ## Tests
 
 ```bash
-bash backend/deploy/tests/tenant_test.sh
+bash backend/deploy/tests/tenant/tenant_test.sh
 ```
 
 The file prints numbered cases, then `RESULT=PASS` or `RESULT=FAIL` and a case count.
 It exits 0 only when every case passes and the count is above 0. It covers id
-validation, port allocation across 3 tenants with no overlap or reserved-port hit,
-no `.env.example` default secret left in the env file, and deprovision cleanup. It
-needs no Docker and no network (`TENANT_PREFLIGHT=skip`).
+validation, dry runs, port allocation across 3 tenants with no overlap or
+reserved-port hit, fresh distinct secrets, identity keys, duplicate refusal,
+deprovision cleanup and slot reuse. Fixtures and state stay in a `mktemp`
+directory. A Docker shim records any unexpected invocation; the tests need no
+Docker and no network (`TENANT_PREFLIGHT=skip`).
 
 ## Limitations
 
