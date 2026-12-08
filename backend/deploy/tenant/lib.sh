@@ -104,9 +104,10 @@ tenant_lock() {
         sleep 0.2
         waits=$((waits+1))
     done
+    tenant_ltrace mkdir-ok
     LOCKED=1
     printf '%s\n' "$$" > "$STATE_DIR/.lock/pid"
-    tenant_ltrace lock-acquired
+    tenant_ltrace lock-acquired; [[ -z ${TENANT_LOCK_TRACE:-} ]] || { ls -di "$STATE_DIR/.lock" "$STATE_DIR" >> "$TENANT_LOCK_TRACE" 2>&1; }
 }
 
 # Check reserved identities as well as ports before allocating or writing state.
