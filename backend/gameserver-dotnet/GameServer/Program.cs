@@ -272,10 +272,20 @@ if (!sglKnobsOk)
     if (sglMismatchError is not null) logger.LogCritical("{Error}", sglMismatchError);
     return 2;
 }
+// Read once here: the provenance variables never change while the process runs, so /status
+// serves this object instead of touching the environment per request.
+var sglStatus = GameServer.Observability.SglStatus.From(
+    Shared.GameLogic.SglIdentity.Id, Shared.GameLogic.SglIdentity.Version,
+    requireSglId, sglMismatch, Env);
 logger.LogInformation(
-    "SGL identity {SglId}: joins without sgl_id are {Unidentified}, mismatched joins are {Mismatch} " +
+    "SGL identity {SglId} version {SglVersion} (tree {SglTreeId}, tree kind {SglTreeIdKind}, " +
+    "build {BuildId}): joins without sgl_id are {Unidentified}, mismatched joins are {Mismatch} " +
     "(GAMESERVER_REQUIRE_SGL_ID, GAMESERVER_SGL_MISMATCH)",
-    Shared.GameLogic.SglIdentity.Id,
+    sglStatus.Id,
+    sglStatus.Version,
+    sglStatus.TreeId,
+    sglStatus.TreeIdKind,
+    sglStatus.BuildId,
     requireSglId ? "refused" : "admitted and counted",
     sglMismatch == SglMismatchPolicy.Warn ? "admitted with a warning" : "refused");
 
@@ -1463,6 +1473,8 @@ metricsEndpoint?.SetStatusProvider(() =>
         // The same bounds ServerOptions.MapBounds hands the motor and the enemy/bot settings
         // were rebuilt against: one rectangle, read from one place.
         MapBounds = GameServer.Observability.MapBoundsStatus.From(map.Geometry.Bounds, map.FromFile),
+        // Built once at startup (identity, provenance env, policy in force); immutable after.
+        Sgl = sglStatus,
         ImportanceProfile = importance.Profile,
         ImportanceWeights = importance.ToString(),
         ReplicationSchedule = replicationSchedule.Describe(worldHz),

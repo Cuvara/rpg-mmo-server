@@ -102,6 +102,26 @@ internal static class ServerEnv
     /// </summary>
     public const string SglMismatch = "GAMESERVER_SGL_MISMATCH";
 
+    /// <summary>
+    /// Provenance only: the content id of the <c>Shared.GameLogic</c> source tree this build
+    /// was made from, as stamped by the build. Published on <c>/status</c> (<c>sgl.tree_id</c>)
+    /// and in the startup log. Never compared with anything and never parsed; empty when unset.
+    /// </summary>
+    public const string SglTreeId = "GAMESERVER_SGL_TREE_ID";
+
+    /// <summary>
+    /// Provenance only: how <see cref="SglTreeId"/> was computed (for example the hash scheme).
+    /// Published as <c>sgl.tree_id_kind</c>. Never compared and never parsed; empty when unset.
+    /// </summary>
+    public const string SglTreeIdKind = "GAMESERVER_SGL_TREE_ID_KIND";
+
+    /// <summary>
+    /// Provenance only: the identifier of the build that produced this binary (CI run, image
+    /// tag or commit). Published as <c>sgl.build_id</c>. Never compared and never parsed;
+    /// empty when unset.
+    /// </summary>
+    public const string BuildId = "GAMESERVER_BUILD_ID";
+
     /// <summary>Bounded join deadline for an instanced dungeon (ADR-26). Dungeon mode only.</summary>
     public const string JoinDeadlineSeconds = "GAMESERVER_JOIN_DEADLINE_SECONDS";
 
