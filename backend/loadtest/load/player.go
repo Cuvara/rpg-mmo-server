@@ -9,6 +9,7 @@ import (
 	"math"
 	"net"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -98,6 +99,10 @@ type player struct {
 	// handshake. Nil until then, and nil for ever on the gateway socket.
 	sealedOut *sealed.Session
 	sealedIn  *sealed.Session
+
+	// sendMu serialises encode+seal+write across the goroutines that send for this
+	// player. See sendCounted.
+	sendMu sync.Mutex
 
 	stats     *PlayerStats
 	measuring *atomic.Bool
@@ -532,9 +537,9 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 // probe arrived in and a -encoding=proto run never answers in JSON.
 //
 // It deliberately uses send (not sendCounted): the pong is harness overhead,
-// not gameplay traffic, so its bytes must stay out of BytesTx. It also does not
-// take a lock — the resync path already writes to gsConn from this goroutine
-// while the input ticker writes from the other, and net.Conn permits that.
+// not gameplay traffic, so its bytes must stay out of BytesTx. send still goes
+// through sendCounted's per-player lock, which is what keeps a sealed pong from
+// racing the input writer's sealed frames.
 func (p *player) answerPing(conn net.Conn, env messages.Envelope) error {
 	var ping messages.PingMessage
 	if err := env.UnmarshalPayload(&ping); err != nil {
@@ -697,7 +702,20 @@ func (p *player) encodeFrame(conn net.Conn, env messages.Envelope) ([]byte, erro
 	return out, nil
 }
 
+// sendCounted encodes, seals and writes one frame.
+//
+// It is called from several goroutines per player (the input writer, the reader's
+// pong reply and its resync request), so the whole encode+seal+write sequence runs
+// under sendMu. sealed.Session.Seal is not safe for concurrent use (a plain
+// sendSeq++ and one shared seal buffer), and the sealed counter must reach the wire
+// in seal order or the server's strict replay window rejects the frame and closes
+// the session. The lock is held across Write on purpose: sealing n and then writing
+// n+1 first is exactly the reordering it prevents. Write is bounded by the write
+// deadline, so a stuck socket cannot hold the lock for ever.
 func (p *player) sendCounted(conn net.Conn, env messages.Envelope) (int, error) {
+	p.sendMu.Lock()
+	defer p.sendMu.Unlock()
+
 	data, err := p.encodeFrame(conn, env)
 	if err != nil {
 		return 0, err

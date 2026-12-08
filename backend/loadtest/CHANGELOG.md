@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Sealed runs lost players to a send race.** `player.sendCounted` sealed and wrote frames with no
+  lock, yet it is called from the input writer, the reader's pong reply and its resync request.
+  `sealed.Session.Seal` is not safe for concurrent use (plain `sendSeq++`, one shared seal buffer), so
+  two concurrent sends could corrupt the buffer or put sequence n+1 on the wire before n, which the
+  game server's strict replay window rejects (`Sealed frame rejected ... replayed=1`) before closing
+  the session. Run `d1-20261209-p025` (25 players, `-sealed`, `-join direct`) lost 1 of 25 players
+  this way. Encode, seal and write now run under one per-player mutex, so wire order equals seal
+  order. `TestSealedSendIsSerialisedAcrossGoroutines` covers it.
+
 ### Added
 - `server.kcp_receive_busy_ratio` and `server.kcp_datagrams_in_per_sec`: the game server's KCP
   receive-thread utilisation and inbound datagram rate over the window.
