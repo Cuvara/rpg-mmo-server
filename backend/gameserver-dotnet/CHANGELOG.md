@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Snapshot delivery evidence for #473 (arrival gaps of up to 1.2 s on every client at once, RTT creeping 10 to 27 ms in a one-hour soak). **No wire change, no `wire.proto` edit and no new `GAMESERVER_*` knob**; the root cause remains unknown and this change only adds what the next soak needs. Procedure and reading guide: `docs/SNAPSHOT-DELIVERY-TRACE.md`.
+  - **KCP session counters:** retransmissions split into fast and timeout, plus `snd_queue`, `snd_buf`, unacked count, smoothed RTT and cumulative queued, first-sent and acknowledged byte offsets.
+  - **Per-snapshot delivery tracking:** each KCP session follows its last 128 handed-over snapshot frames and stamps when the last byte first left in a datagram and when the client's cumulative ACK covered it; zero allocation on the path.
+  - **Two CSV files next to the existing `GAMESERVER_SNAPSHOT_TRACE` file** (written only when that variable is set, dev/test only): `<path>.delivery.csv` (per tracked frame: `handed_us`, `first_sent_us`, `acked_us`, keyed by `world_tick`) and `<path>.kcp.csv` (per live connection per second).
+  - **1 Hz sampler** (`KcpCounterSampler`, own thread, always on). `/status` gains `kcp_snd_queue_max`, `kcp_unacked_max`, `kcp_srtt_max_ms`, `kcp_sample_age_ms`, `kcp_connections` (per-connection values, `/status` only), `snapshot_delivery_rows_written` / `_dropped` and `kcp_sample_rows_written` / `_dropped`.
+  - **Prometheus aggregates** (labels `map_id` and `game` only): `gameserver_kcp_retransmits_total{kind=fast|timeout}`, `gameserver_kcp_snd_queue_max`, `gameserver_kcp_snd_buf_max`, `gameserver_kcp_unacked_max`, `gameserver_kcp_rto_max_ms`, `gameserver_kcp_srtt_max_ms`, `gameserver_kcp_srtt_avg_ms` and `gameserver_kcp_rmt_wnd_min`. Reference: `docs/METRICS.md`.
+  - **Docs:** new `docs/SNAPSHOT-DELIVERY-TRACE.md` (switching it on, copying the files out, correlating with client logs by `user_id` and `world_tick`, a table of patterns and what each cannot prove), linked from `docs/README.md` and `docs/RUNBOOK.md`.
+
 ### Security
 
 - Join-token JWT validation now matches Go `shared/jwt` and the shared C1–C7 golden vectors in `backend/shared/testdata/jwt/vectors.json`: refuses missing or non-`JWT` `typ`, any `crit`, duplicate JSON members, invalid UTF-8, non-canonical/padded base64url, wrong signature lengths, missing/non-positive `exp`, invalid or future `iat`/`nbf`, null string claims, and invalid/reserved `gid` values. HS256 remains the only accepted algorithm. All dates require signed 64-bit JSON integers with 5-second clock tolerance; invalid claims are refused before classifying an otherwise valid token as expired, preserving keyring expiry short-circuiting. Explicit `gid: ""` and `gid: "cuvara"` stay accepted for existing tokens in `JwtCharacterClaimTests.Verify_ReadsGidAlongsideCid_AndToleratesAbsence` and `JoinGameIdTests.MatchingGame_Joins`, respectively. Parsing uses `Utf8JsonReader` without reflection for NativeAOT; `JwtGoldenVectorTests` reads every shared verdict and accepted claim at the fixture's fixed time. Contract: `docs/API.md`, "Join-token JWT validation".
