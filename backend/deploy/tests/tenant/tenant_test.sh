@@ -12,11 +12,15 @@ export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip
 export TENANT_ENVIRONMENTS_TSV=$WORK/environments.tsv
 export TENANT_ENV_EXAMPLE=$WORK/env.example TENANT_DEPLOY_ROOT=$WORK/deploy
 export TENANT_DOCKER_LOG=$WORK/docker.log
+export TENANT_DOCKER_WORK=$WORK
+: > "$WORK/docker-ps.out"
 mkdir "$WORK/bin" || exit 1
 cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$TENANT_DOCKER_LOG"
-exit 99
+printf '%s\n' "${TENANT_DOCKER_CALLER:-unknown}" >> "$TENANT_DOCKER_WORK/docker-callers.log"
+[[ ! -e $TENANT_DOCKER_WORK/docker-fail && ${1:-} == ps ]] || exit 99
+cat "$TENANT_DOCKER_WORK/docker-ps.out"
 SHIM
 chmod +x "$WORK/bin/docker" || exit 1
 export PATH=$WORK/bin:$PATH
@@ -40,7 +44,7 @@ run_case() {
 expect_exit() {
     local expected=$1 actual
     shift
-    "$@" > "$WORK/stdout" 2> "$WORK/stderr"
+    TENANT_DOCKER_CALLER="${2:-unknown}" "$@" > "$WORK/stdout" 2> "$WORK/stderr"
     actual=$?
     [[ $actual == "$expected" ]] || {
         printf '    expected exit %s, got %s\n' "$expected" "$actual"
@@ -135,17 +139,77 @@ duplicate_unchanged() {
     [[ $before == "$after" ]]
 }
 dry_deprovision() {
-    local before after
+    local before after docker_before docker_after
     before=$(snapshot)
-    expect_exit 0 bash "$DEPROVISION" bravo || return 1
+    docker_before=$(cat "$TENANT_DOCKER_LOG" 2>/dev/null || true)
+    expect_exit 0 bash "$DEPROVISION" bravo "$@" || return 1
     after=$(snapshot)
-    [[ $before == "$after" ]] &&
+    docker_after=$(cat "$TENANT_DOCKER_LOG" 2>/dev/null || true)
+    [[ $before == "$after" && $docker_before == "$docker_after" ]] &&
         grep -q -- '--profile realtime down$' "$WORK/stdout" &&
         grep -q -- '--profile realtime down --volumes$' "$WORK/stdout" &&
-        grep -q '^DRY RUN: nothing written' "$WORK/stdout"
+        grep -q '^DRY RUN: nothing written' "$WORK/stdout" || return 1
+    if [[ ${1:-} == --force ]]; then
+        grep -Fxq 'NOTE: --force has no effect without --apply; this is a dry run.' "$WORK/stderr"
+    else
+        [[ ! -s $WORK/stderr ]]
+    fi
+}
+refuse_deprovision() {
+    local mode=$1 before after
+    if [[ $mode == containers ]]; then
+        printf 'rpg-t-bravo-gateway-1\nrpg-t-bravo-redis-1\n' > "$WORK/docker-ps.out"
+    else
+        : > "$WORK/docker-fail"
+    fi
+    before=$(snapshot)
+    expect_exit 1 bash "$DEPROVISION" bravo --apply || return 1
+    after=$(snapshot)
+    [[ $before == "$after" && ! -d $TENANT_STATE_DIR/.lock ]] || return 1
+    grep -q -- '--profile realtime down$' "$WORK/stderr" || return 1
+    if [[ $mode == containers ]]; then
+        grep -q 'rpg-t-bravo-gateway-1' "$WORK/stderr" &&
+            grep -q 'rpg-t-bravo-redis-1' "$WORK/stderr"
+    else
+        grep -q 'Docker is unavailable or docker ps failed' "$WORK/stderr"
+    fi
+}
+force_deprovision() {
+    local id=$1 mode=$2 before
+    rm -f -- "$WORK/docker-fail"
+    if [[ $mode == containers ]]; then
+        printf 'rpg-t-%s-gateway-1\nrpg-t-%s-redis-1\n' "$id" "$id" > "$WORK/docker-ps.out"
+    else
+        : > "$WORK/docker-fail"
+    fi
+    apply_tenant "$id" || return 1
+    awk -F '\t' -v id="tenant-$id" '$1 != id' "$TENANT_STATE_DIR/tenants.tsv" > "$WORK/force-remaining.tsv"
+    before=$(sha256sum "$TENANT_STATE_DIR/env/bravo.env")
+    expect_exit 0 bash "$DEPROVISION" --force "$id" --apply || return 1
+    [[ ! -e $TENANT_STATE_DIR/env/$id.env ]] &&
+        cmp -s "$WORK/force-remaining.tsv" "$TENANT_STATE_DIR/tenants.tsv" &&
+        [[ $(sha256sum "$TENANT_STATE_DIR/env/bravo.env") == "$before" ]] &&
+        grep -q '^WARNING:.*env file the down commands need' "$WORK/stderr" || return 1
+    if [[ $mode == containers ]]; then
+        grep -q "these containers remain for rpg-t-$id:" "$WORK/stderr" &&
+            grep -Fxq "rpg-t-$id-gateway-1" "$WORK/stderr" &&
+            grep -Fxq "rpg-t-$id-redis-1" "$WORK/stderr" &&
+            ! grep -q 'Docker is unavailable' "$WORK/stderr"
+    else
+        grep -q 'Docker is unavailable or docker ps failed, so remaining containers are unknown' "$WORK/stderr" &&
+            ! grep -q 'these containers remain' "$WORK/stderr"
+    fi
+}
+docker_calls_read_only() {
+    [[ -s $TENANT_DOCKER_LOG && -s $WORK/docker-callers.log ]] || return 1
+    ! grep -Fxq "$PROVISION" "$WORK/docker-callers.log" || return 1
+    # Every invocation must be exactly the guarded read-only project query.
+    ! grep -Ev '^ps -a --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+ --format \{\{\.Names\}\}$' "$TENANT_DOCKER_LOG"
 }
 cleanup_one() {
     local before_alpha before_charlie
+    rm -f -- "$WORK/docker-fail"
+    : > "$WORK/docker-ps.out"
     before_alpha=$(sha256sum "$TENANT_STATE_DIR/env/alpha.env")
     before_charlie=$(sha256sum "$TENANT_STATE_DIR/env/charlie.env")
     awk -F '\t' '$1 != "tenant-bravo"' "$TENANT_STATE_DIR/tenants.tsv" > "$WORK/remaining.tsv"
@@ -196,11 +260,16 @@ for id in alpha bravo charlie; do
 done
 run_case 'duplicate id refused without state changes' duplicate_unchanged
 run_case 'deprovision dry run preserves state and prints both commands' dry_deprovision
+run_case 'force without apply notes dry run and preserves state without Docker calls' dry_deprovision --force
+run_case 'deprovision apply refuses containers without state changes' refuse_deprovision containers
+run_case 'force deprovision with containers succeeds and warns' force_deprovision force-containers containers
+run_case 'deprovision apply fails closed on Docker failure' refuse_deprovision failure
+run_case 'force deprovision with Docker failure succeeds and warns' force_deprovision force-failure failure
 run_case 'deprovision apply removes only selected tenant' cleanup_one
 run_case 'first-fit reuses deprovisioned slot' reuse_slot
 run_case 'deprovision unknown tenant exits 1' expect_exit 1 bash "$DEPROVISION" unknown
 run_case 'reserved environment registry remains byte-identical' cmp -s "$WORK/environments.before" "$TENANT_ENVIRONMENTS_TSV"
-run_case 'neither script invoked docker (shim records every call)' test ! -e "$TENANT_DOCKER_LOG"
+run_case 'provision never invokes docker; all deprovision calls are read-only project queries' docker_calls_read_only
 
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"
