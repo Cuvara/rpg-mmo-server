@@ -170,16 +170,16 @@ health: ## Curl the Nakama healthcheck + ping Redis
 	$(COMPOSE) exec -T redis sh -c 'redis-cli $${REDIS_PASSWORD:+-a "$${REDIS_PASSWORD}"} --no-auth-warning ping'
 
 .PHONY: monitoring-up
-monitoring-up: ## Start the otel-lgtm observability stack (Grafana+Prometheus+Loki+Tempo)
+monitoring-up: ## Start the observability stack, alert delivery and exporters
 	$(COMPOSE) --profile monitoring up -d
 	@echo "Grafana:    http://localhost:$${GRAFANA_PORT:-3000}  ($${GRAFANA_USER:-admin} / $${GRAFANA_ADMIN_PASSWORD:-localdev})"
 	@echo "Prometheus: http://localhost:$${PROMETHEUS_PORT:-9090}/targets"
 	@echo "OTLP:       grpc :$${OTLP_GRPC_PORT:-4317}  http :$${OTLP_HTTP_PORT:-4318}"
 
 .PHONY: monitoring-down
-monitoring-down: ## Stop the observability stack (keeps the lgtm data volume)
-	$(COMPOSE) --profile monitoring stop lgtm
-	$(COMPOSE) --profile monitoring rm -f lgtm
+monitoring-down: ## Stop LGTM, alert delivery and exporters (keeps data volumes)
+	$(COMPOSE) --profile monitoring stop lgtm alertmanager redis-exporter postgres-exporter-meta postgres-exporter-game
+	$(COMPOSE) --profile monitoring rm -f lgtm alertmanager redis-exporter postgres-exporter-meta postgres-exporter-game
 
 .PHONY: monitoring-logs
 monitoring-logs: ## Tail otel-lgtm logs

@@ -48,11 +48,37 @@ const (
 	ResultFail = "fail"
 )
 
+// Latency result labels form a closed set; never use request or error text.
+const (
+	LatencyOK                      = "ok"
+	LatencyMalformedRequest        = "malformed_request"
+	LatencyProtocolVersionMismatch = "protocol_version_mismatch"
+	LatencyInvalidToken            = "invalid_token"
+	LatencyGameNotConfigured       = "game_not_configured"
+	LatencySessionStore            = "session_store"
+	LatencyNotAuthenticated        = "not_authenticated"
+	LatencyInvalidMapID            = "invalid_map_id"
+	LatencyGameNotRoutable         = "game_not_routable"
+	LatencyCharacterMismatch       = "character_mismatch"
+	LatencyNoAssignment            = "no_assignment"
+)
+
+// LatencyBuckets covers fast local auth and slow game-server allocation waits.
+var LatencyBuckets = []float64{0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20}
+
 // Metrics is the gateway's metric set. Build one with New (which registers
 // every collector) and hand it to server.WithMetrics / registry.WithMetrics.
 type Metrics struct {
 	gamesMu sync.RWMutex
 	games   map[string]struct{}
+
+	// AuthDurationSeconds measures MsgAuth handling through response enqueue.
+	AuthDurationSeconds *prometheus.HistogramVec
+	// SessionSetupDurationSeconds includes auth and the wait for the first redirect reply.
+	SessionSetupDurationSeconds *prometheus.HistogramVec
+	// Cached observers also constrain helpers to their pre-created label sets.
+	authDurationObservers         map[string]prometheus.Observer
+	sessionSetupDurationObservers map[string]prometheus.Observer
 
 	// ConnectionsActive tracks client sockets the gateway currently holds.
 	ConnectionsActive prometheus.Gauge
@@ -152,6 +178,16 @@ const (
 // prometheus.NewRegistry() keeps tests isolated; main uses NewDefault.
 func New(reg prometheus.Registerer) *Metrics {
 	m := &Metrics{
+		AuthDurationSeconds: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name:    "gateway_auth_duration_seconds",
+			Help:    "Time from receiving MsgAuth through handing its response to the connection, by result.",
+			Buckets: LatencyBuckets,
+		}, []string{"result"}),
+		SessionSetupDurationSeconds: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name:    "gateway_session_setup_duration_seconds",
+			Help:    "Time from receiving a successful MsgAuth through handing the first enter-world response to the connection, by result.",
+			Buckets: LatencyBuckets,
+		}, []string{"result"}),
 		ConnectionsActive: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "gateway_connections_active",
 			Help: "Client connections currently held by the gateway.",
@@ -217,8 +253,18 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "Duplicate-login supersede events published to events:kick, by result.",
 		}, []string{"result"}),
 	}
+	m.authDurationObservers = make(map[string]prometheus.Observer, 6)
+	for _, label := range []string{LatencyOK, LatencyMalformedRequest, LatencyProtocolVersionMismatch, LatencyInvalidToken, LatencyGameNotConfigured, LatencySessionStore} {
+		m.authDurationObservers[label] = m.AuthDurationSeconds.WithLabelValues(label)
+	}
+	m.sessionSetupDurationObservers = make(map[string]prometheus.Observer, 7)
+	for _, label := range []string{LatencyOK, LatencyNotAuthenticated, LatencyMalformedRequest, LatencyInvalidMapID, LatencyGameNotRoutable, LatencyCharacterMismatch, LatencyNoAssignment} {
+		m.sessionSetupDurationObservers[label] = m.SessionSetupDurationSeconds.WithLabelValues(label)
+	}
 	if reg != nil {
 		reg.MustRegister(
+			m.AuthDurationSeconds,
+			m.SessionSetupDurationSeconds,
 			m.TransportEncrypted,
 			m.TransportAuthenticated,
 			m.ConnectionsActive,
@@ -243,6 +289,27 @@ func New(reg prometheus.Registerer) *Metrics {
 	}
 	m.SetGames([]string{constants.DefaultGameID})
 	return m
+}
+
+// ObserveAuthDuration records one auth attempt. Unknown labels are ignored.
+func (m *Metrics) ObserveAuthDuration(result string, elapsed time.Duration) {
+	if m == nil {
+		return
+	}
+	if observer := m.authDurationObservers[result]; observer != nil {
+		observer.Observe(elapsed.Seconds())
+	}
+}
+
+// ObserveSessionSetupDuration records the first enter-world reply after auth.
+// Unknown labels are ignored so instrumentation cannot introduce new series.
+func (m *Metrics) ObserveSessionSetupDuration(result string, elapsed time.Duration) {
+	if m == nil {
+		return
+	}
+	if observer := m.sessionSetupDurationObservers[result]; observer != nil {
+		observer.Observe(elapsed.Seconds())
+	}
 }
 
 // NewDefault registers the metric set (plus the Go runtime and process

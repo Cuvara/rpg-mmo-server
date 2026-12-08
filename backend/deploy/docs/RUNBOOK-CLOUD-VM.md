@@ -1,0 +1,471 @@
+# Runbook — single-host cloud test stack on a fresh Ubuntu 24.04 VM
+
+Start: a fresh Ubuntu 24.04 VM at any cloud provider, reachable over SSH.
+Finish: the whole backend (Nakama, two PostgreSQL instances, Redis, gateway,
+game server) running from `stack.sh`, verified, with a Unity client pointed at it.
+
+This is a **test stack** on one host, run by hand. It is not the CD-managed
+environment path (that is `VPS-SETUP.md` and `CICD.md`) and not the k3s/Agones path
+(`K3S.md`). Everything below was read from the tree at the commit that added this
+file; every command, script, flag and variable named here exists there.
+
+Related docs (linked, not repeated): `RUNBOOK-local-dev.md` (the same stack on a
+laptop), `VPS-SETUP.md` (CD-managed VPS), `DATABASE.md` (backup, restore,
+migrations), `DISASTER-RECOVERY.md` (what breaks when a dependency dies, Redis
+backup/restore), `CICD.md`, `../../docs/NETWORKING.md` (ports, UDP).
+
+Conventions: `<angle-bracket>` values are placeholders you fill in. Secrets are
+never written into this file or into the repo; each is generated on the VM.
+
+---
+
+## 0. VM sizing note
+
+- **No player or CCU number is given here, on purpose.** The per-game-server player
+  ceiling is unknown and blocked on a separate load-generator machine (ADR-7 in
+  `../../docs/ARCHITECTURE-DECISIONS.md`; `../../docs/BENCHMARK.md`). Size the VM for
+  "the stack starts and a few test clients join", not for a launch.
+- The only spec the repo states is the floor in `VPS-SETUP.md` (Prerequisites):
+  2 vCPU / 4 GB RAM for the dev-alpha tier on Ubuntu 22.04 or 24.04. This runbook has
+  not measured the `stack.sh up` image build (a NativeAOT build, "slow on a cold
+  cache" per `stack.sh`) on that size. If the build is killed, suspect memory first
+  and pick the next VM size up.
+- **Use an x86_64 (amd64) VM. arm64 is not supported by this stack.** `stack.sh up`
+  builds the game-server image on the VM from `docker/Dockerfile.gameserver-dotnet`,
+  which hard-codes the NativeAOT runtime identifier `-r linux-musl-x64` (lines 45-49).
+  On an arm64 VM that build does not produce a working game server. `VPS-SETUP.md`
+  lists arm64 next to x86_64 as a host option; do not read that as support for this
+  image build. The other images this stack builds (`docker/Dockerfile.gateway`, the Nakama plugin
+  builder) carry no architecture pin. Not run on any VM by this runbook.
+- Give the VM a **static public IPv4** (an Elastic/reserved IP). The address is baked
+  into what the game server tells clients (§6), so a changing IP breaks every client.
+- Disk: Docker images, build cache, two PostgreSQL volumes, Redis AOF and backups all
+  live on the root disk. Do not size it at the provider minimum.
+
+## 1. Provider firewall first
+
+Create the security group / cloud firewall **before** the first `up`, from the table
+in §5. It must exist at the provider, not only in `ufw`: see the warning in §5.
+
+## 2. Docker Engine, git, Go
+
+SSH in as a sudo-capable user, then install Docker Engine from Docker's official apt
+repository (the Ubuntu-packaged `docker.io` is not what this runbook assumes):
+
+```bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl git openssl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker "$USER"      # log out and back in for this to apply
+docker compose version               # stack.sh calls `docker compose` (v2 plugin)
+```
+
+If Docker's instructions have moved on, Docker's own page for Ubuntu wins over this
+block.
+
+**Go (only for `stack.sh check`).** `stack.sh check` runs the smoke test with
+`go run` on the VM (`../smoketest`). Install the Go version named on the `go` line of
+`backend/smoketest/go.mod` (1.26 at this commit) from <https://go.dev/dl/> into
+`/usr/local/go`; `stack.sh` looks there when `go` is not on `PATH`. Without Go,
+`up` and `health` still work and `check` stops with a clear message.
+
+**UDP socket buffers.** The game server asks for 4 MiB UDP buffers, and Linux caps
+them at the host's `net.core.rmem_max`. `stack.sh` prints a WARNING when the cap is
+below that. Set it now and keep it across reboots:
+
+```bash
+sudo tee /etc/sysctl.d/90-rpg-udp.conf >/dev/null <<'EOF'
+net.core.rmem_max=8388608
+net.core.wmem_max=8388608
+EOF
+sudo sysctl --system
+```
+
+(The values are the ones `stack.sh` itself suggests.)
+
+## 3. Deploy key and clone
+
+Use a read-only deploy key so the VM can pull and nothing else.
+
+```bash
+ssh-keygen -t ed25519 -N '' -C "rpg-cloud-vm-deploy" -f ~/.ssh/rpg_deploy
+cat ~/.ssh/rpg_deploy.pub
+```
+
+In GitHub: repository `Cuvara/rpg-mmo-server` → Settings → Deploy keys → Add deploy
+key. Paste the public key. **Leave "Allow write access" unchecked.** Then:
+
+```bash
+cat >> ~/.ssh/config <<'EOF'
+Host github.com
+  IdentityFile ~/.ssh/rpg_deploy
+  IdentitiesOnly yes
+EOF
+chmod 600 ~/.ssh/config
+git clone --branch <ref> git@github.com:Cuvara/rpg-mmo-server.git ~/rpg-mmo-server
+cd ~/rpg-mmo-server/backend/deploy
+git rev-parse --short HEAD      # write this down: it is the revision you run
+```
+
+`<ref>` is a branch or tag you chose on purpose (for example `develop`, or a release
+tag). Pin to a tag or note the SHA for anything you want to reproduce.
+
+All commands from here run in `~/rpg-mmo-server/backend/deploy`.
+
+## 4. `.env` from `.env.example`, every secret generated
+
+`stack.sh` loads `.env` from this directory. **If `.env` is missing, `stack.sh`
+silently copies `.env.example` (dev defaults) and carries on.** So create `.env`
+yourself, first, and edit it before any `stack.sh` call. `.env` is git-ignored; never
+commit it, never paste it into a ticket or chat.
+
+```bash
+cp .env.example .env
+chmod 600 .env
+
+# set_env KEY VALUE — rewrites the existing KEY=... line in place.
+# Values below are hex (openssl rand -hex), so they are safe inside sed and URLs.
+set_env() { sed -i "s|^$1=.*|$1=$2|" .env; }
+
+set_env POSTGRES_PASSWORD        "$(openssl rand -hex 24)"
+set_env POSTGRES_GAME_PASSWORD   "$(openssl rand -hex 24)"
+set_env REDIS_PASSWORD           "$(openssl rand -hex 24)"
+set_env JWT_SECRET               "$(openssl rand -hex 32)"
+set_env JOIN_TOKEN_SECRET        "$(openssl rand -hex 32)"
+set_env NAKAMA_CONSOLE_PASSWORD  "$(openssl rand -hex 24)"
+set_env NAKAMA_SERVER_KEY        "$(openssl rand -hex 32)"
+set_env NAKAMA_HTTP_KEY          "$(openssl rand -hex 32)"
+set_env TRANSPORT_KEY            "$(openssl rand -hex 32)"
+set_env GRAFANA_ADMIN_PASSWORD   "$(openssl rand -hex 24)"
+
+# The game-state app password lives in TWO keys. Generate once, write twice.
+GAME_APP_PW="$(openssl rand -hex 24)"
+set_env POSTGRES_GAME_APP_PASSWORD "$GAME_APP_PW"
+set_env GAME_DB_URL "postgres://gamestate:${GAME_APP_PW}@localhost:5433/gamestate?sslmode=disable"
+unset GAME_APP_PW
+```
+
+What each one is, and the traps:
+
+| Key | Rule |
+|-----|------|
+| `POSTGRES_GAME_APP_PASSWORD` and `GAME_DB_URL` | **Change together.** The game server container builds its own DSN from `POSTGRES_GAME_APP_USER`/`POSTGRES_GAME_APP_PASSWORD` (`docker-compose.yml`, `GAME_DB_URL:` under the game server), and the one-shot `postgres-game-roles` service sets the `gamestate` role's password from the same value. `GAME_DB_URL` in `.env` is only read by tools on the host (`gameserver-dotnet --migrate-only`, the smoke test's `gamestate_*` checks), so a stale value there does not break `up` — it makes `check` SKIP or fail the database legs and sends a later `--migrate-only` run to a role with the wrong password. The user in the URL is the fixed role `gamestate`; the port is `POSTGRES_GAME_PORT` (5433). |
+| `POSTGRES_PASSWORD`, `POSTGRES_GAME_PASSWORD` | PostgreSQL applies these **only when it initialises an empty data volume**. Set them before the first `up`. Changing them later in `.env` does not change the database; it just makes the containers' DSNs and `db/backup.sh` disagree with it. |
+| `JWT_SECRET` | Shared by gateway and Nakama (Nakama also derives its session keys from it). |
+| `JOIN_TOKEN_SECRET` | Signs join tokens (gateway) and is verified by the game server. **Must differ from `JWT_SECRET`.** `stack.sh up` runs the offline `check_secrets` and refuses an equal value; run it alone any time with `./stack.sh check-secrets`. |
+| `NAKAMA_SERVER_KEY` | A *client* credential, so it cannot be secret: it is typed into every client (`-cuvara-nakama-key`, §7). Generate it anyway so you do not publish Nakama's well-known default. |
+| `NAKAMA_HTTP_KEY` | Genuinely server-only: grants the reward and leaderboard RPCs. Never give it to a client. |
+| `TRANSPORT_KEY` | Pre-shared key for the KCP/UDP datagrams (32-byte hex). Empty means plaintext datagrams and a startup WARN. A client with a different or missing key does not get a named error: its join **times out**. |
+| `REDIS_PASSWORD` | Empty means no auth. Compose forwards it to gateway and game server and `stack.sh` reads it for its own probes. |
+| `NAKAMA_CONSOLE_PASSWORD` | Console login (user `NAKAMA_CONSOLE_USER`). Port 7351 stays closed anyway (§5). |
+| `GRAFANA_ADMIN_PASSWORD` | Only used by the `monitoring` profile, which `stack.sh up` does not start. Set it so the default is not left behind if someone starts it. |
+
+Not secrets, leave alone: `NAKAMA_VERSION` (must match the pluginbuilder tag in
+`nakama-plugin.Dockerfile`; bump both together), `POSTGRES_GAME_APP_USER` (fixed
+role name `gamestate`, "do not change it" in `.env.example`), the port variables.
+The `MINIO_*` keys are commented out because the `storage` profile is not part of
+this stack. `ALLOCATOR` stays `none` (no Agones).
+
+**Refuse to start with any default left.** `cd.yml` rejects default Nakama keys;
+`stack.sh` does not. Check yourself. The pattern matches only active `KEY=value`
+lines whose value is exactly a published dev default, so comments that quote a default
+(they stay in `.env.example`) and the commented-out `MINIO_*` lines never match. It
+prints no secret you generated:
+
+```bash
+grep -nE '^(POSTGRES_PASSWORD=localdev|POSTGRES_GAME_PASSWORD=localdev|POSTGRES_GAME_APP_PASSWORD=localdev-app|JWT_SECRET=dev-secret-change-me|JOIN_TOKEN_SECRET=dev-join-secret-change-me|NAKAMA_CONSOLE_PASSWORD=password|NAKAMA_SERVER_KEY=defaultkey|NAKAMA_HTTP_KEY=defaulthttpkey|GRAFANA_ADMIN_PASSWORD=localdev)$|^GAME_DB_URL=[^ ]*:localdev-app@' .env \
+  && echo "DEFAULTS LEFT IN .env — fix before up" || echo "no dev defaults found"
+grep -nE '^(REDIS_PASSWORD|TRANSPORT_KEY)=$' .env \
+  && echo "EMPTY SECRET — fix before up" || echo "no empty secrets"
+./stack.sh check-secrets     # offline: JOIN_TOKEN_SECRET set, distinct from JWT_SECRET
+```
+
+`GAMESERVER_SEALED` is pinned `off` in compose (the encrypted-session mode needs a
+client launched with `-cuvara-sealed`). Leave it for the first bring-up; see the
+header of `stack.sh` before turning it on.
+
+**Plaintext hops.** Gateway TLS (`GATEWAY_TLS_CERT`/`_KEY`) and Nakama TLS
+(`NAKAMA_TLS_CERT`/`_KEY`) are empty, so the client's auth token and Nakama session
+travel in the clear (explained in `.env.example`, ADR-23 and ADR-24). That is
+acceptable for a short-lived test stack with throw-away accounts and not for
+anything else. Do not enable TLS as part of this runbook; the `.env.example` comments
+list what has to move together.
+
+## 5. Ports and firewall
+
+### What compose actually publishes
+
+`docker compose` merges `docker-compose.override.yml` into `docker-compose.yml`
+whenever no `-f` is given, and `stack.sh` gives none for the default stack, so **both
+files apply**. Lists under `ports:` are *added together*, not replaced. With the
+values in `.env.example` the merged config (checked with `docker compose --env-file
+.env --profile realtime config`) publishes **both** the base ports and the override
+ports for the gateway and the map_01 game server, all on `0.0.0.0` (neither file
+sets a host IP for these):
+
+| Host port | Proto | Service | From `docker-compose.yml` (base) | From `docker-compose.override.yml` | Open to clients? |
+|-----------|-------|---------|----------------------------------|-------------------------------------|------------------|
+| **8000** | TCP | gateway (auth + redirect) | — | `8000:8000` | **Yes.** This is the port the client dials. |
+| 8100 | TCP | gateway (same container port 8000) | `${GATEWAY_CONTAINER_PORT:-8100}:8000` (`.env.example` sets 8100) | — | No. Duplicate of 8000; close it. |
+| **7350** | TCP | Nakama HTTP API + realtime socket | `${NAKAMA_HTTP_PORT:-7350}:7350` | — | **Yes.** |
+| **9000** | **UDP** | game server map_01 (KCP) | — | `9000:9000/udp` | **Yes, UDP.** This is the address the game server advertises (§6). |
+| 9200 | UDP | game server map_01 (same container port 9000) | `${GAMESERVER_CONTAINER_PORT:-9200}:9000/udp` (`.env.example` sets 9200) | — | No. Not advertised; close it. |
+| 9002 | UDP | game server map_02 (KCP) | — (service exists only in the override) | `9002:9000/udp` | Only if testers must enter `map_02`. |
+| **9101** | TCP | game server map_01 metrics, `/healthz`, `/status`, **`/content`** | `${GAMESERVER_METRICS_PORT:-9101}:9101` | `9101:9101` | **Yes** for the stock client: it fetches game content from here (§7). Anything it exposes is unauthenticated; accept that or put it behind a proxy. |
+| 9103 | TCP | game server map_02 metrics | — | `9103:9101` | No. |
+| 9102 | TCP | gateway metrics, `/healthz` | `${GATEWAY_METRICS_PORT:-9102}:9102` | `9102:9102` | No. |
+| 7349 | TCP | Nakama gRPC | `${NAKAMA_GRPC_PORT:-7349}:7349` | — | No. |
+| 7351 | TCP | Nakama console | `${NAKAMA_CONSOLE_PORT:-7351}:7351` | — | No. |
+| 9100 | TCP | Nakama Prometheus metrics | `${NAKAMA_METRICS_PORT:-9100}:9100` | — | No. |
+| 5432 | TCP | PostgreSQL meta | `${POSTGRES_PORT:-5432}:5432` | — | No. |
+| 5433 | TCP | PostgreSQL game state | `${POSTGRES_GAME_PORT:-5433}:5432` | — | No. |
+| 6379 | TCP | Redis | `${REDIS_PORT:-6379}:6379` | — | No. |
+
+Where base and override differ, in one line: **the base file only publishes the
+"offset" ports 8100 and 9200/udp (the `.env.example` defaults, there so containers
+can sit beside host-run processes); the override adds the canonical 8000 and
+9000/udp, and also the map_02 server (9002/udp, 9103).** If you edit
+`GATEWAY_CONTAINER_PORT` or `GAMESERVER_CONTAINER_PORT` in `.env` the base ports move
+with it; the override ports are literals and do not.
+
+The banner `stack.sh up` prints ("gateway tcp localhost:8100", "game server udp
+localhost:9200") reads the *base* variables, so on this stack it names the offset
+ports. The ports clients use are **8000/tcp and 9000/udp**. Trust this table, not the
+banner.
+
+The monitoring (3000, 3100, 4317, 4318, 9090) and storage (9400, 9401) profiles are not
+started by `stack.sh up` and are not in the table.
+
+### The security group (inbound)
+
+| Port | Proto | Source | Why |
+|------|-------|--------|-----|
+| 22 | TCP | **operator IP `/32` only** | SSH |
+| 8000 | TCP | testers' addresses (or `0.0.0.0/0` for an open test) | gateway |
+| 7350 | TCP | same | Nakama |
+| 9000 | **UDP** | same | gameplay (KCP) |
+| 9101 | TCP | same | game content / status for the stock client |
+| 9002 | **UDP** | same, optional | map_02 |
+
+Everything else inbound stays **closed**: 8100, 9200/udp, 9102, 9103, 7349, 7351,
+9100, 5432, 5433, 6379. Outbound: leave open (image pulls, apt, git).
+
+> **Warning: `ufw` does not reliably protect published Docker ports.** Docker
+> programs its own iptables NAT and FORWARD rules for published ports, and traffic
+> to them does not pass through the `ufw` INPUT rules, so `ufw deny 5432` does not
+> close a published 5432. This runbook did not test that on a VM; it is documented
+> Docker behaviour (`VPS-SETUP.md` makes the related point that a provider firewall
+> sits in front of `ufw`), and the reason the **provider's security group is the
+> control** here. PostgreSQL, Redis and the Nakama
+> console are published on `0.0.0.0` by this compose file; the only thing between
+> them and the internet is the security group. Check it from outside the VM after
+> `up` (§6).
+
+A UDP rule alone is not enough for the game port: the gateway port is TCP and the
+game port is UDP-only (no TCP fallback, ADR-32). A rule that opens `9000/tcp` instead
+of `9000/udp` leaves every join timing out.
+
+## 6. Bring the stack up, health, check
+
+Tell the stack which address clients must dial for the game server. The override pins
+`GAMESERVER_PUBLIC_ADDR` to `${LOCAL_ADVERTISE_HOST:-127.0.0.1}:9000` for map_01 (and
+`:9002` for map_02), and `stack.sh` sets `LOCAL_ADVERTISE_HOST` from
+`STACK_ADVERTISE_HOST`. A `GAMESERVER_PUBLIC_ADDR` line in `.env` does **not** win
+over the override. Without this, clients are told `127.0.0.1:9000`, log in fine
+(gateway is TCP) and then time out on the UDP join.
+
+```bash
+export STACK_ADVERTISE_HOST=<vm-public-ip>     # the static public IPv4, not the private address
+./stack.sh up
+```
+
+Use the public address even on clouds where the VM only sees a private one on its
+interface (the provider NATs it); the client needs the public one. Export it in every
+shell that runs `stack.sh` (a later `./stack.sh up` without it re-creates the game
+server advertising loopback) — putting `export STACK_ADVERTISE_HOST=...` in `~/.profile`
+is the simple way.
+
+`up` does, in order (all from `stack.sh`): `check_secrets`; build
+`modules/nakama.so` when missing or older than its Go sources; `docker build` the
+gateway and the game server images (tags `rpg-mmo/gateway:dev`,
+`rpg-mmo/gameserver-dotnet:dev`; `STACK_GIT_REVISION=<sha>` stamps them); `docker
+compose --profile realtime up -d`; wait up to 60 s for the game server to register in
+Redis. The first run is the slow one.
+
+```bash
+./stack.sh health        # nakama / gateway / game server / redis / registry: OK or FAIL, exit 1 on any FAIL
+./stack.sh ps            # container status
+./stack.sh check         # smoke test: Nakama device auth -> gateway -> game server join -> input/snapshot -> disconnect
+```
+
+`check` needs Go (§2). Extra smoke-test flags go in `SMOKE_FLAGS`, for example
+`SMOKE_FLAGS='-skip-db' ./stack.sh check` skips the database legs. All five
+`health` lines must read `OK`; `check` must exit 0. A failing line is
+the finding: do not hand the stack to testers until both pass. Logs:
+`./stack.sh logs` (gateway + game server, follows).
+
+**Confirm what clients are told to dial** (must be `<vm-public-ip>:9000`):
+
+```bash
+set -a; . ./.env; set +a
+docker exec rpg-redis redis-cli -a "$REDIS_PASSWORD" --no-auth-warning HGETALL servers:id:gs-dotnet-map_01
+```
+
+(Container names use the prefix `rpg` unless `COMPOSE_NAME_PREFIX` is set; the
+`addr` field must be reachable from a client, not just from the VM.)
+
+**Check the firewall from outside the VM** (from the operator's machine):
+
+```bash
+nc -vz <vm-public-ip> 8000                 # open
+curl -fsS http://<vm-public-ip>:7350/healthcheck && echo ok   # open
+curl -fsS http://<vm-public-ip>:9101/healthz && echo ok       # open
+nc -vz -w 3 <vm-public-ip> 5432            # must FAIL (timeout / refused)
+nc -vz -w 3 <vm-public-ip> 6379            # must FAIL
+nc -vz -w 3 <vm-public-ip> 7351            # must FAIL
+```
+
+UDP cannot be proven with `nc`: it reports success for UDP whether or not anything
+listens. The proof of 9000/udp is a real client join (§7), or the smoke test run from a
+second machine with network access to the VM.
+
+## 7. Launch a Unity client against the stack
+
+Flags and the environment variables behind them were read in
+`IndieRPGMMOAdventure/Assets/Scripts/Session/BackendCommandLine.cs` (resolution order:
+command line, then `CUVARA_*` environment, then the `backend.env` file in
+`Application.persistentDataPath`, then the defaults the caller passes; the defaults
+for the MainScene player come from `Assets/Scripts/DI/GameLifetimeScope.cs`).
+
+| Flag | Environment variable | Default | Set it to |
+|------|----------------------|---------|-----------|
+| `-cuvara-gateway-host` | `CUVARA_GATEWAY_HOST` | `127.0.0.1` | `<vm-public-ip>` |
+| `-cuvara-gateway-port` | `CUVARA_GATEWAY_PORT` | `8000` | `8000` |
+| `-cuvara-nakama-host` | `CUVARA_NAKAMA_HOST` | `127.0.0.1` | `<vm-public-ip>` |
+| `-cuvara-nakama-port` | `CUVARA_NAKAMA_PORT` | `7350` | `7350` |
+| `-cuvara-nakama-key` | `CUVARA_NAKAMA_SERVER_KEY` | `defaultkey` | the `NAKAMA_SERVER_KEY` value from the VM's `.env` |
+| `-cuvara-transport-key` | `CUVARA_TRANSPORT_KEY` | none (plaintext) | the `TRANSPORT_KEY` value (64 hex characters) |
+| `-cuvara-status-url` | `CUVARA_STATUS_URL` | `http://127.0.0.1:9101/status` | `http://<vm-public-ip>:9101/status` |
+| `-cuvara-nakama-scheme` | `CUVARA_NAKAMA_SCHEME` | `http` | leave `http` (Nakama TLS is off, §4) |
+| `-cuvara-map` | `CUVARA_MAP_ID` | `map_01` | `map_02` to enter the second map |
+
+`-cuvara-status-url` matters: the game content origin is derived from it (or from
+`-cuvara-content-url` / `CUVARA_CONTENT_URL` when given), and `GameplayPanelDriver`
+resolves its content from there. Left at the default, a remote client asks its own
+machine for content.
+
+```text
+<player executable> -cuvara-gateway-host <vm-public-ip> -cuvara-gateway-port 8000 \
+  -cuvara-nakama-host <vm-public-ip> -cuvara-nakama-port 7350 -cuvara-nakama-key <NAKAMA_SERVER_KEY> \
+  -cuvara-transport-key <TRANSPORT_KEY> -cuvara-status-url http://<vm-public-ip>:9101/status
+```
+
+On Android (no command line, no settable environment) put the same `CUVARA_*` names,
+one `KEY=VALUE` per line, in `backend.env` inside the app's persistent data path;
+`adb push backend.env /sdcard/Android/data/<package>/files/backend.env`.
+
+A client whose `-cuvara-transport-key` differs from the server's, or is missing
+while the server has one, logs in and then times out at the join. Wrong host, wrong
+UDP rule and wrong key all look the same from the client; check them in that order.
+
+## 8. Backups
+
+`db/backup.sh` dumps both PostgreSQL instances with `pg_dump -Fc` through `docker
+exec`, so no psql client and no password is needed. Its defaults match the stack
+(`POSTGRES_USER`/`POSTGRES_DB` `nakama`, `POSTGRES_GAME_USER` `game`,
+`POSTGRES_GAME_DB` `gamestate`, containers `rpg-postgres` and `rpg-postgres-game`);
+set those variables in the environment only if you changed them in `.env`. Full detail: `DATABASE.md` §2–3.
+
+```bash
+mkdir -p ~/backups
+db/backup.sh --dir ~/backups --keep 7          # both DBs
+db/backup.sh --db gamestate --dir ~/backups    # one
+set -a; . ./.env; set +a                       # redis-backup.sh reads REDIS_PASSWORD
+db/redis-backup.sh --dir ~/backups/redis       # Redis is a system of record (ADR-4)
+```
+
+The default destination is `/var/backups/rpg-mmo` (`BACKUP_DIR`), which needs root to
+create; the commands above use a home directory instead. Each dump is verified with
+`pg_restore --list` before it is renamed into place. To run daily:
+
+```cron
+17 3 * * * cd /home/<user>/rpg-mmo-server/backend/deploy && db/backup.sh --dir /home/<user>/backups --skip-missing >> /home/<user>/rpg-backup.log 2>&1
+```
+
+Backups on the same disk are not backups for a disk or VM loss: copy the directory
+off the VM (`scp`/`rsync` to the operator machine, or provider object storage).
+
+**Rehearse a restore once, into a scratch database**, never first over live data:
+
+```bash
+db/restore.sh --file ~/backups/gamestate/<file>.dump --db gamestate --target gamestate_scratch --yes
+```
+
+`db/restore.sh --file <dump> --db <meta|gamestate> --yes` without `--target` restores
+**over the live database** and is destructive. What to do when a database or Redis is
+lost: `DISASTER-RECOVERY.md` and `DATABASE.md` §4.
+
+## 9. Upgrade
+
+```bash
+cd ~/rpg-mmo-server/backend/deploy
+db/backup.sh --dir ~/backups                                # always first
+git fetch origin && git status -sb                          # the tree must be clean
+git checkout <new-ref> && git pull --ff-only                # on a branch; `git checkout <tag>` for a tag
+git diff --stat <old-sha> HEAD -- .env.example              # new or renamed keys?
+export STACK_ADVERTISE_HOST=<vm-public-ip>
+./stack.sh up
+./stack.sh health && ./stack.sh check
+```
+
+- Diff `.env.example` against your `.env` before `up` and add any new key by hand.
+  Never copy `.env.example` over `.env`.
+- `up` rebuilds both images and, when a Go source changed, the Nakama plugin. The game server applies pending numbered game-state
+  migrations at boot (`DATABASE.md` §1), which is why the backup is first. `--no-build`
+  skips the image builds when you only changed `.env`.
+- Rollback: `git checkout <old-sha>`, `./stack.sh up`. Schema migrations are
+  forward-only; if a migration ran and the old build cannot cope, restore the pre-upgrade
+  dump (`DATABASE.md` §3, `DISASTER-RECOVERY.md`).
+- A changed `NAKAMA_VERSION` must change in `nakama-plugin.Dockerfile` in the same
+  commit (Go plugins are ABI-locked to the server).
+
+## 10. Teardown
+
+```bash
+./stack.sh down            # stops and removes the containers, KEEPS the data volumes
+./stack.sh down --wipe     # also deletes the volumes: both PostgreSQL databases and Redis are GONE
+```
+
+`--wipe` is irreversible. Take a backup first (§8) unless the stack is truly
+disposable. To retire the VM: run `down --wipe`, delete the deploy key in GitHub
+(Settings → Deploy keys), remove `~/.ssh/rpg_deploy*`, then delete the VM, its static
+IP and its security group at the provider. Docker images and build cache stay on the
+disk until the VM goes; `docker system prune -a` reclaims them and, without
+`--volumes`, leaves volumes alone.
+
+## 11. Troubleshooting (this stack only)
+
+| Symptom | Cause | Check |
+|---------|-------|-------|
+| Login works, join times out | Game server advertises loopback or a private IP, or UDP 9000 closed, or `TRANSPORT_KEY` mismatch | `HGETALL servers:id:gs-dotnet-map_01` (§6), security group rule is **UDP**, client key |
+| `health` `registry FAIL` | Game server did not register in Redis | `./stack.sh logs`; wrong `REDIS_PASSWORD`; JOIN secret missing |
+| `up` exits at `check_secrets` | `JOIN_TOKEN_SECRET` empty or shares a key with `JWT_SECRET` | `./stack.sh check-secrets` |
+| `check` says `go` not found | Go not installed on the VM | §2 |
+| `check` database legs SKIP | `GAME_DB_URL` unset or stale | §4 |
+| Game server cannot reach PostgreSQL after a password edit | Only `POSTGRES_GAME_PASSWORD` (and `POSTGRES_PASSWORD`) are init-only. `POSTGRES_GAME_APP_PASSWORD` is reapplied by the one-shot `postgres-game-roles` service (`ALTER ROLE gamestate PASSWORD`, `db/provision-default-role.sh`) on every `up`, so a failure means that service failed, or `POSTGRES_GAME_PASSWORD` was edited so it cannot log in as the admin user | `docker compose ps -a postgres-game-roles` and `docker compose logs postgres-game-roles` for its exit status; restore the old `POSTGRES_GAME_PASSWORD`, then re-run `./stack.sh up`; see `DATABASE.md` |
+| WARNING `net.core.rmem_max=...` in `up` output | UDP buffer cap | §2 |
+| Build killed during `up` | Out of memory on the VM | §0 |
+
+For gameplay-network failures beyond this list: `../../docs/NETWORKING.md`
+(troubleshooting table).

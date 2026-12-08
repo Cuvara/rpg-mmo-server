@@ -32,6 +32,10 @@ Docs:
   read policy and the uploader identity, setup and verification, credential
   rotation, a CDN in front later, R2/S3 as an alternative, and the frozen-image risk.
 - `RUNBOOK-local-dev.md` — start/stop/debug/reset the local stack, verification steps, REDIS_ADDR wiring.
+- `RUNBOOK-CLOUD-VM.md` — fresh Ubuntu 24.04 VM to a running single-host cloud test stack:
+  VM sizing note (no capacity claim), Docker install, deploy key and clone, `.env` with
+  every secret generated, firewall / security-group ports, `stack.sh up` / `health` /
+  `check`, Unity client launch flags, backups, upgrade and teardown.
 - `RUNBOOK.md` — operator procedures for the k8s deployment. Today: the Studio hub's
   access to the cluster. Mint a time-bounded token bound to an empty Secret (and why
   not a never-expiring Secret token), read its expiry, rotate it, revoke it (one

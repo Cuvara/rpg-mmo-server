@@ -405,7 +405,8 @@ jobs:
           # `compose up` on a fresh host fails (or, worse, docker creates an
           # empty DIRECTORY where a config file was expected):
           #   monitoring/  -> lgtm (prometheus.yaml, dashboards provider + JSON,
-          #                   loki-config.yaml for the bundled Loki) and alloy
+          #                   loki-config.yaml for the bundled Loki), alertmanager
+          #                   (alertmanager.yml) and alloy
           #                   (alloy/config.alloy, the log collector)
           #   db/          -> postgres-game init SQL
           cp -r backend/deploy/monitoring dist/deploy/monitoring
@@ -416,6 +417,7 @@ jobs:
                    scripts/deploy-local.sh \
                    deploy/monitoring/prometheus.yaml \
                    deploy/monitoring/alerts.yaml \
+                   deploy/monitoring/alertmanager.yml \
                    deploy/monitoring/grafana-dashboards.yaml \
                    deploy/monitoring/dashboards/rpg-gameplay.json \
                    deploy/monitoring/alloy/config.alloy \
@@ -676,8 +678,8 @@ jobs:
           install -m 0644 dist/deploy/.env.example       "$RPG_DEPLOY_DIR/deploy/.env.example"
           # Compose bind-mount sources. Replaced wholesale so a file deleted in
           # git also disappears on the host; docker re-reads them on `up`.
-          # Prometheus and Grafana read these files ONCE, at container start, so
-          # a changed config is invisible until lgtm is recreated — a silent
+          # Prometheus, Grafana and Alertmanager read these files ONCE at start,
+          # so a changed config is invisible until they restart — a silent
           # "deployed but not applied". Hash before/after to drive the restart
           # in the compose step below.
           hash_dir() { [ -d "$1" ] && find "$1" -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d' ' -f1 || echo none; }
@@ -693,7 +695,7 @@ jobs:
             echo "monitoring config unchanged"
           else
             echo "MONITORING_CONFIG_CHANGED=1" >> "$GITHUB_ENV"
-            echo "monitoring config CHANGED — lgtm will be restarted"
+            echo "monitoring config CHANGED — lgtm and alertmanager will be restarted"
           fi
           cp dist/COMMIT "$RPG_DEPLOY_DIR/COMMIT"
 
@@ -1441,11 +1443,11 @@ jobs:
           fi
           # `up -d` does NOT recreate a container whose bind-mounted files
           # changed — only its image/config/env are compared. Without this, a
-          # new prometheus.yaml or dashboard sits on disk unread until someone
-          # happens to restart lgtm.
+          # new prometheus.yaml, dashboard or alertmanager.yml sits on disk unread
+          # until someone happens to restart lgtm and alertmanager.
           if [ "${MONITORING_ENABLED}" != "false" ] && [ "${MONITORING_CONFIG_CHANGED:-0}" = "1" ]; then
-            echo "restarting lgtm to pick up the new monitoring config"
-            docker compose "${profile_args[@]}" restart lgtm
+            echo "restarting lgtm and alertmanager to pick up the new monitoring config"
+            docker compose "${profile_args[@]}" restart lgtm alertmanager
             # alloy bind-mounts alloy/config.alloy and reads it once at start.
             # Tolerate its absence (older deploy, or a compose file without it).
             echo "restarting alloy to pick up the new collector config"

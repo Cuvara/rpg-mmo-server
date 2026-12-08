@@ -47,6 +47,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   "until l3-routing" comment in `server/server.go` is removed (comment only).
 
 ### Added
+- **Session latency histograms (READINESS-GATES G6).** The gateway now exports two
+  histograms, so the auth p99 `< 100 ms` gate can be read from the gateway itself.
+  `gateway_auth_duration_seconds{result}` measures `MsgAuth` received to `MsgAuthResp`
+  sent; `result` is one of `ok`, `malformed_request`, `protocol_version_mismatch`,
+  `invalid_token`, `game_not_configured`, `session_store`.
+  `gateway_session_setup_duration_seconds{result}` measures `MsgAuth` received to the
+  first `MsgEnterWorldResp` after it; `result` is one of `ok`, `not_authenticated`,
+  `malformed_request`, `invalid_map_id`, `game_not_routable`, `character_mismatch`,
+  `no_assignment`. The setup histogram includes the client think time between the two
+  messages and the registry/allocation wait, so it is not a pure server cost. Both
+  label sets are bounded. The gateway stays a redirector (ADR-3). No value is measured yet.
 - **Game-scoped routing, ADR-33 leg 3 (routing).** EnterWorld is routed per (game, map).
   The game is always the connection's verified `gid` (absent = `cuvara`); the client
   never names it and `MsgEnterWorld` is unchanged. The default game's behaviour,
