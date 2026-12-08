@@ -87,6 +87,90 @@ func TestGatewayTLSPin(t *testing.T) {
 	}
 }
 
+// key_hop_authenticated is the field a reader trusts most, so it is true ONLY
+// when the connection that carried the key is a completed, pinned TLS session.
+// Both directions are asserted through Runner.dial -- the path stepGatewayAuthEnter
+// uses -- so a regression that hard-codes either value fails one case.
+func TestGatewayHopAuthenticated(t *testing.T) {
+	dir := t.TempDir()
+	serverCert, serverPEM := selfSigned(t, "the-gateway")
+	pin := write(t, dir, "gateway.crt", serverPEM)
+
+	tests := []struct {
+		name    string
+		tlsOn   bool   // does the fake gateway terminate TLS?
+		pinPath string // Config.GatewayTLSCertPath; empty = plaintext hop
+		want    bool
+	}{
+		{name: "plaintext gateway, no pin: not authenticated", tlsOn: false, pinPath: "", want: false},
+		{name: "pinned TLS gateway: authenticated", tlsOn: true, pinPath: pin, want: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ln, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatalf("listen: %v", err)
+			}
+			if tt.tlsOn {
+				ln = tls.NewListener(ln, &tls.Config{
+					Certificates: []tls.Certificate{serverCert},
+					MinVersion:   tls.VersionTLS12,
+				})
+			}
+			defer ln.Close()
+
+			go func() {
+				c, aerr := ln.Accept()
+				if aerr != nil {
+					return
+				}
+				if tc, ok := c.(*tls.Conn); ok {
+					_ = tc.Handshake()
+				}
+				// Hold the socket open until the client is done with it.
+				buf := make([]byte, 1)
+				_, _ = c.Read(buf)
+				_ = c.Close()
+			}()
+
+			r := &Runner{cfg: Config{GatewayTLSCertPath: tt.pinPath, Timeout: 5 * time.Second}}
+			conn, err := r.dial(ln.Addr().String())
+			if err != nil {
+				t.Fatalf("dial: %v", err)
+			}
+			defer conn.Close()
+
+			if got := gatewayHopAuthenticated(conn); got != tt.want {
+				t.Fatalf("gatewayHopAuthenticated = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// A non-TLS net.Conn, and a TLS conn that never completed its handshake, are
+// never an authenticated hop.
+func TestGatewayHopAuthenticatedRefusesNonTLS(t *testing.T) {
+	a, b := net.Pipe()
+	defer a.Close()
+	defer b.Close()
+
+	tests := []struct {
+		name string
+		conn net.Conn
+	}{
+		{name: "plain net.Conn", conn: a},
+		{name: "TLS conn before any handshake", conn: tls.Client(b, &tls.Config{InsecureSkipVerify: true})}, //nolint:gosec // never handshaken in this test
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if gatewayHopAuthenticated(tt.conn) {
+				t.Fatal("an unauthenticated connection was reported as an authenticated hop")
+			}
+		})
+	}
+}
+
 // A caller that asked for a pin and supplied something unusable must be refused,
 // never quietly connected in the clear.
 func TestLoadPinnedCertificateRefusesJunk(t *testing.T) {

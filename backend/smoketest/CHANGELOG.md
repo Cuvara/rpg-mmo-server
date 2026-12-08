@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **`key_hop_authenticated` is now true when the gateway hop is pinned TLS.** It was hard-coded
+  false, so a run with `-gateway-tls-cert` still printed `key_hop_authenticated=false` and
+  `server_identity_verified=false` even though the `server_public_key` had arrived over a hop
+  the client had authenticated (ADR-23, ADR-25). The runner now reads the gateway connection
+  that delivered the key: true only for a completed TLS handshake, which `WrapGatewayTLS`
+  returns only after the certificate matched the pin, and false over plaintext. There is no
+  skip-verify mode, so no unauthenticated TLS hop can report true. Tests cover both cases
+  (`TestGatewayHopAuthenticated`, `TestGatewayHopAuthenticatedRefusesNonTLS`).
+
 ### Changed
 - **The game-server hop is KCP/UDP only.** `smoketest` and `killprobe` dial the game server with
   `transport.DialGameplay` using the transport the gateway advertised; anything but `kcp` fails
