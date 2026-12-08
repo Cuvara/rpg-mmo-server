@@ -1,4 +1,6 @@
 # Customer CI (ADR 0002). Platform-provided; the customer may extend it but the platform build does not read it.
+# Lives in the repository's .github/workflows/. If the Unity project is not the repository root,
+# set UNITY_PROJECT to its folder; SGL_PATH and the test project are relative to that folder.
 name: sgl-ci
 
 on:
@@ -7,6 +9,10 @@ on:
 
 permissions:
   contents: read
+
+env:
+  UNITY_PROJECT: .
+  SGL_PATH: Packages/com.rpgmmo.shared-gamelogic
 
 jobs:
   test:
@@ -17,10 +23,14 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      # Uses the platform-owned project files under Shared.GameLogic.Tests/platform/,
+      # Uses the platform-owned project files under SglTools/Shared.GameLogic.Tests/platform/,
       # never a project file the customer edited elsewhere.
       - name: dotnet test
-        run: dotnet test Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Platform.csproj -c Release
+        working-directory: ${{ env.UNITY_PROJECT }}
+        run: dotnet test SglTools/Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Platform.csproj -c Release "-p:SglPath=$SGL_PATH"
+      - name: SGL identity
+        working-directory: ${{ env.UNITY_PROJECT }}
+        run: bash SglTools/sgl-id.sh "$SGL_PATH" | tee -a "$GITHUB_STEP_SUMMARY"
 
   sgl-scan:
     name: Banned-API scan (sgl-scan)
@@ -57,8 +67,12 @@ jobs:
           sparse-checkout: builder/sgl-scan
       - name: Run sgl-scan
         if: steps.gate.outputs.run == 'true'
-        # Exit codes: 0 clean, 1 findings, 2 error. The directory holds Shared.GameLogic/.
-        run: dotnet run --project .sgl-scan-src/builder/sgl-scan/src/SglScan -- "$GITHUB_WORKSPACE"
+        # Exit codes: 0 clean, 1 findings, 2 error. sgl-scan at this pin wants a folder named
+        # Shared.GameLogic (or one that contains it), so the package folder is copied under that name.
+        run: |
+          mkdir -p "$RUNNER_TEMP/sgl-scan-in"
+          cp -a "$UNITY_PROJECT/$SGL_PATH" "$RUNNER_TEMP/sgl-scan-in/Shared.GameLogic"
+          dotnet run --project .sgl-scan-src/builder/sgl-scan/src/SglScan -- "$RUNNER_TEMP/sgl-scan-in"
 
   unity-client:
     name: Unity client compile check (customer gate)
@@ -66,5 +80,5 @@ jobs:
     steps:
       - name: Placeholder
         run: |
-          echo "This job is the customer's own gate: it must prove that the Unity client still compiles against Shared.GameLogic."
+          echo "This job is the customer's own gate: it must prove that the Unity client still compiles against the embedded SGL package."
           echo "Wire it to your Unity build or compile workflow (for example game-ci/unity-builder). The platform does not run it for you."

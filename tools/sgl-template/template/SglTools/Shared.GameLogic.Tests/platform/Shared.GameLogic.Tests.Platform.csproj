@@ -9,7 +9,10 @@
     platform-compiled Shared.GameLogic (Sgl.Platform.csproj). Add your own tests as .cs
     files next to the golden vector tests; they are picked up automatically.
 
-      dotnet test Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Platform.csproj
+      dotnet test SglTools/Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Platform.csproj
+
+    The golden vectors are read from $(SglDir)GoldenVectors (see Directory.Build.props);
+    the path is baked into the test assembly as assembly metadata.
 
     Package versions are pinned exactly. A floating version would let the same commit
     test differently on two days.
@@ -39,6 +42,13 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SglGoldenVectors</_Parameter1>
+      <_Parameter2>$(SglDir)GoldenVectors</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>

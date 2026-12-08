@@ -2,7 +2,7 @@ namespace Shared.GameLogic.Tests;
 
 /// <summary>
 /// Guards against a vector file that nothing replays. If the engine ships a new file in
-/// <c>Shared.GameLogic/GoldenVectors/</c> and this project has no replay for it, the
+/// the SGL package's <c>GoldenVectors/</c> and this project has no replay for it, the
 /// conformance gate would silently cover less than it claims. Fails until a replay is
 /// added (engine updates arrive with the matching test update).
 /// </summary>

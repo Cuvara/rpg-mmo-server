@@ -5,10 +5,10 @@
     builds from its own copy of this file, never from one in your repository
     (ADR 0002 section 2). Edits here change nothing about what is built or deployed.
 
-    Compiles the customer's Shared.GameLogic/ SOURCE with the same settings the engine
+    Compiles the customer's SGL package SOURCE (folder $(SglDir), set in Directory.Build.props) with the same settings the engine
     uses for Shared.GameLogic.csproj (netstandard2.1 is the Unity-compatible surface,
     C# 9, no implicit usings, no unsafe code). It deliberately does NOT use the
-    Shared.GameLogic.csproj that ships inside Shared.GameLogic/: that file is kept only
+    Shared.GameLogic.csproj that ships inside the package folder: that file is kept only
     for engine identity and Unity parity, and a customer edit to it never reaches a build.
   -->
 
@@ -26,8 +26,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="../../Shared.GameLogic/**/*.cs"
-             Exclude="../../Shared.GameLogic/**/bin/**;../../Shared.GameLogic/**/obj/**" />
+    <Compile Include="$(SglDir)**/*.cs"
+             Exclude="$(SglDir)**/bin/**;$(SglDir)**/obj/**" />
   </ItemGroup>
 
 </Project>

@@ -6,13 +6,13 @@ using Shared.GameLogic.World;
 namespace Shared.GameLogic.Tests;
 
 /// <summary>
-/// Plumbing for the golden vectors shipped in <c>Shared.GameLogic/GoldenVectors/</c>
+/// Plumbing for the golden vectors shipped in the SGL package's <c>GoldenVectors/</c>
 /// (ADR-10): the fixture schema, the IEEE-754 hex encoding and the fixture directory.
 ///
 /// <para>
 /// The vectors are produced by the engine. This project only REPLAYS them; it has no
 /// generator and no "fixtures are up to date" check, because the vectors are part of the
-/// engine-owned <c>Shared.GameLogic/</c> tree. A customer who changes game logic that a
+/// engine-owned SGL package. A customer who changes game logic that a
 /// vector covers makes the replay fail here, which is the point: client prediction and
 /// the authoritative simulation must keep producing the same bits.
 /// </para>
@@ -20,23 +20,27 @@ namespace Shared.GameLogic.Tests;
 internal static class GoldenVectors
 {
     /// <summary>
-    /// <c>Shared.GameLogic/GoldenVectors</c>, found by walking up from the test assembly
-    /// location to the first directory that contains it (the repository root).
+    /// The SGL package's <c>GoldenVectors</c> folder. The platform project file bakes the
+    /// path into the assembly (metadata <c>SglGoldenVectors</c>, from <c>SglPath</c> in
+    /// <c>platform/Directory.Build.props</c>), so the tests read the same package the
+    /// build compiled.
     /// </summary>
     public static string Directory
     {
         get
         {
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir != null)
-            {
-                string candidate = Path.Combine(dir.FullName, "Shared.GameLogic", "GoldenVectors");
-                if (System.IO.Directory.Exists(candidate)) return candidate;
-                dir = dir.Parent;
-            }
+            string? dir = typeof(GoldenVectors).Assembly
+                .GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+                .Cast<System.Reflection.AssemblyMetadataAttribute>()
+                .Where(a => a.Key == "SglGoldenVectors")
+                .Select(a => a.Value)
+                .FirstOrDefault();
 
-            throw new DirectoryNotFoundException(
-                "Shared.GameLogic/GoldenVectors not found above " + AppContext.BaseDirectory);
+            if (string.IsNullOrEmpty(dir))
+                throw new InvalidOperationException("assembly metadata SglGoldenVectors is missing (build with the platform project file)");
+            if (!System.IO.Directory.Exists(dir))
+                throw new DirectoryNotFoundException("golden vectors not found: " + dir + " (check SglPath)");
+            return dir;
         }
     }
 
