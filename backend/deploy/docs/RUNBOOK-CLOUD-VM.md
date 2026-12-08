@@ -30,7 +30,13 @@ never written into this file or into the repo; each is generated on the VM.
   not measured the `stack.sh up` image build (a NativeAOT build, "slow on a cold
   cache" per `stack.sh`) on that size. If the build is killed, suspect memory first
   and pick the next VM size up.
-- x86_64 or arm64 both appear in `VPS-SETUP.md`. This runbook was not run on either.
+- **Use an x86_64 (amd64) VM. arm64 is not supported by this stack.** `stack.sh up`
+  builds the game-server image on the VM from `docker/Dockerfile.gameserver-dotnet`,
+  which hard-codes the NativeAOT runtime identifier `-r linux-musl-x64` (lines 45-49).
+  On an arm64 VM that build does not produce a working game server. `VPS-SETUP.md`
+  lists arm64 next to x86_64 as a host option; do not read that as support for this
+  image build. The other images this stack builds (`docker/Dockerfile.gateway`, the Nakama plugin
+  builder) carry no architecture pin. Not run on any VM by this runbook.
 - Give the VM a **static public IPv4** (an Elastic/reserved IP). The address is baked
   into what the game server tells clients (§6), so a changing IP breaks every client.
 - Disk: Docker images, build cache, two PostgreSQL volumes, Redis AOF and backups all
