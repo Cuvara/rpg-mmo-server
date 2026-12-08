@@ -37,6 +37,23 @@ per-module commands directly so each module is its own job with its own log,
 cache and failure signal. Keep the module list in `build-all.sh` and the job
 list in the workflows in sync when adding a module.
 
+### CI job `test-deploy-scripts`
+
+`ci.yml` job `test-deploy-scripts` ("Test deploy shell scripts offline") runs the
+deploy shell tests on `ubuntu-latest`, in two steps:
+
+1. `bash backend/deploy/tests/tenant/tenant_test.sh` — the tenant provision and
+   deprovision scripts.
+2. `bash backend/deploy/tests/stack_advertise_test.sh` — the `stack.sh` advertise
+   logic.
+
+It needs only `bash` and coreutils from the runner image. It uses no Docker, no
+services and no secrets, installs no toolchain, and has no `needs:`, so it runs in
+parallel with every other job and fails independently of them.
+
+The isolation preflight (`preflight-isolation.sh`) also warns when a compose service
+has no cpu or memory limit. The warning is non-fatal: it never fails the deploy.
+
 ---
 
 ## 1. `scripts/build-all.sh` — build everything
