@@ -1,0 +1,170 @@
+# syntax=docker/dockerfile:1
+# Dockerfile.gameserver-dotnet.offline - NativeAOT game server with a substituted
+# Shared.GameLogic (SGL), compiled with NO network.
+#
+# Build context: backend/    BuildKit is required (named contexts, RUN --network=none).
+# Drive it with deploy/docker/build-offline.sh; the raw commands are:
+#
+#   docker build -f deploy/docker/Dockerfile.gameserver-dotnet.offline --target prefetch \
+#     -t rpg-mmo/gameserver-dotnet:offline-dev-prefetch .
+#   docker build -f deploy/docker/Dockerfile.gameserver-dotnet.offline \
+#     --build-context sgl=/path/to/customer/Shared.GameLogic \
+#     --build-arg GIT_REVISION=... --build-arg SGL_TREE_ID=... --build-arg SGL_TREE_ID_KIND=... \
+#     --build-arg SGL_VERSION=... --build-arg BUILD_ID=... \
+#     -t rpg-mmo/gameserver-dotnet:offline-dev .
+#
+# Trust model
+#   * `prefetch` sees platform-owned files only (the in-tree csproj files and a
+#     platform NuGet.config) and is the only stage with network. It restores from
+#     nuget.org into /nuget.
+#   * `compile` is the only stage that sees customer source. Every customer file that
+#     is not a .cs file (csproj, props, targets, resx, NuGet.config, ...) is deleted and
+#     the platform Shared.GameLogic.csproj is copied back, so the customer contributes
+#     C# source files and nothing that MSBuild or NuGet would execute, fetch or read.
+#     The publish runs under RUN --network=none with --no-restore.
+#   * `runtime` is the same shape as Dockerfile.gameserver-dotnet.
+#
+# The default `sgl` context is the in-tree Shared.GameLogic, so a build with no
+# --build-context substitutes nothing.
+
+# ---------------------------------------------------------------------------
+# Named context `sgl`: the SGL source tree. Override with --build-context sgl=<dir>.
+# ---------------------------------------------------------------------------
+FROM scratch AS sgl
+COPY gameserver-dotnet/Shared.GameLogic/ /
+
+# ---------------------------------------------------------------------------
+# Stage prefetch: platform files only, network allowed, restore into /nuget.
+# ---------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS prefetch
+
+# NativeAOT on Alpine requires clang, linker, and zlib headers.
+RUN apk add --no-cache clang build-base zlib-dev
+
+WORKDIR /src
+
+# Platform NuGet.config: nuget.org only, nothing inherited.
+RUN printf '%s\n' \
+      '<?xml version="1.0" encoding="utf-8"?>' \
+      '<configuration>' \
+      '  <packageSources>' \
+      '    <clear />' \
+      '    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />' \
+      '  </packageSources>' \
+      '</configuration>' > /platform-nuget.config
+
+COPY gameserver-dotnet/Shared.GameLogic/Shared.GameLogic.csproj Shared.GameLogic/
+COPY gameserver-dotnet/GameServer/GameServer.csproj GameServer/
+
+# Keep the platform SGL project aside: the compile stage copies it back over whatever
+# the customer shipped.
+RUN mkdir -p /platform && cp Shared.GameLogic/Shared.GameLogic.csproj /platform/Shared.GameLogic.csproj
+
+# GameServer.csproj sets PublishAot=true, so a RID-specific restore fetches the ILCompiler
+# and runtime packs. Do not pass -p:PublishAot=true: it is global and reaches the
+# netstandard2.1 SGL target, which fails with NETSDK1207.
+RUN dotnet restore GameServer/GameServer.csproj \
+      -r linux-musl-x64 \
+      --configfile /platform-nuget.config \
+      --packages /nuget
+
+# Keep the platform restore output (project.assets.json, nuget.g.props, ...) aside. The
+# compile stage discards any obj/ that arrives with customer source and puts these back,
+# so a customer cannot forge restore results.
+RUN cp -a Shared.GameLogic/obj /platform/sgl-obj && cp -a GameServer/obj /platform/gameserver-obj
+
+# ---------------------------------------------------------------------------
+# Stage compile: customer SGL source, platform build files, no network.
+# ---------------------------------------------------------------------------
+FROM prefetch AS compile
+
+COPY gameserver-dotnet/GameServer/ GameServer/
+COPY --from=sgl / Shared.GameLogic/
+
+# Strip everything from the customer tree except C# source. This is an ALLOWLIST: a
+# regular file survives only if its name ends in .cs (case-sensitive).
+#  1. Delete EVERY symlink first. A named context keeps symlinks, and MSBuild follows
+#     them: a symlink named Directory.Build.targets (or Shared.GameLogic.csproj.user)
+#     would be imported, and the platform csproj copy below would write THROUGH a symlink
+#     named Shared.GameLogic.csproj onto a platform file.
+#  2. Delete every other entry that is neither a regular file nor a directory: FIFOs,
+#     sockets and device nodes. A FIFO named Directory.Build.props is not a regular
+#     file, so step 3 would keep it, and MSBuild would block on reading it forever.
+#  3. Delete every regular file whose name does not end in .cs. This removes what MSBuild
+#     or NuGet would read or run, for example *.resx (a ResXFileRef reads any path at
+#     build time), *.csproj, *.csproj.user, *.props, *.targets, Directory.Build.*,
+#     NuGet.config, global.json, *.globalconfig, .editorconfig, *.rsp, and anything else
+#     that is not a .cs file. No name list can be incomplete, because nothing is named.
+#  4. Delete bin/ and obj/ directories (stale build output, forged restore results).
+RUN find Shared.GameLogic -type l -delete && \
+    find Shared.GameLogic ! -type f ! -type d -delete && \
+    find Shared.GameLogic -type f ! -name '*.cs' -delete && \
+    find Shared.GameLogic \( -name bin -o -name obj \) -type d -prune -exec rm -rf {} + && \
+    cp /platform/Shared.GameLogic.csproj Shared.GameLogic/Shared.GameLogic.csproj && \
+    rm -rf GameServer/bin GameServer/obj && \
+    cp -a /platform/sgl-obj Shared.GameLogic/obj && \
+    cp -a /platform/gameserver-obj GameServer/obj
+
+# The compile. First prove the sandbox has no network, then publish with --no-restore
+# against the prefetched packages. NuGet is never contacted. Two checks, both must hold:
+# no network interface except loopback (a failed wget alone could be a missing TLS helper
+# or DNS), and the fetch itself fails.
+RUN --network=none \
+    ifaces="$(ls /sys/class/net)"; \
+    if [ "$ifaces" != "lo" ]; then \
+      echo "NETWORK_AVAILABLE: interfaces: $ifaces"; exit 1; \
+    fi; \
+    if wget -q -T 5 -O /dev/null https://api.nuget.org/v3/index.json; then \
+      echo NETWORK_AVAILABLE; exit 1; \
+    fi; \
+    echo OFFLINE_OK && \
+    NUGET_PACKAGES=/nuget dotnet publish GameServer/GameServer.csproj \
+      -c Release \
+      -r linux-musl-x64 \
+      --no-restore \
+      -o /app
+
+# ---------------------------------------------------------------------------
+# Stage runtime: minimal Alpine image, same intent as Dockerfile.gameserver-dotnet.
+# ---------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra AS runtime
+
+RUN addgroup -g 65532 -S nonroot && \
+    adduser -u 65532 -S nonroot -G nonroot
+
+WORKDIR /app
+COPY --from=compile /app .
+
+# Game content (ADR-19), landing at /app/content. CONTENT_DIR is relative to the build
+# context (backend/) and is declared here so it cannot reach the compile stage.
+ARG CONTENT_DIR=content
+COPY ${CONTENT_DIR}/ ./content/
+
+# Provenance. Declared AFTER the copies so a new revision or build id does not
+# invalidate the AOT layers above.
+#   GIT_REVISION      engine commit
+#   SGL_TREE_ID       identity of the SGL source tree (git tree id, or sha256 of files)
+#   SGL_TREE_ID_KIND  git-tree | sha256-files
+#   SGL_VERSION       package.json version of the SGL
+#   BUILD_ID          unique id of this build run
+ARG GIT_REVISION=unknown
+ARG SGL_TREE_ID=unknown
+ARG SGL_TREE_ID_KIND=unknown
+ARG SGL_VERSION=unknown
+ARG BUILD_ID=unknown
+LABEL org.opencontainers.image.revision="${GIT_REVISION}" \
+      org.opencontainers.image.title="rpg-mmo gameserver (.NET 10 NativeAOT, offline build)" \
+      org.opencontainers.image.source="https://github.com/cuvara/rpg-mmo-server" \
+      io.cuvara.sgl.tree-id="${SGL_TREE_ID}" \
+      io.cuvara.sgl.tree-id-kind="${SGL_TREE_ID_KIND}" \
+      io.cuvara.sgl.version="${SGL_VERSION}" \
+      io.cuvara.build.id="${BUILD_ID}"
+
+USER 65532:65532
+
+# Game traffic: KCP over UDP ONLY. Publish as /udp.
+EXPOSE 9000/udp
+# Observability: /metrics + /healthz (METRICS_ADDR, default :9101).
+EXPOSE 9101/tcp
+
+ENTRYPOINT ["./GameServer"]
