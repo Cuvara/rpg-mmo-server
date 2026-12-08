@@ -87,10 +87,29 @@ public static class SglIdCheck
 
     /// <summary>
     /// The peer's id as it may appear in a log line: truncated to
-    /// <see cref="MaxLoggedIdLength"/> characters. Only called on the mismatch paths.
+    /// <see cref="MaxLoggedIdLength"/> characters, with every character outside printable
+    /// ASCII replaced by <c>?</c> so an unauthenticated peer cannot forge log lines with
+    /// CR/LF or other control characters. Only called on the mismatch paths.
     /// </summary>
-    public static string ForLog(string peerId) =>
-        peerId.Length <= MaxLoggedIdLength ? peerId : peerId.Substring(0, MaxLoggedIdLength) + "...";
+    public static string ForLog(string peerId)
+    {
+        bool truncated = peerId.Length > MaxLoggedIdLength;
+        int length = truncated ? MaxLoggedIdLength : peerId.Length;
+        return string.Create(truncated ? length + 3 : length, (peerId, length, truncated), static (span, state) =>
+        {
+            for (int i = 0; i < state.length; i++)
+            {
+                char c = state.peerId[i];
+                span[i] = c >= 0x20 && c <= 0x7E ? c : '?';
+            }
+            if (state.truncated)
+            {
+                span[state.length] = '.';
+                span[state.length + 1] = '.';
+                span[state.length + 2] = '.';
+            }
+        });
+    }
 
     /// <summary>
     /// Parse <c>GAMESERVER_REQUIRE_SGL_ID</c>. Unset or empty means <c>false</c>; only

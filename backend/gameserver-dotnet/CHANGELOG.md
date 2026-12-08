@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **Tests:** `GameServer.Tests/Server/SglIdHandshakeTests.cs` (match, mismatch, empty by default and under require, warn mode, refusal before JWT, protocol refusal first, sealed listener, decision table, knob parsing; JSON and protobuf), `GameServer.Tests/Net/WireJsonSglIdTests.cs` (JSON and protobuf round trip, omission when empty), and `SealedRefusalNamesItselfTests` now asserts `sgl_id` on the `encoding_cannot_seal` reply.
   - **Docs:** `docs/API.md` "Shared.GameLogic identity — `sgl_id`" (normative: fields, error string, legacy policy, both knobs) and the join refusal table (new row 4), `docs/README.md` configuration table, `docs/METRICS.md`, `docs/DESIGN.md` "The join handshake check".
 
+  - **QA fixes:** `Shared.GameLogic.SglIdentity` is classified (b) in `Shared.GameLogic.Contract/classification.tsv`. `SglIdCheck.ForLog` replaces control and non-printable-ASCII characters with `?` so an unauthenticated peer cannot forge log lines. Startup reports every invalid SGL knob before exiting 2. The metrics label test drives the two new counters.
+
 ### Changed
 
 - `GameManifest.CompiledSharedGameLogicVersion` and `backend/content/game.json` `shared_gamelogic_version` move to `0.9.0` with the Shared.GameLogic 0.9.0 bump (new `SglIdentity`). Same major, so existing content trees still boot. Guard test: `GameManifestTests.CompiledVersionMatchesPackage`.

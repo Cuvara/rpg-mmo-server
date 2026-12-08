@@ -316,6 +316,20 @@ public class SglIdHandshakeTests
         Assert.True(SglIdCheck.ForLog(huge).Length <= SglIdCheck.MaxLoggedIdLength + 3);
     }
 
+    [Fact]
+    public void ForLog_ReplacesControlAndNonAsciiCharacters()
+    {
+        Assert.Equal("a??b?c?d?!", SglIdCheck.ForLog("a\r\nb\u001bc\u0000dé!"));
+        Assert.DoesNotContain('\n', SglIdCheck.ForLog("x\ny"));
+        Assert.DoesNotContain('\r', SglIdCheck.ForLog("x\ry"));
+        Assert.Equal("x?y", SglIdCheck.ForLog("x\ny"));
+        Assert.Equal("sgl1-sha256:ab", SglIdCheck.ForLog("sgl1-sha256:ab"));
+        string hostile = new string('\n', 10_000);
+        string logged = SglIdCheck.ForLog(hostile);
+        Assert.Equal(SglIdCheck.MaxLoggedIdLength + 3, logged.Length);
+        Assert.DoesNotContain('\n', logged);
+    }
+
     [Theory]
     [InlineData(null, false)]
     [InlineData("", false)]

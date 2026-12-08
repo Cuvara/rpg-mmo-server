@@ -54,7 +54,6 @@ bool sglKnobsOk = SglIdCheck.TryParseRequire(
         GetArg(args, "--require-sgl-id") ?? Env(ServerEnv.RequireSglId), out bool requireSglId, out string? sglKnobError)
     & SglIdCheck.TryParseMismatchPolicy(
         GetArg(args, "--sgl-mismatch") ?? Env(ServerEnv.SglMismatch), out SglMismatchPolicy sglMismatch, out string? sglMismatchError);
-sglKnobError ??= sglMismatchError;
 int handshakeTimeoutMs = int.TryParse(
     GetArg(args, "--handshake-timeout-ms") ?? Env(ServerEnv.HandshakeTimeoutMs), out var hto) && hto > 0
     ? hto : (int)ServerOptions.DefaultHandshakeTimeout.TotalMilliseconds;
@@ -268,7 +267,9 @@ if (!gameOk)
 // An unknown GAMESERVER_REQUIRE_SGL_ID / GAMESERVER_SGL_MISMATCH value fails startup.
 if (!sglKnobsOk)
 {
-    logger.LogCritical("{Error}", sglKnobError);
+    // Report every invalid knob, not just the first, so one restart fixes them all.
+    if (sglKnobError is not null) logger.LogCritical("{Error}", sglKnobError);
+    if (sglMismatchError is not null) logger.LogCritical("{Error}", sglMismatchError);
     return 2;
 }
 logger.LogInformation(
