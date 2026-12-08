@@ -4,10 +4,17 @@ Start: a fresh Ubuntu 24.04 VM at any cloud provider, reachable over SSH.
 Finish: the whole backend (Nakama, two PostgreSQL instances, Redis, gateway,
 game server) running from `stack.sh`, verified, with a Unity client pointed at it.
 
-This is a **test stack** on one host, run by hand. It is not the CD-managed
-environment path (that is `VPS-SETUP.md` and `CICD.md`) and not the k3s/Agones path
-(`K3S.md`). Everything below was read from the tree at the commit that added this
-file; every command, script, flag and variable named here exists there.
+This is a **test stack** on one host, run by hand (§1-§11). It is not the
+CD-managed environment path (that is `VPS-SETUP.md` and `CICD.md`) and not the
+k3s/Agones path (`K3S.md`). Everything below was read from the tree at the commit
+that added this file; every command, script, flag and variable named here exists
+there.
+
+**Manual stack and CD stack are alternatives for the same VM.** §12 describes how
+the `test-cloud` GitHub Environment deploys to this VM through `cd.yml` instead,
+on a different port set, project name and directory. Pick one as the way the VM is
+updated; do not run both at once on a small VM (the ports are disjoint, the RAM is
+not).
 
 Related docs (linked, not repeated): `RUNBOOK-local-dev.md` (the same stack on a
 laptop), `VPS-SETUP.md` (CD-managed VPS), `DATABASE.md` (backup, restore,
@@ -484,3 +491,191 @@ disk until the VM goes; `docker system prune -a` reclaims them and, without
 
 For gameplay-network failures beyond this list: `../../docs/NETWORKING.md`
 (troubleshooting table).
+
+## 12. CD to this VM
+
+The `test-cloud` GitHub Environment deploys `develop` to this VM through
+`.github/workflows/cd.yml`: a self-hosted runner on the VM runs the same
+`db-migrate` / `deploy` / `post-deploy-smoke` jobs the other environments use.
+Why a runner and not SSH, the guard and the variable semantics are in
+`CICD.md`, section "test-cloud: CD to the cloud test VM". This section is the
+owner's checklist.
+
+**Not verified on a VM.** The workflow logic and the `test-cloud` registry row are
+covered by offline tests (`tests/test_cd_deploy.py`). No step below has been run on
+a real VM by the author of this section; expect to fix small things on the first
+run, and treat the first run as the test.
+
+The CD stack differs from the manual stack of §1-§11:
+
+| | Manual stack (§1-§11) | CD stack (`test-cloud`) |
+|---|---|---|
+| Updated by | `git pull` + `./stack.sh up` | `cd.yml` on the runner |
+| Directory | `~/rpg-mmo-server/backend/deploy` | `/opt/rpg-mmo-test-cloud` |
+| Compose project / container prefix | `rpg-mmo-meta` / `rpg` | `rpg-mmo-test-cloud` / `rpg-tc` |
+| Client ports | 8000/tcp, 7350/tcp, 9000/udp, 9101/tcp | 8030/tcp, 7380/tcp, 9230/udp, 9131/tcp |
+| Secrets | `.env` on the VM (§4) | GitHub Environment secrets; `deploy/.env` is rewritten by every deploy |
+
+### Owner steps
+
+Do them in this order. Steps 1-3 happen on the VM, 4-6 and 8 in GitHub, 7 at the
+provider.
+
+1. **Free the VM from the manual stack (or accept the RAM cost).** To retire it:
+   `./stack.sh down` in `~/rpg-mmo-server/backend/deploy` (keeps volumes; add
+   `--wipe` only after a backup, §8, §10). Keeping it running is allowed because
+   the ports, project name and container names are disjoint, but the NativeAOT
+   image build in step 9 needs the memory (§0).
+2. **Create the runner user and the deploy directory.**
+
+   ```bash
+   sudo useradd --create-home --shell /bin/bash gha-runner
+   sudo usermod -aG docker gha-runner
+   sudo install -d -o gha-runner -g gha-runner -m 0755 /opt/rpg-mmo-test-cloud
+   ```
+
+   `gha-runner` is **not** a sudoer. Membership of the `docker` group is
+   root-equivalent on this host (anything that runs as `gha-runner` can start a
+   privileged container); that is accepted because the VM is single purpose.
+   Docker Engine and the UDP buffer sysctl from §2 must already be in place. The
+   runner also needs `curl`, `git`, `openssl` and `nc` (see `CICD.md` §4 for what
+   the pipeline expects of a runner).
+3. **Register the runner.** In GitHub: repository `Cuvara/rpg-mmo-server` →
+   Settings → Actions → Runners → New self-hosted runner → Linux x64. Follow the
+   download and checksum commands GitHub shows (the version changes). Run them as
+   `gha-runner`, in `/home/gha-runner/actions-runner`. Configure it with the
+   one-time token from that page (it expires in one hour):
+
+   ```bash
+   ./config.sh --url https://github.com/Cuvara/rpg-mmo-server --token <one-time-token> \
+     --labels test-cloud --name <vm-name> --unattended
+   ```
+
+   `config.sh` adds the `self-hosted` label itself; the runner must end up with
+   exactly `self-hosted` and `test-cloud`, which are the labels `resolve` emits.
+   Then install it as a service (the two commands need sudo; the service runs as
+   `gha-runner`):
+
+   ```bash
+   sudo ./svc.sh install gha-runner
+   sudo ./svc.sh start
+   sudo ./svc.sh status
+   ```
+
+   Put the runner in a runner group limited to this repository (Settings →
+   Actions → Runner groups), and where the plan allows, to the `cd.yml` workflow.
+   Check Settings → Actions → General: keep "Require approval for all outside
+   collaborators" for fork pull request workflows. The repository is public and a
+   self-hosted runner can be made to run code from a fork pull request; `cd.yml`
+   has no `pull_request` trigger and no other workflow uses the `test-cloud`
+   label, which is what limits the exposure.
+4. **Create the GitHub Environment `test-cloud`** (Settings → Environments → New
+   environment). Optionally add a deployment branch rule that allows `develop`
+   only.
+5. **Set the Environment variables** (Environment → Variables). Values come from the
+   `test-cloud` row of `backend/deploy/environments.tsv`; the isolation preflight
+   fails the deploy if they disagree with that row.
+
+   | Variable | Value |
+   |---|---|
+   | `RPG_DEPLOY_DIR` | `/opt/rpg-mmo-test-cloud` |
+   | `COMPOSE_PROJECT_NAME` | `rpg-mmo-test-cloud` |
+   | `COMPOSE_NAME_PREFIX` | `rpg-tc` |
+   | `DEPLOY_MODE` | `containers` |
+   | `GATEWAY_CONTAINER_PORT` | `8030` |
+   | `GATEWAY_METRICS_PORT` | `9132` |
+   | `GAMESERVER_CONTAINER_PORT` | `9230` |
+   | `GAMESERVER_METRICS_PORT` | `9131` |
+   | `GAMESERVER_PUBLIC_ADDR` | `<elastic-ip>:9230` |
+   | `POSTGRES_PORT` / `POSTGRES_GAME_PORT` | `5462` / `5463` |
+   | `REDIS_PORT` | `6409` |
+   | `NAKAMA_GRPC_PORT` / `NAKAMA_HTTP_PORT` / `NAKAMA_CONSOLE_PORT` / `NAKAMA_METRICS_PORT` | `7379` / `7380` / `7381` / `9130` |
+   | `GRAFANA_PORT` / `PROMETHEUS_PORT` | `3004` / `9093` |
+   | `OTLP_GRPC_PORT` / `OTLP_HTTP_PORT` | `4347` / `4348` |
+   | `GAME_DB_URL` | `postgres://gamestate:localdev-app@localhost:5463/gamestate?sslmode=disable` |
+   | `GRAFANA_BIND` | `127.0.0.1` |
+
+   - `LOKI_PORT` is optional: `cd.yml` defaults it to `3130` for this environment.
+   - Leave `GATEWAY_ADDR` and `GAMESERVER_ADDR` unset. They are the in-container
+     listen addresses (`:8000`, `:9000`); with `*_CONTAINER_PORT` set explicitly
+     the published ports do not depend on them. Leave `REDIS_ADDR` unset too:
+     containers reach Redis by service name.
+   - `GAMESERVER_PUBLIC_ADDR` is handed to clients verbatim, so it must be the
+     Elastic IP (§0) and the **published** UDP port, `9230`. The deploy fails
+     without it on this environment.
+   - `GAME_DB_URL` carries the default `gamestate` password `localdev-app` because
+     `cd.yml` does not yet write `POSTGRES_GAME_APP_PASSWORD` into `deploy/.env`
+     (`VPS-SETUP.md` §2 records this gap). Keep `5463` closed at the provider
+     (step 7); that is what protects it.
+6. **Set the Environment secrets** (Environment → Secrets). Generate each on your
+   own machine with `openssl rand -hex 32` and paste it into GitHub; do not write
+   them in a file in the repo.
+
+   | Secret | Rule |
+   |---|---|
+   | `JWT_SECRET`, `JOIN_TOKEN_SECRET` | Required; **must differ** |
+   | `POSTGRES_PASSWORD` | Required |
+   | `NAKAMA_CONSOLE_PASSWORD` | Required |
+   | `GRAFANA_ADMIN_PASSWORD` | Required while monitoring is on (it is, by default) |
+   | `REDIS_PASSWORD` | Recommended |
+   | `NAKAMA_SERVER_KEY` | Recommended; it is typed into every client, so it cannot be secret (§4) |
+   | `NAKAMA_HTTP_KEY` | Recommended; server-only |
+   | `TRANSPORT_KEY` | Optional; if set, give the same key to clients (§7) |
+   | `ALERTMANAGER_DISCORD_WEBHOOK_URL` | Optional; empty only prints a warning |
+
+7. **Security group (inbound) for the CD stack.** Replace the §5 table with:
+
+   | Port | Proto | Source | Why |
+   |------|-------|--------|-----|
+   | 22 | TCP | operator IP `/32` only | SSH |
+   | 8030 | TCP | testers' addresses | gateway |
+   | 7380 | TCP | same | Nakama |
+   | 9230 | **UDP** | same, **and the VM's own Elastic IP `/32`** | gameplay (KCP) |
+   | 9131 | TCP | same | game content / status for the stock client |
+
+   Nothing else inbound: in particular `5462`, `5463`, `6409`, `7379`, `7381`,
+   `9130`, `9132`, `3004` and `9093` stay closed. (Grafana is on loopback through
+   `GRAFANA_BIND`.) The runner needs no inbound rule: it connects outbound only.
+   The Elastic IP rule is needed because the post-deploy smoke test runs **on the
+   VM** and dials `GAMESERVER_PUBLIC_ADDR`, the Elastic IP; those UDP packets leave
+   through the internet gateway and come back, and without the rule the smoke join
+   times out. `ufw` does not protect published Docker ports (§5): the provider
+   security group is the control.
+8. **Turn the path on (repository variables).** Settings → Secrets and variables →
+   Actions → Variables → Repository variables (not the Environment):
+   - `TEST_CLOUD_ENABLED` = `true`. Until it is exactly `true`, every `test-cloud`
+     run is skipped with a notice and stays green.
+   - Optional `TEST_CLOUD_AUTO_DEPLOY` = `true`: after every green `develop` deploy,
+     CD dispatches a `test-cloud` deploy of develop's HEAD.
+9. **First run (a human decision).**
+
+   ```bash
+   gh workflow run cd.yml --repo Cuvara/rpg-mmo-server --ref develop -f environment=test-cloud
+   gh run watch --repo Cuvara/rpg-mmo-server
+   ```
+
+   The image build on the VM is the slow part (§0). When the run is green, point a
+   client at `<elastic-ip>:8030` (gateway) and `<elastic-ip>:7380` (Nakama), and
+   `http://<elastic-ip>:9131/status` for content (§7, with those ports in place of
+   8000, 7350 and 9101).
+
+### Switching it off, and removing the runner
+
+- **Stop deploys:** set `TEST_CLOUD_ENABLED` to anything but `true` (or delete it).
+  Runs skip with a notice; the stack on the VM keeps running.
+- **Stop the stack:** in `/opt/rpg-mmo-test-cloud/deploy`, as `gha-runner`,
+  `docker compose --env-file .env -p rpg-mmo-test-cloud down` (add `-v` only if the
+  data is disposable; it deletes both PostgreSQL volumes and Redis).
+- **Remove the runner:** `sudo ./svc.sh stop && sudo ./svc.sh uninstall`, then
+  `./config.sh remove --token <removal-token>` (the token is on the runner's page
+  in GitHub), then delete the runner in GitHub if it is still listed.
+
+### Troubleshooting (CD stack)
+
+| Symptom | Cause | Check |
+|---|---|---|
+| Run is green but nothing deployed | `TEST_CLOUD_ENABLED` is not exactly `true` | The `resolve` job notice and the run summary |
+| `deploy` job waits for a runner | Runner offline, or labels are not `self-hosted` + `test-cloud` | Settings → Actions → Runners; `sudo ./svc.sh status` |
+| Deploy fails in "Isolation preflight" | A variable disagrees with the `test-cloud` row of `environments.tsv`, or the manual stack holds a port | The `::error::` names the value; `docker ps` on the VM |
+| Deploy fails: `GAMESERVER_PUBLIC_ADDR is not set` | Step 5 skipped it | Environment variables |
+| Smoke fails at the game server join | Missing Elastic IP source rule for `9230/udp`, wrong `GAMESERVER_PUBLIC_ADDR`, or `TRANSPORT_KEY` mismatch | Step 7; §11 first row |

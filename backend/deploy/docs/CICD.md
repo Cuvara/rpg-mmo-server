@@ -7,7 +7,7 @@ Two workflows plus one reusable building block:
 | CI | `.github/workflows/ci.yml` | push/PR to `main`/`master` (`backend/**`, `.github/workflows/**`), `workflow_dispatch` | Validate — per-module vet + test + build. Never deploys. |
 | Restore rehearsal | `.github/workflows/restore-drill.yml` | pull requests to `main`/`master`/`develop`/`staging`, weekly schedule, `workflow_dispatch` | Exercise PostgreSQL and Redis backups and restores on disposable GitHub-hosted services. The runner is pinned to Ubuntu 24.04; clients use PostgreSQL 16 and Redis 7.4. |
 | Dev backup rehearsal | `.github/workflows/backup-dev.yml` | `workflow_dispatch` only | Backup dev PostgreSQL and Redis without deployment; optional isolated scratch restore. Requires Environment `dev` protection (pending admin setup, see [RUNNER.md](RUNNER.md)) and a `[self-hosted, dev]` runner. |
-| CD | `.github/workflows/cd.yml` | push to `develop`, `staging`, `release-*`; `workflow_dispatch` | Build the deployable bundle, then deploy it to a self-hosted runner. |
+| CD | `.github/workflows/cd.yml` | push to `develop`, `staging`, `release-*`; `workflow_dispatch` (also the only way to reach `test-cloud`) | Build the deployable bundle, then deploy it to a self-hosted runner. |
 | _(reusable)_ | `.github/workflows/_go-module.yml` | `workflow_call` only | vet + test (+ optional build / artifact upload) for **one** Go module. |
 
 The self-hosted runner trust boundary, ephemeral JIT lifecycle, dev soak exclusion, and backup rehearsal procedures are documented in [RUNNER.md](RUNNER.md). The dev backup workflow uses its own `backup-dev` group; it is not serialized with CD, so schedule a no-CD window (see [RUNNER.md](RUNNER.md)). It uploads metadata only and does not deploy.
@@ -211,7 +211,7 @@ production / `build_images=true`; it is **not** on the deploy path.
 
 | Job | Runner | What it does |
 |-----|--------|--------------|
-| `resolve` | `ubuntu-latest` | Maps the ref (or the dispatch input) to an environment name and a runner-label JSON array. Unmapped refs fail loudly. Runs in parallel with all test jobs. |
+| `resolve` | `ubuntu-latest` | Maps the ref (or the dispatch input) to an environment name and a runner-label JSON array. Unmapped refs fail loudly. Also emits `deploy_enabled`: always `true` for `dev` / `staging` / `production`; for `test-cloud` `true` only while the repository variable `TEST_CLOUD_ENABLED` is exactly `true` (otherwise a `::notice::` and `false`, exit 0). Runs in parallel with all test jobs. See [test-cloud](#test-cloud-cd-to-the-cloud-test-vm). |
 | `test-shared` | `ubuntu-latest` | `_go-module.yml` on `backend/shared`. Gate for the other module tests. |
 | `test-gateway`, `test-gameserver`, `test-nakama`, `test-smoketest` | `ubuntu-latest` | `_go-module.yml`, one job per module, all parallel after `test-shared`. |
 | `test-integration` | `ubuntu-latest` | `_go-module.yml` on `backend/integration_test` (E2E, gateway + gameserver in-process). Needs the four module tests. |
@@ -241,7 +241,8 @@ production / `build_images=true`; it is **not** on the deploy path.
 > because `deploy` depends on it and the backup is still what gates the deploy.
 | `post-deploy-smoke` | same labels as `deploy` | Sources `$RPG_DEPLOY_DIR/deploy/.env`, overrides the two client-facing addresses (below), and runs `bin/smoketest` (Nakama health → device auth → `gateway_token` RPC → gateway `MsgAuth`/`MsgEnterWorld` → game server join → input/snapshot → disconnect). Separate job so "deploy broke" and "the flow broke" are distinguishable at a glance. Takes the deploy dir from `needs.deploy.outputs.deploy_dir`, so it needs no `environment:` (no second production approval). |
 | `post-deploy-smoke` | same labels as `deploy` | Sources `$RPG_DEPLOY_DIR/deploy/.env` and runs `bin/smoketest` (Nakama health → device auth → `gateway_token` RPC → gateway `MsgAuth`/`MsgEnterWorld` → game server join → input/snapshot → disconnect). Separate job so "deploy broke" and "the flow broke" are distinguishable at a glance. Takes the deploy dir from `needs.deploy.outputs.deploy_dir`, so it needs no `environment:` (no second production approval). |
-| `summary` | `ubuntu-latest` | `if: always()` — step-summary table with ref, commit, runner, deploy dir and the `deploy` / `post-deploy-smoke` results. |
+| `trigger-test-cloud` | `ubuntu-latest` | Optional chain: after a green `develop` push deploy, dispatches `cd.yml` for `test-cloud` (`gh workflow run`, `actions: write`). Skipped unless `TEST_CLOUD_ENABLED` **and** `TEST_CLOUD_AUTO_DEPLOY` are both `true`. See [test-cloud](#test-cloud-cd-to-the-cloud-test-vm). |
+| `summary` | `ubuntu-latest` | `if: always()` — step-summary table with ref, commit, runner, deploy enabled, deploy dir and the `deploy` / `post-deploy-smoke` results. |
 
 **`post-deploy-smoke` inputs.** `deploy/.env` is written for the **services**, and the
 smoke test is a **client**, so sourcing it is not sufficient — two of the addresses it
@@ -310,10 +311,12 @@ containers before `deploy-local.sh` starts the binaries again.
 | `develop` | `dev` | `self-hosted`, `dev` |
 | `staging` | `staging` | `self-hosted`, `staging` |
 | `release-*` | `production` | `self-hosted`, `production` |
+| *(none: dispatch only, or chained after a green `develop` deploy when enabled)* | `test-cloud` | `self-hosted`, `test-cloud` |
 
 `workflow_dispatch` accepts an `environment` choice (`dev` / `staging` /
-`production`) that overrides the ref mapping, a `skip_tests` boolean for
-emergency builds, and a `build_images` boolean.
+`production` / `test-cloud`, default `dev`) that overrides the ref mapping, a
+`skip_tests` boolean for emergency builds, and a `build_images` boolean. No push
+ref maps to `test-cloud`, and `cd.yml` has no `pull_request` trigger.
 
 ### Two environments on one runner
 
@@ -394,38 +397,44 @@ Two things now stand between that and the stack:
 Environment variable *and* its row in `environments.tsv`, in the same change.
 Doing one without the other fails the next deploy loudly, which is the intent.
 
-#### The three reserved port sets
+#### The four reserved port sets
 
-Offsets are `dev` → `+10` production → `+20` staging, which keeps them readable.
+Offsets are `dev` → `+10` production → `+20` staging → `+30` test-cloud, which keeps them readable.
 `7000–7100` is deliberately skipped everywhere: k3d's serverlb publishes that
 whole range for the Agones fleet.
 
-| | dev | production | staging |
-|---|---|---|---|
-| `RPG_DEPLOY_DIR` | `/mnt/e/rpg-mmo-deploy` | `/mnt/e/rpg-mmo-deploy-prod` | `/mnt/e/rpg-mmo-deploy-staging` |
-| `COMPOSE_PROJECT_NAME` | *(unset → `rpg-mmo-meta`)* | `rpg-mmo-prod` | `rpg-mmo-staging` |
-| `COMPOSE_NAME_PREFIX` | *(unset → `rpg`)* | `rpg-prod` | `rpg-stg` |
-| gateway / metrics | 8000 / 9102 | 8010 / 9112 | 8020 / 9122 |
-| gameserver / metrics | 9200 / 9101 | 9210 / 9111 | 9220 / 9121 |
-| postgres / postgres-game | 5432 / 5433 | 5442 / 5443 | 5452 / 5453 |
-| redis | 6379 | 6389 | 6399 |
-| nakama gRPC / HTTP / console / metrics | 7349 / 7350 / 7351 / 9100 | 7359 / 7360 / 7361 / 9110 | 7369 / 7370 / 7371 / 9120 |
-| grafana / prometheus | 3001 / 9090 | 3002 / 9091 | 3003 / 9092 |
-| OTLP gRPC / HTTP | 4317 / 4318 | 4327 / 4328 | 4337 / 4338 |
-| Loki (loopback only) | 3100 | 3110 | 3120 |
+| | dev | production | staging | test-cloud |
+|---|---|---|---|---|
+| `RPG_DEPLOY_DIR` | `/mnt/e/rpg-mmo-deploy` | `/mnt/e/rpg-mmo-deploy-prod` | `/mnt/e/rpg-mmo-deploy-staging` | `/opt/rpg-mmo-test-cloud` |
+| `COMPOSE_PROJECT_NAME` | *(unset → `rpg-mmo-meta`)* | `rpg-mmo-prod` | `rpg-mmo-staging` | `rpg-mmo-test-cloud` |
+| `COMPOSE_NAME_PREFIX` | *(unset → `rpg`)* | `rpg-prod` | `rpg-stg` | `rpg-tc` |
+| gateway / metrics | 8000 / 9102 | 8010 / 9112 | 8020 / 9122 | 8030 / 9132 |
+| gameserver / metrics | 9200 / 9101 | 9210 / 9111 | 9220 / 9121 | 9230 / 9131 |
+| postgres / postgres-game | 5432 / 5433 | 5442 / 5443 | 5452 / 5453 | 5462 / 5463 |
+| redis | 6379 | 6389 | 6399 | 6409 |
+| nakama gRPC / HTTP / console / metrics | 7349 / 7350 / 7351 / 9100 | 7359 / 7360 / 7361 / 9110 | 7369 / 7370 / 7371 / 9120 | 7379 / 7380 / 7381 / 9130 |
+| grafana / prometheus | 3001 / 9090 | 3002 / 9091 | 3003 / 9092 | 3004 / 9093 |
+| OTLP gRPC / HTTP | 4317 / 4318 | 4327 / 4328 | 4337 / 4338 | 4347 / 4348 |
+| Loki (loopback only) | 3100 | 3110 | 3120 | 3130 |
+| MinIO / console (`storage` profile) | 9400 / 9401 | 9410 / 9411 | 9420 / 9421 | 9430 / 9431 |
+
+`test-cloud` is a **separate VM**, so its ports cannot collide with the others at
+run time. Its row is still held disjoint from every other row, because the
+preflight compares all rows regardless of host: a row that reused another
+environment's value would fail the guard on any machine.
 
 **No human step is needed for the Loki port.** `cd.yml` defaults `LOKI_PORT` per
-environment (`dev` 3100, `staging` 3120, `production` 3110: the Loki column of
+environment (`dev` 3100, `staging` 3120, `production` 3110, `test-cloud` 3130: the Loki column of
 `environments.tsv`), in the isolation preflight step and in the environment file
 step, so the first deploy of an environment that never had the variable resolves its
 own reserved port and passes the preflight. An explicit `LOKI_PORT` GitHub
 Environment variable still wins, and then has to agree with the row (the
 preflight compares them), exactly like every other port. An environment name that
-is none of the three resolves `3100`, like the other ports resolve dev's value.
+is none of the four resolves `3100`, like the other ports resolve dev's value.
 Loki has no authentication, so its port is always bound to `127.0.0.1`; there is no
 `LOKI_BIND`. The log-shipping services are described in `MONITORING.md` §Logs.
 `tests/test_cd_deploy.py` pins this: it evaluates the two workflow expressions for
-the three environments and runs the real preflight on the result.
+the four environments and runs the real preflight on the result.
 
 `dev` keeps the unset defaults on purpose: renaming `COMPOSE_PROJECT_NAME` on a
 live stack orphans its containers **and its data volumes** (see the warning
@@ -549,6 +558,136 @@ carries it under `/app/content/<game>`. The server's content loader opens named 
 enumerates no directory, so this costs image size, not behaviour; moving cuvara to `content/cuvara` would remove
 it at the price of changing the default build, which this change deliberately does not.
 
+### test-cloud: CD to the cloud test VM
+
+`test-cloud` deploys `develop` (or any ref chosen at dispatch) to the single AWS
+test VM described in [`RUNBOOK-CLOUD-VM.md`](RUNBOOK-CLOUD-VM.md), through the
+same `db-migrate` / `deploy` / `post-deploy-smoke` jobs the other environments
+use. Nothing in those jobs is specific to it: it is one more row in
+`environments.tsv`, one more runner-label mapping in `resolve`, and a Loki
+default. The owner steps, in order, are in RUNBOOK-CLOUD-VM.md §12. **This path
+has not been run on a real VM**; the offline tests in `tests/test_cd_deploy.py`
+prove the workflow logic and the registry row, not the VM.
+
+**Off until the owner turns it on.** `resolve` reads the **repository** variable
+`TEST_CLOUD_ENABLED`. Anything other than the exact string `true` (unset, empty,
+`false`, `TRUE`) makes `resolve` print a `::notice::`, set `deploy_enabled=false`
+and exit 0. `db-migrate` and `deploy` carry
+`if: needs.resolve.outputs.deploy_enabled == 'true'`, so they are skipped, and
+`post-deploy-smoke` is skipped with them. A dispatch for `test-cloud` before the
+owner is ready is therefore a green run with a notice: not a red run, and not a
+job queued forever. For `dev`, `staging` and `production` `deploy_enabled` is
+always `true`, so those paths behave exactly as before.
+
+*Why a repository variable and not an Environment variable:* an Environment
+variable is readable only inside a job bound to that Environment. The guard has
+to decide before any job binds to `test-cloud` or requests a runner with the
+`test-cloud` label, because a job queued for a label that no runner has yet
+waits; it is not skipped. `resolve` binds to no Environment, so it can read a
+repository variable.
+
+**Triggers.**
+
+| Trigger | When it deploys test-cloud |
+|---|---|
+| `workflow_dispatch`, `environment: test-cloud` | Whenever `TEST_CLOUD_ENABLED=true`: `gh workflow run cd.yml --ref develop -f environment=test-cloud` |
+| Push to `develop` | Only through the `trigger-test-cloud` job, and only when `TEST_CLOUD_ENABLED=true` **and** `TEST_CLOUD_AUTO_DEPLOY=true` |
+
+`trigger-test-cloud` runs after the `dev` deploy is green. `post-deploy-smoke` is
+skipped on `dev` (it runs `DEPLOY_MODE=k8s`), so the job accepts a skipped smoke
+and refuses a failed or cancelled one. It dispatches a **new** run of `cd.yml`
+(`gh workflow run`, token permission `actions: write`; a `GITHUB_TOKEN` may start
+`workflow_dispatch` runs). That run is not a push, so the chain cannot loop. The
+dispatch names `--ref develop`, so it deploys develop's HEAD **at dispatch time**,
+which can be newer than the commit that started the chain. The dispatched run has
+its own concurrency group `cd-test-cloud`, so `dev` and `test-cloud` never cancel
+each other, and a newer `test-cloud` run supersedes an older one.
+
+**Transport: a self-hosted runner on the VM (chosen).** Labels `self-hosted`,
+`test-cloud`, installed as a systemd service under a dedicated non-root user
+`gha-runner`, registered once by the owner.
+
+- *Fewer standing credentials.* The runner connects **outbound** only (HTTPS long
+  poll), so no inbound port opens for CD. The registration token is single use
+  and expires in one hour. The runner's own credential lives on the VM only, is
+  scoped to that one runner, and is revoked by removing the runner in GitHub.
+  No private key sits in a GitHub secret.
+- *No new deploy code.* `db-migrate`, `deploy` and `post-deploy-smoke` already run
+  their steps locally on `runs-on: fromJSON(runner_labels)`. `test-cloud` reuses
+  them unchanged.
+- *What the runner user can do.* `gha-runner` is in the `docker` group, which is
+  **root-equivalent on that host**. That is acceptable only because the VM is
+  single purpose. It owns `/opt/rpg-mmo-test-cloud`.
+- *Public repository exposure.* GitHub warns that a self-hosted runner on a public
+  repository can be made to run code from a fork pull request. Mitigations:
+  `cd.yml` has no `pull_request` trigger; the runner sits in a runner group
+  limited to this repository (and, where the plan allows, to the `cd.yml`
+  workflow); keep "Require approval for all outside collaborators" for fork
+  workflows; no other workflow uses the `test-cloud` label. This is the same
+  exposure class as the existing `dev` / `staging` / `production` runners.
+
+**Rejected: an SSH deploy job on a GitHub-hosted runner.** It would need a
+long-lived private key in a GitHub secret (a standing credential readable by any
+run that can read the secret), inbound `22/tcp` open to GitHub's hosted-runner
+address ranges (thousands of CIDRs that change) or to a bastion, host-key pinning
+through a `known_hosts` secret, and every deploy step rewritten as remote
+commands. No agent forwarding would be used. It means more standing credentials
+and a larger attack surface for the same result, so it was not built.
+
+**Deploy mode.** Use `DEPLOY_MODE=containers` (§3b): Docker Engine on the VM, the
+two realtime images built **on the VM** on every deploy. The game-server image is
+a NativeAOT build, so memory on the VM matters (RUNBOOK-CLOUD-VM.md §0).
+
+**GitHub Environment `test-cloud`: variables.** The values come from the
+`test-cloud` row of `environments.tsv`; the preflight fails the deploy if they
+disagree with it.
+
+| Variable | Value |
+|---|---|
+| `RPG_DEPLOY_DIR` | `/opt/rpg-mmo-test-cloud` |
+| `COMPOSE_PROJECT_NAME` | `rpg-mmo-test-cloud` |
+| `COMPOSE_NAME_PREFIX` | `rpg-tc` |
+| `DEPLOY_MODE` | `containers` |
+| `GATEWAY_CONTAINER_PORT` / `GATEWAY_METRICS_PORT` | `8030` / `9132` |
+| `GAMESERVER_CONTAINER_PORT` / `GAMESERVER_METRICS_PORT` | `9230` / `9131` |
+| `GAMESERVER_PUBLIC_ADDR` | `<elastic-ip>:9230` (required: there is no default off the dev box) |
+| `POSTGRES_PORT` / `POSTGRES_GAME_PORT` | `5462` / `5463` |
+| `REDIS_PORT` | `6409` |
+| `NAKAMA_GRPC_PORT` / `NAKAMA_HTTP_PORT` / `NAKAMA_CONSOLE_PORT` / `NAKAMA_METRICS_PORT` | `7379` / `7380` / `7381` / `9130` |
+| `GRAFANA_PORT` / `PROMETHEUS_PORT` | `3004` / `9093` |
+| `OTLP_GRPC_PORT` / `OTLP_HTTP_PORT` | `4347` / `4348` |
+| `GAME_DB_URL` | `postgres://gamestate:<app-password>@localhost:5463/gamestate?sslmode=disable` (the host-side URL the migration step uses; see the note below) |
+| `GRAFANA_BIND` | `127.0.0.1` (recommended on a public VM) |
+| `LOKI_PORT` | optional; defaults to `3130` for this environment |
+
+`GATEWAY_ADDR` and `GAMESERVER_ADDR` stay at their defaults (`:8000`, `:9000`):
+they are the in-container listen addresses. Because `*_CONTAINER_PORT` is set
+explicitly, the published ports do not depend on them. `REDIS_ADDR` can stay at
+its default: containers reach Redis by service name, and only host-mode processes
+use it.
+
+> `cd.yml` does not write `POSTGRES_GAME_APP_PASSWORD` into `deploy/.env`
+> (`VPS-SETUP.md` §2 records the same gap), so compose creates the `gamestate`
+> role with its default `localdev-app`, and the `<app-password>` in `GAME_DB_URL`
+> must be that value. Port `5463` is published on every interface, so the
+> security group must keep it closed. Wiring a real password through CD is a
+> follow-up, not part of this change.
+
+**Environment secrets.** Hard requirements: `JWT_SECRET` and `JOIN_TOKEN_SECRET`
+(they must differ), `POSTGRES_PASSWORD`, `NAKAMA_CONSOLE_PASSWORD`, and
+`GRAFANA_ADMIN_PASSWORD` while monitoring is on. Also set `REDIS_PASSWORD`,
+`NAKAMA_SERVER_KEY` and `NAKAMA_HTTP_KEY` so no published default is left.
+Optional: `TRANSPORT_KEY`, `ALERTMANAGER_DISCORD_WEBHOOK_URL`. Generate each with
+`openssl rand -hex 32`.
+
+**Repository variables.** `TEST_CLOUD_ENABLED` (turns the path on) and the
+optional `TEST_CLOUD_AUTO_DEPLOY` (chains it after every green `develop` deploy).
+
+**Smoke from the VM.** `post-deploy-smoke` runs **on the VM** and dials
+`GAMESERVER_PUBLIC_ADDR`, the Elastic IP. The UDP packets leave through the
+internet gateway and come back, so the security group must allow the VM's own
+Elastic IP as a source for `9230/udp`, or the smoke join times out.
+
 ### Concurrency
 
 `concurrency.group` is `cd-<environment>` with `cancel-in-progress: true` — one
@@ -571,7 +710,7 @@ What this pipeline relies on the runner providing:
 
 | Requirement | Why |
 |-------------|-----|
-| Labels `self-hosted` + the environment name (`dev` / `staging` / `production`) | `resolve` emits those labels and `deploy` runs on them. A missing label means the run queues forever. |
+| Labels `self-hosted` + the environment name (`dev` / `staging` / `production` / `test-cloud`) | `resolve` emits those labels and `deploy` runs on them. A missing label means the run queues forever. |
 | `docker` + `docker compose` v2, runner user in the `docker` group | The meta stack, and the image builds in containers mode. |
 | `curl`, and `nc` or bash `/dev/tcp` | Health probes. |
 | Write access to `$RPG_DEPLOY_DIR` | The bundle is installed there. |
@@ -807,9 +946,17 @@ whether it is required — is [`VPS-SETUP.md`](VPS-SETUP.md) §2**, along with
 `scripts/setup-github-env.sh`, which sets all of them for a new environment in
 one command. This section covers only how the pipeline *treats* them.
 
-Environments are `dev`, `staging` and `production` (Settings → Environments).
+Environments are `dev`, `staging`, `production` and `test-cloud` (Settings → Environments).
 Put protection rules (required reviewers, branch restriction to `release-*`) on
-**production**.
+**production**. `test-cloud` is off until `TEST_CLOUD_ENABLED=true`; a
+deployment-branch rule limiting it to `develop` is optional.
+
+**Repository variables for the cloud test VM** (Settings → Secrets and variables →
+Actions → Variables, not an Environment): `TEST_CLOUD_ENABLED` (the exact string
+`true` turns the `test-cloud` path on) and `TEST_CLOUD_AUTO_DEPLOY` (the exact
+string `true`, together with the first, chains a `test-cloud` deploy after every
+green `develop` deploy). The full `test-cloud` Environment variable and secret list
+is in [test-cloud](#test-cloud-cd-to-the-cloud-test-vm).
 
 **Hard requirements.** The deploy job fails loudly if any of these is empty:
 `JWT_SECRET`, `JOIN_TOKEN_SECRET`, `POSTGRES_PASSWORD`, `NAKAMA_CONSOLE_PASSWORD` — plus
