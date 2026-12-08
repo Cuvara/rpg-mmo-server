@@ -26,6 +26,49 @@
 
 name: rpg-mmo-meta
 
+# ── Game server runtime hardening (ADR 0002 section 7, Follow-up 14) ─────────
+# Merged into every game server service in THIS file with `<<: *gameserver-hardening`.
+# YAML anchors do not cross files, so docker-compose.override.yml declares its own
+# copy for gameserver-dotnet-map02; keep the two identical. preflight-isolation.sh
+# checks the rendered config of a stack for every control below.
+#
+# What each line enforces, measured on rpg-mmo/gameserver-dotnet:dev (2026-12-08):
+# - user 65532:65532: the image already ends with `USER 65532:65532`; stating it
+#   here makes the rendered config checkable without inspecting the image, and
+#   keeps a rebuilt image without that line from running as root.
+# - read_only + tmpfs /tmp: the root filesystem is mounted read-only. The server
+#   started and served /healthz with it; `docker diff` showed no write and /tmp
+#   stayed empty at idle. The only file the server writes on request is the
+#   GAMESERVER_SNAPSHOT_TRACE CSV (dev only): point it under /tmp or the write
+#   fails. /tmp is noexec, 16 MiB, and lost on restart.
+# - cap_drop ALL: the server binds 9000/udp and 9101/tcp, both above 1024, so it
+#   needs no capability. Measured CapEff and CapBnd 0 with no-new-privileges set.
+# - no-new-privileges: setuid binaries in the image cannot raise privileges.
+# - Default seccomp profile: kept on purpose (no `seccomp:unconfined` anywhere).
+# - pids 256, set as deploy.resources.limits.pids on each game server service and
+#   not in this anchor (see the note there). Measured 10 threads with --cpus 1.0
+#   (the default limit), 31 with no CPU limit on a 20-CPU host, 33 on a live
+#   stack talking to Redis, Postgres and Nakama. The .NET runtime sizes its
+#   pools from the CPU count, so 256 leaves room for a raised
+#   GAMESERVER_CPU_LIMIT and thread-pool growth under load while still stopping
+#   a fork or thread bomb.
+x-gameserver-hardening: &gameserver-hardening
+  user: "65532:65532"
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=16m
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  # Egress allowlist through networks: gameserver-data (internal) reaches only
+  # redis, postgres-game, nakama and lgtm; gameserver-edge carries the published
+  # ports. NOT on `default`. What this does and does not enforce is stated at the
+  # `networks:` block at the end of this file.
+  networks:
+    - gameserver-data
+    - gameserver-edge
+
 services:
   postgres:
     deploy:
@@ -59,6 +102,12 @@ services:
   # Host-run gameserver connects with:
   #   GAME_DB_URL=postgres://gamestate:localdev-app@localhost:5433/gamestate?sslmode=disable
   postgres-game:
+    # `default` for the rest of the stack; gameserver-data so the game servers
+    # reach it (game-state DB, GAME_DB_URL). Naming `networks:` replaces
+    # the implicit default, so `default` is listed.
+    networks:
+      - default
+      - gameserver-data
     deploy:
       resources:
         limits:
@@ -192,6 +241,12 @@ services:
           || mc admin user info local "$$MINIO_UPLOAD_ACCESS_KEY" | grep -q rpg-assets-upload
 
   nakama:
+    # `default` for the rest of the stack; gameserver-data so the game servers
+    # reach it (reward_kills RPC, NAKAMA_URL). Naming `networks:` replaces
+    # the implicit default, so `default` is listed.
+    networks:
+      - default
+      - gameserver-data
     deploy:
       resources:
         limits:
@@ -323,6 +378,12 @@ services:
       start_period: 20s
 
   redis:
+    # `default` for the rest of the stack; gameserver-data so the game servers
+    # reach it (registry heartbeat and events, REDIS_ADDR). Naming `networks:` replaces
+    # the implicit default, so `default` is listed.
+    networks:
+      - default
+      - gameserver-data
     deploy:
       resources:
         limits:
@@ -517,11 +578,21 @@ services:
   # Service name stays `gameserver-dotnet` because monitoring/prometheus.yaml
   # scrapes it by service DNS name; the container is named rpg-gameserver.
   gameserver-dotnet:
+    # user, read_only, tmpfs /tmp, cap_drop ALL, no-new-privileges and
+    # the gameserver-data/gameserver-edge networks: see x-gameserver-hardening at
+    # the top of this file.
+    <<: *gameserver-hardening
     deploy:
       resources:
         limits:
           cpus: "${GAMESERVER_CPU_LIMIT:-1.0}"
           memory: "${GAMESERVER_MEM_LIMIT:-256M}"
+          # Process/thread cap (runtime hardening). Here and NOT as `pids_limit`:
+          # Compose v5.3.1 refuses `pids_limit` next to deploy.resources.limits
+          # ("can't set distinct values on 'pids_limit' and
+          # 'deploy.resources.limits.pids'"). Applied as HostConfig.PidsLimit 256
+          # by `docker compose create` (checked). Value: see x-gameserver-hardening.
+          pids: 256
     profiles: ["realtime"]
     image: ${GAMESERVER_IMAGE:-rpg-mmo/gameserver-dotnet:dev}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-gameserver
@@ -687,6 +758,7 @@ services:
       # Dev/test only: serves /debug/entities (whole world state). Never set on a fleet.
       GAMESERVER_DEBUG_ENTITIES: ${GAMESERVER_DEBUG_ENTITIES:-}
       # Dev/test only: snapshot delivery trace CSV path inside the container (#473). Never set on a fleet.
+      # The root filesystem is read-only: the path must be under /tmp (16 MiB tmpfs).
       GAMESERVER_SNAPSHOT_TRACE: ${GAMESERVER_SNAPSHOT_TRACE:-}
       GAMESERVER_KEYFRAME_INTERVAL: ${GAMESERVER_KEYFRAME_INTERVAL:-}
       # ── Admission, pre-join and ingestion bounds ──────────────────────────
@@ -836,6 +908,12 @@ services:
   # over it (monitoring/prometheus.yaml). Host-run gateway/gameserver are
   # scraped via host.docker.internal (extra_hosts makes that work on Linux too).
   lgtm:
+    # `default` for the rest of the stack; gameserver-data so it can scrape
+    # gameserver-dotnet:9101 and the game servers can reach its OTLP ports.
+    # Naming `networks:` replaces the implicit default, so `default` is listed.
+    networks:
+      - default
+      - gameserver-data
     deploy:
       resources:
         limits:
@@ -1126,6 +1204,53 @@ services:
 networks:
   log-collector:
     internal: true
+
+  # ── Game server egress allowlist (ADR 0002 section 7, Follow-up 14) ─────────
+  # The game servers join ONLY these two networks, never `default`.
+  #
+  # gameserver-data: `internal: true`, so it has no gateway and no route out.
+  # Members: the game servers plus redis, postgres-game, nakama and lgtm (each of
+  # those four also stays on `default`). This is the only path from a game server
+  # to another service of the stack.
+  #
+  # gameserver-edge: a bridge with IP masquerade turned off. Only the game servers
+  # join it. It carries the published UDP game port and the metrics port, and
+  # gives the container its default route. Docker writes no MASQUERADE (SNAT)
+  # rule for its subnet.
+  #
+  # ENFORCED by Docker with this file alone (measured 2026-12-08, Docker 29.6.2,
+  # throwaway alpine containers on two networks built the same way):
+  # - A game server reaches redis, postgres-game, nakama and lgtm by name.
+  # - It has no route to other services of the stack (postgres meta, minio,
+  #   gateway, alloy, docker-socket-proxy, exporters): they are not on its
+  #   networks, and an unpublished port of a container on another bridge did not
+  #   answer.
+  # - The published UDP port works on the non-masquerade bridge: a datagram sent
+  #   from the host to the published port was answered.
+  # - Connections from the game server leave the edge bridge without SNAT.
+  #
+  # NOT ENFORCED by this file (measured or stated, never claim otherwise):
+  # - Internet egress. No SNAT is the only obstacle. On Docker Desktop the same
+  #   container reached 1.1.1.1:80 and pinged 8.8.8.8, because the VM's upstream
+  #   network translates the traffic again. On a Linux host the packets still
+  #   leave with a private source address; whether replies return depends on the
+  #   upstream network (untested on a Linux VPS).
+  # - The host's own addresses: the edge gateway address and the host's other
+  #   addresses answered, so every port the host publishes (this stack's and other
+  #   stacks') is reachable.
+  # - Published ports of other containers: a published port answered on that
+  #   container's own address from the edge network (Docker 29 behaviour).
+  # - Ports on the allowed services: every port of redis, postgres-game, nakama
+  #   and lgtm is reachable, not only the one the server uses.
+  # Closing these takes host firewall rules (DOCKER-USER: drop NEW flows that
+  # enter from the edge bridge; INPUT: drop from the edge subnet), documented in
+  # docs/SECURITY.md and applied by a human only.
+  gameserver-data:
+    internal: true
+  gameserver-edge:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
 
 volumes:
   postgres-data:
