@@ -1,0 +1,24 @@
+[loadtest] run d1-20261209-p025: ramping 25 players at 20.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 1.212s; settling for 5s
+[loadtest] measuring for 1m0s
+[loadtest] players=25 DEGRADED: INVALID: 1/25 players failed, so this level did not run at 25 players — rerun this level
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+25       25      cluster  0.27ms    0.94ms    0.20ms     0%           60.01    66.6ms    69.0ms    35.0ms   67.7ms   29199     618       100.00%  10.91%    10.91%    1     INVALID
+
+  players=25    INVALID: 1/25 players failed, so this level did not run at 25 players — rerun this level
+
+HIGHEST PASSING LEVEL: none — every level degraded
+1 level(s) were INVALID and excluded — the sweep above is incomplete, rerun them.
+
+--- capacity (0 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+25       0/0    1        0.0ms       0.0..0.0ms             0.0..0.0ms             0.0
+
+CEILING: undetermined — no level produced a usable verdict
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/d1/d1-20261209-p025/result.json
+exit=0

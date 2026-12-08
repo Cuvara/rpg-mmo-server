@@ -24,6 +24,6 @@ One run per level, so no reading here is reproducible. This directory is not a c
 
 Layout: `server/<run id>/` has `status-{before,after}.json`, `metrics-{before,after}.txt`,
 `docker-stats.log` (all stack containers, about every 2 s) and `cpu-stat.log` (the game server
-container's cgroup `cpu.stat`). `generator/<run id>/` has `loadtest.out`, `result.json`
+container's cgroup `cpu.stat`). `generator/<run id>/` has `loadtest-stdout.txt`, `result.json`
 (schema `rpg-mmo.loadtest/v1`), `loadtest.err` (`/usr/bin/time -v`) and `loadgen-vmstat.log`.
 `loadgen-terminated.json` is the `describe-instances` proof that the generator VM is gone.
