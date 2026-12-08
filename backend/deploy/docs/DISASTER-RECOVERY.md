@@ -903,9 +903,16 @@ repository checkout.
 ### Bucket notes
 
 Use a dedicated bucket, or at least a dedicated prefix per stack, and a key that
-can reach only that prefix: **put, get, list and delete on the prefix, nothing
-else.** Delete is needed because the script prunes old sets. For restore use a
-second key that can only **get and list**.
+can reach only that prefix. Two supported variants:
+
+- **Variant A (delete-capable key):** **put, get, list and delete on the prefix,
+  nothing else.** Delete is needed because the script prunes old sets. For restore
+  use a second key that can only **get and list**.
+- **Variant B (no-delete role):** put, get and list only; retention is the bucket
+  lifecycle and `OFFSITE_RETENTION_DAYS=36500` stops script pruning. See
+  [Variant B](#variant-b-no-delete-role-retention-by-bucket-lifecycle-aws-s3).
+
+The rest of this section describes variant A unless it says otherwise.
 
 | Provider | `OFFSITE_S3_ENDPOINT` | `AWS_DEFAULT_REGION` | Notes |
 |---|---|---|---|
@@ -942,7 +949,88 @@ Two cautions that have not been exercised here (no real bucket run exists yet):
   backups too. **Optional hardening:** enable bucket versioning or object lock
   (R2, B2 and MinIO have equivalents) so deleted or overwritten objects stay
   recoverable for a period. It costs extra storage and is not required by the
-  scripts.
+  scripts. The next section describes a stronger variant: a role that cannot
+  delete at all.
+
+#### Variant B: no-delete role, retention by bucket lifecycle (AWS S3)
+
+This is the variant used on the cloud test VM. It is a supported alternative to
+the delete-capable key above (variant A, which stays valid). Whoever takes the
+VM can add objects but cannot delete them, because the role holds no
+`s3:DeleteObject`. `PutObject` can still overwrite a current version. An
+overwritten or expired object stays recoverable as a noncurrent version for 7
+days, until the noncurrent lifecycle rule purges it.
+
+| Part | Setting |
+|---|---|
+| Bucket | Versioning **on**. Dedicated bucket, or one prefix per stack |
+| Lifecycle | Expire current versions after **35 days**; expire noncurrent versions after **7 days**; abort incomplete multipart uploads after **2 days** |
+| Credentials | An EC2 **instance role** on the VM (no stored access key; leave `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` unset) |
+| Role scope | One prefix: `s3:ListBucket` conditioned on the prefix; `s3:PutObject` and `s3:GetObject` on the prefix objects; **no** `s3:DeleteObject` |
+| Script | `OFFSITE_RETENTION_DAYS=36500` |
+
+Why `OFFSITE_RETENTION_DAYS=36500`: after a successful upload the script runs
+`aws s3 rm --recursive` on each set older than the retention window (see
+[Retention](#retention)). The role cannot delete, so that call would fail with
+access denied and the run would exit 1 even though the new set is complete.
+`36500` days (about 100 years, within the accepted range of 1 to 99999) means no
+set is ever old enough, so the script never calls `rm`. Retention is then only
+the bucket lifecycle. Keep the lifecycle current-version window (35 days) at
+least as long as the retention you want to restore from.
+
+The script needs only what the role grants: `aws s3 ls` on the prefix
+(`ListBucket`), `aws s3 cp` uploads (`PutObject`), and `head-object` size checks
+(`GetObject`). `AbortMultipartUpload` is not granted, so an upload that dies
+midway leaves its parts until the 2 day lifecycle rule removes them.
+
+Example instance-role policy (placeholders: `example-backup-bucket`,
+`rpg-mmo/tenant-a`):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::example-backup-bucket",
+      "Condition": { "StringLike": { "s3:prefix": ["rpg-mmo/tenant-a/*", "rpg-mmo/tenant-a/"] } } },
+    { "Effect": "Allow", "Action": ["s3:PutObject", "s3:GetObject"],
+      "Resource": "arn:aws:s3:::example-backup-bucket/rpg-mmo/tenant-a/*" }
+  ]
+}
+```
+
+Example lifecycle configuration (apply with
+`aws s3api put-bucket-lifecycle-configuration --bucket example-backup-bucket --lifecycle-configuration file://lifecycle.json`):
+
+```json
+{
+  "Rules": [
+    {
+      "ID": "expire-offsite-backups",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "rpg-mmo/tenant-a/" },
+      "Expiration": { "Days": 35 },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 7 },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 2 }
+    }
+  ]
+}
+```
+
+Enable versioning first:
+`aws s3api put-bucket-versioning --bucket example-backup-bucket --versioning-configuration Status=Enabled`.
+On a versioned bucket, expiring a current version adds a delete marker and
+keeps the data as a noncurrent version for 7 more days; the noncurrent rule then
+removes it.
+
+If the bucket policy must also be locked down, deny `s3:DeleteObject*` and
+`s3:PutBucketVersioning` for the role principal, for example
+`arn:aws:iam::<ACCOUNT_ID>:role/example-backup-role`. Restore from a different
+principal that has get and list only, as in variant A.
+
+Limits of this variant: a restore to a point older than 35 days is impossible,
+and the lifecycle, not the script, decides what is kept. The dry run still
+prints a retention plan; with `36500` it lists nothing to delete.
 
 ### Dry run and `--apply`
 
