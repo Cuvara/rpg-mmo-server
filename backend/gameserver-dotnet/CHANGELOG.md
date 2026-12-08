@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- SGL identity on the join handshake (sgl-id-wire). `JoinTokenRequest.sgl_id` (field 3) and `JoinTokenResponse.sgl_id` (field 7) are read and written in both encodings; the legacy JSON name is `sgl_id`, omitted when empty. The join compares the client's id with `Shared.GameLogic.SglIdentity.Id` (ordinal) in a new step 1c, after the protocol version check and before the JWT (`GameServer/Server/SglIdCheck.cs`). Equal ids join. A different id is refused with the new named error `sgl_version_mismatch` (`WireProtocol.ReasonSglVersionMismatch`) through the same `SendError` path as `protocol_version_mismatch`, on sealed and unsealed listeners alike, and logged at Warning with both ids. An empty id (a client built before the field) is admitted and counted. Every join reply, success and every refusal including `encoding_cannot_seal`, carries the server's `sgl_id`. Additive: `WireProtocol.ProtocolVersion` stays `3`, golden vectors unchanged, no SGL change.
+  - **Knobs:** `GAMESERVER_REQUIRE_SGL_ID` (`--require-sgl-id`, `0`|`1`, default `0`): `1` refuses a client without `sgl_id` with `sgl_version_mismatch`. `GAMESERVER_SGL_MISMATCH` (`--sgl-mismatch`, `refuse`|`warn`, default `refuse`): `warn` admits a mismatched client, logs both ids once per connection and counts it. Any other value of either fails startup with exit code 2. The policy in force is logged once at boot.
+  - **Metrics:** `gameserver_handshakes_rejected_total{reason="sgl_version"}` (also in `/status` `handshakes_rejected`), `gameserver_handshakes_sgl_unidentified_total` and `gameserver_handshakes_sgl_mismatch_warned_total`. Reference: `docs/METRICS.md`.
+  - **Tests:** `GameServer.Tests/Server/SglIdHandshakeTests.cs` (match, mismatch, empty by default and under require, warn mode, refusal before JWT, protocol refusal first, sealed listener, decision table, knob parsing; JSON and protobuf), `GameServer.Tests/Net/WireJsonSglIdTests.cs` (JSON and protobuf round trip, omission when empty), and `SealedRefusalNamesItselfTests` now asserts `sgl_id` on the `encoding_cannot_seal` reply.
+  - **Docs:** `docs/API.md` "Shared.GameLogic identity — `sgl_id`" (normative: fields, error string, legacy policy, both knobs) and the join refusal table (new row 4), `docs/README.md` configuration table, `docs/METRICS.md`, `docs/DESIGN.md` "The join handshake check".
+
 ### Changed
 
 - `GameManifest.CompiledSharedGameLogicVersion` and `backend/content/game.json` `shared_gamelogic_version` move to `0.9.0` with the Shared.GameLogic 0.9.0 bump (new `SglIdentity`). Same major, so existing content trees still boot. Guard test: `GameManifestTests.CompiledVersionMatchesPackage`.

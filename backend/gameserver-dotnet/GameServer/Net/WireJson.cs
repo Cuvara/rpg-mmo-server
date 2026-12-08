@@ -51,6 +51,11 @@ internal static class JsonWriter
             // ADR-31, protocol 3. `character_id,omitempty` in Go: absent = the default character,
             // and the bytes a pre-slot server produced.
             if (m.CharacterId.Length > 0) w.WriteString("character_id"u8, m.CharacterId);
+            // `sgl_id,omitempty` in Go: absent = a server that does not advertise its
+            // Shared.GameLogic content id (a build from before the field). Written on a
+            // refusal as well as on success, for the reason protocol_version is: a client
+            // refused with sgl_version_mismatch must be told which id it failed against.
+            if (m.SglId.Length > 0) w.WriteString("sgl_id"u8, m.SglId);
             w.WriteEndObject();
         }
         return buffer.WrittenSpan.ToArray();
@@ -300,6 +305,9 @@ internal static class JsonWriter
             w.WriteStartObject();
             w.WriteString("token"u8, m.Token);
             if (m.ProtocolVersion > 0) w.WriteNumber("protocol_version"u8, m.ProtocolVersion);
+            // Omitted when empty, matching proto3: absent = the client does not advertise
+            // its Shared.GameLogic content id (a build from before the field).
+            if (m.SglId.Length > 0) w.WriteString("sgl_id"u8, m.SglId);
             w.WriteEndObject();
         }
         return buffer.WrittenSpan.ToArray();
@@ -399,12 +407,16 @@ internal static class JsonReader
         {
             bool token = r.ValueTextEquals("token"u8);
             bool protocolVersion = r.ValueTextEquals("protocol_version"u8);
+            bool sglId = r.ValueTextEquals("sgl_id"u8);
             if (!r.Read()) break;
             if (token) m.Token = r.GetString() ?? "";
             // Absent leaves the Protobuf default 0, which the version check
             // reads as "did not advertise" — the same meaning as an elided
             // proto3 field, so both encodings agree without a second rule.
             else if (protocolVersion) m.ProtocolVersion = r.GetUInt32();
+            // Absent (or null) leaves "", which the SGL check reads as "did not
+            // advertise", the same meaning as an elided proto3 string.
+            else if (sglId) m.SglId = r.GetString() ?? "";
             else r.Skip();
         }
         return m;
@@ -423,6 +435,7 @@ internal static class JsonReader
             bool tickRate = r.ValueTextEquals("tick_rate"u8);
             bool protocolVersion = r.ValueTextEquals("protocol_version"u8);
             bool characterId = r.ValueTextEquals("character_id"u8);
+            bool sglId = r.ValueTextEquals("sgl_id"u8);
             if (!r.Read()) break;
             if (ok) m.Ok = r.TokenType == JsonTokenType.True;
             else if (userId) m.UserId = r.GetString() ?? "";
@@ -430,6 +443,7 @@ internal static class JsonReader
             else if (tickRate) m.TickRate = r.GetUInt32();
             else if (protocolVersion) m.ProtocolVersion = r.GetUInt32();
             else if (characterId) m.CharacterId = r.GetString() ?? "";
+            else if (sglId) m.SglId = r.GetString() ?? "";
             else r.Skip();
         }
         return m;
