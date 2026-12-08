@@ -49,7 +49,11 @@ tenant_setup() {
     trap 'exit 143' TERM
 }
 
+tenant_ltrace() { [[ -z ${TENANT_LOCK_TRACE:-} ]] || printf '%s %s pid=%s bp=%s %s | %s
+' "$(date +%s.%N)" "$TENANT_ID" "$$" "${BASHPID:-}" "$*" "$(ls -lid "$STATE_DIR/.lock" "$STATE_DIR/.lock/pid" 2>&1 | tr '
+' ';'; cat "$STATE_DIR/.lock/pid" 2>&1)" >> "$TENANT_LOCK_TRACE"; }
 tenant_cleanup() {
+    tenant_ltrace cleanup-enter locked=$LOCKED
     [[ -z $TEMP_ENV ]] || rm -f -- "$TEMP_ENV"
     [[ -z $TEMP_REGISTRY ]] || rm -f -- "$TEMP_REGISTRY"
     # Release only a lock this process itself holds: never a lock another
@@ -73,6 +77,7 @@ tenant_lock_held() {
 # concurrent provision read the same registry and allocate the same port block.
 tenant_assert_locked() {
     [[ $APPLY == 1 ]] || return 0
+    tenant_ltrace assert
     tenant_lock_held || tenant_fail "State lock lost while holding it (expected pid $$ in $STATE_DIR/.lock/pid); nothing published"
 }
 
@@ -83,6 +88,7 @@ tenant_lock() {
     timeout=$((10#$timeout))
     umask 077
     mkdir -p -- "$STATE_DIR"
+    tenant_ltrace lock-start
     while ! mkdir -- "$STATE_DIR/.lock" 2>/dev/null; do
         if (( waits >= timeout * 5 )); then
             tenant_fail 'State is locked by another operation; retry after it finishes (inspect a stale .lock manually)'

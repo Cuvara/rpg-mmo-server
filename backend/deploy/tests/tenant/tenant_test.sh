@@ -870,10 +870,13 @@ race_report() {
             "$(registry_rows "$id")" "$([[ -f $env_file ]] && echo yes || echo no)" \
             "$([[ -f $env_file ]] && env_value "$id" GATEWAY_CONTAINER_PORT)"
     done
+    cat "$TENANT_LOCK_TRACE"
     cat "$WORK/$1.out" "$WORK/$2.out"
 }
 concurrent_provision() {
     local round id1 id2 pid1 pid2 rc1 rc2 total=0
+    export TENANT_LOCK_TRACE=$WORK/lock.trace
+    : > "$TENANT_LOCK_TRACE"
     reset_docker
     for round in 1 2 3; do
         id1=race$round-a id2=race$round-b
