@@ -1909,6 +1909,19 @@ The tick-breakdown figures in the table above come from `TickBreakdownBench`, wh
 branch `bench/gameserver/tick-breakdown` and is **not merged yet** — the first two
 harnesses are on this branch, the third is not. Check before you rely on the command.
 
+A fourth harness prices **per-client downstream snapshot bandwidth** in process, on simulated
+ticks, so host load does not move the bytes:
+
+```bash
+BENCH_TICK=1 BENCH_BW_ARM=control BENCH_BW_MOVEMENT=engaged BENCH_BW_RUN_ID=local dotnet test -c Release --filter "FullyQualifiedName~SnapshotBandwidthBench" -l "console;verbosity=detailed"
+```
+
+`SnapshotBandwidthBench` runs the real tick loop, enemy spawner and snapshot encoder at 25, 50, 100
+and 200 players and prints sealed-estimate KiB/s per client, the per-field byte attribution and the
+per-entity update gap. `BENCH_BW_ARM` picks one no-wire-change lever (keyframe interval, AOI radius,
+world rate, tiered schedule, snapshot byte cap). It measures bytes, not tick CPU. Record:
+`backend/docs/measurements/2026-12-09-bandwidth-i2.md`.
+
 Rules that are not optional, each one bought with a wrong number:
 
 1. **`Stopwatch`, never a wall clock.** This host's `CLOCK_REALTIME` runs 10-17% fast with
