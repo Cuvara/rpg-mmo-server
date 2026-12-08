@@ -220,6 +220,37 @@ if command -v docker >/dev/null 2>&1; then
 	done
 fi
 
+# --------------------------------------------------------------------------
+# 4. Resource limits (advisory only; rendering never starts containers).
+# --------------------------------------------------------------------------
+script_dir="$(cd -- "$(dirname -- "$0")" && pwd)"
+if ! command -v python3 >/dev/null 2>&1; then
+	note "resource-limit check skipped: python3 unavailable"
+elif [ ! -f "${script_dir}/docker-compose.yml" ]; then
+	note "resource-limit check skipped: no docker-compose.yml next to preflight"
+elif ! docker compose version >/dev/null 2>&1; then
+	note "resource-limit check skipped: docker compose unavailable"
+else
+	compose_files=(-f docker-compose.yml)
+	if [ -f "${script_dir}/docker-compose.override.yml" ]; then
+		compose_files+=(-f docker-compose.override.yml)
+	fi
+	if resource_config="$(cd -- "${script_dir}" && docker compose "${compose_files[@]}" --profile '*' config --format json 2>/dev/null)"; then
+		if ! printf '%s' "${resource_config}" | python3 -c '
+import json, sys
+for name, service in json.load(sys.stdin).get("services", {}).items():
+    limits = service.get("deploy", {}).get("resources", {}).get("limits", {})
+    missing = [key for key in ("cpus", "memory") if not limits.get(key)]
+    if missing:
+        print("::warning::service " + name + " has no resource limit for " + ", ".join(missing))
+'; then
+			note "resource-limit check skipped: unable to parse compose JSON"
+		fi
+	else
+		note "resource-limit check skipped: docker compose config failed"
+	fi
+fi
+
 if [ "${rc}" != 0 ]; then
 	echo "::error::isolation preflight FAILED — refusing to deploy '${DEPLOY_ENVIRONMENT}'."
 	exit 1

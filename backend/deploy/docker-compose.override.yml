@@ -15,11 +15,21 @@
 
 services:
   gateway:
+    deploy:
+      resources:
+        limits:
+          cpus: "${GATEWAY_CPU_LIMIT:-0.5}"
+          memory: "${GATEWAY_MEM_LIMIT:-128M}"
     ports:
       - "8000:8000"
       - "9102:9102"
 
   gameserver-dotnet:
+    deploy:
+      resources:
+        limits:
+          cpus: "${GAMESERVER_CPU_LIMIT:-1.0}"
+          memory: "${GAMESERVER_MEM_LIMIT:-256M}"
     ports:
       # Game port is KCP/UDP only; metrics stay TCP.
       - "9000:9000/udp"
@@ -34,6 +44,11 @@ services:
   # Second game server for map_02. Same image, different map_id + ports.
   # Gateway routes MsgEnterWorld{MapID: "map_02"} to this server via Redis.
   gameserver-dotnet-map02:
+    deploy:
+      resources:
+        limits:
+          cpus: "${GAMESERVER_CPU_LIMIT:-1.0}"
+          memory: "${GAMESERVER_MEM_LIMIT:-256M}"
     profiles: ["realtime"]
     image: ${GAMESERVER_IMAGE:-rpg-mmo/gameserver-dotnet:dev}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-gameserver-map02
