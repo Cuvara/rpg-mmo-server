@@ -5,7 +5,7 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
-    printf 'Usage: tenant.sh provision <id> [--apply] [--reuse-secrets]\n       tenant.sh deprovision <id> [--apply] [--force]\n       tenant.sh list [--json]\n       tenant.sh status <id> [--json]\n       tenant.sh start|stop <id> [--apply]\n' >&2
+    printf 'Usage: tenant.sh provision <id> [--apply] [--reuse-secrets]\n       tenant.sh deprovision <id> [--apply] [--force]\n       tenant.sh list [--json]\n       tenant.sh status <id> [--json]\n       tenant.sh start|stop <id> [--apply]\n       tenant.sh deploy <id> --image <ref> [--apply]\n       tenant.sh history <id> [--json]\n' >&2
     exit 2
 }
 
@@ -27,24 +27,45 @@ json_string() {
     printf '"'
 }
 
-load_row() {
-    local row=$1 port
-    IFS=$'\t' read -r ENVIRONMENT TENANT_DIR PROJECT PREFIX PORTS <<< "$row"
-    TENANT_ID=${ENVIRONMENT#tenant-}
-    ENV_FILE=$STATE_DIR/env/$TENANT_ID.env
-    IFS=, read -r -a ROW_PORTS <<< "$PORTS"
-    [[ ${#ROW_PORTS[@]} == ${#PORT_LABELS[@]} ]] || tenant_fail 'Malformed tenant port block'
-    for port in "${ROW_PORTS[@]}"; do
-        [[ $port =~ ^[0-9]{1,5}$ ]] || tenant_fail 'Malformed tenant port block'
-        ((10#$port > 0 && 10#$port <= 65535)) || tenant_fail 'Malformed tenant port block'
+# load_row and require_row live in lib.sh (shared with deploy-tenant.sh).
+
+# Split one TSV line into FIELDS[0..5] without collapsing empty columns.
+split_history_line() {
+    local rest=$1 i
+    FIELDS=()
+    for ((i=0; i<5; i++)); do
+        if [[ $rest == *$'\t'* ]]; then FIELDS+=("${rest%%$'\t'*}"); rest=${rest#*$'\t'}; else FIELDS+=("$rest"); rest=''; fi
     done
+    FIELDS+=("$rest")
 }
 
-require_row() {
-    local row
-    row=$(tenant_row "$TENANT_ID") || tenant_fail 'Tenant is not registered'
-    load_row "$row"
-    [[ -f $ENV_FILE && -r $ENV_FILE ]] || tenant_fail "Cannot read tenant env file: $ENV_FILE"
+# Read only: prints the release history file as is, or JSON built from it.
+print_history() {
+    local line first=1 n=0 i
+    local -a keys=(time tenant from_image to_image result reason)
+    if [[ $JSON == 0 ]]; then
+        if [[ -f $HISTORY_FILE ]]; then cat -- "$HISTORY_FILE"; else printf '%s\n' "$TENANT_HISTORY_HEADER"; fi
+        return
+    fi
+    printf '{"tenant_id":'; json_string "$TENANT_ID"
+    printf ',"deploys":['
+    if [[ -f $HISTORY_FILE ]]; then
+        while IFS= read -r line || [[ -n $line ]]; do
+            line=${line%$'\r'}
+            n=$((n+1))
+            if ((n == 1)) || [[ -z $line ]]; then continue; fi
+            split_history_line "$line"
+            [[ $first == 1 ]] || printf ','
+            first=0
+            printf '{'
+            for ((i=0; i<6; i++)); do
+                ((i == 0)) || printf ','
+                json_string "${keys[i]}"; printf ':'; json_string "${FIELDS[i]}"
+            done
+            printf '}'
+        done < "$HISTORY_FILE"
+    fi
+    printf ']}\n'
 }
 
 list_tenants() {
@@ -134,13 +155,14 @@ shift
 case "$VERB" in
     provision) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/provision-tenant.sh" "$@" ;;
     deprovision) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/deprovision-tenant.sh" "$@" ;;
-    list|status|start|stop) ;;
+    deploy) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/deploy-tenant.sh" "$@" ;;
+    list|status|start|stop|history) ;;
     *) usage ;;
 esac
 JSON=0 APPLY=0 ID=''
 for arg in "$@"; do
     case "$arg" in
-        --json) [[ $VERB == list || $VERB == status ]] || usage; JSON=1 ;;
+        --json) [[ $VERB == list || $VERB == status || $VERB == history ]] || usage; JSON=1 ;;
         --apply) [[ $VERB == start || $VERB == stop ]] || usage; APPLY=1 ;;
         -*) usage ;;
         *) [[ $VERB != list && -z $ID ]] || usage; ID=$arg ;;
@@ -154,6 +176,11 @@ if [[ $VERB == list ]]; then
 fi
 [[ -n $ID ]] || usage
 tenant_setup "$ID"
+if [[ $VERB == history ]]; then
+    # No lock, no Docker, no registry row: history survives deprovision.
+    print_history
+    exit 0
+fi
 if [[ $VERB == status ]]; then
     require_row
     tenant_status

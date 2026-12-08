@@ -1,0 +1,352 @@
+#!/usr/bin/env bash
+# Swap a tenant's game server image: stop gracefully (players are saved, ADR-6), start the
+# new image, wait for the registry heartbeat and /status, run the smoketest, and restore the
+# previous image by itself on any failure. Dry run by default; --apply acts.
+# Exit codes: 0 live (or no change) / 1 refused, aborted, rolled back or failed / 2 usage.
+set -euo pipefail
+# shellcheck source=lib.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
+
+usage() {
+    printf 'Usage: %s <tenant-id> --image <ref> [--apply]\n' "${0##*/}" >&2
+    exit 2
+}
+
+IMAGE='' APPLY=0 TENANT_ID=''
+while (($# > 0)); do
+    case "$1" in
+        --apply) APPLY=1 ;;
+        --image) (($# >= 2)) || usage; IMAGE=$2; shift ;;
+        --image=*) IMAGE=${1#--image=} ;;
+        -*) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
+        *) if [[ -n $TENANT_ID ]]; then printf 'Unexpected argument: %s\n' "$1" >&2; exit 2; fi; TENANT_ID=$1 ;;
+    esac
+    shift
+done
+[[ -n $IMAGE ]] || { printf 'Missing required option: --image <ref>\n' >&2; usage; }
+if [[ ! $IMAGE =~ ^[A-Za-z0-9][A-Za-z0-9._/:@-]*$ || ${#IMAGE} -gt 255 ]]; then
+    printf 'Invalid image reference (allowed: [A-Za-z0-9._/:@-], at most 255 characters, no leading punctuation): %s\n' "$IMAGE" >&2
+    exit 2
+fi
+tenant_setup "$TENANT_ID"
+
+TIMEOUT=${TENANT_DEPLOY_TIMEOUT:-120}
+POLL=${TENANT_DEPLOY_POLL:-2}
+KEEP=${TENANT_IMAGE_KEEP:-3}
+SMOKE_TIMEOUT=${TENANT_SMOKE_TIMEOUT:-120}
+[[ $TIMEOUT =~ ^[0-9]+$ && $((10#$TIMEOUT)) -ge 1 ]] || tenant_fail 'TENANT_DEPLOY_TIMEOUT must be an integer >= 1'
+[[ $POLL =~ ^[0-9]+$ ]] || tenant_fail 'TENANT_DEPLOY_POLL must be an integer >= 0'
+[[ $KEEP =~ ^[0-9]+$ && $((10#$KEEP)) -ge 1 ]] || tenant_fail 'TENANT_IMAGE_KEEP must be an integer >= 1'
+[[ $SMOKE_TIMEOUT =~ ^[0-9]+$ && $((10#$SMOKE_TIMEOUT)) -ge 1 ]] || tenant_fail 'TENANT_SMOKE_TIMEOUT must be an integer >= 1'
+TIMEOUT=$((10#$TIMEOUT)) POLL=$((10#$POLL)) KEEP=$((10#$KEEP)) SMOKE_TIMEOUT=$((10#$SMOKE_TIMEOUT))
+
+SERVICES=("${TENANT_GAMESERVER_SERVICES[@]}")
+SHOW_CMDS=1
+CAPTURED=''
+
+# Print a command the way the other verbs do ("+ " prefix, shell-quoted).
+show() {
+    [[ $SHOW_CMDS == 1 ]] || return 0
+    printf '+ '
+    printf '%q' "$1"
+    shift
+    if (($# > 0)); then printf ' %q' "$@"; fi
+    printf '\n'
+}
+# Everything runs from backend/deploy, like the compose --env-file path expects.
+exec_cmd() { (cd -- "$DEPLOY_DIR" && "$@"); }
+run() { show "$@"; exec_cmd "$@"; }
+capture() { show "$@"; CAPTURED=$(exec_cmd "$@"); }
+crun() { tenant_compose_args "$@"; run "${COMPOSE_ARGS[@]}"; }
+ccapture() { tenant_compose_args "$@"; capture "${COMPOSE_ARGS[@]}"; }
+
+env_val() {
+    local value
+    if value=$(tenant_env_get "$ENV_FILE" "$1"); then printf '%s' "$value"; else printf '%s' "${2:-}"; fi
+}
+
+tenant_lock
+require_row
+
+# Values the checks need, read from the env file (never sourced).
+MAP_ID=$(env_val GAMESERVER_MAP_ID map_01)
+GAMESERVER_ID=$(env_val GAMESERVER_ID "gs-dotnet-$MAP_ID")
+METRICS_PORT=$(env_val GAMESERVER_METRICS_PORT "${ROW_PORTS[3]}")
+GATEWAY_PORT=$(env_val GATEWAY_CONTAINER_PORT "${ROW_PORTS[0]}")
+NAKAMA_PORT=$(env_val NAKAMA_HTTP_PORT "${ROW_PORTS[8]}")
+[[ $GAMESERVER_ID =~ ^[A-Za-z0-9._-]+$ ]] || tenant_fail "Unsafe GAMESERVER_ID in env file: $GAMESERVER_ID"
+[[ $MAP_ID =~ ^[A-Za-z0-9._-]+$ ]] || tenant_fail "Unsafe GAMESERVER_MAP_ID in env file: $MAP_ID"
+for port in "$METRICS_PORT" "$GATEWAY_PORT" "$NAKAMA_PORT"; do
+    [[ $port =~ ^[0-9]{1,5}$ ]] || tenant_fail "Malformed port in env file: $port"
+done
+
+# Heartbeat probe: the single quotes keep $REDIS_PASSWORD for the container shell.
+HEARTBEAT_SCRIPT='redis-cli ${REDIS_PASSWORD:+-a "$REDIS_PASSWORD"} --no-auth-warning hget servers:id:'$GAMESERVER_ID' addr'
+STATUS_URL=http://127.0.0.1:$METRICS_PORT/status
+
+smoke_argv() {
+    SMOKE_ARGS=(go run ./cmd/smoketest -nakama-url "http://localhost:$NAKAMA_PORT" -gateway-addr ":$GATEWAY_PORT" -map-id "$MAP_ID")
+    local -a extra=()
+    # shellcheck disable=SC2206
+    extra=(${TENANT_SMOKE_FLAGS:-})
+    if ((${#extra[@]} > 0)); then SMOKE_ARGS+=("${extra[@]}"); fi
+    if command -v timeout > /dev/null 2>&1; then SMOKE_ARGS=(timeout "$SMOKE_TIMEOUT" "${SMOKE_ARGS[@]}"); fi
+}
+
+ENV_PREV_PRESENT=0 ENV_PREV_RAW=''
+if ENV_PREV_RAW=$(tenant_env_get "$ENV_FILE" GAMESERVER_IMAGE); then ENV_PREV_PRESENT=1; fi
+ENV_IMAGE=${ENV_PREV_RAW:-$TENANT_DEFAULT_GAMESERVER_IMAGE}
+
+printf 'Tenant: %s\nCompose project: %s\nTarget image: %s\nCurrent env image: %s\nEnv file: %s\n' "$TENANT_ID" "$PROJECT" "$IMAGE" "$ENV_IMAGE" "$ENV_FILE"
+printf 'Game server services: %s\nHealth timeout: %ss, poll: %ss\n' "${SERVICES[*]}" "$TIMEOUT" "$POLL"
+
+if [[ $APPLY == 0 ]]; then
+    printf 'Plan (nothing below runs without --apply):\n'
+    run_plan() {
+        printf '# 1. verify the image exists locally, else pull it\n'
+        show docker image inspect --format '{{.Id}}' "$IMAGE"
+        show docker pull "$IMAGE"
+        printf '# 2. record the running image\n'
+        tenant_compose_args ps -q "${SERVICES[0]}"; show "${COMPOSE_ARGS[@]}"
+        show docker inspect --format $'{{.Config.Image}}\t{{.Image}}' '<container>'
+        printf '# 3. save players: graceful stop (SIGTERM, compose stop grace period)\n'
+        tenant_compose_args stop "${SERVICES[@]}"; show "${COMPOSE_ARGS[@]}"
+        printf '# 4. swap: set GAMESERVER_IMAGE=%s in %s, then start\n' "$IMAGE" "$ENV_FILE"
+        tenant_compose_args up -d --no-deps "${SERVICES[@]}"; show "${COMPOSE_ARGS[@]}"
+        printf '# 5. health within %ss: container running the new image, registry heartbeat, /status\n' "$TIMEOUT"
+        tenant_compose_args ps -q "${SERVICES[0]}"; show "${COMPOSE_ARGS[@]}"
+        show docker inspect --format $'{{.State.Status}}\t{{.Image}}' '<container>'
+        tenant_compose_args exec -T redis sh -c "$HEARTBEAT_SCRIPT"; show "${COMPOSE_ARGS[@]}"
+        show curl -fsS --max-time 5 "$STATUS_URL"
+        printf '# 6. smoketest\n'
+        smoke_argv
+        show cd ../smoketest
+        show "${SMOKE_ARGS[@]}"
+        printf '# 7. on any failure: automatic rollback to the previous image, then the same health checks\n'
+        tenant_compose_args stop "${SERVICES[@]}"; show "${COMPOSE_ARGS[@]}"
+        printf '#    restore GAMESERVER_IMAGE in %s\n' "$ENV_FILE"
+        tenant_compose_args up -d --no-deps "${SERVICES[@]}"; show "${COMPOSE_ARGS[@]}"
+        printf '# 8. record the attempt in %s; keep the last %s live images, prune older unused ones\n' "$HISTORY_FILE" "$KEEP"
+    }
+    run_plan
+    printf 'DRY RUN: nothing executed (re-run with --apply)\n'
+    exit 0
+fi
+
+# ---------------------------------------------------------------- apply ---
+
+FROM_REF=$ENV_IMAGE FROM_ID='' HAD_CONTAINER=0 TO_ID='' FAIL_REASON='' HEALTH_REASON=''
+ROLLBACK_BY_ID=0 ROLLBACK_TARGET=''
+
+record() { # RESULT REASON
+    tenant_history_append "$FROM_REF" "$IMAGE" "$1" "$2" || printf 'WARNING: cannot write release history %s\n' "$HISTORY_FILE" >&2
+}
+
+image_id() { # prints the local id of a ref, fails when absent
+    local out
+    show docker image inspect --format '{{.Id}}' "$1" >&2
+    out=$(exec_cmd docker image inspect --format '{{.Id}}' "$1" 2> /dev/null) || return 1
+    [[ -n $out ]] || return 1
+    printf '%s' "${out%%$'\n'*}"
+}
+
+# Step 2: the image must exist locally or be pullable.
+if capture docker image inspect --format '{{.Id}}' "$IMAGE" && [[ -n $CAPTURED ]]; then
+    TO_ID=${CAPTURED%%$'\n'*}
+else
+    if run docker pull "$IMAGE" && capture docker image inspect --format '{{.Id}}' "$IMAGE" && [[ -n $CAPTURED ]]; then
+        TO_ID=${CAPTURED%%$'\n'*}
+    else
+        printf 'tenant: image %s not found and pull failed; nothing changed\n' "$IMAGE" >&2
+        record aborted 'image not found and pull failed'
+        exit 1
+    fi
+fi
+TO_ID=${TO_ID%$'\r'}
+
+# Step 3: the image the tenant runs now.
+if ccapture ps -q "${SERVICES[0]}" && [[ -n $CAPTURED ]]; then
+    CONTAINER=${CAPTURED%%$'\n'*}
+    CONTAINER=${CONTAINER%$'\r'}
+    if capture docker inspect --format $'{{.Config.Image}}\t{{.Image}}' "$CONTAINER" && [[ $CAPTURED == *$'\t'* ]]; then
+        FROM_REF=${CAPTURED%%$'\t'*}
+        FROM_ID=${CAPTURED#*$'\t'}
+        FROM_ID=${FROM_ID%$'\r'}
+        HAD_CONTAINER=1
+    fi
+fi
+if [[ $HAD_CONTAINER == 0 ]]; then
+    FROM_ID=$(image_id "$FROM_REF") || FROM_ID=''
+fi
+if [[ $HAD_CONTAINER == 1 && $TO_ID == "$FROM_ID" ]]; then
+    printf 'NO CHANGE: %s already live\n' "$IMAGE"
+    exit 0
+fi
+
+# Step 4: a retagged ref must not roll back to the new image.
+ROLLBACK_TARGET=$FROM_REF
+if [[ -n $FROM_ID ]]; then
+    NOW_ID=$(image_id "$FROM_REF") || NOW_ID=''
+    if [[ $NOW_ID != "$FROM_ID" ]]; then ROLLBACK_BY_ID=1 ROLLBACK_TARGET=$FROM_ID; fi
+fi
+printf 'From image: %s (%s)\nTo image: %s (%s)\nRollback target: %s\n' "$FROM_REF" "${FROM_ID:-unknown}" "$IMAGE" "$TO_ID" "$ROLLBACK_TARGET"
+
+# Health: per service, container running the expected image, registry heartbeat, /status.
+CHK_A=FAIL CHK_B=FAIL CHK_C=FAIL
+check_service() { # SERVICE EXPECTED_IMAGE_ID (empty = any)
+    local svc=$1 want=$2 cid state img hb
+    CHK_A=FAIL CHK_B=FAIL CHK_C=FAIL
+    if ccapture ps -q "$svc" && [[ -n $CAPTURED ]]; then
+        cid=${CAPTURED%%$'\n'*}
+        cid=${cid%$'\r'}
+        if capture docker inspect --format $'{{.State.Status}}\t{{.Image}}' "$cid" && [[ $CAPTURED == *$'\t'* ]]; then
+            state=${CAPTURED%%$'\t'*}
+            img=${CAPTURED#*$'\t'}
+            img=${img%$'\r'}
+            if [[ $state == running && ( -z $want || $img == "$want" ) ]]; then CHK_A=ok; fi
+        fi
+    fi
+    if ccapture exec -T redis sh -c "$HEARTBEAT_SCRIPT"; then
+        hb=${CAPTURED//[$'\r\n ']/}
+        if [[ -n $hb ]]; then CHK_B=ok; fi
+    fi
+    if command -v curl > /dev/null 2>&1 && capture curl -fsS --max-time 5 "$STATUS_URL"; then CHK_C=ok; fi
+    return 0
+}
+
+# POLL=0 checks each service exactly once (no waiting).
+wait_healthy() { # EXPECTED_IMAGE_ID
+    local want=$1 svc start attempts
+    HEALTH_REASON=''
+    for svc in "${SERVICES[@]}"; do
+        start=$SECONDS attempts=0
+        SHOW_CMDS=1
+        while :; do
+            attempts=$((attempts+1))
+            check_service "$svc" "$want"
+            SHOW_CMDS=0
+            printf 'health %s attempt %d: container=%s heartbeat=%s status=%s\n' "$svc" "$attempts" "$CHK_A" "$CHK_B" "$CHK_C"
+            if [[ $CHK_A == ok && $CHK_B == ok && $CHK_C == ok ]]; then break; fi
+            if ((POLL == 0 || SECONDS - start >= TIMEOUT)); then
+                SHOW_CMDS=1
+                HEALTH_REASON="health: $svc not healthy after ${attempts} check(s) / $((SECONDS - start))s (container=$CHK_A heartbeat=$CHK_B status=$CHK_C)"
+                return 1
+            fi
+            sleep "$POLL"
+        done
+        SHOW_CMDS=1
+    done
+    return 0
+}
+
+run_smoke() {
+    SMOKE_REASON=''
+    local status=0
+    if ! command -v go > /dev/null 2>&1; then SMOKE_REASON='smoketest: go not found'; return 1; fi
+    smoke_argv
+    show cd ../smoketest
+    show "${SMOKE_ARGS[@]}"
+    (cd -- "$DEPLOY_DIR/../smoketest" && "${SMOKE_ARGS[@]}") || status=$?
+    if ((status == 0)); then return 0; fi
+    if ((status == 124)); then SMOKE_REASON="smoketest: timed out after ${SMOKE_TIMEOUT}s"; else SMOKE_REASON="smoketest: failed (exit $status)"; fi
+    return 1
+}
+
+swap_and_verify() {
+    tenant_lock_held || { FAIL_REASON='state lock lost before swap'; return 1; }
+    printf 'Env: GAMESERVER_IMAGE=%s in %s\n' "$IMAGE" "$ENV_FILE"
+    tenant_env_rewrite "$ENV_FILE" GAMESERVER_IMAGE set "$IMAGE" || { FAIL_REASON='cannot rewrite env file'; return 1; }
+    crun up -d --no-deps "${SERVICES[@]}" || { FAIL_REASON='compose up failed'; return 1; }
+    wait_healthy "$TO_ID" || { FAIL_REASON=$HEALTH_REASON; return 1; }
+    run_smoke || { FAIL_REASON=$SMOKE_REASON; return 1; }
+    return 0
+}
+
+RB_REASON=''
+rollback() {
+    tenant_assert_locked
+    crun stop "${SERVICES[@]}" || { RB_REASON='rollback: compose stop failed'; return 1; }
+    if [[ $ROLLBACK_BY_ID == 1 ]]; then
+        printf 'Env: GAMESERVER_IMAGE=%s (previous image by id) in %s\n' "$FROM_ID" "$ENV_FILE"
+        tenant_env_rewrite "$ENV_FILE" GAMESERVER_IMAGE set "$FROM_ID" || { RB_REASON='rollback: cannot rewrite env file'; return 1; }
+    elif [[ $ENV_PREV_PRESENT == 1 ]]; then
+        printf 'Env: GAMESERVER_IMAGE=%s (previous value) in %s\n' "$ENV_PREV_RAW" "$ENV_FILE"
+        tenant_env_rewrite "$ENV_FILE" GAMESERVER_IMAGE set "$ENV_PREV_RAW" || { RB_REASON='rollback: cannot rewrite env file'; return 1; }
+    else
+        printf 'Env: GAMESERVER_IMAGE removed (it was absent) from %s\n' "$ENV_FILE"
+        tenant_env_rewrite "$ENV_FILE" GAMESERVER_IMAGE unset || { RB_REASON='rollback: cannot rewrite env file'; return 1; }
+    fi
+    crun up -d --no-deps "${SERVICES[@]}" || { RB_REASON='rollback: compose up failed'; return 1; }
+    wait_healthy "$FROM_ID" || { RB_REASON="rollback: $HEALTH_REASON"; return 1; }
+    return 0
+}
+
+# Keep the last KEEP live images per tenant; prune older ones that no tenant uses.
+prune_images() {
+    local img row env id other_env
+    local -A protect=()
+    local -a kept=() cands=()
+    mapfile -t kept < <(tenant_history_live_images "$HISTORY_FILE" "$KEEP")
+    for img in ${kept[@]+"${kept[@]}"} "$IMAGE" "$FROM_REF" "$FROM_ID" "$ROLLBACK_TARGET"; do
+        if [[ -n $img ]]; then protect[$img]=1; fi
+    done
+    if [[ -f $REGISTRY ]]; then
+        while IFS= read -r row || [[ -n $row ]]; do
+            row=${row%$'\r'}
+            env=${row%%$'\t'*}
+            [[ $env == tenant-* ]] || continue
+            id=${env#tenant-}
+            [[ $id != "$TENANT_ID" ]] || continue
+            if [[ -r $STATE_DIR/env/$id.env ]]; then
+                if other_env=$(tenant_env_get "$STATE_DIR/env/$id.env" GAMESERVER_IMAGE) && [[ -n $other_env ]]; then
+                    protect[$other_env]=1
+                else
+                    protect[$TENANT_DEFAULT_GAMESERVER_IMAGE]=1
+                fi
+            fi
+            mapfile -t kept < <(tenant_history_live_images "$STATE_DIR/history/$id.tsv" "$KEEP")
+            for img in ${kept[@]+"${kept[@]}"}; do
+                if [[ -n $img ]]; then protect[$img]=1; fi
+            done
+        done < "$REGISTRY"
+    fi
+    [[ -f $HISTORY_FILE ]] || return 0
+    mapfile -t cands < <(awk -F '\t' 'NR > 1 { sub(/\r$/, ""); if ($3 != "") print $3; if ($4 != "") print $4 }' "$HISTORY_FILE" | sort -u)
+    for img in ${cands[@]+"${cands[@]}"}; do
+        [[ -z ${protect[$img]:-} ]] || continue
+        if capture docker ps -a --filter "ancestor=$img" -q && [[ -n $CAPTURED ]]; then
+            printf 'Keeping %s: a container still uses it\n' "$img"
+            continue
+        fi
+        if ! run docker image rm "$img"; then
+            printf 'WARNING: could not remove image %s; deploy result unchanged\n' "$img" >&2
+        fi
+    done
+    return 0
+}
+
+# Step 5: save players. No -t: compose applies the service's stop grace period (SIGTERM first).
+tenant_assert_locked
+if ! crun stop "${SERVICES[@]}"; then
+    printf 'tenant: graceful stop failed; trying to restore the running state\n' >&2
+    crun up -d --no-deps "${SERVICES[@]}" || printf 'WARNING: could not restart %s after the failed stop\n' "${SERVICES[*]}" >&2
+    record aborted 'graceful stop failed'
+    exit 1
+fi
+
+if swap_and_verify; then
+    record live 'healthy and smoke passed'
+    prune_images
+    printf 'APPLIED: %s live on %s\n' "${SERVICES[*]}" "$IMAGE"
+    exit 0
+fi
+
+printf 'tenant: deploy of %s to %s failed (%s); rolling back to %s\n' "$TENANT_ID" "$IMAGE" "$FAIL_REASON" "$ROLLBACK_TARGET" >&2
+if rollback; then
+    record rolled-back "$FAIL_REASON"
+    printf 'ROLLED BACK: %s serves %s again; deploy failed: %s\n' "${SERVICES[*]}" "$ROLLBACK_TARGET" "$FAIL_REASON" >&2
+    exit 1
+fi
+record failed-rollback "$FAIL_REASON; $RB_REASON"
+printf 'ROLLBACK FAILED: tenant %s is not healthy; wanted %s, previous image %s (%s). %s\n' "$TENANT_ID" "$IMAGE" "$FROM_REF" "$ROLLBACK_TARGET" "$RB_REASON" >&2
+exit 1
