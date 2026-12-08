@@ -534,6 +534,18 @@ spec:
                       name: gameserver-config
                       key: min-protocol-version
                       optional: true
+                - name: GAMESERVER_REQUIRE_SGL_ID
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gameserver-config
+                      key: require-sgl-id
+                      optional: true
+                - name: GAMESERVER_SGL_MISMATCH
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gameserver-config
+                      key: sgl-mismatch
+                      optional: true
                 - name: GAMESERVER_MAX_INPUTS_PER_TICK
                   valueFrom:
                     configMapKeyRef:
