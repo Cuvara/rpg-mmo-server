@@ -1,0 +1,18 @@
+# Fixture: three services each share one host namespace.
+services:
+  a:
+    image: example/a
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-a
+    network_mode: host
+  b:
+    image: example/b
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-b
+    pid: "host"
+  c:
+    image: example/c
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-c
+    ipc: host
+  d:
+    image: example/d
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-d
+    network_mode: bridge

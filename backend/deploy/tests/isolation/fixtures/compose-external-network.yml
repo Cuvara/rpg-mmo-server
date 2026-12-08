@@ -1,0 +1,18 @@
+# Fixture: one external network and one network with a fixed name.
+services:
+  a:
+    image: example/a
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-a
+    networks:
+      - shared-net
+      - fixed-net
+      - ok-net
+
+networks:
+  shared-net:
+    external: true
+  fixed-net:
+    name: company-fixed-net
+  inline-net: { external: true }
+  ok-net:
+    internal: true

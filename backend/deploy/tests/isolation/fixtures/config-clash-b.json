@@ -1,0 +1,15 @@
+{
+  "name": "fx-a",
+  "services": {
+    "app": {
+      "container_name": "fxt-a-app",
+      "network_mode": "host",
+      "pid": "host",
+      "volumes": [
+        {"type": "bind", "source": "/opt/fx/a/modules", "target": "/modules"}
+      ]
+    }
+  },
+  "networks": {"backend": {"name": "fx-a_backend"}},
+  "volumes": {"app-data": {"name": "fx-a_app-data"}}
+}

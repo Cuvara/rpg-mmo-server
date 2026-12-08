@@ -215,6 +215,16 @@ class LokiPortDefaultTests(unittest.TestCase):
             with self.subTest(step=name):
                 self.assertEqual(self.resolve(expression, "scratch"), self.loki_port_of_row("dev"))
 
+    def test_test_cloud_resolves_its_registry_row_with_no_variable_set(self):
+        for name, expression in self.expressions:
+            with self.subTest(step=name):
+                self.assertEqual(self.resolve(expression, "test-cloud"), "3130")
+                self.assertEqual(self.resolve(expression, "test-cloud"), self.loki_port_of_row("test-cloud"))
+                self.assertEqual(self.resolve(expression, "test-cloud", var="4999"), "4999")
+
+    def test_the_two_expressions_are_identical(self):
+        self.assertEqual(len({e for _, e in self.expressions}), 1, self.expressions)
+
     def test_the_old_default_is_what_broke_staging_and_production(self):
         old = "${{ vars.LOKI_PORT || '3100' }}"
         for environment in ("staging", "production"):
@@ -250,9 +260,12 @@ class PreflightWithResolvedPortTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def run_preflight(self, environment, loki_port):
+    def run_preflight(self, environment, loki_port, ports_of=None):
+        """`ports_of` names the registry row whose ports are claimed (default: the
+        environment's own), so a test can deploy one environment with another's ports."""
         row = self.rows[environment]
-        ports = [p for p in row["ports"] if not 3100 <= int(p) <= 3199] + [str(loki_port)]
+        ports = [p for p in self.rows[ports_of or environment]["ports"]
+                 if not 3100 <= int(p) <= 3199] + [str(loki_port)]
         labels = [f"port{i}:{p}" for i, p in enumerate(ports[:-1])] + [f"loki:{ports[-1]}"]
         env = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "ISOLATION_"))}
         env["PATH"] = posix(self.bindir) + os.pathsep + env.get("PATH", "")
@@ -284,6 +297,333 @@ class PreflightWithResolvedPortTests(unittest.TestCase):
                 proc = self.run_preflight(environment, 3100)
                 self.assertNotEqual(proc.returncode, 0)
                 self.assertIn("reserved for environment 'dev'", proc.stdout)
+
+    # ---- test-cloud (the cloud test VM) ----
+
+    def test_test_cloud_passes_preflight_with_its_row_and_no_variable_set(self):
+        row = self.rows["test-cloud"]
+        self.assertEqual(row["deploy_dir"], "/opt/rpg-mmo-test-cloud")
+        self.assertEqual(row["project"], "rpg-mmo-test-cloud")
+        self.assertEqual(row["prefix"], "rpg-tc")
+        for name, expression in self.expressions:
+            with self.subTest(step=name):
+                loki = self.resolved(expression, "test-cloud")
+                self.assertEqual(loki, "3130")
+                proc = self.run_preflight("test-cloud", loki)
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                self.assertIn("isolation preflight OK", proc.stdout)
+
+    def test_test_cloud_with_dev_default_ports_fails_preflight(self):
+        proc = self.run_preflight("test-cloud", 3130, ports_of="dev")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("reserved for environment 'dev'", proc.stdout)
+
+    def test_test_cloud_with_dev_default_loki_port_fails_preflight(self):
+        # What the expression resolved before the test-cloud arm existed.
+        proc = self.run_preflight("test-cloud", 3100)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("reserved for environment 'dev'", proc.stdout)
+
+
+class RegistryDisjointTests(unittest.TestCase):
+    """Rows must be pairwise disjoint. The preflight compares every row regardless of
+    host, so test-cloud (a separate VM) is held to the same rule as the shared box."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = registry()
+
+    def test_the_four_environments_are_registered(self):
+        self.assertEqual(set(self.rows), {"dev", "staging", "production", "test-cloud"})
+
+    def test_every_row_has_the_same_number_of_ports_in_the_same_order(self):
+        counts = {env: len(row["ports"]) for env, row in self.rows.items()}
+        self.assertEqual(len(set(counts.values())), 1, counts)
+        self.assertEqual(counts["test-cloud"], 18)
+
+    def test_no_row_repeats_a_port(self):
+        for env, row in self.rows.items():
+            with self.subTest(environment=env):
+                self.assertEqual(len(row["ports"]), len(set(row["ports"])))
+
+    def test_deploy_dir_project_prefix_and_ports_are_pairwise_disjoint(self):
+        envs = sorted(self.rows)
+        for i, a in enumerate(envs):
+            for b in envs[i + 1:]:
+                with self.subTest(a=a, b=b):
+                    for key in ("deploy_dir", "project", "prefix"):
+                        self.assertNotEqual(self.rows[a][key], self.rows[b][key], key)
+                    shared = set(self.rows[a]["ports"]) & set(self.rows[b]["ports"])
+                    self.assertEqual(shared, set())
+
+    def test_test_cloud_is_offset_by_thirty_from_dev(self):
+        dev, tc = self.rows["dev"]["ports"], self.rows["test-cloud"]["ports"]
+        # Column order is the dev row's. Grafana moves by 3 (3001 -> 3004, the
+        # existing +1/+2 pattern continued), Prometheus by 3 (9090 -> 9093); every
+        # other column moves by exactly +30.
+        by_three = {11, 12}
+        for index, (d, t) in enumerate(zip(dev, tc)):
+            with self.subTest(column=index):
+                self.assertEqual(int(t) - int(d), 3 if index in by_three else 30)
+
+
+# --------------------------------------------------------------------------
+# resolve: environment mapping and the test-cloud guard
+# --------------------------------------------------------------------------
+
+def workflow():
+    return yaml.safe_load(CD.read_text(encoding="utf-8"))
+
+
+def workflow_triggers(doc):
+    # PyYAML (YAML 1.1) reads the bare key `on` as boolean True.
+    return doc["on"] if "on" in doc else doc[True]
+
+
+def resolve_map_script():
+    steps = [s for s in workflow()["jobs"]["resolve"]["steps"] if s.get("id") == "map"]
+    assert len(steps) == 1
+    return steps[0]["run"]
+
+
+@unittest.skipUnless(BASH, "bash is not available")
+class ResolveStepTests(unittest.TestCase):
+    """The real `map` script of the resolve job, run with bash against temp output files."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.script = pathlib.Path(cls.tmp.name) / "map.sh"
+        cls.script.write_text(resolve_map_script().replace("\r\n", "\n"), encoding="utf-8", newline="\n")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def run_map(self, dispatch_env, ref_name, enabled=None):
+        """enabled=None leaves TEST_CLOUD_ENABLED unset (the variable was never created)."""
+        root = pathlib.Path(self.tmp.name)
+        out, summary = root / "output.txt", root / "summary.md"
+        out.write_text("", encoding="utf-8")
+        summary.write_text("", encoding="utf-8")
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith(("GITHUB_", "TEST_CLOUD_", "DISPATCH_", "REF_NAME"))}
+        env.update({"DISPATCH_ENV": dispatch_env, "REF_NAME": ref_name,
+                    "GITHUB_OUTPUT": posix(out), "GITHUB_STEP_SUMMARY": posix(summary)})
+        if enabled is not None:
+            env["TEST_CLOUD_ENABLED"] = enabled
+        proc = subprocess.run([BASH, posix(self.script)], capture_output=True, text=True, env=env)
+        outputs = dict(line.split("=", 1) for line in out.read_text(encoding="utf-8").splitlines() if "=" in line)
+        return proc, outputs, summary.read_text(encoding="utf-8")
+
+    LABELS = {"dev": '["self-hosted","dev"]',
+              "staging": '["self-hosted","staging"]',
+              "production": '["self-hosted","production"]'}
+    # (DISPATCH_ENV, REF_NAME) -> expected environment, exactly as before test-cloud existed.
+    EXISTING = [
+        ("", "develop", "dev"),
+        ("", "staging", "staging"),
+        ("", "release-1.2", "production"),
+        ("dev", "feature/x", "dev"),
+        ("staging", "feature/x", "staging"),
+        ("production", "feature/x", "production"),
+    ]
+
+    def test_existing_environments_map_as_before_whether_or_not_the_variable_exists(self):
+        for enabled in (None, "", "true", "false"):
+            for dispatch, ref, expected in self.EXISTING:
+                with self.subTest(enabled=enabled, dispatch=dispatch, ref=ref):
+                    proc, out, _ = self.run_map(dispatch, ref, enabled)
+                    self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                    self.assertEqual(out["environment"], expected)
+                    self.assertEqual(out["runner_labels"], self.LABELS[expected])
+                    self.assertEqual(out["deploy_enabled"], "true")
+                    self.assertNotIn("::notice", proc.stdout)
+                    self.assertNotIn("::error", proc.stdout)
+
+    def test_existing_environments_keep_the_deploying_summary_line(self):
+        _, _, summary = self.run_map("", "develop", None)
+        self.assertEqual(summary.strip(),
+                         "Deploying ref 'develop' to 'dev' on runner " + self.LABELS["dev"])
+
+    def test_test_cloud_is_skipped_with_a_notice_until_the_variable_is_exactly_true(self):
+        for enabled in (None, "", "false", "TRUE", "True", "1", "yes", " true"):
+            with self.subTest(enabled=enabled):
+                proc, out, summary = self.run_map("test-cloud", "develop", enabled)
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                self.assertEqual(out["environment"], "test-cloud")
+                self.assertEqual(out["runner_labels"], '["self-hosted","test-cloud"]')
+                self.assertEqual(out["deploy_enabled"], "false")
+                self.assertIn("::notice::test-cloud deploy skipped", proc.stdout)
+                self.assertIn("TEST_CLOUD_ENABLED", proc.stdout)
+                self.assertNotIn("::error", proc.stdout)
+                self.assertNotIn("::error", proc.stderr)
+                self.assertIn("Skipped", summary)
+
+    def test_test_cloud_deploys_when_the_variable_is_true(self):
+        proc, out, summary = self.run_map("test-cloud", "develop", "true")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(out["environment"], "test-cloud")
+        self.assertEqual(out["runner_labels"], '["self-hosted","test-cloud"]')
+        self.assertEqual(out["deploy_enabled"], "true")
+        self.assertNotIn("::notice", proc.stdout)
+        self.assertIn("Deploying ref 'develop' to 'test-cloud'", summary)
+
+    def test_a_push_never_maps_to_test_cloud(self):
+        for ref in ("develop", "staging", "release-1.2", "test-cloud"):
+            with self.subTest(ref=ref):
+                proc, out, _ = self.run_map("", ref, "true")
+                if proc.returncode == 0:
+                    self.assertNotEqual(out["environment"], "test-cloud")
+
+    def test_unknown_environment_and_unknown_ref_still_fail(self):
+        proc, _, _ = self.run_map("scratch", "develop", "true")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("::error::unknown environment 'scratch'", proc.stdout)
+        proc, _, _ = self.run_map("", "feature/x", "true")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("::error::no environment mapping for ref 'feature/x'", proc.stdout)
+
+
+class DeployGuardWiringTests(unittest.TestCase):
+    """How the workflow connects the resolve output to the jobs that deploy."""
+
+    GUARD = "needs.resolve.outputs.deploy_enabled == 'true'"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = workflow()
+        cls.jobs = cls.doc["jobs"]
+
+    def test_resolve_exposes_deploy_enabled_and_reads_the_repository_variable(self):
+        self.assertEqual(self.jobs["resolve"]["outputs"]["deploy_enabled"],
+                         "${{ steps.map.outputs.deploy_enabled }}")
+        env = [s for s in self.jobs["resolve"]["steps"] if s.get("id") == "map"][0]["env"]
+        self.assertEqual(env["TEST_CLOUD_ENABLED"], "${{ vars.TEST_CLOUD_ENABLED }}")
+        # The guard decides in resolve, which is bound to no Environment.
+        self.assertNotIn("environment", self.jobs["resolve"])
+
+    def test_db_migrate_and_deploy_carry_exactly_the_guard(self):
+        for job in ("db-migrate", "deploy"):
+            with self.subTest(job=job):
+                self.assertEqual(str(self.jobs[job]["if"]).strip(), self.GUARD)
+
+    def test_the_guard_is_true_for_every_existing_environment(self):
+        for environment in ("dev", "staging", "production"):
+            with self.subTest(environment=environment):
+                refs = {"needs.resolve.outputs.deploy_enabled": "true",
+                        "needs.resolve.outputs.environment": environment}
+                self.assertTrue(evaluate("${{ " + self.GUARD + " }}", refs))
+
+    def test_the_guard_is_false_when_disabled(self):
+        refs = {"needs.resolve.outputs.deploy_enabled": "false"}
+        self.assertFalse(evaluate("${{ " + self.GUARD + " }}", refs))
+
+    def test_post_deploy_smoke_keeps_its_own_condition_and_depends_on_deploy(self):
+        job = self.jobs["post-deploy-smoke"]
+        self.assertEqual(str(job["if"]).strip(), "needs.deploy.outputs.deploy_mode != 'k8s'")
+        self.assertIn("deploy", job["needs"])
+
+    def test_the_jobs_that_deploy_still_run_on_the_resolved_runner_and_environment(self):
+        for job in ("db-migrate", "deploy", "post-deploy-smoke"):
+            with self.subTest(job=job):
+                self.assertEqual(self.jobs[job]["runs-on"],
+                                 "${{ fromJSON(needs.resolve.outputs.runner_labels) }}")
+        for job in ("db-migrate", "deploy"):
+            self.assertEqual(self.jobs[job]["environment"], "${{ needs.resolve.outputs.environment }}")
+
+    def test_only_resolve_and_the_trigger_job_read_the_enable_variables(self):
+        for name, job in self.jobs.items():
+            text = yaml.safe_dump(job)
+            if name in ("resolve", "trigger-test-cloud"):
+                continue
+            with self.subTest(job=name):
+                self.assertNotIn("TEST_CLOUD_ENABLED", text)
+                self.assertNotIn("TEST_CLOUD_AUTO_DEPLOY", text)
+
+    def test_summary_reports_whether_the_deploy_was_enabled(self):
+        run = self.jobs["summary"]["steps"][0]["run"]
+        self.assertIn("needs.resolve.outputs.deploy_enabled", run)
+
+
+class TriggersTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = workflow()
+        cls.on = workflow_triggers(cls.doc)
+
+    def test_dispatch_offers_the_four_environments_with_dev_as_default(self):
+        env = self.on["workflow_dispatch"]["inputs"]["environment"]
+        self.assertEqual(env["options"], ["dev", "staging", "production", "test-cloud"])
+        self.assertEqual(env["default"], "dev")
+        self.assertEqual(env["type"], "choice")
+
+    def test_push_branches_are_unchanged_and_there_is_no_pull_request_trigger(self):
+        self.assertEqual(self.on["push"]["branches"], ["develop", "staging", "release-*"])
+        self.assertNotIn("pull_request", self.on)
+        self.assertNotIn("pull_request_target", self.on)
+
+    def test_the_concurrency_group_gives_test_cloud_its_own(self):
+        group = self.doc["concurrency"]["group"]
+        self.assertIn("github.event.inputs.environment", group)
+        self.assertEqual(self.doc["concurrency"]["cancel-in-progress"], True)
+
+
+class TriggerTestCloudJobTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.job = workflow()["jobs"]["trigger-test-cloud"]
+        cls.condition = " ".join(str(cls.job["if"]).split())
+
+    def evaluate(self, **refs):
+        values = {"event": "push", "ref": "develop", "deploy": "success", "smoke": "skipped",
+                  "enabled": "true", "auto": "true"}
+        values.update(refs)
+        c = self.condition
+        # The condition is a plain && chain of comparisons; evaluate it clause by clause.
+        table = {
+            "always()": True,
+            "github.event_name == 'push'": values["event"] == "push",
+            "github.ref_name == 'develop'": values["ref"] == "develop",
+            "needs.deploy.result == 'success'": values["deploy"] == "success",
+            "needs.post-deploy-smoke.result != 'failure'": values["smoke"] != "failure",
+            "needs.post-deploy-smoke.result != 'cancelled'": values["smoke"] != "cancelled",
+            "vars.TEST_CLOUD_ENABLED == 'true'": values["enabled"] == "true",
+            "vars.TEST_CLOUD_AUTO_DEPLOY == 'true'": values["auto"] == "true",
+        }
+        clauses = [x.strip() for x in c.split("&&")]
+        self.assertEqual(sorted(clauses), sorted(table), clauses)
+        return all(table[x] for x in clauses)
+
+    def test_runs_after_a_green_develop_deploy_when_both_variables_are_true(self):
+        self.assertTrue(self.evaluate())
+        # dev runs DEPLOY_MODE=k8s, so the smoke job is skipped there: still fine.
+        self.assertTrue(self.evaluate(smoke="skipped"))
+        self.assertTrue(self.evaluate(smoke="success"))
+
+    def test_does_not_run_otherwise(self):
+        for override in ({"event": "workflow_dispatch"}, {"ref": "staging"}, {"deploy": "failure"},
+                         {"deploy": "skipped"}, {"smoke": "failure"}, {"smoke": "cancelled"},
+                         {"enabled": ""}, {"auto": ""}, {"auto": "false"}):
+            with self.subTest(override=override):
+                self.assertFalse(self.evaluate(**override))
+
+    def test_needs_the_jobs_whose_results_it_reads(self):
+        self.assertEqual(set(self.job["needs"]), {"resolve", "deploy", "post-deploy-smoke"})
+
+    def test_dispatches_the_workflow_for_test_cloud_from_develop(self):
+        runs = [s["run"] for s in self.job["steps"] if "run" in s]
+        self.assertEqual(len(runs), 1)
+        self.assertRegex(runs[0], r"gh workflow run cd\.yml\b")
+        self.assertIn("--ref develop", runs[0])
+        self.assertIn("-f environment=test-cloud", runs[0])
+        env = [s for s in self.job["steps"] if "run" in s][0]["env"]
+        self.assertEqual(env["GH_TOKEN"], "${{ github.token }}")
+
+    def test_permissions_are_the_least_that_can_dispatch(self):
+        self.assertEqual(self.job["permissions"], {"contents": "read", "actions": "write"})
+        self.assertEqual(self.job["runs-on"], "ubuntu-latest")
+        self.assertNotIn("environment", self.job)
 
 
 # --------------------------------------------------------------------------

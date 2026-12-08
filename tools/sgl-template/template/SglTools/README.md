@@ -1,0 +1,139 @@
+# Shared.GameLogic in your Unity project
+
+Your game's shared game logic (SGL) is the deterministic C# that runs on the platform's game server and in your Unity
+client. You keep it inside your own Unity client project, as an embedded Unity package. There is no separate SGL
+repository. The platform generated these files from an engine commit (`SglTools/engine-contract.txt`). Design
+background: ADR 0002 in Cuvara/hosting-platform. IndieRPGMMOAdventure (public) is the reference client.
+
+## Layout
+
+All paths are relative to your Unity project root (the folder that holds `Assets/` and `Packages/`).
+
+| Path | Owner | Notes |
+|------|-------|-------|
+| `Packages/com.rpgmmo.shared-gamelogic/` | you (starting point from the engine) | The SGL package: C# source, `package.json`, `.asmdef`, `.meta` files, `GoldenVectors/`. Default **SGL path**. |
+| `GameContent/` | you | Game content JSON and its `game.json` manifest. Default **content path**. |
+| `SglTools/Shared.GameLogic.Tests/` | you for test sources; platform for `platform/` | xUnit tests that replay the golden vectors. |
+| `SglTools/Shared.GameLogic.Tests/platform/` | **platform (frozen)** | Platform-owned project files and build props. Do not edit. |
+| `SglTools/engine-contract.txt` | platform (frozen) | Engine contract `MAJOR.MINOR` and the engine commit. |
+| `SglTools/sgl-id.sh` | platform (frozen) | Prints the SGL identity. |
+| `.github/workflows/sgl-ci.yml` | platform template | Customer CI; you may extend it. Goes to your repository root. |
+
+Unity imports only `Assets/` and `Packages/`. `GameContent/` and `SglTools/` are top-level folders outside both, so
+Unity never imports them: no `.meta` files appear there, the test sources do not compile into your game, and
+`bin/`/`obj/` from `dotnet test` stay out of the package. The test build writes its output under
+`SglTools/Shared.GameLogic.Tests/platform/`, never into the package folder.
+
+## Add it to an existing Unity project
+
+Your project already uses com.cuvara.netcode (and usually com.cuvara.dots and com.cuvara.uitoolkit). Netcode needs
+the package `com.rpgmmo.shared-gamelogic` but does not pull it in itself.
+
+1. The export is made into a new, empty directory (the exporter refuses a non-empty one, so it never writes into
+   your project). Copy the exported folders from there into the Unity project root: `Packages/com.rpgmmo.shared-gamelogic/`, `GameContent/`,
+   `SglTools/`. Copy `.github/workflows/sgl-ci.yml` to the repository root (see "Unity project in a subfolder").
+2. Open `Packages/manifest.json`. If it has a line `"com.rpgmmo.shared-gamelogic": "https://...#sgl-v..."` (a git URL
+   dependency, as the reference client uses), delete that line. A package folder inside `Packages/` is an
+   **embedded package**: Unity finds it by its folder and its `package.json`; `manifest.json` needs no entry for it.
+   Unity removes the old entry from `packages-lock.json` on the next resolve.
+3. Open the project in Unity. Package Manager lists "RPG MMO Shared Game Logic" as an embedded (In Project) package.
+   Your own assemblies keep referencing the `Shared.GameLogic` assembly definition as before.
+4. Commit the folders. The `.meta` files inside the package are part of it; keep them.
+
+Do not change the package `name` in `package.json` or the assembly name in the `.asmdef`. Keep the default folder if you can. If you
+use another folder, give its path everywhere below (`sgl-id.sh`, `-p:SglPath=...`, `SGL_PATH` in the workflow, the Hub connection).
+
+## Unity project in a subfolder
+
+If the Unity project is not the repository root, set `UNITY_PROJECT` in `.github/workflows/sgl-ci.yml` to its folder
+(for example `Client`). The Hub paths are always relative to the repository root (`Client/Packages/...`).
+
+## What you may change
+
+- C# sources, `GoldenVectors/` and the `package.json` version under the SGL package (keep the version meaningful; it
+  is part of the identity).
+- Test sources in `SglTools/Shared.GameLogic.Tests/` and your own additional tests there.
+- Game content under `GameContent/`.
+
+## What is frozen
+
+- `SglTools/Shared.GameLogic.Tests/platform/`, `SglTools/engine-contract.txt` and `SglTools/sgl-id.sh`.
+- The engine's wire protocol and the server runtime. You cannot change them from here.
+- Banned APIs: the `sgl-scan` check rejects code that is not deterministic or not safe to run on the server (for
+  example reflection, file or network access, wall-clock time, unsupervised threads).
+
+The platform build never uses a `.csproj`, `Directory.Build.props/targets` or `Directory.Packages.props` from your
+side. It compiles the `*.cs` files of the SGL package with its own project files. The `Shared.GameLogic.csproj`
+inside the package exists for identity and parity only; editing it changes nothing in the platform build.
+Limitation: a `NuGet.config` or `global.json` in a parent folder is not shadowed for local test runs.
+
+## Tests
+
+From the Unity project root:
+
+```
+dotnet test SglTools/Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Platform.csproj
+dotnet test SglTools/Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Platform.csproj -p:SglPath=Packages/my.other.folder
+```
+
+`SglPath` is relative to the Unity project root (or absolute); the default is `Packages/com.rpgmmo.shared-gamelogic`.
+The tests replay every golden vector in the package's `GoldenVectors/`. The generators that produced the engine's
+vectors are not shipped: regenerate vectors for your own logic your own way and keep the JSON format.
+
+## Printing the SGL identity
+
+```
+SglTools/sgl-id.sh [<sgl-path>] [<commit>]
+```
+
+Run it from the Unity project root. `<sgl-path>` is relative to the current folder (default
+`Packages/com.rpgmmo.shared-gamelogic`), `<commit>` defaults to `HEAD`. It reads committed git objects, not your
+working tree, and prints three lines:
+
+```
+sgl_path=<SGL folder relative to the repository root>
+sgl_tree_id=<git tree id of that folder>
+sgl_version=<version from its package.json>
+```
+
+The tree id changes whenever any file in the package folder changes. The server does not check it yet (ADR 0002
+section 5): until that check exists, a client that does not match the server joins and diverges silently. Compare the
+tree id of the commit you build your client from with the tree id of the deployed build yourself.
+
+## Connecting the repository in the Hub
+
+Planned flow (ADR 0002 as amended, hosting API 0.3.0; not live yet): in the Hub you connect this repository and name two
+paths, both relative to the repository root:
+
+- `sgl_path`: the SGL package folder, by default `Packages/com.rpgmmo.shared-gamelogic` (the `sgl_path=` line of
+  `sgl-id.sh` prints the exact value);
+- `content_path`: the content folder, by default `GameContent`.
+
+The builder reads only those two folders from a commit you pick, and rejects a symlink, a submodule or a Git LFS
+pointer inside them, so keep plain files there. It does not read the rest of your Unity project,
+`SglTools/` or any project file of yours. It scans the SGL, builds it with its own project files and runs the golden
+vectors; a commit that fails is not deployed.
+
+## Engine contract version (provisional)
+
+`SglTools/engine-contract.txt` states the contract `MAJOR.MINOR` your SGL targets (`contract=`) and the engine commit it
+was generated from (`engine_commit=`). The engine does not publish a contract version yet, so `0.1` is provisional.
+
+## Updating from the engine
+
+A new engine version arrives as a new export of these same folders (the platform gives you the export, or you run the
+exporter at a newer engine commit into a new, empty directory). Take it like a vendor drop, on a branch:
+
+1. Keep a branch, for example `sgl-engine`, that only ever holds pristine exports. The first time, create it from the
+   commit where you added the export and commit the untouched export there if your main branch already has changes.
+2. Check out `sgl-engine`, delete `Packages/com.rpgmmo.shared-gamelogic/`, `GameContent/` and `SglTools/` and copy
+   the new export in their place (plus `.github/workflows/sgl-ci.yml`). Commit it as
+   `sgl: engine <contract> @ <engine short sha>`.
+3. Merge `sgl-engine` into your branch and open a pull request in your own repository. Git sees only what the engine
+   changed since the last drop, so files you did not change update cleanly and only files changed on both sides
+   conflict. Resolve those by keeping your logic and porting the engine change.
+4. Run the tests and `sgl-id.sh`, then merge.
+
+Take the platform-owned files (`SglTools/Shared.GameLogic.Tests/platform/`, `SglTools/engine-contract.txt`,
+`SglTools/sgl-id.sh`, the workflow) from the engine side as they are. You choose when to merge, so you decide which
+contract version you run.

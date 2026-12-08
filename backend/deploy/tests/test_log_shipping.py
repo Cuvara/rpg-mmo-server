@@ -890,8 +890,10 @@ class EnvironmentRegistryTests(unittest.TestCase):
             rows.append({"environment": cols[0], "ports": [int(p) for p in cols[4].split(",")]})
         cls.rows = rows
 
-    def test_registry_has_the_three_environments(self):
-        self.assertEqual([r["environment"] for r in self.rows], ["dev", "staging", "production"])
+    def test_registry_has_the_four_environments(self):
+        self.assertEqual(
+            [r["environment"] for r in self.rows], ["dev", "staging", "production", "test-cloud"]
+        )
 
     def test_each_environment_reserves_one_loki_port(self):
         loki = {}

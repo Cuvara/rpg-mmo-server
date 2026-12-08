@@ -14,3 +14,9 @@ agones/secret-*.local.yaml
 __pycache__/
 # Local tenant registry and randomized credentials.
 tenant/state/
+# TLS material written by tls/make-self-signed.sh (and any key or certificate
+# dropped next to it). The private key must never be committed.
+tls/certs/
+tls/**/*.key
+tls/**/*.crt
+tls/**/*.pem

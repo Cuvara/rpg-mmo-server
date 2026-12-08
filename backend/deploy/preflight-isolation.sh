@@ -251,6 +251,135 @@ for name, service in json.load(sys.stdin).get("services", {}).items():
 	fi
 fi
 
+# --------------------------------------------------------------------------
+# 5. Game server runtime hardening (ADR 0002 section 7, Follow-up 14).
+#
+# Renders the stack's compose config and, for EVERY game server service (image
+# or service name contains "gameserver"), fails the deploy when one of these is
+# missing: a non-root user, read_only, cap_drop ALL, no-new-privileges (and no
+# seccomp:unconfined), a pids limit, only /tmp writable, and membership of an
+# internal network without membership of `default`. docker-compose.yml and
+# docker-compose.override.yml carry the controls; this check proves the RENDERED
+# result still has them, so an edit, an override or a new game server service
+# cannot drop one silently.
+#
+# It reads configuration, not the running container, and it cannot see the host
+# firewall. See "WHAT THIS CANNOT CATCH": egress is only partly Compose's job.
+#
+# Keys starting with x- (x-gameserver-hardening and
+# x-gameserver-hardening-override, the YAML anchor blocks) are ignored: only
+# `services` and `networks` are read.
+# --------------------------------------------------------------------------
+hardening_check='
+import json, sys
+
+ERR = "::error::"
+config = json.load(sys.stdin)
+networks = config.get("networks") or {}
+errors = 0
+checked = 0
+
+
+def fail(name, message):
+    global errors
+    errors += 1
+    print(ERR + "game server " + name + ": " + message)
+
+
+def mount_path(entry):
+    return str(entry).split(":", 1)[0]
+
+
+for name, service in sorted((config.get("services") or {}).items()):
+    if "gameserver" not in name.lower() and "gameserver" not in str(service.get("image", "")).lower():
+        continue
+    checked += 1
+    before = errors
+
+    uid = str(service.get("user") or "").split(":", 1)[0].strip()
+    if uid in ("", "0", "root"):
+        fail(name, "runs as root or has no user set (user=" + repr(service.get("user")) + "); set user: \"65532:65532\"")
+
+    if service.get("read_only") is not True:
+        fail(name, "read_only is not true; the root filesystem must be read-only")
+
+    if "ALL" not in [str(c).upper() for c in service.get("cap_drop") or []]:
+        fail(name, "cap_drop does not contain ALL")
+
+    options = [str(o).strip() for o in service.get("security_opt") or []]
+    if not any(o.replace("=", ":", 1).lower() in ("no-new-privileges:true", "no-new-privileges") for o in options):
+        fail(name, "security_opt lacks no-new-privileges:true")
+    for option in options:
+        lowered = option.lower()
+        if lowered.startswith("seccomp") and "unconfined" in lowered:
+            fail(name, "security_opt disables the default seccomp profile (" + option + ")")
+
+    limits = (service.get("deploy") or {}).get("resources", {}).get("limits", {}) or {}
+    pids = limits.get("pids", service.get("pids_limit"))
+    try:
+        pids_ok = pids is not None and int(pids) > 0
+    except (TypeError, ValueError):
+        pids_ok = False
+    if not pids_ok:
+        fail(name, "no pids limit (deploy.resources.limits.pids or pids_limit must be a positive number; got " + repr(pids) + ")")
+
+    writable = [mount_path(t) for t in service.get("tmpfs") or []]
+    for volume in service.get("volumes") or []:
+        if isinstance(volume, dict):
+            if volume.get("type") == "tmpfs" or not volume.get("read_only"):
+                writable.append(str(volume.get("target", "?")))
+        else:
+            parts = str(volume).split(":")
+            if "ro" not in parts[2:]:
+                writable.append(parts[1] if len(parts) > 1 else parts[0])
+    for path in writable:
+        if path.rstrip("/") != "/tmp":
+            fail(name, "writable path " + path + " (tmpfs or volume); only /tmp may be writable")
+
+    attached = service.get("networks") or {}
+    attached = list(attached.keys() if isinstance(attached, dict) else attached)
+    if service.get("network_mode"):
+        fail(name, "network_mode " + str(service["network_mode"]) + " bypasses the internal network")
+    elif not attached:
+        fail(name, "attached to no network, so Compose puts it on `default`; name an internal network")
+    else:
+        if "default" in attached:
+            fail(name, "attached to `default`, which reaches the whole stack; remove it")
+        if not any((networks.get(n) or {}).get("internal") is True for n in attached):
+            fail(name, "attached to no internal network (networks: " + ", ".join(attached) + ")")
+
+    if errors == before:
+        print("    game server " + name + ": hardened (user " + str(service.get("user")) + ", read_only, cap_drop ALL, no-new-privileges, pids " + str(pids) + ", /tmp only, internal network)")
+
+if checked == 0:
+    print("    game server hardening: no game server service in this stack")
+sys.exit(3 if errors else 0)
+'
+if ! command -v python3 >/dev/null 2>&1; then
+	note "game server hardening check skipped: python3 unavailable"
+elif [ ! -f "${script_dir}/docker-compose.yml" ]; then
+	note "game server hardening check skipped: no docker-compose.yml next to preflight"
+elif ! docker compose version >/dev/null 2>&1; then
+	note "game server hardening check skipped: docker compose unavailable"
+else
+	hardening_files=(-f docker-compose.yml)
+	if [ -f "${script_dir}/docker-compose.override.yml" ]; then
+		hardening_files+=(-f docker-compose.override.yml)
+	fi
+	if hardening_config="$(cd -- "${script_dir}" && docker compose "${hardening_files[@]}" --profile '*' config --format json 2>/dev/null)"; then
+		hardening_status=0
+		hardening_out="$(printf '%s' "${hardening_config}" | python3 -c "${hardening_check}")" || hardening_status=$?
+		[ -z "${hardening_out}" ] || printf '%s\n' "${hardening_out}"
+		case "${hardening_status}" in
+			0) ;;
+			3) rc=1 ;;
+			*) note "game server hardening check skipped: unable to parse compose JSON" ;;
+		esac
+	else
+		note "game server hardening check skipped: docker compose config failed"
+	fi
+fi
+
 if [ "${rc}" != 0 ]; then
 	echo "::error::isolation preflight FAILED — refusing to deploy '${DEPLOY_ENVIRONMENT}'."
 	exit 1
@@ -283,4 +412,16 @@ echo "isolation preflight OK"
 #    check 2 above — but only if the stack also has containers. A pure host-mode
 #    environment with no compose stack has nothing for check 2 to find.
 #  * Anything on another machine. This is a single-box guard by construction.
+#  * Host-level egress of the game servers. Check 5 reads the RENDERED compose
+#    config only: it proves the game servers sit on an internal network and not
+#    on `default`, which keeps them off the other services of the stack. It does
+#    NOT prove that nothing leaves the host. The published-port network
+#    (gameserver-edge) has no SNAT, but no DOCKER-USER/INPUT firewall rule is
+#    verified here, so internet egress, the host's own addresses and every port
+#    of redis/postgres-game/nakama/lgtm stay reachable. See docs/SECURITY.md.
+#  * Whether a running container matches its config (a stale container from an
+#    older compose file keeps its old settings until `up -d` recreates it), and
+#    the image's own USER line: check 5 trusts `user:` in the config.
+#  * A game server service that avoids the name/image match "gameserver", or
+#    one started outside this compose project (Agones fleets, host-mode binaries).
 # --------------------------------------------------------------------------

@@ -1,0 +1,6 @@
+<Project>
+  <!-- PLATFORM-OWNED FILE. Package versions are pinned in the project files; this shadows any customer Directory.Packages.props (ADR 0002 section 2). -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>
