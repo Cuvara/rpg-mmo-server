@@ -93,10 +93,15 @@ spec:
             # ADR-24.
             - secretRef: { name: nakama }
           env:
-            # Meta-hop TLS (ADR-24) — OFF, pinned as literal empty strings rather
-            # than omitted, for the same reason GATEWAY_TLS_* is pinned in
-            # k8s/app/40-gateway.yaml: an absent variable is indistinguishable
-            # from an unconsidered one, and this is a security setting.
+            # Meta-hop TLS (ADR-24) — OFF by default, opt-in per cluster.
+            #
+            # The two variables are not literals here, they read an OPTIONAL
+            # ConfigMap key, like GATEWAY_TLS_* in k8s/app/40-gateway.yaml.
+            # nakama-config carries no tls-cert-path or tls-key-path key until
+            # the recipe below sets them, and Kubernetes leaves an env var with
+            # an optional configMapKeyRef UNSET when the key (or the whole
+            # ConfigMap) is absent. The start script below treats unset as TLS
+            # off. Declaring them here is what shows the setting was considered.
             #
             # To turn on: follow the recipe in README.md §"Turning the meta hop's
             # TLS on". It is TWO kubectl commands and NO edit to this file -- an
@@ -113,7 +118,7 @@ spec:
             # Per-CLUSTER, not per-manifest: this file is applied unchanged to dev
             # and staging, so a hardcoded path here would turn TLS on in both or
             # neither. `optional: true` means an absent ConfigMap or an absent key
-            # leaves these empty, which is the flag off -- the same shape the
+            # leaves these unset, which is the flag off -- the same shape the
             # gateway's own TLS opt-in uses (ADR-23), and the reason neither needs
             # a per-environment overlay.
             - name: NAKAMA_TLS_CERT
@@ -293,7 +298,7 @@ spec:
             secretName: nakama-tls
             # optional: an absent Secret mounts an empty directory instead of
             # wedging the pod in ContainerCreating. With no Secret the two
-            # NAKAMA_TLS_* values are empty too, so nothing reads the directory
+            # NAKAMA_TLS_* values are unset too, so nothing reads the directory
             # and the flag is simply off.
             optional: true
             defaultMode: 0400

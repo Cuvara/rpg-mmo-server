@@ -134,7 +134,7 @@ spec:
                 secretKeyRef:
                   name: rpg-app-secrets
                   key: join-token-secret
-            # Gateway-hop TLS (ADR-23) — OFF, pinned as a literal empty string.
+            # Gateway-hop TLS (ADR-23) — OFF by default, opt-in per cluster.
             #
             # The gateway hop carries a ONE-HOUR REUSABLE auth token, measured
             # crossing it in the clear. Both variables set to in-container PEM
@@ -142,44 +142,34 @@ spec:
             # itself; exactly one set is a startup ERROR, never a fall back to
             # plaintext.
             #
-            # Pinned here as an empty literal rather than omitted, for the same
-            # reason GAMESERVER_SEALED is a literal "off" in the fleet manifests:
-            # an absent variable is indistinguishable from an unconsidered one,
-            # and this is a security setting.
-            #
-            # It is off because THE UNITY CLIENT CANNOT SPEAK TLS TO THE GATEWAY
-            # YET, and there is no plaintext fallback by design — turning it on
-            # today refuses every player.
+            # The Unity client CAN speak TLS to the gateway: it pins the
+            # certificate with -cuvara-gateway-tls 1 -cuvara-gateway-tls-cert
+            # <the PEM> (see the client side below). There is no plaintext
+            # fallback by design, so a client that is not given the pin cannot
+            # join a TLS gateway.
             #
             # It would not cover the client->Nakama hop either. That hop mints
-            # this token, carries a two-hour reusable Nakama session token, and
-            # is served as plain HTTP by k8s/data/nakama.yaml with no Ingress
-            # and no TLS. It is the higher-value half and it is not fixed here.
+            # this token and carries a two-hour reusable Nakama session token;
+            # it is plain HTTP in this cluster (k8s/data/nakama.yaml) unless the
+            # separate meta-hop opt-in (ADR-24, NAKAMA_TLS_*) is turned on.
             #
-            # TO TURN IT ON, on a cluster: create the Secret the volume below
-            # mounts, then set both paths here. Both or neither -- exactly one
-            # is a startup error, not a quiet fall back to plaintext.
-            #
-            #   kubectl -n rpg-k8s-realtime create secret generic gateway-tls \
-            #     --from-literal=tls.crt="$(cat tls.crt)" \
-            #     --from-literal=tls.key="$(cat tls.key)"
-            #   GATEWAY_TLS_CERT=/etc/gateway/tls/tls.crt
-            #   GATEWAY_TLS_KEY=/etc/gateway/tls/tls.key
+            # The two variables are not literals here, they read an OPTIONAL
+            # ConfigMap key. gateway-config (20-configmaps.yaml) carries no
+            # tls-cert-path or tls-key-path key, and Kubernetes leaves an env
+            # var with an optional configMapKeyRef UNSET when the key is
+            # absent, which the gateway treats as TLS off. Declaring them here
+            # is what shows the setting was considered.
             #
             # MEASURED on k3d-rpg-dev, 2026-09-12: with those set the gateway
             # logs `"tls":true,"encrypted":true,"authenticated":true` and three
-            # Unity clients played through it -- BUT only because they were
-            # given the certificate to pin:
+            # Unity clients played through it, given the certificate to pin.
             #
-            #   -cuvara-gateway-tls 1 -cuvara-gateway-tls-cert <the PEM>
-            #
-            # THAT IS WHY THIS IS STILL OFF. Unlike the sealed gameplay hop,
-            # a mismatch here CANNOT name itself: the listener is wrapped in
-            # TLS, so it has no way to answer a plaintext client in a language
-            # that client understands. A player build without the flag does not
-            # get "wrong protocol", it gets a closed socket. Turning this on
-            # needs either a certificate the client already trusts, or the pin
-            # shipped with the client -- a deployment decision, not a flag.
+            # Unlike the sealed gameplay hop, a mismatch here CANNOT name
+            # itself: the listener is wrapped in TLS, so it has no way to
+            # answer a plaintext client in a language that client understands. A
+            # player build without the flag does not get "wrong protocol", it
+            # gets a closed socket. A TLS gateway needs either a certificate
+            # the client already trusts, or the pin shipped with the client.
             #
             # ENABLEMENT IS A PER-CLUSTER SECRET, NOT A MANIFEST EDIT, and that
             # is the whole reason these read from an OPTIONAL ConfigMap key
@@ -204,11 +194,12 @@ spec:
             #     '{"data":{"tls-cert-path":"/etc/gateway/tls/tls.crt",
             #               "tls-key-path":"/etc/gateway/tls/tls.key"}}'
             #
-            # THE CLIENT SIDE IS NOT OPTIONAL EITHER, and a mismatch here cannot
-            # name itself: the listener is wrapped in TLS, so it has no way to
-            # answer a plaintext client in a language that client understands. A
-            # player without the pin gets a closed socket, not "wrong protocol".
-            # Every client reaching a TLS gateway needs
+            # The single-host compose stack does the same with TLS_DIR and the
+            # docker-compose.tls.yml overlay (docs/RUNBOOK-CLOUD-VM.md §13); this
+            # file is the k8s path.
+            #
+            # THE CLIENT SIDE IS NOT OPTIONAL EITHER. Every client reaching a TLS
+            # gateway needs
             #   -cuvara-gateway-tls 1 -cuvara-gateway-tls-cert <the PEM>
             # (or CUVARA_GATEWAY_TLS / CUVARA_GATEWAY_TLS_CERT, which is how an
             # Android build is aimed -- see backend.env in the client repo).

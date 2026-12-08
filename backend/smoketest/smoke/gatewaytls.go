@@ -65,6 +65,19 @@ func WrapGatewayTLS(conn net.Conn, pemPath, serverName string, timeout time.Dura
 	return tlsConn, nil
 }
 
+// gatewayHopAuthenticated reports whether conn is a gateway hop whose peer was
+// authenticated: a TLS connection whose handshake completed.
+//
+// The only code that puts a gateway socket into TLS is WrapGatewayTLS, and it
+// returns the connection only after the pin matched, so a completed TLS handshake
+// here IS a pinned, verified peer. There is no skip-verify mode that could make
+// this true for an unauthenticated hop. A plaintext socket, or any other
+// net.Conn, is false.
+func gatewayHopAuthenticated(conn net.Conn) bool {
+	tlsConn, ok := conn.(*tls.Conn)
+	return ok && tlsConn.ConnectionState().HandshakeComplete
+}
+
 // LoadPinnedCertificate reads a PEM file and returns the raw DER of its first
 // CERTIFICATE block -- the same bytes TLS puts on the wire, so the comparison is
 // of wire bytes and not of a parsed, re-encoded approximation.
