@@ -100,11 +100,13 @@ tenant_lock() {
         if (( waits >= timeout * 5 )); then
             tenant_fail 'State is locked by another operation; retry after it finishes (inspect a stale .lock manually)'
         fi
+        tenant_ltrace mkdir-failed-waiting
         sleep 0.2
         waits=$((waits+1))
     done
     LOCKED=1
     printf '%s\n' "$$" > "$STATE_DIR/.lock/pid"
+    tenant_ltrace lock-acquired
 }
 
 # Check reserved identities as well as ports before allocating or writing state.
