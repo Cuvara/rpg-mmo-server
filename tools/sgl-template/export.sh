@@ -4,7 +4,7 @@
 # Its layout mirrors a Unity project root; copy its contents into the project root afterwards. It receives:
 #   Packages/com.rpgmmo.shared-gamelogic/  the SGL package, verbatim (same git tree id as the engine)
 #   GameContent/                           default game content (backend/content)
-#   SglTools/                              tests, sgl-id.sh, engine-contract.txt, customer README (Unity ignores it)
+#   SglTools/                              tests, sgl-id.sh, sgl-identity.py, engine-contract.txt, customer README (Unity ignores it)
 #   .github/workflows/sgl-ci.yml           customer CI
 # Usage: export.sh <out-dir> [--ref <git-ref>]
 # Everything is read from git objects of <ref> (git archive), never from the working tree,
@@ -50,7 +50,7 @@ if [ -e "$out" ]; then
   if [ -n "$(ls -A "$out")" ]; then echo "out-dir is not empty: $out" >&2; exit 1; fi
 fi
 
-for p in "$SGL" "$SGL/package.json" "$TPL/SglTools/Shared.GameLogic.Tests" "$TPL/SglTools/README.md" "$TPL/SglTools/sgl-id.sh" "$TPL/.github/workflows/sgl-ci.yml" backend/content/game.json; do
+for p in "$SGL" "$SGL/package.json" "$TPL/SglTools/Shared.GameLogic.Tests" "$TPL/SglTools/README.md" "$TPL/SglTools/sgl-id.sh" "$TPL/SglTools/sgl-identity.py" "$TPL/.github/workflows/sgl-ci.yml" backend/content/game.json; do
   git cat-file -e "$commit:$p" 2>/dev/null || { echo "ref $ref ($commit) lacks $p (ref predates this sgl-template layout?)" >&2; exit 1; }
 done
 git cat-file -e "$commit:$VER" 2>/dev/null || { echo "ref $ref lacks $VER" >&2; exit 1; }
@@ -79,5 +79,5 @@ cp -a "$stage/content/backend/content" "$stage/out/$CONTENT_DIR"
 
 mkdir -p "$out"
 cp -a "$stage/out/." "$out/"
-chmod +x "$out/SglTools/sgl-id.sh" 2>/dev/null || true
+chmod +x "$out/SglTools/sgl-id.sh" "$out/SglTools/sgl-identity.py" 2>/dev/null || true
 echo "exported $ref ($commit) contract=$contract -> $out"

@@ -31,6 +31,7 @@ entries, nothing else:
 | `GameContent/` | `backend/content` of the ref. Default content path. |
 | `SglTools/Shared.GameLogic.Tests/` | `template/SglTools/Shared.GameLogic.Tests` (customer xUnit tests plus the platform-owned `platform/` projects) |
 | `SglTools/README.md`, `SglTools/.gitignore`, `SglTools/sgl-id.sh` | `template/SglTools/` |
+| `SglTools/sgl-identity.py` | `template/SglTools/sgl-identity.py`, a verbatim copy of `tools/sgl-identity/sgl-identity.py` (the export test asserts byte equality) |
 | `SglTools/engine-contract.txt` | generated (see below) |
 | `.github/workflows/sgl-ci.yml` | `template/.github/workflows/sgl-ci.yml` |
 
@@ -74,6 +75,10 @@ Both work in Git Bash on Windows and on Linux. The check exports `HEAD` (so comm
   (including a moved package folder and a Unity project in a subfolder), and fails on a wrong path;
 - the SGL path and the content path hold no symlink, no submodule and no Git LFS pointer (the builder rejects all
   three there);
+- `SglTools/sgl-identity.py` is byte-identical to `tools/sgl-identity/sgl-identity.py`, `--check` passes on the exported
+  package, and `--print` on it equals `--print` on the engine's `Shared.GameLogic` (one content id for both copies);
+  a stale copy (one `.cs` file edited) must fail `--check`; needs a working `python3`, `python` or `py` (override with
+  `PYTHON=`), else `NOT_RUN sgl-identity` is printed;
 - `SglTools/engine-contract.txt` has `contract` and `engine_commit` and no other key;
 - a relative out-dir lands under the caller's current directory;
 - exporting into a non-empty directory is refused and changes nothing; an unknown `--ref` fails;
@@ -98,8 +103,23 @@ workflow file) on a dedicated vendor branch that only holds pristine exports, th
 branch through a pull request. Because the vendor branch records each drop as a commit, git computes a three-way merge
 against the previous drop: files the customer did not change update cleanly, and only files changed on both sides
 conflict. The customer chooses when to merge, so they decide which contract version they run. Platform-owned files
-(`SglTools/Shared.GameLogic.Tests/platform/`, `SglTools/engine-contract.txt`, `SglTools/sgl-id.sh`, the workflow)
+(`SglTools/Shared.GameLogic.Tests/platform/`, `SglTools/engine-contract.txt`, `SglTools/sgl-id.sh`, `SglTools/sgl-identity.py`, the workflow)
 are taken from the engine side as they are. Step by step: `SglTools/README.md`, "Updating from the engine".
+
+## SGL content id
+
+The package carries `SglIdentity.cs` (generated; `SglIdentity.Id`, `SglIdentity.Version`). The id is a content hash of
+the package's `*.cs` files, independent of line endings and `.meta` files, so the engine's folder and a customer copy
+give the same id. Record format and rationale: `backend/gameserver-dotnet/docs/DESIGN.md`. The generator is
+`tools/sgl-identity/sgl-identity.py`; the template ships a verbatim copy as `SglTools/sgl-identity.py`, and the customer
+workflow `sgl-ci.yml` runs its `--check`. When you change the generator, copy it over the template file again (the export
+test fails on a difference). Regenerate the file in a customer project with:
+
+```
+python3 SglTools/sgl-identity.py --sgl-dir Packages/com.rpgmmo.shared-gamelogic --write
+```
+
+Engine side: `python3 tools/sgl-identity/sgl-identity.py --write`.
 
 ## engine-contract.txt
 

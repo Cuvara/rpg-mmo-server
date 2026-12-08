@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Check for tools/sgl-template/export.sh. Exports HEAD to a temp dir and asserts the exact embeddable layout,
-# the SGL identity (tree id equality, sgl-id.sh with default and explicit paths), engine-contract.txt,
+# the SGL identity (tree id equality, sgl-id.sh with default and explicit paths, the content id from
+# sgl-identity.py: verbatim copy, --check passes, same id as the engine), engine-contract.txt,
 # relative out-dir handling, the refusal cases and (if dotnet exists) the customer tests.
 # Usage: bash tools/sgl-template/tests/export_test.sh      (any cwd inside the repo)
 set -euo pipefail
@@ -34,7 +35,7 @@ expected_files() {
     git ls-tree -r --name-only "HEAD:$SGL" | sed "s|^|$PKG/|"
     git ls-tree -r --name-only HEAD:backend/content | sed 's|^|GameContent/|'
     git ls-tree -r --name-only "HEAD:$TPL/SglTools/Shared.GameLogic.Tests" | sed 's|^|SglTools/Shared.GameLogic.Tests/|'
-    printf '%s\n' SglTools/README.md SglTools/.gitignore SglTools/sgl-id.sh SglTools/engine-contract.txt \
+    printf '%s\n' SglTools/README.md SglTools/.gitignore SglTools/sgl-id.sh SglTools/sgl-identity.py SglTools/engine-contract.txt \
       .github/workflows/sgl-ci.yml
   } | LC_ALL=C sort
 }
@@ -168,6 +169,38 @@ else
   bad "sgl-id-subfolder-project" "$(cat "$work/mono-commit.log")"
 fi
 
+# --- sgl-identity.py (SGL content id) ---
+# Same file as the engine's generator, --check passes on the export, and the export has the engine's id.
+note_identity=""
+gen_blob="$(git rev-parse "HEAD:tools/sgl-identity/sgl-identity.py" 2>/dev/null || true)"
+exp_blob="$(git hash-object --no-filters "$out/SglTools/sgl-identity.py" 2>/dev/null || true)"
+check "sgl-identity-script-byte-identical" "$([ -n "$gen_blob" ] && [ "$gen_blob" = "$exp_blob" ] && echo 0 || echo 1)" \
+  "engine '$gen_blob' export '$exp_blob'"
+# Pick an interpreter that runs: python3 may be a non-working Microsoft Store alias on Windows.
+py=""
+for cand in "${PYTHON:-}" python3 python py; do
+  [ -n "$cand" ] || continue
+  if "$cand" -c 'import sys; sys.exit(0 if sys.version_info[0] == 3 else 1)' >/dev/null 2>&1; then py="$cand"; break; fi
+done
+if [ -n "$py" ]; then
+  if (cd "$out" && "$py" SglTools/sgl-identity.py --sgl-dir "$PKG" --check) >"$work/idcheck.log" 2>&1; then rc=0; else rc=$?; fi
+  check "sgl-identity-check-passes-on-export" "$rc" "exit $rc: $(head -c 300 "$work/idcheck.log")"
+  want_id="$("$py" tools/sgl-identity/sgl-identity.py --sgl-dir "$SGL" --print 2>/dev/null | tr -d '\r' || true)"
+  got_id="$(cd "$out" && "$py" SglTools/sgl-identity.py --sgl-dir "$PKG" --print 2>/dev/null | tr -d '\r' || true)"
+  check "sgl-identity-equals-engine" "$(printf '%s' "$want_id" | grep -Eq '^sgl1-sha256:[0-9a-f]{64}$' && [ "$want_id" = "$got_id" ] && echo 0 || echo 1)" \
+    "engine '$want_id' export '$got_id'"
+  # The check must be able to fail: append a line to one exported .cs file in a copy.
+  cp -a "$out" "$work/stale"
+  victim="$(cd "$work/stale/$PKG" && find . -name '*.cs' ! -name SglIdentity.cs ! -path './bin/*' ! -path './obj/*' | LC_ALL=C sort | head -n1)"
+  echo "// edited" >> "$work/stale/$PKG/$victim"
+  if (cd "$work/stale" && "$py" SglTools/sgl-identity.py --sgl-dir "$PKG" --check) >/dev/null 2>&1; then rc=0; else rc=$?; fi
+  check "sgl-identity-check-fails-when-stale" "$([ -n "$victim" ] && [ "$rc" -eq 1 ] && echo 0 || echo 1)" "victim '$victim' exit $rc"
+  rm -rf "$work/stale"
+else
+  echo "NOT_RUN sgl-identity: no working python3, python or py on PATH (set PYTHON=)"
+  note_identity=", sgl-identity NOT_RUN"
+fi
+
 # --- engine-contract.txt ---
 want_contract="$(git show HEAD:tools/sgl-template/engine-contract-version | tr -d '\r' | head -n1 | tr -d '[:space:]')"
 ec="$out/SglTools/engine-contract.txt"
@@ -221,5 +254,5 @@ else
   dotnet_note=", dotnet-test NOT_RUN"
 fi
 
-echo "export_test: $pass passed, $fail failed$dotnet_note"
+echo "export_test: $pass passed, $fail failed$dotnet_note$note_identity"
 [ "$fail" -eq 0 ]

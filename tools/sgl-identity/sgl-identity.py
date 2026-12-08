@@ -136,7 +136,9 @@ def main(argv=None):
         return 0
     state = "missing" if current is None else "stale"
     print("error: " + GENERATED_NAME + " is " + state + " (expected " + sgl_id + ").", file=sys.stderr)
-    print("Fix: " + FIX_COMMAND + (" --sgl-dir " + args.sgl_dir if args.sgl_dir else ""), file=sys.stderr)
+    # Name the script as the caller can run it (the engine path or a customer SglTools/ copy).
+    script = os.path.relpath(os.path.abspath(__file__)).replace(os.sep, "/")
+    print("Fix: python3 " + script + " --write" + (" --sgl-dir " + args.sgl_dir if args.sgl_dir else ""), file=sys.stderr)
     return 1
 
 
