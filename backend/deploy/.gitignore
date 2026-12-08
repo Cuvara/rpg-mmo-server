@@ -12,3 +12,5 @@ kubeconfig.local.*
 # The template itself carries published dev placeholders and IS committed.
 agones/secret-*.local.yaml
 __pycache__/
+# Local tenant registry and randomized credentials.
+tenant/state/
