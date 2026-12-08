@@ -14,9 +14,13 @@ match the hosting-platform API operations (see
   makes one read-only `docker volume ls` query and `deprovision --apply` one
   read-only `docker ps -a` query.
 - `status` runs one read-only `docker compose ... ps --all`.
-- `start --apply` and `stop --apply` are the only verbs that run
-  `docker compose up -d` and `docker compose down`. Without `--apply` they only
-  print the command. `stop` never passes `--volumes`.
+- `start --apply` and `stop --apply` run `docker compose up -d` and
+  `docker compose down`. Without `--apply` they only print the command. `stop`
+  never passes `--volumes`.
+- `deploy --apply` is the only other verb that stops and starts containers: it
+  swaps the game server image of one tenant and touches no other service. Without
+  `--apply` it only prints its plan and makes no Docker, curl or Go call.
+  `history` reads one file and never calls Docker.
 - `start --apply` and `provision` run `preflight-isolation.sh` unless
   `TENANT_PREFLIGHT=skip`; that preflight makes read-only `docker ps`,
   `docker inspect` and `docker port` queries when Docker is on PATH.
@@ -25,19 +29,23 @@ match the hosting-platform API operations (see
 
 | Path | Role |
 |------|------|
-| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop` |
+| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history` |
 | `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets]` | Allocate ports, build the env file, add the registry row, print the up command |
 | `tenant/deprovision-tenant.sh <id> [--apply [--force]]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and retire the env file |
+| `tenant/deploy-tenant.sh <id> --image <ref> [--apply]` | Swap the tenant's game server image with health check, smoketest, automatic rollback and release history |
 | `tenant/lib.sh` | Shared helpers (id validation, paths, lock, registry lookup, compose command), sourced by all scripts |
+| `tenant/state/history/<id>.tsv` | Release history of the tenant, mode 600, kept after deprovision (gitignored) |
 | `tenant/state/tenants.tsv` | Tenant registry (gitignored) |
 | `tenant/state/env/<id>.env` | Per-tenant env file, mode 600 (gitignored) |
 | `tenant/state/retired/<id>.env` | Env file of a deprovisioned tenant, mode 600 (gitignored) |
 | `tenant/state/.lock/` | Lock directory held during `--apply` operations; contains `pid` (informational) |
 | `tests/tenant/tenant_test.sh` | Bash tests |
+| `tests/tenant/deploy_test.sh` | Bash tests for `deploy` and `history`; `tenant_test.sh` runs it as one case |
 
 `tenant/state/` is listed in `backend/deploy/.gitignore`. Nothing under it is committed.
-`provision-tenant.sh` and `deprovision-tenant.sh` can still be run directly; `tenant.sh provision`
-and `tenant.sh deprovision` `exec` them with the same arguments.
+`provision-tenant.sh`, `deprovision-tenant.sh` and `deploy-tenant.sh` can still be run directly;
+`tenant.sh provision`, `tenant.sh deprovision` and `tenant.sh deploy` `exec` them with the same
+arguments. `history` is implemented in `tenant.sh` itself.
 
 ## Verbs
 
@@ -52,9 +60,11 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `status <id>` | `--json` | No | `docker compose ps --all` (read only) | No | Tenant not registered; env file unreadable; compose failed or printed malformed output |
 | `start <id>` | `--apply` | No | `docker compose up -d` only with `--apply` | With `--apply` | Tenant not registered; env file unreadable; preflight failed; compose failed; lock timeout |
 | `stop <id>` | `--apply` | No | `docker compose down` only with `--apply` | With `--apply` | Tenant not registered; env file unreadable; compose failed; lock timeout |
+| `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; health or smoketest failed (rolled back, or rollback failed); lock timeout |
+| `history <id>` | `--json` | No | No | No | Never for a valid id (no file prints the header only) |
 
-`--json` is accepted only by `list` and `status`; `--apply` only by `start`, `stop`
-(and `provision`/`deprovision` through their scripts). Any other combination, an unknown
+`--json` is accepted only by `list`, `status` and `history`; `--apply` only by `start`, `stop`
+(and `provision`/`deprovision`/`deploy` through their scripts). Any other combination, an unknown
 verb or a missing id exits `2` with usage on stderr.
 
 ```bash
@@ -145,14 +155,14 @@ existing state.
 
 ### Concurrency and the lock
 
-`--apply` operations (provision, deprovision, start, stop) serialize on the
+`--apply` operations (provision, deprovision, start, stop, deploy) serialize on the
 `tenant/state/.lock` directory. Registry read, port-block allocation and publish all
 happen while it is held, so two concurrent `provision --apply` runs get distinct port
 blocks. A waiting run retries every 0.2 s for up to `TENANT_LOCK_TIMEOUT` seconds (default
 `30`, integer `>= 0`; `0` fails at once), then exits `1` with
 `State is locked by another operation`. The holder writes its PID to `.lock/pid`
 (informational only). A crash can leave a stale `.lock`; inspect it, then remove it by
-hand. Dry runs and read-only verbs (`list`, `status`) take no lock.
+hand. Dry runs and read-only verbs (`list`, `status`, `history`) take no lock.
 
 ### Teardown order
 
@@ -167,6 +177,120 @@ retired tenant, run compose by hand with `--env-file tenant/state/retired/<id>.e
 container exists, or `docker` fails, it exits 1 and changes nothing. `--force` skips
 that refusal and prints a warning; use it only when the containers are already
 handled or Docker is unavailable. A dry run does not call Docker.
+
+## Deploy, rollback and history
+
+```bash
+# Dry run (default): validates the id and the image reference, prints every command
+./tenant/tenant.sh deploy acme --image registry.example/rpg-mmo/gameserver-dotnet:1.4.2
+# Act
+./tenant/tenant.sh deploy acme --image registry.example/rpg-mmo/gameserver-dotnet:1.4.2 --apply
+# Release history
+./tenant/tenant.sh history acme
+./tenant/tenant.sh history acme --json
+```
+
+`--image` is required. The reference must match `^[A-Za-z0-9][A-Za-z0-9._/:@-]*$` and be at
+most 255 characters, otherwise exit `2`. The tenant's game server image is the
+`GAMESERVER_IMAGE` key of `tenant/state/env/<id>.env` (compose default
+`rpg-mmo/gameserver-dotnet:dev`). The game server service of a tenant is
+`gameserver-dotnet`; `deploy` never touches another service.
+
+A dry run needs a registered tenant with a readable env file. It prints the plan and ends with
+`DRY RUN: nothing executed (re-run with --apply)`. It makes no Docker, curl or Go call and
+writes neither the env file nor a history line.
+
+### Sequence under `--apply`
+
+Every command is printed with a `+ ` prefix before it runs. The lock is taken first.
+
+1. **Image.** `docker image inspect --format '{{.Id}}' <ref>`; when absent, `docker pull <ref>`
+   and inspect again. If it still is not there, nothing changed: result `aborted`, reason
+   `image not found and pull failed`, exit `1`.
+2. **Current image.** The container of `gameserver-dotnet` gives the running image ref and id
+   (`docker compose ... ps -q`, then `docker inspect`). Without a container, the ref is the
+   env file's `GAMESERVER_IMAGE` (or the default). If the running image id already equals the
+   target id, it prints `NO CHANGE: <ref> already live`, exits `0` and writes no history line.
+3. **Rollback target.** The previous ref, unless that ref now points at another image (a moved
+   tag); then the previous image id is used, so a rollback never lands on the new image.
+4. **Save players.** `docker compose ... stop gameserver-dotnet` with no `-t`: compose applies
+   the service's stop grace period, SIGTERM first, so the game server does its final save
+   (ADR-6). If the stop fails, it tries `up -d --no-deps` to restore the service and
+   records `aborted` (`graceful stop failed`).
+5. **Swap.** `GAMESERVER_IMAGE=<ref>` is written to the env file atomically (temp file, mode 600,
+   `mv`; other lines unchanged), then `docker compose ... up -d --no-deps gameserver-dotnet`.
+6. **Health.** Within `TENANT_DEPLOY_TIMEOUT` seconds, polling every `TENANT_DEPLOY_POLL`
+   seconds, all three must pass for each game server service:
+   - the container is `running` on the target image id;
+   - the registry heartbeat exists: `redis-cli hget servers:id:<GAMESERVER_ID> addr` in the
+     tenant's Redis prints a value (`GAMESERVER_ID` from the env file, default
+     `gs-dotnet-<GAMESERVER_MAP_ID>`, map default `map_01`; the Redis password stays in the
+     container);
+   - `curl -fsS --max-time 5 http://127.0.0.1:<GAMESERVER_METRICS_PORT>/status` succeeds.
+
+   Each poll prints one progress line. The failure reason names which of the three did not pass.
+7. **Smoketest.** From `backend/smoketest`: `go run ./cmd/smoketest -nakama-url
+   http://localhost:<NAKAMA_HTTP_PORT> -gateway-addr :<GATEWAY_CONTAINER_PORT> -map-id <map>`
+   plus the words of `TENANT_SMOKE_FLAGS`. This is the command `stack.sh check` runs, with the
+   tenant's ports. It is bounded by `TENANT_SMOKE_TIMEOUT` through `timeout` when that exists.
+   A missing `go` is a smoke failure (`smoketest: go not found`).
+8. **Live.** Result `live`, history line, image pruning (below), then
+   `APPLIED: gameserver-dotnet live on <ref>`, exit `0`.
+
+### Automatic rollback
+
+A failure in steps 5 to 7 (compose up, health, smoketest) restores the previous image by
+itself: stop the service, restore the env file (previous `GAMESERVER_IMAGE` value, or remove
+the key when it was absent, or the previous image id when the ref moved), `up -d --no-deps`,
+then the same health checks against the previous image id. The smoketest is not re-run.
+
+| Outcome | History result | Exit | Output |
+|---------|----------------|------|--------|
+| Deployed and verified | `live` | `0` | `APPLIED: ...` |
+| Failed, previous image healthy again | `rolled-back` | `1` | `ROLLED BACK: ... serves <previous> again; deploy failed: <reason>` on stderr |
+| Failed, previous image not healthy | `failed-rollback` | `1` | `ROLLBACK FAILED: tenant <id> is not healthy; wanted <ref>, previous image ...` on stderr |
+| Image missing or graceful stop failed | `aborted` | `1` | reason on stderr |
+
+On `failed-rollback` the tenant has no healthy game server: inspect it by hand
+(`tenant.sh status <id>`, `docker compose ... logs gameserver-dotnet`).
+
+### Release history
+
+Every `--apply` attempt except `NO CHANGE` appends one line, under the lock, to
+`tenant/state/history/<id>.tsv` (directory umask 077, file mode 600). Dry runs write
+nothing. The file survives `deprovision`, so `history` needs no registry row.
+
+```
+time	tenant	from_image	to_image	result	reason
+2026-12-09T01:20:11Z	acme	rpg-mmo/gameserver-dotnet:1.4.1	rpg-mmo/gameserver-dotnet:1.4.2	live	healthy and smoke passed
+2026-12-09T02:03:40Z	acme	rpg-mmo/gameserver-dotnet:1.4.2	rpg-mmo/gameserver-dotnet:1.5.0	rolled-back	health: gameserver-dotnet not healthy after 60 check(s) / 120s (container=ok heartbeat=FAIL status=FAIL)
+```
+
+Tab-separated, UTC time, tabs and newlines in a field replaced by spaces. `from_image` is the
+ref that was running (empty when unknown). `history <id>` prints the file as is, or the header
+alone when there is no file. `history <id> --json` prints one document:
+
+```json
+{"tenant_id":"acme","deploys":[{"time":"2026-12-09T01:20:11Z","tenant":"acme",
+  "from_image":"rpg-mmo/gameserver-dotnet:1.4.1","to_image":"rpg-mmo/gameserver-dotnet:1.4.2",
+  "result":"live","reason":"healthy and smoke passed"}]}
+```
+
+### Image retention
+
+After a `live` deploy the tenant keeps its last `TENANT_IMAGE_KEEP` distinct `live` images
+(default `3`). Every other image named in the tenant's history is a prune candidate and is
+removed with `docker image rm <ref>` (printed) only when no tenant uses it. It is never
+removed when it is the new image, the previous image or the rollback target, the current
+`GAMESERVER_IMAGE` of any registered tenant, in another tenant's kept list, or used by any
+container (`docker ps -a --filter ancestor=<ref> -q` is not empty). A failed `image rm` prints a
+warning and does not change the deploy result. Pruning runs only after a `live` result.
+
+### Locking and signals
+
+`deploy --apply` holds the state lock for the whole run (health wait and smoketest included, up
+to the timeouts below), so a second `deploy` or any other `--apply` verb waits up to
+`TENANT_LOCK_TIMEOUT` and then exits `1` with `State is locked by another operation`.
 
 ## Machine-readable output
 
@@ -238,7 +362,9 @@ its job, so a healthy stack can report `partial`; read `services` for the detail
 
 Source: hosting-platform `api/openapi.yaml` and `docs/mapping-rpg-mmo.md` (gap numbers
 refer to that file). The provisioner is a CLI; the platform adapter calls these verbs.
-Rows with no verb are gaps, not features.
+Rows with no verb are gaps, not features. `deploy` and `history` have no `operationId` in
+the mapping: none of the listed operations is an image rollout, so they are CLI-only until the
+API grows one.
 
 | operationId | Verb behind it |
 |-------------|----------------|
@@ -451,13 +577,19 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_PREFLIGHT` | `auto` (run preflight); `skip` to omit |
 | `TENANT_LOCK_TIMEOUT` | `30` seconds to wait for the state lock; integer `>= 0`, `0` fails at once |
 | `TENANT_VOLUME_CHECK` | `auto` (query `docker volume ls`); `skip` bypasses the existing-volume check |
+| `TENANT_DEPLOY_TIMEOUT` | `120` seconds to wait for health per game server service (`deploy`); integer `>= 1` |
+| `TENANT_DEPLOY_POLL` | `2` seconds between health polls; integer `>= 0`, `0` checks once without waiting |
+| `TENANT_SMOKE_TIMEOUT` | `120` seconds for the smoketest (`deploy`); integer `>= 1` |
+| `TENANT_SMOKE_FLAGS` | empty; extra smoketest flags, split on whitespace (for example `-nakama-tls-cert <file>`) |
+| `TENANT_IMAGE_KEEP` | `3` live images kept per tenant (`deploy`); integer `>= 1` |
 
-The tests set these to run in a temp dir.
+The tests set these to run in a temp dir. An invalid value of a `deploy` variable exits `1` before any Docker call.
 
 ## Tests
 
 ```bash
 bash backend/deploy/tests/tenant/tenant_test.sh
+bash backend/deploy/tests/tenant/deploy_test.sh   # deploy and history only
 ```
 
 The file prints numbered cases, then `RESULT=PASS` or `RESULT=FAIL` and a case count.
@@ -469,7 +601,14 @@ limit refusal, deprovision cleanup, the deprovision `--apply` refusal while
 containers exist (and its `--force` override) and slot reuse. For provisioner v0 it
 also covers the re-provision refusal and the `--reuse-secrets` path, `list` and `status`
 JSON shape, `start`/`stop` dry run versus `--apply`, and distinct port blocks under two
-concurrent provisions. Fixtures and state stay in a `mktemp` directory. A Docker shim
+concurrent provisions. `deploy_test.sh` (also run by `tenant_test.sh` as one case) uses fake
+`docker`, `curl` and `go` programs on `PATH` and covers: a good image going live (env key and
+history), a broken image rolled back by itself on a failed health check and on a failed
+smoketest (env key restored, previous image serving, history `rolled-back`), a failed
+rollback (`failed-rollback`), a pull failure (`aborted`, env untouched), a dry run that makes
+no call and writes nothing, a concurrent deploy blocked by the lock, retention that keeps the
+last N images and spares an image another tenant uses, `history` text and `--json`, and usage
+errors. Fixtures and state stay in a `mktemp` directory. A Docker shim
 stands in for `docker` and records its calls. The tests need no Docker and no network
 (`TENANT_PREFLIGHT=skip`, `TENANT_VOLUME_CHECK=skip` where the shim is not used).
 
@@ -477,6 +616,19 @@ stands in for `docker` and records its calls. The tests need no Docker and no ne
 
 This is a spike. Do not read it as a hosting product.
 
+- **No TLS smoke pins.** `deploy` passes no `-nakama-tls-cert` or `-gateway-tls-cert` and
+  uses `http://localhost:<port>`. A TLS tenant needs the flags in `TENANT_SMOKE_FLAGS`, and the
+  `/status` probe is plain HTTP.
+- **A signal during the swap does not roll back.** `INT` or `TERM` while `deploy --apply` runs
+  releases the lock and never leaves the env file half written (atomic `mv`), but the tenant
+  can be left stopped or on the new image. Run `status`, then `deploy` again with the previous
+  image.
+- **Single game server service.** `deploy` swaps `gameserver-dotnet` only.
+  `gameserver-dotnet-map02` is not part of a tenant stack, and there is no per-map image.
+- **Players are disconnected.** The swap stops the game server before starting the new one, so
+  connected players drop during the swap and reconnect. There is no rolling or blue-green swap.
+- **Smoketest runs on the host.** It needs `go` and the `backend/smoketest` sources on the
+  machine that runs `deploy`; without `go` every deploy rolls back.
 - **No CD integration.** Nothing in `cd.yml` provisions, deploys or removes a tenant.
   An operator, or later the platform adapter, runs `tenant.sh` by hand.
 - **No volume purge.** `deprovision` keeps containers' volumes and the retired env
