@@ -43,7 +43,10 @@ namespace GameServer.Tests.Bench;
 ///   --logger "console;verbosity=detailed"</code>
 /// Optional: <c>BENCH_BW_LEVELS=25,50</c> limits the levels, <c>BENCH_BW_SECONDS=60</c> is the
 /// measured window, <c>BENCH_BW_WARMUP_SECONDS=5</c> the warm-up, <c>BENCH_BW_RUN_ID</c> a
-/// label that is printed with the table.</para>
+/// label that is printed with the table. <c>BENCH_BW_ARM</c> picks one server configuration from
+/// <see cref="Arm.Resolve"/> (control, kf60, kf150, aoi40, aoi35, w20, w20bt, w15bt, cap3300) and
+/// <c>BENCH_BW_MOVEMENT</c> one of cluster (default), engaged, engaged-tight, still. One arm per
+/// invocation, so arms run as parallel processes; each prints <c>BWRESULT|...</c> lines.</para>
 /// </summary>
 public sealed class SnapshotBandwidthBench
 {
@@ -53,14 +56,68 @@ public sealed class SnapshotBandwidthBench
 
     private const string EnvVar = "BENCH_TICK";
 
-    private const float AoiRadius = GameConstants.DefaultAoiRadius;
-    private const int KeyframeInterval = GameConstants.DefaultKeyframeInterval;
-
-    /// <summary>The stock <c>GAMESERVER_MAX_SNAPSHOT_BYTES</c>.</summary>
-    private const int MaxSnapshotBytes = SnapshotDeltaState.DefaultMaxSnapshotBytes;
-
     /// <summary>The loadtest's player speed (<c>load/config.go</c>: 5 u/s).</summary>
     private const float PlayerSpeed = 5f;
+
+    /// <summary>The loadtest's input rate. Fixed across arms: it is a generator property, not a server lever.</summary>
+    private const int InputHz = 15;
+
+    // ── Arms: the single table of levers ────────────────────────────────────────────────
+
+    /// <summary>
+    /// One server configuration. <see cref="Resolve"/> is the only place a lever is defined;
+    /// every arm is the stock control with the listed property changed (and nothing else).
+    /// Record: <c>backend/docs/measurements/2026-12-09-bandwidth-i2.md</c> section 1.
+    /// </summary>
+    internal sealed record Arm(
+        string Name,
+        int WorldHz,
+        float AoiRadius,
+        int KeyframeInterval,
+        int MaxSnapshotBytes,
+        string ImportanceName,
+        ReplicationSchedule Schedule)
+    {
+        public ReplicationImportance.Weights Weights =>
+            ImportanceName == "balanced" ? ImportanceSettings.Balanced.Weights : ReplicationImportance.Weights.Legacy;
+
+        /// <summary>The stock control: develop defaults (GAMESERVER_* and SIM_* unset).</summary>
+        public static readonly Arm Control = new("control", SimulationRates.DefaultWorldHz,
+            GameConstants.DefaultAoiRadius, GameConstants.DefaultKeyframeInterval,
+            SnapshotDeltaState.DefaultMaxSnapshotBytes, "legacy", ReplicationSchedule.Off);
+
+        public static Arm Resolve(string? name)
+        {
+            switch ((name ?? "control").Trim().ToLowerInvariant())
+            {
+                case "control": case "ctrl-a": case "ctrl-b": return Control;
+                case "kf60": return Control with { Name = "kf60", KeyframeInterval = 60 };
+                case "kf150": return Control with { Name = "kf150", KeyframeInterval = 150 };
+                case "aoi40": return Control with { Name = "aoi40", AoiRadius = 40f };
+                case "aoi35": return Control with { Name = "aoi35", AoiRadius = 35f };
+                case "w20": return Control with { Name = "w20", WorldHz = 20 };
+                case "w20bt": return Control with { Name = "w20bt", WorldHz = 20, ImportanceName = "balanced", Schedule = ReplicationSchedule.Tiered };
+                case "w15bt": return Control with { Name = "w15bt", ImportanceName = "balanced", Schedule = ReplicationSchedule.Tiered };
+                case "cap3300": return Control with { Name = "cap3300", MaxSnapshotBytes = 3300 };
+                default: throw new ArgumentException($"BENCH_BW_ARM={name} is not a known arm");
+            }
+        }
+
+        public SimulationRates Rates()
+        {
+            if (!SimulationRates.TryCreate(SimulationRates.DefaultCriticalHz, WorldHz,
+                    SimulationRates.DefaultBackgroundHz, out var rates, out string? error))
+                throw new InvalidOperationException(error);
+            return rates!;
+        }
+    }
+
+    /// <summary>The arm of this invocation (<c>BENCH_BW_ARM</c>, default the stock control).</summary>
+    private static readonly Arm CurrentArm = Arm.Resolve(Environment.GetEnvironmentVariable("BENCH_BW_ARM"));
+
+    private static float AoiRadius => CurrentArm.AoiRadius;
+    private static int KeyframeInterval => CurrentArm.KeyframeInterval;
+    private static int MaxSnapshotBytes => CurrentArm.MaxSnapshotBytes;
 
     /// <summary>Per sealed frame: 10 header bytes + 16 AEAD tag (<c>docs/SEALED-FRAMING.md</c> section 2).</summary>
     private const int SealedOverheadPerFrame = 26;
@@ -92,10 +149,11 @@ public sealed class SnapshotBandwidthBench
     /// <summary>The encoder properties of a stock sealed protobuf client. A later arm edits this method.</summary>
     internal static void ConfigureDeltaState(SnapshotDeltaState s, SimulationRates rates)
     {
-        s.MaxSnapshotBytes = MaxSnapshotBytes;              // GAMESERVER_MAX_SNAPSHOT_BYTES
-        s.ImportanceWeights = ReplicationImportance.Weights.Legacy; // GAMESERVER_IMPORTANCE_PROFILE=legacy
-        s.AoiRadius = AoiRadius;                            // GAMESERVER_AOI_RADIUS=50
-        s.Schedule = ReplicationSchedule.Off;               // GAMESERVER_REPLICATION_SCHEDULE off
+        Arm arm = CurrentArm;
+        s.MaxSnapshotBytes = arm.MaxSnapshotBytes;          // GAMESERVER_MAX_SNAPSHOT_BYTES (stock 8192)
+        s.ImportanceWeights = arm.Weights;                  // GAMESERVER_IMPORTANCE_PROFILE (stock legacy)
+        s.AoiRadius = arm.AoiRadius;                        // GAMESERVER_AOI_RADIUS (stock 50)
+        s.Schedule = arm.Schedule;                          // GAMESERVER_REPLICATION_SCHEDULE (stock off)
         s.TickHz = rates.BaseHz;
         s.WorldEvery = rates.WorldEvery;
         s.FieldDelta = true;                                // GAMESERVER_FIELD_DELTA on, peer >= v2
@@ -248,6 +306,102 @@ public sealed class SnapshotBandwidthBench
         public readonly long[] BucketAoi = new long[256];
         public readonly long[] BucketSnapshots = new long[256];
         public int Bucket;
+
+        /// <summary>Per-entity update gap histogram, in base ticks (index = gap, last bin clamps).</summary>
+        public readonly long[] GapHist = new long[GapBins];
+        public long GapSamples;
+        public int GapMaxTicks;
+
+        /// <summary>Server's own <c>MaxUpdateGap</c> (base ticks), max over viewers; high-water since join.</summary>
+        public int ServerMaxUpdateGapTicks;
+    }
+
+    private const int GapBins = 4096;
+
+    /// <summary>
+    /// Per-viewer tracker of the per-entity update gap, defined like
+    /// <c>SnapshotDeltaState._owedFrom</c>/<c>NoteSent</c>: an entity is owed from the later of its
+    /// last send and the previous snapshot of this client (a mover that stood still was not stale
+    /// while it stood still), and the wait ends at the snapshot that carries it. Unlike the server's
+    /// gauge, which records only withheld entities, every delivery of a changed entity is sampled
+    /// (an undeferred mover reads one world interval), so a p99 over the population is meaningful.
+    /// Keyframe deliveries end a wait but are not sampled (they list unchanged entities too).
+    /// </summary>
+    private sealed class GapTracker
+    {
+        private sealed class Track
+        {
+            public bool Delivered, HasOwed;
+            public float X, Y;
+            public ulong LastSent, OwedFrom, MentionTick, SeenTick;
+        }
+
+        private readonly Dictionary<string, Track> _tracks = new(StringComparer.Ordinal);
+        private readonly Dictionary<uint, Track> _byHandle = new();
+        private ulong _prevSnapTick;
+        private bool _hasPrev;
+
+        public void Observe(ulong tick, SnapshotMessage msg, GameServer.World.EntityView[] buffer, int n,
+            Level? lvl)
+        {
+            if (msg.Full) _byHandle.Clear();
+            for (int k = 0; k < msg.Entities.Count; k++)
+            {
+                EntitySnapshot e = msg.Entities[k];
+                if (e.Handle == 0) continue;
+                Track? t = null;
+                if (e.Id.Length > 0)
+                {
+                    if (!_tracks.TryGetValue(e.Id, out t)) { t = new Track(); _tracks[e.Id] = t; }
+                    _byHandle[e.Handle] = t;
+                }
+                else if (!_byHandle.TryGetValue(e.Handle, out t)) continue;
+                t.MentionTick = tick;
+            }
+
+            ulong prev = _hasPrev ? _prevSnapTick : tick;
+            for (int k = 0; k < n; k++)
+            {
+                ref readonly var v = ref buffer[k];
+                if (!_tracks.TryGetValue(v.Id, out Track? t)) { t = new Track(); _tracks[v.Id] = t; }
+                t.SeenTick = tick;
+                float x = v.Position.X, y = v.Position.Y;
+                bool moved = t.Delivered && (x != t.X || y != t.Y);
+                if (t.MentionTick == tick)
+                {
+                    if (!msg.Full && t.Delivered && (t.HasOwed || moved) && lvl != null)
+                    {
+                        ulong from = t.HasOwed ? t.OwedFrom : Math.Max(t.LastSent, prev);
+                        if (tick > from) Sample(lvl, tick - from);
+                    }
+                    t.Delivered = true; t.X = x; t.Y = y; t.LastSent = tick; t.HasOwed = false;
+                }
+                else if (moved && !t.HasOwed)
+                {
+                    t.HasOwed = true;
+                    t.OwedFrom = Math.Max(t.LastSent, prev);
+                }
+            }
+
+            // Like the server's PruneOwed: a wait ends when the entity leaves the visible set, so an
+            // entity that was out of range is not "owed" for the time it was out (found by the
+            // first run: aoi35/aoi40 read 4-9 s gaps from entities re-entering the radius).
+            foreach (Track t in _tracks.Values)
+            {
+                if (t.SeenTick != tick) t.HasOwed = false;
+            }
+            for (int k = 0; k < msg.Removed.Count; k++) _tracks.Remove(msg.Removed[k]);
+            _prevSnapTick = tick;
+            _hasPrev = true;
+        }
+
+        private static void Sample(Level lvl, ulong gapTicks)
+        {
+            int g = gapTicks > int.MaxValue ? int.MaxValue : (int)gapTicks;
+            lvl.GapHist[Math.Min(g, GapBins - 1)]++;
+            lvl.GapSamples++;
+            if (g > lvl.GapMaxTicks) lvl.GapMaxTicks = g;
+        }
     }
 
     private sealed class Rig : IDisposable
@@ -255,7 +409,7 @@ public sealed class SnapshotBandwidthBench
         public readonly EcsWorld World = new();
         public readonly ConnectionManager Connections = new();
         public readonly TickEventBuffer Events = new();
-        public readonly SimulationRates Rates = SimulationRates.Default;
+        public readonly SimulationRates Rates = CurrentArm.Rates();
         public readonly TickLoop Loop;
         public readonly EnemySpawner Phase;
         public readonly Connection[] Conns;
@@ -263,18 +417,29 @@ public sealed class SnapshotBandwidthBench
         public readonly string[] Ids;
         public readonly ulong[] InputTick;
         public readonly Dictionary<uint, WireEntityType>[] HandleTypes;
+        public readonly GapTracker[] Gaps;
 
         /// <summary>
-        /// +1 for loadtest <c>-movement cluster</c> (the default and the D1 mix); 0 with
-        /// <c>BENCH_BW_MOVEMENT=still</c>, the loadtest's <c>-movement still</c>, a diagnostic
-        /// arm that keeps every enemy in contact with the players.
+        /// <c>BENCH_BW_MOVEMENT</c>: <c>cluster</c> (default, the loadtest's <c>-movement cluster</c> and the
+        /// D1 mix: walk +X forever), <c>engaged</c> (closed circle of radius 20 u),
+        /// <c>engaged-tight</c> (radius 8 u, a sensitivity arm) or <c>still</c> (the loadtest's
+        /// <c>-movement still</c>, a diagnostic). Radii are fixed by the record, never tuned.
         /// </summary>
-        public static readonly float MoveX =
-            string.Equals(Environment.GetEnvironmentVariable("BENCH_BW_MOVEMENT"), "still", StringComparison.OrdinalIgnoreCase)
-                ? 0f : 1f;
+        public static readonly string Movement =
+            (Environment.GetEnvironmentVariable("BENCH_BW_MOVEMENT") ?? "cluster").Trim().ToLowerInvariant();
+
+        /// <summary>Circle radius in units for the engaged movements; 0 for the straight/still ones.</summary>
+        public static float LoopRadius => Movement switch
+        {
+            "engaged" => 20f,
+            "engaged-tight" => 8f,
+            "cluster" or "still" => 0f,
+            _ => throw new ArgumentException($"BENCH_BW_MOVEMENT={Movement} is not a known movement"),
+        };
 
         public Rig(int players)
         {
+            _ = LoopRadius; // validate the movement name up front
             var bounds = MapBounds.Default;
             var handler = new InputHandler(World, NullLogger.Instance, onDeath: null,
                 tickRate: Rates.MovementHz, bounds: bounds, events: Events,
@@ -289,6 +454,7 @@ public sealed class SnapshotBandwidthBench
             Ids = new string[players];
             InputTick = new ulong[players];
             HandleTypes = new Dictionary<uint, WireEntityType>[players];
+            Gaps = new GapTracker[players];
             for (int i = 0; i < players; i++)
             {
                 string id = $"lt-bench-{i:D5}";
@@ -300,15 +466,32 @@ public sealed class SnapshotBandwidthBench
                 Connections.Add(conn);
                 Writers[i] = new SnapshotFrameWriter();
                 HandleTypes[i] = new Dictionary<uint, WireEntityType>();
+                Gaps[i] = new GapTracker();
             }
         }
 
-        /// <summary>One cluster input per player: +X, no target — what the loadtest sends at 15 Hz.</summary>
+        private int _inputIndex;
+
+        /// <summary>
+        /// One input per player at the loadtest's 15 Hz, no target. <c>cluster</c>: +X. Engaged: the
+        /// heading turns by <c>speed / radius</c> rad/s, so the walk is a closed circle through the
+        /// spawn. <c>still</c>: no movement.
+        /// </summary>
         public void PushInputs()
         {
+            float mx = 1f, my = 0f;
+            float r = LoopRadius;
+            if (Movement == "still") mx = 0f;
+            else if (r > 0f)
+            {
+                double theta = (PlayerSpeed / r) * (_inputIndex + 0.5) / InputHz;
+                mx = (float)Math.Cos(theta);
+                my = (float)Math.Sin(theta);
+            }
+            _inputIndex++;
             for (int i = 0; i < Conns.Length; i++)
             {
-                World.PushInput(Ids[i], new InputData(++InputTick[i], MoveX, 0f, null));
+                World.PushInput(Ids[i], new InputData(++InputTick[i], mx, my, null));
             }
         }
 
@@ -334,8 +517,12 @@ public sealed class SnapshotBandwidthBench
         int[] levels = ParseLevels(Environment.GetEnvironmentVariable("BENCH_BW_LEVELS")) ?? new[] { 25, 50, 100, 200 };
         string runId = Environment.GetEnvironmentVariable("BENCH_BW_RUN_ID") ?? "local";
 
-        SimulationRates rates = SimulationRates.Default;
-        _out.WriteLine($"run id: {runId}, movement: {(Rig.MoveX == 0f ? "still (diagnostic)" : "cluster")}");
+        SimulationRates rates = CurrentArm.Rates();
+        _out.WriteLine($"run id: {runId}, arm: {CurrentArm.Name}, movement: {Rig.Movement}" +
+                       (Rig.LoopRadius > 0f ? $" (circle radius {Rig.LoopRadius} u)" : ""));
+        _out.WriteLine($"arm config: world {CurrentArm.WorldHz} Hz, AOI {CurrentArm.AoiRadius}, keyframe {CurrentArm.KeyframeInterval}, " +
+                       $"max_snapshot_bytes {CurrentArm.MaxSnapshotBytes}, importance {CurrentArm.ImportanceName}, schedule {CurrentArm.Schedule.Profile}, " +
+                       $"input rate {InputHz} Hz");
         _out.WriteLine($"clock: simulated ticks only (no wall clock). rates {rates.CriticalHz}/{rates.WorldHz}/{rates.BackgroundHz} Hz, " +
                        $"warmup {warmupSeconds}s, measured {measureSeconds}s, AOI radius {AoiRadius}, keyframe interval {KeyframeInterval}");
         _out.WriteLine($"viewer config: protocol 3, intern on, field delta on, max_snapshot_bytes {MaxSnapshotBytes}, " +
@@ -348,6 +535,7 @@ public sealed class SnapshotBandwidthBench
         foreach (int players in levels) results.Add(RunLevel(players, rates, warmupSeconds, measureSeconds));
 
         PrintSummary(results, measureSeconds);
+        PrintResultLines(results, measureSeconds, runId, rates);
         foreach (Level l in results) PrintDetail(l, measureSeconds);
 
         foreach (Level l in results)
@@ -417,6 +605,7 @@ public sealed class SnapshotBandwidthBench
             lvl.DeferredByInterval += c.DeltaState.EntitiesDeferredByInterval;
             lvl.Coalesced += c.SnapshotsCoalesced;
             lvl.MaxShedAge = Math.Max(lvl.MaxShedAge, c.DeltaState.MaxShedAge);
+            lvl.ServerMaxUpdateGapTicks = Math.Max(lvl.ServerMaxUpdateGapTicks, c.DeltaState.MaxUpdateGap);
         }
         lvl.Shed -= shed0;
         lvl.RemovalsDeferred -= rem0;
@@ -443,8 +632,8 @@ public sealed class SnapshotBandwidthBench
     /// <summary>One base tick: client inputs on world ticks, the real tick, then the write-task drain.</summary>
     private static void Step(Rig rig, int tickIndex, Level lvl, bool count)
     {
-        // Inputs at 15 Hz = once per world interval, like the loadtest's ticker.
-        if (tickIndex % rig.Rates.WorldEvery == 0) rig.PushInputs();
+        // Inputs at the loadtest's fixed 15 Hz whatever the world rate (a generator property).
+        if (tickIndex % (rig.Rates.CriticalHz / InputHz) == 0) rig.PushInputs();
         rig.Loop.TickOnce();
 
         for (int i = 0; i < rig.Conns.Length; i++)
@@ -464,6 +653,8 @@ public sealed class SnapshotBandwidthBench
                 v3: v3, ackAppliedTick: ackAppliedTick);
 
             ReadOnlyMemory<byte> frame = rig.Writers[i].WriteFrame((byte)WireMsgType.Snapshot, msg);
+
+            rig.Gaps[i].Observe(tick, msg, buffer, n, count ? lvl : null);
 
             if (!count)
             {
@@ -611,12 +802,55 @@ public sealed class SnapshotBandwidthBench
         _out.WriteLine("");
     }
 
+    private static double GapMs(long ticks, SimulationRates rates) => ticks * 1000.0 / rates.BaseHz;
+
+    private static long GapPercentileTicks(Level l, double p)
+    {
+        if (l.GapSamples == 0) return 0;
+        long target = (long)Math.Ceiling(p * l.GapSamples), seen = 0;
+        for (int g = 0; g < l.GapHist.Length; g++)
+        {
+            seen += l.GapHist[g];
+            if (seen >= target) return g;
+        }
+        return l.GapHist.Length - 1;
+    }
+
+    /// <summary>
+    /// One machine-readable line per level (<c>BWRESULT|...</c>), parsed by the record's tables.
+    /// Fields: run|arm|movement|players|sealedKiBps|payloadKiBps|snapsPerClientS|aoiMean|shedPerClientS|
+    /// shedPct|maxShedAge|keyframeSharePct|gapP99ms|gapMaxms|gapSamples|serverMaxGapMs|attacksDecided.
+    /// </summary>
+    private void PrintResultLines(List<Level> levels, int seconds, string runId, SimulationRates rates)
+    {
+        _out.WriteLine("== Machine-readable (BWRESULT|run|arm|movement|players|sealedKiBps|payloadKiBps|snapsPerClientS|aoiMean|" +
+                       "shedPerClientS|shedPct|maxShedAge|kfSharePct|gapP99ms|gapMaxMs|gapSamples|serverMaxGapMs|attacksDecided) ==");
+        foreach (Level l in levels)
+        {
+            long snapshots = l.Snapshots.Sum();
+            double payload = l.PayloadBytes.Average() / seconds / 1024.0;
+            double sealed_ = (l.FramedBytes.Average() + SealedOverheadPerFrame * l.Snapshots.Average()) / seconds / 1024.0;
+            double aoi = l.AoiSum.Sum() / (double)Math.Max(snapshots, 1);
+            double shedPerClientS = l.Shed / (double)l.Players / seconds;
+            double shedPct = 100.0 * l.Shed / Math.Max(l.AoiSum.Sum(), 1);
+            double kf = 100.0 * l.KeyframePayload / Math.Max(l.PayloadBytes.Sum(), 1);
+            _out.WriteLine(string.Join("|", "BWRESULT", runId, CurrentArm.Name, Rig.Movement, l.Players,
+                K(sealed_), K(payload), (snapshots / (double)l.Players / seconds).ToString("F2", CultureInfo.InvariantCulture),
+                K(aoi), K(shedPerClientS), shedPct.ToString("F2", CultureInfo.InvariantCulture), l.MaxShedAge, K(kf),
+                K(GapMs(GapPercentileTicks(l, 0.99), rates)), K(GapMs(l.GapMaxTicks, rates)), l.GapSamples,
+                K(GapMs(l.ServerMaxUpdateGapTicks, rates)), l.AttacksDecided));
+        }
+        _out.WriteLine("(gap = per-entity wait of a changed entity, simulated ms, windowed; serverMaxGap = SnapshotDeltaState.MaxUpdateGap, " +
+                       "a high-water since join that includes the warm-up and the join keyframe; maxShedAge likewise)");
+        _out.WriteLine("");
+    }
+
     private void PrintDetail(Level l, int seconds)
     {
         long snapshots = l.Snapshots.Sum();
         double perClientSnaps = snapshots / (double)l.Players / seconds;
         var sb = new StringBuilder();
-        sb.AppendLine($"world check: mean player x at end {l.MeanPlayerX:F0} (walking +X from the origin), " +
+        sb.AppendLine($"world check: mean player x at end {l.MeanPlayerX:F0} (movement {Rig.Movement}; cluster walks +X from the origin), " +
                       $"enemy attacks decided {l.AttacksDecided} / throttled {l.AttacksThrottled} over the whole run " +
                       "(D1 server-wide: 220/408/814/1944 at 25/50/100/200)");
         sb.AppendLine($"-- {l.Players} players -- world entities at end {l.Entities} (enemies {l.MeanEnemies:F0}), " +
