@@ -7,10 +7,12 @@ verified by the offline tests. It is not
 wired into CD and has not been load tested. See [Limitations](#limitations).
 
 The scripts only prepare files and **print** commands. They never run
-`docker compose`, `stack.sh up/down`, or any container start or stop. The only
-Docker call is one read-only `docker ps -a` in `deprovision-tenant.sh --apply`
-(see [Teardown order](#teardown-order)). Provisioning never calls Docker itself;
-its preflight runs the read-only `preflight-isolation.sh`.
+`docker compose`, `stack.sh up/down`, or any container start or stop.
+`deprovision-tenant.sh --apply` makes one read-only `docker ps -a` query
+(see [Teardown order](#teardown-order)). Provisioning runs
+`preflight-isolation.sh` unless `TENANT_PREFLIGHT=skip`; that preflight makes
+read-only `docker ps`, `docker inspect` and `docker port` queries when Docker
+is on PATH.
 
 ## Files
 
@@ -236,10 +238,13 @@ This is a spike. Do not read it as a hosting product.
   `postgres`, `postgres-game`, `postgres-game-roles`, `nakama`, `redis`, `gateway`
   and `gameserver-dotnet`. Grafana (`lgtm`), Prometheus, Loki, Alertmanager, the
   exporters and Alloy sit in the `monitoring` profile, and MinIO in the `storage`
-  profile; none runs. The grafana, prometheus, otlp, loki and minio ports are still
-  allocated and written to the env file, so every tenant reserves 18 ports even
-  though about 7 are in use. Enabling a monitoring or storage profile per tenant
-  was not tried, and sharing one monitoring stack was not tried either.
+  profile; none runs. Every tenant reserves 18 ports, of which 11 are published:
+  postgres (1), postgres-game (1), nakama (4), redis (1), gateway (2) and
+  gameserver-dotnet (2). The 7 unused ports are still allocated and written to
+  the env file as `GRAFANA_PORT`, `PROMETHEUS_PORT`, `OTLP_GRPC_PORT`,
+  `OTLP_HTTP_PORT`, `LOKI_PORT`, `MINIO_PORT` and `MINIO_CONSOLE_PORT`.
+  Enabling a monitoring or storage profile per tenant was not tried, and sharing
+  one monitoring stack was not tried either.
 - **Secrets at rest on the host.** The env file holds every secret in plain text,
   mode 600, on the host disk. There is no vault, rotation or encryption at rest.
 - **No backup integration.** `db/` backup scripts and

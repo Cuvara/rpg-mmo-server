@@ -10,6 +10,9 @@ for arg in "$@"; do
     if [[ $arg == --force ]]; then FORCE=1; else ARGS+=("$arg"); fi
 done
 tenant_init "${ARGS[@]}"
+if [[ $FORCE == 1 && $APPLY != 1 ]]; then
+    printf 'NOTE: --force has no effect without --apply; this is a dry run.\n' >&2
+fi
 declare -A RESERVED=()
 tenant_read_registry "$ENVIRONMENTS"
 tenant_lock
@@ -24,7 +27,13 @@ if [[ $APPLY == 1 ]]; then
     DOCKER_FAILED=0
     CONTAINERS=$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Names}}') || DOCKER_FAILED=1
     if [[ $FORCE == 1 ]]; then
-        printf 'WARNING: --force is deleting the env file the down commands need, even if containers remain or Docker is unavailable.\n' >&2
+        if [[ $DOCKER_FAILED == 1 ]]; then
+            printf 'WARNING: --force is deleting the env file the down commands need; Docker is unavailable or docker ps failed, so remaining containers are unknown.\n' >&2
+        elif [[ -n $CONTAINERS ]]; then
+            printf 'WARNING: --force is deleting the env file the down commands need; these containers remain for %s:\n%s\n' "$PROJECT" "$CONTAINERS" >&2
+        else
+            printf 'WARNING: --force is deleting the env file the down commands need; no containers remain for %s.\n' "$PROJECT" >&2
+        fi
     elif [[ $DOCKER_FAILED == 1 ]]; then
         printf 'tenant: Cannot check containers for %s: Docker is unavailable or docker ps failed; refusing to delete local state.\n' "$PROJECT" >&2
         tenant_commands down >&2
