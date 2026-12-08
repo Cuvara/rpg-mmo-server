@@ -46,7 +46,7 @@ Output is one line per result: `PASS <check>`, `FAIL <check>: <detail>`, `WARN k
 Allowed binds, reported as `WARN known-gap` and not as FAIL:
 
 - Read-only host binds (`:ro`), such as the Docker socket proxy and node-exporter's `/proc`, `/sys` and `/`. They cannot be written, but they expose host-global state to the container. See the gaps below.
-- A **writable repo-relative bind** such as the `./modules` bind of the Nakama service in `docker-compose.yml`. Every tenant started from `backend/deploy` shares that directory. With `--compose-config` the same bind FAILs real tenants, because the resolved source is identical for A and B. It stops failing when that bind becomes `:ro`. That is a compose change outside the harness, and it is an open gap today.
+- A **writable repo-relative bind**. Every tenant started from `backend/deploy` would share that directory. The Nakama service's `./modules` bind was one; it is mounted `:ro` since the hosting-w6 change, so it is no longer reported.
 
 ## Live procedure
 
@@ -143,7 +143,6 @@ A compose-per-tenant setup on one host separates names, networks, volumes, crede
 | Shared NIC and host network stack | Bandwidth, the conntrack table, UDP receive buffers and the ephemeral port range are host-global. A UDP or connection flood on A can fill conntrack or drop B's packets. | Per-tenant NIC or VLAN, traffic shaping (`tc`) per tenant, per-tenant conntrack limits, or separate hosts. |
 | Shared Docker daemon | A daemon restart or hang stops every tenant. The Docker socket is reachable through the socket-proxy bind, and a compromise there reaches all tenants. | A daemon per tenant (VM or rootless daemon), or separate hosts. |
 | Host-global read-only binds | node-exporter binds `/proc`, `/sys` and `/` read-only. The static check only WARNs. They expose host state of every tenant to that container. | Run the exporter once per host, outside tenant projects, or drop the binds. |
-| Writable shared `./modules` bind | The Nakama service binds `./modules` writable from the compose directory, so every tenant started from `backend/deploy` shares it. `--compose-config` FAILs real tenants because of it. | Change the bind to `:ro` (compose change, outside this harness). |
 | Host ports published on `0.0.0.0` | Reachable from A's containers through the host address by design. The reachability probes do not cover them. | Bind published ports to `127.0.0.1` or a per-tenant interface, plus host firewall rules. |
 | Memory overcommit | Limits can sum to more than host RAM. When the host runs out, the kernel OOM killer picks a victim from any tenant, and the memory phase does not test this (it only hits one container's own limit). | Keep the sum of limits below host RAM (the harness does not check this), or give tenants separate hosts. |
 | CPU limits are quotas, not reservations | A quota caps a tenant. It does not guarantee it cores, so A's burn on shared cores can still slow B under contention. The `cpu` phase burns exactly A's quota, so it measures that case; whole-host saturation is not measured. | CPU pinning (`cpuset`) or reserved shares, measured, or separate hosts. |

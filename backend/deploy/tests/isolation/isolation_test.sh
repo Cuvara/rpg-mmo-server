@@ -99,13 +99,16 @@ provision() { bash "$PROVISION" "$1" --apply > "$WORK/prov-$1.out" 2> "$WORK/pro
 # (:ro) in docker-compose.yml today. A new host bind changes it and breaks this test, so
 # every new bind is looked at by a person and then re-pinned here (drift detection).
 real_pair_passes() {
-    check 0 "$ALPHA" "$BRAVO" && passes_listed && no_fail && has_line 'RESULT: PASS (0 failures, 5 known-gap warnings)' || return 1
+    check 0 "$ALPHA" "$BRAVO" && passes_listed && no_fail && has_line 'RESULT: PASS (0 failures, 4 known-gap warnings)' || return 1
 }
 real_pair_swapped() { check 0 "$BRAVO" "$ALPHA" && passes_listed && no_fail; }
 real_pair_warns() {
     check 0 "$ALPHA" "$BRAVO" || return 1
     local b
-    for b in /var/run/docker.sock /proc /sys / ./modules; do has "WARN known-gap $b " || { printf '    missing WARN for %s\n' "$b"; return 1; }; done
+    # ./modules is mounted :ro, a repo-relative read-only bind, so it is not a gap.
+    ! has 'WARN known-gap ./modules ' || { printf '    unexpected WARN for ./modules
+'; return 1; }
+    for b in /var/run/docker.sock /proc /sys /; do has "WARN known-gap $b " || { printf '    missing WARN for %s\n' "$b"; return 1; }; done
 }
 same_file_twice() {
     check 1 "$ALPHA" "$ALPHA" &&
@@ -227,7 +230,7 @@ compose_fails() { # <fixture> <expected text>...
     for line in "$@"; do has "$line" || { printf '    missing: %s\n' "$line"; return 1; }; done
 }
 real_compose_unchanged_binds() {
-    # The real file: every PASS, five documented gaps and not one FAIL.
+    # The real file: every PASS, four documented gaps and not one FAIL.
     check 0 "$ALPHA" "$BRAVO" --compose-file "$DEPLOY/docker-compose.yml" && no_fail && has 'WARN known-gap / (read-only host bind in service node-exporter)'
 }
 
@@ -301,8 +304,8 @@ run_case 'provision tenant alpha (--apply, temp state dir)' provision alpha
 run_case 'provision tenant bravo (--apply, temp state dir)' provision bravo
 run_case 'two real provisioned tenants pass every check' real_pair_passes
 run_case 'real pair passes in swapped order' real_pair_swapped
-run_case 'real pair: host-global binds and ./modules are WARN known-gap' real_pair_warns
-run_case 'real docker-compose.yml: no FAIL, five known-gap warnings' real_compose_unchanged_binds
+run_case 'real pair: host-global binds are WARN known-gap; the read-only ./modules bind is not' real_pair_warns
+run_case 'real docker-compose.yml: no FAIL, four known-gap warnings' real_compose_unchanged_binds
 run_case 'the same tenant against itself clashes on project, prefix and secrets' same_file_twice
 run_case 'fixture pair ok-a/ok-b passes' fixture_pair_passes
 run_case 'deliberately clashing fixture pair fails and names every clash' fixture_pair_clashes
