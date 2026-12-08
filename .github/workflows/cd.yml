@@ -726,6 +726,10 @@ jobs:
           # gives 400 "user_id is required" -- i.e. it passed auth and reached the
           # handler. It failed open and silently: rewards flowed, nothing warned.
           NAKAMA_HTTP_KEY: ${{ secrets.NAKAMA_HTTP_KEY }}
+          # NAKAMA_TLS_CERT and NAKAMA_TLS_KEY are in-container FILE PATHS (compose
+          # passes them to nakama --socket.ssl_certificate / --socket.ssl_private_key),
+          # not key material, so they stay `vars`. The private key file itself must be
+          # provisioned on the host; never put its content in a variable or secret here.
           NAKAMA_TLS_CERT: ${{ vars.NAKAMA_TLS_CERT }}
           NAKAMA_TLS_KEY: ${{ vars.NAKAMA_TLS_KEY }}
           NAKAMA_VERSION: ${{ vars.NAKAMA_VERSION || '3.40.0' }}

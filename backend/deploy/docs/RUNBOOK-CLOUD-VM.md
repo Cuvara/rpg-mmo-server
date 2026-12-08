@@ -177,8 +177,23 @@ role name `gamestate`, "do not change it" in `.env.example`), the port variables
 The `MINIO_*` keys are commented out because the `storage` profile is not part of
 this stack. `ALLOCATOR` stays `none` (no Agones).
 
-**Refuse to start with any default left.** `cd.yml` rejects default Nakama keys;
-`stack.sh` does not. Check yourself. The pattern matches only active `KEY=value`
+**Refuse to start with any default left.** Set `DEPLOY_ENVIRONMENT` in `.env` to a
+non-dev name (for example the environment name, such as `staging` or `production`).
+Then `stack.sh up` and `./stack.sh check-secrets` refuse the dev defaults and name the
+variable and `openssl rand -hex 32`. Left unset, empty, `local` or `scratch`, the stack
+counts as a dev stack and nothing is refused; `STACK_SECRETS_STRICT=1` forces the
+strict check anywhere. Strict mode refuses:
+
+- `NAKAMA_SERVER_KEY` empty or `defaultkey`
+- `NAKAMA_HTTP_KEY` empty or `defaulthttpkey`
+- `JWT_SECRET` empty or containing `dev-secret-change-me`
+- `JOIN_TOKEN_SECRET` empty or containing `dev-join-secret-change-me`
+- `POSTGRES_GAME_APP_PASSWORD` empty or `localdev-app`
+
+An empty `TRANSPORT_KEY` only warns (the client needs the same key;
+`GAMESERVER_SEALED=require` gives confidentiality without it). The guard does not cover
+`POSTGRES_PASSWORD`, `POSTGRES_GAME_PASSWORD`, `NAKAMA_CONSOLE_PASSWORD`,
+`GRAFANA_ADMIN_PASSWORD` or `REDIS_PASSWORD`, so also check yourself. The pattern matches only active `KEY=value`
 lines whose value is exactly a published dev default, so comments that quote a default
 (they stay in `.env.example`) and the commented-out `MINIO_*` lines never match. It
 prints no secret you generated:
@@ -188,7 +203,7 @@ grep -nE '^(POSTGRES_PASSWORD=localdev|POSTGRES_GAME_PASSWORD=localdev|POSTGRES_
   && echo "DEFAULTS LEFT IN .env — fix before up" || echo "no dev defaults found"
 grep -nE '^(REDIS_PASSWORD|TRANSPORT_KEY)=$' .env \
   && echo "EMPTY SECRET — fix before up" || echo "no empty secrets"
-./stack.sh check-secrets     # offline: JOIN_TOKEN_SECRET set, distinct from JWT_SECRET
+./stack.sh check-secrets     # offline: JOIN_TOKEN_SECRET distinct from JWT_SECRET; with a non-dev DEPLOY_ENVIRONMENT also refuses the dev defaults listed above
 ```
 
 `GAMESERVER_SEALED` is pinned `off` in compose (the encrypted-session mode needs a
@@ -460,7 +475,7 @@ disk until the VM goes; `docker system prune -a` reclaims them and, without
 |---------|-------|-------|
 | Login works, join times out | Game server advertises loopback or a private IP, or UDP 9000 closed, or `TRANSPORT_KEY` mismatch | `HGETALL servers:id:gs-dotnet-map_01` (§6), security group rule is **UDP**, client key |
 | `health` `registry FAIL` | Game server did not register in Redis | `./stack.sh logs`; wrong `REDIS_PASSWORD`; JOIN secret missing |
-| `up` exits at `check_secrets` | `JOIN_TOKEN_SECRET` empty or shares a key with `JWT_SECRET` | `./stack.sh check-secrets` |
+| `up` exits at `check_secrets` | Either `JOIN_TOKEN_SECRET` is empty or shares a key with `JWT_SECRET`, or `DEPLOY_ENVIRONMENT` is a non-dev name (or `STACK_SECRETS_STRICT=1`) and a refused dev default is left in `.env` | `./stack.sh check-secrets`. For the second cause the ERROR line names the variable: set it to a new value from `openssl rand -hex 32` (§4 lists what is refused) |
 | `check` says `go` not found | Go not installed on the VM | §2 |
 | `check` database legs SKIP | `GAME_DB_URL` unset or stale | §4 |
 | Game server cannot reach PostgreSQL after a password edit | Only `POSTGRES_GAME_PASSWORD` (and `POSTGRES_PASSWORD`) are init-only. `POSTGRES_GAME_APP_PASSWORD` is reapplied by the one-shot `postgres-game-roles` service (`ALTER ROLE gamestate PASSWORD`, `db/provision-default-role.sh`) on every `up`, so a failure means that service failed, or `POSTGRES_GAME_PASSWORD` was edited so it cannot log in as the admin user | `docker compose ps -a postgres-game-roles` and `docker compose logs postgres-game-roles` for its exit status; restore the old `POSTGRES_GAME_PASSWORD`, then re-run `./stack.sh up`; see `DATABASE.md` |

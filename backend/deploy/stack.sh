@@ -8,7 +8,14 @@
 #
 #   ./stack.sh up        # build images + start everything (idempotent)
 #   ./stack.sh check     # drive the full client flow through it (smoketest)
-#   ./stack.sh check-secrets # offline check of JWT/join-secret separation
+#   ./stack.sh check-secrets # offline secure-defaults + JWT/join-secret checks
+#
+# SECRET DEFAULTS. DEPLOY_ENVIRONMENT unset, empty, local or scratch, or
+# --scratch, identifies a dev stack and keeps laptop defaults working. Every
+# other name (including CD's shared dev host) refuses published secret defaults.
+# STACK_SECRETS_STRICT=1 forces this guard even on a dev stack. Generate each
+# replacement independently with openssl rand -hex 32. JWT/join separation is
+# checked in both modes; an empty TRANSPORT_KEY only warns on non-dev stacks.
 #
 # ENCRYPTION. The gameplay hop is unencrypted here: docker-compose.yml pins
 # GAMESERVER_SEALED=off, with the reason at the line. To run the stack sealed:
@@ -200,7 +207,7 @@ fi
 # .env.example writes the name, and a file value of "" would silently turn a
 # pinned run back into a platform-validation run that then refuses the self-signed
 # certificate, several steps away from the variable that caused it.
-STACK_OVERRIDABLE="GAMESERVER_SEALED SMOKE_SEALED SMOKE_ENCODING GATEWAY_TLS_CERT GATEWAY_TLS_KEY NAKAMA_TLS_CERT NAKAMA_TLS_KEY NAKAMA_TLS_PIN NAKAMA_URL"
+STACK_OVERRIDABLE="GAMESERVER_SEALED SMOKE_SEALED SMOKE_ENCODING GATEWAY_TLS_CERT GATEWAY_TLS_KEY NAKAMA_TLS_CERT NAKAMA_TLS_KEY NAKAMA_TLS_PIN NAKAMA_URL STACK_SECRETS_STRICT"
 _stack_saved=""
 for _n in $STACK_OVERRIDABLE; do
 	eval "_set=\${$_n+yes}"
@@ -297,8 +304,58 @@ check_join_keyring() { # variable-name value (compares against JWT_KEYS and prio
 	done
 }
 
+check_secure_defaults() {
+	local name value default key reason faults=0 dev=0
+	case "${DEPLOY_ENVIRONMENT:-}" in
+	'' | local | scratch) dev=1 ;;
+	esac
+	[ "$SCRATCH" -ne 1 ] || dev=1
+	if [ "$dev" -eq 1 ] && [ "${STACK_SECRETS_STRICT:-0}" != 1 ]; then
+		echo "skipped: secure-defaults check because DEPLOY_ENVIRONMENT=${DEPLOY_ENVIRONMENT-unset} is a dev stack (including --scratch)"
+		return 0
+	fi
+	for name in NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY JWT_SECRET JOIN_TOKEN_SECRET POSTGRES_GAME_APP_PASSWORD; do
+		case "$name" in
+		NAKAMA_SERVER_KEY) default=defaultkey ;;
+		NAKAMA_HTTP_KEY) default=defaulthttpkey ;;
+		JWT_SECRET) default=dev-secret-change-me ;;
+		JOIN_TOKEN_SECRET) default=dev-join-secret-change-me ;;
+		POSTGRES_GAME_APP_PASSWORD) default=localdev-app ;;
+		esac
+		value=${!name-}
+		reason=""
+		if [ -z "$value" ]; then
+			reason="is empty; empty means the compose default"
+		else
+			case "$name" in
+			JWT_SECRET | JOIN_TOKEN_SECRET)
+				keyring_keys "$value"
+				for key in ${KEYRING_KEYS[@]+"${KEYRING_KEYS[@]}"}; do
+					if [ "$key" = "$default" ]; then
+						reason="contains a well-known/published default key"
+					fi
+				done
+				;;
+			*)
+				[ "$value" != "$default" ] || reason="is a well-known/published default"
+				;;
+			esac
+		fi
+		if [ -n "$reason" ]; then
+			echo "ERROR: $name $reason; generate a replacement with: openssl rand -hex 32" >&2
+			faults=1
+		fi
+	done
+	if [ -z "${TRANSPORT_KEY:-}" ]; then
+		echo "WARNING: TRANSPORT_KEY is empty: plaintext KCP datagrams; clients must be given the same key. GAMESERVER_SEALED=require gives authenticated confidentiality without it." >&2
+	fi
+	[ "$faults" -eq 0 ] || return 1
+	echo "checked: non-dev secure defaults (or STACK_SECRETS_STRICT=1): no empty or published default secrets"
+}
+
 check_secrets() {
-	local name
+	local name faults=0
+	check_secure_defaults || faults=1
 	local -a JOIN_KEYS=() JOIN_OWNERS=()
 	keyring_keys "${JWT_SECRET:-dev-secret-change-me}"
 	JWT_KEYS=(${KEYRING_KEYS[@]+"${KEYRING_KEYS[@]}"})
@@ -310,6 +367,7 @@ check_secrets() {
 		check_join_keyring "$name" "${!name}" || return 1
 	done < <(compgen -A variable JOIN_TOKEN_SECRET_ || true)
 	echo "checked: JOIN_TOKEN_SECRET and set per-game join secrets are non-empty and share no key with JWT_SECRET or each other"
+	return "$faults"
 }
 
 # This subcommand stops before host probes, docker, compose or network access.
