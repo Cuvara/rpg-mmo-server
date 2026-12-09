@@ -347,10 +347,21 @@ public class KcpGameplayTests
                 if (inst.Name == "gameserver.kcp.sessions") live = value;
             });
             listener.Start();
-            listener.RecordObservableInstruments();
 
-            Assert.Equal(3, live);
-            Assert.Equal(stats.SessionsRejectedGlobalCap, rejectedGlobal);
+            // The refused client is still alive and its KCP keeps retransmitting the opening
+            // segment, and each retransmission the server refuses bumps the rejected counter.
+            // So the counter keeps rising between the instrument's read and a later read of
+            // stats (one run read 3 on stats against 2 on the instrument). The counter only
+            // ever increases and the instrument callback reads that same field, so bracket the
+            // observation: the instrument value must lie between the counter read just before
+            // and just after it. An instrument reading a different source, or a stale one,
+            // would fall outside the bracket.
+            long rejectedBefore = stats.SessionsRejectedGlobalCap;
+            listener.RecordObservableInstruments();
+            long rejectedAfter = stats.SessionsRejectedGlobalCap;
+
+            Assert.True(live == 3, $"gauge gameserver.kcp.sessions read {live}, expected 3; {stats}");
+            Assert.InRange(rejectedGlobal, rejectedBefore, rejectedAfter);
         }
         finally
         {
