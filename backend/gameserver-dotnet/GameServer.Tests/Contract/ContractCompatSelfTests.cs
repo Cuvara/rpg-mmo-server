@@ -1,5 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 
 namespace GameServer.Tests.Contract;
 
@@ -11,6 +13,11 @@ namespace GameServer.Tests.Contract;
 /// Without this, an always-green <see cref="ContractCompatTests"/> (for example a
 /// reader that returns every baseline line) would be indistinguishable from a
 /// working one.
+///
+/// <para>The real-contract self-tests then do the same with the real
+/// <c>Shared.GameLogic</c> sources and the committed baseline: an in-memory compile with
+/// one engine hook member, or <c>GameConstants.DefaultTickRate</c>, removed must fail the
+/// check naming exactly that baseline line (ADR-35).</para>
 /// </summary>
 public class ContractCompatSelfTests
 {
@@ -202,6 +209,143 @@ namespace Fake.Det
         // Internal types never leak into the surface.
         Assert.DoesNotContain(surface, l => l.Contains(" : internal", StringComparison.Ordinal)
                                          || l.Contains(" : private", StringComparison.Ordinal));
+    }
+
+    // ── Real contract: the committed baseline against a mutated real SGL ──────
+
+    /// <summary>An engine hook (ADR-35): the engine reads it, a customer may not remove it.</summary>
+    private const string HookAttackRange =
+        "property Shared.GameLogic.EngineHooks.TuningHooks.AttackRange : public static float { get; }";
+
+    /// <summary>The one GameConstants value that is class (a) (ADR-35, class c resolution).</summary>
+    private const string DefaultTickRate =
+        "const Shared.GameLogic.Components.GameConstants.DefaultTickRate : public int = 15";
+
+    [Fact]
+    public void Real_sgl_compiled_in_memory_satisfies_the_committed_baseline()
+    {
+        // Control for the two tests below: the unmodified sources, compiled the same way,
+        // pass the check, so a failure there is the removal and nothing else.
+        List<string> baseline = CommittedBaseline();
+        SortedSet<string> surface = RealSglSurfaceWithout(null, null);
+
+        Assert.Empty(ContractCompat.Compare(baseline, surface));
+        Assert.Contains(HookAttackRange, surface);
+        Assert.Contains(DefaultTickRate, surface);
+    }
+
+    [Fact]
+    public void Removed_engine_hook_member_fails_the_compat_check_by_name()
+    {
+        List<string> baseline = CommittedBaseline();
+        Assert.Contains(HookAttackRange, baseline);
+
+        SortedSet<string> surface = RealSglSurfaceWithout("Shared.GameLogic.EngineHooks.TuningHooks", "AttackRange");
+
+        IReadOnlyList<string> missing = ContractCompat.Compare(baseline, surface);
+        Assert.Equal(new[] { HookAttackRange }, missing);
+        Assert.Contains("  MISSING " + HookAttackRange,
+            ContractCompat.FailureMessage(missing, surface, ContractPaths.BaselineDisplayPath));
+    }
+
+    [Fact]
+    public void Removed_DefaultTickRate_fails_the_compat_check_by_name()
+    {
+        List<string> baseline = CommittedBaseline();
+        Assert.Contains(DefaultTickRate, baseline);
+
+        // GameConstants and HitboxHistory read DefaultTickRate themselves; the removal
+        // inlines those reads as the literal, so only the declaration is gone.
+        SortedSet<string> surface = RealSglSurfaceWithout("Shared.GameLogic.Components.GameConstants", "DefaultTickRate");
+
+        IReadOnlyList<string> missing = ContractCompat.Compare(baseline, surface);
+        Assert.Equal(new[] { DefaultTickRate }, missing);
+        Assert.Contains("  MISSING " + DefaultTickRate,
+            ContractCompat.FailureMessage(missing, surface, ContractPaths.BaselineDisplayPath));
+    }
+
+    private static List<string> CommittedBaseline() =>
+        ContractCompat.ParseBaseline(File.ReadAllText(ContractPaths.BaselinePath));
+
+    /// <summary>
+    /// The real <c>Shared.GameLogic/**/*.cs</c> sources compiled in memory (C# 9, nullable
+    /// enabled, as the project pins), with the member <paramref name="memberName"/> of
+    /// <paramref name="typeName"/> removed when both are given, and their public surface.
+    /// SGL reads of a removed const are inlined as its literal value so the rest compiles;
+    /// any other remaining read fails the helper.
+    /// </summary>
+    private static SortedSet<string> RealSglSurfaceWithout(string? typeName, string? memberName)
+    {
+        var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp9, DocumentationMode.None, SourceCodeKind.Regular,
+            new[] { "TRACE", "NET", "NETCOREAPP", "NET10_0" });
+        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
+            nullableContextOptions: NullableContextOptions.Enable, allowUnsafe: false, deterministic: true);
+        string sglDir = Path.Combine(ContractPaths.ModuleRoot, "Shared.GameLogic");
+
+        var trees = EngineReferenceInventory.SourceFiles(sglDir)
+            .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), parseOptions, path))
+            .ToList();
+        List<MetadataReference> references = SglSurface.RuntimeReferences().ToList();
+        CSharpCompilation real = CSharpCompilation.Create("Shared.GameLogic", trees, references, options);
+
+        if (typeName != null && memberName != null)
+        {
+            INamedTypeSymbol type = real.GetTypeByMetadataName(typeName)
+                                    ?? throw new InvalidOperationException(typeName + " not found in the SGL sources");
+            ISymbol member = type.GetMembers(memberName).Single();
+            Assert.Single(member.DeclaringSyntaxReferences);
+            SyntaxNode declaration = member.DeclaringSyntaxReferences[0].GetSyntax();
+
+            var mutated = new List<SyntaxTree>();
+            foreach (SyntaxTree tree in trees)
+            {
+                SemanticModel model = real.GetSemanticModel(tree);
+                SyntaxNode root = tree.GetRoot();
+
+                // Reads of the member: the whole 'T.Member' access, or the bare name.
+                var reads = new List<ExpressionSyntax>();
+                foreach (IdentifierNameSyntax name in root.DescendantNodes().OfType<IdentifierNameSyntax>())
+                {
+                    if (name.Identifier.ValueText != memberName) continue;
+                    if (!SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(name).Symbol, member)) continue;
+                    reads.Add(name.Parent is MemberAccessExpressionSyntax access && access.Name == name ? access : name);
+                }
+
+                if (reads.Count > 0)
+                {
+                    Assert.True(member is IFieldSymbol { IsConst: true },
+                        memberName + " is read inside Shared.GameLogic and is not a const; the self-test cannot remove it");
+                    var field = (IFieldSymbol)member;
+                    ExpressionSyntax literal = ParseExpression(
+                        SymbolDisplay.FormatPrimitive(field.ConstantValue!, quoteStrings: true, useHexadecimalNumbers: false));
+                    root = root.ReplaceNodes(reads, (_, _) => literal);
+                }
+
+                if (declaration.SyntaxTree == tree)
+                {
+                    // ReplaceNodes returned a new tree only when there were reads; find the
+                    // declaration again by its span-independent shape.
+                    SyntaxNode target = declaration is VariableDeclaratorSyntax { Parent.Parent: FieldDeclarationSyntax fd }
+                                        && fd.Declaration.Variables.Count == 1
+                        ? fd
+                        : declaration;
+                    SyntaxNode current = root.DescendantNodes().Single(n => n.IsEquivalentTo(target));
+                    root = root.RemoveNode(current, SyntaxRemoveOptions.KeepNoTrivia)!;
+                }
+
+                mutated.Add(CSharpSyntaxTree.Create((CSharpSyntaxNode)root, parseOptions, tree.FilePath));
+            }
+
+            trees = mutated;
+        }
+
+        CSharpCompilation compilation = CSharpCompilation.Create("Shared.GameLogic", trees, references, options);
+        using var image = new MemoryStream();
+        var result = compilation.Emit(image);
+        Assert.True(result.Success, "The in-memory Shared.GameLogic failed to compile:\n"
+            + string.Join("\n", result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
+
+        return SglSurface.Read(MetadataReference.CreateFromImage(image.ToArray()));
     }
 
     /// <summary>Compile <paramref name="source"/> in memory and read its surface.</summary>

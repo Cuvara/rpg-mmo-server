@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
 using Shared.GameLogic.Components;
+using Shared.GameLogic.EngineHooks;
 using GameServer.Agones;
 
 using GameServer.Events;
@@ -339,7 +340,7 @@ public class ServerOptions
     /// Delta snapshots between full keyframes. 0 or less disables delta encoding
     /// (every snapshot is a full keyframe).
     /// </summary>
-    public int KeyframeInterval { get; set; } = GameConstants.DefaultKeyframeInterval;
+    public int KeyframeInterval { get; set; } = ServerDefaults.KeyframeInterval;
 
     /// <summary>
     /// Threads the AOI gather may spread itself over. <b>One is serial and is the
@@ -1024,7 +1025,7 @@ public sealed partial class GameServerHost : IAsyncDisposable
         // from the rule it is auditing rather than restated next to it.
         _attackRates = new Input.AttackRateAudit(
             rates.MovementHz,
-            Shared.GameLogic.Components.GameConstants.AttackCooldownTicks(rates.MovementHz));
+            TuningHooks.AttackCooldownTicks(rates.MovementHz));
 
         _inputHandler = new InputHandler(
             _world,

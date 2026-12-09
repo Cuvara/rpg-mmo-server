@@ -5,6 +5,7 @@ using GameServer.Server;
 using GameServer.World;
 using GameServer.World.Components;
 using Shared.GameLogic.Components;
+using Shared.GameLogic.EngineHooks;
 using Shared.GameLogic.Systems;
 using SimAction = Shared.GameLogic.Components.EntityAction;
 
@@ -56,7 +57,7 @@ public sealed class EnemyAttackStats
 /// damage, the range and cooldown validation, the <c>Damage</c> and <c>Death</c> game
 /// events, the <c>Attacking</c> action, the kill counters and the death callback all
 /// happen on the next critical tick inside <c>InputHandler</c>, down the one combat path
-/// this server has. <c>CombatLogic.CalculateDamage</c> is therefore reached by exactly the
+/// this server has. <c>CombatHooks.CalculateDamage</c> is therefore reached by exactly the
 /// route a player's attack reaches it, which is what ADR-10 requires: a second damage
 /// formula here would be a server that disagreed with the client that compiles the
 /// first.</para>
@@ -104,7 +105,7 @@ internal sealed class EnemyAttackSystem : IEcsSystem
     /// Length of one target's damage window in WORLD ticks, at least 1.
     ///
     /// <para>Computed once at construction from the configured interval and the world
-    /// rate, and rounded UP for the same reason <c>GameConstants.AttackCooldownTicks</c>
+    /// rate, and rounded UP for the same reason <c>TuningHooks.AttackCooldownTicks</c>
     /// rounds up: a window shorter than the interval the operator configured delivers more
     /// damage per second than the number they wrote, and this is the number the whole
     /// survivability claim is made against.</para>
@@ -222,10 +223,10 @@ internal sealed class EnemyAttackSystem : IEcsSystem
             Vec2 from = writer.PositionOf(in enemy).Value;
             if (!_players.TryNearestIndex(in from, out int target, out float distSq)) continue;
 
-            // Cheap reject before anything is composed. GameConstants.AttackRange is the
+            // Cheap reject before anything is composed. TuningHooks.AttackRange is the
             // range the handler will apply, so measuring anything else here would emit
             // input that is refused on arrival.
-            if (distSq > GameConstants.AttackRange * GameConstants.AttackRange) continue;
+            if (distSq > TuningHooks.AttackRange * TuningHooks.AttackRange) continue;
 
             // The cap, checked BEFORE the composes below: a throttled enemy must cost a
             // compare, not two EntityState materialisations, or the cheap case is the one

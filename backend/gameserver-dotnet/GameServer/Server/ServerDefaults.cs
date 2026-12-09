@@ -26,4 +26,32 @@ public static class ServerDefaults
     /// small enough that everyone still starts within one screen of the authored spawn point.
     /// </summary>
     public const float SpawnScatter = 3.0f;
+
+    /// <summary>
+    /// Default Area of Interest radius for snapshot filtering, in world units. The engine owns
+    /// this value. It mirrors <c>Shared.GameLogic.Components.GameConstants.DefaultAoiRadius</c>,
+    /// which stays in Shared.GameLogic for the client.
+    /// </summary>
+    public const float AoiRadius = 50f;
+
+    /// <summary>
+    /// Default number of delta snapshots between full keyframes. The engine owns this value.
+    /// It mirrors <c>Shared.GameLogic.Components.GameConstants.DefaultKeyframeInterval</c>,
+    /// which stays in Shared.GameLogic for the client.
+    /// </summary>
+    public const int KeyframeInterval = 30;
+
+    /// <summary>
+    /// Default map width in world units. The engine owns this value. It mirrors
+    /// <c>Shared.GameLogic.Components.GameConstants.DefaultMapWidth</c>, which stays in
+    /// Shared.GameLogic for the client.
+    /// </summary>
+    public const float MapWidth = 1000f;
+
+    /// <summary>
+    /// Default map height in world units. The engine owns this value. It mirrors
+    /// <c>Shared.GameLogic.Components.GameConstants.DefaultMapHeight</c>, which stays in
+    /// Shared.GameLogic for the client.
+    /// </summary>
+    public const float MapHeight = 1000f;
 }

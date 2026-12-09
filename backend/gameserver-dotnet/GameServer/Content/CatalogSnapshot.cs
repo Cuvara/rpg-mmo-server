@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using GameServer.Commands;
 using Shared.GameLogic.Content;
+using Shared.GameLogic.EngineHooks;
 
 namespace GameServer.Content;
 
@@ -138,7 +139,7 @@ public static class CatalogSnapshotFactory
         byte[] ownedBytes = (byte[])catalogBytes.Clone();
         var catalog = CatalogJson.Parse(ownedBytes);
         var errors = new List<string>();
-        ContentValidation.ValidateCatalog(catalog, errors);
+        ContentHooks.ValidateCatalog(catalog, errors);
         ContentDatabase content;
         try
         {
@@ -150,7 +151,7 @@ public static class CatalogSnapshotFactory
             errors.Add(ex.Message);
             throw CatalogJson.Invalid("catalog", errors);
         }
-        ContentValidation.Validate(content, errors);
+        ContentHooks.Validate(content, errors);
         var loot = BuildLoot(catalog, errors);
         if (errors.Count != 0) throw CatalogJson.Invalid("catalog", errors);
         byte[] served = ComposeContent(version, ownedBytes, repository.CanonicalBytes, catalog, source);

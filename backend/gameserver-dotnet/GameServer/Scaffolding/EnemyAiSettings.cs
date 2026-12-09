@@ -183,7 +183,7 @@ public sealed class EnemyAiSettings
 
     /// <summary>
     /// How close an enemy closes to its target before it stops advancing. Inside
-    /// <c>GameConstants.AttackRange</c> so the player can hit what is standing on them,
+    /// <c>TuningHooks.AttackRange</c> so the player can hit what is standing on them,
     /// and non-zero so a ring of chasers does not jitter across the target's exact
     /// position.
     /// </summary>
@@ -246,7 +246,7 @@ public sealed class EnemyAiSettings
     /// operator has to recompute every time they touch either knob.
     /// </summary>
     /// <param name="damagePerHit">
-    /// What <c>CombatLogic.CalculateDamage</c> yields for this enemy against the player in
+    /// What <c>CombatHooks.CalculateDamage</c> yields for this enemy against the player in
     /// question — <c>max(GameConstants.MinDamage, Attack − playerDefense)</c>.
     /// </param>
     public float WorstCaseDamagePerSecond(int damagePerHit) =>

@@ -51,7 +51,7 @@ public sealed class AoiSettings
 
     /// <summary>The compiled-in default, for callers with nothing configured.</summary>
     public static AoiSettings Default { get; } =
-        new(GameConstants.DefaultAoiRadius, coversWholeMap: false);
+        new(ServerDefaults.AoiRadius, coversWholeMap: false);
 
     /// <summary>
     /// Parse and validate. <paramref name="raw"/> null or empty yields the default.
@@ -70,7 +70,7 @@ public sealed class AoiSettings
 
         if (string.IsNullOrWhiteSpace(raw))
         {
-            settings = Build(GameConstants.DefaultAoiRadius, mapWidth, mapHeight);
+            settings = Build(ServerDefaults.AoiRadius, mapWidth, mapHeight);
             return true;
         }
 

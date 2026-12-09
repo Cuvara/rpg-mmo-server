@@ -5,6 +5,7 @@ using GameServer.Persistence;
 using Google.Protobuf;
 using Microsoft.Extensions.Logging;
 using Shared.GameLogic.Content;
+using Shared.GameLogic.EngineHooks;
 using Shared.GameLogic.Gameplay;
 
 namespace GameServer.Server;
@@ -104,7 +105,7 @@ public sealed partial class GameServerHost
         var balances = await _characterStore.ListCurrenciesAsync(characterId, ct);
         long experience = balances.GetValueOrDefault(curve.ResourceId,
             curve.ResourceId == "experience" ? binding.Loaded.Xp : 0);
-        SetEconomyLevel(userId, EconomyLevels.LevelFor(curve, experience, binding.Loaded.Level));
+        SetEconomyLevel(userId, ContentHooks.LevelFor(curve, experience, binding.Loaded.Level));
     }
 
     private void ScheduleJoinDeliveries(string userId, string characterId)

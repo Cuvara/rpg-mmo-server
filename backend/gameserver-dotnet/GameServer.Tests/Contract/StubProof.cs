@@ -8,34 +8,60 @@ using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 
 namespace GameServer.Tests.Contract;
 
-/// <summary>The outcome of one stub proof run: the report text and the headline numbers.</summary>
+/// <summary>The outcome of one stub proof run: the report text, the headline numbers and the error lines.</summary>
 internal sealed class StubProofResult
 {
-    public StubProofResult(string report, int stubErrors, int engineErrors, int absentReferences, int totalReferences)
+    public StubProofResult(
+        string report,
+        IReadOnlyList<string> stubErrorLines,
+        IReadOnlyList<string> engineErrorLines,
+        IReadOnlyList<string> absentReferenceLines,
+        int totalReferences)
     {
         Report = report;
-        StubErrors = stubErrors;
-        EngineErrors = engineErrors;
-        AbsentReferences = absentReferences;
+        StubErrorLines = stubErrorLines;
+        EngineErrorLines = engineErrorLines;
+        AbsentReferenceLines = absentReferenceLines;
         TotalReferences = totalReferences;
     }
 
     /// <summary>The full text of <c>stub-proof.txt</c> (LF line endings).</summary>
     public string Report { get; }
 
+    /// <summary>
+    /// Every error of compiling the stubbed Shared.GameLogic on its own, one line each
+    /// (<c>file(line): id: message</c>, path relative to <c>Shared.GameLogic/</c>), sorted.
+    /// </summary>
+    public IReadOnlyList<string> StubErrorLines { get; }
+
+    /// <summary>
+    /// Every error of compiling the GameServer sources against the stub, one line each
+    /// (<c>file(line): id: message</c>, path relative to <c>GameServer/</c>), sorted.
+    /// </summary>
+    public IReadOnlyList<string> EngineErrorLines { get; }
+
+    /// <summary>
+    /// The signature line of every engine-referenced SGL type or member that the stub does
+    /// not contain, prefixed with its class from <c>classification.tsv</c>, sorted.
+    /// </summary>
+    public IReadOnlyList<string> AbsentReferenceLines { get; }
+
     /// <summary>Error count of compiling the stubbed Shared.GameLogic on its own.</summary>
-    public int StubErrors { get; }
+    public int StubErrors => StubErrorLines.Count;
 
     /// <summary>Error count of compiling the GameServer sources against the stub.</summary>
-    public int EngineErrors { get; }
+    public int EngineErrors => EngineErrorLines.Count;
 
     /// <summary>Engine-referenced SGL members that the stub does not contain.</summary>
-    public int AbsentReferences { get; }
+    public int AbsentReferences => AbsentReferenceLines.Count;
 
     /// <summary>Engine-referenced SGL types and members in total.</summary>
     public int TotalReferences { get; }
 
-    /// <summary>True when the engine compiled against the stub with zero errors.</summary>
+    /// <summary>
+    /// True when the stub, and the engine against it, compiled with zero errors. This is
+    /// what <see cref="StubProofGateTests"/> asserts on every test run.
+    /// </summary>
     public bool Feasible => StubErrors == 0 && EngineErrors == 0;
 }
 
@@ -72,7 +98,11 @@ internal sealed class StubProofResult
 /// </summary>
 internal static class StubProof
 {
-    /// <summary>Environment variable that enables the (slow) stub proof test.</summary>
+    /// <summary>
+    /// Environment variable that makes <see cref="StubProofTests"/> rewrite the report. The
+    /// proof itself runs on every test run (<see cref="StubProofGateTests"/>); only the
+    /// report file is opt-in.
+    /// </summary>
     public const string EnvVar = "SGL_STUB_PROOF";
 
     /// <summary>Repository-relative path of the report.</summary>
@@ -91,7 +121,15 @@ internal static class StubProof
     private const int MaxGroups = 80;
     private const int MaxSamples = 3;
 
-    public static StubProofResult Run()
+    private static readonly Lazy<StubProofResult> Cached = new(Compute, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>
+    /// The stub proof result. Computed once per test run (the stub and the engine against
+    /// it are each compiled once) and shared by the gate and the report test.
+    /// </summary>
+    public static StubProofResult Run() => Cached.Value;
+
+    private static StubProofResult Compute()
     {
         EngineReferenceInventory inventory = EngineReferenceInventory.Current;
         if (inventory.CompilationErrors.Count != 0)
@@ -121,8 +159,9 @@ internal static class StubProof
         CSharpCompilation real = CSharpCompilation.Create(EngineReferenceInventory.SglAssemblyName, realTrees, sglRefs, options);
         List<string> realErrors = ErrorLines(real.GetDiagnostics(), sglDir);
 
-        // 1. Which declarations does the baseline keep?
-        var plan = new StubPlan(real, baseline);
+        // 1. Which declarations does the baseline keep (plus the class (g) generated identity)?
+        ContractClassification classification = ContractClassification.Load();
+        var plan = new StubPlan(real, baseline, classification);
 
         // 2. Rewrite and compile the stub.
         var stubTrees = new List<SyntaxTree>();
@@ -144,8 +183,17 @@ internal static class StubProof
         List<Diagnostic> engineDiagnostics = engine.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
 
         string report = BuildReport(inventory, plan, realTrees.Count, realErrors, stubDiagnostics, engineDiagnostics, sglDir);
-        int absent = inventory.References.Keys.Count(s => !plan.PresentSignatures.Contains(s));
-        return new StubProofResult(report, stubDiagnostics.Count, engineDiagnostics.Count, absent, inventory.References.Count);
+        List<string> absent = inventory.References.Keys
+            .Where(s => !plan.PresentSignatures.Contains(s))
+            .OrderBy(s => s, StringComparer.Ordinal)
+            .Select(s => "[" + (classification.Match(s)?.Class.ToString() ?? "?") + "] " + s)
+            .ToList();
+        return new StubProofResult(
+            report,
+            ErrorLines(stubDiagnostics, sglDir),
+            ErrorLines(engineDiagnostics, EngineReferenceInventory.GameServerSourceDir),
+            absent,
+            inventory.References.Count);
     }
 
     private static bool IsSglReference(MetadataReference reference) =>
@@ -160,14 +208,15 @@ internal static class StubProof
     // ── Plan: which symbols the stub keeps ───────────────────────────────────
 
     /// <summary>
-    /// The kept declarations: baseline members and types, plus the closure C# needs
-    /// around them. Pure function of the SGL compilation and the baseline.
+    /// The kept declarations: baseline members and types, the class (g) tool-generated
+    /// declarations, plus the closure C# needs around them. Pure function of the SGL
+    /// compilation, the baseline and the classification.
     /// </summary>
     private sealed class StubPlan
     {
         private readonly CSharpCompilation _real;
 
-        public StubPlan(CSharpCompilation real, HashSet<string> baseline)
+        public StubPlan(CSharpCompilation real, HashSet<string> baseline, ContractClassification classification)
         {
             _real = real;
             Baseline = baseline;
@@ -180,8 +229,21 @@ internal static class StubProof
                     ISymbol? symbol = DeclaredSymbol(model, node);
                     if (symbol == null) continue;
                     string? signature = SglSignature.Format(symbol);
-                    if (signature == null || !baseline.Contains(signature)) continue;
-                    MatchedBaseline.Add(signature);
+                    if (signature == null) continue;
+                    if (!baseline.Contains(signature))
+                    {
+                        // Class (g): tool-generated build identity (SglIdentity). Every SGL has
+                        // it (tools/sgl-identity writes it), its values change with every source
+                        // edit, so it is kept verbatim rather than listed in the baseline. An SGL
+                        // without it has no such declaration, and the engine fails to compile.
+                        if (classification.Match(signature)?.Class != 'g') continue;
+                        Generated.Add(signature);
+                    }
+                    else
+                    {
+                        MatchedBaseline.Add(signature);
+                    }
+
                     if (symbol is INamedTypeSymbol type) BaselineTypes.Add(type.OriginalDefinition);
                     else Members.Add(symbol.OriginalDefinition);
                 }
@@ -215,6 +277,12 @@ internal static class StubProof
         }
 
         public HashSet<string> Baseline { get; }
+
+        /// <summary>
+        /// Signature lines of the kept class (g) tool-generated declarations (SglIdentity):
+        /// kept whole, const values included, never in the baseline.
+        /// </summary>
+        public SortedSet<string> Generated { get; } = new(StringComparer.Ordinal);
 
         /// <summary>Baseline lines that matched a declaration in the SGL sources.</summary>
         public SortedSet<string> MatchedBaseline { get; } = new(StringComparer.Ordinal);
@@ -640,13 +708,15 @@ internal static class StubProof
         Line("# replaced by 'throw null'? The members the engine references that the stub lacks are");
         Line("# the ones that block a class-(a)-only SGL. Method: GameServer.Tests/Contract/StubProof.cs");
         Line("# (in memory; nothing under Shared.GameLogic/ or GameServer/ is written).");
-        Line("# Regenerate from backend/gameserver-dotnet with:");
+        Line("# This is a gate: GameServer.Tests/Contract/StubProofGateTests.cs runs the same proof on");
+        Line("# every test run and fails on any error. This file is only its report; regenerate it");
+        Line("# from backend/gameserver-dotnet with:");
         Line("#   " + RunCommand);
         Line();
         Line("RESULT: " + (feasible
             ? "FEASIBLE. The engine compiles against the class-(a)-only stub with 0 errors."
-            : "NOT FEASIBLE as the baseline stands. The engine has " + engineDiagnostics.Count
-              + " compile error(s) against the class-(a)-only stub; "
+            : "FAILED: the stub gate fails. The engine has " + engineDiagnostics.Count
+              + " compile error(s) against the class-(a)-only stub and the stub has " + stubDiagnostics.Count + "; "
               + absent.Count + " of the " + inventory.References.Count
               + " SGL types and members it references are not in the stub."));
         Line();
@@ -674,6 +744,15 @@ internal static class StubProof
         Line("  of which kept only to satisfy an interface or abstract base: " + plan.ObligationMembers);
         Line();
 
+        Line("## Kept: tool-generated (class g): " + plan.Generated.Count);
+        Line("Build identity written by tools/sgl-identity into every SGL (the customer template's");
+        Line("SglTools/sgl-identity.py too). Kept verbatim in the stub (const values included; shown here as");
+        Line("<generated>) and never in the baseline: the values change with every SGL source edit and release.");
+        Line("An SGL without it fails the gate.");
+        if (plan.Generated.Count == 0) Line("  (none)");
+        foreach (string line in plan.Generated) Line("  " + classification.Display(line));
+        Line();
+
         Line("## Stub compile errors: " + stubDiagnostics.Count);
         Line("The stubbed SGL compiled on its own. Errors here mean a kept declaration still names");
         Line("something the rewrite dropped.");
@@ -681,7 +760,8 @@ internal static class StubProof
         Line();
 
         Line("## Engine references absent from the stub: " + absent.Count + " of " + inventory.References.Count);
-        Line("The engine reaches these SGL members directly, so they are what blocks a class-(a)-only SGL.");
+        Line("The engine reaches these SGL members directly, so they are what blocks a class-(a)-only SGL;");
+        Line("route each through an engine hook (Shared.GameLogic.EngineHooks, ADR-35).");
         Line("Class is from Shared.GameLogic.Contract/classification.tsv; 'files' is the number of GameServer");
         Line("source files that reference the member.");
         foreach (IGrouping<string, EngineReference> group in absent.GroupBy(r => r.Namespace).OrderBy(g => g.Key, StringComparer.Ordinal))

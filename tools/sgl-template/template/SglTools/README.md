@@ -54,6 +54,10 @@ If the Unity project is not the repository root, set `UNITY_PROJECT` in `.github
 - C# sources, `GoldenVectors/` and the `package.json` version under the SGL package (keep the version meaningful; it
   is part of the identity). After you change any `.cs` file or the version, regenerate `SglIdentity.cs` (see
   "SGL content id" below), or the `sgl-ci` check fails.
+- Every rule body: the hook bodies in `Packages/com.rpgmmo.shared-gamelogic/EngineHooks/` (`CombatHooks`,
+  `StatusHooks`, `TuningHooks`, `ContentHooks`), the rule code they call (`GameConstants`, `CombatLogic`, `AbilityLogic`,
+  `HitboxHistory`, `StatusSet`, `ContentValidation`, `EconomyLevels`, `MapGeometryValidation`) and the values in
+  `GameConstants`. The platform engine is compiled against your SGL and calls your rules only through the hooks.
 - Test sources in `SglTools/Shared.GameLogic.Tests/` and your own additional tests there.
 - Game content under `GameContent/`.
 
@@ -62,6 +66,13 @@ If the Unity project is not the repository root, set `UNITY_PROJECT` in `.github
 - `SglTools/Shared.GameLogic.Tests/platform/`, `SglTools/engine-contract.txt`, `SglTools/sgl-id.sh` and
   `SglTools/sgl-identity.py`.
 - `Packages/com.rpgmmo.shared-gamelogic/SglIdentity.cs` is generated. Never edit it by hand; regenerate it.
+- The names, signatures and parameter modifiers (`in`, `ref`, `out`) of the hooks, and the shapes of the engine contract
+  types listed in the engine's `contract-baseline.txt` (component and value structs, content schema types, command-channel
+  codes, snapshot field bits, map geometry, simulation entry points). The platform engine needs them as they are. Do not
+  rename or remove a hook or a contract member, and do not make a hook value a `const`: it must stay a static property or
+  method. `GameConstants.DefaultTickRate` keeps its meaning (ticks per second) because the client derives its integration
+  step from it. The engine does not read the other `GameConstants` server defaults (AOI radius, keyframe interval, default
+  map size); it has its own.
 - The engine's wire protocol and the server runtime. You cannot change them from here.
 - Banned APIs: the `sgl-scan` check rejects code that is not deterministic or not safe to run on the server (for
   example reflection, file or network access, wall-clock time, unsupervised threads).
@@ -139,10 +150,13 @@ pointer inside them, so keep plain files there. It does not read the rest of you
 `SglTools/` or any project file of yours. It scans the SGL, builds it with its own project files and runs the golden
 vectors; a commit that fails is not deployed.
 
-## Engine contract version (provisional)
+## Engine contract version
 
 `SglTools/engine-contract.txt` states the contract `MAJOR.MINOR` your SGL targets (`contract=`) and the engine commit it
-was generated from (`engine_commit=`). The engine does not publish a contract version yet, so `0.1` is provisional.
+was generated from (`engine_commit=`). `0.2` is the first version the engine gates on: the engine reaches your rules
+only through `Shared.GameLogic.EngineHooks`, and the engine's own tests compile it against a stub of the contract
+members to show what it needs. A MINOR change adds a hook or a contract member (take it with the next engine drop, see
+"Updating from the engine"); a MAJOR change removes or changes one and needs a port of your SGL.
 
 ## Updating from the engine
 

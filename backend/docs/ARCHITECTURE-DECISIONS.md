@@ -1001,6 +1001,13 @@ IDs), not another encoding swap.
 > `Shared.GameLogic`, its `in EntityState` / `in Vec2` signatures are frozen, and the
 > golden vectors stay bit-exact.
 
+> **Extended by [ADR-35](#adr-35--the-engine-reaches-game-rules-only-through-static-engine-hooks-and-a-stub-gate-proves-it)
+> (2026-12-09).** The boundary above is unchanged. ADR-35 adds a second, narrower one on
+> the server side of it: the game server engine (`GameServer/`) reaches game rules in
+> `Shared.GameLogic` only through the static hook classes in `Shared.GameLogic.EngineHooks`,
+> so a customer can replace every rule body without touching the engine. Contract:
+> [`SGL-ENGINE-CONTRACT.md`](../gameserver-dotnet/docs/SGL-ENGINE-CONTRACT.md).
+
 **Status:** accepted 2026-08-11. **Implemented** — both halves, as of 2026-08-17.
 
 > **What landed since.** The Context below describes the state on 2026-08-11 and is
@@ -5728,3 +5735,48 @@ delivery inbox. The kill-reward batcher stays in memory in v1; its durable outbo
 - **M**: Ops leg: S3-compatible object storage per environment (MinIO in the compose and k8s
   stacks), bucket policy for public reads, credentials as secrets, a CDN in front later.
 - **S**: Durable outbox for the kill-reward batcher.
+
+---
+
+## ADR-35 — The engine reaches game rules only through static engine hooks, and a stub gate proves it
+
+**Status:** accepted 2026-12-09 (owner decision: a customer owns the rule bodies of their game, the platform owns the engine). Extends ADR-10 and ADR-12. Contract and procedures:
+[`backend/gameserver-dotnet/docs/SGL-ENGINE-CONTRACT.md`](../gameserver-dotnet/docs/SGL-ENGINE-CONTRACT.md). Hosting design: ADR 0002 in Cuvara/hosting-platform, sections 1 (contract version) and 3 (per-tenant engine build).
+
+**Context.** A customer keeps `Shared.GameLogic` (SGL) in their own Unity project and replaces its source wholesale. The platform compiles a game server engine (`GameServer/`) against that source. ADR-10 made the SGL one pure library shared by the server and the client, and ADR-12 put the server's Arch systems on top of it, so the engine called rule code directly: `GameConstants` values, `CombatLogic.CalculateDamage`, `AbilityLogic`, `HitboxHistory`, `StatusSet.Effective*`, `ContentValidation`, `EconomyLevels` and `MapGeometryValidation`. Phase 1 of the engine contract inventoried every SGL member the engine references (526) and classified it: (a) engine contract, (b) rule implementation, (c) unclear. The stub proof then compiled the engine against an SGL that kept only class (a) members. It failed with 50 errors caused by 31 class (b) and (c) members. A customer who changes a rule body or a tuning constant must not need a different engine, and a customer who renames or removes a member the engine needs must get an error at the contract check, not a broken engine at deploy time.
+
+**Decision.**
+
+1. **Engine hooks.** The engine calls rules only through `public static class` types in the new namespace `Shared.GameLogic.EngineHooks` (folder `Shared.GameLogic/EngineHooks/`): `CombatHooks` (damage, effect damage and heal, heal clamp, rewind clamp and `MaxRewindMs`), `StatusHooks` (`Effective*` with the `StatusSet` as first parameter, `DefaultCapacity`), `TuningHooks` (`AttackRange`, `InputDeadzoneSq`, `AttackCooldownTicks`, `MaxBankedMovementTicks`) and `ContentHooks` (id, content, catalog, vendor-point and map geometry validation, `LevelFor`). Names, parameter types and `in`/`ref`/`out` modifiers are frozen, and they keep those of the member they replace (ADR-10 frozen signatures). The default bodies delegate one to one to the existing rule code. That code (`GameConstants`, `ContentValidation`, `EconomyLevels`, `MapGeometryValidation`, `CombatLogic`, `AbilityLogic`, `HitboxHistory`, `StatusSet`) is not changed, moved or removed: the client packages reference it and the golden vectors replay it. The hook classes are class (a) in `classification.tsv`. A customer replaces a rule by editing a hook body, or the rule code it calls.
+2. **Static members, not interfaces, not `const`.**
+   - *Why not interfaces.* The platform compiles a per-tenant engine against the customer's SGL source, so the replacement point is a source signature that the compiler binds. An interface needs a mutable registration point (a static field or a container that the engine fills at boot) and a virtual call on the tick path, for no gain: nothing is swapped at run time. Static calls on the reference-type `StatusSet` allocate nothing and stay NativeAOT-safe, which keeps the zero-allocation tick rule (ADR-10, ADR-13).
+   - *Why not `const`.* A `const` is inlined into the engine at compile time and loses the rule's name. A `const` whose initializer names a rule member also breaks the stub, which keeps const initializers. Every hook value is a static property or method (`=> GameConstants.AttackRange`).
+3. **Class (c) resolution.**
+   - `GameConstants.DefaultTickRate` becomes class (a): it is a contract constant. The client derives its integration step from it, and it is a default-parameter value, so it must stay a `const`.
+   - `GameConstants.DefaultAoiRadius`, `DefaultKeyframeInterval`, `DefaultMapWidth` and `DefaultMapHeight` are server configuration. The engine reads its own copies with identical values from `GameServer/Server/ServerDefaults.cs` (`AoiRadius`, `KeyframeInterval`, `MapWidth`, `MapHeight`) and no longer reads them from SGL. The SGL members stay for the client.
+   - Doc `<see cref>` references from the engine to rule members became `<c>` text, because a cref binds in the inventory and counts as a reference.
+   - `Shared.GameLogic.SglIdentity` gets its own class (g), tool-generated build identity. `tools/sgl-identity` (in a customer export, `SglTools/sgl-identity.py`) writes it into every SGL. The engine reads its names and types (`SglIdentity.Id`, `SglIdentity.Version`: the join handshake's SGL check and the registry fields), but its const values change with every SGL source edit and every release, so it is never in `contract-baseline.txt`; `sgl-identity --check` checks its freshness. The stub keeps every class (g) declaration verbatim, const values included, and an SGL without `SglIdentity` still fails the gate, which lists the type and its two consts as absent references.
+4. **The gate.** The proof is an always-on xUnit test, `GameServer.Tests/Contract` `StubProofGateTests.Engine_compiles_against_the_class_a_stub`. It builds a stub SGL that keeps only the baseline's class (a) members with throwing bodies, compiles `GameServer/**/*.cs` against it and fails listing each compile error. It has no environment variable, so `ci-dotnet.yml` runs it in the ordinary `dotnet test`. Only the report rewrite (`stub-proof.txt`) stays opt-in (`SGL_STUB_PROOF=1`). `ContractCompatTests` still fail, naming the member, when a baseline member is removed or its signature changes; deliberate-break self-tests prove it for a removed hook member and for a removed `GameConstants.DefaultTickRate`. A new rule call from the engine that has no hook therefore fails the tests of the branch that adds it. Rules in `classification.tsv` that now match nothing (the class (b) and (c) members the engine no longer references) are listed in the test output and do not fail.
+5. **Versioning.** The change is additive: no SGL member is removed or changed. `Shared.GameLogic` package `0.9.0` -> `0.10.0` (new public API), engine contract version `0.1` -> `0.2` (MINOR, ADR 0002 section 1; `tools/sgl-template/engine-contract-version`). The wire `protocol_version` and `wire.proto` do not change. A later change to a hook signature is MAJOR, a new hook or a new frozen member is MINOR.
+
+**Consequences.**
+
+- Replacing a rule is a source edit under `Shared.GameLogic/`. The engine does not change for it, and the golden vectors and the stub gate say whether the SGL still fits.
+- The engine can no longer call a rule directly. A new rule call needs a new hook (additive, MINOR bump, class (a) in `classification.tsv`, baseline regenerated with `SGL_CONTRACT_REGEN=1`), and the gate fails until it exists.
+- One more static call per rule call on the tick path. The engine-rewiring tasks kept behaviour identical: golden vectors and the tick allocation test are unchanged.
+- **The SGL content id changes** (`SglIdentity.Id`, new files). A server built from this change refuses a client built on `sgl-v0.9.0` with `sgl_version_mismatch` under the default `GAMESERVER_SGL_MISMATCH=refuse` (ADR 0002 section 5). Order of release: tag `sgl-v0.10.0` after the server change merges, move the client pin of IndieRPGMMOAdventure to it, then deploy the server. Deploying the server first locks out current clients. Netcode keeps its own SGL pin: the change is additive and needs no resync.
+- The default hook bodies keep the engine and the client on the same rules until a customer edits one, so the shared-simulation guarantee of ADR-10 is unchanged for the reference game.
+- The hooks cover what the engine references today. Rule behaviour that only the client runs (for example the movement code the client predicts with) is outside this decision.
+
+**Alternatives rejected.**
+
+- *Interfaces with registration* (decision 2).
+- *`const` or `static readonly` tuning values read straight from `GameConstants`*: a `const` is inlined and breaks the stub, and the engine would still name a rule member.
+- *Moving the rule code out of SGL into the engine*: the client packages and the golden vectors need it, and the customer could no longer own it.
+- *One `IRules` facade type*: one large frozen surface. Four areas let a MINOR addition touch one file and keep the review per area small.
+- *Keeping the stub proof opt-in*: an opt-in check does not run when someone adds the next direct rule call.
+
+**Follow-ups.**
+
+- **S**: tag `sgl-v0.10.0` and move the client pin of IndieRPGMMOAdventure (`rpg-factory:pin-bump`), after the server change merges and before it deploys.
+- **S**: tell the hosting builder about contract 0.2 (ADR 0002 section 1); `SglTools/engine-contract.txt` carries it in each export.
