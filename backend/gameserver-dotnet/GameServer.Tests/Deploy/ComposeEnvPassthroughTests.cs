@@ -182,6 +182,17 @@ public class ComposeEnvPassthroughTests
                 "accepted values and anything else is fatal at startup. Forwarding it would " +
                 "offer a knob whose every other setting stops the server, so the compose " +
                 "services deliberately omit it and run the only transport there is.",
+
+            // ── Build provenance ─────────────────────────────────────────────
+            ["GAMESERVER_SGL_TREE_ID"] =
+                "Build provenance set by the image, not a deploy knob. A compose " +
+                "`VAR: ${VAR:-}` would override the value the image sets with an empty one.",
+            ["GAMESERVER_SGL_TREE_ID_KIND"] =
+                "Build provenance set by the image, not a deploy knob. A compose " +
+                "`VAR: ${VAR:-}` would override the value the image sets with an empty one.",
+            ["GAMESERVER_BUILD_ID"] =
+                "Build provenance set by the image, not a deploy knob. A compose " +
+                "`VAR: ${VAR:-}` would override the value the image sets with an empty one.",
         };
 
     // ── The gate ─────────────────────────────────────────────────────────────

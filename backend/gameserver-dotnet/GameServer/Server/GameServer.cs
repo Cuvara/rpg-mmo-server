@@ -101,6 +101,21 @@ public class ServerOptions
     /// </remarks>
     public uint MinProtocolVersion { get; set; }
 
+    /// <summary>
+    /// Refuse a joining client that advertises no <c>sgl_id</c>
+    /// (<c>GAMESERVER_REQUIRE_SGL_ID=1</c>). Default false: such a client is a build from
+    /// before the field and is admitted and counted, like an unversioned one. Flip it once
+    /// <c>gameserver_handshakes_sgl_unidentified_total</c> is flat at zero.
+    /// </summary>
+    public bool RequireSglId { get; set; }
+
+    /// <summary>
+    /// What happens to a joining client whose <c>sgl_id</c> differs from this build's
+    /// <c>SglIdentity.Id</c> (<c>GAMESERVER_SGL_MISMATCH</c>). Default
+    /// <see cref="SglMismatchPolicy.Refuse"/>. See <see cref="SglIdCheck"/>.
+    /// </summary>
+    public SglMismatchPolicy SglMismatch { get; set; } = SglMismatchPolicy.Refuse;
+
     /// <summary>Default for <see cref="MaxPendingHandshakes"/>.</summary>
     public const int DefaultMaxPendingHandshakes = 256;
 
@@ -1716,6 +1731,59 @@ public sealed partial class GameServerHost : IAsyncDisposable
                     return;
             }
 
+            // Step 1c: Check the Shared.GameLogic content id.
+            //
+            // The wire version can agree while the deterministic logic the client predicts
+            // with (movement, combat, validation) does not. A client on other SGL sources
+            // parses every snapshot and is still wrong about where it should be: the
+            // symptom is rubber-banding, which reads as a bad network, not a stale build.
+            // Naming it here, before the JWT, follows the protocol version check's
+            // reasoning: it is about the build on the far end, not the credential, and it
+            // is refused through the SAME named SendError path (sealed listeners included,
+            // since the sealed handshake only runs after a successful join reply).
+            string serverSglId = global::Shared.GameLogic.SglIdentity.Id;
+            switch (SglIdCheck.Check(joinReq.SglId, serverSglId, _options.RequireSglId, _options.SglMismatch))
+            {
+                case SglIdCheck.Verdict.Matched:
+                    break;
+
+                case SglIdCheck.Verdict.AdmittedUnidentified:
+                    // A build from before the field. Admitted on trust and counted, the
+                    // same migration instrument as an unversioned handshake.
+                    _metrics?.RecordSglUnidentifiedHandshake();
+                    _logger.LogDebug(
+                        "Handshake from {Remote} advertised no SGL id (this server runs {ServerSglId})",
+                        accepted.RemoteEndPoint, serverSglId);
+                    break;
+
+                case SglIdCheck.Verdict.AdmittedMismatch:
+                    // GAMESERVER_SGL_MISMATCH=warn. One handshake per connection, so this
+                    // logs both ids once per connection.
+                    _metrics?.RecordSglMismatchWarned();
+                    _logger.LogWarning(
+                        "Handshake from {Remote} admitted despite an SGL mismatch (GAMESERVER_SGL_MISMATCH=warn): " +
+                        "client runs {ClientSglId}, this server runs {ServerSglId}",
+                        accepted.RemoteEndPoint, SglIdCheck.ForLog(joinReq.SglId), serverSglId);
+                    break;
+
+                case SglIdCheck.Verdict.RefusedUnidentified:
+                    _metrics?.RecordHandshakeRejected(HandshakeRejectReason.SglVersion);
+                    _logger.LogWarning(
+                        "Handshake from {Remote} refused: client advertised no SGL id and " +
+                        "GAMESERVER_REQUIRE_SGL_ID=1 (this server runs {ServerSglId})",
+                        accepted.RemoteEndPoint, serverSglId);
+                    await SendError(tempConn, WireProtocol.ReasonSglVersionMismatch, handshakeToken);
+                    return;
+
+                default:
+                    _metrics?.RecordHandshakeRejected(HandshakeRejectReason.SglVersion);
+                    _logger.LogWarning(
+                        "Handshake from {Remote} refused: client runs SGL {ClientSglId}, this server runs {ServerSglId}",
+                        accepted.RemoteEndPoint, SglIdCheck.ForLog(joinReq.SglId), serverSglId);
+                    await SendError(tempConn, WireProtocol.ReasonSglVersionMismatch, handshakeToken);
+                    return;
+            }
+
             // Step 2: Verify JWT
             var claims = _joinKeys.Verify(joinReq.Token);
             if (claims == null)
@@ -2079,6 +2147,9 @@ public sealed partial class GameServerHost : IAsyncDisposable
                     {
                         Ok = false,
                         Error = Net.Sealed.SealedRefusalReason.EncodingCannotSeal,
+                        // Same reasoning as SendError: every refusal names the
+                        // Shared.GameLogic build it came from.
+                        SglId = global::Shared.GameLogic.SglIdentity.Id,
                     },
                     conn.Encoding);
                 await conn.WriteOneAsync(refusal);
@@ -2096,6 +2167,10 @@ public sealed partial class GameServerHost : IAsyncDisposable
                 // Negotiated, not ours: a protocol 2 client accepts only an exact echo.
                 ProtocolVersion = WireProtocol.NegotiatedProtocolVersion(joinReq.ProtocolVersion),
                 CharacterId = claims.CharacterId, // ADR-31: the join token's cid, "" = default
+                // Echoed on success too: a client that sent none (a build from before the
+                // field) still learns what this server runs, and one admitted under
+                // GAMESERVER_SGL_MISMATCH=warn can see it is mismatched.
+                SglId = global::Shared.GameLogic.SglIdentity.Id,
             },
                 conn.Encoding);
             await conn.WriteOneAsync(resp);
@@ -3094,12 +3169,18 @@ public sealed partial class GameServerHost : IAsyncDisposable
         // client learns whether its failure is its credential or its build. A refusal
         // that does not say which version it failed against is as opaque as the parse
         // error this whole mechanism replaces.
+        //
+        // SglId is echoed on every rejection for the same reason. A client refused with
+        // sgl_version_mismatch must learn which Shared.GameLogic build it failed against,
+        // and one refused for anything else can still tell that it is on other sources.
+        // It is a content hash of public client code, not privileged configuration.
         var resp = WireProtocol.NewEnvelope(MsgType.JoinTokenResp,
             new JoinTokenResponse
             {
                 Ok = false,
                 Error = error,
                 ProtocolVersion = WireProtocol.ProtocolVersion,
+                SglId = global::Shared.GameLogic.SglIdentity.Id,
             }, conn.Encoding);
         await conn.WriteOneAsync(resp, ct);
         await DrainReasonDeliveryAsync(conn, error, ct);

@@ -71,6 +71,20 @@ type ServerInfo struct {
 
 	// GameID identifies the owning game; empty/absent means constants.DefaultGameID.
 	GameID string `json:"game_id"`
+
+	// SglID is the Shared.GameLogic identity the game server was built against
+	// (C# Shared.GameLogic.SglIdentity.Id, format "sgl1-sha256:<hex>"), and
+	// SglVersion is that package's version (SglIdentity.Version).
+	//
+	// Both are written by the C# game server (GameServer.Registry.RedisServerRegistry,
+	// hash fields "sgl_id" and "sgl_version") and read here with no translation
+	// layer, so the field names are a cross-language contract. They are provenance
+	// only: they tell an operator which logic build a live pod runs. Empty means an
+	// entry written by a pod that predates the fields, which is never an error, and
+	// the gateway never compares them — the join-time SGL check is the game
+	// server's, not the registry's.
+	SglID      string `json:"sgl_id,omitempty"`
+	SglVersion string `json:"sgl_version,omitempty"`
 }
 
 // Event is a cross-server event message.

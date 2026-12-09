@@ -429,6 +429,13 @@ public sealed class ServerStatus
     public MapBoundsStatus MapBounds { get; set; } = new();
 
     /// <summary>
+    /// The <c>Shared.GameLogic</c> identity this server runs, its provenance and the
+    /// mismatch policy in force (see <see cref="SglStatus"/>).
+    /// </summary>
+    [JsonPropertyName("sgl")]
+    public SglStatus Sgl { get; set; } = new();
+
+    /// <summary>
     /// Replication-importance profile in force (<c>GAMESERVER_IMPORTANCE</c>):
     /// <c>legacy</c>, <c>balanced</c>, or <c>custom</c> when a weight was overridden.
     /// </summary>
@@ -1099,6 +1106,73 @@ public sealed class MapBoundsStatus
         MaxX = bounds.MaxX,
         MaxY = bounds.MaxY,
         Source = fromFile ? SourceMapFile : SourceConfiguredSize,
+    };
+}
+
+/// <summary>
+/// The server's <c>Shared.GameLogic</c> identity on <c>/status</c> (<see cref="ServerStatus.Sgl"/>):
+/// what it is, where the build came from, and what it does with a join built against another one.
+/// </summary>
+public sealed class SglStatus
+{
+    /// <summary><c>SglIdentity.Id</c>: the content id a join's <c>sgl_id</c> is compared with.</summary>
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = "";
+
+    /// <summary><c>SglIdentity.Version</c>: the human-readable package version.</summary>
+    [JsonPropertyName("version")]
+    public string Version { get; set; } = "";
+
+    /// <summary>
+    /// <c>GAMESERVER_SGL_TREE_ID</c>. Provenance only, never compared; empty when unset.
+    /// </summary>
+    [JsonPropertyName("tree_id")]
+    public string TreeId { get; set; } = "";
+
+    /// <summary>
+    /// <c>GAMESERVER_SGL_TREE_ID_KIND</c>. Provenance only, never compared; empty when unset.
+    /// </summary>
+    [JsonPropertyName("tree_id_kind")]
+    public string TreeIdKind { get; set; } = "";
+
+    /// <summary>
+    /// <c>GAMESERVER_BUILD_ID</c>. Provenance only, never compared; empty when unset.
+    /// </summary>
+    [JsonPropertyName("build_id")]
+    public string BuildId { get; set; } = "";
+
+    /// <summary><c>GAMESERVER_REQUIRE_SGL_ID</c> in force: a join without <c>sgl_id</c> is refused.</summary>
+    [JsonPropertyName("require_sgl_id")]
+    public bool RequireSglId { get; set; }
+
+    /// <summary>
+    /// <c>GAMESERVER_SGL_MISMATCH</c> in force: <see cref="MismatchRefuse"/> or <see cref="MismatchWarn"/>.
+    /// </summary>
+    [JsonPropertyName("sgl_mismatch")]
+    public string SglMismatch { get; set; } = MismatchRefuse;
+
+    /// <summary>A join with a different <c>sgl_id</c> is refused.</summary>
+    public const string MismatchRefuse = "refuse";
+
+    /// <summary>A join with a different <c>sgl_id</c> is admitted, logged and counted.</summary>
+    public const string MismatchWarn = "warn";
+
+    /// <summary>
+    /// Builds the object from this build's identity, the parsed policy and an environment
+    /// lookup. A missing or empty provenance variable becomes an empty string. The lookup is
+    /// injected so a test never touches the process environment.
+    /// </summary>
+    public static SglStatus From(
+        string sglId, string sglVersion, bool requireSglId, SglMismatchPolicy mismatch,
+        Func<string, string?> env) => new()
+    {
+        Id = sglId,
+        Version = sglVersion,
+        TreeId = env(ServerEnv.SglTreeId) ?? "",
+        TreeIdKind = env(ServerEnv.SglTreeIdKind) ?? "",
+        BuildId = env(ServerEnv.BuildId) ?? "",
+        RequireSglId = requireSglId,
+        SglMismatch = mismatch == SglMismatchPolicy.Warn ? MismatchWarn : MismatchRefuse,
     };
 }
 

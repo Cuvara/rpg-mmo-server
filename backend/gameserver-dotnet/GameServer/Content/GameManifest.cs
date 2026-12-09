@@ -11,7 +11,7 @@ public static class GameManifest
     public const string FileName = "game.json";
 
     /// <summary>Shared.GameLogic package version compiled into this binary; package.json is not compiled in.</summary>
-    public const string CompiledSharedGameLogicVersion = "0.8.0";
+    public const string CompiledSharedGameLogicVersion = "0.9.0";
 
     public static GameManifestResult Check(string contentDir, string serverGameId)
     {

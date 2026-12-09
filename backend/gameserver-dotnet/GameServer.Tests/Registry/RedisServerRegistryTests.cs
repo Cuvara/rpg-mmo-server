@@ -21,9 +21,14 @@ public class RedisServerRegistryTests
     /// <summary>A fixed, valid base64 Ed25519 public key, so the hash assertions can pin bytes.</summary>
     private const string TestIdentityKey = "ebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ=";
 
+    /// <summary>The Shared.GameLogic identity this test binary was built against.</summary>
+    private const string TestSglId = global::Shared.GameLogic.SglIdentity.Id;
+    private const string TestSglVersion = global::Shared.GameLogic.SglIdentity.Version;
+
     private static ServerInfo Info(string serverId, string mapId, int players = 0,
         string identityKey = TestIdentityKey) =>
-        new(serverId, mapId, "10.0.0.5:9200", "kcp", 100, players, identityKey);
+        new(serverId, mapId, "10.0.0.5:9200", "kcp", 100, players, identityKey,
+            GameId.DefaultGameId, TestSglId, TestSglVersion);
 
     /// <summary>
     /// The TTL <see cref="ConnectAsync"/> uses unless a test asks for another. Named rather
@@ -67,7 +72,10 @@ public class RedisServerRegistryTests
         // requires identity would refuse a server that is perfectly capable of it.
         Assert.Equal(TestIdentityKey, hash["identity_key"]);
         Assert.Equal(GameId.DefaultGameId, hash["game_id"]);
-        Assert.Equal(8, hash.Count); // no extra fields the gateway would not expect
+        // Provenance only: the gateway reads these into storage.ServerInfo and never compares them.
+        Assert.Equal(TestSglId, hash["sgl_id"]);
+        Assert.Equal(TestSglVersion, hash["sgl_version"]);
+        Assert.Equal(10, hash.Count); // no extra fields the gateway would not expect
 
         // The map index is a plain SET of ids, with no TTL of its own.
         Assert.True(await db.SetContainsAsync("servers:map:map_shape", serverId));
@@ -121,7 +129,7 @@ public class RedisServerRegistryTests
         Assert.True(hash.ContainsKey("identity_key"));
         Assert.Equal("", hash["identity_key"]);
         Assert.Equal(GameId.DefaultGameId, hash["game_id"]);
-        Assert.Equal(8, hash.Count);
+        Assert.Equal(10, hash.Count);
         // Still findable: an identity-less server is a server, not a broken entry.
         Assert.True(await db.SetContainsAsync("servers:map:map_noid", serverId));
     }
@@ -316,7 +324,7 @@ public class RedisServerRegistryTests
         await reg.RegisterAsync(Info(serverId, mapId) with { GameId = gameId }, RegistrationScope.HashOnly, default);
 
         Assert.Equal(gameId, (await db.HashGetAsync(RedisServerRegistry.ServerKey(serverId), "game_id")).ToString());
-        Assert.Equal(8, await db.HashLengthAsync(RedisServerRegistry.ServerKey(serverId)));
+        Assert.Equal(10, await db.HashLengthAsync(RedisServerRegistry.ServerKey(serverId)));
         Assert.NotNull(await db.KeyTimeToLiveAsync(RedisServerRegistry.ServerKey(serverId)));
         Assert.False(await db.KeyExistsAsync(RedisServerRegistry.MapIndexKey(gameId, mapId)));
         Assert.False(await db.KeyExistsAsync(RedisServerRegistry.MapKey(mapId)));

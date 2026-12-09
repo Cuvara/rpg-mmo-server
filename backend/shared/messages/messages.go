@@ -263,6 +263,14 @@ const ProtocolVersionUnversioned uint32 = 0
 // silent close, or — worst — a successful connection that is confidently wrong.
 const ReasonProtocolVersionMismatch = "protocol_version_mismatch"
 
+// ReasonSglVersionMismatch is the named reason a game server refuses a join
+// whose JoinTokenRequest.SglID differs from its own Shared.GameLogic content
+// id, or is empty while the server runs with GAMESERVER_REQUIRE_SGL_ID=1. It
+// travels in JoinTokenResponse.Error, next to the server's own SglID. The C#
+// game server owns the check; this constant lets Go clients (integration tests,
+// smoketest, loadtest) match the string without retyping it.
+const ReasonSglVersionMismatch = "sgl_version_mismatch"
+
 // AuthRequest is sent by the client to authenticate with the gateway.
 type AuthRequest struct {
 	Token string `json:"token"`
@@ -350,6 +358,12 @@ type JoinTokenRequest struct {
 	// gateway accepted it" says nothing about whether this client can read what
 	// this game server encodes.
 	ProtocolVersion uint32 `json:"protocol_version,omitempty"`
+	// SglID is the Shared.GameLogic content id this client was built against
+	// (SglIdentity.Id, "sgl1-sha256:<hex>"). The game server admits an equal id,
+	// refuses a different one with ReasonSglVersionMismatch, and treats empty as
+	// "not advertised" (a client predating the field): admitted and counted
+	// unless GAMESERVER_REQUIRE_SGL_ID=1. Additive; no WireProtocolVersion bump.
+	SglID string `json:"sgl_id,omitempty"`
 }
 
 // JoinTokenResponse confirms whether the join was accepted.
@@ -372,6 +386,11 @@ type JoinTokenResponse struct {
 	// CharacterID is the character this connection plays, from the join token's
 	// `cid` claim. Empty on a rejected join and from an older server.
 	CharacterID string `json:"character_id,omitempty"`
+	// SglID is the game server's own Shared.GameLogic content id, echoed on
+	// success AND on every refusal: a client refused for a build mismatch must
+	// learn which build it failed against. Empty means an old server that does
+	// not advertise it.
+	SglID string `json:"sgl_id,omitempty"`
 }
 
 // InputMessage carries player input for one tick.

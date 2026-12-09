@@ -164,6 +164,8 @@ public class GameMetricsGameLabelTests
         foreach (var reason in Enum.GetValues<HandshakeRejectReason>())
             m.RecordHandshakeRejected(reason);
         m.RecordUnversionedHandshake();
+        m.RecordSglUnidentifiedHandshake();
+        m.RecordSglMismatchWarned();
 
         // Nakama reward path.
         foreach (var outcome in Enum.GetValues<GameServer.Nakama.KillRewardOutcome>())

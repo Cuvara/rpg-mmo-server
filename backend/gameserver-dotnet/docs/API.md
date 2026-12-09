@@ -75,8 +75,8 @@ both encodings; the JSON column shows the legacy field names, which match the
 | 2 | `auth_resp` | gateway → client | `{ ok, user_id?, error?, protocol_version? }` |
 | 3 | `enter_world` | client → gateway | `{ map_id }` |
 | 4 | `enter_world_resp` | gateway → client | `{ server_addr?, join_token?, transport?, error?, server_public_key? }` — `server_public_key` is the target game server's 32-byte Ed25519 identity key (ADR-25), field **6**; field 5 is reserved forever |
-| 5 | `join_token` | client → gameserver | `{ token, protocol_version? }` |
-| 6 | `join_token_resp` | gameserver → client | `{ ok, user_id?, error?, tick_rate?, protocol_version?, character_id? }` — see below; `character_id` (field 6, protocol 3) echoes the join token's `cid` claim (ADR-31), empty = the account's default character |
+| 5 | `join_token` | client → gameserver | `{ token, protocol_version?, sgl_id? }` — `sgl_id` (field 3): the client's Shared.GameLogic content id, see [SGL identity](#shared-gamelogic-identity--sgl_id) |
+| 6 | `join_token_resp` | gameserver → client | `{ ok, user_id?, error?, tick_rate?, protocol_version?, character_id?, sgl_id? }` — see below; `character_id` (field 6, protocol 3) echoes the join token's `cid` claim (ADR-31), empty = the account's default character; `sgl_id` (field 7) is the server's own Shared.GameLogic content id, sent on success and on every refusal |
 | 7 | `input` | client → gameserver | `{ tick, move_x, move_y, attack_target_id?, ability_id?, ability_target_id?, aim_x?, aim_y?, aim_z?, render_tick?, render_alpha?, jump?, spawn_seq? }` |
 | 8 | `snapshot` | gameserver → client | see below |
 | 9 | `disconnect` | either | `{}`. Client → game server: a **graceful leave**. The server saves the player and removes the entity at once, with no reconnect hold. A connection that drops without it gets the hold (see "A held entity is indistinguishable from a live one standing still") |
@@ -155,6 +155,12 @@ check-and-set script are pinned by the shared fixtures in
   and an explicit `cuvara` for the default game, never an empty field. A reader
   treats an absent or empty `game_id` (an entry written before ADR-33) as
   `cuvara`.
+- **Every entry carries `sgl_id` and `sgl_version`.** `RedisServerRegistry` writes
+  `Shared.GameLogic.SglIdentity.Id` as `sgl_id` and `SglIdentity.Version` as
+  `sgl_version`. They are informational for operators and the gateway: nothing
+  refuses a registration or a lookup because of them. A reader treats an absent or
+  empty field (an entry written by an older pod) as "unknown", not as a mismatch.
+  The same values are on `/status` under `sgl` (`docs/METRICS.md`).
 - **The map index is per game.** A map-indexed server adds its id to
   `servers:map:{map_id}` for the default game and to
   `servers:map:{game}:{map_id}` for any other game. A dungeon pod writes the hash
@@ -243,7 +249,7 @@ fixed Unix time; accepted vectors also pin `sub`, `sid`, `jti`, `cid`, `gid` and
 
 #### Join refusal reasons
 
-A refused join gets `{ "ok": false, "error": "<reason>", "protocol_version": N }`
+A refused join gets `{ "ok": false, "error": "<reason>", "protocol_version": N, "sgl_id": "<server's SglIdentity.Id>" }`
 and the close. The checks run in this order and the first failure answers:
 
 | Order | `error` | Cause |
@@ -251,18 +257,24 @@ and the close. The checks run in this order and the first failure answers:
 | 1 | `Expected JoinToken message` | First frame was not a `join_token` |
 | 2 | `Malformed JoinToken message` | The `join_token` body did not decode |
 | 3 | `protocol_version_mismatch` | Peer protocol version outside the supported window (see "Protocol version") |
-| 4 | `Invalid or expired token` | JWT validation above fails against `JOIN_TOKEN_SECRET`, including expiration |
-| 5 | `Token is for a different server` | The token's `sid` is empty or names another server |
-| 6 | `Token is for a different game` | The token's `gid` names another game than this server's `GAMESERVER_GAME_ID` (ADR-33) |
-| 7 | `Token already used` | The token's `jti` was missing or already consumed (replay) |
-| 8 | `Server is full` | `GAMESERVER_CAPACITY` reached |
-| 9 | `character does not belong to this account` | The character named in the token belongs to another account |
+| 4 | `sgl_version_mismatch` | Peer `sgl_id` names other Shared.GameLogic sources (`GAMESERVER_SGL_MISMATCH=refuse`, the default), or is absent while `GAMESERVER_REQUIRE_SGL_ID=1` (see "SGL identity") |
+| 5 | `Invalid or expired token` | JWT validation above fails against `JOIN_TOKEN_SECRET`, including expiration |
+| 6 | `Token is for a different server` | The token's `sid` is empty or names another server |
+| 7 | `Token is for a different game` | The token's `gid` names another game than this server's `GAMESERVER_GAME_ID` (ADR-33) |
+| 8 | `Token already used` | The token's `jti` was missing or already consumed (replay) |
+| 9 | `Server is full` | `GAMESERVER_CAPACITY` reached |
+| 10 | `character does not belong to this account` | The character named in the token belongs to another account |
 
 Rows 1 and 2 also count as `gameserver_handshakes_rejected_total{reason="malformed"}`,
-and row 3 (`protocol_version_mismatch`) counts as
-`gameserver_handshakes_rejected_total{reason="protocol_version"}`: the label is
-`protocol_version`, not the `error` string. The authenticated refusals from row 4
-on have no counter of their own, the game refusal included.
+row 3 (`protocol_version_mismatch`) counts as
+`gameserver_handshakes_rejected_total{reason="protocol_version"}`, and row 4
+(`sgl_version_mismatch`) as `{reason="sgl_version"}`: the label is not the `error`
+string. The authenticated refusals from row 5 on have no counter of their own, the
+game refusal included.
+
+A listener with `GAMESERVER_SEALED=require` refuses rows 1-4 the same way, in the
+cleartext join reply: the sealed handshake only starts after a successful join reply.
+Its own join-reply refusal, `encoding_cannot_seal`, also carries `sgl_id`.
 
 **The game rule.** An absent or empty `gid` claim means the default game `cuvara`,
 and so does an unset or empty `GAMESERVER_GAME_ID`; the two resolved values must
@@ -561,6 +573,57 @@ authoritative for the other two:
 
 Each side asserts its own value by test. A bump is a three-file edit plus a new
 row in the version table above.
+
+### Shared.GameLogic identity — `sgl_id`
+
+**Normative.** `sgl_id` is the content id of the `Shared.GameLogic` sources a peer was
+built from: `SglIdentity.Id`, format `sgl1-sha256:<64 lowercase hex>` (record format:
+`tools/sgl-identity`). It rides `join_token` (field 3) and `join_token_resp` (field 7).
+It is a string compared for **exact ordinal equality**; a client never parses it.
+
+**Why it exists.** `protocol_version` says a client can parse the wire. It says nothing
+about whether the deterministic logic the client predicts with (movement, combat,
+validation, ADR-10) is the logic the server runs. A client on other SGL sources parses
+every snapshot and is still wrong about where it should be, and the symptom is
+rubber-banding, which reads as a bad network rather than a stale build. `sgl_id` makes
+that a named refusal.
+
+**Additive, no version bump.** Both fields are optional strings whose absence has a
+documented meaning, so `protocol_version` stays `3` (rule "Do not bump" above). An old
+server ignores the request field and sends no response field; an old client ignores the
+response field.
+
+**The request field.** Empty or absent means "this client does not advertise an SGL id":
+a build from before the field. proto3 elides an empty string and the legacy JSON encoding
+omits it, so absent and `""` are the same.
+
+**The check** runs on the game server right after the protocol version check and before
+the JWT, for the same reason (it is about the build, not the credential):
+
+| Client `sgl_id` | Default | `GAMESERVER_REQUIRE_SGL_ID=1` | `GAMESERVER_SGL_MISMATCH=warn` |
+|---|---|---|---|
+| equal to the server's | admitted | admitted | admitted |
+| empty / absent | **admitted and counted** (`gameserver_handshakes_sgl_unidentified_total`) | refused, `sgl_version_mismatch` | admitted and counted (refused if require is also set) |
+| different | refused, `sgl_version_mismatch` | refused, `sgl_version_mismatch` | **admitted**, both ids logged at Warning once per connection, counted (`gameserver_handshakes_sgl_mismatch_warned_total`) |
+
+A refusal is the error string `sgl_version_mismatch`, a bare token like
+`protocol_version_mismatch`, sent through the same refusal path, counted as
+`gameserver_handshakes_rejected_total{reason="sgl_version"}`, and logged at Warning with
+both ids. A client MUST treat it as **permanent**: only a new build changes the answer.
+
+**The response field echoes the server's own id on success and on every refusal**,
+whatever the reason. That is how a refused client learns which build it failed against,
+and how a new client detects an old server: an empty `sgl_id` in the reply means the
+server does not advertise one (it predates the field) and the client's id was never
+checked. The id is a hash of public client code, not privileged configuration.
+
+**Legacy policy.** Admitting an unidentified client is the shipping default: on the day
+the field ships every client sends none, and refusing them all would lock out every real
+player. The admission is counted so it is visible. The migration is one flag: set
+`GAMESERVER_REQUIRE_SGL_ID=1` once `gameserver_handshakes_sgl_unidentified_total` is flat
+at zero across a deploy window. `GAMESERVER_SGL_MISMATCH=warn` is for a rollout window in
+which client and server builds are known to differ in ways that do not touch prediction.
+Both knobs are parsed strictly: any other value fails startup (exit 2).
 
 ### Heartbeat (`ping` / `pong`) — MANDATORY
 

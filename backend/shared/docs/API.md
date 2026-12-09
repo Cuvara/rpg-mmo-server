@@ -269,7 +269,7 @@ func (s *EventStream) Close() error
 | Purpose | Key | Type | TTL |
 |---------|-----|------|-----|
 | Session | `session:{user_id}` (caller-built, `constants.SessionKeyPrefix`) | string | `constants.SessionTTL` (1h) |
-| Server record | `servers:id:{server_id}` | hash, eight fields: `server_id`, `map_id`, `addr`, `transport`, `capacity`, `player_count`, `identity_key`, `game_id` | `constants.ServerHeartbeatTTL` (15s) |
+| Server record | `servers:id:{server_id}` | hash, ten fields: `server_id`, `map_id`, `addr`, `transport`, `capacity`, `player_count`, `identity_key`, `game_id`, `sgl_id`, `sgl_version` | `constants.ServerHeartbeatTTL` (15s) |
 | Map index, default game | `servers:map:{map_id}` | set of server ids | none (pruned lazily) |
 | Map index, other game | `servers:map:{game}:{map_id}` | set of server ids | none (pruned lazily) |
 | Event stream | `events:{stream}` | stream | none |
@@ -287,10 +287,17 @@ wrapping `storage.ErrGameMismatch` for a foreign owner without changing either k
 atomically checks ownership and deletes the matching hash and index member, retrying a
 bounded number of times if the stored map changes while choosing the index key.
 
+`sgl_id` and `sgl_version` are the Shared.GameLogic identity the writing game server was
+built against (C# `SglIdentity.Id`, format `sgl1-sha256:<hex>`, and `SglIdentity.Version`),
+read into `storage.ServerInfo.SglID` / `SglVersion`. They are provenance only: the gateway
+never compares them (the join-time SGL check is the game server's). An entry written by a
+pod that predates them has neither field and reads back with both empty, never an error.
+Writers always pass both script arguments, as empty strings when unknown.
+
 `Register` is a single Lua check-and-set (`testdata/multigame/register.lua`, byte-identical
 to the Go and C# copies): if `servers:id:{id}` exists and its `game_id` (absent = default)
 differs from the caller's, it returns 0 and writes nothing, surfaced as `ErrGameMismatch`;
-otherwise it does `HSET` of the eight fields, `PEXPIRE` and `SADD` to the game's map index.
+otherwise it does `HSET` of the ten fields, `PEXPIRE` and `SADD` to the game's map index.
 The script spans two keys in different hash slots, so the registry needs a standalone Redis
 (or a Sentinel-managed primary); it does not work on Redis Cluster (`docs/DESIGN.md`).
 `FindByMapID` reads `servers:map:{map_id}` as before; `FindByGameAndMapID` reads the game's

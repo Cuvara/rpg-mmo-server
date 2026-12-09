@@ -144,6 +144,21 @@ public static class WireProtocol
     /// </remarks>
     public const string ReasonProtocolVersionMismatch = "protocol_version_mismatch";
 
+    /// <summary>
+    /// The named reason a peer is refused because its <c>JoinTokenRequest.sgl_id</c>
+    /// names different <c>Shared.GameLogic</c> sources from this server's
+    /// <c>SglIdentity.Id</c>, or because it sent none while
+    /// <c>GAMESERVER_REQUIRE_SGL_ID=1</c>. Travels in <c>JoinTokenResponse.Error</c>,
+    /// with the server's own id in <c>JoinTokenResponse.sgl_id</c>.
+    /// </summary>
+    /// <remarks>
+    /// Same bare-token convention as <see cref="ReasonProtocolVersionMismatch"/>. The
+    /// wire version can agree while the deterministic logic the client predicts with does
+    /// not; this string names that case instead of letting the client mispredict and
+    /// rubber-band against the server.
+    /// </remarks>
+    public const string ReasonSglVersionMismatch = "sgl_version_mismatch";
+
     /// <summary>Outcome of checking a peer's advertised protocol version.</summary>
     public enum VersionVerdict
     {

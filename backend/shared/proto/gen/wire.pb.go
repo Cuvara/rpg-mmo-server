@@ -826,8 +826,33 @@ type JoinTokenRequest struct {
 	// actually corrupts, because the snapshot stream is where a misparse turns
 	// into a wrong world.
 	ProtocolVersion uint32 `protobuf:"varint,2,opt,name=protocol_version,json=protocolVersion,proto3" json:"protocol_version,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The Shared.GameLogic content id this client was built against:
+	// `SglIdentity.Id`, format `sgl1-sha256:<64 lowercase hex>` (see
+	// gameserver-dotnet/docs/DESIGN.md "SGL content identity"). It names the
+	// exact deterministic simulation sources the client predicts with, which the
+	// protocol version cannot: two builds can agree on every field's meaning and
+	// still step movement or combat differently, and that disagreement shows up
+	// only as constant reconciliation error.
+	//
+	// ADDITIVE, and deliberately NOT a protocol version bump: proto3 skips the
+	// unknown field on an old server, and `protocol_version` names the semantics
+	// of the schema, not the build of the logic behind it.
+	//
+	// The game server compares it with its own `SglIdentity.Id`:
+	//   - equal: admitted.
+	//   - different: refused with `error = "sgl_version_mismatch"`, on the same
+	//     named-refusal path as `protocol_version_mismatch`.
+	//   - empty: "not advertised" (a client predating this field). Admitted and
+	//     counted, unless the server runs with GAMESERVER_REQUIRE_SGL_ID=1, which
+	//     refuses it with the same `sgl_version_mismatch`.
+	//
+	// GAMESERVER_SGL_MISMATCH=warn turns the "different" refusal into an admit
+	// that logs both ids and is counted, for a rollout window in which old and
+	// new client builds overlap. The legacy JSON encoding carries the same field
+	// as `sgl_id`.
+	SglId         string `protobuf:"bytes,3,opt,name=sgl_id,json=sglId,proto3" json:"sgl_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *JoinTokenRequest) Reset() {
@@ -874,6 +899,13 @@ func (x *JoinTokenRequest) GetProtocolVersion() uint32 {
 	return 0
 }
 
+func (x *JoinTokenRequest) GetSglId() string {
+	if x != nil {
+		return x.SglId
+	}
+	return ""
+}
+
 // JoinTokenResponse confirms whether the join was accepted.
 type JoinTokenResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -901,7 +933,21 @@ type JoinTokenResponse struct {
 	// claim (ADR-31). Echoed so the client binds its local view to the right
 	// character without trusting its own request. Empty on a rejected join and
 	// from a server predating character slots. Introduced in protocol version 3.
-	CharacterId   string `protobuf:"bytes,6,opt,name=character_id,json=characterId,proto3" json:"character_id,omitempty"`
+	CharacterId string `protobuf:"bytes,6,opt,name=character_id,json=characterId,proto3" json:"character_id,omitempty"`
+	// The game server's own Shared.GameLogic content id (`SglIdentity.Id`, see
+	// JoinTokenRequest.sgl_id), echoed so a client can tell which simulation
+	// build it is talking to. Additive; no protocol version bump.
+	//
+	// Like `protocol_version`, and unlike `tick_rate`, this IS sent on a rejected
+	// join (`ok = false`), on every refusal and not only on
+	// `sgl_version_mismatch`: a client refused for a build mismatch must learn
+	// which build it failed against, or the refusal tells neither the player nor
+	// the operator what to update. It is a build fingerprint, not tuning, so
+	// revealing it to an unauthenticated peer costs nothing.
+	//
+	// Empty means an old server that does not advertise it; a client must then
+	// not assume the builds match.
+	SglId         string `protobuf:"bytes,7,opt,name=sgl_id,json=sglId,proto3" json:"sgl_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -974,6 +1020,13 @@ func (x *JoinTokenResponse) GetProtocolVersion() uint32 {
 func (x *JoinTokenResponse) GetCharacterId() string {
 	if x != nil {
 		return x.CharacterId
+	}
+	return ""
+}
+
+func (x *JoinTokenResponse) GetSglId() string {
+	if x != nil {
+		return x.SglId
 	}
 	return ""
 }
@@ -2784,17 +2837,19 @@ const file_wire_proto_rawDesc = "" +
 	"join_token\x18\x02 \x01(\tR\tjoinToken\x12\x1c\n" +
 	"\ttransport\x18\x03 \x01(\tR\ttransport\x12\x14\n" +
 	"\x05error\x18\x04 \x01(\tR\x05error\x12*\n" +
-	"\x11server_public_key\x18\x06 \x01(\fR\x0fserverPublicKeyJ\x04\b\x05\x10\x06R\vsession_key\"S\n" +
+	"\x11server_public_key\x18\x06 \x01(\fR\x0fserverPublicKeyJ\x04\b\x05\x10\x06R\vsession_key\"j\n" +
 	"\x10JoinTokenRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12)\n" +
-	"\x10protocol_version\x18\x02 \x01(\rR\x0fprotocolVersion\"\xbd\x01\n" +
+	"\x10protocol_version\x18\x02 \x01(\rR\x0fprotocolVersion\x12\x15\n" +
+	"\x06sgl_id\x18\x03 \x01(\tR\x05sglId\"\xd4\x01\n" +
 	"\x11JoinTokenResponse\x12\x0e\n" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05error\x18\x03 \x01(\tR\x05error\x12\x1b\n" +
 	"\ttick_rate\x18\x04 \x01(\rR\btickRate\x12)\n" +
 	"\x10protocol_version\x18\x05 \x01(\rR\x0fprotocolVersion\x12!\n" +
-	"\fcharacter_id\x18\x06 \x01(\tR\vcharacterId\"\xf9\x02\n" +
+	"\fcharacter_id\x18\x06 \x01(\tR\vcharacterId\x12\x15\n" +
+	"\x06sgl_id\x18\a \x01(\tR\x05sglId\"\xf9\x02\n" +
 	"\fInputMessage\x12\x12\n" +
 	"\x04tick\x18\x01 \x01(\x04R\x04tick\x12\x15\n" +
 	"\x06move_x\x18\x02 \x01(\x02R\x05moveX\x12\x15\n" +

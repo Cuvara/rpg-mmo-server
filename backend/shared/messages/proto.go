@@ -199,6 +199,7 @@ func unmarshalProtoPayload(data []byte, v any) error {
 		}
 		t.Token = pb.Token
 		t.ProtocolVersion = pb.ProtocolVersion
+		t.SglID = pb.SglId
 
 	case *JoinTokenResponse:
 		var pb wirepb.JoinTokenResponse
@@ -209,6 +210,7 @@ func unmarshalProtoPayload(data []byte, v any) error {
 		t.TickRate = pb.TickRate
 		t.ProtocolVersion = pb.ProtocolVersion
 		t.CharacterID = pb.CharacterId
+		t.SglID = pb.SglId
 
 	case *InputMessage:
 		var pb wirepb.InputMessage
@@ -404,7 +406,7 @@ func sealedServerHelloPB(t SealedServerHello) *wirepb.SealedServerHello {
 }
 
 func joinTokenReqPB(t JoinTokenRequest) *wirepb.JoinTokenRequest {
-	return &wirepb.JoinTokenRequest{Token: t.Token, ProtocolVersion: t.ProtocolVersion}
+	return &wirepb.JoinTokenRequest{Token: t.Token, ProtocolVersion: t.ProtocolVersion, SglId: t.SglID}
 }
 
 func joinTokenRespPB(t JoinTokenResponse) *wirepb.JoinTokenResponse {
@@ -415,6 +417,7 @@ func joinTokenRespPB(t JoinTokenResponse) *wirepb.JoinTokenResponse {
 		TickRate:        t.TickRate,
 		ProtocolVersion: t.ProtocolVersion,
 		CharacterId:     t.CharacterID,
+		SglId:           t.SglID,
 	}
 }
 

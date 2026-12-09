@@ -41,7 +41,11 @@ internal sealed class HardeningHarness : IAsyncDisposable
         int maxInputsPerConnection = 0,
         int maxPendingInputs = 0,
         uint minProtocolVersion = 0,
-        KcpListenerOptions? kcpLimits = null)
+        KcpListenerOptions? kcpLimits = null,
+        bool requireSglId = false,
+        SglMismatchPolicy sglMismatch = SglMismatchPolicy.Refuse,
+        GameServer.Net.Sealed.SealedRequirement sealedTransport = GameServer.Net.Sealed.SealedRequirement.Disabled,
+        Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null)
     {
         var options = new ServerOptions
         {
@@ -55,6 +59,9 @@ internal sealed class HardeningHarness : IAsyncDisposable
             Capacity = capacity,
             MaxPendingHandshakes = maxPendingHandshakes,
             MinProtocolVersion = minProtocolVersion,
+            RequireSglId = requireSglId,
+            SglMismatch = sglMismatch,
+            SealedTransport = sealedTransport,
             HandshakeTimeout = handshakeTimeout ?? ServerOptions.DefaultHandshakeTimeout,
             MaxInputsPerConnection = maxInputsPerConnection,
             MaxPendingInputs = maxPendingInputs,
@@ -63,7 +70,7 @@ internal sealed class HardeningHarness : IAsyncDisposable
             SaveInterval = TimeSpan.FromHours(1),
             PlayerStore = playerStore,
             Metrics = metrics,
-            LoggerFactory = NullLoggerFactory.Instance
+            LoggerFactory = loggerFactory ?? NullLoggerFactory.Instance
         };
 
         var server = new GameServerHost(options);
@@ -99,21 +106,23 @@ internal sealed class HardeningHarness : IAsyncDisposable
     /// existing caller exercises the conforming path. Pass
     /// <c>WireProtocol.ProtocolVersionUnversioned</c> to imitate a client built before
     /// the field existed, or any other value to imitate a skewed rollout.
+    /// <paramref name="sglId"/> defaults to null (the field is not sent), which is what
+    /// every client built before <c>sgl_id</c> looks like; the default server admits it.
     /// </remarks>
     public static async Task<JoinTokenResponse> SendJoinAsync(
         KcpTestClient client, string userId, TimeSpan? timeout = null,
         uint protocolVersion = WireProtocol.ProtocolVersion,
-        WireEncoding encoding = WireEncoding.Json)
+        WireEncoding encoding = WireEncoding.Json,
+        string? sglId = null)
     {
         var stream = client.GetStream();
-        var join = WireProtocol.NewEnvelope(
-            MsgType.JoinToken,
-            new JoinTokenRequest
-            {
-                Token = TestHelpers.CreateTestJwt(userId, ServerId, JoinSecret),
-                ProtocolVersion = protocolVersion,
-            },
-            encoding);
+        var request = new JoinTokenRequest
+        {
+            Token = TestHelpers.CreateTestJwt(userId, ServerId, JoinSecret),
+            ProtocolVersion = protocolVersion,
+        };
+        if (sglId != null) request.SglId = sglId;
+        var join = WireProtocol.NewEnvelope(MsgType.JoinToken, request, encoding);
         await stream.WriteAsync(WireProtocol.Encode(join));
         await stream.FlushAsync();
 
@@ -128,13 +137,12 @@ internal sealed class HardeningHarness : IAsyncDisposable
     /// Send a join carrying a deliberately invalid token, to prove which check fires first.
     /// </summary>
     public static async Task<JoinTokenResponse> SendJoinBadTokenAsync(
-        KcpTestClient client, uint protocolVersion, TimeSpan? timeout = null)
+        KcpTestClient client, uint protocolVersion, TimeSpan? timeout = null, string? sglId = null)
     {
         var stream = client.GetStream();
-        var join = WireProtocol.NewEnvelope(
-            MsgType.JoinToken,
-            new JoinTokenRequest { Token = "not-a-jwt", ProtocolVersion = protocolVersion },
-            WireEncoding.Json);
+        var request = new JoinTokenRequest { Token = "not-a-jwt", ProtocolVersion = protocolVersion };
+        if (sglId != null) request.SglId = sglId;
+        var join = WireProtocol.NewEnvelope(MsgType.JoinToken, request, WireEncoding.Json);
         await stream.WriteAsync(WireProtocol.Encode(join));
         await stream.FlushAsync();
 
