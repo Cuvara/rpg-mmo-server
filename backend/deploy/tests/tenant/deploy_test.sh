@@ -14,7 +14,7 @@ trap 'rm -rf -- "$WORK"' EXIT
 export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip TENANT_DEPLOY_ROOT=$WORK/deploy
 export TENANT_DEPLOY_POLL=0 TENANT_LOCK_TIMEOUT=0
 export FX=$WORK/fx FX_PROJECT=rpg-t-alpha
-unset TENANT_ENVIRONMENTS_TSV TENANT_ENV_EXAMPLE TENANT_DEPLOY_TIMEOUT TENANT_IMAGE_KEEP TENANT_SMOKE_TIMEOUT TENANT_SMOKE_FLAGS
+unset TENANT_ENVIRONMENTS_TSV TENANT_ENV_EXAMPLE TENANT_DEPLOY_TIMEOUT TENANT_IMAGE_KEEP TENANT_SMOKE_TIMEOUT TENANT_SMOKE_FLAGS SMOKE_SEALED SMOKE_ENCODING
 mkdir "$WORK/bin" || exit 1
 
 # ---------------------------------------------------------------- shims ---
@@ -119,6 +119,7 @@ SHIM
 cat > "$WORK/bin/go" <<'SHIM'
 #!/usr/bin/env bash
 printf 'go cwd=%s %s\n' "$(basename -- "$(pwd)")" "$*" >> "$FX/calls.log"
+printf 'SMOKE_SEALED=%s SMOKE_ENCODING=%s\n' "${SMOKE_SEALED-unset}" "${SMOKE_ENCODING-unset}" >> "$FX/smoke-env.log"
 [[ ! -e $FX/arm-up-fail ]] || { : > "$FX/up-fail"; exit 1; }
 IFS=$'\t' read -r c ref id state < "$FX/container-$FX_PROJECT" || exit 1
 ! grep -Fxq -- "$id" "$FX/smoke-fail-ids" 2> /dev/null || { echo 'smoketest: scenario failed' >&2; exit 1; }
@@ -546,6 +547,78 @@ usage_exit_2() {
     [[ -s $WORK/stderr ]] && no_calls && no_lock && [[ ! -e $HIST_ALPHA ]]
 }
 
+# A PATH that holds only the shims and thin wrappers around the system tools the scripts
+# use, minus the tool named in $1 (go or curl). `command -v` then really fails for it.
+minimal_path_without() {
+    local missing=$1 dir=$WORK/min tool real
+    rm -rf -- "$dir" && mkdir -p "$dir" || return 1
+    for tool in env bash sh dirname basename rm rmdir mkdir mv cp id realpath readlink awk sed grep cat cut head tail tr sort uniq \
+        mktemp date sleep chmod ls wc timeout find stat touch ln tee xargs hostname ps kill sha256sum expr; do
+        real=$(command -v "$tool") || continue
+        [[ $real == "$WORK/bin/"* ]] && continue
+        printf '#!%s\nexec %q "$@"\n' "$BASH" "$real" > "$dir/$tool" && chmod +x "$dir/$tool" || return 1
+    done
+    for tool in docker curl go; do
+        [[ $tool != "$missing" ]] || continue
+        printf '#!%s\nexec %q "$@"\n' "$BASH" "$WORK/bin/$tool" > "$dir/$tool" && chmod +x "$dir/$tool" || return 1
+    done
+    printf '%s' "$dir"
+}
+
+missing_tool_aborts_before_stop() { # go|curl
+    local tool=$1 minpath
+    new_case || return 1
+    minpath=$(minimal_path_without "$tool") || return 1
+    run_exit 1 env PATH="$minpath" "$BASH" "$DEPLOY_VERB" alpha --image "$NEW" --apply || return 1
+    grep -Fq "tenant: $tool not found on PATH" "$WORK/stderr" || return 1
+    # nothing ran: no docker call at all, so no stop, no pull, no start; the old container still serves
+    no_calls || return 1
+    cmp -s "$WORK/env.orig" "$ENV_ALPHA" || return 1
+    [[ $(container_id) == "$OLD_ID" && $(container_state) == running ]] || return 1
+    [[ $(hist_field 2 5) == aborted ]] && grep -Fq "preflight: $tool not found" <<< "$(hist_field 2 6)" && no_lock
+}
+
+set_tenant_sealed() { printf 'GAMESERVER_SEALED=require\n' >> "$ENV_ALPHA"; cp "$ENV_ALPHA" "$WORK/env.orig"; }
+
+sealed_tenant_smoke_sealed() {
+    new_case || return 1
+    set_tenant_sealed
+    run_exit 0 deploy "$NEW" --apply || return 1
+    [[ $(wc -l < "$FX/smoke-env.log") == 1 && $(cat "$FX/smoke-env.log") == 'SMOKE_SEALED=1 SMOKE_ENCODING=proto' ]] || return 1
+    # same command line as for an unsealed tenant: the values travel in the environment
+    grep -Fxq 'go cwd=smoketest run ./cmd/smoketest -nakama-url http://localhost:20108 -gateway-addr :20100 -map-id map_01' "$CALLS"
+}
+
+unsealed_tenant_smoke_untouched() {
+    new_case || return 1
+    run_exit 0 deploy "$NEW" --apply || return 1
+    [[ $(cat "$FX/smoke-env.log") == 'SMOKE_SEALED=unset SMOKE_ENCODING=unset' ]] || return 1
+    new_case || return 1
+    printf 'GAMESERVER_SEALED=off\n' >> "$ENV_ALPHA"
+    run_exit 0 deploy "$NEW" --apply || return 1
+    [[ $(cat "$FX/smoke-env.log") == 'SMOKE_SEALED=unset SMOKE_ENCODING=unset' ]]
+}
+
+sealed_tenant_operator_values() {
+    new_case || return 1
+    set_tenant_sealed
+    # an exported SMOKE_SEALED=0 asserts the refusal: honoured, with a warning
+    run_exit 0 env SMOKE_SEALED=0 bash "$TENANT" deploy alpha --image "$NEW" --apply || return 1
+    [[ $(cat "$FX/smoke-env.log") == 'SMOKE_SEALED=0 SMOKE_ENCODING=proto' ]] && grep -q 'SMOKE_SEALED=0' "$WORK/stderr" || return 1
+    # JSON cannot seal: refused before any docker call
+    new_case || return 1
+    set_tenant_sealed
+    run_exit 1 env SMOKE_ENCODING=json bash "$TENANT" deploy alpha --image "$NEW" --apply || return 1
+    grep -q 'cannot seal' "$WORK/stderr" && no_calls && no_lock
+}
+
+sealed_tenant_dry_run_plan() {
+    new_case || return 1
+    set_tenant_sealed
+    run_exit 0 deploy "$NEW" || return 1
+    grep -Fq 'SMOKE_SEALED=1 SMOKE_ENCODING=proto' "$WORK/stdout" && no_calls
+}
+
 dummy_256() { printf 'a%.0s' $(seq 1 256); }
 
 # ------------------------------------------------------------------- run ---
@@ -586,6 +659,12 @@ run_case 'retention never prunes an image named by another tenant env file' rete
 run_case 'retention never prunes an image named by an environments.tsv deploy dir .env' retention_spares_environments_tsv_image
 run_case 'an exported GAMESERVER_IMAGE is unset with a NOTE; compose never sees it; deploy goes live' exported_image_env_is_ignored
 run_case 'a failed image rm is a warning, the deploy stays live' retention_rm_failure_is_warning
+run_case 'a host without go aborts before any docker call: no stop, no pull, history aborted' missing_tool_aborts_before_stop go
+run_case 'a host without curl aborts before any docker call: no stop, no pull, history aborted' missing_tool_aborts_before_stop curl
+run_case 'a sealed tenant (GAMESERVER_SEALED=require) runs the smoketest with SMOKE_SEALED=1 and SMOKE_ENCODING=proto' sealed_tenant_smoke_sealed
+run_case 'an unsealed tenant leaves SMOKE_SEALED and SMOKE_ENCODING unset' unsealed_tenant_smoke_untouched
+run_case 'a sealed tenant honours an exported SMOKE_SEALED=0 and refuses SMOKE_ENCODING=json before any docker call' sealed_tenant_operator_values
+run_case 'a sealed tenant dry run shows the sealed smoketest environment and calls nothing' sealed_tenant_dry_run_plan
 run_case 'history prints the file as is; no docker, no lock' history_text
 run_case 'history of an id without a file is the header only (JSON: empty list), tenant need not exist' history_without_file
 run_case 'history --json has the documented shape and escapes quotes and backslashes' history_json

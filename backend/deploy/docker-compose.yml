@@ -601,6 +601,19 @@ services:
     image: ${GAMESERVER_IMAGE:-rpg-mmo/gameserver-dotnet:dev}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-gameserver
     restart: unless-stopped
+    # Time compose waits after SIGTERM before SIGKILL. The 10 s default is too short:
+    # on SIGTERM the server runs its whole drain (GameServer.ShutdownAsync) and only
+    # then the ADR-6 final save of every player. Fixed part: 2 s KCP notification
+    # drain + up to 5 s waiting for the allocation gate + registry deregistration +
+    # economy flush. Then the final save, one sequential upsert per player (and the
+    # saver loop runs a second final sweep), each bounded by the 5 s Postgres command
+    # timeout (PostgresPlayerStore.DefaultCommandTimeoutSeconds). A healthy database
+    # needs milliseconds per player; 60 s leaves room for the fixed part, two sweeps
+    # of a full map (about 200 players) and a slow database. It cannot cover a database
+    # that is down (up to 5 s per player), which ADR-6 accepts as the <=30 s crash-loss
+    # window. `tenant.sh deploy` relies on this value: its graceful stop passes no -t.
+    # Override with GAMESERVER_STOP_GRACE_PERIOD (a compose duration such as 90s).
+    stop_grace_period: ${GAMESERVER_STOP_GRACE_PERIOD:-60s}
     depends_on:
       redis:
         condition: service_healthy

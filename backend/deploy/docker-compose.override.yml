@@ -86,6 +86,10 @@ services:
     image: ${GAMESERVER_IMAGE:-rpg-mmo/gameserver-dotnet:dev}
     container_name: ${COMPOSE_NAME_PREFIX:-rpg}-gameserver-map02
     restart: unless-stopped
+    # Same value as the map_01 service in docker-compose.yml, and for the same reason
+    # (the drain and the ADR-6 final save need more than the 10 s default); see the
+    # note there. Keep the two identical.
+    stop_grace_period: ${GAMESERVER_STOP_GRACE_PERIOD:-60s}
     depends_on:
       redis:
         condition: service_healthy

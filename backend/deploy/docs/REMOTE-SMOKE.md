@@ -60,8 +60,26 @@ variables hold server-side listen addresses and in-container paths, not client v
 | `SMOKE_NAKAMA_TLS_CERT_PEM` | no | PEM of Nakama's leaf certificate. Set: the smoketest uses `https://HOST:PORT` and pins this certificate. Unset: plain `http` | `-----BEGIN CERTIFICATE-----`... |
 | `SMOKE_GATEWAY_TLS_CERT_PEM` | no | PEM of the gateway's leaf certificate. Set: the gateway hop uses TLS pinned to it. Unset: plaintext TCP | `-----BEGIN CERTIFICATE-----`... |
 | `SMOKE_ENCODING` | no, default `json` | Wire encoding the client sends: `json` or `proto` | `proto` |
-| `SMOKE_SEALED` | no, default `0` | Sealed session on the gameplay hop. Must match the server's `GAMESERVER_SEALED`. Needs `SMOKE_ENCODING=proto` | `1` |
+| `SMOKE_SEALED` | no, default `0` | Sealed session on the gameplay hop. Takes `0` or `1` (not `off` or `require`). Must agree with the server's `GAMESERVER_SEALED`, see "SMOKE_SEALED and GAMESERVER_SEALED" below. Needs `SMOKE_ENCODING=proto` | `1` |
 | `SMOKE_MAP_ID` | no, default `map_01` | Map to enter | `map_01` |
+
+### SMOKE_SEALED and GAMESERVER_SEALED
+
+The two settings name the same decision on two sides of the wire, but they use
+different values:
+
+| Server `GAMESERVER_SEALED` | Meaning | Smoketest `SMOKE_SEALED` | Smoketest `SMOKE_ENCODING` |
+|----------------------------|---------|--------------------------|----------------------------|
+| `off` | Sealed session not required | `0` | `json` or `proto` |
+| `require` | Every join must seal | `1` | `proto` (JSON cannot seal) |
+
+`GAMESERVER_SEALED` accepts only `off` and `require`; `SMOKE_SEALED` accepts only
+`0` and `1`. Nothing converts one into the other on the remote stack: set
+`SMOKE_SEALED` and `SMOKE_ENCODING` by hand to match what the stack runs. A
+mismatch shows up as a `gameserver_join` failure. `stack.sh check` and
+`tenant.sh deploy` do the conversion themselves for a local stack and a tenant: they
+read `GAMESERVER_SEALED=require` and run the smoketest with `SMOKE_SEALED=1` and
+`SMOKE_ENCODING=proto`, unless the operator exports other values.
 
 A certificate PEM is public data, so it is a variable and not a secret. The
 smoketest reads each pin from a file, so the workflow writes the PEM to a temp
