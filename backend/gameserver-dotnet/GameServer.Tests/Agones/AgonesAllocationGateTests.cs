@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace GameServer.Tests.Agones;
@@ -18,12 +19,20 @@ public class AgonesAllocationGateTests
     /// <summary>Fast poll so the tests measure logic rather than the 1s production interval.</summary>
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(20);
 
+    /// <summary>
+    /// Upper bound for every wait in this class. It is a hang guard, never a pacing
+    /// assumption: a passing test returns as soon as its condition holds. A 10 s bound
+    /// can expire on a loaded host, where a starved thread pool delays the gate's 20 ms poll
+    /// continuation, and a timeout-driven cancel then reads as the gate failing.
+    /// </summary>
+    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(60);
+
     /// <summary>Allocated on the first read opens the gate without a delay.</summary>
     [Fact]
     public async Task AllocatedOnTheFirstRead_OpensImmediately()
     {
         var sdk = new ScriptedStateSdk(AgonesGameServerState.Allocated);
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var cts = new CancellationTokenSource(Deadline);
 
         Assert.True(await AgonesAllocationGate.WaitForAllocatedAsync(
             sdk, cts.Token, NullLogger.Instance, Poll));
@@ -55,7 +64,7 @@ public class AgonesAllocationGateTests
         await sdk.ObservedAtLeast(3);
         cts.Cancel();
 
-        Assert.False(await wait.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.False(await wait.WaitAsync(Deadline));
         Assert.True(sdk.Calls > 1, "the gate stopped polling instead of waiting");
     }
 
@@ -64,7 +73,7 @@ public class AgonesAllocationGateTests
     public async Task AStateThatBecomesAllocated_OpensIt()
     {
         var sdk = new ScriptedStateSdk(AgonesGameServerState.Ready);
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var cts = new CancellationTokenSource(Deadline);
 
         var wait = AgonesAllocationGate.WaitForAllocatedAsync(
             sdk, cts.Token, NullLogger.Instance, Poll);
@@ -72,7 +81,7 @@ public class AgonesAllocationGateTests
         await sdk.ObservedAtLeast(3);
         sdk.State = AgonesGameServerState.Allocated;
 
-        Assert.True(await wait.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.True(await wait.WaitAsync(Deadline));
     }
 
     /// <summary>
@@ -93,7 +102,7 @@ public class AgonesAllocationGateTests
         await sdk.ObservedAtLeast(3);
         cts.Cancel();
 
-        Assert.False(await wait.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.False(await wait.WaitAsync(Deadline));
         Assert.True(sdk.Calls > 1, "a null read ended the wait");
     }
 
@@ -106,7 +115,7 @@ public class AgonesAllocationGateTests
     public async Task AThrowingSdk_DoesNotEndTheWait_AndRecoveryStillOpensIt()
     {
         var sdk = new ScriptedStateSdk(AgonesGameServerState.Ready) { Throw = true };
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var cts = new CancellationTokenSource(Deadline);
 
         var wait = AgonesAllocationGate.WaitForAllocatedAsync(
             sdk, cts.Token, NullLogger.Instance, Poll);
@@ -115,7 +124,7 @@ public class AgonesAllocationGateTests
         sdk.Throw = false;
         sdk.State = AgonesGameServerState.Allocated;
 
-        Assert.True(await wait.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.True(await wait.WaitAsync(Deadline));
     }
 
     /// <summary>Cancellation returns false rather than throwing out of the caller's task.</summary>
@@ -130,7 +139,7 @@ public class AgonesAllocationGateTests
         await sdk.ObservedAtLeast(1);
         cts.Cancel();
 
-        Assert.False(await wait.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.False(await wait.WaitAsync(Deadline));
     }
 
     /// <summary>An SDK whose reported state the test drives, counting reads.</summary>
@@ -163,10 +172,11 @@ public class AgonesAllocationGateTests
         /// <summary>Completes once the gate has read the state at least <paramref name="n"/> times.</summary>
         public async Task ObservedAtLeast(int n)
         {
-            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            // Stopwatch, not DateTime.UtcNow: the host's wall clock has stepped and run fast (#153).
+            var waited = Stopwatch.StartNew();
             while (Calls < n)
             {
-                Assert.True(DateTime.UtcNow < deadline, $"the gate polled {Calls} times, expected {n}");
+                Assert.True(waited.Elapsed < Deadline, $"the gate polled {Calls} times, expected {n}");
                 await Task.Delay(10);
             }
         }
