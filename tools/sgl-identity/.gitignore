@@ -1,0 +1,2 @@
+# Bytecode of the test run (the tests also set sys.dont_write_bytecode for the script they load).
+__pycache__/
