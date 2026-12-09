@@ -173,6 +173,8 @@ func WriteSummary(w io.Writer, results []*Result) {
 	if invalid > 0 {
 		fmt.Fprintf(w, "%d level(s) were INVALID and excluded — the sweep above is incomplete, rerun them.\n", invalid)
 	}
+	// Prints nothing unless a result carries churn accounting.
+	WriteChurnReport(w, results)
 }
 
 func ms(sec float64) string {

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/duycuong/rpg-mmo/shared/constants"
 	"github.com/duycuong/rpg-mmo/shared/messages"
 )
 
@@ -213,6 +214,27 @@ type Config struct {
 	// conclude the other could do no better.
 	Sealed bool
 
+	// --- churn (disconnect/rejoin) ---
+	//
+	// ChurnInterval is the gap between two drops ACROSS THE WHOLE FLEET (not per
+	// bot): every interval the scheduler picks the next idle bot, round robin by
+	// index, and drops it. Zero is the default and means churn is off; with it off
+	// none of the fields below is read and a run is exactly what it was before
+	// churn existed. See churn.go.
+	ChurnInterval time.Duration
+	// ChurnOffline is how long a dropped bot stays offline before it rejoins.
+	ChurnOffline time.Duration
+	// ChurnMode is ChurnAbrupt or ChurnGraceful.
+	ChurnMode string
+	// ChurnHold is the server's reconnect hold window (EntityHoldTTL 30s on a map,
+	// DungeonHoldTTL 60s in a dungeon). The harness cannot read it off the server, so
+	// it is declared; ChurnOffline is validated against it.
+	ChurnHold time.Duration
+	// ChurnPosTolerance is the position continuity tolerance in world units. Zero
+	// means derive it from the server's own rates and the entity's speed
+	// (PositionTolerance).
+	ChurnPosTolerance float64
+
 	// --- plumbing ---
 	Timeout      time.Duration
 	HoldGateway  bool // keep the gateway socket open for the whole run
@@ -223,8 +245,30 @@ type Config struct {
 	Warmup       time.Duration // discarded after the last player joins
 }
 
+// Churn modes.
+const (
+	// ChurnAbrupt closes the sockets without sending MsgDisconnect: a link drop. The
+	// server learns about it only from its own liveness checks (heartbeat pong
+	// timeout, 30s in Connection.cs) and then HOLDS the entity for the hold window.
+	// A rejoin that arrives before the server noticed supersedes the stale
+	// connection instead (GameServer teardown "superseded by a newer connection").
+	// Both paths must resume the same entity.
+	ChurnAbrupt = "abrupt"
+	// ChurnGraceful sends MsgDisconnect (GameServer.cs, case MsgType.Disconnect:
+	// MarkLeft + Close) before closing. The server saves and releases the entity at
+	// once with a zero hold, so the rejoin restores from the saved state rather than
+	// from a held entity. It does NOT exercise the hold window.
+	ChurnGraceful = "graceful"
+)
+
 // Defaults matching the dev deployment (deploy/docker-compose.yml).
 const (
+	// DefaultChurnOffline is how long a dropped bot stays away by default.
+	DefaultChurnOffline = 5 * time.Second
+	// DefaultChurnHold mirrors constants.EntityHoldTTL, the map-server hold window
+	// (ServerOptions.HoldTtl, Program.cs: 30s map, 60s dungeon).
+	DefaultChurnHold = constants.EntityHoldTTL
+
 	DefaultNakamaURL   = "http://localhost:7350"
 	DefaultServerKey   = "defaultkey"
 	DefaultGatewayAddr = ":8000"
@@ -278,6 +322,9 @@ func LoadConfig(getenv func(string) string, args []string) (Config, error) {
 		GSMetricsURL:    envOr(getenv, "GAMESERVER_METRICS_URL", DefaultGSMetricsURL),
 		GWMetricsURL:    envOr(getenv, "GATEWAY_METRICS_URL", DefaultGWMetricsURL),
 		Warmup:          DefaultWarmup,
+		ChurnOffline:    DefaultChurnOffline,
+		ChurnMode:       ChurnAbrupt,
+		ChurnHold:       DefaultChurnHold,
 	}
 
 	authMode := string(cfg.AuthMode)
@@ -306,6 +353,11 @@ func LoadConfig(getenv func(string) string, args []string) (Config, error) {
 	fs.StringVar(&encoding, "encoding", encoding, "Wire encoding: proto (default — what the client speaks, ADR-9) or json (legacy arm)")
 	fs.IntVar(&cfg.BaselineEntities, "baseline-entities", cfg.BaselineEntities, "Entities the server holds with no players (e.g. its enemy spawner); tolerated by the not-empty-at-start validity check")
 	fs.BoolVar(&cfg.Sealed, "sealed", cfg.Sealed, "Run the sealed-session handshake on the gameplay hop and encrypt every frame after it (must match the server's GAMESERVER_SEALED)")
+	fs.DurationVar(&cfg.ChurnInterval, "churn-interval", cfg.ChurnInterval, "Disconnect/rejoin churn: gap between drops across the whole fleet (0 = churn off, the default). Each drop takes the next idle bot round robin; a dropped bot rejoins with the SAME user id after -churn-offline and its entity, position and hp are checked on the first keyframe")
+	fs.DurationVar(&cfg.ChurnOffline, "churn-offline", cfg.ChurnOffline, "Churn: how long a dropped bot stays offline before it rejoins; must be shorter than -churn-hold")
+	fs.StringVar(&cfg.ChurnMode, "churn-mode", cfg.ChurnMode, "Churn drop kind: abrupt (close the sockets, no MsgDisconnect: a link drop the server must detect and hold) or graceful (MsgDisconnect first: the server releases the entity at once)")
+	fs.DurationVar(&cfg.ChurnHold, "churn-hold", cfg.ChurnHold, "Churn: the server's reconnect hold window (30s on a map, 60s in a dungeon: GAMESERVER HoldTtl); a declared value, validated against -churn-offline")
+	fs.Float64Var(&cfg.ChurnPosTolerance, "churn-pos-tolerance", cfg.ChurnPosTolerance, "Churn: position continuity tolerance in world units (0 = derive from the entity speed, the snapshot period and the server's input coast window)")
 	fs.DurationVar(&cfg.Timeout, "timeout", cfg.Timeout, "Per-operation network timeout")
 	fs.BoolVar(&cfg.HoldGateway, "hold-gateway", cfg.HoldGateway, "Keep the gateway socket open for the whole run (as a real client does)")
 	fs.StringVar(&cfg.GSMetricsURL, "gameserver-metrics", cfg.GSMetricsURL, "Game server /metrics URL ('' to skip)")
@@ -388,6 +440,41 @@ func (c Config) Validate() error {
 		}
 	default:
 		return fmt.Errorf("join must be %q or %q, got %q", JoinGateway, JoinDirect, c.JoinMode)
+	}
+	return c.validateChurn()
+}
+
+// ChurnEnabled reports whether the run drops and rejoins bots.
+func (c Config) ChurnEnabled() bool { return c.ChurnInterval > 0 }
+
+// validateChurn checks the churn knobs. With churn off (the default) only a
+// negative interval is refused and nothing else is read.
+func (c Config) validateChurn() error {
+	if c.ChurnInterval < 0 {
+		return fmt.Errorf("churn-interval must be >= 0, got %s", c.ChurnInterval)
+	}
+	if !c.ChurnEnabled() {
+		return nil
+	}
+	switch c.ChurnMode {
+	case ChurnAbrupt, ChurnGraceful:
+	default:
+		return fmt.Errorf("churn-mode must be %q or %q, got %q", ChurnAbrupt, ChurnGraceful, c.ChurnMode)
+	}
+	if c.ChurnOffline <= 0 {
+		return fmt.Errorf("churn-offline must be > 0, got %s", c.ChurnOffline)
+	}
+	if c.ChurnHold <= 0 {
+		return fmt.Errorf("churn-hold must be > 0, got %s", c.ChurnHold)
+	}
+	// The gate is a rejoin INSIDE the hold window; an offline period at or past it
+	// is a different test (an expiry) and would read as a continuity failure.
+	if c.ChurnOffline >= c.ChurnHold {
+		return fmt.Errorf("churn-offline (%s) must be shorter than the hold window -churn-hold (%s): a rejoin after the hold expires is not a continuity case",
+			c.ChurnOffline, c.ChurnHold)
+	}
+	if c.ChurnPosTolerance < 0 {
+		return fmt.Errorf("churn-pos-tolerance must be >= 0, got %g", c.ChurnPosTolerance)
 	}
 	return nil
 }
