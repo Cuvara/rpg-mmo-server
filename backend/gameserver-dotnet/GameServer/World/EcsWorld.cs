@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using Arch.Core;
+using GameServer.Server;
 using GameServer.World.Components;
 using Shared.GameLogic.Components;
+using Shared.GameLogic.EngineHooks;
 using Shared.GameLogic.Systems;
 using ArchWorld = Arch.Core.World;
 
@@ -14,7 +16,7 @@ internal static class EffectiveMovementSpeed
 {
     public static float Resolve(float baseSpeed, StatusSet? statuses) =>
         statuses is { Count: > 0 }
-            ? statuses.CanMove ? statuses.EffectiveSpeed(baseSpeed) : 0f
+            ? statuses.CanMove ? StatusHooks.EffectiveSpeed(statuses, baseSpeed) : 0f
             : baseSpeed;
 }
 
@@ -427,7 +429,7 @@ public sealed class EcsWorld : IDisposable
     /// Create a world with the default AOI cell size and room for
     /// <paramref name="maxWorkerSlots"/> concurrent structural producers.
     /// </summary>
-    public EcsWorld(int maxWorkerSlots) : this(maxWorkerSlots, GameConstants.DefaultAoiRadius) { }
+    public EcsWorld(int maxWorkerSlots) : this(maxWorkerSlots, ServerDefaults.AoiRadius) { }
 
     /// <summary>
     /// Create a world whose deferred-structural queue has room for
@@ -922,7 +924,7 @@ public sealed class EcsWorld : IDisposable
         {
             if (rec.Statuses is { Count: > 0 } statuses)
             {
-                maxHp = statuses.EffectiveMaxHp(maxHp);
+                maxHp = StatusHooks.EffectiveMaxHp(statuses, maxHp);
             }
             speed = EffectiveMovementSpeed.Resolve(speed, rec.Statuses);
             ownerId = rec.OwnerId;
