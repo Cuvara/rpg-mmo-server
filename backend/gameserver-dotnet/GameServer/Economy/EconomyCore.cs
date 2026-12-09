@@ -5,6 +5,7 @@ using GameServer.Observability;
 using GameServer.Persistence;
 using Microsoft.Extensions.Logging;
 using Shared.GameLogic.Content;
+using Shared.GameLogic.EngineHooks;
 
 namespace GameServer.Economy;
 
@@ -357,7 +358,7 @@ public sealed class EconomyCore
                 var current = await _characters.ListCurrenciesAsync(op.CharacterId, ct);
                 experience = current.GetValueOrDefault(curve.ResourceId, experience);
                 int previous = _levels.GetOrAdd(op.CharacterId, state?.Level ?? 1);
-                int level = EconomyLevels.LevelFor(curve, experience, previous);
+                int level = ContentHooks.LevelFor(curve, experience, previous);
                 _levels[op.CharacterId] = level;
                 if (level != previous) Notify(LevelChanged, handler => handler(op.UserId, op.CharacterId, level));
             }

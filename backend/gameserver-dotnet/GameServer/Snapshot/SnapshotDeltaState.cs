@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Google.Protobuf;
 using GameServer.Net;
 using GameServer.World;
+using GameServer.Server;
 using Shared.GameLogic.Components;
 using Shared.GameLogic.Systems;
 // Both layers legitimately have an EntityAction: the generated wire enum and the shared
@@ -375,7 +376,7 @@ public sealed class SnapshotDeltaState
     /// constant in the hot signature. Defaults to the compiled-in radius so a caller that
     /// never sets it still normalises against something sane rather than dividing by zero.
     /// </remarks>
-    public float AoiRadius { get; set; } = GameConstants.DefaultAoiRadius;
+    public float AoiRadius { get; set; } = ServerDefaults.AoiRadius;
 
     /// <summary>
     /// Per-importance send intervals (<c>GAMESERVER_REPLICATION_SCHEDULE</c>). Default is
