@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Shared.GameLogic.Content;
+using Shared.GameLogic.EngineHooks;
 
 namespace GameServer.Content;
 
@@ -340,7 +341,7 @@ public static class ContentLoader
             throw new ContentLoadException(Report(origin, errors), ex);
         }
 
-        ContentValidation.Validate(database, errors);
+        ContentHooks.Validate(database, errors);
 
         LootTables loot = BuildLoot(lootDtos, database, errors);
 
@@ -571,7 +572,7 @@ public static class ContentLoader
 
     /// <summary>
     /// The protocol 3 form of an ability: <c>delivery</c> + ordered <c>effects</c> (+
-    /// <c>projectile</c>). Validation of values is <see cref="ContentValidation"/>'s; this
+    /// <c>projectile</c>). Validation of values is <c>ContentValidation</c>'s; this
     /// only refuses what cannot be built or is ambiguous.
     /// </summary>
     private static AbilityDefinition? ConvertAbilityV3(AbilityDto dto, string where, List<string> errors)
@@ -850,7 +851,7 @@ public static class ContentLoader
             string where = prefix + (dto.Id != null ? $"loot '{dto.Id}'" : $"loot[{index}]");
             int before = errors.Count;
 
-            if (string.IsNullOrEmpty(dto.Id) || !ContentValidation.IsValidId(dto.Id))
+            if (string.IsNullOrEmpty(dto.Id) || !ContentHooks.IsValidId(dto.Id))
                 errors.Add($"{where}: id must be lowercase letters, digits and underscores.");
             else if (!ids.Add(dto.Id))
                 errors.Add($"{where}: duplicate loot table id.");

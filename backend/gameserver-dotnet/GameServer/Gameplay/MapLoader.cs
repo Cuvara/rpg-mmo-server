@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Shared.GameLogic.Components;
+using Shared.GameLogic.EngineHooks;
 using Shared.GameLogic.Content;
 using Shared.GameLogic.World;
 
@@ -32,7 +33,7 @@ public sealed record MapLoadResult(MapGeometry Geometry, string? Path)
 /// <summary>
 /// Loads <c>content/maps/&lt;map_id&gt;.json</c> (ADR-28 decision 3) into a
 /// <see cref="MapGeometry"/> and validates it with the shared
-/// <see cref="MapGeometryValidation"/>. The format is documented in
+/// <c>MapGeometryValidation</c>. The format is documented in
 /// <c>backend/content/README.md</c>.
 /// </summary>
 /// <remarks>
@@ -127,7 +128,7 @@ public static class MapLoader
 
         var errors = new List<string>();
         MapGeometry? geometry = Build(dto, errors);
-        if (geometry != null) MapGeometryValidation.Validate(mapId, geometry, errors);
+        if (geometry != null) ContentHooks.ValidateMapGeometry(mapId, geometry, errors);
         var points = new List<VendorPoint>();
         if (dto.Vendors != null)
         {
@@ -144,7 +145,7 @@ public static class MapLoader
                     point.X.Value, point.Y.Value, point.Z.Value));
             }
         }
-        ContentValidation.ValidateVendorPoints(points, errors);
+        ContentHooks.ValidateVendorPoints(points, errors);
 
         if (errors.Count > 0)
         {

@@ -127,7 +127,7 @@ int backgroundHz = int.TryParse(GetArg(args, "--sim-background-hz") ?? Env("SIM_
 // Delta snapshots between full keyframes. 0 or less = send a full snapshot every tick
 // (pre-delta behaviour), the escape hatch for a client that cannot merge deltas.
 int keyframeInterval = int.TryParse(GetArg(args, "--keyframe-interval") ?? Env(ServerEnv.KeyframeInterval), out var kf)
-    ? kf : GameConstants.DefaultKeyframeInterval;
+    ? kf : ServerDefaults.KeyframeInterval;
 // AOI-gather worker threads. 1 = serial, the default and the pre-pool behaviour.
 // Only takes effect above TickLoop.GatherParallelMinViewers viewers -- see
 // ServerOptions.GatherWorkers for why it is opt-in.
@@ -135,10 +135,10 @@ int gatherWorkers = int.TryParse(GetArg(args, "--gather-workers") ?? Env(ServerE
     ? gw : 1;
 float mapWidth = float.TryParse(GetArg(args, "--map-width") ?? Env(ServerEnv.MapWidth),
     System.Globalization.CultureInfo.InvariantCulture, out var mw) && mw > 0f
-    ? mw : GameConstants.DefaultMapWidth;
+    ? mw : ServerDefaults.MapWidth;
 float mapHeight = float.TryParse(GetArg(args, "--map-height") ?? Env(ServerEnv.MapHeight),
     System.Globalization.CultureInfo.InvariantCulture, out var mh) && mh > 0f
-    ? mh : GameConstants.DefaultMapHeight;
+    ? mh : ServerDefaults.MapHeight;
 // Captured raw and validated below, once the map size it is reported against is known.
 // Deliberately NOT parsed with the "TryParse ? value : default" idiom the cheaper knobs
 // use: the radius is the largest single lever on downstream bandwidth (population inside a

@@ -178,7 +178,7 @@ public sealed class TickLoop
         float aoiRadius,
         ILogger logger,
         GameMetrics? metrics = null,
-        int keyframeInterval = GameConstants.DefaultKeyframeInterval,
+        int keyframeInterval = ServerDefaults.KeyframeInterval,
         ISimulationPhase? simulationPhase = null,
         double achievedRateWindowSeconds = AchievedRateMeter.DefaultWindowSeconds,
         int gatherWorkers = 1)
@@ -200,7 +200,7 @@ public sealed class TickLoop
         float aoiRadius,
         ILogger logger,
         GameMetrics? metrics = null,
-        int keyframeInterval = GameConstants.DefaultKeyframeInterval,
+        int keyframeInterval = ServerDefaults.KeyframeInterval,
         ISimulationPhase? simulationPhase = null,
         double achievedRateWindowSeconds = AchievedRateMeter.DefaultWindowSeconds,
         int gatherWorkers = 1)
@@ -218,7 +218,7 @@ public sealed class TickLoop
         float aoiRadius,
         ILogger logger,
         GameMetrics? metrics = null,
-        int keyframeInterval = GameConstants.DefaultKeyframeInterval,
+        int keyframeInterval = ServerDefaults.KeyframeInterval,
         ISimulationPhase? simulationPhase = null,
         double achievedRateWindowSeconds = AchievedRateMeter.DefaultWindowSeconds,
         int gatherWorkers = 1)

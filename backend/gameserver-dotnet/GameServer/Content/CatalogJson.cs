@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Shared.GameLogic.Content;
+using Shared.GameLogic.EngineHooks;
 
 namespace GameServer.Content;
 
@@ -39,7 +40,7 @@ public static class CatalogJson
             // Include semantic errors alongside conversion errors, in one report.
             if (errors.Count != 0)
             {
-                ContentValidation.ValidateCatalog(catalog, errors);
+                ContentHooks.ValidateCatalog(catalog, errors);
                 throw Invalid(origin, errors);
             }
             return catalog;
