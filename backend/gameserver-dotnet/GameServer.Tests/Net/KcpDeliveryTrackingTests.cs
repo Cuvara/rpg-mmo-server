@@ -1,5 +1,6 @@
 using System.Net;
 using GameServer.Net.Transport;
+using GameServer.Tests.Infrastructure;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace GameServer.Tests.Net;
@@ -285,7 +286,9 @@ public sealed class KcpDeliveryTrackingTests
         }
 
         Cycle(2_000); // warm-up: JIT and first-touch out of the measurement
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        // Begin() empties this thread's allocation context first, so a background GC in a
+        // parallel test cannot credit the unused tail of the context to the window (PR #537).
+        long before = ThreadAllocation.Begin();
         Cycle(20_000);
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
@@ -297,7 +300,7 @@ public sealed class KcpDeliveryTrackingTests
         session.Write(new byte[10]);
         for (int k = 0; k < 2 * KcpSession.DeliveryRingCapacity; k++) session.TrackDelivery((ulong)k, k);
         long evictedBefore = sink.Total;
-        before = GC.GetAllocatedBytesForCurrentThread();
+        before = ThreadAllocation.Begin();
         for (int k = 0; k < 20_000; k++) session.TrackDelivery((ulong)k, k);
         allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
