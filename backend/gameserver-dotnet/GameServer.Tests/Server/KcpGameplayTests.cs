@@ -210,9 +210,16 @@ public class KcpGameplayTests
     [Fact]
     public async Task VanishedClient_IsDetectedBySilence_AndThePlayerLeaves()
     {
+        // The idle timeout is the server's clock on the client's silence, and it also runs
+        // while the client is still alive: join, the first acknowledgements and the
+        // PlayersOnline poll below all happen inside it. At 800 ms a host stall of that
+        // length between the join reply and Abort() let the server idle the LIVE client out
+        // first, so "joined" never held (or held only between two 20 ms polls). 3 s is still
+        // short enough that the detection by silence below is what ends the session, and
+        // the wait for it has room to spare.
         using var metrics = NewMetrics();
         await using var h = await HardeningHarness.StartAsync(metrics,
-            kcpLimits: KcpListenerOptions.Default with { IdleTimeoutMs = 800 });
+            kcpLimits: KcpListenerOptions.Default with { IdleTimeoutMs = 3000 });
 
         var client = await h.JoinAsync("kcp-vanisher");
         await h.WaitForAsync(() => metrics.PlayersOnline == 1, what: "joined");
@@ -220,7 +227,7 @@ public class KcpGameplayTests
         client.Abort();
 
         await h.WaitForAsync(() => metrics.PlayersOnline == 0 && h.Server.TransportStats!.SessionsLive == 0,
-            TimeSpan.FromSeconds(10), "vanished client detected");
+            TimeSpan.FromSeconds(30), "vanished client detected");
         var stats = h.Server.TransportStats!;
         Assert.True(stats.SessionsClosedIdle + stats.SessionsClosedDeadLink >= 1, stats.ToString());
     }
@@ -340,10 +347,21 @@ public class KcpGameplayTests
                 if (inst.Name == "gameserver.kcp.sessions") live = value;
             });
             listener.Start();
-            listener.RecordObservableInstruments();
 
-            Assert.Equal(3, live);
-            Assert.Equal(stats.SessionsRejectedGlobalCap, rejectedGlobal);
+            // The refused client is still alive and its KCP keeps retransmitting the opening
+            // segment, and each retransmission the server refuses bumps the rejected counter.
+            // So the counter keeps rising between the instrument's read and a later read of
+            // stats (one run read 3 on stats against 2 on the instrument). The counter only
+            // ever increases and the instrument callback reads that same field, so bracket the
+            // observation: the instrument value must lie between the counter read just before
+            // and just after it. An instrument reading a different source, or a stale one,
+            // would fall outside the bracket.
+            long rejectedBefore = stats.SessionsRejectedGlobalCap;
+            listener.RecordObservableInstruments();
+            long rejectedAfter = stats.SessionsRejectedGlobalCap;
+
+            Assert.True(live == 3, $"gauge gameserver.kcp.sessions read {live}, expected 3; {stats}");
+            Assert.InRange(rejectedGlobal, rejectedBefore, rejectedAfter);
         }
         finally
         {

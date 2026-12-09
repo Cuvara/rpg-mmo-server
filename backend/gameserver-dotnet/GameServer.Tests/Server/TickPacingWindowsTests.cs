@@ -93,9 +93,25 @@ public class TickPacingWindowsTests
         using var sleeper = new TickSleeper(cts.Token);
         Assert.True(sleeper.IsHighResolution);
 
-        var sw = Stopwatch.StartNew();
-        Assert.False(sleeper.Sleep(5));
-        Assert.InRange(sw.Elapsed.TotalMilliseconds, 3, 12);
+        // A 5 ms sleep must wake in 3-12 ms. Best of several attempts for the upper bound: on a
+        // loaded host the waking thread can sit in the ready queue for a scheduler quantum
+        // (a 5 ms sleep read 15.6 ms), which says nothing about the timer. A timer that fell
+        // back to the 15.625 ms system quantum wakes late on EVERY attempt (never below ~15 ms),
+        // so it still fails here, while a one-off descheduling cannot. The lower bound is
+        // checked on every attempt, and every attempt must return false (not cancelled).
+        const int attempts = 10;
+        double best = double.MaxValue;
+        var sw = new Stopwatch();
+        for (int a = 0; a < attempts && best > 12; a++)
+        {
+            sw.Restart();
+            Assert.False(sleeper.Sleep(5));
+            double ms = sw.Elapsed.TotalMilliseconds;
+            _output.WriteLine($"attempt {a + 1}: Sleep(5) took {ms:F2} ms");
+            Assert.True(ms >= 3, $"Sleep(5) returned after {ms:F2} ms, below the 3 ms bound");
+            best = Math.Min(best, ms);
+        }
+        Assert.InRange(best, 3, 12);
 
         cts.CancelAfter(20);
         sw.Restart();
