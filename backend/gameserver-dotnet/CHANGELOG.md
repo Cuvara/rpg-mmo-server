@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `ServerDefaults.AoiRadius` (`50f`), `KeyframeInterval` (`30`), `MapWidth` (`1000f`) and `MapHeight` (`1000f`): engine-owned copies of the Shared.GameLogic `GameConstants` defaults, same values. No caller is switched yet; later tasks move the readers over.
 - `/status` reports the server's SGL identity (sgl-id-registry-status). New `sgl` object: `id` (`SglIdentity.Id`), `version` (`SglIdentity.Version`), `tree_id`, `tree_id_kind` and `build_id` (from the new provenance-only env vars `GAMESERVER_SGL_TREE_ID`, `GAMESERVER_SGL_TREE_ID_KIND`, `GAMESERVER_BUILD_ID`; read once at startup, never compared, empty strings when unset), `require_sgl_id` and `sgl_mismatch` (the two policy knobs in force). Type `SglStatus` is covered by the source-generated `ServerStatusContext` (NativeAOT safe). The startup "SGL identity" log line now also names the version, tree id, tree id kind and build id. Tests: `GameServer.Tests/Observability/ServerStatusSglTests.cs`. Docs: `docs/METRICS.md` (`/status` fields), `docs/README.md` (knob table).
 - Registry hash `servers:id:{id}` carries `sgl_id` (`SglIdentity.Id`) and `sgl_version` (`SglIdentity.Version`), written by `RedisServerRegistry`; the Go reader (`shared/storage/redisstore`) reads them and treats their absence (an older pod) as empty. Informational only: no registration or lookup depends on them. Docs: `docs/API.md` registry entry.
 - SGL identity on the join handshake (sgl-id-wire). `JoinTokenRequest.sgl_id` (field 3) and `JoinTokenResponse.sgl_id` (field 7) are read and written in both encodings; the legacy JSON name is `sgl_id`, omitted when empty. The join compares the client's id with `Shared.GameLogic.SglIdentity.Id` (ordinal) in a new step 1c, after the protocol version check and before the JWT (`GameServer/Server/SglIdCheck.cs`). Equal ids join. A different id is refused with the new named error `sgl_version_mismatch` (`WireProtocol.ReasonSglVersionMismatch`) through the same `SendError` path as `protocol_version_mismatch`, on sealed and unsealed listeners alike, and logged at Warning with both ids. An empty id (a client built before the field) is admitted and counted. Every join reply, success and every refusal including `encoding_cannot_seal`, carries the server's `sgl_id`. Additive: `WireProtocol.ProtocolVersion` stays `3`, golden vectors unchanged, no SGL change.
@@ -20,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `GameManifest.CompiledSharedGameLogicVersion` and `backend/content/game.json` `shared_gamelogic_version` move to `0.10.0` with the Shared.GameLogic 0.10.0 bump (engine hooks, additive). Same major, so existing content trees still boot. Guard test: `GameManifestTests.CompiledVersionMatchesPackage`.
 - `GameManifest.CompiledSharedGameLogicVersion` and `backend/content/game.json` `shared_gamelogic_version` move to `0.9.0` with the Shared.GameLogic 0.9.0 bump (new `SglIdentity`). Same major, so existing content trees still boot. Guard test: `GameManifestTests.CompiledVersionMatchesPackage`.
 
 ### Fixed
