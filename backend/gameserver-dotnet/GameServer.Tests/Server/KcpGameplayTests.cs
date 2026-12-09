@@ -210,9 +210,16 @@ public class KcpGameplayTests
     [Fact]
     public async Task VanishedClient_IsDetectedBySilence_AndThePlayerLeaves()
     {
+        // The idle timeout is the server's clock on the client's silence, and it also runs
+        // while the client is still alive: join, the first acknowledgements and the
+        // PlayersOnline poll below all happen inside it. At 800 ms a host stall of that
+        // length between the join reply and Abort() let the server idle the LIVE client out
+        // first, so "joined" never held (or held only between two 20 ms polls). 3 s is still
+        // short enough that the detection by silence below is what ends the session, and
+        // the wait for it has room to spare.
         using var metrics = NewMetrics();
         await using var h = await HardeningHarness.StartAsync(metrics,
-            kcpLimits: KcpListenerOptions.Default with { IdleTimeoutMs = 800 });
+            kcpLimits: KcpListenerOptions.Default with { IdleTimeoutMs = 3000 });
 
         var client = await h.JoinAsync("kcp-vanisher");
         await h.WaitForAsync(() => metrics.PlayersOnline == 1, what: "joined");
@@ -220,7 +227,7 @@ public class KcpGameplayTests
         client.Abort();
 
         await h.WaitForAsync(() => metrics.PlayersOnline == 0 && h.Server.TransportStats!.SessionsLive == 0,
-            TimeSpan.FromSeconds(10), "vanished client detected");
+            TimeSpan.FromSeconds(30), "vanished client detected");
         var stats = h.Server.TransportStats!;
         Assert.True(stats.SessionsClosedIdle + stats.SessionsClosedDeadLink >= 1, stats.ToString());
     }
