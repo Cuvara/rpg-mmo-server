@@ -962,7 +962,10 @@ worked) but every existing session token dies, and clients need the new
    `redis-restore.sh --mode live` to report a false failure on this stack
    (`REDIS_PASSWORD` is set) and verify Redis by hand as described there.
 7. **Verify:** `./stack.sh health` (5/5 OK), row counts of `users` (Nakama) and
-   `player_states` (game state) against the manifest or the source, then a smoke test.
+   `player_states` (game state) against the source if it still exists, then a smoke test.
+   The offsite manifest holds no row counts (only set_id, created_utc, git_sha, host and
+   per-file sha256 and bytes). If the source is gone, rely on health, the smoke test and
+   the last known counts. Adding counts to the manifest is a follow-up.
    From the operator machine the database legs need an SSH tunnel to 5433 and
    `-expect-migration-version 4` (see `DISASTER-RECOVERY.md`).
 8. **Point clients at the new address,** or move the Elastic IP to the new VM.

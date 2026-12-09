@@ -1171,7 +1171,7 @@ verify by hand:
 
 ```bash
 set -a; . ./.env; set +a
-R="docker exec rpg-redis redis-cli -a $REDIS_PASSWORD --no-auth-warning"
+R="docker exec -e REDISCLI_AUTH=$REDIS_PASSWORD rpg-redis redis-cli --no-auth-warning"
 $R DBSIZE                          # the snapshot's key count
 $R EXISTS redis-restore:sentinel   # must be 0 (the old dataset is gone)
 $R --scan | while read -r k; do echo "$k $($R TYPE "$k") ttl=$($R TTL "$k")"; done   # durable keys: ttl=-1
@@ -1218,7 +1218,11 @@ during it.
    (re-applies the `gamestate` role password and table ownership) and starts the
    stopped writers. The game server applies any newer migrations at boot.
 6. **Verify:** `./stack.sh health` (all five lines OK), row counts against the
-   source or the manifest, and a smoke test. Then delete the decrypted directory.
+   source if it still exists, and a smoke test. The offsite manifest holds no row
+   counts (it lists only set_id, created_utc, git_sha, host and per-file sha256 and
+   bytes). If the source is gone, rely on health, the smoke test and the last known
+   counts. Adding counts to the manifest is a follow-up. Then delete the decrypted
+   directory.
 
 **What the new stack does and does not inherit.** The set holds no secrets (see
 [What is copied](#what-is-copied)). The drill generated fresh secrets and the
@@ -1417,7 +1421,7 @@ How to read them:
   registry self-healed: the smoke test was redirected to the drill VM's address.
 - **Smoke:** `SMOKE=PASS` with TLS pinned on both hops, sealed, protobuf,
   `-skip-db`. The database legs failed for two pre-existing smoke-test reasons
-  (see [Restore walkthrough](#host-lost-restore-onto-a-fresh-vm)), not because of
+  (see [Host lost: restore onto a fresh VM](#host-lost-restore-onto-a-fresh-vm)), not because of
   the restore.
 
 #### What is still UNMEASURED
