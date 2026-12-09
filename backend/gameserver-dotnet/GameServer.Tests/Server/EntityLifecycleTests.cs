@@ -28,16 +28,22 @@ public class EntityLifecycleTests
 
     /// <summary>
     /// The idle timeout for tests that vanish a client: the only way the server learns of a
-    /// vanished KCP peer. It is the original 1000ms, unchanged. The tests that disconnect
-    /// cleanly use the production default instead, because they never rely on idle detection.
+    /// vanished KCP peer. The server closes a session after this long without an inbound
+    /// datagram (<c>KcpSession</c>, measured on <c>Environment.TickCount64</c>), and a live
+    /// client's datagrams, ACKs included, are sent from one shared update thread. A host
+    /// stall longer than the timeout therefore idles a LIVE client out, whether it is still
+    /// joining or is about to be vanished on purpose (#515). 1000ms was inside the stall
+    /// range seen under a parallel full run; 5000ms is not, and the waits for the vanished
+    /// client are sized to it. The tests that disconnect cleanly use the production default
+    /// instead, because they never rely on idle detection.
     /// </summary>
-    private const int AbruptIdleMs = 1000;
+    private const int SafeIdleMs = 5000;
 
     /// <summary>
-    /// The idle timeout for a test that vanishes some clients while another must stay
-    /// online: long enough that a host stall cannot idle the live one out.
+    /// The bound on the waits for a vanished client to be released: the idle timeout, the
+    /// hold and the teardown, with room for a host stall of several idle timeouts on top.
     /// </summary>
-    private const int StayerSafeIdleMs = 5000;
+    private static readonly TimeSpan VanishWait = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// #401: an ABRUPT disconnect — an RST, the shape <c>taskkill /F</c> on the client
@@ -63,7 +69,10 @@ public class EntityLifecycleTests
     public async Task AbruptDisconnect_DropsTheConnectionTheBroadcastIterates()
     {
         using var metrics = new GameMetrics("map_lifecycle", $"test.{Guid.NewGuid():N}");
-        await using var h = await Harness.StartAsync(metrics, idleTimeoutMs: AbruptIdleMs);
+        // The client must stay alive across the join and the two asserts below, and only then
+        // vanish. With a 1 s idle timeout a host stall idled it out during JoinAsync, so the
+        // join reply never came (the stream ended: DecodeAsync returned null).
+        await using var h = await Harness.StartAsync(metrics, idleTimeoutMs: SafeIdleMs);
 
         var client = await h.JoinAsync("user-abrupt");
 
@@ -87,7 +96,7 @@ public class EntityLifecycleTests
         // direction.
         var sw = System.Diagnostics.Stopwatch.StartNew();
         while ((h.Server.Connections != 0 || metrics.PlayersOnline != 0)
-               && sw.Elapsed < TimeSpan.FromSeconds(15))
+               && sw.Elapsed < VanishWait)
         {
             await Task.Delay(25);
         }
@@ -95,7 +104,7 @@ public class EntityLifecycleTests
         Assert.True(h.Server.Connections == 0,
             $"the connection outlived its player: connections={h.Server.Connections}, " +
             $"players_online={metrics.PlayersOnline}, entities={h.Server.EntityCount}, " +
-            $"holds={h.Server.PendingHolds} 15s after an abrupt disconnect. Every " +
+            $"holds={h.Server.PendingHolds} {VanishWait.TotalSeconds:F0}s after an abrupt disconnect. Every " +
             "registered connection costs an AOI scan, a delta encode and a socket write " +
             "per world tick, whatever players_online reads (#401)");
         Assert.Equal(0, metrics.PlayersOnline);
@@ -136,7 +145,11 @@ public class EntityLifecycleTests
     public async Task ClientVanishingDuringJoin_StillReleasesItsEntity()
     {
         using var metrics = new GameMetrics("map_lifecycle", $"test.{Guid.NewGuid():N}");
-        await using var h = await Harness.StartAsync(metrics, idleTimeoutMs: AbruptIdleMs);
+        // No client has to survive here, but the peak wait below polls every 25 ms for an
+        // attached entity, and with a 1 s idle timeout plus the 300 ms hold an entity can
+        // be attached and released again inside one stalled poll interval. The longer
+        // timeout keeps the entity visible long enough for the poll to see it.
+        await using var h = await Harness.StartAsync(metrics, idleTimeoutMs: SafeIdleMs);
 
         // Several attempts, not one: whether the server gets far enough to attach the
         // entity before the RST lands is a timing race, and a single attempt that lost
@@ -153,11 +166,11 @@ public class EntityLifecycleTests
         }
 
         // At least one join got far enough to attach an entity...
-        await h.WaitForAsync(() => h.Server.EntityCount > 0);
+        await h.WaitForAsync(() => h.Server.EntityCount > 0, VanishWait);
 
         // ...and every one of them must be released again. Before the fix these were
         // never handed to the hold scheduler at all, so they stayed forever.
-        await h.WaitForAsync(() => h.Server.EntityCount == 0);
+        await h.WaitForAsync(() => h.Server.EntityCount == 0, VanishWait);
         Assert.Equal(0, h.Server.EntityCount);
 
         // An aborted join must not decrement a counter it never incremented.
@@ -173,13 +186,13 @@ public class EntityLifecycleTests
     public async Task AbortedJoin_DoesNotDisturbAnotherPlayersOnlineCount()
     {
         using var metrics = new GameMetrics("map_lifecycle", $"test.{Guid.NewGuid():N}");
-        // The stayer is a LIVE client that must still be online at the end. With the 1 s
-        // AbruptIdleMs, a host stall of that length (its ACKs come from one shared update
+        // The stayer is a LIVE client that must still be online at the end. With a 1 s
+        // idle timeout, a host stall of that length (its ACKs come from one shared update
         // thread) let the server idle the stayer out, so EntityCount and PlayersOnline
         // dropped to 0 and the final asserts failed on a player this test never vanished
         // (#515). The doomed clients only need to be found eventually, so the idle timeout
         // is long enough to be safe for the stayer and the wait for them is sized to it.
-        await using var h = await Harness.StartAsync(metrics, idleTimeoutMs: StayerSafeIdleMs);
+        await using var h = await Harness.StartAsync(metrics, idleTimeoutMs: SafeIdleMs);
 
         using var stayer = await h.JoinAsync("user-stayer");
         // Wait, do not assert immediately: the server records PlayerJoined() AFTER
@@ -200,7 +213,7 @@ public class EntityLifecycleTests
         }
 
         // Only the aborted joins' entities go away; the stayer keeps both entity and count.
-        await h.WaitForAsync(() => h.Server.EntityCount == 1, TimeSpan.FromSeconds(30));
+        await h.WaitForAsync(() => h.Server.EntityCount == 1, VanishWait);
         Assert.Equal(1, h.Server.EntityCount);
         Assert.Equal(1, metrics.PlayersOnline);
     }
@@ -282,7 +295,7 @@ public class EntityLifecycleTests
                 Mode = "map",
                 Transport = TransportKind.Kcp,
                 // A vanished KCP peer is only ever detected by silence, so the tests that
-                // vanish a client ask for a short idle timeout (AbruptIdleMs). Every other
+                // vanish a client ask for a short idle timeout (SafeIdleMs). Every other
                 // test leaves the production default: it disconnects cleanly and has no use
                 // for a one-second budget, which a live client can lose to a host stall
                 // longer than a second (its ACKs come from one shared update thread) and
