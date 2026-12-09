@@ -10,7 +10,7 @@
 - `GameServer/` — Server application (.NET 10 console, NativeAOT)
 - `GameServer.Tests/` — xUnit test suite
 - `docs/` — Module documentation (README, DESIGN)
-- `docs/SGL-ENGINE-CONTRACT.md` — which `Shared.GameLogic` members the engine depends on (classes a/b/c), the compat baseline in `Shared.GameLogic.Contract/`, and how to update it
+- `docs/SGL-ENGINE-CONTRACT.md` — which `Shared.GameLogic` members the engine depends on (classes a/b/c), the engine hooks, the compat baseline and stub gate in `Shared.GameLogic.Contract/` and `GameServer.Tests/Contract/`, and how to update them (ADR-35)
 
 ## Commands
 
@@ -52,6 +52,22 @@ docker build -f deploy/docker/Dockerfile.gameserver-dotnet -t rpg-mmo/gameserver
   (not `TcpClient`); network adversity goes through the UDP `AdversityProxy`
 - `Shared.GameLogic` MUST have zero Unity dependencies (standard .NET 10 class library)
 - `Shared.GameLogic` MUST NOT contain server-specific code (no networking, persistence, logging)
+- **Engine hooks are the only way `GameServer/` reaches game rules** (ADR-35). Rules (damage and
+  heal formulas, status stat math, tuning values, content, catalog and map validation, level
+  lookup) are called through the static classes in `Shared.GameLogic/EngineHooks/`
+  (`CombatHooks`, `StatusHooks`, `TuningHooks`, `ContentHooks`), never through the class (b)
+  rule members directly (`GameConstants` values, `CombatLogic.CalculateDamage`,
+  `AbilityLogic.Calculate*`/`ClampHeal`, `HitboxHistory.ClampRewind`/`MaxRewindMs`,
+  `StatusSet.Effective*`/`DefaultCapacity`, `ContentValidation`, `EconomyLevels`,
+  `MapGeometryValidation`). Class (a) entry points such as `CombatLogic.ValidateAttack` and
+  `AbilityLogic.ValidateCast` stay direct calls. Hook signatures are frozen and hook
+  values are static members, never `const`. A new rule call from the engine needs a new hook:
+  add it in `Shared.GameLogic/EngineHooks/` (additive, so an engine contract MINOR bump in
+  `tools/sgl-template/engine-contract-version`), classify it (a) in
+  `Shared.GameLogic.Contract/classification.tsv` and regenerate the baseline. The always-on
+  `StubProofGateTests` fails until you do, listing the compile errors. Server-only defaults
+  (AOI radius, keyframe interval, default map size) go to `GameServer/Server/ServerDefaults.cs`,
+  not to SGL. `GameConstants.DefaultTickRate` is the one shared constant the engine still reads
 - Tick loop MUST NOT do synchronous I/O (persistence is async background task)
 - No allocations in hot paths (tick loop, snapshot broadcast, input processing)
 - All public APIs need XML doc comments
