@@ -4,6 +4,7 @@ using GameServer.Content;
 using GameServer.World.Components;
 using Shared.GameLogic.Components;
 using Shared.GameLogic.Content;
+using Shared.GameLogic.EngineHooks;
 using Shared.GameLogic.Systems;
 using Shared.GameLogic.World;
 
@@ -311,7 +312,7 @@ public sealed class GameplayState
     public int BaseHz { get; private set; } = SimulationDefaults.CriticalHz;
 
     /// <summary>Lag-compensation cap (ADR-29 decision 4).</summary>
-    public int MaxRewindMs { get; private set; } = HitboxHistory.MaxRewindMs;
+    public int MaxRewindMs { get; private set; } = CombatHooks.MaxRewindMs;
 
     /// <summary>Most damageable entities the hitbox history records per tick.</summary>
     public int MaxHitboxEntities { get; private set; } = DefaultMaxHitboxEntities;

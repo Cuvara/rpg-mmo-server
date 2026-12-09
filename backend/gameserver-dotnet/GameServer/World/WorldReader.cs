@@ -1,6 +1,7 @@
 using System;
 using GameServer.World.Components;
 using Shared.GameLogic.Components;
+using Shared.GameLogic.EngineHooks;
 using Shared.GameLogic.Systems;
 
 namespace GameServer.World;
@@ -162,7 +163,7 @@ public sealed class WorldReader
         bool modified = statuses is { Count: > 0 };
         for (int i = 0; i < n && i < destination.Length; i++)
         {
-            int v = modified ? statuses!.EffectiveStat(ids[i], values[i]) : values[i];
+            int v = modified ? StatusHooks.EffectiveStat(statuses!, ids[i], values[i]) : values[i];
             destination[i] = new StatValueData(ids[i], v);
         }
 
@@ -179,7 +180,7 @@ public sealed class WorldReader
     /// <summary>
     /// Write the entity's active statuses as snapshot entries, in application order. Returns
     /// the number of statuses, which may exceed the buffer. At most
-    /// <see cref="StatusSet.DefaultCapacity"/> per entity.
+    /// <c>StatusHooks.DefaultCapacity</c> per entity.
     /// </summary>
     public int CopyStatuses(int key, Span<StatusEffectData> destination)
     {

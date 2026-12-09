@@ -8,6 +8,7 @@ using GameServer.Snapshot;
 using Shared.GameLogic.Content;
 using Shared.GameLogic.World;
 using GameServer.Gameplay;
+using Shared.GameLogic.EngineHooks;
 // Disambiguated from the generated wire enum of the same name: the two mirror each
 // other by design, and this file means the simulation one.
 using SimAction = Shared.GameLogic.Components.EntityAction;
@@ -229,8 +230,8 @@ public sealed class InputHandler
         _deltaTime = MovementSystem.DeltaTimeForTickRate(
             tickRate > 0 ? tickRate : GameConstants.DefaultTickRate);
         _bounds = bounds ?? MapBounds.Default;
-        _cooldownTicks = GameConstants.AttackCooldownTicks(tickRate);
-        _maxBankedTicks = GameConstants.MaxBankedMovementTicks(
+        _cooldownTicks = TuningHooks.AttackCooldownTicks(tickRate);
+        _maxBankedTicks = TuningHooks.MaxBankedMovementTicks(
             tickRate > 0 ? tickRate : GameConstants.DefaultTickRate);
         _oneShotHoldTicks = oneShotHoldTicks;
 
@@ -372,7 +373,7 @@ public sealed class InputHandler
     /// <para><b>The name is historical.</b> It used to be the ceiling on how much elapsed
     /// time a single step could bank; no step banks anything now, so the same budget is
     /// spent on the length of the coast instead. Both readings answer the one question
-    /// <see cref="GameConstants.MaxBankedMovementMs"/> exists to answer — how long may the
+    /// <c>GameConstants.MaxBankedMovementMs</c> exists to answer — how long may the
     /// server keep moving a player on information it no longer has — which is why the
     /// constant is unchanged at 250ms. Renaming it means releasing
     /// <c>Shared.GameLogic</c> and bumping the client's manifest and lock, so it is a
@@ -681,7 +682,7 @@ public sealed class InputHandler
         // stop.
         float moveMagSq = (float)((float)(input.MoveX * input.MoveX)
             + (float)(input.MoveY * input.MoveY));
-        if (moveMagSq <= GameConstants.InputDeadzoneSq)
+        if (moveMagSq <= TuningHooks.InputDeadzoneSq)
         {
             cursor.HeldFromTick = 0;
             cursor.LastMoveTick = currentTick;
@@ -808,7 +809,7 @@ public sealed class InputHandler
                     // ACCOUNT should have been able to land it this soon is a question no
                     // per-entity check can answer -- see AttackRateAudit.
                     _onAttackAccepted?.Invoke(userId, currentTick);
-                    int damage = CombatLogic.CalculateDamage(in attacker, in t);
+                    int damage = CombatHooks.CalculateDamage(in attacker, in t);
                     t.Hp -= damage;
 
                     // Emitted with the damage APPLIED, which is the number a player sees
@@ -918,7 +919,7 @@ public sealed class InputHandler
                                 "Invalid attack from {UserId}: {Error} (distance {Distance:F2} exceeds {Range:F2})",
                                 userId, attackErr,
                                 Vec2.Distance(attacker.Position, t.Position),
-                                GameConstants.AttackRange);
+                                TuningHooks.AttackRange);
                         }
                         else
                         {
@@ -978,7 +979,7 @@ public sealed class InputHandler
         // The lag-compensation instant of this input (ADR-29 decision 4), clamped to
         // MaxRewindMs. ClampRewind answers the current tick for "no rewind" (render_tick 0,
         // a future tick, or a protocol 2 peer that sent nothing).
-        HitboxHistory.ClampRewind(
+        CombatHooks.ClampRewind(
             currentTick, extras.RenderTick, extras.RenderAlpha, gameplay.BaseHz, gameplay.MaxRewindMs,
             out ulong rewindTick, out float rewindAlpha);
         HitboxHistory? history = rewindTick < currentTick ? gameplay.History : null;

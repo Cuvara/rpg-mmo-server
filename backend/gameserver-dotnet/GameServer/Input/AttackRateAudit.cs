@@ -66,7 +66,7 @@ public sealed class AttackRateAudit
     /// <remarks>
     /// <b>Not a fudge factor for the boundary — the window here is a true sliding one and has
     /// no boundary artefact to absorb.</b> It exists because the permitted count is a
-    /// division of two integers (<see cref="Shared.GameLogic.Components.GameConstants.AttackCooldownTicks"/>
+    /// division of two integers (<c>TuningHooks.AttackCooldownTicks</c>
     /// rounds UP), so the exact permitted rate is slightly below the integer bound, and a
     /// player attacking perfectly on cooldown for the whole window would otherwise sit one
     /// attack from a flag through no fault of their own.

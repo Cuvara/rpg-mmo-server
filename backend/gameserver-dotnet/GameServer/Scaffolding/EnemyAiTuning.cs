@@ -27,14 +27,14 @@ internal static class EnemyAiTuning
     /// <summary>
     /// Closest an enemy is placed to <i>any</i> live player. 8 units is far enough that a
     /// player has roughly (13-8)/2.5 ~ 2s of warning in the worst crowding case and the
-    /// enemy is outside <c>GameConstants.AttackRange</c> (3.0) on arrival, so nothing ever
+    /// enemy is outside <c>TuningHooks.AttackRange</c> (3.0) on arrival, so nothing ever
     /// materialises already in contact.
     /// </summary>
     public const float MinSpawnDistance = 8.0f;
 
     /// <summary>
     /// How close a chaser closes before it stops advancing. Inside
-    /// <c>GameConstants.AttackRange</c> (3.0) so the player can hit what is on them, and
+    /// <c>TuningHooks.AttackRange</c> (3.0) so the player can hit what is on them, and
     /// non-zero so a ring of chasers does not jitter across the target's exact position
     /// every tick.
     /// </summary>
@@ -77,7 +77,7 @@ internal static class EnemyAiTuning
     /// Sized so the demo combat loop can actually complete. The arithmetic that ruled the
     /// old value of 30 out, measured live with the /status attack counters (291 accepted
     /// hits in six minutes, zero kills): a radial enemy at <see cref="EnemySpeed"/> 2.5
-    /// crosses a player's <c>GameConstants.AttackRange</c> (3.0) window in at most
+    /// crosses a player's <c>TuningHooks.AttackRange</c> (3.0) window in at most
     /// 2·3.0/2.5 = 2.4s; at the 500ms server attack cooldown that is 3-4 accepted hits,
     /// and at 8 damage per hit (player attack 10 − <see cref="EnemyDefense"/> 2) a pass
     /// deals 24-32 damage. Against 30 HP a kill required a near-perfect radial alignment;
@@ -135,7 +135,7 @@ internal static class EnemyAiTuning
     ///
     /// <para><b>The arithmetic at the defaults.</b> Damage per hit is
     /// <c>max(1, EnemyAttack 5 − player defense 5) = 1</c>
-    /// (<c>CombatLogic.CalculateDamage</c>, floored at <c>GameConstants.MinDamage</c>).
+    /// (<c>CombatHooks.CalculateDamage</c>, floored at <c>GameConstants.MinDamage</c>).
     /// Three hits per 0.5s window is 6 damage per second, so a player at the default 100
     /// HP survives <b>16.7 seconds</b> of being completely surrounded — and survives
     /// exactly as long surrounded by 327 enemies as by 3, which is the property the cap

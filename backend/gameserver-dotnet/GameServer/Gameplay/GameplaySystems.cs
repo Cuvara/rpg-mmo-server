@@ -5,6 +5,7 @@ using GameServer.World;
 using GameServer.World.Components;
 using Shared.GameLogic.Components;
 using Shared.GameLogic.Content;
+using Shared.GameLogic.EngineHooks;
 using Shared.GameLogic.Systems;
 using Shared.GameLogic.World;
 
@@ -41,7 +42,7 @@ public sealed class GameplaySystems
     private EntityHandle[] _handles = Array.Empty<EntityHandle>();
 
     [SimulationScratch]
-    private readonly StatusTickResult[] _statusResults = new StatusTickResult[StatusSet.DefaultCapacity * 2];
+    private readonly StatusTickResult[] _statusResults = new StatusTickResult[StatusHooks.DefaultCapacity * 2];
 
     /// <summary>Builds the systems.</summary>
     /// <param name="combat">Effect/damage/death resolver shared with the input path.</param>
@@ -284,7 +285,7 @@ public sealed class GameplaySystems
             {
                 if (writer.HealthOf(e.Handle).Dead) return;
                 EntityState t = CombatResolver.Effective(writer, e.Handle);
-                int healed = AbilityLogic.ClampHeal(r.Amount, in t);
+                int healed = CombatHooks.ClampHeal(r.Amount, in t);
                 ResolveSource(writer, r.SourceId, out int sourceKey, out _);
                 _combat.ApplyHeal(writer, r.SourceId, sourceKey, e.Handle, e.Key, healed, 0u,
                     GameEventFlags.Periodic, r.StatusId);

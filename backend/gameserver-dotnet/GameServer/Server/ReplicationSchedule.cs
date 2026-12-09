@@ -19,7 +19,7 @@ namespace GameServer.Server;
 /// configuration (<c>SIM_WORLD_HZ</c>). "Every 4 ticks" silently means 266ms at 15Hz and
 /// 133ms at 30Hz, so a deployment that raised its world rate to get smoother movement would
 /// have halved the staleness it configured without editing it. Milliseconds convert through
-/// <see cref="SimulationRates"/>, exactly as <c>GameConstants.AttackCooldownTicks</c> does
+/// <see cref="SimulationRates"/>, exactly as <c>TuningHooks.AttackCooldownTicks</c> does
 /// for the same reason.</para>
 /// </summary>
 public sealed class ReplicationSchedule

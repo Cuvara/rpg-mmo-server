@@ -5,6 +5,7 @@ using GameServer.World;
 using GameServer.World.Components;
 using Shared.GameLogic.Components;
 using Shared.GameLogic.Content;
+using Shared.GameLogic.EngineHooks;
 using Shared.GameLogic.Systems;
 using SimAction = Shared.GameLogic.Components.EntityAction;
 
@@ -62,10 +63,10 @@ public sealed class CombatResolver
         SimRecord? rec = writer.RecordOf(handle);
         if (rec?.Statuses is { Count: > 0 } st)
         {
-            s.Attack = st.EffectiveAttack(s.Attack);
-            s.Defense = st.EffectiveDefense(s.Defense);
-            s.MaxHp = st.EffectiveMaxHp(s.MaxHp);
-            s.Speed = st.EffectiveSpeed(s.Speed);
+            s.Attack = StatusHooks.EffectiveAttack(st, s.Attack);
+            s.Defense = StatusHooks.EffectiveDefense(st, s.Defense);
+            s.MaxHp = StatusHooks.EffectiveMaxHp(st, s.MaxHp);
+            s.Speed = StatusHooks.EffectiveSpeed(st, s.Speed);
         }
 
         return s;
@@ -96,7 +97,7 @@ public sealed class CombatResolver
                 case EffectKind.Damage:
                 {
                     EntityState t = Effective(writer, target);
-                    int damage = AbilityLogic.CalculateEffectDamage(in caster, in effect, in t);
+                    int damage = CombatHooks.CalculateEffectDamage(in caster, in effect, in t);
                     ApplyDamage(writer, caster.Id, casterKey, caster, target, targetKey, damage, ability.Id,
                         GameEventFlags.None, 0u, tick);
                     break;
@@ -104,7 +105,7 @@ public sealed class CombatResolver
                 case EffectKind.Heal:
                 {
                     EntityState t = Effective(writer, target);
-                    int healed = AbilityLogic.CalculateEffectHeal(in effect, in t);
+                    int healed = CombatHooks.CalculateEffectHeal(in effect, in t);
                     ApplyHeal(writer, caster.Id, casterKey, target, targetKey, healed, ability.Id,
                         GameEventFlags.None, 0u);
                     break;
@@ -358,7 +359,7 @@ public sealed class CombatResolver
         ref Health health = ref writer.HealthOf(target);
         if (health.Dead) return;
         SimRecord? rec = writer.RecordOf(target);
-        int max = rec?.Statuses is { Count: > 0 } st ? st.EffectiveMaxHp(health.MaxHp) : health.MaxHp;
+        int max = rec?.Statuses is { Count: > 0 } st ? StatusHooks.EffectiveMaxHp(st, health.MaxHp) : health.MaxHp;
         if (max > 0 && health.Hp > max) health.Hp = max;
     }
 

@@ -111,7 +111,7 @@ public enum InputRejectionReason
 
     /// <summary>
     /// <c>CombatLogic.ValidateAttack</c>: the target was outside
-    /// <c>GameConstants.AttackRange</c>.
+    /// <c>TuningHooks.AttackRange</c>.
     /// <b>Latency-explicable</b> — the target moved between the client's decision and the
     /// server's evaluation. Rises with round-trip time on an honest client, which is
     /// exactly why it is a poor threshold candidate on its own.
