@@ -153,6 +153,9 @@ The customer owns the rule bodies. The engine is compiled against the customer's
   and value structs, content schema types, command-channel codes, snapshot field bits, map geometry, simulation entry
   points). `GameConstants.DefaultTickRate` is a class (a) contract constant: the client derives its integration step from
   it and it is a default-parameter value, so it stays a `const` with its meaning (ticks per second).
+- **`SglIdentity` is generated, not edited.** It is class (g) in the engine contract: the engine reads
+  `SglIdentity.Id` and `SglIdentity.Version`, whose values change with every SGL edit, so they are not in the baseline.
+  The customer regenerates the file with `SglTools/sgl-identity.py`; an SGL without it fails the engine's stub gate.
 - **A hook value is never a `const`.** It is a static property or method. A `const` is inlined into the engine and
   breaks the stub.
 - The engine's own server defaults (AOI radius, keyframe interval, default map size) are not SGL rules. The engine has
