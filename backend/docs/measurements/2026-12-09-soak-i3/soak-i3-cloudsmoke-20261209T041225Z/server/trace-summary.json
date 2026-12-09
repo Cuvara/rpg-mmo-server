@@ -1,0 +1,160 @@
+{
+ "run_dir": "trace",
+ "span_s": 94.5,
+ "server_queueing_ms": {
+  "gather_to_write_end": {
+   "count": 14326,
+   "mean": 0.409,
+   "p50": 0.273,
+   "p99": 1.921,
+   "p999": 3.307,
+   "max": 9.324
+  },
+  "gather_to_enqueue": {
+   "count": 14326,
+   "mean": 0.006,
+   "p50": 0.003,
+   "p99": 0.024,
+   "p999": 0.038,
+   "max": 0.123
+  },
+  "enqueue_to_write_start": {
+   "count": 14326,
+   "mean": 0.381,
+   "p50": 0.258,
+   "p99": 1.864,
+   "p999": 3.226,
+   "max": 9.258
+  },
+  "write_start_to_end": {
+   "count": 14326,
+   "mean": 0.023,
+   "p50": 0.01,
+   "p99": 0.102,
+   "p999": 0.548,
+   "max": 1.754
+  },
+  "queue_depth_max": 0,
+  "dropped_oldest_total_max": 0
+ },
+ "outcomes": {
+  "acked": 13836,
+  "closed": 490
+ },
+ "handed_interval_ms": {
+  "count": 14316,
+  "mean": 66.667,
+  "p50": 66.592,
+  "p99": 67.991,
+  "p999": 69.377,
+  "max": 74.145
+ },
+ "world_tick_delta_not_4": 0,
+ "kcp_hold_first_sent_minus_handed_ms": {
+  "count": 14326,
+  "mean": -0.0,
+  "p50": 0.0,
+  "p99": 0.0,
+  "p999": 0.0,
+  "max": 0.0
+ },
+ "ack_delay_acked_minus_first_sent_ms": {
+  "count": 13836,
+  "mean": 0.458,
+  "p50": 0.386,
+  "p99": 1.719,
+  "p999": 3.063,
+  "max": 8.891
+ },
+ "retransmits_between_hand_and_ack_summed": 0,
+ "gaps_over_ms": 150.0,
+ "gaps": [],
+ "gap_seconds": {},
+ "kcp": {
+  "srtt_ms": {
+   "count": 920,
+   "mean": 0.555,
+   "p50": 1.0,
+   "p99": 1.0,
+   "p999": 2.0,
+   "max": 2.0
+  },
+  "srtt_first_window": {
+   "count": 920,
+   "mean": 0.555,
+   "p50": 1.0,
+   "p99": 1.0,
+   "p999": 2.0,
+   "max": 2.0
+  },
+  "srtt_last_window": {
+   "count": 0
+  },
+  "snd_queue_max": 0,
+  "rmt_wnd_min": 121,
+  "unacked_max": 7,
+  "rto_max_ms": 30,
+  "retrans_fast_total": 0,
+  "retrans_timeout_total": 0,
+  "connections": 10,
+  "note": "samples after the last acked frame (clients gone) are excluded",
+  "retrans_timeout_total_incl_after_end": 3744
+ },
+ "drift_split": {
+  "window_s": 900.0,
+  "handed_interval_ms": {
+   "first": {
+    "count": 14316,
+    "mean": 66.667,
+    "p50": 66.592,
+    "p99": 67.991,
+    "p999": 69.377,
+    "max": 74.145
+   },
+   "last": {
+    "count": 0
+   }
+  },
+  "kcp_hold_ms": {
+   "first": {
+    "count": 14326,
+    "mean": -0.0,
+    "p50": 0.0,
+    "p99": 0.0,
+    "p999": 0.0,
+    "max": 0.0
+   },
+   "last": {
+    "count": 0
+   }
+  },
+  "ack_delay_ms": {
+   "first": {
+    "count": 13836,
+    "mean": 0.458,
+    "p50": 0.386,
+    "p99": 1.719,
+    "p999": 3.063,
+    "max": 8.891
+   },
+   "last": {
+    "count": 0
+   }
+  }
+ },
+ "buckets": [
+  {
+   "bucket": 0,
+   "start_s": 0.0,
+   "interval_p99": 67.991,
+   "interval_max": 74.145,
+   "hold_p99": 0.0,
+   "hold_max": 0.0,
+   "ack_p50": 0.386,
+   "ack_p99": 1.719,
+   "ack_max": 8.891,
+   "srtt_mean": 0.555,
+   "srtt_max": 2.0
+  }
+ ]
+}
