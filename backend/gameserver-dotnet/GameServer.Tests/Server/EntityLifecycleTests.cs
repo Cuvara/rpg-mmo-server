@@ -34,6 +34,12 @@ public class EntityLifecycleTests
     private const int AbruptIdleMs = 1000;
 
     /// <summary>
+    /// The idle timeout for a test that vanishes some clients while another must stay
+    /// online: long enough that a host stall cannot idle the live one out.
+    /// </summary>
+    private const int StayerSafeIdleMs = 5000;
+
+    /// <summary>
     /// #401: an ABRUPT disconnect — an RST, the shape <c>taskkill /F</c> on the client
     /// produces — must drop the connection out of the registry the snapshot broadcast
     /// iterates, not only out of <c>players_online</c>.
@@ -167,7 +173,13 @@ public class EntityLifecycleTests
     public async Task AbortedJoin_DoesNotDisturbAnotherPlayersOnlineCount()
     {
         using var metrics = new GameMetrics("map_lifecycle", $"test.{Guid.NewGuid():N}");
-        await using var h = await Harness.StartAsync(metrics, idleTimeoutMs: AbruptIdleMs);
+        // The stayer is a LIVE client that must still be online at the end. With the 1 s
+        // AbruptIdleMs, a host stall of that length (its ACKs come from one shared update
+        // thread) let the server idle the stayer out, so EntityCount and PlayersOnline
+        // dropped to 0 and the final asserts failed on a player this test never vanished
+        // (#515). The doomed clients only need to be found eventually, so the idle timeout
+        // is long enough to be safe for the stayer and the wait for them is sized to it.
+        await using var h = await Harness.StartAsync(metrics, idleTimeoutMs: StayerSafeIdleMs);
 
         using var stayer = await h.JoinAsync("user-stayer");
         // Wait, do not assert immediately: the server records PlayerJoined() AFTER
@@ -188,7 +200,7 @@ public class EntityLifecycleTests
         }
 
         // Only the aborted joins' entities go away; the stayer keeps both entity and count.
-        await h.WaitForAsync(() => h.Server.EntityCount == 1);
+        await h.WaitForAsync(() => h.Server.EntityCount == 1, TimeSpan.FromSeconds(30));
         Assert.Equal(1, h.Server.EntityCount);
         Assert.Equal(1, metrics.PlayersOnline);
     }
