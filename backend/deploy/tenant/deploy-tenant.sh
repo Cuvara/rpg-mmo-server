@@ -89,12 +89,32 @@ done
 HEARTBEAT_SCRIPT='redis-cli ${REDIS_PASSWORD:+-a "$REDIS_PASSWORD"} --no-auth-warning hget servers:id:'$GAMESERVER_ID' addr'
 STATUS_URL=http://127.0.0.1:$METRICS_PORT/status
 
+# Sealed tenant: GAMESERVER_SEALED=require in the env file means the smoketest must run the
+# sealed handshake over protobuf, exactly as `stack.sh check` derives it. An operator value
+# already exported in this shell wins (SMOKE_SEALED=0 asserts the refusal on purpose).
+# The values differ on purpose: GAMESERVER_SEALED is off|require, SMOKE_SEALED is 0|1.
+SEALED_RAW=$(env_val GAMESERVER_SEALED off)
+SEALED_RAW=${SEALED_RAW%\"}; SEALED_RAW=${SEALED_RAW#\"}; SEALED_RAW=${SEALED_RAW%\'}; SEALED_RAW=${SEALED_RAW#\'}
+SMOKE_ENV=()
+if [[ $SEALED_RAW == require ]]; then
+    SMOKE_SEALED_VALUE=${SMOKE_SEALED:-1}
+    SMOKE_ENCODING_VALUE=${SMOKE_ENCODING:-proto}
+    if [[ $SMOKE_SEALED_VALUE != 0 && $SMOKE_ENCODING_VALUE != proto ]]; then
+        tenant_fail "tenant $TENANT_ID runs GAMESERVER_SEALED=require: SMOKE_ENCODING=$SMOKE_ENCODING_VALUE cannot seal (only proto can); set SMOKE_ENCODING=proto or SMOKE_SEALED=0"
+    fi
+    SMOKE_ENV=(env "SMOKE_SEALED=$SMOKE_SEALED_VALUE" "SMOKE_ENCODING=$SMOKE_ENCODING_VALUE")
+    if [[ $SMOKE_SEALED_VALUE == 0 ]]; then
+        printf 'WARNING: GAMESERVER_SEALED=require and SMOKE_SEALED=0: the smoketest WILL be refused at the join\n' >&2
+    fi
+fi
+
 smoke_argv() {
     SMOKE_ARGS=(go run ./cmd/smoketest -nakama-url "http://localhost:$NAKAMA_PORT" -gateway-addr ":$GATEWAY_PORT" -map-id "$MAP_ID")
     local -a extra=()
     # shellcheck disable=SC2206
     extra=(${TENANT_SMOKE_FLAGS:-})
     if ((${#extra[@]} > 0)); then SMOKE_ARGS+=("${extra[@]}"); fi
+    if ((${#SMOKE_ENV[@]} > 0)); then SMOKE_ARGS=("${SMOKE_ENV[@]}" "${SMOKE_ARGS[@]}"); fi
     if command -v timeout > /dev/null 2>&1; then SMOKE_ARGS=(timeout "$SMOKE_TIMEOUT" "${SMOKE_ARGS[@]}"); fi
 }
 
@@ -139,6 +159,20 @@ if [[ $APPLY == 0 ]]; then
 fi
 
 # ---------------------------------------------------------------- apply ---
+
+# Preflight, BEFORE anything stops a container: the swap needs `go` (smoketest) and `curl`
+# (/status health check). A host without them would otherwise disconnect the players, fail
+# the health or smoke step and only then roll back.
+PREFLIGHT_MISSING=()
+for tool in go curl; do
+    command -v "$tool" > /dev/null 2>&1 || PREFLIGHT_MISSING+=("$tool")
+done
+if ((${#PREFLIGHT_MISSING[@]} > 0)); then
+    printf 'tenant: %s not found on PATH; nothing changed (no container was stopped)\n' "${PREFLIGHT_MISSING[*]}" >&2
+    tenant_history_append "$ENV_IMAGE" "$IMAGE" aborted "preflight: ${PREFLIGHT_MISSING[*]} not found" ||
+        printf 'WARNING: cannot write release history %s\n' "$HISTORY_FILE" >&2
+    exit 1
+fi
 
 FROM_REF=$ENV_IMAGE FROM_ID='' HAD_CONTAINER=0 TO_ID='' FAIL_REASON='' HEALTH_REASON=''
 ROLLBACK_BY_ID=0 ROLLBACK_TARGET=''

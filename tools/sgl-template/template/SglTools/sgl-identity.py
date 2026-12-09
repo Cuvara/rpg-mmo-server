@@ -9,7 +9,11 @@ package folder. A record is
 
 Records are sorted ordinally by the UTF-8 bytes of that relative path. Excluded:
 any bin/ or obj/ directory, and the generated SglIdentity.cs at the package root.
-.meta, .json and every other extension are not hashed.
+.meta, .json and every other extension are not hashed. Only regular files count:
+a symlink (to a file or a directory) and any other non-regular entry is skipped,
+exactly as the offline game server build strips them before it compiles, so the id
+is the id of what the build sees. Symlinks are skipped, not refused, on purpose:
+the build deletes them silently too.
 
 Paths are relative to the package root, not the repository root, so the server
 tree and a customer copy at Packages/com.rpgmmo.shared-gamelogic give one id.
@@ -36,6 +40,11 @@ NAMESPACE = "Shared.GameLogic"
 FIX_COMMAND = "python3 tools/sgl-identity/sgl-identity.py --write"
 
 
+def _is_regular_file(path):
+    """True for a regular file that is not a symlink (the offline build strip keeps only those)."""
+    return not os.path.islink(path) and os.path.isfile(path)
+
+
 def _records(sgl_dir):
     """Return sorted (relative path bytes, hex digest) pairs for the hashed files."""
     found = []
@@ -45,6 +54,8 @@ def _records(sgl_dir):
             if not name.endswith(".cs"):
                 continue
             full = os.path.join(dirpath, name)
+            if not _is_regular_file(full):
+                continue
             rel = os.path.relpath(full, sgl_dir).replace(os.sep, "/")
             if rel == GENERATED_NAME:
                 continue

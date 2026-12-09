@@ -394,7 +394,9 @@ inventing a cipher.
      server_identity_verified=false`: the signature was checked against a key an attacker on
      the path could have chosen, so the strong claim is withheld. That is ADR-25 decision 6,
      and it is why the three are reported separately rather than collapsed into one boolean
-     somebody would quote as "authenticated".
+     somebody would quote as "authenticated". When the gateway hop is TLS with the
+     certificate pinned (`-gateway-tls-cert`), `key_hop_authenticated` is true and a PASS
+     also reads `server_identity_verified=true` (PR #533).
      | protobuf, no hello | refused — `sealed handshake failed (NoHello)` |
 
      `binding_verified=false` is the shipped-client state and is reported rather than
@@ -678,8 +680,10 @@ inventing a cipher.
    *reported* as MITM protection alone. The backend now states that itself rather than
    leaving it to a reader: a client reports `server_identity_verified` only when the key
    arrived over an authenticated hop, so **turning this flag on is what flips that field**,
-   with no protocol change and no client release. Until then the smoke test prints
-   `key_hop_authenticated=false` on every passing run.
+   with no protocol change and no client release. Until then, a smoke run over the
+   plaintext gateway hop prints `key_hop_authenticated=false`; a run that pins the gateway
+   certificate (`-gateway-tls-cert`) prints `key_hop_authenticated=true` (PR #533 fixed the
+   smoke test, which used to hard-code false).
 
 7. **The meta hop is settled by [ADR-24](ARCHITECTURE-DECISIONS.md#adr-24--the-meta-hop-gets-nakamas-own-tls-but-the-credential-worth-stealing-there-is-a-default-valued-static-key-not-a-token)
    (2026-09-10) — and the confidentiality half turned out not to be the important half.**
