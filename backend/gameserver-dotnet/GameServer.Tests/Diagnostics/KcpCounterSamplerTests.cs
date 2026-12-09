@@ -165,6 +165,79 @@ public class KcpCounterSamplerTests(ITestOutputHelper output)
         Assert.Equal(0, sampler.Faults);
     }
 
+    /// <summary>A KCP transport whose counter read blocks until the test opens the gate.</summary>
+    private sealed class BlockingKcpTransport : ITransportConnection, IKcpCountersSource
+    {
+        public readonly ManualResetEventSlim Entered = new(false);
+        public readonly ManualResetEventSlim Gate = new(false);
+        public Stream Stream { get; } = Stream.Null;
+        public string RemoteEndPoint => "blocking-kcp";
+
+        public KcpSessionCounters ReadKcpCounters()
+        {
+            Entered.Set();
+            Gate.Wait();
+            return Counters(1, 1, 1, 100, 5, 128);
+        }
+
+        public void Close() { }
+        public void Dispose() { }
+    }
+
+    /// <summary>
+    /// Dispose's join times out while a sample is stuck on a session. Dispose must return without
+    /// waiting for the sample, must not dispose the stop signal under the live thread, and the
+    /// thread must exit cleanly (no <see cref="ObjectDisposedException"/>) once the sample ends.
+    /// </summary>
+    [Fact]
+    public void DisposeJoinTimeout_LeavesTheStopSignalToTheThread_WhichExitsCleanly()
+    {
+        var manager = new ConnectionManager();
+        var blocking = new BlockingKcpTransport();
+        Add(manager, "stuck", blocking);
+        var sampler = new KcpCounterSampler(manager, trace: null) { JoinTimeout = TimeSpan.FromMilliseconds(50) };
+
+        Exception? unhandled = null;
+        UnhandledExceptionEventHandler onUnhandled = (_, e) => unhandled = e.ExceptionObject as Exception;
+        AppDomain.CurrentDomain.UnhandledException += onUnhandled;
+        try
+        {
+            sampler.Start();
+            Assert.True(blocking.Entered.Wait(TimeSpan.FromSeconds(10)), "the sampler thread never started a sample");
+            Thread thread = Assert.IsType<Thread>(sampler.SamplerThread);
+
+            var sw = Stopwatch.StartNew();
+            sampler.Dispose(); // join times out: the thread is stuck inside the sample
+            Assert.True(sw.Elapsed < TimeSpan.FromSeconds(3),
+                $"Dispose took {sw.Elapsed.TotalMilliseconds} ms; it must not wait for the stuck sample");
+            Assert.True(thread.IsAlive, "the thread should still be inside the stuck sample");
+
+            blocking.Gate.Set(); // the sample ends; the thread sees the stop signal and leaves
+            Assert.True(thread.Join(TimeSpan.FromSeconds(10)), "the sampler thread did not exit after its sample ended");
+            Assert.True(sampler.RunExitedCleanly, "the sampler thread left its loop through an exception");
+            Assert.Null(unhandled);
+            Assert.Equal(0, sampler.Faults);
+            Assert.Equal(1, sampler.SamplesTaken);
+
+            sampler.Dispose(); // still idempotent
+        }
+        finally
+        {
+            blocking.Gate.Set();
+            AppDomain.CurrentDomain.UnhandledException -= onUnhandled;
+        }
+    }
+
+    [Fact]
+    public void Dispose_WithoutStart_DoesNotThrow_AndStartAfterDisposeStartsNothing()
+    {
+        var sampler = new KcpCounterSampler(new ConnectionManager(), trace: null);
+        sampler.Dispose();
+        sampler.Start();
+        Assert.Null(sampler.SamplerThread);
+        sampler.Dispose();
+    }
+
     /// <summary>
     /// The per-second read path allocates nothing once its buffers fit the connection count:
     /// copy the connection list, read each session's counters, fold, record the trace rows and

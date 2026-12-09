@@ -79,6 +79,7 @@ public sealed class KcpCounterSampler : IDisposable
     private readonly ILogger _logger;
     private readonly object _sampleLock = new();
     private readonly object _viewLock = new();
+    private readonly object _lifecycleLock = new();
     private Connection[] _conns = new Connection[InitialCapacity];
     private View _front = new();
     private View _back = new();
@@ -88,6 +89,13 @@ public sealed class KcpCounterSampler : IDisposable
     private readonly ManualResetEventSlim _stop = new(false);
     private Thread? _thread;
     private int _disposed;
+
+    // Who disposes _stop: the last of Dispose and the sampler thread to let go of it. Each side
+    // exchanges this to 1 once it is done with the event; the side that finds it already 1 is
+    // second and disposes. So a thread still running after Dispose's join timeout keeps a live
+    // event, and disposes it itself when it leaves Run.
+    private int _stopReleased;
+    private int _runExitedCleanly;
 
     /// <summary>A sampler over <paramref name="connections"/>; writes rows into <paramref name="trace"/> when non-null.</summary>
     public KcpCounterSampler(ConnectionManager connections, KcpSampleTrace? trace, ILogger? logger = null)
@@ -106,10 +114,25 @@ public sealed class KcpCounterSampler : IDisposable
     /// <summary>Samples that threw (the sampler keeps running). Diagnostics and tests.</summary>
     public long Faults => Interlocked.Read(ref _faults);
 
+    /// <summary>
+    /// How long <see cref="Dispose"/> waits for the sampler thread before it returns without it.
+    /// 5 s by default; tests shorten it to force the timeout path.
+    /// </summary>
+    internal TimeSpan JoinTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>The background thread, or null before <see cref="Start"/>. Tests.</summary>
+    internal Thread? SamplerThread
+    {
+        get { lock (_lifecycleLock) return _thread; }
+    }
+
+    /// <summary>True once the sampler thread has left its loop normally, without an exception. Tests.</summary>
+    internal bool RunExitedCleanly => Volatile.Read(ref _runExitedCleanly) != 0;
+
     /// <summary>Start the 1 Hz background thread. Idempotent.</summary>
     public void Start()
     {
-        lock (_sampleLock)
+        lock (_lifecycleLock)
         {
             if (_thread != null || Volatile.Read(ref _disposed) != 0) return;
             _thread = new Thread(Run) { IsBackground = true, Name = "kcp-sampler" };
@@ -119,18 +142,27 @@ public sealed class KcpCounterSampler : IDisposable
 
     private void Run()
     {
-        while (!_stop.Wait(IntervalMs))
+        try
         {
-            try
+            while (!_stop.Wait(IntervalMs))
             {
-                SampleNow(Stopwatch.GetTimestamp());
+                try
+                {
+                    SampleNow(Stopwatch.GetTimestamp());
+                }
+                catch (Exception ex)
+                {
+                    // Never let a diagnostic kill its own thread; say so once.
+                    if (Interlocked.Increment(ref _faults) == 1)
+                        _logger.LogWarning(ex, "KCP counter sample failed; the sampler keeps running and counts further failures");
+                }
             }
-            catch (Exception ex)
-            {
-                // Never let a diagnostic kill its own thread; say so once.
-                if (Interlocked.Increment(ref _faults) == 1)
-                    _logger.LogWarning(ex, "KCP counter sample failed; the sampler keeps running and counts further failures");
-            }
+            Volatile.Write(ref _runExitedCleanly, 1);
+        }
+        finally
+        {
+            // Last one out disposes the stop signal (see _stopReleased).
+            if (Interlocked.Exchange(ref _stopReleased, 1) != 0) _stop.Dispose();
         }
     }
 
@@ -246,14 +278,33 @@ public sealed class KcpCounterSampler : IDisposable
     public static long AgeMs(long sampleTs, long nowTs) =>
         sampleTs == 0 ? -1 : (long)((nowTs - sampleTs) * 1000.0 / Stopwatch.Frequency);
 
-    /// <summary>Stop the background thread. Idempotent; does not dispose the trace (the caller owns it).</summary>
+    /// <summary>
+    /// Stop the background thread. Idempotent; does not dispose the trace (the caller owns it).
+    /// Waits up to <see cref="JoinTimeout"/> for the thread. When the thread does not stop in
+    /// time (a sample stuck on a session), Dispose returns without it and leaves the stop signal
+    /// alive: the thread still waits on that signal, so the thread disposes it when it leaves.
+    /// </summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _stop.Set();
         Thread? t;
-        lock (_sampleLock) t = _thread;
-        t?.Join(TimeSpan.FromSeconds(5));
-        _stop.Dispose();
+        // The lifecycle lock, not the sample lock: a sample in progress must not hold Dispose up
+        // past its join timeout.
+        lock (_lifecycleLock) t = _thread;
+        if (t == null)
+        {
+            // No thread ever started, and Start refuses to start one now.
+            _stop.Dispose();
+            return;
+        }
+
+        if (!t.Join(JoinTimeout))
+            _logger.LogWarning(
+                "KCP counter sampler thread did not stop within {TimeoutMs} ms; it is left to finish its sample and exit on its own",
+                (long)JoinTimeout.TotalMilliseconds);
+
+        // Last one out disposes the stop signal (see _stopReleased).
+        if (Interlocked.Exchange(ref _stopReleased, 1) != 0) _stop.Dispose();
     }
 }
