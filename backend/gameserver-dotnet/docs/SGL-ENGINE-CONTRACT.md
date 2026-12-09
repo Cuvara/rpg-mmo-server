@@ -4,7 +4,8 @@ Which `Shared.GameLogic` (SGL) types and members the game server engine (the
 `GameServer` project, not its tests) references, which of them form the engine's
 contract with SGL, and how that contract is checked. Background: ADR-10 (pure-logic
 boundary, frozen `in EntityState` / `in Vec2` signatures), ADR-12 (the server's Arch
-systems call into SGL), ADR-19 (content schema), ADR-30 (command-channel payloads) in
+systems call into SGL), ADR-19 (content schema), ADR-30 (command-channel payloads) and
+ADR-35 (engine hooks, the stub gate and engine contract versioning) in
 [`backend/docs/ARCHITECTURE-DECISIONS.md`](../../docs/ARCHITECTURE-DECISIONS.md).
 
 ## What is generated, and from what
@@ -18,6 +19,8 @@ Everything below the generated marker is produced by a test, not written by hand
 | Baseline + this document's generated section | `GameServer.Tests/Contract/ContractGenerator.cs` | code |
 | Machine-readable contract | `Shared.GameLogic.Contract/contract-baseline.txt` | generated |
 | Compat check (baseline vs compiled SGL) | `GameServer.Tests/Contract/ContractCompatTests.cs` | code |
+| Stub gate (engine vs a class-(a)-only SGL) | `GameServer.Tests/Contract/StubProof.cs`, `StubProofGateTests.cs` | code |
+| Stub proof report | `Shared.GameLogic.Contract/stub-proof.txt` | generated on request |
 
 **Inventory.** Every `GameServer/**/*.cs` file (bin/ and obj/ excluded) is compiled in
 memory with the same global usings as the real build (implicit usings plus the csproj
@@ -39,13 +42,28 @@ and lose. That is why the inventory reads syntax, not IL. XML doc `cref`s do not
   (ADR-19), command-channel opcodes, payloads and codes shared byte-for-byte with the
   client (ADR-30), snapshot field bits, map geometry, and the simulation entry points the
   engine calls with frozen `in`/`ref`/`out` signatures.
-- **(b) rule implementation**: formulas, tuning constants and validation. The engine
-  reaches these directly today, but what matters about them is their body or value (a
-  game rule), not their shape. Constants are here because the engine inlines their value
-  at compile time.
-- **(c) unclear**: needs a decision; the reason names it. Today these are the server
-  configuration defaults that live in `GameConstants` (`DefaultTickRate`,
-  `DefaultKeyframeInterval`, `DefaultAoiRadius`, `DefaultMapWidth`, `DefaultMapHeight`).
+  The engine hooks (`Shared.GameLogic.EngineHooks`) are class (a): their signatures are
+  frozen, their bodies are the customer's rules (see [Engine hooks](#engine-hooks)).
+- **(b) rule implementation**: formulas, tuning constants and validation. What matters
+  about them is their body or value (a game rule), not their shape. The engine does not
+  reference them: it reaches them only through the engine hooks, and the stub gate fails
+  if it references one again. Their rules stay in `classification.tsv` and match nothing
+  today; a new direct reference is then classified (and caught by the gate) rather than
+  unclassified. The `GameConstants` type itself is (b) and is still referenced, as the
+  container of `DefaultTickRate`; the stub keeps it as an empty shell around that member.
+- **(c) unclear**: needs a decision; the reason names it. None is open; see
+  [Class (c) resolution](#class-c-resolution).
+- **(g) tool-generated build identity**: `Shared.GameLogic.SglIdentity`, written by
+  `tools/sgl-identity` into every SGL (the customer template's `SglTools/sgl-identity.py`
+  too). The engine reads its names and types (`SglIdentity.Id`, `SglIdentity.Version`: the
+  join handshake's `sgl_version` check and the registry fields), but its const values change
+  with every SGL source edit and every release, so it is never in `contract-baseline.txt`;
+  its freshness is checked by `sgl-identity --check`. The stub proof keeps every class (g)
+  declaration verbatim, const values included, so the engine compiles against the stub.
+  Removal is still caught: an SGL without `SglIdentity` gives a stub without it, and the
+  stub gate fails on the engine compile, listing the missing type and its two consts as
+  absent references. The generated tables and `stub-proof.txt` show a class (g) const as
+  `= <generated>` so that they do not go stale on every SGL edit.
 
 **Baseline.** `contract-baseline.txt` holds the sorted signature lines of every class (a)
 member the engine references, plus the declared shape that keeps them meaningful: all
@@ -96,7 +114,21 @@ them) and can be run alone with
 | `ContractInventoryTests.Generated_baseline_holds_only_sorted_class_a_signatures_present_in_Shared_GameLogic` | the generator would write an unsorted baseline, a non-(a) line, or a line SGL does not have |
 | `ContractInventoryTests.Class_a_members_not_yet_in_the_baseline_are_reported` | never; reports pending and no-longer-referenced baseline lines in the output |
 | `ContractCompatTests.Baseline_members_are_all_present_in_Shared_GameLogic` | a baseline member was removed from SGL or changed signature |
-| `ContractCompatSelfTests` | the check itself cannot fail (deliberate-break self-test) |
+| `ContractCompatSelfTests` | the check itself cannot fail (deliberate-break self-test); see below |
+| `StubProofGateTests.Engine_compiles_against_the_class_a_stub` | the stub or the engine against it has any compile error: each error, and each engine reference absent from the stub, is listed one per line |
+| `StubProofTests.Stub_proof_writes_its_report` | skipped unless `SGL_STUB_PROOF=1`; then rewrites `stub-proof.txt` (asserts only that it wrote it) |
+
+`ContractCompatSelfTests` proves the compat check fails in two ways. A fake library in
+two versions must fail on exactly its removed and changed members. And the real SGL
+sources, compiled in memory with one member removed, must fail on exactly that baseline
+line: `TuningHooks.AttackRange` (an engine hook) and `GameConstants.DefaultTickRate` (the
+class (a) constant). Both tests first assert that the committed baseline holds the line,
+and a control compile of the unmodified sources passes the check.
+
+The gate and the report test share one proof run per test process (`StubProof.Run()`):
+the stub and the engine against it are each compiled once. Run the gate alone with
+`dotnet test --filter "FullyQualifiedName~StubProofGateTests"`. It reads
+`GameServer/**/*.cs` from disk, so no rebuild is needed after an engine edit.
 
 ## Changing the contract intentionally
 
@@ -113,27 +145,105 @@ them) and can be run alone with
 3. Review the diff: a removed or changed baseline line is a breaking SGL change for the
    engine and follows the SGL versioning rules (ADR-10). Record it in `CHANGELOG.md`.
 
-## Stub proof: can the engine compile against class (a) only?
+## Engine hooks
 
-Phase 1 moves no files, so this was tested in memory. `GameServer.Tests/Contract/StubProof.cs`
-builds an SGL that keeps only the baseline's class (a) members, every kept body replaced
-by `throw null`, and compiles `GameServer/**/*.cs` against it. Nothing under
-`Shared.GameLogic/` or `GameServer/` is written. The result is committed as
-`Shared.GameLogic.Contract/stub-proof.txt`. Regenerate it from `backend/gameserver-dotnet`:
+The customer may replace every rule body in SGL (formulas, tuning values, validation);
+the names and signatures the engine uses are frozen. Until ADR-35 the engine called 31
+class (b) and (c) members directly, so an SGL that kept only the class (a) members did
+not build the engine (phase 1 stub proof: 50 compile errors). The engine hooks close that
+gap.
 
-```bash
-SGL_STUB_PROOF=1 dotnet test --filter "FullyQualifiedName~StubProofTests"
-```
+- **Where.** `Shared.GameLogic/EngineHooks/`, namespace `Shared.GameLogic.EngineHooks`,
+  one `public static class` per area: `CombatHooks` (`CalculateDamage`,
+  `CalculateEffectDamage`, `CalculateEffectHeal`, `ClampHeal`, `ClampRewind`,
+  `MaxRewindMs`), `StatusHooks` (`EffectiveAttack`, `EffectiveDefense`, `EffectiveMaxHp`,
+  `EffectiveSpeed`, `EffectiveStat` with the `StatusSet` as first parameter, and
+  `DefaultCapacity`), `TuningHooks` (`AttackRange`, `InputDeadzoneSq`,
+  `AttackCooldownTicks(int)`, `MaxBankedMovementTicks(int)`) and `ContentHooks`
+  (`IsValidId`, `Validate`, `ValidateCatalog`, `ValidateVendorPoints`, `LevelFor`,
+  `ValidateMapGeometry`).
+- **Static, frozen-signature surface.** Each hook keeps the parameter types and `in`
+  modifiers of the rule member it stands for. The engine calls only hooks for rules;
+  `GameServer/` references no class (b) member.
+- **Default bodies delegate one-to-one** to the existing rule code (`GameConstants`,
+  `CombatLogic`, `AbilityLogic`, `HitboxHistory`, `StatusSet`, `ContentValidation`,
+  `EconomyLevels`, `MapGeometryValidation`). That rule code is unchanged: the client
+  packages call it and the golden vectors replay it.
+- **Never `const`.** A hook value is a static property or method (`=> GameConstants.AttackRange`).
+  A `const` would be inlined into the compiled engine, so a replaced value would not reach
+  it, and its initializer names a rule member, which the stub drops.
+- **Why static, not interfaces.** The customer replaces the SGL source and the platform
+  compiles a per-tenant engine against it, so a static signature is the replacement point.
+  Interfaces would need a mutable registration point and virtual calls on the tick path for
+  no gain. Static calls allocate nothing and stay NativeAOT-safe. Rationale: ADR-35.
 
-**Result: not feasible as the baseline stands.** The stub itself compiles with 0 errors.
-The engine fails with 50 errors, caused by 31 of the 526 referenced members that the stub
-lacks. All 31 are class (b) or (c): `GameConstants` (tuning constants, formulas and the five
-server defaults), `ContentValidation`, `EconomyLevels.LevelFor`, `MapGeometryValidation`,
-`CombatLogic.CalculateDamage`, `AbilityLogic` (`CalculateEffectDamage`, `CalculateEffectHeal`,
-`ClampHeal`), `HitboxHistory` (`ClampRewind`, `MaxRewindMs`) and `StatusSet`
-(`Effective*`, `DefaultCapacity`). The engine calls these directly, so a later split must
-first move the calls behind a class (a) member, or move the members with the engine. The
-full member list is in `stub-proof.txt`.
+**How a customer replaces a rule.** Edit the hook body, or the rule member it delegates
+to. Do not rename a hook, change its parameters or `in` modifiers, or remove it: the
+compat check fails on the baseline line, and the stub gate fails on the engine compile.
+Removing or renaming a rule member that a default hook body calls is allowed once that
+hook body no longer calls it. The engine never sees rule members, only hooks.
+
+**A new rule call from the engine** needs a hook. Add it to the right `*Hooks` class
+(additive, so an engine contract MINOR bump), regenerate the baseline and record it in
+the CHANGELOG. Until then the stub gate fails, naming the call site.
+
+## Class (c) resolution
+
+ADR-35 resolved the five class (c) members, the server defaults kept in `GameConstants`:
+
+- `GameConstants.DefaultTickRate` is **class (a)**, a contract constant. The client
+  derives its integration step from it, and it is a default-parameter value, so it stays
+  a `const`, and its value is in the baseline. Changing it is an engine contract change.
+- `DefaultAoiRadius`, `DefaultKeyframeInterval`, `DefaultMapWidth` and `DefaultMapHeight`
+  are **server configuration**. The engine uses its own consts with identical values in
+  `GameServer/Server/ServerDefaults.cs` (`AoiRadius`, `KeyframeInterval`, `MapWidth`,
+  `MapHeight`). The SGL members stay for the client, keep their class (c) rule, and match
+  no engine reference.
+
+## Stub gate
+
+`GameServer.Tests/Contract/StubProof.cs` builds, in memory, an SGL that keeps only the
+baseline's class (a) members (plus the class (g) build identity, kept verbatim). Every kept
+body becomes `throw null`, consts keep their values, and the types a kept signature names
+remain as empty shells. It then compiles `GameServer/**/*.cs` against that stub. Nothing
+under `Shared.GameLogic/` or `GameServer/` is written.
+
+- **The gate is always on.** `StubProofGateTests.Engine_compiles_against_the_class_a_stub`
+  needs no environment variable and is never skipped, so the ordinary `dotnet test` of
+  `ci-dotnet.yml` enforces it. It fails on any stub or engine compile error and lists each
+  error, and each engine reference absent from the stub, with its class, one per line. A
+  failure means the engine reaches outside the contract. Route the call through a hook, or,
+  if the member really is engine contract, class it (a) and regenerate.
+- **The report is opt-in.** `stub-proof.txt` is rewritten only on request:
+
+  ```bash
+  SGL_STUB_PROOF=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract.StubProofTests"
+  ```
+
+  Regenerate the baseline first, and run this separately. The proof reads the committed
+  baseline, and a concurrent regeneration in the same run can leave it reading the old one.
+- **Result today: FEASIBLE.** 0 stub errors, 0 engine errors, 0 of 526 engine references
+  absent from the stub. Proof that the gate can fail: the `TuningHooks.AttackRange` call in
+  `GameServer/Input/InputHandler.cs` was reverted to `GameConstants.AttackRange` for one
+  run. The gate failed with
+  `Input/InputHandler.cs(922): CS0117: 'GameConstants' does not contain a definition for 'AttackRange'`
+  and the absent reference `[b] const Shared.GameLogic.Components.GameConstants.AttackRange`.
+
+## Versioning
+
+The hooks are an additive change: no SGL member was removed or changed signature.
+
+- **Engine contract version 0.1 -> 0.2** (`tools/sgl-template/engine-contract-version`),
+  a MINOR bump because the contract only grew: 26 baseline lines for the hooks (4 types,
+  22 members) and 1 for `DefaultTickRate`, which moved from (c) to (a). Removing or changing a baseline line is a MAJOR bump.
+- **Shared.GameLogic package 0.9.0 -> 0.10.0** (new public API). The SGL content id
+  (`SglIdentity.Id`) changes with the new files, so a server built from these sources
+  refuses clients on the old SGL with `sgl_version_mismatch` until the client pin moves.
+- The wire `protocol_version` and `wire.proto` do not change.
+
+Decision record:
+[ADR-35](../../docs/ARCHITECTURE-DECISIONS.md#adr-35--the-engine-reaches-game-rules-only-through-static-engine-hooks-and-a-stub-gate-proves-it)
+in `backend/docs/ARCHITECTURE-DECISIONS.md`.
 
 ## Limitations
 
@@ -150,33 +260,42 @@ full member list is in `stub-proof.txt`.
   repository. The fix is to raise the pin to the SDK's Roslyn version (or pin the SDK).
 - The check covers members the engine references today. A class (a) member the engine does
   not use yet is not in the baseline, so removing it does not fail the check.
+- The stub gate proves that the engine compiles against the class (a) signatures. It does
+  not prove that the engine behaves the same with a customer's rule bodies: that is what
+  the customer's own tests and the golden vectors are for.
 
 <!-- BEGIN GENERATED: sgl-engine-inventory -->
 <!-- Generated by GameServer.Tests/Contract (ContractInventoryTests). Do not edit by hand.
      Regenerate: SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract" -->
 
-Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic types and members are referenced by the engine; 26 more are shape-only members of referenced class (a) structs and enums. The baseline holds 521 class (a) signatures.
+Compiled 146 GameServer source files with zero errors. 526 Shared.GameLogic types and members are referenced by the engine; 26 more are shape-only members of referenced class (a) structs and enums. The baseline holds 548 class (a) signatures.
 
-| Namespace | Referenced | (a) | (b) | (c) | Shape-only | Baseline lines |
-|---|---:|---:|---:|---:|---:|---:|
-| `Shared.GameLogic.Components` | 101 | 91 | 5 | 5 | 7 | 98 |
-| `Shared.GameLogic.Content` | 189 | 182 | 7 | 0 | 1 | 183 |
-| `Shared.GameLogic.Gameplay` | 106 | 106 | 0 | 0 | 0 | 106 |
-| `Shared.GameLogic.Systems` | 105 | 93 | 12 | 0 | 9 | 102 |
-| `Shared.GameLogic.World` | 25 | 23 | 2 | 0 | 9 | 32 |
-| **Total** | 526 | 495 | 26 | 5 | 26 | 521 |
+| Namespace | Referenced | (a) | (b) | (c) | (g) | Shape-only | Baseline lines |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `Shared.GameLogic` | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
+| `Shared.GameLogic.Components` | 93 | 92 | 1 | 0 | 0 | 7 | 99 |
+| `Shared.GameLogic.Content` | 182 | 182 | 0 | 0 | 0 | 1 | 183 |
+| `Shared.GameLogic.EngineHooks` | 26 | 26 | 0 | 0 | 0 | 0 | 26 |
+| `Shared.GameLogic.Gameplay` | 106 | 106 | 0 | 0 | 0 | 0 | 106 |
+| `Shared.GameLogic.Systems` | 93 | 93 | 0 | 0 | 0 | 9 | 102 |
+| `Shared.GameLogic.World` | 23 | 23 | 0 | 0 | 0 | 9 | 32 |
+| **Total** | 526 | 522 | 1 | 0 | 3 | 26 | 548 |
+
+### `Shared.GameLogic`
+
+| Signature | Engine files | Class | Reason |
+|---|---:|:---:|---|
+| `const Shared.GameLogic.SglIdentity.Id : public string = <generated>` | 3 | g | Build identity generated by tools/sgl-identity (customer template: SglTools/sgl-identity.py); names and types are what the engine reads, values change with every SGL source edit and release, so never in the baseline; freshness is checked by sgl-identity --check |
+| `const Shared.GameLogic.SglIdentity.Version : public string = <generated>` | 2 | g | Build identity generated by tools/sgl-identity (customer template: SglTools/sgl-identity.py); names and types are what the engine reads, values change with every SGL source edit and release, so never in the baseline; freshness is checked by sgl-identity --check |
+| `type class Shared.GameLogic.SglIdentity : public static` | 3 | g | Build identity generated by tools/sgl-identity (customer template: SglTools/sgl-identity.py); names and types are what the engine reads, values change with every SGL source edit and release, so never in the baseline; freshness is checked by sgl-identity --check |
+
+3 referenced: (a) 0, (b) 0, (c) 0, (g) 3; 0 shape-only.
 
 ### `Shared.GameLogic.Components`
 
 | Signature | Engine files | Class | Reason |
 |---|---:|:---:|---|
-| `const Shared.GameLogic.Components.GameConstants.AttackRange : public float = 3f` | 3 | b | Tuning constants and timing formulas: game rules, inlined into the engine at compile time |
-| `const Shared.GameLogic.Components.GameConstants.DefaultAoiRadius : public float = 50f` | 3 | c | Server-side AOI default kept in SGL; the AOI query is server-only, so its home is undecided |
-| `const Shared.GameLogic.Components.GameConstants.DefaultKeyframeInterval : public int = 30` | 3 | c | Replication default kept in SGL; undecided whether it is shared contract or server configuration |
-| `const Shared.GameLogic.Components.GameConstants.DefaultMapHeight : public float = 1000f` | 1 | c | Server configuration default kept in SGL; map size now comes from map geometry |
-| `const Shared.GameLogic.Components.GameConstants.DefaultMapWidth : public float = 1000f` | 1 | c | Server configuration default kept in SGL; map size now comes from map geometry |
-| `const Shared.GameLogic.Components.GameConstants.DefaultTickRate : public int = 15` | 3 | c | Server runtime default the client also assumes; undecided whether it is shared contract or server configuration (ADR-13) |
-| `const Shared.GameLogic.Components.GameConstants.InputDeadzoneSq : public float = 1E-08f` | 1 | b | Tuning constants and timing formulas: game rules, inlined into the engine at compile time |
+| `const Shared.GameLogic.Components.GameConstants.DefaultTickRate : public int = 15` | 3 | a | Contract constant: the client derives its integration step from it and it is a default-parameter value, so it stays a const (ADR-35) |
 | `ctor Shared.GameLogic.Components.GameEventData(Shared.GameLogic.Components.GameEventType, string, string, int, uint, Shared.GameLogic.Components.GameEventFlags, uint) : public` | 1 | a | Game event payload shape the engine emits and replicates |
 | `ctor Shared.GameLogic.Components.InputData(ulong, float, float, string) : public` | 1 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
 | `ctor Shared.GameLogic.Components.InputData(ulong, float, float, string, uint, string, Shared.GameLogic.Components.Vec2) : public` | 1 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
@@ -235,8 +354,6 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `field Shared.GameLogic.Components.Vec3.X : public readonly float` | 7 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
 | `field Shared.GameLogic.Components.Vec3.Y : public readonly float` | 7 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
 | `field Shared.GameLogic.Components.Vec3.Z : public readonly float` | 7 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
-| `method Shared.GameLogic.Components.GameConstants.AttackCooldownTicks(int) : public static int` | 2 | b | Tuning constants and timing formulas: game rules, inlined into the engine at compile time |
-| `method Shared.GameLogic.Components.GameConstants.MaxBankedMovementTicks(int) : public static int` | 1 | b | Tuning constants and timing formulas: game rules, inlined into the engine at compile time |
 | `method Shared.GameLogic.Components.GameEventData.AbilityCast(string, string, uint) : public static Shared.GameLogic.Components.GameEventData` | 1 | a | Game event payload shape the engine emits and replicates |
 | `method Shared.GameLogic.Components.GameEventData.Damage(string, string, int, uint = 0, Shared.GameLogic.Components.GameEventFlags = 0) : public static Shared.GameLogic.Components.GameEventData` | 1 | a | Game event payload shape the engine emits and replicates |
 | `method Shared.GameLogic.Components.GameEventData.Death(string, string) : public static Shared.GameLogic.Components.GameEventData` | 2 | a | Game event payload shape the engine emits and replicates |
@@ -266,7 +383,7 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `property Shared.GameLogic.Components.StatusEffectData.ExpiresTick : public ulong { get; }` | 1 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
 | `property Shared.GameLogic.Components.StatusEffectData.SourceId : public string { get; }` | 1 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
 | `property Shared.GameLogic.Components.StatusEffectData.Stacks : public uint { get; }` | 1 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
-| `type class Shared.GameLogic.Components.GameConstants : public static` | 9 | b | Tuning constants and timing formulas: game rules, inlined into the engine at compile time |
+| `type class Shared.GameLogic.Components.GameConstants : public static` | 3 | b | Tuning constants and timing formulas: game rules, inlined into the engine at compile time |
 | `type enum Shared.GameLogic.Components.EntityAction : public underlying int` | 10 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
 | `type enum Shared.GameLogic.Components.GameEventFlags : public underlying uint` | 4 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
 | `type enum Shared.GameLogic.Components.GameEventType : public underlying int` | 2 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
@@ -279,7 +396,7 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `type struct Shared.GameLogic.Components.Vec2 : public readonly implements System.IEquatable<Shared.GameLogic.Components.Vec2>` | 24 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
 | `type struct Shared.GameLogic.Components.Vec3 : public readonly implements System.IEquatable<Shared.GameLogic.Components.Vec3>` | 10 | a | Component and value structs the engine stores and passes by 'in' (ADR-10 frozen shapes) |
 
-101 referenced: (a) 91, (b) 5, (c) 5; 7 shape-only.
+93 referenced: (a) 92, (b) 1, (c) 0, (g) 0; 7 shape-only.
 
 ### `Shared.GameLogic.Content`
 
@@ -360,15 +477,10 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `method Shared.GameLogic.Content.ContentDatabase.TryGetAbility(uint, out Shared.GameLogic.Content.AbilityDefinition) : public bool` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `method Shared.GameLogic.Content.ContentDatabase.TryGetItem(string, out Shared.GameLogic.Content.ItemDefinition) : public bool` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `method Shared.GameLogic.Content.ContentDatabase.TryGetStatus(uint, out Shared.GameLogic.Content.StatusDefinition) : public bool` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
-| `method Shared.GameLogic.Content.ContentValidation.IsValidId(string) : public static bool` | 1 | b | Content validation rules the engine runs at boot; rule implementation behind the schema |
-| `method Shared.GameLogic.Content.ContentValidation.Validate(Shared.GameLogic.Content.ContentDatabase, System.Collections.Generic.List<string>) : public static bool` | 2 | b | Content validation rules the engine runs at boot; rule implementation behind the schema |
-| `method Shared.GameLogic.Content.ContentValidation.ValidateCatalog(Shared.GameLogic.Content.EconomyCatalog, System.Collections.Generic.List<string>) : public static bool` | 2 | b | Content validation rules the engine runs at boot; rule implementation behind the schema |
-| `method Shared.GameLogic.Content.ContentValidation.ValidateVendorPoints(System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.VendorPoint>, System.Collections.Generic.List<string>) : public static bool` | 1 | b | Content validation rules the engine runs at boot; rule implementation behind the schema |
 | `method Shared.GameLogic.Content.EconomyCatalog.RewardTableFor(string) : public Shared.GameLogic.Content.RewardTableDefinition` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `method Shared.GameLogic.Content.EconomyCatalog.TryGetCurrency(string, out Shared.GameLogic.Content.CurrencyDefinition) : public bool` | 3 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `method Shared.GameLogic.Content.EconomyCatalog.TryGetItem(string, out Shared.GameLogic.Content.ItemDefinition) : public bool` | 5 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `method Shared.GameLogic.Content.EconomyCatalog.TryGetOffer(string, out Shared.GameLogic.Content.OfferDefinition) : public bool` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
-| `method Shared.GameLogic.Content.EconomyLevels.LevelFor(Shared.GameLogic.Content.LevelCurve, long, int) : public static int` | 2 | b | Level-from-progression formula over the level curve |
 | `method Shared.GameLogic.Content.EffectSpec.ApplyStatus(uint) : public static Shared.GameLogic.Content.EffectSpec` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `method Shared.GameLogic.Content.EffectSpec.Damage(int) : public static Shared.GameLogic.Content.EffectSpec` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `method Shared.GameLogic.Content.EffectSpec.Heal(int) : public static Shared.GameLogic.Content.EffectSpec` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
@@ -442,10 +554,8 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `type class Shared.GameLogic.Content.AssetRef : public sealed` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type class Shared.GameLogic.Content.BundleDefinition : public sealed` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type class Shared.GameLogic.Content.ContentDatabase : public sealed` | 9 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
-| `type class Shared.GameLogic.Content.ContentValidation : public static` | 4 | b | Content validation rules the engine runs at boot; rule implementation behind the schema |
 | `type class Shared.GameLogic.Content.CurrencyDefinition : public sealed` | 4 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type class Shared.GameLogic.Content.EconomyCatalog : public sealed` | 8 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
-| `type class Shared.GameLogic.Content.EconomyLevels : public static` | 2 | b | Level-from-progression formula over the level curve |
 | `type class Shared.GameLogic.Content.ItemDefinition : public sealed` | 8 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type class Shared.GameLogic.Content.ItemUseEffect : public sealed` | 1 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type class Shared.GameLogic.Content.LevelCurve : public sealed` | 3 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
@@ -476,7 +586,40 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `type struct Shared.GameLogic.Content.ProjectileSpec : public readonly` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 | `type struct Shared.GameLogic.Content.StatModifier : public readonly` | 2 | a | Content schema type the engine loads, indexes and reads (ADR-19) |
 
-189 referenced: (a) 182, (b) 7, (c) 0; 1 shape-only.
+182 referenced: (a) 182, (b) 0, (c) 0, (g) 0; 1 shape-only.
+
+### `Shared.GameLogic.EngineHooks`
+
+| Signature | Engine files | Class | Reason |
+|---|---:|:---:|---|
+| `method Shared.GameLogic.EngineHooks.CombatHooks.CalculateDamage(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CombatHooks.CalculateEffectDamage(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CombatHooks.CalculateEffectHeal(in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CombatHooks.ClampHeal(int, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.CombatHooks.ClampRewind(ulong, ulong, float, int, int, out ulong, out float) : public static void` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.ContentHooks.IsValidId(string) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.ContentHooks.LevelFor(Shared.GameLogic.Content.LevelCurve, long, int) : public static int` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.ContentHooks.Validate(Shared.GameLogic.Content.ContentDatabase, System.Collections.Generic.List<string>) : public static bool` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.ContentHooks.ValidateCatalog(Shared.GameLogic.Content.EconomyCatalog, System.Collections.Generic.List<string>) : public static bool` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.ContentHooks.ValidateMapGeometry(string, Shared.GameLogic.World.MapGeometry, System.Collections.Generic.List<string>) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.ContentHooks.ValidateVendorPoints(System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.VendorPoint>, System.Collections.Generic.List<string>) : public static bool` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveAttack(Shared.GameLogic.Systems.StatusSet, int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveDefense(Shared.GameLogic.Systems.StatusSet, int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveMaxHp(Shared.GameLogic.Systems.StatusSet, int) : public static int` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveSpeed(Shared.GameLogic.Systems.StatusSet, float) : public static float` | 3 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveStat(Shared.GameLogic.Systems.StatusSet, uint, int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.TuningHooks.AttackCooldownTicks(int) : public static int` | 2 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `method Shared.GameLogic.EngineHooks.TuningHooks.MaxBankedMovementTicks(int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.CombatHooks.MaxRewindMs : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.StatusHooks.DefaultCapacity : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.TuningHooks.AttackRange : public static float { get; }` | 3 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.TuningHooks.InputDeadzoneSq : public static float { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type class Shared.GameLogic.EngineHooks.CombatHooks : public static` | 4 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type class Shared.GameLogic.EngineHooks.ContentHooks : public static` | 6 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type class Shared.GameLogic.EngineHooks.StatusHooks : public static` | 5 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type class Shared.GameLogic.EngineHooks.TuningHooks : public static` | 4 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+
+26 referenced: (a) 26, (b) 0, (c) 0, (g) 0; 0 shape-only.
 
 ### `Shared.GameLogic.Gameplay`
 
@@ -589,7 +732,7 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `type class Shared.GameLogic.Gameplay.UnequipRequest : public sealed` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 | `type class Shared.GameLogic.Gameplay.UseItemRequest : public sealed` | 1 | a | Command-channel opcode, payload or code shared byte-for-byte with the client (ADR-30) |
 
-106 referenced: (a) 106, (b) 0, (c) 0; 0 shape-only.
+106 referenced: (a) 106, (b) 0, (c) 0, (g) 0; 0 shape-only.
 
 ### `Shared.GameLogic.Systems`
 
@@ -604,7 +747,6 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `const Shared.GameLogic.Systems.AbilityLogic.TargetDeadRejection : public string = "ability target is already dead"` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `const Shared.GameLogic.Systems.AbilityLogic.UnknownAbilityRejection : public string = "unknown ability"` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `const Shared.GameLogic.Systems.CombatLogic.OutOfRangeRejection : public string = "target out of range"` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
-| `const Shared.GameLogic.Systems.HitboxHistory.MaxRewindMs : public int = 200` | 1 | b | Lag-compensation limit (ADR-29 rule value), inlined into the engine |
 | `const Shared.GameLogic.Systems.SnapshotFieldBits.Action : public uint = 128` | 1 | a | Snapshot delta field bits the server encoder and client merger must agree on (wire) |
 | `const Shared.GameLogic.Systems.SnapshotFieldBits.ActionSeq : public uint = 256` | 1 | a | Snapshot delta field bits the server encoder and client merger must agree on (wire) |
 | `const Shared.GameLogic.Systems.SnapshotFieldBits.FacingBrad : public uint = 64` | 1 | a | Snapshot delta field bits the server encoder and client merger must agree on (wire) |
@@ -619,7 +761,6 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `const Shared.GameLogic.Systems.SnapshotFieldBits.X : public uint = 1` | 1 | a | Snapshot delta field bits the server encoder and client merger must agree on (wire) |
 | `const Shared.GameLogic.Systems.SnapshotFieldBits.Y : public uint = 2` | 1 | a | Snapshot delta field bits the server encoder and client merger must agree on (wire) |
 | `const Shared.GameLogic.Systems.SnapshotFieldBits.Z : public uint = 512` | 1 | a | Snapshot delta field bits the server encoder and client merger must agree on (wire) |
-| `const Shared.GameLogic.Systems.StatusSet.DefaultCapacity : public int = 16` | 1 | b | Sizing constant, inlined into the engine |
 | `ctor Shared.GameLogic.Systems.HitboxHistory(int, int, int = 200) : public` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `ctor Shared.GameLogic.Systems.MotorState(in Shared.GameLogic.Components.Vec3, float, bool) : public` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `ctor Shared.GameLogic.Systems.StatusSet() : public` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
@@ -649,19 +790,14 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `field Shared.GameLogic.Systems.ProjectileState.Radius : public float` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `field Shared.GameLogic.Systems.ProjectileState.RemainingRange : public float` | shape | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `field Shared.GameLogic.Systems.ProjectileState.Velocity : public Shared.GameLogic.Components.Vec3` | 2 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
-| `method Shared.GameLogic.Systems.AbilityLogic.CalculateEffectDamage(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | b | Ability damage formula the engine applies directly |
-| `method Shared.GameLogic.Systems.AbilityLogic.CalculateEffectHeal(in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | b | Ability heal formula the engine applies directly |
-| `method Shared.GameLogic.Systems.AbilityLogic.ClampHeal(int, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | b | Heal clamping rule the engine applies directly |
 | `method Shared.GameLogic.Systems.AbilityLogic.CooldownUntil(Shared.GameLogic.Content.AbilityDefinition, ulong) : public static ulong` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `method Shared.GameLogic.Systems.AbilityLogic.ValidateCast(in Shared.GameLogic.Components.EntityState, Shared.GameLogic.Content.AbilityDefinition, in Shared.GameLogic.Components.EntityState, bool, in Shared.GameLogic.Components.Vec2, ulong, Shared.GameLogic.Systems.StatusSet) : public static string` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `method Shared.GameLogic.Systems.ActionStateLogic.Advance(ref Shared.GameLogic.Components.EntityAction, ref uint, Shared.GameLogic.Components.EntityAction) : public static bool` | 2 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `method Shared.GameLogic.Systems.ActionStateLogic.IsRetriggerable(Shared.GameLogic.Components.EntityAction) : public static bool` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `method Shared.GameLogic.Systems.CharacterMotor.Step(in Shared.GameLogic.Systems.MotorState, float, float, bool, float, float, Shared.GameLogic.World.MapGeometry, in Shared.GameLogic.Systems.MotorParams, out Shared.GameLogic.Systems.MotorState) : public static Shared.GameLogic.Systems.MoveResult` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
-| `method Shared.GameLogic.Systems.CombatLogic.CalculateDamage(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Components.EntityState) : public static int` | 1 | b | Damage formula the engine applies directly instead of through an entry point |
 | `method Shared.GameLogic.Systems.CombatLogic.HandleDeath(ref Shared.GameLogic.Components.EntityState) : public static bool` | 2 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `method Shared.GameLogic.Systems.CombatLogic.ValidateAttack(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Components.EntityState, ulong) : public static string` | 2 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `method Shared.GameLogic.Systems.HitboxHistory.BeginTick(ulong) : public void` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
-| `method Shared.GameLogic.Systems.HitboxHistory.ClampRewind(ulong, ulong, float, int, int, out ulong, out float) : public static void` | 1 | b | Lag-compensation rewind clamping rule the engine calls directly |
 | `method Shared.GameLogic.Systems.HitboxHistory.Record(ulong, int, in Shared.GameLogic.Components.Vec3) : public bool` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `method Shared.GameLogic.Systems.HitboxHistory.TryGetAt(int, ulong, float, out Shared.GameLogic.Components.Vec3) : public bool` | 2 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `method Shared.GameLogic.Systems.MovementSystem.DeltaTimeForTickRate(int) : public static float` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
@@ -672,11 +808,6 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `method Shared.GameLogic.Systems.StatusSet.Apply(Shared.GameLogic.Content.StatusDefinition, ulong, string) : public Shared.GameLogic.Systems.StatusApplyResult` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `method Shared.GameLogic.Systems.StatusSet.Clear() : public void` | 2 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `method Shared.GameLogic.Systems.StatusSet.CopyTo(System.Span<Shared.GameLogic.Components.StatusEffectData>) : public int` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
-| `method Shared.GameLogic.Systems.StatusSet.EffectiveAttack(int) : public int` | 1 | b | Status modifier formula the engine applies directly |
-| `method Shared.GameLogic.Systems.StatusSet.EffectiveDefense(int) : public int` | 1 | b | Status modifier formula the engine applies directly |
-| `method Shared.GameLogic.Systems.StatusSet.EffectiveMaxHp(int) : public int` | 2 | b | Status modifier formula the engine applies directly |
-| `method Shared.GameLogic.Systems.StatusSet.EffectiveSpeed(float) : public float` | 3 | b | Status modifier formula the engine applies directly |
-| `method Shared.GameLogic.Systems.StatusSet.EffectiveStat(uint, int) : public int` | 1 | b | Status modifier formula the engine applies directly |
 | `method Shared.GameLogic.Systems.StatusSet.GetAt(int) : public Shared.GameLogic.Systems.StatusInstance` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `method Shared.GameLogic.Systems.StatusSet.Remove(uint) : public bool` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `method Shared.GameLogic.Systems.StatusSet.Tick(ulong, System.Span<Shared.GameLogic.Systems.StatusTickResult>) : public int` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
@@ -692,7 +823,7 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `property Shared.GameLogic.Systems.StatusTickResult.Kind : public Shared.GameLogic.Systems.StatusTickKind { get; }` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `property Shared.GameLogic.Systems.StatusTickResult.SourceId : public string { get; }` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `property Shared.GameLogic.Systems.StatusTickResult.StatusId : public uint { get; }` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
-| `type class Shared.GameLogic.Systems.AbilityLogic : public static` | 3 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
+| `type class Shared.GameLogic.Systems.AbilityLogic : public static` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `type class Shared.GameLogic.Systems.ActionStateLogic : public static` | 2 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `type class Shared.GameLogic.Systems.CharacterMotor : public static` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `type class Shared.GameLogic.Systems.CombatLogic : public static` | 3 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
@@ -710,7 +841,7 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `type struct Shared.GameLogic.Systems.StatusInstance : public readonly` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 | `type struct Shared.GameLogic.Systems.StatusTickResult : public readonly` | 1 | a | Simulation entry point or state type the engine calls with frozen 'in'/'ref'/'out' signatures |
 
-105 referenced: (a) 93, (b) 12, (c) 0; 9 shape-only.
+93 referenced: (a) 93, (b) 0, (c) 0, (g) 0; 9 shape-only.
 
 ### `Shared.GameLogic.World`
 
@@ -738,7 +869,6 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `method Shared.GameLogic.World.MapGeometry.FindSpawn(string, out Shared.GameLogic.World.SpawnPoint) : public bool` | 1 | a | Map geometry schema or collision query shared by server and client (ADR-28) |
 | `method Shared.GameLogic.World.MapGeometry.Flat(in Shared.GameLogic.Components.MapBounds) : public static Shared.GameLogic.World.MapGeometry` | 4 | a | Map geometry schema or collision query shared by server and client (ADR-28) |
 | `method Shared.GameLogic.World.MapGeometry.SupportHeight(float, float, float, float) : public float` | 1 | a | Map geometry schema or collision query shared by server and client (ADR-28) |
-| `method Shared.GameLogic.World.MapGeometryValidation.Validate(string, Shared.GameLogic.World.MapGeometry, System.Collections.Generic.List<string>) : public static bool` | 1 | b | Map geometry validation rules the engine runs at load |
 | `property Shared.GameLogic.World.MapGeometry.Bounds : public Shared.GameLogic.Components.MapBounds { get; }` | 4 | a | Map geometry schema or collision query shared by server and client (ADR-28) |
 | `property Shared.GameLogic.World.MapGeometry.Boxes : public System.ReadOnlySpan<Shared.GameLogic.World.StaticBox> { get; }` | 2 | a | Map geometry schema or collision query shared by server and client (ADR-28) |
 | `property Shared.GameLogic.World.MapGeometry.HeightField : public Shared.GameLogic.World.HeightField { get; }` | 1 | a | Map geometry schema or collision query shared by server and client (ADR-28) |
@@ -746,11 +876,10 @@ Compiled 141 GameServer source files with zero errors. 526 Shared.GameLogic type
 | `property Shared.GameLogic.World.MapGeometry.Spawns : public System.ReadOnlySpan<Shared.GameLogic.World.SpawnPoint> { get; }` | 1 | a | Map geometry schema or collision query shared by server and client (ADR-28) |
 | `type class Shared.GameLogic.World.HeightField : public sealed` | 2 | a | Map geometry schema or collision query shared by server and client (ADR-28) |
 | `type class Shared.GameLogic.World.MapGeometry : public sealed` | 7 | a | Map geometry schema or collision query shared by server and client (ADR-28) |
-| `type class Shared.GameLogic.World.MapGeometryValidation : public static` | 1 | b | Map geometry validation rules the engine runs at load |
 | `type struct Shared.GameLogic.World.Portal : public readonly` | 2 | a | Map geometry schema or collision query shared by server and client (ADR-28) |
 | `type struct Shared.GameLogic.World.SpawnPoint : public readonly` | 3 | a | Map geometry schema or collision query shared by server and client (ADR-28) |
 | `type struct Shared.GameLogic.World.StaticBox : public readonly implements System.IEquatable<Shared.GameLogic.World.StaticBox>` | 3 | a | Map geometry schema or collision query shared by server and client (ADR-28) |
 
-25 referenced: (a) 23, (b) 2, (c) 0; 9 shape-only.
+23 referenced: (a) 23, (b) 0, (c) 0, (g) 0; 9 shape-only.
 
 <!-- END GENERATED: sgl-engine-inventory -->

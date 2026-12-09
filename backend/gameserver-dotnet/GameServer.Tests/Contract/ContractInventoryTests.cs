@@ -279,7 +279,8 @@ public class ContractInventoryTests
             + "Ns\tb\tnamespace\n"
             + "Ns.T\ta\ttype\n"
             + "Ns.T.Rule\tb\tmember\n"
-            + "method Ns.T.Rule(int) : public static int\tc\texact overload\n");
+            + "method Ns.T.Rule(int) : public static int\tc\texact overload\n"
+            + "Ns.Id\tg\tgenerated build identity\n");
         Assert.Empty(c.Errors);
         Assert.Equal('a', c.Match("type struct Ns.T : public")!.Class);
         Assert.Equal('a', c.Match("field Ns.T.X : public float")!.Class);
@@ -287,6 +288,9 @@ public class ContractInventoryTests
         Assert.Equal('b', c.Match("method Ns.T.Rule(float) : public static int")!.Class);
         Assert.Equal('c', c.Match("method Ns.T.Rule(int) : public static int")!.Class);
         Assert.Equal('b', c.Match("type class Ns.Other : public static")!.Class);
+        Assert.Equal('g', c.Match("const Ns.Id.Value : public string = \"x\"")!.Class);
+        Assert.Equal("const Ns.Id.Value : public string = <generated>", c.Display("const Ns.Id.Value : public string = \"x\""));
+        Assert.Equal("const Ns.T.K : public int = 1", c.Display("const Ns.T.K : public int = 1"));
         Assert.Null(c.Match("type class Other.T : public"));
         Assert.Null(c.Match("type class Ns2.T : public"));
 

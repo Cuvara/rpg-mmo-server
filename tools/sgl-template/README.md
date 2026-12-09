@@ -94,7 +94,7 @@ The last line is `export_test: N passed, M failed[, dotnet-test NOT_RUN]`. The e
    `bash tools/sgl-template/export.sh /tmp/sgl-<contract>-<sha> --ref <ref>`.
 2. Hand over the folder (archive or a release asset). The customer copies it into their Unity project root as
    described in `SglTools/README.md` and removes any `com.rpgmmo.shared-gamelogic` git URL from `manifest.json`.
-3. Name each export with the contract version and the engine commit (for example `contract 0.1, engine <short sha>`).
+3. Name each export with the contract version and the engine commit (for example `contract 0.2, engine <short sha>`).
 
 ## How engine updates reach customers
 
@@ -125,16 +125,46 @@ Engine side: `python3 tools/sgl-identity/sgl-identity.py --write`.
 
 ```
 # Engine contract this SGL targets (ADR 0002 section 1). Written by the sgl-template exporter.
-contract=0.1
+contract=0.2
 engine_commit=<40-hex commit of the exported ref>
 ```
 
 - Format: `key=value`, `#` comments, LF line endings. No other keys.
 - `contract` is `MAJOR.MINOR`, read from `tools/sgl-template/engine-contract-version`.
-- **Contract 0.1 is PROVISIONAL.** No engine contract version exists yet. ADR 0002 section 1 defines the scheme, but
-  the engine does not publish a version. Change the value in `engine-contract-version` when one exists.
+- **Contract 0.2 is the first version the engine gates on.** ADR 0002 section 1 defines the scheme. 0.2 is the engine hook
+  contract (ADR-35): the engine reaches game rules only through `Shared.GameLogic.EngineHooks`, and the tests in
+  `backend/gameserver-dotnet/GameServer.Tests/Contract/` (compat check and stub gate) enforce it. Bump
+  `engine-contract-version` when the contract changes: MINOR for an additive change (a new hook or frozen member), MAJOR
+  for a removed or changed one. The value of `engine-contract.txt` in a customer's project is the contract their SGL was
+  exported against.
 - It lives in `SglTools/`, outside the SGL and content paths, so the builder does not read it. How the builder learns
   the target contract is up to the ADR 0002 amendment.
+
+## What the customer may edit
+
+The customer owns the rule bodies. The engine is compiled against the customer's SGL, so these are the limits:
+
+- **May edit:** every rule body. That means the hook bodies in `Shared.GameLogic/EngineHooks/` (`CombatHooks`,
+  `StatusHooks`, `TuningHooks`, `ContentHooks`), the rule code they call (`GameConstants`, `CombatLogic`,
+  `AbilityLogic`, `HitboxHistory`, `StatusSet`, `ContentValidation`, `EconomyLevels`, `MapGeometryValidation`), and the
+  values of `GameConstants`, except what `DefaultTickRate` means (below).
+- **May not change:** the names, signatures and parameter modifiers (`in`, `ref`, `out`) of the hooks, and the shapes of
+  the class (a) members listed in `backend/gameserver-dotnet/Shared.GameLogic.Contract/contract-baseline.txt` (component
+  and value structs, content schema types, command-channel codes, snapshot field bits, map geometry, simulation entry
+  points). `GameConstants.DefaultTickRate` is a class (a) contract constant: the client derives its integration step from
+  it and it is a default-parameter value, so it stays a `const` with its meaning (ticks per second).
+- **`SglIdentity` is generated, not edited.** It is class (g) in the engine contract: the engine reads
+  `SglIdentity.Id` and `SglIdentity.Version`, whose values change with every SGL edit, so they are not in the baseline.
+  The customer regenerates the file with `SglTools/sgl-identity.py`; an SGL without it fails the engine's stub gate.
+- **A hook value is never a `const`.** It is a static property or method. A `const` is inlined into the engine and
+  breaks the stub.
+- The engine's own server defaults (AOI radius, keyframe interval, default map size) are not SGL rules. The engine has
+  its own copies in `GameServer/Server/ServerDefaults.cs`; the `GameConstants` members of the same names stay for the
+  client.
+- **How to check:** the stub gate (`StubProofGateTests.Engine_compiles_against_the_class_a_stub`) compiles the engine
+  against a stub SGL with only the class (a) members and lists every error, so it shows what the engine needs. The compat
+  check (`ContractCompatTests`) fails, naming the member, when a baseline member is removed or changed. Both run in the
+  engine's ordinary `dotnet test`. Details: `backend/gameserver-dotnet/docs/SGL-ENGINE-CONTRACT.md` and ADR-35.
 
 ## SGL identity
 

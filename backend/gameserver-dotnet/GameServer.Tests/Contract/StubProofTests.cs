@@ -3,14 +3,13 @@ using System.Text;
 namespace GameServer.Tests.Contract;
 
 /// <summary>
-/// Runs the SGL stub proof (<see cref="StubProof"/>) and writes its report to
-/// <c>Shared.GameLogic.Contract/stub-proof.txt</c>. The proof compiles the whole engine
-/// twice, so it is opt-in: set <c>SGL_STUB_PROOF=1</c>, otherwise the test is reported
-/// as skipped.
+/// Rewrites the SGL stub proof report, <c>Shared.GameLogic.Contract/stub-proof.txt</c>,
+/// from <see cref="StubProof"/>. Opt-in: set <c>SGL_STUB_PROOF=1</c>, otherwise the test
+/// is reported as skipped.
 ///
-/// <para>The test passes when the report is written. It deliberately asserts nothing
-/// about the number of errors: the report is the result, and "the engine does not
-/// compile against a class-(a)-only SGL yet" is a finding, not a failure.</para>
+/// <para>This test only writes the report. The proof itself is a gate that runs on every
+/// test run, <see cref="StubProofGateTests"/>, and fails on any stub or engine compile
+/// error; both read the same once-per-run <see cref="StubProof.Run"/> result.</para>
 /// </summary>
 public class StubProofTests
 {
@@ -18,7 +17,8 @@ public class StubProofTests
     public void Stub_proof_writes_its_report()
     {
         Skip.IfNot(Environment.GetEnvironmentVariable(StubProof.EnvVar) == "1",
-            "Set " + StubProof.EnvVar + "=1 to run the SGL stub proof and rewrite " + StubProof.ReportDisplayPath + ".");
+            "Set " + StubProof.EnvVar + "=1 to rewrite " + StubProof.ReportDisplayPath
+            + " (the proof itself always runs as StubProofGateTests).");
 
         StubProofResult result = StubProof.Run();
         File.WriteAllText(StubProof.ReportPath, result.Report, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));

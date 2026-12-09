@@ -150,8 +150,8 @@ internal sealed class ContractGenerator
           .Append(Rows.Count - referenced).Append(" more are shape-only members of referenced class (a) structs and enums. ")
           .Append("The baseline holds ").Append(BaselineLines.Count).Append(" class (a) signatures.\n\n");
 
-        sb.Append("| Namespace | Referenced | (a) | (b) | (c) | Shape-only | Baseline lines |\n");
-        sb.Append("|---|---:|---:|---:|---:|---:|---:|\n");
+        sb.Append("| Namespace | Referenced | (a) | (b) | (c) | (g) | Shape-only | Baseline lines |\n");
+        sb.Append("|---|---:|---:|---:|---:|---:|---:|---:|\n");
         foreach (IGrouping<string, InventoryRow> g in groups)
             AppendTotals(sb, "`" + g.Key + "`", g.ToList());
         AppendTotals(sb, "**Total**", Rows.ToList());
@@ -164,7 +164,8 @@ internal sealed class ContractGenerator
             sb.Append("|---|---:|:---:|---|\n");
             foreach (InventoryRow row in g)
             {
-                sb.Append("| `").Append(Cell(row.Signature)).Append("` | ")
+                string shown = row.Rule?.Class == 'g' ? GeneratedDisplay(row.Signature) : row.Signature;
+                sb.Append("| `").Append(Cell(shown)).Append("` | ")
                   .Append(row.ShapeOnly ? "shape" : row.EngineFiles.ToString(System.Globalization.CultureInfo.InvariantCulture))
                   .Append(" | ").Append(row.Rule == null ? "?" : row.Rule.Class.ToString())
                   .Append(" | ").Append(row.Rule == null ? "UNCLASSIFIED" : Cell(row.Rule.Reason))
@@ -174,7 +175,8 @@ internal sealed class ContractGenerator
             List<InventoryRow> list = g.ToList();
             sb.Append('\n').Append(list.Count(r => !r.ShapeOnly)).Append(" referenced: (a) ")
               .Append(Count(list, 'a', false)).Append(", (b) ").Append(Count(list, 'b', false))
-              .Append(", (c) ").Append(Count(list, 'c', false)).Append("; ")
+              .Append(", (c) ").Append(Count(list, 'c', false))
+              .Append(", (g) ").Append(Count(list, 'g', false)).Append("; ")
               .Append(list.Count(r => r.ShapeOnly)).Append(" shape-only.\n\n");
         }
 
@@ -189,9 +191,22 @@ internal sealed class ContractGenerator
           .Append(" | ").Append(Count(rows, 'a', false))
           .Append(" | ").Append(Count(rows, 'b', false))
           .Append(" | ").Append(Count(rows, 'c', false))
+          .Append(" | ").Append(Count(rows, 'g', false))
           .Append(" | ").Append(rows.Count(r => r.ShapeOnly))
           .Append(" | ").Append(rows.Count(r => r.Rule?.Class == 'a'))
           .Append(" |\n");
+    }
+
+    /// <summary>
+    /// A class (g) const line with its value replaced by <c>&lt;generated&gt;</c>: the value
+    /// changes with every SGL source edit and release (same rule as
+    /// <see cref="ContractClassification.Display"/>).
+    /// </summary>
+    private static string GeneratedDisplay(string signature)
+    {
+        if (!signature.StartsWith("const ", StringComparison.Ordinal)) return signature;
+        int value = signature.IndexOf(" = ", StringComparison.Ordinal);
+        return value < 0 ? signature : signature.Substring(0, value) + " = <generated>";
     }
 
     private static int Count(List<InventoryRow> rows, char kind, bool shapeOnly) =>
