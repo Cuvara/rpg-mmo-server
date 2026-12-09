@@ -33,10 +33,12 @@ never written into this file or into the repo; each is generated on the VM.
   `../../docs/ARCHITECTURE-DECISIONS.md`; `../../docs/BENCHMARK.md`). Size the VM for
   "the stack starts and a few test clients join", not for a launch.
 - The only spec the repo states is the floor in `VPS-SETUP.md` (Prerequisites):
-  2 vCPU / 4 GB RAM for the dev-alpha tier on Ubuntu 22.04 or 24.04. This runbook has
-  not measured the `stack.sh up` image build (a NativeAOT build, "slow on a cold
-  cache" per `stack.sh`) on that size. If the build is killed, suspect memory first
-  and pick the next VM size up.
+  2 vCPU / 4 GB RAM for the dev-alpha tier on Ubuntu 22.04 or 24.04. The
+  `stack.sh up` image build (a NativeAOT build, "slow on a cold cache" per
+  `stack.sh`) has been timed once, on an m7i-flex.large (2 vCPU / 8 GiB): the first
+  full `up` took **4 min 36 s** and was not killed for memory
+  ([drill 2026-12-09](drills/2026-12-09-dr-drill.md)). It has not been timed on
+  4 GB. If the build is killed, suspect memory first and pick the next VM size up.
 - **Use an x86_64 (amd64) VM. arm64 is not supported by this stack.** `stack.sh up`
   builds the game-server image on the VM from `docker/Dockerfile.gameserver-dotnet`,
   which hard-codes the NativeAOT runtime identifier `-r linux-musl-x64` (lines 45-49).
@@ -87,6 +89,28 @@ block.
 `/usr/local/go`; `stack.sh` looks there when `go` is not on `PATH`. Without Go,
 `up` and `health` still work and `check` stops with a clear message.
 
+**Backup restore tools (only if this VM will restore from the off-host bucket,
+`DISASTER-RECOVERY.md` "Off-host backups").** `db/offsite-restore.sh` needs `age`,
+the AWS CLI v2 and `sha256sum`. Neither the Ubuntu package nor any step above gives
+you a working pair:
+
+```bash
+sudo apt-get install -y unzip
+# age >= 1.3 is required for post-quantum identities (AGE-SECRET-KEY-PQ-1...).
+# Ubuntu 24.04 apt ships 1.1.1, which fails with "unknown identity type". Use the release binary:
+curl -fsSL https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz | tar -xz
+sudo install -m 0755 age/age age/age-keygen /usr/local/bin/
+age --version                                   # 1.3 or newer
+# AWS CLI v2:
+curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o awscliv2.zip
+unzip -q awscliv2.zip && sudo ./aws/install
+aws --version
+```
+
+The operator workstation that holds the identity needs `age` 1.3 or newer too. On
+AWS, attach an instance role with get and list on the backup prefix instead of
+storing a key on the VM.
+
 **UDP socket buffers.** The game server asks for 4 MiB UDP buffers, and Linux caps
 them at the host's `net.core.rmem_max`. `stack.sh` prints a WARNING when the cap is
 below that. Set it now and keep it across reboots:
@@ -103,7 +127,16 @@ sudo sysctl --system
 
 ## 3. Deploy key and clone
 
-Use a read-only deploy key so the VM can pull and nothing else.
+**The repository is public, so a clone over HTTPS needs no key:**
+
+```bash
+git clone --branch develop https://github.com/Cuvara/rpg-mmo-server.git ~/rpg-mmo-server
+```
+
+Use this for a recovery (`§14`) and do not block it on GitHub settings. The deploy
+key below is only needed if the repository goes private (or you want the VM unable
+to pull anything but this repository). Use a read-only deploy key so the VM can pull
+and nothing else.
 
 ```bash
 ssh-keygen -t ed25519 -N '' -C "rpg-cloud-vm-deploy" -f ~/.ssh/rpg_deploy
@@ -427,6 +460,8 @@ create; the commands above use a home directory instead. Each dump is verified w
 
 Backups on the same disk are not backups for a disk or VM loss: copy the directory
 off the VM (`scp`/`rsync` to the operator machine, or provider object storage).
+The encrypted off-host copy and its restore are in `DISASTER-RECOVERY.md`
+("Off-host backups"); restoring onto a new VM is §14.
 
 **Rehearse a restore once, into a scratch database**, never first over live data:
 
@@ -875,3 +910,67 @@ set_env TLS_DIR ''                                               # 4. drop the m
 Clients drop the matching flags at each step (a client still passing
 `-cuvara-gateway-tls 1` cannot reach a plaintext gateway). The certificate files can
 stay in `tls/certs/`; they are git-ignored and unused once `TLS_DIR` is empty.
+
+---
+
+## 14. Restore onto a fresh VM (host lost)
+
+Use this when the VM, its disk or its Docker volumes are gone and the data must come
+back from the off-host bucket. It was rehearsed end to end on 2026-12-09: a fresh VM
+reached a passing smoke test **8 min 08 s** after `run-instances`, with about 85 KB of
+data ([drill record](drills/2026-12-09-dr-drill.md); do not extrapolate that time to
+real data). What the bucket holds, the encryption and the targets are in
+`DISASTER-RECOVERY.md` ("Off-host backups"); the restore commands are in its
+"Host lost: restore onto a fresh VM". This section is the VM side.
+
+**The set holds no secrets.** `.env`, the TLS key and the keys of §4 and §13 are not
+in the bucket. Get them back from your secret store, or generate new ones as in §4.
+New ones are safe for the data (the drill restored with fresh secrets and everything
+worked) but every existing session token dies, and clients need the new
+`NAKAMA_SERVER_KEY`, `TRANSPORT_KEY` and TLS certificate.
+
+1. **Launch the VM** (example for AWS with the CLI; adapt the ids). Same subnet as
+   the lost VM, the instance profile that can read the backup prefix, and its own
+   security group with the §5 ports from the operator IP only:
+
+   ```bash
+   export MSYS_NO_PATHCONV=1      # Git Bash on Windows rewrites /dev/sda1 without this
+   aws ec2 run-instances --region <region> --image-id <ubuntu-24.04-amd64-ami> \
+     --instance-type m7i-flex.large --subnet-id <subnet> --security-group-ids <sg> \
+     --iam-instance-profile Name=<profile-with-bucket-read> --key-name <key> \
+     --block-device-mappings 'DeviceName=/dev/sda1,Ebs={VolumeSize=30,VolumeType=gp3}' \
+     --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=<name>}]'
+   ```
+
+   Use an explicit AMI id. The SSM public parameter
+   `/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id`
+   returned `ParameterNotFound` in `ap-southeast-2` during the drill.
+2. **Install** Docker, git, openssl, Go and the sysctl of §2, plus `unzip`, `age`
+   1.3+ and the AWS CLI from the "Backup restore tools" block of §2.
+3. **Clone over HTTPS** (§3), no deploy key. Write down the SHA.
+4. **`.env`** per §4 with the recovered or newly generated secrets, and a non-dev
+   `DEPLOY_ENVIRONMENT`. If the lost stack had TLS, do §13 steps 1-2 and 4 (certificate
+   for the **new** public IP, TLS keys, `GAMESERVER_SEALED=require`). `./stack.sh check-secrets`
+   must pass.
+5. **Empty stack first:** `export STACK_ADVERTISE_HOST=<new-public-ip>` and
+   `./stack.sh up`. The restore scripts `docker exec` into the database and Redis
+   containers, so they must exist. Expect the image build to dominate (4 min 36 s on
+   2 vCPU / 8 GiB).
+6. **Restore** with the sequence in `DISASTER-RECOVERY.md` "Host lost: restore onto
+   a fresh VM": fetch and decrypt with the identity on tmpfs, stop the four writers,
+   run the three printed restore commands, `./stack.sh up --no-build`. Expect
+   `redis-restore.sh --mode live` to report a false failure on this stack
+   (`REDIS_PASSWORD` is set) and verify Redis by hand as described there.
+7. **Verify:** `./stack.sh health` (5/5 OK), row counts of `users` (Nakama) and
+   `player_states` (game state) against the source if it still exists, then a smoke test.
+   The offsite manifest holds no row counts (only set_id, created_utc, git_sha, host and
+   per-file sha256 and bytes). If the source is gone, rely on health, the smoke test and
+   the last known counts. Adding counts to the manifest is a follow-up.
+   From the operator machine the database legs need an SSH tunnel to 5433 and
+   `-expect-migration-version 4` (see `DISASTER-RECOVERY.md`).
+8. **Point clients at the new address,** or move the Elastic IP to the new VM.
+   Retire the old security group and the old VM's leftovers (§10).
+
+**If the rehearsal is a drill,** terminate the VM and delete its security group when
+done, and prove it with `aws ec2 describe-instances` and `describe-security-groups`.
+Never stop or change the live VM to run one.

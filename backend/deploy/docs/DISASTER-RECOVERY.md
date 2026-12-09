@@ -788,12 +788,27 @@ backups close that gap: `db/offsite-backup.sh` encrypts the newest local dump
 set and copies it to an S3-compatible bucket, and `db/offsite-restore.sh` brings
 a set back.
 
-> **Status: written and unit-tested against shims only.** The tests in
-> `db/tests/` replace `age` and the `aws` CLI with local fakes, so they prove the
-> script logic (nothing unencrypted is uploaded, a bad checksum is refused,
-> retention picks only old sets). **No run against a real bucket has been
-> recorded, and no timing exists for it.** Every time in the RPO/RTO table below
-> that involves the bucket is therefore marked UNMEASURED.
+> **Status: running on the cloud test VM, and restored once onto a fresh VM.**
+> The unit tests in `db/tests/` replace `age` and the `aws` CLI with local fakes,
+> so they prove the script logic (nothing unencrypted is uploaded, a bad checksum
+> is refused, retention picks only old sets). Beyond that:
+>
+> - `rpg-offsite-backup.timer` on the live test VM has written complete sets to
+>   the real bucket (variant B, `rpg-mmo/test-cloud/`, `ap-southeast-2`) daily
+>   since 2026-12-08T16:34Z.
+> - On 2026-12-09 the newest set (`20261209T032133Z`) was downloaded, verified,
+>   decrypted and restored onto a **fresh** VM, and a smoke test passed against
+>   it. Record, timings and gaps found: [`drills/2026-12-09-dr-drill.md`](drills/2026-12-09-dr-drill.md).
+>
+> That drill restored about 85 KB of plaintext dumps. **Do not extrapolate its
+> timings to real data.** Rows in the RPO/RTO tables below that the drill did not
+> exercise stay UNMEASURED.
+>
+> **Open risks from the drill (owner action):** the live VM encrypts to a single
+> age recipient and the matching identity exists on one machine only. This
+> document requires two recipients and two copies (see
+> [Encryption](#encryption-age-public-keys-only)); until that is done, losing
+> that one identity makes every off-host set unreadable.
 
 ### What is copied
 
@@ -849,6 +864,20 @@ age-keygen -o rpg-offsite-identity.txt     # prints "Public key: age1..."; the f
 age-keygen -y rpg-offsite-identity.txt     # print the public key again
 ```
 
+- **age version.** A post-quantum recipient (`age1pq1...`, identity
+  `AGE-SECRET-KEY-PQ-1...`) needs **age 1.3 or newer**, on the VM that encrypts
+  and on every machine that decrypts. Ubuntu 24.04 `apt install age` ships 1.1.1,
+  which cannot read such an identity and fails with
+  `age: error: ... unknown identity type` (the restore script stops before it
+  decrypts anything). Install the release binary instead:
+
+  ```bash
+  curl -fsSL https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz | tar -xz
+  sudo install -m 0755 age/age age/age-keygen /usr/local/bin/
+  age --version        # must print 1.3 or newer
+  ```
+
+  `/usr/local/bin` comes before `/usr/bin` in `PATH`, so it wins over an apt copy.
 - Put **only the `age1...` public key** on the VM (`OFFSITE_AGE_RECIPIENTS` or a
   recipients file, `OFFSITE_AGE_RECIPIENTS_FILE`).
 - Keep the identity file in at least **two** places held by different people
@@ -939,7 +968,8 @@ AWS IAM policy for the backup key (placeholders: `my-bucket`, `rpg-mmo/tenant-a`
 `GetObject` is needed on the backup key too, because the script verifies each
 upload with a `head-object` call.
 
-Two cautions that have not been exercised here (no real bucket run exists yet):
+Two cautions that were not needed on AWS S3 with an instance role (the only
+provider exercised, in variant B), and have not been tried on other providers:
 
 - Recent `aws` CLI v2 releases add integrity checksums to uploads by default, and
   some S3-compatible providers reject them. If a provider answers with a checksum
@@ -1067,9 +1097,25 @@ default 7 per database) is independent.
 
 ### Restore walkthrough
 
-Run it on the host that will receive the data, with `age`, `aws` and `sha256sum`
-installed and the **get/list** key in the environment. Bring the identity file
-from where you keep it for the duration of the restore only.
+Run it on the host that will receive the data, with `age` (**1.3 or newer**, see
+[Encryption](#encryption-age-public-keys-only)), `aws` and `sha256sum` installed
+and read access to the bucket (the **get/list** key, or the instance role). Bring
+the identity file from where you keep it for the duration of the restore only.
+
+Install the AWS CLI v2 on a fresh Ubuntu host (needs `unzip`):
+
+```bash
+sudo apt-get install -y unzip
+curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o awscliv2.zip
+unzip -q awscliv2.zip && sudo ./aws/install
+aws --version
+```
+
+**This walkthrough assumes the stack is already running on the receiving host.**
+`restore.sh` and `redis-restore.sh` `docker exec` into `rpg-postgres`,
+`rpg-postgres-game` and `rpg-redis`, so those containers must exist. If the host
+is new, follow [Host lost: restore onto a fresh VM](#host-lost-restore-onto-a-fresh-vm)
+below instead of running step 4 directly.
 
 ```bash
 cd backend/deploy
@@ -1107,11 +1153,103 @@ db/redis-restore.sh --file <dir>/redis-<stamp>.rdb --mode live --yes   # only if
 There is no scratch mode behind `--yes`. To rehearse, run without `--yes` and
 use the printed files with the scratch-target commands (step 3 above).
 
+**`--yes` does not do the surrounding steps.** It does not stop the writers
+(Nakama, gateway, game servers), and it does not re-run `postgres-game-roles`
+after the game-state restore (`DATABASE.md` §4). Stop the writers first and
+re-run the roles after, as in the fresh-VM sequence below.
+
+**Known false failure on a password-protected Redis (found by the
+[2026-12-09 drill](drills/2026-12-09-dr-drill.md)).** Every stack built with
+`RUNBOOK-CLOUD-VM.md` §4 sets `REDIS_PASSWORD`. In `--mode live`, the final
+verification of `db/redis-restore.sh` calls `redis-cli` without a password, gets
+`NOAUTH`, prints `restore verification FAILED: durable snapshot keys missing or
+retyped` and exits 1, although the data is restored. The seed container has no
+password, so you may also see the harmless
+`AUTH failed: ERR AUTH <password> called without any password configured`.
+Because of the exit code, `offsite-restore.sh --yes` stops there. On that message,
+verify by hand:
+
+```bash
+set -a; . ./.env; set +a
+R="docker exec -e REDISCLI_AUTH=$REDIS_PASSWORD rpg-redis redis-cli --no-auth-warning"
+$R DBSIZE                          # the snapshot's key count
+$R EXISTS redis-restore:sentinel   # must be 0 (the old dataset is gone)
+$R --scan | while read -r k; do echo "$k $($R TYPE "$k") ttl=$($R TTL "$k")"; done   # durable keys: ttl=-1
+```
+
+The script's closing note that "nothing in the running code re-registers a game
+server" is also stale: G1 is fixed. Fixing both is a follow-up in the script; it
+was not changed by the drill.
+
 After the restore, follow the same checks as the on-host procedures above
 ([PostgreSQL](#postgresql-meta-and-game), [Redis](#after-any-redis-restore--the-step-people-forget)).
 
 Afterwards **delete the restore directory**: it holds the decrypted dumps in
 plain text. The identity is passed by file path only and is never copied.
+
+### Host lost: restore onto a fresh VM
+
+The sequence the 2026-12-09 drill used and proved (record:
+[`drills/2026-12-09-dr-drill.md`](drills/2026-12-09-dr-drill.md)). The order
+matters: the stack must be up before any restore, and the writers must be stopped
+during it.
+
+1. **Fresh VM and empty stack.** Provision per `RUNBOOK-CLOUD-VM.md` §1-§4 (plus
+   §13 if the lost stack had TLS), including `age` 1.3+ and the AWS CLI, with read
+   access to the bucket (instance role or get/list key). Run `./stack.sh up` on
+   the empty databases and let it finish.
+2. **Fetch, verify, decrypt (no `--yes`).** Put the identity on tmpfs only:
+
+   ```bash
+   mkdir -m 0700 /dev/shm/drill      # copy the identity here with scp, mode 0600
+   db/offsite-restore.sh --set latest --identity /dev/shm/drill/identity.txt --dir /dev/shm/drill/set
+   shred -u /dev/shm/drill/identity.txt
+   ```
+
+   Or decrypt on the operator workstation and copy the plaintext dumps over SSH.
+   Never write the identity or the plaintext dumps to the persistent disk. The
+   script checks sha256 and size of all ciphertexts before it decrypts anything.
+3. **Stop the writers:** `docker stop rpg-nakama rpg-gateway rpg-gameserver rpg-gameserver-map02`
+   (container names with the default `rpg` prefix).
+4. **Run the three printed commands in order** (meta, gamestate, redis), after
+   `set -a; . ./.env; set +a` so `redis-restore.sh` has `REDIS_PASSWORD`. Expect the
+   false Redis failure above and verify by hand.
+5. **`./stack.sh up --no-build`.** This re-runs the one-shot `postgres-game-roles`
+   (re-applies the `gamestate` role password and table ownership) and starts the
+   stopped writers. The game server applies any newer migrations at boot.
+6. **Verify:** `./stack.sh health` (all five lines OK), row counts against the
+   source if it still exists, and a smoke test. The offsite manifest holds no row
+   counts (it lists only set_id, created_utc, git_sha, host and per-file sha256 and
+   bytes). If the source is gone, rely on health, the smoke test and the last known
+   counts. Adding counts to the manifest is a follow-up. Then delete the decrypted
+   directory.
+
+**What the new stack does and does not inherit.** The set holds no secrets (see
+[What is copied](#what-is-copied)). The drill generated fresh secrets and the
+restored data worked with them, but the consequences are yours to plan for:
+
+- Every existing session token is invalid (new `JWT_SECRET`). Clients need the new
+  `NAKAMA_SERVER_KEY`, `TRANSPORT_KEY` and TLS certificate, unless the old values
+  come back from your secret store. Without a new certificate, pinned clients
+  refuse the stack.
+- A new VM has a new public IP unless an Elastic IP is moved to it. Clients need
+  the new address, and `STACK_ADVERTISE_HOST` must be set to it for `up`.
+- The PostgreSQL admin passwords are applied only when a data volume is first
+  initialised, so they come from the new `.env` and nothing needs to match the
+  lost host.
+
+**Smoke test from the operator machine.** Open `8000/tcp`, `7350/tcp` and `9000/udp`
+in the VM's security group from the operator IP only. The database legs need
+`ssh -L 15433:localhost:5433 <vm>` with `GAME_DB_URL` rewritten to
+`127.0.0.1:15433`. The smoke test's default expected migration version is stale
+(2 against migrations 001-004), so pass `-expect-migration-version 4` until it is
+fixed, and `gamestate_player_row` can fail on `y == 0` on a map with live
+enemies. Both were seen in the drill and are smoke-test issues, not restore
+damage.
+
+**Restore principal.** The drill restored with the uploader instance role
+(put/get/list). That is enough. The recommendation of a separate principal with
+get and list only was not exercised.
 
 ### Scheduling: systemd timer (preferred)
 
@@ -1196,9 +1334,11 @@ read them.
 
 > **These are TARGETS, not results.** They are what the stack should meet, derived
 > from the backup cadence and the restore times already measured in this
-> document. Nothing in this section has been measured against a bucket. Do not
-> quote a target as a measurement, and do not promise one to a customer before the
-> UNMEASURED rows have a number.
+> document. One end-to-end drill against a real bucket exists
+> ([2026-12-09](drills/2026-12-09-dr-drill.md), see
+> [Measured: host-loss drill](#measured-host-loss-drill-2026-12-09)); it used
+> about 85 KB of data. Do not quote a target as a measurement, and do not promise
+> one to a customer before the UNMEASURED rows have a number at realistic size.
 
 **Cadence the targets are derived from:** local `backup.sh` and `redis-backup.sh`
 once a day at 03:17 (plus one dump before every deploy, `DATABASE.md` §5);
@@ -1224,18 +1364,19 @@ budget, not a prediction:
 | Step | Budget | Measured? |
 |---|---|---|
 | Notice, decide, find the identity file | 15 min | **UNMEASURED.** The existing planning figure for a Redis outage is 2–5 min to notice (below); that is a Redis figure |
-| Provision a replacement VM, install Docker, `age`, `aws` | 60 min | **UNMEASURED** |
-| Bring the stack up with empty databases, restore `.env` and secrets | 30 min | **UNMEASURED** |
-| Download the set from the bucket | 30 min | **UNMEASURED** (depends on set size and bandwidth) |
-| sha256 verify and `age` decrypt | within the 30 min above | **UNMEASURED** |
-| PostgreSQL restore (`restore.sh`, meta and gamestate) | 30 min | **UNMEASURED** at realistic data size; see the table below for what was measured |
-| Redis restore (`redis-restore.sh --mode live`) | 5 min | measured **8.5s** on a 5-key dataset |
-| Smoke test, DNS or address change, announce | 30 min | **UNMEASURED** (registry self-heal after Redis is back: ~4s, measured) |
+| Provision a replacement VM, install Docker, `age`, `aws` | 60 min | Drill 2026-12-09: **40 s** to SSH, **33 s** for the install block (Docker, git, AWS CLI, Go, sysctl; apt `age` 1.1.1 was installed there and had to be replaced by the 1.4.0 release binary, see [Encryption](#encryption-age-public-keys-only)). Small data does not affect this step, but provider quota and image availability do |
+| Bring the stack up with empty databases, restore `.env` and secrets | 30 min | Drill: **23 s** for clone, `.env` and TLS material, then **4 min 36 s** for the first `stack.sh up` (image build on 2 vCPU / 8 GiB, no memory kill). The drill generated fresh secrets; fetching old ones from a secret store is not measured |
+| Download the set from the bucket | 30 min | Drill: seconds for 3 ciphertexts totalling ~90 KB. **UNMEASURED at realistic size** |
+| sha256 verify and `age` decrypt | within the 30 min above | Drill: **6.4 s** for download, verify and decrypt together (~85 KB). **UNMEASURED at realistic size** |
+| PostgreSQL restore (`restore.sh`, meta and gamestate) | 30 min | Drill: both restores plus the Redis step took **6.3 s** in total (~85 KB). **UNMEASURED at realistic data size**; see the table below for what else was measured |
+| Redis restore (`redis-restore.sh --mode live`) | 5 min | measured **8.5s** on a 5-key dataset (2026-08-06); in the drill the restore worked but the script reported a false failure (see [Restore walkthrough](#restore-walkthrough)) |
+| Smoke test, DNS or address change, announce | 30 min | Drill: `up --no-build`, `health` and smoke PASS in **~1 min** after the restores. DNS or client reconfiguration **not measured** (registry self-heal after Redis is back: ~4s, measured) |
 | **Margin** | ~1h | — |
 
 #### Measured numbers these targets lean on (kept separate)
 
-All taken from this document. None involves the off-host copy.
+Taken from this document, except the host-loss drill section that follows this
+table.
 
 | Measurement | Value | Source |
 |---|---|---|
@@ -1249,19 +1390,57 @@ All taken from this document. None involves the off-host copy.
 These datasets are tiny. A hosted customer's dumps will be larger, so **do not
 extrapolate** restore time from the figures above.
 
+#### Measured: host-loss drill (2026-12-09)
+
+One end-to-end rehearsal: a fresh VM (m7i-flex.large, Ubuntu 24.04, same subnet)
+restored from the newest off-host set `20261209T032133Z` of the cloud test VM
+(bucket variant B), then smoke-tested from the operator PC. The live VM was only
+read. Full timeline, commands and gaps:
+[`drills/2026-12-09-dr-drill.md`](drills/2026-12-09-dr-drill.md).
+
+| Measure | Target | Pre-registered expectation | Measured |
+|---|---|---|---|
+| **RTO** (`run-instances` to smoke PASS) | <= 4 h | 45-60 min | **8 min 08 s** (8 min 31 s from the first operator action) |
+| **RPO** (oldest dump stamp of the set, to the start of the drill) | <= 26 h | ~0.5 h | **14 min 47 s** |
+
+How to read them:
+
+- **RTO excludes** "notice, decide, find the identity" (budgeted at 15 min above)
+  and DNS or client reconfiguration. The dominant step was the first
+  `stack.sh up` image build, 4 min 36 s.
+- **RPO is luck of timing.** The drill ran 14 min after the daily timer wrote the
+  set. With a daily timer the worst case stays about 24 h plus the upload window.
+- **Data size was about 85 KB** of plaintext dumps (meta 49399 B, gamestate
+  34336 B, redis 1192 B). Do not extrapolate restore time to real data.
+- **Row counts matched the source VM** (both read at 03:46Z, rows older than the
+  backup stamp, md5 over every row): `nakama.users` 10 / 10 and
+  `gamestate.player_states` 408 / 408, with equal md5 on both sides. Before the
+  restore the fresh stack held 1 user and 0 player states, so the match is not a
+  coincidence of empty tables.
+- Redis after restore held the 5 durable keys of the set with TTL -1, and the
+  registry self-healed: the smoke test was redirected to the drill VM's address.
+- **Smoke:** `SMOKE=PASS` with TLS pinned on both hops, sealed, protobuf,
+  `-skip-db`. The database legs failed for two pre-existing smoke-test reasons
+  (see [Host lost: restore onto a fresh VM](#host-lost-restore-onto-a-fresh-vm)), not because of
+  the restore.
+
 #### What is still UNMEASURED
 
-- `offsite-backup.sh --apply` duration, upload throughput and the bucket round trip.
-- Download time from the bucket for a real set.
-- sha256 verification and `age` decryption time at real size.
+- `offsite-backup.sh --apply` duration, upload throughput and the bucket round
+  trip at realistic size (the timer runs it daily, but nobody has timed it).
+- Download, sha256 verification and `age` decryption time at realistic size. The
+  drill's ~85 KB took 6.4 s in total.
 - PostgreSQL restore time at a realistic data size, on compose or on k3s.
-- Provisioning a replacement VM and bringing the stack up on it.
-- The end-to-end host-loss recovery from an off-host set.
+- Restore from a principal with get and list only (the drill used the uploader
+  role).
+- Fetching the old secrets from a secret store, DNS change and client
+  reconfiguration.
+- Recovery when the `age` identity has two copies. Today there is one.
 
-**To turn the targets into measurements:** do a rehearsal from a real bucket onto
-a scratch host, run `db/offsite-restore.sh` under `time`, record each step, and
-replace the UNMEASURED cells above with the numbers, the date and the data size.
-Until then the targets stand as targets.
+**To turn the remaining targets into measurements:** repeat the drill with a
+realistic data set, run `db/offsite-restore.sh` under `time`, record each step,
+and replace the UNMEASURED cells above with the numbers, the date and the data
+size.
 
 ---
 
