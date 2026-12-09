@@ -4,6 +4,7 @@ using GameServer.Server;
 using GameServer.World;
 using GameServer.World.Components;
 using Shared.GameLogic.Components;
+using Shared.GameLogic.EngineHooks;
 
 namespace GameServer.Scaffolding;
 
@@ -282,7 +283,7 @@ internal sealed class BotBrainSystem : IEcsSystem
                 // In range: attack, and stop moving. Moving while attacking is legal, but a
                 // bot that keeps walking drifts through its target and spends half its
                 // cooldowns out of range.
-                if (distSq <= GameConstants.AttackRange * GameConstants.AttackRange)
+                if (distSq <= TuningHooks.AttackRange * TuningHooks.AttackRange)
                 {
                     _decisions.Add(botId, 0f, 0f, targetId);
                     continue;

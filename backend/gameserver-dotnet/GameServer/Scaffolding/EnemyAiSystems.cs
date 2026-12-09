@@ -3,6 +3,7 @@ using GameServer.Server;
 using GameServer.World;
 using GameServer.World.Components;
 using Shared.GameLogic.Components;
+using Shared.GameLogic.EngineHooks;
 
 namespace GameServer.Scaffolding;
 
@@ -318,7 +319,7 @@ internal sealed class EnemyMoveSystem : IEcsSystem
                 if (gameplay.Get(ids[i].Stable)?.Statuses is { Count: > 0 } statuses)
                 {
                     if (!statuses.CanMove) continue;
-                    speed = statuses.EffectiveSpeed(speed);
+                    speed = StatusHooks.EffectiveSpeed(statuses, speed);
                 }
 
                 // The target, and the whole behaviour change: the nearest live player when
