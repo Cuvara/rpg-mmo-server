@@ -58,9 +58,17 @@ public class HandshakeHardeningTests
     [Fact]
     public async Task PendingPool_CapIsEnforcedAndCounted()
     {
+        // The deadline has to outlast the whole setup: the two pooled sessions are timed
+        // from their accept, and the test needs them still pooled while three more sessions
+        // connect (each waits for its opening ACK) and the pool_full counter is polled. At
+        // 1 s a host stall during those five connects let the pooled pair expire first, so
+        // later sessions found room in the pool and pool_full stopped at 1 or 2 (or the
+        // pending count read 0/1). The deadline stays short of anything the EOF budget below
+        // cannot cover, and is still what closes the pooled pair.
+        var deadline = TimeSpan.FromSeconds(6);
         using var metrics = NewMetrics();
         await using var h = await HardeningHarness.StartAsync(
-            metrics, maxPendingHandshakes: 2, handshakeTimeout: TimeSpan.FromSeconds(1));
+            metrics, maxPendingHandshakes: 2, handshakeTimeout: deadline);
 
         var sockets = new List<KcpTestClient>();
         try
@@ -72,10 +80,10 @@ public class HandshakeHardeningTests
             Assert.Equal(2, h.Server.PendingHandshakes);
 
             // The refused ones are closed immediately; the pooled ones at the deadline.
-            // Either way every socket sees EOF.
+            // Either way every socket sees EOF. The budget is the deadline plus a wide margin.
             foreach (var s in sockets)
             {
-                Assert.True(await HardeningHarness.ObservesEofAsync(s, TimeSpan.FromSeconds(5)),
+                Assert.True(await HardeningHarness.ObservesEofAsync(s, deadline + TimeSpan.FromSeconds(20)),
                     "a pre-join socket was never closed");
             }
 

@@ -185,10 +185,25 @@ public class EnemyAiCharacterizationTests
     /// <c>MovementSystem.Integrate</c> — which clamps to map bounds and splits its
     /// multiply differently — fails here instead of silently moving every enemy.
     /// </summary>
+    /// <remarks>
+    /// Separation off and a fixed placement seed, as in
+    /// <see cref="EnemiesSpawnOnTheSpawnCircle_AndHaveAlreadyMovedOneStepThatTick"/>. With the
+    /// defaults (separation 0.8, unseeded placement) the two first-wave enemies land on random
+    /// angles, and in about 2.6 % of runs they spawn within 0.8 u of each other; the separation
+    /// push then moves them off <c>speed * dt</c> and the bit-exact comparison fails on an AI
+    /// that is behaving correctly. That is a random failure, independent of host load, and the
+    /// fixed seed removes it without touching the assertion.
+    /// </remarks>
     [Fact]
     public void OneTickOfMovement_IsBitExactAgainstTheAisOwnArithmetic()
     {
-        var (loop, world, ai) = NewLoop();
+        var env = new Dictionary<string, string?>
+        {
+            [EnemyAiSettings.EnvSeparation] = "0",
+            [EnemyAiSettings.EnvSeed] = "7",
+        };
+        Assert.True(EnemyAiSettings.TryCreate(k => env.GetValueOrDefault(k), MapBounds.Default, out var settings, out var err), err);
+        var (loop, world, ai) = NewLoop(settings);
         using (world)
         {
             for (int t = 0; t < TicksToFirstWave(); t++) loop.TickOnce();
