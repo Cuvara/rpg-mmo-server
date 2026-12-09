@@ -76,7 +76,14 @@ public class GracefulLeaveTests
         await h.WaitForAsync(() => metrics.PlayersOnline == 0 && h.Server.PendingHolds == 1, what: "player held");
 
         Assert.Equal(1, h.Server.EntityCount);
-        Assert.True(h.Server.IsLinkdead("user-dropper"), "a held player must be out of reach");
+
+        // Waited for, not read once: the teardown registers the hold (PendingHolds == 1,
+        // what the wait above returns on) one statement BEFORE it sets the Linkdead tag
+        // under the world write lock (GameServer.OnPlayerDisconnected). A single read right
+        // after the wait lost that race whenever the teardown thread was descheduled
+        // between the two. The property pinned is unchanged: a held player ends out of reach.
+        await h.WaitForAsync(() => h.Server.IsLinkdead("user-dropper"), what: "a held player must be out of reach");
+        Assert.Equal(1, h.Server.PendingHolds);
     }
 
     /// <summary>
