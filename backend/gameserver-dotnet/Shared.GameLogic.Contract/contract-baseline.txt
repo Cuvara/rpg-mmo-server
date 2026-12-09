@@ -15,6 +15,7 @@
 #   SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract"
 # review the diff and record the change in the CHANGELOG.
 # Lines starting with '#' and blank lines are ignored.
+const Shared.GameLogic.Components.GameConstants.DefaultTickRate : public int = 15
 const Shared.GameLogic.Content.EconomyCatalog.SchemaV1 : public string = "cuvara.economy-catalog/1"
 const Shared.GameLogic.Gameplay.GameplayErrors.CapExceeded : public string = "cap_exceeded"
 const Shared.GameLogic.Gameplay.GameplayErrors.InsufficientBalance : public string = "insufficient_balance"
@@ -275,6 +276,24 @@ method Shared.GameLogic.Content.EffectSpec.ApplyStatus(uint) : public static Sha
 method Shared.GameLogic.Content.EffectSpec.Damage(int) : public static Shared.GameLogic.Content.EffectSpec
 method Shared.GameLogic.Content.EffectSpec.Heal(int) : public static Shared.GameLogic.Content.EffectSpec
 method Shared.GameLogic.Content.StatusDefinition.GetModifier(int) : public Shared.GameLogic.Content.StatModifier
+method Shared.GameLogic.EngineHooks.CombatHooks.CalculateDamage(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Components.EntityState) : public static int
+method Shared.GameLogic.EngineHooks.CombatHooks.CalculateEffectDamage(in Shared.GameLogic.Components.EntityState, in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int
+method Shared.GameLogic.EngineHooks.CombatHooks.CalculateEffectHeal(in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int
+method Shared.GameLogic.EngineHooks.CombatHooks.ClampHeal(int, in Shared.GameLogic.Components.EntityState) : public static int
+method Shared.GameLogic.EngineHooks.CombatHooks.ClampRewind(ulong, ulong, float, int, int, out ulong, out float) : public static void
+method Shared.GameLogic.EngineHooks.ContentHooks.IsValidId(string) : public static bool
+method Shared.GameLogic.EngineHooks.ContentHooks.LevelFor(Shared.GameLogic.Content.LevelCurve, long, int) : public static int
+method Shared.GameLogic.EngineHooks.ContentHooks.Validate(Shared.GameLogic.Content.ContentDatabase, System.Collections.Generic.List<string>) : public static bool
+method Shared.GameLogic.EngineHooks.ContentHooks.ValidateCatalog(Shared.GameLogic.Content.EconomyCatalog, System.Collections.Generic.List<string>) : public static bool
+method Shared.GameLogic.EngineHooks.ContentHooks.ValidateMapGeometry(string, Shared.GameLogic.World.MapGeometry, System.Collections.Generic.List<string>) : public static bool
+method Shared.GameLogic.EngineHooks.ContentHooks.ValidateVendorPoints(System.Collections.Generic.IReadOnlyList<Shared.GameLogic.Content.VendorPoint>, System.Collections.Generic.List<string>) : public static bool
+method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveAttack(Shared.GameLogic.Systems.StatusSet, int) : public static int
+method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveDefense(Shared.GameLogic.Systems.StatusSet, int) : public static int
+method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveMaxHp(Shared.GameLogic.Systems.StatusSet, int) : public static int
+method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveSpeed(Shared.GameLogic.Systems.StatusSet, float) : public static float
+method Shared.GameLogic.EngineHooks.StatusHooks.EffectiveStat(Shared.GameLogic.Systems.StatusSet, uint, int) : public static int
+method Shared.GameLogic.EngineHooks.TuningHooks.AttackCooldownTicks(int) : public static int
+method Shared.GameLogic.EngineHooks.TuningHooks.MaxBankedMovementTicks(int) : public static int
 method Shared.GameLogic.Gameplay.BuyRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.BuyRequest) : public static bool
 method Shared.GameLogic.Gameplay.CatalogVersionChanged.ToByteArray() : public byte[]
 method Shared.GameLogic.Gameplay.EquipRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.EquipRequest) : public static bool
@@ -396,6 +415,10 @@ property Shared.GameLogic.Content.VendorPoint.VendorId : public string { get; }
 property Shared.GameLogic.Content.VendorPoint.X : public float { get; }
 property Shared.GameLogic.Content.VendorPoint.Y : public float { get; }
 property Shared.GameLogic.Content.VendorPoint.Z : public float { get; }
+property Shared.GameLogic.EngineHooks.CombatHooks.MaxRewindMs : public static int { get; }
+property Shared.GameLogic.EngineHooks.StatusHooks.DefaultCapacity : public static int { get; }
+property Shared.GameLogic.EngineHooks.TuningHooks.AttackRange : public static float { get; }
+property Shared.GameLogic.EngineHooks.TuningHooks.InputDeadzoneSq : public static float { get; }
 property Shared.GameLogic.Gameplay.Balance.Amount : public long { get; set; }
 property Shared.GameLogic.Gameplay.Balance.ResourceId : public string { get; set; }
 property Shared.GameLogic.Gameplay.BuyRequest.OfferId : public string { get; set; }
@@ -467,6 +490,10 @@ type class Shared.GameLogic.Content.StatDefinition : public sealed
 type class Shared.GameLogic.Content.StatusDefinition : public sealed
 type class Shared.GameLogic.Content.VendorDefinition : public sealed
 type class Shared.GameLogic.Content.VendorPoint : public sealed
+type class Shared.GameLogic.EngineHooks.CombatHooks : public static
+type class Shared.GameLogic.EngineHooks.ContentHooks : public static
+type class Shared.GameLogic.EngineHooks.StatusHooks : public static
+type class Shared.GameLogic.EngineHooks.TuningHooks : public static
 type class Shared.GameLogic.Gameplay.Balance : public sealed
 type class Shared.GameLogic.Gameplay.BuyRequest : public sealed
 type class Shared.GameLogic.Gameplay.CatalogVersionChanged : public sealed

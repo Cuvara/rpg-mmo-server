@@ -17,7 +17,10 @@ internal sealed class ClassificationRule
     /// </summary>
     public string Pattern { get; }
 
-    /// <summary><c>a</c> engine contract, <c>b</c> rule implementation, <c>c</c> unclear.</summary>
+    /// <summary>
+    /// <c>a</c> engine contract, <c>b</c> rule implementation, <c>c</c> unclear, <c>g</c>
+    /// tool-generated build identity.
+    /// </summary>
     public char Class { get; }
 
     /// <summary>One-line reason, shown in the generated inventory.</summary>
@@ -35,7 +38,7 @@ internal sealed class ClassificationRule
 /// from <c>Shared.GameLogic.Contract/classification.tsv</c>.
 ///
 /// <para><b>Format.</b> One rule per line, three tab-separated fields:
-/// <c>pattern&lt;TAB&gt;a|b|c&lt;TAB&gt;reason</c>. Blank lines and lines starting with
+/// <c>pattern&lt;TAB&gt;a|b|c|g&lt;TAB&gt;reason</c>. Blank lines and lines starting with
 /// <c>#</c> are comments. A pattern is either a qualified name, which matches a
 /// signature whose member key (<see cref="ContractCompat.MemberKey"/>) equals it or
 /// starts with it followed by <c>.</c> (so a namespace rule covers its types, a type
@@ -47,7 +50,11 @@ internal sealed class ClassificationRule
 /// structs, <c>EntityState</c>/<c>Vec2</c>, content schema types, system entry points
 /// with frozen <c>in</c> signatures); recorded in the baseline. (b) rule
 /// implementation: formulas, constants and validation the engine only calls through a
-/// contract member. (c) unclear.</para>
+/// contract member (an engine hook, ADR-35). (c) unclear. (g) tool-generated build
+/// identity (<c>SglIdentity</c>, written by tools/sgl-identity into every SGL): the engine
+/// reads it, but its const values change with every SGL source edit and release, so it is
+/// never in the baseline; the stub proof keeps it verbatim instead
+/// (<see cref="StubProof"/>).</para>
 /// </summary>
 internal sealed class ContractClassification
 {
@@ -111,13 +118,27 @@ internal sealed class ContractClassification
             string kind = fields[1].Trim();
             string reason = fields[2].Trim();
             if (pattern.Length == 0) errors.Add("line " + (i + 1) + ": empty pattern");
-            if (kind is not ("a" or "b" or "c")) errors.Add("line " + (i + 1) + ": class must be a, b or c, found '" + kind + "'");
+            bool validKind = kind is "a" or "b" or "c" or "g";
+            if (!validKind) errors.Add("line " + (i + 1) + ": class must be a, b, c or g, found '" + kind + "'");
             if (reason.Length == 0) errors.Add("line " + (i + 1) + ": empty reason");
-            if (pattern.Length == 0 || kind is not ("a" or "b" or "c") || reason.Length == 0) continue;
+            if (pattern.Length == 0 || !validKind || reason.Length == 0) continue;
             rules.Add(new ClassificationRule(pattern, kind[0], reason, i + 1));
         }
 
         return new ContractClassification(rules, errors);
+    }
+
+    /// <summary>
+    /// <paramref name="signature"/> for a report a person reads: a class (g) const line
+    /// shows <c>= &lt;generated&gt;</c> instead of its value, which changes with every SGL
+    /// source edit and release and would make every committed report stale. Other lines are
+    /// returned unchanged.
+    /// </summary>
+    public string Display(string signature)
+    {
+        if (!signature.StartsWith("const ", StringComparison.Ordinal) || Match(signature)?.Class != 'g') return signature;
+        int value = signature.IndexOf(" = ", StringComparison.Ordinal);
+        return value < 0 ? signature : signature.Substring(0, value) + " = <generated>";
     }
 
     /// <summary>The rule that classifies <paramref name="signature"/>, or null when none matches.</summary>
