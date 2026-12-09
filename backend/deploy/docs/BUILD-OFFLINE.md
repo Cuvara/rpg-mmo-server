@@ -29,7 +29,8 @@ The build context is `backend/`. BuildKit is required (named contexts and
 
 `prefetch`:
 
-- Installs `clang`, `build-base` and `zlib-dev` (needed by NativeAOT on Alpine).
+- Installs `clang`, `build-base` and `zlib-dev` (needed by NativeAOT on Alpine), and `python3`
+  for the SGL id check in `compile` (see "SGL content id check"). `runtime` has no Python.
 - Writes `/platform-nuget.config` with `<clear />` and one source, `https://api.nuget.org/v3/index.json`.
 - Runs `dotnet restore GameServer/GameServer.csproj -r linux-musl-x64 --packages /nuget`.
   This puts every package, including the ILCompiler and runtime packs, in `/nuget`.
@@ -108,6 +109,7 @@ revision or build id does not invalidate the AOT layers.
 | Label | Build arg | Value |
 |-------|-----------|-------|
 | `org.opencontainers.image.revision` | `GIT_REVISION` | Engine commit. Script default: `git rev-parse HEAD` of `backend/`, else `unknown`. |
+| `io.cuvara.sgl.id` | `SGL_ID` | SGL content id, `sgl1-sha256:<hex>`, the value the customer's `SglIdentity.cs` declares. Checked by the script and by the `compile` stage (see "SGL content id check"). `unknown` without the build arg. |
 | `io.cuvara.sgl.tree-id` | `SGL_TREE_ID` | Identity of the SGL source tree (see below). |
 | `io.cuvara.sgl.tree-id-kind` | `SGL_TREE_ID_KIND` | `git-tree` or `sha256-files`. States how the id was computed. |
 | `io.cuvara.sgl.version` | `SGL_VERSION` | The `version` field of the SGL `package.json`, else `unknown`. |
@@ -115,6 +117,11 @@ revision or build id does not invalidate the AOT layers.
 
 The image also keeps `org.opencontainers.image.title` and `org.opencontainers.image.source`.
 Without the build args, every provenance label is `unknown`.
+
+`io.cuvara.sgl.id` and `io.cuvara.sgl.tree-id` answer different questions. The content id
+is a hash of the `.cs` files that compile, and the game server compares it with the id of
+the other side at join. The tree id is provenance only: it identifies the input directory
+(including files the strip later deletes) and is never compared.
 
 ### SGL tree id
 
@@ -146,6 +153,84 @@ docker image inspect rpg-mmo/gameserver-dotnet:offline-dev --format '{{json .Con
 docker image inspect rpg-mmo/gameserver-dotnet:offline-dev \
   --format '{{index .Config.Labels "io.cuvara.sgl.tree-id"}}'
 ```
+
+## SGL content id check
+
+The customer's `Shared.GameLogic/SglIdentity.cs` is checked in and carries
+`public const string Id = "sgl1-sha256:...";`. The customer's Unity client compiles the same
+file, so the server and every client report the same id. The build checks that the file is
+fresh. It **never rewrites** `SglIdentity.cs`: a server id rewritten inside the image would
+differ from the id compiled into every customer client, and every client would mismatch. The
+customer regenerates the file where they own it, commits it, and builds again.
+
+The id recipe is that of `tools/sgl-identity/sgl-identity.py`: `sgl1-sha256:` plus the sha256
+over one record per `.cs` file under the package root (not `bin/` or `obj/`, not the root
+`SglIdentity.cs`). A record is `<relative path with />` NUL `<sha256 of the file bytes with CRLF
+replaced by LF>` LF, sorted by the UTF-8 bytes of the relative path.
+
+Two checks run:
+
+1. **Host pre-check in `build-offline.sh`**, before any `docker` call. The script reads the `Id`
+   from `<sgl dir>/SglIdentity.cs` with `sed`. It exits 2 when the file is missing or has no
+   `Id`. When a Python 3 runs (`PYTHON`, then `python3`, then `python`; each is tried, because
+   the Windows Store `python3` alias can exist and fail), it recomputes the id over the regular,
+   non-symlink `.cs` files and exits 2 on a mismatch. Without a working Python it prints a note
+   and only the compile stage check runs. The id goes to the image as `--build-arg SGL_ID`.
+   `--print-sgl-id` exits before this check, so it works without `SglIdentity.cs`.
+2. **Authoritative check in the `compile` stage**, over the **stripped** tree (after the strip
+   and before the publish). It uses the same recipe in `python3`, so it covers exactly the
+   `.cs` files that compile. It compares the computed id with the file and with `SGL_ID`.
+
+| Result | Where | Message |
+|--------|-------|---------|
+| File missing or no `Id` | script | `build-offline.sh: SglIdentity.cs is missing or carries no Id in <dir>; regenerate it ...` (exit 2) |
+| Id differs from the files | script | `build-offline.sh: SglIdentity.cs is stale: it declares <id> but the .cs files in <dir> hash to <id>; regenerate it ...` (exit 2) |
+| File missing or no `Id` | compile | `SGL_ID_MISSING: ...` with the computed id (build fails) |
+| Id differs from the stripped tree | compile | `SGL_ID_STALE: SglIdentity.cs declares <id> but the stripped tree hashes to <id>. ...` (build fails) |
+| `SGL_ID` build arg differs from the stripped tree | compile | `SGL_ID_ARG_MISMATCH: ...` (build fails) |
+| All agree | compile | `SGL_ID_OK <id>` |
+
+`SGL_ID` set to `unknown` or empty skips only the `SGL_ID_ARG_MISMATCH` comparison. The file
+checks still run.
+
+Every failure message carries the regenerate command. Run it where the SGL is owned, commit the
+result and rebuild:
+
+```bash
+# customer repo
+python3 SglTools/sgl-identity.py --sgl-dir <package dir> --write
+# engine tree
+python3 tools/sgl-identity/sgl-identity.py --write
+```
+
+## ENV and knobs of the image
+
+The `runtime` stage sets this ENV from the same build args as the labels:
+
+| ENV | From | Use |
+|-----|------|-----|
+| `GAMESERVER_SGL_TREE_ID` | `SGL_TREE_ID` | Reported by the game server on `/status` under `sgl.*`. Never compared. |
+| `GAMESERVER_SGL_TREE_ID_KIND` | `SGL_TREE_ID_KIND` | Reported on `/status` under `sgl.*`. Never compared. |
+| `GAMESERVER_BUILD_ID` | `BUILD_ID` | Reported on `/status` under `sgl.*`. Never compared. |
+
+The SGL content id itself is not an ENV: it is compiled into the server from `SglIdentity.cs`.
+
+The image does **not** set the two admission knobs. The deploy manifests own them:
+
+| Knob | Values | Default when unset or empty |
+|------|--------|-----------------------------|
+| `GAMESERVER_REQUIRE_SGL_ID` | `0` or `1` | `0`: a join without an SGL id is admitted. |
+| `GAMESERVER_SGL_MISMATCH` | `refuse` or `warn` | `refuse`: a join whose SGL id differs from the server's is refused. |
+
+How the manifests pass them (same way as `GAMESERVER_MIN_PROTOCOL_VERSION`; an empty value means
+the server default, so behaviour does not change):
+
+- `docker-compose.yml` and `docker-compose.override.yml`:
+  `GAMESERVER_REQUIRE_SGL_ID: ${GAMESERVER_REQUIRE_SGL_ID:-}` and
+  `GAMESERVER_SGL_MISMATCH: ${GAMESERVER_SGL_MISMATCH:-}`.
+- `k8s/app/50-fleet-map.yaml`, `k8s/app/60-fleet-dungeon.yaml` and
+  `agones/fleet-map-dotnet-dev.yaml`: read the optional `gameserver-config` keys
+  `require-sgl-id` and `sgl-mismatch`. A missing key leaves the variable unset.
 
 ## Script usage
 
@@ -203,6 +288,8 @@ build-offline.sh --sgl <checked-out customer SGL dir> \
 ```
 
 The platform checks out the customer SGL, runs the script, and pushes the tagged image itself.
+A stale or missing `SglIdentity.cs` makes the script exit 2 before any `docker` call; the customer
+must regenerate and commit it first.
 The script never pushes. The platform can compare `io.cuvara.sgl.tree-id` with its own record
 of the customer commit to confirm which source went into the image.
 
@@ -218,4 +305,6 @@ of the customer commit to confirm which source went into the image.
 - Bit-for-bit reproducibility is not claimed.
 - The prefetch stage needs nuget.org. The restore is not pinned by a lock file here.
 - The tree id of a `sha256-files` kind reflects the working tree, not a commit.
+- The host pre-check recomputes the id only when a working Python 3 exists. The compile stage
+  check always runs and is the authoritative one.
 - The SGL must build with the platform `Shared.GameLogic.csproj` and the packages it restores.

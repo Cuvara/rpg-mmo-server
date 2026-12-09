@@ -27,6 +27,18 @@
 #                 regular file under DIR (excluding bin/, obj/ and .git/ directories),
 #                 sorted by relative path with LC_ALL=C, each record being
 #                 "<relative path> NUL <sha256 of the file content> LF".
+#
+# SGL content id (tools/sgl-identity recipe, id = "sgl1-sha256:..."): the customer's
+# checked-in DIR/SglIdentity.cs carries `public const string Id = "...";`. Before any docker
+# call this script reads that Id with sed and exits 2 when the file is missing or has no Id.
+# When a Python 3 is available (PYTHON, python3 or python, each checked to run) it also
+# recomputes the id over the regular, non-symlink .cs files (not bin/, obj/ or the root
+# SglIdentity.cs) and exits 2 on a mismatch ("SglIdentity.cs is stale"); without Python it
+# says so and only the compile stage check runs. The id goes to the image as --build-arg
+# SGL_ID (label io.cuvara.sgl.id). The build NEVER rewrites SglIdentity.cs: the customer's
+# client compiles the same file, so regenerate it where the customer owns it:
+#   customer repo: python3 SglTools/sgl-identity.py --sgl-dir <package dir> --write
+#   engine tree:   python3 tools/sgl-identity/sgl-identity.py --write
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -118,6 +130,77 @@ sgl_version() {
 read -r tree_kind tree_id < <(sgl_tree_id)
 if [ "$print_id" = 1 ]; then echo "$tree_kind $tree_id"; exit 0; fi
 
+# docker.exe on Windows Git Bash needs a Windows path (C:/...), not /c/...
+native_path() {
+  if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi
+}
+
+# The Id declared by DIR/SglIdentity.cs, or nothing.
+sgl_declared_id() {
+  [ -f "$sgl_dir/SglIdentity.cs" ] || return 0
+  sed -n 's/.*const[[:space:]][[:space:]]*string[[:space:]][[:space:]]*Id[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' \
+    "$sgl_dir/SglIdentity.cs" | head -n1
+}
+
+# A Python 3 that really runs (the Windows Store python3 alias may exist and fail).
+find_python() {
+  local p
+  for p in "${PYTHON:-}" python3 python; do
+    [ -n "$p" ] || continue
+    if "$p" -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1; then
+      echo "$p"; return 0
+    fi
+  done
+  return 1
+}
+
+# Recompute the SGL content id with the recipe of tools/sgl-identity/sgl-identity.py over
+# the regular, non-symlink .cs files, as the compile stage sees them after the strip.
+sgl_computed_id() {
+  "$1" - "$(native_path "$sgl_dir")" <<'PY'
+import hashlib
+import os
+import sys
+
+root = sys.argv[1]
+records = []
+for dirpath, dirnames, filenames in os.walk(root):
+    dirnames[:] = [d for d in dirnames if d not in ("bin", "obj")]
+    for name in filenames:
+        full = os.path.join(dirpath, name)
+        if not name.endswith(".cs") or os.path.islink(full) or not os.path.isfile(full):
+            continue
+        rel = os.path.relpath(full, root).replace(os.sep, "/")
+        if rel == "SglIdentity.cs":
+            continue
+        with open(full, "rb") as handle:
+            data = handle.read().replace(b"\r\n", b"\n")
+        records.append((rel.encode("utf-8"), hashlib.sha256(data).hexdigest()))
+records.sort(key=lambda pair: pair[0])
+outer = hashlib.sha256()
+for rel, digest in records:
+    outer.update(rel + b"\0" + digest.encode("ascii") + b"\n")
+print("sgl1-sha256:" + outer.hexdigest())
+PY
+}
+
+regen_hint="regenerate it where the SGL is owned, commit it, then rebuild (this script never rewrites it):
+  customer repo: python3 SglTools/sgl-identity.py --sgl-dir <package dir> --write
+  engine tree:   python3 tools/sgl-identity/sgl-identity.py --write"
+
+sgl_id="$(sgl_declared_id)"
+if [ -z "$sgl_id" ]; then
+  die "SglIdentity.cs is missing or carries no Id in $sgl_dir; $regen_hint"
+fi
+if py="$(find_python)"; then
+  computed_id="$(sgl_computed_id "$py" | tr -d '\r')" || die "could not compute the SGL id with $py"
+  if [ "$computed_id" != "$sgl_id" ]; then
+    die "SglIdentity.cs is stale: it declares $sgl_id but the .cs files in $sgl_dir hash to $computed_id; $regen_hint"
+  fi
+else
+  echo "# note: no working Python 3 (set PYTHON); the SGL id is not recomputed here, only the compile stage check runs" >&2
+fi
+
 version="$(sgl_version)"
 if [ -z "$revision" ]; then
   revision="$(git -C "$backend_dir" rev-parse HEAD 2>/dev/null || echo unknown)"
@@ -126,10 +209,6 @@ if [ -z "$build_id" ]; then
   build_id="$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N4 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n' || echo 00000000)"
 fi
 
-# docker.exe on Windows Git Bash needs a Windows path (C:/...), not /c/...
-native_path() {
-  if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi
-}
 sgl_native="$(native_path "$sgl_dir")"
 dockerfile_native="$(native_path "$dockerfile")"
 backend_native="$(native_path "$backend_dir")"
@@ -156,6 +235,7 @@ run_timed() {
 
 echo "# SGL dir:     $sgl_native"
 echo "# SGL tree id: $tree_kind $tree_id"
+echo "# SGL id:      $sgl_id"
 echo "# SGL version: $version"
 echo "# revision:    $revision"
 echo "# build id:    $build_id"
@@ -179,6 +259,7 @@ run_timed docker build \
   --build-arg "SGL_TREE_ID_KIND=$tree_kind" \
   --build-arg "SGL_VERSION=$version" \
   --build-arg "BUILD_ID=$build_id" \
+  --build-arg "SGL_ID=$sgl_id" \
   --progress=plain \
   -t "$tag" \
   "$backend_native"

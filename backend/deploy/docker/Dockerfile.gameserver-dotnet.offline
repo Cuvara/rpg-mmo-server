@@ -10,8 +10,15 @@
 #   docker build -f deploy/docker/Dockerfile.gameserver-dotnet.offline \
 #     --build-context sgl=/path/to/customer/Shared.GameLogic \
 #     --build-arg GIT_REVISION=... --build-arg SGL_TREE_ID=... --build-arg SGL_TREE_ID_KIND=... \
-#     --build-arg SGL_VERSION=... --build-arg BUILD_ID=... \
+#     --build-arg SGL_VERSION=... --build-arg BUILD_ID=... --build-arg SGL_ID=... \
 #     -t rpg-mmo/gameserver-dotnet:offline-dev .
+#
+# SGL content id (tools/sgl-identity): after the strip, the compile stage
+# recomputes the id over the stripped tree and compares it with the Id in the customer's
+# checked-in Shared.GameLogic/SglIdentity.cs. A stale or missing file fails the build
+# (SGL_ID_STALE / SGL_ID_MISSING, with the regenerate command); SGL_ID that differs fails
+# it too (SGL_ID_ARG_MISMATCH). The build NEVER rewrites SglIdentity.cs: the customer's
+# client compiles the same file, so a rewritten id would mismatch every client.
 #
 # Trust model
 #   * `prefetch` sees platform-owned files only (the in-tree csproj files and a
@@ -38,8 +45,10 @@ COPY gameserver-dotnet/Shared.GameLogic/ /
 # ---------------------------------------------------------------------------
 FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS prefetch
 
-# NativeAOT on Alpine requires clang, linker, and zlib headers.
-RUN apk add --no-cache clang build-base zlib-dev
+# NativeAOT on Alpine requires clang, linker, and zlib headers. python3 is for the SGL
+# identity check in the compile stage (it inherits this stage); the runtime stage does
+# not get it.
+RUN apk add --no-cache clang build-base zlib-dev python3
 
 WORKDIR /src
 
@@ -105,6 +114,74 @@ RUN find Shared.GameLogic -type l -delete && \
     cp -a /platform/sgl-obj Shared.GameLogic/obj && \
     cp -a /platform/gameserver-obj GameServer/obj
 
+# SGL identity check over the STRIPPED tree. The customer's Unity client compiles the same
+# checked-in Shared.GameLogic/SglIdentity.cs, so this build never rewrites it: a missing
+# or stale file fails the build. Recipe (same as tools/sgl-identity/sgl-identity.py):
+# id = "sgl1-sha256:" + sha256 over one record per *.cs file under the package root
+# (not bin/ or obj/, not the root SglIdentity.cs); record = <rel path, forward slashes>
+# NUL <hex sha256 of the bytes with CRLF replaced by LF> LF; sorted by the UTF-8 bytes
+# of the rel path. SGL_ID is the id the builder expects (the image label); it must match.
+ARG SGL_ID=unknown
+RUN python3 - <<'SGLCHECK'
+import hashlib
+import os
+import re
+import sys
+
+root = "Shared.GameLogic"
+prefix = "sgl1-sha256:"
+records = []
+for dirpath, dirnames, filenames in os.walk(root):
+    dirnames[:] = [d for d in dirnames if d not in ("bin", "obj")]
+    for name in filenames:
+        if not name.endswith(".cs"):
+            continue
+        full = os.path.join(dirpath, name)
+        rel = os.path.relpath(full, root).replace(os.sep, "/")
+        if rel == "SglIdentity.cs":
+            continue
+        with open(full, "rb") as handle:
+            data = handle.read().replace(b"\r\n", b"\n")
+        records.append((rel.encode("utf-8"), hashlib.sha256(data).hexdigest()))
+records.sort(key=lambda pair: pair[0])
+outer = hashlib.sha256()
+for rel, digest in records:
+    outer.update(rel + b"\0" + digest.encode("ascii") + b"\n")
+computed = prefix + outer.hexdigest()
+
+fix = (
+    "The build never rewrites SglIdentity.cs (the customer client compiles the same file). "
+    "Regenerate it, commit it, then rebuild. "
+    "Customer repo: python3 SglTools/sgl-identity.py --sgl-dir <package dir> --write ; "
+    "engine tree: python3 tools/sgl-identity/sgl-identity.py --write"
+)
+
+declared = None
+try:
+    with open(os.path.join(root, "SglIdentity.cs"), "r", encoding="utf-8-sig", errors="replace") as handle:
+        match = re.search(r'const\s+string\s+Id\s*=\s*"([^"]*)"', handle.read())
+    if match:
+        declared = match.group(1)
+except OSError:
+    pass
+
+if declared is None:
+    print("SGL_ID_MISSING: Shared.GameLogic/SglIdentity.cs is missing or has no Id constant. "
+          "Computed id of the stripped tree: " + computed + ". " + fix, file=sys.stderr)
+    sys.exit(1)
+if declared != computed:
+    print("SGL_ID_STALE: SglIdentity.cs declares " + declared + " but the stripped tree "
+          "hashes to " + computed + ". " + fix, file=sys.stderr)
+    sys.exit(1)
+expected = os.environ.get("SGL_ID", "")
+if expected not in ("", "unknown") and expected != computed:
+    print("SGL_ID_ARG_MISMATCH: build arg SGL_ID is " + expected + " but the stripped tree "
+          "hashes to " + computed + ". The image label would not match the content.",
+          file=sys.stderr)
+    sys.exit(1)
+print("SGL_ID_OK " + computed)
+SGLCHECK
+
 # The compile. First prove the sandbox has no network, then publish with --no-restore
 # against the prefetched packages. NuGet is never contacted. Two checks, both must hold:
 # no network interface except loopback (a failed wget alone could be a missing TLS helper
@@ -147,18 +224,28 @@ COPY ${CONTENT_DIR}/ ./content/
 #   SGL_TREE_ID_KIND  git-tree | sha256-files
 #   SGL_VERSION       package.json version of the SGL
 #   BUILD_ID          unique id of this build run
+#   SGL_ID            SGL content id (sgl1-sha256:...), verified in the compile stage
 ARG GIT_REVISION=unknown
 ARG SGL_TREE_ID=unknown
 ARG SGL_TREE_ID_KIND=unknown
 ARG SGL_VERSION=unknown
 ARG BUILD_ID=unknown
+ARG SGL_ID=unknown
 LABEL org.opencontainers.image.revision="${GIT_REVISION}" \
       org.opencontainers.image.title="rpg-mmo gameserver (.NET 10 NativeAOT, offline build)" \
       org.opencontainers.image.source="https://github.com/cuvara/rpg-mmo-server" \
+      io.cuvara.sgl.id="${SGL_ID}" \
       io.cuvara.sgl.tree-id="${SGL_TREE_ID}" \
       io.cuvara.sgl.tree-id-kind="${SGL_TREE_ID_KIND}" \
       io.cuvara.sgl.version="${SGL_VERSION}" \
       io.cuvara.build.id="${BUILD_ID}"
+
+# The same provenance as ENV, so the game server's /status reports it. The SGL content id
+# itself is compiled in (SglIdentity.cs). The admission knobs (require / mismatch policy)
+# are NOT set here: the deploy manifests own them.
+ENV GAMESERVER_SGL_TREE_ID=${SGL_TREE_ID} \
+    GAMESERVER_SGL_TREE_ID_KIND=${SGL_TREE_ID_KIND} \
+    GAMESERVER_BUILD_ID=${BUILD_ID}
 
 USER 65532:65532
 

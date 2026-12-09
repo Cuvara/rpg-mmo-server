@@ -574,8 +574,12 @@ workloads): `gateway-config` key `log-level` (`debug|info|warn|error`, default
 `info`), `gameserver-config` keys `log-level`
 (`Trace|Debug|Information|Warning|Error|Critical`, default `Information`) and
 `log-format` (`json|text`, default `json`), in `rpg-k8s-realtime` and in every
-rendered game namespace. A container reads its ConfigMap only when it starts, so
-a change takes effect after a restart of the pods:
+rendered game namespace. `gameserver-config` also has the optional keys
+`require-sgl-id` (`0|1`, default `0`: a join without an SGL id is admitted) and
+`sgl-mismatch` (`refuse|warn`, default `refuse`); they become `GAMESERVER_REQUIRE_SGL_ID` and
+`GAMESERVER_SGL_MISMATCH`, and the offline image does not set them (see `BUILD-OFFLINE.md`).
+A container reads its ConfigMap only when it starts, so a change takes effect after a
+restart of the pods:
 
 - To keep it, edit the key in `k8s/app/20-configmaps.yaml` (for another game it is
   copied from there by `games/render.py`: render and apply again) and run

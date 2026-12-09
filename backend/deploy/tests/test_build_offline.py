@@ -5,12 +5,14 @@ No Docker is needed. The Dockerfile is checked as text. The script runs under ba
 bash or git is missing.
 """
 
+import importlib.util
 import os
 from pathlib import Path
 import re
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -18,6 +20,46 @@ DEPLOY = Path(__file__).resolve().parent.parent
 DOCKERFILE = DEPLOY / "docker" / "Dockerfile.gameserver-dotnet.offline"
 SCRIPT = DEPLOY / "docker" / "build-offline.sh"
 IN_TREE_SGL = DEPLOY.parent / "gameserver-dotnet" / "Shared.GameLogic"
+
+
+SGL_TOOL = DEPLOY.parent.parent / "tools" / "sgl-identity" / "sgl-identity.py"
+
+
+def load_sgl_tool():
+    """Import tools/sgl-identity/sgl-identity.py by path (the name has a hyphen)."""
+    if not SGL_TOOL.exists():
+        return None
+    spec = importlib.util.spec_from_file_location("sgl_identity_tool", SGL_TOOL)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+SGL_ID_TOOL = load_sgl_tool()
+
+
+def write_sgl_tree(sgl, fresh=True, extra_noise=True):
+    """Write a small SGL tree: a CRLF file, a nested dir, bin/obj noise, package.json.
+
+    With fresh=True the root SglIdentity.cs is rendered with the real tool, so the id in it
+    matches the tree. Returns the computed id.
+    """
+    (sgl / "Systems" / "Deep").mkdir(parents=True)
+    (sgl / "A.cs").write_bytes(b"class A { const int X = 1; }\r\nclass A2 {}\r\n")
+    (sgl / "Systems" / "B.cs").write_bytes(b"class B {}\n")
+    (sgl / "Systems" / "Deep" / "C.cs").write_bytes("class C { string s = \"é\"; }\n".encode("utf-8"))
+    (sgl / "package.json").write_text('{"name": "x", "version": "1.2.3"}\n', encoding="utf-8")
+    if extra_noise:
+        (sgl / "bin").mkdir()
+        (sgl / "bin" / "Junk.cs").write_text("class Junk {}\n", encoding="utf-8")
+        (sgl / "Systems" / "obj").mkdir()
+        (sgl / "Systems" / "obj" / "Gen.cs").write_text("class Gen {}\n", encoding="utf-8")
+        (sgl / "Systems" / "B.cs.meta").write_text("guid: 1\n", encoding="utf-8")
+    sgl_id = SGL_ID_TOOL.compute_id(str(sgl))
+    if fresh:
+        (sgl / "SglIdentity.cs").write_text(SGL_ID_TOOL.render(sgl_id, "1.2.3"),
+                                            encoding="utf-8", newline="\n")
+    return sgl_id
 
 
 def find_bash():
@@ -214,6 +256,155 @@ class DockerfileTests(unittest.TestCase):
             self.assertRegex(runtime, re.escape(label) + r'="\$\{[A-Z_]+\}"')
 
 
+CHECK_RE = re.compile(r"^RUN python3 - <<'SGLCHECK'\n(.*?)\nSGLCHECK\n", re.M | re.S)
+
+
+class SglIdentityDockerfileTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.text = DOCKERFILE.read_text(encoding="utf-8")
+        cls.stages = stage_blocks(cls.text)
+
+    def test_python3_only_in_prefetch(self):
+        self.assertRegex(self.stages["prefetch"], r"apk add --no-cache [^\n]*\bpython3\b")
+        runtime = self.stages["runtime"]
+        self.assertNotIn("python3", runtime)
+        self.assertNotIn("apk add", runtime)
+
+    def test_check_runs_after_strip_and_before_publish(self):
+        compile_stage = self.stages["compile"]
+        strip = compile_stage.index("RUN find Shared.GameLogic -type l -delete")
+        check = compile_stage.index("<<'SGLCHECK'")
+        publish = compile_stage.index("RUN --network=none")
+        self.assertLess(strip, check)
+        self.assertLess(check, publish)
+        # The strip's last command (the platform obj copy) comes before the check too.
+        self.assertLess(compile_stage.index("cp -a /platform/gameserver-obj"), check)
+        self.assertIn("ARG SGL_ID", compile_stage)
+        self.assertLess(compile_stage.index("ARG SGL_ID"), check)
+
+    def test_check_never_writes_sgl_identity(self):
+        match = CHECK_RE.search(self.text)
+        self.assertIsNotNone(match, "no SGLCHECK heredoc RUN")
+        body = match.group(1)
+        self.assertNotRegex(body, r"open\([^)]*[\"']w")
+        for token in ("SGL_ID_MISSING", "SGL_ID_STALE", "SGL_ID_ARG_MISMATCH", "SGL_ID_OK",
+                      "--write"):
+            self.assertIn(token, body)
+
+    def test_runtime_label_and_env(self):
+        runtime = self.stages["runtime"]
+        self.assertIn("ARG SGL_ID", runtime)
+        self.assertRegex(runtime, r'io\.cuvara\.sgl\.id="\$\{SGL_ID\}"')
+        self.assertRegex(runtime, r"GAMESERVER_SGL_TREE_ID=\$\{SGL_TREE_ID\}")
+        self.assertRegex(runtime, r"GAMESERVER_SGL_TREE_ID_KIND=\$\{SGL_TREE_ID_KIND\}")
+        self.assertRegex(runtime, r"GAMESERVER_BUILD_ID=\$\{BUILD_ID\}")
+        # ENV and labels sit after the copies to keep the AOT layers cached.
+        self.assertLess(runtime.index("COPY ${CONTENT_DIR}/"), runtime.index("ENV GAMESERVER_SGL_TREE_ID"))
+        self.assertLess(runtime.index("COPY --from=compile"), runtime.index("io.cuvara.sgl.id"))
+
+    def test_runtime_sets_no_admission_knobs(self):
+        runtime = self.stages["runtime"]
+        self.assertNotIn("GAMESERVER_REQUIRE_SGL_ID", runtime)
+        self.assertNotIn("GAMESERVER_SGL_MISMATCH", runtime)
+
+
+@unittest.skipUnless(SGL_ID_TOOL, "tools/sgl-identity/sgl-identity.py not available")
+class SglIdentityCheckHeredocTests(unittest.TestCase):
+    """Run the compile stage's check script (extracted from the Dockerfile) on temp trees."""
+
+    @classmethod
+    def setUpClass(cls):
+        match = CHECK_RE.search(DOCKERFILE.read_text(encoding="utf-8"))
+        assert match, "no SGLCHECK heredoc RUN"
+        cls.body = match.group(1)
+
+    def run_check(self, root, sgl_id_arg=None):
+        script = Path(root) / "check.py"
+        script.write_text(self.body + "\n", encoding="utf-8", newline="\n")
+        env = dict(os.environ)
+        env.pop("SGL_ID", None)
+        if sgl_id_arg is not None:
+            env["SGL_ID"] = sgl_id_arg
+        return subprocess.run([sys.executable, "-I", str(script)], cwd=str(Path(root) / "work"),
+                              capture_output=True, text=True, encoding="utf-8", env=env,
+                              timeout=60)
+
+    def make_tree(self, root, **kwargs):
+        (Path(root) / "work").mkdir()
+        sgl = Path(root) / "work" / "Shared.GameLogic"
+        sgl.mkdir()
+        return sgl, write_sgl_tree(sgl, **kwargs)
+
+    def test_fresh_id_passes_and_equals_the_tool(self):
+        with tempfile.TemporaryDirectory() as root:
+            sgl, sgl_id = self.make_tree(root)
+            result = self.run_check(root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "SGL_ID_OK " + sgl_id)
+            self.assertEqual(sgl_id, SGL_ID_TOOL.compute_id(str(sgl)))
+            # Never rewritten.
+            self.assertIn(sgl_id, (sgl / "SglIdentity.cs").read_text(encoding="utf-8"))
+
+    def test_stale_id_fails_with_both_ids_and_the_write_command(self):
+        with tempfile.TemporaryDirectory() as root:
+            sgl, sgl_id = self.make_tree(root)
+            before = (sgl / "SglIdentity.cs").read_bytes()
+            (sgl / "Systems" / "B.cs").write_bytes(b"class B { int changed; }\n")
+            computed = SGL_ID_TOOL.compute_id(str(sgl))
+            self.assertNotEqual(computed, sgl_id)
+            result = self.run_check(root)
+            self.assertEqual(result.returncode, 1)
+            self.assertTrue(result.stderr.startswith("SGL_ID_STALE:"), result.stderr)
+            self.assertIn(sgl_id, result.stderr)
+            self.assertIn(computed, result.stderr)
+            self.assertIn("python3 SglTools/sgl-identity.py --sgl-dir <package dir> --write",
+                          result.stderr)
+            self.assertIn("python3 tools/sgl-identity/sgl-identity.py --write", result.stderr)
+            self.assertEqual((sgl / "SglIdentity.cs").read_bytes(), before)
+
+    def test_missing_file_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            sgl, sgl_id = self.make_tree(root, fresh=False)
+            result = self.run_check(root)
+            self.assertEqual(result.returncode, 1)
+            self.assertTrue(result.stderr.startswith("SGL_ID_MISSING:"), result.stderr)
+            self.assertIn(sgl_id, result.stderr)
+            self.assertIn("--write", result.stderr)
+            self.assertFalse((sgl / "SglIdentity.cs").exists(), "the check wrote the file")
+
+    def test_file_without_id_fails_as_missing(self):
+        with tempfile.TemporaryDirectory() as root:
+            sgl, _ = self.make_tree(root, fresh=False)
+            (sgl / "SglIdentity.cs").write_text("namespace X { }\n", encoding="utf-8")
+            result = self.run_check(root)
+            self.assertEqual(result.returncode, 1)
+            self.assertTrue(result.stderr.startswith("SGL_ID_MISSING:"), result.stderr)
+
+    def test_arg_mismatch_fails_and_matching_or_unknown_passes(self):
+        with tempfile.TemporaryDirectory() as root:
+            _, sgl_id = self.make_tree(root)
+            bad = self.run_check(root, sgl_id_arg="sgl1-sha256:" + "0" * 64)
+            self.assertEqual(bad.returncode, 1)
+            self.assertTrue(bad.stderr.startswith("SGL_ID_ARG_MISMATCH:"), bad.stderr)
+            for value in (sgl_id, "unknown", ""):
+                ok = self.run_check(root, sgl_id_arg=value)
+                self.assertEqual(ok.returncode, 0, ok.stderr)
+                self.assertIn("SGL_ID_OK " + sgl_id, ok.stdout)
+
+    def test_stripped_tree_gives_the_same_id_as_the_full_tree(self):
+        # The compile stage hashes after the strip: non-.cs files and bin/obj are gone.
+        with tempfile.TemporaryDirectory() as root:
+            sgl, sgl_id = self.make_tree(root)
+            shutil.rmtree(sgl / "bin")
+            shutil.rmtree(sgl / "Systems" / "obj")
+            (sgl / "package.json").unlink()
+            (sgl / "Systems" / "B.cs.meta").unlink()
+            result = self.run_check(root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("SGL_ID_OK " + sgl_id, result.stdout)
+
+
 class ScriptStaticTests(unittest.TestCase):
     def test_never_pushes(self):
         executable = []
@@ -267,6 +458,85 @@ class ScriptRunTests(unittest.TestCase):
                 if line.startswith("+ "):
                     self.assertNotIn("docker push", line)
                     self.assertNotIn("--push", line)
+
+    def run_with_tree(self, mutate=None, drop_identity=False):
+        """Dry-run the script on a temp SGL tree. Returns (result, sgl_id, marker, sgl dir)."""
+        if SGL_ID_TOOL is None:
+            self.skipTest("tools/sgl-identity/sgl-identity.py not available")
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        shim_dir, marker = self.make_shim(root)
+        sgl = Path(root) / "sgl"
+        sgl.mkdir()
+        sgl_id = write_sgl_tree(sgl)
+        if mutate:
+            mutate(sgl)
+        if drop_identity:
+            (sgl / "SglIdentity.cs").unlink()
+        env = {"PATH": shim_dir.as_posix() + os.pathsep + os.environ["PATH"],
+               "PYTHON": sys.executable}
+        result = run_script("--dry-run", "--sgl", sgl.as_posix(), "--build-id", "t", env=env)
+        return result, sgl_id, marker, sgl
+
+    def test_fresh_sgl_identity_passes_and_is_passed_as_build_arg(self):
+        result, sgl_id, marker, sgl = self.run_with_tree()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("# SGL id:      " + sgl_id, result.stdout)
+        builds = [l for l in result.stdout.splitlines()
+                  if l.startswith("+ ") and "docker build" in l]
+        self.assertEqual(len(builds), 2)
+        self.assertNotIn("SGL_ID=", builds[0])
+        self.assertIn("--build-arg SGL_ID=" + sgl_id, builds[1])
+        self.assertFalse(marker.exists())
+
+    def test_stale_sgl_identity_fails_before_any_docker_call(self):
+        def edit(sgl):
+            (sgl / "Systems" / "B.cs").write_bytes(b"class B { int changed; }\n")
+        result, sgl_id, marker, sgl = self.run_with_tree(mutate=edit)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("SglIdentity.cs is stale", result.stderr)
+        self.assertIn(sgl_id, result.stderr)
+        self.assertIn(SGL_ID_TOOL.compute_id(str(sgl)), result.stderr)
+        self.assertIn("python3 SglTools/sgl-identity.py --sgl-dir <package dir> --write",
+                      result.stderr)
+        self.assertIn("python3 tools/sgl-identity/sgl-identity.py --write", result.stderr)
+        self.assertNotIn("+ ", result.stdout, "a docker command was printed before the check")
+        self.assertFalse(marker.exists())
+        # The script never rewrites the customer's file.
+        self.assertIn(sgl_id, (sgl / "SglIdentity.cs").read_text(encoding="utf-8"))
+
+    def test_missing_sgl_identity_fails(self):
+        result, _, marker, sgl = self.run_with_tree(drop_identity=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("SglIdentity.cs is missing", result.stderr)
+        self.assertIn("--write", result.stderr)
+        self.assertNotIn("+ ", result.stdout)
+        self.assertFalse(marker.exists())
+        self.assertFalse((sgl / "SglIdentity.cs").exists(), "the script created the file")
+
+    def test_sgl_identity_without_id_fails(self):
+        def edit(sgl):
+            (sgl / "SglIdentity.cs").write_text("namespace X { }\n", encoding="utf-8")
+        result, _, _, _ = self.run_with_tree(mutate=edit)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("carries no Id", result.stderr)
+
+    def test_host_check_ignores_non_cs_files(self):
+        # A file the strip would delete (a .props, a .meta) must not change the id.
+        def edit(sgl):
+            (sgl / "Directory.Build.props").write_text("<Project/>", encoding="utf-8")
+            (sgl / "Extra.cs.meta").write_text("guid: 2\n", encoding="utf-8")
+        result, _, _, _ = self.run_with_tree(mutate=edit)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_print_sgl_id_needs_no_identity_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            sgl = Path(root) / "sgl"
+            sgl.mkdir()
+            (sgl / "a.cs").write_text("class A {}\n", encoding="utf-8", newline="\n")
+            result = run_script("--print-sgl-id", "--sgl", sgl.as_posix())
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(len(result.stdout.split()), 2)
 
     def build_lines(self, *args, env=None):
         result = run_script("--dry-run", *args, env=env)
