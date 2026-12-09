@@ -6,6 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Engine hooks in `EngineHooks/` (namespace `Shared.GameLogic.EngineHooks`): `CombatHooks`,
+  `StatusHooks`, `TuningHooks` and `ContentHooks`. Each is a public static class whose
+  members the engine calls with a frozen signature; the body is customer-replaceable, and
+  the default body delegates one-to-one to the existing rule member (`CombatLogic`,
+  `AbilityLogic`, `HitboxHistory`, `StatusSet`, `GameConstants`, `ContentValidation`,
+  `EconomyLevels`, `MapGeometryValidation`). Values are static properties, never `const`, so
+  a replaced body is not baked into compiled callers. The change is additive: no rule member
+  changed and golden vectors are unchanged. Nothing calls the hooks yet.
+
+### Changed
+- Package version 0.10.0. The new sources change the SGL content id (`SglIdentity.Id`), which
+  was regenerated together with `SglIdentity.Version`.
+
 ## [0.9.0] - 2026-12-09
 
 ### Added
