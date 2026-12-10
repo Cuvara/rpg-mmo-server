@@ -404,7 +404,7 @@ sets a host IP for these):
 | **9000** | **UDP** | game server map_01 (KCP) | — | `9000:9000/udp` | **Yes, UDP.** This is the address the game server advertises (§6). |
 | 9200 | UDP | game server map_01 (same container port 9000) | `${GAMESERVER_CONTAINER_PORT:-9200}:9000/udp` (`.env.example` sets 9200) | — | No. Not advertised; close it. |
 | 9002 | UDP | game server map_02 (KCP) | — (service exists only in the override) | `9002:9000/udp` | Only if testers must enter `map_02`. |
-| **9101** | TCP | game server map_01 metrics, `/healthz`, `/status`, **`/content`** | `${GAMESERVER_METRICS_PORT:-9101}:9101` | `9101:9101` | **Yes** for the stock client: it fetches game content from here (§7). Anything it exposes is unauthenticated; accept that or put it behind a proxy. |
+| **9101** | TCP | game server map_01 metrics, `/healthz`, `/status`, **`/content`** | `${GAMESERVER_METRICS_PORT:-9101}:9101` | `9101:9101` | **Not directly.** The stock client refuses plain-http content (§7, #550), so serve `/content` and `/status` through the TLS site of §13 ("TLS content and status site") and keep 9101 closed in the security group. Anything this port exposes (`/metrics`, `/healthz` too) is unauthenticated; open it to clients only for a plain-http test with a non-stock client. |
 | 9103 | TCP | game server map_02 metrics | — | `9103:9101` | No. |
 | 9102 | TCP | gateway metrics, `/healthz` | `${GATEWAY_METRICS_PORT:-9102}:9102` | `9102:9102` | No. |
 | 7349 | TCP | Nakama gRPC | `${NAKAMA_GRPC_PORT:-7349}:7349` | — | No. |
@@ -439,10 +439,16 @@ ports needs a security-group rule.
 | 8000 | TCP | testers' addresses (or `0.0.0.0/0` for an open test) | gateway |
 | 7350 | TCP | same | Nakama |
 | 9000 | **UDP** | same | gameplay (KCP) |
-| 9101 | TCP | same | game content / status for the stock client |
+| 80 | TCP | `0.0.0.0/0` | ACME (Let's Encrypt) for the TLS content site, §13 |
+| 443 | TCP | testers' addresses (or `0.0.0.0/0`) | game content / status over https, §13 |
 | 9002 | **UDP** | same, optional | map_02 |
 
-Everything else inbound stays **closed**: 8100, 9200/udp, 9102, 9103, 7349, 7351,
+Rows 80 and 443 apply only when a Caddy with the content site of §13 runs on the VM
+(if that Caddy already serves another site on 80/443, the rules exist already).
+Without it, the stock client cannot load content from this stack at all; opening
+9101/tcp instead serves plain http, which the stock player refuses.
+
+Everything else inbound stays **closed**, 9101 included: 8100, 9200/udp, 9101, 9102, 9103, 7349, 7351,
 9100, 5432, 5433, 6379. Outbound: leave open (image pulls, apt, git).
 
 > **Warning: `ufw` does not reliably protect published Docker ports.** Docker
@@ -514,7 +520,8 @@ docker exec rpg-redis redis-cli -a "$REDIS_PASSWORD" --no-auth-warning HGETALL s
 ```bash
 nc -vz <vm-public-ip> 8000                 # open
 curl -fsS http://<vm-public-ip>:7350/healthcheck && echo ok   # open
-curl -fsS http://<vm-public-ip>:9101/healthz && echo ok       # open
+curl -fsS https://<content-host>/status -o /dev/null && echo ok   # open, only with the §13 TLS content site
+nc -vz -w 3 <vm-public-ip> 9101            # must FAIL once content is served over TLS (§13)
 nc -vz -w 3 <vm-public-ip> 5432            # must FAIL (timeout / refused)
 nc -vz -w 3 <vm-public-ip> 6379            # must FAIL
 nc -vz -w 3 <vm-public-ip> 7351            # must FAIL
@@ -540,7 +547,8 @@ for the MainScene player come from `Assets/Scripts/DI/GameLifetimeScope.cs`).
 | `-cuvara-nakama-port` | `CUVARA_NAKAMA_PORT` | `7350` | `7350` |
 | `-cuvara-nakama-key` | `CUVARA_NAKAMA_SERVER_KEY` | `defaultkey` | the `NAKAMA_SERVER_KEY` value from the VM's `.env` |
 | `-cuvara-transport-key` | `CUVARA_TRANSPORT_KEY` | none (plaintext) | the `TRANSPORT_KEY` value (64 hex characters) |
-| `-cuvara-status-url` | `CUVARA_STATUS_URL` | `http://127.0.0.1:9101/status` | `http://<vm-public-ip>:9101/status` |
+| `-cuvara-status-url` | `CUVARA_STATUS_URL` | `http://127.0.0.1:9101/status` | `https://<content-host>/status` (§13 TLS content site) |
+| `-cuvara-content-url` | `CUVARA_CONTENT_URL` | derived from the status URL | `https://<content-host>/content` |
 | `-cuvara-nakama-scheme` | `CUVARA_NAKAMA_SCHEME` | `http` | `http` while Nakama TLS is off; `https` after §13 |
 | `-cuvara-map` | `CUVARA_MAP_ID` | `map_01` | `map_02` to enter the second map |
 
@@ -549,10 +557,17 @@ for the MainScene player come from `Assets/Scripts/DI/GameLifetimeScope.cs`).
 resolves its content from there. Left at the default, a remote client asks its own
 machine for content.
 
+The player refuses plain http for content with `Insecure connection not allowed`
+(#550), so a remote client needs https URLs: set up the TLS content site of §13
+first. The client's cloud-test BuildConfig profile has no status or content URL key,
+so a player built from it needs these two flags (or the `CUVARA_*` variables) on
+every launch; a profile key is a client follow-up.
+
 ```text
 <player executable> -cuvara-gateway-host <vm-public-ip> -cuvara-gateway-port 8000 \
   -cuvara-nakama-host <vm-public-ip> -cuvara-nakama-port 7350 -cuvara-nakama-key <NAKAMA_SERVER_KEY> \
-  -cuvara-transport-key <TRANSPORT_KEY> -cuvara-status-url http://<vm-public-ip>:9101/status
+  -cuvara-transport-key <TRANSPORT_KEY> \
+  -cuvara-status-url https://<content-host>/status -cuvara-content-url https://<content-host>/content
 ```
 
 On Android (no command line, no settable environment) put the same `CUVARA_*` names,
@@ -1170,6 +1185,11 @@ B1, add to the §7 command line:
 
 After B2, also `-cuvara-sealed 1`.
 
+At every stage the content and status URLs must be https (the TLS content site
+below): add `-cuvara-content-url https://<content-host>/content
+-cuvara-status-url https://<content-host>/status`. They use the public certificate
+of that site, so no PEM is copied for them.
+
 The client pins both hops to that exact file (byte for byte, stricter than a CA);
 `-cuvara-sealed 1` needs the protobuf encoding, which is the client default (do not
 pass `-cuvara-encoding json`). Environment equivalents: `CUVARA_NAKAMA_SCHEME`,
@@ -1178,6 +1198,11 @@ pass `-cuvara-encoding json`). Environment equivalents: `CUVARA_NAKAMA_SCHEME`,
 `adb push tls.crt /sdcard/Android/data/<package>/files/tls.crt`, with
 `CUVARA_NAKAMA_TLS_CERT` and `CUVARA_GATEWAY_TLS_CERT` set to that file's on-device path
 in `backend.env`. The client's `[transport-security]` log lines report each hop.
+
+A rendered-client smoke of this exact setup (TLS on both hops, sealed gameplay, one and
+two Windows clients from outside the VM's network) is recorded in
+[`internet-smoke-a5a6.md`](../../docs/measurements/internet-smoke-a5a6.md), including
+the client flags used, RTT from the PC, and the open content-over-http finding (#550).
 
 ### 6. Replacing the certificate
 
@@ -1221,6 +1246,55 @@ set_env TLS_DIR ''                                               # 4. drop the m
 Clients drop the matching flags at each step (a client still passing
 `-cuvara-gateway-tls 1` cannot reach a plaintext gateway). The certificate files can
 stay in `tls/certs/`; they are git-ignored and unused once `TLS_DIR` is empty.
+
+### 8. TLS content and status site (#550)
+
+Separate from the pinned gateway and Nakama certificates above. The game server
+serves `/content` and `/status` over plain http on 9101, and the stock player
+refuses plain http for content. This site puts a publicly trusted certificate in
+front of those two paths only, through a Caddy that already runs on the VM.
+
+Prerequisites:
+
+- A Caddy with a public hostname for the VM (a DNS name; `sslip.io` works:
+  `content.<ip-with-dashes>.sslip.io` resolves to the IP) and 80/tcp and 443/tcp
+  open in the security group (ACME HTTP-01 and the clients).
+- The game stack up with 9101 published on the host (§5).
+
+Steps:
+
+1. Find the address at which Caddy reaches the host:
+   `docker network inspect <caddy-network> --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}'`.
+2. Back up the Caddyfile, then append `tls/caddy/content.Caddyfile` with
+   `<content-host>` and `<host-gateway-ip>` replaced. Existing sites stay as they are.
+3. Validate and reload without a restart:
+   `docker exec <caddy> caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`,
+   then the same with `reload`.
+4. Close 9101/tcp for clients in the security group (revoke the rule if it exists).
+5. Give clients the two https flags of step 5.
+
+Verify from outside the VM:
+
+```bash
+curl -fsS -o /dev/null -w '%{http_code}\n' https://<content-host>/content   # 200
+curl -fsS -o /dev/null -w '%{http_code}\n' https://<content-host>/status    # 200
+curl -sS  -o /dev/null -w '%{http_code}\n' https://<content-host>/metrics   # 404
+curl -sS  -o /dev/null -w '%{http_code}\n' -X POST https://<content-host>/status   # 404
+curl -sv https://<content-host>/status -o /dev/null 2>&1 | grep -E 'subject:|issuer:|expire date'   # public CA, no -k
+nc -vz -w 3 <vm-public-ip> 9101                                             # must FAIL
+```
+
+Worked example (cloud test VM, 2026-12-10): host `content.16-178-84-194.sslip.io`
+on the StudioHub Caddy (compose project `studio-hub`, upstream the network gateway
+`192.168.250.1:9101`), Let's Encrypt certificate; `/content` and `/status` 200,
+`/metrics`, `/healthz` and `/` 404, security-group rule for 9101/tcp revoked. Port
+9101 is still published on `0.0.0.0` by compose; the security group is what keeps it
+closed. Binding it to loopback or the bridge needs a stack recreate and is a
+follow-up. Evidence: [`internet-smoke-a5a6.md`](../../docs/measurements/internet-smoke-a5a6.md).
+
+Rollback: remove the site block (or restore the Caddyfile backup), validate and
+reload as in step 3, and reopen 9101/tcp only if a plain-http client must be served;
+the stock player will refuse that content.
 
 ---
 
