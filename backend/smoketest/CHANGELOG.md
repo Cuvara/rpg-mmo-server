@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **`DefaultExpectMigration` is 4, not 2.** It was not raised when migrations 003 and 004 were added, so every post-deploy smoke against a correctly migrated database failed with `gamestate_migrations: game-state schema is at version 4, want 2` (first seen in the 2026-12-09 DR drill, then in `cd.yml` `test-cloud` run 48478700595). New test `TestDefaultExpectMigration_MatchesMigrationFiles` (`smoke/migration_default_test.go`) fails when the constant differs from the highest `NNN_*.sql` in `GameServer/Persistence/Migrations` or `deploy/db/migrations/gamestate`; it failed against the old value. The value stays a constant because the deployed binary runs without the repository.
 - **`key_hop_authenticated` is now true when the gateway hop is pinned TLS.** It was hard-coded
   false, so a run with `-gateway-tls-cert` still printed `key_hop_authenticated=false` and
   `server_identity_verified=false` even though the `server_public_key` had arrived over a hop
