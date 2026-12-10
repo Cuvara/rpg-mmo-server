@@ -1,0 +1,20 @@
+[loadtest] run 4fb0f234: ramping 25 players at 2.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 12.014s; settling for 30s
+[loadtest] measuring for 10m0s
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+25       25      cluster  0.27ms    0.96ms    0.20ms     0%           60.00    66.6ms    69.0ms    27.4ms   62.2ms   12386     630       100.00%  0%        0%        0     ok     
+
+
+HIGHEST PASSING LEVEL: 25 players on one game server
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+25       1/1    0        1.0ms       1.0..1.0ms             0.2..0.2ms             12.1
+
+CEILING: at least 25 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /out/result.json

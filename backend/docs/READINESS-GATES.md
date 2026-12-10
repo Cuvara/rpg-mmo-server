@@ -77,8 +77,9 @@ How to read the tables:
 |---|---|
 | Gate | A dropped client that rejoins inside the hold window resumes the same entity, position and hp, 100% of attempts in the scenario matrix |
 | Source | Hold windows: `backend/shared/constants/ttl.go:7` `EntityHoldTTL` 30 s (map), `:8` `DungeonHoldTTL` 60 s (dungeon). Continuity demonstration: `CORE-BASELINE-V1.md:77` (develop CD smoke, walked to `x=5.9167`, rejoined at `x=5.9167`, `hp=100/100`; baseline commit `3e427ce`). "100% of attempts in the matrix" is an **ASSUMPTION**: no matrix exists. |
-| Instrument | Testlab S08 (reconnect), S08G (graceful leave), S11 (server restart/resync), S10 (regression replay); `PlayerTag.Linkdead` handling. Latest runs, all PASS on a shared host at server `cc7884f1` / client `d70e854`: S08 `20261023T132221Z-S08-ayhi`, S08G `20261023T132322Z-S08G-7sf0`, S10 `20261023T132421Z-S10-64sk`, S11 `20261023T132524Z-S11-6usn` (`reports/completion/X12-LAB-FINAL.md:22-25`). |
-| Gap | No standalone disconnect/rejoin churn matrix (A4 OE-04). Success is per selected failure mode, not across the matrix. |
+| Instrument | Testlab S08 (reconnect), S08G (graceful leave), S11 (server restart/resync), S10 (regression replay); `PlayerTag.Linkdead` handling. Latest runs, all PASS on a shared host at server `cc7884f1` / client `d70e854`: S08 `20261023T132221Z-S08-ayhi`, S08G `20261023T132322Z-S08G-7sf0`, S10 `20261023T132421Z-S10-64sk`, S11 `20261023T132524Z-S11-6usn` (`reports/completion/X12-LAB-FINAL.md:22-25`). **Churn/fault matrix I4** (`docs/measurements/2026-12-09-churn-i4.md`, results `backend/loadtest/results/2026-12-09-docs-measure-churn-i4-i4-churn-4d63f18-churn-i4/`): `backend/loadtest` churn mode (25 Go bots, a drop every 3 s for 600 s), `loadtest/scripts/netem-guard.sh` (uplink loss, jitter, reorder on the generator's namespace only) and `loadtest/cmd/faultprobe` (21 malformed-input cases), against the AWS test stack (develop `eea53a7`, TLS, `GAMESERVER_SEALED=require`, enemy AI on). Run ids: churn C0 `churn-i4-c0-ctrl-20261209T123944Z` (control), C1 `churn-i4-c1-abrupt-20261209T125233Z`, C2 `churn-i4-c2-graceful-20261209T130605Z`, C3 `churn-i4-c3-abrupt-long-20261209T131939Z`; loss L0 `churn-i4-l0-ctrl-20261209T133334Z` (control), L1 `churn-i4-l1-loss1-20261209T134123Z`, L2 `churn-i4-l2-loss5-20261209T134912Z`, L3 `churn-i4-l3-jitter-20261209T135702Z`, L4 `churn-i4-l4-reorder-20261209T140452Z`; churn over a bad link LC1 `churn-i4-lc1-loss5-abrupt-20261209T141241Z`, LC2 `churn-i4-lc2-jitter-abrupt-20261209T142616Z`; malformed input M1 `churn-i4-m1-probe-20261209T123421Z`, M2 `churn-i4-m2-probe-load-20261209T143951Z`. |
+| Status | **Partly met, 2026-12-09 (I4).** Rejoin and entity resume: 999/999 rejoins succeeded and resumed the same entity across C1-C3, LC1 and LC2, 0 after the hold, 0 leaked entities, players, KCP sessions, gateway connections or Redis sessions; rejoin p99 7.4 ms on the bridge, 203 ms at 5 % uplink loss. Both server paths ran: held-entity restore 795 times, supersede 200 times (LC2). hp/position continuity read 147-166 of 199-200 per cell (FAIL), attributed to enemy combat before the server detects the drop, not to the hold (positions restored exactly; failure rate falls from 26 % at 5 s offline to 11 % at 25 s): harness issue #546. Loss/jitter: 0 disconnects at 1 % and 5 % uplink loss, 50 +- 20 ms jitter and 5 % reorder (L1-L4 PASS). Malformed input: 21/21 PASS idle (M1) and beside 25 players (M2), no crash, no tick above 10 ms, no bystander affected. One run per cell, Go bots, shared 2-vCPU host. |
+| Gap | hp continuity across the hold is not proven while the harness compares with the bot's last pre-drop observation on an enemy-AI stack (#546). The graceful-leave churn path is not exercised: the loadtest's `MsgDisconnect` is lost on close (#544). Save-on-removal can fail under a burst of hold expiries (#545). Downlink loss/delay, the Unity client's reconnect policy, a WAN path, dungeon holds (60 s) and map transfer are not covered. Success is per selected failure mode, not across the matrix. |
 
 ### G6. Session lifecycle latency
 
@@ -121,12 +122,16 @@ Keep every profile value provisional until validation evidence supports promotio
 | G2 | A cloud re-measure after any lever is chosen (it must read tick CPU beside bytes and shed beside both); the wire-contract follow-up (position quantization). Re-run if wire encoding or AOI changes | `BENCHMARK.md`, `docs/measurements/2026-12-09-bandwidth-i2.md`, `docs/measurements/2026-12-09-load-d1.md` |
 | G3 | Clean quiet-host 1 h S09 with the sampler on; bracketed server clock exchange before any one-way-latency claim | #473, A4 OE-03 |
 | G4 | Minimum device tier decided; connected workload run on the reference device | A4 OE-02 |
-| G5 | Disconnect/rejoin churn matrix scenario | A4 OE-04 |
+| G5 | Churn matrix run (I4, `docs/measurements/2026-12-09-churn-i4.md`); still needed: hp continuity measured against the server's state at hold start (#546), graceful churn once the harness leave is fixed (#544), the save-on-removal burst fixed (#545), a downlink loss/delay cell and the Unity client | A4 OE-04, #544, #545, #546 |
 | G6 | Gameplay RTT budget decided; loadtest run at the current baseline | A4 OE-02 |
 
-Missing scenarios named in A4 OE-04 (packet loss/jitter injection, malformed-input
-survival, churn) are not gates yet because no instrument exists. Add the gate when the
-scenario lands.
+Scenarios named in A4 OE-04 (packet loss/jitter injection, malformed-input survival, churn)
+now have instruments and a first run (I4, 2026-12-09, `docs/measurements/2026-12-09-churn-i4.md`): churn through the `backend/loadtest`
+churn mode (cited under G5), uplink loss/jitter/reorder through `loadtest/scripts/netem-guard.sh`
+(L1-L4 PASS: no disconnect at 1 % and 5 % loss, 50 +- 20 ms jitter, 5 % reorder) and malformed input
+through `loadtest/cmd/faultprobe` (M1 and M2: 21/21 cases rejected cleanly, no crash, no tick above
+10 ms). Loss/jitter and malformed-input survival are **not separate gates yet**: whether to promote them,
+with these readings as the first evidence, is open. Downlink loss/delay is still missing.
 
 ## 4. Keeping this file honest
 

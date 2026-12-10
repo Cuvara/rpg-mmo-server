@@ -1,0 +1,23 @@
+[loadtest] run 4bc99705: ramping 2 players at 2.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 501ms; settling for 2s
+[loadtest] measuring for 20s
+[loadtest] players=2 DEGRADED: INVALID: server reported 122 entities for a 2-player level with a 6-entity baseline; it was not empty when the level started — rerun this level
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+2        2       cluster  0.25ms    0.50ms    0.08ms     0.08%        59.99    66.8ms    67.9ms    33.1ms   57.6ms   36623     626       100.00%  0%        0%        0     INVALID
+
+  players=2     INVALID: server reported 122 entities for a 2-player level with a 6-entity baseline; it was not empty when the level started — rerun this level
+
+HIGHEST PASSING LEVEL: none — every level degraded
+1 level(s) were INVALID and excluded — the sweep above is incomplete, rerun them.
+
+--- capacity (0 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+2        0/0    1        0.0ms       0.0..0.0ms             0.0..0.0ms             0.0
+
+CEILING: undetermined — no level produced a usable verdict
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /out/result.json

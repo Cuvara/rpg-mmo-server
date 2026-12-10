@@ -1,0 +1,11 @@
+studio-hub-proxy-1	Up 2 hours
+studio-hub-console-1	Up 2 hours (healthy)
+studio-hub-api-1	Up 2 hours (healthy)
+studio-hub-db-1	Up 2 hours (healthy)
+rpg-gateway	Up 2 hours
+rpg-gameserver	Up 7 minutes
+rpg-gameserver-map02	Up 2 hours
+rpg-nakama	Up 2 hours (healthy)
+rpg-postgres-game	Up 21 hours (healthy)
+rpg-redis	Up 21 hours (healthy)
+rpg-postgres	Up 21 hours (healthy)

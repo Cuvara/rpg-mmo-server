@@ -1,0 +1,41 @@
+== date
+2026-12-09T14:58:55Z
+== docker ps -a --filter name=ci4- (expect empty)
+== docker ps -a --filter label=churn-i4 (expect empty)
+== host qdisc: netem/prio count (expect 0)
+0
+== host qdisc non-veth lines, start vs end (diff, expect none)
+identical
+== host qdisc veth lines start/end (all noqueue)
+17
+0
+== netem-guard watchdog processes (expect none). NOTE: this first pgrep matched only its own bash -c command line, which contains the pattern; that line was removed from this file. See the re-check below.
+== ./stack.sh health
+nakama      OK (https)
+gateway     OK
+game server OK
+redis       OK
+registry    OK (gs-dotnet-map_01 serves map map_01)
+exit=0
+== docker ps
+studio-hub-proxy-1	Up 3 hours
+studio-hub-console-1	Up 3 hours (healthy)
+studio-hub-api-1	Up 3 hours (healthy)
+studio-hub-db-1	Up 3 hours (healthy)
+rpg-gateway	Up 3 hours
+rpg-gameserver	Up 19 minutes
+rpg-gameserver-map02	Up 3 hours
+rpg-nakama	Up 3 hours (healthy)
+rpg-postgres-game	Up 23 hours (healthy)
+rpg-redis	Up 23 hours (healthy)
+rpg-postgres	Up 23 hours (healthy)
+== /status
+{"players_online":0,"connections":0,"entities":6,"enemies_alive":6,"handshakes_pending":0}
+== netem-guard watchdog processes, re-checked without matching the checker itself (expect none)
+none
+== /tmp/netem-guard state (expect empty or absent)
+drwxr-xr-x  2 root root 4096 Dec  9 14:38 .
+drwxrwxrwt 14 root root 4096 Dec  9 14:59 ..
+== generator env file
+gen.env shredded
+ls: cannot access 'gen.env': No such file or directory

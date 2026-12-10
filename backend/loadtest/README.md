@@ -270,6 +270,151 @@ tick time to serialization and ~20% to the AOI scan.
 control: at 5 u/s with a 50-unit AOI radius, a 60s run cannot separate more than
 ~9 players out of AOI. Use `still` as the cheap-serialization control.
 
+## Churn: disconnect/rejoin (readiness gate G5)
+
+Gate G5 says a dropped client that rejoins inside the hold window resumes the same entity,
+position and hp. A steady-state run never drops anyone, so it cannot test that. **Churn mode**
+drops bots and rejoins them while the rest of the fleet keeps playing. It is **off by default**:
+with `-churn-interval` unset nothing below is read and a run is exactly what it was before.
+
+```bash
+# 25 sealed bots, one drop every 3 s fleet-wide (a given bot every 75 s), 5 s offline, 10 minutes
+./loadtest -join direct -sealed -players 25 -movement cluster -duration 600s \
+  -churn-interval 3s -churn-mode abrupt -churn-offline 5s -churn-hold 30s
+```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `-churn-interval` | `0` (off) | Gap between two drops **across the whole fleet**, not per bot. Each tick drops the next idle bot, round robin by index. A bot is never dropped again before its previous cycle (offline, rejoin, verdict) has finished; a tick that finds no idle bot is counted in `skipped_no_idle_bot`. Drops are issued only inside the measurement window. |
+| `-churn-mode` | `abrupt` | `abrupt` closes the sockets and sends nothing (a link drop: the server finds out from its own heartbeat, KCP dead-link or idle checks). A rejoin that lands before the server noticed *supersedes* the stale connection. `graceful` sends `MsgDisconnect` first; the server saves and releases at once with a zero hold, so the hold window is **not** exercised. |
+| `-churn-offline` | `5s` | How long a dropped bot stays away. Must be **shorter** than `-churn-hold`: a rejoin after the hold expires is an expiry test, not a continuity case. |
+| `-churn-hold` | `30s` | The server's reconnect hold window (30 s on a map, 60 s in a dungeon). The harness cannot read it off the server, so it is **declared**; declare the truth. |
+| `-churn-pos-tolerance` | `0` (derived) | Position continuity tolerance in world units. `0` derives it from the entity speed x (snapshot period + input interval + the server's 267 ms input coast) + 0.01, which is about 2.01 units at 5 u/s and 15 Hz. The derived value does **not** include network delay: set it explicitly under netem delay. |
+
+How a rejoin is judged. The bot reconnects with the **same user id** through the same join path
+(direct or gateway, sealed handshake included), stays still, and the **first keyframe** after the
+rejoin is compared with the last state it saw before the drop: the same entity id, a position
+within the tolerance, the same hp. The three fields are counted separately; a rejoin passes only
+if all three hold. An absent entity fails all three.
+
+The churn section of the summary (`--- churn ... ---`) and `result.json` `churn` report: drops,
+rejoins attempted / succeeded / after-hold / aborted, continuity (`entity`, `position`, `hp`
+counts, the tolerance used, the largest displacement seen), rejoin latencies (drop to join,
+attempt to join, drop to first keyframe), and the server's online count before the first bot joined
+and after the last left (`entities`, `players_online`, `kcp_sessions`, `gateway_connections_active`).
+After the last bot leaves the harness waits up to the hold window plus 10 s for `entities` and
+`players_online` to return to their pre-run values; only those two decide the verdict (a KCP
+session is reaped by its own 60 s idle timer, so it is reported, not judged). `churn.pass` is false
+when any drop was not rejoined, any continuity field failed, a bot had no baseline, a cycle was cut
+off by the end of the run, or the counts did not settle.
+
+> **Read the entity count against the enemies.** `entities` includes the server's enemies, and
+> their number drifts with the wave cycle. The harness checks `entities <= baseline`; to see a
+> real leak from a stack that runs enemies, also read `gameserver_entities - enemies_alive -
+> players_online` from `/status` (it must be 0).
+
+> **Use `-join direct` for churn.** The gateway admits 10 connections per minute per source IP
+> (`GATEWAY_CONN_RATE_PER_MIN`), so a gateway-path rejoin at a few per minute measures the limiter.
+
+The rest of a churn run is an ordinary run: run it twice, once with `-churn-interval` and once
+without, with the same flags and duration, to get a control (the pair differs in exactly one
+thing).
+
+## faultprobe: malformed input against a live stack
+
+`cmd/faultprobe` sends malformed input to the gateway (TCP, optionally TLS) and the game server
+(KCP/UDP) and reports, **per case**, what the server did: closed the connection, replied with an
+error, dropped the datagram, or kept alive a session it should have dropped. After every case it
+opens a fresh, legitimate connection on that hop to prove the server is still healthy, and it can
+diff the server's own counters (`/metrics`, `/status`) across the case. It is the malformed-input
+leg of the G5 fault matrix (ClickUp I4).
+
+```bash
+go build -o faultprobe ./cmd/faultprobe
+./faultprobe -list                                   # every case, what it sends, what a clean reject is
+export JWT_SECRET=... JOIN_TOKEN_SECRET=... TRANSPORT_KEY=...   # never as flags: argv is visible
+./faultprobe -gateway-addr gateway:8000 -gateway-tls -gateway-ca tls.crt \
+  -gameserver-addr gameserver:9000 -server-id gs-dotnet-map_01 -join direct -sealed \
+  -gameserver-metrics http://gameserver:9101/metrics -gateway-metrics http://gateway:9102/metrics \
+  -gameserver-status http://gameserver:9101/status -strict -json faultprobe.json
+```
+
+21 cases in groups: `gateway` (truncated frame, bad length prefix of 0, `0xFFFFFFFF` and
+`MaxMessageSize+1`, garbage body, oversized frame, garbage after a good auth), `kcp` (garbage and
+oversize datagrams, truncated KCP segment, truncated and bad-length first frames, garbage body,
+oversized frame, garbage after a good join) and `sealed` (a cleartext frame where the sealed hello
+is required, a replayed sealed frame, a replayed datagram, a flipped AEAD byte; these need
+`-sealed`). `-cases` and `-skip` take case names or the groups `all`, `gateway`, `kcp`, `sealed`;
+an unknown name is an error.
+
+Verdicts: `PASS` (clean reject, server healthy afterwards), `FAIL` (wrong outcome, an unhealthy
+server, or a tick-overrun increase above `-allow-overruns`), `INCONCLUSIVE` (a clean reject but no
+health check could run), `ERROR` (the probe could not set the case up), `SKIPPED` (a secret or
+`-sealed` is missing). Exit codes: `0` every selected case ran, `1` the probe could not run (bad
+flags, or the **baseline** health check failed, in which case nothing malformed is sent), `3` with
+`-strict` when any case is `FAIL` or `ERROR`.
+
+Safety notes:
+
+- It **only dials the two addresses it is given** and refuses `-join gateway`: the join token is
+  minted locally, so it never follows an address the gateway hands back.
+- It is not a flood tool. It paces itself below the targets' limiters so it measures the handlers
+  and not the limiters: `-gateway-conns-per-min` (default 8, below `GATEWAY_CONN_RATE_PER_MIN` =
+  10), `-kcp-sessions-per-min` (default 12, below the per-IP KCP session cap),
+  `-datagram-interval` (default 50 ms, minimum 10 ms), `-case-interval`. The largest single send
+  is one oversized frame. Timing flags are capped at 5 minutes.
+- Secrets come from `JWT_SECRET`, `JOIN_TOKEN_SECRET` (defaults to the JWT secret) and
+  `TRANSPORT_KEY`. The `-jwt-secret` style flags exist but leave the value in the process list.
+  Secrets are never printed; the report records only whether each is set.
+- A gateway with TLS needs `-gateway-tls` plus `-gateway-ca <pem>` or, for a self-signed test
+  stack only, `-gateway-tls-insecure`.
+- The generator shares a host with the server, so a tick overrun can be the host's. `-allow-overruns`
+  names what one case may add before it fails; the default is 0. If the overrun metric is not in the
+  scrape the case is `INCONCLUSIVE`, not `PASS`.
+
+## netem-guard: packet loss, jitter and reorder with a revert that always runs
+
+`scripts/netem-guard.sh` applies `tc netem` (loss, delay, jitter, reorder, duplicate) to **one
+Docker container's own network namespace** and always reverts it. Run the load generator in a
+container and shape that container; the host is never touched.
+
+```bash
+# 1 % loss on the game port, seen by the generator, held in the foreground for 10 minutes:
+sudo scripts/netem-guard.sh apply --container rpg-loadgen --loss 1 --udp-port 9000 --duration 600
+# 50 ms +/- 20 ms jitter, returns at once, the watchdog reverts after 5 minutes:
+sudo scripts/netem-guard.sh apply --container rpg-loadgen --delay 50 --jitter 20 --udp-port 9000 --duration 300 --detach
+sudo scripts/netem-guard.sh status --container rpg-loadgen
+sudo scripts/netem-guard.sh clear  --container rpg-loadgen
+scripts/netem-guard.sh apply --container rpg-loadgen --loss 5 --udp-port 9000 --dry-run   # prints the commands, needs no root
+```
+
+Options: `--loss PCT`, `--delay MS`, `--jitter MS` (needs `--delay`; normal distribution),
+`--reorder PCT` (needs `--delay`), `--duplicate PCT`, `--udp-port PORT`, `--duration SEC`
+(default 300), `--detach`, `--dry-run`. It needs `docker`, `nsenter` and `tc` on the host and root
+(`sudo`).
+
+Safety notes:
+
+- **SSH to the VM cannot be affected.** Every `tc` command runs as `nsenter -t <container pid> -n
+  tc ...` in the container's namespace, against that namespace's `eth0` only. The script refuses a
+  container that uses `network_mode: host` or otherwise shares the host namespace, refuses any
+  interface other than `eth0`, and refuses a container it cannot resolve to a running PID.
+- **The rule cannot be left behind.** A detached watchdog (`setsid ... sleep N; tc qdisc del`) is
+  started **before** the rule is installed and survives the script, the SSH session and the
+  terminal; an EXIT/INT/TERM trap deletes the qdisc on any early end; removing the container takes
+  its namespace and the rule with it. `--duration` is capped at 3600 s by a constant no flag or
+  environment variable can raise. `status` shows the rule and the watchdog; `clear` removes both.
+- **Direction.** netem shapes **egress**. In the generator container it shapes client-to-server
+  traffic only; the snapshots (server to client) are not shaped. Shaping the server's downlink
+  means applying it in the server's container, which is a shared stack: do that only on purpose.
+- **Scope the rule with `--udp-port`.** Without it every packet leaving the container's `eth0` is
+  shaped, including the TCP gateway hop and the metrics scrapes. With it only IPv4 UDP to or from the
+  game port is shaped (a `prio` qdisc with one `u32`-classified band); IPv6 is not classified and
+  stays unshaped.
+- Jitter alone already reorders packets. Record the exact arguments with the run.
+- `NETEM_GUARD_STATE_DIR` (default `/tmp/netem-guard`) holds the watchdog pid file and must be an
+  absolute path of `[A-Za-z0-9_./-]`.
+
 ## Benchmarking protocol
 
 `scripts/bench.sh` runs one level while sampling `docker stats` and the

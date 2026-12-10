@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Churn mode** (`-churn-interval`, `-churn-mode abrupt|graceful`, `-churn-offline`, `-churn-hold`,
+  `-churn-pos-tolerance`), off by default: every interval the next idle bot is dropped (abruptly, or
+  with `MsgDisconnect`), stays offline, then rejoins with the same user id through the same join path
+  (sealed handshake included). The first keyframe after the rejoin is judged against the last state seen
+  before the drop: same entity id, position within a tolerance derived from the entity speed, the
+  snapshot period, the input interval and the server's input coast, same hp. The result gains a `churn`
+  object (drops, rejoins, per-field continuity, rejoin latencies, server online counts before and after,
+  verdict) and the summary a churn section. Readiness gate G5 (ClickUp I4).
+- **`cmd/faultprobe`**: a malformed-input probe for the gateway (TCP/TLS) and KCP hops. 21 cases
+  (truncated frames, bad and oversized length prefixes, garbage bodies, garbage after auth and after join,
+  raw and truncated KCP datagrams, sealed plaintext / replayed frame / replayed datagram / flipped AEAD
+  byte), each judged on the server's reaction, a fresh legitimate join afterwards and the tick-overrun
+  counter. Self-paced below the gateway and per-IP KCP limits, dials only the two given addresses, never
+  prints secrets, JSON report with `-json`.
+- **`scripts/netem-guard.sh`**: `tc netem` loss, delay, jitter, reorder and duplicate applied to one
+  container's own network namespace through `nsenter`, optionally only to UDP on the game port, with a
+  detached revert watchdog started before the rule, an exit trap, a hard 3600 s cap, and refusal of a
+  container that shares the host namespace. `apply`, `status`, `clear`, `--dry-run`.
+
 ### Fixed
 - **Sealed runs lost players to a send race.** `player.sendCounted` sealed and wrote frames with no
   lock, yet it is called from the input writer, the reader's pong reply and its resync request.

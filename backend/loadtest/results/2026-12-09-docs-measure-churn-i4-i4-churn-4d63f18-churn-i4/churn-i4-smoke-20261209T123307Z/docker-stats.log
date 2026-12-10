@@ -1,0 +1,87 @@
+2026-12-09T12:33:07Z
+studio-hub-proxy-1	0.00%	11.54MiB / 128MiB	1.81MB / 2.11MB
+studio-hub-console-1	0.00%	3.59MiB / 64MiB	45.5kB / 1.45MB
+studio-hub-api-1	0.07%	152.5MiB / 768MiB	698kB / 685kB
+studio-hub-db-1	0.01%	7.793MiB / 256MiB	1.01MB / 1.01MB
+rpg-gateway	0.07%	5.312MiB / 128MiB	1.65MB / 2.35MB
+rpg-gameserver	2.03%	33.29MiB / 256MiB	983kB / 3.18MB
+rpg-gameserver-map02	0.77%	28.99MiB / 256MiB	955kB / 3.07MB
+rpg-nakama	0.01%	19.47MiB / 1GiB	183kB / 202kB
+rpg-postgres-game	0.38%	40.66MiB / 512MiB	13MB / 7.75MB
+rpg-redis	0.51%	4.129MiB / 256MiB	231MB / 91.6MB
+rpg-postgres	0.37%	40.36MiB / 512MiB	2.75MB / 1.23MB
+ci4-churn-i4-smoke-20261209T123307Z	1.85%	4.555MiB / 7.594GiB	30.2kB / 9kB
+2026-12-09T12:33:14Z
+ci4-churn-i4-smoke-20261209T123307Z	2.32%	7.055MiB / 7.594GiB	340kB / 47.8kB
+studio-hub-proxy-1	0.01%	11.52MiB / 128MiB	1.81MB / 2.11MB
+studio-hub-console-1	0.00%	3.59MiB / 64MiB	45.5kB / 1.45MB
+studio-hub-api-1	0.03%	152.5MiB / 768MiB	700kB / 687kB
+studio-hub-db-1	0.06%	7.793MiB / 256MiB	1.01MB / 1.01MB
+rpg-gateway	0.06%	5.785MiB / 128MiB	1.66MB / 2.36MB
+rpg-gameserver	2.21%	38.3MiB / 256MiB	1.03MB / 3.57MB
+rpg-gameserver-map02	0.78%	29.27MiB / 256MiB	957kB / 3.08MB
+rpg-nakama	0.01%	19.47MiB / 1GiB	183kB / 202kB
+rpg-postgres-game	0.00%	40.65MiB / 512MiB	13MB / 7.75MB
+rpg-redis	0.50%	4.613MiB / 256MiB	231MB / 91.7MB
+rpg-postgres	0.00%	40.36MiB / 512MiB	2.75MB / 1.23MB
+2026-12-09T12:33:21Z
+ci4-churn-i4-smoke-20261209T123307Z	2.06%	6.992MiB / 7.594GiB	1.1MB / 117kB
+studio-hub-proxy-1	0.00%	11.52MiB / 128MiB	1.81MB / 2.11MB
+studio-hub-console-1	0.00%	3.59MiB / 64MiB	45.5kB / 1.45MB
+studio-hub-api-1	0.04%	152.8MiB / 768MiB	701kB / 687kB
+studio-hub-db-1	0.01%	7.801MiB / 256MiB	1.01MB / 1.01MB
+rpg-gateway	0.05%	6.289MiB / 128MiB	1.66MB / 2.37MB
+rpg-gameserver	2.36%	38.53MiB / 256MiB	1.1MB / 4.26MB
+rpg-gameserver-map02	0.76%	29.55MiB / 256MiB	960kB / 3.09MB
+rpg-nakama	0.03%	19.47MiB / 1GiB	186kB / 204kB
+rpg-postgres-game	0.01%	40.67MiB / 512MiB	13MB / 7.75MB
+rpg-redis	0.50%	4.609MiB / 256MiB	231MB / 91.7MB
+rpg-postgres	3.81%	40.36MiB / 512MiB	2.75MB / 1.23MB
+2026-12-09T12:33:29Z
+studio-hub-proxy-1	0.00%	11.52MiB / 128MiB	1.81MB / 2.11MB
+studio-hub-console-1	0.00%	3.59MiB / 64MiB	45.5kB / 1.45MB
+studio-hub-api-1	0.03%	152.5MiB / 768MiB	701kB / 687kB
+studio-hub-db-1	0.01%	7.793MiB / 256MiB	1.01MB / 1.01MB
+rpg-gateway	0.39%	6.895MiB / 128MiB	1.67MB / 2.38MB
+rpg-gameserver	2.47%	41.89MiB / 256MiB	1.16MB / 5.05MB
+rpg-gameserver-map02	0.72%	29.3MiB / 256MiB	1.07MB / 3.1MB
+rpg-nakama	0.01%	19.47MiB / 1GiB	186kB / 204kB
+rpg-postgres-game	0.00%	40.67MiB / 512MiB	13MB / 7.75MB
+rpg-redis	0.55%	4.359MiB / 256MiB	231MB / 91.7MB
+rpg-postgres	0.01%	40.36MiB / 512MiB	2.75MB / 1.23MB
+2026-12-09T12:33:36Z
+studio-hub-proxy-1	0.00%	11.52MiB / 128MiB	1.81MB / 2.11MB
+studio-hub-console-1	0.00%	3.59MiB / 64MiB	45.5kB / 1.45MB
+studio-hub-api-1	0.05%	152.8MiB / 768MiB	701kB / 687kB
+studio-hub-db-1	0.01%	7.793MiB / 256MiB	1.01MB / 1.01MB
+rpg-gateway	0.09%	6.887MiB / 128MiB	1.67MB / 2.39MB
+rpg-gameserver	0.97%	45MiB / 256MiB	1.16MB / 7.89MB
+rpg-gameserver-map02	0.78%	29.32MiB / 256MiB	3.91MB / 3.1MB
+rpg-nakama	0.03%	19.47MiB / 1GiB	186kB / 204kB
+rpg-postgres-game	4.02%	40.68MiB / 512MiB	13MB / 7.75MB
+rpg-redis	4.42%	4.371MiB / 256MiB	231MB / 91.7MB
+rpg-postgres	0.00%	40.36MiB / 512MiB	2.75MB / 1.23MB
+2026-12-09T12:33:43Z
+studio-hub-proxy-1	0.00%	11.52MiB / 128MiB	1.81MB / 2.11MB
+studio-hub-console-1	0.00%	3.59MiB / 64MiB	45.5kB / 1.45MB
+studio-hub-api-1	0.09%	152.8MiB / 768MiB	703kB / 689kB
+studio-hub-db-1	0.03%	8.047MiB / 256MiB	1.02MB / 1.01MB
+rpg-gateway	0.06%	7.148MiB / 128MiB	1.68MB / 2.39MB
+rpg-gameserver	1.08%	44.74MiB / 256MiB	1.17MB / 7.93MB
+rpg-gameserver-map02	0.89%	29.34MiB / 256MiB	3.91MB / 3.11MB
+rpg-nakama	0.01%	19.47MiB / 1GiB	186kB / 204kB
+rpg-postgres-game	0.02%	40.68MiB / 512MiB	13MB / 7.75MB
+rpg-redis	0.56%	4.379MiB / 256MiB	231MB / 91.7MB
+rpg-postgres	0.00%	40.36MiB / 512MiB	2.75MB / 1.23MB
+2026-12-09T12:33:50Z
+studio-hub-proxy-1	0.17%	12.04MiB / 128MiB	1.82MB / 2.12MB
+studio-hub-console-1	0.04%	4.086MiB / 64MiB	46.8kB / 1.45MB
+studio-hub-api-1	0.04%	152.8MiB / 768MiB	703kB / 689kB
+studio-hub-db-1	0.01%	7.793MiB / 256MiB	1.02MB / 1.01MB
+rpg-gateway	0.05%	7.172MiB / 128MiB	1.68MB / 2.43MB
+rpg-gameserver	1.00%	44.7MiB / 256MiB	1.17MB / 7.98MB
+rpg-gameserver-map02	0.81%	29.13MiB / 256MiB	3.91MB / 3.12MB
+rpg-nakama	0.01%	19.47MiB / 1GiB	187kB / 206kB
+rpg-postgres-game	0.00%	36.7MiB / 512MiB	13MB / 7.75MB
+rpg-redis	0.49%	4.371MiB / 256MiB	231MB / 91.7MB
+rpg-postgres	0.00%	40.36MiB / 512MiB	2.75MB / 1.23MB

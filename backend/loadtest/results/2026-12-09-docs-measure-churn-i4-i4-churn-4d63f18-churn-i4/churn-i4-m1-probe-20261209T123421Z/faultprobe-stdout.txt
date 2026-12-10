@@ -1,0 +1,141 @@
+[faultprobe] baseline gateway: checked=true ok=true (fresh MsgAuth answered ok)
+[faultprobe] baseline kcp: checked=true ok=true (fresh join + sealed handshake ok and sealed MsgResync answered)
+[faultprobe] gw-truncated-frame           closed         PASS         clean reject; server healthy after
+[faultprobe] gw-bad-length-zero           closed         PASS         clean reject; server healthy after
+[faultprobe] gw-bad-length-huge           closed         PASS         clean reject; server healthy after
+[faultprobe] gw-bad-length-over-max       closed         PASS         clean reject; server healthy after
+[faultprobe] gw-garbage-body              closed         PASS         clean reject; server healthy after
+[faultprobe] gw-oversized-frame           closed         PASS         clean reject; server healthy after
+[faultprobe] gw-garbage-after-auth        closed         PASS         clean reject; server healthy after
+[faultprobe] kcp-garbage-datagrams        dropped        PASS         clean reject; server healthy after
+[faultprobe] kcp-oversize-datagram        dropped        PASS         clean reject; server healthy after
+[faultprobe] kcp-truncated-segment        dropped        PASS         clean reject; server healthy after
+[faultprobe] kcp-truncated-frame          no_reply       PASS         clean reject; server healthy after
+[faultprobe] kcp-bad-length-zero          session_dead   PASS         clean reject; server healthy after
+[faultprobe] kcp-bad-length-huge          session_dead   PASS         clean reject; server healthy after
+[faultprobe] kcp-bad-length-over-max      session_dead   PASS         clean reject; server healthy after
+[faultprobe] kcp-garbage-body             session_dead   PASS         clean reject; server healthy after
+[faultprobe] kcp-oversized-frame          session_dead   PASS         clean reject; server healthy after
+[faultprobe] kcp-garbage-after-join       session_dead   PASS         clean reject; server healthy after
+[faultprobe] kcp-sealed-plaintext         error_reply    PASS         clean reject; server healthy after
+[faultprobe] kcp-sealed-replay-frame      session_dead   PASS         clean reject; server healthy after
+[faultprobe] kcp-sealed-replay-datagram   session_alive  PASS         clean reject; server healthy after
+[faultprobe] kcp-sealed-flipped-byte      session_dead   PASS         clean reject; server healthy after
+
+faultprobe run churn-i4-m1-probe-20261209T123421Z  gateway=rpg-gateway:8000 tls=true  gameserver=rpg-gameserver:9000 sealed=true transport_key=false
+baseline gateway  checked=true ok=true  fresh MsgAuth answered ok
+baseline kcp      checked=true ok=true  fresh join + sealed handshake ok and sealed MsgResync answered
+
+CASE                        HOP      OUTCOME        EXPECTED                  HEALTH  OVERRUNS  VERDICT  REASON
+gw-truncated-frame          gateway  closed         closed                    ok      -         PASS     clean reject; server healthy after
+gw-bad-length-zero          gateway  closed         closed|error_reply        ok      -         PASS     clean reject; server healthy after
+gw-bad-length-huge          gateway  closed         closed|error_reply        ok      -         PASS     clean reject; server healthy after
+gw-bad-length-over-max      gateway  closed         closed|error_reply        ok      -         PASS     clean reject; server healthy after
+gw-garbage-body             gateway  closed         closed|error_reply        ok      -         PASS     clean reject; server healthy after
+gw-oversized-frame          gateway  closed         closed|error_reply        ok      -         PASS     clean reject; server healthy after
+gw-garbage-after-auth       gateway  closed         closed|error_reply        ok      -         PASS     clean reject; server healthy after
+kcp-garbage-datagrams       kcp      dropped        dropped                   ok      -         PASS     clean reject; server healthy after
+kcp-oversize-datagram       kcp      dropped        dropped                   ok      -         PASS     clean reject; server healthy after
+kcp-truncated-segment       kcp      dropped        dropped                   ok      -         PASS     clean reject; server healthy after
+kcp-truncated-frame         kcp      no_reply       no_reply|error_reply      ok      -         PASS     clean reject; server healthy after
+kcp-bad-length-zero         kcp      session_dead   session_dead|error_reply  ok      -         PASS     clean reject; server healthy after
+kcp-bad-length-huge         kcp      session_dead   session_dead|error_reply  ok      -         PASS     clean reject; server healthy after
+kcp-bad-length-over-max     kcp      session_dead   session_dead|error_reply  ok      -         PASS     clean reject; server healthy after
+kcp-garbage-body            kcp      session_dead   session_dead|error_reply  ok      -         PASS     clean reject; server healthy after
+kcp-oversized-frame         kcp      session_dead   session_dead|error_reply  ok      -         PASS     clean reject; server healthy after
+kcp-garbage-after-join      kcp      session_dead   session_dead|error_reply  ok      -         PASS     clean reject; server healthy after
+kcp-sealed-plaintext        kcp      error_reply    session_dead|error_reply  ok      -         PASS     clean reject; server healthy after
+kcp-sealed-replay-frame     kcp      session_dead   session_dead              ok      -         PASS     clean reject; server healthy after
+kcp-sealed-replay-datagram  kcp      session_alive  session_alive             ok      -         PASS     clean reject; server healthy after
+kcp-sealed-flipped-byte     kcp      session_dead   session_dead              ok      -         PASS     clean reject; server healthy after
+
+21 cases: 21 PASS, 0 FAIL, 0 INCONCLUSIVE, 0 ERROR, 0 SKIPPED
+
+gw-truncated-frame: held open for 6s while the frame was incomplete; then half-closed; server closed (EOF)
+  gameserver: gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +1
+  gateway: gateway_auth_total{game="cuvara",result="ok"} +1
+  /status: achieved_tick_hz -0.009889362814327285; current_tick +898; kcp_sample_age_ms -24; uptime_seconds +15
+
+gw-bad-length-zero: server closed (EOF)
+  gateway: gateway_auth_total{game="cuvara",result="ok"} +1
+  /status: achieved_tick_hz +0.01055843489186259; current_tick +777; kcp_sample_age_ms -44; uptime_seconds +13
+
+gw-bad-length-huge: server closed (EOF)
+  gateway: gateway_auth_total{game="cuvara",result="ok"} +1
+  /status: achieved_tick_hz +0.018202989009459714; current_tick +780; kcp_sample_age_ms -11; uptime_seconds +13
+
+gw-bad-length-over-max: server closed (EOF)
+  gateway: gateway_auth_total{game="cuvara",result="ok"} +1
+  /status: achieved_tick_hz -0.01402069352954527; current_tick +780; kcp_sample_age_ms -7; uptime_seconds +13
+
+gw-garbage-body: server closed (EOF)
+  gateway: gateway_auth_total{game="cuvara",result="ok"} +1
+  /status: achieved_tick_hz -0.0195619402785141; current_tick +780; uptime_seconds +13
+
+gw-oversized-frame: body write stopped after 5930 bytes (write: write: connection reset by peer); server closed (EOF)
+  gateway: gateway_auth_total{game="cuvara",result="ok"} +1
+  /status: achieved_tick_hz -0.024351572825331402; current_tick +780; kcp_sample_age_ms -9; uptime_seconds +13
+
+gw-garbage-after-auth: authenticated (auth_resp ok), then sent garbage; server closed (EOF)
+  gateway: gateway_auth_total{game="cuvara",result="ok"} +2
+  /status: achieved_tick_hz -0.025683429034884853; current_tick +780; kcp_sample_age_ms -3; uptime_seconds +13
+
+kcp-garbage-datagrams: sent 7 datagrams of sizes [1 8 23 24 64 512 1400]; nothing came back within -observe
+  gameserver: gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="no_session"} +4; gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="undersize"} +3; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +1
+  /status: achieved_tick_hz -0.054377437610035884; current_tick +308; enemies_alive -2; entities -2; kcp_sample_age_ms +122; player_saves_ok +2; snapshot_entities_gathered +5; uptime_seconds +5
+
+kcp-oversize-datagram: sent 1 datagrams of sizes [1600]; nothing came back within -observe
+  gameserver: gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="oversize"} +1; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +1
+  /status: achieved_tick_hz -0.0110951415976146; current_tick +480; kcp_sample_age_ms -4; player_saves_ok +2; snapshot_entities_gathered +7; uptime_seconds +8
+
+kcp-truncated-segment: plaintext KCP (no TRANSPORT_KEY); sent 3 datagrams of sizes [12 40 32]; nothing came back within -observe
+  gameserver: gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="malformed"} +2; gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="undersize"} +1; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +1
+  /status: achieved_tick_hz +0.006741731627464276; current_tick +480; enemies_alive +2; entities +2; kcp_sample_age_ms -4; player_saves_ok +2; snapshot_entities_gathered +7; uptime_seconds +8
+
+kcp-truncated-frame: held the incomplete frame for 6s; nothing came back (KCP has no FIN: a silent close is not observable from here; see gameserver_handshakes_rejected_total)
+  gameserver: gameserver_handshakes_rejected_total{game="cuvara",map_id="map_01",reason="timeout"} +1; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +2
+  /status: achieved_tick_hz -0.008458535139581613; current_tick +540; handshakes_rejected +1; kcp_sample_age_ms -9; player_saves_ok +2; snapshot_entities_gathered +7; uptime_seconds +9
+
+kcp-bad-length-zero: follow-up MsgJoinToken on the same session: no reply within -observe
+  gameserver: gameserver_handshakes_rejected_total{game="cuvara",map_id="map_01",reason="malformed"} +1; gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="no_session"} +19; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +2
+  /status: achieved_tick_hz +0.0049534094568102205; current_tick +480; enemies_alive +2; entities +2; handshakes_rejected +1; kcp_sample_age_ms -2; player_saves_ok +2; snapshot_entities_gathered +7; uptime_seconds +8
+
+kcp-bad-length-huge: follow-up MsgJoinToken on the same session: no reply within -observe
+  gameserver: gameserver_handshakes_rejected_total{game="cuvara",map_id="map_01",reason="malformed"} +1; gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="no_session"} +19; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +2
+  /status: achieved_tick_hz -0.016828947851159626; current_tick +480; enemies_alive -2; entities -2; handshakes_rejected +1; kcp_sample_age_ms -5; player_saves_ok +2; snapshot_entities_gathered +5; uptime_seconds +8
+
+kcp-bad-length-over-max: follow-up MsgJoinToken on the same session: no reply within -observe
+  gameserver: gameserver_handshakes_rejected_total{game="cuvara",map_id="map_01",reason="malformed"} +1; gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="no_session"} +19; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +2
+  /status: achieved_tick_hz +0.01404072154070235; current_tick +480; handshakes_rejected +1; kcp_sample_age_ms -5; player_saves_ok +2; snapshot_entities_gathered +7; uptime_seconds +8
+
+kcp-garbage-body: follow-up MsgJoinToken on the same session: no reply within -observe
+  gameserver: gameserver_handshakes_rejected_total{game="cuvara",map_id="map_01",reason="malformed"} +1; gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="no_session"} +19; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +2
+  /status: achieved_tick_hz -0.00027704188968158405; current_tick +480; enemies_alive +2; entities +2; handshakes_rejected +1; kcp_sample_age_ms -6; player_saves_ok +2; snapshot_entities_gathered +7; uptime_seconds +8
+
+kcp-oversized-frame: follow-up MsgJoinToken on the same session: no reply within -observe
+  gameserver: gameserver_handshakes_rejected_total{game="cuvara",map_id="map_01",reason="malformed"} +1; gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="no_session"} +19; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +2
+  /status: achieved_tick_hz +0.02099424123927207; current_tick +480; enemies_alive -2; entities -2; handshakes_rejected +1; kcp_sample_age_ms -5; player_saves_ok +2; snapshot_entities_gathered +5; uptime_seconds +8
+
+kcp-garbage-after-join: join + sealed handshake ok, then a cleartext garbage frame; follow-up MsgResync on the same session: no reply within -observe
+  gameserver: gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="no_session"} +19; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +2
+  /status: achieved_tick_hz -0.00312766769447137; current_tick +480; enemy_ai_max_now +45; entities +1; kcp_sample_age_ms -3; player_saves_ok +3; snapshot_entities_gathered +8; snapshot_max_gather +1; uptime_seconds +8
+
+kcp-sealed-plaintext: joined, sent a cleartext MsgResync instead of the sealed client hello; follow-up client hello: no server hello within -observe
+  replies: kick reason="no_sealed_session"
+  gameserver: gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="no_session"} +19; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +2
+  /status: achieved_tick_hz +0.0016663729712433906; current_tick +480; enemies_alive +2; enemy_ai_max_now +45; entities +3; kcp_sample_age_ms -4; player_saves_ok +3; snapshot_entities_gathered +9; snapshot_max_gather +1; uptime_seconds +8
+
+kcp-sealed-replay-frame: sealed MsgResync answered, then the identical frame (same sequence number) replayed; follow-up MsgResync on the same session: no reply within -observe
+  gameserver: gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="no_session"} +19; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +2
+  /status: achieved_tick_hz +0.0021010561209422463; current_tick +480; enemies_alive -2; enemy_ai_max_now +45; entities -1; kcp_sample_age_ms -5; player_saves_ok +5; snapshot_entities_gathered +17; uptime_seconds +8
+
+kcp-sealed-replay-datagram: captured the 56-byte datagram that carried a sealed MsgResync and resent it raw after it was acknowledged; follow-up MsgResync on the same session: answered (the session is alive)
+  replies: snapshot x19
+  gameserver: gameserver_kcp_sessions_closed_total{game="cuvara",map_id="map_01",reason="dead_link"} +1; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +2
+  /status: achieved_tick_hz -0.010629861728446599; attacks_accepted +18; attacks_received +18; current_tick +480; enemies_alive +18; enemy_attacks_decided +18; enemy_attacks_throttled +8; entities +18; kcp_sample_age_ms -4; kcp_segments_retransmitted +586; player_saves_ok +4; snapshot_bytes +20604; snapshot_entities_gathered +1313; snapshot_max_gather +24; uptime_seconds +8
+
+kcp-sealed-flipped-byte: sealed MsgResync with its last tag byte inverted; follow-up MsgResync on the same session: no reply within -observe
+  gameserver: gameserver_kcp_datagrams_dropped_total{game="cuvara",map_id="map_01",reason="no_session"} +19; gameserver_kcp_sessions_created_total{game="cuvara",map_id="map_01"} +2
+  /status: achieved_tick_hz +0.014304270282679; current_tick +480; enemies_alive -7; entities -7; kcp_sample_age_ms -6; player_saves_ok +4; snapshot_entities_gathered +10; uptime_seconds +8
+
+[faultprobe] JSON written to /out/faultprobe.json

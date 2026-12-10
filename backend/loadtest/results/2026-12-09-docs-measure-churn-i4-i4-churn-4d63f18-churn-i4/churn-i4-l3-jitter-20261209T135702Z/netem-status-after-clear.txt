@@ -1,0 +1,3 @@
+container ci4-churn-i4-l3-jitter-20261209T135702Z pid 1851686, eth0 in its own netns:
+qdisc noqueue 0: root refcnt 2 
+revert watchdog: none

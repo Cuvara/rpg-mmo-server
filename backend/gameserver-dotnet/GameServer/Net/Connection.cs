@@ -81,6 +81,17 @@ public sealed class Connection : IDisposable
     /// <summary>Cancelled when the connection closes. For work owned by this connection.</summary>
     internal CancellationToken Closing => _closingToken;
 
+    // The loops below read this cached token, never _cts.Token. CancellationTokenSource.Token
+    // throws ObjectDisposedException once the source is disposed, and the source can be
+    // disposed while a loop is still on the stack: a graceful MsgDisconnect runs Close()
+    // from inside the read loop's handler, the connection handler's finally then runs
+    // Dispose(), and the read loop resumes only after both. Reading _cts.Token in its loop
+    // condition there logged "Read loop error ... The CancellationTokenSource has been
+    // disposed" on the graceful leave (I4 churn matrix, churn-i4-c2-graceful). The write
+    // loop has the same exposure when a newer login supersedes the connection mid-write
+    // ("Write loop error", churn-i4-lc2-jitter-abrupt). Close() always cancels before
+    // Dispose() frees the source, so the cached token is already cancelled by then and
+    // the loops end cleanly.
     private readonly CancellationToken _closingToken;
 
     /// <summary>
@@ -1060,11 +1071,11 @@ public sealed class Connection : IDisposable
         while (_controlChannel.Reader.TryRead(out Envelope? env))
         {
             byte[] frame = EncodeFrame(env);
-            await _streamWriteMutex.WaitAsync(_cts.Token);
+            await _streamWriteMutex.WaitAsync(_closingToken);
             try
             {
-                await _stream.WriteAsync(frame, _cts.Token);
-                await _stream.FlushAsync(_cts.Token);
+                await _stream.WriteAsync(frame, _closingToken);
+                await _stream.FlushAsync(_closingToken);
             }
             finally { _streamWriteMutex.Release(); }
         }
@@ -1090,9 +1101,9 @@ public sealed class Connection : IDisposable
     {
         try
         {
-            while (!_cts.Token.IsCancellationRequested)
+            while (!_closingToken.IsCancellationRequested)
             {
-                var env = await WireProtocol.DecodeAsync(_stream, _readScratch, _sealedInbound, _cts.Token);
+                var env = await WireProtocol.DecodeAsync(_stream, _readScratch, _sealedInbound, _closingToken);
                 if (env == null) break; // clean EOF
 
                 Encoding = env.Encoding;
@@ -1130,7 +1141,7 @@ public sealed class Connection : IDisposable
     {
         try
         {
-            await foreach (var item in _sendChannel.Reader.ReadAllAsync(_cts.Token))
+            await foreach (var item in _sendChannel.Reader.ReadAllAsync(_closingToken))
             {
                 // Control first, every time: nothing on the data lane may delay a command
                 // result or a transfer reply behind it.
@@ -1174,11 +1185,11 @@ public sealed class Connection : IDisposable
                             _frameWriter.WriteFrame((byte)MsgType.Snapshot, snapshot);
                         long pooledWriteStart = SnapshotTrace != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                         long pooledWriteEnd;
-                        await _streamWriteMutex.WaitAsync(_cts.Token);
+                        await _streamWriteMutex.WaitAsync(_closingToken);
                         try
                         {
-                            await _stream.WriteAsync(pooledFrame, _cts.Token);
-                            await _stream.FlushAsync(_cts.Token);
+                            await _stream.WriteAsync(pooledFrame, _closingToken);
+                            await _stream.FlushAsync(_closingToken);
                             // Inside the mutex: no other frame can be queued between the write
                             // and the offset the session records as this frame's end.
                             pooledWriteEnd = TrackDeliveryInWriteMutex(snapshotTick);
@@ -1197,11 +1208,11 @@ public sealed class Connection : IDisposable
                 byte[] frame = EncodeFrame(env);
                 long writeStart = isSnapshot && SnapshotTrace != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 long writeEnd = 0;
-                await _streamWriteMutex.WaitAsync(_cts.Token);
+                await _streamWriteMutex.WaitAsync(_closingToken);
                 try
                 {
-                    await _stream.WriteAsync(frame, _cts.Token);
-                    await _stream.FlushAsync(_cts.Token);
+                    await _stream.WriteAsync(frame, _closingToken);
+                    await _stream.FlushAsync(_closingToken);
                     // Snapshots only: a heartbeat on this lane is not a tracked frame.
                     if (isSnapshot) writeEnd = TrackDeliveryInWriteMutex(snapshotTick);
                 }
@@ -1266,12 +1277,12 @@ public sealed class Connection : IDisposable
         Envelope? env;
         if (ct.CanBeCanceled)
         {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, ct);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(_closingToken, ct);
             env = await WireProtocol.DecodeAsync(_stream, _readScratch, _sealedInbound, linked.Token);
         }
         else
         {
-            env = await WireProtocol.DecodeAsync(_stream, _readScratch, _sealedInbound, _cts.Token);
+            env = await WireProtocol.DecodeAsync(_stream, _readScratch, _sealedInbound, _closingToken);
         }
         if (env != null) Encoding = env.Encoding;
         return env;
@@ -1292,12 +1303,12 @@ public sealed class Connection : IDisposable
         byte[] frame = EncodeFrame(env);
         if (ct.CanBeCanceled)
         {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, ct);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(_closingToken, ct);
             await WriteFrameAsync(frame, linked.Token);
         }
         else
         {
-            await WriteFrameAsync(frame, _cts.Token);
+            await WriteFrameAsync(frame, _closingToken);
         }
     }
 
@@ -1368,7 +1379,7 @@ public sealed class Connection : IDisposable
         try
         {
             using var timer = new PeriodicTimer(PingInterval);
-            while (await timer.WaitForNextTickAsync(_cts.Token))
+            while (await timer.WaitForNextTickAsync(_closingToken))
             {
                 var last = Volatile.Read(ref _lastPongMs);
                 var elapsed = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - last;

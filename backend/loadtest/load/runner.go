@@ -102,6 +102,21 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	r.logf("run %s: ramping %d players at %.1f/s (movement=%s auth=%s)",
 		runID, r.cfg.Players, r.cfg.RampRate, r.cfg.Movement, r.cfg.AuthMode)
 
+	// Churn only: the server's online counts before the first bot joins are the
+	// baseline the run must return to. Scraped here, ahead of the ramp.
+	var (
+		churn                      *churnShared
+		churnStartGS, churnStartGW *Scrape
+		churnStartErr              error
+	)
+	if r.cfg.ChurnEnabled() {
+		churn = newChurnShared(r.cfg, rates)
+		churnStartGS, churnStartErr = fetchScrape(runCtx, r.hc, r.cfg.GSMetricsURL)
+		churnStartGW, _ = fetchScrape(runCtx, r.hc, r.cfg.GWMetricsURL)
+		r.logf("churn: %s drop every %s fleet-wide, offline %s, hold window %s",
+			r.cfg.ChurnMode, r.cfg.ChurnInterval, r.cfg.ChurnOffline, r.cfg.ChurnHold)
+	}
+
 	rampStart := time.Now()
 	gap := time.Duration(0)
 	if r.cfg.RampRate > 0 {
@@ -118,7 +133,7 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			p := &player{cfg: r.cfg, idx: idx, runID: runID, auth: auth, measuring: &measuring}
+			p := &player{cfg: r.cfg, idx: idx, runID: runID, auth: auth, measuring: &measuring, churn: churn}
 			st := p.Run(runCtx, joined)
 			mu.Lock()
 			stats = append(stats, st)
@@ -147,9 +162,19 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	beforeGW, errGW := fetchScrape(runCtx, r.hc, r.cfg.GWMetricsURL)
 
 	r.logf("measuring for %s", r.cfg.Duration)
+	// Churn drops are issued only inside the measurement window; the scheduler stops
+	// with it and the cycles still in flight are let finish below.
+	stopChurn := func() {}
+	if churn != nil {
+		var churnCtx context.Context
+		churnCtx, stopChurn = context.WithCancel(runCtx)
+		go churn.schedule(churnCtx)
+	}
 	if err := sleepCtx(runCtx, r.cfg.Duration); err != nil {
+		stopChurn()
 		return nil, err
 	}
+	stopChurn()
 
 	afterGS, errGS2 := fetchScrape(runCtx, r.hc, r.cfg.GSMetricsURL)
 	afterGW, errGW2 := fetchScrape(runCtx, r.hc, r.cfg.GWMetricsURL)
@@ -164,6 +189,14 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 		if d := afterGS.At.Sub(beforeGS.At).Seconds(); d > 0 {
 			serverWindowSec = d
 		}
+	}
+
+	// Cycles that were mid-offline or awaiting their keyframe at the end of the
+	// window finish here instead of being cut off and counted as failures. The bound
+	// is the longest cycle: offline, then a join and a keyframe wait that each stop
+	// at the network timeout.
+	if churn != nil {
+		churn.drain(runCtx, r.cfg.ChurnOffline+3*r.cfg.Timeout)
 	}
 
 	cancel()
@@ -181,7 +214,49 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	// preceded it.
 	res.Host = ReadHostStats()
 	res.Verdict = Evaluate(res)
+	if churn != nil {
+		res.Churn = r.finishChurn(ctx, churn, churnStartGS, churnStartGW, churnStartErr)
+	}
 	return res, nil
+}
+
+// finishChurn waits for the server's online count to return to the baseline taken
+// before the run, then fills in the churn verdict. Every bot has already left (the
+// player teardown sends the polite MsgDisconnect), so entities and players should
+// fall to the baseline at once; the wait is for a hold that was still running when
+// the last bot left, bounded by the hold window plus a margin.
+func (r *Runner) finishChurn(ctx context.Context, c *churnShared, startGS, startGW *Scrape, startErr error) *ChurnStats {
+	st := c.acct.snapshot()
+	tol := c.tolerance(0)
+	derived := r.cfg.ChurnPosTolerance <= 0
+
+	scrapeOK := startErr == nil && startGS != nil && r.cfg.GSMetricsURL != ""
+	start := viewOf(startGS, startGW)
+	end := start
+	settled := false
+	began := time.Now()
+	if scrapeOK {
+		deadline := began.Add(r.cfg.ChurnHold + churnSettleMargin)
+		for {
+			gs, err := fetchScrape(ctx, r.hc, r.cfg.GSMetricsURL)
+			gw, _ := fetchScrape(ctx, r.hc, r.cfg.GWMetricsURL)
+			if err != nil {
+				scrapeOK = false
+				break
+			}
+			end = viewOf(gs, gw)
+			if backAtBaseline(start, end) {
+				settled = true
+				break
+			}
+			if time.Now().After(deadline) || ctx.Err() != nil {
+				break
+			}
+			time.Sleep(time.Second)
+		}
+	}
+	finalizeChurn(&st, r.cfg, tol, derived, start, end, scrapeOK, time.Since(began), settled)
+	return &st
 }
 
 func (r *Runner) logf(format string, args ...any) {
