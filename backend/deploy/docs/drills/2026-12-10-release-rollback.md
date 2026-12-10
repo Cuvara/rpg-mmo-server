@@ -227,9 +227,51 @@ install -m 600 /tmp/env.drill-orig .env          # restore the original .env byt
 | `rpg-tc-nakama`, `rpg-tc-redis` | running, healthy, start times unchanged (04:57Z) |
 | `studio-hub-*` (4 containers) | running, healthy, started 2026-12-09T12:01Z: unchanged |
 | `https://16-178-84-194.sslip.io/`, `https://content.16-178-84-194.sslip.io/status` | `200`, `200` (also `200`/`200` at 13:06:39Z before the drill) |
-| Images kept | `rpg-mmo/gateway:drill-prev-eea53a7`, `rpg-mmo/gameserver-dotnet:drill-prev-eea53a7` are kept on purpose: they are the rollback target for the current release. Remove with `docker image rm` once a later release is tagged the same way |
+| Images kept | `rpg-mmo/gateway:drill-prev-eea53a7`, `rpg-mmo/gameserver-dotnet:drill-prev-eea53a7` are kept on purpose: they are the rollback target for the current release. The corrected runbook procedure names such tags `prev-<sha>`, so the next release's operator looks for `drill-prev-eea53a7` (or retags it `prev-eea53a7` with `docker tag`) to find this rollback target. Remove with `docker image rm` once a later release is tagged the same way |
 | Disk | `/` 19G of 29G (was 15G). Build cache 4.4 GB, 4.1 GB of it reclaimable (`docker builder prune`, not run) |
 | Temporary files | `/tmp/env.drill-orig` removed |
+
+### 3.7 Live state read (row "4 deploy | Live state"), added after the drill
+
+This read was made **after** the drill, at the final roll-forward state
+(containers started 13:21:45Z). It was **not** taken after each step (release,
+rollback, roll-forward), so it proves the end state only.
+
+Read-only, from the VM, at 2026-12-10T13:43:00Z to 13:43:07Z. Nothing was
+restarted, changed or deployed. The two game server containers publish their
+metrics and `/status` listener on host ports 9101 (map_01) and 9103 (map_02).
+
+```
+ssh -i ~/.ssh/oracle_a1 ubuntu@16.178.84.194
+curl -s -m 5 localhost:9101/status        # rpg-gameserver
+curl -s -m 5 localhost:9103/status        # rpg-gameserver-map02
+docker inspect -f 'label revision={{index .Config.Labels "org.opencontainers.image.revision"}} image={{.Image}} started={{.State.StartedAt}}' rpg-gameserver rpg-gameserver-map02
+```
+
+| Container | `/status` | Revision label | Image ID |
+|---|---|---|---|
+| `rpg-gameserver` (map_01) | `ok true`, `tick_rate 60`, `achieved_tick_hz 60.0`, `map_id map_01`, `sgl.version 0.10.0`, `uptime_seconds 1275`, `postgres connected`, `redis connected`, `sealed_required true` | `7f3ded9bb1b6061d7385e3895517f098789d42a8` | `sha256:b3c156863597...` |
+| `rpg-gameserver-map02` (map_02) | `ok true`, `tick_rate 60`, `achieved_tick_hz 59.99`, `map_id map_02`, `sgl.version 0.10.0`, `uptime_seconds 1274`, `postgres connected`, `redis connected`, `sealed_required true` | `7f3ded9bb1b6061d7385e3895517f098789d42a8` | `sha256:b3c156863597...` (same image) |
+
+Result: **PASS for revision and `tick_rate`; the protocol version is not on `/status`.**
+
+- Revision: both containers carry label `7f3ded9bb1b6...`, which is the expected
+  `7f3ded9`. This comes from the image label, because **`/status` has no
+  `revision` field** in this build.
+- `tick_rate`: `60` on both, as expected.
+- Protocol version: **`/status` has no protocol field either**. The wire protocol
+  version of the running build is the source constant
+  `WireProtocol.ProtocolVersion = 3` (window `MinSupportedProtocolVersion = 2`)
+  in `gameserver-dotnet/GameServer/Net/WireProtocol.cs` at `7f3ded9`. It was
+  read from the source, not from the running process. The startup logs say
+  "protocol 2 geometry" and "protocol-2 protobuf clients" (field delta), which
+  are feature notes, not the build's protocol version.
+
+So the runbook §2 row "Live state" names fields (`revision`, protocol) that
+`/status` does not publish. The row is corrected to say where each value is
+actually read (see `RELEASE-RUNBOOK.md` §2). Follow-up: publish `revision` and
+`protocol_version` on `/status`; that is a game server change and is out of
+scope for this docs drill.
 
 ## 4. What the runbooks got wrong, and the corrections
 
@@ -303,6 +345,7 @@ install -m 600 /tmp/env.drill-orig .env          # restore the original .env byt
 - A cold-cache rebuild of an old commit (item 1 recovery). Only the warm-cache
   rebuild was measured to give identical binaries.
 - The CICD.md §7 raw `docker compose` command (item 4), on purpose.
+- The live state read (§3.7) was taken once, at the final state, not after the release and the rollback; and `/status` itself does not show the revision or the protocol version.
 
 
 See also: [`2026-12-10-release-verification.md`](2026-12-10-release-verification.md) (pin verification and client-pin rollback rehearsal) and `backend/docs/RELEASE-RUNBOOK.md` (status DRILLED 2026-12-10).

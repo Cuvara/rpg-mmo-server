@@ -22,10 +22,12 @@ client-pin rollback rehearsal.
 
 - A fresh `sgl-v*` / `v*` tag push, `npm publish`, the GitHub Release cut and the client
   pin-bump PR. No component had unreleased changes on 2026-12-10, so none qualified for a
-  release; the owner approved them but nothing was tagged. A published version cannot be
+  release; owner approval was available, but no component qualified, so nothing was tagged. A published version cannot be
   withdrawn.
 - Unity batch resolution of the pins (§2 step 3 "Resolution") and a client build.
 - A revert-based client rollback against a real merge commit (needs a merge to `develop`).
+- The §2 row 4 "Live state" after each step: it was read once, at the final roll-forward state
+  (rollback doc §3.7), and `/status` publishes neither `revision` nor the protocol version.
 - A release that carries a migration (the schema stayed at version 4), so tolerance of a newer
   schema is only tested as "no newer schema".
 - A server image from `publish-images.yml` pinned by registry digest, and `cd.yml` on `rpg-tc`.
@@ -139,10 +141,13 @@ running system.
 | 3 client | Resolution | Unity batch EditMode tests (`-testCategory "!LiveBackend"`) | Counters show tests ran; golden vectors replay the new SGL. UNDRILLED (needs Unity; human-gated) |
 | 4 image | Revision label | `docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/cuvara/gameserver-dotnet:<short-sha>` | Equals the release commit. On the manual stack build with `STACK_GIT_REVISION=<sha>`, otherwise the label is `unknown` |
 | 4 image | Identity of the running (previous) image | Registry images: `docker inspect --format '{{index .RepoDigests 0}}'` for **both** images. Locally built images (manual stack): `RepoDigests` is empty or only its own image ID, not a registry digest, so record `docker inspect -f '{{.Image}}' rpg-gateway rpg-gameserver` (image IDs) and tag them `prev-<sha>` **before** deploy | Needed for rollback (§3) |
-| 4 deploy | Live state | `/status` on the running server (revision, `tick_rate`, protocol); the environment's deploy verification step in `cd.yml` | Reports the new revision and the expected protocol version |
+| 4 deploy | Live state | `curl -s localhost:<metrics-port>/status` on the running server (`tick_rate`, `map_id`, `sgl.version`, `ok`) **plus** the revision label from `docker inspect` of each running container; the environment's deploy verification step in `cd.yml`. `/status` has no `revision` or protocol field: the protocol version is the `WireProtocol.ProtocolVersion` constant of the released commit | `ok true`, expected `tick_rate`, label equals the release commit. DRILLED once, at the final state only (rollback doc §3.7) |
 
 Rows 1-3 (except Resolution and the npm registry) and row 4 on the VM stack were run on
-2026-12-10 against the current pins; see the verification doc §2 and the rollback doc §3.
+2026-12-10 against the current pins; see the verification doc §2 and the rollback doc §3. The row 4
+"Live state" read was taken once, after the drill, at the final roll-forward state (revision
+`7f3ded9`, `tick_rate` 60 on `rpg-gameserver` and `rpg-gameserver-map02`; rollback doc §3.7), not
+after each step.
 After a recreate, `./stack.sh health` can read a stale `servers:map:<map>` registry entry for
 up to 15 s (heartbeat TTL); also compare `HGET servers:id:gs-dotnet-map_01 identity_key` before
 and after, or rely on the smoke run (rollback doc §4 item 6).
@@ -196,6 +201,7 @@ Open items (verification doc §3, rollback doc §4):
   version parity; the package repos have one.
 - Workflow dependencies were pinned inconsistently (`@v7` and `@main`) at A4; not re-checked.
 - `stack.sh` `STACK_OVERRIDABLE` does not list `GATEWAY_IMAGE` and `GAMESERVER_IMAGE`.
+- `/status` does not publish the running `revision` or the wire protocol version (rollback doc §3.7).
 - Not drilled: a release that carries a migration, and a fresh tag push (see Status).
 
 ## 5. Keeping this file honest
