@@ -85,6 +85,9 @@ jobs:
       - name: Check autoscaler rule
         run: bash backend/deploy/k8s/verify/tests/autoscaler_rule_test.sh
 
+      - name: Check verify migration default
+        run: bash backend/deploy/k8s/verify/tests/game_migration_default_test.sh
+
       - name: Check game TLS deployment
         run: bash backend/deploy/k8s/games/tests/dev_up_tls_test.sh
 

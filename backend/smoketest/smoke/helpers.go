@@ -118,7 +118,11 @@ const (
 	// DefaultExpectMigration is the highest version in
 	// backend/deploy/db/migrations/gamestate/. Bump it in the same commit that
 	// adds a migration — that is the point of the assertion.
-	DefaultExpectMigration = 2
+	// TestDefaultExpectMigration_MatchesMigrationFiles fails when it lags (it
+	// stayed at 2 after 003 and 004 and failed every post-deploy smoke). It is a
+	// constant, not read at run time, because the deployed binary runs without
+	// the repository.
+	DefaultExpectMigration = 4
 
 	// DefaultDBPollTimeout bounds the wait for the player_states row. The game
 	// server writes on the AsyncSaver sweep (30s) or when the reconnect hold

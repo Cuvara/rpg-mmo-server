@@ -128,3 +128,19 @@ summary() {
   fi
   echo "VERIFY=PASS"; return 0
 }
+
+# latest_game_migration -- the highest NNN_ prefix in backend/deploy/db/migrations/gamestate
+# (the ops copies of GameServer/Persistence/Migrations), printed without leading zeros.
+# The default for VERIFY_GAME_MIGRATION: a literal default went stale when 003 and 004
+# were added. Prints nothing and returns 1 when the directory or its files are missing.
+latest_game_migration() {
+  local dir f n max=0
+  dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../db/migrations/gamestate" 2>/dev/null && pwd)" || return 1
+  for f in "$dir"/[0-9][0-9][0-9]_*.sql; do
+    [ -e "$f" ] || continue
+    n=$((10#$(basename "$f" | cut -c1-3)))
+    [ "$n" -gt "$max" ] && max=$n
+  done
+  [ "$max" -gt 0 ] || return 1
+  echo "$max"
+}
