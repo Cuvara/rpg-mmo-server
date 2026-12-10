@@ -563,6 +563,13 @@ class TriggersTests(unittest.TestCase):
         self.assertNotIn("pull_request", self.on)
         self.assertNotIn("pull_request_target", self.on)
 
+    def test_the_bundle_is_built_on_a_pinned_ubuntu_not_latest(self):
+        # The NativeAOT game server in the bundle links against the build host's
+        # glibc and runs on the deploy hosts (`--migrate-only`, host mode). The
+        # first test-cloud run (2026-12-10) failed on the Ubuntu 24.04 VM with
+        # "version `GLIBC_2.43' not found" after ubuntu-latest moved to 26.04.
+        self.assertEqual(self.doc["jobs"]["bundle"]["runs-on"], "ubuntu-24.04")
+
     def test_the_concurrency_group_gives_test_cloud_its_own(self):
         group = self.doc["concurrency"]["group"]
         self.assertIn("github.event.inputs.environment", group)
