@@ -14,6 +14,9 @@
 #   docker build -f backend/deploy/docker/Dockerfile.gateway \
 #     -t ghcr.io/dycuong03/rpg-mmo-gateway:latest backend/
 #
+# arm64: the builder stage runs on the target platform, so GOARCH defaults to it and
+# `--platform linux/arm64` yields an arm64 static binary (no cross-compile).
+#
 # Runtime base: gcr.io/distroless/static-debian12:nonroot.
 #   - The binary is fully static (CGO_ENABLED=0), so no libc is needed.
 #   - distroless/static has no shell and no package manager => smallest
