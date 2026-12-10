@@ -296,3 +296,5 @@ install -m 600 /tmp/env.drill-orig .env          # restore the original .env byt
   rebuild was measured to give identical binaries.
 - The CICD.md §7 raw `docker compose` command (item 4), on purpose.
 
+
+See also: [`2026-12-10-release-verification.md`](2026-12-10-release-verification.md) (pin verification and client-pin rollback rehearsal) and `backend/docs/RELEASE-RUNBOOK.md` (status DRILLED 2026-12-10).

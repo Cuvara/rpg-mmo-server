@@ -1290,7 +1290,23 @@ with its own failure modes.
    `rpg-mmo/<svc>:<sha>` in the local image store, so
    `GATEWAY_IMAGE=rpg-mmo/gateway:<old-sha>` in `deploy/.env` followed by
    `docker compose --profile realtime --profile monitoring up -d` rolls back
-   without a rebuild.
+   without a rebuild. That raw `docker compose` command fits only the
+   CD-generated `.env` of a containers-mode deploy (the `rpg-tc` stack).
+
+   **Do not use it on the manual stack** (`rpg-mmo-meta`, started with
+   `stack.sh`). Plain `docker compose` loads only `docker-compose.yml` and
+   `docker-compose.override.yml`, so it drops the TLS overlays that `stack.sh`
+   adds when `TLS_DIR` is set, and it does not set `LOCAL_ADVERTISE_HOST`, so the
+   map servers would advertise `127.0.0.1`. The drilled method (2026-12-10,
+   4.5 s rollback, 4.3 s roll-forward): tag the running images `prev-<sha>`
+   before the release, edit `GATEWAY_IMAGE` and `GAMESERVER_IMAGE` in `.env`
+   (a command-line `GATEWAY_IMAGE=... ./stack.sh up` is silently overridden by
+   `.env`, because the names are not in `STACK_OVERRIDABLE`), then
+   `export STACK_ADVERTISE_HOST=<vm-public-ip>` and
+   `./stack.sh up --no-build && ./stack.sh health`. Locally built images have
+   no registry digest, and the containerd image store deletes an image once it
+   loses its last tag. See `drills/2026-12-10-release-rollback.md` section 3.4
+   and 4, and `backend/docs/RELEASE-RUNBOOK.md` section 3.
 4. **Meta stack** — `docker compose` images are version-pinned via
    `NAKAMA_VERSION`; roll back by setting the environment variable to the old tag
    and re-running the deploy. Postgres/Redis volumes are untouched by deploys.

@@ -163,3 +163,5 @@ merge commit (it would need a merge to `develop`, a human gate).
 | Temp clone | deleted |
 | User client checkout `IndieRPGMMOAdventure` | `git status --porcelain` = ` M Packages/com.gdk.core` (baseline), branch `feat/buildconfig/cloud-test-sgl-id` unchanged |
 | Secrets | none recorded |
+
+See also: [`2026-12-10-release-rollback.md`](2026-12-10-release-rollback.md) (server image release and rollback on the cloud test VM) and `backend/docs/RELEASE-RUNBOOK.md` (status DRILLED 2026-12-10).

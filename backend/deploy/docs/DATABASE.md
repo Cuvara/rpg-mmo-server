@@ -361,6 +361,20 @@ servers, so for a short window the new schema runs against the old binary. Use
 expand/contract: add a nullable column now, backfill, and only drop the old one
 in a later deploy.
 
+**Migrations are additive-only.** A schema rollback is not an operation: after a
+rollback the previous image must run against the newer schema. So a release never
+drops or renames a column or table, never tightens a constraint or changes a type,
+and never changes the meaning of existing data in the same release as the code
+that stops using it. Contract (drop, rename, tighten) in a later release, after
+no running image reads the old shape. Recovery from data loss is a restore from
+backup (section 3), not a "down" migration. Drill 2026-12-10: the previous image
+(`eea53a7`) was rolled back onto the current schema (`schema_migrations` max
+version 4), booted, logged `using postgres player store` and saved a
+`player_states` row. That release carried no migration, so the drill proved the
+rollback mechanics only, not tolerance of a newer schema; see
+[`drills/2026-12-10-release-rollback.md`](drills/2026-12-10-release-rollback.md)
+sections 1 and 3.4 and `backend/docs/RELEASE-RUNBOOK.md` section 3.
+
 **Never edit a shipped migration.** The checksum will reject it everywhere it has
 already run. Add a new one.
 

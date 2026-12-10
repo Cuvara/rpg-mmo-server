@@ -5,11 +5,30 @@ build: `rpg-mmo-server` (Shared.GameLogic, gateway, game server), `Netcode`, `Un
 `IndieRPGMMOAdventure` (the Unity client) and `rpg-factory` (testlab and checks). This file
 is the order to do things in, what to read back after each step, and how to undo each one.
 
-**Status: PROPOSED, NOT DRILLED.** Written 2026-10-24 from audit A4 OE-05. No cross-repo
-rollback has been demonstrated (A4: "this is a proposed runbook, not a verified rollback
-test"). Rollback steps for components that have their own documented procedure link to it;
-the rest are the obvious inverse of the release step and are marked UNDRILLED. Do the first
-drill on dev, not on the day you need it.
+**Status: DRILLED 2026-12-10 (partly).** Written 2026-10-24 from audit A4 OE-05, drilled on
+2026-12-10 (release drill J3). Evidence:
+[`deploy/docs/drills/2026-12-10-release-rollback.md`](../deploy/docs/drills/2026-12-10-release-rollback.md)
+(server image release, rollback and roll-forward on the cloud test VM) and
+[`deploy/docs/drills/2026-12-10-release-verification.md`](../deploy/docs/drills/2026-12-10-release-verification.md)
+(§2 read-backs against the published tags, client-pin rollback rehearsal). The drill found
+several steps wrong; they are fixed below.
+
+**Drilled:** the §2 read-backs for steps 1-3 against the pinned tags; server image release
+(224 s), rollback (4.5 s) and roll-forward (4.3 s) on the manual VM stack, each followed by a
+passing remote smoke (TLS + sealed); the previous image running against the current schema; a
+client-pin rollback rehearsal.
+
+**Not drilled (human-gated, or no qualifying change):**
+
+- A fresh `sgl-v*` / `v*` tag push, `npm publish`, the GitHub Release cut and the client
+  pin-bump PR. No component had unreleased changes on 2026-12-10, so none qualified for a
+  release; the owner approved them but nothing was tagged. A published version cannot be
+  withdrawn.
+- Unity batch resolution of the pins (§2 step 3 "Resolution") and a client build.
+- A revert-based client rollback against a real merge commit (needs a merge to `develop`).
+- A release that carries a migration (the schema stayed at version 4), so tolerance of a newer
+  schema is only tested as "no newer schema".
+- A server image from `publish-images.yml` pinned by registry digest, and `cd.yml` on `rpg-tc`.
 
 **Rules that apply to every step**
 
@@ -53,9 +72,12 @@ Why this order:
 
 1. Bump `version` in `backend/gameserver-dotnet/Shared.GameLogic/package.json` and add the
    matching `CHANGELOG.md` heading in the same PR.
-2. Merge to `develop`, then promote to `main`. `publish-shared-gamelogic.yml` runs on `main`,
-   **derives the tag from `package.json`, and skips silently if the tag already exists.**
-   A change without a version bump publishes nothing and the run is green.
+2. Merge to `develop`. `publish-shared-gamelogic.yml` **derives the tag from `package.json`,
+   and skips silently if the tag already exists.** A change without a version bump publishes
+   nothing and the run is green. Drill finding: `sgl-v0.10.0` sits on a `develop` commit and is
+   **not** an ancestor of `origin/main` (`main` is 1131 commits behind it), so in practice the
+   tag is cut from `develop`, not from `main`. Read the workflow's trigger before relying on
+   "runs on `main`" (verification doc §3, finding 1).
 3. `verify-sgl-tag.yml` runs on every `sgl-v*` tag. `sgl-notify-client.yml` then tells the
    client repo; it bumps nothing.
 
@@ -67,11 +89,16 @@ Why this order:
    **Irreversible.** Check CI test-count floors on the exact commit first.
 3. Note that `release-reminder.yml` warns about unreleased commits. Netcode at the A4 baseline
    had two commits on `develop` after `v0.48.0`: those are not in the pin the client resolves.
+4. Open item: Netcode `origin/main` is stale at `88278a6` (sync to `v0.48.0`); the tag `v0.53.0`
+   is 73 commits past it and no sync PR exists after `v0.48.0`. The default branch is
+   `develop`, so the pin is unaffected, but `main` does not describe the release.
 
 ### Step 3 — Client pins
 
 One PR in `IndieRPGMMOAdventure` moves `Packages/manifest.json` **and**
 `Packages/packages-lock.json` together. They are two files that must change as a pair.
+The imported DOTS Sample copy under `Assets/Samples/` (and its `.sample-source` stamp) moves
+with the Netcode pin; CI fails with "Imported DOTS Sample matches the netcode pin" otherwise.
 Pin by tag (`#vX.Y.Z`, `#sgl-vX.Y.Z`), never by branch. The `pin-bump` skill drives this.
 Reusable-workflow refs (`unity-build-workflows`) are pinned by `@vN`; A4 found `@main` refs
 too, which are mutable. Do not add new ones.
@@ -80,7 +107,9 @@ too, which are mutable. Do not add new ones.
 
 `publish-images.yml` builds and pushes both images on a push to `develop`
 (`:<short-sha>`, `:develop`), on a `core-baseline-*` tag (`:<short-sha>`, `:<tag>`), or by
-`workflow_dispatch` for any ref. `cd.yml` deploys. The server has **no** `release.yml`:
+`workflow_dispatch` for any ref. `cd.yml` deploys the CD stack (`rpg-tc` on the cloud test VM).
+The manual VM stack (`rpg-mmo-meta`) is not deployed by `cd.yml`: it builds its images locally
+with `stack.sh` (see §3 for what that means for rollback). The server has **no** `release.yml`:
 a server release is a commit, identified by the image revision label.
 
 ---
@@ -92,21 +121,27 @@ running system.
 
 | Step | Check | Command / source | Pass means |
 |---|---|---|---|
-| 1 SGL | Tag SHA | `git ls-remote origin refs/tags/sgl-vX.Y.Z` and `git rev-parse sgl-vX.Y.Z^{commit}` | Commit is the intended `main` commit, and the same tree as the release commit |
+| 1 SGL | Tag SHA | `git ls-remote origin 'refs/tags/sgl-vX.Y.Z^{}'` (annotated tag: without `^{}` it prints the tag object) and `git rev-parse sgl-vX.Y.Z^{commit}` | Peeled commit is the intended release commit (on `develop`, see Step 1). DRILLED |
 | 1 SGL | package.json | `git show sgl-vX.Y.Z:backend/gameserver-dotnet/Shared.GameLogic/package.json` | `version` equals the tag minus `sgl-v` |
-| 1 SGL | CHANGELOG heading | `git show sgl-vX.Y.Z:backend/gameserver-dotnet/Shared.GameLogic/CHANGELOG.md` | A `## [X.Y.Z]` heading exists with content |
-| 1 SGL | Workflow | `verify-sgl-tag.yml` run on the tag | Green with a non-empty summary |
-| 2 package | Tag SHA | `git ls-remote origin refs/tags/vX.Y.Z` | Peeled commit equals the audited commit; **not** `develop` HEAD unless intended |
+| 1 SGL | CHANGELOG heading | `git show sgl-vX.Y.Z:backend/gameserver-dotnet/Shared.GameLogic/CHANGELOG.md` | A `## [X.Y.Z]` heading exists with content. DRILLED: `sgl-v0.10.0` FAILS this (content sits under `## [Unreleased]`) and `verify-sgl-tag.yml` does not check it, so run this row by hand |
+| 1 SGL | Workflow | `verify-sgl-tag.yml` run on the tag | Green. The summary goes to `$GITHUB_STEP_SUMMARY` and cannot be read back with `gh`; the workflow's only check is tag == `package.json` |
+| 2 package | Tag SHA | `git ls-remote origin 'refs/tags/vX.Y.Z*'` (Netcode, UnityDots: annotated, read the `^{}` line; UIToolkit: lightweight tag) | Peeled commit equals the audited commit; **not** `develop` HEAD unless intended |
 | 2 package | package.json | `git show vX.Y.Z:package.json` | `version` is `X.Y.Z` |
 | 2 package | CHANGELOG heading | `git show vX.Y.Z:CHANGELOG.md` | `## [X.Y.Z]` heading present |
-| 2 package | Registry version | `npm view @cuvara/<dots|netcode> version --registry=https://npm.pkg.github.com` (needs a read token; the scoped name is a publish-only rewrite in `release.yml`) or the repo's Packages page | Lists `X.Y.Z` |
+| 2 package | Registry version | `npm view @cuvara/<dots|netcode> version --registry=https://npm.pkg.github.com` (needs a read token; the scoped name is a publish-only rewrite in `release.yml`) or the repo's Packages page | Lists `X.Y.Z`. Drill: `E401` without a token, so NOT_AVAILABLE |
 | 2 package | GitHub Release | `gh release view vX.Y.Z` | Notes equal the changelog section |
 | 3 client | Manifest | `git show <client-sha>:Packages/manifest.json` | Pins are the new tags |
 | 3 client | Lock hash | `git show <client-sha>:Packages/packages-lock.json` | Each `hash` equals the tag's commit SHA from steps 1-2 |
-| 3 client | Resolution | Unity batch EditMode tests (`-testCategory "!LiveBackend"`) | Counters show tests ran; golden vectors replay the new SGL |
-| 4 image | Revision label | `docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/cuvara/gameserver-dotnet:<short-sha>` | Equals the release commit |
-| 4 image | Digest | Record `docker inspect --format '{{index .RepoDigests 0}}'` for **both** images before deploy | Needed for rollback (§3) |
+| 3 client | Resolution | Unity batch EditMode tests (`-testCategory "!LiveBackend"`) | Counters show tests ran; golden vectors replay the new SGL. UNDRILLED (needs Unity; human-gated) |
+| 4 image | Revision label | `docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/cuvara/gameserver-dotnet:<short-sha>` | Equals the release commit. On the manual stack build with `STACK_GIT_REVISION=<sha>`, otherwise the label is `unknown` |
+| 4 image | Identity of the running (previous) image | Registry images: `docker inspect --format '{{index .RepoDigests 0}}'` for **both** images. Locally built images (manual stack): `RepoDigests` is empty or only its own image ID, not a registry digest, so record `docker inspect -f '{{.Image}}' rpg-gateway rpg-gameserver` (image IDs) and tag them `prev-<sha>` **before** deploy | Needed for rollback (§3) |
 | 4 deploy | Live state | `/status` on the running server (revision, `tick_rate`, protocol); the environment's deploy verification step in `cd.yml` | Reports the new revision and the expected protocol version |
+
+Rows 1-3 (except Resolution and the npm registry) and row 4 on the VM stack were run on
+2026-12-10 against the current pins; see the verification doc §2 and the rollback doc §3.
+After a recreate, `./stack.sh health` can read a stale `servers:map:<map>` registry entry for
+up to 15 s (heartbeat TTL); also compare `HGET servers:id:gs-dotnet-map_01 identity_key` before
+and after, or rely on the smoke run (rollback doc §4 item 6).
 
 If a check reads "no output", treat it as a failure until shown otherwise.
 
@@ -116,12 +151,12 @@ If a check reads "no output", treat it as a failure until shown otherwise.
 
 | Component | Rollback | Notes |
 |---|---|---|
-| **Server image** (gateway, game server) | Redeploy the **previous image digest** recorded in §2 step 4. Documented paths: `deploy/docs/CICD.md` §7 (re-run the last good CD run; dispatch an older ref; `GATEWAY_IMAGE=rpg-mmo/gateway:<old-sha>` and `docker compose up -d`) | Pin by digest, not by `:develop`, which moves. Keep the previous digest in the release notes. |
-| **Client pins** | Re-pin the previous tags in `manifest.json` **and** `packages-lock.json`, in one PR, and rebuild the client | UNDRILLED. A shipped client build cannot be recalled; rollback is the next build. |
+| **Server image** (gateway, game server) | **Registry images (CD stack):** redeploy the previous registry digest; documented paths in `deploy/docs/CICD.md` §7 (re-run the last good CD run; dispatch an older ref). **Manual VM stack (`rpg-mmo-meta`, local builds):** before the release, tag the running images (`docker tag rpg-mmo/gateway:dev rpg-mmo/gateway:prev-<old-sha>`, same for `gameserver-dotnet`) and release with `STACK_GIT_REVISION=<sha>`. To roll back, set `GATEWAY_IMAGE` and `GAMESERVER_IMAGE` **in `.env`** to the `prev-` tags, `export STACK_ADVERTISE_HOST=<vm-public-ip>`, then `./stack.sh up --no-build && ./stack.sh health`. To roll forward, restore the original `.env` and repeat. DRILLED: rollback 4.5 s, roll-forward 4.3 s, smoke green each time | Local builds have **no registry digest**: the "previous digest" is the image ID plus the revision label. On the containerd image store an image that loses its last tag is deleted even while containers run from it, so when CD or `stack.sh up` moves `:dev` the previous build is gone. Tag before the release; if already lost, rebuild the old commit (byte-identical binaries proven only with a warm build cache). `GATEWAY_IMAGE=... ./stack.sh up` on the command line is **silently overridden by `.env`** (the names are not in `STACK_OVERRIDABLE`; follow-up: add them in `stack.sh`). The CICD.md §7 raw `docker compose up -d` drops the TLS overlay and `LOCAL_ADVERTISE_HOST` on the manual stack; do not use it there. `git checkout <old-sha>` + `./stack.sh up` (RUNBOOK-CLOUD-VM §9) works but rebuilds for minutes; keep it for a rollback that needs an old compose file. A release stops Nakama for the whole image build (3.7 min measured): plan the window. Evidence: rollback doc §3.4, §3.5, §4. |
+| **Client pins** | **Not "re-pin two files".** `git revert` the client commit(s) that moved the pins, **including the imported DOTS Sample copy** under `Assets/Samples/` and any client code that adopted APIs added after the previous tag, then rebuild the client | DRILLED (rehearsal): re-pinning only `manifest.json` and `packages-lock.json` resolves (`git ls-remote` confirms all four hashes) but fails CI. Draft PR Cuvara/IndieRPGMMOAdventure#191, run 48552833634: `Imported DOTS Sample matches the netcode pin` and compile errors (`NetworkSettings.SglId`, `NetworkException.IsSglVersionMismatch`, `DotsViewBootstrap.GetOverlayBuffer`). A revert against a real merge commit is not drilled. A shipped client build cannot be recalled; rollback is the next build. Evidence: verification doc §4. |
 | **Netcode / UnityDots** | Do **not** try to withdraw. Re-pin clients to the previous tag. Ship a fixed version as a new `vX.Y.Z+1` | npm publish is permanent. |
 | **Shared.GameLogic** | Re-pin the client to the previous `sgl-v*` tag and redeploy the previous server image built from it | Server and client must run the same simulation version; roll both or neither. Never delete a published `sgl-v*` tag. |
 | **Wire protocol bump** | Roll back the **client** first (it is the side that needs the newer protocol), then the server, so the server window always covers the clients in the field | A server older than a deployed client's protocol refuses that client. Follow `wire-contract`. |
-| **Database** | **Migrations are additive-only** (audit A2 rule; `DATABASE.md` does not yet state it, so add it there when this lands). A schema rollback is not an operation: the previous image must run against the newer schema. Do not write a migration the previous image cannot tolerate (no dropped or renamed column, no tightened constraint in the same release) | The migrator runs one transaction per migration with a `schema_migrations` row (`deploy/docs/DATABASE.md`). Data loss recovery is restore from backup (`deploy/docs/DISASTER-RECOVERY.md`), not "down" migrations. |
+| **Database** | **Migrations are additive-only** (audit A2 rule; stated in `deploy/docs/DATABASE.md` §1 "Adding a migration"). A schema rollback is not an operation: the previous image must run against the newer schema. Do not write a migration the previous image cannot tolerate (no dropped or renamed column, no tightened constraint in the same release). Drilled weakly: the previous image booted and saved a `player_states` row at `schema_migrations` version 4, but that release carried no migration (rollback doc §2) | The migrator runs one transaction per migration with a `schema_migrations` row (`deploy/docs/DATABASE.md`). Data loss recovery is restore from backup (`deploy/docs/DISASTER-RECOVERY.md`), not "down" migrations. |
 | **rpg-factory** | `git revert` on `main` | No deployable. |
 
 Rollback is not complete until the same §2 read-backs confirm the **previous** versions are
@@ -131,33 +166,40 @@ the live ones.
 
 ## 4. Compatibility matrix — current baseline
 
-Source: A4 OE-05 snapshot of the audited baselines (2026-10-24). Values are claims about
-named commits; **re-derive them** with the §2 commands before relying on them.
+Source: release drill J3, 2026-12-10, read from `origin/develop` of each repo and the client
+`origin/develop` `33d1441` (verification doc §1). Values are claims about named commits;
+**re-derive them** with the §2 commands before relying on them.
 
-| Component | Baseline | Released pin | Tag commit | Lock hash (client `d70e854`) | Notes |
+| Component | Baseline | Released pin | Tag commit | Lock hash (client `33d1441`) | Notes |
 |---|---|---|---|---|---|
-| Server | `cc7884f1` (`origin/develop`) | n/a (commit-based) | n/a | n/a | No `release.yml`. Wire protocol `WireProtocolVersion` = 3. |
-| Shared.GameLogic | server lineage | `sgl-v0.7.0` | `86a654f7c491` | `86a654f7c491` | Client lock equals the tag commit. |
-| Netcode | develop `3375d8e` | `v0.48.0` | `51b083e3d8a8` | `51b083e3d8a8` | `develop` is **2 commits ahead** of the tag; the client does not have them. |
-| UnityDots | `a041c0a` = `v0.32.0` | `v0.32.0` | `a041c0aae285` | `a041c0aae285` | `main` equals the tag. |
-| UIToolkit | n/a | `v0.7.2` | `3c6fde9ac818` | `3c6fde9ac818` | 1 commit ahead of tag, package version unchanged. |
-| Client | `d70e854` (`develop`) | n/a | n/a | n/a | Pins Netcode `v0.48.0`, UnityDots `v0.32.0`, UIToolkit `v0.7.2`, SGL `sgl-v0.7.0`. |
-| rpg-factory | `308c94e` (`origin/main`) | n/a | n/a | n/a | No `release.yml`. |
+| Server | `7f3ded9` (`origin/develop`, running on the VM stack) | n/a (commit-based) | n/a | n/a | No `release.yml`. Images are built from the commit; see §3. |
+| Shared.GameLogic | server lineage, 32 commits past the tag, 0 in `Shared.GameLogic/` | `sgl-v0.10.0` | `eea53a7bde6d` | `eea53a7bde6d` | Client lock equals the tag commit. Tag is on `develop`, not on `origin/main`. CHANGELOG has no `## [0.10.0]` heading. |
+| Netcode | `develop` = tag | `v0.53.0` | `07b50e313b7b` | `07b50e313b7b` | `develop` identical to the tag. `main` is stale at `88278a6`. |
+| UnityDots | `main` = tag | `v0.35.0` | `1807fae6746d` | `1807fae6746d` | No `develop` branch. |
+| UIToolkit | `main` = tag | `v0.10.0` | `687a36b8756b` | `687a36b8756b` | Lightweight tag. No `develop` branch. |
+| Client | `33d1441` (`develop`, PR #188) | n/a | n/a | n/a | Pins Netcode `v0.53.0`, UnityDots `v0.35.0`, UIToolkit `v0.10.0`, SGL `sgl-v0.10.0`. |
+| rpg-factory | not re-derived | n/a | n/a | n/a | No `release.yml`. |
 
-Open items this matrix exposes (A4 OE-05, not fixed here):
+Previous published tags (rollback targets): `sgl-v0.9.0` (`f576b723801d`), Netcode `v0.52.0`
+(`9394114fedaa`), UnityDots `v0.34.0` (`8849a1223c28`), UIToolkit `v0.9.0` (`05a3ec39406f`).
 
-- Netcode's version label `0.48.0` describes the tag, but `develop` carries unreleased source
-  past it. Do not read the package version as describing the working tree.
+Open items (verification doc §3, rollback doc §4):
+
+- `sgl-v0.10.0` CHANGELOG lacks the `## [0.10.0]` heading and `verify-sgl-tag.yml` does not
+  check it.
+- `sgl-v0.10.0` is not on `origin/main`; Netcode `origin/main` is stale at `88278a6`.
 - `rpg-factory` and the server lack a release workflow that asserts tag / changelog /
-  version parity; the two package repos have one.
-- Workflow dependencies are pinned inconsistently (`@v7` and `@main`).
-- No cross-repo rollback drill exists. Doing one on dev closes this file's UNDRILLED marks.
+  version parity; the package repos have one.
+- Workflow dependencies were pinned inconsistently (`@v7` and `@main`) at A4; not re-checked.
+- `stack.sh` `STACK_OVERRIDABLE` does not list `GATEWAY_IMAGE` and `GAMESERVER_IMAGE`.
+- Not drilled: a release that carries a migration, and a fresh tag push (see Status).
 
 ## 5. Keeping this file honest
 
 1. Update the matrix in the same change as any pin move, and re-derive it from the §2
    commands, not from this table.
 2. A step stops being UNDRILLED only when a named drill ran and its read-backs are recorded.
+   The first drill is 2026-12-10; the "Not drilled" list under Status is what remains.
 3. If a workflow named here changes its trigger or checks, change this file in that PR.
 
 Related: `READINESS-GATES.md`, `CORE-BASELINE-V1.md` (§6, re-baseline rule),
