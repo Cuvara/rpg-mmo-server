@@ -21,9 +21,25 @@
 # An image built without the arg reports "unknown", which is itself the answer.
 
 # ---------------------------------------------------------------------------
-# Stage 1: Build (SDK + native toolchain for AOT compilation)
+# Stage 1: Resolve the target RID (also usable with --target rid-probe)
 # ---------------------------------------------------------------------------
-FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
+# Keep the SDK stages on the target platform: NativeAOT does not cross-compile
+# across architectures on Linux without a cross toolchain.
+FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS rid-probe
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+      amd64) rid=linux-musl-x64 ;; \
+      arm64) rid=linux-musl-arm64 ;; \
+      *) echo "Unsupported TARGETARCH '$TARGETARCH'; supported values: amd64, arm64" >&2; exit 1 ;; \
+    esac && \
+    printf '%s\n' "$rid" > /tmp/dotnet-rid && \
+    printf 'Selected NativeAOT RID: %s\n' "$rid"
+
+# ---------------------------------------------------------------------------
+# Stage 2: Build (SDK + native toolchain for AOT compilation)
+# ---------------------------------------------------------------------------
+FROM rid-probe AS build
+ARG TARGETARCH
 
 # NativeAOT on Alpine requires clang, linker, and zlib headers.
 RUN apk add --no-cache clang build-base zlib-dev
@@ -42,15 +58,16 @@ COPY gameserver-dotnet/Shared.GameLogic/ Shared.GameLogic/
 COPY gameserver-dotnet/GameServer/ GameServer/
 
 # -- Publish NativeAOT (single file, no IL, no JIT) -------------------------
-# NativeAOT on Alpine requires -r linux-musl-x64. We let publish run its own
-# RID-specific restore pass (fast — packages already cached from the layer above).
+# NativeAOT on Alpine requires the musl RID selected for TARGETARCH above.
+# Publish runs its own RID-specific restore pass (fast — packages already cached
+# from the layer above).
 RUN dotnet publish GameServer/GameServer.csproj \
       -c Release \
-      -r linux-musl-x64 \
+      -r "$(cat /tmp/dotnet-rid)" \
       -o /app
 
 # ---------------------------------------------------------------------------
-# Stage 2: Runtime (minimal Alpine image — no SDK, no IL runtime)
+# Stage 3: Runtime (minimal Alpine image — no SDK, no IL runtime)
 # ---------------------------------------------------------------------------
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra AS runtime
 

@@ -1,0 +1,100 @@
+# arm64-images.yml — prove the backend images build natively for linux/arm64.
+#
+# Dockerfile.gameserver-dotnet maps TARGETARCH to the NativeAOT RID and the gateway
+# image is a static Go build; both claim to work on arm64. This workflow turns the
+# claim into evidence: it builds each image on GitHub's free hosted arm64 runner
+# (ubuntu-24.04-arm, public repos only), so the build is native and uses no QEMU,
+# then checks that
+#   1. `docker image inspect` reports Architecture=arm64, and
+#   2. the binary copied out of the image (`docker create` + `docker cp`) is an
+#      "ELF 64-bit LSB ... ARM aarch64" file.
+# Both outputs are printed into the job summary.
+#
+# It builds only; it pushes nothing and deploys nothing. GitHub-hosted runners only:
+# the repository is public and a self-hosted test-cloud runner exists, so this
+# workflow must never name a self-hosted label. Fork PRs run it with a read-only
+# token and no secrets, which is all it needs.
+name: arm64 images
+
+on:
+  pull_request:
+    paths:
+      - 'backend/deploy/docker/**'
+      - '.github/workflows/arm64-images.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arm64-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-arm64:
+    name: Build ${{ matrix.image }} (native arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: gateway
+            dockerfile: backend/deploy/docker/Dockerfile.gateway
+            binary: /usr/local/bin/gateway
+          - image: gameserver-dotnet
+            dockerfile: backend/deploy/docker/Dockerfile.gameserver-dotnet
+            binary: /app/GameServer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Confirm the runner is arm64
+        run: |
+          arch="$(uname -m)"
+          echo "Runner architecture: ${arch}"
+          test "${arch}" = "aarch64"
+
+      - name: Build the image natively for linux/arm64
+        run: |
+          docker build \
+            --platform linux/arm64 \
+            --build-arg GIT_REVISION="${GITHUB_SHA}" \
+            -f "${{ matrix.dockerfile }}" \
+            -t "rpg-mmo/${{ matrix.image }}:arm64" \
+            backend/
+
+      - name: Prove the image and its binary are aarch64
+        env:
+          IMAGE: rpg-mmo/${{ matrix.image }}:arm64
+          BINARY: ${{ matrix.binary }}
+          NAME: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          arch="$(docker image inspect --format '{{.Architecture}}' "${IMAGE}")"
+          echo "image Architecture: ${arch}"
+
+          cid="$(docker create "${IMAGE}")"
+          trap 'docker rm -f "${cid}" >/dev/null' EXIT
+          out="$(mktemp -d)"
+          docker cp "${cid}:${BINARY}" "${out}/binary"
+          desc="$(file -b "${out}/binary")"
+          echo "file: ${desc}"
+
+          {
+            echo "### ${NAME}"
+            echo
+            echo '```'
+            echo "docker image inspect --format '{{.Architecture}}' ${IMAGE}"
+            echo "${arch}"
+            echo "file <${BINARY} extracted from the image>"
+            echo "${desc}"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          test "${arch}" = "arm64"
+          case "${desc}" in
+            *"ELF 64-bit LSB"*"ARM aarch64"*) ;;
+            *) echo "::error::${BINARY} in ${IMAGE} is not an ELF aarch64 binary: ${desc}"; exit 1 ;;
+          esac

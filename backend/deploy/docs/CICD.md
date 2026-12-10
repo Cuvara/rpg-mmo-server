@@ -700,6 +700,53 @@ optional `TEST_CLOUD_AUTO_DEPLOY` (chains it after every green `develop` deploy)
 internet gateway and come back, so the security group must allow the VM's own
 Elastic IP as a source for `9230/udp`, or the smoke join times out.
 
+### Building for arm64
+
+The backend images build for `linux/amd64` (default) and `linux/arm64`; BuildKit sets
+`TARGETARCH` from `--platform`. Run from `backend/`:
+
+```bash
+docker build --platform linux/arm64 -f deploy/docker/Dockerfile.gameserver-dotnet -t rpg-mmo/gameserver-dotnet:arm64 .
+docker build --platform linux/arm64 -f deploy/docker/Dockerfile.gateway -t rpg-mmo/gateway:arm64 .
+docker build --platform linux/arm64 -f deploy/docker/Dockerfile.nakama -t rpg-mmo/nakama:arm64 .
+
+# Check the RID mapping without compiling (prints "Selected NativeAOT RID: linux-musl-arm64"):
+docker build --progress=plain --no-cache --target rid-probe --build-arg TARGETARCH=arm64 -f deploy/docker/Dockerfile.gameserver-dotnet .
+```
+
+- `Dockerfile.gameserver-dotnet` maps `amd64` to `linux-musl-x64` and `arm64` to
+  `linux-musl-arm64`; any other `TARGETARCH` fails the build with an explicit message.
+  The SDK stages run on the target platform, because NativeAOT does not cross-compile
+  across architectures on Linux without a cross toolchain.
+- `Dockerfile.gateway` is a static `CGO_ENABLED=0` Go build; `GOARCH` defaults to the
+  build platform, so a native arm64 build yields an arm64 binary.
+- `Dockerfile.nakama` builds the CGO Nakama plugin: build it on the same architecture as
+  the Nakama runtime that loads it.
+- An arm64 build on an amd64 host runs every build step under QEMU emulation. Docker Desktop
+  ships QEMU binfmt (`docker buildx ls` lists `linux/arm64` while it runs); a plain Docker
+  Engine host needs `docker run --privileged --rm tonistiigi/binfmt --install arm64` first.
+  An emulated NativeAOT compile is slow and not representative, so the authoritative arm64
+  build runs natively (see "Native arm64 proof" below).
+- The builds need BuildKit (the default since Docker 23 and in Docker Desktop): the legacy
+  builder (`DOCKER_BUILDKIT=0`) leaves `TARGETARCH` empty, and the gameserver build then
+  fails with `Unsupported TARGETARCH ''`.
+- Published images (`publish-images.yml`, `cd.yml`) are still amd64-only. Multi-arch
+  publishing is a follow-up.
+
+**Native arm64 proof.** `.github/workflows/arm64-images.yml` builds the gateway and the
+game server image on GitHub's free hosted `ubuntu-24.04-arm` runner (no QEMU) and fails
+unless both of these hold for each image, printing both into the job summary:
+
+- `docker image inspect --format '{{.Architecture}}' <image>` prints `arm64`;
+- `file` on the binary copied out of the image (`docker create` + `docker cp`:
+  `/usr/local/bin/gateway`, `/app/GameServer`) reports `ELF 64-bit LSB ... ARM aarch64`.
+
+Triggers: `pull_request` touching `backend/deploy/docker/**` or the workflow file, and
+`workflow_dispatch`. It builds and pushes nothing, and has `permissions: contents: read`.
+It uses GitHub-hosted runners only: the repository is public and the self-hosted
+`test-cloud` runner must never receive a pull-request job. The Nakama images are not
+built by it (the base image is multi-arch and the plugin needs the runtime's architecture).
+
 ### Concurrency
 
 `concurrency.group` is `cd-<environment>` with `cancel-in-progress: true` — one
