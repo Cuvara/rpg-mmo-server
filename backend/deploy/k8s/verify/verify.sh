@@ -70,7 +70,13 @@ fi
 # decrypts; empty = plaintext datagrams (dev). A mismatch shows up as a join
 # timeout, never as a named error -- UDP has no handshake to refuse with.
 : "${VERIFY_TRANSPORT_KEY:=${TRANSPORT_KEY:-}}"
-: "${VERIFY_GAME_MIGRATION:=2}"
+# Default: the highest migration in backend/deploy/db/migrations/gamestate, so it
+# cannot go stale when a migration is added. A target may still pin it.
+: "${VERIFY_GAME_MIGRATION:=$(latest_game_migration)}"
+if [ -z "$VERIFY_GAME_MIGRATION" ]; then
+  echo "VERIFY_GAME_MIGRATION is unset and backend/deploy/db/migrations/gamestate has no NNN_*.sql to derive it from" >&2
+  exit 2
+fi
 : "${VERIFY_UNITY_GATEWAY_HOST:=${VERIFY_GATEWAY_ADDR%:*}}"
 : "${VERIFY_UNITY_GATEWAY_PORT:=${VERIFY_GATEWAY_ADDR##*:}}"
 : "${VERIFY_UNITY_NAKAMA_HOST:=127.0.0.1}"

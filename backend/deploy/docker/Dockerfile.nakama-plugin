@@ -5,6 +5,7 @@
 # Usage (from backend/):
 #   docker build -f deploy/docker/Dockerfile.nakama-plugin -t rpg-mmo/nakama-plugin:build .
 #   docker run --rm -v $(pwd)/deploy/modules:/out rpg-mmo/nakama-plugin:build
+# The CGO plugin must be built for the same architecture as the Nakama runtime that loads it.
 
 FROM heroiclabs/nakama-pluginbuilder:3.40.0 AS builder
 

@@ -565,9 +565,23 @@ test VM described in [`RUNBOOK-CLOUD-VM.md`](RUNBOOK-CLOUD-VM.md), through the
 same `db-migrate` / `deploy` / `post-deploy-smoke` jobs the other environments
 use. Nothing in those jobs is specific to it: it is one more row in
 `environments.tsv`, one more runner-label mapping in `resolve`, and a Loki
-default. The owner steps, in order, are in RUNBOOK-CLOUD-VM.md §12. **This path
-has not been run on a real VM**; the offline tests in `tests/test_cd_deploy.py`
-prove the workflow logic and the registry row, not the VM.
+default. The owner steps, in order, are in RUNBOOK-CLOUD-VM.md §12. They were
+done on the VM on 2026-12-10 (runner group, runner, Environment, variables,
+secrets, security group self rule). The first green run is
+[48483524717](https://github.com/Cuvara/rpg-mmo-server/actions/runs/48483524717)
+(develop `428c2d8`, smoke 10/10 PASS); the two red runs before it, the security
+check and the fixes they needed are in RUNBOOK-CLOUD-VM.md §12 "Security check"
+and "First run on the VM". The offline tests in `tests/test_cd_deploy.py` cover the
+workflow logic and the registry row.
+
+**A separate stack, not the manual one.** The VM also runs the manual stack
+(`rpg-mmo-meta`, prefix `rpg`). `test-cloud` deploys a second stack beside it
+(`/opt/rpg-mmo-test-cloud`, `rpg-mmo-test-cloud`, `rpg-tc`). Deploying into the
+manual stack instead was rejected: it needs the `dev` row's reserved identity
+(the preflight compares every row regardless of host), CD would overwrite the
+git checkout and the manual `.env` (losing its TLS overlay and second map
+server), and every run would recreate the containers testers use. The full list
+is in RUNBOOK-CLOUD-VM.md §12.
 
 **Off until the owner turns it on.** `resolve` reads the **repository** variable
 `TEST_CLOUD_ENABLED`. Anything other than the exact string `true` (unset, empty,
@@ -620,10 +634,13 @@ each other, and a newer `test-cloud` run supersedes an older one.
   single purpose. It owns `/opt/rpg-mmo-test-cloud`.
 - *Public repository exposure.* GitHub warns that a self-hosted runner on a public
   repository can be made to run code from a fork pull request. Mitigations:
-  `cd.yml` has no `pull_request` trigger; the runner sits in a runner group
-  limited to this repository (and, where the plan allows, to the `cd.yml`
-  workflow); keep "Require approval for all outside collaborators" for fork
-  workflows; no other workflow uses the `test-cloud` label.
+  `cd.yml` has no `pull_request` trigger; the runner is registered at the
+  organization level in runner group `test-cloud`, limited to this repository
+  and to the workflow `cd.yml@refs/heads/develop` (both available on the Free
+  plan, checked 2026-12-10), so a fork pull request that edits a workflow to
+  name the `test-cloud` label is not given the runner; fork workflows need
+  approval (`all_external_contributors`); no other workflow uses the
+  `test-cloud` label.
 - *Weaker posture than dev (accepted risk).* `dev` uses repo-scoped, one-job,
   ephemeral JIT runners ([RUNNER.md](RUNNER.md)). `test-cloud` uses a
   **persistent** registered runner, which is a weaker posture. Anyone with write
@@ -670,7 +687,17 @@ disagree with it.
 | `OTLP_GRPC_PORT` / `OTLP_HTTP_PORT` | `4347` / `4348` |
 | `GAME_DB_URL` | `postgres://gamestate:<app-password>@localhost:5463/gamestate?sslmode=disable` (the host-side URL the migration step uses; see the note below) |
 | `GRAFANA_BIND` | `127.0.0.1` (recommended on a public VM) |
+| `MONITORING_ENABLED` | `false` while the manual stack on the same VM runs its monitoring profile (see below) |
 | `LOKI_PORT` | optional; defaults to `3130` for this environment |
+
+> **Known gap: Alertmanager's host port is not per environment.** `cd.yml` never
+> writes `ALERTMANAGER_PORT` into `deploy/.env`, so every compose stack publishes
+> Alertmanager on the default `127.0.0.1:9093`. For `test-cloud` that is also its
+> own `PROMETHEUS_PORT`, and on the VM the manual stack's Alertmanager already
+> holds it: with monitoring on, the preflight refuses the deploy. dev, staging and
+> production share one host and would collide on `9093` the same way. Follow-up:
+> an `ALERTMANAGER_PORT` column in `environments.tsv` and its plumbing in
+> `cd.yml`. Until then `test-cloud` runs with `MONITORING_ENABLED=false`.
 
 `GATEWAY_ADDR` and `GAMESERVER_ADDR` stay at their defaults (`:8000`, `:9000`):
 they are the in-container listen addresses. Because `*_CONTAINER_PORT` is set
@@ -690,7 +717,13 @@ use it.
 `GRAFANA_ADMIN_PASSWORD` while monitoring is on. Also set `REDIS_PASSWORD`,
 `NAKAMA_SERVER_KEY` and `NAKAMA_HTTP_KEY` so no published default is left.
 Optional: `TRANSPORT_KEY`, `ALERTMANAGER_DISCORD_WEBHOOK_URL`. Generate each with
-`openssl rand -hex 32`.
+`openssl rand -hex 32`, or copy them from the VM's manual-stack `.env` through
+stdin as RUNBOOK-CLOUD-VM.md §12 step 6 shows (done on 2026-12-10; that `.env`
+has no `REDIS_PASSWORD`, so the CD Redis runs without one).
+
+**Required reviewer.** The Environment has one, so each job bound to it (`Back up
+databases`, `Deploy to test-cloud`) waits for approval, including runs started
+by `trigger-test-cloud`.
 
 **Repository variables.** `TEST_CLOUD_ENABLED` (turns the path on) and the
 optional `TEST_CLOUD_AUTO_DEPLOY` (chains it after every green `develop` deploy).
@@ -699,6 +732,53 @@ optional `TEST_CLOUD_AUTO_DEPLOY` (chains it after every green `develop` deploy)
 `GAMESERVER_PUBLIC_ADDR`, the Elastic IP. The UDP packets leave through the
 internet gateway and come back, so the security group must allow the VM's own
 Elastic IP as a source for `9230/udp`, or the smoke join times out.
+
+### Building for arm64
+
+The backend images build for `linux/amd64` (default) and `linux/arm64`; BuildKit sets
+`TARGETARCH` from `--platform`. Run from `backend/`:
+
+```bash
+docker build --platform linux/arm64 -f deploy/docker/Dockerfile.gameserver-dotnet -t rpg-mmo/gameserver-dotnet:arm64 .
+docker build --platform linux/arm64 -f deploy/docker/Dockerfile.gateway -t rpg-mmo/gateway:arm64 .
+docker build --platform linux/arm64 -f deploy/docker/Dockerfile.nakama -t rpg-mmo/nakama:arm64 .
+
+# Check the RID mapping without compiling (prints "Selected NativeAOT RID: linux-musl-arm64"):
+docker build --progress=plain --no-cache --target rid-probe --build-arg TARGETARCH=arm64 -f deploy/docker/Dockerfile.gameserver-dotnet .
+```
+
+- `Dockerfile.gameserver-dotnet` maps `amd64` to `linux-musl-x64` and `arm64` to
+  `linux-musl-arm64`; any other `TARGETARCH` fails the build with an explicit message.
+  The SDK stages run on the target platform, because NativeAOT does not cross-compile
+  across architectures on Linux without a cross toolchain.
+- `Dockerfile.gateway` is a static `CGO_ENABLED=0` Go build; `GOARCH` defaults to the
+  build platform, so a native arm64 build yields an arm64 binary.
+- `Dockerfile.nakama` builds the CGO Nakama plugin: build it on the same architecture as
+  the Nakama runtime that loads it.
+- An arm64 build on an amd64 host runs every build step under QEMU emulation. Docker Desktop
+  ships QEMU binfmt (`docker buildx ls` lists `linux/arm64` while it runs); a plain Docker
+  Engine host needs `docker run --privileged --rm tonistiigi/binfmt --install arm64` first.
+  An emulated NativeAOT compile is slow and not representative, so the authoritative arm64
+  build runs natively (see "Native arm64 proof" below).
+- The builds need BuildKit (the default since Docker 23 and in Docker Desktop): the legacy
+  builder (`DOCKER_BUILDKIT=0`) leaves `TARGETARCH` empty, and the gameserver build then
+  fails with `Unsupported TARGETARCH ''`.
+- Published images (`publish-images.yml`, `cd.yml`) are still amd64-only. Multi-arch
+  publishing is a follow-up.
+
+**Native arm64 proof.** `.github/workflows/arm64-images.yml` builds the gateway and the
+game server image on GitHub's free hosted `ubuntu-24.04-arm` runner (no QEMU) and fails
+unless both of these hold for each image, printing both into the job summary:
+
+- `docker image inspect --format '{{.Architecture}}' <image>` prints `arm64`;
+- `file` on the binary copied out of the image (`docker create` + `docker cp`:
+  `/usr/local/bin/gateway`, `/app/GameServer`) reports `ELF 64-bit LSB ... ARM aarch64`.
+
+Triggers: `pull_request` touching `backend/deploy/docker/**` or the workflow file, and
+`workflow_dispatch`. It builds and pushes nothing, and has `permissions: contents: read`.
+It uses GitHub-hosted runners only: the repository is public and the self-hosted
+`test-cloud` runner must never receive a pull-request job. The Nakama images are not
+built by it (the base image is multi-arch and the plugin needs the runtime's architecture).
 
 ### Concurrency
 
