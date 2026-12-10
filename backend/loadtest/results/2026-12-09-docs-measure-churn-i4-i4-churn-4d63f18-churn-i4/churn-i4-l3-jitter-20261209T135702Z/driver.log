@@ -1,0 +1,8 @@
+[2026-12-09T13:57:02Z] cell=L3 run=churn-i4-l3-jitter-20261209T135702Z dur=300 load=1 probe=0 netem='--delay 50 --jitter 20' extra=''
+[2026-12-09T13:57:02Z] restart rpg-gameserver
+[2026-12-09T13:57:28Z] preflight ok; enemies_alive=6
+[2026-12-09T13:57:29Z] netem applied: --delay 50 --jitter 20
+[2026-12-09T13:57:29Z] loadtest start
+[2026-12-09T14:03:11Z] loadtest exit=0
+[2026-12-09T14:03:11Z] settle 90s
+[2026-12-09T14:04:52Z] cell done

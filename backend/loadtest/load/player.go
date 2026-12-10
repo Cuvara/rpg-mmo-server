@@ -66,7 +66,8 @@ type PlayerStats struct {
 	JoinLatency time.Duration
 	Joined      bool
 	Err         error
-	// ErrPhase names the phase that failed: auth, gateway, join or run.
+	// ErrPhase names the phase that failed: auth, gateway, join or run, and under
+	// churn also rejoin.
 	ErrPhase string
 }
 
@@ -106,6 +107,11 @@ type player struct {
 
 	stats     *PlayerStats
 	measuring *atomic.Bool
+
+	// churn is non-nil only on a churn run (-churn-interval > 0); tracker is created
+	// with it. With both nil, every churn hook below is a no-op.
+	churn   *churnShared
+	tracker *churnTracker
 }
 
 // Run executes the whole lifecycle for one virtual player and returns its
@@ -140,6 +146,10 @@ func (p *player) Run(ctx context.Context, joined chan<- struct{}) *PlayerStats {
 	default:
 	}
 
+	if p.churn != nil {
+		p.runChurn(ctx)
+		return p.stats
+	}
 	if err := p.loop(ctx); err != nil {
 		p.fail("run", err)
 	}
@@ -369,6 +379,11 @@ func (p *player) loop(ctx context.Context) error {
 			}
 			return nil
 		case <-ticker.C:
+			// Churn: after a rejoin the bot stays still until its first keyframe has
+			// been judged, so the position it is compared with is the frozen one.
+			if p.tracker != nil && p.tracker.isArmed() {
+				continue
+			}
 			// A stale-tick abuser never advances its counter past the first input, so
 			// every later frame trips the server's monotonic check. Tick 1 is sent once
 			// legitimately, which is what makes the rest STALE rather than merely odd.
@@ -485,6 +500,9 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 				_ = p.send(p.gsConn, rq)
 			}
 			continue
+		}
+		if p.tracker != nil {
+			p.tracker.observe(state, snap.Full, snap.Tick, now)
 		}
 
 		if !measuring {

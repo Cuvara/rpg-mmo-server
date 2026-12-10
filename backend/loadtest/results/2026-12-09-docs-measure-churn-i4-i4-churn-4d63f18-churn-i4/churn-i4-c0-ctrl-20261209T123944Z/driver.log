@@ -1,0 +1,7 @@
+[2026-12-09T12:39:44Z] cell=C0 run=churn-i4-c0-ctrl-20261209T123944Z dur=600 load=1 probe=0 netem='' extra=''
+[2026-12-09T12:39:44Z] restart rpg-gameserver
+[2026-12-09T12:40:10Z] preflight ok; enemies_alive=6
+[2026-12-09T12:40:11Z] loadtest start
+[2026-12-09T12:50:53Z] loadtest exit=0
+[2026-12-09T12:50:53Z] settle 90s
+[2026-12-09T12:52:33Z] cell done

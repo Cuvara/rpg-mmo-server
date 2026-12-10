@@ -21,6 +21,11 @@ type Result struct {
 
 	// Verdict summarises the acceptance checks; see Evaluate.
 	Verdict Verdict `json:"verdict"`
+
+	// Churn is the disconnect/rejoin accounting, present only on a run that used
+	// -churn-interval. Absent (omitted from the JSON) otherwise, so a run without
+	// churn serialises exactly as before.
+	Churn *ChurnStats `json:"churn,omitempty"`
 }
 
 // ResultSchema versions the JSON so a later sweep can be compared safely.

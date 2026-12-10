@@ -1,0 +1,8 @@
+[2026-12-09T14:12:41Z] cell=LC1 run=churn-i4-lc1-loss5-abrupt-20261209T141241Z dur=600 load=1 probe=0 netem='--loss 5' extra='-churn-mode abrupt -churn-offline 5s -churn-interval 3s -churn-hold 30s -churn-pos-tolerance 3.0'
+[2026-12-09T14:12:41Z] restart rpg-gameserver
+[2026-12-09T14:13:07Z] preflight ok; enemies_alive=6
+[2026-12-09T14:13:08Z] netem applied: --loss 5
+[2026-12-09T14:13:08Z] loadtest start
+[2026-12-09T14:24:36Z] loadtest exit=0
+[2026-12-09T14:24:36Z] settle 90s
+[2026-12-09T14:26:16Z] cell done

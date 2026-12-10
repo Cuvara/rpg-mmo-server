@@ -1,0 +1,33 @@
+[loadtest] run c6227b32: ramping 25 players at 2.0/s (movement=cluster auth=presigned)
+[loadtest] churn: abrupt drop every 3s fleet-wide, offline 5s, hold window 30s
+[loadtest] ramp issued in 12.013s; settling for 30s
+[loadtest] measuring for 10m0s
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%   kcp retx  kcp lost  fail  verdict
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+25       25      cluster  0.28ms    0.96ms    0.20ms     0%           60.00    66.6ms    69.4ms    62.6ms   68.2ms   12057     586       95.66%  2.20%     2.09%     0     ok     
+
+
+HIGHEST PASSING LEVEL: 25 players on one game server
+
+--- churn (run c6227b32, mode=abrupt, drop every 3s fleet-wide, offline 5s, hold window 30s) ---
+  drops 200   rejoins attempted 200   succeeded 200   after hold 0   aborted 0   skipped (no idle bot) 0
+  continuity: 162/200 pass   entity 200/200   position 196/200 (tolerance 3.000 units fixed by -churn-pos-tolerance, max seen 437.026)   hp 162/200   no baseline 0
+  rejoin latency (ms, p50/p99/max)   drop->join OK 5003.0/5204.0/5502.8   attempt->join OK 2.4/203.0/502.4   drop->first keyframe 5066.6/5267.1/5533.1
+  server online count   entities 6 -> 300   players 0 -> 0   kcp sessions 0 -> 0   gateway conns 0 -> 0   settle 40.1s (returned to baseline: false)
+  failure: hp_changed: entity lt-c6227b32-00001 -> lt-c6227b32-00001, distance 0.000 (tolerance 3.000), hp 75 -> 67
+  failure: hp_changed: entity lt-c6227b32-00002 -> lt-c6227b32-00002, distance 0.000 (tolerance 3.000), hp 73 -> 69
+  failure: hp_changed: entity lt-c6227b32-00003 -> lt-c6227b32-00003, distance 0.000 (tolerance 3.000), hp 57 -> 51
+  failure: hp_changed: entity lt-c6227b32-00004 -> lt-c6227b32-00004, distance 0.000 (tolerance 3.000), hp 41 -> 35
+  failure: hp_changed: entity lt-c6227b32-00005 -> lt-c6227b32-00005, distance 0.000 (tolerance 3.000), hp 52 -> 46
+  CHURN FAIL: continuity 162/200 (entity 200/200, position 196/200, hp 162/200)
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+25       1/1    0        1.0ms       1.0..1.0ms             0.2..0.2ms             11.8
+
+CEILING: at least 25 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /out/result.json

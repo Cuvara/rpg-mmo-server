@@ -1,0 +1,35 @@
+[loadtest] run 588089d3: ramping 25 players at 2.0/s (movement=cluster auth=presigned)
+[loadtest] churn: abrupt drop every 3s fleet-wide, offline 5s, hold window 30s
+[loadtest] ramp issued in 12.012s; settling for 30s
+[loadtest] measuring for 10m0s
+[loadtest] players=25 DEGRADED: clients received only 93.4% of the snapshots the server enqueued
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%   kcp retx  kcp lost  fail  verdict 
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+25       25      cluster  0.28ms    0.97ms    0.20ms     0%           60.00    66.6ms    69.0ms    84.2ms   147.9ms  10534     585       93.36%  1.97%     1.68%     0     DEGRADED
+
+  players=25    DEGRADED: clients received only 93.4% of the snapshots the server enqueued
+
+HIGHEST PASSING LEVEL: none — every level degraded
+
+--- churn (run 588089d3, mode=abrupt, drop every 3s fleet-wide, offline 5s, hold window 30s) ---
+  drops 200   rejoins attempted 200   succeeded 200   after hold 0   aborted 0   skipped (no idle bot) 0
+  continuity: 165/200 pass   entity 200/200   position 186/200 (tolerance 3.000 units fixed by -churn-pos-tolerance, max seen 502.294)   hp 165/200   no baseline 0
+  rejoin latency (ms, p50/p99/max)   drop->join OK 5104.2/5159.5/5175.2   attempt->join OK 104.2/159.4/175.1   drop->first keyframe 5106.7/5159.5/5175.3
+  server online count   entities 6 -> 313   players 0 -> 0   kcp sessions 0 -> 0   gateway conns 0 -> 0   settle 40.1s (returned to baseline: false)
+  failure: hp_changed: entity lt-588089d3-00003 -> lt-588089d3-00003, distance 0.000 (tolerance 3.000), hp 43 -> 34
+  failure: hp_changed: entity lt-588089d3-00005 -> lt-588089d3-00005, distance 0.000 (tolerance 3.000), hp 50 -> 41
+  failure: position_out_of_tolerance: entity lt-588089d3-00019 -> lt-588089d3-00019, distance 498.516 (tolerance 3.000), hp 2 -> 100
+  failure: hp_changed: entity lt-588089d3-00020 -> lt-588089d3-00020, distance 0.000 (tolerance 3.000), hp 39 -> 30
+  failure: position_out_of_tolerance: entity lt-588089d3-00002 -> lt-588089d3-00002, distance 502.294 (tolerance 3.000), hp 7 -> 100
+  CHURN FAIL: continuity 165/200 (entity 200/200, position 186/200, hp 165/200)
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+25       0/1    0        1.0ms       1.0..1.0ms             0.2..0.2ms             10.3
+
+CEILING: at least 25 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /out/result.json

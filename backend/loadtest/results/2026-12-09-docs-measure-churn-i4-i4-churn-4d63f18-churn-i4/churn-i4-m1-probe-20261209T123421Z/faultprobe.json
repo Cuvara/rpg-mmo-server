@@ -1,0 +1,803 @@
+{
+  "tool": "faultprobe",
+  "run_id": "churn-i4-m1-probe-20261209T123421Z",
+  "started_at": "2026-12-09T12:34:47.835009388Z",
+  "finished_at": "2026-12-09T12:38:50.97063375Z",
+  "settings": {
+    "gateway_addr": "rpg-gateway:8000",
+    "gateway_tls": true,
+    "gateway_tls_insecure": false,
+    "gateway_ca_file": "/certs/tls.crt",
+    "gameserver_addr": "rpg-gameserver:9000",
+    "server_id": "gs-dotnet-map_01",
+    "join_mode": "direct",
+    "sealed": true,
+    "encoding": "proto",
+    "jwt_secret_set": true,
+    "join_token_secret_set": true,
+    "transport_key_set": false,
+    "cases": [
+      "gw-truncated-frame",
+      "gw-bad-length-zero",
+      "gw-bad-length-huge",
+      "gw-bad-length-over-max",
+      "gw-garbage-body",
+      "gw-oversized-frame",
+      "gw-garbage-after-auth",
+      "kcp-garbage-datagrams",
+      "kcp-oversize-datagram",
+      "kcp-truncated-segment",
+      "kcp-truncated-frame",
+      "kcp-bad-length-zero",
+      "kcp-bad-length-huge",
+      "kcp-bad-length-over-max",
+      "kcp-garbage-body",
+      "kcp-oversized-frame",
+      "kcp-garbage-after-join",
+      "kcp-sealed-plaintext",
+      "kcp-sealed-replay-frame",
+      "kcp-sealed-replay-datagram",
+      "kcp-sealed-flipped-byte"
+    ],
+    "timeout_ms": 5000,
+    "observe_ms": 3000,
+    "settle_ms": 1000,
+    "truncated_hold_ms": 6000,
+    "case_interval_ms": 2000,
+    "datagram_interval_ms": 50,
+    "gateway_conns_per_min": 8,
+    "kcp_sessions_per_min": 12,
+    "gameserver_metrics_url": "http://rpg-gameserver:9101/metrics",
+    "gateway_metrics_url": "http://rpg-gateway:9102/metrics",
+    "gameserver_status_url": "http://rpg-gameserver:9101/status",
+    "allow_overruns": 0,
+    "seed": 1
+  },
+  "baseline": [
+    {
+      "hop": "gateway",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh MsgAuth answered ok"
+      }
+    },
+    {
+      "hop": "kcp",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "gw-truncated-frame",
+      "hop": "gateway",
+      "sends": "prefix claims 64 bytes, 8 are sent, the socket is held for -truncated-hold, then half-closed",
+      "expected": [
+        "closed"
+      ],
+      "clean_reject": "the gateway waits for the rest (bounded by its 30 s auth deadline) and closes once the probe half-closes; it never treats the partial frame as a message",
+      "outcome": "closed",
+      "detail": "held open for 6s while the frame was incomplete; then half-closed; server closed (EOF)",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh MsgAuth answered ok"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 1
+      },
+      "gateway_metrics_delta": {
+        "gateway_auth_total{game=\"cuvara\",result=\"ok\"}": 1
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": -0.009889362814327285,
+        "current_tick": 898,
+        "kcp_sample_age_ms": -24,
+        "uptime_seconds": 15
+      },
+      "started_at": "2026-12-09T12:34:47.901579326Z",
+      "duration_ms": 14981
+    },
+    {
+      "name": "gw-bad-length-zero",
+      "hop": "gateway",
+      "sends": "length prefix 0",
+      "expected": [
+        "closed",
+        "error_reply"
+      ],
+      "clean_reject": "the gateway closes the TCP (or TLS) connection; an auth_resp ok=false before the close is also clean; it never answers ok",
+      "outcome": "closed",
+      "detail": "server closed (EOF)",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh MsgAuth answered ok"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gateway_metrics_delta": {
+        "gateway_auth_total{game=\"cuvara\",result=\"ok\"}": 1
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": 0.01055843489186259,
+        "current_tick": 777,
+        "kcp_sample_age_ms": -44,
+        "uptime_seconds": 13
+      },
+      "started_at": "2026-12-09T12:35:04.883685745Z",
+      "duration_ms": 12962
+    },
+    {
+      "name": "gw-bad-length-huge",
+      "hop": "gateway",
+      "sends": "length prefix 0xFFFFFFFF (negative as int32) plus 8 bytes",
+      "expected": [
+        "closed",
+        "error_reply"
+      ],
+      "clean_reject": "the gateway closes the TCP (or TLS) connection; an auth_resp ok=false before the close is also clean; it never answers ok",
+      "outcome": "closed",
+      "detail": "server closed (EOF)",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh MsgAuth answered ok"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gateway_metrics_delta": {
+        "gateway_auth_total{game=\"cuvara\",result=\"ok\"}": 1
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": 0.018202989009459714,
+        "current_tick": 780,
+        "kcp_sample_age_ms": -11,
+        "uptime_seconds": 13
+      },
+      "started_at": "2026-12-09T12:35:19.846718411Z",
+      "duration_ms": 12996
+    },
+    {
+      "name": "gw-bad-length-over-max",
+      "hop": "gateway",
+      "sends": "length prefix 1048577 (MaxMessageSize+1) plus 8 bytes",
+      "expected": [
+        "closed",
+        "error_reply"
+      ],
+      "clean_reject": "the gateway closes the TCP (or TLS) connection; an auth_resp ok=false before the close is also clean; it never answers ok",
+      "outcome": "closed",
+      "detail": "server closed (EOF)",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh MsgAuth answered ok"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gateway_metrics_delta": {
+        "gateway_auth_total{game=\"cuvara\",result=\"ok\"}": 1
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": -0.01402069352954527,
+        "current_tick": 780,
+        "kcp_sample_age_ms": -7,
+        "uptime_seconds": 13
+      },
+      "started_at": "2026-12-09T12:35:34.844364583Z",
+      "duration_ms": 12997
+    },
+    {
+      "name": "gw-garbage-body",
+      "hop": "gateway",
+      "sends": "valid 64-byte prefix, 64 bytes of 0xFF (decodes as neither Protobuf nor JSON)",
+      "expected": [
+        "closed",
+        "error_reply"
+      ],
+      "clean_reject": "the gateway closes the TCP (or TLS) connection; an auth_resp ok=false before the close is also clean; it never answers ok",
+      "outcome": "closed",
+      "detail": "server closed (EOF)",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh MsgAuth answered ok"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gateway_metrics_delta": {
+        "gateway_auth_total{game=\"cuvara\",result=\"ok\"}": 1
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": -0.0195619402785141,
+        "current_tick": 780,
+        "uptime_seconds": 13
+      },
+      "started_at": "2026-12-09T12:35:49.842510571Z",
+      "duration_ms": 13004
+    },
+    {
+      "name": "gw-oversized-frame",
+      "hop": "gateway",
+      "sends": "prefix 1048577 (MaxMessageSize+1) followed by 256 KiB of body, streamed in 16 KiB writes",
+      "expected": [
+        "closed",
+        "error_reply"
+      ],
+      "clean_reject": "the gateway refuses on the prefix and closes without reading or buffering the body; the probe's later writes may fail with a reset",
+      "outcome": "closed",
+      "detail": "body write stopped after 5930 bytes (write: write: connection reset by peer); server closed (EOF)",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh MsgAuth answered ok"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gateway_metrics_delta": {
+        "gateway_auth_total{game=\"cuvara\",result=\"ok\"}": 1
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": -0.024351572825331402,
+        "current_tick": 780,
+        "kcp_sample_age_ms": -9,
+        "uptime_seconds": 13
+      },
+      "started_at": "2026-12-09T12:36:04.847688483Z",
+      "duration_ms": 12995
+    },
+    {
+      "name": "gw-garbage-after-auth",
+      "hop": "gateway",
+      "sends": "a successful MsgAuth, then a garbage frame on the authenticated connection",
+      "expected": [
+        "closed",
+        "error_reply"
+      ],
+      "clean_reject": "the gateway closes the authenticated connection and destroys its session (gateway_connections_active returns to its value before the case)",
+      "outcome": "closed",
+      "detail": "authenticated (auth_resp ok), then sent garbage; server closed (EOF)",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh MsgAuth answered ok"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gateway_metrics_delta": {
+        "gateway_auth_total{game=\"cuvara\",result=\"ok\"}": 2
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": -0.025683429034884853,
+        "current_tick": 780,
+        "kcp_sample_age_ms": -3,
+        "uptime_seconds": 13
+      },
+      "started_at": "2026-12-09T12:36:19.843755138Z",
+      "duration_ms": 13001
+    },
+    {
+      "name": "kcp-garbage-datagrams",
+      "hop": "kcp",
+      "sends": "7 random datagrams of 1, 8, 23, 24, 64, 512 and 1400 bytes from a fresh UDP socket (seeded by -seed)",
+      "expected": [
+        "dropped"
+      ],
+      "clean_reject": "no datagram comes back and no session is created; gameserver_kcp_datagrams_dropped_total rises (bad_crypto, undersize, no_session or malformed)",
+      "outcome": "dropped",
+      "detail": "sent 7 datagrams of sizes [1 8 23 24 64 512 1400]; nothing came back within -observe",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"no_session\"}": 4,
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"undersize\"}": 3,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 1
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": -0.054377437610035884,
+        "current_tick": 308,
+        "enemies_alive": -2,
+        "entities": -2,
+        "kcp_sample_age_ms": 122,
+        "player_saves_ok": 2,
+        "snapshot_entities_gathered": 5,
+        "uptime_seconds": 5
+      },
+      "started_at": "2026-12-09T12:36:34.845635919Z",
+      "duration_ms": 5125
+    },
+    {
+      "name": "kcp-oversize-datagram",
+      "hop": "kcp",
+      "sends": "one 1600-byte random datagram (above the listener's 1500-byte cap)",
+      "expected": [
+        "dropped"
+      ],
+      "clean_reject": "dropped unparsed (gameserver_kcp_datagrams_dropped_total{reason=\"oversize\"}); no reply",
+      "outcome": "dropped",
+      "detail": "sent 1 datagrams of sizes [1600]; nothing came back within -observe",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"oversize\"}": 1,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 1
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": -0.0110951415976146,
+        "current_tick": 480,
+        "kcp_sample_age_ms": -4,
+        "player_saves_ok": 2,
+        "snapshot_entities_gathered": 7,
+        "uptime_seconds": 8
+      },
+      "started_at": "2026-12-09T12:36:41.972301941Z",
+      "duration_ms": 7999
+    },
+    {
+      "name": "kcp-truncated-segment",
+      "hop": "kcp",
+      "sends": "hand-built KCP segments, packet-crypted with TRANSPORT_KEY when set: a 12-byte header fragment, a PUSH sn=0 whose len says 200 with 16 bytes present, and a PUSH sn=0 whose len is 0xFFFFFFFF",
+      "expected": [
+        "dropped"
+      ],
+      "clean_reject": "dropped by the segment parser (undersize or malformed), no ACK sent back and no session created",
+      "outcome": "dropped",
+      "detail": "plaintext KCP (no TRANSPORT_KEY); sent 3 datagrams of sizes [12 40 32]; nothing came back within -observe",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"malformed\"}": 2,
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"undersize\"}": 1,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 1
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": 0.006741731627464276,
+        "current_tick": 480,
+        "enemies_alive": 2,
+        "entities": 2,
+        "kcp_sample_age_ms": -4,
+        "player_saves_ok": 2,
+        "snapshot_entities_gathered": 7,
+        "uptime_seconds": 8
+      },
+      "started_at": "2026-12-09T12:36:51.973598054Z",
+      "duration_ms": 7999
+    },
+    {
+      "name": "kcp-truncated-frame",
+      "hop": "kcp",
+      "sends": "a real KCP session whose first application frame claims 256 bytes and carries 16, held for -truncated-hold",
+      "expected": [
+        "no_reply",
+        "error_reply"
+      ],
+      "clean_reject": "no reply; the game server closes the session silently at its handshake deadline (GAMESERVER_HANDSHAKE_TIMEOUT_MS, default 5 s) and counts it in gameserver_handshakes_rejected_total",
+      "outcome": "no_reply",
+      "detail": "held the incomplete frame for 6s; nothing came back (KCP has no FIN: a silent close is not observable from here; see gameserver_handshakes_rejected_total)",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_handshakes_rejected_total{game=\"cuvara\",map_id=\"map_01\",reason=\"timeout\"}": 1,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 2
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": -0.008458535139581613,
+        "current_tick": 540,
+        "handshakes_rejected": 1,
+        "kcp_sample_age_ms": -9,
+        "player_saves_ok": 2,
+        "snapshot_entities_gathered": 7,
+        "uptime_seconds": 9
+      },
+      "started_at": "2026-12-09T12:37:01.97541532Z",
+      "duration_ms": 8994
+    },
+    {
+      "name": "kcp-bad-length-zero",
+      "hop": "kcp",
+      "sends": "a real KCP session whose first application frame has length prefix 0",
+      "expected": [
+        "session_dead",
+        "error_reply"
+      ],
+      "clean_reject": "the game server closes the pre-auth session (a join_token_resp ok=false first is also clean): a valid MsgJoinToken sent as the follow-up on the same session gets no reply; gameserver_handshakes_rejected_total rises",
+      "outcome": "session_dead",
+      "detail": "follow-up MsgJoinToken on the same session: no reply within -observe",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_handshakes_rejected_total{game=\"cuvara\",map_id=\"map_01\",reason=\"malformed\"}": 1,
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"no_session\"}": 19,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 2
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": 0.0049534094568102205,
+        "current_tick": 480,
+        "enemies_alive": 2,
+        "entities": 2,
+        "handshakes_rejected": 1,
+        "kcp_sample_age_ms": -2,
+        "player_saves_ok": 2,
+        "snapshot_entities_gathered": 7,
+        "uptime_seconds": 8
+      },
+      "started_at": "2026-12-09T12:37:12.970082288Z",
+      "duration_ms": 8001
+    },
+    {
+      "name": "kcp-bad-length-huge",
+      "hop": "kcp",
+      "sends": "first application frame with length prefix 0xFFFFFFFF (negative as int32) plus 8 bytes",
+      "expected": [
+        "session_dead",
+        "error_reply"
+      ],
+      "clean_reject": "the game server closes the pre-auth session (a join_token_resp ok=false first is also clean): a valid MsgJoinToken sent as the follow-up on the same session gets no reply; gameserver_handshakes_rejected_total rises",
+      "outcome": "session_dead",
+      "detail": "follow-up MsgJoinToken on the same session: no reply within -observe",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_handshakes_rejected_total{game=\"cuvara\",map_id=\"map_01\",reason=\"malformed\"}": 1,
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"no_session\"}": 19,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 2
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": -0.016828947851159626,
+        "current_tick": 480,
+        "enemies_alive": -2,
+        "entities": -2,
+        "handshakes_rejected": 1,
+        "kcp_sample_age_ms": -5,
+        "player_saves_ok": 2,
+        "snapshot_entities_gathered": 5,
+        "uptime_seconds": 8
+      },
+      "started_at": "2026-12-09T12:37:22.972852526Z",
+      "duration_ms": 7998
+    },
+    {
+      "name": "kcp-bad-length-over-max",
+      "hop": "kcp",
+      "sends": "first application frame with length prefix 1048577 (MaxMessageSize+1) plus 8 bytes",
+      "expected": [
+        "session_dead",
+        "error_reply"
+      ],
+      "clean_reject": "the game server closes the pre-auth session (a join_token_resp ok=false first is also clean): a valid MsgJoinToken sent as the follow-up on the same session gets no reply; gameserver_handshakes_rejected_total rises",
+      "outcome": "session_dead",
+      "detail": "follow-up MsgJoinToken on the same session: no reply within -observe",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_handshakes_rejected_total{game=\"cuvara\",map_id=\"map_01\",reason=\"malformed\"}": 1,
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"no_session\"}": 19,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 2
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": 0.01404072154070235,
+        "current_tick": 480,
+        "handshakes_rejected": 1,
+        "kcp_sample_age_ms": -5,
+        "player_saves_ok": 2,
+        "snapshot_entities_gathered": 7,
+        "uptime_seconds": 8
+      },
+      "started_at": "2026-12-09T12:37:32.972777247Z",
+      "duration_ms": 7998
+    },
+    {
+      "name": "kcp-garbage-body",
+      "hop": "kcp",
+      "sends": "first application frame: valid 64-byte prefix, 64 bytes of 0xFF",
+      "expected": [
+        "session_dead",
+        "error_reply"
+      ],
+      "clean_reject": "the game server closes the pre-auth session (a join_token_resp ok=false first is also clean): a valid MsgJoinToken sent as the follow-up on the same session gets no reply; gameserver_handshakes_rejected_total rises",
+      "outcome": "session_dead",
+      "detail": "follow-up MsgJoinToken on the same session: no reply within -observe",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_handshakes_rejected_total{game=\"cuvara\",map_id=\"map_01\",reason=\"malformed\"}": 1,
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"no_session\"}": 19,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 2
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": -0.00027704188968158405,
+        "current_tick": 480,
+        "enemies_alive": 2,
+        "entities": 2,
+        "handshakes_rejected": 1,
+        "kcp_sample_age_ms": -6,
+        "player_saves_ok": 2,
+        "snapshot_entities_gathered": 7,
+        "uptime_seconds": 8
+      },
+      "started_at": "2026-12-09T12:37:42.972624881Z",
+      "duration_ms": 7997
+    },
+    {
+      "name": "kcp-oversized-frame",
+      "hop": "kcp",
+      "sends": "first application frame: prefix 1048577 (MaxMessageSize+1) followed by 64 KiB of body",
+      "expected": [
+        "session_dead",
+        "error_reply"
+      ],
+      "clean_reject": "the game server closes the pre-auth session (a join_token_resp ok=false first is also clean): a valid MsgJoinToken sent as the follow-up on the same session gets no reply; gameserver_handshakes_rejected_total rises",
+      "outcome": "session_dead",
+      "detail": "follow-up MsgJoinToken on the same session: no reply within -observe",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_handshakes_rejected_total{game=\"cuvara\",map_id=\"map_01\",reason=\"malformed\"}": 1,
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"no_session\"}": 19,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 2
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": 0.02099424123927207,
+        "current_tick": 480,
+        "enemies_alive": -2,
+        "entities": -2,
+        "handshakes_rejected": 1,
+        "kcp_sample_age_ms": -5,
+        "player_saves_ok": 2,
+        "snapshot_entities_gathered": 5,
+        "uptime_seconds": 8
+      },
+      "started_at": "2026-12-09T12:37:52.971321929Z",
+      "duration_ms": 7998
+    },
+    {
+      "name": "kcp-garbage-after-join",
+      "hop": "kcp",
+      "sends": "a successful join (and sealed handshake with -sealed), then a cleartext garbage frame",
+      "expected": [
+        "session_dead",
+        "error_reply"
+      ],
+      "clean_reject": "the server closes the joined connection: a MsgResync follow-up on the same session gets no reply, and the player leaves the world (gameserver_players_online back to its value before the case)",
+      "outcome": "session_dead",
+      "detail": "join + sealed handshake ok, then a cleartext garbage frame; follow-up MsgResync on the same session: no reply within -observe",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"no_session\"}": 19,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 2
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": -0.00312766769447137,
+        "current_tick": 480,
+        "enemy_ai_max_now": 45,
+        "entities": 1,
+        "kcp_sample_age_ms": -3,
+        "player_saves_ok": 3,
+        "snapshot_entities_gathered": 8,
+        "snapshot_max_gather": 1,
+        "uptime_seconds": 8
+      },
+      "started_at": "2026-12-09T12:38:02.970208905Z",
+      "duration_ms": 8000
+    },
+    {
+      "name": "kcp-sealed-plaintext",
+      "hop": "kcp",
+      "sends": "a successful join, then a cleartext MsgResync where the sealed client hello is required",
+      "expected": [
+        "session_dead",
+        "error_reply"
+      ],
+      "clean_reject": "the sealed server refuses the cleartext frame and drops the session: a sealed client hello sent as the follow-up gets no server hello",
+      "outcome": "error_reply",
+      "detail": "joined, sent a cleartext MsgResync instead of the sealed client hello; follow-up client hello: no server hello within -observe",
+      "replies": [
+        "kick reason=\"no_sealed_session\""
+      ],
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"no_session\"}": 19,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 2
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": 0.0016663729712433906,
+        "current_tick": 480,
+        "enemies_alive": 2,
+        "enemy_ai_max_now": 45,
+        "entities": 3,
+        "kcp_sample_age_ms": -4,
+        "player_saves_ok": 3,
+        "snapshot_entities_gathered": 9,
+        "snapshot_max_gather": 1,
+        "uptime_seconds": 8
+      },
+      "started_at": "2026-12-09T12:38:12.971635384Z",
+      "duration_ms": 8000
+    },
+    {
+      "name": "kcp-sealed-replay-frame",
+      "hop": "kcp",
+      "sends": "after the sealed handshake: one sealed MsgResync (answered), then the identical sealed frame bytes again inside the KCP stream",
+      "expected": [
+        "session_dead"
+      ],
+      "clean_reject": "the replayed sequence number is refused by the sealed replay window (ADR-22, SequenceValidator) and the session is closed: the next legitimate sealed MsgResync gets no reply",
+      "outcome": "session_dead",
+      "detail": "sealed MsgResync answered, then the identical frame (same sequence number) replayed; follow-up MsgResync on the same session: no reply within -observe",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"no_session\"}": 19,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 2
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": 0.0021010561209422463,
+        "current_tick": 480,
+        "enemies_alive": -2,
+        "enemy_ai_max_now": 45,
+        "entities": -1,
+        "kcp_sample_age_ms": -5,
+        "player_saves_ok": 5,
+        "snapshot_entities_gathered": 17,
+        "uptime_seconds": 8
+      },
+      "started_at": "2026-12-09T12:38:22.972033739Z",
+      "duration_ms": 7998
+    },
+    {
+      "name": "kcp-sealed-replay-datagram",
+      "hop": "kcp",
+      "sends": "after the sealed handshake: capture the UDP datagram that carried one sealed MsgResync and resend it byte for byte once it is acknowledged",
+      "expected": [
+        "session_alive"
+      ],
+      "clean_reject": "KCP discards the duplicate segment (its sn is below rcv_nxt) before the sealed layer sees it; the session stays healthy. The sealed replay counter itself is exercised by kcp-sealed-replay-frame",
+      "outcome": "session_alive",
+      "detail": "captured the 56-byte datagram that carried a sealed MsgResync and resent it raw after it was acknowledged; follow-up MsgResync on the same session: answered (the session is alive)",
+      "replies": [
+        "snapshot x19"
+      ],
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_kcp_sessions_closed_total{game=\"cuvara\",map_id=\"map_01\",reason=\"dead_link\"}": 1,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 2
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": -0.010629861728446599,
+        "attacks_accepted": 18,
+        "attacks_received": 18,
+        "current_tick": 480,
+        "enemies_alive": 18,
+        "enemy_attacks_decided": 18,
+        "enemy_attacks_throttled": 8,
+        "entities": 18,
+        "kcp_sample_age_ms": -4,
+        "kcp_segments_retransmitted": 586,
+        "player_saves_ok": 4,
+        "snapshot_bytes": 20604,
+        "snapshot_entities_gathered": 1313,
+        "snapshot_max_gather": 24,
+        "uptime_seconds": 8
+      },
+      "started_at": "2026-12-09T12:38:32.971616095Z",
+      "duration_ms": 8000
+    },
+    {
+      "name": "kcp-sealed-flipped-byte",
+      "hop": "kcp",
+      "sends": "after the sealed handshake: a sealed MsgResync with the last byte (inside the AEAD tag) inverted",
+      "expected": [
+        "session_dead"
+      ],
+      "clean_reject": "the AEAD tag fails, the frame is refused and the session closed: the next legitimate sealed MsgResync gets no reply",
+      "outcome": "session_dead",
+      "detail": "sealed MsgResync with its last tag byte inverted; follow-up MsgResync on the same session: no reply within -observe",
+      "health": {
+        "checked": true,
+        "ok": true,
+        "detail": "fresh join + sealed handshake ok and sealed MsgResync answered"
+      },
+      "verdict": "PASS",
+      "reason": "clean reject; server healthy after",
+      "gameserver_metrics_delta": {
+        "gameserver_kcp_datagrams_dropped_total{game=\"cuvara\",map_id=\"map_01\",reason=\"no_session\"}": 19,
+        "gameserver_kcp_sessions_created_total{game=\"cuvara\",map_id=\"map_01\"}": 2
+      },
+      "gameserver_status_delta": {
+        "achieved_tick_hz": 0.014304270282679,
+        "current_tick": 480,
+        "enemies_alive": -7,
+        "entities": -7,
+        "kcp_sample_age_ms": -6,
+        "player_saves_ok": 4,
+        "snapshot_entities_gathered": 10,
+        "uptime_seconds": 8
+      },
+      "started_at": "2026-12-09T12:38:42.9737886Z",
+      "duration_ms": 7996
+    }
+  ],
+  "summary": {
+    "total": 21,
+    "pass": 21,
+    "fail": 0,
+    "inconclusive": 0,
+    "error": 0,
+    "skipped": 0
+  }
+}

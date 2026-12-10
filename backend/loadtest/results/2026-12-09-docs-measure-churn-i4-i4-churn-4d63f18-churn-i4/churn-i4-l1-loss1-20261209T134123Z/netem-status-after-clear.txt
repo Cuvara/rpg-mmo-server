@@ -1,0 +1,3 @@
+container ci4-churn-i4-l1-loss1-20261209T134123Z pid 1831020, eth0 in its own netns:
+qdisc noqueue 0: root refcnt 2 
+revert watchdog: none

@@ -1,0 +1,12 @@
+ci4-churn-i4-m1-probe-20261209T123421Z	Up 4 minutes
+studio-hub-proxy-1	Up 37 minutes
+studio-hub-console-1	Up 37 minutes (healthy)
+studio-hub-api-1	Up 37 minutes (healthy)
+studio-hub-db-1	Up 37 minutes (healthy)
+rpg-gateway	Up 48 minutes
+rpg-gameserver	Up 4 minutes
+rpg-gameserver-map02	Up 48 minutes
+rpg-nakama	Up 48 minutes (healthy)
+rpg-postgres-game	Up 20 hours (healthy)
+rpg-redis	Up 20 hours (healthy)
+rpg-postgres	Up 20 hours (healthy)

@@ -1,0 +1,26 @@
+qdisc noqueue 0: dev lo root refcnt 2 
+qdisc mq 0: dev enp39s0 root 
+qdisc fq_codel 0: dev enp39s0 parent :1 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+qdisc noqueue 0: dev docker0 root refcnt 2 
+qdisc noqueue 0: dev br-471d0d6934a8 root refcnt 2 
+qdisc noqueue 0: dev br-9b7cd8a16c50 root refcnt 2 
+qdisc noqueue 0: dev br-ac70fb3cedab root refcnt 2 
+qdisc noqueue 0: dev veth7ac8349 root refcnt 2 
+qdisc noqueue 0: dev veth56c5d61 root refcnt 2 
+qdisc noqueue 0: dev vethba35d10 root refcnt 2 
+qdisc noqueue 0: dev vethe4d505e root refcnt 2 
+qdisc noqueue 0: dev veth097cf80 root refcnt 2 
+qdisc noqueue 0: dev veth0211324 root refcnt 2 
+qdisc noqueue 0: dev vethe7c1c15 root refcnt 2 
+qdisc noqueue 0: dev vetha5edc84 root refcnt 2 
+qdisc noqueue 0: dev vethd8c8739 root refcnt 2 
+qdisc noqueue 0: dev veth1ec824c root refcnt 2 
+qdisc noqueue 0: dev vethff4c00b root refcnt 2 
+qdisc noqueue 0: dev vethe77da6e root refcnt 2 
+qdisc noqueue 0: dev br-4451426bee29 root refcnt 2 
+qdisc noqueue 0: dev br-0c8fcf209468 root refcnt 2 
+qdisc noqueue 0: dev veth7d3aac2 root refcnt 2 
+qdisc noqueue 0: dev veth58c125d root refcnt 2 
+qdisc noqueue 0: dev vetha52aa79 root refcnt 2 
+qdisc noqueue 0: dev vethbf2a896 root refcnt 2 
+qdisc noqueue 0: dev veth0d0f6e2 root refcnt 2 
