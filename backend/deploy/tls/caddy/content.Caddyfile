@@ -1,0 +1,47 @@
+# TLS site for the game server's /content and /status (issue #550).
+#
+# The stock Unity player refuses plain http for game content ("Insecure
+# connection not allowed"), so a remote client needs https for these two paths.
+# This site is a template: copy it into the Caddyfile of a Caddy that already
+# has a public hostname and a certificate (Let's Encrypt via ACME needs 80/tcp
+# and 443/tcp reachable), replace the two placeholders, validate, reload.
+#
+#   <content-host>       DNS name that resolves to the VM, for example
+#                        content.<ip-with-dashes>.sslip.io
+#   <host-gateway-ip>    address at which the Caddy container reaches the HOST
+#                        port 9101 published by the game stack (map_01 metrics
+#                        port, GAMESERVER_METRICS_PORT)
+#
+# Find <host-gateway-ip>:
+#   - Caddy in a compose project: the gateway of the network Caddy sits on:
+#       docker network inspect <network> --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}'
+#     (the network name is <compose-project>_default unless the project names one).
+#   - Caddy in its own compose file: add to the caddy service
+#       extra_hosts: ["host.docker.internal:host-gateway"]
+#     and use host.docker.internal:9101 as the upstream.
+#   - Caddy on the host: use 127.0.0.1:9101.
+#
+# Rules:
+#   - Expose /content and /status only, read-only (GET and HEAD).
+#   - NEVER expose /metrics or /healthz, or proxy the whole port: the port also
+#     serves them, unauthenticated. Everything else answers 404 here.
+#   - Do not open 9101/tcp in the provider security group for clients once this
+#     site is in use; the proxy reaches it over the docker bridge.
+#
+# Apply without restarting Caddy (other sites stay up):
+#   docker exec <caddy-container> caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+#   docker exec <caddy-container> caddy reload   --config /etc/caddy/Caddyfile --adapter caddyfile
+# Keep a backup of the Caddyfile before editing it.
+
+<content-host> {
+	@content {
+		method GET HEAD
+		path /content /status
+	}
+	handle @content {
+		reverse_proxy <host-gateway-ip>:9101
+	}
+	handle {
+		respond 404
+	}
+}
