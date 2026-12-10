@@ -385,7 +385,13 @@ jobs:
   bundle:
     name: Assemble deployment bundle
     needs: [test-integration, build-gateway, build-smoketest, build-verify-probe, build-plugin]
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: the NativeAOT game server below links against the
+    # BUILD host's glibc and runs on the deploy hosts (the `--migrate-only` step, and
+    # host mode). ubuntu-latest moved to 26.04 (glibc 2.43) and the first test-cloud
+    # run failed on the Ubuntu 24.04 VM (glibc 2.39) with
+    # "version `GLIBC_2.43' not found". Build on the oldest Ubuntu a deploy host runs;
+    # raise it only together with every host. The Go binaries are not affected.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
