@@ -868,6 +868,11 @@ pass `-cuvara-encoding json`). Environment equivalents: `CUVARA_NAKAMA_SCHEME`,
 `CUVARA_NAKAMA_TLS_CERT` and `CUVARA_GATEWAY_TLS_CERT` set to that file's on-device path
 in `backend.env`. The client's `[transport-security]` log lines report each hop.
 
+A rendered-client smoke of this exact setup (TLS on both hops, sealed gameplay, one and
+two Windows clients from outside the VM's network) is recorded in
+[`internet-smoke-a5a6.md`](../../docs/measurements/internet-smoke-a5a6.md), including
+the client flags used, RTT from the PC, and the open content-over-http finding (#550).
+
 ### 6. Replacing the certificate
 
 `sudo TLS_FORCE=1 tls/make-self-signed.sh <vm-public-ip>` replaces the pair, but the
