@@ -51,6 +51,125 @@ never written into this file or into the repo; each is generated on the VM.
 - Disk: Docker images, build cache, two PostgreSQL volumes, Redis AOF and backups all
   live on the root disk. Do not size it at the provider minimum.
 
+### Monitoring baseline (measured 2026-12-10, A7)
+
+What the `monitoring` profile (LGTM, Alertmanager, exporters, Alloy) costs on this
+VM, measured on the manual stack with and without it. **Decision: keep it on.** The
+measured cost is about 0.47 GiB of RAM, far below the 1.5 GiB limit set for keeping it.
+
+- **Commit and VM:** `eea53a7` (develop). x86_64, 2 vCPU, 7776 MiB RAM, 4 GiB swap
+  (0 used throughout), 29 GB root disk. The manual stack (project `rpg-mmo-meta`,
+  container prefix `rpg`) shares the VM with an unrelated `studio-hub-*` compose
+  stack, which was left alone and is listed on its own row.
+- **Method:** `free -m` and `docker stats --no-stream` for all containers, 3 samples
+  14 s apart per state, same script for all four states. Averages below.
+  *Idle:* no synthetic load. *Light load:* a loop of five probes every 0.2 s
+  plus their own run time (Nakama `/healthcheck` over pinned TLS, gateway and game
+  server `/healthz`, game server `/status`, `redis-cli ping`), started 10 s before
+  the first sample. **Limit:** `players_online` was `0` in every sample, so no
+  rendered client (A5/A6) and no bot was connected. This is a probe load, not
+  gameplay, and says nothing about the game server tick or memory per player.
+  The VM has no Go toolchain, so `./stack.sh check` could not be used as the load.
+
+MiB, average of 3 samples (`MemUsage` of `docker stats`):
+
+| Container | No monitoring, idle | No monitoring, load | Monitoring, idle | Monitoring, load |
+|---|---|---|---|---|
+| rpg-gameserver (map_01) | 109.1 | 112.4 | 115.4 | 120.7 |
+| rpg-gameserver-map02 | 131.3 | 131.1 | 131.2 | 131.3 |
+| rpg-gateway | 6.2 | 6.3 | 11.4 | 11.8 |
+| rpg-nakama | 20.4 | 23.8 | 22.9 | 24.6 |
+| rpg-postgres | 39.9 | 39.7 | 41.4 | 41.4 |
+| rpg-postgres-game | 40.7 | 39.4 | 42.7 | 41.5 |
+| rpg-redis | 4.6 | 5.7 | 5.3 | 5.4 |
+| **Stack subtotal (7 containers)** | **352.2** | **358.4** | **370.3** | **376.7** |
+| rpg-lgtm | - | - | 337.8 | 333.0 |
+| rpg-alloy | - | - | 74.8 | 74.9 |
+| rpg-node-exporter | - | - | 22.6 | 22.9 |
+| rpg-alertmanager | - | - | 12.1 | 12.1 |
+| rpg-redis-exporter | - | - | 8.7 | 8.4 |
+| rpg-postgres-exporter-game | - | - | 8.1 | 7.7 |
+| rpg-postgres-exporter-meta | - | - | 7.9 | 8.9 |
+| rpg-docker-proxy | - | - | 4.8 | 4.8 |
+| **Monitoring subtotal (8 containers)** | **0** | **0** | **476.8** | **472.7** |
+| studio-hub-* (4 containers, not ours) | 227.0 | 227.0 | 231.7 | 231.5 |
+| **Host used** (`free -m`) | 1475 | 1488 | 1951 | 1961 |
+| **Host available** | 6300 | 6288 | 5824 | 5814 |
+| Host buff/cache | 6430 | 6431 | 6060 | 5991 |
+
+- **Delta, monitoring minus none:** host used **+476 MiB idle, +474 MiB under light
+  load** (about 0.46 GiB), host available -476 / -474 MiB. That equals the eight
+  monitoring containers (477 / 473 MiB). The seven existing containers read +18 MiB
+  together in `docker stats` (gateway +5, game server map_01 +6 to +8): scrape and
+  probe traffic, not visible in host `used`, which is a different accounting.
+- **CPU:** `rpg-lgtm` 1.4 to 2.7 %, `rpg-alloy` about 0.15 %, every other
+  monitoring container under 2 % (of one core) in the samples. Host load average
+  0.36 after enabling it.
+- **Disk (the larger cost on this VM):** the images add about **3.4 GB** (`grafana/otel-lgtm`
+  2.51 GB, `grafana/alloy` 648 MB, the rest under 135 MB each); free space on `/`
+  went from 9.7 GB to 6.4 GB. `rpg-lgtm`'s `/data` was 104 MB ten minutes after
+  start and grows to the 7-day Loki retention. `docker system df` shows 9.2 GB of
+  reclaimable build cache from the image builds: `docker builder prune` frees it
+  if the disk gets tight (not run).
+- **Ceiling, not measured:** the container limits in `docker-compose.yml` add up to
+  2752 MiB (`lgtm` 2 GiB, `alloy` 256 MiB, `alertmanager` 128 MiB, five 64 MiB). At
+  that cap the VM would still have about 3.5 GiB available, but the LGTM
+  footprint after days of retention was not measured. Re-measure `rpg-lgtm` after
+  24 h and after 7 days before treating 0.47 GiB as steady state.
+- **Alerts and exposure after enabling:** all nine Prometheus targets are `up`
+  (`gameserver`, `gameserver-container`, `gateway`, `gateway-container`, `nakama`,
+  `node`, `postgres-game`, `postgres-meta`, `redis`), Grafana `/api/health` returns
+  `database: ok` (12.2.1), Alertmanager `/-/healthy` returns 200 and starts with the
+  Discord webhook unset (it logs `Discord webhook is empty; alerts remain in the UI`;
+  alerts stay local). Grafana, Prometheus, Alertmanager, Loki and OTLP are bound to
+  `127.0.0.1` (`GRAFANA_BIND=127.0.0.1` was set in `.env`, replacing the compose
+  default `0.0.0.0`); reach Grafana with `ssh -L 3000:127.0.0.1:3000 ubuntu@<vm-ip>`.
+- **`GatewayRedisUnreachable` fires falsely until `/readyz` is called once.**
+  `gateway_redis_up` is only updated when the gateway's `/readyz` runs
+  (`backend/gateway/cmd/gateway/main.go`, the `redis` readiness check is the
+  sampler), and this compose stack has no probe that calls it. After a gateway
+  restart the gauge reads `0`, and 2 minutes later the alert fires although Redis is
+  fine. This happened here; `curl -s localhost:9102/readyz` set it to `1` and the
+  alert cleared within a minute. The gauge then stays at its last value, so it also
+  cannot show a later Redis outage until something probes `/readyz`. After starting
+  or restarting the gateway on this stack, run that `curl` once. A permanent fix
+  (a compose healthcheck or a periodic probe) is outside this section.
+
+**Enable** (new containers only, nothing existing is recreated; run in
+`~/rpg-mmo-server/backend/deploy`; the file list is what `stack.sh` builds for this
+`.env`, which has `TLS_DIR` set: without `TLS_DIR` use only `-f docker-compose.yml
+-f docker-compose.override.yml`):
+
+```bash
+cp -p .env ".env.bak-$(date +%Y%m%d)"
+sed -i 's/^GRAFANA_BIND=.*/GRAFANA_BIND=127.0.0.1/' .env   # key exists in .env.example; add it if absent
+DC="docker compose -p rpg-mmo-meta -f docker-compose.yml -f docker-compose.override.yml \
+  -f docker-compose.tls.yml -f docker-compose.override.tls.yml --env-file .env \
+  --profile realtime --profile monitoring"
+MON="lgtm alertmanager redis-exporter postgres-exporter-meta postgres-exporter-game node-exporter docker-socket-proxy alloy"
+$DC up -d --no-recreate --dry-run $MON      # only the monitoring containers may show "Creating"
+$DC up -d --no-recreate $MON                # first run pulls about 3.4 GB; took 71 s here
+curl -s localhost:9102/readyz               # see the gateway_redis_up note above
+```
+
+`--no-recreate` is the guard: a container that already exists is left alone even if
+its configuration changed. `GRAFANA_ADMIN_PASSWORD` must be a generated secret (§4
+sets it). On this stack `ALERTMANAGER_DISCORD_WEBHOOK_URL` is unset, so alerts stay in
+the Alertmanager UI at `127.0.0.1:9093`.
+
+**Disable** (keeps the data volumes `lgtm-data`, `alertmanager-data`, `alloy-data`):
+
+```bash
+$DC stop $MON && $DC rm -f $MON
+# to also free the disk: docker volume rm rpg-mmo-meta_lgtm-data rpg-mmo-meta_alertmanager-data rpg-mmo-meta_alloy-data
+# and docker image rm grafana/otel-lgtm:0.11.15 grafana/alloy:v1.11.3
+```
+
+Run the disable commands before `./stack.sh down`: `stack.sh` names only the
+`realtime` profile, and `down` leaving the monitoring containers on the project
+network was not tested. `./stack.sh health` does not look at monitoring; a stack with
+monitoring on or off reads the same five OK lines.
+
 ## 1. Provider firewall first
 
 Create the security group / cloud firewall **before** the first `up`, from the table
@@ -209,7 +328,7 @@ What each one is, and the traps:
 | `TRANSPORT_KEY` | Pre-shared key for the KCP/UDP datagrams (32-byte hex). Empty means plaintext datagrams and a startup WARN. A client with a different or missing key does not get a named error: its join **times out**. |
 | `REDIS_PASSWORD` | Empty means no auth. Compose forwards it to gateway and game server and `stack.sh` reads it for its own probes. |
 | `NAKAMA_CONSOLE_PASSWORD` | Console login (user `NAKAMA_CONSOLE_USER`). Port 7351 stays closed anyway (§5). |
-| `GRAFANA_ADMIN_PASSWORD` | Only used by the `monitoring` profile, which `stack.sh up` does not start. Set it so the default is not left behind if someone starts it. |
+| `GRAFANA_ADMIN_PASSWORD` | Only used by the `monitoring` profile, which `stack.sh up` does not start. Set it so the default is not left behind if someone starts it (§0 "Monitoring baseline" starts it by hand). |
 
 Not secrets, leave alone: `NAKAMA_VERSION` (must match the pluginbuilder tag in
 `nakama-plugin.Dockerfile`; bump both together), `POSTGRES_GAME_APP_USER` (fixed
@@ -299,8 +418,10 @@ localhost:9200") reads the *base* variables, so on this stack it names the offse
 ports. The ports clients use are **8000/tcp and 9000/udp**. Trust this table, not the
 banner.
 
-The monitoring (3000, 3100, 4317, 4318, 9090) and storage (9400, 9401) profiles are not
-started by `stack.sh up` and are not in the table.
+The monitoring (3000, 3100, 4317, 4318, 9090, 9093) and storage (9400, 9401) profiles are not
+started by `stack.sh up` and are not in the table. Monitoring is enabled by hand on this
+VM and bound to loopback only: §0 "Monitoring baseline" has the command, so none of those
+ports needs a security-group rule.
 
 ### The security group (inbound)
 
