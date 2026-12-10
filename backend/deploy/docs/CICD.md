@@ -1298,8 +1298,12 @@ with its own failure modes.
    `docker-compose.override.yml`, so it drops the TLS overlays that `stack.sh`
    adds when `TLS_DIR` is set, and it does not set `LOCAL_ADVERTISE_HOST`, so the
    map servers would advertise `127.0.0.1`. The drilled method (2026-12-10,
-   4.5 s rollback, 4.3 s roll-forward): tag the running images `prev-<sha>`
-   before the release, edit `GATEWAY_IMAGE` and `GAMESERVER_IMAGE` in `.env`
+   4.5 s rollback, 4.3 s roll-forward): tag the image ID of the running
+   containers `prev-<sha>` before the release (`docker tag "$(docker inspect -f
+   '{{.Image}}' rpg-gateway)" rpg-mmo/gateway:prev-<sha>`, same for
+   `rpg-gameserver`; never tag `rpg-mmo/*:dev`, because `cd.yml` rebuilds `:dev`
+   for `rpg-tc` on the same VM and it can point at that build; the manual
+   stack's image is lost on every CD run, not only on release), edit `GATEWAY_IMAGE` and `GAMESERVER_IMAGE` in `.env`
    (a command-line `GATEWAY_IMAGE=... ./stack.sh up` is silently overridden by
    `.env`, because the names are not in `STACK_OVERRIDABLE`), then
    `export STACK_ADVERTISE_HOST=<vm-public-ip>` and

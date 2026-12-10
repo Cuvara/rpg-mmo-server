@@ -241,10 +241,18 @@ install -m 600 /tmp/env.drill-orig .env          # restore the original .env byt
    step of an image release on a host that builds locally:
    ```bash
    old=$(git rev-parse --short HEAD)
-   docker tag rpg-mmo/gateway:dev rpg-mmo/gateway:prev-$old
-   docker tag rpg-mmo/gameserver-dotnet:dev rpg-mmo/gameserver-dotnet:prev-$old
+   docker tag "$(docker inspect -f '{{.Image}}' rpg-gateway)" rpg-mmo/gateway:prev-$old
+   docker tag "$(docker inspect -f '{{.Image}}' rpg-gameserver)" rpg-mmo/gameserver-dotnet:prev-$old
+   docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' \
+     rpg-mmo/gateway:prev-$old rpg-mmo/gameserver-dotnet:prev-$old
    ```
-   and always build with `STACK_GIT_REVISION=<sha>`, so the revision label says
+   Tag the image ID of the **running container**, not `rpg-mmo/*:dev`. `cd.yml`
+   rebuilds `rpg-mmo/*:dev` for the `rpg-tc` stack on this same VM (this drill saw
+   it at about 06:07Z, §3.1), so `:dev` can point at the `rpg-tc` build. Tagging
+   `:dev` would then record the wrong commit and a rollback would run it. Check
+   the revision label of each `prev-` tag. The manual stack's image is lost on
+   every CD run, not only on release, so tag it before any such run too.
+   Always build with `STACK_GIT_REVISION=<sha>`, so the revision label says
    what is running. When the image is already lost, rebuild the old commit.
    §3.1 measured that this gives byte-identical binaries with a warm build cache.
 2. **The "previous digest" on this stack is the image ID plus the revision label.**

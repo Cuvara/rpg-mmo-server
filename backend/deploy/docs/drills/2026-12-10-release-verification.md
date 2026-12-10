@@ -114,7 +114,9 @@ Steps and results:
    git ls-remote https://github.com/Cuvara/UIToolkit.git refs/tags/v0.9.0         05a3ec39406f...
    git ls-remote https://github.com/Cuvara/rpg-mmo-server.git 'refs/tags/sgl-v0.9.0^{}'  f576b723801d...
    ```
-3. Committed `a6efb78`, pushed, opened draft PR
+3. Scope change, owner-approved: the plan objective said "no push, no PR". The owner
+   approved a push and a draft PR for this rehearsal, relayed by the run lead in the
+   implementation spec. The PR was never merged (step 5). Committed `a6efb78`, pushed, opened draft PR
    https://github.com/Cuvara/IndieRPGMMOAdventure/pull/191
    "drill(j3): pin rollback rehearsal - DO NOT MERGE".
 4. PR CI, run https://github.com/Cuvara/IndieRPGMMOAdventure/actions/runs/48552833634
