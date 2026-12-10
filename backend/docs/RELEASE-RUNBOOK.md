@@ -80,10 +80,14 @@ Why this order:
    bump publishes nothing and the run is green. Drill finding: `sgl-v0.10.0` is an annotated tag
    that was **pushed by hand** (tagger `dyCuong03`) on a `develop` commit. It is **not** an
    ancestor of `origin/main` (`main` is 1131 commits behind it), and the workflow's last run is
-   2026-09-20. So the tag is not cut by the workflow in practice. **Open item: the owner must
-   decide the release path** (manual tag push on a `develop` commit, or sync `main` and let the
-   workflow run, or dispatch it) and this step must then be rewritten to match
-   (verification doc §3, finding 1).
+   2026-09-20. So the tag is not cut by the workflow in practice.
+   **Release path (owner decision 2026-12-10): tag on `develop`.** After the bump PR merges,
+   push an annotated tag on that merge commit of `develop`:
+   `git tag -a sgl-vX.Y.Z <develop-merge-sha> -m "Shared.GameLogic X.Y.Z"` then
+   `git push origin sgl-vX.Y.Z`. The version must equal `package.json`, and the commit must
+   contain the matching `## [X.Y.Z]` CHANGELOG heading. `main` is not part of the SGL release
+   path and `publish-shared-gamelogic.yml` is not used to cut the tag. Never move, delete or
+   force-push an `sgl-v*` tag (verification doc §3, finding 1).
 3. `verify-sgl-tag.yml` runs on every `sgl-v*` tag. `sgl-notify-client.yml` then tells the
    client repo; it bumps nothing.
 
@@ -196,7 +200,8 @@ Open items (verification doc §3, rollback doc §4):
 
 - `sgl-v0.10.0` CHANGELOG lacks the `## [0.10.0]` heading and `verify-sgl-tag.yml` does not
   check it.
-- `sgl-v0.10.0` is not on `origin/main`; Netcode `origin/main` is stale at `88278a6`.
+- Netcode `origin/main` is stale at `88278a6`. (`sgl-v0.10.0` not being on `origin/main` is
+  expected: SGL is tagged on `develop`, see Step 1.)
 - `rpg-factory` and the server lack a release workflow that asserts tag / changelog /
   version parity; the package repos have one.
 - Workflow dependencies were pinned inconsistently (`@v7` and `@main`) at A4; not re-checked.
