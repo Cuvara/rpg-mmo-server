@@ -1202,6 +1202,27 @@ still is. Not run live: a failing pull was shown only against a stub `docker`
 Getting monitoring on **staging or production is therefore just setting the
 environment secret** — no new workflow, no manual `make monitoring-up`.
 
+### The manual compose stack on the cloud test VM
+
+The "nothing to run by hand" statement above is for CD environments. The
+single-host manual stack of `RUNBOOK-CLOUD-VM.md` is not CD-managed: `stack.sh up`
+names only the `realtime` profile, so the monitoring containers are started by hand
+with `docker compose ... --profile monitoring up -d --no-recreate <services>`.
+Measured on that VM on 2026-12-10 (commit `eea53a7`, 2 vCPU, 7.7 GiB): the profile
+costs about 0.47 GiB of RAM (idle and under a probe load alike) and about 3.4 GB of
+disk for the images. The table, the enable and disable commands and the keep decision
+are in `RUNBOOK-CLOUD-VM.md` section 0, "Monitoring baseline".
+
+One gap found there: `gateway_redis_up` is refreshed only when the gateway's
+`/readyz` runs, and compose has no probe that calls it. After a gateway start the
+gauge is `0` until the first `/readyz` request, so `GatewayRedisUnreachable` fires
+after 2 minutes with Redis healthy; it also cannot report a later Redis outage while
+nobody probes `/readyz`. On a manual compose stack, `curl localhost:9102/readyz`
+after every gateway start clears it. A fix (a compose healthcheck that calls
+`/readyz`, or sampling the gauge on a timer in the gateway) is not part of this
+change. The k8s manifests are not affected because the kubelet readiness probe calls
+it.
+
 ### Secrets & variables per environment
 
 | Kind | Name | Default | Notes |
