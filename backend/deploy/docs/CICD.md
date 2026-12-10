@@ -565,9 +565,23 @@ test VM described in [`RUNBOOK-CLOUD-VM.md`](RUNBOOK-CLOUD-VM.md), through the
 same `db-migrate` / `deploy` / `post-deploy-smoke` jobs the other environments
 use. Nothing in those jobs is specific to it: it is one more row in
 `environments.tsv`, one more runner-label mapping in `resolve`, and a Loki
-default. The owner steps, in order, are in RUNBOOK-CLOUD-VM.md §12. **This path
-has not been run on a real VM**; the offline tests in `tests/test_cd_deploy.py`
-prove the workflow logic and the registry row, not the VM.
+default. The owner steps, in order, are in RUNBOOK-CLOUD-VM.md §12. They were
+done on the VM on 2026-12-10 (runner group, runner, Environment, variables,
+secrets, security group self rule). The first green run is
+[48483524717](https://github.com/Cuvara/rpg-mmo-server/actions/runs/48483524717)
+(develop `428c2d8`, smoke 10/10 PASS); the two red runs before it, the security
+check and the fixes they needed are in RUNBOOK-CLOUD-VM.md §12 "Security check"
+and "First run on the VM". The offline tests in `tests/test_cd_deploy.py` cover the
+workflow logic and the registry row.
+
+**A separate stack, not the manual one.** The VM also runs the manual stack
+(`rpg-mmo-meta`, prefix `rpg`). `test-cloud` deploys a second stack beside it
+(`/opt/rpg-mmo-test-cloud`, `rpg-mmo-test-cloud`, `rpg-tc`). Deploying into the
+manual stack instead was rejected: it needs the `dev` row's reserved identity
+(the preflight compares every row regardless of host), CD would overwrite the
+git checkout and the manual `.env` (losing its TLS overlay and second map
+server), and every run would recreate the containers testers use. The full list
+is in RUNBOOK-CLOUD-VM.md §12.
 
 **Off until the owner turns it on.** `resolve` reads the **repository** variable
 `TEST_CLOUD_ENABLED`. Anything other than the exact string `true` (unset, empty,
@@ -620,10 +634,13 @@ each other, and a newer `test-cloud` run supersedes an older one.
   single purpose. It owns `/opt/rpg-mmo-test-cloud`.
 - *Public repository exposure.* GitHub warns that a self-hosted runner on a public
   repository can be made to run code from a fork pull request. Mitigations:
-  `cd.yml` has no `pull_request` trigger; the runner sits in a runner group
-  limited to this repository (and, where the plan allows, to the `cd.yml`
-  workflow); keep "Require approval for all outside collaborators" for fork
-  workflows; no other workflow uses the `test-cloud` label.
+  `cd.yml` has no `pull_request` trigger; the runner is registered at the
+  organization level in runner group `test-cloud`, limited to this repository
+  and to the workflow `cd.yml@refs/heads/develop` (both available on the Free
+  plan, checked 2026-12-10), so a fork pull request that edits a workflow to
+  name the `test-cloud` label is not given the runner; fork workflows need
+  approval (`all_external_contributors`); no other workflow uses the
+  `test-cloud` label.
 - *Weaker posture than dev (accepted risk).* `dev` uses repo-scoped, one-job,
   ephemeral JIT runners ([RUNNER.md](RUNNER.md)). `test-cloud` uses a
   **persistent** registered runner, which is a weaker posture. Anyone with write
@@ -670,7 +687,17 @@ disagree with it.
 | `OTLP_GRPC_PORT` / `OTLP_HTTP_PORT` | `4347` / `4348` |
 | `GAME_DB_URL` | `postgres://gamestate:<app-password>@localhost:5463/gamestate?sslmode=disable` (the host-side URL the migration step uses; see the note below) |
 | `GRAFANA_BIND` | `127.0.0.1` (recommended on a public VM) |
+| `MONITORING_ENABLED` | `false` while the manual stack on the same VM runs its monitoring profile (see below) |
 | `LOKI_PORT` | optional; defaults to `3130` for this environment |
+
+> **Known gap: Alertmanager's host port is not per environment.** `cd.yml` never
+> writes `ALERTMANAGER_PORT` into `deploy/.env`, so every compose stack publishes
+> Alertmanager on the default `127.0.0.1:9093`. For `test-cloud` that is also its
+> own `PROMETHEUS_PORT`, and on the VM the manual stack's Alertmanager already
+> holds it: with monitoring on, the preflight refuses the deploy. dev, staging and
+> production share one host and would collide on `9093` the same way. Follow-up:
+> an `ALERTMANAGER_PORT` column in `environments.tsv` and its plumbing in
+> `cd.yml`. Until then `test-cloud` runs with `MONITORING_ENABLED=false`.
 
 `GATEWAY_ADDR` and `GAMESERVER_ADDR` stay at their defaults (`:8000`, `:9000`):
 they are the in-container listen addresses. Because `*_CONTAINER_PORT` is set
@@ -690,7 +717,13 @@ use it.
 `GRAFANA_ADMIN_PASSWORD` while monitoring is on. Also set `REDIS_PASSWORD`,
 `NAKAMA_SERVER_KEY` and `NAKAMA_HTTP_KEY` so no published default is left.
 Optional: `TRANSPORT_KEY`, `ALERTMANAGER_DISCORD_WEBHOOK_URL`. Generate each with
-`openssl rand -hex 32`.
+`openssl rand -hex 32`, or copy them from the VM's manual-stack `.env` through
+stdin as RUNBOOK-CLOUD-VM.md §12 step 6 shows (done on 2026-12-10; that `.env`
+has no `REDIS_PASSWORD`, so the CD Redis runs without one).
+
+**Required reviewer.** The Environment has one, so each job bound to it (`Back up
+databases`, `Deploy to test-cloud`) waits for approval, including runs started
+by `trigger-test-cloud`.
 
 **Repository variables.** `TEST_CLOUD_ENABLED` (turns the path on) and the
 optional `TEST_CLOUD_AUTO_DEPLOY` (chains it after every green `develop` deploy).

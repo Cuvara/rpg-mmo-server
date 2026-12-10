@@ -59,6 +59,125 @@ never written into this file or into the repo; each is generated on the VM.
 - Disk: Docker images, build cache, two PostgreSQL volumes, Redis AOF and backups all
   live on the root disk. Do not size it at the provider minimum.
 
+### Monitoring baseline (measured 2026-12-10, A7)
+
+What the `monitoring` profile (LGTM, Alertmanager, exporters, Alloy) costs on this
+VM, measured on the manual stack with and without it. **Decision: keep it on.** The
+measured cost is about 0.47 GiB of RAM, far below the 1.5 GiB limit set for keeping it.
+
+- **Commit and VM:** `eea53a7` (develop). x86_64, 2 vCPU, 7776 MiB RAM, 4 GiB swap
+  (0 used throughout), 29 GB root disk. The manual stack (project `rpg-mmo-meta`,
+  container prefix `rpg`) shares the VM with an unrelated `studio-hub-*` compose
+  stack, which was left alone and is listed on its own row.
+- **Method:** `free -m` and `docker stats --no-stream` for all containers, 3 samples
+  14 s apart per state, same script for all four states. Averages below.
+  *Idle:* no synthetic load. *Light load:* a loop of five probes every 0.2 s
+  plus their own run time (Nakama `/healthcheck` over pinned TLS, gateway and game
+  server `/healthz`, game server `/status`, `redis-cli ping`), started 10 s before
+  the first sample. **Limit:** `players_online` was `0` in every sample, so no
+  rendered client (A5/A6) and no bot was connected. This is a probe load, not
+  gameplay, and says nothing about the game server tick or memory per player.
+  The VM has no Go toolchain, so `./stack.sh check` could not be used as the load.
+
+MiB, average of 3 samples (`MemUsage` of `docker stats`):
+
+| Container | No monitoring, idle | No monitoring, load | Monitoring, idle | Monitoring, load |
+|---|---|---|---|---|
+| rpg-gameserver (map_01) | 109.1 | 112.4 | 115.4 | 120.7 |
+| rpg-gameserver-map02 | 131.3 | 131.1 | 131.2 | 131.3 |
+| rpg-gateway | 6.2 | 6.3 | 11.4 | 11.8 |
+| rpg-nakama | 20.4 | 23.8 | 22.9 | 24.6 |
+| rpg-postgres | 39.9 | 39.7 | 41.4 | 41.4 |
+| rpg-postgres-game | 40.7 | 39.4 | 42.7 | 41.5 |
+| rpg-redis | 4.6 | 5.7 | 5.3 | 5.4 |
+| **Stack subtotal (7 containers)** | **352.2** | **358.4** | **370.3** | **376.7** |
+| rpg-lgtm | - | - | 337.8 | 333.0 |
+| rpg-alloy | - | - | 74.8 | 74.9 |
+| rpg-node-exporter | - | - | 22.6 | 22.9 |
+| rpg-alertmanager | - | - | 12.1 | 12.1 |
+| rpg-redis-exporter | - | - | 8.7 | 8.4 |
+| rpg-postgres-exporter-game | - | - | 8.1 | 7.7 |
+| rpg-postgres-exporter-meta | - | - | 7.9 | 8.9 |
+| rpg-docker-proxy | - | - | 4.8 | 4.8 |
+| **Monitoring subtotal (8 containers)** | **0** | **0** | **476.8** | **472.7** |
+| studio-hub-* (4 containers, not ours) | 227.0 | 227.0 | 231.7 | 231.5 |
+| **Host used** (`free -m`) | 1475 | 1488 | 1951 | 1961 |
+| **Host available** | 6300 | 6288 | 5824 | 5814 |
+| Host buff/cache | 6430 | 6431 | 6060 | 5991 |
+
+- **Delta, monitoring minus none:** host used **+476 MiB idle, +474 MiB under light
+  load** (about 0.46 GiB), host available -476 / -474 MiB. That equals the eight
+  monitoring containers (477 / 473 MiB). The seven existing containers read +18 MiB
+  together in `docker stats` (gateway +5, game server map_01 +6 to +8): scrape and
+  probe traffic, not visible in host `used`, which is a different accounting.
+- **CPU:** `rpg-lgtm` 1.4 to 2.7 %, `rpg-alloy` about 0.15 %, every other
+  monitoring container under 2 % (of one core) in the samples. Host load average
+  0.36 after enabling it.
+- **Disk (the larger cost on this VM):** the images add about **3.4 GB** (`grafana/otel-lgtm`
+  2.51 GB, `grafana/alloy` 648 MB, the rest under 135 MB each); free space on `/`
+  went from 9.7 GB to 6.4 GB. `rpg-lgtm`'s `/data` was 104 MB ten minutes after
+  start and grows to the 7-day Loki retention. `docker system df` shows 9.2 GB of
+  reclaimable build cache from the image builds: `docker builder prune` frees it
+  if the disk gets tight (not run).
+- **Ceiling, not measured:** the container limits in `docker-compose.yml` add up to
+  2752 MiB (`lgtm` 2 GiB, `alloy` 256 MiB, `alertmanager` 128 MiB, five 64 MiB). At
+  that cap the VM would still have about 3.5 GiB available, but the LGTM
+  footprint after days of retention was not measured. Re-measure `rpg-lgtm` after
+  24 h and after 7 days before treating 0.47 GiB as steady state.
+- **Alerts and exposure after enabling:** all nine Prometheus targets are `up`
+  (`gameserver`, `gameserver-container`, `gateway`, `gateway-container`, `nakama`,
+  `node`, `postgres-game`, `postgres-meta`, `redis`), Grafana `/api/health` returns
+  `database: ok` (12.2.1), Alertmanager `/-/healthy` returns 200 and starts with the
+  Discord webhook unset (it logs `Discord webhook is empty; alerts remain in the UI`;
+  alerts stay local). Grafana, Prometheus, Alertmanager, Loki and OTLP are bound to
+  `127.0.0.1` (`GRAFANA_BIND=127.0.0.1` was set in `.env`, replacing the compose
+  default `0.0.0.0`); reach Grafana with `ssh -L 3000:127.0.0.1:3000 ubuntu@<vm-ip>`.
+- **`GatewayRedisUnreachable` fires falsely until `/readyz` is called once.**
+  `gateway_redis_up` is only updated when the gateway's `/readyz` runs
+  (`backend/gateway/cmd/gateway/main.go`, the `redis` readiness check is the
+  sampler), and this compose stack has no probe that calls it. After a gateway
+  restart the gauge reads `0`, and 2 minutes later the alert fires although Redis is
+  fine. This happened here; `curl -s localhost:9102/readyz` set it to `1` and the
+  alert cleared within a minute. The gauge then stays at its last value, so it also
+  cannot show a later Redis outage until something probes `/readyz`. After starting
+  or restarting the gateway on this stack, run that `curl` once. A permanent fix
+  (a compose healthcheck or a periodic probe) is outside this section.
+
+**Enable** (new containers only, nothing existing is recreated; run in
+`~/rpg-mmo-server/backend/deploy`; the file list is what `stack.sh` builds for this
+`.env`, which has `TLS_DIR` set: without `TLS_DIR` use only `-f docker-compose.yml
+-f docker-compose.override.yml`):
+
+```bash
+cp -p .env ".env.bak-$(date +%Y%m%d)"
+sed -i 's/^GRAFANA_BIND=.*/GRAFANA_BIND=127.0.0.1/' .env   # key exists in .env.example; add it if absent
+DC="docker compose -p rpg-mmo-meta -f docker-compose.yml -f docker-compose.override.yml \
+  -f docker-compose.tls.yml -f docker-compose.override.tls.yml --env-file .env \
+  --profile realtime --profile monitoring"
+MON="lgtm alertmanager redis-exporter postgres-exporter-meta postgres-exporter-game node-exporter docker-socket-proxy alloy"
+$DC up -d --no-recreate --dry-run $MON      # only the monitoring containers may show "Creating"
+$DC up -d --no-recreate $MON                # first run pulls about 3.4 GB; took 71 s here
+curl -s localhost:9102/readyz               # see the gateway_redis_up note above
+```
+
+`--no-recreate` is the guard: a container that already exists is left alone even if
+its configuration changed. `GRAFANA_ADMIN_PASSWORD` must be a generated secret (§4
+sets it). On this stack `ALERTMANAGER_DISCORD_WEBHOOK_URL` is unset, so alerts stay in
+the Alertmanager UI at `127.0.0.1:9093`.
+
+**Disable** (keeps the data volumes `lgtm-data`, `alertmanager-data`, `alloy-data`):
+
+```bash
+$DC stop $MON && $DC rm -f $MON
+# to also free the disk: docker volume rm rpg-mmo-meta_lgtm-data rpg-mmo-meta_alertmanager-data rpg-mmo-meta_alloy-data
+# and docker image rm grafana/otel-lgtm:0.11.15 grafana/alloy:v1.11.3
+```
+
+Run the disable commands before `./stack.sh down`: `stack.sh` names only the
+`realtime` profile, and `down` leaving the monitoring containers on the project
+network was not tested. `./stack.sh health` does not look at monitoring; a stack with
+monitoring on or off reads the same five OK lines.
+
 ## 1. Provider firewall first
 
 Create the security group / cloud firewall **before** the first `up`, from the table
@@ -217,7 +336,7 @@ What each one is, and the traps:
 | `TRANSPORT_KEY` | Pre-shared key for the KCP/UDP datagrams (32-byte hex). Empty means plaintext datagrams and a startup WARN. A client with a different or missing key does not get a named error: its join **times out**. |
 | `REDIS_PASSWORD` | Empty means no auth. Compose forwards it to gateway and game server and `stack.sh` reads it for its own probes. |
 | `NAKAMA_CONSOLE_PASSWORD` | Console login (user `NAKAMA_CONSOLE_USER`). Port 7351 stays closed anyway (§5). |
-| `GRAFANA_ADMIN_PASSWORD` | Only used by the `monitoring` profile, which `stack.sh up` does not start. Set it so the default is not left behind if someone starts it. |
+| `GRAFANA_ADMIN_PASSWORD` | Only used by the `monitoring` profile, which `stack.sh up` does not start. Set it so the default is not left behind if someone starts it (§0 "Monitoring baseline" starts it by hand). |
 
 Not secrets, leave alone: `NAKAMA_VERSION` (must match the pluginbuilder tag in
 `nakama-plugin.Dockerfile`; bump both together), `POSTGRES_GAME_APP_USER` (fixed
@@ -307,8 +426,10 @@ localhost:9200") reads the *base* variables, so on this stack it names the offse
 ports. The ports clients use are **8000/tcp and 9000/udp**. Trust this table, not the
 banner.
 
-The monitoring (3000, 3100, 4317, 4318, 9090) and storage (9400, 9401) profiles are not
-started by `stack.sh up` and are not in the table.
+The monitoring (3000, 3100, 4317, 4318, 9090, 9093) and storage (9400, 9401) profiles are not
+started by `stack.sh up` and are not in the table. Monitoring is enabled by hand on this
+VM and bound to loopback only: §0 "Monitoring baseline" has the command, so none of those
+ports needs a security-group rule.
 
 ### The security group (inbound)
 
@@ -544,10 +665,12 @@ Why a runner and not SSH, the guard and the variable semantics are in
 `CICD.md`, section "test-cloud: CD to the cloud test VM". This section is the
 owner's checklist.
 
-**Not verified on a VM.** The workflow logic and the `test-cloud` registry row are
-covered by offline tests (`tests/test_cd_deploy.py`). No step below has been run on
-a real VM by the author of this section; expect to fix small things on the first
-run, and treat the first run as the test.
+**Set up on the VM on 2026-12-10 (ClickUp C3).** Every owner step below was done
+on the cloud test VM. The record, including what the first run found, is in
+[First run on the VM](#first-run-on-the-vm-2026-12-10) at the end of this section.
+The VM is **AWS EC2** (m7i-flex.large, `ap-southeast-2`, security group
+`rpg-test-sg`), Ubuntu 24.04.5. The SSH key used for it is named `oracle_a1`; the
+name is historical and does not mean the VM is on Oracle Cloud.
 
 The CD stack differs from the manual stack of §1-§11:
 
@@ -558,6 +681,37 @@ The CD stack differs from the manual stack of §1-§11:
 | Compose project / container prefix | `rpg-mmo-meta` / `rpg` | `rpg-mmo-test-cloud` / `rpg-tc` |
 | Client ports | 8000/tcp, 7350/tcp, 9000/udp, 9101/tcp | 8030/tcp, 7380/tcp, 9230/udp, 9131/tcp |
 | Secrets | `.env` on the VM (§4) | GitHub Environment secrets; `deploy/.env` is rewritten by every deploy |
+| TLS, second map server | Yes (`TLS_DIR`, §13; `gameserver-dotnet-map02` from the override file) | No: `cd.yml` loads only `docker-compose.yml` |
+| Monitoring profile | On (§0 "Monitoring baseline") | Off (`MONITORING_ENABLED=false`, see step 5) |
+
+**Why CD does not deploy into the manual stack.** Both stacks run side by side.
+Pointing `cd.yml` at the manual stack instead was analysed and rejected, because
+it cannot be done without weakening the isolation guards or breaking the manual
+stack:
+
+1. `environments.tsv` reserves the manual stack's identity (project `rpg-mmo-meta`,
+   prefix `rpg`, ports 8000, 7350, 9101, 5432 and the rest) for the `dev` row.
+   `preflight-isolation.sh` compares every row regardless of host, so a
+   `test-cloud` deploy that resolves to them fails. Making it pass means editing
+   the `dev` row or making the guard host-aware.
+2. `cd.yml` syncs into `$RPG_DEPLOY_DIR/{bin,deploy,scripts,run,logs}` and replaces
+   `deploy/monitoring` and `deploy/db` with `rm -rf`. The manual stack's directory
+   is the git checkout, so CD would overwrite tracked files in it.
+3. `deploy/.env` is regenerated wholesale from the Environment, and the compose
+   step loads only `docker-compose.yml` (plus the Agones overlay). The manual
+   stack's TLS overlay (`TLS_DIR`), its second map server and
+   `STACK_ADVERTISE_HOST` would be lost, and clients that pin its certificate
+   would stop working.
+4. The runner user `gha-runner` cannot write into `/home/ubuntu` without
+   permission changes.
+5. Every CD run would recreate the containers that testers are connected to.
+
+**Side effect of sharing one Docker daemon:** the CD image build tags
+`rpg-mmo/gateway:dev` and `rpg-mmo/gameserver-dotnet:dev`, the same tags the
+manual stack's `.env` uses (`GATEWAY_IMAGE`, `GAMESERVER_IMAGE`). Running
+containers are not affected. A manual-stack container recreated **without**
+`./stack.sh up` (which rebuilds and retags) starts from the image CD built last.
+Use `./stack.sh up` on the manual stack, not a bare `docker compose up`.
 
 ### Owner steps
 
@@ -568,7 +722,12 @@ provider.
    `./stack.sh down` in `~/rpg-mmo-server/backend/deploy` (keeps volumes; add
    `--wipe` only after a backup, §8, §10). Keeping it running is allowed because
    the ports, project name and container names are disjoint, but the NativeAOT
-   image build in step 9 needs the memory (§0).
+   image build in step 9 needs the memory (§0). On 2026-12-10 the manual stack
+   (with monitoring) and the unrelated `studio-hub-*` stack stayed up: before the
+   first run the host had 5695 MiB available and 5.7 GB free on `/`; with the
+   CD data tier up (postgres, postgres-game, redis, nakama) it was 5529 MiB and
+   6.2 GB. Check `df -h /` first: the image build needs a few GB, and
+   `docker builder prune -f` frees build cache.
 2. **Create the runner user and the deploy directory.**
 
    ```bash
@@ -583,35 +742,52 @@ provider.
    Docker Engine and the UDP buffer sysctl from §2 must already be in place. The
    runner also needs `curl`, `git`, `openssl` and `nc` (see `CICD.md` §4 for what
    the pipeline expects of a runner).
-3. **Register the runner.** In GitHub: repository `Cuvara/rpg-mmo-server` →
-   Settings → Actions → Runners → New self-hosted runner → Linux x64. Follow the
-   download and checksum commands GitHub shows (the version changes). Run them as
-   `gha-runner`, in `/home/gha-runner/actions-runner`. Configure it with the
-   one-time token from that page (it expires in one hour):
+3. **Create the runner group, then register the runner into it.** The runner is
+   registered at the **organization** level so that it can sit in a runner group;
+   a repository-level runner cannot be put in a group. The group is what keeps
+   code from a fork pull request off this VM (see "Security check" below).
+   Creating a custom group and restricting it to one workflow both worked on
+   the organization's **Free** plan on 2026-12-10.
 
    ```bash
-   ./config.sh --url https://github.com/Cuvara/rpg-mmo-server --token <one-time-token> \
-     --labels test-cloud --name <vm-name> --unattended
+   # Group: this repository only, and only cd.yml from develop.
+   gh api -X POST orgs/Cuvara/actions/runner-groups -f name=test-cloud -f visibility=selected
+   echo '{"allows_public_repositories":true,"restricted_to_workflows":true,
+     "selected_workflows":["Cuvara/rpg-mmo-server/.github/workflows/cd.yml@refs/heads/develop"]}' \
+     | gh api -X PATCH orgs/Cuvara/actions/runner-groups/<group-id> --input -
+   gh api -X PUT orgs/Cuvara/actions/runner-groups/<group-id>/repositories/$(gh api repos/Cuvara/rpg-mmo-server --jq .id)
    ```
 
-   `config.sh` adds the `self-hosted` label itself; the runner must end up with
-   exactly `self-hosted` and `test-cloud`, which are the labels `resolve` emits.
-   Then install it as a service (the two commands need sudo; the service runs as
+   `allows_public_repositories` must be `true` (the repository is public; the
+   `Default` group has it `false`). Then, on the VM, as `gha-runner`, download the
+   current `actions-runner-linux-x64-<version>.tar.gz` into
+   `/home/gha-runner/actions-runner` and check its SHA-256 against the release notes
+   of `actions/runner` (the asset `digest` in the releases API gives the same
+   value). Register with a one-time token (valid one hour), piped over SSH so it
+   is never printed or written to a file:
+
+   ```bash
+   gh api -X POST orgs/Cuvara/actions/runners/registration-token --jq .token \
+     | ssh ubuntu@<vm-ip> 'read -r T; sudo -u gha-runner -H bash -c "cd ~/actions-runner &&
+         ./config.sh --unattended --url https://github.com/Cuvara --token \"\$1\" \
+           --runnergroup test-cloud --name <vm-name> \
+           --no-default-labels --labels self-hosted,test-cloud --work _work" _ "$T"'
+   ```
+
+   `--no-default-labels` drops `Linux` and `X64`, so the runner has exactly
+   `self-hosted` and `test-cloud`, the labels `resolve` emits. Then install it as a
+   service. `/home/gha-runner` is mode 0750, so `ubuntu` cannot `cd` into it: run
+   the service commands through `sudo bash -c` (the service itself runs as
    `gha-runner`):
 
    ```bash
-   sudo ./svc.sh install gha-runner
-   sudo ./svc.sh start
-   sudo ./svc.sh status
+   sudo bash -c 'cd /home/gha-runner/actions-runner && ./svc.sh install gha-runner && ./svc.sh start && ./svc.sh status'
    ```
 
-   Put the runner in a runner group limited to this repository (Settings →
-   Actions → Runner groups), and where the plan allows, to the `cd.yml` workflow.
    Check Settings → Actions → General: keep "Require approval for all outside
-   collaborators" for fork pull request workflows. The repository is public and a
-   self-hosted runner can be made to run code from a fork pull request; `cd.yml`
-   has no `pull_request` trigger and no other workflow uses the `test-cloud`
-   label, which is what limits the exposure.
+   collaborators" for fork pull request workflows (API:
+   `repos/Cuvara/rpg-mmo-server/actions/permissions/fork-pr-contributor-approval`
+   returns `all_external_contributors`).
 4. **Create the GitHub Environment `test-cloud`** (Settings → Environments → New
    environment). **Required:** add a deployment branch policy that allows
    `develop` only, and enable it **before** step 8 sets `TEST_CLOUD_ENABLED=true`.
@@ -621,7 +797,23 @@ provider.
    workflow and run code on this VM (docker group = root; `deploy/.env` holds every
    secret). This risk is accepted only because the VM is a disposable test host
    with no production data or credentials. The auto-deploy job dispatches with
-   `--ref develop`, so the branch policy does not block it.
+   `--ref develop`, so the branch policy does not block it. With the API (done
+   this way on 2026-12-10, required reviewer = the owner, as on `dev`):
+
+   ```bash
+   echo '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true},
+     "reviewers":[{"type":"User","id":<owner-user-id>}],"prevent_self_review":false}' \
+     | gh api -X PUT repos/Cuvara/rpg-mmo-server/environments/test-cloud --input -
+   gh api -X POST repos/Cuvara/rpg-mmo-server/environments/test-cloud/deployment-branch-policies \
+     -f name=develop -f type=branch
+   ```
+
+   With a required reviewer, **each** job bound to the Environment (`Back up
+   databases`, then `Deploy to test-cloud`) waits in `waiting` until approved in
+   the run page, or with
+   `gh api -X POST repos/Cuvara/rpg-mmo-server/actions/runs/<run-id>/pending_deployments`
+   and body `{"environment_ids":[<env-id>],"state":"approved","comment":"..."}`.
+   `TEST_CLOUD_AUTO_DEPLOY` runs wait for that approval too.
 5. **Set the Environment variables** (Environment → Variables). Values come from the
    `test-cloud` row of `backend/deploy/environments.tsv`; the isolation preflight
    fails the deploy if they disagree with that row.
@@ -644,7 +836,23 @@ provider.
    | `OTLP_GRPC_PORT` / `OTLP_HTTP_PORT` | `4347` / `4348` |
    | `GAME_DB_URL` | `postgres://gamestate:localdev-app@localhost:5463/gamestate?sslmode=disable` |
    | `GRAFANA_BIND` | `127.0.0.1` |
+   | `MONITORING_ENABLED` | `false` while the manual stack runs monitoring (below) |
 
+   - **`MONITORING_ENABLED=false` is required while the manual stack has its
+     monitoring profile on** (§0). With monitoring on, the CD deploy cannot start:
+     `PROMETHEUS_PORT` `9093` of this row equals the manual stack's Alertmanager
+     port (`127.0.0.1:9093`), which the isolation preflight rejects, and `cd.yml`
+     never writes `ALERTMANAGER_PORT` into `deploy/.env`, so the CD stack's own
+     Alertmanager would also take the compose default `9093` and collide with its
+     own Prometheus. The fix (an `ALERTMANAGER_PORT` per environment in `cd.yml` and
+     `environments.tsv`) is a follow-up; it also affects dev, staging and
+     production, which share one host and all default Alertmanager to `9093`.
+     With monitoring off, `GRAFANA_ADMIN_PASSWORD` is not required, and `3004`,
+     `9093`, `4347`, `4348` and `3130` are not published.
+   - Git Bash on Windows rewrites a value that starts with `/` into a Windows path
+     (`/opt/...` became `C:/Program Files/Git/opt/...`). Set `RPG_DEPLOY_DIR` with
+     `MSYS_NO_PATHCONV=1 gh variable set RPG_DEPLOY_DIR --env test-cloud ...` and
+     read it back with `gh variable list --env test-cloud`.
    - `LOKI_PORT` is optional: `cd.yml` defaults it to `3130` for this environment.
    - Leave `GATEWAY_ADDR` and `GAMESERVER_ADDR` unset. They are the in-container
      listen addresses (`:8000`, `:9000`); with `*_CONTAINER_PORT` set explicitly
@@ -673,6 +881,24 @@ provider.
    | `TRANSPORT_KEY` | Optional; if set, give the same key to clients (§7) |
    | `ALERTMANAGER_DISCORD_WEBHOOK_URL` | Optional; empty only prints a warning |
 
+   On 2026-12-10 the secrets were **copied from the manual stack's `.env`** instead
+   of generated, piping each value over SSH into `gh secret set` so it is never
+   printed or written to a local file:
+
+   ```bash
+   ssh ubuntu@<vm-ip> "grep '^JWT_SECRET=' ~/rpg-mmo-server/backend/deploy/.env | tail -1 | cut -d= -f2- | tr -d '\n'" \
+     | gh secret set JWT_SECRET --env test-cloud --repo Cuvara/rpg-mmo-server
+   ```
+
+   Set that way: `JWT_SECRET`, `JOIN_TOKEN_SECRET` (checked to differ),
+   `POSTGRES_PASSWORD`, `NAKAMA_CONSOLE_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`,
+   `NAKAMA_SERVER_KEY`, `NAKAMA_HTTP_KEY`. Not set, because they are empty or
+   absent in that `.env`: `REDIS_PASSWORD` (the CD Redis then runs without a
+   password; it is published on `6409`, which stays closed at the provider),
+   `TRANSPORT_KEY`, `ALERTMANAGER_DISCORD_WEBHOOK_URL`. Sharing the secrets means
+   a client configured for the manual stack (same `NAKAMA_SERVER_KEY`) also
+   works against the CD stack's ports.
+
 7. **Security group (inbound) for the CD stack.** Replace the §5 table with:
 
    | Port | Proto | Source | Why |
@@ -691,6 +917,14 @@ provider.
    through the internet gateway and come back, and without the rule the smoke join
    times out. `ufw` does not protect published Docker ports (§5): the provider
    security group is the control.
+
+   **State on 2026-12-10** (security group `rpg-test-sg`,
+   `sg-028ae3cac9bf9e296`): only the self rule was added, rule
+   `sgr-025305820237ecb66`, `9230/udp` from `16.178.84.194/32`. The tester rules
+   for `8030/tcp`, `7380/tcp`, `9131/tcp` and `9230/udp` are **not** open on
+   purpose: add them when testers start using the CD stack. Before that, a
+   connect from outside to `8030/tcp` times out even with a listener on the port
+   (checked with a temporary `nc -l 8030` on the VM).
 8. **Turn the path on (repository variables).** Settings → Secrets and variables →
    Actions → Variables → Repository variables (not the Environment):
    - `TEST_CLOUD_ENABLED` = `true`. Until it is exactly `true`, every `test-cloud`
@@ -729,6 +963,75 @@ provider.
 | Deploy fails in "Isolation preflight" | A variable disagrees with the `test-cloud` row of `environments.tsv`, or the manual stack holds a port | The `::error::` names the value; `docker ps` on the VM |
 | Deploy fails: `GAMESERVER_PUBLIC_ADDR is not set` | Step 5 skipped it | Environment variables |
 | Smoke fails at the game server join | Missing Elastic IP source rule for `9230/udp`, wrong `GAMESERVER_PUBLIC_ADDR`, or `TRANSPORT_KEY` mismatch | Step 7; §11 first row |
+| `Back up databases` or `Deploy to test-cloud` stays `waiting` | The Environment's required reviewer has not approved that job | Approve in the run page or through `pending_deployments` (step 4) |
+| "Apply pending migrations" fails: ``version `GLIBC_2.43' not found`` | The bundle's NativeAOT game server was built on a newer Ubuntu than the VM (`ubuntu-latest` became 26.04) | `bundle` must run on `ubuntu-24.04` (fixed in `cd.yml`, see the first-run record) |
+| Preflight: `port 9093 (prometheus) is published by container 'rpg-alertmanager'` | Monitoring on for the CD stack while the manual stack's Alertmanager holds `9093` | `MONITORING_ENABLED=false` (step 5) |
+
+### Security check (2026-12-10)
+
+The repository is public and the runner is persistent, so the paths by which
+someone outside the organization could get code onto this VM were checked:
+
+- **Triggers.** No workflow in `.github/workflows/` uses `pull_request_target`.
+  The workflows with a `pull_request` trigger (`ci.yml`, `ci-dotnet.yml`,
+  `arm64-images.yml`, `restore-drill.yml`, `sgl-identity.yml`,
+  `sgl-release-reminder.yml`) all run on GitHub-hosted labels (`ubuntu-latest`,
+  `ubuntu-24.04`, `ubuntu-24.04-arm`). Only `cd.yml` (`push` to
+  develop/staging/release-*, `workflow_dispatch`) and `backup-dev.yml`
+  (`workflow_dispatch`, label `dev`) use `self-hosted` labels. `cd.yml` has no
+  `pull_request` trigger (a test asserts it).
+- **Fork pull requests** need approval to run any workflow:
+  `fork-pr-contributor-approval` is `all_external_contributors`. Default
+  `GITHUB_TOKEN` permission is `read`.
+- **A fork pull request that edits a workflow** to name `[self-hosted, test-cloud]`
+  is the remaining path (a `pull_request` run uses the workflow file from the pull
+  request). The runner group closes it: group `test-cloud` (id 3) is limited to
+  `Cuvara/rpg-mmo-server` and to the workflow
+  `Cuvara/rpg-mmo-server/.github/workflows/cd.yml@refs/heads/develop`, so a job
+  from any other workflow or ref is not given this runner.
+- **Write access.** The Environment `test-cloud` allows deployments from `develop`
+  only and has a required reviewer, so a `cd.yml` dispatched from another branch
+  with a modified workflow cannot bind to it (nor read its secrets). The runner
+  group's workflow restriction blocks such a run from using the runner at all.
+- **Runner user.** `gha-runner` (uid 1001) is in the `docker` group and is not a
+  sudoer (`sudo -l -U gha-runner`: not allowed). The service unit
+  `actions.runner.Cuvara.oracle-a1-test-cloud.service` runs as `gha-runner`.
+
+Not proven by a negative test: that GitHub refuses a job from another workflow
+on this group. The restriction is configured and accepted by the API; the
+positive case (`cd.yml` from develop gets the runner) is what the runs show.
+
+### First run on the VM (2026-12-10)
+
+Setup done (ClickUp C3): runner group `test-cloud` (id 3); runner
+`oracle-a1-test-cloud`, actions-runner v2.338.2 linux-x64 (SHA-256 checked),
+labels `self-hosted`, `test-cloud`, online; Environment `test-cloud` (develop only,
+required reviewer); the step 5 variables plus `MONITORING_ENABLED=false`; the
+step 6 secrets; security group rule `sgr-025305820237ecb66`; repository variable
+`TEST_CLOUD_ENABLED=true`. `TEST_CLOUD_AUTO_DEPLOY` is not set.
+
+| Run | Commit | Result |
+|---|---|---|
+| [48473912218](https://github.com/Cuvara/rpg-mmo-server/actions/runs/48473912218) | `30d9963` | Red. Tests, bundle and backup green; `deploy` passed the isolation preflight, synced the bundle, wrote `deploy/.env`, built both images on the VM and started the data tier, then failed in "Apply pending migrations": ``/opt/rpg-mmo-test-cloud/bin/gameserver-dotnet: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found``. The `bundle` job ran on `ubuntu-latest`, which is now Ubuntu 26.04 (glibc 2.43); the VM is Ubuntu 24.04.5 (glibc 2.39). The Go binaries of the same bundle run on the VM. Fix: `bundle` pinned to `ubuntu-24.04` in `cd.yml` (PR #547). |
+| [48478700595](https://github.com/Cuvara/rpg-mmo-server/actions/runs/48478700595) | `b1bdd55` | Red at the last check only. `deploy` green: migrations applied to version 4, the whole `rpg-tc` stack up. Smoke: 7 PASS (`nakama_health`, `device_auth`, `gateway_token_rpc`, `gateway_auth` with `server=16.178.84.194:9230 (kcp)`, `gameserver_join` with 15 snapshots through the security group self rule, `nakama_account`, `nakama_profile`), 1 FAIL: `gamestate_migrations: game-state schema is at version 4, want 2`. The smoketest default `DefaultExpectMigration` (`backend/smoketest/smoke/helpers.go`) was not raised when migrations 003 and 004 were added; already noted in `DISASTER-RECOVERY.md`. Fixed in PR #548. |
+| [48483524717](https://github.com/Cuvara/rpg-mmo-server/actions/runs/48483524717) | `428c2d8` | **Green.** Both Environment gates approved by the owner. Smoke `SMOKE=PASS`, 10 of 10: the seven above plus `gamestate_migrations` (`version=4 (004_economy_ops)`), `gamestate_player_row` and `gamestate_reload` (respawned at the persisted position after the 33 s hold). |
+
+After the green run (2026-12-10, 06:12 UTC):
+
+- `docker image prune -f` reclaimed 0 B; `docker builder prune -f` reclaimed 8.42 GB
+  of build cache. Free space on `/` went from 6.1 GB to 14 GB. No image in use was
+  removed (20 images before and after).
+- Manual stack: `./stack.sh health` printed five OK lines (nakama `OK (https)`,
+  gateway, game server, redis, registry `gs-dotnet-map_01 serves map map_01`).
+  `studio-hub-*`: four containers up, three `healthy` (the proxy has no
+  healthcheck).
+- CD stack: six `rpg-tc-*` containers up; gateway `:9132/healthz` 200, game
+  server `:9131/healthz` 200, Nakama `:7380/healthcheck` 200, `/status`
+  `ok:true`, `achieved_tick_hz` 59.997. `docker stats` (one sample, no client):
+  gateway 4.9 MiB, game server 18.8 MiB, Nakama 17.5 MiB, postgres 38.4 MiB,
+  postgres-game 35.1 MiB, redis 4.5 MiB, about 119 MiB together.
+- Host: 7776 MiB total, 2387 used, 5388 available, swap unused, load average
+  0.20.
 
 ---
 
