@@ -1,0 +1,8 @@
+[2026-12-09T14:26:16Z] cell=LC2 run=churn-i4-lc2-jitter-abrupt-20261209T142616Z dur=600 load=1 probe=0 netem='--delay 50 --jitter 20' extra='-churn-mode abrupt -churn-offline 5s -churn-interval 3s -churn-hold 30s -churn-pos-tolerance 3.0'
+[2026-12-09T14:26:16Z] restart rpg-gameserver
+[2026-12-09T14:26:42Z] preflight ok; enemies_alive=6
+[2026-12-09T14:26:43Z] netem applied: --delay 50 --jitter 20
+[2026-12-09T14:26:43Z] loadtest start
+[2026-12-09T14:38:11Z] loadtest exit=0
+[2026-12-09T14:38:11Z] settle 90s
+[2026-12-09T14:39:51Z] cell done

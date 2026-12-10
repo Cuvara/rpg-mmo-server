@@ -1,0 +1,8 @@
+[2026-12-09T13:49:12Z] cell=L2 run=churn-i4-l2-loss5-20261209T134912Z dur=300 load=1 probe=0 netem='--loss 5' extra=''
+[2026-12-09T13:49:12Z] restart rpg-gameserver
+[2026-12-09T13:49:38Z] preflight ok; enemies_alive=6
+[2026-12-09T13:49:39Z] netem applied: --loss 5
+[2026-12-09T13:49:39Z] loadtest start
+[2026-12-09T13:55:21Z] loadtest exit=0
+[2026-12-09T13:55:22Z] settle 90s
+[2026-12-09T13:57:02Z] cell done

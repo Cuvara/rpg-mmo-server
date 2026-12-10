@@ -1,0 +1,9 @@
+2026-12-09T12:33:07Z usage_usec 20623771 user_usec 11823593 system_usec 8800177 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24772 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+2026-12-09T12:33:12Z usage_usec 20746631 user_usec 11889843 system_usec 8856787 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24821 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+2026-12-09T12:33:17Z usage_usec 20854903 user_usec 11940593 system_usec 8914310 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24871 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+2026-12-09T12:33:22Z usage_usec 20977387 user_usec 12031177 system_usec 8946210 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24921 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+2026-12-09T12:33:27Z usage_usec 21096538 user_usec 12105705 system_usec 8990832 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24971 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+2026-12-09T12:33:32Z usage_usec 21223919 user_usec 12182032 system_usec 9041887 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25021 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+2026-12-09T12:33:37Z usage_usec 21289490 user_usec 12224788 system_usec 9064701 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25071 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+2026-12-09T12:33:42Z usage_usec 21339518 user_usec 12251531 system_usec 9087986 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25121 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+2026-12-09T12:33:47Z usage_usec 21391141 user_usec 12286910 system_usec 9104230 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25171 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 

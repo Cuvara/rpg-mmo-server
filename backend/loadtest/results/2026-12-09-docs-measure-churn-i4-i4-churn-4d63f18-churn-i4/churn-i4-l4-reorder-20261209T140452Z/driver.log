@@ -1,0 +1,8 @@
+[2026-12-09T14:04:52Z] cell=L4 run=churn-i4-l4-reorder-20261209T140452Z dur=300 load=1 probe=0 netem='--delay 10 --reorder 5' extra=''
+[2026-12-09T14:04:52Z] restart rpg-gameserver
+[2026-12-09T14:05:18Z] preflight ok; enemies_alive=6
+[2026-12-09T14:05:19Z] netem applied: --delay 10 --reorder 5
+[2026-12-09T14:05:19Z] loadtest start
+[2026-12-09T14:11:01Z] loadtest exit=0
+[2026-12-09T14:11:01Z] settle 90s
+[2026-12-09T14:12:41Z] cell done

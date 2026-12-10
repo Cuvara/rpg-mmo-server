@@ -1,0 +1,7 @@
+[2026-12-09T12:34:21Z] cell=M1 run=churn-i4-m1-probe-20261209T123421Z dur=0 load=0 probe=1 netem='' extra=''
+[2026-12-09T12:34:21Z] restart rpg-gameserver
+[2026-12-09T12:34:47Z] preflight ok; enemies_alive=6
+[2026-12-09T12:34:47Z] faultprobe start
+[2026-12-09T12:38:50Z] faultprobe exit=0
+[2026-12-09T12:38:51Z] settle 30s
+[2026-12-09T12:39:31Z] cell done

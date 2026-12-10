@@ -1,0 +1,7 @@
+[2026-12-09T12:52:33Z] cell=C1 run=churn-i4-c1-abrupt-20261209T125233Z dur=600 load=1 probe=0 netem='' extra='-churn-mode abrupt -churn-offline 5s -churn-interval 3s -churn-hold 30s'
+[2026-12-09T12:52:33Z] restart rpg-gameserver
+[2026-12-09T12:52:59Z] preflight ok; enemies_alive=6
+[2026-12-09T12:53:00Z] loadtest start
+[2026-12-09T13:04:24Z] loadtest exit=0
+[2026-12-09T13:04:25Z] settle 90s
+[2026-12-09T13:06:05Z] cell done
