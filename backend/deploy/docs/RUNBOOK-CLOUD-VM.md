@@ -129,7 +129,9 @@ MiB, average of 3 samples (`MemUsage` of `docker stats`):
   `node`, `postgres-game`, `postgres-meta`, `redis`), Grafana `/api/health` returns
   `database: ok` (12.2.1), Alertmanager `/-/healthy` returns 200 and starts with the
   Discord webhook unset (it logs `Discord webhook is empty; alerts remain in the UI`;
-  alerts stay local). Grafana, Prometheus, Alertmanager, Loki and OTLP are bound to
+  alerts stay local). **Superseded:** the webhook was set later. On 2026-12-14 the
+  alerting drill found it set and delivering to Discord
+  ([drill record](drills/2026-12-14-alerting.md)). Grafana, Prometheus, Alertmanager, Loki and OTLP are bound to
   `127.0.0.1` (`GRAFANA_BIND=127.0.0.1` was set in `.env`, replacing the compose
   default `0.0.0.0`); reach Grafana with `ssh -L 3000:127.0.0.1:3000 ubuntu@<vm-ip>`.
 - **`GatewayRedisUnreachable` fires falsely until `/readyz` is called once.**
@@ -162,8 +164,9 @@ curl -s localhost:9102/readyz               # see the gateway_redis_up note abov
 
 `--no-recreate` is the guard: a container that already exists is left alone even if
 its configuration changed. `GRAFANA_ADMIN_PASSWORD` must be a generated secret (§4
-sets it). On this stack `ALERTMANAGER_DISCORD_WEBHOOK_URL` is unset, so alerts stay in
-the Alertmanager UI at `127.0.0.1:9093`.
+sets it). On this stack `ALERTMANAGER_DISCORD_WEBHOOK_URL` is set in `.env` (found set and
+delivering on 2026-12-14, [alerting drill](drills/2026-12-14-alerting.md)). When it is
+unset, alerts stay in the Alertmanager UI at `127.0.0.1:9093`.
 
 **Disable** (keeps the data volumes `lgtm-data`, `alertmanager-data`, `alloy-data`):
 

@@ -73,7 +73,7 @@ container, 50 players), with 300 enemies, on the one container shape measured**.
 | S5 | Exposed ports (#560) | FAIL | `docker-compose.yml` publishes Postgres, Redis, Nakama console and metrics on all interfaces; only the provider security group keeps them private; `ufw` does not protect published Docker ports (#560; `RUNBOOK-CLOUD-VM.md` §5) | Every tenant publishes 11 ports on the host (`TENANTS.md` Limitations); no preflight check for non-loopback internal ports | #560 |
 | S6 | Tenant isolation | OPEN | No evidence found: the live noisy-neighbour run (ClickUp J1) "has not been done" (`TENANT-ISOLATION.md` line 14). Static check proves configuration only | Shared kernel, disk I/O, NIC, Docker daemon, memory overcommit (`TENANT-ISOLATION.md` Known gaps); 20% tolerance is an unmeasured proposal | ClickUp J1 (unassigned) |
 | S7 | Least privilege for customer code (L11) | CONDITIONAL | Container controls set and checked: user 65532, read-only root, `cap_drop ALL`, `no-new-privileges`, pids 256 (`SECURITY.md`); static scan `builder/sgl-scan` (ADR 0002 §3 step 3) | Not a sandbox (ADR 0002 §7); internet egress not blocked; DB login not split (Follow-up 13); CI `sgl-scan` skipped for a missing secret (L12 drill §2 step 1). Not exercised by a default-image pilot | Unassigned (ADR 0002 Follow-ups 13, 14) |
-| O1 | Alerting fires, once per rule | OPEN | 13 rules exist (`monitoring/alerts.yaml`); a test-fire procedure exists (`MONITORING.md` "How to test-fire each rule"). No evidence found of any rule fired and delivered; Discord webhook unset on the cloud test VM (`RUNBOOK-CLOUD-VM.md` §0) | One rule is recorded firing, falsely (`GatewayRedisUnreachable`, CHANGELOG, 2026-12-10). Tenant stacks run no Prometheus (#567) | #567; #455 (open, stale text); unassigned (test-fire record) |
+| O1 | Alerting fires, once per rule | CONDITIONAL (updated 2026-12-14, alerting drill) | All 13 rules fired or covered once on the cloud test VM manual stack (`rpg-mmo-meta`), each with trigger, fire, Discord and resolve times (`deploy/docs/drills/2026-12-14-alerting.md` §2.1). 7 fired at the production threshold, 4 with a lowered threshold (drill override), and 2 (reward path) only as synthetic alerts. Discord accepted 28 of 28 notifications (13 firing, 15 resolved; `alertmanager_notifications_total{integration="discord"}` 52 to 80, 0 failed). `info` routed to `null`, no Discord request | Display in the channel not yet confirmed by the owner (drill §2.3). Reward-path rules and the 5% tick-overrun threshold unproven until a drill under load (#579). `GatewayRedisUnreachable` pages falsely on compose and kept paging for 4 days (#578). `map02` not scraped (#580). CD stack runs no monitoring; tenant stacks run no Prometheus (#567) | Project owner (Discord display check); #578; #579; #580; #567; #455 (open, stale text) |
 | O2 | Off-host encrypted backups | CONDITIONAL | Daily timer wrote complete sets since 2026-12-08T16:34Z on the test VM (`DISASTER-RECOVERY.md` "Off-host backups") | Scripts do not know about tenants (`TENANTS.md` Limitations); one age recipient, one identity copy; one bucket, no second copy | ClickUp E10 10.5 (backlog); Project owner (key custody) |
 | O3 | DR drill (RTO / RPO) | PASS for the test-VM stack, not for a tenant | RTO 8 min 08 s vs target 4 h, RPO 14 min 47 s vs target 26 h, counts and md5 equal (`drills/2026-12-09-dr-drill.md` §2.3, §2.4) | About 85 KB of data; restored a stack, not a tenant backup (ADR 0001 §5 wants a tenant backup restored on another host); identity on one machine | ClickUp E10 10.6 (backlog) |
 | O4 | Release and rollback drills | CONDITIONAL | Server image release 224 s, rollback 4.5 s, roll-forward 4.3 s, each followed by a passing sealed smoke (`drills/2026-12-10-release-rollback.md` §2). Tenant deploy rollback worked in L12 (4.68 s deliberate) | No migration release; client-pin rollback by re-pin does not compile (`drills/2026-12-10-release-verification.md` §4); release stopped Nakama for about 3.7 min | Unassigned (migration release drill, client rollback by revert) |
@@ -371,7 +371,22 @@ code twice ... neither is a sandbox on a shared kernel" (ADR 0002 Consequences).
 
 ## 4. Operations checklist
 
-### 4.1 Alerting — OPEN
+### 4.1 Alerting — CONDITIONAL (updated 2026-12-14)
+
+**Update, alerting drill 2026-12-14** (`backend/deploy/docs/drills/2026-12-14-alerting.md`):
+all 13 rules were fired or covered once on the cloud test VM manual stack. Per rule, the
+record has the trigger, the Prometheus fire time, the time Discord accepted the notification
+and the resolve. In total Discord accepted 28 of 28 notifications, and the failed counter stayed
+at 0. Seven rules fired at their production threshold. `GameServerTickOverrun` (real overruns),
+`HostRootFilesystemUsageCritical`, `HostMemoryAvailableLow` and `RedisMemoryNearMax` fired
+through drill-only threshold overrides. The two reward-path rules were tested only as synthetic
+alerts (warning to Discord, info to `null`), because their series need players (#579). The Discord webhook **is**
+set on the manual stack (the bullet below about it being unset is superseded). Still open:
+the owner's check that the messages were displayed in the channel (drill §2.3),
+`GatewayRedisUnreachable` paging falsely on compose (#578, it paged for four days before
+the drill), `map02` not scraped (#580), the CD stack's monitoring off, and tenants (#567). The
+bullets below are the review's original findings.
+
 
 - **What exists:** 13 rules in `backend/deploy/monitoring/alerts.yaml` (`NakamaRewardsNotLanding`,
   `NakamaRewardPathSilent`, `GatewayTargetDown`, `GameServerTargetDown`, `GameServerTickOverrun`,
@@ -536,8 +551,9 @@ tenant's `deprovision` keeps volumes and `down --volumes` deletes data with no b
 
 **Why not a plain go.** Three items the K1 checklist names are FAIL or OPEN today with no
 mitigation in the code: TLS on tenant stacks (S3, #564), exposed ports (S5, #560) and tenant
-isolation (S6, no live run). Alerting delivery (O1) has no evidence of a single fired rule, and a
-tenant has no alerting at all (#567). ADR 0001 §5 forbids selling a tenant as backed up before a
+isolation (S6, no live run). Alerting delivery (O1) is now drilled on the test stack (every rule
+once, 28 of 28 notifications accepted by Discord, 2026-12-14), but a tenant has no alerting at
+all (#567). ADR 0001 §5 forbids selling a tenant as backed up before a
 tenant restore is drilled (O2, O3). **Why not a no-go.** The measured cells for Starter and Plus
 pass their gates with controls (G1, G2, G7); the hold claim passes on the Go-bot matrix (G5); the
 release, rollback, DR and nightly-smoke drills passed with numbers; and the pilot is by design
@@ -576,6 +592,10 @@ schedules most of them inside the MVP line.
    record the result; fix or document the `GatewayRedisUnreachable` false positive on compose;
    decide how a tenant is watched without Prometheus (#567) before the first tenant, in writing,
    even if the answer is a manual check list.
+   *Status 2026-12-14:* the 13 rules were fired once on the test stack, and Discord accepted
+   every notification (`deploy/docs/drills/2026-12-14-alerting.md`). The false positive is
+   filed as #578. Still to do: the owner's display check, the webhook on every other
+   environment, the drill under load (#579) and tenants (#567).
 6. **Tenant deploy path.** Fix #561 (smoketest secrets) and #562 (Nakama plugin check) or put
    the workarounds in the operator runbook (`TENANTS.md` or `RUNBOOK.md`), and run one tenant
    deploy and rollback end to end after the fix.
