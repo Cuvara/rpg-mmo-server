@@ -169,6 +169,8 @@ This profile is for review and measurement planning. **No CCU ceiling is proven.
 
 ### Validated capacity
 
+Customer tier sizing derived only from the measured cells (draft, no prices, unmeasured cells UNKNOWN): [TIER-SIZING.md](TIER-SIZING.md).
+
 | Capacity measure | Validated result |
 |---|---|
 | CCU ceiling | **None proven.** No current evidence establishes a maximum CCU per map or server. |

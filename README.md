@@ -206,6 +206,8 @@ ceiling: what the code does with more CPU, on a dedicated host or under real
 combat is not measured (ADR-7). The earlier co-located tick readings (tick p99 swung
 **3.3×** with host load) remain lower bounds of unknown tightness and the older
 45.9 KB/s at 200 players (2026-08-07, different build and mix) is superseded.
+Draft customer tier sizing built only from these measured cells (no prices; unmeasured cells UNKNOWN): [`backend/docs/TIER-SIZING.md`](backend/docs/TIER-SIZING.md).
+
 Further container shapes, a dedicated server host and an A/B of the two builds are
 tracked in [ADR-7](backend/docs/ARCHITECTURE-DECISIONS.md). Full report:
 [BENCHMARK.md](backend/docs/BENCHMARK.md).
