@@ -203,7 +203,7 @@ test-shared ─┬─ test-gateway ─────┬─ build-gateway ───
                                                     post-deploy-smoke
                                                               │
                                                               ▼
-                                                     summary (always)
+                                          deploy-meta (optional) → summary / alert
 ```
 
 `(*)` `build-images` needs `resolve` + the two binary builds and only runs for
@@ -222,6 +222,7 @@ production / `build_images=true`; it is **not** on the deploy path.
 | `build-images` | `ubuntu-latest` | Gateway + gameserver container images → GHCR, a matrix with one leg per game (the gateway is built in the `cuvara` leg only). Conditional (see below). |
 | `bundle` | `ubuntu-latest` | Downloads `bin-*-<sha>` (`merge-multiple`) + `nakama-plugin-<sha>`, adds `docker-compose.yml`, `Makefile`, `.env.example`, `deploy-local.sh`, `COMMIT`, asserts every expected file is present, uploads `deploy-bundle-<sha>` (14 days, `include-hidden-files` for `.env.example`). Compiles nothing. |
 | `deploy` | `${{ fromJSON(resolve.runner_labels) }}` | Runs only when `deploy_enabled == 'true'` **and** `deploy-hold` reports `held != 'true'` (the same condition gates `db-migrate`). Checkout → download bundle → `install` into `$RPG_DEPLOY_DIR` (keeping `.prev` binaries) → write `.env` from Environment secrets → **bring up the data tier** (postgres, redis, nakama; no `realtime` profile) → **apply pending migrations** → `docker compose up -d` with the remaining profiles → then **either** `deploy-local.sh restart` (host mode) **or** build images + bring up the `realtime` profile + register the game server (containers mode). Outputs `deploy_dir`, `deploy_mode`. See §3b. |
+| `deploy-meta` | `self-hosted`, `test-cloud` | Optional, after a successful `test-cloud` deploy **and** its smoke in the same run, from `develop` only. Repository variable `META_DEPLOY_ENABLED=true` enables it. Uses an owner-installed root-owned script as `ubuntu` to back up, fast-forward the manual checkout to the exact built SHA, run `stack.sh up`, then `stack.sh health`. Preserves the manual `.env`, TLS and map02. See [Manual meta stack after test-cloud](#manual-meta-stack-after-test-cloud). `summary` and `alert` wait for its result. |
 
 > **Why migrations run inside `deploy` and not in `db-migrate`.** They were in the earlier
 > job, which cannot work on an environment that has never been deployed: the database does
@@ -596,14 +597,14 @@ check and the fixes they needed are in RUNBOOK-CLOUD-VM.md §12 "Security check"
 and "First run on the VM". The offline tests in `tests/test_cd_deploy.py` cover the
 workflow logic and the registry row.
 
-**A separate stack, not the manual one.** The VM also runs the manual stack
+**Two compose projects.** The VM also runs the manual stack
 (`rpg-mmo-meta`, prefix `rpg`). `test-cloud` deploys a second stack beside it
-(`/opt/rpg-mmo-test-cloud`, `rpg-mmo-test-cloud`, `rpg-tc`). Deploying into the
-manual stack instead was rejected: it needs the `dev` row's reserved identity
-(the preflight compares every row regardless of host), CD would overwrite the
-git checkout and the manual `.env` (losing its TLS overlay and second map
-server), and every run would recreate the containers testers use. The full list
-is in RUNBOOK-CLOUD-VM.md §12.
+(`/opt/rpg-mmo-test-cloud`, `rpg-mmo-test-cloud`, `rpg-tc`). The bundle deploy
+continues to use that identity and directory. The optional `deploy-meta` job
+updates the manual checkout separately, using the same `stack.sh` route as an
+operator; it never points the bundle sync or environment generator at that
+checkout. The constraints behind this split are in RUNBOOK-CLOUD-VM.md §12;
+the opt-in procedure is [below](#manual-meta-stack-after-test-cloud).
 
 **Off until the owner turns it on.** `resolve` reads the **repository** variable
 `TEST_CLOUD_ENABLED`. Anything other than the exact string `true` (unset, empty,
@@ -653,9 +654,9 @@ the newest `develop` commit (or `test-cloud` dispatch) deploys.
   and expires in one hour. The runner's own credential lives on the VM only, is
   scoped to that one runner, and is revoked by removing the runner in GitHub.
   No private key sits in a GitHub secret.
-- *No new deploy code.* `db-migrate`, `deploy` and `post-deploy-smoke` already run
+- *Local deploy jobs.* `db-migrate`, `deploy` and `post-deploy-smoke` already run
   their steps locally on `runs-on: fromJSON(runner_labels)`. `test-cloud` reuses
-  them unchanged.
+  them. The optional manual-stack job uses the same runner after its smoke.
 - *What the runner user can do.* `gha-runner` is in the `docker` group, which is
   **root-equivalent on that host**. That is acceptable only because the VM is
   single purpose. It owns `/opt/rpg-mmo-test-cloud`.
@@ -735,8 +736,8 @@ use it.
 > `cd.yml` does not write `POSTGRES_GAME_APP_PASSWORD` into `deploy/.env`
 > (`VPS-SETUP.md` §2 records the same gap), so compose creates the `gamestate`
 > role with its default `localdev-app`, and the `<app-password>` in `GAME_DB_URL`
-> must be that value. Port `5463` is published on every interface, so the
-> security group must keep it closed. Wiring a real password through CD is a
+> must be that value. Port `5463` is loopback-only by default (`BIND_INTERNAL`);
+> keep it closed at the security group too. Wiring a real password through CD is a
 > follow-up, not part of this change.
 
 **Environment secrets.** Hard requirements: `JWT_SECRET` and `JOIN_TOKEN_SECRET`
@@ -761,6 +762,178 @@ newer push cancels the waiting run (concurrency).
 the hold file on the runner host) and the optional `TEST_CLOUD_AUTO_DEPLOY`
 (chains a `test-cloud` deploy after a green `dev` deploy; only meaningful with
 `DEVELOP_TARGET=dev`).
+
+#### Manual meta stack after test-cloud
+
+`META_DEPLOY_ENABLED` is a **repository variable**, off unless its value is
+exactly `true`. Merging the workflow does not enable manual-stack deployment.
+Once the owner opts in, a `develop` run targeting `test-cloud` follows this order:
+
+```text
+deploy-hold -> db-migrate (rpg-tc backup) -> deploy (rpg-tc) -> post-deploy-smoke
+                                                           |
+                                                           v
+                                          deploy-meta (rpg-mmo-meta backup,
+                                            checkout update, up, health)
+                                                           |
+                                                     summary / alert
+```
+
+`deploy-meta` needs `resolve`, `deploy-hold`, `deploy` and `post-deploy-smoke`.
+It requires a successful deploy and a **successful**, rather than skipped,
+smoke in the same run. It runs on `[self-hosted, test-cloud]`, bound to Environment
+`test-cloud`, after those jobs have finished. The VM has one runner; the needs
+edges serialize the two stacks even if another matching runner is later added.
+`dev`, staging, release branches and other refs cannot use this path. A dispatch
+from `develop` to `test-cloud` has the same gates. The optional chain from `dev`
+reaches it through the later test-cloud run.
+
+The thin job calls `/usr/local/sbin/rpg-meta-deploy` with the full `${{ github.sha }}`,
+the expected checkout path, and the common hold path. Install
+`backend/deploy/meta-deploy.sh` at that fixed path, **root-owned**, and run it as
+the checkout owner `ubuntu`. It accepts exactly those three arguments and reads
+only the fixed owner-installed `/etc/rpg-meta-deploy.conf` for host configuration.
+The directory and hold arguments must match that configuration. No arbitrary
+script, command, user, config path or compose project can be passed by the job.
+Never grant permission to sudo a script in the runner workspace or an
+owner-writable checkout. This script itself must be reinstalled by the owner
+when its implementation changes; CD does not self-update the privileged entry.
+
+The script refuses tracked modifications, a detached HEAD, a branch other than
+`develop`, a commit outside `origin/develop`, or a checkout ahead of/diverged
+from the built SHA. It fetches `origin/develop`, then uses only
+`git merge --ff-only <built-sha>`; it never resets, stashes, cleans or switches
+branches. An older run cannot roll a newer manual checkout back. An existing
+ignored `backend/deploy/.env` is required and retained. The script also requires
+an explicit `GAMESERVER_CONTENT_BIND` there, to preserve the HTTPS content route
+from studio-hub. It verifies project `rpg-mmo-meta` / prefix `rpg` and both
+database containers' compose-project labels before invoking `db/backup.sh` with
+`META_CONTAINER=rpg-postgres`, `GAME_CONTAINER=rpg-postgres-game`, `--db all`,
+and a dedicated backup directory **outside the checkout**. It never tolerates
+missing databases. Either dump failing prevents checkout update and `up`.
+
+After backup and another clean-checkout check, it re-checks the measurement
+hold, fast-forwards to the built SHA, re-checks the hold again and runs
+`stack.sh up` with `STACK_GIT_REVISION=<built-sha>` and the configured
+`STACK_ADVERTISE_HOST`. This rebuilds from that exact source. `stack.sh` retains
+the local compose override containing map02, and selects both TLS overlays from
+the retained `.env`'s `TLS_DIR`. `stack.sh health` then probes the manual stack's
+own ports and pins. There is no bundle sync, `.env` regeneration, compose `down`,
+or operation on studio-hub or another compose project. Do not perform a manual
+checkout or stack update concurrently with CD.
+
+**Owner setup, before enabling the gate.** These are instructions for the owner;
+the implementation session does not connect to the VM or dispatch CD.
+
+1. Keep `META_DEPLOY_ENABLED` unset or `false`. As `ubuntu` on the VM, ensure
+   `/home/ubuntu/rpg-mmo-server` is a clean `develop` checkout containing the
+   merged helpers. Resolve local work yourself; do not reset or stash it as part
+   of CD setup. Prepare directories and install the fixed wrapper:
+
+   ```bash
+   cd /home/ubuntu/rpg-mmo-server
+   git status --short --untracked-files=no
+   git branch --show-current                 # must be develop
+   git fetch origin develop
+   git merge --ff-only origin/develop
+   sudo install -d -o ubuntu -g ubuntu -m 0700 /var/backups/rpg-mmo-meta
+   sudo install -d -o gha-runner -g ubuntu -m 2750 /var/lib/rpg-deploy-control
+   sudo install -o root -g root -m 0755 backend/deploy/meta-deploy.sh /usr/local/sbin/rpg-meta-deploy
+   sudoedit /etc/rpg-meta-deploy.conf
+   ```
+
+   Write this configuration (replace the advertise host with the VM's Elastic
+   IP or public DNS name, without a port or scheme; keep the exact paths in sync
+   with the repository variables):
+
+   ```bash
+   META_DEPLOY_DIR=/home/ubuntu/rpg-mmo-server
+   META_BACKUP_DIR=/var/backups/rpg-mmo-meta
+   META_STACK_ADVERTISE_HOST=<elastic-ip>
+   DEPLOY_HOLD_FILE=/var/lib/rpg-deploy-control/deploy-hold
+   ```
+
+   Then `sudo chown root:root /etc/rpg-meta-deploy.conf` and
+   `sudo chmod 0644 /etc/rpg-meta-deploy.conf`. `ubuntu` needs Docker access,
+   Git fetch access to the repository, and `bash`, GNU `date`, `realpath`, `flock`,
+   `curl`, Python 3 and the existing stack build tools. No write access to
+   `/home/ubuntu` is granted to `gha-runner`.
+
+2. In the manual `backend/deploy/.env`, retain the credentials, `TLS_DIR`, pins,
+   sealing mode and other manual settings. Ensure these explicit bridge settings
+   exist **before** the first deploy (studio-hub's Caddy reaches this content
+   listener at `192.168.250.1:9101`):
+
+   ```dotenv
+   GAMESERVER_CONTENT_BIND=192.168.250.1
+   INTERNAL_BIND_ALLOW=192.168.250.1
+   ```
+
+   The wrapper refuses an absent or empty `GAMESERVER_CONTENT_BIND`. The internal
+   publication preflight checks the allowed bridge binding. This preserves the
+   public TLS content route through Caddy without modifying studio-hub.
+
+3. Use **one readable hold file for both users**. `/home/gha-runner` is mode 0750,
+   so the default hold there is not readable by `ubuntu`. The shared directory
+   above is writable by `gha-runner` and traversable/readable by group `ubuntu`;
+   its setgid bit gives newly created files that group. Create future holds as
+   `gha-runner` with `umask 0027` (file mode 0640), or install them with those
+   explicit ownership/modes. If an active hold exists at the old path, copy it
+   **before changing** `DEPLOY_HOLD_FILE`; reconcile any existing destination
+   first, and ensure no measurement relies on the old path:
+
+   ```bash
+   sudo test ! -e /home/gha-runner/deploy-hold || sudo install -o gha-runner -g ubuntu -m 0640 /home/gha-runner/deploy-hold /var/lib/rpg-deploy-control/deploy-hold
+   sudo -u ubuntu test -r /var/lib/rpg-deploy-control
+   ```
+
+4. Use `sudo visudo -f /etc/sudoers.d/rpg-meta-deploy` to install **only** this
+   command permission (the wrapper validates the wildcard arguments):
+
+   ```sudoers
+   gha-runner ALL=(ubuntu) NOPASSWD: /usr/local/sbin/rpg-meta-deploy *
+   ```
+
+   Validate with `sudo chmod 0440 /etc/sudoers.d/rpg-meta-deploy`,
+   `sudo visudo -cf /etc/sudoers.d/rpg-meta-deploy` and `sudo -l -U gha-runner`.
+   The run-as user is `ubuntu`, never root; no general shell or Git permission
+   is added. `sudo -n` fails red if this setup is missing.
+
+5. Keep the Environment's `develop` branch policy and the single test-cloud
+   runner restrictions described above. Set repository variables, enabling the
+   new gate **last** (the existing `TEST_CLOUD_ENABLED=true` is also required):
+
+   ```bash
+   gh variable set META_DEPLOY_DIR --repo Cuvara/rpg-mmo-server --body /home/ubuntu/rpg-mmo-server
+   gh variable set DEPLOY_HOLD_FILE --repo Cuvara/rpg-mmo-server --body /var/lib/rpg-deploy-control/deploy-hold
+   gh variable set META_DEPLOY_ENABLED --repo Cuvara/rpg-mmo-server --body true
+   ```
+
+   The next `develop` test-cloud deploy can now update both stacks. The run lead
+   watches that first deployment after merge; do not dispatch `cd.yml` as part
+   of implementation or offline verification. Unset the gate or set it to
+   `false` to disable future manual-stack updates.
+
+**Hold and failure reporting.** The initial `deploy-hold` job gates both stacks.
+`deploy-meta` re-runs the same check after its Environment approval. The wrapper
+checks before fetch/backup, after backup, and immediately before `up`; it reads
+the shared file through `deploy-hold.sh`. A held meta invocation returns 75,
+which the job records as `held=true` and a successful intentional skip. A hold
+set after checkout update can leave HEAD advanced, with containers unchanged.
+A hold does not interrupt a build or recreation already past the final check.
+Unreadable holds or a failed hold check fail red. Backup, Git, sudo setup, `up`
+and post-deploy health failures also fail red with an error annotation; failures
+after fast-forward retain that checkout commit for operator inspection, with no
+automatic rollback. The pipeline summary reports the meta job and hold result.
+The develop alert treats a meta failure as red, and leaves the existing cd-red
+issue unchanged when meta is held or cancelled; a disabled meta gate preserves
+the usual test-cloud alert behavior.
+
+`tests/test_cd_meta_deploy.py` covers the job gates, graph, result reporting and
+bundle policy. `bash backend/deploy/tests/meta_deploy_test.sh` exercises the
+installed-script logic offline with fake Git/Docker and fixture helpers. The
+verification session runs these with the deploy suite; no real backup, stack,
+VM or workflow is used.
 
 #### Measurement deploy hold
 
