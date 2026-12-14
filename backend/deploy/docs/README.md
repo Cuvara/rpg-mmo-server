@@ -60,12 +60,16 @@ Docs:
   PostgreSQL instances, Nakama, gateway, game server, lgtm), what players
   experience, recovery commands, RTO/RPO, `db/redis-backup.sh` / `db/redis-restore.sh`,
   the open code gaps that make Redis data loss an unbounded outage, and the
-  Sentinel upgrade path.
+  Sentinel upgrade path, and the per-tenant encrypted off-host backups
+  (`tenant/backup-tenants.sh`, systemd units, failure alert).
 - `MONITORING.md` — `make monitoring-up` (one `grafana/otel-lgtm` container), scrape
   targets, the "RPG Gameplay" dashboard, metric contracts, log shipping (Alloy →
   Loki: socket-proxy decision, label contract, 7-day retention, LogQL; and on k8s
   the Alloy DaemonSet, how it reaches Loki and the residual risk, its RBAC, labels
   and log knobs), Grafana Cloud / k3s paths.
+- `ONCALL.md` — who is paged (the owner), routing and escalation limits, alert sources
+  and which are still unwired, and the `monitoring/notify.sh` helper that posts a test
+  or failure alert to the existing Alertmanager/Discord path.
 - `REALTIME-FLOW.md` — what happens hop by hop when a player enters a map: the
   compose flow that runs today (deploy → `.env` → handshake → direct gameplay
   connection), the Agones flow as it stands (fleets Ready, `ALLOCATED 0`, and the

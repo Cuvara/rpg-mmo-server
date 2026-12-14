@@ -799,8 +799,14 @@ a set back.
 > - On 2026-12-09 the newest set (`20261209T032133Z`) was downloaded, verified,
 >   decrypted and restored onto a **fresh** VM, and a smoke test passed against
 >   it. Record, timings and gaps found: [`drills/2026-12-09-dr-drill.md`](drills/2026-12-09-dr-drill.md).
+> - Per-tenant sets (task 10.5) were backed up off host once on the same VM, from a
+>   throwaway tenant, by a timer-triggered run on 2026-12-14; a forced failure raised
+>   `TenantBackupFailed`. The tenant units were removed afterwards, so no tenant timer
+>   runs there now. Restoring a per-tenant set is **UNTESTED** (task 10.6). See
+>   [Per-tenant backups](#per-tenant-backups) and
+>   [`drills/2026-12-14-tenant-backups.md`](drills/2026-12-14-tenant-backups.md).
 >
-> That drill restored about 85 KB of plaintext dumps. **Do not extrapolate its
+> The 2026-12-09 drill restored about 85 KB of plaintext dumps. **Do not extrapolate its
 > timings to real data.** Rows in the RPO/RTO tables below that the drill did not
 > exercise stay UNMEASURED.
 >
@@ -1316,9 +1322,13 @@ sudo systemctl start rpg-offsite-backup.service      # first run by hand
 journalctl -u rpg-offsite-backup.service -n 50
 ```
 
-A non-zero exit leaves the unit in the `failed` state: alert on
-`systemctl is-failed rpg-offsite-backup.service` (or add `OnFailure=` pointing at
-your notifier). **A job nobody is told about failing is the same as no backup.**
+A non-zero exit leaves the unit in the `failed` state. Add
+`OnFailure=rpg-notify-failure@%n.service` (template `systemd/rpg-notify-failure@.service`,
+which calls `monitoring/notify.sh`) to the service's `[Unit]` section, so the owner is
+paged through Alertmanager and Discord; see [ONCALL.md](ONCALL.md) for routing,
+escalation and limits. The per-tenant unit already has it
+([Per-tenant backups](#per-tenant-backups)); this host-level unit does not until you
+add the line. **A job nobody is told about failing is the same as no backup.**
 
 Cron equivalent (same schedule; the credentials file is read with `set -a`):
 
@@ -1329,6 +1339,134 @@ Cron equivalent (same schedule; the credentials file is read with `set -a`):
 This is deliberately **not** part of `cd.yml`: CD runs on the CI runner, while
 the copy has to run on the host that holds the dumps and as the user that can
 read them.
+
+### Per-tenant backups
+
+`tenant/backup-tenants.sh` runs the three existing helpers once per registered
+tenant: `db/backup.sh` (meta and game-state PostgreSQL), `db/redis-backup.sh`
+(Redis RDB) and `db/offsite-backup.sh` (age encryption and S3 copy). It adds no new
+dump or crypto code. Evidence for every live claim below:
+[`drills/2026-12-14-tenant-backups.md`](drills/2026-12-14-tenant-backups.md).
+
+**Which tenants.** The list comes from the tenant registry
+`tenant/state/tenants.tsv` (override the directory with `TENANT_STATE_DIR`), read
+once at the start of a run. This is a stopgap until the control plane store
+(E1 task 1.1) exists. An empty or missing registry is not an error: the run prints
+`no tenants selected` and exits 0 (proved in the drill's empty-registry run).
+`--tenant <id>` (repeatable) limits a run; an unregistered id exits 1. Without
+`--apply` the script only prints what it would do.
+
+**What is dumped, per tenant.** The tenant's meta database, game-state database and
+Redis, from the containers `<project>-postgres`, `<project>-postgres-game` and
+`<project>-redis` (the project prefix is stored in the registry row). Connection
+names and the Redis password are read from `tenant/state/env/<id>.env` by key
+name; the env file is never sourced, and credentials reach the helpers through
+child environment variables, not arguments. Local logs are redacted before they
+are written.
+
+**Local layout** (root `TENANT_BACKUP_ROOT`, default `/var/backups/rpg-mmo-tenants`):
+
+```
+<root>/<id>/meta/meta-<stamp>.dump
+<root>/<id>/gamestate/gamestate-<stamp>.dump
+<root>/<id>/redis/redis-<stamp>.rdb
+<root>/<id>/logs/<stamp>.log             # newest 14 kept
+<root>/runs/<stamp>-<rand>.tsv           # run manifest, one row per tenant
+```
+
+The run manifest columns are `tenant, step, result, offsite_set_id, local_dumps,
+log_file`. `step` is the last step reached (`env`, `config`, `postgres`, `redis`,
+`offsite`), which is where a failed tenant stopped.
+
+**Off-host layout.** Each set is encrypted with age to the public recipients and
+copied to `<TENANT_OFFSITE_S3_BASE>/<id>/<set-id>/`. The set holds three age
+ciphertexts and a `manifest.txt` (sizes and SHA-256 lines), written last:
+
+```
+meta-<stamp>.dump.age
+gamestate-<stamp>.dump.age
+redis-<stamp>.rdb.age
+manifest.txt
+```
+
+The tenant prefix is the isolation boundary: a tenant's sets never share a prefix
+with another tenant or with the host-level `rpg-offsite-backup` sets. Retention is
+the existing offsite behaviour (`OFFSITE_RETENTION_DAYS`, or bucket lifecycle on a
+no-delete role, see [Variant B](#variant-b-no-delete-role-retention-by-bucket-lifecycle-aws-s3)).
+
+**Configuration** (`/etc/rpg-mmo/tenant-backup.env`, root-only, mode 0600; template
+`systemd/tenant-backup.env.example`):
+
+| Key | Required | Meaning |
+|-----|----------|---------|
+| `TENANT_OFFSITE_S3_BASE` | yes | `s3://bucket/prefix`; the tenant id is appended |
+| `OFFSITE_AGE_RECIPIENTS` | yes (or file) | Public age recipients, comma separated |
+| `OFFSITE_AGE_RECIPIENTS_FILE` | optional | File of public recipients only |
+| `TENANT_STATE_DIR`, `TENANT_BACKUP_ROOT` | optional | Registry directory, local dump root |
+| `OFFSITE_S3_ENDPOINT`, `OFFSITE_RETENTION_DAYS`, `OFFSITE_MAX_AGE_HOURS`, `BACKUP_KEEP` | optional | Passed to the existing helpers; omit to keep their defaults (do not set empty) |
+| `AWS_PROFILE`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | optional | S3 credentials, if the host has no provider |
+| `ALERTMANAGER_URL` | optional | Alertmanager for failure alerts (default `http://127.0.0.1:9093`) |
+
+The private age identity must never be installed on the host; the file holds public
+recipients only.
+
+**Units** (shipped in `backend/deploy/systemd/`; the **operator installs** them,
+nothing installs them automatically):
+
+| File | Role |
+|------|------|
+| `rpg-tenant-backup.service` | Oneshot: `cd $RPG_DEPLOY_DIR` then `tenant/backup-tenants.sh --apply`; `OnFailure=rpg-notify-failure@%n.service` |
+| `rpg-tenant-backup.timer` | Daily at 04:45, `RandomizedDelaySec=10m`, `Persistent=true` (after the 04:15 host-level offsite timer) |
+| `rpg-notify-failure@.service` | Generic failure notifier template, calls `monitoring/notify.sh` |
+| `tenant-backup.env.example` | Template for the environment file |
+
+```bash
+sudo install -m 0644 systemd/rpg-notify-failure@.service systemd/rpg-tenant-backup.service \
+  systemd/rpg-tenant-backup.timer /etc/systemd/system/
+sudo install -d -m 0750 /etc/rpg-mmo
+sudo install -m 0600 systemd/tenant-backup.env.example /etc/rpg-mmo/tenant-backup.env  # then fill in
+sudo systemctl daemon-reload && sudo systemctl enable --now rpg-tenant-backup.timer
+```
+
+Both units default `RPG_DEPLOY_DIR=/opt/rpg-mmo/deploy`; change that line if the
+checkout lives elsewhere. The unit has no `User=`, so it runs as root, which can use Docker and read
+`tenant/state/env/`; a drop-in can select another user with the same access.
+
+**Failure alert.** One tenant failing does not stop the others. For each failed
+tenant the script calls `monitoring/notify.sh` (alert `TenantBackupFailed`,
+`critical`, `source=backup`, label `tenant=<id>`), and the script exits 1, so the
+unit fails and `OnFailure=` additionally sends `OpsUnitFailed` through
+`rpg-notify-failure@`. Both go to the manual stack's Alertmanager and then Discord;
+routing, escalation and limits are in [ONCALL.md](ONCALL.md). Proof in the drill:
+with the tenant's Redis stopped, the run failed at the `redis` step and the isolated
+counter measurement showed Discord notifications `+1`, failures `+0` (87 from 86).
+This proves Alertmanager accepted and sent the notification, not that a person saw
+it in Discord.
+
+**Live evidence.** On the cloud test VM, a throwaway tenant `bkdrill` was backed up
+by a timer-triggered run at `2026-12-14T18:19:30Z` (service exit 0 in 10 seconds).
+The off-host set held exactly four objects (three age ciphertexts of 50,344,
+18,294 and 2,404 bytes, plus the manifest); sizes and SHA-256 matched the manifest
+and each ciphertext began with the age header. These are about 71 KB of test data:
+do not extrapolate timings. The tenant, its volumes and the temporary tenant units
+were removed after the drill, so **no tenant timer runs on that VM now**. The test
+set could not be deleted (the VM's no-delete role returned `AccessDenied`); the
+bucket lifecycle expires it (current objects 35 days, noncurrent versions 7 days).
+
+**Restore. UNTESTED until task 10.6 drills it.** The restore path should be
+`db/offsite-restore.sh` pointed at the tenant prefix
+(`OFFSITE_S3_URI=<base>/<id>`), decrypting with the offline identity, then loading
+the three dumps into the tenant's own containers (provision the tenant with
+`tenant.sh provision <id> --reuse-secrets` first so passwords match, start it,
+then restore into `<project>-postgres`, `<project>-postgres-game`, `<project>-redis`
+as in [Restore walkthrough](#restore-walkthrough)). No per-tenant restore has been
+run. The 2026-12-09 drill restored a host-level set, not a tenant set.
+
+**Limits.** No tenant lock is taken: a provision or deprovision during a run fails
+the affected backup (and pages). Backups are not application-consistent across the
+three stores (each is dumped separately). `deprovision` and the volume-removal command do not
+run a backup; see [TENANTS.md, Teardown order](TENANTS.md#teardown-order).
+Tests: `bash tests/tenant/backup_test.sh` (offline, fake docker, age and aws).
 
 ### RPO and RTO targets for a hosted customer stack
 
