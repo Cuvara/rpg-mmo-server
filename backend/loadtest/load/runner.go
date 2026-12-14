@@ -165,6 +165,15 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	kcpBefore := snapshotKCP()
 	beforeGS, errGS := fetchScrape(runCtx, r.hc, r.cfg.GSMetricsURL)
 	beforeGW, errGW := fetchScrape(runCtx, r.hc, r.cfg.GWMetricsURL)
+	// Churn only: the base tick counter at both window edges gives the server's
+	// achieved world rate over the window, reported next to the received ratio.
+	var (
+		tickStart, tickEnd       statusTick
+		tickStartErr, tickEndErr error
+	)
+	if churn != nil {
+		tickStart, tickStartErr = fetchStatusTick(runCtx, r.hc, r.cfg.GSMetricsURL)
+	}
 
 	r.logf("measuring for %s", r.cfg.Duration)
 	// Churn drops are issued only inside the measurement window; the scheduler stops
@@ -181,11 +190,15 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	}
 	stopChurn()
 
+	if churn != nil {
+		tickEnd, tickEndErr = fetchStatusTick(runCtx, r.hc, r.cfg.GSMetricsURL)
+	}
 	afterGS, errGS2 := fetchScrape(runCtx, r.hc, r.cfg.GSMetricsURL)
 	afterGW, errGW2 := fetchScrape(runCtx, r.hc, r.cfg.GWMetricsURL)
 	kcpAfter := snapshotKCP()
 	measuring.Store(false)
-	windowSec := time.Since(windowStart).Seconds()
+	windowEnd := time.Now()
+	windowSec := windowEnd.Sub(windowStart).Seconds()
 
 	// Throughput and cadence are per-second rates over the CLIENT window, but the
 	// server counters cover the slightly shorter scrape-to-scrape window. Use the
@@ -213,9 +226,11 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	res.Client = aggregateClients(stats, windowSec)
 	res.Client.KCP = kcpDelta(kcpBefore, kcpAfter)
 	if churn != nil {
-		// Churn only: the received ratio is counted per session (see
+		// Churn only: the received ratio is counted per live session (see
 		// SessionSnapshotStats). Nil without churn, so nothing below changes.
-		res.Client.SessionSnapshots = aggregateSessions(stats, churn.ticksPerSnapshot, ratesErr)
+		ss := aggregateSessions(stats, rates, ratesErr, sessionWindow{Start: windowStart, End: windowEnd})
+		ss.setAchievedWorldRate(tickStart, tickEnd, tickStartErr, tickEndErr, rates, ratesErr)
+		res.Client.SessionSnapshots = ss
 	}
 	res.Server = aggregateServer(beforeGS, afterGS, beforeGW, afterGW, serverWindowSec, budgetSec,
 		firstErr(errGS, errGS2), firstErr(errGW, errGW2))
@@ -420,12 +435,13 @@ func aggregateServer(beforeGS, afterGS, beforeGW, afterGW *Scrape, windowSec, ti
 // reconcile derives cross-checks that need both sides of the measurement.
 //
 // The raw received ratio (received / sent) is always set when the server sent
-// anything. In churn mode (c.SessionSnapshots non-nil) the ratio the verdict
+// anything. In churn mode (c.SessionSnapshots non-nil) the ratio NoFrameLoss
 // reads is the per-session one when it applied: the bots' own sessions, received
-// over expected from their snapshot ticks, so snapshots the server enqueued to
-// dropped sessions are not in it; snapshots_server_remainder is the server's
-// count minus that expected total. When it did not apply, and always without
-// churn, the verdict ratio is the raw one.
+// over ceil(live seconds x configured world rate), so snapshots the server
+// enqueued to dropped sessions are not in it; snapshots_server_remainder is the
+// server's count minus that expected total. When it did not apply, and always
+// without churn, the ratio is the raw one. Validity reads the raw ratio either
+// way (rawReceivedRatio).
 func reconcile(c *ClientStats, s *ServerStats) {
 	if s.SnapshotsSent > 0 {
 		c.SnapshotsReceivedRatioRaw = round4(float64(c.SnapshotsTotal) / s.SnapshotsSent)
@@ -487,6 +503,8 @@ func Evaluate(res *Result) Verdict {
 	}
 	// A ratio meaningfully below 1 means the server's bounded per-connection
 	// send channel (64, DropOldest) threw snapshots away.
+	// In churn mode this is the per-session ratio when it applied (reconcile);
+	// the validity checks below read the raw one.
 	if res.Client.SnapshotsReceivedRatio > 0 && res.Client.SnapshotsReceivedRatio < minReceivedRatio {
 		v.NoFrameLoss = false
 	}
@@ -519,6 +537,11 @@ func Evaluate(res *Result) Verdict {
 		v.Reason = fmt.Sprintf("%d/%d players failed",
 			res.Client.PlayersFailed, res.Client.PlayersRequested)
 	case !v.NoFrameLoss:
+		if ss := res.Client.SessionSnapshots; ss != nil && ss.Applied {
+			v.Reason = fmt.Sprintf("clients received only %.1f%% of the snapshots expected for their live sessions (churn per-session ratio; raw %.1f%%)",
+				res.Client.SnapshotsReceivedRatio*100, res.Client.SnapshotsReceivedRatioRaw*100)
+			break
+		}
 		v.Reason = fmt.Sprintf("clients received only %.1f%% of the snapshots the server enqueued",
 			res.Client.SnapshotsReceivedRatio*100)
 	}
@@ -574,10 +597,12 @@ func validityFailure(res *Result) string {
 	//    different question (did the send queue drop frames?). A ratio of 1.40
 	//    means the client and server windows describe different populations —
 	//    reconnects, a dirty server, or overlapping runs — and nothing derived
-	//    from either side can be trusted.
-	if c.SnapshotsReceivedRatio > 1.05 {
+	//    from either side can be trusted. It reads the RAW ratio (received /
+	//    server sent): the churn per-session ratio has a harness-made denominator
+	//    and must never hide a window disagreement.
+	if raw := rawReceivedRatio(c); raw > 1.05 {
 		return fmt.Sprintf("clients recorded %.2fx the snapshots the server sent; the two measurement windows disagree",
-			c.SnapshotsReceivedRatio)
+			raw)
 	}
 
 	// 3. The server cannot hold more players or entities than were asked of it.
@@ -601,6 +626,21 @@ func validityFailure(res *Result) string {
 		}
 	}
 	return ""
+}
+
+// rawReceivedRatio is received / server sent, the ratio every validity check
+// reads. It is snapshots_received_ratio_raw when set; a result written before
+// that field existed carries only snapshots_received_ratio, which was the raw
+// ratio then (it never had per-session accounting), so it is read instead. A
+// churn result without a raw ratio (server not scraped) has none: 0.
+func rawReceivedRatio(c *ClientStats) float64 {
+	if c.SnapshotsReceivedRatioRaw != 0 {
+		return c.SnapshotsReceivedRatioRaw
+	}
+	if c.SessionSnapshots == nil {
+		return c.SnapshotsReceivedRatio
+	}
+	return 0
 }
 
 // ---------------------------------------------------------------- helpers

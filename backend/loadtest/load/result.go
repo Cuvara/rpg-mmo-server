@@ -129,14 +129,15 @@ type ClientStats struct {
 	// silently rather than blocking the tick.
 	//
 	// In churn mode, when the per-session accounting applies (SessionSnapshots),
-	// it is instead the snapshots the bots' own sessions received divided by the
-	// snapshots those sessions were sent between their first and last received
-	// one, which leaves out what the server enqueued to sessions a bot had
-	// already dropped. Without churn it is the raw ratio.
+	// it is instead the snapshots the bots' own sessions received divided by
+	// ceil(live seconds x configured sim_world_hz) summed over those sessions,
+	// which leaves out what the server enqueued to sessions a bot had already
+	// dropped. Without churn it is the raw ratio. Only NoFrameLoss (DEGRADED)
+	// reads this field; every validity check reads the raw ratio.
 	SnapshotsReceivedRatio float64 `json:"snapshots_received_ratio,omitempty"`
 	// SnapshotsReceivedRatioRaw is always received / server sent, the definition
 	// the ratio had before churn mode changed it. Equal to SnapshotsReceivedRatio
-	// on a run without churn.
+	// on a run without churn. validityFailure reads it (see rawReceivedRatio).
 	SnapshotsReceivedRatioRaw float64 `json:"snapshots_received_ratio_raw,omitempty"`
 	// SessionSnapshots is the churn-only per-session accounting behind the ratio.
 	// Nil (omitted) on a run without churn.
@@ -147,45 +148,75 @@ type ClientStats struct {
 	KCP KCPStats `json:"kcp"`
 }
 
-// SessionSnapshotStats is the churn-mode received ratio, counted per session
-// (see churn_sessions.go).
+// SessionSnapshotStats is the churn-mode received ratio, counted per live
+// session (see churn_sessions.go).
 //
-// For every game-server session a bot held (join or rejoin OK to drop or
-// teardown) the harness counts the snapshots it received inside the measurement
-// window and the first and last of their server base ticks. The server sends one
-// snapshot per world tick, TicksPerSnapshot base ticks apart, so that session was
-// sent (last - first) / TicksPerSnapshot + 1 snapshots between the two; a gap is
-// loss. Ratio is the sum received over the sum expected, over the sessions with
-// at least two snapshots in the window. Snapshots the server enqueued to a
-// session after its bot dropped it are not in it. Frames lost before a session's
-// first or after its last received snapshot are not seen either.
+// For every game-server session a bot held, the harness takes the time it was
+// live (JoinTokenResp OK to the drop or the teardown, monotonic clock) inside the
+// measurement window and expects ceil(live seconds x ConfiguredWorldHz)
+// snapshots: the server sends at most one per world tick and cannot tick faster
+// than its configured rate, so the denominator is conservative. Ratio is the sum
+// received over that sum expected, over every session live in the window,
+// including sessions that received nothing or one frame. Snapshots the server
+// enqueued to a session after its bot dropped it are outside every live interval
+// and not in it.
 //
-// Applied is false, and the verdict ratio stays the raw one, when the rates were
-// not read from /status, the tick ratio is not whole, no session qualified, or a
-// gap was not a whole number of world ticks; NotAppliedReason says which.
+// Applied is false, and the verdict ratio stays the raw one (which the churn
+// verdict then refuses as unproven), when the rates were not read from /status,
+// the window is empty or no session was live in it; NotAppliedReason says which.
 type SessionSnapshotStats struct {
 	Applied          bool   `json:"applied"`
 	NotAppliedReason string `json:"not_applied_reason,omitempty"`
-	TicksPerSnapshot uint64 `json:"ticks_per_snapshot"`
-	// Sessions counts the sessions in the ratio; SessionsExcluded those with fewer
-	// than two snapshots in the window and SnapshotsExcluded what they received.
-	Sessions          int `json:"sessions"`
-	SessionsExcluded  int `json:"sessions_excluded"`
-	SnapshotsExcluded int `json:"snapshots_in_excluded_sessions"`
-	Received          int `json:"received"`
-	Expected          int `json:"expected"`
+	// ExpectedBasis states how Expected was computed.
+	ExpectedBasis string `json:"expected_basis"`
+	// ConfiguredWorldHz is sim_world_hz from /status, the rate Expected uses.
+	ConfiguredWorldHz float64 `json:"configured_world_hz"`
+	// WindowSec is the client measurement window; LiveSessionSec the sum of every
+	// session's live time inside it.
+	WindowSec      float64 `json:"window_sec"`
+	LiveSessionSec float64 `json:"live_session_sec"`
+	// Sessions counts the sessions live inside the window, all in the ratio;
+	// SessionsUnderTwoSnapshots those of them that received fewer than two
+	// snapshots in the window (included with their full expected, not excluded).
+	Sessions                  int `json:"sessions"`
+	SessionsUnderTwoSnapshots int `json:"sessions_under_two_snapshots"`
+	Received                  int `json:"received"`
+	Expected                  int `json:"expected"`
 	// Ratio is Received / Expected (0 when not applied); MinSessionRatio the worst
 	// single session's.
 	Ratio           float64 `json:"ratio"`
 	MinSessionRatio float64 `json:"min_session_ratio,omitempty"`
+	// AchievedWorldHz is the server's achieved world rate over the window and
+	// AchievedWorldHzSource how it was obtained (or why it is unknown);
+	// AchievedOverConfigured is AchievedWorldHz / ConfiguredWorldHz. Reported so
+	// a ratio below 1 from tick slip (the server ticking below its configured
+	// rate) can be told apart from loss. Never in the verdict.
+	AchievedWorldHz        float64 `json:"achieved_world_hz,omitempty"`
+	AchievedOverConfigured float64 `json:"achieved_over_configured_world_hz,omitempty"`
+	AchievedWorldHzSource  string  `json:"achieved_world_hz_source"`
 	// ServerRemainder is snapshots_server_remainder: the server's own sent count
-	// minus Expected. It is snapshots enqueued to dropped sessions plus frames
-	// lost outside a session's first-to-last range plus window-edge skew, and may
-	// be negative. Null when the server was not scraped.
+	// minus Expected. It is snapshots enqueued to dropped sessions, minus any
+	// shortfall from the server ticking below its configured rate, plus
+	// window-edge skew, and may be negative. Null when the server was not
+	// scraped. Never in the verdict.
 	ServerRemainder *float64 `json:"snapshots_server_remainder"`
-	// OffCadenceGaps and NonIncreasing count snapshots that broke the spacing
-	// assumption (any OffCadenceGaps keeps the ratio from applying) and ticks at or
-	// below the previous one (never counted as received).
+	// TickSpan is a diagnostic, never in the verdict.
+	TickSpan SessionTickSpan `json:"diagnostic_tick_span"`
+}
+
+// SessionTickSpan is the DIAGNOSTIC tick-span count: per session, the snapshots
+// sent between its first and its last received one, from their server ticks
+// ((last - first) / TicksPerSnapshot + 1). It cannot see loss before a session's
+// first or after its last received frame, or a session that received nothing, so
+// it never decides anything; it is kept to cross-check the cadence.
+type SessionTickSpan struct {
+	Note             string `json:"note"`
+	TicksPerSnapshot uint64 `json:"ticks_per_snapshot"`
+	Received         int    `json:"received"`
+	Expected         int    `json:"expected_from_received_ticks"`
+	// OffCadenceGaps counts gaps between consecutive received snapshots that were
+	// not a whole number of world ticks; NonIncreasing ticks at or below the
+	// previous one (never counted as received, here or in the ratio).
 	OffCadenceGaps int `json:"off_cadence_gaps"`
 	NonIncreasing  int `json:"non_increasing_ticks"`
 }

@@ -129,7 +129,9 @@ A level is INVALID when:
   failure;
 - **any** client failed, so the level did not run at the size on its label (a
   "150-player" level that ran 149 puts the wrong x on every curve drawn from it);
-- the snapshots-received ratio is **above** 1.05 — the client and server windows
+- the raw snapshots-received ratio (`snapshots_received_ratio_raw`, received / server
+  sent; also in churn mode, where `snapshots_received_ratio` is the per-session one) is
+  **above** 1.05 — the client and server windows
   describe different populations, and nothing from either side is trustworthy.
   Note this looks *upward*; the 95% check above looks downward and is asking a
   different question;
@@ -414,39 +416,64 @@ reported beside it and do not decide (a KCP session is reaped by its own 60 s id
 `/status` cannot be read at the start or the end the return to baseline is unproven and the verdict
 is FAIL, naming `/status`.
 
-**Received ratio in churn mode: per session.** An abruptly dropped session stays a snapshot viewer
-on the server until the dead-link check fires, so the server's `snapshots_sent` counts snapshots
-to sessions nobody reads, and a long-offline cell read as frame loss with none on any live session.
-In churn mode the harness therefore counts what each of its **own** sessions should have received:
+**Received ratio in churn mode: per live session.** An abruptly dropped session stays a snapshot
+viewer on the server until the dead-link check fires, so the server's `snapshots_sent` counts
+snapshots to sessions nobody reads, and a long-offline cell read as frame loss with none on any live
+session. In churn mode the harness therefore bounds what each of its **own** sessions can have been
+sent, from the time it was live, never from what it received:
 
-- For every game-server session a bot held (join or rejoin OK to drop or teardown) it counts the
-  snapshots received **inside the measurement window** and the first and last of their ticks.
-- The server sends one snapshot per world tick to every viewer, and a snapshot's tick is the
-  server's **base** tick: the world group runs on base ticks with `(tick - 1) % every == 0`
-  (`SimulationRates.RunsOn`), so consecutive snapshots of a session are exactly
-  `ticks_per_snapshot = sim_critical_hz / sim_world_hz` base ticks apart (4 at 60/15; a capture
-  from a real server, 1181, 1185, 1189, ..., is a unit test). A session whose first and last
-  in-window ticks are `f` and `l` was sent `(l - f) / ticks_per_snapshot + 1` snapshots between
-  them; a gap (a coalesced or dropped frame) is loss.
-- `client.snapshots_received_ratio` = sum received / sum expected over the sessions with at least
-  two snapshots in the window. Snapshots the server enqueued to a session after its bot dropped it
-  lie after that session's last received snapshot and never enter the denominator.
+- A session is **live** from `JoinTokenResp` OK (join or rejoin, before the sealed handshake) to the
+  bot's drop or its teardown, on the harness's monotonic clock. Only the part inside the
+  measurement window counts.
+- The server sends at most one snapshot per world tick to each viewer and cannot tick faster than
+  its configured `SIM_WORLD_HZ` (it can only slip below it under load). A session live for `t`
+  seconds of the window is therefore **expected `ceil(t x sim_world_hz)` snapshots**, with
+  `sim_world_hz` read from `/status`. A session that received nothing, or one frame, counts with its
+  full expected: a lost session and frames missing at a session's start or end are loss, never an
+  exclusion.
+- `client.snapshots_received_ratio` = sum received inside the window / sum expected, over every
+  session live in the window. Snapshots the server enqueued to a session after its bot dropped it
+  lie outside every live interval and never enter the denominator.
 - `client.snapshots_received_ratio_raw` is always `received / server sent`, the old definition.
-- `client.session_snapshots` reports `applied`, `not_applied_reason`, `ticks_per_snapshot`,
-  `sessions`, `sessions_excluded` and `snapshots_in_excluded_sessions`, `received`, `expected`,
-  `ratio`, `min_session_ratio`, `off_cadence_gaps`, `non_increasing_ticks`, and
-  **`snapshots_server_remainder`** = server sent - expected: snapshots enqueued to dropped sessions
-  plus the blind spot below plus window-edge skew, so it may be negative (null when the server was
-  not scraped).
+- Next to the ratio, `client.session_snapshots.achieved_world_hz` is the server's achieved world
+  rate over the window: the `/status` `current_tick` delta between a read at each window edge,
+  divided by the interval between the two reads on the harness's monotonic clock and by
+  `sim_critical_hz / sim_world_hz` (`achieved_world_hz_source` names this; if a read failed it falls
+  back to `achieved_tick_hz / (sim_critical_hz / sim_world_hz)` from the end read, the server's own
+  short sliding window, and says so). Because the denominator uses the configured rate, a server
+  that ticks below it lowers the ratio too: `achieved_over_configured_world_hz` below 1 says how much
+  of a ratio below 1 is tick slip rather than loss. It is reported, never in the verdict.
+- `client.session_snapshots` also reports `applied`, `not_applied_reason`, `expected_basis`,
+  `configured_world_hz`, `window_sec`, `live_session_sec`, `sessions`,
+  `sessions_under_two_snapshots` (included, not excluded), `received`, `expected`, `ratio`,
+  `min_session_ratio`, and **`snapshots_server_remainder`** = server sent - expected: snapshots
+  enqueued to dropped sessions, minus any shortfall from the server ticking below the configured
+  rate, plus window-edge skew. It may be negative (null when the server was not scraped) and is
+  never in the verdict.
+- `client.session_snapshots.diagnostic_tick_span` keeps, labelled **diagnostic only**, the count from
+  each session's first and last received snapshot tick (`(last - first) / ticks_per_snapshot + 1`;
+  a snapshot's tick is the server's base tick and consecutive snapshots are exactly
+  `sim_critical_hz / sim_world_hz` base ticks apart, a capture from a real server is a unit test),
+  `off_cadence_gaps` and `non_increasing_ticks`. It is blind to loss before a session's first and
+  after its last received frame and to a session that received nothing, so it never decides.
 
-Blind spot: a frame lost **before** a session's first received snapshot in the window or **after**
-its last one leaves no gap and is not seen. A tick at or below the previous one is never counted as
-received, so it cannot make up for a gap. The ratio is **not applied** (the verdict ratio stays the
-raw one) when the rates were not read from `/status`, `sim_critical_hz / sim_world_hz` is not a
-whole number, no session qualified, or any gap was not a whole number of world ticks (the spacing
-assumption broke, so the expected count is not exact); the report says
-`per-session ratio: not applied (<reason>)`. `Evaluate` keeps its 0.95 threshold on
-`snapshots_received_ratio`. Without churn nothing changes: the ratio is the raw ratio and
+What is exact and what is not: the denominator is an upper bound on what the server can have sent
+each live session, up to per-edge effects that do not grow with the session's length: the send
+phase can put one frame more in the interval than `ceil(t x hz)` when `t x hz` is a whole number,
+and frames in flight across a window edge (or a tick catch-up burst after a server stall) can
+arrive inside it although they were due just before. Everything else (a frame the server coalesced
+or dropped, a session it stopped serving, ticks below the configured rate) can only lower the
+ratio. A local smoke (6 sealed bots, abrupt drop every 3 s, 45 s) read 3034 / 3039 = 99.84%, worst
+session 91.67% (a short session near the window end missing its first frame), achieved world rate
+15.000 Hz. A tick at or below the previous one is never counted as received.
+
+The ratio is **not applied** (the ratio stays the raw one) when the rates were not read from
+`/status`, the server reported no `sim_world_hz`, the window was empty or no session was live in
+it; the report says `per-session ratio: not applied (<reason>)`. `Evaluate` keeps its 0.95
+threshold on `snapshots_received_ratio` (NoFrameLoss, DEGRADED). **Every validity check reads the
+raw ratio**: `snapshots_received_ratio_raw` above 1.05 is INVALID however good the per-session ratio
+looks (a result written before the raw field existed is read on `snapshots_received_ratio`, which
+was the raw ratio then). Without churn nothing changes: the ratio is the raw ratio and
 `session_snapshots` is absent.
 
 `churn.pass` (the in-process verdict) is false when no drop was executed, any drop was not

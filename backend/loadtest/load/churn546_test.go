@@ -345,8 +345,8 @@ func TestFinalizeChurnRatioAndContinuityLabel(t *testing.T) {
 		wantNote string
 	}{
 		{"applied", &SessionSnapshotStats{Applied: true, Ratio: 0.998}, 0.998, true, ""},
-		{"not applied", &SessionSnapshotStats{NotAppliedReason: "no session received two or more snapshots"}, 0.97, false,
-			"no session received two or more snapshots"},
+		{"not applied", &SessionSnapshotStats{NotAppliedReason: "no bot session was live inside the measurement window"}, 0.97, false,
+			"no bot session was live inside the measurement window"},
 		{"no accounting", nil, 0.97, false, "no per-session snapshot accounting"},
 	}
 	for _, tc := range tests {
@@ -421,16 +421,21 @@ func TestChurnReportPrintsPendingAndVsRecord(t *testing.T) {
 		Settled: true, ScrapeOK: true, Pass: true, ReceivedRatio: 0.999, ReceivedRatioPerSession: true}
 	rem := 412.0
 	res := &Result{RunID: "x", Churn: &c, Client: ClientStats{SnapshotsReceivedRatio: 0.999, SnapshotsReceivedRatioRaw: 0.94,
-		SessionSnapshots: &SessionSnapshotStats{Applied: true, TicksPerSnapshot: 4, Sessions: 225, SessionsExcluded: 1,
-			SnapshotsExcluded: 1, Received: 8991, Expected: 9000, Ratio: 0.999, MinSessionRatio: 0.98, ServerRemainder: &rem}}}
+		SessionSnapshots: &SessionSnapshotStats{Applied: true, ConfiguredWorldHz: 15, Sessions: 225, SessionsUnderTwoSnapshots: 1,
+			LiveSessionSec: 600, Received: 8991, Expected: 9000, Ratio: 0.999, MinSessionRatio: 0.98, ServerRemainder: &rem,
+			AchievedWorldHz: 14.85, AchievedOverConfigured: 0.99, AchievedWorldHzSource: achievedFromTickDelta,
+			TickSpan: SessionTickSpan{Received: 8991, Expected: 8995, OffCadenceGaps: 0, NonIncreasing: 2}}}}
 	var out bytes.Buffer
 	WriteChurnReport(&out, []*Result{res})
 	text := out.String()
 	for _, want := range []string{
 		"continuity: pending hold-state judgement (churnjudge)   samples 3   quiesce_timeout 1   self_damaged 2",
 		"vs_record (informational, not the G5 verdict): 2/3 match", "hp 2/3",
-		"verdict 99.90%   raw 94.00%   per session 99.90% (8991/9000 over 225 sessions, 1 excluded with 1 snapshots)",
-		"snapshots_server_remainder 412", "per-session ratio: applied (4 base ticks per snapshot, worst session 98.00%",
+		"verdict 99.90%   raw 94.00% (validity reads raw)   per session 99.90% (8991/9000 over 225 live sessions, 600.0 session-seconds)",
+		"achieved world rate 14.850 Hz (99.00% of the configured 15 Hz; from /status current_tick delta",
+		"snapshots_server_remainder 412",
+		"per-session ratio: applied (expected = ceil(live seconds x 15 Hz configured), worst session 98.00%, 1 session(s) with fewer than two snapshots included)",
+		"tick-span diagnostic (not in the verdict): 8991 received / 8995 between first and last received ticks   off-cadence gaps 0   non-increasing ticks 2",
 		"non-enemy entities 0 -> 0 (entities 6 -> 240, enemies alive 6 -> 240)",
 		"vs_record mismatch (informational): lt-1: hp_changed: x",
 		"CHURN PASS (in process: rejoins, received ratio, return to baseline; continuity: pending hold-state judgement (churnjudge))",
@@ -439,11 +444,13 @@ func TestChurnReportPrintsPendingAndVsRecord(t *testing.T) {
 			t.Errorf("report lacks %q:\n%s", want, text)
 		}
 	}
-	res.Client.SessionSnapshots = &SessionSnapshotStats{NotAppliedReason: "no session received two or more snapshots inside the measurement window"}
+	res.Client.SessionSnapshots = &SessionSnapshotStats{NotAppliedReason: "no bot session was live inside the measurement window",
+		AchievedWorldHzSource: "unknown: window-end /status read failed (x)"}
 	out.Reset()
 	WriteChurnReport(&out, []*Result{res})
 	for _, want := range []string{"snapshots_server_remainder unknown (server not scraped)",
-		"per-session ratio: not applied (no session received two or more snapshots"} {
+		"achieved world rate unknown: window-end /status read failed (x)",
+		"per-session ratio: not applied (no bot session was live inside the measurement window)"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("report lacks %q:\n%s", want, out.String())
 		}
@@ -504,7 +511,7 @@ func TestFetchStatusCounts(t *testing.T) {
 // proto. The snapshot tick is the server's base tick, and the world group (one
 // broadcast per world tick) runs on base ticks with (tick - 1) % 4 == 0:
 // consecutive snapshots are exactly 4 base ticks apart. 30 were captured, all on
-// that cadence; the first 12 are kept here.
+// that cadence; the first 12 are kept here. It backs the tick-span diagnostic.
 var recordedSnapshotTicks = []uint64{
 	1181, 1185, 1189, 1193, 1197, 1201, 1205, 1209, 1213, 1217, 1221, 1225,
 }
@@ -522,8 +529,8 @@ func TestRecordedSnapshotTicksAreOneWorldTickApart(t *testing.T) {
 		s.add(tick, tps)
 	}
 	if s.OffCadence != 0 || s.NonIncreasing != 0 || s.Received != len(recordedSnapshotTicks) ||
-		s.expected(tps) != len(recordedSnapshotTicks) {
-		t.Fatalf("session = %+v expected %d", s, s.expected(tps))
+		s.tickSpanCount(tps) != len(recordedSnapshotTicks) {
+		t.Fatalf("session = %+v tick span %d", s, s.tickSpanCount(tps))
 	}
 }
 
@@ -541,18 +548,19 @@ func TestServerRatesTicksPerSnapshot(t *testing.T) {
 	}
 }
 
+// TestSessionSnapshotsAdd covers the received count (what the ratio uses) and the
+// tick-span diagnostic (what it does not).
 func TestSessionSnapshotsAdd(t *testing.T) {
 	tests := []struct {
 		name                string
 		ticks               []uint64
 		wantReceived        int
-		wantExpected        int
+		wantTickSpan        int
 		wantOff, wantNonInc int
 	}{
 		{"no loss", []uint64{1, 5, 9, 13}, 4, 4, 0, 0},
-		// 17 and 21 never arrived (coalesced or dropped by the server): a gap of
-		// three world ticks is two lost snapshots.
-		{"a gap counts as loss", []uint64{1, 5, 9, 13, 25, 29}, 6, 8, 0, 0},
+		// 17 and 21 never arrived: the tick span sees two missing frames.
+		{"a gap shows in the tick span", []uint64{1, 5, 9, 13, 25, 29}, 6, 8, 0, 0},
 		{"a duplicate tick is not received twice", []uint64{1, 5, 5, 9}, 3, 3, 0, 1},
 		{"a tick going backwards is not received", []uint64{1, 5, 9, 3, 13}, 4, 4, 0, 1},
 		{"an off-cadence gap is counted", []uint64{1, 5, 8, 12}, 4, 3, 1, 0},
@@ -565,11 +573,60 @@ func TestSessionSnapshotsAdd(t *testing.T) {
 			for _, tick := range tc.ticks {
 				s.add(tick, 4)
 			}
-			if s.Received != tc.wantReceived || s.expected(4) != tc.wantExpected ||
+			if s.Received != tc.wantReceived || s.tickSpanCount(4) != tc.wantTickSpan ||
 				s.OffCadence != tc.wantOff || s.NonIncreasing != tc.wantNonInc {
-				t.Fatalf("session = %+v expected %d", s, s.expected(4))
+				t.Fatalf("session = %+v tick span %d", s, s.tickSpanCount(4))
 			}
 		})
+	}
+}
+
+func TestSessionLiveIn(t *testing.T) {
+	t0 := time.Now()
+	at := func(sec float64) time.Time { return t0.Add(time.Duration(sec * float64(time.Second))) }
+	w := sessionWindow{Start: at(0), End: at(60)}
+	tests := []struct {
+		name       string
+		start, end time.Time
+		want       time.Duration
+	}{
+		{"opened before the window", at(-10), at(30), 30 * time.Second},
+		{"inside the window", at(10), at(20), 10 * time.Second},
+		{"closed after the window", at(50), at(70), 10 * time.Second},
+		{"entirely after the window", at(70), at(80), 0},
+		{"entirely before the window", at(-20), at(-5), 0},
+		{"never closed: live to the window end", at(40), time.Time{}, 20 * time.Second},
+		{"never opened: live from the window start", time.Time{}, at(10), 10 * time.Second},
+		{"end before start", at(30), at(20), 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := (sessionSnapshots{Start: tc.start, End: tc.end}).liveIn(w); got != tc.want {
+				t.Fatalf("live %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestExpectedSnapshots(t *testing.T) {
+	tests := []struct {
+		live time.Duration
+		hz   float64
+		want int
+	}{
+		{60 * time.Second, 15, 900},
+		{59990 * time.Millisecond, 15, 900}, // 899.85, rounded up
+		{30 * time.Second, 15, 450},
+		{50 * time.Millisecond, 15, 1}, // 0.75: a live session can always be sent one
+		{time.Millisecond, 15, 1},
+		{0, 15, 0},
+		{time.Second, 0, 0},
+		{-time.Second, 15, 0},
+	}
+	for _, tc := range tests {
+		if got := expectedSnapshots(tc.live, tc.hz); got != tc.want {
+			t.Errorf("expectedSnapshots(%v, %v) = %d, want %d", tc.live, tc.hz, got, tc.want)
+		}
 	}
 }
 
@@ -588,8 +645,8 @@ func (h *hookReader) Read([]byte) (int, error) {
 
 // TestReadLoopCountsOnlyInWindowSnapshotsPerSession drives the real readLoop over
 // a scripted session: snapshots before the measurement window opens, inside it
-// (with a gap) and after it closes. Only the in-window ones are counted, and the
-// gap is loss.
+// (with a gap) and after it closes. Only the in-window ones are counted on the
+// open session, which the player then closes and files.
 func TestReadLoopCountsOnlyInWindowSnapshotsPerSession(t *testing.T) {
 	enc := messages.EncodingJSON
 	snaps := func(ticks ...uint64) []byte {
@@ -608,6 +665,7 @@ func TestReadLoopCountsOnlyInWindowSnapshotsPerSession(t *testing.T) {
 		&hookReader{fn: func() { measuring.Store(false) }},
 		bytes.NewReader(snaps(37, 41)), // after the window
 	)
+	opened := time.Now()
 	p := &player{
 		cfg:       Config{Encoding: enc, Timeout: time.Second, Players: 1},
 		stats:     newPlayerStats(8),
@@ -615,17 +673,24 @@ func TestReadLoopCountsOnlyInWindowSnapshotsPerSession(t *testing.T) {
 		gsConn:    conn,
 		gsRead:    bufio.NewReaderSize(in, 64*1024),
 		churn:     &churnShared{ticksPerSnapshot: 4},
+		sess:      &sessionSnapshots{Start: opened},
 	}
 	err := p.readLoop(context.Background(), make(chan pendingInput))
 	if err == nil || !strings.Contains(err.Error(), "closed") {
 		t.Fatalf("readLoop ended with %v", err)
 	}
-	if len(p.stats.sessions) != 1 {
-		t.Fatalf("sessions = %+v", p.stats.sessions)
+	if p.stats.sessions != nil {
+		t.Fatalf("the reader filed the session itself: %+v", p.stats.sessions)
+	}
+	closed := opened.Add(time.Minute)
+	p.closeSession(closed)
+	if len(p.stats.sessions) != 1 || p.sess != nil {
+		t.Fatalf("sessions = %+v, open %+v", p.stats.sessions, p.sess)
 	}
 	s := p.stats.sessions[0]
-	if s.First != 13 || s.Last != 33 || s.Received != 4 || s.expected(4) != 6 || p.stats.Snapshots != 4 {
-		t.Fatalf("session = %+v expected %d, snapshots %d", s, s.expected(4), p.stats.Snapshots)
+	if s.First != 13 || s.Last != 33 || s.Received != 4 || s.tickSpanCount(4) != 6 || p.stats.Snapshots != 4 ||
+		!s.Start.Equal(opened) || !s.End.Equal(closed) {
+		t.Fatalf("session = %+v tick span %d, snapshots %d", s, s.tickSpanCount(4), p.stats.Snapshots)
 	}
 
 	// Without churn nothing is accounted per session.
@@ -635,14 +700,50 @@ func TestReadLoopCountsOnlyInWindowSnapshotsPerSession(t *testing.T) {
 	}
 	p2.measuring.Store(true)
 	_ = p2.readLoop(context.Background(), make(chan pendingInput))
+	p2.closeSession(time.Now())
 	if p2.stats.sessions != nil || p2.stats.Snapshots != 2 {
 		t.Errorf("no churn: sessions %+v snapshots %d", p2.stats.sessions, p2.stats.Snapshots)
 	}
 }
 
+// TestSessionLifecycleOpenDropClose: a session is live from openSession
+// (JoinTokenResp OK) to dropSession or the end of the bot, opening a session
+// closes any still open, and closing twice files it once.
+func TestSessionLifecycleOpenDropClose(t *testing.T) {
+	p := &player{cfg: Config{Encoding: messages.EncodingJSON}, stats: newPlayerStats(1), churn: &churnShared{}}
+	t0 := time.Now()
+	p.openSession(t0)
+	p.sess.Received = 5
+	p.dropSession(false) // no sockets: only the accounting runs
+	if len(p.stats.sessions) != 1 || p.sess != nil {
+		t.Fatalf("after drop: sessions %+v open %+v", p.stats.sessions, p.sess)
+	}
+	if s := p.stats.sessions[0]; !s.Start.Equal(t0) || s.End.Before(t0) || s.Received != 5 {
+		t.Fatalf("dropped session = %+v", s)
+	}
+	t1, t2, t3 := t0.Add(time.Second), t0.Add(2*time.Second), t0.Add(3*time.Second)
+	p.openSession(t1)
+	p.openSession(t2) // a session still open is closed at the new one's start
+	p.closeSession(t3)
+	p.closeSession(t3.Add(time.Second)) // nothing open: no-op
+	if len(p.stats.sessions) != 3 {
+		t.Fatalf("sessions = %+v", p.stats.sessions)
+	}
+	if s := p.stats.sessions[1]; !s.Start.Equal(t1) || !s.End.Equal(t2) {
+		t.Errorf("superseded session = %+v", s)
+	}
+	if s := p.stats.sessions[2]; !s.Start.Equal(t2) || !s.End.Equal(t3) {
+		t.Errorf("last session = %+v", s)
+	}
+}
+
 func TestAggregateSessions(t *testing.T) {
-	sess := func(first, last uint64, received int) sessionSnapshots {
-		return sessionSnapshots{First: first, Last: last, Received: received}
+	t0 := time.Now()
+	at := func(sec float64) time.Time { return t0.Add(time.Duration(sec * float64(time.Second))) }
+	w := sessionWindow{Start: at(0), End: at(60)}
+	rates := ServerRates{CriticalHz: 60, WorldHz: 15}
+	sess := func(start, end float64, received int) sessionSnapshots {
+		return sessionSnapshots{Start: at(start), End: at(end), Received: received}
 	}
 	players := func(ss ...[]sessionSnapshots) []*PlayerStats {
 		var out []*PlayerStats
@@ -651,87 +752,143 @@ func TestAggregateSessions(t *testing.T) {
 		}
 		return out
 	}
+	// boundary: a full-window session whose first 10 and last 10 frames were lost.
+	// Its received ticks are evenly spaced, so the tick-span diagnostic reads it
+	// as complete (880/880); the ratio does not.
+	boundary := sessionSnapshots{Start: at(-30), End: at(90), Received: 880, First: 41, Last: 41 + 879*4}
 	tests := []struct {
 		name         string
 		stats        []*PlayerStats
-		tps          uint64
+		rates        ServerRates
 		ratesErr     error
+		window       sessionWindow
 		wantApplied  bool
 		wantReason   string
 		wantRatio    float64
 		wantSessions int
-		wantExcluded int
+		wantUnderTwo int
 		wantExpected int
+		wantReceived int
 	}{
-		{name: "two players, one with a dropped and rejoined session",
-			// bot 0: one session, 0..400 = 101 expected, all received. bot 1: dropped
-			// at tick 200 and rejoined at 300; the snapshots the server enqueued to the
-			// dropped session after 200 are in neither session's range.
+		{name: "complete sessions, one bot dropped and rejoined",
+			// bot 0 live the whole window; bot 1 dropped at 30 s and rejoined at 35 s.
 			stats: players(
-				[]sessionSnapshots{sess(0, 400, 101)},
-				[]sessionSnapshots{sess(0, 200, 51), sess(300, 400, 24)}),
-			tps: 4, wantApplied: true, wantRatio: round4(176.0 / 178.0), wantSessions: 3, wantExpected: 178},
-		{name: "sessions with fewer than two snapshots are excluded",
-			stats: players([]sessionSnapshots{sess(0, 40, 11), sess(80, 80, 1), {}}),
-			tps:   4, wantApplied: true, wantRatio: 1, wantSessions: 1, wantExcluded: 2, wantExpected: 11},
-		{name: "assumed rates", stats: players([]sessionSnapshots{sess(0, 40, 11)}), tps: 1,
-			ratesErr: errors.New("status 503"), wantReason: "server rates not read from /status (status 503)",
-			wantSessions: 1, wantExpected: 41},
-		{name: "rates without a whole ratio", stats: players([]sessionSnapshots{sess(0, 40, 11)}), tps: 0,
-			wantReason: "not a whole number", wantSessions: 1},
-		{name: "no qualifying session", stats: players([]sessionSnapshots{sess(4, 4, 1)}), tps: 4,
-			wantReason: "no session received two or more snapshots", wantExcluded: 1},
-		{name: "an off-cadence gap refuses the ratio",
-			stats: players([]sessionSnapshots{{First: 0, Last: 40, Received: 11, OffCadence: 1}}), tps: 4,
-			wantReason: "1 snapshot gap(s) were not a whole number of world ticks", wantSessions: 1, wantExpected: 11},
+				[]sessionSnapshots{sess(-30, 90, 900)},
+				[]sessionSnapshots{sess(-30, 30, 450), sess(35, 90, 375)}),
+			rates: rates, window: w, wantApplied: true, wantRatio: 1, wantSessions: 3,
+			wantExpected: 1725, wantReceived: 1725},
+		{name: "a whole lost session lowers the ratio",
+			// bot 1 rejoined at 30 s and received nothing: 450 expected, 0 received.
+			stats: players(
+				[]sessionSnapshots{sess(-30, 90, 900)},
+				[]sessionSnapshots{sess(30, 90, 0)}),
+			rates: rates, window: w, wantApplied: true, wantRatio: round4(900.0 / 1350.0), wantSessions: 2,
+			wantUnderTwo: 1, wantExpected: 1350, wantReceived: 900},
+		{name: "boundary loss lowers the ratio",
+			stats: players([]sessionSnapshots{boundary}),
+			rates: rates, window: w, wantApplied: true, wantRatio: round4(880.0 / 900.0), wantSessions: 1,
+			wantExpected: 900, wantReceived: 880},
+		{name: "a one-frame session counts with its full expected",
+			stats: players([]sessionSnapshots{sess(-30, 90, 900), sess(55, 90, 1)}),
+			rates: rates, window: w, wantApplied: true, wantRatio: round4(901.0 / 975.0), wantSessions: 2,
+			wantUnderTwo: 1, wantExpected: 975, wantReceived: 901},
+		{name: "a session after the window is not in it",
+			stats: players([]sessionSnapshots{sess(-30, 61, 900), sess(62, 70, 0)}),
+			rates: rates, window: w, wantApplied: true, wantRatio: 1, wantSessions: 1,
+			wantExpected: 900, wantReceived: 900},
+		{name: "an off-cadence gap is diagnostic only",
+			stats: players([]sessionSnapshots{{Start: at(0), End: at(60), Received: 900, OffCadence: 1}}),
+			rates: rates, window: w, wantApplied: true, wantRatio: 1, wantSessions: 1,
+			wantExpected: 900, wantReceived: 900},
+		{name: "assumed rates", stats: players([]sessionSnapshots{sess(0, 60, 900)}),
+			rates: AssumedRates("(x)"), ratesErr: errors.New("status 503"), window: w,
+			wantReason: "server rates not read from /status (status 503)", wantSessions: 1, wantReceived: 900},
+		{name: "no world rate", stats: players([]sessionSnapshots{sess(0, 60, 900)}),
+			rates: ServerRates{CriticalHz: 60}, window: w,
+			wantReason: "no sim_world_hz", wantSessions: 1, wantReceived: 900},
+		{name: "empty window", stats: players([]sessionSnapshots{sess(0, 60, 900)}),
+			rates: rates, window: sessionWindow{Start: at(0), End: at(0)}, wantReason: "window is empty"},
+		{name: "no live session", stats: players(nil, []sessionSnapshots{sess(70, 80, 0)}),
+			rates: rates, window: w, wantReason: "no bot session was live"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := aggregateSessions(tc.stats, tc.tps, tc.ratesErr)
+			got := aggregateSessions(tc.stats, tc.rates, tc.ratesErr, tc.window)
 			if got.Applied != tc.wantApplied || !strings.Contains(got.NotAppliedReason, tc.wantReason) ||
-				got.Ratio != tc.wantRatio || got.Sessions != tc.wantSessions || got.SessionsExcluded != tc.wantExcluded ||
-				got.Expected != tc.wantExpected {
+				got.Ratio != tc.wantRatio || got.Sessions != tc.wantSessions ||
+				got.SessionsUnderTwoSnapshots != tc.wantUnderTwo || got.Expected != tc.wantExpected ||
+				got.Received != tc.wantReceived {
 				t.Fatalf("aggregate = %+v", got)
 			}
 			if !got.Applied && got.MinSessionRatio != 0 {
 				t.Errorf("min session ratio %v on a ratio that did not apply", got.MinSessionRatio)
 			}
+			if got.ExpectedBasis != expectedBasis || got.TickSpan.Note != tickSpanNote {
+				t.Errorf("labels: basis %q tick span note %q", got.ExpectedBasis, got.TickSpan.Note)
+			}
 		})
+	}
+
+	// The tick-span diagnostic reads the boundary-loss session as complete; the
+	// ratio does not. It is reported, never used.
+	got := aggregateSessions(players([]sessionSnapshots{boundary}), rates, nil, w)
+	if got.TickSpan.Received != 880 || got.TickSpan.Expected != 880 || got.TickSpan.TicksPerSnapshot != 4 ||
+		got.Ratio != round4(880.0/900.0) || got.MinSessionRatio != got.Ratio {
+		t.Errorf("boundary loss: %+v", got)
+	}
+	if got.WindowSec != 60 || got.LiveSessionSec != 60 || got.ConfiguredWorldHz != 15 {
+		t.Errorf("window %v live %v hz %v", got.WindowSec, got.LiveSessionSec, got.ConfiguredWorldHz)
 	}
 }
 
-// TestPerSessionRatioExcludesDroppedSessionSends: 10 live sessions over a 60 s
-// window at 15 Hz (900 snapshots each) plus one dropped session the server kept
-// sending to for 3 s (45 snapshots the bot never read). The per-session ratio
-// leaves the 45 out of the denominator, reports them in the server remainder,
-// and still reads a genuinely lossy run as frame loss.
+// TestPerSessionRatioExcludesDroppedSessionSends: ten bots live over a 60 s
+// window at 15 Hz; bot 9 drops at 30 s and rejoins at 35 s, and the server keeps
+// sending to the dropped session for 3 s (45 snapshots nobody reads). The
+// per-session ratio leaves the 45 out of the denominator, reports them in the
+// server remainder, and still reads a genuinely lossy run as frame loss.
 func TestPerSessionRatioExcludesDroppedSessionSends(t *testing.T) {
-	const tps = 4
-	live := func(received int) []*PlayerStats {
+	t0 := time.Now()
+	at := func(sec float64) time.Time { return t0.Add(time.Duration(sec * float64(time.Second))) }
+	w := sessionWindow{Start: at(0), End: at(60)}
+	fleet := func(frac float64) []*PlayerStats {
+		recv := func(n int) int { return int(float64(n) * frac) }
 		var out []*PlayerStats
-		for range 10 {
-			// first tick 1, last tick 1 + 899*4: 900 expected.
-			out = append(out, &PlayerStats{sessions: []sessionSnapshots{{First: 1, Last: 1 + 899*tps, Received: received}}})
+		for range 9 {
+			out = append(out, &PlayerStats{sessions: []sessionSnapshots{{Start: at(-30), End: at(90), Received: recv(900)}}})
 		}
+		out = append(out, &PlayerStats{sessions: []sessionSnapshots{
+			{Start: at(-30), End: at(30), Received: recv(450)},
+			{Start: at(35), End: at(90), Received: recv(375)},
+		}})
 		return out
 	}
-	const serverSent = 10*900 + 45
+	const serverSent = 9*900 + 450 + 45 + 375
 	for _, tc := range []struct {
 		name     string
-		received int
+		frac     float64
 		wantLoss bool
 	}{
-		{"no loss on the live sessions", 900, false},
-		{"lossy on the live sessions", 800, true},
+		{"no loss on the live sessions", 1, false},
+		{"lossy on the live sessions", 0.9, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			c := ClientStats{SnapshotsTotal: 10 * tc.received, SessionSnapshots: aggregateSessions(live(tc.received), tps, nil)}
+			stats := fleet(tc.frac)
+			total := 0
+			for _, ps := range stats {
+				for _, s := range ps.sessions {
+					total += s.Received
+				}
+			}
+			c := ClientStats{SnapshotsTotal: total, SessionSnapshots: aggregateSessions(stats, ServerRates{CriticalHz: 60, WorldHz: 15}, nil, w)}
 			c.PlayersRequested, c.PlayersJoined = 10, 10
 			reconcile(&c, &ServerStats{Scraped: true, SnapshotsSent: serverSent})
-			if want := round4(float64(tc.received) / 900); c.SnapshotsReceivedRatio != want {
+			if c.SessionSnapshots.Expected != 8925 {
+				t.Fatalf("expected %d, want 8925 (the 45 dropped-session sends must not be in it)", c.SessionSnapshots.Expected)
+			}
+			if want := round4(float64(total) / 8925); c.SnapshotsReceivedRatio != want {
 				t.Fatalf("ratio %v, want %v", c.SnapshotsReceivedRatio, want)
 			}
-			if raw := round4(float64(10*tc.received) / serverSent); c.SnapshotsReceivedRatioRaw != raw {
+			if raw := round4(float64(total) / serverSent); c.SnapshotsReceivedRatioRaw != raw {
 				t.Errorf("raw %v, want %v", c.SnapshotsReceivedRatioRaw, raw)
 			}
 			if r := c.SessionSnapshots.ServerRemainder; r == nil || *r != 45 {
@@ -741,6 +898,58 @@ func TestPerSessionRatioExcludesDroppedSessionSends(t *testing.T) {
 				t.Errorf("ratio %v: NoFrameLoss = %v", c.SnapshotsReceivedRatio, v.NoFrameLoss)
 			}
 		})
+	}
+}
+
+// TestValidityReadsTheRawRatio: the churn per-session ratio decides only
+// NoFrameLoss; every validity check reads received / server sent. A raw 1.40 is
+// INVALID however good the per-session ratio looks.
+func TestValidityReadsTheRawRatio(t *testing.T) {
+	churn := func(ratio, raw float64) *Result {
+		r := healthyResult()
+		r.Client.SnapshotsReceivedRatio = ratio
+		r.Client.SnapshotsReceivedRatioRaw = raw
+		r.Client.SessionSnapshots = &SessionSnapshotStats{Applied: true, Ratio: ratio}
+		return r
+	}
+	v := Evaluate(churn(1.00, 1.40))
+	if !v.Invalid || !strings.Contains(v.Reason, "measurement windows disagree") || !strings.Contains(v.Reason, "1.40x") {
+		t.Fatalf("raw 1.40 with a churn ratio of 1.00: %+v", v)
+	}
+	if v := Evaluate(churn(1.00, 0.97)); v.Invalid || v.Degraded {
+		t.Errorf("churn ratio 1.00, raw 0.97 (dropped-session sends): %+v", v)
+	}
+	// A churn run whose server was not scraped has no raw ratio: nothing to check.
+	if v := Evaluate(churn(1.00, 0)); v.Invalid {
+		t.Errorf("no raw ratio: %+v", v)
+	}
+	// A result written before the raw field existed carries the raw ratio in
+	// snapshots_received_ratio, and is still INVALID at 1.40 (no churn, no change).
+	old := healthyResult()
+	old.Client.SnapshotsReceivedRatio = 1.40
+	if v := Evaluate(old); !v.Invalid || !strings.Contains(v.Reason, "1.40x") {
+		t.Errorf("old result at 1.40: %+v", v)
+	}
+	if got := rawReceivedRatio(&old.Client); got != 1.40 {
+		t.Errorf("rawReceivedRatio(old) = %v", got)
+	}
+}
+
+func TestEvaluateChurnLossNamesThePerSessionRatio(t *testing.T) {
+	r := healthyResult()
+	r.Client.SnapshotsReceivedRatio = 0.90
+	r.Client.SnapshotsReceivedRatioRaw = 0.85
+	r.Client.SessionSnapshots = &SessionSnapshotStats{Applied: true, Ratio: 0.90}
+	v := Evaluate(r)
+	if v.NoFrameLoss || v.Invalid || !strings.Contains(v.Reason, "90.0% of the snapshots expected for their live sessions") ||
+		!strings.Contains(v.Reason, "raw 85.0%") {
+		t.Fatalf("churn loss: %+v", v)
+	}
+	// Without churn the message is the old one.
+	r2 := healthyResult()
+	r2.Client.SnapshotsReceivedRatio = 0.90
+	if v := Evaluate(r2); v.NoFrameLoss || v.Reason != "clients received only 90.0% of the snapshots the server enqueued" {
+		t.Errorf("no churn: %+v", v)
 	}
 }
 
@@ -771,6 +980,103 @@ func TestReconcilePerSessionOnlyWhenApplied(t *testing.T) {
 	}
 }
 
+func TestSetAchievedWorldRate(t *testing.T) {
+	t0 := time.Now()
+	rates := ServerRates{CriticalHz: 60, WorldHz: 15}
+	start := statusTick{At: t0, CurrentTick: 1000, HasTick: true, AchievedTickHz: 60}
+	tests := []struct {
+		name         string
+		start, end   statusTick
+		startErr     error
+		endErr       error
+		rates        ServerRates
+		ratesErr     error
+		wantHz       float64
+		wantOver     float64
+		wantSource   string
+		wantSourceIn string
+	}{
+		{name: "on rate", start: start, end: statusTick{At: t0.Add(60 * time.Second), CurrentTick: 4600, HasTick: true},
+			rates: rates, wantHz: 15, wantOver: 1, wantSource: achievedFromTickDelta},
+		{name: "slipped to 54 Hz base", start: start, end: statusTick{At: t0.Add(60 * time.Second), CurrentTick: 4240, HasTick: true},
+			rates: rates, wantHz: 13.5, wantOver: 0.9, wantSource: achievedFromTickDelta},
+		{name: "start read failed: the server's own rate at the end", start: statusTick{}, startErr: errors.New("timeout"),
+			end:   statusTick{At: t0.Add(time.Minute), CurrentTick: 4600, HasTick: true, AchievedTickHz: 58},
+			rates: rates, wantHz: 14.5, wantOver: round4(14.5 / 15), wantSourceIn: "achieved_tick_hz at the window end"},
+		{name: "no current_tick and no achieved rate", start: statusTick{At: t0},
+			end: statusTick{At: t0.Add(time.Minute)}, rates: rates, wantSourceIn: "unknown: /status reported no current_tick"},
+		{name: "counter went backwards", start: start, end: statusTick{At: t0.Add(time.Minute), CurrentTick: 10, HasTick: true},
+			rates: rates, wantSourceIn: "unknown: current_tick went backwards"},
+		{name: "end read failed", start: start, endErr: errors.New("refused"), rates: rates,
+			wantSourceIn: "unknown: window-end /status read failed (refused)"},
+		{name: "assumed rates", start: start, end: statusTick{At: t0.Add(time.Minute), CurrentTick: 4600, HasTick: true},
+			rates: AssumedRates("(x)"), ratesErr: errors.New("503"), wantSourceIn: "unknown: the server's rates"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var s SessionSnapshotStats
+			s.setAchievedWorldRate(tc.start, tc.end, tc.startErr, tc.endErr, tc.rates, tc.ratesErr)
+			if s.AchievedWorldHz != tc.wantHz || s.AchievedOverConfigured != tc.wantOver {
+				t.Fatalf("hz %v over %v (%s)", s.AchievedWorldHz, s.AchievedOverConfigured, s.AchievedWorldHzSource)
+			}
+			if tc.wantSource != "" && s.AchievedWorldHzSource != tc.wantSource {
+				t.Errorf("source %q", s.AchievedWorldHzSource)
+			}
+			if tc.wantSourceIn != "" && !strings.Contains(s.AchievedWorldHzSource, tc.wantSourceIn) {
+				t.Errorf("source %q lacks %q", s.AchievedWorldHzSource, tc.wantSourceIn)
+			}
+		})
+	}
+}
+
+func TestFetchStatusTick(t *testing.T) {
+	tests := []struct {
+		name     string
+		code     int
+		body     string
+		wantTick uint64
+		wantHas  bool
+		wantHz   float64
+		wantErr  string
+	}{
+		{"both", 200, `{"current_tick":123456,"achieved_tick_hz":59.98,"sim_world_hz":15}`, 123456, true, 59.98, ""},
+		{"tick zero is a value", 200, `{"current_tick":0}`, 0, true, 0, ""},
+		{"neither", 200, `{"sim_world_hz":15}`, 0, false, 0, ""},
+		{"http error", 503, `{}`, 0, false, 0, "HTTP 503"},
+		{"garbage", 200, `not json`, 0, false, 0, "unparseable"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/status" {
+					http.NotFound(w, r)
+					return
+				}
+				w.WriteHeader(tc.code)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer srv.Close()
+			before := time.Now()
+			got, err := fetchStatusTick(context.Background(), srv.Client(), srv.URL+"/metrics")
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil || got.CurrentTick != tc.wantTick || got.HasTick != tc.wantHas || got.AchievedTickHz != tc.wantHz {
+				t.Fatalf("got %+v, %v", got, err)
+			}
+			if got.At.Before(before) || got.At.After(time.Now()) {
+				t.Errorf("At %v outside the request", got.At)
+			}
+		})
+	}
+	if _, err := fetchStatusTick(context.Background(), http.DefaultClient, ""); err == nil {
+		t.Error("no metrics URL must be an error")
+	}
+}
+
 func TestNoChurnResultSerialisesWithoutChurnFields(t *testing.T) {
 	c := ClientStats{SnapshotsTotal: 900}
 	reconcile(&c, &ServerStats{Scraped: true, SnapshotsSent: 1000})
@@ -778,7 +1084,8 @@ func TestNoChurnResultSerialisesWithoutChurnFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, absent := range []string{`"session_snapshots"`, `"churn"`, `snapshots_server_remainder`, `"samples"`} {
+	for _, absent := range []string{`"session_snapshots"`, `"churn"`, `snapshots_server_remainder`, `"samples"`,
+		`achieved_world_hz`, `diagnostic_tick_span`} {
 		if bytes.Contains(raw, []byte(absent)) {
 			t.Errorf("a run without churn serialised %s: %s", absent, raw)
 		}

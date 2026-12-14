@@ -177,3 +177,43 @@ func fetchStatusCounts(ctx context.Context, hc *http.Client, metricsURL string) 
 	}
 	return statusCounts{Entities: *body.Entities, EnemiesAlive: *body.EnemiesAlive, PlayersOnline: *body.PlayersOnline}, nil
 }
+
+// fetchStatusTick reads current_tick and achieved_tick_hz off /status, stamped
+// with the midpoint between sending the request and decoding the answer on the
+// harness's monotonic clock. Churn mode reads it at both window edges to report
+// the server's achieved world rate next to the received ratio.
+func fetchStatusTick(ctx context.Context, hc *http.Client, metricsURL string) (statusTick, error) {
+	u := statusURL(metricsURL)
+	if u == "" {
+		return statusTick{}, fmt.Errorf("no metrics URL configured, so no /status")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return statusTick{}, fmt.Errorf("status request: %w", err)
+	}
+	sent := time.Now()
+	resp, err := hc.Do(req)
+	if err != nil {
+		return statusTick{}, fmt.Errorf("status unreachable: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return statusTick{}, fmt.Errorf("status HTTP %d", resp.StatusCode)
+	}
+	var body struct {
+		CurrentTick    *uint64  `json:"current_tick"`
+		AchievedTickHz *float64 `json:"achieved_tick_hz"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return statusTick{}, fmt.Errorf("status unparseable: %w", err)
+	}
+	got := time.Now()
+	st := statusTick{At: sent.Add(got.Sub(sent) / 2)}
+	if body.CurrentTick != nil {
+		st.CurrentTick, st.HasTick = *body.CurrentTick, true
+	}
+	if body.AchievedTickHz != nil {
+		st.AchievedTickHz = *body.AchievedTickHz
+	}
+	return st, nil
+}

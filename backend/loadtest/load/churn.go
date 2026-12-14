@@ -174,8 +174,9 @@ type ChurnStats struct {
 	SampleFailures []string       `json:"sample_failures,omitempty"`
 
 	// ReceivedRatio is client.snapshots_received_ratio as the verdict read it, and
-	// ReceivedRatioPerSession whether it was the per-session sequence ratio
-	// (client.session_snapshots, applied). The verdict needs both: a ratio that is
+	// ReceivedRatioPerSession whether it was the per-session live-time ratio
+	// (client.session_snapshots, applied: received over ceil(live seconds x
+	// configured world rate) per session). The verdict needs both: a ratio that is
 	// not the per-session one is unproven in churn mode (it counts snapshots the
 	// server enqueued to dropped sessions), and so fails. ReceivedRatioNote says why
 	// it was not applied.
@@ -354,8 +355,8 @@ type churnShared struct {
 	snapshotPeriod time.Duration
 	// ticksPerSnapshot is sim_critical_hz / sim_world_hz from the server's rates
 	// (0 when the ratio is not a whole number): the base ticks between two
-	// consecutive snapshots of one session. The per-session received ratio counts
-	// expected snapshots with it.
+	// consecutive snapshots of one session. Only the tick-span diagnostic of the
+	// per-session accounting uses it; the received ratio does not.
 	ticksPerSnapshot uint64
 	// drop carries the drop order to bot i. Capacity 1: a bot is picked only when
 	// idle, so a pending order is never overwritten.
@@ -1058,10 +1059,12 @@ func WriteChurnReport(w io.Writer, results []*Result) {
 			v.Pass, v.Checked, v.EntityPass, v.Checked, v.PositionPass, v.Checked, c.PosTolUnit, tolHow,
 			v.MaxPositionDistance, v.HPPass, v.Checked)
 		if s := r.Client.SessionSnapshots; s != nil {
-			fmt.Fprintf(w, "  received ratio: verdict %s   raw %s   per session %s (%d/%d over %d sessions, %d excluded with %d snapshots)   snapshots_server_remainder %s   per-session ratio: %s\n",
+			fmt.Fprintf(w, "  received ratio: verdict %s   raw %s (validity reads raw)   per session %s (%d/%d over %d live sessions, %.1f session-seconds)   achieved world rate %s   snapshots_server_remainder %s   per-session ratio: %s\n",
 				pct(r.Client.SnapshotsReceivedRatio), pct(r.Client.SnapshotsReceivedRatioRaw), pct(s.Ratio),
-				s.Received, s.Expected, s.Sessions, s.SessionsExcluded, s.SnapshotsExcluded,
-				s.remainderText(), s.applied())
+				s.Received, s.Expected, s.Sessions, s.LiveSessionSec,
+				s.achievedText(), s.remainderText(), s.applied())
+			fmt.Fprintf(w, "  tick-span diagnostic (not in the verdict): %d received / %d between first and last received ticks   off-cadence gaps %d   non-increasing ticks %d\n",
+				s.TickSpan.Received, s.TickSpan.Expected, s.TickSpan.OffCadenceGaps, s.TickSpan.NonIncreasing)
 		}
 		fmt.Fprintf(w, "  rejoin latency (ms, p50/p99/max)   drop->join OK %.1f/%.1f/%.1f   attempt->join OK %.1f/%.1f/%.1f   drop->first keyframe %.1f/%.1f/%.1f\n",
 			c.JoinLatency.P50, c.JoinLatency.P99, c.JoinLatency.Max,

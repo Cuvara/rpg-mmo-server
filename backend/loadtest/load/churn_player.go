@@ -230,6 +230,10 @@ func (p *player) dropSession(graceful bool) {
 	// The sealed sessions belong to the dead connection; the rejoin runs a fresh
 	// handshake and installs new ones.
 	p.sealedOut, p.sealedIn = nil, nil
+	// The session's live interval ends here, after the sockets are closed (the
+	// reader stopped before the drop). Taking the later instant only widens the
+	// expected count of the received ratio.
+	p.closeSession(time.Now())
 }
 
 // rejoin walks the same join path the first join used: gateway auth + enter world

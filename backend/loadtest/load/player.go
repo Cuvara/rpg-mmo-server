@@ -63,10 +63,11 @@ type PlayerStats struct {
 	Heartbeats        int
 	GatewayHeartbeats uint64
 
-	// sessions is the per-session snapshot sequence accounting of a churn run, one
-	// entry per game-server session this player held (see sessionSnapshots). Nil
-	// without churn. Written by the session's reader goroutine before the session
-	// loop returns, read only after the player has finished.
+	// sessions is the per-session accounting of a churn run, one entry per
+	// game-server session this player held (see sessionSnapshots): its live
+	// interval and what it received inside the window. Nil without churn. Closed
+	// sessions are appended by the player goroutine after the session's reader
+	// has stopped, and read only after the player has finished.
 	sessions []sessionSnapshots
 
 	JoinLatency time.Duration
@@ -118,6 +119,11 @@ type player struct {
 	// with it. With both nil, every churn hook below is a no-op.
 	churn   *churnShared
 	tracker *churnTracker
+	// sess is the open game-server session of a churn bot (nil without churn and
+	// between a drop and the next JoinTokenResp OK). Opened by gameServerJoin,
+	// counted by the session's readLoop, closed by dropSession or at the end of
+	// the bot (closeSession).
+	sess *sessionSnapshots
 }
 
 // Run executes the whole lifecycle for one virtual player and returns its
@@ -154,6 +160,10 @@ func (p *player) Run(ctx context.Context, joined chan<- struct{}) *PlayerStats {
 
 	if p.churn != nil {
 		p.runChurn(ctx)
+		// runChurn returns only once the session's reader has stopped. A session
+		// still open is live until now (the window has normally closed already,
+		// and the accounting clips to it).
+		p.closeSession(time.Now())
 		return p.stats
 	}
 	if err := p.loop(ctx); err != nil {
@@ -281,13 +291,40 @@ func (p *player) gameServerJoin() error {
 	if !joinResp.OK {
 		return fmt.Errorf("join rejected: %s", joinResp.Error)
 	}
+	// The server may start serving the session from here on, so a churn
+	// session's live interval starts here, before the sealed handshake.
+	joinOKAt := time.Now()
 
 	if p.cfg.Sealed {
 		if err := p.sealSession(conn); err != nil {
 			return fmt.Errorf("sealed handshake: %w", err)
 		}
 	}
+	if p.churn != nil {
+		p.openSession(joinOKAt)
+	}
 	return nil
+}
+
+// openSession starts the churn accounting of a new game-server session, live
+// from at (JoinTokenResp OK). Any session still open is closed first.
+func (p *player) openSession(at time.Time) {
+	p.closeSession(at)
+	p.sess = &sessionSnapshots{Start: at}
+}
+
+// closeSession ends the open churn session at at (its drop, or the end of the
+// bot) and files it in the player's stats. A no-op without an open session. Call
+// it only once the session's readLoop has returned.
+func (p *player) closeSession(at time.Time) {
+	if p.sess == nil {
+		return
+	}
+	if p.sess.End.IsZero() {
+		p.sess.End = at
+	}
+	p.stats.sessions = append(p.stats.sessions, *p.sess)
+	p.sess = nil
 }
 
 // sealSession runs the client half of the sealed handshake and installs the two
@@ -444,13 +481,13 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 	// Reconstructs authoritative state the way the Unity client will, which is
 	// also what makes interned handles resolvable.
 	state := messages.NewSnapshotState()
-	// Churn only: one readLoop is one game-server session (join or rejoin OK to
-	// drop or teardown), so its snapshot sequence is accounted here and handed to
-	// the player's stats when the session's reader stops.
+	// Churn only: one readLoop serves one game-server session (opened at
+	// JoinTokenResp OK by gameServerJoin), and the snapshots it receives inside
+	// the window are counted on that session. The player closes and files it
+	// after this reader has returned.
 	var sess *sessionSnapshots
 	if p.churn != nil {
-		sess = &sessionSnapshots{}
-		defer func() { p.stats.sessions = append(p.stats.sessions, *sess) }()
+		sess = p.sess
 	}
 	for {
 		if ctx.Err() != nil {

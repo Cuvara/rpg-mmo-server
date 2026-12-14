@@ -58,21 +58,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     enemy population still decaying from its budget no longer reads as a leak. New result fields for
     the `/status` values at start and end; an unreadable `/status` is a FAIL naming it. Raw
     `/metrics` counts are still reported beside it.
-  - *The received ratio is counted per session in churn mode.* For every game-server session a bot
-    held, the harness counts the snapshots received inside the window and their first and last
-    server base ticks; the server sends one per world tick, `sim_critical_hz / sim_world_hz` base
-    ticks apart (checked against a sequence captured from a real server), so a session was sent
-    `(last - first) / ticks_per_snapshot + 1` and a gap is loss. `snapshots_received_ratio` is the
-    sum received over the sum expected, so snapshots the server enqueued to sessions a bot had
+  - *The received ratio is counted per live session in churn mode.* For every game-server session
+    a bot held, live from `JoinTokenResp` OK to its drop or teardown (monotonic clock, clipped to
+    the measurement window), the harness expects `ceil(live seconds x sim_world_hz)` snapshots,
+    with the configured world rate from `/status`: the server sends at most one per world tick and
+    cannot tick faster than configured, so the denominator never comes from what the session
+    received. Sessions that received nothing or one frame count with their full expected, so a lost
+    session and loss at a session's start or end lower the ratio. `snapshots_received_ratio` is
+    the sum received over that sum expected, so snapshots the server enqueued to sessions a bot had
     already dropped no longer read as frame loss; `snapshots_received_ratio_raw` keeps
-    `received / sent`. `client.session_snapshots` reports the counts, the worst session and
-    `snapshots_server_remainder` (server sent minus expected: dropped-session sends plus the blind
-    spot before a session's first and after its last received frame plus window-edge skew). The
-    ratio is not applied when the rates were not read from `/status`, the tick ratio is not whole,
-    no session qualified or a gap was not a whole number of world ticks; the in-process churn
-    verdict then fails as unproven. The earlier `/status` sampler and its dropped-session lower
-    bound are removed. A run without churn serialises and evaluates exactly as before apart from the
-    always-present raw ratio.
+    `received / sent`. `client.session_snapshots` reports the counts, the live session-seconds, the
+    worst session, the server's achieved world rate over the window (`/status` `current_tick` delta
+    between the window-edge reads / their interval / `sim_critical_hz / sim_world_hz`, with its
+    source, so tick slip is told apart from loss) and `snapshots_server_remainder` (server sent
+    minus expected: dropped-session sends, minus any tick-slip shortfall, plus window-edge skew; may
+    be negative). The count from each session's first and last received tick is kept only as a
+    labelled diagnostic (`diagnostic_tick_span`), never in the verdict. The ratio is not applied
+    when the rates were not read from `/status`, no world rate was reported, or no session was live
+    in the window; the in-process churn verdict then fails as unproven. Every validity check
+    (`received ratio above 1.05` is INVALID) reads the raw ratio, so a raw 1.40 stays INVALID
+    whatever the per-session ratio says; NoFrameLoss / DEGRADED reads the per-session ratio in churn
+    mode. The earlier `/status` sampler and its dropped-session lower bound are removed. A run
+    without churn serialises and evaluates exactly as before apart from the always-present raw
+    ratio.
 - **Sealed runs lost players to a send race.** `player.sendCounted` sealed and wrote frames with no
   lock, yet it is called from the input writer, the reader's pong reply and its resync request.
   `sealed.Session.Seal` is not safe for concurrent use (plain `sendSeq++`, one shared seal buffer), so
