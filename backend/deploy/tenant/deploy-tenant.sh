@@ -108,8 +108,36 @@ if [[ $SEALED_RAW == require ]]; then
     fi
 fi
 
+# TLS flags use the host certificate, never the in-container certificate paths. Resolve
+# relative TLS_DIR against deploy before the smoketest changes its working directory.
+tls_env_val() {
+    local value
+    value=$(env_val "$1")
+    value=${value%\"}; value=${value#\"}; value=${value%\'}; value=${value#\'}
+    printf '%s' "$value"
+}
+NAKAMA_SCHEME=http TLS_HOST_CERT='' TLS_PREFLIGHT_ERROR=''
+SMOKE_TLS_ARGS=()
+NAKAMA_CERT=$(tls_env_val NAKAMA_TLS_CERT)
+GATEWAY_CERT=$(tls_env_val GATEWAY_TLS_CERT)
+if [[ -n $NAKAMA_CERT ]]; then NAKAMA_SCHEME=https; fi
+if [[ -n $NAKAMA_CERT$GATEWAY_CERT$(tls_env_val NAKAMA_TLS_KEY)$(tls_env_val GATEWAY_TLS_KEY) ]]; then
+    TENANT_TLS_DIR=$(tls_env_val TLS_DIR)
+    if [[ -z $TENANT_TLS_DIR ]]; then
+        TLS_PREFLIGHT_ERROR='TLS is configured but TLS_DIR is empty; no host certificate to pin'
+    else
+        [[ $TENANT_TLS_DIR == /* ]] || TENANT_TLS_DIR=$DEPLOY_DIR/$TENANT_TLS_DIR
+        TLS_HOST_CERT=$(realpath -m -- "$TENANT_TLS_DIR/tls.crt")
+        if [[ ! -f $TLS_HOST_CERT || ! -r $TLS_HOST_CERT ]]; then
+            TLS_PREFLIGHT_ERROR='TLS is configured but TLS_DIR/tls.crt is missing or unreadable'
+        fi
+    fi
+    if [[ -n $NAKAMA_CERT ]]; then SMOKE_TLS_ARGS+=(-nakama-tls-cert "$TLS_HOST_CERT"); fi
+    if [[ -n $GATEWAY_CERT ]]; then SMOKE_TLS_ARGS+=(-gateway-tls-cert "$TLS_HOST_CERT"); fi
+fi
+
 smoke_argv() {
-    SMOKE_ARGS=(go run ./cmd/smoketest -nakama-url "http://localhost:$NAKAMA_PORT" -gateway-addr ":$GATEWAY_PORT" -map-id "$MAP_ID")
+    SMOKE_ARGS=(go run ./cmd/smoketest -nakama-url "$NAKAMA_SCHEME://localhost:$NAKAMA_PORT" -gateway-addr ":$GATEWAY_PORT" -map-id "$MAP_ID" "${SMOKE_TLS_ARGS[@]}")
     local -a extra=()
     # shellcheck disable=SC2206
     extra=(${TENANT_SMOKE_FLAGS:-})
@@ -126,6 +154,7 @@ printf 'Tenant: %s\nCompose project: %s\nTarget image: %s\nCurrent env image: %s
 printf 'Game server services: %s\nHealth timeout: %ss, poll: %ss\n' "${SERVICES[*]}" "$TIMEOUT" "$POLL"
 
 if [[ $APPLY == 0 ]]; then
+    if [[ -n $TLS_PREFLIGHT_ERROR ]]; then printf 'tenant: preflight: %s\n' "$TLS_PREFLIGHT_ERROR" >&2; fi
     printf 'Plan (nothing below runs without --apply):\n'
     run_plan() {
         printf '# 1. verify the image exists locally, else pull it\n'
@@ -163,6 +192,12 @@ fi
 # Preflight, BEFORE anything stops a container: the swap needs `go` (smoketest) and `curl`
 # (/status health check). A host without them would otherwise disconnect the players, fail
 # the health or smoke step and only then roll back.
+if [[ -n $TLS_PREFLIGHT_ERROR ]]; then
+    printf 'tenant: %s; nothing changed (no container was stopped)\n' "$TLS_PREFLIGHT_ERROR" >&2
+    tenant_history_append "$ENV_IMAGE" "$IMAGE" aborted "preflight: $TLS_PREFLIGHT_ERROR" ||
+        printf 'WARNING: cannot write release history %s\n' "$HISTORY_FILE" >&2
+    exit 1
+fi
 PREFLIGHT_MISSING=()
 for tool in go curl; do
     command -v "$tool" > /dev/null 2>&1 || PREFLIGHT_MISSING+=("$tool")
