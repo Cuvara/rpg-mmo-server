@@ -14,6 +14,7 @@ export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=sk
 export TENANT_ENVIRONMENTS_TSV=$WORK/environments.tsv
 export TENANT_ENV_EXAMPLE=$WORK/env.example TENANT_DEPLOY_ROOT=$WORK/deploy
 export DOCKER_SHIM_LOG=$WORK/docker.log
+export TENANT_DOCKER_WORK=$WORK
 : > "$DOCKER_SHIM_LOG"
 mkdir "$WORK/bin" || exit 1
 # Any docker call is recorded and fails: the static check and provisioning (with
@@ -24,6 +25,35 @@ printf '%s\n' "$*" >> "$DOCKER_SHIM_LOG"
 exit 99
 SHIM
 chmod +x "$WORK/bin/docker" || exit 1
+# Provisioning creates TLS keys as the container user.  Keep the ownership
+# contract offline by recording chown/sudo requests instead of consulting the
+# host sudo policy or changing fixture ownership.
+export TENANT_TEST_REAL_ID TENANT_TEST_REAL_CHMOD
+TENANT_TEST_REAL_ID=${TENANT_TEST_REAL_ID:-$(command -v id)}
+TENANT_TEST_REAL_CHMOD=${TENANT_TEST_REAL_CHMOD:-$(command -v chmod)}
+export TENANT_TEST_UID=0
+cat > "$WORK/bin/id" <<'SHIM'
+#!/usr/bin/env bash
+if [[ ${1:-} == -u ]]; then printf '%s\n' "$TENANT_TEST_UID"; else exec "$TENANT_TEST_REAL_ID" "$@"; fi
+SHIM
+cat > "$WORK/bin/chown" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/chown.log"
+[[ ${TENANT_TEST_CHOWN_FAIL:-0} != 1 ]]
+SHIM
+cat > "$WORK/bin/sudo" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/sudo.log"
+[[ ${TENANT_TEST_SUDO_DENY:-0} != 1 && ${1:-} == -n ]] || exit 1
+shift
+exec "$@"
+SHIM
+cat > "$WORK/bin/chmod" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/chmod.log"
+exec "$TENANT_TEST_REAL_CHMOD" "$@"
+SHIM
+chmod +x "$WORK/bin/id" "$WORK/bin/chown" "$WORK/bin/sudo" "$WORK/bin/chmod" || exit 1
 # provision-tenant.sh --apply needs `openssl rand -hex 32`; shim it only if missing.
 if ! command -v openssl > /dev/null 2>&1; then
     cat > "$WORK/bin/openssl" <<'SHIM'
@@ -85,7 +115,7 @@ have_json_tool() {
 }
 passes_listed() {
     local c
-    for c in project prefix ports db credentials redis networks-volumes host-namespaces bind-mounts; do has_line "PASS $c" || { printf '    missing PASS %s\n' "$c"; return 1; }; done
+    for c in project prefix ports db credentials redis tls networks-volumes host-namespaces bind-mounts; do has_line "PASS $c" || { printf '    missing PASS %s\n' "$c"; return 1; }; done
 }
 no_fail() { ! grep -q '^FAIL' "$WORK/out"; }
 
@@ -94,12 +124,25 @@ no_fail() { ! grep -q '^FAIL' "$WORK/out"; }
 # prints <random> placeholders for every secret, which the credentials check rejects. So
 # the tenants are provisioned with --apply into a mktemp state dir (TENANT_STATE_DIR);
 # that makes no docker call and touches nothing outside $WORK.
-provision() { bash "$PROVISION" "$1" --apply > "$WORK/prov-$1.out" 2> "$WORK/prov-$1.err" && [[ -f $TENANT_STATE_DIR/env/$1.env ]]; }
+provision() {
+    local tenant=$1
+    shift
+    bash "$PROVISION" "$tenant" --apply "$@" > "$WORK/prov-$tenant.out" 2> "$WORK/prov-$tenant.err" && [[ -f $TENANT_STATE_DIR/env/$tenant.env ]]
+}
 # The warning count is pinned on purpose: it equals the read-only host binds
 # (:ro) in docker-compose.yml today. A new host bind changes it and breaks this test, so
 # every new bind is looked at by a person and then re-pinned here (drift detection).
 real_pair_passes() {
+    local a_tls b_tls
+    a_tls=$(val "$ALPHA" TLS_DIR) b_tls=$(val "$BRAVO" TLS_DIR)
+    [[ -n $a_tls && -n $b_tls && $a_tls != "$b_tls" &&
+        -s $a_tls/tls.crt && -s $a_tls/tls.key && -s $b_tls/tls.crt && -s $b_tls/tls.key ]] || return 1
     check 0 "$ALPHA" "$BRAVO" && passes_listed && no_fail && has_line 'RESULT: PASS (0 failures, 4 known-gap warnings)' || return 1
+}
+real_plaintext_passes() {
+    provision plain --no-tls || return 1
+    [[ -z $(val "$TENANT_STATE_DIR/env/plain.env" TLS_DIR) && ! -e $TENANT_STATE_DIR/tls/plain ]] || return 1
+    check 0 "$ALPHA" "$TENANT_STATE_DIR/env/plain.env" && passes_listed && no_fail
 }
 real_pair_swapped() { check 0 "$BRAVO" "$ALPHA" && passes_listed && no_fail; }
 real_pair_warns() {
@@ -217,6 +260,93 @@ env_never_sourced() {
     [[ ! -e $WORK/pwned && ! -e $WORK/pwned2 && ! -e $WORK/pwned3 && ! -e $WORK/pwned4 ]]
 }
 
+# -------------------------------------------------------------------------- TLS
+tls_pair() { # case name; all certificate content below is public fixture text
+    a=$WORK/tls-$1-a.env b=$WORK/tls-$1-b.env
+    cp "$FIX/ok-a.env" "$a" && cp "$FIX/ok-b.env" "$b" || return 1
+    da=$WORK/tls-$1/a db=$WORK/tls-$1/b
+    mkdir -p "$da" "$db" || return 1
+    set_kv "$a" TLS_DIR "$da"
+    set_kv "$b" TLS_DIR "$db"
+    # These are paths INSIDE containers and intentionally match across tenants.
+    local f k v
+    for f in "$a" "$b"; do
+        for k in GATEWAY_TLS_CERT GATEWAY_TLS_KEY NAKAMA_TLS_CERT NAKAMA_TLS_KEY NAKAMA_TLS_PIN NAKAMA_URL; do
+            case $k in
+                GATEWAY_TLS_CERT) v=/etc/gateway/tls/tls.crt ;;
+                GATEWAY_TLS_KEY) v=/etc/gateway/tls/tls.key ;;
+                NAKAMA_TLS_CERT|NAKAMA_TLS_PIN) v=/nakama/tls/tls.crt ;;
+                NAKAMA_TLS_KEY) v=/nakama/tls/tls.key ;;
+                NAKAMA_URL) v=https://nakama:7350 ;;
+            esac
+            set_kv "$f" "$k" "$v"
+        done
+    done
+}
+tls_env_case() {
+    local variant=$1 a b da db expected=0
+    tls_pair "$variant" || return 1
+    case $variant in
+        distinct)
+            printf 'public certificate A\n' > "$da/tls.crt"
+            printf 'public certificate B\n' > "$db/tls.crt" ;;
+        shared) set_kv "$b" TLS_DIR "$da"; expected=1 ;;
+        normalised) set_kv "$b" TLS_DIR "$da/../a//."; expected=1 ;;
+        plaintext)
+            local k
+            for k in TLS_DIR GATEWAY_TLS_CERT GATEWAY_TLS_KEY NAKAMA_TLS_CERT NAKAMA_TLS_KEY NAKAMA_TLS_PIN; do
+                set_kv "$b" "$k" ''
+            done
+            set_kv "$b" NAKAMA_URL http://nakama:7350 ;;
+        symlink)
+            ln -s "$da" "$WORK/tls-$variant/alias" || return 1
+            set_kv "$b" TLS_DIR "$WORK/tls-$variant/alias"; expected=1 ;;
+        cert-symlink|cert-hardlink|cert-copy)
+            printf 'public shared certificate fixture\n' > "$da/tls.crt"
+            case $variant in
+                cert-symlink) ln -s "$da/tls.crt" "$db/tls.crt" ;;
+                cert-hardlink) ln "$da/tls.crt" "$db/tls.crt" ;;
+                cert-copy) cp "$da/tls.crt" "$db/tls.crt" ;;
+            esac || return 1
+            expected=1 ;;
+    esac
+    check "$expected" "$a" "$b" || return 1
+    if [[ $expected == 1 ]]; then
+        has 'FAIL tls: A.TLS_DIR == B.TLS_DIR' &&
+            ! has 'public shared certificate fixture' &&
+            ! has 'FAIL credentials:'
+    else
+        has_line 'PASS tls' && no_fail
+    fi
+}
+tls_config_case() { # tool variant
+    local tool=$1 variant=$2 a b da db sa sb target expected=0
+    if [[ $tool == auto ]]; then
+        have_json_tool || { echo '    SKIP: no jq or python3'; return 0; }
+    elif ! command -v "$tool" > /dev/null 2>&1; then
+        printf '    SKIP: no %s\n' "$tool"; return 0
+    fi
+    tls_pair "config-$tool-$variant" || return 1
+    # No TLS env hints: resolved mounts alone must be enough to find the clash.
+    set_kv "$a" TLS_DIR ''; set_kv "$b" TLS_DIR ''
+    sa=$da sb=$db target=/nakama/tls
+    case $variant in
+        shared) sb=$da/../a//.; expected=1 ;;
+        certificate)
+            printf 'public mount certificate fixture\n' > "$da/tls.crt"
+            ln -s "$da/tls.crt" "$db/tls.crt" || return 1
+            sa=$da/tls.crt sb=$db/tls.crt target=/nakama/tls/tls.crt; expected=1 ;;
+    esac
+    printf '{"name":"tls-a","services":{"app":{"volumes":[{"type":"bind","source":"%s","target":"%s","read_only":true}]}}}\n' "$sa" "$target" > "$WORK/tls-cfg-a.json"
+    printf '{"name":"tls-b","services":{"app":{"volumes":[{"type":"bind","source":"%s","target":"%s","read_only":true}]}}}\n' "$sb" "$target" > "$WORK/tls-cfg-b.json"
+    ISOLATION_JSON_TOOL=$tool check "$expected" "$a" "$b" --compose-config "$WORK/tls-cfg-a.json" "$WORK/tls-cfg-b.json" || return 1
+    if [[ $expected == 1 ]]; then
+        has 'FAIL compose-config: A.TLS_mount == B.TLS_mount'
+    else
+        has_line 'PASS compose-config' && no_fail
+    fi
+}
+
 # ---------------------------------------------------------------- compose files
 compose_clean() {
     check 0 "$ALPHA" "$BRAVO" --compose-file "$FIX/compose-clean.yml" && no_fail &&
@@ -301,8 +431,9 @@ check_is_read_only() {
 }
 
 run_case 'provision tenant alpha (--apply, temp state dir)' provision alpha
-run_case 'provision tenant bravo (--apply, temp state dir)' provision bravo
+TENANT_TEST_UID=1000 run_case 'provision tenant bravo (--apply, non-root ownership shim, temp state dir)' provision bravo
 run_case 'two real provisioned tenants pass every check' real_pair_passes
+run_case 'real TLS tenant and provisioned --no-tls tenant pass every check' real_plaintext_passes
 run_case 'real pair passes in swapped order' real_pair_swapped
 run_case 'real pair: host-global binds are WARN known-gap; the read-only ./modules bind is not' real_pair_warns
 run_case 'real docker-compose.yml: no FAIL, four known-gap warnings' real_compose_unchanged_binds
@@ -329,6 +460,18 @@ run_case 'CRLF env file is parsed' crlf_env_parsed
 run_case 'quoted values are unquoted before comparing' quoted_value_parsed
 run_case 'env files are never sourced as shell code' env_never_sourced
 run_case 'no secret value appears in the output of a failing run' secret_not_printed
+run_case 'TLS: distinct directories and certificates pass; container paths may match' tls_env_case distinct
+run_case 'TLS: shared directory fails' tls_env_case shared
+run_case 'TLS: normalised directory alias fails' tls_env_case normalised
+run_case 'TLS: one TLS and one plaintext tenant pass' tls_env_case plaintext
+run_case 'TLS: directory symlink alias fails' tls_env_case symlink
+run_case 'TLS: shared certificate symlink fails' tls_env_case cert-symlink
+run_case 'TLS: shared certificate hardlink fails' tls_env_case cert-hardlink
+run_case 'TLS: copied public certificate fails without printing its content' tls_env_case cert-copy
+run_case '--compose-config TLS: distinct read-only mounts pass' tls_config_case auto distinct
+run_case '--compose-config TLS: shared read-only directory fails (jq)' tls_config_case jq shared
+run_case '--compose-config TLS: shared read-only directory fails (python3)' tls_config_case python3 shared
+run_case '--compose-config TLS: shared read-only certificate file fails' tls_config_case auto certificate
 run_case 'compose fixture: clean file passes (comment, tmpfs, ro binds, name with project var)' compose_clean
 run_case 'compose fixture: network_mode/pid/ipc host fail' compose_fails compose-host-namespaces.yml \
     'FAIL host-namespaces: service a sets network_mode: host' 'FAIL host-namespaces: service b sets pid: host' 'FAIL host-namespaces: service c sets ipc: host'

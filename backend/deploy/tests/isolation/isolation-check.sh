@@ -394,6 +394,43 @@ check_redis() {
     end_check redis
 }
 
+# Host paths resolve against the compose project directory, not the env file.
+# realpath -m normalises missing paths too, and follows existing symlinks.
+# Only public certificate bytes are read; private keys are never opened.
+tls_record() { local -n entries=$1; entries[$2]=$3; }
+tls_add() { # map path label directory|file
+    local map=$1 path=$2 label=$3 kind=$4 cert normal
+    [[ -n $path ]] || return 0
+    [[ $path == /* ]] || path=$DEPLOY/$path
+    if [[ $kind == directory ]]; then
+        normal=$(realpath -m -- "$path") || return 1
+        tls_record "$map" "dir:$normal" "$label"
+        cert=$path/tls.crt
+    else
+        cert=$path
+    fi
+    normal=$(realpath -m -- "$cert") || return 1
+    tls_record "$map" "cert:$normal" "$label"
+    if [[ -f $cert ]]; then
+        tls_record "$map" "inode:$(stat -Lc '%d:%i' -- "$cert")" "$label"
+        if [[ -r $cert ]]; then
+            tls_record "$map" "sha256:$(sha256sum < "$cert" | cut -d' ' -f1)" "$label"
+        fi
+    fi
+}
+
+check_tls() {
+    begin
+    local t path
+    local -A tls_a=() tls_b=()
+    for t in A B; do
+        path=$(envv "$t" TLS_DIR)
+        tls_add "tls_${t,,}" "$path" TLS_DIR directory || fail tls "$t.TLS_DIR cannot be normalised"
+    done
+    cross_report tls tls_a tls_b '' -d
+    end_check tls
+}
+
 check_networks_volumes() {
     begin
     local x
@@ -446,7 +483,11 @@ read -r -d '' JQ_PROG <<'JQ' || true
     (select(.network_mode == "host") | "hostns\t" + $s + ":network_mode"),
     (select(.pid == "host") | "hostns\t" + $s + ":pid"),
     (select(.ipc == "host") | "hostns\t" + $s + ":ipc"),
-    ((.volumes // [])[] | select(.type == "bind") | (if .read_only == true then "bindro\t" else "bindrw\t" end) + .source)),
+    ((.volumes // [])[] | select(.type == "bind") |
+        ((if .read_only == true then "bindro\t" else "bindrw\t" end) + .source),
+        (if (.target == "/nakama/tls" or .target == "/etc/gateway/tls") then "tlsdir\t" + .source
+         elif (.target == "/nakama/tls/tls.crt" or .target == "/etc/gateway/tls/tls.crt") then "tlscert\t" + .source
+         else empty end))),
 (.networks // {} | to_entries[] | "network\t" + (.value.name // .key)),
 (.volumes // {} | to_entries[] | "volume\t" + (.value.name // .key))
 JQ
@@ -462,6 +503,10 @@ for s, v in (d.get("services") or {}).items():
     for m in v.get("volumes") or []:
         if isinstance(m, dict) and m.get("type") == "bind":
             print(("bindro\t" if m.get("read_only") is True else "bindrw\t") + m.get("source", ""))
+            if m.get("target") in ("/nakama/tls", "/etc/gateway/tls"):
+                print("tlsdir\t" + m.get("source", ""))
+            elif m.get("target") in ("/nakama/tls/tls.crt", "/etc/gateway/tls/tls.crt"):
+                print("tlscert\t" + m.get("source", ""))
 for kind, key in (("network", "networks"), ("volume", "volumes")):
     for n, v in (d.get(key) or {}).items():
         print(kind + "\t" + ((v or {}).get("name") or n))
@@ -477,6 +522,7 @@ seen_add() { local -n s=SEEN_$1; s[$2]=1; }
 check_compose_config() {
     begin
     local tool kind val t key rec_a rec_b
+    local -A cfg_tls_a=() cfg_tls_b=()
     if ! tool=$(json_tool); then
         printf 'SKIP compose-config: no json tool\n'
         return 0
@@ -492,6 +538,10 @@ check_compose_config() {
             [[ -n $kind ]] || continue
             case $kind in
                 hostns) fail compose-config "$t: service ${val%%:*} sets ${val##*:}: host" ;;
+                tlsdir|tlscert)
+                    local tls_kind=file
+                    [[ $kind != tlsdir ]] || tls_kind=directory
+                    tls_add "cfg_tls_${t,,}" "$val" TLS_mount "$tls_kind" || fail compose-config "$t: TLS bind source cannot be normalised" ;;
                 bindro) ;;
                 *)
                     if [[ $kind == project && -z $val ]]; then fail compose-config "$t: resolved config has no project name"; continue; fi
@@ -509,6 +559,7 @@ check_compose_config() {
             bindrw) fail compose-config "writable bind source '${key#* }' is used by A and B" ;;
         esac
     done < <(printf '%s\n' "${!SEEN_A[@]}" | LC_ALL=C sort)
+    cross_report compose-config cfg_tls_a cfg_tls_b '' -d
     end_check compose-config
 }
 
@@ -518,6 +569,7 @@ check_ports
 check_db
 check_credentials
 check_redis
+check_tls
 check_networks_volumes
 check_host_namespaces
 check_binds

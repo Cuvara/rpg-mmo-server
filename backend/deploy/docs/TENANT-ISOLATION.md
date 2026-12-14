@@ -38,14 +38,15 @@ Output is one line per result: `PASS <check>`, `FAIL <check>: <detail>`, `WARN k
 | `db` | Postgres host ports (`POSTGRES_PORT`, `POSTGRES_GAME_PORT`, the port in `GAME_DB_URL`) shared, or the same project name. The same database name in two distinct instances is only an `INFO`. |
 | `credentials` | A secret key empty, a `<random>` or `<reused>` placeholder, or equal (by hash) between A and B. Keys: Postgres and game DB passwords, `REDIS_PASSWORD`, `JWT_SECRET`, `JOIN_TOKEN_SECRET`, Nakama console/server/HTTP keys, Grafana admin password, `TRANSPORT_KEY`, and any `MINIO_*` user, password, key or token present. |
 | `redis` | `REDIS_PORT` missing, shared; `REDIS_PASSWORD` empty (Redis would run without auth), a placeholder, or shared. |
+| `tls` | Both tenants have the same non-empty `TLS_DIR` after path normalisation, or their `tls.crt` resolves to the same file (including symlinks and hardlinks), or readable certificates have identical bytes. Each tenant must hold its own certificate and private key; sharing a certificate implies shared access to its identity. The check reads only the public certificate, never the private key, and reports key names without certificate content. Empty or absent `TLS_DIR` is allowed for plaintext local tests. Fixed in-container `GATEWAY_TLS_*`, `NAKAMA_TLS_*`, `NAKAMA_TLS_PIN` and `NAKAMA_URL` values may match. |
 | `networks-volumes` | A top-level network or volume in the compose file with an explicit `name:` that does not use the project or prefix variable, or `external: true`. Both are shared across projects. |
 | `host-namespaces` | A service with `network_mode: host`, `pid: host` or `ipc: host`. |
 | `bind-mounts` | A writable absolute host bind (for example `/var/lib/...:/data`). |
-| `compose-config` (only with `--compose-config`) | Resolved project name, container name, network name, volume name or writable bind source used by both tenants, or a host namespace. |
+| `compose-config` (only with `--compose-config`) | Resolved project name, container name, network name, volume name or writable bind source used by both tenants, or a host namespace. TLS directory mounts at `/nakama/tls` and `/etc/gateway/tls`, and certificate mounts at their `tls.crt` paths, are also compared using the `tls` rules, even when read-only and without `TLS_DIR` env hints. |
 
 Allowed binds, reported as `WARN known-gap` and not as FAIL:
 
-- Read-only host binds (`:ro`), such as the Docker socket proxy and node-exporter's `/proc`, `/sys` and `/`. They cannot be written, but they expose host-global state to the container. See the gaps below.
+- Read-only host binds (`:ro`), such as the Docker socket proxy and node-exporter's `/proc`, `/sys` and `/`. They cannot be written, but they expose host-global state to the container. Shared TLS material is checked separately and fails even when mounted read-only. See the gaps below.
 - A **writable repo-relative bind**. Every tenant started from `backend/deploy` would share that directory. The Nakama service's `./modules` bind was one; it is mounted `:ro` since the hosting-w6 change, so it is no longer reported.
 
 ## Live procedure
