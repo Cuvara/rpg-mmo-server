@@ -32,6 +32,26 @@ auth, `gateway_token` RPC, gateway `MsgAuth` and `MsgEnterWorld`, KCP join with
   player (the event amount is the damage applied after mitigation) and prints
   `L12_DAMAGE_DEALT [...]`.
 
+## Known defects (not fixed: the source is the verbatim drill artifact)
+
+1. **Damage attribution is not proof.** `l12probe.go.txt` line 201 decides that a damage
+   event is the player's by `ev.Source == me.Handle`. `me` is refreshed from the
+   snapshot's state only **after** that snapshot's events are processed, so the handle
+   is the one from the **previous** snapshot. `source_id` is empty on Protobuf
+   connections (`wire.proto`), so the handle is the only attribution the probe has. If a
+   keyframe reassigns handles, the probe could count another entity's damage or miss the
+   player's.
+   Residual-risk reasoning: the control arm used the same binary and read 8 per hit;
+   with the customer image four consecutive events read exactly 16 = 2 x 8, matching the
+   new golden vector; a misattribution needs a handle reassignment between snapshots,
+   and the probe did not log handle changes, so whether one happened is unknown. The
+   measurement is credible but **not attribution-proof**.
+2. **Deploy phases are not timestamped** by `deploy.sh` or the tenant deploy script, so
+   the health and smoke sub-phase durations are NOT MEASURED (see "Recorded results").
+
+Both are recaptured in the L12b re-run, tracked in ClickUp task 86ez0fh61: attribute by
+stable entity id and timestamp every deploy phase, health included.
+
 ## Build
 
 The probe is a copy of a `smoketest` command, so it builds inside the `backend/smoketest`
