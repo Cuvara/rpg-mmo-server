@@ -74,7 +74,7 @@ compose_up_stack() {
 		return 1
 	fi
 	_compose up -d "$@" "${core[@]}" || return
-	internal_ports_check live _compose || return
+	INTERNAL_PORTS_LIVE_SERVICES="${core[*]}" internal_ports_check live _compose || return
 	if [ "${MONITORING_ENABLED:-true}" != "false" ]; then
 		compose_up_collector
 	fi

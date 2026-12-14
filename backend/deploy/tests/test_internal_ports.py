@@ -100,3 +100,14 @@ class InternalPortTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("passed: 34/34 failed: 0", result.stdout)
+
+class LiveCheckScopeTests(unittest.TestCase):
+    """CD run 49326272272: the data-tier live check judged old realtime containers."""
+
+    def test_compose_up_stack_scopes_the_live_check_to_started_services(self):
+        text = (DEPLOY / "compose-stack.sh").read_text(encoding="utf-8")
+        self.assertIn('INTERNAL_PORTS_LIVE_SERVICES="${core[*]}" internal_ports_check live _compose', text)
+
+    def test_live_mode_passes_the_service_list_to_compose_ps(self):
+        text = (DEPLOY / "internal-ports.sh").read_text(encoding="utf-8")
+        self.assertIn("ps --all --quiet ${INTERNAL_PORTS_LIVE_SERVICES:-}", text)
