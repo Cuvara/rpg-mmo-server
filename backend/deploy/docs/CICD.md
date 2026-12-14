@@ -891,6 +891,20 @@ the implementation session does not connect to the VM or dispatch CD.
    sudo -u ubuntu test -r /var/lib/rpg-deploy-control
    ```
 
+   The copy leaves the legacy file in place. While
+   `/home/gha-runner/deploy-hold` exists, the fail-closed migration guard keeps
+   **both stacks held**, even after that legacy hold expires or the shared hold
+   is cleared. After verifying the shared copy is readable by `ubuntu` and no
+   measurement relies on the old path, remove the legacy file:
+
+   ```bash
+   sudo test ! -e /home/gha-runner/deploy-hold || {
+     sudo cmp /home/gha-runner/deploy-hold /var/lib/rpg-deploy-control/deploy-hold &&
+       sudo -u ubuntu test -r /var/lib/rpg-deploy-control/deploy-hold &&
+       sudo rm -f /home/gha-runner/deploy-hold
+   }
+   ```
+
 4. Use `sudo visudo -f /etc/sudoers.d/rpg-meta-deploy` to install **only** this
    command permission (the wrapper validates the wildcard arguments):
 

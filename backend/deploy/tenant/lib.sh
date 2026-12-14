@@ -271,7 +271,7 @@ tenant_history_live_images() {
 # Port guards never honour TENANT_PREFLIGHT=skip: a tenant is a shared stack.
 tenant_internal_ports() {
     local mode=$1
-    tenant_compose_args
-    (cd -- "$DEPLOY_DIR" && source ./internal-ports.sh &&
+    # Keep the caller's prepared action (for example up -d) intact.
+    (tenant_compose_args && cd -- "$DEPLOY_DIR" && source ./internal-ports.sh &&
         DEPLOY_ENVIRONMENT=$ENVIRONMENT internal_ports_check "$mode" "${COMPOSE_ARGS[@]}")
 }

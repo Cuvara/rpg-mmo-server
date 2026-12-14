@@ -10,11 +10,13 @@ import unittest
 DEPLOY = Path(__file__).resolve().parent.parent
 POLICY = json.loads(re.search(r"^INTERNAL_PORTS_PUBLIC='(.*)'$",
                              (DEPLOY / "internal-ports.sh").read_text(), re.M)[1])
+FIXED_LOOPBACK = json.loads(re.search(r"^INTERNAL_PORTS_FIXED_LOOPBACK='(.*)'$",
+                                     (DEPLOY / "internal-ports.sh").read_text(), re.M)[1])
 BASH = ("C:/Program Files/Git/bin/bash.exe" if os.name == "nt" else shutil.which("bash"))
 
 
 class InternalPortTests(unittest.TestCase):
-    def render(self, overlays):
+    def render(self, overlays, internal_bind=None):
         docker = shutil.which("docker")
         if not docker:
             self.skipTest("Docker is missing; compose JSON rendering requires docker compose")
@@ -24,6 +26,8 @@ class InternalPortTests(unittest.TestCase):
         # Remove ambient interpolation overrides: .env.example is the contract.
         env = {k: v for k, v in os.environ.items()
                if not re.search(r"^(BIND_|COMPOSE_|GRAFANA_|GAMESERVER_CONTENT_BIND|INTERNAL_BIND_ALLOW|.*_PORT$|.*_BIND$)", k)}
+        if internal_bind is not None:
+            env["BIND_INTERNAL"] = internal_bind
         result = subprocess.run(command + ["--profile", "*", "config", "--format", "json"],
                                 cwd=DEPLOY, env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -33,12 +37,15 @@ class InternalPortTests(unittest.TestCase):
             for port in spec.get("ports", []):
                 target = str(port["target"]) + "/" + port.get("protocol", "tcp")
                 with self.subTest(service=service, port=port):
-                    if target in POLICY.get(service, []):
+                    if target in FIXED_LOOPBACK.get(service, []):
+                        internal += 1
+                        self.assertEqual(port.get("host_ip"), "127.0.0.1")
+                    elif target in POLICY.get(service, []):
                         public += 1
                         self.assertIn(port.get("host_ip", ""), ("", "0.0.0.0"))
                     else:
                         internal += 1
-                        self.assertEqual(port.get("host_ip"), "127.0.0.1")
+                        self.assertEqual(port.get("host_ip"), internal_bind or "127.0.0.1")
         self.assertGreater(internal, 0)
         self.assertGreater(public, 0)
         # Assert public host ports, so a deleted or remapped publication fails too.
@@ -61,9 +68,15 @@ class InternalPortTests(unittest.TestCase):
     def test_agones(self):
         self.render(["docker-compose.agones.yml"])
 
+    def test_local_opt_out_keeps_loki_loopback(self):
+        self.assertEqual(FIXED_LOOPBACK, {"lgtm": ["3100/tcp"]})
+        for overlays in ([], ["docker-compose.override.yml"], ["docker-compose.agones.yml"]):
+            with self.subTest(overlays=overlays):
+                self.render(overlays, internal_bind="0.0.0.0")
+
     @unittest.skipUnless(BASH, "bash is required for fake-Docker preflight cases")
     def test_preflight(self):
         result = subprocess.run([BASH, (DEPLOY / "tests/internal_ports_test.sh").as_posix()],
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("passed: 10/10 failed: 0", result.stdout)
+        self.assertIn("passed: 18/18 failed: 0", result.stdout)

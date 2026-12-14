@@ -45,6 +45,8 @@ case "${1:-}" in
     inspect)
         case " $* " in
             *IPAddress*) if [[ -f $w/b-ips ]]; then cat "$w/b-ips"; else echo "172.30.0.9 "; fi ;;
+            " inspect internal-ports-container ")
+                echo '[{"Config":{"Labels":{"com.docker.compose.service":"postgres"}},"HostConfig":{"PortBindings":{"5432/tcp":[{"HostIp":"127.0.0.1"}]}},"NetworkSettings":{"Ports":{"5432/tcp":[{"HostIp":"127.0.0.1"}]}}}]' ;;
             *)
                 shift 2
                 restarts=0
@@ -57,6 +59,7 @@ case "${1:-}" in
         case " $* " in
             *" config --environment "*) echo BIND_INTERNAL=127.0.0.1 ;;
             *" config --format json "*) echo '{"services":{"postgres":{"ports":[{"target":5432,"host_ip":"127.0.0.1"}]}}}' ;;
+            *" ps --all --quiet "*) echo internal-ports-container ;;
         esac ;;
     exec) ;;
     *) exit 98 ;;

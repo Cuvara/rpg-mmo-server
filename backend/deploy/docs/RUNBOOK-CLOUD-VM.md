@@ -1088,6 +1088,20 @@ stack after test-cloud".
    sudo -u ubuntu test -r /var/lib/rpg-deploy-control
    ```
 
+   The copy leaves the legacy file in place. While
+   `/home/gha-runner/deploy-hold` exists, the fail-closed migration guard keeps
+   **both stacks held**, even after that legacy hold expires or the shared hold
+   is cleared. After verifying the shared copy is readable by `ubuntu` and no
+   measurement relies on the old path, remove the legacy file:
+
+   ```bash
+   sudo test ! -e /home/gha-runner/deploy-hold || {
+     sudo cmp /home/gha-runner/deploy-hold /var/lib/rpg-deploy-control/deploy-hold &&
+       sudo -u ubuntu test -r /var/lib/rpg-deploy-control/deploy-hold &&
+       sudo rm -f /home/gha-runner/deploy-hold
+   }
+   ```
+
    From then on create holds as `gha-runner` with `umask 0027` (file mode 0640).
 4. **Add the sudoers rule** with `sudo visudo -f /etc/sudoers.d/rpg-meta-deploy`
    (this line only; the wrapper validates the arguments):

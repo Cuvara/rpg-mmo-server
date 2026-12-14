@@ -10,9 +10,9 @@ cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 case "$*" in
     'compose -p own config --environment') printf '%s\n' "BIND_INTERNAL=${FX_BIND:-127.0.0.1}" "DEPLOY_ENVIRONMENT=${FX_ENV:-local}" "INTERNAL_BIND_ALLOW=${FX_ALLOW:-}" ;;
-    'compose -p own config --format json') printf '%s\n' "{\"services\":{\"postgres\":{\"ports\":[{\"target\":5432,\"host_ip\":\"${FX_IP:-127.0.0.1}\"}]}}}" ;;
+    'compose -p own config --format json') printf '%s\n' "{\"services\":{\"${FX_SERVICE:-postgres}\":{\"ports\":[{\"target\":${FX_TARGET:-5432},\"host_ip\":\"${FX_IP:-127.0.0.1}\"}]}}}" ;;
     'compose -p own ps --all --quiet') echo own-container ;;
-    'inspect own-container') printf '%s\n' "[{\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"postgres\"}},\"HostConfig\":{\"PortBindings\":{}},\"NetworkSettings\":{\"Ports\":{\"5432/tcp\":[{\"HostIp\":\"${FX_IP:-127.0.0.1}\"}]}}}]" ;;
+    'inspect own-container') printf '%s\n' "[{\"Config\":{\"Labels\":{\"com.docker.compose.service\":\"${FX_SERVICE:-postgres}\"}},\"HostConfig\":{\"PortBindings\":{}},\"NetworkSettings\":{\"Ports\":{\"${FX_TARGET:-5432}/tcp\":[{\"HostIp\":\"${FX_IP:-127.0.0.1}\"}]}}}]" ;;
     *) echo "Unexpected or unscoped Docker call: $*" >&2; exit 99 ;;
 esac
 SHIM
@@ -41,5 +41,13 @@ FX_IP=192.168.250.1 FX_ALLOW=192.168.250.1 FX_ENV=dev check 0 allowed-bridge int
 FX_IP=0.0.0.0 FX_ALLOW=0.0.0.0 FX_ENV=dev check 1 wildcard-never-allowlisted internal_ports_check config docker compose -p own
 check 0 own-project-live internal_ports_check live docker compose -p own
 FX_IP=:: check 1 live-ipv6-wildcard internal_ports_check live docker compose -p own
+FX_SERVICE=lgtm FX_TARGET=3100 FX_BIND=0.0.0.0 check 0 loki-loopback-with-local-opt-out internal_ports_check config docker compose -p own
+FX_SERVICE=lgtm FX_TARGET=3100 FX_BIND=0.0.0.0 FX_IP=0.0.0.0 check 1 loki-refuses-local-opt-out internal_ports_check config docker compose -p own
+FX_SERVICE=lgtm FX_TARGET=3100 FX_IP=192.168.250.1 FX_ALLOW=192.168.250.1 FX_ENV=dev check 1 loki-refuses-allowed-bridge internal_ports_check config docker compose -p own
+FX_SERVICE=lgtm FX_TARGET=3100 check 0 loki-live-loopback internal_ports_check live docker compose -p own
+FX_SERVICE=lgtm FX_TARGET=3100 FX_BIND=0.0.0.0 FX_IP=0.0.0.0 check 1 loki-live-refuses-local-opt-out internal_ports_check live docker compose -p own
+FX_SERVICE=lgtm FX_TARGET=3100 FX_IP=192.168.250.1 FX_ALLOW=192.168.250.1 FX_ENV=dev check 1 loki-live-refuses-allowed-bridge internal_ports_check live docker compose -p own
+FX_SERVICE=lgtm FX_TARGET=3100 FX_IP=::1 check 0 loki-ipv6-loopback internal_ports_check config docker compose -p own
+FX_SERVICE=lgtm FX_TARGET=3100 FX_IP=:: check 1 loki-live-ipv6-wildcard internal_ports_check live docker compose -p own
 echo "passed: $passed/$((passed+failed)) failed: $failed"
 [ "$failed" = 0 ]

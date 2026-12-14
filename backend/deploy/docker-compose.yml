@@ -966,10 +966,10 @@ services:
       - "${OTLP_BIND:-${BIND_INTERNAL:-127.0.0.1}}:${OTLP_GRPC_PORT:-4317}:4317"       # OTLP gRPC (traces/metrics/logs)
       - "${OTLP_BIND:-${BIND_INTERNAL:-127.0.0.1}}:${OTLP_HTTP_PORT:-4318}:4318"       # OTLP HTTP
       - "${PROMETHEUS_BIND:-${BIND_INTERNAL:-127.0.0.1}}:${PROMETHEUS_PORT:-9090}:9090" # bundled Prometheus (targets/query)
-      # Bundled Loki (query/push API). Loki has no authentication; keep BIND_INTERNAL at
-      # its loopback default outside local dev. Alloy reaches it as lgtm:3100; the
+      # Bundled Loki (query/push API). Loki has no authentication; always bind
+      # loopback, independently of BIND_INTERNAL. Alloy reaches it as lgtm:3100; the
       # host port exists for LogQL from the host (scripts, `logcli`, the check).
-      - "${BIND_INTERNAL:-127.0.0.1}:${LOKI_PORT:-3100}:3100"                           # bundled Loki, loopback only
+      - "127.0.0.1:${LOKI_PORT:-3100}:3100"                           # bundled Loki, loopback only
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

@@ -2,6 +2,8 @@
 # Shared publication policy. All ports are internal except these service/target
 # pairs. Grafana deliberately retains its separately authenticated public UI.
 INTERNAL_PORTS_PUBLIC='{"gateway":["8000/tcp"],"nakama":["7350/tcp"],"gameserver-dotnet":["9000/udp"],"gameserver-dotnet-map02":["9000/udp"],"lgtm":["3000/tcp"]}'
+# Unauthenticated Loki must never use the local opt-out or address allow-list.
+INTERNAL_PORTS_FIXED_LOOPBACK='{"lgtm":["3100/tcp"]}'
 
 # internal_ports_check config|live COMPOSE_COMMAND [COMPOSE_ARGUMENTS...]
 # The command may also be a caller's shell function (dc / _compose).
@@ -38,18 +40,21 @@ policy = json.loads(sys.argv[1])
 allow = sys.argv[2] == "1"
 mode = sys.argv[3]
 allowed = sys.argv[4].split()
+fixed_loopback = json.loads(sys.argv[5])
 data = json.load(sys.stdin)
 faults = []
 def check(service, target, host):
-    if target in policy.get(service, []):
+    fixed = target in fixed_loopback.get(service, [])
+    if not fixed and target in policy.get(service, []):
         return
     try:
         address = ipaddress.ip_address(host)
-        loopback = address.is_loopback or (host in allowed and not address.is_unspecified and not address.is_multicast)
+        loopback = address.is_loopback or (not fixed and host in allowed and not address.is_unspecified and not address.is_multicast)
     except ValueError:
         loopback = False
-    if not loopback and not (allow and host == "0.0.0.0"):
-        faults.append(f"{service} {target}: internal host binding {host or chr(42)} is not loopback or explicitly allowed")
+    if not loopback and not (not fixed and allow and host == "0.0.0.0"):
+        requirement = "loopback (fixed-loopback port)" if fixed else "loopback or explicitly allowed"
+        faults.append(f"{service} {target}: internal host binding {host or chr(42)} is not {requirement}")
 if mode == "config":
     services = data["services"]
     if not services:
@@ -72,5 +77,5 @@ else:
 for fault in faults:
     print("ERROR: " + fault, file=sys.stderr)
 sys.exit(bool(faults))
-' "$INTERNAL_PORTS_PUBLIC" "$allow" "$mode" "$allowed"
+' "$INTERNAL_PORTS_PUBLIC" "$allow" "$mode" "$allowed" "$INTERNAL_PORTS_FIXED_LOOPBACK"
 }
