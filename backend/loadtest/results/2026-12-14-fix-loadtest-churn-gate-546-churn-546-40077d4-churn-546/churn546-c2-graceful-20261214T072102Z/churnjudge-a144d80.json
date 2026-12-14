@@ -1,0 +1,5825 @@
+{
+  "schema": "rpg-mmo.churnjudge/v1",
+  "run_id": "churn546-c2-graceful-20261214T072102Z",
+  "label": "churn-546 churn546-c2-graceful-20261214T072102Z",
+  "mode": "graceful",
+  "result_file": "results/2026-12-14-fix-loadtest-churn-gate-546-churn-546-40077d4-churn-546/churn546-c2-graceful-20261214T072102Z/result.json",
+  "log_file": "results/2026-12-14-fix-loadtest-churn-gate-546-churn-546-40077d4-churn-546/churn546-c2-graceful-20261214T072102Z/gameserver.log",
+  "position_epsilon_units": 0.01,
+  "match_slack_sec": 2,
+  "in_process_pass": false,
+  "in_process_reason": "16 failed cycle(s): session_lost=16",
+  "loadtest_verdict": "invalid",
+  "loadtest_reason": "INVALID: 16/25 players failed, so this level did not run at 25 players — rerun this level",
+  "drops": 184,
+  "samples": 184,
+  "log": {
+    "lines": 1300,
+    "json_lines": 1300,
+    "non_json_lines": 0,
+    "hold_state_lines": 209,
+    "hold_state_by_kind": {
+      "hold": 200,
+      "release": 9
+    },
+    "run_lines_unmatched_by_kind": {
+      "hold": 32
+    },
+    "malformed_hold_state_lines": 0
+  },
+  "evaluated": 177,
+  "clean": 144,
+  "clean_pass": 144,
+  "clean_fail": 0,
+  "entity_fail": 0,
+  "position_fail": 0,
+  "hp_fail": 0,
+  "damaged_before_hold": 33,
+  "damaged_restored": 33,
+  "damaged_not_restored": 0,
+  "unevaluable": 7,
+  "unevaluable_reasons": {
+    "quiesce_timeout": 7
+  },
+  "by_kind": {
+    "hold": {
+      "samples": 168,
+      "clean_pass": 135,
+      "clean_fail": 0,
+      "damaged_restored": 33,
+      "damaged_not_restored": 0,
+      "unresolved": 0
+    },
+    "release": {
+      "samples": 9,
+      "clean_pass": 9,
+      "clean_fail": 0,
+      "damaged_restored": 0,
+      "damaged_not_restored": 0,
+      "unresolved": 0
+    }
+  },
+  "graceful_drops_held": 168,
+  "abrupt_drops_released": 0,
+  "max_position_distance_units": 0,
+  "line_minus_drop_ms": {
+    "count": 177,
+    "mean_ms": 3074.06,
+    "p50_ms": 3226.15,
+    "p95_ms": 3291.22,
+    "p99_ms": 3298.96,
+    "max_ms": 3299.85
+  },
+  "judged": [
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:23.228043584Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 107,
+      "reference": {
+        "tick": 4535,
+        "x": 230.52563,
+        "y": 0,
+        "hp": 63
+      },
+      "record": {
+        "tick": 4333,
+        "x": 230.52563,
+        "y": 0,
+        "hp": 63
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+        "tick": 4641,
+        "x": 230.52563,
+        "y": 0,
+        "hp": 63
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3298.96
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:26.294940913Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 116,
+      "reference": {
+        "tick": 4714,
+        "x": 241.98396,
+        "y": 0.62047756,
+        "hp": 65
+      },
+      "record": {
+        "tick": 4517,
+        "x": 241.98396,
+        "y": 0.62047756,
+        "hp": 65
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+        "tick": 4825,
+        "x": 241.98396,
+        "y": 0.62047756,
+        "hp": 65
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.06
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:29.228044358Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "release",
+      "hold_line": 112,
+      "reference": {
+        "tick": 4697,
+        "x": 255.09747,
+        "y": -1.1813136,
+        "hp": 53
+      },
+      "record": {
+        "tick": 4693,
+        "x": 255.09747,
+        "y": -1.1813136,
+        "hp": 53
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+        "tick": 5001,
+        "x": 255.09747,
+        "y": -1.1813136,
+        "hp": 53
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": -0.04
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:32.294149164Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 124,
+      "reference": {
+        "tick": 5079,
+        "x": 268.51566,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "record": {
+        "tick": 4877,
+        "x": 268.51566,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+        "tick": 5185,
+        "x": 268.51566,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3299.85
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:35.228295843Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 130,
+      "reference": {
+        "tick": 5250,
+        "x": 278.4298,
+        "y": -0.27712122,
+        "hp": 42
+      },
+      "record": {
+        "tick": 5053,
+        "x": 278.4298,
+        "y": -0.27712122,
+        "hp": 42
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+        "tick": 5361,
+        "x": 278.4298,
+        "y": -0.27712122,
+        "hp": 42
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.7
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:38.296233631Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 136,
+      "reference": {
+        "tick": 5434,
+        "x": 292.16843,
+        "y": 1.8465755,
+        "hp": 77
+      },
+      "record": {
+        "tick": 5237,
+        "x": 292.16843,
+        "y": 1.8465755,
+        "hp": 77
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+        "tick": 5545,
+        "x": 292.16843,
+        "y": 1.8465755,
+        "hp": 77
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.77
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:41.227656742Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 142,
+      "reference": {
+        "tick": 5610,
+        "x": 304.05292,
+        "y": -1.8227824,
+        "hp": 58
+      },
+      "record": {
+        "tick": 5413,
+        "x": 304.05292,
+        "y": -1.8227824,
+        "hp": 58
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+        "tick": 5721,
+        "x": 304.05292,
+        "y": -1.8227824,
+        "hp": 58
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.34
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:44.294565379Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 148,
+      "reference": {
+        "tick": 5794,
+        "x": 319.7221,
+        "y": 0.75008917,
+        "hp": 40
+      },
+      "record": {
+        "tick": 5597,
+        "x": 319.7221,
+        "y": 0.75008917,
+        "hp": 40
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+        "tick": 5905,
+        "x": 319.7221,
+        "y": 0.75008917,
+        "hp": 40
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.43
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:47.227498432Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 154,
+      "reference": {
+        "tick": 5970,
+        "x": 327.86575,
+        "y": 0.8820281,
+        "hp": 38
+      },
+      "record": {
+        "tick": 5773,
+        "x": 327.86575,
+        "y": 0.8820281,
+        "hp": 38
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+        "tick": 6081,
+        "x": 327.86575,
+        "y": 0.8820281,
+        "hp": 38
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.5
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:50.294223509Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 160,
+      "reference": {
+        "tick": 6158,
+        "x": 343.70117,
+        "y": -2.2011862,
+        "hp": 48
+      },
+      "record": {
+        "tick": 5957,
+        "x": 343.70117,
+        "y": -2.2011862,
+        "hp": 48
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+        "tick": 6265,
+        "x": 343.70117,
+        "y": -2.2011862,
+        "hp": 48
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3286.78
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:53.228319329Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 166,
+      "reference": {
+        "tick": 6333,
+        "x": 355.76712,
+        "y": 2.4267957,
+        "hp": 35
+      },
+      "record": {
+        "tick": 6133,
+        "x": 355.76712,
+        "y": 2.4267957,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+        "tick": 6441,
+        "x": 355.76712,
+        "y": 2.4267957,
+        "hp": 35
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3281.68
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:56.295280496Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 172,
+      "reference": {
+        "tick": 6518,
+        "x": 365.37952,
+        "y": -1.329553,
+        "hp": 29
+      },
+      "record": {
+        "tick": 6317,
+        "x": 365.37952,
+        "y": -1.329553,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+        "tick": 6625,
+        "x": 365.37952,
+        "y": -1.329553,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3294.72
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:22:59.227030655Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 178,
+      "reference": {
+        "tick": 6691,
+        "x": 382.70062,
+        "y": -0.5917022,
+        "hp": 39
+      },
+      "record": {
+        "tick": 6493,
+        "x": 382.70062,
+        "y": -0.5917022,
+        "hp": 39
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+        "tick": 6801,
+        "x": 382.70062,
+        "y": -0.5917022,
+        "hp": 39
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.97
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:02.294537343Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 184,
+      "reference": {
+        "tick": 6875,
+        "x": 391.0344,
+        "y": 2.3363197,
+        "hp": 41
+      },
+      "record": {
+        "tick": 6677,
+        "x": 391.0344,
+        "y": 2.3363197,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+        "tick": 6985,
+        "x": 391.0344,
+        "y": 2.3363197,
+        "hp": 41
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3232.46
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:05.22846175Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 190,
+      "reference": {
+        "tick": 7050,
+        "x": 404.63242,
+        "y": -2.9282684,
+        "hp": 29
+      },
+      "record": {
+        "tick": 6853,
+        "x": 404.63242,
+        "y": -2.9282684,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+        "tick": 7161,
+        "x": 404.63242,
+        "y": -2.9282684,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.54
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:08.294763417Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 196,
+      "reference": {
+        "tick": 7238,
+        "x": 418.29388,
+        "y": 0,
+        "hp": 34
+      },
+      "record": {
+        "tick": 7037,
+        "x": 418.29388,
+        "y": 0,
+        "hp": 34
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+        "tick": 7345,
+        "x": 418.29388,
+        "y": 0,
+        "hp": 34
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3284.24
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:11.295559576Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 202,
+      "reference": {
+        "tick": 7414,
+        "x": 429.3376,
+        "y": 0.62047756,
+        "hp": 33
+      },
+      "record": {
+        "tick": 7217,
+        "x": 429.3376,
+        "y": 0.62047756,
+        "hp": 33
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+        "tick": 7525,
+        "x": 429.3376,
+        "y": 0.62047756,
+        "hp": 33
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.44
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:14.294600231Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 208,
+      "reference": {
+        "tick": 7598,
+        "x": 442.7869,
+        "y": -1.1813136,
+        "hp": 29
+      },
+      "record": {
+        "tick": 7397,
+        "x": 442.7869,
+        "y": -1.1813136,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+        "tick": 7705,
+        "x": 442.7869,
+        "y": -1.1813136,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3285.4
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:17.29486257Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 214,
+      "reference": {
+        "tick": 7773,
+        "x": 455.87186,
+        "y": 1.1135179,
+        "hp": 29
+      },
+      "record": {
+        "tick": 7577,
+        "x": 455.87186,
+        "y": 1.1135179,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+        "tick": 7885,
+        "x": 455.87186,
+        "y": 1.1135179,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3214.14
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:20.294933032Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 220,
+      "reference": {
+        "tick": 7958,
+        "x": 466.1194,
+        "y": -0.27712122,
+        "hp": 25
+      },
+      "record": {
+        "tick": 7757,
+        "x": 466.1194,
+        "y": -0.27712122,
+        "hp": 25
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+        "tick": 8065,
+        "x": 466.1194,
+        "y": -0.27712122,
+        "hp": 25
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3293.07
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:23.294745853Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 226,
+      "reference": {
+        "tick": 8134,
+        "x": 479.52463,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "record": {
+        "tick": 7937,
+        "x": 479.52463,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+        "tick": 8245,
+        "x": 479.52463,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.25
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:26.294444279Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 232,
+      "reference": {
+        "tick": 8314,
+        "x": 491.7425,
+        "y": -1.8227824,
+        "hp": 46
+      },
+      "record": {
+        "tick": 8117,
+        "x": 491.7425,
+        "y": -1.8227824,
+        "hp": 46
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+        "tick": 8425,
+        "x": 491.7425,
+        "y": -1.8227824,
+        "hp": 46
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.56
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:29.294357189Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 238,
+      "reference": {
+        "tick": 8494,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 27
+      },
+      "record": {
+        "tick": 8297,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 27
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+        "tick": 8605,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 27
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.64
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:32.294696833Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 244,
+      "reference": {
+        "tick": 8674,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 21
+      },
+      "record": {
+        "tick": 8477,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 21
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+        "tick": 8785,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 21
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.3
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:35.294374533Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 250,
+      "reference": {
+        "tick": 8854,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 41
+      },
+      "record": {
+        "tick": 8657,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+        "tick": 8965,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 41
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.63
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:38.230787684Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 256,
+      "reference": {
+        "tick": 9033,
+        "x": 500,
+        "y": 0,
+        "hp": 63
+      },
+      "record": {
+        "tick": 8837,
+        "x": 500,
+        "y": 0,
+        "hp": 63
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+        "tick": 9141,
+        "x": 500,
+        "y": 0,
+        "hp": 63
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3278.21
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:41.294929108Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 262,
+      "reference": {
+        "tick": 9214,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 65
+      },
+      "record": {
+        "tick": 9017,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 65
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+        "tick": 9325,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 65
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.07
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:44.233918434Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 268,
+      "reference": {
+        "tick": 9394,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 53
+      },
+      "record": {
+        "tick": 9197,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 53
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+        "tick": 9501,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 53
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3288.08
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:47.293938618Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 274,
+      "reference": {
+        "tick": 9574,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "record": {
+        "tick": 9377,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+        "tick": 9685,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.06
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:50.234062221Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 280,
+      "reference": {
+        "tick": 9753,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 42
+      },
+      "record": {
+        "tick": 9557,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 42
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+        "tick": 9861,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 42
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3272.94
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:53.294575568Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 286,
+      "reference": {
+        "tick": 9934,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 77
+      },
+      "record": {
+        "tick": 9737,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 77
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+        "tick": 10045,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 77
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.42
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:56.229784551Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 292,
+      "reference": {
+        "tick": 10114,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 58
+      },
+      "record": {
+        "tick": 9917,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 58
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+        "tick": 10221,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 58
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3291.22
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:23:59.294875039Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 298,
+      "reference": {
+        "tick": 10294,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 40
+      },
+      "record": {
+        "tick": 10097,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 40
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+        "tick": 10405,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 40
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.12
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:02.229762054Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 304,
+      "reference": {
+        "tick": 10474,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 38
+      },
+      "record": {
+        "tick": 10277,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 38
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+        "tick": 10581,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 38
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3291.24
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:05.295165333Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 310,
+      "reference": {
+        "tick": 10654,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 48
+      },
+      "record": {
+        "tick": 10457,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 48
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+        "tick": 10765,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 48
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.83
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:08.229811929Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 316,
+      "reference": {
+        "tick": 10834,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 35
+      },
+      "record": {
+        "tick": 10637,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+        "tick": 10941,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 35
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3283.19
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:11.294675341Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 322,
+      "reference": {
+        "tick": 11014,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 29
+      },
+      "record": {
+        "tick": 10817,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+        "tick": 11125,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.32
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:14.228653009Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 328,
+      "reference": {
+        "tick": 11195,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 39
+      },
+      "record": {
+        "tick": 10997,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 39
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+        "tick": 11301,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 39
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3298.35
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:17.294066275Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 334,
+      "reference": {
+        "tick": 11374,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 41
+      },
+      "record": {
+        "tick": 11177,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+        "tick": 11485,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 41
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.93
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:20.231174796Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 340,
+      "reference": {
+        "tick": 11554,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 29
+      },
+      "record": {
+        "tick": 11357,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+        "tick": 11661,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3288.83
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:23.293875631Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 346,
+      "reference": {
+        "tick": 11734,
+        "x": 500,
+        "y": 0,
+        "hp": 34
+      },
+      "record": {
+        "tick": 11537,
+        "x": 500,
+        "y": 0,
+        "hp": 34
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+        "tick": 11845,
+        "x": 500,
+        "y": 0,
+        "hp": 34
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.12
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:26.294986366Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 352,
+      "reference": {
+        "tick": 11914,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 33
+      },
+      "record": {
+        "tick": 11717,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 33
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+        "tick": 12025,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 33
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.01
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:29.294608213Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 358,
+      "reference": {
+        "tick": 12094,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 29
+      },
+      "record": {
+        "tick": 11897,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+        "tick": 12205,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.39
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:32.293744807Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 364,
+      "reference": {
+        "tick": 12273,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 29
+      },
+      "record": {
+        "tick": 12077,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+        "tick": 12385,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3212.26
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:35.294128934Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 370,
+      "reference": {
+        "tick": 12454,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 25
+      },
+      "record": {
+        "tick": 12257,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 25
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+        "tick": 12565,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 25
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.87
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:38.294191163Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 376,
+      "reference": {
+        "tick": 12634,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "record": {
+        "tick": 12437,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+        "tick": 12745,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.81
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:41.294837305Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 382,
+      "reference": {
+        "tick": 12814,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 46
+      },
+      "record": {
+        "tick": 12617,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 46
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+        "tick": 12925,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 46
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.16
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:44.294840177Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 388,
+      "reference": {
+        "tick": 12994,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 27
+      },
+      "record": {
+        "tick": 12797,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 27
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+        "tick": 13105,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 27
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.16
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:47.294831581Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 394,
+      "reference": {
+        "tick": 13174,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 21
+      },
+      "record": {
+        "tick": 12977,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 21
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+        "tick": 13285,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 21
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.17
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:50.295313078Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 400,
+      "reference": {
+        "tick": 13354,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 41
+      },
+      "record": {
+        "tick": 13157,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+        "tick": 13465,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 41
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.69
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:53.233106862Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 406,
+      "reference": {
+        "tick": 13533,
+        "x": 500,
+        "y": 0,
+        "hp": 63
+      },
+      "record": {
+        "tick": 13337,
+        "x": 500,
+        "y": 0,
+        "hp": 63
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+        "tick": 13641,
+        "x": 500,
+        "y": 0,
+        "hp": 63
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3269.89
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:56.297722483Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 412,
+      "reference": {
+        "tick": 13714,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 53
+      },
+      "record": {
+        "tick": 13517,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 61
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+        "tick": 13825,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 53
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.28
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:24:59.235765964Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 418,
+      "reference": {
+        "tick": 13894,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 53
+      },
+      "record": {
+        "tick": 13697,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 53
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+        "tick": 14001,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 53
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3280.23
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:02.293663415Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 424,
+      "reference": {
+        "tick": 14074,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 40
+      },
+      "record": {
+        "tick": 13877,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 46
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+        "tick": 14185,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 40
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.34
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:05.236544974Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 430,
+      "reference": {
+        "tick": 14254,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 20
+      },
+      "record": {
+        "tick": 14057,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 26
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+        "tick": 14361,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 20
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3276.46
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:08.295044628Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 439,
+      "reference": {
+        "tick": 14434,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 48
+      },
+      "record": {
+        "tick": 14237,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 55
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+        "tick": 14545,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 48
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.96
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:11.231386386Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "release",
+      "hold_line": 435,
+      "reference": {
+        "tick": 14417,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 58
+      },
+      "record": {
+        "tick": 14417,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 58
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+        "tick": 14721,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 58
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 0.61
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:14.295031459Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 447,
+      "reference": {
+        "tick": 14794,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 1
+      },
+      "record": {
+        "tick": 14597,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 7
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+        "tick": 14905,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 1
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.97
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:17.231663782Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 453,
+      "reference": {
+        "tick": 14974,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 37
+      },
+      "record": {
+        "tick": 14777,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 37
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+        "tick": 15081,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 37
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3289.34
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:20.294284385Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 459,
+      "reference": {
+        "tick": 15154,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 48
+      },
+      "record": {
+        "tick": 14957,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 48
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+        "tick": 15265,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 48
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.72
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:23.231513346Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 465,
+      "reference": {
+        "tick": 15334,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 35
+      },
+      "record": {
+        "tick": 15137,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+        "tick": 15441,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 35
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3293.49
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:26.294630801Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 471,
+      "reference": {
+        "tick": 15513,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 29
+      },
+      "record": {
+        "tick": 15317,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+        "tick": 15625,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3211.37
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:29.233071374Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 477,
+      "reference": {
+        "tick": 15693,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 39
+      },
+      "record": {
+        "tick": 15497,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 39
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+        "tick": 15801,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 39
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3271.93
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:32.294445537Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 483,
+      "reference": {
+        "tick": 15873,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 41
+      },
+      "record": {
+        "tick": 15677,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+        "tick": 15985,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 41
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3214.55
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:35.233164985Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 489,
+      "reference": {
+        "tick": 16054,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 29
+      },
+      "record": {
+        "tick": 15857,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+        "tick": 16161,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3284.84
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:38.294044499Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 495,
+      "reference": {
+        "tick": 16234,
+        "x": -0.4963959,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 16037,
+        "x": 500,
+        "y": 0,
+        "hp": 9
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+        "tick": 16345,
+        "x": -0.4963959,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.96
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:41.295659041Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 501,
+      "reference": {
+        "tick": 16414,
+        "x": 2.053927,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 16217,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 8
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+        "tick": 16525,
+        "x": 2.053927,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.34
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:44.29480569Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 507,
+      "reference": {
+        "tick": 16595,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 29
+      },
+      "record": {
+        "tick": 16397,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+        "tick": 16705,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.19
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:47.294740211Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 513,
+      "reference": {
+        "tick": 16775,
+        "x": 24.720022,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 16577,
+        "x": 24.720022,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+        "tick": 16885,
+        "x": 24.720022,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3234.26
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:50.295739079Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 519,
+      "reference": {
+        "tick": 16955,
+        "x": 89.19737,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 16757,
+        "x": 89.19737,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+        "tick": 17065,
+        "x": 89.19737,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3231.26
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:53.294344316Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 525,
+      "reference": {
+        "tick": 17135,
+        "x": 0.7611914,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 16937,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 6
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+        "tick": 17245,
+        "x": 0.7611914,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.66
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:56.294724563Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 531,
+      "reference": {
+        "tick": 17315,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 45
+      },
+      "record": {
+        "tick": 17117,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 46
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+        "tick": 17425,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 45
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3240.28
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:25:59.29630238Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 537,
+      "reference": {
+        "tick": 17494,
+        "x": 132.1013,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 17297,
+        "x": 132.1013,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+        "tick": 17605,
+        "x": 132.1013,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3217.7
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:02.295219197Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 543,
+      "reference": {
+        "tick": 17675,
+        "x": 64.363014,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 17477,
+        "x": 64.363014,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+        "tick": 17785,
+        "x": 64.363014,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3242.78
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:05.294617424Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 549,
+      "reference": {
+        "tick": 17854,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 20
+      },
+      "record": {
+        "tick": 17657,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 26
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+        "tick": 17965,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 20
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.38
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:08.237198038Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 555,
+      "reference": {
+        "tick": 18034,
+        "x": 180.9522,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 17837,
+        "x": 180.9522,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+        "tick": 18141,
+        "x": 180.9522,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3276.8
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:11.294465834Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 561,
+      "reference": {
+        "tick": 18214,
+        "x": 208.02083,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18017,
+        "x": 208.02083,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+        "tick": 18325,
+        "x": 208.02083,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.53
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:14.237193439Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 567,
+      "reference": {
+        "tick": 18390,
+        "x": 45.620426,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18197,
+        "x": 45.620426,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+        "tick": 18501,
+        "x": 45.620426,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.81
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:17.294692284Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 573,
+      "reference": {
+        "tick": 18574,
+        "x": 245.01915,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18377,
+        "x": 245.01915,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+        "tick": 18685,
+        "x": 245.01915,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.31
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:20.238220329Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 579,
+      "reference": {
+        "tick": 18751,
+        "x": 295.0376,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18557,
+        "x": 295.0376,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+        "tick": 18861,
+        "x": 295.0376,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.78
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:23.293942069Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 585,
+      "reference": {
+        "tick": 18934,
+        "x": 223.14651,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18737,
+        "x": 223.14651,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+        "tick": 19045,
+        "x": 223.14651,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.06
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:26.234554846Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 591,
+      "reference": {
+        "tick": 19113,
+        "x": -1.5666696,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18917,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 16
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+        "tick": 19221,
+        "x": -1.5666696,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3273.45
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:29.294417811Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 600,
+      "reference": {
+        "tick": 19293,
+        "x": 348.4329,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19097,
+        "x": 348.4329,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+        "tick": 19405,
+        "x": 348.4329,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3211.58
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:32.234526997Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "release",
+      "hold_line": 596,
+      "reference": {
+        "tick": 19277,
+        "x": 229.85858,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19277,
+        "x": 229.85858,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+        "tick": 19581,
+        "x": 229.85858,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": -0.53
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:35.294542305Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 608,
+      "reference": {
+        "tick": 19654,
+        "x": 3.1507518,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19457,
+        "x": 3.1507518,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+        "tick": 19765,
+        "x": 3.1507518,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.46
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:38.233611323Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 614,
+      "reference": {
+        "tick": 19834,
+        "x": 175.02284,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19637,
+        "x": 175.02284,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+        "tick": 19941,
+        "x": 175.02284,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3282.39
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:41.296011288Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 620,
+      "reference": {
+        "tick": 20014,
+        "x": 150.98952,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19817,
+        "x": 150.98952,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+        "tick": 20125,
+        "x": 150.98952,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.99
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:44.235585301Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 626,
+      "reference": {
+        "tick": 20194,
+        "x": 241.70038,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19997,
+        "x": 241.70038,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+        "tick": 20301,
+        "x": 241.70038,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3287.41
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:47.294596418Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 632,
+      "reference": {
+        "tick": 20374,
+        "x": 227.02025,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20177,
+        "x": 227.02025,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+        "tick": 20485,
+        "x": 227.02025,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.4
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:50.237011637Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 638,
+      "reference": {
+        "tick": 20554,
+        "x": 49.503433,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20357,
+        "x": 49.503433,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+        "tick": 20661,
+        "x": 49.503433,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3278.99
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:53.294358881Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 644,
+      "reference": {
+        "tick": 20735,
+        "x": 348.17526,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20537,
+        "x": 348.17526,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+        "tick": 20845,
+        "x": 348.17526,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3234.64
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:56.295486342Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 650,
+      "reference": {
+        "tick": 20915,
+        "x": 350.7259,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20717,
+        "x": 350.7259,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+        "tick": 21025,
+        "x": 350.7259,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3232.51
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:26:59.295363818Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 656,
+      "reference": {
+        "tick": 21094,
+        "x": 244.8581,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20897,
+        "x": 244.8581,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+        "tick": 21205,
+        "x": 244.8581,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3217.64
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:02.294177054Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 662,
+      "reference": {
+        "tick": 21274,
+        "x": 373.3947,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21077,
+        "x": 373.3947,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+        "tick": 21385,
+        "x": 373.3947,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.82
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:05.295985054Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 668,
+      "reference": {
+        "tick": 21455,
+        "x": 437.8796,
+        "y": 0,
+        "hp": 48
+      },
+      "record": {
+        "tick": 21257,
+        "x": 437.8796,
+        "y": 0,
+        "hp": 66
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+        "tick": 21565,
+        "x": 437.8796,
+        "y": 0,
+        "hp": 48
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3239.01
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:08.295567313Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 674,
+      "reference": {
+        "tick": 21634,
+        "x": 349.433,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21437,
+        "x": 349.433,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+        "tick": 21745,
+        "x": 349.433,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.43
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:11.294849534Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 680,
+      "reference": {
+        "tick": 21814,
+        "x": 261.7648,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21617,
+        "x": 261.7648,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+        "tick": 21925,
+        "x": 261.7648,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.15
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:14.295567081Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 686,
+      "reference": {
+        "tick": 21994,
+        "x": 0.7611914,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21797,
+        "x": 480.78784,
+        "y": -0.27712122,
+        "hp": 18
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+        "tick": 22105,
+        "x": 0.7611914,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.43
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:17.295033391Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 692,
+      "reference": {
+        "tick": 22174,
+        "x": 413.04297,
+        "y": -2.2011862,
+        "hp": 68
+      },
+      "record": {
+        "tick": 21977,
+        "x": 413.04297,
+        "y": -2.2011862,
+        "hp": 86
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+        "tick": 22285,
+        "x": 413.04297,
+        "y": -2.2011862,
+        "hp": 68
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.97
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:20.294518383Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 698,
+      "reference": {
+        "tick": 22354,
+        "x": 296.85245,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22157,
+        "x": 296.85245,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+        "tick": 22465,
+        "x": 296.85245,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.48
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:23.240007447Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 704,
+      "reference": {
+        "tick": 22531,
+        "x": 16.024126,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22337,
+        "x": 16.024126,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+        "tick": 22641,
+        "x": 16.024126,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.99
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:26.297164309Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 713,
+      "reference": {
+        "tick": 22715,
+        "x": 52.363182,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22517,
+        "x": 52.363182,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+        "tick": 22825,
+        "x": 52.363182,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3231.84
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:29.239769351Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "release",
+      "hold_line": 709,
+      "reference": {
+        "tick": 22697,
+        "x": 394.6312,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22697,
+        "x": 394.6312,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+        "tick": 23001,
+        "x": 394.6312,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": -0.77
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:32.294225987Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 724,
+      "reference": {
+        "tick": 23074,
+        "x": 91.3877,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22877,
+        "x": 91.3877,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+        "tick": 23185,
+        "x": 91.3877,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.77
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:35.240487929Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "release",
+      "hold_line": 720,
+      "reference": {
+        "tick": 23057,
+        "x": 119.38795,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23057,
+        "x": 119.38795,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+        "tick": 23361,
+        "x": 119.38795,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": -0.49
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:38.295286635Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 735,
+      "reference": {
+        "tick": 23434,
+        "x": 73.62044,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23237,
+        "x": 73.62044,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+        "tick": 23545,
+        "x": 73.62044,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.71
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:41.237302686Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "release",
+      "hold_line": 731,
+      "reference": {
+        "tick": 23417,
+        "x": 347.43823,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23417,
+        "x": 347.43823,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+        "tick": 23721,
+        "x": 347.43823,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": -0.3
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:44.295390523Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 743,
+      "reference": {
+        "tick": 23795,
+        "x": 147.19696,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23597,
+        "x": 147.19696,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+        "tick": 23905,
+        "x": 147.19696,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3231.61
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:47.238502846Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 749,
+      "reference": {
+        "tick": 23974,
+        "x": 86.322975,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23777,
+        "x": 86.322975,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+        "tick": 24081,
+        "x": 86.322975,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3285.5
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:50.293848423Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 755,
+      "reference": {
+        "tick": 24154,
+        "x": 351.82288,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23957,
+        "x": 351.82288,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+        "tick": 24265,
+        "x": 351.82288,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.15
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:53.234961912Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 761,
+      "reference": {
+        "tick": 24334,
+        "x": 39.053917,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24137,
+        "x": 39.053917,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+        "tick": 24441,
+        "x": 39.053917,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3280.04
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:56.295537563Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 767,
+      "reference": {
+        "tick": 24514,
+        "x": 15.696706,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24317,
+        "x": 15.696706,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+        "tick": 24625,
+        "x": 15.696706,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.46
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:27:59.238013279Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 773,
+      "reference": {
+        "tick": 24691,
+        "x": 103.15156,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24497,
+        "x": 103.15156,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+        "tick": 24801,
+        "x": 103.15156,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.99
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:02.294387995Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 779,
+      "reference": {
+        "tick": 24874,
+        "x": 86.38694,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24677,
+        "x": 86.38694,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+        "tick": 24985,
+        "x": 86.38694,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.61
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:05.241360243Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 785,
+      "reference": {
+        "tick": 25053,
+        "x": 398.51474,
+        "y": 1.8465755,
+        "hp": 62
+      },
+      "record": {
+        "tick": 24857,
+        "x": 398.51474,
+        "y": 1.8465755,
+        "hp": 80
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+        "tick": 25161,
+        "x": 398.51474,
+        "y": 1.8465755,
+        "hp": 62
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3259.64
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:08.294659063Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 791,
+      "reference": {
+        "tick": 25234,
+        "x": 205.86047,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25037,
+        "x": 205.86047,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+        "tick": 25345,
+        "x": 205.86047,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.34
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:11.295702422Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 797,
+      "reference": {
+        "tick": 25413,
+        "x": 186.51837,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25217,
+        "x": 186.51837,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+        "tick": 25525,
+        "x": 186.51837,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3211.3
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:14.295280407Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 803,
+      "reference": {
+        "tick": 25594,
+        "x": 107.86418,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25397,
+        "x": 107.86418,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+        "tick": 25705,
+        "x": 107.86418,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.72
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:17.293907731Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 809,
+      "reference": {
+        "tick": 25774,
+        "x": 231.76556,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25577,
+        "x": 231.76556,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+        "tick": 25885,
+        "x": 231.76556,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.09
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:20.294270035Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 815,
+      "reference": {
+        "tick": 25954,
+        "x": 305.70557,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25757,
+        "x": 305.70557,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+        "tick": 26065,
+        "x": 305.70557,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.73
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:23.294159508Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 821,
+      "reference": {
+        "tick": 26134,
+        "x": 207.83362,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25937,
+        "x": 207.83362,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+        "tick": 26245,
+        "x": 207.83362,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.84
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:26.294252818Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 827,
+      "reference": {
+        "tick": 26314,
+        "x": 133.4291,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26117,
+        "x": 133.4291,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+        "tick": 26425,
+        "x": 133.4291,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.75
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:29.295238875Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 833,
+      "reference": {
+        "tick": 26495,
+        "x": 349.433,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26297,
+        "x": 349.433,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+        "tick": 26605,
+        "x": 349.433,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3232.76
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:32.295305752Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 839,
+      "reference": {
+        "tick": 26673,
+        "x": 286.4308,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26477,
+        "x": 286.4308,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+        "tick": 26785,
+        "x": 286.4308,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3213.69
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:35.294602725Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 845,
+      "reference": {
+        "tick": 26854,
+        "x": 164.70508,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26657,
+        "x": 164.70508,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+        "tick": 26965,
+        "x": 164.70508,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.4
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:38.242336052Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 851,
+      "reference": {
+        "tick": 27032,
+        "x": 365.03122,
+        "y": 2.3363197,
+        "hp": 82
+      },
+      "record": {
+        "tick": 26837,
+        "x": 365.03122,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+        "tick": 27141,
+        "x": 365.03122,
+        "y": 2.3363197,
+        "hp": 82
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3249.66
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:41.295799944Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 857,
+      "reference": {
+        "tick": 27214,
+        "x": 401.0415,
+        "y": -2.2011862,
+        "hp": 40
+      },
+      "record": {
+        "tick": 27017,
+        "x": 401.0415,
+        "y": -2.2011862,
+        "hp": 58
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+        "tick": 27325,
+        "x": 401.0415,
+        "y": -2.2011862,
+        "hp": 40
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.2
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:44.244509092Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 863,
+      "reference": {
+        "tick": 27394,
+        "x": 135.77524,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 27197,
+        "x": 135.77524,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+        "tick": 27501,
+        "x": 135.77524,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3268.49
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:47.294734253Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 869,
+      "reference": {
+        "tick": 27574,
+        "x": 0.10367395,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 27377,
+        "x": 440.07013,
+        "y": 0.75008917,
+        "hp": 14
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+        "tick": 27685,
+        "x": 0.10367395,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.27
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:50.244047089Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 875,
+      "reference": {
+        "tick": 27754,
+        "x": 12.072674,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 27557,
+        "x": 12.072674,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+        "tick": 27861,
+        "x": 12.072674,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3281.95
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:53.295095602Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 881,
+      "reference": {
+        "tick": 27934,
+        "x": 422.30124,
+        "y": -2.9282684,
+        "hp": 17
+      },
+      "record": {
+        "tick": 27737,
+        "x": 422.30124,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+        "tick": 28045,
+        "x": 422.30124,
+        "y": -2.9282684,
+        "hp": 17
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.9
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:56.239196772Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 887,
+      "reference": {
+        "tick": 28115,
+        "x": 221.35393,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 27917,
+        "x": 221.35393,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+        "tick": 28221,
+        "x": 221.35393,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3293.8
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:28:59.296165537Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 893,
+      "reference": {
+        "tick": 28294,
+        "x": 42.520317,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 28097,
+        "x": 42.520317,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+        "tick": 28405,
+        "x": 42.520317,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3214.83
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:02.241229676Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 899,
+      "reference": {
+        "tick": 28474,
+        "x": -2.1367676,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 28277,
+        "x": 435.33832,
+        "y": 0.62047756,
+        "hp": 18
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+        "tick": 28581,
+        "x": -2.1367676,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3280.77
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:05.294380868Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 905,
+      "reference": {
+        "tick": 28654,
+        "x": 228.61595,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 28457,
+        "x": 228.61595,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+        "tick": 28765,
+        "x": 228.61595,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.62
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:08.238006804Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 911,
+      "reference": {
+        "tick": 28834,
+        "x": 388.06378,
+        "y": 0.75008917,
+        "hp": 46
+      },
+      "record": {
+        "tick": 28637,
+        "x": 388.06378,
+        "y": 0.75008917,
+        "hp": 67
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+        "tick": 28941,
+        "x": 388.06378,
+        "y": 0.75008917,
+        "hp": 46
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3275.99
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:11.295530748Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 917,
+      "reference": {
+        "tick": 29013,
+        "x": 364.37036,
+        "y": -2.2011862,
+        "hp": 73
+      },
+      "record": {
+        "tick": 28817,
+        "x": 364.37036,
+        "y": -2.2011862,
+        "hp": 91
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+        "tick": 29125,
+        "x": 364.37036,
+        "y": -2.2011862,
+        "hp": 73
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3205.47
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:14.240246508Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 923,
+      "reference": {
+        "tick": 29194,
+        "x": 4.691401,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 28997,
+        "x": 4.691401,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+        "tick": 29301,
+        "x": 4.691401,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3278.75
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:17.294938005Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 932,
+      "reference": {
+        "tick": 29374,
+        "x": 0.53033006,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29177,
+        "x": 435.0689,
+        "y": -1.8227824,
+        "hp": 13
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+        "tick": 29485,
+        "x": 0.53033006,
+        "y": 0,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.06
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:20.244312147Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "release",
+      "hold_line": 928,
+      "reference": {
+        "tick": 29358,
+        "x": 293.94537,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29357,
+        "x": 293.94537,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+        "tick": 29661,
+        "x": 293.94537,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": -0.31
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:23.295042635Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 940,
+      "reference": {
+        "tick": 29734,
+        "x": 105.05479,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29537,
+        "x": 105.05479,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+        "tick": 29845,
+        "x": 105.05479,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.96
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:26.294962565Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 946,
+      "reference": {
+        "tick": 29914,
+        "x": 86.7615,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29717,
+        "x": 86.7615,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+        "tick": 30025,
+        "x": 86.7615,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.04
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:29.295466978Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 952,
+      "reference": {
+        "tick": 30094,
+        "x": 14.484067,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29897,
+        "x": 14.484067,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+        "tick": 30205,
+        "x": 14.484067,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.53
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:32.295042202Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 958,
+      "reference": {
+        "tick": 30274,
+        "x": 130.3648,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30077,
+        "x": 130.3648,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+        "tick": 30385,
+        "x": 130.3648,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.96
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:35.295091329Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 964,
+      "reference": {
+        "tick": 30453,
+        "x": 204.48099,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30257,
+        "x": 204.48099,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+        "tick": 30565,
+        "x": 204.48099,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3212.91
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:38.294449518Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 970,
+      "reference": {
+        "tick": 30634,
+        "x": 108.28816,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30437,
+        "x": 108.28816,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+        "tick": 30745,
+        "x": 108.28816,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.55
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:41.29432641Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 976,
+      "reference": {
+        "tick": 30814,
+        "x": 37.38666,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30617,
+        "x": 37.38666,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+        "tick": 30925,
+        "x": 37.38666,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.67
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:44.29465139Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 982,
+      "reference": {
+        "tick": 30994,
+        "x": 142.35817,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30797,
+        "x": 142.35817,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+        "tick": 31105,
+        "x": 142.35817,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.35
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:47.295314276Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 988,
+      "reference": {
+        "tick": 31174,
+        "x": 183.3706,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30977,
+        "x": 183.3706,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+        "tick": 31285,
+        "x": 183.3706,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.69
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:50.294386286Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 997,
+      "reference": {
+        "tick": 31354,
+        "x": 72.05378,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31157,
+        "x": 72.05378,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+        "tick": 31465,
+        "x": 72.05378,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.61
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:53.244416092Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "release",
+      "hold_line": 993,
+      "reference": {
+        "tick": 31338,
+        "x": 271.2492,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31337,
+        "x": 271.2492,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+        "tick": 31641,
+        "x": 271.2492,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": -0.42
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:56.294599745Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1005,
+      "reference": {
+        "tick": 31714,
+        "x": 311.7672,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31517,
+        "x": 311.7672,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+        "tick": 31825,
+        "x": 311.7672,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.4
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:29:59.247537717Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1011,
+      "reference": {
+        "tick": 31894,
+        "x": 49.44656,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31697,
+        "x": 49.44656,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+        "tick": 32001,
+        "x": 49.44656,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3278.46
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:02.29473455Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1017,
+      "reference": {
+        "tick": 32076,
+        "x": 348.77542,
+        "y": -1.1813136,
+        "hp": 62
+      },
+      "record": {
+        "tick": 31877,
+        "x": 348.77542,
+        "y": -1.1813136,
+        "hp": 80
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+        "tick": 32185,
+        "x": 348.77542,
+        "y": -1.1813136,
+        "hp": 62
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3248.27
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:05.24530437Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1023,
+      "reference": {
+        "tick": 32251,
+        "x": 361.07925,
+        "y": 0.62047756,
+        "hp": 52
+      },
+      "record": {
+        "tick": 32057,
+        "x": 361.07925,
+        "y": 0.62047756,
+        "hp": 70
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+        "tick": 32361,
+        "x": 361.07925,
+        "y": 0.62047756,
+        "hp": 52
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.7
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:08.294107214Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1029,
+      "reference": {
+        "tick": 32433,
+        "x": 332.3897,
+        "y": -1.8227824,
+        "hp": 79
+      },
+      "record": {
+        "tick": 32237,
+        "x": 332.3897,
+        "y": -1.8227824,
+        "hp": 97
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00005",
+        "tick": 32545,
+        "x": 332.3897,
+        "y": -1.8227824,
+        "hp": 79
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3213.89
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:11.241781959Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1035,
+      "reference": {
+        "tick": 32614,
+        "x": 127.53145,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 32417,
+        "x": 127.53145,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00006",
+        "tick": 32721,
+        "x": 127.53145,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3276.22
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:14.295853076Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1041,
+      "reference": {
+        "tick": 32794,
+        "x": 391.1973,
+        "y": 1.1135179,
+        "hp": 14
+      },
+      "record": {
+        "tick": 32597,
+        "x": 391.1973,
+        "y": 1.1135179,
+        "hp": 32
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00007",
+        "tick": 32905,
+        "x": 391.1973,
+        "y": 1.1135179,
+        "hp": 14
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.15
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:17.242374823Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1047,
+      "reference": {
+        "tick": 32974,
+        "x": 346.78473,
+        "y": 0.8820281,
+        "hp": 64
+      },
+      "record": {
+        "tick": 32777,
+        "x": 346.78473,
+        "y": 0.8820281,
+        "hp": 82
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00008",
+        "tick": 33081,
+        "x": 346.78473,
+        "y": 0.8820281,
+        "hp": 64
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3278.63
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:20.294444273Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1056,
+      "reference": {
+        "tick": 33154,
+        "x": 138.09547,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 32957,
+        "x": 138.09547,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00009",
+        "tick": 33265,
+        "x": 138.09547,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3215.56
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:23.240401193Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "release",
+      "hold_line": 1052,
+      "reference": {
+        "tick": 33137,
+        "x": 305.4331,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 33137,
+        "x": 305.4331,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00010",
+        "tick": 33441,
+        "x": 305.4331,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": -0.4
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:26.295456533Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1064,
+      "reference": {
+        "tick": 33513,
+        "x": 281.50046,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 33317,
+        "x": 281.50046,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00011",
+        "tick": 33625,
+        "x": 281.50046,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3210.54
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:29.242293468Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1070,
+      "reference": {
+        "tick": 33693,
+        "x": 353.69708,
+        "y": -0.5917022,
+        "hp": 56
+      },
+      "record": {
+        "tick": 33497,
+        "x": 353.69708,
+        "y": -0.5917022,
+        "hp": 74
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00012",
+        "tick": 33801,
+        "x": 353.69708,
+        "y": -0.5917022,
+        "hp": 56
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3258.71
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:32.295017741Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1076,
+      "reference": {
+        "tick": 33874,
+        "x": 349.20212,
+        "y": 0,
+        "hp": 60
+      },
+      "record": {
+        "tick": 33677,
+        "x": 349.20212,
+        "y": 0,
+        "hp": 78
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00013",
+        "tick": 33985,
+        "x": 349.20212,
+        "y": 0,
+        "hp": 60
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.98
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:35.248006416Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1082,
+      "reference": {
+        "tick": 34054,
+        "x": 204.78596,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 33857,
+        "x": 204.78596,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00014",
+        "tick": 34161,
+        "x": 204.78596,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3273.99
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:38.295850847Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1088,
+      "reference": {
+        "tick": 34234,
+        "x": 31.100088,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34037,
+        "x": 31.100088,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00015",
+        "tick": 34345,
+        "x": 31.100088,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.15
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:41.296621268Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1094,
+      "reference": {
+        "tick": 34413,
+        "x": 14.719961,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34217,
+        "x": 14.719961,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00016",
+        "tick": 34525,
+        "x": 14.719961,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3210.38
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:44.297524694Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1100,
+      "reference": {
+        "tick": 34594,
+        "x": 363.1576,
+        "y": -0.9440544,
+        "hp": 37
+      },
+      "record": {
+        "tick": 34397,
+        "x": 363.1576,
+        "y": -0.9440544,
+        "hp": 58
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00017",
+        "tick": 34705,
+        "x": 363.1576,
+        "y": -0.9440544,
+        "hp": 37
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.48
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:47.295093228Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1106,
+      "reference": {
+        "tick": 34774,
+        "x": 58.503296,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34577,
+        "x": 58.503296,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00018",
+        "tick": 34885,
+        "x": 58.503296,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.91
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:50.294844543Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1112,
+      "reference": {
+        "tick": 34954,
+        "x": 131.99068,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34757,
+        "x": 131.99068,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00019",
+        "tick": 35065,
+        "x": 131.99068,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.16
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:53.295323415Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1118,
+      "reference": {
+        "tick": 35134,
+        "x": 456.97214,
+        "y": -2.9282684,
+        "hp": 15
+      },
+      "record": {
+        "tick": 34937,
+        "x": 456.97214,
+        "y": -2.9282684,
+        "hp": 15
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00020",
+        "tick": 35245,
+        "x": 456.97214,
+        "y": -2.9282684,
+        "hp": 15
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.68
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:56.294984235Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1124,
+      "reference": {
+        "tick": 35314,
+        "x": 386.06293,
+        "y": -1.8227824,
+        "hp": 13
+      },
+      "record": {
+        "tick": 35117,
+        "x": 386.06293,
+        "y": -1.8227824,
+        "hp": 31
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+        "tick": 35425,
+        "x": 386.06293,
+        "y": -1.8227824,
+        "hp": 13
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.02
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:30:59.295422092Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1130,
+      "reference": {
+        "tick": 35494,
+        "x": 72.029915,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 35297,
+        "x": 72.029915,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+        "tick": 35605,
+        "x": 72.029915,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.58
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:31:04.266489668Z",
+      "class": "unevaluable",
+      "reason": "quiesce_timeout",
+      "candidates": 0,
+      "record": {
+        "tick": 35377,
+        "x": 107.05485,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+        "tick": 35901,
+        "x": 108.38822,
+        "y": 0.75008917,
+        "hp": 100
+      }
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:31:07.268635654Z",
+      "class": "unevaluable",
+      "reason": "quiesce_timeout",
+      "candidates": 0,
+      "record": {
+        "tick": 35377,
+        "x": 398.065,
+        "y": 0.75008917,
+        "hp": 18
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+        "tick": 36081,
+        "x": -0.3794649,
+        "y": -2.9282684,
+        "hp": 100
+      }
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:31:24.164965551Z",
+      "class": "unevaluable",
+      "reason": "quiesce_timeout",
+      "candidates": 0,
+      "record": {
+        "tick": 35377,
+        "x": 214.35435,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00003",
+        "tick": 37997,
+        "x": 215.6876,
+        "y": -0.5917022,
+        "hp": 100
+      }
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:31:24.18324514Z",
+      "class": "unevaluable",
+      "reason": "quiesce_timeout",
+      "candidates": 0,
+      "record": {
+        "tick": 35377,
+        "x": 159.1867,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00000",
+        "tick": 37997,
+        "x": 160.60329,
+        "y": 1.1135179,
+        "hp": 100
+      }
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:31:24.184379522Z",
+      "class": "unevaluable",
+      "reason": "quiesce_timeout",
+      "candidates": 0,
+      "record": {
+        "tick": 35377,
+        "x": 330.6996,
+        "y": -2.2011862,
+        "hp": 85
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00002",
+        "tick": 37997,
+        "x": 332.11642,
+        "y": -2.2011862,
+        "hp": 67
+      }
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:31:24.165045841Z",
+      "class": "unevaluable",
+      "reason": "quiesce_timeout",
+      "candidates": 0,
+      "record": {
+        "tick": 35377,
+        "x": 188.19489,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00001",
+        "tick": 37997,
+        "x": 189.52814,
+        "y": 0,
+        "hp": 100
+      }
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:31:24.182147353Z",
+      "class": "unevaluable",
+      "reason": "quiesce_timeout",
+      "candidates": 0,
+      "record": {
+        "tick": 35377,
+        "x": 202.0212,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00004",
+        "tick": 37997,
+        "x": 203.43777,
+        "y": 2.3363197,
+        "hp": 100
+      }
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:32:11.294367002Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1242,
+      "reference": {
+        "tick": 39814,
+        "x": 13.433316,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 39617,
+        "x": 13.433316,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00021",
+        "tick": 39925,
+        "x": 13.433316,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.63
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:32:14.295213251Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1248,
+      "reference": {
+        "tick": 39994,
+        "x": 94.1042,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 39797,
+        "x": 94.1042,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00022",
+        "tick": 40105,
+        "x": 94.1042,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.79
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:32:17.227665274Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1254,
+      "reference": {
+        "tick": 40170,
+        "x": 121.490715,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 39973,
+        "x": 121.490715,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00023",
+        "tick": 40281,
+        "x": 121.490715,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3217.33
+    },
+    {
+      "user_id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+      "mode": "graceful",
+      "drop_utc": "2026-12-14T07:32:20.227618311Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1260,
+      "reference": {
+        "tick": 40350,
+        "x": 338.291,
+        "y": -2.9282684,
+        "hp": 7
+      },
+      "record": {
+        "tick": 40153,
+        "x": 338.291,
+        "y": -2.9282684,
+        "hp": 22
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-churn546-c2-graceful-20261214T072102Z-00024",
+        "tick": 40461,
+        "x": 338.291,
+        "y": -2.9282684,
+        "hp": 7
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3231.38
+    }
+  ],
+  "pass": false,
+  "reason": "loadtest verdict INVALID: 16/25 players failed, so this level did not run at 25 players — rerun this level; in-process churn verdict failed: 16 failed cycle(s): session_lost=16; 7 sample(s) unevaluable (quiesce_timeout=7)"
+}
