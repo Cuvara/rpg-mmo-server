@@ -11,6 +11,9 @@ DEPLOY_P=$(cd -- "$DEPLOY" && pwd -P)
 WORK=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$WORK"' EXIT
 export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip
+# Legacy lifecycle cases stub Docker and do not need a host-built plugin.
+# Dedicated plugin cases below use auto and their own deploy-tree fixture.
+export TENANT_PLUGIN_CHECK=skip
 export TENANT_ENVIRONMENTS_TSV=$WORK/environments.tsv
 export TENANT_ENV_EXAMPLE=$WORK/env.example TENANT_DEPLOY_ROOT=$WORK/deploy
 export TENANT_DOCKER_LOG=$WORK/docker.log
@@ -31,6 +34,12 @@ printf '%s\n' "$*" >> "$TENANT_DOCKER_LOG"
 printf '%s\n' "$caller" >> "$w/docker-callers.log"
 printf '%s\t%s\t%s\n' "$caller" "$(pwd -P)" "$*" >> "$w/docker-calls.log"
 case "${1:-}" in
+    build)
+        [[ ! -e $w/plugin-build-fail.flag ]] || exit 96
+        if [[ ! -e $w/plugin-build-empty.flag ]]; then
+            mkdir -p modules
+            printf 'fixture plugin\n' > modules/nakama.so
+        fi ;;
     ps)
         [[ ! -e $w/docker-fail ]] || exit 99
         cat "$w/docker-ps.out" ;;
@@ -543,6 +552,76 @@ status_check() {
     cmp -s "$WORK/flat.expected" "$WORK/flat.actual" || { diff "$WORK/flat.expected" "$WORK/flat.actual" | head -n 10; return 1; }
 }
 printed_command() { awk '/^Run from backend\/deploy:$/ {getline; print; exit}' "$WORK/stdout"; }
+
+# Copy only public scripts/configuration, never the host plugin or private env.
+plugin_fixture() {
+    local mode=$1
+    PLUGIN_DEPLOY=$WORK/plugin-$mode
+    mkdir -p "$PLUGIN_DEPLOY/tenant" "$PLUGIN_DEPLOY/modules" || return 1
+    cp "$DEPLOY/tenant/tenant.sh" "$DEPLOY/tenant/lib.sh" "$DEPLOY/tenant/provision-tenant.sh" "$PLUGIN_DEPLOY/tenant/" || return 1
+    cp "$DEPLOY/Makefile" "$DEPLOY/internal-ports.sh" "$PLUGIN_DEPLOY/" || return 1
+    export TENANT_PLUGIN_CHECK=auto
+    reset_docker
+}
+plugin_refuses() {
+    local mode=$1 lines_before
+    plugin_fixture "$mode" || return 1
+    [[ $mode != empty ]] || : > "$PLUGIN_DEPLOY/modules/nakama.so"
+    lines_before=$(log_lines)
+    expect_exit 1 bash "$PLUGIN_DEPLOY/tenant/tenant.sh" start ops --apply || return 1
+    [[ $(log_lines) == "$lines_before" && ! -d $TENANT_STATE_DIR/.lock ]] &&
+        grep -Fq 'Nakama plugin is missing or empty:' "$WORK/stderr" &&
+        grep -Fq 'docker build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local\,dest=modules ..' "$WORK/stderr"
+}
+plugin_present() {
+    local lines_before
+    plugin_fixture present || return 1
+    printf 'fixture plugin\n' > "$PLUGIN_DEPLOY/modules/nakama.so"
+    lines_before=$(log_lines)
+    expect_exit 0 bash "$PLUGIN_DEPLOY/tenant/tenant.sh" start ops --apply || return 1
+    tail -n +"$((lines_before+1))" "$TENANT_DOCKER_LOG" | grep -q '^compose .* up -d$'
+}
+plugin_build_case() {
+    local mode=$1 lines_before rc expected=0 build_line up_line
+    plugin_fixture "build-$mode" || return 1
+    case "$mode" in
+        fail) : > "$WORK/plugin-build-fail.flag"; expected=1 ;;
+        empty) : > "$WORK/plugin-build-empty.flag"; expected=1 ;;
+    esac
+    lines_before=$(log_lines)
+    expect_exit "$expected" bash "$PLUGIN_DEPLOY/tenant/tenant.sh" start ops --build-plugin --apply
+    rc=$?
+    rm -f -- "$WORK/plugin-build-fail.flag" "$WORK/plugin-build-empty.flag"
+    (( rc == 0 )) || return 1
+    tail -n +"$((lines_before+1))" "$TENANT_DOCKER_LOG" > "$WORK/plugin-calls"
+    grep -Fxq 'build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local,dest=modules ..' "$WORK/plugin-calls" || return 1
+    if [[ $mode != success ]]; then
+        ! grep -q '^compose ' "$WORK/plugin-calls" && [[ ! -d $TENANT_STATE_DIR/.lock ]]
+    else
+        build_line=$(grep -n '^build ' "$WORK/plugin-calls" | cut -d: -f1)
+        up_line=$(grep -n '^compose .* up -d$' "$WORK/plugin-calls" | cut -d: -f1)
+        [[ -s $PLUGIN_DEPLOY/modules/nakama.so && -n $up_line && $build_line -lt $up_line ]] &&
+            grep -Fxq 'APPLIED: started rpg-t-ops' "$WORK/stdout"
+    fi
+}
+plugin_build_dry() {
+    local lines_before before
+    plugin_fixture dry || return 1
+    lines_before=$(log_lines) before=$(snapshot)
+    expect_exit 0 bash "$PLUGIN_DEPLOY/tenant/tenant.sh" start ops --build-plugin || return 1
+    [[ $(log_lines) == "$lines_before" && $(snapshot) == "$before" && ! -e $PLUGIN_DEPLOY/modules/nakama.so ]] &&
+        grep -Fq 'DOCKER_BUILDKIT=1 docker build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local\,dest=modules ..' "$WORK/stdout" &&
+        grep -Fxq 'DRY RUN: nothing executed (re-run with --apply)' "$WORK/stdout"
+}
+plugin_provision_warns() {
+    plugin_fixture provision || return 1
+    TENANT_STATE_DIR=$WORK/plugin-provision-state expect_exit 0 bash "$PLUGIN_DEPLOY/tenant/provision-tenant.sh" notice --no-tls --apply || return 1
+    [[ -s $WORK/plugin-provision-state/env/notice.env ]] &&
+        grep -Fq 'WARNING: Nakama plugin is missing or empty:' "$WORK/stderr" &&
+        grep -Fq -- '--target export --output type=local\,dest=modules ..' "$WORK/stderr" &&
+        grep -Fxq 'APPLIED: tenant state written; containers unchanged' "$WORK/stdout"
+}
+
 lifecycle_dry() {
     local verb=$1 id=ops suffix before lines_before printed
     suffix='up -d'
@@ -1068,6 +1147,14 @@ run_case 'status, start and stop refuse an unregistered tenant without calling d
 run_case 'status, start and stop refuse a registered tenant whose env file is missing' missing_env_file
 
 run_case 'provision a tenant for the lifecycle cases' apply_tenant ops
+run_case 'start refuses a missing plugin before any Docker call' plugin_refuses missing
+run_case 'start refuses an empty plugin before any Docker call' plugin_refuses empty
+run_case 'start proceeds with a non-empty plugin' plugin_present
+run_case '--build-plugin exports the plugin before compose up' plugin_build_case success
+run_case 'failed plugin build refuses before any compose call' plugin_build_case fail
+run_case 'successful build without an artifact refuses before any compose call' plugin_build_case empty
+run_case '--build-plugin dry run prints the build and executes nothing' plugin_build_dry
+run_case 'provision warns about a missing plugin and still writes tenant state' plugin_provision_warns
 run_case 'start without --apply prints the up command and never calls docker' lifecycle_dry start
 run_case 'stop without --apply prints the down command, no --volumes, never calls docker' lifecycle_dry stop
 run_case 'start --apply runs preflight, then exactly the printed up command from backend/deploy' lifecycle_apply start
@@ -1077,7 +1164,7 @@ run_case 'start --apply preflight is built from the registry ports and passes' s
 run_case 'start --apply fails when docker compose up fails' compose_failure start
 run_case 'stop --apply fails when docker compose down fails' compose_failure stop
 run_case 'start and stop --apply wait for a held lock and fail fast with TENANT_LOCK_TIMEOUT=0' lifecycle_lock
-for args in '' bogus 'list alpha' 'list --apply' status 'status alpha --apply' start 'start alpha --json' 'stop alpha --json' 'start alpha --bogus' 'start alpha extra' 'start Upper' 'status dev' 'provision --json' 'deprovision --json'; do
+for args in '' bogus 'list alpha' 'list --apply' status 'status alpha --apply' start 'start alpha --json' 'stop alpha --json' 'stop alpha --build-plugin' 'status alpha --build-plugin' 'start alpha --bogus' 'start alpha extra' 'start Upper' 'status dev' 'provision --json' 'deprovision --json'; do
     # shellcheck disable=SC2086
     run_case "tenant.sh usage error exits 2: ${args:-<no arguments>}" usage_exit_2 $args
 done
