@@ -20,7 +20,10 @@ evidence exists the row says so (OPEN, "no evidence found at ...") instead of gu
    CONDITIONAL: met for a narrower scope, or met with a named residual risk. FAIL: the sources
    show the item is not met or is broken. OPEN: no evidence, or the source says "not done".
 4. **Owners.** A person is named only where a source names one. Otherwise the owner is a ClickUp
-   or GitHub id, or "Project owner" for a decision. "Unassigned" means no task or issue was found.
+   or GitHub id, or "Project owner" for a decision. "Unassigned" means no source names an
+   assignee. A task or issue that a source defines for the item is linked in the row; "unassigned"
+   next to a link means that task or issue has no assignee, and "unassigned" with no link means
+   no task or issue was found for the item.
 
 ## Scope: what is being reviewed
 
@@ -58,14 +61,14 @@ container, 50 players), with 300 enemies, on the one container shape measured**.
 |---|---|---|---|---|---|
 | G1 | Server tick | CONDITIONAL | Both thresholds pass 3/3 at 25 and 50 players: p99 0.99 ms (0.99-1.48) and 2.42 ms (2.40-2.44), 0 overruns (`i1-20261210-p025-r1..r3`, `p050-r1..r3`; I1 §8) | One container shape (1 vCPU / 256 MiB), shared burstable host, bots never attack; 8.33 ms threshold is an ASSUMPTION; two loaded containers on one host UNKNOWN; 100-player drift vs D1 not attributed | Project owner (threshold decision); unassigned (A/B, dedicated host, multi-container run) |
 | G2 | Downstream bandwidth | PASS at the committed mix only | 28.4 KiB/s = 29.0 KB/s at 25 players, 38.5 KiB/s = 39.4 KB/s at 50, 300 enemies, `< 50 KB/s` (`i1-20261210-p025`, `p050`, `r1..r3`). Owner decision 2026-12-14 commits only these mixes | 100 players and above fail on the same mix (58.3 KB/s at 100, `i1-20261210-p100`); accepted limit; no lever turned on | Project owner (accepted); ClickUp 86ez0ffwp (position quantization, not scheduled) |
-| G3 | Snapshot delivery gap | OPEN | No server-side gap above 250 ms: bot interval max 85.4 ms (`soak-i3-cloudsoak-20261209T042551Z`), 196.6 ms over the internet (`soak-wan-i3-20261214T095017Z`). Rendered-client S09 not run clean (`20261023T071851Z-S09-i9fl` FAILED) | #473 not reproduced and not closed; Go bots on a shared workstation are not the rendered-client gate | #473; unassigned (quiet-host S09; no task found) |
+| G3 | Snapshot delivery gap | OPEN | No server-side gap above 250 ms: bot interval max 85.4 ms (`soak-i3-cloudsoak-20261209T042551Z`), 196.6 ms over the internet (`soak-wan-i3-20261214T095017Z`). Rendered-client S09 not run clean (`20261023T071851Z-S09-i9fl` FAILED) | #473 not reproduced and not closed; Go bots on a shared workstation are not the rendered-client gate | #473 (open, no assignee); #506 (provision a clean-host VPS, "Not started", needs owner cost authorization, no assignee); #507 (clean-host preflight and S01/S04, blocked on #506, no assignee) |
 | G4 | Client frame time | OPEN | No evidence found at `READINESS-GATES.md` G4 beyond "synthetic device benchmark; connected-client mode is instrument-only" | No product frame target, no named reference device; client gate, not server | Project owner (device tier names); A4 OE-02 |
 | G5 | Reconnect inside the hold | CONDITIONAL | Hold claim PASS on the Go-bot matrix: 169/169, 167/167, 165/165 clean rejoins, 200/200 each (`churn546-c1-abrupt-20261214T070730Z`, `churn546-c2-graceful-r2-20261214T075502Z`, `churn546-c3-abrupt-long-r2-20261214T080846Z`); graceful path 200/200 released (`churn544-c2-graceful-20261214T105959Z`) | Unity client reconnect policy, downlink loss, WAN, dungeon holds, map transfer not covered; #545 fix merged (PR #565) but never measured after the fix | Unassigned (Unity-client and downlink cells; no task found) |
-| G6 | Session lifecycle latency | OPEN | No evidence found at `docs/measurements/`: D1, I1 and I3 used `-join direct`, which skips the gateway (I1 §8) | Gateway auth p99 `< 100 ms` never measured; metrics exist (`gateway_auth_duration_seconds`) | Unassigned (the G6 loadtest leg; no task found) |
+| G6 | Session lifecycle latency | OPEN | No evidence found at `docs/measurements/`: D1, I1 and I3 used `-join direct`, which skips the gateway (I1 §8) | Gateway auth p99 `< 100 ms` never measured; metrics exist (`gateway_auth_duration_seconds`) | Backlog E4 task 4.5 "the G6 loadtest leg" (`../hosting-platform/docs/rental-mvp-backlog.md` §E4; unassigned; E4 is below the MVP line, backlog §4) |
 | G7 | Memory per pod | PASS for `map_01` | Working set 76 MiB at 25 players, 84 at 50, 162 at 200, against 256 MiB, never OOM-killed (`i1-20261210-p025`..`p200`, TIER-SIZING §1.4) | Second map server idles at 178-182 MiB of 256 MiB (#557), unexplained; gateway, Nakama, Postgres, Redis never measured under load | #557 |
 | S1 | Secure defaults | CONDITIONAL | Provisioner generates fresh random secrets and refuses template defaults (`tenant/provision-tenant.sh` secret list and default check); runtime hardening in compose (`SECURITY.md`) | Compose default `GAMESERVER_SEALED=off`; `.env.example` ships `NAKAMA_CONSOLE_PASSWORD=password`; hardening measured on Docker Desktop, not a Linux VPS | #564 (TLS); unassigned (sealed default) |
 | S2 | Sealed gameplay transport | CONDITIONAL | Sealed `require` verified on the test stack: A5, A6 reruns (`20261210T075635Z-A5-tls`), nightly smoke, load and churn runs; L12 tenant ran `require` with `sealed=true` | Off by default; a tenant is sealed only if the operator sets it in its env file | Unassigned (make `require` the tenant default; no task found) |
-| S3 | TLS | FAIL for tenant stacks, PASS on the cloud test stack | Tenant stacks cannot run gateway or Nakama TLS (#564; `tenant/lib.sh` never adds `docker-compose.tls.yml`). Test stack: TLS and pinning proven (`RUNBOOK-CLOUD-VM.md` §13, A5 reruns) | A pilot tenant's gateway hop is plain TCP and Nakama plain HTTP; the sealed session protects the gameplay hop only | #564 |
+| S3 | TLS | FAIL for tenant stacks, PASS on the cloud test stack | Tenant stacks cannot run gateway or Nakama TLS (#564; `tenant/lib.sh` never adds `docker-compose.tls.yml`). Test stack: TLS and pinning proven (`RUNBOOK-CLOUD-VM.md` §13, A5 reruns) | A pilot tenant's gateway hop is plain TCP and Nakama plain HTTP; the sealed session protects the gameplay hop only. ADR-22 decision 8: the sealed model "does not ship until the gateway hop is also confidential"; ADR-25 §3: a server key delivered over a plaintext gateway hop cannot authenticate the server, so `server_identity_verified=false`. **Launch blocker (condition 2)** | #564 |
 | S4 | Secrets handling | CONDITIONAL | Env file holds every secret in plain text, mode 600; no vault, rotation or encryption at rest (`TENANTS.md` Limitations; ADR 0001 §4). No secret value found in the I1, #544 or DR records | Host compromise reads every tenant's secrets; age identity single-copy (O3) | Project owner (ADR 0001 decision) |
 | S5 | Exposed ports (#560) | FAIL | `docker-compose.yml` publishes Postgres, Redis, Nakama console and metrics on all interfaces; only the provider security group keeps them private; `ufw` does not protect published Docker ports (#560; `RUNBOOK-CLOUD-VM.md` §5) | Every tenant publishes 11 ports on the host (`TENANTS.md` Limitations); no preflight check for non-loopback internal ports | #560 |
 | S6 | Tenant isolation | OPEN | No evidence found: the live noisy-neighbour run (ClickUp J1) "has not been done" (`TENANT-ISOLATION.md` line 14). Static check proves configuration only | Shared kernel, disk I/O, NIC, Docker daemon, memory overcommit (`TENANT-ISOLATION.md` Known gaps); 20% tolerance is an unmeasured proposal | ClickUp J1 (unassigned) |
@@ -169,8 +172,10 @@ hand-over and send stamps were on time throughout both soaks. The remaining cand
 client side, the local network hop, and the VM's uninstrumented UDP receive path (WAN §6.3).
 
 **Residual risk for a pilot:** a customer's player on a consumer ISP could see ACK-side stalls
-whose location is not established. **Owner of the open item:** #473; no task for the
-rendered-client S09 was found.
+whose location is not established. **Owner of the open item:** #473 (open, no assignee). The
+clean-host S09 run that G3 asks for is tracked by #506 (provision a dedicated VPS; "Not started",
+needs the owner's cost authorization) and #507 (verify clean-host readiness and the soak preflight
+gates on that VPS; blocked on #506). Both are open and have no assignee.
 
 ### G4. Client frame time — OPEN
 
@@ -220,7 +225,11 @@ No evidence found. The gate is gateway auth p99 `< 100 ms` (ADR-7 acceptance tab
 the gateway and its TLS hop were never in the path (I1 §8, §9). TIER-SIZING §1.4 lists the
 shared services' load footprint as UNKNOWN for the same reason. Enter-world and join latency
 have no target. The closing run is the G6 loadtest leg (login, enter-world, join through the
-gateway, `docker stats` on every container).
+gateway, `docker stats` on every container). That leg is task 4.5 of backlog E4 ("Integration
+test in `backend/integration_test` and the G6 loadtest leg"; acceptance: "the G6 reading is
+recorded with a run id"; `../hosting-platform/docs/rental-mvp-backlog.md` §E4). It is
+unassigned, and E4 is entirely below the MVP line (backlog §4), so it is not scheduled for the
+pilot sprint.
 
 ### G7. Memory per pod — PASS for `map_01`
 
@@ -276,7 +285,8 @@ and the server's identity VERIFIED"), the nightly smoke (`sealed=true` in the J3
 the load and churn runs. The L12 tenant `l12test` ran `GAMESERVER_SEALED=require` and the sealed
 KCP join was verified (`drills/2026-12-14-sgl-e2e-l12.md` §2 step 3). It is set by hand in the
 tenant env file. **Condition:** the pilot procedure sets `require` on every tenant. A tenant
-provisioned with defaults runs unsealed.
+provisioned with defaults runs unsealed. Sealing alone does not meet ADR-22 decision 8: it needs
+the confidential gateway hop of section 3.3 beside it.
 
 ### 3.3 TLS — FAIL for tenant stacks, PASS on the cloud test stack
 
@@ -287,6 +297,19 @@ Nakama over plain HTTP (drill §2 step 3 "TLS leg FAIL, not exercised"). The `de
 passes no TLS pins (`TENANTS.md` Limitations). The gateway hop carries the JWT, which is why
 ADR-23 gives it TLS. On the cloud test stack TLS and pinning are proven (`RUNBOOK-CLOUD-VM.md`
 §13; A5 reruns). Production TLS needs a domain and trusted certificate (#456, open).
+
+**This is a launch blocker, not an owner-waivable risk.** ADR-22 decision 8
+(`ARCHITECTURE-DECISIONS.md`) says the sealed-transport model "does not ship until the gateway hop
+is also confidential", and ADR-25 §3 says a game-server key delivered over a plaintext gateway hop
+is "exactly as trustworthy as that hop": an attacker on the client's path substitutes the key in
+`enter_world_resp` and the forged signature verifies, so a plaintext gateway hop reports
+`identity_checked=true key_hop_authenticated=false server_identity_verified=false`. A tenant
+launched without #564 therefore has no server-identity protection on the gameplay hop, and its
+sealed session is bounded by the plaintext hop that delivers the key and the JWT. This review
+does not offer a plaintext launch as a signable option. If the owner wants one anyway, it
+requires first a recorded amendment of ADR-22 decision 8 and ADR-25 §3, and then a written
+disclosure to the pilot customer that the gateway hop, the Nakama hop and the game server's
+identity are not authenticated. Neither exists today.
 
 ### 3.4 Secrets handling — CONDITIONAL
 
@@ -478,7 +501,7 @@ Statements of the K1 brief were checked against the sources. Corrections are in 
 | Plus 1x50 can be sold | Owner decision 2026-12-14 (TIER-SIZING §4.3 item 2). G1 and G2 pass at 50 | **Yes, with the smaller G1 margin signed** (decision D4 below) |
 | Standard needs #566 and the co-hosted run | #566 open (not provisionable); TIER-SIZING §4.3 item 1: before the first Standard customer, close the two-container loaded run and #557. **The owner also decided on 2026-12-14 to offer Standard "with the per-container numbers only" until then** | Not for sale at pilot start. It cannot be provisioned |
 | Self-service sign-up cannot be sold | Backlog §4: E6 6.3-6.7 below the line; StudioHub has no public sign-up, no email-sending code, no password reset (backlog §0 finding 2) | Confirmed |
-| Billing cannot be sold | Backlog §4: E7 all below the line; payment provider, legal entity and prices are open owner decisions (backlog §5 items 1-3). Lemon Squeezy shuts down 2027-03-31 (backlog §0 finding 8) | Confirmed |
+| Billing cannot be sold | Backlog §4: E7 all below the line; payment provider, legal entity and prices are open owner decisions (backlog §5 items 1-3). Lemon Squeezy shuts down 2027-03-31 (backlog §0 finding 8). **Automated billing only:** a pilot first charge by hand-made invoice still needs a named selling entity (backlog §5 decision 3, blocks E7 and E9) and the E9 9.1-9.3 documents (condition 8) | Confirmed |
 | Hub deploy of customer logic cannot be sold until L12b | **Not correct as stated.** L12b (ClickUp 86ez0fh61) is a re-run to fix probe attribution and phase timestamps, not an unblock. The blockers are hosting-platform#6 (no server implements builds, releases, rollback) and StudioHub#15 (VM Hub has no hosting integration). L12 acceptance is NOT MET | Not for sale; needs those two issues, then L12 repeated through the Hub |
 
 **What can be sold, exactly:** one or two operator-provisioned tenant stacks per customer
@@ -530,14 +553,22 @@ schedules most of them inside the MVP line.
    a provider-firewall review that lists the open inbound ports (only the gateway, Nakama API,
    the game UDP ports and the TLS endpoints). Evidence: the preflight output or the firewall
    listing, in a drill or deploy record.
-2. **TLS on the tenant path (#564).** Either implement tenant gateway and Nakama TLS with
-   matching smoketest pins, **or** the owner signs that the pilot's gateway hop and Nakama run
-   plain for the contract term (decision D3). Either way, `GAMESERVER_SEALED=require` is set on
-   every tenant (S2) and the pilot procedure says so.
+2. **TLS on the tenant path (#564).** Implement tenant gateway and Nakama TLS with matching
+   smoketest pins, and prove it on a tenant stack. There is no waiver in this review: ADR-22
+   decision 8 forbids shipping the sealed model on a plaintext gateway hop and ADR-25 §3 says
+   server identity cannot be authenticated over one (section 3.3). A launch without #564 needs
+   a recorded amendment of those two ADRs first and a written disclosure to the customer of the
+   missing server-identity protection; this review does not recommend it. Also,
+   `GAMESERVER_SEALED=require` is set on every tenant (S2) and the pilot procedure says so.
 3. **Tenant backups and a tenant restore drill (ADR 0001 §5).** Tenant-aware off-host encrypted
-   backups running (backlog E10 10.5) and a tenant restore on a second host timed (10.6, 10.7),
-   with the DR numbers recorded at realistic data size. Until then the offer says "not backed
-   up" in writing (waiver; backlog §5 decision 10).
+   backups running (backlog E10 10.5) and a tenant restore on a second host timed (10.6), with
+   the DR numbers recorded at realistic data size and the SLO document (10.7). The backlog keeps
+   E10 10.5 to 10.7 above the MVP line (backlog §4), and ADR 0001 §5 forbids selling a tenant as
+   "backed up" before that drill. Backlog §5 decision 10 is not a waiver for this: it covers a
+   customer declining a data export. Selling the pilot without tenant backups would be a
+   **proposed change to the MVP cut line** that needs the owner's explicit approval; this review
+   does not make that proposal. If the owner approves it, the offer says "not backed up" in
+   writing.
 4. **Key custody.** A second age recipient and a second identity copy held by a different
    person (`DISASTER-RECOVERY.md` "Encryption"; drill §3 gap 8).
 5. **Alert delivery.** Set the Discord webhook on every environment that carries a pilot or its
@@ -550,46 +581,56 @@ schedules most of them inside the MVP line.
    deploy and rollback end to end after the fix.
 7. **No player-count promise.** The pilot contract and offer name resources (one map-server
    container, memory, CPU) and no CCU or players-per-server figure (ADR-7; ADR 0001 §6).
+8. **Selling entity and pilot legal documents.** The owner names the entity that sells and signs
+   the pilot contract (backlog §5 decision 3, which blocks E7 and E9), and the terms of service,
+   privacy policy and data processing agreement template exist (backlog E9 9.1-9.3, inside the
+   MVP line; "exist before the first charge", backlog §E9 Goal). Lawyer work; this review does
+   not decide it. Only the automated billing (E7, below the MVP line) and the payment provider
+   (decision 2) are deferred; a hand-made invoice or payment link still has a seller.
 
 **B. Before the second pilot tenant on the same host (blocking for density).**
 
-8. **Isolation.** Run the live noisy-neighbour harness on a scratch host (ClickUp J1) and record
+9. **Isolation.** Run the live noisy-neighbour harness on a scratch host (ClickUp J1) and record
    it, or the owner fixes the number of pilot tenants per host in writing and accepts ADR 0001
    trigger 5 (decision D3). No tenants-per-host number exists in any source.
-9. **Disclose or close G3 and G5 gaps.** Either run the rendered-client S09 on a quiet host and
-   a Unity-client reconnect cell, or the pilot contract names them as unmeasured (decision D5).
-10. **Close #557 and run the co-hosted load** before any second map-server container per tenant
+10. **Disclose or close G3 and G5 gaps.** Either run the rendered-client S09 on a quiet host
+    (#506, #507) and a Unity-client reconnect cell, or the pilot contract names them as
+    unmeasured (decision D5).
+11. **Close #557 and run the co-hosted load** before any second map-server container per tenant
     is promised (Standard; #566).
 
 **C. During the pilot (tracked, not blocking).**
 
-11. G6: one loadtest leg through the gateway (login, enter-world, join) with `docker stats` on
+12. G6: one loadtest leg through the gateway (login, enter-world, join) with `docker stats` on
     every container; this also gives the shared-service footprint under load (TIER-SIZING §1.4).
-12. G1: A/B of the pre- and post-engine-hooks images, and a run on a dedicated host
+    Backlog E4 task 4.5 owns it; E4 is below the MVP line, so it needs scheduling.
+13. G1: A/B of the pre- and post-engine-hooks images, and a run on a dedicated host
     (`READINESS-GATES.md` §3).
-13. Measure the #545 fix (graceful and abrupt churn with a 25-player simultaneous release).
-14. Migration release drill (previous image against a newer schema) and a revert-based client
+14. Measure the #545 fix (graceful and abrupt churn with a 25-player simultaneous release).
+15. Migration release drill (previous image against a newer schema) and a revert-based client
     rollback (`RELEASE-RUNBOOK.md` "Not drilled").
-15. Record whether the CD stack's alert webhook is set, and decide whether `test-cloud` keeps no
+16. Record whether the CD stack's alert webhook is set, and decide whether `test-cloud` keeps no
     required reviewer once a pilot shares the VM (decision D6).
 
 ### 6.2 Decisions the owner must sign
 
 | # | Decision | Recommended default | Basis |
 |---|---|---|---|
-| D1 | Accept CONDITIONAL GO for the concierge pilot, with conditions 1-7 blocking | Yes | This section |
+| D1 | Accept CONDITIONAL GO for the concierge pilot, with conditions 1-8 blocking | Yes | This section |
 | D2 | Tiers that launch first: Starter and Plus; Standard not | Starter and Plus | Backlog §5 item 5; TIER-SIZING §4.3; #566 |
-| D3 | Pilot isolation and TLS: accept, per contract, a shared kernel on one VM and a plain gateway hop if #564 is not fixed; set the tenants-per-host number | Fix #564; the host count is the owner's number, none is measured | ADR 0001 trigger 5; backlog §5 item 8; S3, S6 |
+| D3 | Pilot isolation: accept, per contract, a shared kernel on one VM (pilot-grade isolation); set the tenants-per-host number. Tenant TLS (#564) is not part of this decision: it is a launch blocker (condition 2) | Accept per contract; the host count is the owner's number, none is measured | ADR 0001 trigger 5; backlog §5 item 8; S6 |
 | D4 | The 8.33 ms tick threshold (ASSUMPTION) and the smaller G1 margin of Plus | Keep 8.33 ms as the working gate; sign the margin | `READINESS-GATES.md` §3 G1; TIER-SIZING §4.1 |
 | D5 | Residual G3 and G5 risk disclosed to pilot customers | Disclose in the contract | G3, G5 |
 | D6 | `test-cloud` without a required reviewer while pilots share the VM | Keep the hold procedure; revisit when a pilot is live | O5 |
 | D7 | Launch offering: full stack, default engine image (not R1, not M1) | Default image | Backlog §5 item 4 |
 | D8 | Second VM and hosting region (needed for the tenant restore drill) | The owner creates the VM on day 1 of the sprint | Backlog §4, §5 item 9 |
-| D9 | Backup interval, retention, key custody, waiver wording | See conditions 3-4 | Backlog §5 item 10 |
+| D9 | Backup interval, retention, key custody, and the wording of the data-export waiver (backlog §5 decision 10 covers a customer declining an export, not a missing backup) | See conditions 3-4 | Backlog §5 item 10 |
 | D10 | Support hours and on-call for the pilot | A manual notice by email, no status page | Backlog §5 item 11, §4 below the line |
+| D11 | Selling entity for the pilot contract and invoices, and the lawyer-reviewed pilot terms, privacy policy and DPA (condition 8) | The owner names the entity before the first charge; lawyer work starts on day 1 | Backlog §5 item 3, E9 9.1-9.3 |
 
-Pricing, legal entity and payment provider are not needed for the concierge pilot's first
-tenant and remain open (backlog §5 items 1-3).
+Pricing (backlog §5 item 1), the payment provider (item 2) and automated billing (E7) are not
+needed for the concierge pilot's first tenant and remain open. The selling entity (item 3) and
+the pilot legal documents are needed before the first charge (condition 8, D11).
 
 ---
 
@@ -603,7 +644,7 @@ This block is blank. It is filled by the owner, not by the review.
 | Date | |
 | Decision (go / conditional go / no-go) | |
 | Conditions accepted (list the numbers from section 6.1) | |
-| Decisions signed (list D1-D10, with any change to the default) | |
+| Decisions signed (list D1-D11, with any change to the default) | |
 | Exceptions or added conditions | |
 | Signature | |
 
@@ -664,5 +705,5 @@ This block is blank. It is filled by the owner, not by the review.
 GitHub Actions runs: `48554995576`, `48555239267`, `48555453307`, `48774350918`, `48970867124`,
 `49094005619`, `49260087180`, `49283697280`, `49280483854`, `49278384596`, `49273591079`.
 
-**Issues:** rpg-mmo-server #205, #425, #427, #445, #455, #456, #473, #544, #545, #546, #550, #557,
+**Issues:** rpg-mmo-server #205, #425, #427, #445, #455, #456, #473, #506, #507, #544, #545, #546, #550, #557,
 #560, #561, #562, #563, #564, #566, #567, PR #565; hosting-platform#6; StudioHub#15.
