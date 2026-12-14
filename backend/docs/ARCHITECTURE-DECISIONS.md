@@ -567,9 +567,25 @@ tolerable rather than a duplication exploit.
 > |---|---|
 > | Downstream bandwidth | **SOLVED to the threshold.** 45.9 KB/s per client at 200 players, inside ADR-7's `< 50 KB/s`. Ceiling is above 200 and no longer bracketed |
 > | How reliable is that? | **0.3% spread across six runs.** Bytes on the wire do not care what else the host is doing |
-> | Players per game server (tick) | **UNKNOWN — and unknowable on this machine** |
-> | What binds now | **Tick time.** Bandwidth was the constraint at ~⅓ of the tick ceiling; three wire changes removed it, and tick now breaks first |
-> | What unblocks it | **A separate machine for the load generator. Nothing else.** |
+> | Players per game server (tick) | **UNKNOWN — and unknowable on this machine** (the co-located readings below). **Update 2026-12-14:** a separate-host reading now exists for **one container shape** (load run I1, below); it is not a ceiling |
+> | What binds now | **Tick time.** Bandwidth was the constraint at ~⅓ of the tick ceiling; three wire changes removed it, and tick now breaks first. (I1: on the engaged mix of 300 enemies per AOI, bandwidth fails `< 50 KB/s` at 100 players where tick p99 still passes 8.33 ms; the order depends on the mix) |
+> | What unblocks it | **A separate machine for the load generator. Nothing else.** That part is **done for I1**; what remains is more container shapes, a server host with no co-tenant stacks and an A/B of the builds |
+>
+> **Update 2026-12-14 — separate-host run I1**
+> (`docs/measurements/2026-12-10-load-i1.md`, develop `7f3ded9`, generator on its own EC2
+> host in the server's VPC, sealed, 300 enemies, server in the stack's 1-vCPU / 256 MiB
+> container, three runs per level): base-tick p99 median 0.99 / 2.42 / 7.36 / 9.37 /
+> 18.38 / 24.05 ms at 25 / 50 / 100 / 125 / 150 / 200 players (`i1-20261210-p025`,
+> `p050`, `p100`, `p125`, `p150`, `p200`, runs `r1..r3`). Bracket at the proposed
+> 8.33 ms gate: last pass 100, first fail 125; at the 16.67 ms budget: last pass 125,
+> first fail 150. At 200 the container was CFS-throttled in 48.3% of periods
+> (quota-bound). Generator median CPU at most 53% with steal at most 1%, so the generator
+> was not the slow end. **This is a bracket for this container shape, not a
+> players-per-server ceiling**: the quota is one vCPU on a burstable-family host shared
+> with other stacks, the bots never attack, and the 100-player p99 is 56% above the
+> earlier single D1 run (`d1-20261209-r2-p100`, 4.72 ms) without an attribution. Do not
+> quote 100 or 125 as a capacity. The co-located figures in the rest of this block stay
+> lower bounds of unknown tightness.
 >
 > **The ~150-player figure below is STALE. Do not quote it as the current
 > ceiling.** It was measured before Protobuf, before the entity-type enum and
@@ -810,8 +826,12 @@ A tier's CCU claim is only publishable once a run at that CCU holds every thresh
   the sweep after this fix.
 - **S** — Stagger per-connection keyframe counters to stop the keyframe stampede.
 - **M** — Spatial-grid AOI. Measurement demotes this: it targets the ~20% term.
-- **⛔ BLOCKER** — Put the load generator on a **separate machine** from the
-  server under test, then re-run the matrix and replace the tier CCU numbers.
+- **⛔ BLOCKER (generator separation done for one container shape, 2026-12-14, run
+  I1; the tier CCU numbers are still not replaced)** — Put the load generator on a
+  **separate machine** from the server under test, then re-run the matrix and replace
+  the tier CCU numbers. I1 did the separation and a bracket on a 1-vCPU / 256 MiB
+  container; still open: other container shapes, a server host with no co-tenant
+  stacks, and an A/B of the pre- and post-engine-hooks builds.
   This is no longer one item among several: bandwidth is solved, tick now binds,
   and tick is precisely the statistic a co-located generator distorts (measured
   3.3x on p99, with a dose-response against host load). **No further capacity

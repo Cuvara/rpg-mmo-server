@@ -187,20 +187,27 @@ interning removed **81%** of the wire (ADR-9), which is the constraint the 150
 came from. Quoting it now would be quoting a number about a system that no
 longer runs.
 
-What *is* measured, and reproducible to 0.3% across six runs:
+What *is* measured: load run I1 (2026-12-14, develop `7f3ded9`, sealed, 300 enemies
+in every AOI, one **1-vCPU / 256 MiB** game server container, load generator on its
+own host in the same VPC, three runs per level, run ids
+`i1-20261210-p<level>-r1..r3`, write-up
+[`2026-12-10-load-i1.md`](backend/docs/measurements/2026-12-10-load-i1.md)):
 
 | Metric | Measured |
 |--------|----------|
-| Downstream bandwidth | **45.9 KB/s per client at 200 players** — inside ADR-7's `< 50 KB/s` mobile threshold |
-| RAM per game server | **~30 MiB idle → ~82 MiB at 200 players** — inside the 128Mi pod limit |
+| Base-tick p99 (median of 3; 60 Hz budget 16.67 ms) | **0.99 ms at 25**, **2.42 at 50**, **7.36 at 100**, **9.37 at 125**, **18.38 at 150**, **24.05 at 200** players. At 200 the container's CPU quota binds (CFS-throttled in 48% of periods) |
+| Downstream bandwidth per client | **29.0 KB/s at 25 players** (the declared mix), **58.3 at 100**, **91.3 at 200** — passes ADR-7's `< 50 KB/s` at 25 and 50 players, fails from 100 on this mix |
+| Working set (256 MiB container) | **76 MiB at 25**, **105 at 100**, **162 at 200** players; idle about 17-28 MiB |
 | Wire encoding | Protobuf + type enum + id interning, **81% smaller than the original JSON** |
 
-A replacement ceiling cannot be measured on the current hardware: the load
-generator shares a host with the server under test and uses more CPU than it, and
-tick p99 swung **3.3×** on that alone. Every tick figure from that host is a lower
-bound of unknown tightness. The unblock is a separate machine for the load
-generator and nothing else — tracked in
-[ADR-7](backend/docs/ARCHITECTURE-DECISIONS.md). Full report:
+These bound **one container shape** (a 1-vCPU quota on a host shared with other
+stacks, synthetic bots that never attack). They are not a players-per-server
+ceiling: what the code does with more CPU, on a dedicated host or under real
+combat is not measured (ADR-7). The earlier co-located tick readings (tick p99 swung
+**3.3×** with host load) remain lower bounds of unknown tightness and the older
+45.9 KB/s at 200 players (2026-08-07, different build and mix) is superseded.
+Further container shapes, a dedicated server host and an A/B of the two builds are
+tracked in [ADR-7](backend/docs/ARCHITECTURE-DECISIONS.md). Full report:
 [BENCHMARK.md](backend/docs/BENCHMARK.md).
 
 > **⚠️ Costs and tier CCU below are estimates** — no VPS load test has been run.
