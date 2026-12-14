@@ -155,4 +155,3 @@ After rollback, base SGL id, 09:20:14.470Z:
 After rollback, customer SGL id, 09:20:17.574Z:
   L12_JOIN_REFUSED sgl_version_mismatch, server sgl_id 76940bea....
 ```
-
