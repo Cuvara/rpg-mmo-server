@@ -499,15 +499,20 @@ jobs:
       held: ${{ steps.hold.outputs.held }}
       hold_reason: ${{ steps.hold.outputs.hold_reason }}
     steps:
+      # Check out into a subdirectory: this job shares the self-hosted runner's
+      # workspace with db-migrate and deploy, and a sparse checkout at the
+      # workspace root stays sparse for their later full checkouts (run
+      # 49273591079: backend/deploy/db/backup.sh missing).
       - uses: actions/checkout@v4
         with:
+          path: deploy-hold-src
           sparse-checkout: backend/deploy/deploy-hold.sh
           sparse-checkout-cone-mode: false
       - name: Check measurement hold
         id: hold
         env:
           DEPLOY_HOLD_FILE: ${{ vars.DEPLOY_HOLD_FILE }}
-        run: bash backend/deploy/deploy-hold.sh
+        run: bash deploy-hold-src/backend/deploy/deploy-hold.sh
 
   # ------------------------------------------------------------- db-migrate
   db-migrate:
@@ -523,6 +528,10 @@ jobs:
     runs-on: ${{ fromJSON(needs.resolve.outputs.runner_labels) }}
     environment: ${{ needs.resolve.outputs.environment }}
     steps:
+      # Undo a sparse checkout left in the shared workspace by an earlier run
+      # (actions/checkout does not disable it on a later full checkout).
+      - name: Reset sparse checkout in the workspace
+        run: git -C "$GITHUB_WORKSPACE" sparse-checkout disable 2>/dev/null || true
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -654,6 +663,10 @@ jobs:
       # Needed only by containers mode (the image build needs the Dockerfiles
       # and sources), but checking out unconditionally keeps the job simple and
       # costs a few seconds.
+      # Undo a sparse checkout left in the shared workspace by an earlier run
+      # (actions/checkout does not disable it on a later full checkout).
+      - name: Reset sparse checkout in the workspace
+        run: git -C "$GITHUB_WORKSPACE" sparse-checkout disable 2>/dev/null || true
       - name: Checkout
         uses: actions/checkout@v4
 

@@ -557,8 +557,20 @@ class DeployGuardWiringTests(unittest.TestCase):
         checkout, check = job["steps"]
         self.assertEqual(checkout["with"]["sparse-checkout"], "backend/deploy/deploy-hold.sh")
         self.assertFalse(checkout["with"]["sparse-checkout-cone-mode"])
+        # The sparse checkout must not land in the workspace root shared with
+        # db-migrate and deploy (run 49273591079 lost backup.sh that way).
+        self.assertEqual(checkout["with"]["path"], "deploy-hold-src")
         self.assertEqual(check["env"]["DEPLOY_HOLD_FILE"], "${{ vars.DEPLOY_HOLD_FILE }}")
-        self.assertEqual(check["run"], "bash backend/deploy/deploy-hold.sh")
+        self.assertEqual(check["run"], "bash deploy-hold-src/backend/deploy/deploy-hold.sh")
+
+    def test_host_jobs_reset_a_leftover_sparse_checkout_before_checkout(self):
+        for name in ("db-migrate", "deploy"):
+            with self.subTest(job=name):
+                steps = self.jobs[name]["steps"]
+                names = [s.get("name") for s in steps]
+                reset = names.index("Reset sparse checkout in the workspace")
+                self.assertEqual(names[reset + 1], "Checkout")
+                self.assertIn("sparse-checkout disable", steps[reset]["run"])
 
     def test_alert_suppresses_disabled_and_held_runs_but_reports_hold_check_failure(self):
         job = self.jobs["alert"]
