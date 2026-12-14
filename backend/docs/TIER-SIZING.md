@@ -1,0 +1,345 @@
+# Tier sizing — draft customer tiers from measured cells only (I5)
+
+**Status: DRAFT, 2026-12-14.** Task I5 of the hosting backlog. This document turns the
+measurements that exist into a draft tier list. It adds no measurement and runs nothing.
+
+**What this document is not.**
+
+- **It is not a CCU ceiling (ADR-7).** The per-server player ceiling is UNKNOWN. A "last
+  passing level" below bounds one container shape under synthetic bots. It is never a capacity.
+- **It has no prices.** Pricing is a later owner decision.
+- **It changes no gate.** Gate values and status stay in `READINESS-GATES.md`; this file only
+  reads them.
+
+**Rules of this file.**
+
+1. Every number cites a run id, or a document section that cites one, in a form you can grep.
+2. A cell that no run measured says `UNKNOWN` and names the run that would close it.
+3. Sums of configured limits are arithmetic on cited config. They are labelled **configured**,
+   never **measured**.
+4. Units follow the sources. loadtest prints KiB/s; the G2 gate is written KB/s
+   (1 KiB/s = 1.024 KB/s). Both are given where a verdict is near the gate.
+
+Sources (all in this repository):
+
+| Short name | Path |
+|---|---|
+| I1 | `backend/docs/measurements/2026-12-10-load-i1.md` (raw: `backend/loadtest/results/2026-12-10-develop-7f3ded9-load-i1/`) |
+| D1 | `backend/docs/measurements/2026-12-09-load-d1.md` |
+| I2 | `backend/docs/measurements/2026-12-09-bandwidth-i2.md` |
+| I3 | `backend/docs/measurements/2026-12-09-soak-i3.md` |
+| I4 | `backend/docs/measurements/2026-12-09-churn-i4.md` |
+| Gates | `backend/docs/READINESS-GATES.md` |
+| ADR-7 | `backend/docs/ARCHITECTURE-DECISIONS.md`, section "ADR-7" |
+| Compose | `backend/deploy/docker-compose.yml`, `backend/deploy/docker-compose.override.yml` |
+| Env rows | `backend/deploy/environments.tsv` |
+| Isolation | `backend/deploy/docs/TENANT-ISOLATION.md` |
+
+---
+
+## 1. Unit of sale
+
+The unit is one **tenant stack**: one compose project (see `environments.tsv`: one row per
+stack, one `compose_project` and one `name_prefix` per row) that holds exactly one loaded
+**map-server container** plus the shared services that serve it.
+
+### 1.1 The map-server container
+
+| Property | Value | Source |
+|---|---|---|
+| Service | `gameserver-dotnet` (container `${COMPOSE_NAME_PREFIX}-gameserver`), profile `realtime` | `docker-compose.yml:584`, `:600` |
+| CPU limit | `GAMESERVER_CPU_LIMIT`, default **1.0** vCPU (CFS quota, 100 ms periods) | `docker-compose.yml:592`; `docker-compose.override.yml:53` |
+| Memory limit | `GAMESERVER_MEM_LIMIT`, default **256M** | `docker-compose.yml:593`; `docker-compose.override.yml:54` |
+| Process cap | `pids: 256` | `docker-compose.yml` (service block at `:584`) |
+| Admission | `GAMESERVER_CAPACITY` 100 (policy limit, not a measured headroom) | I1 §2 ("Server config"); `deploy/CLAUDE.md` section 8 "Sizing notes" |
+| Maps | One live server per `map_id` (ADR-2). A second map is a second container | `docker-compose.override.yml:68` (`gameserver-dotnet-map02`, limits `:76-:77`) |
+
+The I1 run used exactly these limits: `NanoCpus=1000000000` and 256 MiB (I1 §2 "Container
+limits"). Every per-container cell in section 2 is for this shape.
+
+### 1.2 Shared services of one tenant stack
+
+Limits are the compose defaults (`*_CPU_LIMIT` / `*_MEM_LIMIT`). Overrides come from a tenant
+or stack `.env`; `.env.example:459-505` repeats the same defaults.
+
+| Service | Profile | CPU limit | Memory limit | Source line (`docker-compose.yml`) |
+|---|---|---|---|---|
+| `postgres` (meta, owned by Nakama) | default | 1.0 | 512M | `:77-:78` |
+| `postgres-game` (game state) | default | 1.0 | 512M | `:114-:115` |
+| `postgres-game-roles` (one-shot init) | default | 0.25 | 128M | `:145-:146` |
+| `nakama` | default | 1.0 | 1G | `:253-:254` |
+| `redis` | default | 0.5 | 256M | `:389-:390` |
+| `gateway` | `realtime` | 0.5 | 128M | `:461-:462`; override `docker-compose.override.yml:43-:44` |
+| `gameserver-dotnet` (the map server) | `realtime` | 1.0 | 256M | `:592-:593` |
+| `gameserver-dotnet-map02` (second map, optional) | `realtime` | 1.0 | 256M | `docker-compose.override.yml:76-:77` |
+| `minio`, `minio-buckets` | `storage` | 1.0 + 0.25 | 1G + 256M | `:179-:180`, `:207-:208` |
+| `lgtm` | `monitoring` | 1.0 | 2G | `:932-:933` |
+| `alertmanager` | `monitoring` | 0.25 | 128M | `:999-:1000` |
+| `redis-exporter` | `monitoring` | 0.25 | 64M | `:1031-:1032` |
+| `postgres-exporter-meta`, `postgres-exporter-game` | `monitoring` | 0.25 each | 64M each | `:1045-:1046`, `:1060-:1061` |
+| `node-exporter` | `monitoring` | 0.25 | 64M | `:1088-:1089` |
+| `docker-socket-proxy` | `monitoring` | 0.25 | 64M | `:1126-:1127` |
+| `alloy` | `monitoring` | 0.3 | 256M | `:1179-:1180` |
+
+### 1.3 Sum of configured limits (configured, not measured)
+
+| Group | Members | CPU (sum of limits) | Memory (sum of limits) |
+|---|---|---|---|
+| Core stack with one map server | postgres, postgres-game, nakama, redis, gateway, gameserver-dotnet | **5.0** | **2688M** (512+512+1024+256+128+256) |
+| plus the one-shot roles init | postgres-game-roles | +0.25 | +128M |
+| plus a second map server | gameserver-dotnet-map02 | +1.0 | +256M |
+| Monitoring profile | lgtm, alertmanager, 3 exporters, node-exporter, docker-socket-proxy, alloy | 2.8 | 2752M (2048+128+64x5+256) |
+| Storage profile | minio, minio-buckets | 1.25 | 1280M |
+
+Reading this table:
+
+- The core stack's CPU limits sum to **5.0 vCPU**. The only measured host has **2 vCPU**
+  (section 3). Limits are quotas, not reservations (`TENANT-ISOLATION.md`, known gap "CPU
+  limits are quotas, not reservations"). So the sum says what the stack may ask for, not what
+  it needs. It cannot be used to pack stacks onto a VM.
+- Memory limits can also sum above host RAM (`TENANT-ISOLATION.md`, known gap "Memory
+  overcommit"). The harness does not check the sum.
+
+### 1.4 Measured footprint (only where a run recorded it)
+
+| Component | Measured footprint | Run id / section | Conditions |
+|---|---|---|---|
+| Map-server container, idle | CPU median 0.90 / 0.95% of the 1-vCPU quota; memory 17.2-27.8 MiB and 17.5-27.6 MiB | `i1-20261210-c0-idle-r1`, `i1-20261210-c0-idle-r2` (I1 §5.1); D1: 0.9% / 17.6 MiB, `d1-20261209-c0-idle` (D1 §5.1) | 0 players, 6 entities |
+| Map-server container, loaded: working set (loadtest scrape) / `docker stats` max | **76 / 53 MiB at 25**, 84 / 60 at 50, 105 / 82 at 100, 111 / 90 at 125, 142 / 119 at 150, 162 / 140 at 200 | `i1-20261210-p025-r1..r3` ... `i1-20261210-p200-r1..r3` (I1 §5.2) | sealed, 300 enemies, never OOM-killed (I1 §4) |
+| Map-server container, loaded: CPU median / max (% of quota) | 7.6 / 17.2 at 25; 14.6 / 35.7 at 50; 33.8 / 71.4 at 100; 45.9 / 87.6 at 125; 62.6 / 98.4 at 150; 94.7 / 99.9 at 200 | I1 §5.2 (same run ids) | |
+| Map-server container, 1 h at 10 bots | CPU median / max 4.6 / 7.2%; RSS 64.7 MiB at 10 min, +7.3 MiB by 60 min (about 0.15 MiB/min) | `soak-i3-cloudsoak-20261209T042551Z` (I3 §5.1 rows "Server container CPU" and "Server RSS") | server side only, 10 Go bots |
+| Gateway, Nakama, Postgres x2, Redis | CPU only, **idle** (no client of ours): median 1.0-5.3% of one core for the five together, largest 2 s sample 26.9% | I1 §5.3 ("rest of `rpg-mmo-meta`") | Memory: **UNKNOWN** — no cited run recorded it |
+| Second map server `rpg-gameserver-map02` (idle) | CPU median 0.7-0.8% of one core, max 1.2% | I1 §5.3 | idle |
+| Monitoring stack | CPU median 2.1-3.2% of one core, max 15.7% | I1 §5.3 | idle; memory UNKNOWN |
+
+**UNKNOWN, and the run that would close each:**
+
+- Memory and CPU of gateway, Nakama, both Postgres and Redis **under player load** (join,
+  login, save-on-leave). Closing run: the G6 loadtest leg (login, enter-world, join through
+  the gateway with `docker stats` on every container). I1 used `-join direct`, so none of
+  these was loaded (I1 §3.8, §9 "No G6").
+- Postgres size and write rate at N tenants' worth of players. No run.
+
+---
+
+## 2. Players per map-server container, per gate
+
+One container, shape from 1.1 (1-vCPU quota, 256 MiB). Host: the AWS `m7i-flex.large` test
+VM (2 vCPU, 7.6 GiB, shared with other stacks — section 3). Generator: `c7i-flex.large` on a
+separate host in the same VPC and AZ. Mix of every I1/D1 run: sealed (`chacha20-poly1305`),
+Protobuf, `-movement cluster`, 300 enemies inside the AOI, enemy AI on, bots never attack,
+`-join direct`, 60 s window (I1 §2, D1 §2). I1 has three runs per level; D1 has one.
+
+### 2.1 The table
+
+"Last pass" means all three runs passed (I1 §3.7). Levels not run are not interpolated.
+
+| Gate | Threshold | Last pass (players) | First fail (players) | Evidence (run ids) | Container, mix |
+|---|---|---|---|---|---|
+| **G1** base-tick p99 | `< 8.33 ms` (half of `1/SIM_CRITICAL_HZ`; **ASSUMPTION**, Gates G1 "Source") | **100**: p99 median 7.36 ms (6.57-7.90) | **125**: 9.37 ms (8.88-9.54), 3/3 runs fail | `i1-20261210-p100-r1..r3`, `i1-20261210-p125-r1..r3` (I1 §8). Corroborating single runs: `d1-20261209-r2-p100` 4.72 ms PASS, `d1-20261209-r2-p200` 21.64 ms FAIL | 1 vCPU / 256 MiB, cluster, 300 enemies |
+| **G1** base-tick p99 | `< 16.67 ms` (full `1/SIM_CRITICAL_HZ`) | **125**: 9.37 ms | **150**: 18.38 ms (16.94-19.13), 3/3 runs fail | `i1-20261210-p125-r1..r3`, `i1-20261210-p150-r1..r3` (I1 §8) | same |
+| **G1** sustained overruns | zero sustained at steady state | 25 and 50 read 0 in every window; 100 reads 0-2 per 60 s (isolated: 2, 0, 1) | 125 reads 2-6; 150 reads 14-21; 200 reads 71-83 (sustained) | I1 §8; counter proven live at 100+ (I1 §3.5, §8 "Zero sustained overruns") | same |
+| **G1** at 200 | — | — | **200** fails both thresholds: 24.05 ms (23.98-24.41); CFS throttled in 48.3% of periods (46.1-51.5%); **quota-bound** | `i1-20261210-p200-r1..r3` (I1 §5.2, §7.1) | same |
+| **G2** downstream, declared mix | `< 50 KB/s` per client at 25 players + 300 enemies | **25**: 28.4 KiB/s (28.3-29.2) = **29.0 KB/s**, PASS | not applicable at the declared mix | `i1-20261210-p025-r1..r3` (I1 §8); D1 `d1-20261209-r2-p025` 29.7 KiB/s. Owner decision 2026-12-14 (Gates G2 "Owner decision") | same; the declared mix |
+| **G2** beyond the declared mix | same threshold | 50 players: 38.5 KiB/s = 39.4 KB/s (numeric PASS, **outside the declared mix, not committed**) | **100**: 56.9 KiB/s = **58.3 KB/s** FAIL; 125: 68.4; 150: 77.1; 200: 91.3 KB/s | `i1-20261210-p050-r1..r3`, `i1-20261210-p100-r1..r3`, `p125`, `p150`, `p200` (I1 §8); D1 `d1-20261209-r2-p100` 57.6 KiB/s, `d1-20261209-r2-p200` 93.5 KiB/s | 300 enemies in every AOI |
+| **G3** snapshot delivery gap | `snapshot_cadence` max gap 250 ms; `snapshot_update_gap` 200 ms (policy, unvalidated) | **NOT SETTLED.** Server side only: no gap above 250 ms at 10 sealed bots for 3600 s (bot interval max 85.4 ms) | — | `soak-i3-cloudsoak-20261209T042551Z`, control `soak-i3-cloudctrl-20261209T041457Z` (I3 §5.1; §6). Rendered-client soak `20261023T071851Z-S09-i9fl` FAILED (4695 ms freeze, Gates G3). #473 not reproduced | G3 is **open**: it needs a rendered-client S09 on a quiet host. No players-per-container number from G3 |
+| **G5** reconnect inside the hold | 100% of attempts resume entity, position, hp | **Partly met.** 999/999 rejoins resumed the same entity at 25 Go bots; 0 leaks; hp/position continuity read 147-166 of 199-200 per cell (FAIL, harness issue) | — | I4 run ids: `churn-i4-c1-abrupt-20261209T125233Z`, `churn-i4-c2-graceful-20261209T130605Z`, `churn-i4-c3-abrupt-long-20261209T131939Z`, `churn-i4-lc1-loss5-abrupt-20261209T141241Z`, `churn-i4-lc2-jitter-abrupt-20261209T142616Z`, control `churn-i4-c0-ctrl-20261209T123944Z` (Gates G5 "Status") | AWS stack, develop `eea53a7`, TLS, sealed; 25 bots only. Open: #544, #545, #546 |
+| **G6** gateway auth p99 `< 100 ms` | | **UNKNOWN** | | `-join direct` skips the gateway in D1, I1 and I3 (I1 §8). Closing run: G6 loadtest leg through the gateway | |
+| **G7** memory `< 256 MiB` per pod | container limit 256 MiB | 200 players: working set 162 MiB, `docker stats` max 140 MiB, never OOM-killed | not reached | `i1-20261210-p200-r1..r3` (I1 §5.2; Gates G7) | 1 vCPU / 256 MiB, sealed, AI on |
+
+G4 (client frame time) is a client gate and does not depend on the server container.
+
+### 2.2 Controls that make these cells readable
+
+- Idle controls at both ends of the I1 session: `i1-20261210-c0-idle-r1`,
+  `i1-20261210-c0-idle-r2`. Every tick in the first bucket (`<= 0.5 ms`), 60.00 Hz, container
+  CPU 0.90 / 0.95%. The drift check failed on `load1` only (+0.60, bound ±0.3), attributed to
+  the lag of that 1-minute average (I1 §5.1).
+- The overrun counter is proven live (non-zero from 100 players up), so the zeros at 25 and
+  50 are results (I1 §3.5, §8).
+- Generator not the bottleneck: median CPU at most 53% of 2 vCPU, steal at most 1% (I1 §4,
+  §7.1).
+- No run was INVALID (I1 §4).
+
+---
+
+## 3. Per VM size
+
+### 3.1 The one measured host
+
+| Property | Value | Source |
+|---|---|---|
+| Instance | EC2 `i-0e0b34428ab071e3c` | I1 §2; D1 §2; I3 §3.4 |
+| Type | `m7i-flex.large` (burstable-family; the host may be shared with tenants outside this account) | I1 §3.8, §9 |
+| vCPU / RAM | **2 vCPU / 7.6 GiB** | D1 §2; I4 (stack row "2 vCPU, 7.6 GiB") |
+| Zone | ap-southeast-2b | I1 §2 |
+| Generator host (separate) | `c7i-flex.large`, 2 vCPU, same VPC and AZ. I1: `i-06c39713c4bc8202d`; D1: `i-05860f90c113e8bd8`; I3: `i-0af6322052dc37bb5` | I1 §4; D1 §2; I3 §3.4 |
+| What ran on it | One loaded map-server container (`rpg-gameserver`, 1 vCPU / 256 MiB) and the rest of the `rpg-mmo-meta` stack idle (Nakama, gateway with TLS, `rpg-gameserver-map02`, two Postgres, Redis, monitoring), plus the `rpg-tc-*` test-cloud stack and `studio-hub` | I1 §2 ("Co-tenants") |
+| Idle host busy (control) | `us+sy` 16.0% (`i1-20261210-c0-idle-r1`) and 17.5% (`i1-20261210-c0-idle-r2`) of 2 vCPU | I1 §5.1 |
+| Host busy median / max with one loaded container | 22.5 / 45% at 25; 26.5 / 51% at 50; 38.0 / 68% at 100; 44.5 / 77% at 125; 52.5 / 84% at 150; 69.0 / 87% at 200 | I1 §5.2 |
+| Host steal max; `load1` max | 1% at every level; `load1` max 0.78 at 25, 2.26 at 100, 2.81 at 150 | I1 §5.2 |
+| Co-tenant CPU during the runs | `rpg-tc-*` median 1.5-5.4% of one core (max 22.0%); `studio-hub-*` 0.1% (max 24.9%); monitoring 2.1-3.2% (max 15.7%) | I1 §5.3 |
+
+### 3.2 What is known and unknown per VM size
+
+| VM size | Map-server containers loaded at once | Tenant stacks | Evidence |
+|---|---|---|---|
+| `m7i-flex.large`, 2 vCPU / 7.6 GiB | **1** measured (sections 2 and 3.1). **2 or more simultaneously loaded: UNKNOWN** | **UNKNOWN.** The host already ran two compose projects (`rpg-mmo-meta`, `rpg-tc-*`) plus `studio-hub`, but only one carried load and neither carried players | `i1-20261210-p025-r1..r3` ... `p200`; I1 §2, §5.3 |
+| Any other size (for example 2 vCPU larger RAM, 4, 8, 16 vCPU) | UNKNOWN | UNKNOWN | no run |
+| A dedicated host with no co-tenant stack | UNKNOWN | UNKNOWN | no run |
+
+**Closing runs, by name:**
+
+1. **Noisy-neighbour (ClickUp J1).** Whether load or a crash in tenant A moves tenant B on one
+   host. The live run has **not** been done (`TENANT-ISOLATION.md`, "Status: the live run has
+   not been done", line 14). Command, scratch host only, human-gated:
+   `cd backend/deploy && bash tests/isolation/noisy-neighbour.sh --apply --scratch-host-ack`.
+   Its tolerance (20%) and latency floor (10 ms) are an unmeasured proposal until that run
+   calibrates them. It measures isolation, not capacity.
+2. **Multi-container per-host sweep.** An I1-style sweep with N map-server containers
+   loaded at once on one host, three runs per N, idle controls at both ends. **No run id exists
+   yet.** It would give stacks-per-VM and map-servers-per-VM for the VM size it runs on.
+3. **Dedicated host without co-tenants.** The I1 sweep repeated on a server host that runs
+   nothing else. Gates §3 (G1 row) names it as still needed. It separates host contention from
+   container cost.
+4. **One run per other VM size** the owner wants to sell, using run 2.
+
+Until runs 1-2 exist, no number in this file says how many stacks or map servers fit on any
+VM.
+
+---
+
+## 4. Draft tiers
+
+**Draft. No prices.** Pricing is a later owner decision. A tier below is expressed only as
+**map-server containers** and **players per container**, taken from section 2. **It is not a
+CCU ceiling (ADR-7)**; it is the load level this project has a reading for and the owner has
+committed to.
+
+### 4.1 Sizing rule and margin
+
+Size to the cells below, not to the first failing level:
+
+1. **G2 at the declared mix is the binding commitment.** The owner decision of 2026-12-14
+   commits G2 only at 25 players + 300 enemies per map server (29.0 KB/s, 28.4 KiB/s,
+   `i1-20261210-p025-r1..r3`; Gates G2 "Owner decision"). So players per container is **25**.
+   The same owner decision says tier sizing quotes G2 at the declared mix only.
+2. **G1 margin at 25 players.** The 8.33 ms gate last passed at 100 players
+   (`i1-20261210-p100-r1..r3`), a factor of **4** in players. Tick p99 at 25 players is 0.99 ms
+   (0.99-1.48), against 8.33 ms: a factor of about **8.4** in p99 (8.33 / 0.99). Container CPU
+   median is 7.6% of quota (max 17.2%) and there is no throttling (`i1-20261210-p025-r1..r3`,
+   I1 §5.2).
+3. **G2 margin at 25 players.** 29.0 KB/s against 50 KB/s: 21 KB/s below (50 − 29.0), a factor
+   of about 1.7 (50 / 29.0). Shed is 0.87% of gathered updates (I1 §5.2), so the pass is not a
+   shed artefact.
+4. **Memory margin.** Working set 76 MiB at 25 players against a 256 MiB limit (I1 §5.2); the
+   limit does not bind until well past this load.
+5. **Why a factor of 4 and not less.** The brackets bound one container shape, on a shared
+   burstable host, with bots that never attack, so real gameplay load is not in any cell (I1
+   §9). The 100-player p99 moved 56% between D1 and I1 with no attribution (section 5.1), which
+   shows that the tail at the upper cells is not stable. A tier that sits at a measured pass
+   edge would be sized on a cell the project cannot reproduce. The 8.33 ms gate itself is an
+   ASSUMPTION (Gates G1 "Source").
+6. **Why not size to the 16.67 ms budget.** Last pass 125, first fail 150 are 25 players apart,
+   the overrun count already reads 2-6 per minute at 125 and 14-21 at 150 (I1 §8), and from about
+   45% container CPU up the histogram includes GC pauses, throttling and host scheduling delay
+   that no arm separates (I1 §9). No tier uses it.
+
+### 4.2 The tiers
+
+| Tier (draft names) | Map-server containers | Players per container | Players per stack (arithmetic) | Status of each number |
+|---|---|---|---|---|
+| **Starter** | 1 | 25 | 25 | Fully covered: G1 `i1-20261210-p025-r1..r3`, G2 at the declared mix (owner decision), G7 `i1-20261210-p025-r1..r3`. G3 open, G5 partly met (section 2.1) |
+| **Standard** | 2 (`map_01` and `map_02`; ADR-2 gives each map its own container) | 25 | 50 | **Per-container cells only.** Two containers loaded at once on one host is **UNKNOWN** (section 3.2, closing run 2). The second-map container exists in compose (`docker-compose.override.yml:68`) and has been measured **idle** only (I1 §5.3, 0.7-0.8% CPU) |
+| *Open candidate, needs an owner decision* | 1 | 50 | 50 | G1 passes both thresholds 3/3 (2.42 ms, `i1-20261210-p050-r1..r3`, margin 3.4x to 8.33 ms), G2 reads 39.4 KB/s (38.5 KiB/s) numerically under 50, but **50 players is outside the declared mix** the owner committed. It becomes a tier only if the owner widens the committed mix |
+
+For all tiers:
+
+- **VM size: UNKNOWN** (section 3). A tier is not tied to an instance type yet.
+- **Shared services:** one set of gateway, Nakama, two Postgres and Redis per stack (section
+  1.2). Their loaded footprint is UNKNOWN (section 1.4).
+- **Dungeon servers:** not sized here. No run measured a dungeon container (Gates G5 "Gap":
+  dungeon holds not covered).
+- **The tier list is not a statement about CCU.** "Players per stack" is the product of two
+  cited cells, nothing more.
+
+---
+
+## 5. Caveats
+
+### 5.1 The 100-player p99 drift, I1 against D1, is not attributed
+
+| Run | p99 at 100 players | Build |
+|---|---|---|
+| `d1-20261209-r2-p100` (single run) | **4.72 ms** | `develop@6b52a5b` |
+| `i1-20261210-p100-r1..r3` (median; range) | **7.36 ms** (6.57-7.90) | `develop@7f3ded9` |
+
+I1 is 56% above D1 (7.36 / 4.72 = 1.56), and all three I1 runs are above D1's. Possible causes:
+the Shared.GameLogic engine-hooks refactor between the builds, host contention (the I1 control
+host was 16.0-17.5% busy), and D1 being one run. This cannot be separated without an A/B of the
+two images in one session (I1 §7.1, §9). Until then it is attributed to "this build on this
+host on this day", not to the code. It is why section 4.1 keeps a factor of 4 below the last
+passing level.
+
+### 5.2 Bandwidth beyond the declared mix is an accepted limit
+
+At 300 engaged enemies, G2 fails from 100 players: 58.3 KB/s at 100, 68.4 at 125, 77.1 at 150,
+91.3 at 200 (`i1-20261210-p100`, `p125`, `p150`, `p200`, `r1..r3`; I1 §8). The 200-player reading
+is 4.6% below D1's 93.5 KiB/s because the receive ratio was 94.3% while the container was
+throttled, not because the server sent less per snapshot (I1 §7.2). The owner accepted this
+limit on 2026-12-14 and did not turn on `w20bt` or `cap3300` (Gates G2 "Owner decision"; priced
+in I2). Position quantization on the wire is the chosen long-term lever, in the hosting backlog
+(ClickUp 86ez0ffwp), not scheduled. A cell that passes G2 only by shedding is not accepted
+(I2: `cap3300` 48.7 KiB/s with 45.6-61.7% of mentions shed).
+
+### 5.3 The 1-vCPU CFS quota binds at 200
+
+At 200 players the container median CPU is 94.7% of quota and it is throttled in **48.3%** of
+periods (46.1-51.5%; 7.14 s of the 60 s window): `i1-20261210-p200-r1..r3` (I1 §5.2). The
+200-player failure bounds this container shape, not the server code. What the code does with
+more than one vCPU is not measured. Every GC at 200 is a gen1 collection (572 gen0 and 572 gen1
+in the window), against 6 gen1 at 100-150 (I1 §7.1).
+
+### 5.4 Other limits of the readings
+
+- **Synthetic bots that never attack.** No death, respawn, projectile or loot load is in any
+  cell (D1 §9; I1 §9). Enemies chase and decide attacks, but no player dies.
+- **Shared, burstable host.** Co-tenants were idle background, measured and not controlled
+  (I1 §5.3, §9). Another day can differ; the `load1` drift flag in I1 §5.1 shows how little
+  moves a host figure.
+- **One container shape.** Only 1 vCPU / 256 MiB was swept (I1 §3.8). Other CPU quotas are
+  UNKNOWN. Closing run: the I1 sweep repeated at another `GAMESERVER_CPU_LIMIT`.
+- **No sealing or GC share.** Neither has an arm that turns it off (I1 §9).
+- **Gateway and TLS hop not in the path.** `-join direct` (I1 §8, G6 row).
+- **Max tick is a bucket bound** (I1 §9).
+- **The 8.33 ms threshold is an ASSUMPTION** (Gates G1 "Source").
+
+### 5.5 Gates still open
+
+- **G3 is open.** It needs a clean rendered-client S09 on a quiet host (#473, Gates G3). The
+  server-side soak `soak-i3-cloudsoak-20261209T042551Z` did not reproduce it (I3 §6) and does
+  not close it.
+- **G5 is partly met.** Open issues: **#544** (the loadtest's `MsgDisconnect` is lost on close,
+  so graceful churn is not exercised), **#545** (save-on-removal can fail under a burst of hold
+  expiries), **#546** (hp continuity check compares with the bot's last pre-drop observation on
+  an enemy-AI stack). Not covered: downlink loss, a WAN path, dungeon holds, the Unity client
+  reconnect policy (Gates G5 "Gap"; I4).
+- **G6 not measured** (section 2.1).
+
+---
+
+## 6. Run id index
+
+For a reviewer who wants to grep. Raw results live under `backend/loadtest/results/`.
+
+| Record | Run ids used in this file |
+|---|---|
+| I1 (`develop@7f3ded9`) | `i1-20261210-p025-r1..r3`, `i1-20261210-p050-r1..r3`, `i1-20261210-p100-r1..r3`, `i1-20261210-p125-r1..r3`, `i1-20261210-p150-r1..r3`, `i1-20261210-p200-r1..r3`, `i1-20261210-c0-idle-r1`, `i1-20261210-c0-idle-r2` |
+| D1 (`develop@6b52a5b`) | `d1-20261209-r2-p025`, `d1-20261209-r2-p050`, `d1-20261209-r2-p100`, `d1-20261209-r2-p200`, `d1-20261209-c0-idle` |
+| I2 (bench, not a load run) | `bwi2-<arm>-<movement>-02` (cited only through Gates G2) |
+| I3 | `soak-i3-cloudsoak-20261209T042551Z`, `soak-i3-cloudctrl-20261209T041457Z` |
+| I4 | `churn-i4-c0-ctrl-20261209T123944Z`, `churn-i4-c1-abrupt-20261209T125233Z`, `churn-i4-c2-graceful-20261209T130605Z`, `churn-i4-c3-abrupt-long-20261209T131939Z`, `churn-i4-lc1-loss5-abrupt-20261209T141241Z`, `churn-i4-lc2-jitter-abrupt-20261209T142616Z` |
+| Rendered-client soak (outside this repo's measurements) | `20261023T071851Z-S09-i9fl` (Gates G3) |
+
+Related: `READINESS-GATES.md`, `ARCHITECTURE-DECISIONS.md` (ADR-7), `deploy/docs/TENANT-ISOLATION.md`,
+`MEASUREMENT.md`.
