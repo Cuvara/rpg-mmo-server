@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-
-	"github.com/duycuong/rpg-mmo/shared/messages"
 )
 
 // pendingRejoin is a rejoin whose first keyframe has not been recorded yet.
@@ -217,11 +215,10 @@ func (p *player) beginChurnSample(record entityObs, quiesceTimedOut bool) churnS
 func (p *player) dropSession(graceful bool) {
 	if p.gsConn != nil {
 		if graceful {
-			if env, err := messages.NewEnvelopeAs(p.cfg.Encoding, messages.MsgDisconnect, struct{}{}); err == nil {
-				_ = p.send(p.gsConn, env)
-			}
+			p.disconnectGracefully(p.gsConn)
+		} else {
+			_ = p.gsConn.Close()
 		}
-		_ = p.gsConn.Close()
 	}
 	if p.gwConn != nil {
 		_ = p.gwConn.Close()

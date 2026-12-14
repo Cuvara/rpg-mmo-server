@@ -288,7 +288,7 @@ with `-churn-interval` unset nothing below is read and a run is exactly what it 
 | Flag | Default | Meaning |
 |---|---|---|
 | `-churn-interval` | `0` (off) | Gap between two drops **across the whole fleet**, not per bot. Each tick drops the next idle bot, round robin by index. A bot is never dropped again before its previous cycle (offline, rejoin, verdict) has finished; a tick that finds no idle bot is counted in `skipped_no_idle_bot`. Drops are issued only inside the measurement window. |
-| `-churn-mode` | `abrupt` | `abrupt` closes the sockets and sends nothing (a link drop: the server finds out from its own heartbeat, KCP dead-link or idle checks). A rejoin that lands before the server noticed *supersedes* the stale connection. `graceful` sends `MsgDisconnect` first; the server saves and releases at once with a zero hold, so the hold window is **not** exercised. |
+| `-churn-mode` | `abrupt` | `abrupt` closes the sockets and sends nothing (a link drop: the server finds out from its own heartbeat, KCP dead-link or idle checks). A rejoin that lands before the server noticed *supersedes* the stale connection. `graceful` sends `MsgDisconnect`, then waits up to 200 ms for all KCP segments to be ACKed before closing; the server saves and releases at once with a zero hold, so the hold window is **not** exercised. |
 | `-churn-offline` | `5s` | How long a dropped bot stays away. Must be **shorter** than `-churn-hold`: a rejoin after the hold expires is an expiry test, not a continuity case. |
 | `-churn-hold` | `30s` | The server's reconnect hold window (30 s on a map, 60 s in a dungeon). The harness cannot read it off the server, so it is **declared**; declare the truth. |
 | `-churn-pos-tolerance` | `0` (derived) | Position tolerance in world units of the **informational** comparison with the bot's own record (`continuity_vs_record`). `0` derives it from the entity speed x (snapshot period + input interval + the server's 267 ms input coast) + 0.01, which is about 2.01 units at 5 u/s and 15 Hz. The derived value does **not** include network delay: set it explicitly under netem delay. churnjudge, which gives the G5 verdict, compares with the server's `hold_state` line within 0.01 units and does not read it. |
@@ -389,6 +389,23 @@ all of it (`clean_pass`, `clean_fail` and per field, `damaged_before_hold` / `da
 `kind=hold`: the server never saw the `MsgDisconnect`, #544) and the run's unmatched lines by kind
 (the end-of-run teardown of every bot), and lists every sample with its class, reference, record
 and rejoin.
+
+Graceful churn and each bot's final teardown share the same disconnect helper. After sending
+`MsgDisconnect` (sealed when configured), it polls the KCP send queue every 2 ms until empty,
+with a 200 ms bound, then closes even on timeout. Abrupt churn sends nothing and never waits.
+The JSON `client` object, text summary and `churnjudge` JSON/text report include whole-run
+`graceful_leaves`, `disconnect_send_failures`, `disconnect_ack_timeouts` and
+`disconnect_ack_unknown`, **including final teardown**, beside the judge's drop-only
+`graceful_drops_held`. Send failures and ACK timeouts are separate outcomes; a transport ACK
+proves receipt, while the server's `hold_state kind=release` proves application processing.
+Non-KCP connections send and close without waiting or claiming a KCP ACK.
+
+Pinned kcp-go v5.6.72 has no public session send-queue accessor. The harness validates its
+private `mu sync.Mutex` / `kcp *kcp.KCP` layout once and reads `KCP.WaitSnd()` under that mutex;
+`TestDisconnectKCPLayoutAndDelivery` must pass when changing that pin. Wrappers expose
+`Unwrap() net.Conn` to preserve this behavior. If the layout no longer matches, the helper
+waits at most `min(200 ms, KCP interval + 2 * SRTT)` and reports `disconnect_ack_unknown`;
+it never treats that fallback as an acknowledged leave.
 
 What is exact and what is not:
 
