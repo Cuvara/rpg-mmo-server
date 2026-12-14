@@ -42,7 +42,7 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
   external_labels:
-    # Expanded by run-prometheus.sh; compose defaults this to the project name.
+    # Prometheus 3.x expands this automatically; compose defaults to the project name.
     env: ${PROMETHEUS_ENV}
 
 # Alerting rules (alerts.yaml, mounted beside this file). Absent until 2026-09-13:

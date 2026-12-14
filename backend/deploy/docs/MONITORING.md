@@ -56,7 +56,7 @@ are the check and its helper:
 | File | Mounted at | Purpose |
 |------|-----------|---------|
 | `prometheus.yaml` | `/otel-lgtm/prometheus.yaml` | Scrape config (the documented override point of the image), `rule_files:` and the `alerting:` block that points at Alertmanager |
-| `run-prometheus.sh` | `/otel-lgtm/run-prometheus.sh` | Copied startup script, adds external-label expansion and the optional external URL; must be executable (git mode 100755) |
+| `run-prometheus.sh` | `/otel-lgtm/run-prometheus.sh` | Copied startup script, adds the optional external URL; must be executable (git mode 100755) |
 | `alerts.yaml` | `/otel-lgtm/alerts.yaml` | Prometheus alerting rules (see "Alerting") |
 | `alertmanager.yml` | `/etc/alertmanager/alertmanager.yml` (in `alertmanager`) | Alert routing: info is dropped, warning/critical go to Discord |
 | `grafana-dashboards.yaml` | `/otel-lgtm/grafana/conf/provisioning/dashboards/rpg-dashboards.yaml` | Extra dashboard provider, added *alongside* the image's own |
@@ -82,11 +82,13 @@ so restarts keep the TSDB, Grafana state and Loki chunks.
 We mount `/otel-lgtm/prometheus.yaml` for pull-based scraping of processes that
 already speak Prometheus. The pinned 0.11.15 image's `run-prometheus.sh` has no
 extra-arguments hook, so we also mount our copy of that script read-only.
-It preserves the stock flags and adds `--enable-feature=expand-external-labels`.
+It preserves the stock flags and adds the optional external URL flags.
+Prometheus 3.x expands environment variables in `external_labels` automatically.
 On every `OTEL_LGTM_VERSION` bump, inspect `/otel-lgtm/run-prometheus.sh` in the
 new image and re-copy its flags before applying our additions. The bind-mounted
 host script must be executable because the image launches it directly; preserve
-git mode 100755 on Linux checkouts.
+git mode 100755 on Linux checkouts. CD restores mode 0755 after copying the
+downloaded bundle because GitHub artifact uploads do not preserve execute bits.
 
 `PROMETHEUS_ENV` supplies the external `env` label on alerts, defaulting to the
 Compose project name (including `docker compose -p ...`), then `dev` if absent.

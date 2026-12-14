@@ -1,7 +1,8 @@
 #!/bin/bash
 # Copied from grafana/otel-lgtm:0.11.15 /otel-lgtm/run-prometheus.sh.
 # Re-check the stock script on every OTEL_LGTM_VERSION bump and preserve its flags.
-# Local additions: external-label expansion and an optional browser-facing URL.
+# Local addition: an optional browser-facing URL. Prometheus 3.x expands
+# environment variables in external_labels unconditionally.
 source ./logging.sh
 
 args=(
@@ -11,7 +12,6 @@ args=(
   --enable-feature=native-histograms
   --storage.tsdb.path=/data/prometheus
   --config.file=./prometheus.yaml
-  --enable-feature=expand-external-labels
 )
 if [[ -n "${PROMETHEUS_EXTERNAL_URL:-}" ]]; then
   # Keep the image's readiness probe and internal scrape/API paths at /.

@@ -469,6 +469,7 @@ jobs:
                    deploy/internal-ports.sh \
                    scripts/deploy-local.sh \
                    deploy/monitoring/prometheus.yaml \
+                   deploy/monitoring/run-prometheus.sh \
                    deploy/monitoring/alerts.yaml \
                    deploy/monitoring/alertmanager.yml \
                    deploy/monitoring/grafana-dashboards.yaml \
@@ -824,6 +825,8 @@ jobs:
             cp -r "dist/deploy/$d" "$RPG_DEPLOY_DIR/deploy/$d"
             chmod -R a+rX "$RPG_DEPLOY_DIR/deploy/$d"
           done
+          # Artifact downloads reset file modes; LGTM executes this script directly.
+          chmod 0755 "$RPG_DEPLOY_DIR/deploy/monitoring/run-prometheus.sh"
           mon_after="$(hash_dir "$RPG_DEPLOY_DIR/deploy/monitoring")"
           if [ "$mon_before" = "$mon_after" ]; then
             echo "MONITORING_CONFIG_CHANGED=0" >> "$GITHUB_ENV"

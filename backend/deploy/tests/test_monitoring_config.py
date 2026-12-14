@@ -78,6 +78,20 @@ class MonitoringConfigTests(unittest.TestCase):
         self.assertIn("*$'\\n'*", script)
         self.assertIn("*$'\\r'*", script)
 
+    def test_cd_restores_startup_execute_permission_after_bundle_copy(self):
+        workflow = load(ROOT / ".github/workflows/cd.yml")
+        steps = workflow["jobs"]["deploy"]["steps"]
+        script = next(s["run"] for s in steps
+                      if s.get("name") == "Sync bundle into the deploy directory")
+        copy = 'cp -r "dist/deploy/$d" "$RPG_DEPLOY_DIR/deploy/$d"'
+        readable = 'chmod -R a+rX "$RPG_DEPLOY_DIR/deploy/$d"'
+        executable = 'chmod 0755 "$RPG_DEPLOY_DIR/deploy/monitoring/run-prometheus.sh"'
+        self.assertIn(copy, script)
+        self.assertIn(readable, script)
+        self.assertIn(executable, script)
+        self.assertLess(script.index(copy), script.index(readable))
+        self.assertLess(script.index(readable), script.index(executable))
+
     def test_startup_preserves_stock_flags_and_only_adds_url_when_set(self):
         bash = shutil.which("bash")
         if os.name == "nt":
@@ -99,7 +113,7 @@ class MonitoringConfigTests(unittest.TestCase):
             stock = ["./prometheus/prometheus", "--web.enable-remote-write-receiver",
                      "--web.enable-otlp-receiver", "--enable-feature=exemplar-storage",
                      "--enable-feature=native-histograms", "--storage.tsdb.path=/data/prometheus",
-                     "--config.file=./prometheus.yaml", "--enable-feature=expand-external-labels"]
+                     "--config.file=./prometheus.yaml"]
             for url in (None, "", "https://monitor.example/prometheus?a=one two&b=three"):
                 with self.subTest(url=url):
                     env = dict(os.environ, PROMETHEUS_VERSION="test")
