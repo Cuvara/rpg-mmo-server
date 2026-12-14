@@ -5,7 +5,7 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
-    printf 'Usage: tenant.sh provision <id> [--apply] [--reuse-secrets]\n       tenant.sh deprovision <id> [--apply] [--force]\n       tenant.sh list [--json]\n       tenant.sh status <id> [--json]\n       tenant.sh start|stop <id> [--apply]\n       tenant.sh deploy <id> --image <ref> [--apply]\n       tenant.sh history <id> [--json]\n' >&2
+    printf 'Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls]\n       tenant.sh deprovision <id> [--apply] [--force]\n       tenant.sh list [--json]\n       tenant.sh status <id> [--json]\n       tenant.sh start|stop <id> [--apply]\n       tenant.sh deploy <id> --image <ref> [--apply]\n       tenant.sh history <id> [--json]\nTLS is on by default; --no-tls is for local tests only.\n' >&2
     exit 2
 }
 
@@ -110,6 +110,7 @@ list_tenants() {
 
 tenant_status() {
     local output line service state health rest first=1 total=0 running=0 summary
+    local tls=off tls_dir fingerprint=''
     local -a services=() states=() healths=()
     tenant_compose_args ps --all --format '{{.Service}}\t{{.State}}\t{{.Health}}'
     { printf '+ '; printf '%q' "${COMPOSE_ARGS[0]}"; printf ' %q' "${COMPOSE_ARGS[@]:1}"; printf '\n'; } >&2
@@ -129,14 +130,23 @@ tenant_status() {
     done <<< "$output"
     summary=partial
     if ((running == 0)); then summary=stopped; elif ((running == total)); then summary=running; fi
+    tls_dir=$(tenant_env_get "$ENV_FILE" TLS_DIR) || true
+    if [[ -n $tls_dir ]]; then
+        tls=on
+        fingerprint=$(tenant_tls_fingerprint "$tls_dir/tls.crt") || tenant_fail 'Cannot read tenant TLS certificate'
+    fi
     if [[ $JSON == 0 ]]; then
         printf 'TENANT %s PROJECT %s\n' "$TENANT_ID" "$PROJECT"
+        printf 'TLS: %s\n' "$tls"
+        if [[ $tls == on ]]; then printf 'Certificate SHA-256 fingerprint: %s\n' "$fingerprint"; fi
         for ((i=0; i<total; i++)); do printf '%s\t%s\t%s\n' "${services[i]}" "${states[i]}" "${healths[i]}"; done
         return
     fi
     printf '{"tenant_id":'; json_string "$TENANT_ID"
     printf ',"compose_project":'; json_string "$PROJECT"
     printf ',"state":'; json_string "$summary"
+    printf ',"tls":'; json_string "$tls"
+    printf ',"tls_fingerprint":'; json_string "$fingerprint"
     printf ',"services":['
     for ((i=0; i<total; i++)); do
         [[ $first == 1 ]] || printf ','

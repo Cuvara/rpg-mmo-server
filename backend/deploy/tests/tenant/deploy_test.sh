@@ -619,6 +619,70 @@ sealed_tenant_dry_run_plan() {
     grep -Fq 'SMOKE_SEALED=1 SMOKE_ENCODING=proto' "$WORK/stdout" && no_calls
 }
 
+set_tenant_tls() {
+    local dir=${1:-$FX/tls}
+    mkdir -p "$FX/tls" || return 1
+    printf 'dummy public certificate\n' > "$FX/tls/tls.crt"
+    # No private key file is needed by deploy: the smoke client pins only tls.crt.
+    printf 'TLS_DIR=%s\nGATEWAY_TLS_CERT=/etc/gateway/tls/tls.crt\nGATEWAY_TLS_KEY=/private-key-path-never-print\nNAKAMA_TLS_CERT=/nakama/tls/tls.crt\nNAKAMA_TLS_KEY=/another-private-key-path-never-print\n' "$dir" >> "$ENV_ALPHA"
+    cp "$ENV_ALPHA" "$WORK/env.orig"
+}
+
+tls_tenant_smoke_pins() { # absolute|relative
+    new_case || return 1
+    local dir=$FX/tls cert
+    cert=$(realpath -m -- "$dir/tls.crt")
+    if [[ $1 == relative ]]; then dir=$(realpath --relative-to="$DEPLOY" -- "$dir"); fi
+    set_tenant_tls "$dir" || return 1
+    # Exported values must not override the tenant's recorded TLS decision.
+    TLS_DIR=/ignored GATEWAY_TLS_CERT='' NAKAMA_TLS_CERT='' run_exit 0 deploy "$NEW" --apply || return 1
+    grep -Fxq "go cwd=smoketest run ./cmd/smoketest -nakama-url https://localhost:20108 -gateway-addr :20100 -map-id map_01 -nakama-tls-cert $cert -gateway-tls-cert $cert" "$CALLS" || return 1
+    ! grep -Fq 'private-key-path-never-print' "$WORK/stdout" "$WORK/stderr" "$CALLS"
+}
+
+plaintext_tenant_smoke_argv() {
+    new_case || return 1
+    run_exit 0 deploy "$NEW" --apply || return 1
+    grep -Fxq 'go cwd=smoketest run ./cmd/smoketest -nakama-url http://localhost:20108 -gateway-addr :20100 -map-id map_01' "$CALLS"
+}
+
+tls_tenant_operator_flags_last() {
+    new_case || return 1
+    set_tenant_tls || return 1
+    TENANT_SMOKE_FLAGS='-nakama-url https://override:7350 -nakama-tls-cert /override.crt -gateway-tls-cert /override.crt' run_exit 0 deploy "$NEW" --apply || return 1
+    grep -Fxq "go cwd=smoketest run ./cmd/smoketest -nakama-url https://localhost:20108 -gateway-addr :20100 -map-id map_01 -nakama-tls-cert $FX/tls/tls.crt -gateway-tls-cert $FX/tls/tls.crt -nakama-url https://override:7350 -nakama-tls-cert /override.crt -gateway-tls-cert /override.crt" "$CALLS"
+}
+
+tls_preflight_aborts() { # missing|empty|directory|key-only
+    new_case || return 1
+    set_tenant_tls || return 1
+    case $1 in
+        missing) rm "$FX/tls/tls.crt" ;;
+        empty) printf 'TLS_DIR=\n' >> "$ENV_ALPHA" ;;
+        directory) rm "$FX/tls/tls.crt"; mkdir "$FX/tls/tls.crt" ;;
+        key-only) printf 'GATEWAY_TLS_CERT=\nNAKAMA_TLS_CERT=\nTLS_DIR=\n' >> "$ENV_ALPHA" ;;
+    esac
+    cp "$ENV_ALPHA" "$WORK/env.orig"
+    run_exit 1 deploy "$NEW" --apply || return 1
+    grep -Fq 'TLS is configured but TLS_DIR' "$WORK/stderr" || return 1
+    no_calls && no_lock && cmp -s "$WORK/env.orig" "$ENV_ALPHA" || return 1
+    [[ $(container_id) == "$OLD_ID" && $(container_state) == running && $(hist_field 2 5) == aborted ]] || return 1
+    [[ $(hist_field 2 6) == 'preflight: TLS is configured but TLS_DIR'* ]] || return 1
+    ! grep -Fq 'private-key-path-never-print' "$WORK/stdout" "$WORK/stderr" "$HIST_ALPHA"
+}
+
+tls_tenant_dry_run_plan() {
+    new_case || return 1
+    set_tenant_tls || return 1
+    run_exit 0 deploy "$NEW" || return 1
+    grep -Fq -- "-nakama-url https://localhost:20108 -gateway-addr :20100 -map-id map_01 -nakama-tls-cert $FX/tls/tls.crt -gateway-tls-cert $FX/tls/tls.crt" "$WORK/stdout" || return 1
+    ! grep -Fq 'private-key-path-never-print' "$WORK/stdout" "$WORK/stderr" || return 1
+    no_calls && [[ ! -e $HIST_ALPHA ]] || return 1
+    rm "$FX/tls/tls.crt"
+    run_exit 0 deploy "$NEW" || return 1
+    grep -Fq 'TLS_DIR/tls.crt is missing or unreadable' "$WORK/stderr" && no_calls && [[ ! -e $HIST_ALPHA ]]
+}
+
 dummy_256() { printf 'a%.0s' $(seq 1 256); }
 
 # ------------------------------------------------------------------- run ---
@@ -665,6 +729,15 @@ run_case 'a sealed tenant (GAMESERVER_SEALED=require) runs the smoketest with SM
 run_case 'an unsealed tenant leaves SMOKE_SEALED and SMOKE_ENCODING unset' unsealed_tenant_smoke_untouched
 run_case 'a sealed tenant honours an exported SMOKE_SEALED=0 and refuses SMOKE_ENCODING=json before any docker call' sealed_tenant_operator_values
 run_case 'a sealed tenant dry run shows the sealed smoketest environment and calls nothing' sealed_tenant_dry_run_plan
+run_case 'TLS tenant pins both hops using the absolute host certificate' tls_tenant_smoke_pins absolute
+run_case 'TLS tenant resolves relative TLS_DIR against deploy before running smoke' tls_tenant_smoke_pins relative
+run_case 'plaintext tenant retains the exact smoketest argv' plaintext_tenant_smoke_argv
+run_case 'TENANT_SMOKE_FLAGS follow derived TLS pins and win' tls_tenant_operator_flags_last
+run_case 'missing TLS certificate aborts before docker with history aborted' tls_preflight_aborts missing
+run_case 'empty TLS_DIR aborts before docker with history aborted' tls_preflight_aborts empty
+run_case 'a directory in place of the TLS certificate aborts before docker' tls_preflight_aborts directory
+run_case 'TLS private key configuration alone still requires a host certificate' tls_preflight_aborts key-only
+run_case 'TLS dry run prints pins or missing-certificate problem without revealing key paths' tls_tenant_dry_run_plan
 run_case 'history prints the file as is; no docker, no lock' history_text
 run_case 'history of an id without a file is the header only (JSON: empty list), tenant need not exist' history_without_file
 run_case 'history --json has the documented shape and escapes quotes and backslashes' history_json

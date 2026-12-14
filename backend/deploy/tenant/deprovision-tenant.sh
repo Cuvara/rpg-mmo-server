@@ -43,9 +43,16 @@ if [[ $APPLY == 1 ]]; then
         exit 1
     fi
     tenant_assert_locked
+    if [[ -e $TLS_CERT_DIR && -e $RETIRED_TLS_DIR ]]; then
+        tenant_fail "Cannot retire TLS: $RETIRED_TLS_DIR already exists; preserve the correct client pin and repair state first"
+    fi
     TEMP_REGISTRY=$(mktemp "$STATE_DIR/.registry.XXXXXX")
     awk -F '\t' -v name="$ENVIRONMENT" '$1 != name' "$REGISTRY" > "$TEMP_REGISTRY"
     mkdir -p -- "$STATE_DIR/retired"
+    if [[ -e $TLS_CERT_DIR ]]; then
+        mv -- "$TLS_CERT_DIR" "$RETIRED_TLS_DIR"
+        printf 'TLS certificate directory retired to state/retired/%s.tls\n' "$TENANT_ID"
+    fi
     if [[ -e $ENV_FILE ]]; then
         chmod 600 "$ENV_FILE"
         mv -- "$ENV_FILE" "$RETIRED_ENV_FILE"
@@ -55,5 +62,6 @@ if [[ $APPLY == 1 ]]; then
     printf 'APPLIED: removed tenant registry row; env file retired to state/retired/%s.env; containers and volumes unchanged\n' "$TENANT_ID"
 else
     printf 'Env file would be retired to state/retired/%s.env\n' "$TENANT_ID"
+    if [[ -e $TLS_CERT_DIR ]]; then printf 'TLS certificate directory would be retired to state/retired/%s.tls\n' "$TENANT_ID"; fi
     printf 'DRY RUN: nothing written (re-run with --apply)\n'
 fi

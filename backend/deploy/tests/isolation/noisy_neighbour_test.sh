@@ -15,6 +15,7 @@ export REAL_DATE ISO_WORK=$WORK ISO_REPORT=$WORK/run/report.md
 export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip
 export TENANT_ENVIRONMENTS_TSV=$WORK/environments.tsv
 export TENANT_ENV_EXAMPLE=$WORK/env.example TENANT_DEPLOY_ROOT=$WORK/deploy
+export TENANT_DOCKER_WORK=$WORK
 unset ISOLATION_SCRATCH_HOST
 mkdir "$WORK/bin" "$WORK/cwd" || exit 1
 
@@ -105,6 +106,32 @@ od -An -N"${3:-32}" -tx1 /dev/urandom | tr -d ' \n'
 printf '\n'
 SHIM
 fi
+# Match tenant_test.sh: exercise TLS key ownership without using host sudo.
+export TENANT_TEST_REAL_ID TENANT_TEST_REAL_CHMOD
+TENANT_TEST_REAL_ID=${TENANT_TEST_REAL_ID:-$(command -v id)}
+TENANT_TEST_REAL_CHMOD=${TENANT_TEST_REAL_CHMOD:-$(command -v chmod)}
+export TENANT_TEST_UID=0
+cat > "$WORK/bin/id" <<'SHIM'
+#!/usr/bin/env bash
+if [[ ${1:-} == -u ]]; then printf '%s\n' "$TENANT_TEST_UID"; else exec "$TENANT_TEST_REAL_ID" "$@"; fi
+SHIM
+cat > "$WORK/bin/chown" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/chown.log"
+[[ ${TENANT_TEST_CHOWN_FAIL:-0} != 1 ]]
+SHIM
+cat > "$WORK/bin/sudo" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/sudo.log"
+[[ ${TENANT_TEST_SUDO_DENY:-0} != 1 && ${1:-} == -n ]] || exit 1
+shift
+exec "$@"
+SHIM
+cat > "$WORK/bin/chmod" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/chmod.log"
+exec "$TENANT_TEST_REAL_CHMOD" "$@"
+SHIM
 chmod +x "$WORK"/bin/* || exit 1
 export PATH=$WORK/bin:$PATH
 cp "$DEPLOY/.env.example" "$TENANT_ENV_EXAMPLE" || exit 1

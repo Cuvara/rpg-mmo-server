@@ -4,10 +4,28 @@ set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 REUSE_SECRETS=0
+TENANT_TLS=1
+TLS_HOSTS=()
 ARGS=()
-for arg in "$@"; do
-    if [[ $arg == --reuse-secrets ]]; then REUSE_SECRETS=1; else ARGS+=("$arg"); fi
+usage() {
+    printf 'Usage: provision-tenant.sh <tenant-id> [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls]\nTLS is on by default; --no-tls is for local tests only.\n' >&2
+    exit 2
+}
+while (( $# )); do
+    case "$1" in
+        --reuse-secrets) REUSE_SECRETS=1 ;;
+        --no-tls) TENANT_TLS=0 ;;
+        --tls-host)
+            (( $# >= 2 )) || usage
+            [[ -n $2 && $2 != -* && $2 != *[[:space:],/]* ]] || usage
+            TLS_HOSTS+=("$2")
+            shift ;;
+        -h|--help) usage ;;
+        *) ARGS+=("$1") ;;
+    esac
+    shift
 done
+[[ $TENANT_TLS == 1 || ${#TLS_HOSTS[@]} == 0 ]] || usage
 tenant_init "${ARGS[@]}"
 [[ -r $EXAMPLE ]] || tenant_fail "Cannot read env template: $EXAMPLE"
 case ${TENANT_VOLUME_CHECK:-auto} in auto|skip) ;; *) tenant_fail 'TENANT_VOLUME_CHECK must be auto or skip' ;; esac
@@ -24,6 +42,19 @@ mapfile -t LIMIT_KEYS < <(printf '%s\n' "${!LIMITS[@]}" | LC_ALL=C sort)
 for key in "${LIMIT_KEYS[@]}"; do
     [[ -n ${LIMITS[$key]} ]] || tenant_fail "Empty resource limit: $key"
 done
+# Check non-root ownership permission outside state, using an empty probe file:
+# without sudo, do not create even a state directory or lock. The actual pair
+# is generated on the state filesystem later, so publishing never copies a key
+# across filesystems (which would also lose its uid for a non-root caller).
+if [[ $APPLY == 1 && $TENANT_TLS == 1 && $REUSE_SECRETS == 0 && $(id -u) != 0 ]]; then
+    TEMP_TLS_DIR=$(mktemp -d "${TMPDIR:-/tmp}/tenant-tls.XXXXXX")
+    : > "$TEMP_TLS_DIR/tls.key"
+    sudo -n chown 65532:65532 "$TEMP_TLS_DIR/tls.key" ||
+        tenant_fail 'Cannot prepare tenant TLS; allow sudo -n chown 65532:65532, or --no-tls for local tests only; nothing published'
+    rm -f -- "$TEMP_TLS_DIR/tls.key"
+    rmdir -- "$TEMP_TLS_DIR"
+    TEMP_TLS_DIR=''
+fi
 tenant_lock
 declare -A RESERVED=() VALUES=() SEEN_SECRETS=() DEFAULT_SECRETS=() STORED_VALUES=()
 for key in "${LIMIT_KEYS[@]}"; do VALUES[$key]=${LIMITS[$key]}; done
@@ -34,6 +65,8 @@ EXISTING=()
 [[ -z $ROW ]] || EXISTING+=('registry row')
 [[ ! -e $ENV_FILE ]] || EXISTING+=("live env file $ENV_FILE")
 [[ ! -e $RETIRED_ENV_FILE ]] || EXISTING+=("retired env file $RETIRED_ENV_FILE")
+[[ ! -e $TLS_CERT_DIR ]] || EXISTING+=("TLS certificate directory $TLS_CERT_DIR")
+[[ ! -e $RETIRED_TLS_DIR ]] || EXISTING+=("retired TLS certificate directory $RETIRED_TLS_DIR")
 refuse_existing() {
     local description
     printf -v description '%s; ' "${EXISTING[@]}"
@@ -141,12 +174,36 @@ for key in "${SECRET_KEYS[@]}"; do
         VALUES[$key]='<random>'
     fi
 done
+# Reuse is deliberately unable to rotate or silently repair a missing pair:
+# every client pins these exact certificate bytes, including after retirement.
+STORED_TLS_DIR=''
+if [[ $TENANT_TLS == 1 ]]; then
+    if [[ $REUSE_SECRETS == 1 ]]; then
+        if [[ -d $TLS_CERT_DIR ]]; then STORED_TLS_DIR=$TLS_CERT_DIR; else STORED_TLS_DIR=$RETIRED_TLS_DIR; fi
+        [[ -f $STORED_TLS_DIR/tls.crt && -r $STORED_TLS_DIR/tls.crt && -s $STORED_TLS_DIR/tls.crt &&
+           -f $STORED_TLS_DIR/tls.key && -s $STORED_TLS_DIR/tls.key ]] ||
+            tenant_fail 'Cannot reuse TLS: stored tls.crt and tls.key pair is missing; restore the original pair (or --no-tls for local tests only)'
+        tenant_tls_fingerprint "$STORED_TLS_DIR/tls.crt" >/dev/null || tenant_fail 'Cannot read stored TLS certificate'
+    fi
+    VALUES[TLS_DIR]=$TLS_CERT_DIR
+    VALUES[GATEWAY_TLS_CERT]=/etc/gateway/tls/tls.crt
+    VALUES[GATEWAY_TLS_KEY]=/etc/gateway/tls/tls.key
+    VALUES[NAKAMA_TLS_CERT]=/nakama/tls/tls.crt
+    VALUES[NAKAMA_TLS_KEY]=/nakama/tls/tls.key
+    VALUES[NAKAMA_URL]=https://nakama:7350
+    VALUES[NAKAMA_TLS_PIN]=/nakama/tls/tls.crt
+fi
 # Retain compose interpolation for template-controlled user and database names.
 VALUES[GAME_DB_URL]='postgres://${POSTGRES_GAME_APP_USER:-gamestate}:'${VALUES[POSTGRES_GAME_APP_PASSWORD]}"@localhost:$((base+5))/"'${POSTGRES_GAME_DB:-gamestate}?sslmode=disable'
 REGISTERED=0
 [[ -z $ROW ]] || REGISTERED=1
 ROW=$(printf '%s\t%s\t%s\t%s\t%s' "$ENVIRONMENT" "$TENANT_DIR" "$PROJECT" "$PREFIX" "$PORTS")
 printf 'Tenant: %s\nEnvironment: %s\nCompose project: %s\nName prefix: %s\nDeploy directory: %s\nSlot: %s\nPorts: %s\nEnv file: %s\nRegistry row: %s\n' "$TENANT_ID" "$ENVIRONMENT" "$PROJECT" "$PREFIX" "$TENANT_DIR" "$SLOT" "$ISOLATION_PORTS" "$ENV_FILE" "$ROW"
+if [[ $TENANT_TLS == 1 ]]; then
+    printf 'TLS: on (per-tenant self-signed, %s)\n' "$TLS_CERT_DIR"
+else
+    printf 'TLS: off (--no-tls)\n'
+fi
 if [[ $REUSE_SECRETS == 1 ]]; then
     printf 'Secrets: reused from %s\n' "$(realpath -m --relative-to="$DEPLOY_DIR" -- "$STORED_ENV")"
     SECRET_PLACEHOLDER='<reused>'
@@ -160,6 +217,13 @@ for key in "${LIMIT_KEYS[@]}"; do printf ' %s=%s' "$key" "${LIMITS[$key]}"; done
 printf '\n'
 tenant_preflight
 if [[ $APPLY == 1 ]]; then
+    if [[ $TENANT_TLS == 1 && $REUSE_SECRETS == 0 ]]; then
+        mkdir -p -- "$STATE_DIR/tls"
+        TEMP_TLS_DIR=$(mktemp -d "$STATE_DIR/tls/.tenant-tls.XXXXXX")
+        TLS_OUT_DIR=$TEMP_TLS_DIR TLS_OWNER=65532:65532 TLS_FORCE=0 TLS_REQUIRE_OWNER=1 \
+            bash "$DEPLOY_DIR/tls/make-self-signed.sh" localhost "${TLS_HOSTS[@]}" >/dev/null ||
+            tenant_fail 'Cannot prepare tenant TLS; nothing published'
+    fi
     mkdir -p -- "$STATE_DIR/env"
     TEMP_ENV=$(mktemp "$STATE_DIR/env/.tenant.XXXXXX")
     declare -A WRITTEN=()
@@ -187,6 +251,15 @@ if [[ $APPLY == 1 ]]; then
         printf '%s\n' "$ROW" >> "$TEMP_REGISTRY"
     fi
     tenant_assert_locked
+    if [[ $TENANT_TLS == 1 && ! -d $TLS_CERT_DIR ]]; then
+        mkdir -p -- "$STATE_DIR/tls"
+        if [[ $REUSE_SECRETS == 1 ]]; then
+            mv -- "$STORED_TLS_DIR" "$TLS_CERT_DIR"
+        else
+            mv -- "$TEMP_TLS_DIR" "$TLS_CERT_DIR"
+            TEMP_TLS_DIR=''
+        fi
+    fi
     mv -- "$TEMP_ENV" "$ENV_FILE"
     TEMP_ENV=''
     if [[ $REGISTERED == 0 ]]; then
@@ -194,6 +267,10 @@ if [[ $APPLY == 1 ]]; then
         TEMP_REGISTRY=''
     fi
     rm -f -- "$RETIRED_ENV_FILE"
+    if [[ $TENANT_TLS == 1 ]]; then
+        printf 'TLS certificate: %s/tls.crt\nCertificate SHA-256 fingerprint: %s\n' \
+            "$TLS_CERT_DIR" "$(tenant_tls_fingerprint "$TLS_CERT_DIR/tls.crt")"
+    fi
     printf 'APPLIED: tenant state written; containers unchanged\n'
 fi
 tenant_commands 'up -d'
