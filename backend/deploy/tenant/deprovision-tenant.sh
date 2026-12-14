@@ -57,10 +57,12 @@ if [[ $APPLY == 1 ]]; then
         chmod 600 "$ENV_FILE"
         mv -- "$ENV_FILE" "$RETIRED_ENV_FILE"
     fi
+    tenant_watch_unregister
     mv -- "$TEMP_REGISTRY" "$REGISTRY"
     TEMP_REGISTRY=''
     printf 'APPLIED: removed tenant registry row; env file retired to state/retired/%s.env; containers and volumes unchanged\n' "$TENANT_ID"
 else
+    tenant_watch_unregister
     printf 'Env file would be retired to state/retired/%s.env\n' "$TENANT_ID"
     if [[ -e $TLS_CERT_DIR ]]; then printf 'TLS certificate directory would be retired to state/retired/%s.tls\n' "$TENANT_ID"; fi
     printf 'DRY RUN: nothing written (re-run with --apply)\n'
