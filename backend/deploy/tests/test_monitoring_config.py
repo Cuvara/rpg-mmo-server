@@ -1,0 +1,132 @@
+"""Offline contracts for stack identity, Source URLs and optional map discovery."""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+import yaml
+
+DEPLOY = Path(__file__).resolve().parent.parent
+ROOT = DEPLOY.parent.parent
+SCRIPT = DEPLOY / "monitoring/run-prometheus.sh"
+
+
+def load(path):
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+class MonitoringConfigTests(unittest.TestCase):
+    def test_external_label_and_compose_startup_contract(self):
+        config = load(DEPLOY / "monitoring/prometheus.yaml")
+        self.assertEqual(config["global"]["external_labels"]["env"], "${PROMETHEUS_ENV}")
+        service = load(DEPLOY / "docker-compose.yml")["services"]["lgtm"]
+        self.assertIn("./monitoring/run-prometheus.sh:/otel-lgtm/run-prometheus.sh:ro",
+                      service["volumes"])
+        self.assertEqual(service["environment"]["PROMETHEUS_ENV"],
+                         "${PROMETHEUS_ENV:-${COMPOSE_PROJECT_NAME:-dev}}")
+        self.assertEqual(service["environment"]["PROMETHEUS_EXTERNAL_URL"],
+                         "${PROMETHEUS_EXTERNAL_URL:-}")
+        override = load(DEPLOY / "docker-compose.override.yml")
+        self.assertIn("gameserver-data", service["networks"])
+        self.assertIn("gameserver-data",
+                      override["services"]["gameserver-dotnet-map02"]["networks"])
+
+    def test_map02_is_discovered_without_a_static_target(self):
+        config = load(DEPLOY / "monitoring/prometheus.yaml")
+        job = next(j for j in config["scrape_configs"] if j["job_name"] == "gameserver-map02")
+        self.assertNotIn("static_configs", job)
+        self.assertEqual(job["dns_sd_configs"], [{
+            "names": ["gameserver-dotnet-map02"], "type": "A", "port": 9101,
+            "refresh_interval": "30s",
+        }])
+        self.assertEqual(job["metric_name_escaping_scheme"], "underscores")
+        self.assertTrue(job["honor_labels"])
+        self.assertIn({"target_label": "service", "replacement": "gameserver"},
+                      job["relabel_configs"])
+
+    def test_container_target_warning_keeps_all_down_and_map_metric_rules(self):
+        rules = {r["alert"]: r for g in load(DEPLOY / "monitoring/alerts.yaml")["groups"]
+                 for r in g["rules"]}
+        rule = rules["GameServerMapTargetDown"]
+        self.assertEqual(rule["expr"],
+                         'up{service="gameserver", job=~"gameserver-container|gameserver-map02"} == 0')
+        self.assertEqual(rule["for"], "2m")
+        self.assertEqual(rule["labels"]["severity"], "warning")
+        self.assertIn("$labels.instance", rule["annotations"]["summary"])
+        self.assertEqual(rules["GameServerTargetDown"]["expr"],
+                         'max(up{service="gameserver"}) == 0')
+        for name in ("GameServerTickOverrun", "NakamaRewardsNotLanding", "NakamaRewardPathSilent"):
+            self.assertIn("sum by (game, map_id)", rules[name]["expr"])
+            self.assertNotIn("job=", rules[name]["expr"])
+
+    def test_cd_generates_identity_and_url_from_environment_variables(self):
+        workflow = load(ROOT / ".github/workflows/cd.yml")
+        steps = [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
+        step = next(s for s in steps if 'echo "PROMETHEUS_PORT=' in s.get("run", ""))
+        self.assertEqual(step["env"]["PROMETHEUS_ENV"],
+                         "${{ vars.PROMETHEUS_ENV || vars.COMPOSE_PROJECT_NAME || 'rpg-mmo-meta' }}")
+        self.assertEqual(step["env"]["PROMETHEUS_EXTERNAL_URL"], "${{ vars.PROMETHEUS_EXTERNAL_URL }}")
+        script = step["run"]
+        for key, variable in (("PROMETHEUS_ENV", "prometheus_env"),
+                              ("PROMETHEUS_EXTERNAL_URL", "prometheus_external_url")):
+            self.assertIn(f'echo "{key}=${{{variable}}}"', script)
+            self.assertIn(f'{variable}=$(trim_ends "${{{key}:-}}")', script)
+        self.assertIn("must be single-line values", script)
+        self.assertIn("*$'\\n'*", script)
+        self.assertIn("*$'\\r'*", script)
+
+    def test_cd_restores_startup_execute_permission_after_bundle_copy(self):
+        workflow = load(ROOT / ".github/workflows/cd.yml")
+        steps = workflow["jobs"]["deploy"]["steps"]
+        script = next(s["run"] for s in steps
+                      if s.get("name") == "Sync bundle into the deploy directory")
+        copy = 'cp -r "dist/deploy/$d" "$RPG_DEPLOY_DIR/deploy/$d"'
+        readable = 'chmod -R a+rX "$RPG_DEPLOY_DIR/deploy/$d"'
+        executable = 'chmod 0755 "$RPG_DEPLOY_DIR/deploy/monitoring/run-prometheus.sh"'
+        self.assertIn(copy, script)
+        self.assertIn(readable, script)
+        self.assertIn(executable, script)
+        self.assertLess(script.index(copy), script.index(readable))
+        self.assertLess(script.index(readable), script.index(executable))
+
+    def test_startup_preserves_stock_flags_and_only_adds_url_when_set(self):
+        bash = shutil.which("bash")
+        if os.name == "nt":
+            # WindowsApps bash is a WSL launcher, not a local POSIX shell.
+            bash = next((str(p) for p in (
+                Path(r"C:\Program Files\Git\bin\bash.exe"),
+                Path(r"C:\Program Files\Git\usr\bin\bash.exe"),
+            ) if p.is_file()), None)
+        if not bash:
+            self.skipTest("bash unavailable")
+        # Use an argument-capturing stub in logging.sh, so neither Prometheus nor
+        # executable permission tricks are needed to inspect the actual argv.
+        with tempfile.TemporaryDirectory() as directory:
+            temp = Path(directory)
+            shutil.copyfile(SCRIPT, temp / "run-prometheus.sh")
+            (temp / "logging.sh").write_text(
+                'run_with_logging() { shift 2; printf "%s\\0" "$@" > argv; }\n',
+                encoding="utf-8")
+            stock = ["./prometheus/prometheus", "--web.enable-remote-write-receiver",
+                     "--web.enable-otlp-receiver", "--enable-feature=exemplar-storage",
+                     "--enable-feature=native-histograms", "--storage.tsdb.path=/data/prometheus",
+                     "--config.file=./prometheus.yaml"]
+            for url in (None, "", "https://monitor.example/prometheus?a=one two&b=three"):
+                with self.subTest(url=url):
+                    env = dict(os.environ, PROMETHEUS_VERSION="test")
+                    env.pop("PROMETHEUS_EXTERNAL_URL", None)
+                    if url is not None:
+                        env["PROMETHEUS_EXTERNAL_URL"] = url
+                    result = subprocess.run([bash, "run-prometheus.sh"], cwd=temp,
+                                            env=env, capture_output=True, text=True, timeout=15)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    args = (temp / "argv").read_bytes().decode().split("\0")[:-1]
+                    expected = stock + ([f"--web.external-url={url}", "--web.route-prefix=/"] if url else [])
+                    self.assertEqual(args, expected)
+
+
+if __name__ == "__main__":
+    unittest.main()

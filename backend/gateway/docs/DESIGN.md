@@ -932,6 +932,14 @@ Concretely:
   `store_error` split on `gateway_session_checks_total` make each degraded mode
   a series you can alert on.
 
+The Redis health gauge is sampled immediately at startup and every 15 seconds
+by an in-process probe, as well as by `/readyz` (issue #578). Sampling cannot
+depend on readiness traffic: compose stacks do not call that endpoint. Both
+paths use the same Redis PING check and default dial timeout. The periodic
+probe has its own timeout for each run, logs sampled up/down transitions once,
+and stops on the gateway's root context before the Redis client closes. The
+memory backend starts no probe and retains its default gauge value of 0.
+
 ### Why failing open on session checks is the right trade
 
 Failing closed sounds safer and is not. The client presented a valid,
