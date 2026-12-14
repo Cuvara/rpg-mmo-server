@@ -351,11 +351,14 @@ in the window), against 6 gen1 at 100-150 (I1 §7.1).
   (`churn-i4-lc1-loss5-abrupt-20261209T141241Z`, `churn-i4-lc2-jitter-abrupt-20261209T142616Z`)
   injected uplink impairment on the generator's namespace of the AWS stack, not a WAN path
   (Gates G5 "Status" and "Gap").
-- **G5 is partly met.** Open issues: **#544** (the loadtest's `MsgDisconnect` is lost on close,
-  so graceful churn is not exercised), **#545** (save-on-removal can fail under a burst of hold
-  expiries), **#546** (hp continuity check compares with the bot's last pre-drop observation on
-  an enemy-AI stack). Not covered: downlink loss, a WAN path, dungeon holds, the Unity client
-  reconnect policy (Gates G5 "Gap"; I4).
+- **G5 is partly met.** The #546 hold-start continuity and #544 graceful-leave harness fixes
+  were measured in [churn-546](measurements/2026-12-14-churn-546.md) and
+  [graceful-544](measurements/2026-12-14-graceful-544.md). Downlink loss and delay are measured in
+  [downlink-g5](measurements/2026-12-14-downlink-g5.md), with one DC1 hold-start hp continuity
+  miss; G5 remains open. The selected #545-image cells had zero removal-save failures;
+  save-burst remeasurement remains open. A WAN path, dungeon holds, map transfer, graceful
+  churn under downlink faults and the Unity client's reconnect policy remain uncovered
+  (Gates G5 "Gap").
 - **G6 not measured** (section 2.1).
 
 ---

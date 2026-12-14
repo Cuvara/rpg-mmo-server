@@ -1,7 +1,7 @@
 """Operator driver; addresses resolved in memory from AWS, never stored in evidence.
 
 Usage: python driver.py inspect|prepare|run CELL|fetch|cleanup
-Requires built Linux binaries in the operator temporary directory and existing SSH authorization.
+Requires SSH_KEY, built Linux binaries in the operator temporary directory and existing SSH authorization.
 """
 import datetime as dt
 import gzip
@@ -20,7 +20,9 @@ ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[3]
 REMOTE = '/home/ubuntu/downlink-g5'
 DEPLOY = '/home/ubuntu/rpg-mmo-server/backend/deploy'
-KEY = str(Path.home() / '.ssh/oracle_a1')
+KEY = os.environ.get('SSH_KEY', '').strip()
+if not KEY:
+    sys.exit('SSH_KEY must name the authorized SSH private key file')
 SSH = ['ssh', '-i', KEY, '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=accept-new',
        '-o', 'ServerAliveInterval=20', '-o', 'ConnectTimeout=15']
 

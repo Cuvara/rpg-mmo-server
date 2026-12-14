@@ -8,7 +8,7 @@ Expected survival is 25/25 initial joins, zero unplanned disconnects and live re
 
 ## Reproduction
 
-`driver.py` resolves addresses through AWS in memory. It requires the authorized SSH key and prepared Linux binaries in the operator temporary directory. It pipes only the selected secrets directly between SSH processes into a 0600 generator environment file. It never writes those values or addresses into this directory.
+`driver.py` resolves addresses through AWS in memory. Set the required `SSH_KEY` environment variable to the authorized SSH private key file before invoking any driver command; no default key path is supplied, and an unset or blank value stops the driver before AWS or SSH runs. It also requires prepared Linux binaries in the operator temporary directory. It pipes only the selected secrets directly between SSH processes into a 0600 generator environment file. It never writes those values or addresses into this directory.
 
 ```text
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o <temporary loadtest binary> ./cmd/loadtest
