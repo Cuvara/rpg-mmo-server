@@ -36,6 +36,9 @@ const (
 	// consumer-group recovery count into the Prometheus counter. Group loss is
 	// a rare, operator-visible event, so a coarse interval is plenty.
 	streamLossSampleInterval = 10 * time.Second
+
+	// Compose has no readiness traffic, so Redis health needs its own sampler.
+	redisProbeInterval = 15 * time.Second
 )
 
 // Allocator modes: how the gateway reacts to a map no live server serves.
@@ -211,7 +214,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Bound background probes from backend wiring through graceful shutdown.
+	rootCtx, stopRoot := context.WithCancel(context.Background())
+	defer stopRoot()
 	var (
+		redisProbeDone <-chan struct{}
 		sessionStore   storage.SessionStore
 		serverRegistry storage.ServerRegistry
 		eventStream    storage.EventStream
@@ -253,13 +260,34 @@ func main() {
 		closers = append(closers, stream.Close, client.Close)
 
 		// Redis is a real dependency of login and map assignment, so it gates
-		// readiness (not liveness — see metrics.HandlerWithChecks). The probe
-		// doubles as the sampler for gateway_redis_up.
+		// readiness (not liveness — see metrics.HandlerWithChecks). Both HTTP
+		// readiness and the periodic sampler use the same bounded PING check.
+		checkRedis := func(ctx context.Context) error {
+			return redisstore.Ping(ctx, client, redisstore.DefaultDialTimeout)
+		}
 		ready.Register("redis", func(ctx context.Context) error {
-			err := redisstore.Ping(ctx, client, redisstore.DefaultDialTimeout)
+			err := checkRedis(ctx)
 			met.SetRedisUp(err == nil)
 			return err
 		})
+		probeDone := make(chan struct{})
+		redisProbeDone = probeDone
+		go func() {
+			defer close(probeDone)
+			var sampled, wasUp bool
+			metrics.RunProbe(rootCtx, redisProbeInterval, redisstore.DefaultDialTimeout, checkRedis, func(err error) {
+				up := err == nil
+				met.SetRedisUp(up)
+				if sampled && up != wasUp {
+					if up {
+						log.Info("redis dependency recovered")
+					} else {
+						log.Warn("redis dependency unreachable", "err", err)
+					}
+				}
+				sampled, wasUp = true, up
+			})
+		}()
 		redisStream = stream
 		log.Info("using redis backend", "addr", cfg.RedisAddr, "consumer", consumer)
 	default:
@@ -366,7 +394,6 @@ func main() {
 
 	// Registry + liveness watcher. rootCtx bounds every background loop this
 	// binary owns; the shutdown handler below cancels it.
-	rootCtx, stopRoot := context.WithCancel(context.Background())
 	reg, watcher := wireRegistry(rootCtx, serverRegistry, eventStreamPublisher{stream: eventStream}, met, log, alloc, regOpts...)
 
 	// The stream owns the recovery count (it lives in shared/, which must not
@@ -468,6 +495,9 @@ func main() {
 		// Cancel the background loops first, then wait for the watcher's poll
 		// loop to actually exit before the stores it reads are closed.
 		stopRoot()
+		if redisProbeDone != nil {
+			<-redisProbeDone
+		}
 		watcher.Stop()
 		if serr := metricsSrv.Shutdown(); serr != nil {
 			log.Warn("stop metrics listener", "err", serr)

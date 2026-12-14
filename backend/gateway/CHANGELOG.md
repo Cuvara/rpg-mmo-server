@@ -33,6 +33,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   binary as the gateway to prove the process exits on the review configuration.
 
 ### Fixed
+- `gateway_redis_up` is sampled immediately at startup and every 15 seconds by
+  an in-process Redis probe, as well as by `/readyz`. Compose stacks now report
+  healthy Redis and later outages without HTTP readiness traffic (#578). Probe
+  runs use the Redis dial timeout, log health transitions once, and stop before
+  the Redis client closes during shutdown. The memory backend is unchanged.
 - **A stale `server_down` no longer evicts another game's live server (MG-03).**
   `handleServerDown` passes the event's normalised `game_id` (absent = `cuvara`) to
   `RegistryService.Evict(ctx, gameID, serverID)`, which now calls the game-checked
