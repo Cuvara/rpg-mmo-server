@@ -247,7 +247,10 @@ The certificate carries only `localhost`, `nakama`, `gateway` and `127.0.0.1` pl
 ```
 
 Read the dry run: slot and 18 ports, `TLS: on (per-tenant self-signed ...)`, `Secrets: generated`, the sorted
-`Limits:` line. `--apply` prints the certificate path and its **SHA-256 fingerprint**; record the fingerprint
+`Limits:` line. The isolation preflight at the end of the dry run prints `::warning::environment 'tenant-<tenant>' has no row
+in .../environments.tsv — only the live checks apply to it`. That is expected for a tenant (it is not a CD
+environment); read the port lines under it and stop only on a port that is not `free`.
+`--apply` prints the certificate path and its **SHA-256 fingerprint**; record the fingerprint
 (public). It starts nothing. Do not use `--no-tls`: it is for local tests, and a plaintext tenant is not
 launchable (K1 condition 2).
 
@@ -670,5 +673,9 @@ uses the same headings with placeholders and is committed.
 ## Dry run and what it changed
 
 The dry run on the cloud test VM, with a throwaway org and tenant, is recorded in
-`drills/<date>-pilot-onboarding.md`. Steps that could not run, with the reason, are listed there as NOT_RUN.
-Fixes the dry run forced on this document are listed in that record and applied above.
+[`drills/2026-12-15-pilot-onboarding.md`](drills/2026-12-15-pilot-onboarding.md). **It did not reach the VM:**
+SSH to the host timed out and the dispatch forbids adding a firewall rule, so every step that needs the VM or
+a StudioHub admin session is NOT_RUN there, with the exact reason and the command the owner runs. Only the
+local `provision` dry run executed (step 3.2 text matched; one note added there). Treat steps 2 to 7 as
+**unproven** until a record shows them PASS. Fixes the dry run forced on this document are listed in that
+record and applied above.
