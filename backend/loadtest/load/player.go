@@ -63,6 +63,12 @@ type PlayerStats struct {
 	Heartbeats        int
 	GatewayHeartbeats uint64
 
+	// sessions is the per-session snapshot sequence accounting of a churn run, one
+	// entry per game-server session this player held (see sessionSnapshots). Nil
+	// without churn. Written by the session's reader goroutine before the session
+	// loop returns, read only after the player has finished.
+	sessions []sessionSnapshots
+
 	JoinLatency time.Duration
 	Joined      bool
 	Err         error
@@ -112,9 +118,6 @@ type player struct {
 	// with it. With both nil, every churn hook below is a no-op.
 	churn   *churnShared
 	tracker *churnTracker
-	// liveCounted is true while this bot's current game-server session is counted
-	// in churn.live (churn runs only). Touched only by the bot's control goroutine.
-	liveCounted bool
 }
 
 // Run executes the whole lifecycle for one virtual player and returns its
@@ -177,7 +180,6 @@ func (p *player) closeAll() {
 	if p.gwConn != nil {
 		_ = p.gwConn.Close()
 	}
-	p.markSessionDown()
 }
 
 // ---------------------------------------------------------------- auth
@@ -279,9 +281,6 @@ func (p *player) gameServerJoin() error {
 	if !joinResp.OK {
 		return fmt.Errorf("join rejected: %s", joinResp.Error)
 	}
-	// Churn: the server now counts this connection in players_online, so the
-	// dropped-session sampler counts it live too.
-	p.markSessionUp()
 
 	if p.cfg.Sealed {
 		if err := p.sealSession(conn); err != nil {
@@ -445,6 +444,14 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 	// Reconstructs authoritative state the way the Unity client will, which is
 	// also what makes interned handles resolvable.
 	state := messages.NewSnapshotState()
+	// Churn only: one readLoop is one game-server session (join or rejoin OK to
+	// drop or teardown), so its snapshot sequence is accounted here and handed to
+	// the player's stats when the session's reader stops.
+	var sess *sessionSnapshots
+	if p.churn != nil {
+		sess = &sessionSnapshots{}
+		defer func() { p.stats.sessions = append(p.stats.sessions, *sess) }()
+	}
 	for {
 		if ctx.Err() != nil {
 			return nil
@@ -520,10 +527,6 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 		if p.tracker != nil {
 			p.tracker.observe(state, snap.Full, snap.Tick, snap.AckTick, now)
 		}
-		if p.churn != nil {
-			// Peer view: what this bot sees of the bots that are dropped right now.
-			p.churn.watch.observe(state, p.userID, p.idx, snap.Tick, now)
-		}
 
 		if !measuring {
 			// Outside the window: keep the interval anchor fresh so the first
@@ -536,6 +539,9 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 		}
 
 		p.stats.Snapshots++
+		if sess != nil {
+			sess.add(snap.Tick, p.churn.ticksPerSnapshot)
+		}
 		if snap.Full {
 			p.stats.Keyframes++
 		} else {

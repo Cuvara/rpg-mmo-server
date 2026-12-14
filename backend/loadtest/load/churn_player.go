@@ -9,18 +9,21 @@ import (
 	"github.com/duycuong/rpg-mmo/shared/messages"
 )
 
-// pendingRejoin is a rejoin whose first keyframe has not been judged yet.
+// pendingRejoin is a rejoin whose first keyframe has not been recorded yet.
 type pendingRejoin struct {
-	dropAt time.Time
-	sample churnSample
+	dropAt    time.Time
+	attemptAt time.Time
+	joinOKAt  time.Time
+	sample    churnSample
 }
 
 // runChurn is the churn-mode lifecycle of one bot, entered after its first join.
 // It alternates between a steady session (the same loop a normal run uses) and a
 // drop cycle: quiesce until the server acknowledges the bot at rest, drop, stay
 // offline, rejoin with the same user id, then wait in the new session for the
-// first keyframe and judge it against the hold-start state. The bot is handed back
-// to the scheduler only after that verdict, so it is never dropped again mid-cycle.
+// first keyframe and record the cycle as a sample (churnjudge judges it against
+// the server's hold_state line). The bot is handed back to the scheduler only
+// after that, so it is never dropped again mid-cycle.
 func (p *player) runChurn(ctx context.Context) {
 	c := p.churn
 	p.tracker = newChurnTracker(p.userID)
@@ -80,8 +83,10 @@ func (p *player) runChurn(ctx context.Context) {
 				stopTimer(verifyTimer)
 				verifyTimer, verifyC, resultC = nil, nil, nil
 				s := pend.sample
-				out := classifyRejoin(s, chk.After, c.tolerance(s.Record.Speed))
-				c.acct.judged(s, out, chk.After, chk.At.Sub(pend.dropAt))
+				rec := sampleRecord(p.userID, c.cfg.ChurnMode, s, pend.dropAt, pend.attemptAt, pend.joinOKAt, chk)
+				// Informational only: the record is not the state the server held.
+				cont := CompareContinuity(s.Record, chk.After, c.tolerance(s.Record.Speed))
+				c.acct.recorded(rec, cont, chk.At.Sub(pend.dropAt))
 				pend = nil
 				c.acct.finished()
 				c.sched.Ready(p.idx)
@@ -130,12 +135,12 @@ func (p *player) runChurn(ctx context.Context) {
 	}
 }
 
-// churnCycle drops the bot, keeps it offline, rejoins it and arms the continuity
-// check. record is the bot's at-rest observation (zero when it never saw its own
-// entity); quiesceTimedOut says the server did not acknowledge the rest in time
-// and record is the last observation instead, which makes the sample
-// unevaluable. It returns the pending check (nil when there is nothing to judge)
-// and false when the bot is finished, because the run ended or the rejoin failed.
+// churnCycle drops the bot, keeps it offline, rejoins it and arms the wait for the
+// first keyframe. record is the bot's at-rest observation (zero when it never saw
+// its own entity); quiesceTimedOut says the server did not acknowledge the rest
+// in time and record is the last observation instead, which churnjudge never
+// judges. It returns the pending rejoin (nil when there is nothing to record) and
+// false when the bot is finished, because the run ended or the rejoin failed.
 func (p *player) churnCycle(ctx context.Context, record entityObs, quiesceTimedOut bool) (*pendingRejoin, bool) {
 	c := p.churn
 	haveBase := record.OK
@@ -145,7 +150,6 @@ func (p *player) churnCycle(ctx context.Context, record entityObs, quiesceTimedO
 	p.dropSession(c.cfg.ChurnMode == ChurnGraceful)
 
 	if err := sleepCtx(ctx, c.cfg.ChurnOffline); err != nil {
-		c.watch.take(p.userID)
 		c.acct.aborted()
 		return nil, false
 	}
@@ -153,9 +157,6 @@ func (p *player) churnCycle(ctx context.Context, record entityObs, quiesceTimedO
 	attemptAt := time.Now()
 	c.acct.rejoinAttempted()
 	if haveBase {
-		// Before the dial: from here on the bot's own session could show up in a
-		// peer's snapshot again, and that is not the state before the rejoin.
-		p.resolveChurnSample(&sample, dropAt, attemptAt)
 		// Armed BEFORE the join: the first keyframe can arrive the instant the
 		// session is up, and a keyframe seen while unarmed would be gone for good.
 		p.tracker.arm(record)
@@ -175,25 +176,24 @@ func (p *player) churnCycle(ctx context.Context, record entityObs, quiesceTimedO
 		p.fail("rejoin", err)
 		return nil, false
 	}
-	now := time.Now()
-	c.acct.joined(now.Sub(dropAt), now.Sub(attemptAt), c.cfg.ChurnHold)
+	joinOKAt := time.Now()
+	c.acct.joined(joinOKAt.Sub(dropAt), joinOKAt.Sub(attemptAt), c.cfg.ChurnHold)
 
 	if !haveBase {
-		// Nothing to compare against: counted, never passed.
+		// Nothing recorded, so nothing to judge: counted, never passed.
 		c.acct.noBaseline()
 		c.acct.finished()
 		c.sched.Ready(p.idx)
 		return nil, true
 	}
-	return &pendingRejoin{dropAt: dropAt, sample: sample}, true
+	return &pendingRejoin{dropAt: dropAt, attemptAt: attemptAt, joinOKAt: joinOKAt, sample: sample}, true
 }
 
 // beginChurnSample opens the sample of one drop, right before the drop: it counts
-// a timed-out quiesce, starts the peers watching the entity (from the record until
-// the rejoin attempt) and notes whether the bot itself saw its entity change
+// a timed-out quiesce and notes whether the bot itself saw its entity change
 // between the record and now. A timed-out quiesce still drops and rejoins (the
-// rejoin itself is counted and must succeed), but its sample is unevaluable:
-// classifyRejoin never judges it, so it can never be a pass.
+// rejoin itself is counted and must succeed), but its sample carries
+// quiesce_timeout and churnjudge never judges it, so it can never be a pass.
 func (p *player) beginChurnSample(record entityObs, quiesceTimedOut bool) churnSample {
 	c := p.churn
 	if quiesceTimedOut {
@@ -203,25 +203,11 @@ func (p *player) beginChurnSample(record entityObs, quiesceTimedOut bool) churnS
 	if !record.OK {
 		return sample
 	}
-	c.watch.register(p.userID)
 	if last, ok := p.tracker.lastObs(); ok {
 		sample.SelfLast = last
 		sample.SelfDamaged = changedSince(record, last)
 	}
 	return sample
-}
-
-// resolveChurnSample ends the peers' watch of the entity at the rejoin attempt
-// and stores the proven reference in the sample, or the reason there is none.
-func (p *player) resolveChurnSample(s *churnSample, dropAt, attemptAt time.Time) {
-	c := p.churn
-	view, _ := c.watch.take(p.userID)
-	ref, how, why := resolveReference(view, dropAt, attemptAt, c.peerFresh, c.removalExpected)
-	s.RefHow, s.Unproven = how, why
-	if how != "" {
-		s.Ref, s.RefObserver = ref.Obs, ref.Observer
-		s.RefAge = attemptAt.Sub(ref.At)
-	}
 }
 
 // dropSession ends the current session the way a churn drop does. Graceful sends
@@ -240,7 +226,6 @@ func (p *player) dropSession(graceful bool) {
 	if p.gwConn != nil {
 		_ = p.gwConn.Close()
 	}
-	p.markSessionDown()
 	p.gsConn, p.gsRead, p.gwConn, p.gwRead = nil, nil, nil, nil
 	// The sealed sessions belong to the dead connection; the rejoin runs a fresh
 	// handshake and installs new ones.

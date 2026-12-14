@@ -469,9 +469,9 @@ func TestChurnTracker(t *testing.T) {
 func TestChurnAccountingAndVerdict(t *testing.T) {
 	good := ChurnStats{
 		Drops: 4, RejoinsAttempted: 4, RejoinsSucceeded: 4,
-		ContinuityChecked: 4, ContinuityPass: 4,
-		EntityPass: 4, PositionPass: 4, HPPass: 4,
+		VsRecord: ContinuityVsRecord{Checked: 4, Pass: 4, EntityPass: 4, PositionPass: 4, HPPass: 4},
 		ScrapeOK: true, StatusOK: true, Settled: true,
+		ReceivedRatio: 0.999, ReceivedRatioPerSession: true,
 	}
 	with := func(mut func(*ChurnStats)) ChurnStats { s := good; mut(&s); return s }
 	tests := []struct {
@@ -481,17 +481,20 @@ func TestChurnAccountingAndVerdict(t *testing.T) {
 		wantReason string
 	}{
 		{"clean run", good, true, ""},
-		{"no drops", with(func(s *ChurnStats) { *s = ChurnStats{ScrapeOK: true, StatusOK: true, Settled: true} }), false, "no drops"},
+		{"no drops", with(func(s *ChurnStats) {
+			*s = ChurnStats{ScrapeOK: true, StatusOK: true, Settled: true, ReceivedRatio: 1, ReceivedRatioPerSession: true}
+		}), false, "no drops"},
 		{"a rejoin failed", with(func(s *ChurnStats) {
 			s.RejoinsSucceeded = 3
 			s.Failures = map[string]int{churnFailJoin: 1}
 		}), false, "3/4 rejoins"},
 		{"cycle cut off", with(func(s *ChurnStats) { s.Aborted = 1 }), false, "cut off"},
 		{"no baseline", with(func(s *ChurnStats) { s.NoBaseline = 1 }), false, "no baseline"},
-		{"position out of tolerance", with(func(s *ChurnStats) {
-			s.ContinuityPass, s.PositionPass = 3, 3
-			s.Failures = map[string]int{"position_out_of_tolerance": 1}
-		}), false, "continuity 3/4"},
+		// The comparison with the bot's own record is informational: G5 continuity
+		// is churnjudge's verdict, never this one.
+		{"vs_record mismatch does not decide", with(func(s *ChurnStats) {
+			s.VsRecord.Pass, s.VsRecord.PositionPass, s.VsRecord.PositionFail = 3, 3, 1
+		}), true, ""},
 		{"failure without a rejoin failure", with(func(s *ChurnStats) {
 			s.Failures = map[string]int{churnFailSessionLost: 1}
 		}), false, "failed cycle"},
@@ -500,17 +503,10 @@ func TestChurnAccountingAndVerdict(t *testing.T) {
 		{"/status unreadable", with(func(s *ChurnStats) {
 			s.StatusOK, s.Settled, s.StatusError = false, false, "end: status HTTP 503"
 		}), false, "/status was not read (end: status HTTP 503)"},
-		{"every sample damaged", with(func(s *ChurnStats) {
-			s.ContinuityChecked, s.ContinuityPass, s.EntityPass, s.PositionPass, s.HPPass = 0, 0, 0, 0, 0
-			s.DamagedBeforeHold, s.DamagedRestored = 4, 4
-		}), false, "no clean continuity sample"},
-		{"damaged and restored beside clean passes", with(func(s *ChurnStats) {
-			s.DamagedBeforeHold, s.DamagedRestored = 2, 2
-		}), true, ""},
-		{"damaged and not restored", with(func(s *ChurnStats) {
-			s.DamagedBeforeHold, s.DamagedNotRestored = 1, 1
-			s.Failures = map[string]int{churnFailHoldNotRestored: 1}
-		}), false, "1/1 damaged_before_hold sample(s) not restored"},
+		{"received ratio not per session", with(func(s *ChurnStats) {
+			s.ReceivedRatioPerSession, s.ReceivedRatioNote = false, "no per-session snapshot accounting"
+		}), false, "unproven in churn mode"},
+		{"received ratio below 95%", with(func(s *ChurnStats) { s.ReceivedRatio = 0.94 }), false, "94.00% below 95%"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -564,18 +560,19 @@ func TestChurnAccountingCounts(t *testing.T) {
 	check("rejoins attempted", st.RejoinsAttempted, 4)
 	check("rejoins succeeded", st.RejoinsSucceeded, 4)
 	check("rejoins after hold", st.RejoinsAfterHold, 1)
-	check("continuity checked", st.ContinuityChecked, 4)
-	check("continuity pass", st.ContinuityPass, 1)
-	check("entity pass", st.EntityPass, 3)
-	check("entity fail", st.EntityFail, 1)
-	check("position pass", st.PositionPass, 2)
-	check("position fail", st.PositionFail, 2)
-	check("hp pass", st.HPPass, 2)
-	check("hp fail", st.HPFail, 2)
+	v := st.VsRecord
+	check("vs_record checked", v.Checked, 4)
+	check("vs_record pass", v.Pass, 1)
+	check("entity pass", v.EntityPass, 3)
+	check("entity fail", v.EntityFail, 1)
+	check("position pass", v.PositionPass, 2)
+	check("position fail", v.PositionFail, 2)
+	check("hp pass", v.HPPass, 2)
+	check("hp fail", v.HPFail, 2)
 	check("in flight", a.inFlight(), 0)
 	check("failures kept", len(st.SampleFailures), 5)
-	if st.MaxPositionDistance != 7 {
-		t.Errorf("max position distance = %v, want 7", st.MaxPositionDistance)
+	if v.MaxPositionDistance != 7 {
+		t.Errorf("max position distance = %v, want 7", v.MaxPositionDistance)
 	}
 	if st.PosTolUnit != 3 {
 		t.Errorf("largest tolerance applied = %v, want 3", st.PosTolUnit)
@@ -646,11 +643,11 @@ func TestViewOfReadsTheNamedFamilies(t *testing.T) {
 func TestFinalizeChurn(t *testing.T) {
 	cfg := churnBaseConfig()
 	cfg.ChurnInterval, cfg.ChurnOffline, cfg.ChurnHold = 2*time.Second, 5*time.Second, 30*time.Second
-	st := ChurnStats{Drops: 1, RejoinsAttempted: 1, RejoinsSucceeded: 1, ContinuityChecked: 1, ContinuityPass: 1,
-		EntityPass: 1, PositionPass: 1, HPPass: 1}
+	st := ChurnStats{Drops: 1, RejoinsAttempted: 1, RejoinsSucceeded: 1}
 	start := churnServerView{Entities: 2}.withStatus(statusCounts{Entities: 8, EnemiesAlive: 6}, nil)
 	end := churnServerView{Entities: 2}.withStatus(statusCounts{Entities: 202, EnemiesAlive: 200}, nil)
-	finalizeChurn(&st, cfg, 2.0116, true, start, end, true, 1500*time.Millisecond, true)
+	sess := &SessionSnapshotStats{Applied: true, Ratio: 1}
+	finalizeChurn(&st, cfg, 2.0116, true, start, end, true, 1500*time.Millisecond, true, sess, 1)
 	if !st.Pass || st.Mode != ChurnAbrupt || st.IntervalS != 2 || st.OfflineS != 5 || st.HoldS != 30 {
 		t.Errorf("finalizeChurn = %+v", st)
 	}
@@ -663,10 +660,9 @@ func TestFinalizeChurn(t *testing.T) {
 	}
 
 	// /status unreadable at the end: FAIL naming /status, never a silent pass.
-	st2 := ChurnStats{Drops: 1, RejoinsAttempted: 1, RejoinsSucceeded: 1, ContinuityChecked: 1, ContinuityPass: 1,
-		EntityPass: 1, PositionPass: 1, HPPass: 1}
+	st2 := ChurnStats{Drops: 1, RejoinsAttempted: 1, RejoinsSucceeded: 1}
 	bad := churnServerView{}.withStatus(statusCounts{}, errTest)
-	finalizeChurn(&st2, cfg, 2.0116, true, start, bad, true, time.Second, false)
+	finalizeChurn(&st2, cfg, 2.0116, true, start, bad, true, time.Second, false, sess, 1)
 	if st2.Pass || st2.StatusOK || !strings.Contains(st2.Reason, "/status") || !strings.Contains(st2.StatusError, "end: boom") {
 		t.Errorf("unreadable /status: pass=%v status_ok=%v reason=%q error=%q", st2.Pass, st2.StatusOK, st2.Reason, st2.StatusError)
 	}
@@ -689,12 +685,12 @@ func TestChurnReportAndJSON(t *testing.T) {
 
 	good := ChurnStats{Mode: ChurnAbrupt, IntervalS: 2, OfflineS: 5, HoldS: 30,
 		Drops: 5, RejoinsAttempted: 5, RejoinsSucceeded: 5,
-		ContinuityChecked: 5, ContinuityPass: 5, EntityPass: 5, PositionPass: 5, HPPass: 5,
+		VsRecord:   ContinuityVsRecord{Checked: 5, Pass: 5, EntityPass: 5, PositionPass: 5, HPPass: 5},
 		PosTolUnit: 2.01, PosTolDerived: true, ScrapeOK: true, Settled: true, Pass: true,
 		EntitiesStart: 2, EntitiesEnd: 2}
 	bad := good
-	bad.Pass, bad.Reason = false, "continuity 4/5"
-	bad.SampleFailures = []string{"position_out_of_tolerance: x"}
+	bad.Pass, bad.Reason = false, "1 failed cycle(s): no_keyframe=1"
+	bad.SampleFailures = []string{"no_keyframe: x"}
 	r1 := &Result{RunID: "good", Churn: &good}
 	r2 := &Result{RunID: "bad", Churn: &bad}
 
@@ -702,8 +698,9 @@ func TestChurnReportAndJSON(t *testing.T) {
 	WriteChurnReport(&out, []*Result{r1, r2})
 	text := out.String()
 	for _, want := range []string{
-		"run good", "run bad", "drops 5", "rejoins attempted 5", "continuity: 5/5 pass",
-		"CHURN PASS", "CHURN FAIL: continuity 4/5", "failure: position_out_of_tolerance: x",
+		"run good", "run bad", "drops 5", "rejoins attempted 5", "continuity: pending hold-state judgement (churnjudge)",
+		"vs_record (informational, not the G5 verdict): 5/5 match",
+		"CHURN PASS", "CHURN FAIL: 1 failed cycle(s): no_keyframe=1", "failure: no_keyframe: x",
 		"entities 2 -> 2", "tolerance 2.010 units derived",
 	} {
 		if !strings.Contains(text, want) {
@@ -721,8 +718,9 @@ func TestChurnReportAndJSON(t *testing.T) {
 	if err := json.Unmarshal(raw, &back); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"drops", "rejoins_attempted", "rejoins_succeeded", "continuity_pass",
-		"entity_pass", "position_pass", "hp_pass", "join_latency", "first_snapshot_latency",
+	for _, key := range []string{"drops", "rejoins_attempted", "rejoins_succeeded", "continuity",
+		"continuity_vs_record", "quiesce_timeout", "self_damaged", "join_latency", "first_snapshot_latency",
+		"snapshots_received_ratio", "snapshots_received_ratio_per_session",
 		"entities_start", "entities_end", "settled_to_baseline", "pass"} {
 		if _, ok := back.Churn[key]; !ok {
 			t.Errorf("churn JSON lacks %q: %s", key, raw)

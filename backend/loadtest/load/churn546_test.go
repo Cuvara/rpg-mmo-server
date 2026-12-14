@@ -1,22 +1,26 @@
 package load
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
-	"math"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/duycuong/rpg-mmo/shared/messages"
 )
 
-// Tests for the #546 churn gate fixes: (a) continuity against the server's state
-// at hold start, (b) return to baseline without enemies, (c) snapshots enqueued
-// to dropped sessions.
+// Tests for the #546 churn gate fixes in the harness: (a) the quiesce before a
+// drop and the per-sample records churnjudge judges (churnjudge_test.go judges
+// them), (b) return to baseline without enemies, (c) the per-session received
+// ratio.
 
 // ---------------------------------------------------------------- (a) quiesce
 
@@ -161,477 +165,288 @@ func TestChangedSince(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- (a) peer view
+// ---------------------------------------------------------------- (a) samples
 
-// peerState is one observer's reconstructed state holding exactly ents.
-func peerState(t *testing.T, tick uint64, ents ...messages.EntitySnapshot) *messages.SnapshotState {
-	t.Helper()
-	s := messages.NewSnapshotState()
-	if err := s.Apply(keyframeSnap(tick, ents...)); err != nil {
+// TestChurnTrackerResultCarriesTheKeyframeTick: the first keyframe after a rejoin
+// reports its tick even when it does not carry the bot's entity, because
+// churnjudge bounds the hold_state line by it.
+func TestChurnTrackerResultCarriesTheKeyframeTick(t *testing.T) {
+	const me = "lt-k-00000"
+	tr := newChurnTracker(me)
+	state := messages.NewSnapshotState()
+	tr.arm(mkObs(me, 1, 1, 100))
+	if err := state.Apply(keyframeSnap(41, mkEnt("someone-else", 1, 1, 100))); err != nil {
 		t.Fatal(err)
 	}
-	return s
-}
-
-func TestChurnWatch(t *testing.T) {
-	w := newChurnWatch()
-	t0 := time.Now()
-
-	// Nothing watched: observe is a no-op.
-	w.observe(peerState(t, 1, mkEnt("a", 1, 1, 100)), "b", 1, 1, t0)
-	if _, ok := w.take("a"); ok {
-		t.Fatal("an unwatched id produced a view")
+	tr.observe(state, true, 41, 0, time.Now())
+	r := <-tr.result
+	if r.After.OK || r.Tick != 41 {
+		t.Fatalf("result = %+v", r)
 	}
-
-	w.register("a")
-	w.register("a") // idempotent
-	if w.n.Load() != 1 {
-		t.Fatalf("watch count = %d, want 1", w.n.Load())
+	tr.arm(mkObs(me, 1, 1, 100))
+	if err := state.Apply(keyframeSnap(45, mkEnt(me, 2, 3, 90))); err != nil {
+		t.Fatal(err)
 	}
-	// The dropped bot's own reader never feeds its own entry.
-	w.observe(peerState(t, 2, mkEnt("a", 9, 9, 1)), "a", 0, 2, t0.Add(time.Millisecond))
-	// A peer without the entity in its first snapshot since the registration adds
-	// nothing, not even a removal: it had no preceding snapshot with the entity.
-	w.observe(peerState(t, 2, mkEnt("c", 1, 1, 100)), "c", 2, 2, t0.Add(2*time.Millisecond))
-	w.observe(peerState(t, 3, mkEnt("a", 3, 3, 80)), "b", 1, 3, t0.Add(30*time.Millisecond))
-
-	v, ok := w.take("a")
-	if !ok || !v.BestOK || v.Best.Obs.HP != 80 || v.Best.Obs.Tick != 3 || v.Best.Observer != 1 || v.Removed {
-		t.Fatalf("take = %+v ok=%v", v, ok)
-	}
-	if w.n.Load() != 0 {
-		t.Errorf("take did not unregister: count %d", w.n.Load())
-	}
-	if _, ok := w.take("a"); ok {
-		t.Error("a second take returned a view")
-	}
-
-	// Registered but never seen by a peer: an empty view.
-	w.register("d")
-	if v, ok := w.take("d"); !ok || v.BestOK || v.Removed {
-		t.Errorf("unseen entry = %+v ok=%v", v, ok)
+	tr.observe(state, true, 45, 0, time.Now())
+	if r = <-tr.result; !r.After.OK || r.Tick != 45 || r.After.Tick != 45 {
+		t.Fatalf("result = %+v", r)
 	}
 }
 
-// TestChurnWatchOrdersByServerTick: two observers whose connections deliver out of
-// order. A later arrival carrying an older tick must not replace the newer state.
-func TestChurnWatchOrdersByServerTick(t *testing.T) {
-	t0 := time.Now()
-	tests := []struct {
-		name    string
-		feed    func(w *churnWatch)
-		wantHP  int
-		wantTk  uint64
-		wantObs int
-	}{
-		{"tick 120 (hp 70) then a delayed tick 110 (hp 100) from another observer", func(w *churnWatch) {
-			w.observe(peerState(t, 120, mkEnt("a", 1, 1, 70)), "b", 1, 120, t0.Add(10*time.Millisecond))
-			w.observe(peerState(t, 110, mkEnt("a", 1, 1, 100)), "c", 2, 110, t0.Add(30*time.Millisecond))
-		}, 70, 120, 1},
-		{"arrival order matching tick order", func(w *churnWatch) {
-			w.observe(peerState(t, 110, mkEnt("a", 1, 1, 100)), "c", 2, 110, t0.Add(10*time.Millisecond))
-			w.observe(peerState(t, 120, mkEnt("a", 1, 1, 70)), "b", 1, 120, t0.Add(30*time.Millisecond))
-		}, 70, 120, 1},
-		{"equal ticks: the later arrival breaks the tie", func(w *churnWatch) {
-			w.observe(peerState(t, 120, mkEnt("a", 1, 1, 70)), "b", 1, 120, t0.Add(10*time.Millisecond))
-			w.observe(peerState(t, 120, mkEnt("a", 1, 1, 70)), "c", 2, 120, t0.Add(30*time.Millisecond))
-		}, 70, 120, 2},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			w := newChurnWatch()
-			w.register("a")
-			tc.feed(w)
-			v, _ := w.take("a")
-			if v.Best.Obs.HP != tc.wantHP || v.Best.Obs.Tick != tc.wantTk || v.Best.Observer != tc.wantObs {
-				t.Fatalf("best = %+v", v.Best)
-			}
-		})
-	}
-}
+func TestSampleRecord(t *testing.T) {
+	loc := time.FixedZone("UTC+7", 7*3600)
+	drop := time.Date(2026, 12, 14, 12, 0, 0, 123456789, loc)
+	attempt, joinOK := drop.Add(5*time.Second), drop.Add(5*time.Second+80*time.Millisecond)
+	rec := mkObs("lt-r-00003", 10.5, 20.25, 87)
+	rec.Tick = 4021
+	s := churnSample{Record: rec, SelfDamaged: true, QuiesceTimedOut: true}
 
-func TestChurnWatchRemoval(t *testing.T) {
-	t0 := time.Now()
-	w := newChurnWatch()
-	w.register("a")
-	// Observer 1 has the entity at tick 100, then a snapshot of tick 104 without it.
-	w.observe(peerState(t, 100, mkEnt("a", 5, 5, 60), mkEnt("b", 0, 0, 100)), "b", 1, 100, t0)
-	w.observe(peerState(t, 104, mkEnt("b", 0, 0, 100)), "b", 1, 104, t0.Add(67*time.Millisecond))
-	// Observer 2 never had it: its absence is no removal.
-	w.observe(peerState(t, 104, mkEnt("c", 0, 0, 100)), "c", 2, 104, t0.Add(68*time.Millisecond))
-	v, _ := w.take("a")
-	if !v.Removed || v.Removal.Tick != 104 || v.Removal.Observer != 1 || v.Removal.Last.Obs.Tick != 100 ||
-		v.Removal.Last.Obs.HP != 60 || !v.BestOK || v.Best.Obs.Tick != 100 {
-		t.Fatalf("view = %+v", v)
+	after := mkObs("lt-r-00003", 10.5, 20.25, 87)
+	got := sampleRecord("lt-r-00003", ChurnAbrupt, s, drop, attempt, joinOK, rejoinCheck{After: after, Tick: 4121})
+	want := ChurnSample{
+		UserID: "lt-r-00003", EntityID: "lt-r-00003", Mode: ChurnAbrupt,
+		DropUTC: drop.UTC(), RejoinAttemptUTC: attempt.UTC(), JoinOKUTC: joinOK.UTC(),
+		Record:         SampleState{Tick: 4021, X: 10.5, Y: 20.25, HP: 87},
+		QuiesceTimeout: true, SelfDamaged: true,
+		After: SampleAfter{OK: true, ID: "lt-r-00003", Tick: 4121, X: 10.5, Y: 20.25, HP: 87},
+	}
+	if got != want {
+		t.Fatalf("sampleRecord =\n%+v\nwant\n%+v", got, want)
+	}
+	if got.DropUTC.Location() != time.UTC {
+		t.Errorf("drop time not in UTC: %v", got.DropUTC)
 	}
 
-	// The entity seen again at a later tick by another observer (it only left
-	// observer 1's area of interest): the best tick passes the removal tick.
-	w.register("a")
-	w.observe(peerState(t, 100, mkEnt("a", 5, 5, 60)), "b", 1, 100, t0)
-	w.observe(peerState(t, 104), "b", 1, 104, t0.Add(67*time.Millisecond))
-	w.observe(peerState(t, 108, mkEnt("a", 5, 5, 60)), "c", 2, 108, t0.Add(130*time.Millisecond))
-	v, _ = w.take("a")
-	if !v.Removed || v.Best.Obs.Tick != 108 {
-		t.Fatalf("view = %+v", v)
+	// An absent entity keeps the keyframe tick and nothing else.
+	absent := sampleRecord("lt-r-00003", ChurnGraceful, s, drop, attempt, joinOK, rejoinCheck{Tick: 4125})
+	if absent.After != (SampleAfter{Tick: 4125}) || absent.Mode != ChurnGraceful {
+		t.Errorf("absent after = %+v", absent.After)
 	}
-	if _, how, why := resolveReference(v, t0, t0.Add(5*time.Second), 183*time.Millisecond, true); how != "" || why != unevalPeerViewStale {
-		t.Errorf("an area-of-interest exit proved a reference: how %q why %q", how, why)
-	}
-}
 
-func TestResolveReference(t *testing.T) {
-	t0 := time.Now()
-	dropAt := t0
-	attemptAt := t0.Add(5 * time.Second)
-	fresh := churnPeerFreshness(time.Second / 15)
-	if want := 2*(time.Second/15) + 50*time.Millisecond; fresh != want {
-		t.Fatalf("churnPeerFreshness = %v, want %v", fresh, want)
+	// JSON: times as RFC 3339 with nanoseconds in UTC, float32 coordinates that
+	// read back to the same float32.
+	raw, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
 	}
-	po := func(tick uint64, hp int, at time.Time) peerObs {
-		o := mkObs("a", 5, 5, hp)
-		o.Tick = tick
-		return peerObs{Obs: o, At: at, Observer: 1}
-	}
-	removedView := func(bestTick, lastTick, remTick uint64, remAt time.Time) watchView {
-		return watchView{
-			Best: po(bestTick, 60, t0.Add(10*time.Millisecond)), BestOK: true,
-			Removal: peerRemoval{Last: po(lastTick, 60, t0.Add(10*time.Millisecond)), Tick: remTick, At: remAt, Observer: 1},
-			Removed: true,
+	for _, key := range []string{`"drop_utc":"2026-12-14T05:00:00.123456789Z"`, `"user_id":"lt-r-00003"`,
+		`"entity_id":"lt-r-00003"`, `"record":{"tick":4021,"x":10.5,"y":20.25,"hp":87}`, `"quiesce_timeout":true`,
+		`"self_damaged":true`, `"after":{"ok":true,"id":"lt-r-00003","tick":4121,"x":10.5,"y":20.25,"hp":87}`} {
+		if !bytes.Contains(raw, []byte(key)) {
+			t.Errorf("sample JSON lacks %s: %s", key, raw)
 		}
 	}
-	after := t0.Add(80 * time.Millisecond)
-	tests := []struct {
-		name            string
-		v               watchView
-		removalExpected bool
-		wantHow         string
-		wantWhy         string
-	}{
-		{"fresh peer observation", watchView{Best: po(200, 70, attemptAt.Add(-100*time.Millisecond)), BestOK: true},
-			false, refFreshPeer, ""},
-		{"exactly at the freshness bound", watchView{Best: po(200, 70, attemptAt.Add(-fresh)), BestOK: true},
-			false, refFreshPeer, ""},
-		{"just past the freshness bound", watchView{Best: po(200, 70, attemptAt.Add(-fresh-time.Millisecond)), BestOK: true},
-			false, "", unevalPeerViewStale},
-		{"stale observation, no removal", watchView{Best: po(200, 70, t0), BestOK: true},
-			true, "", unevalPeerViewStale},
-		{"no peer saw it", watchView{}, true, "", unevalNoPeerView},
-		{"graceful: peer saw it removed after the drop", removedView(100, 100, 104, after),
-			true, refPeerSawRemoval, ""},
-		{"removal not expected (abrupt, within hold): proves nothing", removedView(100, 100, 104, after),
-			false, "", unevalPeerViewStale},
-		{"removal seen before the drop", removedView(100, 100, 104, t0.Add(-time.Millisecond)),
-			true, "", unevalPeerViewStale},
-		{"seen at the removal tick by another peer", removedView(104, 100, 104, after),
-			true, "", unevalPeerViewStale},
-		{"removal's last observation older than the best", removedView(102, 100, 104, after),
-			true, "", unevalPeerViewStale},
+	var back ChurnSample
+	if err := json.Unmarshal(raw, &back); err != nil {
+		t.Fatal(err)
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			ref, how, why := resolveReference(tc.v, dropAt, attemptAt, fresh, tc.removalExpected)
-			if how != tc.wantHow || why != tc.wantWhy {
-				t.Fatalf("how %q why %q, want %q %q", how, why, tc.wantHow, tc.wantWhy)
-			}
-			switch how {
-			case refFreshPeer:
-				if ref != tc.v.Best {
-					t.Errorf("reference = %+v, want the best observation", ref)
-				}
-			case refPeerSawRemoval:
-				if ref != tc.v.Removal.Last {
-					t.Errorf("reference = %+v, want the last observation before the removal", ref)
-				}
-			}
-		})
+	if !back.DropUTC.Equal(got.DropUTC) || !back.RejoinAttemptUTC.Equal(got.RejoinAttemptUTC) || !back.JoinOKUTC.Equal(got.JoinOKUTC) {
+		t.Fatalf("times did not round trip: %+v", back)
+	}
+	back.DropUTC, back.RejoinAttemptUTC, back.JoinOKUTC = got.DropUTC, got.RejoinAttemptUTC, got.JoinOKUTC
+	if back != got {
+		t.Fatalf("round trip = %+v, want %+v", back, got)
 	}
 }
 
-func TestChurnSharedRemovalExpected(t *testing.T) {
-	rates := ServerRates{CriticalHz: 60, WorldHz: 15}
-	cfg := churnBaseConfig()
-	cfg.ChurnHold = 30 * time.Second
-	tests := []struct {
-		mode    string
-		offline time.Duration
-		want    bool
-	}{
-		{ChurnAbrupt, 5 * time.Second, false},
-		{ChurnAbrupt, 25 * time.Second, false},
-		{ChurnAbrupt, 30 * time.Second, true},
-		{ChurnGraceful, 5 * time.Second, true},
-	}
-	for _, tc := range tests {
-		cfg.ChurnMode, cfg.ChurnOffline = tc.mode, tc.offline
-		if got := newChurnShared(cfg, rates).removalExpected; got != tc.want {
-			t.Errorf("%s offline %v: removalExpected = %v, want %v", tc.mode, tc.offline, got, tc.want)
-		}
-	}
-	if got := newChurnShared(cfg, rates).peerFresh; got != churnPeerFreshness(time.Second/15) {
-		t.Errorf("peerFresh = %v", got)
-	}
-}
-
-// ---------------------------------------------------------------- (a) classification
-
-// proven is a sample whose reference the peers proved.
-func proven(rec, ref entityObs) churnSample {
-	return churnSample{Record: rec, Ref: ref, RefHow: refFreshPeer}
-}
-
-func TestClassifyRejoin(t *testing.T) {
+func TestChurnAccountingRecorded(t *testing.T) {
 	const tol = 2.0
-	rec := mkObs("a", 10, 10, 100)
-	tests := []struct {
-		name         string
-		s            churnSample
-		after        entityObs
-		wantUneval   string
-		wantDamaged  bool
-		wantPass     bool
-		wantRefHP    int
-		wantRefX     float32
-		wantRestored bool
-	}{
-		{name: "clean, reference agrees, restored",
-			s:     proven(rec, mkObs("a", 10, 10, 100)),
-			after: mkObs("a", 10, 10, 100), wantPass: true, wantRefHP: 100, wantRefX: 10},
-		{name: "clean, reference within tolerance, rejoin wrong hp is a clean failure",
-			s:     proven(rec, mkObs("a", 11, 10, 100)),
-			after: mkObs("a", 11, 10, 99), wantPass: false, wantRefHP: 100, wantRefX: 11},
-		{name: "hit after the record, held and restored",
-			s:           proven(rec, mkObs("a", 10, 10, 73)),
-			after:       mkObs("a", 10, 10, 73),
-			wantDamaged: true, wantPass: true, wantRefHP: 73, wantRefX: 10, wantRestored: true},
-		{name: "killed and respawned before the hold, restored at the spawn",
-			s:           proven(mkObs("a", 400, 400, 1), mkObs("a", 0, 0, 100)),
-			after:       mkObs("a", 0, 0, 100),
-			wantDamaged: true, wantPass: true, wantRefHP: 100, wantRefX: 0, wantRestored: true},
-		{name: "damaged and NOT restored",
-			s:           proven(rec, mkObs("a", 10, 10, 73)),
-			after:       mkObs("a", 10, 10, 100),
-			wantDamaged: true, wantPass: false, wantRefHP: 73, wantRefX: 10},
-		{name: "graceful: proven by a peer that saw the removal",
-			s:     churnSample{Record: rec, Ref: mkObs("a", 10, 10, 100), RefHow: refPeerSawRemoval},
-			after: mkObs("a", 10, 10, 100), wantPass: true, wantRefHP: 100, wantRefX: 10},
-		// The review counterexample: record hp 100, actual hold-start hp 70, no peer
-		// in the area of interest, and a wrong restore to hp 100. It must not pass.
-		{name: "no peer view, wrong restore equal to the record: unevaluable, not a pass",
-			s:     churnSample{Record: rec, Unproven: unevalNoPeerView},
-			after: mkObs("a", 10, 10, 100), wantUneval: unevalNoPeerView},
-		{name: "stale peer view: unevaluable",
-			s:     churnSample{Record: rec, Unproven: unevalPeerViewStale},
-			after: mkObs("a", 10, 10, 100), wantUneval: unevalPeerViewStale},
-		{name: "no proof and no reason given still defaults to unevaluable",
-			s:     churnSample{Record: rec},
-			after: mkObs("a", 10, 10, 100), wantUneval: unevalNoPeerView},
-		{name: "a proof without an observation is no proof",
-			s:     churnSample{Record: rec, RefHow: refFreshPeer},
-			after: mkObs("a", 10, 10, 100), wantUneval: unevalNoPeerView},
-		{name: "quiesce timeout with a matching proven reference: unevaluable",
-			s:     churnSample{Record: rec, QuiesceTimedOut: true, Ref: rec, RefHow: refFreshPeer},
-			after: rec, wantUneval: unevalQuiesceTimeout},
-		{name: "self-seen damage before the drop is damaged even when the reference equals the record",
-			s:           churnSample{Record: rec, Ref: rec, RefHow: refFreshPeer, SelfLast: mkObs("a", 10, 10, 90), SelfDamaged: true},
-			after:       rec,
-			wantDamaged: true, wantPass: true, wantRefHP: 100, wantRefX: 10, wantRestored: true},
-		{name: "absent after the rejoin",
-			s:     proven(rec, rec),
-			after: entityObs{}, wantPass: false, wantRefHP: 100, wantRefX: 10},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			o := classifyRejoin(tc.s, tc.after, tol)
-			if o.Unevaluable != tc.wantUneval {
-				t.Fatalf("unevaluable = %q, want %q", o.Unevaluable, tc.wantUneval)
-			}
-			if tc.wantUneval != "" {
-				if o.Restored() || o.Cont.Pass() || o.Reference.OK {
-					t.Errorf("an unevaluable outcome carries a verdict: %+v", o)
-				}
-				return
-			}
-			if o.Damaged != tc.wantDamaged || o.Cont.Pass() != tc.wantPass {
-				t.Fatalf("outcome = %+v (pass %v)", o, o.Cont.Pass())
-			}
-			if o.Reference.HP != tc.wantRefHP || o.Reference.X != tc.wantRefX {
-				t.Errorf("reference = %+v", o.Reference)
-			}
-			if tc.wantDamaged && o.Restored() != tc.wantRestored {
-				t.Errorf("restored = %v, want %v", o.Restored(), tc.wantRestored)
-			}
-		})
-	}
-}
-
-// passingStats marks st as otherwise passing, so a test sees only its own cause.
-func passingStats(st *ChurnStats, drops int) {
-	st.Drops, st.RejoinsAttempted, st.RejoinsSucceeded = drops, drops, drops
-	st.ScrapeOK, st.StatusOK, st.Settled = true, true, true
-}
-
-func TestChurnAccountingJudged(t *testing.T) {
-	const tol = 2.0
-	rec := mkObs("a", 10, 10, 100)
 	a := newChurnAccounting()
-	judge := func(s churnSample, after entityObs) {
-		a.judged(s, classifyRejoin(s, after, tol), after, 6*time.Second)
+	mk := func(user string, hp int, selfDamaged bool) ChurnSample {
+		return ChurnSample{UserID: user, EntityID: user, Mode: ChurnAbrupt, SelfDamaged: selfDamaged,
+			Record: SampleState{Tick: 10, X: 1, Y: 1, HP: 100}, After: SampleAfter{OK: true, ID: user, Tick: 90, X: 1, Y: 1, HP: hp}}
 	}
-	judge(proven(rec, rec), rec)                                                                // clean pass
-	judge(churnSample{Record: rec, Ref: rec, RefHow: refPeerSawRemoval}, rec)                   // clean pass, removal proof
-	judge(proven(rec, rec), mkObs("a", 10, 10, 50))                                             // clean fail
-	judge(proven(rec, mkObs("a", 10, 10, 70)), mkObs("a", 10, 10, 70))                          // damaged, restored
-	judge(proven(rec, mkObs("a", 10, 10, 70)), rec)                                             // damaged, not restored
-	judge(churnSample{Record: rec, Unproven: unevalNoPeerView}, rec)                            // unevaluable
-	judge(churnSample{Record: rec, Unproven: unevalPeerViewStale}, rec)                         // unevaluable
-	judge(churnSample{Record: rec, QuiesceTimedOut: true, Ref: rec, RefHow: refFreshPeer}, rec) // unevaluable
+	rec := mkObs("a", 1, 1, 100)
+	a.recorded(mk("a", 100, false), CompareContinuity(rec, mkObs("a", 1, 1, 100), tol), 6*time.Second)
+	// A hit before the hold: the rejoin differs from the record. Informational only.
+	a.recorded(mk("b", 70, true), CompareContinuity(mkObs("b", 1, 1, 100), mkObs("b", 1, 1, 70), tol), 6*time.Second)
 	a.quiesceTimedOut()
 
 	st := a.snapshot()
-	check := func(name string, got, want int) {
-		t.Helper()
-		if got != want {
-			t.Errorf("%s = %d, want %d", name, got, want)
-		}
+	v := st.VsRecord
+	if v.Checked != 2 || v.Pass != 1 || v.HPFail != 1 || v.HPPass != 1 || v.EntityPass != 2 || v.PositionPass != 2 {
+		t.Fatalf("vs_record = %+v", v)
 	}
-	check("continuity checked (clean only)", st.ContinuityChecked, 3)
-	check("continuity pass", st.ContinuityPass, 2)
-	check("hp fail", st.HPFail, 1)
-	check("damaged before hold", st.DamagedBeforeHold, 2)
-	check("damaged restored", st.DamagedRestored, 1)
-	check("damaged not restored", st.DamagedNotRestored, 1)
-	check("proven by a fresh peer", st.RefFreshPeer, 4)
-	check("proven by a removal", st.RefPeerSawRemoval, 1)
-	check("unevaluable", st.Unevaluable, 3)
-	check("unevaluable no_peer_view", st.UnevaluableReasons[unevalNoPeerView], 1)
-	check("unevaluable peer_view_stale", st.UnevaluableReasons[unevalPeerViewStale], 1)
-	check("unevaluable quiesce_timeout", st.UnevaluableReasons[unevalQuiesceTimeout], 1)
-	check("quiesce timeout", st.QuiesceTimeout, 1)
-	check("hold_state_not_restored failures", st.Failures[churnFailHoldNotRestored], 1)
-	check("hp_changed failures", st.Failures["hp_changed"], 1)
-	check("first keyframe latencies (all judged and unevaluable)", st.FirstSnapshotLatency.Count, 8)
-	check("damaged samples kept", len(st.SampleDamaged), 2)
-	check("unevaluable samples kept", len(st.SampleUnevaluable), 3)
-	if !strings.Contains(st.SampleDamaged[0], "record hp 100") || !strings.Contains(st.SampleDamaged[0], "hold start hp 70") ||
-		!strings.Contains(st.SampleDamaged[0], "restored true") {
-		t.Errorf("damaged detail = %q", st.SampleDamaged[0])
+	if len(st.Samples) != 2 || st.Samples[0].UserID != "a" || st.Samples[1].UserID != "b" {
+		t.Fatalf("samples = %+v", st.Samples)
 	}
-	if !strings.Contains(st.SampleUnevaluable[0], unevalNoPeerView) {
-		t.Errorf("unevaluable detail = %q", st.SampleUnevaluable[0])
+	if st.SelfDamaged != 1 || st.QuiesceTimeout != 1 || st.FirstSnapshotLatency.Count != 2 {
+		t.Errorf("self_damaged %d quiesce_timeout %d first latencies %d", st.SelfDamaged, st.QuiesceTimeout, st.FirstSnapshotLatency.Count)
 	}
-
-	passingStats(&st, 8)
-	if pass, _ := churnVerdict(&st); pass {
-		t.Error("verdict passed a run with a clean failure, an unrestored damaged sample and unevaluable samples")
+	if len(v.SampleMismatches) != 1 || !strings.Contains(v.SampleMismatches[0], "b: hp_changed") {
+		t.Errorf("mismatch details = %q", v.SampleMismatches)
+	}
+	// A mismatch with the record is never a failure: it does not decide anything.
+	if len(st.Failures) != 0 {
+		t.Errorf("a vs_record mismatch was counted as a failure: %v", st.Failures)
+	}
+	// The snapshot is a copy.
+	a.recorded(mk("c", 100, false), Continuity{EntityOK: true, PositionOK: true, HPOK: true}, time.Second)
+	if len(st.Samples) != 2 {
+		t.Error("snapshot shares its samples with the live tally")
 	}
 }
 
-func TestChurnVerdictFailsOnUnevaluable(t *testing.T) {
+// passingStats marks st as passing the in-process verdict, so a test sees only
+// its own cause.
+func passingStats(st *ChurnStats, drops int) {
+	st.Drops, st.RejoinsAttempted, st.RejoinsSucceeded = drops, drops, drops
+	st.ScrapeOK, st.StatusOK, st.Settled = true, true, true
+	st.ReceivedRatio, st.ReceivedRatioPerSession = 0.999, true
+}
+
+// TestChurnVerdictDoesNotDecideContinuity: a run whose every rejoin differs from
+// the bot's own record still passes the in-process verdict (the record is not the
+// hold-start state); what that verdict does decide still fails it.
+func TestChurnVerdictDoesNotDecideContinuity(t *testing.T) {
+	st := ChurnStats{VsRecord: ContinuityVsRecord{Checked: 5, Pass: 0, HPFail: 5}, SelfDamaged: 3, QuiesceTimeout: 1}
+	passingStats(&st, 5)
+	if pass, reason := churnVerdict(&st); !pass {
+		t.Fatalf("vs_record mismatches decided the verdict: %s", reason)
+	}
 	tests := []struct {
-		name   string
-		reason string
+		name string
+		mut  func(*ChurnStats)
+		want string
 	}{
-		{"no peer view", unevalNoPeerView},
-		{"stale peer view", unevalPeerViewStale},
-		{"quiesce timeout", unevalQuiesceTimeout},
+		{"per-session ratio not applied", func(s *ChurnStats) {
+			s.ReceivedRatioPerSession, s.ReceivedRatioNote = false, "3 snapshot gap(s) were not a whole number of world ticks"
+		}, "unproven in churn mode: the per-session ratio was not applied (3 snapshot gap(s)"},
+		{"per-session ratio below 95%", func(s *ChurnStats) { s.ReceivedRatio = 0.9 }, "per-session snapshots_received_ratio 90.00% below 95%"},
+		{"exactly 95% passes", func(s *ChurnStats) { s.ReceivedRatio = 0.95 }, ""},
+		{"a rejoin failed", func(s *ChurnStats) {
+			s.RejoinsSucceeded = 4
+			s.Failures = map[string]int{churnFailJoin: 1}
+		}, "4/5 rejoins"},
+		{"no keyframe", func(s *ChurnStats) { s.Failures = map[string]int{churnFailNoKeyframe: 1} }, "no_keyframe=1"},
+		{"no baseline", func(s *ChurnStats) { s.NoBaseline = 1 }, "no baseline"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			st := ChurnStats{ContinuityChecked: 4, ContinuityPass: 4, EntityPass: 4, PositionPass: 4, HPPass: 4,
-				Unevaluable: 1, UnevaluableReasons: map[string]int{tc.reason: 1}}
-			passingStats(&st, 5)
-			pass, reason := churnVerdict(&st)
-			if pass || !strings.Contains(reason, "unevaluable") || !strings.Contains(reason, tc.reason+"=1") {
-				t.Fatalf("pass %v reason %q", pass, reason)
+			s := st
+			tc.mut(&s)
+			pass, reason := churnVerdict(&s)
+			if pass != (tc.want == "") || !strings.Contains(reason, tc.want) {
+				t.Fatalf("pass %v reason %q, want %q", pass, reason, tc.want)
 			}
-			st.Unevaluable, st.UnevaluableReasons = 0, nil
-			if pass, reason := churnVerdict(&st); !pass {
-				t.Errorf("the same run without the unevaluable sample failed: %s", reason)
+		})
+	}
+}
+
+func TestFinalizeChurnRatioAndContinuityLabel(t *testing.T) {
+	cfg := churnBaseConfig()
+	start := churnServerView{}.withStatus(statusCounts{Entities: 6, EnemiesAlive: 6}, nil)
+	base := ChurnStats{Drops: 2, RejoinsAttempted: 2, RejoinsSucceeded: 2}
+	tests := []struct {
+		name     string
+		sess     *SessionSnapshotStats
+		ratio    float64
+		wantPass bool
+		wantNote string
+	}{
+		{"applied", &SessionSnapshotStats{Applied: true, Ratio: 0.998}, 0.998, true, ""},
+		{"not applied", &SessionSnapshotStats{NotAppliedReason: "no session received two or more snapshots"}, 0.97, false,
+			"no session received two or more snapshots"},
+		{"no accounting", nil, 0.97, false, "no per-session snapshot accounting"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			st := base
+			finalizeChurn(&st, cfg, 2, true, start, start, true, time.Second, true, tc.sess, tc.ratio)
+			if st.Pass != tc.wantPass || st.ReceivedRatioNote != tc.wantNote || st.ReceivedRatio != tc.ratio {
+				t.Fatalf("pass %v note %q ratio %v (reason %q)", st.Pass, st.ReceivedRatioNote, st.ReceivedRatio, st.Reason)
+			}
+			if st.Continuity != continuityPendingChurnjudge || st.VsRecord.Note != vsRecordNote {
+				t.Errorf("continuity %q note %q", st.Continuity, st.VsRecord.Note)
 			}
 		})
 	}
 }
 
 // TestChurnQuiesceTimeoutLifecycleNeverPasses walks one drop whose quiesce timed
-// out through the same steps churnCycle takes (sample opened before the drop, peers
-// watching, reference resolved at the rejoin attempt, first keyframe classified and
-// counted) with a peer that proves a reference equal to the rejoin. It must end
-// unevaluable and fail the verdict, never as a pass.
+// out through the same steps churnCycle and runChurn take (sample opened before
+// the drop, first keyframe recorded) and has churnjudge judge it against a
+// hold_state line equal to both the record and the rejoin. It must end
+// unevaluable and fail the judgement, never as a pass.
 func TestChurnQuiesceTimeoutLifecycleNeverPasses(t *testing.T) {
 	cfg := churnBaseConfig()
 	cfg.ChurnMode = ChurnAbrupt
 	c := newChurnShared(cfg, ServerRates{CriticalHz: 60, WorldHz: 15})
-	const me = "lt-q-timeout"
+	const me = "lt-qt-00000"
 	p := &player{churn: c, userID: me, tracker: newChurnTracker(me)}
 
 	// The tracker saw the entity, but the quiesce never got an acknowledged rest:
 	// runChurn falls back to the last observation and flags the timeout.
-	st0 := peerState(t, 10, mkEnt(me, 4, 4, 100))
-	p.tracker.observe(st0, true, 10, 5, time.Now())
+	st0 := messages.NewSnapshotState()
+	if err := st0.Apply(keyframeSnap(401, mkEnt(me, 4, 4, 100))); err != nil {
+		t.Fatal(err)
+	}
+	p.tracker.observe(st0, true, 401, 5, time.Now())
 	last, _ := p.tracker.lastObs()
 
 	sample := p.beginChurnSample(last, true)
-	dropAt := time.Now()
-	if c.watch.n.Load() != 1 {
-		t.Fatal("the dropped entity is not watched")
-	}
-	// A peer sees the entity, unchanged, right before the rejoin attempt.
-	attemptAt := dropAt.Add(5 * time.Second)
-	c.watch.observe(peerState(t, 400, mkEnt(me, 4, 4, 100)), "lt-peer", 1, 400, attemptAt.Add(-30*time.Millisecond))
-	p.resolveChurnSample(&sample, dropAt, attemptAt)
-	if sample.RefHow != refFreshPeer {
-		t.Fatalf("reference not proven: %+v", sample)
-	}
-
-	after := last
-	out := classifyRejoin(sample, after, c.tolerance(last.Speed))
-	c.acct.judged(sample, out, after, 5*time.Second)
+	drop := time.Now()
+	attempt, joinOK := drop.Add(5*time.Second), drop.Add(5100*time.Millisecond)
+	chk := rejoinCheck{After: last, Tick: 501, At: joinOK.Add(70 * time.Millisecond)}
+	rec := sampleRecord(me, ChurnAbrupt, sample, drop, attempt, joinOK, chk)
+	c.acct.recorded(rec, CompareContinuity(sample.Record, chk.After, c.tolerance(last.Speed)), chk.At.Sub(drop))
 	st := c.acct.snapshot()
-	if st.QuiesceTimeout != 1 || st.Unevaluable != 1 || st.UnevaluableReasons[unevalQuiesceTimeout] != 1 ||
-		st.ContinuityChecked != 0 || st.ContinuityPass != 0 || st.DamagedBeforeHold != 0 {
+	if st.QuiesceTimeout != 1 || len(st.Samples) != 1 || !st.Samples[0].QuiesceTimeout || st.VsRecord.Pass != 1 {
 		t.Fatalf("stats = %+v", st)
 	}
 	passingStats(&st, 1)
-	if pass, reason := churnVerdict(&st); pass || !strings.Contains(reason, unevalQuiesceTimeout) {
-		t.Fatalf("a timed-out quiesce produced pass=%v (%s)", pass, reason)
+	st.Pass = true
+
+	line := HoldStateLine{LineNo: 7, TS: drop.Add(3 * time.Second).UTC(), UserID: me, Kind: holdKindHold, Tick: 450,
+		Resolved: true, X: 4, Y: 4, HP: 100}
+	j, err := JudgeChurn(&Result{RunID: "qt", Churn: &st}, &HoldStateLog{Lines: []HoldStateLine{line}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.Pass || j.Unevaluable != 1 || j.UnevaluableReasons[unevalQuiesceTimeout] != 1 || j.CleanPass != 0 || j.Evaluated != 0 {
+		t.Fatalf("a timed-out quiesce was judged: %+v", j)
+	}
+	if !strings.Contains(j.Reason, "quiesce_timeout=1") {
+		t.Errorf("reason = %q", j.Reason)
 	}
 }
 
-func TestChurnReportPrintsHoldStartLine(t *testing.T) {
+func TestChurnReportPrintsPendingAndVsRecord(t *testing.T) {
 	c := ChurnStats{Mode: ChurnAbrupt, Drops: 3, RejoinsAttempted: 3, RejoinsSucceeded: 3,
-		ContinuityChecked: 2, ContinuityPass: 2, EntityPass: 2, PositionPass: 2, HPPass: 2,
-		DamagedBeforeHold: 1, DamagedRestored: 1, RefFreshPeer: 2, RefPeerSawRemoval: 1,
-		Unevaluable: 2, UnevaluableReasons: map[string]int{unevalNoPeerView: 1, unevalQuiesceTimeout: 1}, QuiesceTimeout: 1,
-		StatusOK: true, NonEnemyEntitiesStart: 0, NonEnemyEntitiesEnd: 0, StatusEntitiesStart: 6, StatusEntitiesEnd: 240,
-		EnemiesAliveStart: 6, EnemiesAliveEnd: 240, Settled: true, ScrapeOK: true, Pass: false, Reason: "2 rejoin(s) unevaluable",
-		SampleDamaged: []string{"a: record hp 100"}, SampleUnevaluable: []string{"b: no_peer_view"}}
-	applied := &Result{RunID: "x", Churn: &c, Client: ClientStats{SnapshotsReceivedRatio: 0.99, SnapshotsReceivedRatioRaw: 0.94,
-		DroppedSessions: &DroppedSessionStats{SnapshotsLowerBound: 750, Applied: true, WorldTicksCovered: 900,
-			CoveredSec: 59.5, WindowSec: 60, Samples: 121, SampleErrors: 1, IntervalSec: 0.5}}}
+		Continuity: continuityPendingChurnjudge, QuiesceTimeout: 1, SelfDamaged: 2,
+		VsRecord: ContinuityVsRecord{Checked: 3, Pass: 2, EntityPass: 3, PositionPass: 3, HPPass: 2, HPFail: 1,
+			SampleMismatches: []string{"lt-1: hp_changed: x"}},
+		Samples:  make([]ChurnSample, 3),
+		StatusOK: true, StatusEntitiesStart: 6, StatusEntitiesEnd: 240, EnemiesAliveStart: 6, EnemiesAliveEnd: 240,
+		Settled: true, ScrapeOK: true, Pass: true, ReceivedRatio: 0.999, ReceivedRatioPerSession: true}
+	rem := 412.0
+	res := &Result{RunID: "x", Churn: &c, Client: ClientStats{SnapshotsReceivedRatio: 0.999, SnapshotsReceivedRatioRaw: 0.94,
+		SessionSnapshots: &SessionSnapshotStats{Applied: true, TicksPerSnapshot: 4, Sessions: 225, SessionsExcluded: 1,
+			SnapshotsExcluded: 1, Received: 8991, Expected: 9000, Ratio: 0.999, MinSessionRatio: 0.98, ServerRemainder: &rem}}}
 	var out bytes.Buffer
-	WriteChurnReport(&out, []*Result{applied})
+	WriteChurnReport(&out, []*Result{res})
 	text := out.String()
 	for _, want := range []string{
-		"clean pass 2/2", "damaged_before_hold 1 (restored 1 / not restored 0)",
-		"unevaluable 2 (no_peer_view 1, peer_view_stale 0, quiesce_timeout 1)", "quiesce_timeout 1",
-		"fresh_peer 2 / peer_saw_removal 1",
+		"continuity: pending hold-state judgement (churnjudge)   samples 3   quiesce_timeout 1   self_damaged 2",
+		"vs_record (informational, not the G5 verdict): 2/3 match", "hp 2/3",
+		"verdict 99.90%   raw 94.00%   per session 99.90% (8991/9000 over 225 sessions, 1 excluded with 1 snapshots)",
+		"snapshots_server_remainder 412", "per-session ratio: applied (4 base ticks per snapshot, worst session 98.00%",
 		"non-enemy entities 0 -> 0 (entities 6 -> 240, enemies alive 6 -> 240)",
-		"verdict 99.00%", "raw 94.00%", "snapshots_to_dropped_sessions_lower_bound 750", "samples 121 every 0.5s (1 failed)",
-		"dropped_session_adjustment: applied (lower bound 750 snapshots over 900 world ticks",
-		"damaged before hold: a: record hp 100", "unevaluable: b: no_peer_view", "CHURN FAIL: 2 rejoin(s) unevaluable",
+		"vs_record mismatch (informational): lt-1: hp_changed: x",
+		"CHURN PASS (in process: rejoins, received ratio, return to baseline; continuity: pending hold-state judgement (churnjudge))",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("report lacks %q:\n%s", want, text)
 		}
 	}
-
-	notApplied := &Result{RunID: "y", Churn: &c, Client: ClientStats{SnapshotsReceivedRatio: 0.94, SnapshotsReceivedRatioRaw: 0.94,
-		DroppedSessions: &DroppedSessionStats{SnapshotsLowerBound: 750, NotAppliedReason: "20/121 /status samples failed (more than 10%)"}}}
+	res.Client.SessionSnapshots = &SessionSnapshotStats{NotAppliedReason: "no session received two or more snapshots inside the measurement window"}
 	out.Reset()
-	WriteChurnReport(&out, []*Result{notApplied})
-	if want := "dropped_session_adjustment: not applied (20/121 /status samples failed (more than 10%))"; !strings.Contains(out.String(), want) {
-		t.Errorf("report lacks %q:\n%s", want, out.String())
+	WriteChurnReport(&out, []*Result{res})
+	for _, want := range []string{"snapshots_server_remainder unknown (server not scraped)",
+		"per-session ratio: not applied (no session received two or more snapshots"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("report lacks %q:\n%s", want, out.String())
+		}
 	}
 }
 
@@ -647,9 +462,6 @@ func TestFetchStatusCounts(t *testing.T) {
 	}{
 		{"all three", 200, `{"entities":246,"enemies_alive":240,"players_online":5,"sim_world_hz":15}`,
 			statusCounts{Entities: 246, EnemiesAlive: 240, PlayersOnline: 5}, ""},
-		{"with the tick and both rates", 200,
-			`{"entities":246,"enemies_alive":240,"players_online":5,"current_tick":7200,"sim_critical_hz":60,"sim_world_hz":15}`,
-			statusCounts{Entities: 246, EnemiesAlive: 240, PlayersOnline: 5, HasTicks: true, CurrentTick: 7200, CriticalHz: 60, WorldHz: 15}, ""},
 		{"zeros are values", 200, `{"entities":0,"enemies_alive":0,"players_online":0}`, statusCounts{}, ""},
 		{"missing enemies_alive", 200, `{"entities":6,"players_online":0}`, statusCounts{}, "lacks"},
 		{"http error", 503, `{}`, statusCounts{}, "HTTP 503"},
@@ -683,268 +495,290 @@ func TestFetchStatusCounts(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- (c) dropped sessions
+// ---------------------------------------------------------------- (c) per-session ratio
 
-// boundSample is one /status read for the dropped-session bound tests.
-type boundSample struct {
-	atMs    int
-	players float64
-	live    int64
-	tick    uint64
-	fail    bool
+// recordedSnapshotTicks is the Tick of the first consecutive snapshots one bot
+// received from a real game server: this branch's GameServer build (4c3e66fa,
+// Debug) run locally on 2026-12-14 with its defaults (SIM_CRITICAL_HZ 60 /
+// SIM_WORLD_HZ 15, enemies on, sealed), one presigned -join direct bot speaking
+// proto. The snapshot tick is the server's base tick, and the world group (one
+// broadcast per world tick) runs on base ticks with (tick - 1) % 4 == 0:
+// consecutive snapshots are exactly 4 base ticks apart. 30 were captured, all on
+// that cadence; the first 12 are kept here.
+var recordedSnapshotTicks = []uint64{
+	1181, 1185, 1189, 1193, 1197, 1201, 1205, 1209, 1213, 1217, 1221, 1225,
 }
 
-// feedBound runs samples through a bound at sim_critical_hz 60 / sim_world_hz 15
-// (one world tick per 4 base ticks) and returns the result.
-func feedBound(baseline float64, samples []boundSample) *DroppedSessionStats {
-	g := newDroppedSessionBound(baseline)
-	for _, s := range samples {
-		at := time.Duration(s.atMs) * time.Millisecond
-		if s.fail {
-			g.fail(at)
-			continue
+func TestRecordedSnapshotTicksAreOneWorldTickApart(t *testing.T) {
+	tps := ServerRates{CriticalHz: 60, WorldHz: 15}.ticksPerSnapshot()
+	if tps != 4 {
+		t.Fatalf("ticksPerSnapshot = %d, want 4", tps)
+	}
+	var s sessionSnapshots
+	for _, tick := range recordedSnapshotTicks {
+		if (tick-1)%tps != 0 {
+			t.Errorf("tick %d is not on the world cadence (tick - 1) %% %d == 0", tick, tps)
 		}
-		g.add(at, statusSample{PlayersOnline: s.players, CurrentTick: s.tick, CriticalHz: 60, WorldHz: 15}, s.live)
+		s.add(tick, tps)
 	}
-	return g.result(churnSessionSampleInterval)
-}
-
-// series is n samples every 500 ms with ticksPer500 base ticks between them;
-// excessAt(i) dropped sessions above live 10 at sample i.
-func series(n int, ticksPer500 uint64, excessAt func(i int) float64) []boundSample {
-	out := make([]boundSample, n)
-	for i := range out {
-		out[i] = boundSample{atMs: 500 * i, players: 10 + excessAt(i), live: 10, tick: uint64(i) * ticksPer500}
-	}
-	return out
-}
-
-func TestDroppedSessionBound(t *testing.T) {
-	// One dropped session counted at samples 1..6 (0.5 s .. 3.0 s).
-	lingering := func(i int) float64 {
-		if i >= 1 && i <= 6 {
-			return 1
-		}
-		return 0
-	}
-	withFail := func(s []boundSample, idx ...int) []boundSample {
-		for _, i := range idx {
-			s[i].fail = true
-		}
-		return s
-	}
-	tests := []struct {
-		name        string
-		baseline    float64
-		samples     []boundSample
-		wantBound   float64
-		wantTicks   uint64
-		wantMax     float64
-		wantApplied bool
-		wantReason  string
-	}{
-		{name: "no excess", samples: series(3, 30, func(int) float64 { return 0 }),
-			wantBound: 0, wantTicks: 15, wantApplied: true},
-		// Five intervals with excess 1 at both ends, ticks 30 -> 180 at 60 Hz:
-		// floor(180/4) - floor(30/4) = 45 - 7 = 38 world ticks. The ramps at either
-		// end (excess 0 on one side) add nothing: min of the endpoints.
-		{name: "one abrupt drop lingering", samples: series(8, 30, lingering),
-			wantBound: 38, wantTicks: 52, wantMax: 1, wantApplied: true},
-		// The same session on a server that only managed 30 Hz: half the ticks, so
-		// fewer snapshots are taken out, not the configured rate x wall clock.
-		{name: "slower achieved tick rate subtracts fewer", samples: series(8, 15, lingering),
-			wantBound: 19, wantTicks: 26, wantMax: 1, wantApplied: true},
-		// A failed sample voids both intervals next to it: only 2.5 s -> 3.0 s
-		// (ticks 150 -> 180, floor 45 - 37 = 8) is left with excess at both ends.
-		{name: "failed-scrape gaps contribute 0", samples: withFail(series(8, 30, lingering), 2, 4),
-			wantBound: 8, wantTicks: 7 + 8 + 7, wantMax: 1, wantApplied: false,
-			wantReason: "2/8 /status samples failed (more than 10%)"},
-		{name: "baseline players are not dropped sessions", baseline: 2,
-			samples: series(3, 30, func(int) float64 { return 2 }), wantBound: 0, wantTicks: 15, wantApplied: true},
-		{name: "a session counted live before the server counts it is not negative",
-			samples: series(3, 30, func(int) float64 { return -1 }), wantBound: 0, wantTicks: 15, wantApplied: true},
-		{name: "a tick counter going backwards covers nothing",
-			samples:   []boundSample{{0, 11, 10, 300, false}, {500, 11, 10, 100, false}, {1000, 11, 10, 130, false}},
-			wantBound: 7, wantTicks: 7, wantMax: 1, wantApplied: false, wantReason: "samples covered 0.5s of 1.0s"},
-		{name: "a single sample has no window", samples: series(1, 30, lingering),
-			wantApplied: false, wantReason: "1 sample(s), no window to cover"},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			res := feedBound(tc.baseline, tc.samples)
-			if res.SnapshotsLowerBound != tc.wantBound || res.WorldTicksCovered != tc.wantTicks || res.MaxExcess != tc.wantMax {
-				t.Fatalf("bound %v ticks %v max %v, want %v %v %v (%+v)",
-					res.SnapshotsLowerBound, res.WorldTicksCovered, res.MaxExcess, tc.wantBound, tc.wantTicks, tc.wantMax, res)
-			}
-			if res.Applied != tc.wantApplied || !strings.Contains(res.NotAppliedReason, tc.wantReason) {
-				t.Fatalf("applied %v reason %q, want %v %q", res.Applied, res.NotAppliedReason, tc.wantApplied, tc.wantReason)
-			}
-			if res.IntervalSec != 0.5 || res.BaselinePlayers != tc.baseline || res.Samples != len(tc.samples) {
-				t.Errorf("interval/baseline/samples = %v/%v/%v", res.IntervalSec, res.BaselinePlayers, res.Samples)
-			}
-		})
+	if s.OffCadence != 0 || s.NonIncreasing != 0 || s.Received != len(recordedSnapshotTicks) ||
+		s.expected(tps) != len(recordedSnapshotTicks) {
+		t.Fatalf("session = %+v expected %d", s, s.expected(tps))
 	}
 }
 
-func TestDroppedSessionBoundCoverageGate(t *testing.T) {
-	flat := func(int) float64 { return 1 }
-	tests := []struct {
-		name        string
-		n           int
-		failAt      []int
-		wantApplied bool
-		wantReason  string
-	}{
-		// 21 samples over 10 s, one failure (4.8%): 9.0 s of 10 s covered, exactly 90%.
-		{"one failure in 21 samples covers 90%", 21, []int{10}, true, ""},
-		// 11 samples over 5 s, one failure (9.1%): 4.0 s of 5 s covered.
-		{"one failure in 11 samples covers 80%", 11, []int{5}, false, "samples covered 4.0s of 5.0s"},
-		{"failures above 10%", 21, []int{3, 9, 15}, false, "3/21 /status samples failed"},
-		{"a failure at the edge voids one interval", 21, []int{0}, true, ""},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			s := series(tc.n, 30, flat)
-			for _, i := range tc.failAt {
-				s[i].fail = true
-			}
-			res := feedBound(0, s)
-			if res.Applied != tc.wantApplied || !strings.Contains(res.NotAppliedReason, tc.wantReason) {
-				t.Fatalf("applied %v reason %q (%+v)", res.Applied, res.NotAppliedReason, res)
-			}
-		})
-	}
-}
-
-func TestStatusSampleWorldDivisor(t *testing.T) {
+func TestServerRatesTicksPerSnapshot(t *testing.T) {
 	tests := []struct {
 		crit, world float64
 		want        uint64
-		ok          bool
 	}{
-		{60, 15, 4, true}, {15, 15, 1, true}, {60, 14, 0, false}, {0, 15, 0, false}, {60, 0, 0, false}, {15, 60, 0, false},
+		{60, 15, 4}, {15, 15, 1}, {30, 15, 2}, {60, 14, 0}, {0, 15, 0}, {60, 0, 0}, {15, 60, 0},
 	}
 	for _, tc := range tests {
-		got, ok := statusSample{CriticalHz: tc.crit, WorldHz: tc.world}.worldDivisor()
-		if got != tc.want || ok != tc.ok {
-			t.Errorf("%v/%v: %v %v, want %v %v", tc.crit, tc.world, got, ok, tc.want, tc.ok)
+		if got := (ServerRates{CriticalHz: tc.crit, WorldHz: tc.world}).ticksPerSnapshot(); got != tc.want {
+			t.Errorf("%v/%v: %d, want %d", tc.crit, tc.world, got, tc.want)
 		}
-	}
-	// A document whose rates give no whole divisor counts as a failed sample.
-	g := newDroppedSessionBound(0)
-	g.add(0, statusSample{PlayersOnline: 1, CurrentTick: 0, CriticalHz: 60, WorldHz: 14}, 0)
-	if g.failed != 1 || g.prevOK {
-		t.Errorf("unusable rates were not a failed sample: %+v", g)
 	}
 }
 
-func TestAdjustedReceivedRatio(t *testing.T) {
+func TestSessionSnapshotsAdd(t *testing.T) {
 	tests := []struct {
-		name     string
-		received int
-		sent     float64
-		bound    float64
-		want     float64
+		name                string
+		ticks               []uint64
+		wantReceived        int
+		wantExpected        int
+		wantOff, wantNonInc int
 	}{
-		{"no bound is the raw ratio", 940, 1000, 0, 0.94},
-		{"bound removed from the denominator", 940, 1000, 60, 1.0},
-		{"negative bound clamped to 0", 900, 1000, -5, 0.9},
-		{"bound >= sent clamped below sent", 10, 1000, 5000, 10},
-		{"nothing sent", 10, 0, 0, 0},
+		{"no loss", []uint64{1, 5, 9, 13}, 4, 4, 0, 0},
+		// 17 and 21 never arrived (coalesced or dropped by the server): a gap of
+		// three world ticks is two lost snapshots.
+		{"a gap counts as loss", []uint64{1, 5, 9, 13, 25, 29}, 6, 8, 0, 0},
+		{"a duplicate tick is not received twice", []uint64{1, 5, 5, 9}, 3, 3, 0, 1},
+		{"a tick going backwards is not received", []uint64{1, 5, 9, 3, 13}, 4, 4, 0, 1},
+		{"an off-cadence gap is counted", []uint64{1, 5, 8, 12}, 4, 3, 1, 0},
+		{"one snapshot", []uint64{41}, 1, 1, 0, 0},
+		{"none", nil, 0, 0, 0, 0},
 	}
 	for _, tc := range tests {
-		if got := adjustedReceivedRatio(tc.received, tc.sent, tc.bound); math.Abs(got-tc.want) > 1e-9 {
-			t.Errorf("%s: ratio = %v, want %v", tc.name, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			var s sessionSnapshots
+			for _, tick := range tc.ticks {
+				s.add(tick, 4)
+			}
+			if s.Received != tc.wantReceived || s.expected(4) != tc.wantExpected ||
+				s.OffCadence != tc.wantOff || s.NonIncreasing != tc.wantNonInc {
+				t.Fatalf("session = %+v expected %d", s, s.expected(4))
+			}
+		})
 	}
 }
 
-// TestDroppedSessionBoundCannotHideLoss: 10 live sessions over a 60 s window at
-// 15 Hz (9000 live sends) plus one dropped session the server kept sending to for
-// 3 s (45 sends). The bound never takes out more than the dropped session got, so
-// a run that lost 11% on its live sessions still reads as frame loss, and a run
-// that lost nothing reads as no loss.
-func TestDroppedSessionBoundCannotHideLoss(t *testing.T) {
-	excess := func(i int) float64 { // samples 20..26: 10.0 s .. 13.0 s
-		if i >= 20 && i <= 26 {
-			return 1
+// hookReader runs fn once when the reader before it in an io.MultiReader is
+// exhausted, i.e. after the reader goroutine has decoded and handled every frame
+// before it.
+type hookReader struct{ fn func() }
+
+func (h *hookReader) Read([]byte) (int, error) {
+	if h.fn != nil {
+		h.fn()
+		h.fn = nil
+	}
+	return 0, io.EOF
+}
+
+// TestReadLoopCountsOnlyInWindowSnapshotsPerSession drives the real readLoop over
+// a scripted session: snapshots before the measurement window opens, inside it
+// (with a gap) and after it closes. Only the in-window ones are counted, and the
+// gap is loss.
+func TestReadLoopCountsOnlyInWindowSnapshotsPerSession(t *testing.T) {
+	enc := messages.EncodingJSON
+	snaps := func(ticks ...uint64) []byte {
+		var fs []frame
+		for i, tick := range ticks {
+			fs = append(fs, frame{messages.MsgSnapshot, messages.SnapshotMessage{Tick: tick, Full: i == 0}})
 		}
-		return 0
+		return frames(t, enc, fs...)
 	}
-	d := feedBound(0, series(121, 30, excess))
-	if !d.Applied || d.SnapshotsLowerBound > 45 {
-		t.Fatalf("bound %+v exceeds the 45 snapshots the dropped session was sent", d)
+	measuring := &atomic.Bool{}
+	conn := &scriptConn{in: bytes.NewReader(nil)}
+	in := io.MultiReader(
+		bytes.NewReader(snaps(1, 5, 9)), // warmup: not measured
+		&hookReader{fn: func() { measuring.Store(true) }},
+		bytes.NewReader(snaps(13, 17, 29, 33)), // 21 and 25 lost
+		&hookReader{fn: func() { measuring.Store(false) }},
+		bytes.NewReader(snaps(37, 41)), // after the window
+	)
+	p := &player{
+		cfg:       Config{Encoding: enc, Timeout: time.Second, Players: 1},
+		stats:     newPlayerStats(8),
+		measuring: measuring,
+		gsConn:    conn,
+		gsRead:    bufio.NewReaderSize(in, 64*1024),
+		churn:     &churnShared{ticksPerSnapshot: 4},
 	}
-	const liveSent, droppedSent = 9000.0, 45.0
+	err := p.readLoop(context.Background(), make(chan pendingInput))
+	if err == nil || !strings.Contains(err.Error(), "closed") {
+		t.Fatalf("readLoop ended with %v", err)
+	}
+	if len(p.stats.sessions) != 1 {
+		t.Fatalf("sessions = %+v", p.stats.sessions)
+	}
+	s := p.stats.sessions[0]
+	if s.First != 13 || s.Last != 33 || s.Received != 4 || s.expected(4) != 6 || p.stats.Snapshots != 4 {
+		t.Fatalf("session = %+v expected %d, snapshots %d", s, s.expected(4), p.stats.Snapshots)
+	}
+
+	// Without churn nothing is accounted per session.
+	p2 := &player{
+		cfg: p.cfg, stats: newPlayerStats(8), measuring: &atomic.Bool{}, gsConn: conn,
+		gsRead: bufio.NewReaderSize(bytes.NewReader(snaps(1, 5)), 64*1024),
+	}
+	p2.measuring.Store(true)
+	_ = p2.readLoop(context.Background(), make(chan pendingInput))
+	if p2.stats.sessions != nil || p2.stats.Snapshots != 2 {
+		t.Errorf("no churn: sessions %+v snapshots %d", p2.stats.sessions, p2.stats.Snapshots)
+	}
+}
+
+func TestAggregateSessions(t *testing.T) {
+	sess := func(first, last uint64, received int) sessionSnapshots {
+		return sessionSnapshots{First: first, Last: last, Received: received}
+	}
+	players := func(ss ...[]sessionSnapshots) []*PlayerStats {
+		var out []*PlayerStats
+		for _, s := range ss {
+			out = append(out, &PlayerStats{sessions: s})
+		}
+		return out
+	}
+	tests := []struct {
+		name         string
+		stats        []*PlayerStats
+		tps          uint64
+		ratesErr     error
+		wantApplied  bool
+		wantReason   string
+		wantRatio    float64
+		wantSessions int
+		wantExcluded int
+		wantExpected int
+	}{
+		{name: "two players, one with a dropped and rejoined session",
+			// bot 0: one session, 0..400 = 101 expected, all received. bot 1: dropped
+			// at tick 200 and rejoined at 300; the snapshots the server enqueued to the
+			// dropped session after 200 are in neither session's range.
+			stats: players(
+				[]sessionSnapshots{sess(0, 400, 101)},
+				[]sessionSnapshots{sess(0, 200, 51), sess(300, 400, 24)}),
+			tps: 4, wantApplied: true, wantRatio: round4(176.0 / 178.0), wantSessions: 3, wantExpected: 178},
+		{name: "sessions with fewer than two snapshots are excluded",
+			stats: players([]sessionSnapshots{sess(0, 40, 11), sess(80, 80, 1), {}}),
+			tps:   4, wantApplied: true, wantRatio: 1, wantSessions: 1, wantExcluded: 2, wantExpected: 11},
+		{name: "assumed rates", stats: players([]sessionSnapshots{sess(0, 40, 11)}), tps: 1,
+			ratesErr: errors.New("status 503"), wantReason: "server rates not read from /status (status 503)",
+			wantSessions: 1, wantExpected: 41},
+		{name: "rates without a whole ratio", stats: players([]sessionSnapshots{sess(0, 40, 11)}), tps: 0,
+			wantReason: "not a whole number", wantSessions: 1},
+		{name: "no qualifying session", stats: players([]sessionSnapshots{sess(4, 4, 1)}), tps: 4,
+			wantReason: "no session received two or more snapshots", wantExcluded: 1},
+		{name: "an off-cadence gap refuses the ratio",
+			stats: players([]sessionSnapshots{{First: 0, Last: 40, Received: 11, OffCadence: 1}}), tps: 4,
+			wantReason: "1 snapshot gap(s) were not a whole number of world ticks", wantSessions: 1, wantExpected: 11},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := aggregateSessions(tc.stats, tc.tps, tc.ratesErr)
+			if got.Applied != tc.wantApplied || !strings.Contains(got.NotAppliedReason, tc.wantReason) ||
+				got.Ratio != tc.wantRatio || got.Sessions != tc.wantSessions || got.SessionsExcluded != tc.wantExcluded ||
+				got.Expected != tc.wantExpected {
+				t.Fatalf("aggregate = %+v", got)
+			}
+			if !got.Applied && got.MinSessionRatio != 0 {
+				t.Errorf("min session ratio %v on a ratio that did not apply", got.MinSessionRatio)
+			}
+		})
+	}
+}
+
+// TestPerSessionRatioExcludesDroppedSessionSends: 10 live sessions over a 60 s
+// window at 15 Hz (900 snapshots each) plus one dropped session the server kept
+// sending to for 3 s (45 snapshots the bot never read). The per-session ratio
+// leaves the 45 out of the denominator, reports them in the server remainder,
+// and still reads a genuinely lossy run as frame loss.
+func TestPerSessionRatioExcludesDroppedSessionSends(t *testing.T) {
+	const tps = 4
+	live := func(received int) []*PlayerStats {
+		var out []*PlayerStats
+		for range 10 {
+			// first tick 1, last tick 1 + 899*4: 900 expected.
+			out = append(out, &PlayerStats{sessions: []sessionSnapshots{{First: 1, Last: 1 + 899*tps, Received: received}}})
+		}
+		return out
+	}
+	const serverSent = 10*900 + 45
 	for _, tc := range []struct {
 		name     string
 		received int
 		wantLoss bool
 	}{
-		{"lossy on the live sessions", 8000, true},
-		{"no loss on the live sessions", 9000, false},
+		{"no loss on the live sessions", 900, false},
+		{"lossy on the live sessions", 800, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			c := ClientStats{SnapshotsTotal: tc.received, DroppedSessions: d}
-			reconcile(&c, &ServerStats{SnapshotsSent: liveSent + droppedSent})
-			if live := float64(tc.received) / liveSent; c.SnapshotsReceivedRatio > round4(live)+1e-9 {
-				t.Errorf("adjusted ratio %v above the live sessions' ratio %v", c.SnapshotsReceivedRatio, live)
+			c := ClientStats{SnapshotsTotal: 10 * tc.received, SessionSnapshots: aggregateSessions(live(tc.received), tps, nil)}
+			c.PlayersRequested, c.PlayersJoined = 10, 10
+			reconcile(&c, &ServerStats{Scraped: true, SnapshotsSent: serverSent})
+			if want := round4(float64(tc.received) / 900); c.SnapshotsReceivedRatio != want {
+				t.Fatalf("ratio %v, want %v", c.SnapshotsReceivedRatio, want)
 			}
-			res := &Result{Client: c}
-			res.Client.PlayersRequested, res.Client.PlayersJoined = 1, 1
-			if v := Evaluate(res); v.NoFrameLoss == tc.wantLoss {
+			if raw := round4(float64(10*tc.received) / serverSent); c.SnapshotsReceivedRatioRaw != raw {
+				t.Errorf("raw %v, want %v", c.SnapshotsReceivedRatioRaw, raw)
+			}
+			if r := c.SessionSnapshots.ServerRemainder; r == nil || *r != 45 {
+				t.Errorf("server remainder = %v, want 45", r)
+			}
+			if v := Evaluate(&Result{Client: c}); v.NoFrameLoss == tc.wantLoss {
 				t.Errorf("ratio %v: NoFrameLoss = %v", c.SnapshotsReceivedRatio, v.NoFrameLoss)
 			}
 		})
 	}
 }
 
-func TestReconcileChurnAdjustsOnlyWhenApplied(t *testing.T) {
+func TestReconcilePerSessionOnlyWhenApplied(t *testing.T) {
 	// Without churn: raw and ratio are the same number, as before.
 	plain := ClientStats{SnapshotsTotal: 940}
-	reconcile(&plain, &ServerStats{SnapshotsSent: 1000})
-	if plain.SnapshotsReceivedRatio != 0.94 || plain.SnapshotsReceivedRatioRaw != 0.94 || plain.DroppedSessions != nil {
+	reconcile(&plain, &ServerStats{Scraped: true, SnapshotsSent: 1000})
+	if plain.SnapshotsReceivedRatio != 0.94 || plain.SnapshotsReceivedRatioRaw != 0.94 || plain.SessionSnapshots != nil {
 		t.Errorf("no churn: %+v", plain)
 	}
-	// With churn and an applied bound: the verdict ratio excludes it, raw keeps the
-	// old definition.
-	churned := ClientStats{SnapshotsTotal: 940, DroppedSessions: &DroppedSessionStats{SnapshotsLowerBound: 50, Applied: true}}
-	reconcile(&churned, &ServerStats{SnapshotsSent: 1000})
-	if churned.SnapshotsReceivedRatioRaw != 0.94 || churned.SnapshotsReceivedRatio != round4(940.0/950.0) {
-		t.Errorf("churn: raw %v ratio %v", churned.SnapshotsReceivedRatioRaw, churned.SnapshotsReceivedRatio)
-	}
-	res := &Result{Client: churned}
-	res.Client.PlayersRequested, res.Client.PlayersJoined = 1, 1
-	if v := Evaluate(res); !v.NoFrameLoss {
-		t.Errorf("adjusted ratio %v judged as frame loss", res.Client.SnapshotsReceivedRatio)
-	}
-	// With churn but the coverage gate closed: the ratio stays the raw one.
-	gated := ClientStats{SnapshotsTotal: 940, DroppedSessions: &DroppedSessionStats{SnapshotsLowerBound: 50,
-		NotAppliedReason: "3/21 /status samples failed (more than 10%)"}}
-	reconcile(&gated, &ServerStats{SnapshotsSent: 1000})
-	if gated.SnapshotsReceivedRatio != 0.94 || gated.SnapshotsReceivedRatioRaw != 0.94 {
-		t.Errorf("not applied: raw %v ratio %v", gated.SnapshotsReceivedRatioRaw, gated.SnapshotsReceivedRatio)
-	}
-	res.Client = gated
-	res.Client.PlayersRequested, res.Client.PlayersJoined = 1, 1
-	if v := Evaluate(res); v.NoFrameLoss {
-		t.Error("a not-applied adjustment must leave raw 0.94 reading as frame loss")
-	}
-	res.Client = plain
+	res := &Result{Client: plain}
 	res.Client.PlayersRequested, res.Client.PlayersJoined = 1, 1
 	if v := Evaluate(res); v.NoFrameLoss {
 		t.Error("raw 0.94 without churn must still read as frame loss")
+	}
+	// With churn but the per-session ratio not applied: the ratio stays raw.
+	gated := ClientStats{SnapshotsTotal: 940, SessionSnapshots: &SessionSnapshotStats{Expected: 950,
+		NotAppliedReason: "server rates not read from /status"}}
+	reconcile(&gated, &ServerStats{Scraped: true, SnapshotsSent: 1000})
+	if gated.SnapshotsReceivedRatio != 0.94 || gated.SnapshotsReceivedRatioRaw != 0.94 {
+		t.Errorf("not applied: raw %v ratio %v", gated.SnapshotsReceivedRatioRaw, gated.SnapshotsReceivedRatio)
+	}
+	// Server not scraped: the remainder is unknown, the per-session ratio still applies.
+	unscraped := ClientStats{SnapshotsTotal: 940, SessionSnapshots: &SessionSnapshotStats{Applied: true, Ratio: 0.99, Expected: 950}}
+	reconcile(&unscraped, &ServerStats{})
+	if unscraped.SnapshotsReceivedRatio != 0.99 || unscraped.SnapshotsReceivedRatioRaw != 0 || unscraped.SessionSnapshots.ServerRemainder != nil {
+		t.Errorf("unscraped: %+v remainder %v", unscraped, unscraped.SessionSnapshots.ServerRemainder)
 	}
 }
 
 func TestNoChurnResultSerialisesWithoutChurnFields(t *testing.T) {
 	c := ClientStats{SnapshotsTotal: 900}
-	reconcile(&c, &ServerStats{SnapshotsSent: 1000})
+	reconcile(&c, &ServerStats{Scraped: true, SnapshotsSent: 1000})
 	raw, err := json.Marshal(&Result{Schema: ResultSchema, RunID: "plain", Client: c})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, absent := range []string{`"dropped_sessions"`, `"churn"`, `snapshots_to_dropped_sessions_lower_bound`} {
+	for _, absent := range []string{`"session_snapshots"`, `"churn"`, `snapshots_server_remainder`, `"samples"`} {
 		if bytes.Contains(raw, []byte(absent)) {
 			t.Errorf("a run without churn serialised %s: %s", absent, raw)
 		}
@@ -954,26 +788,4 @@ func TestNoChurnResultSerialisesWithoutChurnFields(t *testing.T) {
 			t.Errorf("result lacks %s: %s", present, raw)
 		}
 	}
-}
-
-func TestChurnLiveSessionCount(t *testing.T) {
-	c := newChurnShared(churnBaseConfig(), ServerRates{CriticalHz: 60, WorldHz: 15})
-	p := &player{churn: c}
-	p.markSessionUp()
-	p.markSessionUp() // one session counted once
-	if c.live.Load() != 1 {
-		t.Fatalf("live = %d, want 1", c.live.Load())
-	}
-	p.dropSession(false)
-	p.markSessionDown() // already down
-	if c.live.Load() != 0 {
-		t.Fatalf("live after drop = %d, want 0", c.live.Load())
-	}
-	c.sessionDown() // never below zero
-	if c.live.Load() != 0 {
-		t.Errorf("live went below zero: %d", c.live.Load())
-	}
-	// A player without churn never touches the count.
-	(&player{}).markSessionUp()
-	(&player{}).markSessionDown()
 }

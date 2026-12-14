@@ -141,13 +141,6 @@ type statusCounts struct {
 	Entities      float64
 	EnemiesAlive  float64
 	PlayersOnline float64
-	// HasTicks is true when the same response also carried current_tick,
-	// sim_critical_hz and sim_world_hz; the dropped-session bound counts world
-	// ticks off them. Not required by the return-to-baseline check.
-	HasTicks    bool
-	CurrentTick uint64
-	CriticalHz  float64
-	WorldHz     float64
 }
 
 // fetchStatusCounts reads entities, enemies_alive and players_online off /status
@@ -175,9 +168,6 @@ func fetchStatusCounts(ctx context.Context, hc *http.Client, metricsURL string) 
 		Entities      *float64 `json:"entities"`
 		EnemiesAlive  *float64 `json:"enemies_alive"`
 		PlayersOnline *float64 `json:"players_online"`
-		CurrentTick   *uint64  `json:"current_tick"`
-		CriticalHz    *float64 `json:"sim_critical_hz"`
-		WorldHz       *float64 `json:"sim_world_hz"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		return statusCounts{}, fmt.Errorf("status unparseable: %w", err)
@@ -185,10 +175,5 @@ func fetchStatusCounts(ctx context.Context, hc *http.Client, metricsURL string) 
 	if body.Entities == nil || body.EnemiesAlive == nil || body.PlayersOnline == nil {
 		return statusCounts{}, fmt.Errorf("status lacks entities, enemies_alive or players_online")
 	}
-	out := statusCounts{Entities: *body.Entities, EnemiesAlive: *body.EnemiesAlive, PlayersOnline: *body.PlayersOnline}
-	if body.CurrentTick != nil && body.CriticalHz != nil && body.WorldHz != nil {
-		out.HasTicks = true
-		out.CurrentTick, out.CriticalHz, out.WorldHz = *body.CurrentTick, *body.CriticalHz, *body.WorldHz
-	}
-	return out, nil
+	return statusCounts{Entities: *body.Entities, EnemiesAlive: *body.EnemiesAlive, PlayersOnline: *body.PlayersOnline}, nil
 }

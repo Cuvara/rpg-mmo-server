@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **`cmd/churnjudge`**: the G5 continuity verdict of a churn run. It reads `result.json` and the game
+  server's JSON-lines log (plain or gzip; non-JSON lines are counted and skipped), matches every
+  sample with the server's `Player {UserId} hold_state kind={hold|release} tick={Tick} x={X} y={Y}
+  hp={Hp}` line (same user, `ts` within the drop-to-join-OK window widened by 2 s, `tick` between
+  the record's and the first keyframe's) and compares the rejoin with that state exactly (same
+  entity, position within float32 rounding, same hp). Samples whose hold-start state differs from
+  the bot's record are `damaged_before_hold` (restored / not restored), never passes; no line,
+  several lines, an unresolved line or a quiesce timeout make a sample unevaluable. PASS needs the
+  in-process churn verdict, a sample per drop, every sample evaluable, every clean sample passing,
+  every damaged sample restored and at least one clean sample. Counts by `hold` / `release` kind and
+  `graceful_drops_held` show #544. Verdict JSON plus a summary; exit 0 PASS, 3 FAIL, 1 cannot judge.
 - **Churn mode** (`-churn-interval`, `-churn-mode abrupt|graceful`, `-churn-offline`, `-churn-hold`,
   `-churn-pos-tolerance`), off by default: every interval the next idle bot is dropped (abruptly, or
   with `MsgDisconnect`), stays offline, then rejoins with the same user id through the same join path
@@ -27,40 +38,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   container that shares the host namespace. `apply`, `status`, `clear`, `--dry-run`.
 
 ### Fixed
-- **Churn gate failed on an enemy-AI stack for reasons unrelated to reconnect (#546).** Three fixes,
-  harness only, none of which loosens what G5 means:
-  - *Continuity is judged against a proven server state.* A bot ordered to drop first quiesces
-    (still inputs, no attack) until a snapshot acknowledges it at rest, and records that state.
-    Other bots then report the dropped entity from their own snapshots, keeping the observation
-    with the highest server tick (arrival order only breaks a tie) and any removal they saw. The
-    reference is the server's state just before the rejoin, and it is proven only by a peer
-    observation no older than `churnPeerFreshness` (2 snapshot periods + 50 ms) at the rejoin
-    attempt, or, where a removal is expected (graceful drop, or offline at least the hold window),
-    by a peer that saw the entity removed after the drop with no later sighting. Without a proof,
-    or after a quiesce timeout, the rejoin is `unevaluable` (`no_peer_view`, `peer_view_stale`,
-    `quiesce_timeout`): never judged, never a pass, and the verdict fails. The bot's own record is
-    never a reference. A rejoin whose reference differs from the record is `damaged_before_hold`
-    (`damaged_restored` / `damaged_not_restored`), never a pass; an unrestored one is a
-    `hold_state_not_restored` failure. Clean samples are judged exactly as before. New counters
-    `unevaluable`, `unevaluable_reasons`, `reference_fresh_peer`, `reference_peer_saw_removal`,
-    `quiesce_timeout`; the verdict also fails when no clean sample was judged.
+- **Churn gate failed on an enemy-AI stack for reasons unrelated to reconnect (#546).** None of the
+  fixes loosens what G5 means:
+  - *Continuity is judged against the server's own hold state, by `churnjudge`.* A bot ordered to
+    drop first quiesces (still inputs, no attack) until a snapshot acknowledges it at rest, records
+    that state and drops; a quiesce that times out (2 s) is flagged. Each completed cycle is written
+    to `churn.samples` (user, entity, mode, drop / rejoin attempt / join OK times in UTC, record
+    `{tick,x,y,hp}`, `quiesce_timeout`, `self_damaged`, first keyframe after the rejoin
+    `{ok,id,tick,x,y,hp}`). The comparison with the bot's own record stays, as
+    `churn.continuity_vs_record`, labelled informational: a hit between the record and the hold start
+    made it report correct restores as `hp_changed` / `position_out_of_tolerance`. The in-process
+    verdict no longer decides continuity (`continuity: pending hold-state judgement (churnjudge)`);
+    it decides rejoins, aborts, baselines, failed cycles, the per-session received ratio and the
+    return to baseline. The G5 continuity verdict comes from the new `churnjudge` (Added). The
+    earlier peer-view reference (other bots' sightings of the dropped entity) is removed: a sighting
+    can always be followed by a hit before the hold, so it never proved the held state.
   - *Return to baseline excludes the enemies.* `backAtBaseline` compares non-enemy entities
     (`entities - enemies_alive`) and `players_online` from one `/status` read with the start, so an
     enemy population still decaying from its budget no longer reads as a leak. New result fields for
     the `/status` values at start and end; an unreadable `/status` is a FAIL naming it. Raw
     `/metrics` counts are still reported beside it.
-  - *Snapshots enqueued to dropped sessions leave the received ratio, as a lower bound.* In churn
-    mode a sampler reads `/status` every 500 ms and, per interval between two consecutive successful
-    samples, adds `min(excess at both ends) x world ticks` counted off the server's own
-    `current_tick` and `sim_critical_hz / sim_world_hz`, excess being `players_online` above the
-    start and the harness's own live sessions. Intervals next to a failed sample add nothing, so the
-    bound can only under-subtract. The adjustment applies only when at most 10% of samples failed and
-    the covered intervals span at least 90% of the window; otherwise the ratio stays raw and the
-    report says `dropped_session_adjustment: not applied (<reason>)`.
-    `snapshots_received_ratio` excludes the bound when applied; the new
-    `snapshots_received_ratio_raw` keeps the old definition (equal to the ratio on a run without
-    churn). Reported in `client.dropped_sessions` (`snapshots_to_dropped_sessions_lower_bound`,
-    `applied`, `not_applied_reason`, coverage).
+  - *The received ratio is counted per session in churn mode.* For every game-server session a bot
+    held, the harness counts the snapshots received inside the window and their first and last
+    server base ticks; the server sends one per world tick, `sim_critical_hz / sim_world_hz` base
+    ticks apart (checked against a sequence captured from a real server), so a session was sent
+    `(last - first) / ticks_per_snapshot + 1` and a gap is loss. `snapshots_received_ratio` is the
+    sum received over the sum expected, so snapshots the server enqueued to sessions a bot had
+    already dropped no longer read as frame loss; `snapshots_received_ratio_raw` keeps
+    `received / sent`. `client.session_snapshots` reports the counts, the worst session and
+    `snapshots_server_remainder` (server sent minus expected: dropped-session sends plus the blind
+    spot before a session's first and after its last received frame plus window-edge skew). The
+    ratio is not applied when the rates were not read from `/status`, the tick ratio is not whole,
+    no session qualified or a gap was not a whole number of world ticks; the in-process churn
+    verdict then fails as unproven. The earlier `/status` sampler and its dropped-session lower
+    bound are removed. A run without churn serialises and evaluates exactly as before apart from the
+    always-present raw ratio.
 - **Sealed runs lost players to a send race.** `player.sendCounted` sealed and wrote frames with no
   lock, yet it is called from the input writer, the reader's pong reply and its resync request.
   `sealed.Session.Seal` is not safe for concurrent use (plain `sendSeq++`, one shared seal buffer), so

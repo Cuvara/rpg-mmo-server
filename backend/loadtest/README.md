@@ -289,80 +289,119 @@ with `-churn-interval` unset nothing below is read and a run is exactly what it 
 | `-churn-mode` | `abrupt` | `abrupt` closes the sockets and sends nothing (a link drop: the server finds out from its own heartbeat, KCP dead-link or idle checks). A rejoin that lands before the server noticed *supersedes* the stale connection. `graceful` sends `MsgDisconnect` first; the server saves and releases at once with a zero hold, so the hold window is **not** exercised. |
 | `-churn-offline` | `5s` | How long a dropped bot stays away. Must be **shorter** than `-churn-hold`: a rejoin after the hold expires is an expiry test, not a continuity case. |
 | `-churn-hold` | `30s` | The server's reconnect hold window (30 s on a map, 60 s in a dungeon). The harness cannot read it off the server, so it is **declared**; declare the truth. |
-| `-churn-pos-tolerance` | `0` (derived) | Position continuity tolerance in world units. `0` derives it from the entity speed x (snapshot period + input interval + the server's 267 ms input coast) + 0.01, which is about 2.01 units at 5 u/s and 15 Hz. The derived value does **not** include network delay: set it explicitly under netem delay. |
+| `-churn-pos-tolerance` | `0` (derived) | Position tolerance in world units of the **informational** comparison with the bot's own record (`continuity_vs_record`). `0` derives it from the entity speed x (snapshot period + input interval + the server's 267 ms input coast) + 0.01, which is about 2.01 units at 5 u/s and 15 Hz. The derived value does **not** include network delay: set it explicitly under netem delay. churnjudge, which gives the G5 verdict, compares with the server's `hold_state` line within 0.01 units and does not read it. |
 
-How a rejoin is judged: against the **server's state of the entity immediately before the rejoin**,
-proven by other bots, never against the bot's own last observation (#546). On an enemy-AI stack the
-server cannot know an abrupt drop happened until its dead-link check fires (a few seconds), and until
-then the entity is a live player that enemies hit and sometimes kill. The hold then restores that
-damaged state exactly, so comparing with what the bot saw before it dropped reported `hp_changed` and
-`position_out_of_tolerance` for restores that were correct. A held entity is Linkdead (never
-targeted, never moved), so for a hold the state just before the rejoin is the hold-start state; if
-the rejoin supersedes a link the server has not yet found dead, it is the live state the rejoin must
-keep. The harness works it out in four steps, without a server change:
+How a rejoin is judged (#546). The G5 question is whether the server restored the state it
+**held**, and on an enemy-AI stack that is not the state the bot last saw: the server cannot know
+an abrupt drop happened until its dead-link check fires (about 3 s), and until then the entity is
+a live player that enemies hit and sometimes kill. The hold then restores that damaged state
+exactly, so comparing a rejoin with what the bot saw before it dropped reported `hp_changed` and
+`position_out_of_tolerance` for restores that were correct. No client-side observation can prove
+the held state either (a peer's last sighting can still be followed by a hit), so the **game
+server logs it**, and the verdict is split in two:
 
-1. **Quiesce.** A bot ordered to drop first stops: it keeps sending inputs, with no movement and no
-   attack (abuse modes off), until a snapshot acknowledges the first still input (`AckTick`) and
-   shows its own entity at the same position as the previous acknowledged snapshot. That
-   observation is the **record**; then it drops (abrupt or graceful, as before). The wait is
-   bounded by 2 s (`churnQuiesceTimeout`; a healthy link needs well under 0.5 s, and a longer
-   wait only adds exposure to enemies). On timeout `quiesce_timeout` is counted and the bot still
-   drops and rejoins, but the sample is **unevaluable** (reason `quiesce_timeout`): with no
-   acknowledged rest there is no record, so it can never be a pass.
-2. **Peer view.** From the record to the rejoin attempt, every other bot reports what it sees of
-   the dropped entity in its own snapshots. Per entity the harness keeps the observation with the
-   **highest server snapshot tick** (local arrival only breaks a tie: two bots' connections deliver
-   independently, so a later arrival can carry an older tick and never overwrites a newer one), and
-   every **removal** a peer saw: the entity absent from a snapshot when it was in that same peer's
-   immediately preceding applied snapshot.
-3. **Proof.** The reference is **proven** only when
-   - (i) `fresh_peer`: the highest-tick peer observation arrived no more than `churnPeerFreshness`
-     before the rejoin attempt, which is 2 x the snapshot period (`SIM_WORLD_HZ`, read off the
-     server) + 50 ms = 183 ms at 15 Hz: a peer with the entity in its area of interest applies a
-     snapshot every period, two periods allow one lost or late snapshot, and 50 ms covers
-     scheduling; or
-   - (ii) `peer_saw_removal`: the entity's removal is expected (graceful drop, which saves and
-     releases at once, or an offline period at least the hold window), a peer saw it removed after
-     the drop, and no peer saw the entity at or after the removal tick (so it did not merely leave
-     that peer's area of interest). The reference is that peer's last observation before the
-     removal, the state the server saved. In abrupt mode within the hold window the entity is never
-     removed before the rejoin, so a disappearance there is an area-of-interest exit and proves
-     nothing.
+- **`loadtest` (in process)** drops, rejoins and records every cycle, and decides only what the
+  harness can see by itself: every drop rejoined, no cycle cut off or lost, a baseline for every
+  drop, the per-session received ratio and the return to baseline. Its continuity line says
+  `continuity: pending hold-state judgement (churnjudge)`.
+- **`churnjudge`** (below) matches every recorded cycle with the server's `hold_state` line and
+  gives the **G5 continuity verdict**. It requires the in-process verdict to pass as well.
 
-   Anything else is **unevaluable**: `no_peer_view` (no other bot saw the entity after the
-   record) or `peer_view_stale` (the newest observation was too old and no qualifying removal was
-   seen). An unevaluable sample is counted with its reason, never judged, never a pass, and fails
-   the verdict. The bot's own record is **never** used as a reference.
-4. **Classification.** A rejoin with a proven reference is **damaged_before_hold** when the
-   reference differs from the record (hp, or a position farther than the tolerance) or when the
-   bot itself saw its entity change between the record and the drop. A clean rejoin is judged
-   exactly as before: the **first keyframe** after the rejoin must show the same entity id, a
-   position within the tolerance and the same hp as the reference, all three; an absent entity
-   fails all three. A damaged rejoin is **never a pass** and is counted on its own:
-   `damaged_restored` when the first keyframe matches the reference on all three fields,
-   `damaged_not_restored` (and a `hold_state_not_restored` failure) when it does not.
+**Quiesce and record.** A bot ordered to drop first stops: it keeps sending inputs, with no
+movement and no attack (abuse modes off), until a snapshot acknowledges the first still input
+(`AckTick`) and shows its own entity at the same position as the previous acknowledged snapshot.
+That observation is the **record**; then it drops (abrupt or graceful). The wait is bounded by 2 s
+(`churnQuiesceTimeout`; a healthy link needs well under 0.5 s, and a longer wait only adds
+exposure to enemies). On timeout `quiesce_timeout` is counted, the bot still drops and rejoins,
+and its sample carries `quiesce_timeout: true`, which churnjudge never judges. If the bot sees its
+own entity change between the record and the drop the sample carries `self_damaged: true`.
 
-What it cannot see: a rejoin with no peer near the dropped entity cannot be judged at all, so a run
-whose bots spread out may end unevaluable (a FAIL that says so) rather than pass; run enough bots in
-one area. A removal is recognised from the observer's reconstructed state, which cannot tell a world
-removal from an area-of-interest exit; requiring it after the drop, only where a removal is
-expected, and with no later sighting by any peer is what keeps an exit from proving a reference. If
-a graceful `MsgDisconnect` is lost (#544) the entity stays live until the dead-link check, and a
-peer that leaves its area of interest in that window could still be read as a removal. Damage in
-the few milliseconds between the rejoin attempt and the server processing the rejoin reads as a
-continuity failure (fail closed). The age and observer of the reference are printed with each
-damaged sample.
+**Samples.** Every cycle whose rejoin got its first keyframe is written to `result.json`
+`churn.samples`: `user_id`, `entity_id`, `mode`, `drop_utc`, `rejoin_attempt_utc`, `join_ok_utc`
+(RFC 3339, nanoseconds, UTC, the generator's clock), `record {tick, x, y, hp}`, `quiesce_timeout`,
+`self_damaged`, and `after {ok, id, tick, x, y, hp}` (the first keyframe after the rejoin; `tick`
+is set even when the entity was absent). Ticks are the server's base ticks as snapshots carry them.
+
+**In-process comparison, informational.** Each rejoin is still compared with the bot's own record
+(same entity, position within the tolerance, same hp) and counted in `churn.continuity_vs_record`
+(`checked`, `pass`, per-field pass/fail, largest displacement, a few mismatches). It is labelled
+and printed as `vs_record (informational, not the G5 verdict)`: a mismatch there is usually a hit
+before the hold, never a failure of the run, and a match is not a G5 pass.
+
+**The server's `hold_state` line.** At the moment it marks a dropped player's entity Linkdead the
+game server logs, once per disconnect, through its ILogger:
+
+```text
+Player {UserId} hold_state kind={hold|release} tick={Tick} x={X} y={Y} hp={Hp}
+```
+
+`kind=hold` for a non-graceful disconnect (the hold window starts), `kind=release` for a graceful
+leave (save and release at once). `tick` is the server's base tick at capture (the number `/status`
+reports as `current_tick` and snapshots carry), `x` and `y` are float32 rendered round-trip
+(`"R"`, invariant culture) and `hp` an int, all read in the same world update that sets Linkdead,
+so they are the state the hold freezes and the graceful save persists. An entity the server cannot
+resolve logs `x=NaN y=NaN hp=-1`; the line is never skipped. In production the console logger
+writes JSON lines (`{"ts": "...", "level": "INFO", "category": "...", "msg": "<rendered>"}`).
+A rejoin that supersedes a link the server has not found dead yet skips the hold and logs **no**
+line.
+
+**`churnjudge`.** Capture the game server's log for the whole run (for example
+`docker logs <gameserver> > gs-log.jsonl`, plain or gzip) and run:
+
+```bash
+go run ./cmd/churnjudge -result result.json -log gs-log.jsonl [-out churnjudge.json]
+```
+
+It writes the verdict JSON (default `churnjudge.json` next to the result) and prints a summary;
+exit 0 is PASS, 3 FAIL, 1 could not judge (bad flags, unreadable or non-churn result, unreadable
+log). For every sample:
+
+1. **Match.** The `hold_state` lines of the sample's user whose `ts` lies in
+   `[drop_utc - 2 s, join_ok_utc + 2 s]` and whose `tick` lies in `[record.tick, after.tick]`.
+   The 2 s slack absorbs the difference between the generator's and the server's wall clocks
+   (they must agree to well under 2 s; the summary prints `hold_state ts - drop`, which is the
+   server's detection delay plus that offset). The tick bound needs no clock agreement and keeps
+   out the bot's own end-of-run teardown line, which can land within the slack after its last
+   rejoin. Per-user drop cycles are assumed to be far apart compared with one cycle's window: at
+   the documented settings (25 bots, one drop every 3 s fleet-wide) a given bot drops every 75 s.
+   No line is `unevaluable: no_hold_line`; more than one is `unevaluable: ambiguous`; an
+   unresolved line is `unevaluable: hold_line_unresolved`; a sample with `quiesce_timeout` is
+   `unevaluable: quiesce_timeout` without looking for a line.
+2. **Reference.** The line's state. The sample is **damaged_before_hold** when the reference hp
+   differs from the record's, its position is farther than `positionEpsilon` (0.01 units) from the
+   record's (the record is taken at rest), or the bot saw its own entity change before dropping.
+3. **Exact comparison** of the first keyframe after the rejoin with the reference: same entity
+   (`after.id == entity_id`), position within 0.01 units (float32 rounding only, no derived
+   tolerance), same hp. An entity absent from the keyframe fails all three. A clean sample counts
+   as continuity pass or fail; a damaged sample as `damaged_restored` or `damaged_not_restored`,
+   **never as a pass**, and a damaged sample not restored is a continuity failure.
+
+**PASS** only when result.json's in-process churn verdict passed, every drop has a sample, no
+`hold_state` line in the log is malformed, every sample is evaluable, every clean sample passes,
+every damaged sample is restored, and there is at least one clean sample. The verdict JSON counts
+all of it (`clean_pass`, `clean_fail` and per field, `damaged_before_hold` / `damaged_restored` /
+`damaged_not_restored`, `unevaluable` with reasons), splits the matched samples **by kind**
+(`hold` vs `release`), counts `graceful_drops_held` (a graceful drop whose server line is
+`kind=hold`: the server never saw the `MsgDisconnect`, #544) and the run's unmatched lines by kind
+(the end-of-run teardown of every bot), and lists every sample with its class, reference, record
+and rejoin.
+
+What is exact and what is not:
+
+- **Exact:** the reference is the server's own state at hold start (or at the graceful save),
+  read under the same world write as the Linkdead flag; the comparison is the three G5 fields
+  within float32 rounding; matching is bounded by server ticks.
+- **Not exact, and failing closed:** a rejoin that supersedes an undetected link has no line and
+  is unevaluable (a FAIL that names `no_hold_line`, not a pass); an enemy hit that lands between
+  the reattach and the first keyframe (one snapshot period) reads as an hp failure; a generator
+  clock more than 2 s off the server's leaves samples unmatched.
 
 The churn section of the summary (`--- churn ... ---`) and `result.json` `churn` report: drops,
-rejoins attempted / succeeded / after-hold / aborted, continuity of the clean samples (`entity`,
-`position`, `hp` counts, the tolerance used, the largest displacement seen), the hold-start line
-(`clean pass x/y`, `damaged_before_hold n (restored r / not restored m)`, `unevaluable u
-(no_peer_view a, peer_view_stale b, quiesce_timeout c)`, `quiesce_timeout q`, and how the judged
-references were proven, `fresh_peer` / `peer_saw_removal`; in JSON `unevaluable`,
-`unevaluable_reasons`, `reference_fresh_peer`, `reference_peer_saw_removal`), up to five damaged and
-five unevaluable samples with record, reference and rejoin states, rejoin latencies (drop to join,
-attempt to join, drop to first keyframe), and the server's counts before the first bot joined and
-after the last left.
+rejoins attempted / succeeded / after-hold / aborted / no baseline, `continuity: pending hold-state
+judgement (churnjudge)`, the sample count, `quiesce_timeout` and `self_damaged`, the informational
+`vs_record` line, the received-ratio line (below), rejoin latencies (drop to join, attempt to join,
+drop to first keyframe), and the server's counts before the first bot joined and after the last
+left.
 
 **Return to baseline.** After the last bot leaves the harness waits up to the hold window plus 10 s
 for the server to be back where it started, read from **`/status`** in one request so the numbers
@@ -375,42 +414,46 @@ reported beside it and do not decide (a KCP session is reaped by its own 60 s id
 `/status` cannot be read at the start or the end the return to baseline is unproven and the verdict
 is FAIL, naming `/status`.
 
-**Received ratio in churn mode.** An abruptly dropped session stays a snapshot viewer on the server
-until the dead-link check fires, so the server counts snapshots to a session nobody reads, and a
-long-offline cell read as frame loss with none on any live session. In churn mode the harness
-counts its own live game-server sessions (up at `JoinTokenResp` OK, down at a drop or at teardown)
-and, while the measurement window is open, reads `/status` every 500 ms. Per sample,
-`excess = max(0, players_online - start players_online - live)` (`players_online` counts
-authenticated connections only, so a held session is not in it). For each interval between two
-**consecutive successful** samples it adds `min(excess at start, excess at end) x world ticks`,
-where the world ticks are counted off the server's own `current_tick` and
-`sim_critical_hz / sim_world_hz` in the same two `/status` documents (the world-group runs, one
-snapshot broadcast each, whose base tick falls in the interval). An interval with a failed sample
-on either side adds nothing. The sum is
-`client.dropped_sessions.snapshots_to_dropped_sessions_lower_bound`.
+**Received ratio in churn mode: per session.** An abruptly dropped session stays a snapshot viewer
+on the server until the dead-link check fires, so the server's `snapshots_sent` counts snapshots
+to sessions nobody reads, and a long-offline cell read as frame loss with none on any live session.
+In churn mode the harness therefore counts what each of its **own** sessions should have received:
 
-It is a **lower bound**: a session counted at both ends of an interval was a viewer throughout
-unless one left and another arrived in between, a change faster than the 500 ms sampling; taking
-the smaller endpoint otherwise only under-counts, and counting the server's actual ticks rather
-than the configured rate times wall clock cannot over-count a server that falls behind. A coarse or
-failing sampler can therefore only under-subtract, and the adjusted ratio cannot exceed the live
-sessions' own ratio for that reason. A join in flight (counted by the server before the bot reads
-its `JoinTokenResp`) is excess for a few milliseconds and almost never spans two samples.
+- For every game-server session a bot held (join or rejoin OK to drop or teardown) it counts the
+  snapshots received **inside the measurement window** and the first and last of their ticks.
+- The server sends one snapshot per world tick to every viewer, and a snapshot's tick is the
+  server's **base** tick: the world group runs on base ticks with `(tick - 1) % every == 0`
+  (`SimulationRates.RunsOn`), so consecutive snapshots of a session are exactly
+  `ticks_per_snapshot = sim_critical_hz / sim_world_hz` base ticks apart (4 at 60/15; a capture
+  from a real server, 1181, 1185, 1189, ..., is a unit test). A session whose first and last
+  in-window ticks are `f` and `l` was sent `(l - f) / ticks_per_snapshot + 1` snapshots between
+  them; a gap (a coalesced or dropped frame) is loss.
+- `client.snapshots_received_ratio` = sum received / sum expected over the sessions with at least
+  two snapshots in the window. Snapshots the server enqueued to a session after its bot dropped it
+  lie after that session's last received snapshot and never enter the denominator.
+- `client.snapshots_received_ratio_raw` is always `received / server sent`, the old definition.
+- `client.session_snapshots` reports `applied`, `not_applied_reason`, `ticks_per_snapshot`,
+  `sessions`, `sessions_excluded` and `snapshots_in_excluded_sessions`, `received`, `expected`,
+  `ratio`, `min_session_ratio`, `off_cadence_gaps`, `non_increasing_ticks`, and
+  **`snapshots_server_remainder`** = server sent - expected: snapshots enqueued to dropped sessions
+  plus the blind spot below plus window-edge skew, so it may be negative (null when the server was
+  not scraped).
 
-**Coverage gate.** The adjustment is applied only when at most 10% of the samples failed and the
-covered intervals span at least 90% of the sampled window. Otherwise `client.snapshots_received_ratio`
-stays the raw ratio and the report says `dropped_session_adjustment: not applied (<reason>)`. When
-applied, `client.snapshots_received_ratio` is `received / (sent - lower bound)` (bound clamped to
-`[0, sent)`) and keeps its 0.95 threshold. `client.snapshots_received_ratio_raw` is always
-`received / sent`, the old definition, and is printed next to it with the bound, the sample count
-and the adjustment line; `client.dropped_sessions` also carries `applied`, `not_applied_reason`,
-`world_ticks_covered`, `covered_sec` and `sampled_window_sec`. Without churn nothing changes: the
-ratio is the raw ratio and `dropped_sessions` is absent.
+Blind spot: a frame lost **before** a session's first received snapshot in the window or **after**
+its last one leaves no gap and is not seen. A tick at or below the previous one is never counted as
+received, so it cannot make up for a gap. The ratio is **not applied** (the verdict ratio stays the
+raw one) when the rates were not read from `/status`, `sim_critical_hz / sim_world_hz` is not a
+whole number, no session qualified, or any gap was not a whole number of world ticks (the spacing
+assumption broke, so the expected count is not exact); the report says
+`per-session ratio: not applied (<reason>)`. `Evaluate` keeps its 0.95 threshold on
+`snapshots_received_ratio`. Without churn nothing changes: the ratio is the raw ratio and
+`session_snapshots` is absent.
 
-`churn.pass` is false when any drop was not rejoined, a cycle was cut off by the end of the run, a
-bot had no baseline, **any rejoin was unevaluable**, there was **no clean continuity sample**, any
-clean continuity field failed, any damaged sample was not restored, any other cycle failed,
-`/status` was not read, the counts did not return to baseline, or `/metrics` was not scraped.
+`churn.pass` (the in-process verdict) is false when no drop was executed, any drop was not
+rejoined, a cycle was cut off by the end of the run, a bot had no baseline, any other cycle failed
+(`rejoin_gateway`, `rejoin_join`, `no_keyframe`, `session_lost`), the per-session received ratio
+was not applied or is below 95%, `/status` was not read, the counts did not return to baseline, or
+`/metrics` was not scraped. It never decides continuity; churnjudge does, and requires it.
 
 > **Use `-join direct` for churn.** The gateway admits 10 connections per minute per source IP
 > (`GATEWAY_CONN_RATE_PER_MIN`), so a gateway-path rejoin at a few per minute measures the limiter.
