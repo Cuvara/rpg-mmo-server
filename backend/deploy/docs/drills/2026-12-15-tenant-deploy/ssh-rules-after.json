@@ -1,0 +1,20 @@
+[
+    {
+        "Id": "sgr-0ffd803087253cfe7",
+        "Description": "owner SSH 2026-12-08 (A4 cleanup)",
+        "From": 22,
+        "To": 22
+    },
+    {
+        "Id": "sgr-07950d58ac2b509ce",
+        "Description": null,
+        "From": 22,
+        "To": 22
+    },
+    {
+        "Id": "sgr-0924fcac3bf4957f6",
+        "Description": "monitoring-fixes SSH 2026-12-14 (temp, revoke at end)",
+        "From": 22,
+        "To": 22
+    }
+]

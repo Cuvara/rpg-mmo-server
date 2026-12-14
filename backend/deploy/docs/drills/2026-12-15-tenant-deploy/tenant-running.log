@@ -1,0 +1,7 @@
+rpgt-tdp1215-gameserver running Up Less than a second
+rpg-t-tdp1215-postgres-game-roles-1 exited Exited (0) 1 second ago
+rpgt-tdp1215-gateway running Up 1 second
+rpgt-tdp1215-nakama running Up 1 second (health: starting)
+rpgt-tdp1215-postgres-game running Up 7 seconds (healthy)
+rpgt-tdp1215-redis running Up 6 seconds (healthy)
+rpgt-tdp1215-postgres running Up 7 seconds (healthy)

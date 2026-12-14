@@ -1,0 +1,7 @@
+Run from backend/deploy:
+docker compose -p rpg-t-tdp1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tdp1215.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-tdp1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tdp1215.env --profile realtime down --volumes
+TLS certificate directory retired to state/retired/tdp1215.tls
+APPLIED: removed tenant registry row; env file retired to state/retired/tdp1215.env; containers and volumes unchanged

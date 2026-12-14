@@ -52,10 +52,16 @@ CAPTURED=''
 # Print a command the way the other verbs do ("+ " prefix, shell-quoted).
 show() {
     [[ $SHOW_CMDS == 1 ]] || return 0
+    local arg separator=''
     printf '+ '
-    printf '%q' "$1"
-    shift
-    if (($# > 0)); then printf ' %q' "$@"; fi
+    for arg in "$@"; do
+        printf '%s' "$separator"
+        case $arg in
+            JWT_SECRET=*|NAKAMA_SERVER_KEY=*|TRANSPORT_KEY=*) printf '%s=<redacted>' "${arg%%=*}" ;;
+            *) printf '%q' "$arg" ;;
+        esac
+        separator=' '
+    done
     printf '\n'
 }
 # Everything runs from backend/deploy, like the compose --env-file path expects.
@@ -95,14 +101,29 @@ STATUS_URL=http://127.0.0.1:$METRICS_PORT/status
 # The values differ on purpose: GAMESERVER_SEALED is off|require, SMOKE_SEALED is 0|1.
 SEALED_RAW=$(env_val GAMESERVER_SEALED off)
 SEALED_RAW=${SEALED_RAW%\"}; SEALED_RAW=${SEALED_RAW#\"}; SEALED_RAW=${SEALED_RAW%\'}; SEALED_RAW=${SEALED_RAW#\'}
-SMOKE_ENV=()
+# Credentials always come from the tenant file, overriding operator exports (including
+# with an empty value if an optional key is absent): the running tenant uses this file.
+# Keep them unexported here; only the smoketest's `env` invocation receives these values.
+SMOKE_JWT_SECRET=$(env_val JWT_SECRET)
+SMOKE_ENV=(env "JWT_SECRET=$SMOKE_JWT_SECRET" "NAKAMA_SERVER_KEY=$(env_val NAKAMA_SERVER_KEY)" "TRANSPORT_KEY=$(env_val TRANSPORT_KEY)")
+SMOKE_PREFLIGHT_ERROR=''
+if [[ -z $SMOKE_JWT_SECRET ]]; then SMOKE_PREFLIGHT_ERROR='JWT_SECRET is missing or empty in tenant env file'; fi
+SMOKE_COMMAND=(go run ./cmd/smoketest)
+if [[ -n ${TENANT_SMOKETEST_BIN:-} ]]; then
+    # Resolve relative paths before run_smoke changes its working directory.
+    SMOKE_BIN=$(realpath -m -- "$TENANT_SMOKETEST_BIN")
+    SMOKE_COMMAND=("$SMOKE_BIN")
+    if [[ ! -f $SMOKE_BIN || ! -x $SMOKE_BIN ]]; then
+        SMOKE_PREFLIGHT_ERROR=${SMOKE_PREFLIGHT_ERROR:-'TENANT_SMOKETEST_BIN must name an executable file'}
+    fi
+fi
 if [[ $SEALED_RAW == require ]]; then
     SMOKE_SEALED_VALUE=${SMOKE_SEALED:-1}
     SMOKE_ENCODING_VALUE=${SMOKE_ENCODING:-proto}
     if [[ $SMOKE_SEALED_VALUE != 0 && $SMOKE_ENCODING_VALUE != proto ]]; then
         tenant_fail "tenant $TENANT_ID runs GAMESERVER_SEALED=require: SMOKE_ENCODING=$SMOKE_ENCODING_VALUE cannot seal (only proto can); set SMOKE_ENCODING=proto or SMOKE_SEALED=0"
     fi
-    SMOKE_ENV=(env "SMOKE_SEALED=$SMOKE_SEALED_VALUE" "SMOKE_ENCODING=$SMOKE_ENCODING_VALUE")
+    SMOKE_ENV+=("SMOKE_SEALED=$SMOKE_SEALED_VALUE" "SMOKE_ENCODING=$SMOKE_ENCODING_VALUE")
     if [[ $SMOKE_SEALED_VALUE == 0 ]]; then
         printf 'WARNING: GAMESERVER_SEALED=require and SMOKE_SEALED=0: the smoketest WILL be refused at the join\n' >&2
     fi
@@ -137,7 +158,7 @@ if [[ -n $NAKAMA_CERT$GATEWAY_CERT$(tls_env_val NAKAMA_TLS_KEY)$(tls_env_val GAT
 fi
 
 smoke_argv() {
-    SMOKE_ARGS=(go run ./cmd/smoketest -nakama-url "$NAKAMA_SCHEME://localhost:$NAKAMA_PORT" -gateway-addr ":$GATEWAY_PORT" -map-id "$MAP_ID" "${SMOKE_TLS_ARGS[@]}")
+    SMOKE_ARGS=("${SMOKE_COMMAND[@]}" -nakama-url "$NAKAMA_SCHEME://localhost:$NAKAMA_PORT" -gateway-addr ":$GATEWAY_PORT" -map-id "$MAP_ID" "${SMOKE_TLS_ARGS[@]}")
     local -a extra=()
     # shellcheck disable=SC2206
     extra=(${TENANT_SMOKE_FLAGS:-})
@@ -154,6 +175,7 @@ printf 'Tenant: %s\nCompose project: %s\nTarget image: %s\nCurrent env image: %s
 printf 'Game server services: %s\nHealth timeout: %ss, poll: %ss\n' "${SERVICES[*]}" "$TIMEOUT" "$POLL"
 
 if [[ $APPLY == 0 ]]; then
+    if [[ -n $SMOKE_PREFLIGHT_ERROR ]]; then printf 'tenant: preflight: %s\n' "$SMOKE_PREFLIGHT_ERROR" >&2; fi
     if [[ -n $TLS_PREFLIGHT_ERROR ]]; then printf 'tenant: preflight: %s\n' "$TLS_PREFLIGHT_ERROR" >&2; fi
     printf 'Plan (nothing below runs without --apply):\n'
     run_plan() {
@@ -189,17 +211,21 @@ fi
 
 # ---------------------------------------------------------------- apply ---
 
-# Preflight, BEFORE anything stops a container: the swap needs `go` (smoketest) and `curl`
+# Preflight, BEFORE anything stops a container: the swap needs tenant credentials,
+# `go` (unless a prebuilt smoketest is provided) and `curl`
 # (/status health check). A host without them would otherwise disconnect the players, fail
 # the health or smoke step and only then roll back.
-if [[ -n $TLS_PREFLIGHT_ERROR ]]; then
-    printf 'tenant: %s; nothing changed (no container was stopped)\n' "$TLS_PREFLIGHT_ERROR" >&2
-    tenant_history_append "$ENV_IMAGE" "$IMAGE" aborted "preflight: $TLS_PREFLIGHT_ERROR" ||
+PREFLIGHT_ERROR=${SMOKE_PREFLIGHT_ERROR:-$TLS_PREFLIGHT_ERROR}
+if [[ -n $PREFLIGHT_ERROR ]]; then
+    printf 'tenant: %s; nothing changed (no container was stopped)\n' "$PREFLIGHT_ERROR" >&2
+    tenant_history_append "$ENV_IMAGE" "$IMAGE" aborted "preflight: $PREFLIGHT_ERROR" ||
         printf 'WARNING: cannot write release history %s\n' "$HISTORY_FILE" >&2
     exit 1
 fi
 PREFLIGHT_MISSING=()
-for tool in go curl; do
+PREFLIGHT_TOOLS=(curl)
+if [[ -z ${TENANT_SMOKETEST_BIN:-} ]]; then PREFLIGHT_TOOLS=(go curl); fi
+for tool in "${PREFLIGHT_TOOLS[@]}"; do
     command -v "$tool" > /dev/null 2>&1 || PREFLIGHT_MISSING+=("$tool")
 done
 if ((${#PREFLIGHT_MISSING[@]} > 0)); then
@@ -316,7 +342,7 @@ wait_healthy() { # EXPECTED_IMAGE_ID
 run_smoke() {
     SMOKE_REASON=''
     local status=0
-    if ! command -v go > /dev/null 2>&1; then SMOKE_REASON='smoketest: go not found'; return 1; fi
+    if [[ -z ${TENANT_SMOKETEST_BIN:-} ]] && ! command -v go > /dev/null 2>&1; then SMOKE_REASON='smoketest: go not found'; return 1; fi
     smoke_argv
     show cd ../smoketest
     show "${SMOKE_ARGS[@]}"
