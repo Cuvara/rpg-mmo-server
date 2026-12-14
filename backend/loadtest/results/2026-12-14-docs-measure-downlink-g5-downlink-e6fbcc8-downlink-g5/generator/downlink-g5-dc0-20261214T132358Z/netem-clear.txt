@@ -1,0 +1,4 @@
+no owned rule; nothing removed
+qdisc mq 0: root 
+qdisc fq_codel 0: parent :1 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+ifb0: absent

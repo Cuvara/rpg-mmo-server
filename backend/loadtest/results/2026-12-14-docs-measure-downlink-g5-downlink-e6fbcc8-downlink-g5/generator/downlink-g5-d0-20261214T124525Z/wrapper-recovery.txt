@@ -1,0 +1,1 @@
+D0 wrapper changed while loadtest was running; measurement completed, exit status recovered from time -v, end marker from result mtime.
