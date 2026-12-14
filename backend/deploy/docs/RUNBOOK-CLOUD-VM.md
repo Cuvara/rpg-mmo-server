@@ -676,6 +676,12 @@ For gameplay-network failures beyond this list: `../../docs/NETWORKING.md`
 The `test-cloud` GitHub Environment deploys `develop` to this VM through
 `.github/workflows/cd.yml`: a self-hosted runner on the VM runs the same
 `db-migrate` / `deploy` / `post-deploy-smoke` jobs the other environments use.
+**A push to `develop` now deploys here automatically** whenever the repository
+variable `TEST_CLOUD_ENABLED` is `true` (repository variable `DEVELOP_TARGET`
+defaults to `test-cloud`; no `dev` runner exists). The Environment's required
+reviewer was removed by the owner on 2026-12-14, so a develop push deploys without
+approval, and a newer push supersedes a running or queued one. A measurement task can block the deploy
+with a hold file, see [Measurement deploy hold](#measurement-deploy-hold).
 Why a runner and not SSH, the guard and the variable semantics are in
 `CICD.md`, section "test-cloud: CD to the cloud test VM". This section is the
 owner's checklist.
@@ -943,9 +949,15 @@ provider.
 8. **Turn the path on (repository variables).** Settings → Secrets and variables →
    Actions → Variables → Repository variables (not the Environment):
    - `TEST_CLOUD_ENABLED` = `true`. Until it is exactly `true`, every `test-cloud`
-     run is skipped with a notice and stays green.
-   - Optional `TEST_CLOUD_AUTO_DEPLOY` = `true`: after every green `develop` deploy,
-     CD dispatches a `test-cloud` deploy of develop's HEAD.
+     run (push or dispatch) is skipped with a notice and a summary line, and stays
+     green.
+   - `DEVELOP_TARGET` is not needed: it defaults to `test-cloud`, so a push to
+     `develop` deploys here. Set it to `dev` only when a runner with labels
+     `self-hosted`, `dev` exists.
+   - `TEST_CLOUD_AUTO_DEPLOY` only matters with `DEVELOP_TARGET=dev` (it chains a
+     `test-cloud` deploy after a green `dev` deploy). Leave it unset.
+   - Optional `DEPLOY_HOLD_FILE`: path of the hold file on the runner host (default
+     `$HOME/deploy-hold`).
 9. **First run (a human decision).**
 
    ```bash
@@ -957,6 +969,57 @@ provider.
    client at `<elastic-ip>:8030` (gateway) and `<elastic-ip>:7380` (Nakama), and
    `http://<elastic-ip>:9131/status` for content (§7, with those ports in place of
    8000, 7350 and 9101).
+
+### Measurement deploy hold
+
+A deploy recreates the containers, so one during a load, soak or churn run ruins
+the measurement. Before such a run put a **hold file** on the runner host. CD's
+`deploy-hold` job reads it (no Environment, so no approval wait) and skips
+`db-migrate` and `deploy` while it is valid. Mechanics: `CICD.md`, "Measurement
+deploy hold".
+
+Path: `/home/gha-runner/deploy-hold` (the runner user's home), unless the
+repository variable `DEPLOY_HOLD_FILE` names another path. Format, `key=value`
+lines: `owner=`, `task=`, `expires=<UTC ISO time>` (for example
+`2026-12-14T18:00:00Z`), optional `note=`.
+
+```bash
+# Set (BEFORE the run starts). Expiry = run length plus margin, never open ended.
+ssh ubuntu@<vm>
+sudo -u gha-runner tee /home/gha-runner/deploy-hold <<< $'owner=<who>\ntask=<task id>\nexpires=<UTC ISO time>'
+
+# Check
+sudo -u gha-runner cat /home/gha-runner/deploy-hold
+date -u +%Y-%m-%dT%H:%M:%SZ      # compare with expires=
+
+# Clear (when the run ends, also when it fails)
+sudo -u gha-runner rm -f /home/gha-runner/deploy-hold
+```
+
+A hold does **not** stop a deploy already past its approval. A run that was waiting
+for approval when the hold was set is refused (red) by the re-check at the start of
+`db-migrate` and `deploy`. A held run shows "Deploy HELD by
+<owner> for <task> until <expires>" in its summary and does not open or close the
+`cd-red` issue. An expired hold is ignored with a warning and the file stays until
+someone removes it.
+
+Checklist for measure and server-ops tasks on this VM:
+
+1. Set the hold first, with an `expires=` no later than the run plus a margin. Never
+   set a hold without `expires` (it then stays until removed, and `deploy-hold` warns).
+2. Read the file back (check command above).
+3. Then check for CD runs that started before the hold:
+   `gh run list --workflow cd.yml --branch develop --limit 5`. A run that is
+   `in_progress` past its approval cannot be stopped by the hold: wait for it or
+   cancel it. A run that is `queued` or `waiting` (for approval) is refused by the
+   post-approval re-check in `db-migrate` and `deploy` (it goes red, which opens the
+   `cd-red` issue); cancel it instead if you want no red run.
+4. Run the measurement. Record the hold (owner, task, expiry) in the run record.
+5. Clear the hold as soon as the run ends, and confirm the file is gone.
+6. If develop moved while the hold was set, the newest push deploys on its own
+   after the clear (the held run was skipped, not queued): dispatch
+   `gh workflow run cd.yml --repo Cuvara/rpg-mmo-server --ref develop -f environment=test-cloud`
+   if the VM should catch up.
 
 ### Switching it off, and removing the runner
 
@@ -974,7 +1037,10 @@ provider.
 | Symptom | Cause | Check |
 |---|---|---|
 | Run is green but nothing deployed | `TEST_CLOUD_ENABLED` is not exactly `true` | The `resolve` job notice and the run summary |
-| `deploy` job waits for a runner | Runner offline, or labels are not `self-hosted` + `test-cloud` | Settings → Actions → Runners; `sudo ./svc.sh status` |
+| Run is green, summary says "deploy skipped: held" | A measurement hold file is valid on the runner host | The summary names owner, task and expiry; read the file (see "Measurement deploy hold"); remove it or wait for `expires` |
+| `deploy-hold` job fails | Internal error of `deploy-hold.sh`, or the runner is offline | The job log; the script exits 0 for every hold state, so a red job is a real fault |
+| `resolve` fails: `DEVELOP_TARGET` | The variable holds a value other than `test-cloud` or `dev` | Repository variables; delete it or fix the value |
+| `deploy` job waits for a runner | Runner offline, or labels are not `self-hosted` + `test-cloud` (a `develop` push targets `test-cloud` by default, and the next push cancels the waiting run) | Settings → Actions → Runners; `sudo ./svc.sh status` |
 | Deploy fails in "Isolation preflight" | A variable disagrees with the `test-cloud` row of `environments.tsv`, or the manual stack holds a port | The `::error::` names the value; `docker ps` on the VM |
 | Deploy fails: `GAMESERVER_PUBLIC_ADDR is not set` | Step 5 skipped it | Environment variables |
 | Smoke fails at the game server join | Missing Elastic IP source rule for `9230/udp`, wrong `GAMESERVER_PUBLIC_ADDR`, or `TRANSPORT_KEY` mismatch | Step 7; §11 first row |
@@ -1005,7 +1071,8 @@ someone outside the organization could get code onto this VM were checked:
   `Cuvara/rpg-mmo-server/.github/workflows/cd.yml@refs/heads/develop`, so a job
   from any other workflow or ref is not given this runner.
 - **Write access.** The Environment `test-cloud` allows deployments from `develop`
-  only and has a required reviewer, so a `cd.yml` dispatched from another branch
+  only (its required reviewer was removed on 2026-12-14; the branch rule is what
+  keeps other refs out), so a `cd.yml` dispatched from another branch
   with a modified workflow cannot bind to it (nor read its secrets). The runner
   group's workflow restriction blocks such a run from using the runner at all.
 - **Runner user.** `gha-runner` (uid 1001) is in the `docker` group and is not a

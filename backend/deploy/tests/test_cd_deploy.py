@@ -400,18 +400,20 @@ class ResolveStepTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def run_map(self, dispatch_env, ref_name, enabled=None):
+    def run_map(self, dispatch_env, ref_name, enabled=None, develop_target=None):
         """enabled=None leaves TEST_CLOUD_ENABLED unset (the variable was never created)."""
         root = pathlib.Path(self.tmp.name)
         out, summary = root / "output.txt", root / "summary.md"
         out.write_text("", encoding="utf-8")
         summary.write_text("", encoding="utf-8")
         env = {k: v for k, v in os.environ.items()
-               if not k.startswith(("GITHUB_", "TEST_CLOUD_", "DISPATCH_", "REF_NAME"))}
+               if not k.startswith(("GITHUB_", "TEST_CLOUD_", "DISPATCH_", "REF_NAME", "DEVELOP_TARGET"))}
         env.update({"DISPATCH_ENV": dispatch_env, "REF_NAME": ref_name,
                     "GITHUB_OUTPUT": posix(out), "GITHUB_STEP_SUMMARY": posix(summary)})
         if enabled is not None:
             env["TEST_CLOUD_ENABLED"] = enabled
+        if develop_target is not None:
+            env["DEVELOP_TARGET"] = develop_target
         proc = subprocess.run([BASH, posix(self.script)], capture_output=True, text=True, env=env)
         outputs = dict(line.split("=", 1) for line in out.read_text(encoding="utf-8").splitlines() if "=" in line)
         return proc, outputs, summary.read_text(encoding="utf-8")
@@ -419,9 +421,8 @@ class ResolveStepTests(unittest.TestCase):
     LABELS = {"dev": '["self-hosted","dev"]',
               "staging": '["self-hosted","staging"]',
               "production": '["self-hosted","production"]'}
-    # (DISPATCH_ENV, REF_NAME) -> expected environment, exactly as before test-cloud existed.
+    # Staging, release and explicit dispatch mappings are unchanged.
     EXISTING = [
-        ("", "develop", "dev"),
         ("", "staging", "staging"),
         ("", "release-1.2", "production"),
         ("dev", "feature/x", "dev"),
@@ -442,7 +443,7 @@ class ResolveStepTests(unittest.TestCase):
                     self.assertNotIn("::error", proc.stdout)
 
     def test_existing_environments_keep_the_deploying_summary_line(self):
-        _, _, summary = self.run_map("", "develop", None)
+        _, _, summary = self.run_map("dev", "develop", None)
         self.assertEqual(summary.strip(),
                          "Deploying ref 'develop' to 'dev' on runner " + self.LABELS["dev"])
 
@@ -469,12 +470,33 @@ class ResolveStepTests(unittest.TestCase):
         self.assertNotIn("::notice", proc.stdout)
         self.assertIn("Deploying ref 'develop' to 'test-cloud'", summary)
 
-    def test_a_push_never_maps_to_test_cloud(self):
-        for ref in ("develop", "staging", "release-1.2", "test-cloud"):
-            with self.subTest(ref=ref):
-                proc, out, _ = self.run_map("", ref, "true")
-                if proc.returncode == 0:
-                    self.assertNotEqual(out["environment"], "test-cloud")
+    def test_develop_defaults_to_test_cloud_and_can_explicitly_target_dev(self):
+        for target, expected in ((None, "test-cloud"), ("", "test-cloud"),
+                                 ("test-cloud", "test-cloud"), ("dev", "dev")):
+            with self.subTest(target=target):
+                proc, out, _ = self.run_map("", "develop", "true", target)
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                self.assertEqual(out["environment"], expected)
+                self.assertEqual(out["runner_labels"], f'["self-hosted","{expected}"]')
+                self.assertEqual(out["deploy_enabled"], "true")
+
+    def test_develop_without_enable_variable_skips_with_summary(self):
+        proc, out, summary = self.run_map("", "develop")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(out["environment"], "test-cloud")
+        self.assertEqual(out["deploy_enabled"], "false")
+        self.assertIn("TEST_CLOUD_ENABLED", summary)
+        self.assertIn("::notice::", proc.stdout)
+
+    def test_invalid_develop_target_fails_but_dispatch_still_wins(self):
+        for target in ("staging", "production", "DEV", "garbage"):
+            with self.subTest(target=target):
+                proc, _, _ = self.run_map("", "develop", "true", target)
+                self.assertEqual(proc.returncode, 1)
+                self.assertIn("::error::invalid DEVELOP_TARGET", proc.stdout)
+                proc, out, _ = self.run_map("dev", "develop", "true", target)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(out["environment"], "dev")
 
     def test_unknown_environment_and_unknown_ref_still_fail(self):
         proc, _, _ = self.run_map("scratch", "develop", "true")
@@ -489,6 +511,7 @@ class DeployGuardWiringTests(unittest.TestCase):
     """How the workflow connects the resolve output to the jobs that deploy."""
 
     GUARD = "needs.resolve.outputs.deploy_enabled == 'true'"
+    HOLD_GUARD = GUARD + " && needs.deploy-hold.outputs.held != 'true'"
 
     @classmethod
     def setUpClass(cls):
@@ -500,13 +523,53 @@ class DeployGuardWiringTests(unittest.TestCase):
                          "${{ steps.map.outputs.deploy_enabled }}")
         env = [s for s in self.jobs["resolve"]["steps"] if s.get("id") == "map"][0]["env"]
         self.assertEqual(env["TEST_CLOUD_ENABLED"], "${{ vars.TEST_CLOUD_ENABLED }}")
+        self.assertEqual(env["DEVELOP_TARGET"], "${{ vars.DEVELOP_TARGET }}")
         # The guard decides in resolve, which is bound to no Environment.
         self.assertNotIn("environment", self.jobs["resolve"])
 
     def test_db_migrate_and_deploy_carry_exactly_the_guard(self):
         for job in ("db-migrate", "deploy"):
             with self.subTest(job=job):
-                self.assertEqual(str(self.jobs[job]["if"]).strip(), self.GUARD)
+                self.assertEqual(str(self.jobs[job]["if"]).strip(), self.HOLD_GUARD)
+                self.assertIn("deploy-hold", self.jobs[job]["needs"])
+
+    def test_db_migrate_and_deploy_recheck_the_hold_after_approval(self):
+        for job in ("db-migrate", "deploy"):
+            with self.subTest(job=job):
+                steps = self.jobs[job]["steps"]
+                names = [st.get("name") for st in steps]
+                recheck = names.index("Re-check measurement hold after approval")
+                self.assertEqual(names[recheck - 1], "Checkout")
+                step = steps[recheck]
+                self.assertEqual(step["env"]["DEPLOY_HOLD_FILE"], "${{ vars.DEPLOY_HOLD_FILE }}")
+                self.assertIn("bash backend/deploy/deploy-hold.sh", step["run"])
+                self.assertIn("exit 1", step["run"])
+
+    def test_hold_runs_before_environment_approval_on_the_target_runner(self):
+        job = self.jobs["deploy-hold"]
+        self.assertEqual(job["needs"], ["resolve"])
+        self.assertEqual(job["if"], self.GUARD)
+        self.assertNotIn("environment", job)
+        self.assertEqual(job["timeout-minutes"], 5)
+        self.assertEqual(job["runs-on"], "${{ fromJSON(needs.resolve.outputs.runner_labels) }}")
+        self.assertEqual(job["outputs"], {"held": "${{ steps.hold.outputs.held }}",
+                                          "hold_reason": "${{ steps.hold.outputs.hold_reason }}"})
+        checkout, check = job["steps"]
+        self.assertEqual(checkout["with"]["sparse-checkout"], "backend/deploy/deploy-hold.sh")
+        self.assertFalse(checkout["with"]["sparse-checkout-cone-mode"])
+        self.assertEqual(check["env"]["DEPLOY_HOLD_FILE"], "${{ vars.DEPLOY_HOLD_FILE }}")
+        self.assertEqual(check["run"], "bash backend/deploy/deploy-hold.sh")
+
+    def test_alert_suppresses_disabled_and_held_runs_but_reports_hold_check_failure(self):
+        job = self.jobs["alert"]
+        self.assertIn("deploy-hold", job["needs"])
+        self.assertIn("always()", job["if"])
+        # != 'false', not == 'true': a failed resolve leaves deploy_enabled empty and
+        # must still open the cd-red issue.
+        self.assertIn("needs.resolve.outputs.deploy_enabled != 'false' && needs.deploy-hold.outputs.held != 'true'", job["if"])
+        # No success() gate: a failed hold check leaves held empty and deploy skipped,
+        # which the red-alert script treats as a failed deployment.
+        self.assertNotIn("success()", job["if"])
 
     def test_the_guard_is_true_for_every_existing_environment(self):
         for environment in ("dev", "staging", "production"):
@@ -542,8 +605,14 @@ class DeployGuardWiringTests(unittest.TestCase):
                 self.assertNotIn("TEST_CLOUD_AUTO_DEPLOY", text)
 
     def test_summary_reports_whether_the_deploy_was_enabled(self):
-        run = self.jobs["summary"]["steps"][0]["run"]
+        job = self.jobs["summary"]
+        run = job["steps"][0]["run"]
         self.assertIn("needs.resolve.outputs.deploy_enabled", run)
+        self.assertIn("deploy-hold", job["needs"])
+        self.assertIn("| deploy hold |", run)
+        self.assertIn("| hold reason |", run)
+        self.assertEqual(job["steps"][0]["env"]["HOLD_REASON"],
+                         "${{ needs.deploy-hold.outputs.hold_reason }}")
 
 
 class TriggersTests(unittest.TestCase):
@@ -572,7 +641,9 @@ class TriggersTests(unittest.TestCase):
 
     def test_the_concurrency_group_gives_test_cloud_its_own(self):
         group = self.doc["concurrency"]["group"]
-        self.assertIn("github.event.inputs.environment", group)
+        self.assertEqual(group, "cd-${{ github.event.inputs.environment || "
+                         "(github.ref_name == 'develop' && (vars.DEVELOP_TARGET || 'test-cloud')) || "
+                         "(github.ref_name == 'staging' && 'staging') || 'production' }}")
         self.assertEqual(self.doc["concurrency"]["cancel-in-progress"], True)
 
 
@@ -584,7 +655,7 @@ class TriggerTestCloudJobTests(unittest.TestCase):
 
     def evaluate(self, **refs):
         values = {"event": "push", "ref": "develop", "deploy": "success", "smoke": "skipped",
-                  "enabled": "true", "auto": "true"}
+                  "enabled": "true", "auto": "true", "environment": "dev"}
         values.update(refs)
         c = self.condition
         # The condition is a plain && chain of comparisons; evaluate it clause by clause.
@@ -592,6 +663,7 @@ class TriggerTestCloudJobTests(unittest.TestCase):
             "always()": True,
             "github.event_name == 'push'": values["event"] == "push",
             "github.ref_name == 'develop'": values["ref"] == "develop",
+            "needs.resolve.outputs.environment == 'dev'": values["environment"] == "dev",
             "needs.deploy.result == 'success'": values["deploy"] == "success",
             "needs.post-deploy-smoke.result != 'failure'": values["smoke"] != "failure",
             "needs.post-deploy-smoke.result != 'cancelled'": values["smoke"] != "cancelled",
@@ -611,7 +683,8 @@ class TriggerTestCloudJobTests(unittest.TestCase):
     def test_does_not_run_otherwise(self):
         for override in ({"event": "workflow_dispatch"}, {"ref": "staging"}, {"deploy": "failure"},
                          {"deploy": "skipped"}, {"smoke": "failure"}, {"smoke": "cancelled"},
-                         {"enabled": ""}, {"auto": ""}, {"auto": "false"}):
+                         {"enabled": ""}, {"auto": ""}, {"auto": "false"},
+                         {"environment": "test-cloud"}):
             with self.subTest(override=override):
                 self.assertFalse(self.evaluate(**override))
 
