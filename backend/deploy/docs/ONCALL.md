@@ -39,6 +39,26 @@ escalation.
 
 ## Reusable notification helper
 
+`TenantBackupFailed` uses the stable labels `alertname=TenantBackupFailed`,
+`severity=critical`, `source=backup` and `tenant=<id>`. A failure sets a
+1500-minute (25-hour) expiry, longer than the daily backup cadence. A later
+successful backup of that tenant sends the same labels with `--resolve`, ending
+the alert immediately. Resolution delivery is best effort: a failed send is
+logged but does not turn a successful backup into a failed run.
+
+A RESOLVED notice normally means that a later backup succeeded. If no later run
+happens, or resolution delivery fails, Alertmanager also expires the alert after
+25 hours from the last delivered failure. That expiry is not proof of recovery;
+check the tenant's latest successful run manifest and offsite set. This path
+does not detect a scheduler that stops running.
+
+Applied backups sharing `TENANT_BACKUP_ROOT` hold its `.backup-tenants.lock`
+with non-blocking `flock` for the whole run. A second apply exits non-zero with
+an explicit lock message before writing a manifest or sending tenant alerts.
+It does not page as `TenantBackupFailed`; a systemd `OnFailure` hook may still
+report the failed unit. Dry runs need no lock. Do not delete the lock file to
+bypass an active run.
+
 Run from the deploy directory on the manual-stack host:
 
 ```bash
@@ -54,8 +74,10 @@ does not prove Discord delivery. It does not retry. `source` defaults to
 `operation`; `--tenant` is optional. Additional `--label key=value` options can
 repeat with distinct, non-reserved label names. Values and summary are JSON
 escaped. Lifetime defaults to 30 minutes; `--minutes` accepts a positive integer
-up to 525600. `--dry-run` prints the JSON and sends nothing. Do not put secrets in
-labels or summaries: those are visible in notifications and dry-run output.
+up to 525600. `--resolve` sets `endsAt` to the current time; use exactly the
+firing alert's labels to resolve it. `--dry-run` prints the JSON and sends
+nothing. Do not put secrets in labels or summaries: those are visible in
+notifications and dry-run output.
 The helper needs Bash, GNU date and curl, with no jq dependency.
 `NOTIFY_CURL_CMD` overrides the curl executable for offline testing.
 
