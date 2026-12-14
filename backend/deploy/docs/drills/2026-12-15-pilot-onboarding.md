@@ -21,7 +21,7 @@ checked only against the local `provision` dry run and the StudioHub source tree
 |---|---|
 | SSH to the VM with the key the earlier drills used (`BatchMode`, 15 s connect timeout) | `Connection timed out` on port 22 |
 | Read-only `aws ec2 describe-security-group-rules`, port 22 rules of the VM's group | 2 rules remain: `sgr-0ffd803087253cfe7` ("owner SSH 2026-12-08 (A4 cleanup)") and `sgr-07950d58ac2b509ce` (no description). The temporary rule `sgr-0924fcac3bf4957f6` seen in the tenant-deploy drill is gone. The operator machine's current address is not covered by either rule (inference from the timeout; the CIDRs were not read or recorded) |
-| StudioHub checkout (`StudioHub`, branch `main`, HEAD `e31c48a`) searched for `org.provision` and `org_provisioned` | No match. The org provisioning of PR #17 is not on that checkout, which agrees with the "Hub on the VM predates it" note in step 2.1 |
+| StudioHub checkout (`StudioHub`, branch `main`, HEAD `e31c48a`) searched for `org.provision` and `org_provisioned` | No match in that stale local checkout. StudioHub `origin/main` contains PR #17 (org provisioning and forced password change); the local result does not describe `origin/main`. The Hub on the VM is still an older build and needs updating before step 2 |
 
 No firewall rule, key or credential was added or changed. Nothing was run on the VM, so no existing stack
 was touched.
@@ -48,7 +48,7 @@ was touched.
 | 1.2 Deploy hold | NOT_RUN | No SSH. Owner: the step 1.2 block, then set an own hold with the RUNBOOK-CLOUD-VM §12 command |
 | 1.3 Backups green | NOT_RUN | No SSH. Owner: `systemctl list-timers rpg-tenant-backup.timer rpg-offsite-backup.timer --no-pager; sudo ls -1t /var/backups/rpg-mmo-tenants/runs/ \| head -3` |
 | 1.4 Alerts quiet | NOT_RUN | No SSH. Owner: `curl -fsS 'http://127.0.0.1:9093/api/v2/alerts?active=true&silenced=false&inhibited=false'` on the VM |
-| 2.1 Hub has the feature | **FAIL (source check only)** | The StudioHub `main` checkout has no org provisioning; the VM Hub was built from an older commit. Not a runbook error: step 2.1 already says "NOT VERIFIED" and tells the operator to update the Hub first |
+| 2.1 Hub has the feature | **FAIL (stale local source check only)** | The local StudioHub `main` checkout at `e31c48a` lacked org provisioning; `origin/main` contains PR #17. The VM Hub remains an older build; its running feature check is NOT_RUN without SSH. Step 2.1 tells the operator to verify and update the Hub first |
 | 2.2-2.3 Org, first password | NOT_RUN | Needs a Hub with PR #17 and a staff session. Owner: update the Hub (`studiohub-aws-vm.md`, "Update images"), then `studio orgs provision --help` and the console dialog, with slug and tenant id `pob1215` |
 | 3.1 Prerequisites | NOT_RUN | No SSH |
 | 3.2 `provision` dry run | **PASS (local checkout, not the VM)** | Exit 0. Output matched the text of step 3.2: slot 0, 18 ports `20000`-`20017`, `TLS: on (per-tenant self-signed ...)`, `Secrets: generated` (15 keys, all `<random>`), a sorted `Limits:` line, isolation preflight with every printed port `free`. Nothing was written (`tenant/state` did not exist afterwards). Runbook fix: the preflight prints an `environments.tsv` warning for a tenant; step 3.2 now says it is expected |
@@ -56,14 +56,14 @@ was touched.
 | 3.3-3.5 Know, edit env, start | NOT_RUN | No SSH |
 | 3.6 Public endpoint and firewall | NOT_RUN | No SSH, and the dispatch forbids adding provider rules. Owner: step 3.6 items 1-3 with the three rule ids recorded |
 | 3.7 Deploy and smoke | NOT_RUN | No SSH. The deploy mechanism itself is PASS in [`2026-12-15-tenant-deploy.md`](2026-12-15-tenant-deploy.md); `GAMESERVER_SEALED=require` and the four log lines of this procedure were not exercised there with the 3.4 edit sequence |
-| 3.8 Watch routine | NOT_RUN | No SSH |
+| 3.8 Tenant watch registration and probe | NOT_RUN | No SSH. Owner: after `./tenant/tenant.sh start <tenant> --apply`, check registration warnings; on the platform stack run `docker compose --profile monitoring --profile tenant-watch up -d` with the same `TENANT_WATCH_DIR`, require `Watch: on` in `./tenant/tenant.sh status <tenant>`, both `rpg_tenant_probe_up` series at 1, and the three rules of step 3.8 |
 | 3.9 Release hold | NOT_RUN | No hold was taken |
 | 4.1-4.5 Handover data, pins, key reveal, client flags | NOT_RUN | No tenant exists. The flags were copied from RUNBOOK-CLOUD-VM §13 step 5 and not run against a client |
 | 5.1-5.2 Backup enrolment and first set | NOT_RUN | No SSH; the tenant timer was not installed on the VM after the 2026-12-14 drill, so step 5.1 is expected to be needed. Owner: set and verify both checkout-path drop-ins and the environment-file path using step 5.1, then `sudo systemctl start rpg-tenant-backup.service` and verify the unit result and this tenant's manifest row and off-host set using step 5.2 |
 | 6 Contract checklist | NOT_RUN | An owner-and-document step, not executable in a drill. Reviewed against ADR 0001, K1 conditions 7 and 8: no price, CCU or availability figure appears in the text |
 | 7.1-7.3 Offboarding | NOT_RUN | No tenant exists |
 
-Counts: 1 PASS (local), 1 FAIL (source check, expected), 18 NOT_RUN rows.
+Counts: 1 PASS (local), 1 FAIL (stale local source check), 18 NOT_RUN rows.
 
 ## Cleanup and existing stacks
 
@@ -88,6 +88,11 @@ tenant. Step 5.1 now sets and verifies `RPG_DEPLOY_DIR` drop-ins for the backup 
 notifier before enabling the timer, rather than assuming their shipped default matches the checkout.
 The corrected installation, first set and final set remain **NOT_RUN** on the VM; the results above are
 unchanged.
+
+1. Corrected the StudioHub finding: PR #17 is on `origin/main`; only the local checkout read during the drill was stale, while the VM Hub still needs updating.
+2. Replaced manual tenant watching with automatic start registration, the shared `TENANT_WATCH_DIR`, platform `tenant-watch` profile, probe/rule checks and stop/deprovision removal; live verification remains NOT_RUN without SSH.
+3. Made the negative sealed test a direct tenant-scoped smoketest with both TLS pins and an expected `encoding_cannot_seal` refusal, without deployment or automatic rollback; live verification remains NOT_RUN without SSH.
+4. Corrected export validation to open both root-only meta and gamestate dumps under sudo and require successful `pg_restore --list` results; live verification remains NOT_RUN without SSH.
 
 ## What the owner needs to do to finish this drill
 

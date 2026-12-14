@@ -46,9 +46,9 @@ the one that is "yours".
 | Tenant TLS by default (#564, PR #575) | Implemented: per-tenant self-signed pair, pinned by clients | Step 3 relies on it. Certificate rotation is manual, no expiry alert |
 | `GAMESERVER_SEALED=require` on a tenant | **Not set by `provision`.** Compose defaults to `off` | Step 3.4 sets it by hand in the env file |
 | Public endpoint of a tenant (backlog 2.6) | **PENDING.** `provision` writes `GAMESERVER_PUBLIC_ADDR=:<game-udp-port>` (no host). A remote client cannot dial a hostless address | Step 3.4 sets the host by hand. When 2.6 merges, replace 3.4 and the firewall note with its verb. Work for it is in flight on a sibling branch that is not merged into this one |
-| Tenant watch (#567) | **PENDING.** No Prometheus or Alertmanager runs for a tenant. Work for it is in flight on a sibling branch that is not merged into this one | Step 3.8 is a manual watch routine, written down as K1 condition 5 requires |
+| Tenant watch (#567, PR #591) | Implemented: `start --apply` registers the tenant; the platform stack's opt-in `tenant-watch` service probes it | Step 3.8 enables the profile and verifies registration, probe series and rules |
 | Tenant restore (backlog 10.6) | **PENDING.** `restore-tenant.sh` is not on this branch; the DR document marks a tenant restore UNTESTED | Step 5 and step 6 must not say "backed up". Work for it is in flight on a sibling branch that is not merged into this one |
-| StudioHub org provisioning (backlog 6.9) | Implemented in StudioHub PR #17 (`studio.org.provision`, forced password change). On the StudioHub `main` checkout read for this document the code is **not** present, and the Hub on the cloud VM was built from an older commit (`studiohub-aws-vm.md`) | Step 2 needs a Hub that contains PR #17. Verify first (step 2.1). The customer-accounts decision (ADR 0002) is still "Proposed, owner review pending" |
+| StudioHub org provisioning (backlog 6.9) | Implemented in StudioHub PR #17 (`studio.org.provision`, forced password change), present on `origin/main`. The local `main` checkout read during the dry run was stale; the Hub on the cloud VM was built from an older commit (`studiohub-aws-vm.md`) | Step 2 needs a Hub that contains PR #17. Verify first (step 2.1). The customer-accounts decision (ADR 0002) is still "Proposed, owner review pending" |
 | Exposed ports (#560, PR #582) | Merged: internal ports bind loopback by default | Step 3.6 verifies it per tenant and adds the provider firewall review |
 | Credential reveal verb | **None** (`revealStackCredentials` is a gap in [`TENANTS.md`](TENANTS.md#openapi-mapping)) | Step 4.3 is a manual, recorded reveal |
 | Content and status URLs for a tenant | **No procedure.** `/content` and `/status` are on the game server's loopback metrics port; the stock player refuses plain-http content (#550). The TLS content site of [`RUNBOOK-CLOUD-VM.md` §13](RUNBOOK-CLOUD-VM.md#8-tls-content-and-status-site-550) is documented for the manual stack only | Open. Step 4.4 lists it as a blocker for a rendered-client customer; the owner decides how a tenant serves content before the first handover |
@@ -65,7 +65,7 @@ condition ([`READINESS-REVIEW.md` §6.1 and §7](../../docs/READINESS-REVIEW.md)
 | 2 TLS on the tenant path, sealed on every tenant | Steps 3.3, 3.4, 3.7, 4 | Merged (PR #575) for TLS. This procedure sets `require`; the evidence is the step 3.7 log line and the sealed smoke. The readiness review status line is updated by the task lead from the dry run record |
 | 3 Tenant backups and a tenant restore drill | Step 5 | Backups: script and units exist, enrolment in step 5. Restore drill: **open**. Without it the offer says "not backed up" in writing (ADR 0001 §5) |
 | 4 Key custody (second age recipient and identity copy) | Step 5 | Open at signing. Confirm before the first set matters |
-| 5 Alert delivery and how a tenant is watched | Steps 1.4, 3.8 | Test stack drilled; tenants have no Prometheus (#567). Step 3.8 is the written manual answer |
+| 5 Alert delivery and how a tenant is watched | Steps 1.4, 3.8 | Test stack drilled; tenant watch v0 merged (PR #591). Step 3.8 verifies the platform probe and tenant-labelled alerts; this onboarding drill has not exercised them on the VM |
 | 6 Tenant deploy path (#561, #562) | Step 3.7 | Fixed in code and drilled on a throwaway tenant (`drills/2026-12-15-tenant-deploy.md`) |
 | 7 No player-count promise | Step 6 | Enforced by the contract checklist |
 | 8 Selling entity and pilot legal documents | Steps 2, 6 | The terms and DPA **versions** are entered in StudioHub at step 2, so the documents exist first |
@@ -367,9 +367,34 @@ docker logs <prefix>-nakama 2>&1 | grep 'nakama: TLS ON'
 docker logs <prefix>-gameserver 2>&1 | grep 'NakamaTLS:'                    # names the pinned certificate
 ```
 
-Optional negative test (must fail): an unsealed JSON join is refused with `encoding_cannot_seal`
-(`SMOKE_SEALED=0 SMOKE_ENCODING=json` against the tenant, [`RUNBOOK-CLOUD-VM.md` §13 step 4](RUNBOOK-CLOUD-VM.md#4-then-seal-the-gameplay-hop-b2)).
-A zero exit means the tenant is not sealed.
+Optional negative test (must fail): run the smoketest directly against this tenant, with its credentials
+and certificate, from `backend/deploy`. Keep shell tracing off; the subshell reads literal env values
+through `tenant_env_get` without sourcing the env file:
+
+```bash
+(
+  set +x
+  source ./tenant/lib.sh
+  env_file=tenant/state/env/<tenant>.env
+  JWT_SECRET=$(tenant_env_get "$env_file" JWT_SECRET)
+  NAKAMA_SERVER_KEY=$(tenant_env_get "$env_file" NAKAMA_SERVER_KEY)
+  TRANSPORT_KEY=$(tenant_env_get "$env_file" TRANSPORT_KEY)
+  map_id=$(tenant_env_get "$env_file" GAMESERVER_MAP_ID || printf map_01)
+  cert_file=$(realpath tenant/state/tls/<tenant>/tls.crt)
+  export JWT_SECRET NAKAMA_SERVER_KEY TRANSPORT_KEY
+  export SMOKE_SEALED=0 SMOKE_ENCODING=json
+  cd ../smoketest
+  go run ./cmd/smoketest -nakama-url https://localhost:<nakama-port> \
+    -gateway-addr localhost:<gateway-port> -map-id "$map_id" \
+    -nakama-tls-cert "$cert_file" -gateway-tls-cert "$cert_file" -skip-db
+)
+echo "exit=$?"    # expect non-zero
+docker logs --since 2m <prefix>-gameserver 2>&1 | grep encoding_cannot_seal
+```
+
+Require both a non-zero exit and `encoding_cannot_seal` in this tenant's game server log: a connection or
+authentication failure does not prove refusal. A zero exit means the tenant is not sealed. This direct
+smoketest does not invoke `deploy --apply`, so the expected refusal cannot trigger a deployment rollback.
 
 **Evidence:** `APPLIED: gameserver-dotnet live on <release-image>`, the history line (`live`), the four log
 lines, the smoketest summary (the 2026-12-15 tenant deploy drill read `7 passed, 0 failed, 3 skipped`; read the
@@ -378,30 +403,40 @@ skipped steps, do not assume them), UTC times.
 `./tenant/tenant.sh deploy <tenant> --image <previous-image> --apply`. On `failed-rollback` read
 [`TENANTS.md`, Automatic rollback](TENANTS.md#automatic-rollback).
 
-### 3.8 Tenant watch (manual until #567)
+### 3.8 Tenant watch
 
-A tenant has no Prometheus, no alert rules and no Alertmanager route of its own, and `TenantBackupFailed` is
-the only automatic tenant alert. K1 condition 5 asks for a written decision before the first tenant. Until
-the tenant watch lands, **the operator checks the tenant by hand** at the cadence the owner puts in the
-contract (step 6 item 8), and after every host or deploy event:
+The platform stack watches tenants with a host-network probe; tenants run no Prometheus of their own.
+The decision and limits are in [`TENANTS.md`, how a tenant is watched](TENANTS.md#decision-how-a-tenant-is-watched)
+and [`MONITORING.md`, Tenant watch](MONITORING.md#tenant-watch).
+
+`./tenant/tenant.sh start <tenant> --apply` in step 3.5 writes `tenant/watch/<tenant>.targets` after compose
+starts successfully. Check for `WARNING: tenant watch registration failed:`: registration failure does
+not undo the start. Fix the directory or permissions and re-run `start <tenant> --apply` if it occurs.
+`TENANT_WATCH_DIR` must be the **same directory** for `tenant.sh` and the platform compose service; both
+default to `<deploy>/tenant/watch`. If overriding it, export the same absolute path for both commands.
+
+On the platform stack on this tenant host, enable both profiles, then check the tenant registration:
 
 ```bash
-./tenant/tenant.sh status <tenant> --json                       # state, health of every service
-docker ps -a --filter label=com.docker.compose.project=rpg-t-<tenant> \
-  --format '{{.Names}}\t{{.Status}}'                            # restarts, exited containers
-curl -fsS --max-time 5 http://127.0.0.1:<gameserver-metrics-port>/status   # game server alive (loopback)
-df -h /var/lib/docker /var/backups                              # disk
-sudo ls -1t /var/backups/rpg-mmo-tenants/runs/ | head -1        # newest backup manifest, check result=success
+docker compose --profile monitoring --profile tenant-watch up -d
+./tenant/tenant.sh status <tenant>                  # require Watch: on
 ```
 
-Page the owner (the single on-call) for anything unhealthy: there is no automated page. The route to Discord
-exists only through `monitoring/notify.sh` on the manual stack host
-([`ONCALL.md`](ONCALL.md#reusable-notification-helper)); you may post a manual alert for a tenant finding with
-`--source operation --tenant <tenant> --summary '<what you found>'` (no secrets in the summary). **PENDING #567:** when tenant watch registration exists, register
-the tenant in this step and record the first probe result; this section then shrinks to a pointer.
+In the platform Prometheus graph, query `rpg_tenant_probe_up{tenant="<tenant>"}`: require two series,
+`service="gameserver"` and `service="gateway"`, both 1. `Watch: on` proves the targets file exists, not that
+the probe is running. Verify the loaded rules `TenantGameServerDown` and `TenantGatewayDown` (critical,
+`for: 1m`) and `TenantWatchStale` (warning, `for: 1m` when the last run is over 120 s old). The two down
+rules carry the tenant label; Alertmanager groups by tenant and routes critical and warning to Discord.
+Confirm the delivery route as in step 1.4 before relying on it.
 
-**Evidence:** the first watch result, and the written cadence in the contract.
-**Rollback:** none (read-only).
+Gateway liveness checks its metrics listener, not the client TCP listener; the deploy smoke proves joins.
+A stopped monitoring profile watches nothing. `TenantWatchStale` covers a probe that stopped, not one
+that never ran, so absent series are a failed check. Keep the operator review cadence agreed in step 6.
+
+**Evidence:** no registration warning, `Watch: on`, both probe series at 1, the three loaded rules and
+delivery-route check, UTC time, and the written operator review cadence in the contract.
+**Rollback:** `./tenant/tenant.sh stop <tenant> --apply` removes its targets file before stopping the tenant;
+`deprovision <tenant> --apply` also removes it. Do not stop the shared platform watch for a single tenant.
 
 ### 3.9 Release the hold
 
@@ -664,8 +699,14 @@ The export is the newest `meta-<stamp>.dump` and `gamestate-<stamp>.dump` (`pg_d
 and history from `tenant.sh history <tenant>`). Check each dump before sending:
 
 ```bash
-docker exec -i <prefix>-postgres pg_restore --list < /var/backups/rpg-mmo-tenants/<tenant>/meta/meta-<stamp>.dump | head
+sudo sh -c 'docker exec -i "$1" pg_restore --list < "$2"' sh \
+  <prefix>-postgres /var/backups/rpg-mmo-tenants/<tenant>/meta/meta-<stamp>.dump
+sudo sh -c 'docker exec -i "$1" pg_restore --list < "$2"' sh \
+  <prefix>-postgres-game /var/backups/rpg-mmo-tenants/<tenant>/gamestate/gamestate-<stamp>.dump
 ```
+
+The dumps are root-only (`umask 0077`); sudo must cover opening each file, including the input redirection.
+Require exit 0 and an archive listing from **both** commands before delivery.
 
 Deliver encrypted, by a channel agreed with the customer, never by the Hub or a public link. Record that the
 export was sent and received; the customer confirms in writing, or signs the waiver (backlog decision 10
@@ -674,10 +715,10 @@ covers a customer declining an export; it does not cover a missing backup).
 ### 7.2 Stop and deprovision, volumes kept
 
 ```bash
-./tenant/tenant.sh stop <tenant> --apply
-./tenant/tenant.sh status <tenant>                    # expect stopped
+./tenant/tenant.sh stop <tenant> --apply              # removes tenant/watch/<tenant>.targets
+./tenant/tenant.sh status <tenant>                    # expect stopped, Watch: off
 ./tenant/tenant.sh deprovision <tenant>               # dry run: prints the commands, including down --volumes
-./tenant/tenant.sh deprovision <tenant> --apply       # removes the registry row, retires env file and certificate
+./tenant/tenant.sh deprovision <tenant> --apply       # removes registry row and targets file, retires env file and certificate
 ```
 
 **Do not run the printed `down --volumes` command.** It deletes the tenant databases with no backup step.
