@@ -1,0 +1,23 @@
+	Command being timed: "/home/ubuntu/downlink-g5/loadtest -join direct -sealed -encoding proto -movement cluster -players 25 -ramp 2 -tick-rate 15 -warmup 30s -duration 300s -baseline-entities 300 -gameserver-addr <redacted-ip>:9000 -server-id gs-dotnet-map_01 -gateway-metrics  -gameserver-metrics http://127.0.0.1:9101/metrics -run-id downlink-g5-d1-20261214T125600Z -label downlink-g5-d1-20261214T125600Z -json /home/ubuntu/downlink-g5/evidence/downlink-g5-d1-20261214T125600Z/result.json"
+	User time (seconds): 20.30
+	System time (seconds): 8.68
+	Percent of CPU this job got: 8%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:44.43
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 66428
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 21748
+	Voluntary context switches: 1499837
+	Involuntary context switches: 13960
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 32
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

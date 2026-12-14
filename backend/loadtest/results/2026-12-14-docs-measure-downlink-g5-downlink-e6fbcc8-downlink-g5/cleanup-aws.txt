@@ -1,0 +1,13 @@
+rule_id=sgr-0f1f4bf1fd3bf48b5
+revoked=true
+remaining_rules=0
+stop_response=[
+    {
+        "InstanceId": "i-06c39713c4bc8202d",
+        "Current": "stopping",
+        "Previous": "running"
+    }
+]
+final_state=[
+    "stopped"
+]

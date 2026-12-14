@@ -1,0 +1,25 @@
+loadtest: no run completed
+Command exited with non-zero status 1
+	Command being timed: "/home/ubuntu/downlink-g5/loadtest -join direct -sealed -encoding proto -movement cluster -players 25 -ramp 2 -tick-rate 15 -warmup 30s -duration 600s -baseline-entities 300 -gameserver-addr <redacted-ip>:9000 -server-id gs-dotnet-map_01 -gateway-metrics  -gameserver-metrics http://127.0.0.1:9101/metrics -run-id downlink-g5-dc0-20261214T132107Z -label downlink-g5-dc0-20261214T132107Z -json /home/ubuntu/downlink-g5/evidence/downlink-g5-dc0-20261214T132107Z/result.json -churn-mode abrupt -churn-offline 5s -churn-interval 3s -churn-hold 30s -churn-pos-tolerance 3.0"
+	User time (seconds): 4.65
+	System time (seconds): 1.88
+	Percent of CPU this job got: 9%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:11.43
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 66148
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 18176
+	Voluntary context switches: 365473
+	Involuntary context switches: 9660
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 1

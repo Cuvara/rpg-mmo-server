@@ -1,0 +1,6384 @@
+{
+  "schema": "rpg-mmo.churnjudge/v1",
+  "run_id": "downlink-g5-dc0-20261214T132358Z",
+  "label": "downlink-g5-dc0-20261214T132358Z",
+  "mode": "abrupt",
+  "result_file": "result.json",
+  "log_file": "gameserver.log",
+  "position_epsilon_units": 0.01,
+  "match_slack_sec": 2,
+  "in_process_pass": true,
+  "loadtest_verdict": "valid",
+  "drops": 200,
+  "samples": 200,
+  "log": {
+    "lines": 1382,
+    "json_lines": 1382,
+    "non_json_lines": 0,
+    "hold_state_lines": 225,
+    "hold_state_by_kind": {
+      "hold": 200,
+      "release": 25
+    },
+    "run_lines_unmatched_by_kind": {
+      "release": 25
+    },
+    "malformed_hold_state_lines": 0
+  },
+  "evaluated": 200,
+  "clean": 163,
+  "clean_pass": 163,
+  "clean_fail": 0,
+  "entity_fail": 0,
+  "position_fail": 0,
+  "hp_fail": 0,
+  "damaged_before_hold": 37,
+  "damaged_restored": 37,
+  "damaged_not_restored": 0,
+  "unevaluable": 0,
+  "by_kind": {
+    "hold": {
+      "samples": 200,
+      "clean_pass": 163,
+      "clean_fail": 0,
+      "damaged_restored": 37,
+      "damaged_not_restored": 0,
+      "unresolved": 0
+    }
+  },
+  "graceful_drops_held": 0,
+  "abrupt_drops_released": 0,
+  "graceful_leaves": 25,
+  "disconnect_send_failures": 0,
+  "disconnect_ack_timeouts": 0,
+  "disconnect_ack_unknown": 0,
+  "max_position_distance_units": 0,
+  "line_minus_drop_ms": {
+    "count": 200,
+    "mean_ms": 3246.51,
+    "p50_ms": 3229.29,
+    "p95_ms": 3288.19,
+    "p99_ms": 3293.37,
+    "max_ms": 3296.58
+  },
+  "judged": [
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:21.28542233Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 109,
+      "reference": {
+        "tick": 4726,
+        "x": 230.85895,
+        "y": 0,
+        "hp": 66
+      },
+      "record": {
+        "tick": 4525,
+        "x": 230.85895,
+        "y": 0,
+        "hp": 66
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+        "tick": 4833,
+        "x": 230.85895,
+        "y": 0,
+        "hp": 66
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3296.58
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:24.352230037Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 115,
+      "reference": {
+        "tick": 4906,
+        "x": 242.31728,
+        "y": 0.62047756,
+        "hp": 71
+      },
+      "record": {
+        "tick": 4709,
+        "x": 242.31728,
+        "y": 0.62047756,
+        "hp": 71
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+        "tick": 5017,
+        "x": 242.31728,
+        "y": 0.62047756,
+        "hp": 71
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.77
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:27.285079268Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 121,
+      "reference": {
+        "tick": 5082,
+        "x": 255.43079,
+        "y": -1.1813136,
+        "hp": 67
+      },
+      "record": {
+        "tick": 4885,
+        "x": 255.43079,
+        "y": -1.1813136,
+        "hp": 67
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+        "tick": 5193,
+        "x": 255.43079,
+        "y": -1.1813136,
+        "hp": 67
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.92
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:30.351621995Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 127,
+      "reference": {
+        "tick": 5265,
+        "x": 268.84903,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "record": {
+        "tick": 5069,
+        "x": 268.84903,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+        "tick": 5377,
+        "x": 268.84903,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3215.38
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:33.285985984Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 133,
+      "reference": {
+        "tick": 5442,
+        "x": 278.76318,
+        "y": -0.27712122,
+        "hp": 58
+      },
+      "record": {
+        "tick": 5245,
+        "x": 278.76318,
+        "y": -0.27712122,
+        "hp": 58
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+        "tick": 5553,
+        "x": 278.76318,
+        "y": -0.27712122,
+        "hp": 58
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.01
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:36.35231369Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 139,
+      "reference": {
+        "tick": 5626,
+        "x": 292.5018,
+        "y": 1.8465755,
+        "hp": 64
+      },
+      "record": {
+        "tick": 5429,
+        "x": 292.5018,
+        "y": 1.8465755,
+        "hp": 64
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+        "tick": 5737,
+        "x": 292.5018,
+        "y": 1.8465755,
+        "hp": 64
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.69
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:39.285581047Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 145,
+      "reference": {
+        "tick": 5802,
+        "x": 304.3863,
+        "y": -1.8227824,
+        "hp": 62
+      },
+      "record": {
+        "tick": 5605,
+        "x": 304.3863,
+        "y": -1.8227824,
+        "hp": 62
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+        "tick": 5913,
+        "x": 304.3863,
+        "y": -1.8227824,
+        "hp": 62
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.42
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:42.352269068Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 151,
+      "reference": {
+        "tick": 5986,
+        "x": 320.05548,
+        "y": 0.75008917,
+        "hp": 47
+      },
+      "record": {
+        "tick": 5789,
+        "x": 320.05548,
+        "y": 0.75008917,
+        "hp": 47
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+        "tick": 6097,
+        "x": 320.05548,
+        "y": 0.75008917,
+        "hp": 47
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.73
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:45.287052585Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 157,
+      "reference": {
+        "tick": 6161,
+        "x": 328.19913,
+        "y": 0.8820281,
+        "hp": 45
+      },
+      "record": {
+        "tick": 5965,
+        "x": 328.19913,
+        "y": 0.8820281,
+        "hp": 45
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+        "tick": 6273,
+        "x": 328.19913,
+        "y": 0.8820281,
+        "hp": 45
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3213.95
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:48.353385408Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 163,
+      "reference": {
+        "tick": 6346,
+        "x": 344.03455,
+        "y": -2.2011862,
+        "hp": 47
+      },
+      "record": {
+        "tick": 6149,
+        "x": 344.03455,
+        "y": -2.2011862,
+        "hp": 47
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+        "tick": 6457,
+        "x": 344.03455,
+        "y": -2.2011862,
+        "hp": 47
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.61
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:51.285911761Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 169,
+      "reference": {
+        "tick": 6526,
+        "x": 356.1005,
+        "y": 2.4267957,
+        "hp": 43
+      },
+      "record": {
+        "tick": 6325,
+        "x": 356.1005,
+        "y": 2.4267957,
+        "hp": 43
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+        "tick": 6633,
+        "x": 356.1005,
+        "y": 2.4267957,
+        "hp": 43
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3283.09
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:54.352655627Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 175,
+      "reference": {
+        "tick": 6706,
+        "x": 365.7129,
+        "y": -1.329553,
+        "hp": 37
+      },
+      "record": {
+        "tick": 6509,
+        "x": 365.7129,
+        "y": -1.329553,
+        "hp": 37
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+        "tick": 6817,
+        "x": 365.7129,
+        "y": -1.329553,
+        "hp": 37
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.34
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:25:57.285085516Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 181,
+      "reference": {
+        "tick": 6882,
+        "x": 383.034,
+        "y": -0.5917022,
+        "hp": 44
+      },
+      "record": {
+        "tick": 6685,
+        "x": 383.034,
+        "y": -0.5917022,
+        "hp": 44
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+        "tick": 6993,
+        "x": 383.034,
+        "y": -0.5917022,
+        "hp": 44
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.91
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:00.351484535Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 187,
+      "reference": {
+        "tick": 7066,
+        "x": 391.36777,
+        "y": 2.3363197,
+        "hp": 43
+      },
+      "record": {
+        "tick": 6869,
+        "x": 391.36777,
+        "y": 2.3363197,
+        "hp": 43
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+        "tick": 7173,
+        "x": 391.36777,
+        "y": 2.3363197,
+        "hp": 43
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3232.52
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:03.285625303Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 193,
+      "reference": {
+        "tick": 7242,
+        "x": 404.9658,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "record": {
+        "tick": 7045,
+        "x": 404.9658,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+        "tick": 7353,
+        "x": 404.9658,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.37
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:06.352017642Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 199,
+      "reference": {
+        "tick": 7426,
+        "x": 418.5439,
+        "y": 0,
+        "hp": 43
+      },
+      "record": {
+        "tick": 7229,
+        "x": 418.5439,
+        "y": 0,
+        "hp": 43
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+        "tick": 7537,
+        "x": 418.5439,
+        "y": 0,
+        "hp": 43
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.98
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:09.285022854Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 205,
+      "reference": {
+        "tick": 7602,
+        "x": 429.67096,
+        "y": 0.62047756,
+        "hp": 43
+      },
+      "record": {
+        "tick": 7405,
+        "x": 429.67096,
+        "y": 0.62047756,
+        "hp": 43
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+        "tick": 7713,
+        "x": 429.67096,
+        "y": 0.62047756,
+        "hp": 43
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.98
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:12.352028156Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 211,
+      "reference": {
+        "tick": 7786,
+        "x": 443.12027,
+        "y": -1.1813136,
+        "hp": 35
+      },
+      "record": {
+        "tick": 7589,
+        "x": 443.12027,
+        "y": -1.1813136,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+        "tick": 7897,
+        "x": 443.12027,
+        "y": -1.1813136,
+        "hp": 35
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.97
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:15.286132764Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 217,
+      "reference": {
+        "tick": 7962,
+        "x": 456.20523,
+        "y": 1.1135179,
+        "hp": 41
+      },
+      "record": {
+        "tick": 7765,
+        "x": 456.20523,
+        "y": 1.1135179,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+        "tick": 8073,
+        "x": 456.20523,
+        "y": 1.1135179,
+        "hp": 41
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.87
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:18.352432333Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 223,
+      "reference": {
+        "tick": 8146,
+        "x": 466.45276,
+        "y": -0.27712122,
+        "hp": 34
+      },
+      "record": {
+        "tick": 7949,
+        "x": 466.45276,
+        "y": -0.27712122,
+        "hp": 34
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+        "tick": 8257,
+        "x": 466.45276,
+        "y": -0.27712122,
+        "hp": 34
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.57
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:21.285342145Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 229,
+      "reference": {
+        "tick": 8322,
+        "x": 479.858,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "record": {
+        "tick": 8125,
+        "x": 479.858,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+        "tick": 8433,
+        "x": 479.858,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.66
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:24.352218108Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 235,
+      "reference": {
+        "tick": 8506,
+        "x": 492.07587,
+        "y": -1.8227824,
+        "hp": 47
+      },
+      "record": {
+        "tick": 8309,
+        "x": 492.07587,
+        "y": -1.8227824,
+        "hp": 47
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+        "tick": 8617,
+        "x": 492.07587,
+        "y": -1.8227824,
+        "hp": 47
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.78
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:27.285608865Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 241,
+      "reference": {
+        "tick": 8682,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 34
+      },
+      "record": {
+        "tick": 8485,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 34
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+        "tick": 8793,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 34
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.39
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:30.351681678Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 247,
+      "reference": {
+        "tick": 8866,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 28
+      },
+      "record": {
+        "tick": 8669,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 28
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+        "tick": 8977,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 28
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.32
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:33.285488214Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 253,
+      "reference": {
+        "tick": 9042,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 45
+      },
+      "record": {
+        "tick": 8845,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 45
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+        "tick": 9153,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 45
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.51
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:36.289259818Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 259,
+      "reference": {
+        "tick": 9226,
+        "x": 500,
+        "y": 0,
+        "hp": 66
+      },
+      "record": {
+        "tick": 9029,
+        "x": 500,
+        "y": 0,
+        "hp": 66
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+        "tick": 9333,
+        "x": 500,
+        "y": 0,
+        "hp": 66
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3282.74
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:39.351712409Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 265,
+      "reference": {
+        "tick": 9406,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 71
+      },
+      "record": {
+        "tick": 9209,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 71
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+        "tick": 9517,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 71
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.29
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:42.291072494Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 271,
+      "reference": {
+        "tick": 9585,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 67
+      },
+      "record": {
+        "tick": 9389,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 67
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+        "tick": 9693,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 67
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3276.93
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:45.351946101Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 277,
+      "reference": {
+        "tick": 9766,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "record": {
+        "tick": 9569,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+        "tick": 9877,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.05
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:48.288911215Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 283,
+      "reference": {
+        "tick": 9946,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 58
+      },
+      "record": {
+        "tick": 9749,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 58
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+        "tick": 10053,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 58
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3285.09
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:51.352384769Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 289,
+      "reference": {
+        "tick": 10126,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 64
+      },
+      "record": {
+        "tick": 9929,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 64
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+        "tick": 10237,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 64
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.62
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:54.287381977Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 295,
+      "reference": {
+        "tick": 10303,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 62
+      },
+      "record": {
+        "tick": 10109,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 62
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+        "tick": 10413,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 62
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.62
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:26:57.352051161Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 301,
+      "reference": {
+        "tick": 10486,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 47
+      },
+      "record": {
+        "tick": 10289,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 47
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+        "tick": 10597,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 47
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.95
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:00.288712544Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 307,
+      "reference": {
+        "tick": 10666,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 45
+      },
+      "record": {
+        "tick": 10469,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 45
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+        "tick": 10773,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 45
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3287.29
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:03.353107778Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 313,
+      "reference": {
+        "tick": 10846,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 47
+      },
+      "record": {
+        "tick": 10649,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 47
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+        "tick": 10957,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 47
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.89
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:06.288358468Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 319,
+      "reference": {
+        "tick": 11025,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 43
+      },
+      "record": {
+        "tick": 10829,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 43
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+        "tick": 11133,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 43
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3278.64
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:09.352181372Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 325,
+      "reference": {
+        "tick": 11206,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 37
+      },
+      "record": {
+        "tick": 11009,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 37
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+        "tick": 11317,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 37
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.82
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:12.288327808Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 331,
+      "reference": {
+        "tick": 11386,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 44
+      },
+      "record": {
+        "tick": 11189,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 44
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+        "tick": 11493,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 44
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3285.67
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:15.352252155Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 337,
+      "reference": {
+        "tick": 11566,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 43
+      },
+      "record": {
+        "tick": 11369,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 43
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+        "tick": 11677,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 43
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.75
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:18.286977075Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 343,
+      "reference": {
+        "tick": 11742,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "record": {
+        "tick": 11549,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+        "tick": 11853,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3217.02
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:21.3523564Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 349,
+      "reference": {
+        "tick": 11926,
+        "x": 500,
+        "y": 0,
+        "hp": 43
+      },
+      "record": {
+        "tick": 11729,
+        "x": 500,
+        "y": 0,
+        "hp": 43
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+        "tick": 12037,
+        "x": 500,
+        "y": 0,
+        "hp": 43
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.64
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:24.287444087Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 355,
+      "reference": {
+        "tick": 12105,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 43
+      },
+      "record": {
+        "tick": 11909,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 43
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+        "tick": 12213,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 43
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3267.56
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:27.351385715Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 361,
+      "reference": {
+        "tick": 12286,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 35
+      },
+      "record": {
+        "tick": 12089,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+        "tick": 12397,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 35
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.61
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:30.287666526Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 367,
+      "reference": {
+        "tick": 12466,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 41
+      },
+      "record": {
+        "tick": 12269,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+        "tick": 12573,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 41
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3281.33
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:33.351994557Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 373,
+      "reference": {
+        "tick": 12646,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 34
+      },
+      "record": {
+        "tick": 12449,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 34
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+        "tick": 12757,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 34
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.01
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:36.288392475Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 379,
+      "reference": {
+        "tick": 12826,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "record": {
+        "tick": 12629,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+        "tick": 12933,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3291.61
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:39.352304675Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 385,
+      "reference": {
+        "tick": 13006,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 47
+      },
+      "record": {
+        "tick": 12809,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 47
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+        "tick": 13117,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 47
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.7
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:42.288309517Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 391,
+      "reference": {
+        "tick": 13186,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 34
+      },
+      "record": {
+        "tick": 12989,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 34
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+        "tick": 13293,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 34
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3292.69
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:45.352581016Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 397,
+      "reference": {
+        "tick": 13366,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 28
+      },
+      "record": {
+        "tick": 13169,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 28
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+        "tick": 13477,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 28
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.42
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:48.288027787Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 403,
+      "reference": {
+        "tick": 13546,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 45
+      },
+      "record": {
+        "tick": 13349,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 45
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+        "tick": 13653,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 45
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3287.97
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:51.291333517Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 409,
+      "reference": {
+        "tick": 13726,
+        "x": 500,
+        "y": 0,
+        "hp": 66
+      },
+      "record": {
+        "tick": 13529,
+        "x": 500,
+        "y": 0,
+        "hp": 66
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+        "tick": 13833,
+        "x": 500,
+        "y": 0,
+        "hp": 66
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3276.67
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:54.352236981Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 415,
+      "reference": {
+        "tick": 13906,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 57
+      },
+      "record": {
+        "tick": 13709,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 70
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+        "tick": 14017,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 57
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3231.76
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:27:57.293546325Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 421,
+      "reference": {
+        "tick": 14083,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 67
+      },
+      "record": {
+        "tick": 13889,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 67
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+        "tick": 14193,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 67
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.45
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:00.352173526Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 427,
+      "reference": {
+        "tick": 14266,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 42
+      },
+      "record": {
+        "tick": 14069,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 48
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+        "tick": 14377,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 42
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.83
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:03.291805809Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 433,
+      "reference": {
+        "tick": 14446,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 38
+      },
+      "record": {
+        "tick": 14249,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 44
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+        "tick": 14553,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 38
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3288.19
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:06.352859598Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 439,
+      "reference": {
+        "tick": 14626,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 38
+      },
+      "record": {
+        "tick": 14429,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 45
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+        "tick": 14737,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 38
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.14
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:09.289049675Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 445,
+      "reference": {
+        "tick": 14806,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 62
+      },
+      "record": {
+        "tick": 14609,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 62
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+        "tick": 14913,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 62
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3290.95
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:12.353324921Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 451,
+      "reference": {
+        "tick": 14986,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 11
+      },
+      "record": {
+        "tick": 14789,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 17
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+        "tick": 15097,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 11
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.68
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:15.291246759Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 457,
+      "reference": {
+        "tick": 15162,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 45
+      },
+      "record": {
+        "tick": 14969,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 45
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+        "tick": 15273,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 45
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.75
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:18.353706786Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 463,
+      "reference": {
+        "tick": 15346,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 47
+      },
+      "record": {
+        "tick": 15149,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 47
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+        "tick": 15457,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 47
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.29
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:21.290832053Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 469,
+      "reference": {
+        "tick": 15526,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 43
+      },
+      "record": {
+        "tick": 15329,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 43
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+        "tick": 15633,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 43
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3292.17
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:24.351659461Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 475,
+      "reference": {
+        "tick": 15707,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 37
+      },
+      "record": {
+        "tick": 15509,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 37
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+        "tick": 15817,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 37
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.34
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:27.290235578Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 481,
+      "reference": {
+        "tick": 15886,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 44
+      },
+      "record": {
+        "tick": 15689,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 44
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+        "tick": 15993,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 44
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3285.76
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:30.351665673Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 487,
+      "reference": {
+        "tick": 16066,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 43
+      },
+      "record": {
+        "tick": 15869,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 43
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+        "tick": 16177,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 43
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.33
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:33.289810215Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 493,
+      "reference": {
+        "tick": 16246,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "record": {
+        "tick": 16049,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+        "tick": 16353,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3287.19
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:36.352682368Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 499,
+      "reference": {
+        "tick": 16426,
+        "x": 500,
+        "y": 0,
+        "hp": 43
+      },
+      "record": {
+        "tick": 16229,
+        "x": 500,
+        "y": 0,
+        "hp": 43
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+        "tick": 16537,
+        "x": 500,
+        "y": 0,
+        "hp": 43
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.32
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:39.289272935Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 505,
+      "reference": {
+        "tick": 16606,
+        "x": 75.69137,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 16409,
+        "x": 75.69137,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+        "tick": 16713,
+        "x": 75.69137,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3279.73
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:42.352371663Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 511,
+      "reference": {
+        "tick": 16786,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 35
+      },
+      "record": {
+        "tick": 16589,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+        "tick": 16897,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 35
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.63
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:45.290783219Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 517,
+      "reference": {
+        "tick": 16966,
+        "x": -1.5666696,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 16769,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 5
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+        "tick": 17073,
+        "x": -1.5666696,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3290.22
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:48.352715993Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 523,
+      "reference": {
+        "tick": 17146,
+        "x": 17.520369,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 16949,
+        "x": 17.520369,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+        "tick": 17257,
+        "x": 17.520369,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.28
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:51.291146851Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 529,
+      "reference": {
+        "tick": 17326,
+        "x": -0.94668597,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 17129,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 9
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+        "tick": 17433,
+        "x": -0.94668597,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3277.85
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:54.352145988Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 535,
+      "reference": {
+        "tick": 17506,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 47
+      },
+      "record": {
+        "tick": 17309,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 47
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+        "tick": 17617,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 47
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.85
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:28:57.291678059Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 541,
+      "reference": {
+        "tick": 17686,
+        "x": 124.99082,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 17489,
+        "x": 124.99082,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+        "tick": 17793,
+        "x": 124.99082,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3283.32
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:00.352371622Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 547,
+      "reference": {
+        "tick": 17867,
+        "x": 48.81726,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 17669,
+        "x": 48.81726,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+        "tick": 17977,
+        "x": 48.81726,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3237.63
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:03.290631997Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 553,
+      "reference": {
+        "tick": 18046,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 45
+      },
+      "record": {
+        "tick": 17849,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 45
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+        "tick": 18153,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 45
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3293.37
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:06.29373525Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 559,
+      "reference": {
+        "tick": 18226,
+        "x": 71.50344,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18029,
+        "x": 71.50344,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+        "tick": 18333,
+        "x": 71.50344,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3290.26
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:09.352447159Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 565,
+      "reference": {
+        "tick": 18406,
+        "x": 274.42386,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18209,
+        "x": 274.42386,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+        "tick": 18517,
+        "x": 274.42386,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.55
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:12.296427567Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 571,
+      "reference": {
+        "tick": 18586,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 13
+      },
+      "record": {
+        "tick": 18389,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 31
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+        "tick": 18693,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 13
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3280.57
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:15.352009746Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 577,
+      "reference": {
+        "tick": 18766,
+        "x": 235.3525,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18569,
+        "x": 235.3525,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+        "tick": 18877,
+        "x": 235.3525,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.99
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:18.293337877Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 583,
+      "reference": {
+        "tick": 18946,
+        "x": 248.94804,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18749,
+        "x": 248.94804,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+        "tick": 19053,
+        "x": 248.94804,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3284.66
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:21.353380533Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 589,
+      "reference": {
+        "tick": 19126,
+        "x": 248.85785,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18929,
+        "x": 248.85785,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+        "tick": 19237,
+        "x": 248.85785,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.62
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:24.289927132Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 595,
+      "reference": {
+        "tick": 19305,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 62
+      },
+      "record": {
+        "tick": 19109,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 62
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+        "tick": 19413,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 62
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3277.07
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:27.35191574Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 601,
+      "reference": {
+        "tick": 19486,
+        "x": 318.70715,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19289,
+        "x": 318.70715,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+        "tick": 19597,
+        "x": 318.70715,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.08
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:30.293302068Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 607,
+      "reference": {
+        "tick": 19666,
+        "x": 229.43237,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19469,
+        "x": 229.43237,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+        "tick": 19773,
+        "x": 229.43237,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3286.7
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:33.351779999Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 613,
+      "reference": {
+        "tick": 19846,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 47
+      },
+      "record": {
+        "tick": 19649,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 47
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+        "tick": 19957,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 47
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.22
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:36.293388658Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 619,
+      "reference": {
+        "tick": 20023,
+        "x": 129.42934,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19829,
+        "x": 129.42934,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+        "tick": 20133,
+        "x": 129.42934,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.61
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:39.351798389Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 625,
+      "reference": {
+        "tick": 20206,
+        "x": 38.024155,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20009,
+        "x": 38.024155,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+        "tick": 20317,
+        "x": 38.024155,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.2
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:42.292467705Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 631,
+      "reference": {
+        "tick": 20386,
+        "x": 173.02887,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20189,
+        "x": 173.02887,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+        "tick": 20493,
+        "x": 173.02887,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3274.53
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:45.352017965Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 637,
+      "reference": {
+        "tick": 20566,
+        "x": 195.52734,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20369,
+        "x": 195.52734,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+        "tick": 20677,
+        "x": 195.52734,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.98
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:48.2922468Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 643,
+      "reference": {
+        "tick": 20746,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "record": {
+        "tick": 20549,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+        "tick": 20853,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 35
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3276.75
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:51.353055928Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 649,
+      "reference": {
+        "tick": 20926,
+        "x": 259.04803,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20729,
+        "x": 259.04803,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+        "tick": 21037,
+        "x": 259.04803,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.94
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:54.291493331Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 655,
+      "reference": {
+        "tick": 21103,
+        "x": 424.70575,
+        "y": -0.5917022,
+        "hp": 62
+      },
+      "record": {
+        "tick": 20909,
+        "x": 424.70575,
+        "y": -0.5917022,
+        "hp": 80
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+        "tick": 21213,
+        "x": 424.70575,
+        "y": -0.5917022,
+        "hp": 62
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.51
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:29:57.352352394Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 661,
+      "reference": {
+        "tick": 21286,
+        "x": 167.02391,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21089,
+        "x": 167.02391,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+        "tick": 21397,
+        "x": 167.02391,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.65
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:00.293321978Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 667,
+      "reference": {
+        "tick": 21466,
+        "x": 347.43823,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21269,
+        "x": 347.43823,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+        "tick": 21573,
+        "x": 347.43823,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3278.68
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:03.353157214Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 673,
+      "reference": {
+        "tick": 21646,
+        "x": 366.19424,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21449,
+        "x": 366.19424,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+        "tick": 21757,
+        "x": 366.19424,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.84
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:06.293169133Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 679,
+      "reference": {
+        "tick": 21826,
+        "x": 348.0583,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21629,
+        "x": 348.0583,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+        "tick": 21933,
+        "x": 348.0583,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3280.83
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:09.352479401Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 685,
+      "reference": {
+        "tick": 22007,
+        "x": 91.53078,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21809,
+        "x": 91.53078,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+        "tick": 22117,
+        "x": 91.53078,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.52
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:12.293464776Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 691,
+      "reference": {
+        "tick": 22186,
+        "x": 474.0097,
+        "y": 0.62047756,
+        "hp": 4
+      },
+      "record": {
+        "tick": 21989,
+        "x": 474.0097,
+        "y": 0.62047756,
+        "hp": 22
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+        "tick": 22293,
+        "x": 474.0097,
+        "y": 0.62047756,
+        "hp": 4
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3286.54
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:15.352161432Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 697,
+      "reference": {
+        "tick": 22367,
+        "x": 397.49512,
+        "y": -0.9440544,
+        "hp": 86
+      },
+      "record": {
+        "tick": 22169,
+        "x": 397.49512,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+        "tick": 22477,
+        "x": 397.49512,
+        "y": -0.9440544,
+        "hp": 86
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3239.84
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:18.293859574Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 703,
+      "reference": {
+        "tick": 22546,
+        "x": 54.186806,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22349,
+        "x": 54.186806,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+        "tick": 22653,
+        "x": 54.186806,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3288.14
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:21.295504755Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 709,
+      "reference": {
+        "tick": 22726,
+        "x": 420.51743,
+        "y": 1.8465755,
+        "hp": 55
+      },
+      "record": {
+        "tick": 22529,
+        "x": 420.51743,
+        "y": 1.8465755,
+        "hp": 76
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+        "tick": 22833,
+        "x": 420.51743,
+        "y": 1.8465755,
+        "hp": 55
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3277.5
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:24.352218382Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 715,
+      "reference": {
+        "tick": 22906,
+        "x": 120.77168,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22709,
+        "x": 120.77168,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+        "tick": 23017,
+        "x": 120.77168,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.78
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:27.299584375Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 721,
+      "reference": {
+        "tick": 23086,
+        "x": 333.3756,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22889,
+        "x": 333.3756,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+        "tick": 23193,
+        "x": 333.3756,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3274.42
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:30.35168957Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 727,
+      "reference": {
+        "tick": 23266,
+        "x": 88.8373,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23069,
+        "x": 88.8373,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+        "tick": 23377,
+        "x": 88.8373,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.31
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:33.295816942Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 733,
+      "reference": {
+        "tick": 23446,
+        "x": 51.529697,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23249,
+        "x": 51.529697,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+        "tick": 23553,
+        "x": 51.529697,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3278.18
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:36.352606071Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 739,
+      "reference": {
+        "tick": 23626,
+        "x": 102.38743,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23429,
+        "x": 102.38743,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+        "tick": 23737,
+        "x": 102.38743,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.39
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:39.291709044Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 745,
+      "reference": {
+        "tick": 23806,
+        "x": 283.28427,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23609,
+        "x": 283.28427,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+        "tick": 23913,
+        "x": 283.28427,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3288.29
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:42.352870263Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 751,
+      "reference": {
+        "tick": 23986,
+        "x": 169.09904,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23789,
+        "x": 169.09904,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+        "tick": 24097,
+        "x": 169.09904,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.13
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:45.294986592Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 757,
+      "reference": {
+        "tick": 24166,
+        "x": 90.428276,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23969,
+        "x": 90.428276,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+        "tick": 24273,
+        "x": 90.428276,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3282.01
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:48.352284266Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 763,
+      "reference": {
+        "tick": 24346,
+        "x": 242.65059,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24149,
+        "x": 242.65059,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+        "tick": 24457,
+        "x": 242.65059,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.72
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:51.294959877Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 769,
+      "reference": {
+        "tick": 24523,
+        "x": 1.4840859,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24329,
+        "x": 478.44876,
+        "y": 2.4267957,
+        "hp": 2
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+        "tick": 24633,
+        "x": 1.4840859,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.04
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:54.352046762Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 775,
+      "reference": {
+        "tick": 24706,
+        "x": 386.70053,
+        "y": 2.3363197,
+        "hp": 79
+      },
+      "record": {
+        "tick": 24509,
+        "x": 386.70053,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+        "tick": 24817,
+        "x": 386.70053,
+        "y": 2.3363197,
+        "hp": 79
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.95
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:30:57.294704125Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 781,
+      "reference": {
+        "tick": 24886,
+        "x": 38.76666,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24689,
+        "x": 38.76666,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+        "tick": 24993,
+        "x": 38.76666,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3279.3
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:00.351866464Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 787,
+      "reference": {
+        "tick": 25066,
+        "x": 66.85341,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24869,
+        "x": 66.85341,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+        "tick": 25177,
+        "x": 66.85341,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.13
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:03.294208057Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 793,
+      "reference": {
+        "tick": 25246,
+        "x": 202.0271,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25049,
+        "x": 202.0271,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+        "tick": 25353,
+        "x": 202.0271,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3279.79
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:06.352587466Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 799,
+      "reference": {
+        "tick": 25426,
+        "x": 125.43849,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25229,
+        "x": 125.43849,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+        "tick": 25537,
+        "x": 125.43849,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.41
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:09.296107883Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 805,
+      "reference": {
+        "tick": 25606,
+        "x": 296.4828,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25409,
+        "x": 296.4828,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+        "tick": 25713,
+        "x": 296.4828,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3272.89
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:12.352369868Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 811,
+      "reference": {
+        "tick": 25786,
+        "x": 37.053333,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25589,
+        "x": 37.053333,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+        "tick": 25897,
+        "x": 37.053333,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.63
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:15.295623218Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 817,
+      "reference": {
+        "tick": 25963,
+        "x": 208.68745,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25769,
+        "x": 208.68745,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+        "tick": 26073,
+        "x": 208.68745,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.38
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:18.352319208Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 823,
+      "reference": {
+        "tick": 26146,
+        "x": 228.36786,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25949,
+        "x": 228.36786,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+        "tick": 26257,
+        "x": 228.36786,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.68
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:21.294917426Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 829,
+      "reference": {
+        "tick": 26326,
+        "x": 212.98573,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26129,
+        "x": 212.98573,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+        "tick": 26433,
+        "x": 212.98573,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3280.08
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:24.351778168Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 835,
+      "reference": {
+        "tick": 26506,
+        "x": 440.21323,
+        "y": 0,
+        "hp": 11
+      },
+      "record": {
+        "tick": 26309,
+        "x": 440.21323,
+        "y": 0,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+        "tick": 26617,
+        "x": 440.21323,
+        "y": 0,
+        "hp": 11
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.22
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:27.294414796Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 841,
+      "reference": {
+        "tick": 26685,
+        "x": 347.05878,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26489,
+        "x": 347.05878,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+        "tick": 26793,
+        "x": 347.05878,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3265.59
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:30.352293464Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 847,
+      "reference": {
+        "tick": 26866,
+        "x": 271.61618,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26669,
+        "x": 271.61618,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+        "tick": 26977,
+        "x": 271.61618,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.71
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:33.295658292Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 853,
+      "reference": {
+        "tick": 27046,
+        "x": 403.19876,
+        "y": 1.1135179,
+        "hp": 44
+      },
+      "record": {
+        "tick": 26849,
+        "x": 403.19876,
+        "y": 1.1135179,
+        "hp": 65
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+        "tick": 27153,
+        "x": 403.19876,
+        "y": 1.1135179,
+        "hp": 44
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3275.34
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:36.297620862Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 859,
+      "reference": {
+        "tick": 27226,
+        "x": 299.86276,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 27029,
+        "x": 299.86276,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+        "tick": 27333,
+        "x": 299.86276,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3279.38
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:39.352150178Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 865,
+      "reference": {
+        "tick": 27405,
+        "x": 2.7057598,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 27209,
+        "x": 2.7057598,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+        "tick": 27517,
+        "x": 2.7057598,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3204.85
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:42.304210193Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 871,
+      "reference": {
+        "tick": 27586,
+        "x": 200.91737,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 27389,
+        "x": 200.91737,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+        "tick": 27693,
+        "x": 200.91737,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3271.79
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:45.35214221Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 877,
+      "reference": {
+        "tick": 27766,
+        "x": 437.5195,
+        "y": 1.8465755,
+        "hp": 23
+      },
+      "record": {
+        "tick": 27569,
+        "x": 437.5195,
+        "y": 1.8465755,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+        "tick": 27877,
+        "x": 437.5195,
+        "y": 1.8465755,
+        "hp": 23
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.86
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:48.297006834Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 883,
+      "reference": {
+        "tick": 27945,
+        "x": 400.5413,
+        "y": 0.8820281,
+        "hp": 49
+      },
+      "record": {
+        "tick": 27749,
+        "x": 400.5413,
+        "y": 0.8820281,
+        "hp": 67
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+        "tick": 28053,
+        "x": 400.5413,
+        "y": 0.8820281,
+        "hp": 49
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3262.99
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:51.35313973Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 889,
+      "reference": {
+        "tick": 28125,
+        "x": 0.53033006,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 27929,
+        "x": 451.07086,
+        "y": -1.8227824,
+        "hp": 11
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+        "tick": 28237,
+        "x": 0.53033006,
+        "y": 0,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3212.86
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:54.293564262Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 895,
+      "reference": {
+        "tick": 28306,
+        "x": 160.52948,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 28109,
+        "x": 160.52948,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+        "tick": 28413,
+        "x": 160.52948,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3277.44
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:31:57.352761984Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 901,
+      "reference": {
+        "tick": 28486,
+        "x": 60.35773,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 28289,
+        "x": 60.35773,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+        "tick": 28597,
+        "x": 60.35773,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.24
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:00.296335367Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 907,
+      "reference": {
+        "tick": 28667,
+        "x": 439.444,
+        "y": 2.4267957,
+        "hp": 4
+      },
+      "record": {
+        "tick": 28469,
+        "x": 439.444,
+        "y": 2.4267957,
+        "hp": 22
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+        "tick": 28773,
+        "x": 439.444,
+        "y": 2.4267957,
+        "hp": 4
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3293.66
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:03.352487783Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 913,
+      "reference": {
+        "tick": 28846,
+        "x": 128.4294,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 28649,
+        "x": 128.4294,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+        "tick": 28957,
+        "x": 128.4294,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.51
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:06.297521667Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 919,
+      "reference": {
+        "tick": 29026,
+        "x": 350.48938,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 28829,
+        "x": 350.48938,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+        "tick": 29133,
+        "x": 350.48938,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3274.48
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:09.352092402Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 925,
+      "reference": {
+        "tick": 29206,
+        "x": 279.71722,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29009,
+        "x": 279.71722,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+        "tick": 29317,
+        "x": 279.71722,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.91
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:12.295999578Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 931,
+      "reference": {
+        "tick": 29386,
+        "x": 387.7765,
+        "y": -0.27712122,
+        "hp": 56
+      },
+      "record": {
+        "tick": 29189,
+        "x": 387.7765,
+        "y": -0.27712122,
+        "hp": 74
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+        "tick": 29493,
+        "x": 387.7765,
+        "y": -0.27712122,
+        "hp": 56
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3279
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:15.351826477Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 937,
+      "reference": {
+        "tick": 29566,
+        "x": 415.5336,
+        "y": 1.1135179,
+        "hp": 28
+      },
+      "record": {
+        "tick": 29369,
+        "x": 415.5336,
+        "y": 1.1135179,
+        "hp": 46
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+        "tick": 29677,
+        "x": 415.5336,
+        "y": 1.1135179,
+        "hp": 28
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.17
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:18.29637098Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 943,
+      "reference": {
+        "tick": 29746,
+        "x": 94.81797,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29549,
+        "x": 94.81797,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+        "tick": 29853,
+        "x": 94.81797,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3279.63
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:21.352741276Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 949,
+      "reference": {
+        "tick": 29926,
+        "x": 20.358076,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29729,
+        "x": 20.358076,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+        "tick": 30037,
+        "x": 20.358076,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.26
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:24.298819088Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 955,
+      "reference": {
+        "tick": 30106,
+        "x": 186.95183,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29909,
+        "x": 186.95183,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+        "tick": 30213,
+        "x": 186.95183,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3275.18
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:27.352344862Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 961,
+      "reference": {
+        "tick": 30286,
+        "x": 385.72955,
+        "y": -1.8227824,
+        "hp": 55
+      },
+      "record": {
+        "tick": 30089,
+        "x": 385.72955,
+        "y": -1.8227824,
+        "hp": 73
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+        "tick": 30397,
+        "x": 385.72955,
+        "y": -1.8227824,
+        "hp": 55
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.66
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:30.297655679Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 967,
+      "reference": {
+        "tick": 30466,
+        "x": 95.19713,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30269,
+        "x": 95.19713,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+        "tick": 30573,
+        "x": 95.19713,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3277.34
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:33.354747691Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 973,
+      "reference": {
+        "tick": 30650,
+        "x": 122.38865,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30449,
+        "x": 122.38865,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+        "tick": 30757,
+        "x": 122.38865,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3287.25
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:36.29684789Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 979,
+      "reference": {
+        "tick": 30826,
+        "x": 101.03983,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30629,
+        "x": 101.03983,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+        "tick": 30933,
+        "x": 101.03983,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3285.15
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:39.352216213Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 985,
+      "reference": {
+        "tick": 31006,
+        "x": 340.7008,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30809,
+        "x": 340.7008,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+        "tick": 31117,
+        "x": 340.7008,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.78
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:42.297601567Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 991,
+      "reference": {
+        "tick": 31186,
+        "x": 233.09514,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30989,
+        "x": 233.09514,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+        "tick": 31293,
+        "x": 233.09514,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3276.4
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:45.351906878Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 997,
+      "reference": {
+        "tick": 31365,
+        "x": 104.02498,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31169,
+        "x": 104.02498,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+        "tick": 31477,
+        "x": 104.02498,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3215.09
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:48.298807211Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1003,
+      "reference": {
+        "tick": 31546,
+        "x": 308.35764,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31349,
+        "x": 308.35764,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+        "tick": 31653,
+        "x": 308.35764,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3279.19
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:51.299162986Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1009,
+      "reference": {
+        "tick": 31726,
+        "x": 189.75899,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31529,
+        "x": 189.75899,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+        "tick": 31833,
+        "x": 189.75899,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3279.84
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:54.352444376Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1015,
+      "reference": {
+        "tick": 31906,
+        "x": 351.3778,
+        "y": -1.329553,
+        "hp": 79
+      },
+      "record": {
+        "tick": 31709,
+        "x": 351.3778,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+        "tick": 32017,
+        "x": 351.3778,
+        "y": -1.329553,
+        "hp": 79
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.56
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:32:57.306052206Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1021,
+      "reference": {
+        "tick": 32086,
+        "x": 96.52094,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31889,
+        "x": 96.52094,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+        "tick": 32193,
+        "x": 96.52094,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3264.95
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:00.351993616Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1027,
+      "reference": {
+        "tick": 32266,
+        "x": 240.3581,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 32069,
+        "x": 240.3581,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+        "tick": 32377,
+        "x": 240.3581,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.01
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:03.299322705Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1033,
+      "reference": {
+        "tick": 32446,
+        "x": 304.50327,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 32249,
+        "x": 304.50327,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+        "tick": 32553,
+        "x": 304.50327,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3279.68
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:06.35294375Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1039,
+      "reference": {
+        "tick": 32626,
+        "x": 349.20212,
+        "y": 0,
+        "hp": 78
+      },
+      "record": {
+        "tick": 32429,
+        "x": 349.20212,
+        "y": 0,
+        "hp": 96
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+        "tick": 32737,
+        "x": 349.20212,
+        "y": 0,
+        "hp": 78
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.06
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:09.296281096Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1045,
+      "reference": {
+        "tick": 32806,
+        "x": 67.15046,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 32609,
+        "x": 67.15046,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+        "tick": 32913,
+        "x": 67.15046,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3280.72
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:12.353026998Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1051,
+      "reference": {
+        "tick": 32987,
+        "x": 409.03717,
+        "y": -0.5917022,
+        "hp": 9
+      },
+      "record": {
+        "tick": 32789,
+        "x": 409.03717,
+        "y": -0.5917022,
+        "hp": 27
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+        "tick": 33097,
+        "x": 409.03717,
+        "y": -0.5917022,
+        "hp": 9
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3235.97
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:15.299239298Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1057,
+      "reference": {
+        "tick": 33166,
+        "x": 342.7243,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 32969,
+        "x": 342.7243,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+        "tick": 33273,
+        "x": 342.7243,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3273.76
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:18.352945464Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1063,
+      "reference": {
+        "tick": 33346,
+        "x": 37.71999,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 33149,
+        "x": 37.71999,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+        "tick": 33457,
+        "x": 37.71999,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.05
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:21.300575435Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1069,
+      "reference": {
+        "tick": 33526,
+        "x": 244.98378,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 33329,
+        "x": 244.98378,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+        "tick": 33633,
+        "x": 244.98378,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3273.42
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:24.352065989Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1075,
+      "reference": {
+        "tick": 33705,
+        "x": 176.43193,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 33509,
+        "x": 176.43193,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+        "tick": 33817,
+        "x": 176.43193,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3213.93
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:27.298210574Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1081,
+      "reference": {
+        "tick": 33883,
+        "x": 300.19614,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 33689,
+        "x": 300.19614,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+        "tick": 33993,
+        "x": 300.19614,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.79
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:30.351870525Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1087,
+      "reference": {
+        "tick": 34066,
+        "x": 322.28903,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 33869,
+        "x": 322.28903,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+        "tick": 34177,
+        "x": 322.28903,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.13
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:33.298313094Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1093,
+      "reference": {
+        "tick": 34246,
+        "x": 12.358057,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34049,
+        "x": 12.358057,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+        "tick": 34353,
+        "x": 12.358057,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3276.69
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:36.352458541Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1099,
+      "reference": {
+        "tick": 34427,
+        "x": 369.0323,
+        "y": -0.5917022,
+        "hp": 62
+      },
+      "record": {
+        "tick": 34229,
+        "x": 369.0323,
+        "y": -0.5917022,
+        "hp": 80
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+        "tick": 34537,
+        "x": 369.0323,
+        "y": -0.5917022,
+        "hp": 62
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3234.54
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:39.301944797Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1105,
+      "reference": {
+        "tick": 34606,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 1
+      },
+      "record": {
+        "tick": 34409,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 1
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+        "tick": 34713,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 1
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3271.06
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:42.352349881Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1111,
+      "reference": {
+        "tick": 34786,
+        "x": 300.85294,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34589,
+        "x": 300.85294,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+        "tick": 34897,
+        "x": 300.85294,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.65
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:45.300580282Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1117,
+      "reference": {
+        "tick": 34966,
+        "x": 7.656022,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34769,
+        "x": 7.656022,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+        "tick": 35073,
+        "x": 7.656022,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3275.42
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:48.352902736Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1123,
+      "reference": {
+        "tick": 35146,
+        "x": 34.530388,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34949,
+        "x": 34.530388,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+        "tick": 35257,
+        "x": 34.530388,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.1
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:51.29930504Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1129,
+      "reference": {
+        "tick": 35326,
+        "x": -0.4963959,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 35129,
+        "x": 450.05652,
+        "y": -1.329553,
+        "hp": 1
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+        "tick": 35433,
+        "x": -0.4963959,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3276.69
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:54.352480024Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1135,
+      "reference": {
+        "tick": 35506,
+        "x": 247.49786,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 35309,
+        "x": 247.49786,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+        "tick": 35617,
+        "x": 247.49786,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.52
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:33:57.299719778Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1141,
+      "reference": {
+        "tick": 35686,
+        "x": 143.37305,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 35489,
+        "x": 143.37305,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+        "tick": 35793,
+        "x": 143.37305,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3275.28
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:00.352568503Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1147,
+      "reference": {
+        "tick": 35866,
+        "x": 10.386644,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 35669,
+        "x": 10.386644,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+        "tick": 35977,
+        "x": 10.386644,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.43
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:03.300839643Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1153,
+      "reference": {
+        "tick": 36046,
+        "x": 221.52576,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 35849,
+        "x": 221.52576,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+        "tick": 36153,
+        "x": 221.52576,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3269.16
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:06.300325053Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1159,
+      "reference": {
+        "tick": 36226,
+        "x": 98.1877,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 36029,
+        "x": 98.1877,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00000",
+        "tick": 36333,
+        "x": 98.1877,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3275.67
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:09.352307859Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1165,
+      "reference": {
+        "tick": 36405,
+        "x": 279.71722,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 36209,
+        "x": 279.71722,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00001",
+        "tick": 36517,
+        "x": 279.71722,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3211.69
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:12.308409258Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1171,
+      "reference": {
+        "tick": 36583,
+        "x": 10.84452,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 36389,
+        "x": 10.84452,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00002",
+        "tick": 36693,
+        "x": 10.84452,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3210.59
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:15.351571245Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1177,
+      "reference": {
+        "tick": 36766,
+        "x": 150.4372,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 36569,
+        "x": 150.4372,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00003",
+        "tick": 36877,
+        "x": 150.4372,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.43
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:18.301413477Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1183,
+      "reference": {
+        "tick": 36946,
+        "x": 217.1036,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 36749,
+        "x": 217.1036,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00004",
+        "tick": 37053,
+        "x": 217.1036,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3273.59
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:21.352061801Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1189,
+      "reference": {
+        "tick": 37126,
+        "x": 279.75784,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 36929,
+        "x": 279.75784,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00005",
+        "tick": 37237,
+        "x": 279.75784,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.94
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:24.299739694Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1195,
+      "reference": {
+        "tick": 37306,
+        "x": -1.6425167,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 37109,
+        "x": 416.16406,
+        "y": -0.9440544,
+        "hp": 12
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00006",
+        "tick": 37413,
+        "x": -1.6425167,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3274.26
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:27.352113732Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1201,
+      "reference": {
+        "tick": 37485,
+        "x": 342.0343,
+        "y": -2.2011862,
+        "hp": 72
+      },
+      "record": {
+        "tick": 37289,
+        "x": 342.0343,
+        "y": -2.2011862,
+        "hp": 90
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00007",
+        "tick": 37597,
+        "x": 342.0343,
+        "y": -2.2011862,
+        "hp": 72
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3213.89
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:30.3022098Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1207,
+      "reference": {
+        "tick": 37663,
+        "x": 254.36438,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 37469,
+        "x": 254.36438,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00008",
+        "tick": 37773,
+        "x": 254.36438,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.79
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:33.352549373Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1213,
+      "reference": {
+        "tick": 37846,
+        "x": 386.06293,
+        "y": -1.8227824,
+        "hp": 20
+      },
+      "record": {
+        "tick": 37649,
+        "x": 386.06293,
+        "y": -1.8227824,
+        "hp": 38
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00009",
+        "tick": 37957,
+        "x": 386.06293,
+        "y": -1.8227824,
+        "hp": 20
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.45
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:36.302858256Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1219,
+      "reference": {
+        "tick": 38026,
+        "x": 157.7798,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 37829,
+        "x": 157.7798,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00010",
+        "tick": 38133,
+        "x": 157.7798,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3272.14
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:39.351701032Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1225,
+      "reference": {
+        "tick": 38206,
+        "x": 97.02535,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 38009,
+        "x": 97.02535,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00011",
+        "tick": 38317,
+        "x": 97.02535,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.3
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:42.300215716Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1231,
+      "reference": {
+        "tick": 38386,
+        "x": 210.05048,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 38189,
+        "x": 210.05048,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00012",
+        "tick": 38493,
+        "x": 210.05048,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3271.78
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:45.351246012Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1237,
+      "reference": {
+        "tick": 38566,
+        "x": 215.52612,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 38369,
+        "x": 215.52612,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00013",
+        "tick": 38677,
+        "x": 215.52612,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.75
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:48.300431472Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1243,
+      "reference": {
+        "tick": 38747,
+        "x": 361.3647,
+        "y": -0.5917022,
+        "hp": 48
+      },
+      "record": {
+        "tick": 38549,
+        "x": 361.3647,
+        "y": -0.5917022,
+        "hp": 66
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00014",
+        "tick": 38853,
+        "x": 361.3647,
+        "y": -0.5917022,
+        "hp": 48
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3285.57
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:51.352746631Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1249,
+      "reference": {
+        "tick": 38926,
+        "x": 294.48254,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 38729,
+        "x": 294.48254,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00015",
+        "tick": 39037,
+        "x": 294.48254,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3217.25
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:54.304777619Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1255,
+      "reference": {
+        "tick": 39106,
+        "x": 335.8535,
+        "y": -0.27712122,
+        "hp": 75
+      },
+      "record": {
+        "tick": 38909,
+        "x": 335.8535,
+        "y": -0.27712122,
+        "hp": 96
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00016",
+        "tick": 39213,
+        "x": 335.8535,
+        "y": -0.27712122,
+        "hp": 75
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3269.22
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:34:57.351785173Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1261,
+      "reference": {
+        "tick": 39285,
+        "x": 211.3689,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 39089,
+        "x": 211.3689,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00017",
+        "tick": 39397,
+        "x": 211.3689,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3208.21
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:35:00.303413999Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1267,
+      "reference": {
+        "tick": 39466,
+        "x": 356.66205,
+        "y": 0.62047756,
+        "hp": 50
+      },
+      "record": {
+        "tick": 39269,
+        "x": 356.66205,
+        "y": 0.62047756,
+        "hp": 68
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00018",
+        "tick": 39573,
+        "x": 356.66205,
+        "y": 0.62047756,
+        "hp": 50
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3266.59
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:35:03.353352947Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1273,
+      "reference": {
+        "tick": 39646,
+        "x": 383.20627,
+        "y": 0,
+        "hp": 23
+      },
+      "record": {
+        "tick": 39449,
+        "x": 383.20627,
+        "y": 0,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00019",
+        "tick": 39757,
+        "x": 383.20627,
+        "y": 0,
+        "hp": 23
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.65
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:35:06.301406487Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1279,
+      "reference": {
+        "tick": 39825,
+        "x": 348.59198,
+        "y": 1.8465755,
+        "hp": 59
+      },
+      "record": {
+        "tick": 39629,
+        "x": 348.59198,
+        "y": 1.8465755,
+        "hp": 77
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00020",
+        "tick": 39933,
+        "x": 348.59198,
+        "y": 1.8465755,
+        "hp": 59
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3256.59
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:35:09.352630566Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1285,
+      "reference": {
+        "tick": 40005,
+        "x": 171.95274,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 39809,
+        "x": 171.95274,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00021",
+        "tick": 40117,
+        "x": 171.95274,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3214.37
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:35:12.301153259Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1291,
+      "reference": {
+        "tick": 40186,
+        "x": 71.56726,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 39989,
+        "x": 71.56726,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00022",
+        "tick": 40293,
+        "x": 71.56726,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3274.85
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:35:15.352885348Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1297,
+      "reference": {
+        "tick": 40367,
+        "x": 359.05963,
+        "y": -1.8227824,
+        "hp": 45
+      },
+      "record": {
+        "tick": 40169,
+        "x": 359.05963,
+        "y": -1.8227824,
+        "hp": 63
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00023",
+        "tick": 40477,
+        "x": 359.05963,
+        "y": -1.8227824,
+        "hp": 45
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3232.11
+    },
+    {
+      "user_id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-14T13:35:18.302275347Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1303,
+      "reference": {
+        "tick": 40542,
+        "x": 148.93733,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 40349,
+        "x": 148.93733,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-downlink-g5-dc0-20261214T132358Z-00024",
+        "tick": 40653,
+        "x": 148.93733,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3213.72
+    }
+  ],
+  "pass": true
+}

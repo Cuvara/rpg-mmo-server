@@ -1,0 +1,12 @@
+--- churnjudge (run downlink-g5-dc1-20261214T133806Z, mode=abrupt) ---
+  log: 1376 lines (1376 JSON, 0 non-JSON), hold_state 224 (hold=199, release=25), malformed 0
+  samples 199 for 199 drops   evaluated 199   clean pass 168/168 (entity fail 0, position fail 0, hp fail 0)   damaged_before_hold 31 (restored 30 / not restored 1)   unevaluable 0
+  kind=hold: samples 199   clean pass 168 / fail 0   damaged restored 30 / not restored 1   unresolved 0
+  graceful drops held (MsgDisconnect not seen, #544) 0   abrupt drops released 0   unmatched hold_state lines of this run: release=25
+  graceful leaves (whole run, including teardown) 25   send failures 0   ACK timeouts 3   ACK unknown 0
+  max position distance 0.000000 units (epsilon 0.01)   hold_state ts - drop (ms, p50/p99/max) 3225.0/3293.7/3294.3
+  in-process churn verdict: PASS
+  loadtest verdict: valid
+  damaged_not_restored: lt-downlink-g5-dc1-20261214T133806Z-00020 hp record hp 23 at (500, 1.8465755) tick 17225 reference hp 17 at (500, 1.8465755) tick 17421 after lt-downlink-g5-dc1-20261214T133806Z-00020 hp 16 at (500, 1.8465755) tick 17541
+  CHURNJUDGE FAIL: 1/31 damaged_before_hold sample(s) not restored to the hold-start state
+  verdict written to churnjudge.json
