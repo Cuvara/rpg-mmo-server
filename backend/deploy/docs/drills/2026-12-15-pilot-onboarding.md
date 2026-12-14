@@ -37,7 +37,7 @@ was touched.
 | 3.5-3.7 | `start --build-plugin --apply` then `APPLIED`; `deploy` smoke `7 passed, 0 failed, 3 skipped`; four log lines present |
 | 3.6 | Only three ports with a wildcard bind. Provider rules: **not added** in this dry run |
 | 4 | Pin file and fingerprint from `tenant/state/tls/<tenant>/`; reveal by `grep` of the env file |
-| 5 | `backup-tenants.sh --apply --tenant` writes a `result=success` row and an off-host set (needs the tenant timer, env file and off-host bucket) |
+| 5 | Verify the backup and notifier `RPG_DEPLOY_DIR` drop-ins and backup environment-file path before enabling the timer; `sudo systemctl start rpg-tenant-backup.service` backs up every registered tenant and writes this tenant's `result=success` row and off-host set |
 | 7 | `stop` then `deprovision --apply` keeps volumes; throwaway volumes removed by name |
 
 ## Results
@@ -59,7 +59,7 @@ was touched.
 | 3.8 Watch routine | NOT_RUN | No SSH |
 | 3.9 Release hold | NOT_RUN | No hold was taken |
 | 4.1-4.5 Handover data, pins, key reveal, client flags | NOT_RUN | No tenant exists. The flags were copied from RUNBOOK-CLOUD-VM §13 step 5 and not run against a client |
-| 5.1-5.2 Backup enrolment and first set | NOT_RUN | No SSH; the tenant timer was not installed on the VM after the 2026-12-14 drill, so step 5.1 is expected to be needed |
+| 5.1-5.2 Backup enrolment and first set | NOT_RUN | No SSH; the tenant timer was not installed on the VM after the 2026-12-14 drill, so step 5.1 is expected to be needed. Owner: set and verify both checkout-path drop-ins and the environment-file path using step 5.1, then `sudo systemctl start rpg-tenant-backup.service` and verify the unit result and this tenant's manifest row and off-host set using step 5.2 |
 | 6 Contract checklist | NOT_RUN | An owner-and-document step, not executable in a drill. Reviewed against ADR 0001, K1 conditions 7 and 8: no price, CCU or availability figure appears in the text |
 | 7.1-7.3 Offboarding | NOT_RUN | No tenant exists |
 
@@ -79,6 +79,15 @@ without SSH there is no baseline, and no command touched those stacks.
    unproven.
 
 No step was found wrong by a live run, because none ran.
+
+## Review corrections (not a live run)
+
+The first verification review found two backup procedure errors. Steps 5.2 and 7.1 now start the configured
+systemd service so the root-only backup environment file is loaded; that service backs up every registered
+tenant. Step 5.1 now sets and verifies `RPG_DEPLOY_DIR` drop-ins for the backup service and its failure
+notifier before enabling the timer, rather than assuming their shipped default matches the checkout.
+The corrected installation, first set and final set remain **NOT_RUN** on the VM; the results above are
+unchanged.
 
 ## What the owner needs to do to finish this drill
 

@@ -516,25 +516,75 @@ sudo install -m 0644 systemd/rpg-notify-failure@.service systemd/rpg-tenant-back
   systemd/rpg-tenant-backup.timer /etc/systemd/system/
 sudo install -d -m 0750 /etc/rpg-mmo
 sudo install -m 0600 systemd/tenant-backup.env.example /etc/rpg-mmo/tenant-backup.env   # then fill in
-sudo systemctl daemon-reload && sudo systemctl enable --now rpg-tenant-backup.timer
+sudoedit /etc/rpg-mmo/tenant-backup.env
 ```
 
 `/etc/rpg-mmo/tenant-backup.env` needs `TENANT_OFFSITE_S3_BASE` and `OFFSITE_AGE_RECIPIENTS` (**public**
 recipients only). The private age identity must never be on the host. K1 condition 4 asks for a second
 recipient and a second identity copy held by a different person: confirm it, or record that it is open.
 
+Before enabling a new timer, and when checking an existing installation, set the checkout path for both
+the backup service and its failure notifier. Both units ship with a fixed default that may differ from
+this host's checkout. From the actual `backend/deploy` directory:
+
+```bash
+pwd -P                                      # copy this absolute deploy directory into each drop-in below
+sudo systemctl edit rpg-tenant-backup.service
+sudo systemctl edit rpg-notify-failure@.service
+```
+
+In each editor, add the following (replace `<absolute-deploy-directory>` with the `pwd -P` output;
+preserve any other existing overrides):
+
+```ini
+[Service]
+Environment="RPG_DEPLOY_DIR=<absolute-deploy-directory>"
+```
+
+Keep `RPG_DEPLOY_DIR` out of `/etc/rpg-mmo/tenant-backup.env`: an environment-file value would override the
+drop-in. Reload and inspect the effective configuration **before** enabling the timer:
+
+```bash
+sudo systemctl daemon-reload
+systemctl show rpg-tenant-backup.service -p Environment -p EnvironmentFiles -p DropInPaths
+systemctl show rpg-notify-failure@rpg-tenant-backup.service.service -p Environment -p DropInPaths
+```
+
+Confirm both units show the actual deploy directory and their drop-in paths, and that the backup service
+loads `/etc/rpg-mmo/tenant-backup.env`. Do not continue if either path is wrong. Then:
+
+```bash
+sudo systemctl enable --now rpg-tenant-backup.timer
+systemctl list-timers rpg-tenant-backup.timer --no-pager
+```
+
+**Evidence:** the verified deploy directory and drop-in paths, environment-file path (no contents), timer
+state and next run, UTC time.
+**Rollback:** disable a newly installed timer with `sudo systemctl disable --now rpg-tenant-backup.timer`;
+restore the prior drop-ins and run `sudo systemctl daemon-reload`. Preserve an existing host's schedule
+and configuration when undoing a change.
+
 ### 5.2 First backup set, on demand
 
 ```bash
 bash tenant/backup-tenants.sh --tenant <tenant>            # dry run: prints containers, dump and off-host paths
-sudo bash tenant/backup-tenants.sh --apply --tenant <tenant>
+sudo systemctl start rpg-tenant-backup.service
+systemctl show rpg-tenant-backup.service -p Result -p ExecMainStatus
 ```
 
+The unit loads `/etc/rpg-mmo/tenant-backup.env` and runs from the deploy directory verified in step 5.1.
+It backs up **every registered tenant**, including this customer; it does not accept a tenant filter.
+The standalone dry run above does not load the environment file, so its off-host path is incomplete
+unless the variables are already set. Do not use a bare `sudo bash ... --apply` for the real set: it does
+not load the required backup configuration. Expect `Result=success` and `ExecMainStatus=0`; a failure in
+another tenant also fails the unit, so inspect the run manifest for every tenant before proceeding.
+
 Expect `[tenant-backup] tenant <tenant>: success (offsite)` and a run manifest path. Confirm the manifest row
-and the off-host set:
+and the off-host set (the unit's script output is in the journal):
 
 ```bash
-sudo tail -n 2 /var/backups/rpg-mmo-tenants/runs/<newest>.tsv      # result=success, offsite_set_id=<set-id>
+sudo journalctl -u rpg-tenant-backup.service -n 100 --no-pager
+sudo cat /var/backups/rpg-mmo-tenants/runs/<newest>.tsv          # every tenant row: result=success, offsite_set_id=<set-id>
 aws s3 ls "<TENANT_OFFSITE_S3_BASE>/<tenant>/<set-id>/"            # 3 age ciphertexts + manifest.txt
 ```
 
@@ -601,9 +651,13 @@ that no pilot tenant is deprovisioned in the MVP window: treat offboarding as a 
 ### 7.1 Final backup and export
 
 ```bash
-sudo bash tenant/backup-tenants.sh --apply --tenant <tenant>      # last set, check result=success
+sudo systemctl start rpg-tenant-backup.service       # uses step 5.1 configuration; backs up ALL registered tenants
+systemctl show rpg-tenant-backup.service -p Result -p ExecMainStatus
 sudo ls /var/backups/rpg-mmo-tenants/<tenant>/meta /var/backups/rpg-mmo-tenants/<tenant>/gamestate
 ```
+
+Require `Result=success`, `ExecMainStatus=0`, and a new `result=success` manifest row for this tenant with
+an off-host set verified as in step 5.2. If any check fails, stop before export or deprovisioning.
 
 The export is the newest `meta-<stamp>.dump` and `gamestate-<stamp>.dump` (`pg_dump -Fc`, standard
 `pg_restore` reads them), plus the written configuration of the tenant the customer needs (image reference
