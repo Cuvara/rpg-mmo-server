@@ -258,7 +258,21 @@ Size to the cells below, not to the first failing level:
 |---|---|---|---|---|
 | **Starter** | 1 | 25 | 25 | Fully covered: G1 `i1-20261210-p025-r1..r3`, G2 at the declared mix (owner decision), G7 `i1-20261210-p025-r1..r3`. G3 open, G5 partly met (section 2.1) |
 | **Standard** | 2 (`map_01` and `map_02`; ADR-2 gives each map its own container), sharing one set of shared services | 25 | 50 | **Per-container cells only.** Two containers loaded at once on one host is **UNKNOWN** (section 3.2, closing run 2). The second-map container exists in compose (`docker-compose.override.yml:68`) and has been measured **idle** only: 0.7-0.8% CPU (I1 §5.3) and 177.8-182.3 MiB of 256 MiB memory (`i1-20261210-c0-idle-r1`, `i1-20261210-c0-idle-r2`, 1.4). Its idle memory is 8x the first container's and unexplained, so its loaded memory is **UNKNOWN** and may not fit 256 MiB; closing run: the section 3.2 run 2 with `docker stats` on both containers |
-| *Open candidate, needs an owner decision* | 1 | 50 | 50 | G1 passes both thresholds 3/3 (2.42 ms, `i1-20261210-p050-r1..r3`, margin 3.4x to 8.33 ms), G2 reads 39.4 KB/s (38.5 KiB/s) numerically under 50, but **50 players is outside the declared mix** the owner committed. It becomes a tier only if the owner widens the committed mix |
+| **Plus** (owner decision 2026-12-14) | 1 | 50 | 50 | G1 passes both thresholds 3/3 (2.42 ms, `i1-20261210-p050-r1..r3`, margin 3.4x to 8.33 ms), G2 39.4 KB/s (38.5 KiB/s) PASS. The owner widened the committed mix to 50 players + 300 enemies per map server on 2026-12-14 (section 4.3), so this cell is now committed. Margin to the 8.33 ms last pass (100) is a factor of 2, not 4 |
+
+### 4.3 Owner decisions (2026-12-14)
+
+1. **Standard is offered** although two loaded containers on one host are still UNKNOWN. This is
+   an accepted risk, not a measured cell. Before the first Standard customer goes live, close the
+   section 3.2 run 2 (both containers loaded, `docker stats` on both) and issue #557 (idle
+   `map02` memory); until then Standard is sold with the per-container numbers only.
+2. **The committed mix is widened to 50 players + 300 enemies per map server**, so the 1x50 cell
+   becomes the **Plus** tier. G2 is now committed at 25 and at 50 players (28.4 and 38.5 KiB/s,
+   `i1-20261210-p025-r1..r3`, `i1-20261210-p050-r1..r3`); 100 and 200 players stay an accepted
+   limit (Gates G2 "Owner decision"). Plus has a smaller G1 margin than Starter (factor 2 to the
+   100-player last pass, against factor 4), which section 4.1 item 5 flags as the less stable
+   region.
+3. **Pricing** is still open.
 
 For all tiers:
 
