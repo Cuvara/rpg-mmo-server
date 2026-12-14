@@ -292,3 +292,36 @@ groups:
 
 # Follow-up: a gateway auth latency rule on gateway_auth_duration_seconds /
 # gateway_session_setup_duration_seconds (histograms added by task g5, not yet merged) is not part of this change.
+
+  - name: tenant-watch
+    rules:
+      - alert: TenantGameServerDown
+        expr: rpg_tenant_probe_up{service="gameserver"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Tenant {{ $labels.tenant }} game server is down.
+          description: >-
+            Run `tenant.sh status {{ $labels.tenant }}` and curl the tenant's
+            loopback game server status port to inspect the failure.
+      - alert: TenantGatewayDown
+        expr: rpg_tenant_probe_up{service="gateway"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Tenant {{ $labels.tenant }} gateway is down.
+          description: >-
+            Run `tenant.sh status {{ $labels.tenant }}` and curl the tenant's
+            loopback gateway metrics port to inspect the failure.
+      - alert: TenantWatchStale
+        expr: time() - rpg_tenant_watch_last_run_timestamp_seconds > 120
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Host tenant watch metrics are stale.
+          description: >-
+            Run `docker compose logs --tail=100 tenant-watch` and check that
+            the tenant-watch container is running and can write its textfile metrics.

@@ -163,7 +163,8 @@ class NodeExporterComposeTests(unittest.TestCase):
 
     def test_every_host_mount_is_read_only(self):
         volumes = self.service["volumes"]
-        self.assertEqual({v.split(":")[0] for v in volumes}, {"/proc", "/sys", "/"})
+        self.assertEqual({v.split(":")[0] for v in volumes},
+                         {"/proc", "/sys", "/", "tenant-watch-textfile"})
         for volume in volumes:
             with self.subTest(volume=volume):
                 self.assertIn("ro", volume.split(":")[2].split(","))

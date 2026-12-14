@@ -1103,10 +1103,40 @@ services:
       - --path.sysfs=/host/sys
       - --path.rootfs=/rootfs
       - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+|var/lib/containers/storage/.+)($$|/)
+      - --collector.textfile.directory=/textfile
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
       - /:/rootfs:ro,rslave
+      - tenant-watch-textfile:/textfile:ro
+
+  # Tenant game and gateway ports bind host loopback, so this host-networked
+  # probe can reach them without publishing a port or storing tenant secrets.
+  # It uses the already-pinned node-exporter image and emits textfile metrics.
+  # Opt in per tenant host with --profile monitoring --profile tenant-watch:
+  # the CD stack has no tenants and its bundle does not stage tenant/watch.
+  tenant-watch:
+    deploy:
+      resources:
+        limits:
+          cpus: "${NODE_EXPORTER_CPU_LIMIT:-0.25}"
+          memory: "${NODE_EXPORTER_MEM_LIMIT:-64M}"
+          pids: 64
+    profiles: ["tenant-watch"]
+    image: quay.io/prometheus/node-exporter:${NODE_EXPORTER_VERSION:-v1.10.2}
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-tenant-watch
+    network_mode: host
+    user: "0:0"
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["exec /bin/sh /tenant-watch.sh"]
+    volumes:
+      - ./monitoring/tenant-watch.sh:/tenant-watch.sh:ro
+      - ${TENANT_WATCH_DIR:-./tenant/watch}:/watch:ro
+      - tenant-watch-textfile:/textfile
 
   # ------------------------------------------------------------ log shipping
   # Container logs -> the Loki inside `lgtm`. Two services, one decision: the
@@ -1279,3 +1309,4 @@ volumes:
   lgtm-data:
   alertmanager-data:
   alloy-data:
+  tenant-watch-textfile:
