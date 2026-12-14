@@ -133,25 +133,13 @@ func (p *player) runChurn(ctx context.Context) {
 // churnCycle drops the bot, keeps it offline, rejoins it and arms the continuity
 // check. record is the bot's at-rest observation (zero when it never saw its own
 // entity); quiesceTimedOut says the server did not acknowledge the rest in time
-// and record is the last observation instead. It returns the pending check (nil
-// when there is nothing to judge) and false when the bot is finished, because the
-// run ended or the rejoin failed.
+// and record is the last observation instead, which makes the sample
+// unevaluable. It returns the pending check (nil when there is nothing to judge)
+// and false when the bot is finished, because the run ended or the rejoin failed.
 func (p *player) churnCycle(ctx context.Context, record entityObs, quiesceTimedOut bool) (*pendingRejoin, bool) {
 	c := p.churn
-	if quiesceTimedOut {
-		c.acct.quiesceTimedOut()
-	}
 	haveBase := record.OK
-	sample := churnSample{Record: record}
-	if haveBase {
-		// Peers watch the entity from the record until the rejoin attempt.
-		c.watch.register(p.userID)
-		// Did the bot itself see its entity change between the record and now?
-		if last, ok := p.tracker.lastObs(); ok {
-			sample.SelfLast = last
-			sample.SelfDamaged = changedSince(record, last)
-		}
-	}
+	sample := p.beginChurnSample(record, quiesceTimedOut)
 	dropAt := time.Now()
 	c.acct.dropped()
 	p.dropSession(c.cfg.ChurnMode == ChurnGraceful)
@@ -166,11 +154,8 @@ func (p *player) churnCycle(ctx context.Context, record entityObs, quiesceTimedO
 	c.acct.rejoinAttempted()
 	if haveBase {
 		// Before the dial: from here on the bot's own session could show up in a
-		// peer's snapshot again, and that is not the hold-start state.
-		if po, ok := c.watch.take(p.userID); ok {
-			sample.Peer, sample.PeerOK = po.Obs, true
-			sample.PeerAge, sample.PeerObserver = attemptAt.Sub(po.At), po.Observer
-		}
+		// peer's snapshot again, and that is not the state before the rejoin.
+		p.resolveChurnSample(&sample, dropAt, attemptAt)
 		// Armed BEFORE the join: the first keyframe can arrive the instant the
 		// session is up, and a keyframe seen while unarmed would be gone for good.
 		p.tracker.arm(record)
@@ -201,6 +186,42 @@ func (p *player) churnCycle(ctx context.Context, record entityObs, quiesceTimedO
 		return nil, true
 	}
 	return &pendingRejoin{dropAt: dropAt, sample: sample}, true
+}
+
+// beginChurnSample opens the sample of one drop, right before the drop: it counts
+// a timed-out quiesce, starts the peers watching the entity (from the record until
+// the rejoin attempt) and notes whether the bot itself saw its entity change
+// between the record and now. A timed-out quiesce still drops and rejoins (the
+// rejoin itself is counted and must succeed), but its sample is unevaluable:
+// classifyRejoin never judges it, so it can never be a pass.
+func (p *player) beginChurnSample(record entityObs, quiesceTimedOut bool) churnSample {
+	c := p.churn
+	if quiesceTimedOut {
+		c.acct.quiesceTimedOut()
+	}
+	sample := churnSample{Record: record, QuiesceTimedOut: quiesceTimedOut}
+	if !record.OK {
+		return sample
+	}
+	c.watch.register(p.userID)
+	if last, ok := p.tracker.lastObs(); ok {
+		sample.SelfLast = last
+		sample.SelfDamaged = changedSince(record, last)
+	}
+	return sample
+}
+
+// resolveChurnSample ends the peers' watch of the entity at the rejoin attempt
+// and stores the proven reference in the sample, or the reason there is none.
+func (p *player) resolveChurnSample(s *churnSample, dropAt, attemptAt time.Time) {
+	c := p.churn
+	view, _ := c.watch.take(p.userID)
+	ref, how, why := resolveReference(view, dropAt, attemptAt, c.peerFresh, c.removalExpected)
+	s.RefHow, s.Unproven = how, why
+	if how != "" {
+		s.Ref, s.RefObserver = ref.Obs, ref.Observer
+		s.RefAge = attemptAt.Sub(ref.At)
+	}
 }
 
 // dropSession ends the current session the way a churn drop does. Graceful sends

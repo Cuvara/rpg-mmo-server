@@ -435,15 +435,16 @@ func aggregateServer(beforeGS, afterGS, beforeGW, afterGW *Scrape, windowSec, ti
 // reconcile derives cross-checks that need both sides of the measurement.
 //
 // The raw received ratio (received / sent) is always set. In churn mode
-// (c.DroppedSessions non-nil) the ratio the verdict reads excludes the estimated
+// (c.DroppedSessions non-nil), when the sampler's coverage gate let the
+// adjustment apply, the ratio the verdict reads excludes a lower bound on the
 // snapshots the server enqueued to sessions whose bot had already dropped them;
-// without churn the two are the same number.
+// otherwise, and always without churn, the two are the same number.
 func reconcile(c *ClientStats, s *ServerStats) {
 	if s.SnapshotsSent > 0 {
 		c.SnapshotsReceivedRatioRaw = round4(float64(c.SnapshotsTotal) / s.SnapshotsSent)
 		c.SnapshotsReceivedRatio = c.SnapshotsReceivedRatioRaw
-		if d := c.DroppedSessions; d != nil {
-			c.SnapshotsReceivedRatio = round4(adjustedReceivedRatio(c.SnapshotsTotal, s.SnapshotsSent, d.SnapshotsEst))
+		if d := c.DroppedSessions; d != nil && d.Applied {
+			c.SnapshotsReceivedRatio = round4(adjustedReceivedRatio(c.SnapshotsTotal, s.SnapshotsSent, d.SnapshotsLowerBound))
 		}
 	}
 }

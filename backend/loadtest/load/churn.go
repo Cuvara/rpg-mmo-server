@@ -38,15 +38,26 @@ import (
 //     dead-link check fires, a few seconds later, and until then the entity is a
 //     live player that enemies can hit. So the record is not yet the hold-start
 //     state. Every other bot watches the dropped bot's entity in its own snapshots
-//     and keeps the newest observation; a held entity is Linkdead (never targeted,
-//     never moved), so the newest observation before the rejoin is the state the
-//     hold started from. For a graceful drop the entity is saved and removed, and
-//     the newest observation is the state that was saved.
-//   - Classification. A rejoin whose hold-start state equals the record is a clean
+//     and keeps the observation with the highest server tick. The reference a
+//     rejoin is judged against is the server's state of the entity immediately
+//     before the rejoin: a held entity is Linkdead (never targeted, never moved),
+//     so for a hold that is the hold-start state; if the rejoin supersedes a link
+//     the server has not yet found dead, it is the live state the rejoin must keep.
+//   - Proof. That reference is PROVEN only when (i) the newest peer observation
+//     arrived at most churnPeerFreshness before the rejoin attempt, or (ii) when
+//     the entity's removal is expected (graceful drop, or an offline period at
+//     least the hold window) and a peer saw it removed after the drop, having had
+//     it in its immediately preceding snapshot, with no peer seeing it at or after
+//     the removal tick: then the reference is that last observation before the
+//     removal (save and release). Anything else is UNEVALUABLE (no_peer_view,
+//     peer_view_stale, quiesce_timeout): counted with its reason, never judged,
+//     never a pass, and the verdict fails. The bot's own record is never used as a
+//     reference.
+//   - Classification. A rejoin whose proven reference equals the record is a clean
 //     sample and is judged as before. One whose state changed between the record
-//     and the hold (or that the bot itself saw change before it dropped) is
+//     and the reference (or that the bot itself saw change before it dropped) is
 //     damaged_before_hold: never a pass, counted on its own, and a failure when the
-//     rejoin does not restore the hold-start state.
+//     rejoin does not restore the reference.
 //
 // Which drops exist, read off the server (GameServer.cs):
 //
@@ -89,9 +100,35 @@ const (
 	// position, plus at most serverInputCoast: well under 0.5 s. 2 s is four times
 	// that, and short on purpose: while it waits the entity is still a live,
 	// targetable player, so a longer wait would only add exposure to enemies. A
-	// timeout is counted (quiesce_timeout), the last observation is used as the
-	// record, and the bot still drops.
+	// timeout is counted (quiesce_timeout) and the bot still drops and rejoins, but
+	// the sample is UNEVALUABLE (reason quiesce_timeout): without an acknowledged
+	// rest there is no record to classify against, so it can never be a pass.
 	churnQuiesceTimeout = 2 * time.Second
+
+	// churnPeerFreshnessSlack is added to two snapshot periods to give
+	// churnPeerFreshness: how old the newest peer observation may be at the rejoin
+	// attempt and still count as the server's state at that instant. A peer with
+	// the entity in its area of interest applies a snapshot every period, so the
+	// newest observation is at most one period old plus delivery jitter; two
+	// periods allow one lost or late snapshot, and 50 ms covers scheduling of the
+	// reader goroutines. Anything older is peer_view_stale.
+	churnPeerFreshnessSlack = 50 * time.Millisecond
+)
+
+// churnPeerFreshness is 2 x the snapshot period (SIM_WORLD_HZ, from the server's
+// rates) + churnPeerFreshnessSlack.
+func churnPeerFreshness(snapshotPeriod time.Duration) time.Duration {
+	return 2*snapshotPeriod + churnPeerFreshnessSlack
+}
+
+// Reference provenance and unevaluable reasons.
+const (
+	refFreshPeer      = "fresh_peer"
+	refPeerSawRemoval = "peer_saw_removal"
+
+	unevalNoPeerView     = "no_peer_view"
+	unevalPeerViewStale  = "peer_view_stale"
+	unevalQuiesceTimeout = "quiesce_timeout"
 )
 
 // ChurnStats is the churn accounting of one run. Nil on a run without churn.
@@ -125,10 +162,11 @@ type ChurnStats struct {
 	// from the continuity counts and makes the verdict fail.
 	NoBaseline int `json:"no_baseline"`
 
-	// ContinuityChecked is the number of CLEAN first keyframes judged: rejoins whose
-	// hold-start state equals the record the bot took at rest before it dropped.
-	// Each of the three fields is counted on its own; ContinuityPass needs all three.
-	// Damaged samples (below) are not in these counters.
+	// ContinuityChecked is the number of CLEAN first keyframes judged: rejoins with
+	// a proven reference (the server's state just before the rejoin) equal to the
+	// record the bot took at rest before it dropped. Each of the three fields is
+	// counted on its own; ContinuityPass needs all three. Damaged and unevaluable
+	// samples (below) are not in these counters.
 	ContinuityChecked int `json:"continuity_checked"`
 	ContinuityPass    int `json:"continuity_pass"`
 	EntityPass        int `json:"entity_pass"`
@@ -141,27 +179,38 @@ type ChurnStats struct {
 	// units, over the checked rejoins: how close to the tolerance the run came.
 	MaxPositionDistance float64 `json:"max_position_distance_units"`
 
-	// DamagedBeforeHold counts judged rejoins whose entity changed (hp, or position
-	// beyond the tolerance) between the bot's at-rest record and the start of the
-	// hold, as seen by a peer bot or by the bot itself before it dropped: typically
-	// an enemy hit or a kill and respawn landing before the server noticed the
-	// drop. They are never passes and never hidden. DamagedRestored counts those
-	// whose rejoin matched the hold-start state on entity, position (within the
-	// tolerance) and hp; DamagedNotRestored those that did not, each of which is
-	// also a hold_state_not_restored failure.
+	// DamagedBeforeHold counts rejoins with a proven reference whose entity
+	// changed (hp, or position beyond the tolerance) between the bot's at-rest
+	// record and that reference, or that the bot itself saw change before it
+	// dropped: typically an enemy hit or a kill and respawn landing before the
+	// server noticed the drop. They are never passes and never hidden.
+	// DamagedRestored counts those whose rejoin matched the reference on entity,
+	// position (within the tolerance) and hp; DamagedNotRestored those that did
+	// not, each of which is also a hold_state_not_restored failure.
 	DamagedBeforeHold  int `json:"damaged_before_hold"`
 	DamagedRestored    int `json:"damaged_restored"`
 	DamagedNotRestored int `json:"damaged_not_restored"`
-	// NoPeerView counts judged rejoins where no other bot saw the dropped entity
-	// between its record and the rejoin, so the reference was the bot's own
-	// record. They are judged strictly against it, never skipped.
-	NoPeerView int `json:"no_peer_view"`
+	// RefFreshPeer and RefPeerSawRemoval count the judged (clean or damaged)
+	// rejoins by how their reference was proven: a peer observation no older than
+	// churnPeerFreshness at the rejoin attempt, or a peer that saw the entity
+	// removed after the drop (graceful save and release, or hold expiry).
+	RefFreshPeer      int `json:"reference_fresh_peer"`
+	RefPeerSawRemoval int `json:"reference_peer_saw_removal"`
+	// Unevaluable counts rejoins with no proven reference, by reason in
+	// UnevaluableReasons: no_peer_view (no other bot saw the entity after the
+	// record), peer_view_stale (the newest peer observation was older than
+	// churnPeerFreshness at the rejoin attempt and no qualifying removal was seen),
+	// quiesce_timeout (no acknowledged rest, so no record). They are never judged
+	// and never a pass; any of them fails the verdict.
+	Unevaluable        int            `json:"unevaluable"`
+	UnevaluableReasons map[string]int `json:"unevaluable_reasons,omitempty"`
 	// QuiesceTimeout counts drops where the server did not acknowledge the bot at
-	// rest within churnQuiesceTimeout; the last observation was used as the record.
+	// rest within churnQuiesceTimeout. Each is also an unevaluable sample.
 	QuiesceTimeout int `json:"quiesce_timeout"`
-	// SampleDamaged keeps a few damaged samples with their record, hold-start and
-	// rejoin states.
-	SampleDamaged []string `json:"sample_damaged_before_hold,omitempty"`
+	// SampleDamaged keeps a few damaged samples with their record, reference and
+	// rejoin states; SampleUnevaluable a few unevaluable ones with their reason.
+	SampleDamaged     []string `json:"sample_damaged_before_hold,omitempty"`
+	SampleUnevaluable []string `json:"sample_unevaluable,omitempty"`
 
 	// JoinLatency is drop -> JoinTokenResp OK, so it INCLUDES the offline period.
 	// RejoinJoinLatency is rejoin attempt start -> JoinTokenResp OK (gateway hop,
@@ -275,6 +324,13 @@ type churnShared struct {
 	sched          *churnScheduler
 	acct           *churnAccounting
 	snapshotPeriod time.Duration
+	// peerFresh is churnPeerFreshness(snapshotPeriod).
+	peerFresh time.Duration
+	// removalExpected is true when the server is expected to remove a dropped
+	// entity before its rejoin: a graceful drop (save and release at once) or an
+	// offline period at least the hold window (hold expiry). Only then can a peer's
+	// sighting of the removal prove the reference (see resolveReference).
+	removalExpected bool
 	// drop carries the drop order to bot i. Capacity 1: a bot is picked only when
 	// idle, so a pending order is never overwritten.
 	drop []chan struct{}
@@ -292,8 +348,11 @@ func newChurnShared(cfg Config, rates ServerRates) *churnShared {
 		sched:          newChurnScheduler(cfg.Players),
 		acct:           newChurnAccounting(),
 		snapshotPeriod: rates.SnapshotPeriod(),
-		drop:           make([]chan struct{}, cfg.Players),
-		watch:          newChurnWatch(),
+		peerFresh:      churnPeerFreshness(rates.SnapshotPeriod()),
+		removalExpected: cfg.ChurnMode == ChurnGraceful ||
+			(cfg.ChurnHold > 0 && cfg.ChurnOffline >= cfg.ChurnHold),
+		drop:  make([]chan struct{}, cfg.Players),
+		watch: newChurnWatch(),
 	}
 	for i := range c.drop {
 		c.drop[i] = make(chan struct{}, 1)
@@ -582,11 +641,57 @@ func (t *churnTracker) observe(state *messages.SnapshotState, full bool, tick, a
 
 // ---------------------------------------------------------------- peer view
 
-// peerObs is the newest observation of a dropped bot's entity made by another bot.
+// peerObs is one observation of a dropped bot's entity made by another bot:
+// the entity as of server tick Obs.Tick, applied by bot Observer at At.
 type peerObs struct {
 	Obs      entityObs
 	At       time.Time
 	Observer int
+}
+
+// newerThan orders peer observations by server tick, the authoritative order;
+// local arrival time only breaks a tie. Two observers' connections deliver
+// independently, so a later arrival can carry an older tick and must not win.
+func (o peerObs) newerThan(cur peerObs) bool {
+	if !cur.Obs.OK {
+		return o.Obs.OK
+	}
+	if o.Obs.Tick != cur.Obs.Tick {
+		return o.Obs.Tick > cur.Obs.Tick
+	}
+	return !o.At.Before(cur.At)
+}
+
+// peerRemoval is one observer's sighting of a watched entity disappearing: the
+// snapshot of tick Tick (applied at At) no longer had it, and Last is that same
+// observer's observation in its immediately preceding applied snapshot.
+type peerRemoval struct {
+	Last     peerObs
+	Tick     uint64
+	At       time.Time
+	Observer int
+}
+
+// watchEntry is the peer view of one dropped entity.
+type watchEntry struct {
+	// best is the observation with the highest server tick (ties: latest arrival).
+	best peerObs
+	// removal is the removal sighting with the highest tick, when removed.
+	removal peerRemoval
+	removed bool
+	// prev is, per observer, its observation in its previous applied snapshot
+	// since the registration (Obs.OK false when the entity was absent from it).
+	// An observer not in the map has applied no snapshot since the registration.
+	prev map[int]peerObs
+}
+
+// watchView is what take returns: everything the peers saw of one entity
+// between its registration and the rejoin attempt.
+type watchView struct {
+	Best    peerObs
+	BestOK  bool
+	Removal peerRemoval
+	Removed bool
 }
 
 // churnWatch is the peer view of dropped bots: a registry keyed by user id (which
@@ -594,23 +699,22 @@ type peerObs struct {
 // watched entities. It is the harness's only window on the server's state between
 // a drop and the rejoin, when the dropped bot itself sees nothing.
 //
-// Why the newest peer observation is the hold-start state: until the server
-// notices an abrupt drop, the entity is a live player and can still be hit; once
-// it is held it is Linkdead, which the server excludes from enemy targeting
+// Why a fresh peer observation is the server's state before the rejoin: until the
+// server notices an abrupt drop, the entity is a live player and can still be hit;
+// once it is held it is Linkdead, which the server excludes from enemy targeting
 // (PlayerTargetBuffer.cs) and from movement (InputHandler.cs), so its state is
 // frozen from hold start to the rejoin. For a graceful drop the entity is saved
-// and removed, so the newest observation is the state before the removal. The
-// observation is only as fresh as the newest bot that still had the entity in its
-// area of interest; how old it was at the rejoin is kept in the sample detail.
+// and removed, so the last observation before the removal is the saved state.
+// resolveReference decides when either is proven.
 type churnWatch struct {
 	// n is the number of watched ids, so a reader with nothing to watch (the usual
 	// case) pays one atomic load per snapshot and never takes the lock.
 	n  atomic.Int32
 	mu sync.Mutex
-	m  map[string]peerObs
+	m  map[string]*watchEntry
 }
 
-func newChurnWatch() *churnWatch { return &churnWatch{m: map[string]peerObs{}} }
+func newChurnWatch() *churnWatch { return &churnWatch{m: map[string]*watchEntry{}} }
 
 // register starts watching id. A second register of a watched id is a no-op.
 func (w *churnWatch) register(id string) {
@@ -619,46 +723,87 @@ func (w *churnWatch) register(id string) {
 	if _, ok := w.m[id]; ok {
 		return
 	}
-	w.m[id] = peerObs{}
+	w.m[id] = &watchEntry{prev: map[int]peerObs{}}
 	w.n.Add(1)
 }
 
 // observe is called by a bot's reader (observer, whose own user id is self) after
-// every snapshot it applied cleanly. For every watched id other than its own that
-// is in the reconstructed state it stores the observation when it is the newest.
+// every snapshot it applied cleanly. For every watched id other than its own it
+// keeps the highest-tick observation, and records a removal when the entity is
+// absent from this snapshot but was in this observer's immediately preceding one.
 func (w *churnWatch) observe(state *messages.SnapshotState, self string, observer int, tick uint64, at time.Time) {
 	if w.n.Load() == 0 {
 		return
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	for id, cur := range w.m {
+	for id, ent := range w.m {
 		if id == self {
 			continue
 		}
-		e, ok := state.Entities[id]
-		if !ok {
+		prev, hadPrev := ent.prev[observer]
+		e, present := state.Entities[id]
+		if present {
+			o := peerObs{Obs: obsOf(e, tick), At: at, Observer: observer}
+			if o.newerThan(ent.best) {
+				ent.best = o
+			}
+			ent.prev[observer] = o
 			continue
 		}
-		if cur.Obs.OK && at.Before(cur.At) {
-			continue
+		if hadPrev && prev.Obs.OK && (!ent.removed || tick > ent.removal.Tick) {
+			ent.removal = peerRemoval{Last: prev, Tick: tick, At: at, Observer: observer}
+			ent.removed = true
 		}
-		w.m[id] = peerObs{Obs: obsOf(e, tick), At: at, Observer: observer}
+		ent.prev[observer] = peerObs{Observer: observer, At: at}
 	}
 }
 
-// take stops watching id and returns its newest peer observation, ok=false when
-// no other bot saw it (or it was not watched).
-func (w *churnWatch) take(id string) (peerObs, bool) {
+// take stops watching id and returns what the peers saw of it, ok=false when it
+// was not watched.
+func (w *churnWatch) take(id string) (watchView, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	po, ok := w.m[id]
+	ent, ok := w.m[id]
 	if !ok {
-		return peerObs{}, false
+		return watchView{}, false
 	}
 	delete(w.m, id)
 	w.n.Add(-1)
-	return po, po.Obs.OK
+	return watchView{Best: ent.best, BestOK: ent.best.Obs.OK, Removal: ent.removal, Removed: ent.removed}, true
+}
+
+// resolveReference decides whether the peers proved the server's state of the
+// entity immediately before the rejoin, and what it was. It returns the reference
+// and how it was proven, or the unevaluable reason.
+//
+//   - fresh_peer: the highest-tick peer observation arrived no more than fresh
+//     before the rejoin attempt (attemptAt). The entity was in the world in that
+//     state a snapshot or two ago, and held (frozen) or not, that is the state
+//     the rejoin must keep.
+//   - peer_saw_removal: only when removalExpected. A peer saw the entity removed
+//     after the drop (removal arrival not before dropAt), it had the entity in its
+//     immediately preceding snapshot, and no peer saw the entity at or after the
+//     removal tick (so it was not merely leaving that peer's area of interest
+//     while still in the world). The reference is that last observation before
+//     the removal: the state the server saved. In abrupt mode with an offline
+//     period shorter than the hold the entity is never removed before the rejoin,
+//     so a disappearance there is an area-of-interest exit and proves nothing.
+//   - otherwise peer_view_stale when any peer saw the entity, no_peer_view when
+//     none did.
+func resolveReference(v watchView, dropAt, attemptAt time.Time, fresh time.Duration, removalExpected bool) (peerObs, string, string) {
+	if v.BestOK && attemptAt.Sub(v.Best.At) <= fresh {
+		return v.Best, refFreshPeer, ""
+	}
+	if removalExpected && v.Removed && !v.Removal.At.Before(dropAt) &&
+		(!v.BestOK || v.Best.Obs.Tick < v.Removal.Tick) &&
+		v.Removal.Last.Obs.OK && v.Removal.Last.Obs.Tick >= v.Best.Obs.Tick {
+		return v.Removal.Last, refPeerSawRemoval, ""
+	}
+	if v.BestOK || v.Removed {
+		return peerObs{}, "", unevalPeerViewStale
+	}
+	return peerObs{}, "", unevalNoPeerView
 }
 
 // ---------------------------------------------------------------- classification
@@ -673,59 +818,84 @@ type churnSample struct {
 	// positionEpsilon).
 	SelfLast    entityObs
 	SelfDamaged bool
-	// Peer is the newest observation of the entity by another bot between the
-	// record and the rejoin attempt (the hold-start state), PeerOK whether there
-	// was one, PeerAge its age at the rejoin attempt and PeerObserver the bot that
-	// made it.
-	Peer         entityObs
-	PeerOK       bool
-	PeerAge      time.Duration
-	PeerObserver int
+	// QuiesceTimedOut is true when the server did not acknowledge the bot at rest
+	// within churnQuiesceTimeout: Record is then only the last observation, and the
+	// sample is unevaluable.
+	QuiesceTimedOut bool
+	// Ref is the server's state of the entity immediately before the rejoin as
+	// proven by the peers (see resolveReference): RefHow names the proof, empty
+	// when there is none, and then Unproven names the reason. RefAge is the
+	// reference observation's age at the rejoin attempt and RefObserver the bot
+	// that made it.
+	Ref         entityObs
+	RefHow      string
+	Unproven    string
+	RefAge      time.Duration
+	RefObserver int
 }
 
-// rejoinOutcome is the classification of one judged rejoin.
+// rejoinOutcome is the classification of one rejoin with a first keyframe.
 type rejoinOutcome struct {
-	// Reference is what the rejoin was compared with: the peer hold-start
-	// observation when there was one, else the record.
-	Reference  entityObs
-	NoPeerView bool
+	// Unevaluable is the reason the sample cannot be judged (quiesce_timeout,
+	// no_peer_view, peer_view_stale), empty when it was judged. An unevaluable
+	// sample has no Reference, no Continuity and is never a pass.
+	Unevaluable string
+	// Reference is what the rejoin was compared with: the proven server state
+	// before the rejoin. Never the bot's own record.
+	Reference entityObs
+	RefHow    string
 	// Damaged is damaged_before_hold: the state changed between the record and
-	// the hold start. A damaged sample is never a pass.
+	// the reference. A damaged sample is never a pass.
 	Damaged bool
 	Cont    Continuity
 }
 
 // Restored reports, for a damaged sample, whether the rejoin matched the
-// hold-start state on all three fields.
-func (o rejoinOutcome) Restored() bool { return o.Cont.Pass() }
+// reference on all three fields.
+func (o rejoinOutcome) Restored() bool { return o.Unevaluable == "" && o.Cont.Pass() }
 
 // classifyRejoin judges the first keyframe after a rejoin (after) against the
-// hold-start state. The rule for a clean sample is unchanged: entity, position
-// within tol, hp, all three.
+// proven reference. Without one (or without an acknowledged rest) the sample is
+// unevaluable. The rule for a clean sample is unchanged: entity, position within
+// tol, hp, all three.
 func classifyRejoin(s churnSample, after entityObs, tol float64) rejoinOutcome {
-	o := rejoinOutcome{Reference: s.Record, NoPeerView: !s.PeerOK}
-	if s.PeerOK {
-		o.Reference = s.Peer
+	switch {
+	case s.QuiesceTimedOut:
+		return rejoinOutcome{Unevaluable: unevalQuiesceTimeout}
+	case s.RefHow == "" || !s.Ref.OK:
+		reason := s.Unproven
+		if reason == "" {
+			reason = unevalNoPeerView
+		}
+		return rejoinOutcome{Unevaluable: reason}
 	}
-	o.Damaged = s.SelfDamaged ||
-		(s.PeerOK && (s.Peer.HP != s.Record.HP || obsDistance(s.Peer, s.Record) > tol))
+	o := rejoinOutcome{Reference: s.Ref, RefHow: s.RefHow}
+	o.Damaged = s.SelfDamaged || s.Ref.ID != s.Record.ID ||
+		s.Ref.HP != s.Record.HP || obsDistance(s.Ref, s.Record) > tol
 	o.Cont = CompareContinuity(o.Reference, after, tol)
 	return o
 }
 
+// obsText is one observation for a sample detail.
+func obsText(o entityObs) string {
+	if !o.OK {
+		return "absent"
+	}
+	return fmt.Sprintf("hp %d at (%.3f, %.3f) tick %d", o.HP, o.X, o.Y, o.Tick)
+}
+
 // damagedDetail describes a damaged sample for the report.
 func damagedDetail(s churnSample, o rejoinOutcome, after entityObs) string {
-	hold := "no peer view"
-	if s.PeerOK {
-		hold = fmt.Sprintf("hp %d at (%.3f, %.3f), seen by bot %d %.0f ms before the rejoin",
-			s.Peer.HP, s.Peer.X, s.Peer.Y, s.PeerObserver, float64(s.PeerAge.Microseconds())/1000)
-	}
-	aft := "absent"
-	if after.OK {
-		aft = fmt.Sprintf("hp %d at (%.3f, %.3f)", after.HP, after.X, after.Y)
-	}
-	return fmt.Sprintf("%s: record hp %d at (%.3f, %.3f); self-seen change before drop %t; hold start %s; after %s; restored %t",
-		s.Record.ID, s.Record.HP, s.Record.X, s.Record.Y, s.SelfDamaged, hold, aft, o.Restored())
+	return fmt.Sprintf("%s: record hp %d at (%.3f, %.3f); self-seen change before drop %t; hold start %s (%s, bot %d, %.0f ms before the rejoin); after %s; restored %t",
+		s.Record.ID, s.Record.HP, s.Record.X, s.Record.Y, s.SelfDamaged,
+		obsText(s.Ref), s.RefHow, s.RefObserver, float64(s.RefAge.Microseconds())/1000,
+		obsText(after), o.Restored())
+}
+
+// unevaluableDetail describes an unevaluable sample for the report.
+func unevaluableDetail(s churnSample, o rejoinOutcome, after entityObs) string {
+	return fmt.Sprintf("%s: %s; record %s; self-seen change before drop %t; after %s",
+		s.Record.ID, o.Unevaluable, obsText(s.Record), s.SelfDamaged, obsText(after))
 }
 
 // ---------------------------------------------------------------- accounting
@@ -850,15 +1020,35 @@ func (a *churnAccounting) quiesceTimedOut() {
 	a.mu.Unlock()
 }
 
-// judged records one classified rejoin. A clean sample goes into the continuity
-// counters exactly as before; a damaged one into its own counters, and a damaged
-// one the rejoin did not restore is also a hold_state_not_restored failure.
+// judged records one classified rejoin. An unevaluable sample goes only into the
+// unevaluable counters (never judged, never a pass). A clean sample goes into the
+// continuity counters exactly as before; a damaged one into its own counters, and
+// a damaged one the rejoin did not restore is also a hold_state_not_restored
+// failure.
 func (a *churnAccounting) judged(s churnSample, o rejoinOutcome, after entityObs, sinceDrop time.Duration) {
-	if o.NoPeerView {
+	if o.Unevaluable != "" {
+		detail := unevaluableDetail(s, o, after)
 		a.mu.Lock()
-		a.st.NoPeerView++
+		a.st.Unevaluable++
+		if a.st.UnevaluableReasons == nil {
+			a.st.UnevaluableReasons = map[string]int{}
+		}
+		a.st.UnevaluableReasons[o.Unevaluable]++
+		a.first.AddDuration(sinceDrop)
+		if len(a.st.SampleUnevaluable) < 5 {
+			a.st.SampleUnevaluable = append(a.st.SampleUnevaluable, detail)
+		}
 		a.mu.Unlock()
+		return
 	}
+	a.mu.Lock()
+	switch o.RefHow {
+	case refFreshPeer:
+		a.st.RefFreshPeer++
+	case refPeerSawRemoval:
+		a.st.RefPeerSawRemoval++
+	}
+	a.mu.Unlock()
 	if !o.Damaged {
 		a.checked(o.Cont, sinceDrop)
 		if !o.Cont.Pass() {
@@ -899,6 +1089,10 @@ func (a *churnAccounting) snapshot() ChurnStats {
 	}
 	out.SampleFailures = append([]string(nil), a.st.SampleFailures...)
 	out.SampleDamaged = append([]string(nil), a.st.SampleDamaged...)
+	out.SampleUnevaluable = append([]string(nil), a.st.SampleUnevaluable...)
+	if len(a.st.UnevaluableReasons) > 0 {
+		out.UnevaluableReasons = maps.Clone(a.st.UnevaluableReasons)
+	}
 	return out
 }
 
@@ -1017,6 +1211,11 @@ func churnVerdict(st *ChurnStats) (bool, string) {
 		return false, fmt.Sprintf("%d cycle(s) cut off by the end of the run", st.Aborted)
 	case st.NoBaseline > 0:
 		return false, fmt.Sprintf("%d drop(s) had no baseline: the bot never saw its own entity in a snapshot", st.NoBaseline)
+	case st.Unevaluable > 0:
+		// No proven reference: neither a pass nor a fail of the restore, and G5 is
+		// not shown while any rejoin goes unjudged.
+		return false, fmt.Sprintf("%d rejoin(s) unevaluable, no proven reference (%s)",
+			st.Unevaluable, failureSummary(st.UnevaluableReasons))
 	case st.ContinuityChecked == 0:
 		// Every judged rejoin was damaged before its hold (or none was judged): the
 		// clean rule was never exercised, so G5 is not shown.
@@ -1094,13 +1293,16 @@ func WriteChurnReport(w io.Writer, results []*Result) {
 			c.EntityPass, c.ContinuityChecked,
 			c.PositionPass, c.ContinuityChecked, c.PosTolUnit, tolHow, c.MaxPositionDistance,
 			c.HPPass, c.ContinuityChecked, c.NoBaseline)
-		fmt.Fprintf(w, "  hold-start reference: clean pass %d/%d   damaged_before_hold %d (restored %d / not restored %d)   no_peer_view %d   quiesce_timeout %d\n",
+		fmt.Fprintf(w, "  hold-start reference: clean pass %d/%d   damaged_before_hold %d (restored %d / not restored %d)   unevaluable %d (no_peer_view %d, peer_view_stale %d, quiesce_timeout %d)   quiesce_timeout %d   proven by fresh_peer %d / peer_saw_removal %d\n",
 			c.ContinuityPass, c.ContinuityChecked,
-			c.DamagedBeforeHold, c.DamagedRestored, c.DamagedNotRestored, c.NoPeerView, c.QuiesceTimeout)
+			c.DamagedBeforeHold, c.DamagedRestored, c.DamagedNotRestored,
+			c.Unevaluable, c.UnevaluableReasons[unevalNoPeerView], c.UnevaluableReasons[unevalPeerViewStale],
+			c.UnevaluableReasons[unevalQuiesceTimeout], c.QuiesceTimeout,
+			c.RefFreshPeer, c.RefPeerSawRemoval)
 		if d := r.Client.DroppedSessions; d != nil {
-			fmt.Fprintf(w, "  received ratio: adjusted %s   raw %s   snapshots to dropped sessions (est) %.0f from %.2f session-seconds, %d samples every %gs (%d failed)\n",
+			fmt.Fprintf(w, "  received ratio: verdict %s   raw %s   snapshots_to_dropped_sessions_lower_bound %.0f   samples %d every %gs (%d failed)   dropped_session_adjustment: %s\n",
 				pct(r.Client.SnapshotsReceivedRatio), pct(r.Client.SnapshotsReceivedRatioRaw),
-				d.SnapshotsEst, d.SessionSeconds, d.Samples, d.IntervalSec, d.SampleErrors)
+				d.SnapshotsLowerBound, d.Samples, d.IntervalSec, d.SampleErrors, d.adjustment())
 		}
 		fmt.Fprintf(w, "  rejoin latency (ms, p50/p99/max)   drop->join OK %.1f/%.1f/%.1f   attempt->join OK %.1f/%.1f/%.1f   drop->first keyframe %.1f/%.1f/%.1f\n",
 			c.JoinLatency.P50, c.JoinLatency.P99, c.JoinLatency.Max,
@@ -1126,6 +1328,9 @@ func WriteChurnReport(w io.Writer, results []*Result) {
 		}
 		for _, d := range c.SampleDamaged {
 			fmt.Fprintf(w, "  damaged before hold: %s\n", d)
+		}
+		for _, d := range c.SampleUnevaluable {
+			fmt.Fprintf(w, "  unevaluable: %s\n", d)
 		}
 		if c.Pass {
 			fmt.Fprintln(w, "  CHURN PASS")

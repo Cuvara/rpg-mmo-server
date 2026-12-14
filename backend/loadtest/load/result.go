@@ -145,27 +145,37 @@ type ClientStats struct {
 	KCP KCPStats `json:"kcp"`
 }
 
-// DroppedSessionStats estimates the snapshots the server enqueued, inside the
-// measurement window, to bot sessions the harness had already dropped.
+// DroppedSessionStats is a conservative LOWER bound on the snapshots the server
+// enqueued, inside the measurement window, to bot sessions the harness had
+// already dropped.
 //
 // A dropped session stays a snapshot viewer until the server's dead-link check
 // fires (an abrupt drop; a few seconds), and is no longer counted once its entity
 // is held. The server does not report per-session sends, so the harness samples
-// /status players_online (authenticated connections) every IntervalSec and
-// integrates the excess over its own live session count: excess = max(0,
-// players_online - baseline players_online - live sessions). The integral is in
-// session-seconds; times SIM_WORLD_HZ it is the snapshots those sessions were
-// sent. It cannot see a session for less than one sample interval, and a join or
-// rejoin in flight (counted by the server before the bot reads its JoinTokenResp)
-// reads as a few milliseconds of excess.
+// /status every IntervalSec and takes excess = max(0, players_online - baseline
+// players_online - live sessions), players_online counting authenticated
+// connections only. Between two consecutive successful samples it adds
+// min(excess at start, excess at end) x the world ticks the server actually ran in
+// between (current_tick and sim_critical_hz / sim_world_hz from the same two
+// documents). Intervals next to a failed sample add nothing. It is a lower bound
+// except for changes faster than the sampling interval; a coarse or failing
+// sampler can only under-subtract.
+//
+// Applied is false, and the received ratio stays the raw one, when more than 10%
+// of the samples failed or the covered intervals span less than 90% of the
+// sampled window; NotAppliedReason says which.
 type DroppedSessionStats struct {
-	SnapshotsEst    float64 `json:"snapshots_to_dropped_sessions_est"`
-	SessionSeconds  float64 `json:"dropped_session_seconds"`
-	MaxExcess       float64 `json:"max_excess_sessions"`
-	BaselinePlayers float64 `json:"baseline_players_online"`
-	Samples         int     `json:"samples"`
-	SampleErrors    int     `json:"sample_errors"`
-	IntervalSec     float64 `json:"sample_interval_sec"`
+	SnapshotsLowerBound float64 `json:"snapshots_to_dropped_sessions_lower_bound"`
+	Applied             bool    `json:"applied"`
+	NotAppliedReason    string  `json:"not_applied_reason,omitempty"`
+	WorldTicksCovered   uint64  `json:"world_ticks_covered"`
+	CoveredSec          float64 `json:"covered_sec"`
+	WindowSec           float64 `json:"sampled_window_sec"`
+	MaxExcess           float64 `json:"max_excess_sessions"`
+	BaselinePlayers     float64 `json:"baseline_players_online"`
+	Samples             int     `json:"samples"`
+	SampleErrors        int     `json:"sample_errors"`
+	IntervalSec         float64 `json:"sample_interval_sec"`
 }
 
 // ServerStats is what /metrics reported, differenced across the window.
