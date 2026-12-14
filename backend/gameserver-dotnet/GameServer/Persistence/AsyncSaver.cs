@@ -117,6 +117,19 @@ public sealed class AsyncSaver
     private readonly GameMetrics? _metrics;
     private readonly PlayerSaveScope _scope;
     private readonly double _degradedThreshold;
+    private readonly SemaphoreSlim _removalSaves;
+    private readonly Func<TimeSpan, Task> _retryDelay;
+    private readonly Func<double> _retryJitter;
+    private readonly int _removalSaveAttempts;
+
+    /// <summary>Total attempts for an on-demand save, including the first attempt.</summary>
+    public const int RemovalSaveMaxAttempts = 5;
+
+    /// <summary>Initial exponential backoff, before jitter.</summary>
+    public const int RemovalSaveBaseDelayMs = 250;
+
+    /// <summary>Maximum individual retry delay, in milliseconds.</summary>
+    public const int RemovalSaveMaxDelayMs = 4_000;
 
     /// <summary>
     /// Sweeps a degraded saver waits before restating the condition. Re-logging matters:
@@ -142,6 +155,15 @@ public sealed class AsyncSaver
     /// <see cref="PlayerSaveScope.StatsOnly"/> so it cannot overwrite the origin map's
     /// id and coordinates (ADR-26 decision 5).
     /// </param>
+    /// <param name="degradedThreshold">Sweep failure share that signals degraded health.</param>
+    /// <param name="characters">Optional character persistence path.</param>
+    /// <param name="sessions">Character bindings loaded at join.</param>
+    /// <param name="saveConcurrency">Maximum concurrent removal-save workers.</param>
+    /// <param name="retryDelay">Injectable asynchronous delay; production uses Task.Delay.</param>
+    /// <param name="retryJitter">Injectable random fraction in [0,1] for retry jitter.</param>
+    /// <param name="removalSaveAttempts">
+    /// Attempt budget, 1..5. Production uses 5; the database regression control uses 1.
+    /// </param>
     public AsyncSaver(
         IPlayerStore store,
         EcsWorld world,
@@ -152,8 +174,19 @@ public sealed class AsyncSaver
         PlayerSaveScope scope = PlayerSaveScope.Full,
         double degradedThreshold = 0.5,
         ICharacterStore? characters = null,
-        CharacterSessions? sessions = null)
+        CharacterSessions? sessions = null,
+        int saveConcurrency = global::GameServer.Server.ServerOptions.DefaultSaveConcurrency,
+        Func<TimeSpan, Task>? retryDelay = null,
+        Func<double>? retryJitter = null,
+        int removalSaveAttempts = RemovalSaveMaxAttempts)
     {
+        if (saveConcurrency < 1) throw new ArgumentOutOfRangeException(nameof(saveConcurrency));
+        if (removalSaveAttempts < 1 || removalSaveAttempts > RemovalSaveMaxAttempts)
+            throw new ArgumentOutOfRangeException(nameof(removalSaveAttempts));
+        _removalSaves = new SemaphoreSlim(saveConcurrency, saveConcurrency);
+        _retryDelay = retryDelay ?? (static delay => Task.Delay(delay));
+        _retryJitter = retryJitter ?? (static () => Random.Shared.NextDouble());
+        _removalSaveAttempts = removalSaveAttempts;
         _characters = characters;
         _sessions = sessions;
         _store = store;
@@ -207,10 +240,17 @@ public sealed class AsyncSaver
     /// written to the legacy <c>player_states</c> row, which protocol 2 tooling (the CD smoke,
     /// <c>map_id</c> reload checks) still reads. A failure of either write fails the save.</para>
     /// </remarks>
-    private async Task PersistAsync(EcsWorld.PlayerPersistView v)
+    private Task PersistAsync(EcsWorld.PlayerPersistView v)
+        => PersistAsync(v, CaptureBinding(v.State.Id));
+
+    private CharacterBinding? CaptureBinding(string userId)
+        => _characters != null && _sessions != null && _sessions.TryGet(userId, out var binding)
+            ? binding : null;
+
+    private async Task PersistAsync(EcsWorld.PlayerPersistView v, CharacterBinding? binding)
     {
         EntityState p = v.State;
-        if (_characters == null || _sessions == null || !_sessions.TryGet(p.Id, out CharacterBinding binding))
+        if (_characters == null || binding == null)
         {
             await PersistLegacyAsync(p);
             return;
@@ -263,23 +303,57 @@ public sealed class AsyncSaver
     /// <see cref="SaveAllAsync"/> sweep can no longer see it, so anything the
     /// player did since the last sweep would be lost.
     /// </summary>
+    /// <remarks>
+    /// Capture once, before the asynchronous concurrency gate. Neither a retry nor time
+    /// spent queued may depend on an entity or character binding still being in the world.
+    /// The worker slot covers backoff too; even an outage cannot start an unbounded number
+    /// of retrying workers. The periodic sweep keeps its independent, single-attempt policy.
+    /// </remarks>
     /// <returns>True when the entity existed and was persisted.</returns>
     public async Task<bool> SavePlayerAsync(string userId)
     {
         if (!_world.TryGetPlayerPersistView(userId, out var view)) return false;
 
-        var p = view.State;
+        CharacterBinding? binding = CaptureBinding(userId);
+        await _removalSaves.WaitAsync();
         try
         {
-            await PersistAsync(view);
-            _metrics?.RecordPlayerSaveOk();
-            return true;
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    await PersistAsync(view, binding);
+                    _metrics?.RecordPlayerSaveOk();
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    _metrics?.RecordPlayerSaveError();
+                    if (attempt == _removalSaveAttempts)
+                    {
+                        _metrics?.RecordPlayerSaveFailed();
+                        _logger.LogError(ex,
+                            "Failed to save player {UserId} on removal after {Attempts} attempts; giving up",
+                            view.State.Id, attempt);
+                        return false;
+                    }
+
+                    _logger.LogWarning(ex,
+                        "Failed to save player {UserId} on removal (attempt {Attempt}/{Attempts}); retrying",
+                        view.State.Id, attempt, _removalSaveAttempts);
+                }
+
+                double delayMs = Math.Min(RemovalSaveMaxDelayMs,
+                    RemovalSaveBaseDelayMs * Math.Pow(2, attempt - 1));
+                // 80..100% jitter preserves the cap and the <=3.75s total delay budget
+                // for the four retries. Tests inject the delay and jitter independently.
+                await _retryDelay(TimeSpan.FromMilliseconds(delayMs * (0.8 + 0.2 * _retryJitter())));
+                _metrics?.RecordPlayerSaveRetry();
+            }
         }
-        catch (Exception ex)
+        finally
         {
-            _metrics?.RecordPlayerSaveError();
-            _logger.LogWarning(ex, "Failed to save player {UserId} on removal", p.Id);
-            return false;
+            _removalSaves.Release();
         }
     }
 

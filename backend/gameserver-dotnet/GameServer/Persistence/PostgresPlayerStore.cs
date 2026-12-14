@@ -31,6 +31,9 @@ public sealed class PostgresPlayerStore : IPlayerStore, IAsyncDisposable
     /// <summary>Default per-command timeout, in seconds.</summary>
     public const int DefaultCommandTimeoutSeconds = 5;
 
+    /// <summary>Default per-server Npgsql pool cap.</summary>
+    public const int DefaultMaxPoolSize = 8;
+
     private const string UpsertPlayerSql = """
         INSERT INTO player_states (user_id, map_id, x, y, hp, max_hp, updated_at)
         VALUES (@user_id, @map_id, @x, @y, @hp, @max_hp, now())
@@ -97,15 +100,20 @@ public sealed class PostgresPlayerStore : IPlayerStore, IAsyncDisposable
     /// </param>
     /// <param name="ct">Cancellation token for the connectivity probe.</param>
     /// <param name="commandTimeoutSeconds">Per-command timeout applied to every query.</param>
+    /// <param name="maxPoolSize">
+    /// Maximum connections in this process's shared data source. Overrides a DSN-supplied
+    /// <c>Maximum Pool Size</c> value, including one larger than the process knob.
+    /// </param>
     public static async Task<PostgresPlayerStore> ConnectAsync(
         string dsn,
         CancellationToken ct = default,
-        int commandTimeoutSeconds = DefaultCommandTimeoutSeconds)
+        int commandTimeoutSeconds = DefaultCommandTimeoutSeconds,
+        int maxPoolSize = DefaultMaxPoolSize)
     {
         if (string.IsNullOrWhiteSpace(dsn))
             throw new ArgumentException("empty DSN", nameof(dsn));
 
-        string connectionString = BuildConnectionString(dsn, commandTimeoutSeconds);
+        string connectionString = BuildConnectionString(dsn, commandTimeoutSeconds, maxPoolSize);
         var dataSource = new NpgsqlDataSourceBuilder(connectionString).Build();
 
         try
@@ -237,10 +245,15 @@ public sealed class PostgresPlayerStore : IPlayerStore, IAsyncDisposable
 
     /// <summary>
     /// Translate a libpq-style DSN into an Npgsql keyword connection string.
-    /// Keyword connection strings are passed through (with the timeout applied).
+    /// Keyword connection strings are passed through with the timeout and pool cap applied.
+    /// The pool cap overrides any <c>Maximum Pool Size</c> supplied in the DSN.
     /// </summary>
-    public static string BuildConnectionString(string dsn, int commandTimeoutSeconds = DefaultCommandTimeoutSeconds)
+    public static string BuildConnectionString(
+        string dsn,
+        int commandTimeoutSeconds = DefaultCommandTimeoutSeconds,
+        int maxPoolSize = DefaultMaxPoolSize)
     {
+        if (maxPoolSize < 1) throw new ArgumentOutOfRangeException(nameof(maxPoolSize), "must be at least 1");
         NpgsqlConnectionStringBuilder builder;
         bool connectTimeoutSet;
 
@@ -273,6 +286,8 @@ public sealed class PostgresPlayerStore : IPlayerStore, IAsyncDisposable
             throw new ArgumentException($"DSN has no database name ({MaskDsn(dsn)})", nameof(dsn));
 
         builder.CommandTimeout = commandTimeoutSeconds;
+        // One cap for the player, character and economy stores and the migrator.
+        builder.MaxPoolSize = maxPoolSize;
         // Keep the connect timeout bounded so boot fails fast on an unreachable DB.
         if (!connectTimeoutSet) builder.Timeout = 10;
 

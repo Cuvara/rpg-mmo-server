@@ -66,6 +66,19 @@ internal static class ServerEnv
     /// <summary>Map this server owns. Absent on a dungeon fleet on purpose (ADR-26).</summary>
     public const string MapId = "GAMESERVER_MAP_ID";
 
+    /// <summary>
+    /// Maximum number of PostgreSQL connections this server may keep in its shared data
+    /// source pool. The process default is 8; size it so all servers sharing the role stay
+    /// at or below the role's connection limit.
+    /// </summary>
+    public const string DbMaxPoolSize = "GAMESERVER_DB_MAX_POOL_SIZE";
+
+    /// <summary>
+    /// Maximum number of removal/on-demand player saves that may persist concurrently.
+    /// The process default is 4 and values above <see cref="DbMaxPoolSize"/> are refused.
+    /// </summary>
+    public const string SaveConcurrency = "GAMESERVER_SAVE_CONCURRENCY";
+
     /// <summary>Full <c>host:port</c> advertised to clients. Read only when Agones is OFF.</summary>
     public const string PublicAddr = "GAMESERVER_PUBLIC_ADDR";
 

@@ -43,7 +43,8 @@ internal sealed class EphemeralPostgres : IAsyncDisposable
 
     /// <summary>
     /// Start a container and wait until it accepts connections.
-    /// Returns null when docker is not usable on this machine (test should skip).
+    /// Returns null when no docker daemon answers (test should skip). A daemon that
+    /// answers but cannot start a usable container is a failure, never a skip.
     /// </summary>
     public static async Task<EphemeralPostgres?> TryStartAsync(CancellationToken ct = default)
     {
@@ -62,24 +63,22 @@ internal sealed class EphemeralPostgres : IAsyncDisposable
 
         if (run.ExitCode != 0)
         {
-            Console.WriteLine($"[EphemeralPostgres] docker run failed: {run.StdErr.Trim()}");
-            return null;
+            Exec(docker, $"rm -f {name}", TimeSpan.FromSeconds(60));
+            throw new InvalidOperationException($"[EphemeralPostgres] docker answered, but docker run failed: {run.StdErr.Trim()}");
         }
 
         int? published = Infrastructure.TestDocker.PublishedPort(docker, name, 5432);
         if (published is null)
         {
-            Console.WriteLine("[EphemeralPostgres] container published no host port for 5432");
             Exec(docker, $"rm -f {name}", TimeSpan.FromSeconds(60));
-            return null;
+            throw new InvalidOperationException("[EphemeralPostgres] docker answered, but container published no host port for 5432");
         }
 
         var pg = new EphemeralPostgres(docker, name, published.Value);
         if (!await pg.WaitReadyAsync(TimeSpan.FromSeconds(90), ct))
         {
-            Console.WriteLine("[EphemeralPostgres] container never became ready");
             await pg.DisposeAsync();
-            return null;
+            throw new InvalidOperationException("[EphemeralPostgres] docker answered, but container never became ready");
         }
         return pg;
     }

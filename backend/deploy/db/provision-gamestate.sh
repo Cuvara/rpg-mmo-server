@@ -18,6 +18,9 @@
 # then fails the isolation check (exit 1). Rerunning with the flag converges.
 # Default 20 connections per role AND database bounds each game's consumption
 # of the shared instance's connection budget (ADR-33 D7); CPU remains shared.
+# This matches provision-default-role.sh: two servers x pool 8 = 16 <= 20,
+# with headroom for psql/backup sessions. Count every map/dungeon replica for
+# this game and size GAMESERVER_DB_MAX_POOL_SIZE or --connection-limit together.
 # Exit codes: 0 success/dry run, 1 provisioning/isolation failure, 2 bad input.
 set +x
 set -euo pipefail

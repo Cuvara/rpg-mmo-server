@@ -147,6 +147,18 @@ public sealed class ServerStatus
     [JsonPropertyName("player_saves_error")]
     public long PlayerSavesError { get; set; }
 
+    /// <summary>Removal saves abandoned after exhausting the retry budget since start.</summary>
+    [JsonPropertyName("player_saves_failed")]
+    public long PlayerSavesFailed { get; set; }
+
+    /// <summary>Effective shared Npgsql pool cap from GAMESERVER_DB_MAX_POOL_SIZE.</summary>
+    [JsonPropertyName("db_max_pool_size")]
+    public int DbMaxPoolSize { get; set; }
+
+    /// <summary>Effective removal-save worker bound from GAMESERVER_SAVE_CONCURRENCY.</summary>
+    [JsonPropertyName("save_concurrency")]
+    public int SaveConcurrency { get; set; }
+
     /// <summary>
     /// Failed share of all player save attempts since start, in <c>[0,1]</c>.
     ///

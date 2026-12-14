@@ -341,6 +341,41 @@ task, and a save failure increments
 `gameserver_player_saves_total{status="error"}` instead of propagating into the
 simulation.
 
+### Removal-save burst handling (2026-12-14, #545)
+
+`AsyncSaver.SavePlayerAsync` captures the `EcsWorld.PlayerPersistView` and character
+binding once, before it waits asynchronously on a semaphore. The snapshot survives
+entity removal, a character-session unbind or replacement, and every retry. The worker
+slot covers the whole retry sequence, including backoff. Periodic sweeps and their
+health evaluation keep their existing single-attempt semantics.
+
+`GAMESERVER_SAVE_CONCURRENCY` defaults to 4. A removal save gets at most 5 attempts:
+250, 500, 1000 and 2000 ms retry delays with 80..100% jitter, a 4 s individual cap,
+and at most 3.75 s extra backoff in total (database I/O and queueing are additional).
+Tests inject the delay and jitter source. Each failed attempt increments the existing
+save-error counter; each retry increments `gameserver_player_save_retries_total`.
+Giving up logs at Error with player id, attempt count and last exception, increments
+`gameserver_player_saves_failed_total`, and mirrors it as `/status` `player_saves_failed`.
+
+The PostgreSQL player, character, economy-outbox and migrator paths share one
+`NpgsqlDataSource`. `GAMESERVER_DB_MAX_POOL_SIZE` sets its `MaxPoolSize` even when the
+DSN carries another value (default 8). Save concurrency must be at least 1 and cannot
+exceed the pool cap; both knobs are strictly parsed before connections or migrations,
+and invalid configuration exits 2. `/status` reports both effective bounds.
+
+Size **servers x GAMESERVER_DB_MAX_POOL_SIZE <= role CONNECTION LIMIT** across every
+server sharing the role (or sum the pool caps for unequal servers). The compose
+`gamestate` role defaults to 20 connections, so the two map servers at 8 each reserve
+16 and leave 4 for other clients. Account for dungeon instances, rolling deployments,
+migration jobs and operational clients before raising the pool or scaling out.
+
+The regression integration tests use 32 simultaneous removal saves and a real login
+role with `CONNECTION LIMIT 4`. Their control arm uses pool 100, concurrency 32 and
+one attempt while an admin transaction locks the player table: the first four role
+connections remain occupied until a fifth is rejected with SQLSTATE 53300. This
+makes the negative control independent of connection/query timing. Docker absence
+is a real skip; a usable daemon with a broken container fails.
+
 ### Migration on boot
 
 `MigrateAsync` applies `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT

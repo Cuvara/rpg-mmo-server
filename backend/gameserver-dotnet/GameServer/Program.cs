@@ -264,6 +264,18 @@ if (!gameOk)
     return 2;
 }
 
+// Refuse an invalid pool/concurrency budget before opening any database connections,
+// including in migrate-only mode. A DSN-supplied pool size cannot bypass this budget.
+if (!PersistenceSettings.TryParse(
+        Env(ServerEnv.DbMaxPoolSize), Env(ServerEnv.SaveConcurrency),
+        out int dbMaxPoolSize, out int saveConcurrency, out string? persistenceError))
+{
+    logger.LogCritical("invalid persistence configuration: {Error}", persistenceError);
+    return 2;
+}
+logger.LogInformation("Persistence limits: DB max pool size {MaxPoolSize}, save concurrency {SaveConcurrency}",
+    dbMaxPoolSize, saveConcurrency);
+
 // An unknown GAMESERVER_REQUIRE_SGL_ID / GAMESERVER_SGL_MISMATCH value fails startup.
 if (!sglKnobsOk)
 {
@@ -764,7 +776,8 @@ if (migrateOnly)
 
     try
     {
-        await using var migrateStore = await PostgresPlayerStore.ConnectAsync(gameDbUrl, CancellationToken.None);
+        await using var migrateStore = await PostgresPlayerStore.ConnectAsync(
+            gameDbUrl, CancellationToken.None, maxPoolSize: dbMaxPoolSize);
         var result = await migrateStore.MigrateAsync(CancellationToken.None, logger);
         logger.LogInformation("migrate-only complete ({Applied} applied, {Existing} already present)",
             result.Applied.Count, result.AlreadyApplied.Count);
@@ -1055,7 +1068,8 @@ if (!string.IsNullOrWhiteSpace(gameDbUrl))
     // to a memory store, which would lose player state without any signal.
     try
     {
-        postgresStore = await PostgresPlayerStore.ConnectAsync(gameDbUrl, CancellationToken.None);
+        postgresStore = await PostgresPlayerStore.ConnectAsync(
+            gameDbUrl, CancellationToken.None, maxPoolSize: dbMaxPoolSize);
         await postgresStore.MigrateAsync(CancellationToken.None);
         playerStore = postgresStore;
         characterStore = PostgresCharacterStore.Over(postgresStore);
@@ -1212,6 +1226,7 @@ var options = new ServerOptions
     JoinTokenSecret = joinTokenSecret,
     HoldTtl = mode == "dungeon" ? TimeSpan.FromSeconds(60) : TimeSpan.FromSeconds(30),
     SaveInterval = TimeSpan.FromSeconds(30),
+    SaveConcurrency = saveConcurrency,
     PlayerStore = playerStore,
     CharacterStore = characterStore,
     EconomyOutbox = economyOutbox,
@@ -1401,6 +1416,9 @@ metricsEndpoint?.SetStatusProvider(() =>
         EnemiesAlive = server.EnemiesAlive,
         PlayerSavesOk = metrics.PlayerSavesOk,
         PlayerSavesError = metrics.PlayerSavesError,
+        PlayerSavesFailed = metrics.PlayerSavesFailed,
+        DbMaxPoolSize = dbMaxPoolSize,
+        SaveConcurrency = saveConcurrency,
         PlayerSaveErrorRatio = metrics.PlayerSaveErrorRatio,
         AttacksReceived = server.AttackStats.Received,
         AttacksUnresolved = server.AttackStats.Unresolved,
