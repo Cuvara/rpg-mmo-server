@@ -112,7 +112,7 @@ Reading this table:
 | Map-server container, loaded: CPU median / max (% of quota) | 7.6 / 17.2 at 25; 14.6 / 35.7 at 50; 33.8 / 71.4 at 100; 45.9 / 87.6 at 125; 62.6 / 98.4 at 150; 94.7 / 99.9 at 200 | I1 §5.2 (same run ids) | |
 | Map-server container, 1 h at 10 bots | CPU median / max 4.6 / 7.2%; RSS 64.7 MiB at 10 min, +7.3 MiB by 60 min (about 0.15 MiB/min) | `soak-i3-cloudsoak-20261209T042551Z` (I3 §5.1 rows "Server container CPU" and "Server RSS") | server side only, 10 Go bots |
 | Gateway, Nakama, Postgres x2, Redis: CPU | **Idle** (no client of ours): median 1.0-5.3% of one core for the five together, largest 2 s sample 26.9% | I1 §5.3 ("rest of `rpg-mmo-meta`") | idle, `-join direct` |
-| Gateway, Nakama, Postgres x2, Redis: memory | **Idle**, `docker stats` over 42 samples per run: `rpg-gateway` 11.9-12.2 MiB (r1) and 12.2-12.8 (r2) of 128 MiB; `rpg-nakama` 31.3-31.5 and 35.8-35.9 of 1 GiB; `rpg-postgres` (meta) 41.5-41.8 and 41.5-45.4 of 512 MiB; `rpg-postgres-game` 43.4-47.5 and 41.9-43.9 of 512 MiB; `rpg-redis` 5.4-5.9 and 5.4-5.9 of 256 MiB. Sum of the five, first sample of r1: 134.1 MiB (12.16 + 31.27 + 41.53 + 43.4 + 5.676) | `i1-20261210-c0-idle-r1`, `i1-20261210-c0-idle-r2`; raw: `backend/loadtest/results/2026-12-10-develop-7f3ded9-load-i1/server/<run id>/docker-stats.log` (first sample, lines 3, 23-26; not summarised in the I1 record, read from the log) | 0 players, shared services idle; **no run recorded them under player load** |
+| Gateway, Nakama, Postgres x2, Redis: memory | **Idle**, `docker stats` over 42 samples per run: `rpg-gateway` 11.9-12.2 MiB (r1) and 12.2-12.8 (r2) of 128 MiB; `rpg-nakama` 31.3-31.5 and 35.8-35.9 of 1 GiB; `rpg-postgres` (meta) 41.5-41.8 and 41.5-45.4 of 512 MiB; `rpg-postgres-game` 43.4-47.5 and 41.9-43.9 of 512 MiB; `rpg-redis` 5.4-5.9 and 5.4-5.9 of 256 MiB. Sum of the five, first sample of r1: 134.0 MiB (12.16 + 31.27 + 41.53 + 43.4 + 5.676) | `i1-20261210-c0-idle-r1`, `i1-20261210-c0-idle-r2`; raw: `backend/loadtest/results/2026-12-10-develop-7f3ded9-load-i1/server/<run id>/docker-stats.log` (first sample, lines 3, 23-26; not summarised in the I1 record, read from the log) | 0 players, shared services idle; **no run recorded them under player load** |
 | Second map server `rpg-gameserver-map02` (idle) | CPU median 0.7-0.8% of one core, max 1.2% (I1 §5.3). Memory **177.8-178.1 MiB (r1) and 181.7-182.3 MiB (r2) of 256 MiB** | I1 §5.3; `docker-stats.log` of `i1-20261210-c0-idle-r1` and `i1-20261210-c0-idle-r2` | idle, no players. The first map container idles at 17.2-27.8 MiB in the same logs. The cause of the 8x gap is **UNKNOWN**; I1 does not discuss it (see 4.2, Standard) |
 | Monitoring stack | CPU median 2.1-3.2% of one core, max 15.7% (I1 §5.3). Memory, largest member `rpg-lgtm` 440.4-481.9 MiB of 2 GiB; `rpg-alloy` 93.9-94.4 of 256 MiB | I1 §5.3; the same two `docker-stats.log` files | idle |
 
@@ -122,7 +122,10 @@ Reading this table:
   login, save-on-leave). Only their idle memory is recorded (table above). Closing run: the G6
   loadtest leg (login, enter-world, join through the gateway with `docker stats` on every
   container). I1 used `-join direct`, so none of these was loaded (I1 §3.8, §9 "No G6").
-- Postgres size and write rate at N tenants' worth of players. No run.
+- Postgres size and write rate at N tenants' worth of players. No run. Closing run: a
+  multi-hour loadtest with save-on-leave churn (the I4 churn harness) that samples
+  `pg_database_size` and `pg_stat_database` (xact_commit, tup_inserted, tup_updated) on
+  `rpg-postgres-game` at start and end.
 
 ---
 
