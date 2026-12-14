@@ -40,6 +40,8 @@ match the hosting-platform API operations (see
 | `tenant/state/retired/<id>.env` | Env file of a deprovisioned tenant, mode 600 (gitignored) |
 | `tenant/state/tls/<id>/tls.crt`, `tls.key` | Tenant certificate (0644) and private key (0400, owner 65532), see [TLS](#tls) (gitignored) |
 | `tenant/state/retired/<id>.tls/` | Certificate directory of a deprovisioned tenant, kept so `--reuse-secrets` restores the same pin (gitignored) |
+| `tenant/watch/<id>.targets` | Watch target file of a started tenant: one `<service> <port> <path>` line per service, mode 0644, no secret (gitignored). See [Decision](#decision-how-a-tenant-is-watched) |
+| `monitoring/tenant-watch.sh` | The host probe that reads the target files; runs as the `tenant-watch` compose service |
 | `tenant/state/.lock/` | Lock directory held during `--apply` operations; contains `pid` (informational) |
 | `tls/make-self-signed.sh` | Generates the tenant certificate and key; provision calls it |
 | `tests/tenant/tenant_test.sh` | Bash tests |
@@ -736,6 +738,7 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_SMOKE_FLAGS` | empty; extra smoketest flags, split on whitespace, appended after the flags `deploy` builds itself (the TLS pins are added automatically; this is no longer needed for them) |
 | `TENANT_SMOKETEST_BIN` | unset; path to a prebuilt smoketest executable used instead of `go run ./cmd/smoketest`, which removes the `go` requirement (`deploy`) |
 | `TENANT_PLUGIN_CHECK` | `auto` (`start --apply` refuses without `modules/nakama.so`); `skip` is for offline test harnesses only |
+| `TENANT_WATCH_DIR` | `<deploy>/tenant/watch`; directory of the `<id>.targets` files. `tenant.sh` writes it and the platform `tenant-watch` service mounts it, so both must use the same path |
 | `TENANT_IMAGE_KEEP` | `3` live images kept per tenant (`deploy`); integer `>= 1` |
 
 The tests set these to run in a temp dir. An invalid value of a `deploy` variable exits `1` before any Docker call.
@@ -774,6 +777,77 @@ stop when the certificate is missing. The isolation tests (`tests/isolation`) ad
 two tenants share a certificate directory or certificate bytes. Fixtures and state stay in a `mktemp` directory. A Docker shim
 stands in for `docker` and records its calls. The tests need no Docker and no network
 (`TENANT_PREFLIGHT=skip`, `TENANT_VOLUME_CHECK=skip` where the shim is not used).
+
+## Decision: how a tenant is watched
+
+Issue #567, readiness review section 6.1 condition 5. A tenant stack runs
+no Prometheus or Alertmanager (the `realtime` profile only), so a tenant game server or
+gateway that dies pages nobody. Decided 2026-12-15, in writing, as the review asked.
+
+Options:
+
+- **(a) The platform Prometheus scrapes each tenant's metrics** through file-based or DNS service
+  discovery with a `tenant` label.
+- **(b) A `/status` probe per tenant**, run by the platform monitoring stack.
+- **(c) An operator checklist**: a person looks at `tenant.sh status` on a schedule.
+
+**Chosen: (b), as a host-network probe that writes a node-exporter textfile.**
+
+- Tenant metrics ports bind `127.0.0.1` (#560). The platform Prometheus container sits on its own
+  compose network and cannot reach them. (a) would need Prometheus to join every tenant network
+  or the binds to widen; both break the isolation between tenants and between a tenant and the platform
+  (#560, `TENANT-ISOLATION.md`). The probe uses `network_mode: host`, so it reaches the loopback ports
+  without any of that.
+- It reuses the pinned `node-exporter` image and the existing `node` scrape. Prometheus gets no new job,
+  no per-tenant config and no reload when a tenant comes or goes.
+- It needs no secret and opens no port: `/status` and `/metrics` are unauthenticated loopback
+  endpoints, and the probe publishes nothing.
+- (a) is rejected for the reach and isolation reason above. (c) is rejected because it does not page.
+
+Lifecycle:
+
+| Verb | Effect on `tenant/watch/<id>.targets` |
+|------|---------------------------------------|
+| `provision` | None. A provisioned tenant that never started is not watched (it would page as down) |
+| `start --apply` | Written, after compose `up -d` succeeds. A failure to write prints a warning and does not undo the start |
+| `stop --apply` | Removed, before compose `down`, so a deliberate stop does not page |
+| `deprovision` | Removed with `--apply`, together with the registry row |
+
+`tenant.sh status` prints `Watch: on|off` and `--json` has `"watched"`. The dry run of `start`, `stop` and
+`deprovision` prints the file path that would be written or removed.
+
+Target file format, one line per service, fields separated by one space:
+
+```text
+gameserver 20012 /status
+gateway 20003 /metrics
+```
+
+The ports are the tenant's allocated `GAMESERVER_METRICS_PORT` and `GATEWAY_METRICS_PORT`. Malformed lines
+and ids are logged and skipped by the probe.
+
+The probe runs as the `tenant-watch` service in its **own** compose profile, opt-in per tenant host
+(`docker compose --profile monitoring --profile tenant-watch up -d`). It is not in `monitoring`: the CD stack
+has no tenants and its bundle does not stage `tenant/watch`. Rules, series and how to check them:
+[MONITORING.md, Tenant watch](MONITORING.md#tenant-watch).
+
+**`TENANT_WATCH_DIR` must agree.** `tenant.sh` writes the files to `TENANT_WATCH_DIR` and the
+`tenant-watch` service mounts the same variable. Both default to `<deploy>/tenant/watch`; if you set it for
+one, set it for the other, or the probe reads an empty directory and watches nothing (no alert fires for that).
+
+Limits of v0:
+
+- **Gateway liveness is its metrics listener** (`/metrics`), not the client TCP listener. A gateway
+  whose metrics server runs but whose game-facing listener is broken looks up.
+- **One host.** The probe and the tenant files live on the host that runs `tenant.sh`.
+- **A stack whose `monitoring` profile is down watches nothing**, because Prometheus and Alertmanager are not running.
+- **`TenantWatchStale` covers a probe that stopped, not one that never ran.** If the `tenant-watch`
+  profile was never started, the metric does not exist and no rule fires.
+- The probe checks that the loopback port answers; it does not check players can join. The deploy smoketest does that.
+
+Capacity columns: the other half of #567, adding capacity columns to `environments.tsv`, is **not done here**.
+It belongs to the Sprint 4 Fleet manager epic (placement: how many tenants a host carries and which host a
+tenant lands on). Per-tenant metering data stays with the Metering epic. `environments.tsv` is unchanged.
 
 ## Limitations
 
@@ -818,13 +892,16 @@ This is a spike. Do not read it as a hosting product.
   `postgres`, `postgres-game`, `postgres-game-roles`, `nakama`, `redis`, `gateway`
   and `gameserver-dotnet`. Grafana (`lgtm`), Prometheus, Loki, Alertmanager, the
   exporters and Alloy sit in the `monitoring` profile, and MinIO in the `storage`
-  profile; none runs. Every tenant reserves 18 ports, of which 11 are published:
+  profile; none runs inside the tenant stack. Every tenant reserves 18 ports, of which 11 are published:
   postgres (1), postgres-game (1), nakama (4), redis (1), gateway (2) and
   gameserver-dotnet (2). The 7 unused ports are still allocated and written to
   the env file as `GRAFANA_PORT`, `PROMETHEUS_PORT`, `OTLP_GRPC_PORT`,
   `OTLP_HTTP_PORT`, `LOKI_PORT`, `MINIO_PORT` and `MINIO_CONSOLE_PORT`.
-  Enabling a monitoring or storage profile per tenant was not tried, and sharing
-  one monitoring stack was not tried either.
+  Enabling a monitoring or storage profile per tenant was not tried. A tenant
+  stack still runs no Prometheus of its own, but the host's platform stack now probes
+  it and alerts when it is down; see [the decision](#decision-how-a-tenant-is-watched).
+  The probe is liveness only: there are no per-tenant dashboards, metrics history or
+  logs.
 - **Secrets at rest on the host.** The env file holds every secret in plain text,
   mode 600, on the host disk. There is no vault, rotation or encryption at rest.
 - **No backup integration.** `db/` backup scripts and
