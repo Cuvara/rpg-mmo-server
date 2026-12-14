@@ -230,9 +230,12 @@ type Config struct {
 	// DungeonHoldTTL 60s in a dungeon). The harness cannot read it off the server, so
 	// it is declared; ChurnOffline is validated against it.
 	ChurnHold time.Duration
-	// ChurnPosTolerance is the position continuity tolerance in world units. Zero
-	// means derive it from the server's own rates and the entity's speed
-	// (PositionTolerance).
+	// ChurnPosTolerance is the position tolerance, in world units, of the
+	// informational in-process comparison with the bot's own record
+	// (continuity_vs_record). Zero means derive it from the server's own rates and
+	// the entity's speed (PositionTolerance). churnjudge, which gives the G5
+	// continuity verdict, compares with the server's hold_state line within
+	// float32 rounding and does not read it.
 	ChurnPosTolerance float64
 
 	// --- plumbing ---
@@ -357,7 +360,7 @@ func LoadConfig(getenv func(string) string, args []string) (Config, error) {
 	fs.DurationVar(&cfg.ChurnOffline, "churn-offline", cfg.ChurnOffline, "Churn: how long a dropped bot stays offline before it rejoins; must be shorter than -churn-hold")
 	fs.StringVar(&cfg.ChurnMode, "churn-mode", cfg.ChurnMode, "Churn drop kind: abrupt (close the sockets, no MsgDisconnect: a link drop the server must detect and hold) or graceful (MsgDisconnect first: the server releases the entity at once)")
 	fs.DurationVar(&cfg.ChurnHold, "churn-hold", cfg.ChurnHold, "Churn: the server's reconnect hold window (30s on a map, 60s in a dungeon: GAMESERVER HoldTtl); a declared value, validated against -churn-offline")
-	fs.Float64Var(&cfg.ChurnPosTolerance, "churn-pos-tolerance", cfg.ChurnPosTolerance, "Churn: position continuity tolerance in world units (0 = derive from the entity speed, the snapshot period and the server's input coast window)")
+	fs.Float64Var(&cfg.ChurnPosTolerance, "churn-pos-tolerance", cfg.ChurnPosTolerance, "Churn: position tolerance in world units of the informational comparison with the bot's own record (0 = derive from the entity speed, the snapshot period and the server's input coast window); churnjudge does not use it")
 	fs.DurationVar(&cfg.Timeout, "timeout", cfg.Timeout, "Per-operation network timeout")
 	fs.BoolVar(&cfg.HoldGateway, "hold-gateway", cfg.HoldGateway, "Keep the gateway socket open for the whole run (as a real client does)")
 	fs.StringVar(&cfg.GSMetricsURL, "gameserver-metrics", cfg.GSMetricsURL, "Game server /metrics URL ('' to skip)")

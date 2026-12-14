@@ -1,0 +1,10 @@
+--- churnjudge (run churn546-c3-abrupt-long-20261214T073446Z, mode=abrupt) ---
+  log: 1394 lines (1394 JSON, 0 non-JSON), hold_state 223 (hold=223), malformed 0
+  samples 198 for 198 drops   evaluated 198   clean pass 166/166 (entity fail 0, position fail 0, hp fail 0)   damaged_before_hold 32 (restored 32 / not restored 0)   unevaluable 0
+  kind=hold: samples 198   clean pass 166 / fail 0   damaged restored 32 / not restored 0   unresolved 0
+  graceful drops held (MsgDisconnect not seen, #544) 0   abrupt drops released 0   unmatched hold_state lines of this run: hold=25
+  max position distance 0.000000 units (epsilon 0.01)   hold_state ts - drop (ms, p50/p99/max) 3233.9/3297.6/3298.5
+  in-process churn verdict: FAIL (2 failed cycle(s): session_lost=2)
+  loadtest verdict: invalid (INVALID: 2/25 players failed, so this level did not run at 25 players — rerun this level)
+  CHURNJUDGE FAIL: loadtest verdict INVALID: 2/25 players failed, so this level did not run at 25 players — rerun this level; in-process churn verdict failed: 2 failed cycle(s): session_lost=2
+  verdict written to results/2026-12-14-fix-loadtest-churn-gate-546-churn-546-40077d4-churn-546/churn546-c3-abrupt-long-20261214T073446Z/churnjudge-a144d80.json

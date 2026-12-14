@@ -1,0 +1,32 @@
+[loadtest] run churn546-smoke3-20261214T065111Z: ramping 10 players at 5.0/s (movement=cluster auth=presigned)
+[loadtest] churn: abrupt drop every 3s fleet-wide, offline 5s, hold window 30s
+[loadtest] ramp issued in 1.806s; settling for 15s
+[loadtest] measuring for 2m0s
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%   kcp retx  kcp lost  fail  verdict
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+10       10      cluster  0.25ms    0.50ms    0.16ms     0%           60.01    66.5ms    67.8ms    63.9ms   65.5ms   7732      523       99.95%  0%        0%        0     ok     
+
+
+HIGHEST PASSING LEVEL: 10 players on one game server
+
+--- churn (run churn546-smoke3-20261214T065111Z, mode=abrupt, drop every 3s fleet-wide, offline 5s, hold window 30s) ---
+  drops 40   rejoins attempted 40   succeeded 40   after hold 0   aborted 0   skipped (no idle bot) 0   no baseline 0
+  continuity: pending hold-state judgement (churnjudge)   samples 40   quiesce_timeout 0   self_damaged 0
+  vs_record (informational, not the G5 verdict): 40/40 match   entity 40/40   position 40/40 (tolerance 2.012 units derived, max seen 0.000)   hp 40/40
+  received ratio: verdict 99.95%   raw 89.46% (validity reads raw)   per session 99.95% (15347/15355 over 48 live sessions, 1023.0 session-seconds)   achieved world rate 15.009 Hz (100.06% of the configured 15 Hz; from /status current_tick delta between the window-edge reads / their interval on the harness's monotonic clock / (sim_critical_hz / sim_world_hz))   snapshots_server_remainder 1801   per-session ratio: applied (expected = ceil(live seconds x 15 Hz configured), worst session 96.00%, 0 session(s) with fewer than two snapshots included)
+  tick-span diagnostic (not in the verdict): 15347 received / 15347 between first and last received ticks   off-cadence gaps 0   non-increasing ticks 0
+  rejoin latency (ms, p50/p99/max)   drop->join OK 5002.1/5004.7/5004.7   attempt->join OK 1.5/4.0/4.0   drop->first keyframe 5066.5/5067.3/5067.3
+  server /status   non-enemy entities 0 -> 0 (entities 4 -> 300, enemies alive 4 -> 300)   players 0 -> 0   settle 34.1s (returned to baseline: true)
+  server /metrics   entities 6 -> 300   players 0 -> 0   kcp sessions 0 -> 0   gateway conns 0 -> 0
+  CHURN PASS (in process: rejoins, received ratio, return to baseline; continuity: pending hold-state judgement (churnjudge))
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+10       1/1    0        0.5ms       0.5..0.5ms             0.2..0.2ms             7.5
+
+CEILING: at least 10 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to churn546/churn546-smoke3-20261214T065111Z/result.json

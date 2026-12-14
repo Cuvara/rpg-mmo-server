@@ -153,7 +153,10 @@ measurement of what serialization costs. No server-side change was needed.
 - Clients start recording *before* the first scrape and stop *after* the last, so
   the server-side window sits strictly inside the client-side one. A
   `snapshots_received_ratio` below 1 is therefore real frame loss, not scrape
-  skew.
+  skew. (In churn mode, `-churn-interval`, the ratio is taken per live session
+  and the raw ratio is reported beside it as `snapshots_received_ratio_raw`; the
+  raw one reads below 1 by design because the server keeps sending to a dropped
+  session until it detects the dead link. See `measurements/2026-12-14-churn-546.md`.)
 - Percentiles over client samples are **exact** (sorted raw samples, nearest
   rank), not histogram estimates.
 

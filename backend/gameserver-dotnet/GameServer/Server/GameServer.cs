@@ -2942,11 +2942,36 @@ public sealed partial class GameServerHost : IAsyncDisposable
         // without this enemies chased and killed it, respawn moved it to the spawn point,
         // and the eviction save persisted that -- a dropped connection cost the player
         // their position. See PlayerTag.Linkdead. Cleared by the reattach below.
-        _world.UpdateComponents(userId, static (id, writer) =>
+        //
+        // The entity's tick, position and hp are read in this same update, so the
+        // hold_state line below carries exactly the state the hold freezes (and the
+        // graceful save persists). The load harness (#546) judges a churn rejoin against
+        // it, because the client's last observation can lag damage taken just before
+        // the drop. NaN/-1 when the entity cannot be resolved; the line is never skipped.
+        ulong holdTick = 0;
+        float holdX = float.NaN, holdY = float.NaN;
+        int holdHp = -1;
+        _world.UpdateComponents(writer =>
         {
-            EntityHandle handle = writer.Resolve(id);
-            if (handle.IsValid) writer.PlayerTagOf(in handle).Linkdead = true;
+            holdTick = _tickLoop.CurrentTick;
+            EntityHandle handle = writer.Resolve(userId);
+            if (!handle.IsValid) return;
+            writer.PlayerTagOf(in handle).Linkdead = true;
+            Vec2 at = writer.PositionOf(in handle).Value;
+            holdX = at.X;
+            holdY = at.Y;
+            holdHp = writer.HealthOf(in handle).Hp;
         });
+
+        // One line per disconnect, not per tick. "R" round-trips a float32 exactly.
+        _logger.LogInformation(
+            "Player {UserId} hold_state kind={Kind} tick={Tick} x={X} y={Y} hp={Hp}",
+            userId,
+            graceful ? "release" : "hold",
+            holdTick,
+            holdX.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+            holdY.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+            holdHp);
 
         if (graceful)
         {

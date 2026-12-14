@@ -1,0 +1,45 @@
+[loadtest] run churn546-c2-graceful-20261214T072102Z: ramping 25 players at 2.0/s (movement=cluster auth=presigned)
+[loadtest] churn: graceful drop every 3s fleet-wide, offline 5s, hold window 30s
+[loadtest] ramp issued in 12.009s; settling for 30s
+[loadtest] measuring for 10m0s
+[loadtest] players=25 DEGRADED: INVALID: 16/25 players failed, so this level did not run at 25 players — rerun this level
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%   kcp retx  kcp lost  fail  verdict
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+25       25      cluster  0.28ms    0.97ms    0.21ms     0%           60.00    66.7ms    69.1ms    63.1ms   66.9ms   10361     535       95.57%  28.32%    28.32%    16    INVALID
+
+  players=25    INVALID: 16/25 players failed, so this level did not run at 25 players — rerun this level
+
+HIGHEST PASSING LEVEL: none — every level degraded
+1 level(s) were INVALID and excluded — the sweep above is incomplete, rerun them.
+
+--- churn (run churn546-c2-graceful-20261214T072102Z, mode=graceful, drop every 3s fleet-wide, offline 5s, hold window 30s) ---
+  drops 184   rejoins attempted 184   succeeded 184   after hold 0   aborted 0   skipped (no idle bot) 0   no baseline 0
+  continuity: pending hold-state judgement (churnjudge)   samples 184   quiesce_timeout 7   self_damaged 0
+  vs_record (informational, not the G5 verdict): 149/184 match   entity 184/184   position 175/184 (tolerance 2.012 units derived, max seen 501.569)   hp 149/184
+  received ratio: verdict 95.57%   raw 95.46% (validity reads raw)   per session 95.57% (189680/198480 over 207 live sessions, 13224.7 session-seconds)   achieved world rate 15.001 Hz (100.01% of the configured 15 Hz; from /status current_tick delta between the window-edge reads / their interval on the harness's monotonic clock / (sim_critical_hz / sim_world_hz))   snapshots_server_remainder 213   per-session ratio: applied (expected = ceil(live seconds x 15 Hz configured), worst session 8.74%, 0 session(s) with fewer than two snapshots included)
+  tick-span diagnostic (not in the verdict): 189680 received / 189680 between first and last received ticks   off-cadence gaps 0   non-increasing ticks 0
+  rejoin latency (ms, p50/p99/max)   drop->join OK 5002.2/20011.8/20012.2   attempt->join OK 1.7/11.5/11.9   drop->first keyframe 5066.4/20062.7/20063.4
+  server /status   non-enemy entities 0 -> 0 (entities 6 -> 300, enemies alive 6 -> 300)   players 0 -> 0   settle 34.5s (returned to baseline: true)
+  server /metrics   entities 4 -> 300   players 0 -> 0   kcp sessions 0 -> 0   gateway conns 0 -> 0
+  failure: session_lost: send input 163: timeout
+  failure: session_lost: send input 478: timeout
+  failure: session_lost: send input 838: timeout
+  failure: session_lost: send input 748: timeout
+  failure: session_lost: send input 658: timeout
+  vs_record mismatch (informational): lt-churn546-c2-graceful-20261214T072102Z-00001: hp_changed: entity lt-churn546-c2-graceful-20261214T072102Z-00001 -> lt-churn546-c2-graceful-20261214T072102Z-00001, distance 0.000 (tolerance 2.012), hp 61 -> 53
+  vs_record mismatch (informational): lt-churn546-c2-graceful-20261214T072102Z-00003: hp_changed: entity lt-churn546-c2-graceful-20261214T072102Z-00003 -> lt-churn546-c2-graceful-20261214T072102Z-00003, distance 0.000 (tolerance 2.012), hp 46 -> 40
+  vs_record mismatch (informational): lt-churn546-c2-graceful-20261214T072102Z-00004: hp_changed: entity lt-churn546-c2-graceful-20261214T072102Z-00004 -> lt-churn546-c2-graceful-20261214T072102Z-00004, distance 0.000 (tolerance 2.012), hp 26 -> 20
+  vs_record mismatch (informational): lt-churn546-c2-graceful-20261214T072102Z-00005: hp_changed: entity lt-churn546-c2-graceful-20261214T072102Z-00005 -> lt-churn546-c2-graceful-20261214T072102Z-00005, distance 0.000 (tolerance 2.012), hp 55 -> 48
+  vs_record mismatch (informational): lt-churn546-c2-graceful-20261214T072102Z-00007: hp_changed: entity lt-churn546-c2-graceful-20261214T072102Z-00007 -> lt-churn546-c2-graceful-20261214T072102Z-00007, distance 0.000 (tolerance 2.012), hp 7 -> 1
+  CHURN FAIL: 16 failed cycle(s): session_lost=16
+
+--- capacity (0 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+25       0/0    1        0.0ms       0.0..0.0ms             0.0..0.0ms             0.0
+
+CEILING: undetermined — no level produced a usable verdict
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/churn546/churn546-c2-graceful-20261214T072102Z/result.json
