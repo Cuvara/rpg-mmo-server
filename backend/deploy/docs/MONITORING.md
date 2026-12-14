@@ -1105,7 +1105,7 @@ Read from `prometheus.yaml`, `docker-compose.yml`, `cd.yml` and `CICD.md`
 
 | `DEPLOY_MODE` | What is scraped | Target-down rules |
 |---------------|-----------------|-------------------|
-| `host` | Host processes through `host.docker.internal:9102` / `:9101` (`gateway`, `gameserver`). The `*-container` jobs read DOWN, harmless | Correct. They fire when the process is stopped |
+| `host` | Host processes through `host.docker.internal:9102` / `:9101` (`gateway`, `gameserver`). The `*-container` jobs read DOWN, harmless | `GatewayTargetDown` and `GameServerTargetDown` are correct: they fire when the process is stopped. `GameServerMapTargetDown` fires permanently for the static `gameserver-container` target, which is down by design in this mode (no CD environment runs `host` with monitoring today) |
 | `containers` | Service-name jobs reach `gateway:9102`, `gameserver-dotnet:9101` and optional map02; host jobs can be down with loopback-only publications | `max(up)` stays 1 while any target for that service is up; `GameServerMapTargetDown` also warns for each failed container scrape |
 | `k8s` | CD skips the compose steps, so it starts no `lgtm`, `alertmanager` or exporter (`node-exporter` included, so there are no host disk or memory alerts either). A compose stack started by hand cannot reach the pods' metrics ports: k3d publishes only the 7000–7100 range (`k8s/dev-up.sh`), and the compose data tier is not running | On such a hand-started stack `GatewayTargetDown` and `GameServerTargetDown` fire permanently, and so do `RedisDown` and `PostgresDown`. `GatewayRedisUnreachable` has no series and stays silent |
 

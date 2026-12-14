@@ -282,9 +282,9 @@ groups:
         annotations:
           summary: Gateway {{ $labels.instance }} cannot reach Redis.
           description: >-
-            The gateway Redis readiness probe has failed for 2 minutes. Check
-            gateway readiness and its Redis address, credentials and network
-            path first, then Redis logs. Login and map assignment depend on this
+            The gateway's Redis probe (a PING every 15 s and on each /readyz)
+            has failed for 2 minutes. Check the gateway's Redis address,
+            credentials and network path first, then Redis logs. Login and map assignment depend on this
             connection even if the Redis exporter reports healthy.
 
       # ADR-4: Redis is a system of record, not an evictable cache. Compose sets
