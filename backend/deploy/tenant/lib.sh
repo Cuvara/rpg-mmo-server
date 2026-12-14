@@ -3,6 +3,60 @@
 set -euo pipefail
 
 tenant_fail() { printf 'tenant: %s\n' "$*" >&2; exit 1; }
+
+# Read the plugin target's literal defaults without requiring make or evaluating
+# Makefile text as shell code. Keep paths relative for Docker Desktop/WSL.
+tenant_plugin_build_args() {
+    local key value context='' dockerfile='' version=''
+    while IFS=$'\t' read -r key value; do
+        case "$key" in
+            CONTEXT) context=$value ;;
+            DOCKERFILE) dockerfile=$value ;;
+            NAKAMA_VERSION) version=$value ;;
+        esac
+    done < <(awk '$1 == "CONTEXT" || $1 == "DOCKERFILE" || $1 == "NAKAMA_VERSION" {
+        if ($2 == ":=" || $2 == "?=") {sub(/\r$/, "", $3); print $1 "\t" $3}
+    }' "$DEPLOY_DIR/Makefile")
+    [[ -n $context && -n $dockerfile && -n $version ]] || tenant_fail 'Cannot read plugin build defaults from deploy/Makefile'
+    PLUGIN_BUILD_ARGS=(docker build -f "$dockerfile" --build-arg "NAKAMA_VERSION=${NAKAMA_VERSION:-$version}"
+        --target export --output type=local,dest=modules "$context")
+}
+
+tenant_plugin_build_command() {
+    tenant_plugin_build_args
+    printf 'cd %q && DOCKER_BUILDKIT=1' "$DEPLOY_DIR"
+    printf ' %q' "${PLUGIN_BUILD_ARGS[@]}"
+    printf '\n'
+}
+
+# TENANT_PLUGIN_CHECK=skip is only for offline harnesses that stub Docker;
+# live starts must validate the actual bind-mounted plugin.
+# A provision caller uses warn mode because it never starts containers.
+tenant_plugin_check() {
+    local mode=${1:-required} severity=ERROR
+    [[ $mode != warn ]] || severity=WARNING
+    case ${TENANT_PLUGIN_CHECK:-auto} in
+        skip) return 0 ;;
+        auto) ;;
+        *) tenant_fail 'TENANT_PLUGIN_CHECK must be auto or skip' ;;
+    esac
+    [[ ! -f $DEPLOY_DIR/modules/nakama.so || ! -s $DEPLOY_DIR/modules/nakama.so ]] || return 0
+    {
+        printf '%s: Nakama plugin is missing or empty: %s/modules/nakama.so\n' "$severity" "$DEPLOY_DIR"
+        printf 'Build it before starting the tenant (no make required):\n'
+        tenant_plugin_build_command
+        printf 'Or use tenant.sh start %s --build-plugin --apply.\n' "$TENANT_ID"
+    } >&2
+    [[ $mode == warn ]]
+}
+
+tenant_plugin_build() {
+    printf 'Plugin build:\n'
+    tenant_plugin_build_command
+    [[ $APPLY == 1 ]] || return 0
+    (cd -- "$DEPLOY_DIR" && DOCKER_BUILDKIT=1 "${PLUGIN_BUILD_ARGS[@]}") || tenant_fail 'Nakama plugin build failed; no containers started'
+}
+
 # Game server services of a tenant stack. The tenant stack excludes
 # docker-compose.override.yml, so gameserver-dotnet-map02 never runs.
 TENANT_GAMESERVER_SERVICES=(gameserver-dotnet)

@@ -27,6 +27,7 @@ while (( $# )); do
 done
 [[ $TENANT_TLS == 1 || ${#TLS_HOSTS[@]} == 0 ]] || usage
 tenant_init "${ARGS[@]}"
+if [[ $APPLY == 1 ]]; then tenant_plugin_check warn; fi
 [[ -r $EXAMPLE ]] || tenant_fail "Cannot read env template: $EXAMPLE"
 case ${TENANT_VOLUME_CHECK:-auto} in auto|skip) ;; *) tenant_fail 'TENANT_VOLUME_CHECK must be auto or skip' ;; esac
 # Resolve limits before locking or creating state. The final template assignment wins.

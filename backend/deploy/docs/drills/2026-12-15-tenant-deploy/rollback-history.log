@@ -1,0 +1,3 @@
+time	tenant	from_image	to_image	result	reason
+2026-12-14T17:10:32Z	tdp1215	rpg-mmo/gameserver-dotnet:tdp-base	rpg-mmo/gameserver-dotnet:tdp-new	live	healthy and smoke passed
+2026-12-14T17:10:38Z	tdp1215	rpg-mmo/gameserver-dotnet:tdp-new	rpg-mmo/gameserver-dotnet:tdp-base	live	healthy and smoke passed

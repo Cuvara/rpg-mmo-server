@@ -5,7 +5,7 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
-    printf 'Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls]\n       tenant.sh deprovision <id> [--apply] [--force]\n       tenant.sh list [--json]\n       tenant.sh status <id> [--json]\n       tenant.sh start|stop <id> [--apply]\n       tenant.sh deploy <id> --image <ref> [--apply]\n       tenant.sh history <id> [--json]\nTLS is on by default; --no-tls is for local tests only.\n' >&2
+    printf 'Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls]\n       tenant.sh deprovision <id> [--apply] [--force]\n       tenant.sh list [--json]\n       tenant.sh status <id> [--json]\n       tenant.sh start <id> [--apply] [--build-plugin]\n       tenant.sh stop <id> [--apply]\n       tenant.sh deploy <id> --image <ref> [--apply]\n       tenant.sh history <id> [--json]\nTLS is on by default; --no-tls is for local tests only.\n' >&2
     exit 2
 }
 
@@ -169,11 +169,12 @@ case "$VERB" in
     list|status|start|stop|history) ;;
     *) usage ;;
 esac
-JSON=0 APPLY=0 ID=''
+JSON=0 APPLY=0 BUILD_PLUGIN=0 ID=''
 for arg in "$@"; do
     case "$arg" in
         --json) [[ $VERB == list || $VERB == status || $VERB == history ]] || usage; JSON=1 ;;
         --apply) [[ $VERB == start || $VERB == stop ]] || usage; APPLY=1 ;;
+        --build-plugin) [[ $VERB == start ]] || usage; BUILD_PLUGIN=1 ;;
         -*) usage ;;
         *) [[ $VERB != list && -z $ID ]] || usage; ID=$arg ;;
     esac
@@ -199,6 +200,10 @@ fi
 # Serialize the row lookup and command execution with provisioning/deprovisioning.
 tenant_lock
 require_row
+if [[ $VERB == start ]]; then
+    if [[ $BUILD_PLUGIN == 1 ]]; then tenant_plugin_build; fi
+    if [[ $APPLY == 1 ]]; then tenant_plugin_check || tenant_fail 'Nakama plugin required; no containers started'; fi
+fi
 if [[ $VERB == start ]]; then tenant_commands up -d; else tenant_commands down; fi
 if [[ $APPLY == 0 ]]; then
     printf 'DRY RUN: nothing executed (re-run with --apply)\n'

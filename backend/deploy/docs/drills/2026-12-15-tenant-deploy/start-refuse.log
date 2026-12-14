@@ -1,0 +1,5 @@
+ERROR: Nakama plugin is missing or empty: /home/ubuntu/tdp-drill/rpg-mmo-server/backend/deploy/modules/nakama.so
+Build it before starting the tenant (no make required):
+cd /home/ubuntu/tdp-drill/rpg-mmo-server/backend/deploy && DOCKER_BUILDKIT=1 docker build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local\,dest=modules ..
+Or use tenant.sh start tdp1215 --build-plugin --apply.
+tenant: Nakama plugin required; no containers started
