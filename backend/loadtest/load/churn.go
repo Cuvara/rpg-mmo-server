@@ -22,9 +22,31 @@ import (
 // -churn-interval the scheduler takes the next idle bot, drops it (abruptly or
 // gracefully, -churn-mode), keeps it offline for -churn-offline, then rejoins it
 // with the SAME user id through the same join path (direct or gateway, sealed
-// handshake included) and judges the first keyframe against the last state the bot
-// saw before the drop: same entity id, position within a derived tolerance, hp
-// equal. With -churn-interval 0 (the default) none of this code runs.
+// handshake included) and judges the first keyframe against the server's state at
+// hold start: same entity id, position within a derived tolerance, hp equal. With
+// -churn-interval 0 (the default) none of this code runs.
+//
+// What "the server's state at hold start" is, and how the harness learns it
+// without a server change (#546):
+//
+//   - Quiesce. A bot ordered to drop does not drop at once. It keeps sending
+//     inputs, with no movement and no attack, until a snapshot acknowledges the
+//     first of them (AckTick) and shows its own entity at rest (the same position
+//     as the previous acknowledged snapshot). That observation is the record. Then
+//     it drops.
+//   - Peer view. The server cannot know an abrupt drop happened until its
+//     dead-link check fires, a few seconds later, and until then the entity is a
+//     live player that enemies can hit. So the record is not yet the hold-start
+//     state. Every other bot watches the dropped bot's entity in its own snapshots
+//     and keeps the newest observation; a held entity is Linkdead (never targeted,
+//     never moved), so the newest observation before the rejoin is the state the
+//     hold started from. For a graceful drop the entity is saved and removed, and
+//     the newest observation is the state that was saved.
+//   - Classification. A rejoin whose hold-start state equals the record is a clean
+//     sample and is judged as before. One whose state changed between the record
+//     and the hold (or that the bot itself saw change before it dropped) is
+//     damaged_before_hold: never a pass, counted on its own, and a failure when the
+//     rejoin does not restore the hold-start state.
 //
 // Which drops exist, read off the server (GameServer.cs):
 //
@@ -59,6 +81,17 @@ const (
 	// churnSettleMargin is added to the hold window when waiting for the server's
 	// online count to return to baseline after the last bot leaves.
 	churnSettleMargin = 10 * time.Second
+
+	// churnQuiesceTimeout bounds how long a bot ordered to drop waits for the
+	// server to acknowledge it at rest. On a healthy link that takes one input
+	// interval for the first still input to leave, one round trip, and two snapshot
+	// periods (66.7 ms each at 15 Hz) for two acknowledged snapshots with the same
+	// position, plus at most serverInputCoast: well under 0.5 s. 2 s is four times
+	// that, and short on purpose: while it waits the entity is still a live,
+	// targetable player, so a longer wait would only add exposure to enemies. A
+	// timeout is counted (quiesce_timeout), the last observation is used as the
+	// record, and the bot still drops.
+	churnQuiesceTimeout = 2 * time.Second
 )
 
 // ChurnStats is the churn accounting of one run. Nil on a run without churn.
@@ -92,8 +125,10 @@ type ChurnStats struct {
 	// from the continuity counts and makes the verdict fail.
 	NoBaseline int `json:"no_baseline"`
 
-	// ContinuityChecked is the number of first keyframes judged. Each of the three
-	// fields is counted on its own; ContinuityPass needs all three.
+	// ContinuityChecked is the number of CLEAN first keyframes judged: rejoins whose
+	// hold-start state equals the record the bot took at rest before it dropped.
+	// Each of the three fields is counted on its own; ContinuityPass needs all three.
+	// Damaged samples (below) are not in these counters.
 	ContinuityChecked int `json:"continuity_checked"`
 	ContinuityPass    int `json:"continuity_pass"`
 	EntityPass        int `json:"entity_pass"`
@@ -105,6 +140,28 @@ type ChurnStats struct {
 	// MaxPositionDistance is the largest drop-to-rejoin displacement seen, in world
 	// units, over the checked rejoins: how close to the tolerance the run came.
 	MaxPositionDistance float64 `json:"max_position_distance_units"`
+
+	// DamagedBeforeHold counts judged rejoins whose entity changed (hp, or position
+	// beyond the tolerance) between the bot's at-rest record and the start of the
+	// hold, as seen by a peer bot or by the bot itself before it dropped: typically
+	// an enemy hit or a kill and respawn landing before the server noticed the
+	// drop. They are never passes and never hidden. DamagedRestored counts those
+	// whose rejoin matched the hold-start state on entity, position (within the
+	// tolerance) and hp; DamagedNotRestored those that did not, each of which is
+	// also a hold_state_not_restored failure.
+	DamagedBeforeHold  int `json:"damaged_before_hold"`
+	DamagedRestored    int `json:"damaged_restored"`
+	DamagedNotRestored int `json:"damaged_not_restored"`
+	// NoPeerView counts judged rejoins where no other bot saw the dropped entity
+	// between its record and the rejoin, so the reference was the bot's own
+	// record. They are judged strictly against it, never skipped.
+	NoPeerView int `json:"no_peer_view"`
+	// QuiesceTimeout counts drops where the server did not acknowledge the bot at
+	// rest within churnQuiesceTimeout; the last observation was used as the record.
+	QuiesceTimeout int `json:"quiesce_timeout"`
+	// SampleDamaged keeps a few damaged samples with their record, hold-start and
+	// rejoin states.
+	SampleDamaged []string `json:"sample_damaged_before_hold,omitempty"`
 
 	// JoinLatency is drop -> JoinTokenResp OK, so it INCLUDES the offline period.
 	// RejoinJoinLatency is rejoin attempt start -> JoinTokenResp OK (gateway hop,
@@ -118,9 +175,31 @@ type ChurnStats struct {
 	Failures       map[string]int `json:"failures,omitempty"`
 	SampleFailures []string       `json:"sample_failures,omitempty"`
 
-	// Server-side accounting around the run, from /metrics. The "start" values are
-	// scraped before the first bot joins and are the baseline; the "end" values after
-	// every bot has left and the settle wait ended.
+	// Server-side accounting around the run. The "start" values are read before the
+	// first bot joins and are the baseline; the "end" values after every bot has left
+	// and the settle wait ended.
+	//
+	// The return to baseline is decided on /status, read in one request per point so
+	// the numbers agree with each other: non-enemy entities (entities -
+	// enemies_alive) and players_online must be at or below their start values.
+	// Enemies are excluded because their population grows to its budget during the
+	// run and decays slowly afterwards, which says nothing about a leaked player.
+	// StatusOK is false when /status could not be read at the start or at the end,
+	// and then the return to baseline is unproven (a FAIL, never a silent pass).
+	StatusOK               bool    `json:"status_ok"`
+	StatusError            string  `json:"status_error,omitempty"`
+	StatusEntitiesStart    float64 `json:"status_entities_start"`
+	StatusEntitiesEnd      float64 `json:"status_entities_end"`
+	EnemiesAliveStart      float64 `json:"enemies_alive_start"`
+	EnemiesAliveEnd        float64 `json:"enemies_alive_end"`
+	NonEnemyEntitiesStart  float64 `json:"non_enemy_entities_start"`
+	NonEnemyEntitiesEnd    float64 `json:"non_enemy_entities_end"`
+	StatusPlayersOnlineBeg float64 `json:"status_players_online_start"`
+	StatusPlayersOnlineEnd float64 `json:"status_players_online_end"`
+
+	// The raw /metrics readings, reported beside the /status ones. They do not
+	// decide the return to baseline (raw entities include the enemies), but an
+	// unscraped /metrics still fails the verdict, as before.
 	ScrapeOK          bool    `json:"scrape_ok"`
 	EntitiesStart     float64 `json:"entities_start"`
 	EntitiesEnd       float64 `json:"entities_end"`
@@ -199,6 +278,12 @@ type churnShared struct {
 	// drop carries the drop order to bot i. Capacity 1: a bot is picked only when
 	// idle, so a pending order is never overwritten.
 	drop []chan struct{}
+	// watch is the peer view of dropped bots (see churnWatch).
+	watch *churnWatch
+	// live counts this harness's bot game-server sessions that reached
+	// JoinTokenResp OK and have not been dropped or torn down yet (see
+	// sessionUp/sessionDown and the dropped-session sampler).
+	live atomic.Int64
 }
 
 func newChurnShared(cfg Config, rates ServerRates) *churnShared {
@@ -208,6 +293,7 @@ func newChurnShared(cfg Config, rates ServerRates) *churnShared {
 		acct:           newChurnAccounting(),
 		snapshotPeriod: rates.SnapshotPeriod(),
 		drop:           make([]chan struct{}, cfg.Players),
+		watch:          newChurnWatch(),
 	}
 	for i := range c.drop {
 		c.drop[i] = make(chan struct{}, 1)
@@ -349,10 +435,83 @@ type churnTracker struct {
 	before entityObs
 	armed  atomic.Bool
 	result chan rejoinCheck
+
+	// Quiesce before a drop (see startQuiesce). quiescing is read by the input
+	// loop on every tick; quiesceFrom is the tick of the first still input that
+	// left the socket (0 until one has); qprev is the previous acknowledged
+	// observation and qdone is set once the record has been delivered on recorded.
+	quiescing   atomic.Bool
+	quiesceFrom atomic.Uint64
+	qprev       entityObs
+	qdone       bool
+	recorded    chan entityObs
 }
 
 func newChurnTracker(userID string) *churnTracker {
-	return &churnTracker{userID: userID, result: make(chan rejoinCheck, 1)}
+	return &churnTracker{userID: userID, result: make(chan rejoinCheck, 1), recorded: make(chan entityObs, 1)}
+}
+
+// startQuiesce begins the wait for an acknowledged at-rest observation. From now
+// on the input loop sends still inputs (no movement, no attack) and the reader
+// delivers the record on t.recorded.
+func (t *churnTracker) startQuiesce() {
+	t.mu.Lock()
+	t.qprev = entityObs{}
+	t.qdone = false
+	t.mu.Unlock()
+	t.quiesceFrom.Store(0)
+	select {
+	case <-t.recorded:
+	default:
+	}
+	t.quiescing.Store(true)
+}
+
+// stopQuiesce ends the quiesce. Called by the control goroutine once the session
+// loop has stopped, so no input is sent between the record and the drop.
+func (t *churnTracker) stopQuiesce() { t.quiescing.Store(false) }
+
+// isQuiescing reports whether the input loop must send still inputs.
+func (t *churnTracker) isQuiescing() bool { return t.quiescing.Load() }
+
+// noteQuiesceInput records the tick of the first still input sent. Only the first
+// call after startQuiesce counts.
+func (t *churnTracker) noteQuiesceInput(tick uint64) {
+	if tick > 0 {
+		t.quiesceFrom.CompareAndSwap(0, tick)
+	}
+}
+
+// quiesceStep is the record rule, kept pure for the tests: given the previous
+// acknowledged observation and the current one, it reports whether the current
+// one is the record and what the new "previous" is. An observation counts only
+// when its snapshot acknowledges the first still input (ackTick >= from); it is
+// the record when the previous counted observation shows the same entity at the
+// same position (within positionEpsilon), i.e. the server has processed the stop
+// and the entity has stayed put for a whole snapshot period.
+func quiesceStep(prev, cur entityObs, from, ackTick uint64) (entityObs, bool) {
+	if !cur.OK || from == 0 || ackTick < from {
+		return prev, false
+	}
+	if prev.OK && prev.ID == cur.ID && obsDistance(prev, cur) <= positionEpsilon {
+		return cur, true
+	}
+	return cur, false
+}
+
+// obsDistance is the planar distance between two observations, in world units.
+func obsDistance(a, b entityObs) float64 {
+	return math.Hypot(float64(a.X-b.X), float64(a.Y-b.Y))
+}
+
+// changedSince reports whether later differs from rec in hp or in position
+// beyond float32 rounding: the bot's own sighting of damage between its record
+// and its drop.
+func changedSince(rec, later entityObs) bool {
+	if !rec.OK || !later.OK {
+		return false
+	}
+	return later.HP != rec.HP || later.ID != rec.ID || obsDistance(rec, later) > positionEpsilon
 }
 
 // isArmed reports whether a rejoin is waiting for its first keyframe. While it is,
@@ -384,7 +543,8 @@ func (t *churnTracker) arm(before entityObs) {
 func (t *churnTracker) disarm() { t.armed.Store(false) }
 
 // observe is called by the reader after every snapshot it applied cleanly.
-func (t *churnTracker) observe(state *messages.SnapshotState, full bool, tick uint64, at time.Time) {
+// ackTick is the snapshot's AckTick, used by the quiesce record rule.
+func (t *churnTracker) observe(state *messages.SnapshotState, full bool, tick, ackTick uint64, at time.Time) {
 	e, ok := state.Entities[t.userID]
 	var obs entityObs
 	if ok {
@@ -392,6 +552,17 @@ func (t *churnTracker) observe(state *messages.SnapshotState, full bool, tick ui
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if t.quiescing.Load() && !t.qdone {
+		next, isRecord := quiesceStep(t.qprev, obs, t.quiesceFrom.Load(), ackTick)
+		t.qprev = next
+		if isRecord {
+			t.qdone = true
+			select {
+			case t.recorded <- next:
+			default:
+			}
+		}
+	}
 	if t.armed.Load() {
 		// Judged on a keyframe only: a delta right after a join may not carry the
 		// entity at all, and a keyframe is the authoritative set.
@@ -407,6 +578,154 @@ func (t *churnTracker) observe(state *messages.SnapshotState, full bool, tick ui
 	if ok {
 		t.last = obs
 	}
+}
+
+// ---------------------------------------------------------------- peer view
+
+// peerObs is the newest observation of a dropped bot's entity made by another bot.
+type peerObs struct {
+	Obs      entityObs
+	At       time.Time
+	Observer int
+}
+
+// churnWatch is the peer view of dropped bots: a registry keyed by user id (which
+// is also the entity id) that every bot's reader feeds with what it sees of the
+// watched entities. It is the harness's only window on the server's state between
+// a drop and the rejoin, when the dropped bot itself sees nothing.
+//
+// Why the newest peer observation is the hold-start state: until the server
+// notices an abrupt drop, the entity is a live player and can still be hit; once
+// it is held it is Linkdead, which the server excludes from enemy targeting
+// (PlayerTargetBuffer.cs) and from movement (InputHandler.cs), so its state is
+// frozen from hold start to the rejoin. For a graceful drop the entity is saved
+// and removed, so the newest observation is the state before the removal. The
+// observation is only as fresh as the newest bot that still had the entity in its
+// area of interest; how old it was at the rejoin is kept in the sample detail.
+type churnWatch struct {
+	// n is the number of watched ids, so a reader with nothing to watch (the usual
+	// case) pays one atomic load per snapshot and never takes the lock.
+	n  atomic.Int32
+	mu sync.Mutex
+	m  map[string]peerObs
+}
+
+func newChurnWatch() *churnWatch { return &churnWatch{m: map[string]peerObs{}} }
+
+// register starts watching id. A second register of a watched id is a no-op.
+func (w *churnWatch) register(id string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if _, ok := w.m[id]; ok {
+		return
+	}
+	w.m[id] = peerObs{}
+	w.n.Add(1)
+}
+
+// observe is called by a bot's reader (observer, whose own user id is self) after
+// every snapshot it applied cleanly. For every watched id other than its own that
+// is in the reconstructed state it stores the observation when it is the newest.
+func (w *churnWatch) observe(state *messages.SnapshotState, self string, observer int, tick uint64, at time.Time) {
+	if w.n.Load() == 0 {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for id, cur := range w.m {
+		if id == self {
+			continue
+		}
+		e, ok := state.Entities[id]
+		if !ok {
+			continue
+		}
+		if cur.Obs.OK && at.Before(cur.At) {
+			continue
+		}
+		w.m[id] = peerObs{Obs: obsOf(e, tick), At: at, Observer: observer}
+	}
+}
+
+// take stops watching id and returns its newest peer observation, ok=false when
+// no other bot saw it (or it was not watched).
+func (w *churnWatch) take(id string) (peerObs, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	po, ok := w.m[id]
+	if !ok {
+		return peerObs{}, false
+	}
+	delete(w.m, id)
+	w.n.Add(-1)
+	return po, po.Obs.OK
+}
+
+// ---------------------------------------------------------------- classification
+
+// churnSample is everything known about one drop when its rejoin is judged.
+type churnSample struct {
+	// Record is the bot's own at-rest observation, acknowledged by the server,
+	// taken just before the drop.
+	Record entityObs
+	// SelfLast is the bot's newest own observation right before the drop and
+	// SelfDamaged whether it differed from Record (hp, or position beyond
+	// positionEpsilon).
+	SelfLast    entityObs
+	SelfDamaged bool
+	// Peer is the newest observation of the entity by another bot between the
+	// record and the rejoin attempt (the hold-start state), PeerOK whether there
+	// was one, PeerAge its age at the rejoin attempt and PeerObserver the bot that
+	// made it.
+	Peer         entityObs
+	PeerOK       bool
+	PeerAge      time.Duration
+	PeerObserver int
+}
+
+// rejoinOutcome is the classification of one judged rejoin.
+type rejoinOutcome struct {
+	// Reference is what the rejoin was compared with: the peer hold-start
+	// observation when there was one, else the record.
+	Reference  entityObs
+	NoPeerView bool
+	// Damaged is damaged_before_hold: the state changed between the record and
+	// the hold start. A damaged sample is never a pass.
+	Damaged bool
+	Cont    Continuity
+}
+
+// Restored reports, for a damaged sample, whether the rejoin matched the
+// hold-start state on all three fields.
+func (o rejoinOutcome) Restored() bool { return o.Cont.Pass() }
+
+// classifyRejoin judges the first keyframe after a rejoin (after) against the
+// hold-start state. The rule for a clean sample is unchanged: entity, position
+// within tol, hp, all three.
+func classifyRejoin(s churnSample, after entityObs, tol float64) rejoinOutcome {
+	o := rejoinOutcome{Reference: s.Record, NoPeerView: !s.PeerOK}
+	if s.PeerOK {
+		o.Reference = s.Peer
+	}
+	o.Damaged = s.SelfDamaged ||
+		(s.PeerOK && (s.Peer.HP != s.Record.HP || obsDistance(s.Peer, s.Record) > tol))
+	o.Cont = CompareContinuity(o.Reference, after, tol)
+	return o
+}
+
+// damagedDetail describes a damaged sample for the report.
+func damagedDetail(s churnSample, o rejoinOutcome, after entityObs) string {
+	hold := "no peer view"
+	if s.PeerOK {
+		hold = fmt.Sprintf("hp %d at (%.3f, %.3f), seen by bot %d %.0f ms before the rejoin",
+			s.Peer.HP, s.Peer.X, s.Peer.Y, s.PeerObserver, float64(s.PeerAge.Microseconds())/1000)
+	}
+	aft := "absent"
+	if after.OK {
+		aft = fmt.Sprintf("hp %d at (%.3f, %.3f)", after.HP, after.X, after.Y)
+	}
+	return fmt.Sprintf("%s: record hp %d at (%.3f, %.3f); self-seen change before drop %t; hold start %s; after %s; restored %t",
+		s.Record.ID, s.Record.HP, s.Record.X, s.Record.Y, s.SelfDamaged, hold, aft, o.Restored())
 }
 
 // ---------------------------------------------------------------- accounting
@@ -525,6 +844,47 @@ func (a *churnAccounting) checked(c Continuity, sinceDrop time.Duration) {
 	a.mu.Unlock()
 }
 
+func (a *churnAccounting) quiesceTimedOut() {
+	a.mu.Lock()
+	a.st.QuiesceTimeout++
+	a.mu.Unlock()
+}
+
+// judged records one classified rejoin. A clean sample goes into the continuity
+// counters exactly as before; a damaged one into its own counters, and a damaged
+// one the rejoin did not restore is also a hold_state_not_restored failure.
+func (a *churnAccounting) judged(s churnSample, o rejoinOutcome, after entityObs, sinceDrop time.Duration) {
+	if o.NoPeerView {
+		a.mu.Lock()
+		a.st.NoPeerView++
+		a.mu.Unlock()
+	}
+	if !o.Damaged {
+		a.checked(o.Cont, sinceDrop)
+		if !o.Cont.Pass() {
+			a.failure(continuityReason(o.Cont),
+				continuityDetail(o.Cont, rejoinCheck{Before: o.Reference, After: after}))
+		}
+		return
+	}
+	detail := damagedDetail(s, o, after)
+	a.mu.Lock()
+	a.st.DamagedBeforeHold++
+	a.first.AddDuration(sinceDrop)
+	if o.Restored() {
+		a.st.DamagedRestored++
+	} else {
+		a.st.DamagedNotRestored++
+	}
+	if len(a.st.SampleDamaged) < 5 {
+		a.st.SampleDamaged = append(a.st.SampleDamaged, detail)
+	}
+	a.mu.Unlock()
+	if !o.Restored() {
+		a.failure(churnFailHoldNotRestored, detail)
+	}
+}
+
 // snapshot returns the tally with its latency distributions described.
 func (a *churnAccounting) snapshot() ChurnStats {
 	a.mu.Lock()
@@ -538,14 +898,24 @@ func (a *churnAccounting) snapshot() ChurnStats {
 		out.Failures = maps.Clone(a.st.Failures)
 	}
 	out.SampleFailures = append([]string(nil), a.st.SampleFailures...)
+	out.SampleDamaged = append([]string(nil), a.st.SampleDamaged...)
 	return out
 }
 
 // ---------------------------------------------------------------- verdict
 
-// churnServerView is the slice of a /metrics scrape churn compares.
+// churnServerView is what churn compares at one point of the run: the slice of a
+// /metrics scrape (reported) and one /status read (deciding).
 type churnServerView struct {
+	// From /metrics.
 	Entities, PlayersOnline, KCPSessions, GatewayConns float64
+	// From /status, all three from the same response. StatusOK is false when the
+	// read failed, and StatusErr then says why.
+	StatusOK            bool
+	StatusErr           string
+	StatusEntities      float64
+	EnemiesAlive        float64
+	StatusPlayersOnline float64
 }
 
 func viewOf(gs, gw *Scrape) churnServerView {
@@ -557,16 +927,46 @@ func viewOf(gs, gw *Scrape) churnServerView {
 	}
 }
 
-// backAtBaseline reports whether the server's online counts are at or below what
-// they were before the first bot joined. Entities and players are the gate; KCP
-// sessions and gateway connections are reported next to them but only the first two
-// decide, because a KCP session is reaped by its own idle timer and the verdict
-// must not depend on that timer's setting.
-func backAtBaseline(start, now churnServerView) bool {
-	return now.Entities <= start.Entities && now.PlayersOnline <= start.PlayersOnline
+// withStatus adds one /status read to the view.
+func (v churnServerView) withStatus(s statusCounts, err error) churnServerView {
+	if err != nil {
+		v.StatusOK, v.StatusErr = false, err.Error()
+		v.StatusEntities, v.EnemiesAlive, v.StatusPlayersOnline = 0, 0, 0
+		return v
+	}
+	v.StatusOK, v.StatusErr = true, ""
+	v.StatusEntities, v.EnemiesAlive, v.StatusPlayersOnline = s.Entities, s.EnemiesAlive, s.PlayersOnline
+	return v
 }
 
-// finalizeChurn fills the server-side fields and the verdict of st.
+// NonEnemyEntities is entities - enemies_alive from the same /status read: the
+// players (online or held) and anything else the server keeps that is not an
+// enemy.
+func (v churnServerView) NonEnemyEntities() float64 { return v.StatusEntities - v.EnemiesAlive }
+
+// backAtBaseline reports whether the server is back where it was before the first
+// bot joined: non-enemy entities (entities - enemies_alive) and players_online,
+// both from one /status read, at or below their start values.
+//
+// Enemies are excluded on purpose. The start reading is taken before the ramp,
+// when an idle map has few enemies; with players present the population grows to
+// its budget and decays slowly after they leave, so raw entities stay above the
+// start for minutes on an enemy-AI stack with no player entity left (#546). What
+// the gate is about is a player entity (online, or held past its window) that
+// does not go away, and that is in the non-enemy count. Raw /metrics entities,
+// KCP sessions and gateway connections are reported next to it but do not decide:
+// raw entities include the enemies, and a KCP session is reaped by its own idle
+// timer. Without a /status read at both points the return is unproven: false.
+func backAtBaseline(start, now churnServerView) bool {
+	if !start.StatusOK || !now.StatusOK {
+		return false
+	}
+	return now.NonEnemyEntities() <= start.NonEnemyEntities() &&
+		now.StatusPlayersOnline <= start.StatusPlayersOnline
+}
+
+// finalizeChurn fills the server-side fields and the verdict of st. scrapeOK is
+// about /metrics; the /status state travels in start and end.
 func finalizeChurn(st *ChurnStats, cfg Config, tol float64, derived bool,
 	start, end churnServerView, scrapeOK bool, settle time.Duration, settled bool) {
 	st.Mode = cfg.ChurnMode
@@ -585,6 +985,17 @@ func finalizeChurn(st *ChurnStats, cfg Config, tol float64, derived bool,
 	st.PlayersOnlineBeg, st.PlayersOnlineEnd = start.PlayersOnline, end.PlayersOnline
 	st.KCPSessionsStart, st.KCPSessionsEnd = start.KCPSessions, end.KCPSessions
 	st.GatewayConnsStart, st.GatewayConnsEnd = start.GatewayConns, end.GatewayConns
+	st.StatusOK = start.StatusOK && end.StatusOK
+	switch {
+	case !start.StatusOK:
+		st.StatusError = "start: " + start.StatusErr
+	case !end.StatusOK:
+		st.StatusError = "end: " + end.StatusErr
+	}
+	st.StatusEntitiesStart, st.StatusEntitiesEnd = start.StatusEntities, end.StatusEntities
+	st.EnemiesAliveStart, st.EnemiesAliveEnd = start.EnemiesAlive, end.EnemiesAlive
+	st.NonEnemyEntitiesStart, st.NonEnemyEntitiesEnd = start.NonEnemyEntities(), end.NonEnemyEntities()
+	st.StatusPlayersOnlineBeg, st.StatusPlayersOnlineEnd = start.StatusPlayersOnline, end.StatusPlayersOnline
 	st.SettleSec = round2(settle.Seconds())
 	st.Settled = settled
 	st.Pass, st.Reason = churnVerdict(st)
@@ -606,16 +1017,26 @@ func churnVerdict(st *ChurnStats) (bool, string) {
 		return false, fmt.Sprintf("%d cycle(s) cut off by the end of the run", st.Aborted)
 	case st.NoBaseline > 0:
 		return false, fmt.Sprintf("%d drop(s) had no baseline: the bot never saw its own entity in a snapshot", st.NoBaseline)
+	case st.ContinuityChecked == 0:
+		// Every judged rejoin was damaged before its hold (or none was judged): the
+		// clean rule was never exercised, so G5 is not shown.
+		return false, fmt.Sprintf("no clean continuity sample (damaged_before_hold %d: restored %d, not restored %d)",
+			st.DamagedBeforeHold, st.DamagedRestored, st.DamagedNotRestored)
 	case st.ContinuityPass != st.ContinuityChecked:
 		return false, fmt.Sprintf("continuity %d/%d (entity %d/%d, position %d/%d, hp %d/%d)",
 			st.ContinuityPass, st.ContinuityChecked,
 			st.EntityPass, st.ContinuityChecked, st.PositionPass, st.ContinuityChecked,
 			st.HPPass, st.ContinuityChecked)
+	case st.DamagedNotRestored > 0:
+		return false, fmt.Sprintf("%d/%d damaged_before_hold sample(s) not restored to the hold-start state",
+			st.DamagedNotRestored, st.DamagedBeforeHold)
 	case failures > 0:
 		return false, fmt.Sprintf("%d failed cycle(s): %s", failures, failureSummary(st.Failures))
-	case st.ScrapeOK && !st.Settled:
-		return false, fmt.Sprintf("online count did not return to baseline: entities %.0f (baseline %.0f), players %.0f (baseline %.0f)",
-			st.EntitiesEnd, st.EntitiesStart, st.PlayersOnlineEnd, st.PlayersOnlineBeg)
+	case !st.StatusOK:
+		return false, fmt.Sprintf("server /status was not read (%s), so the return to baseline is unproven", st.StatusError)
+	case !st.Settled:
+		return false, fmt.Sprintf("online count did not return to baseline: non-enemy entities %.0f (baseline %.0f), players %.0f (baseline %.0f)",
+			st.NonEnemyEntitiesEnd, st.NonEnemyEntitiesStart, st.StatusPlayersOnlineEnd, st.StatusPlayersOnlineBeg)
 	case !st.ScrapeOK:
 		return false, "server /metrics was not scraped, so the return to baseline is unproven"
 	}
@@ -645,6 +1066,9 @@ const (
 	churnFailJoin        = "rejoin_join"
 	churnFailNoKeyframe  = "no_keyframe"
 	churnFailSessionLost = "session_lost"
+	// churnFailHoldNotRestored is a damaged_before_hold sample whose rejoin did not
+	// match the hold-start state: a real continuity failure.
+	churnFailHoldNotRestored = "hold_state_not_restored"
 )
 
 // ---------------------------------------------------------------- report
@@ -670,20 +1094,38 @@ func WriteChurnReport(w io.Writer, results []*Result) {
 			c.EntityPass, c.ContinuityChecked,
 			c.PositionPass, c.ContinuityChecked, c.PosTolUnit, tolHow, c.MaxPositionDistance,
 			c.HPPass, c.ContinuityChecked, c.NoBaseline)
+		fmt.Fprintf(w, "  hold-start reference: clean pass %d/%d   damaged_before_hold %d (restored %d / not restored %d)   no_peer_view %d   quiesce_timeout %d\n",
+			c.ContinuityPass, c.ContinuityChecked,
+			c.DamagedBeforeHold, c.DamagedRestored, c.DamagedNotRestored, c.NoPeerView, c.QuiesceTimeout)
+		if d := r.Client.DroppedSessions; d != nil {
+			fmt.Fprintf(w, "  received ratio: adjusted %s   raw %s   snapshots to dropped sessions (est) %.0f from %.2f session-seconds, %d samples every %gs (%d failed)\n",
+				pct(r.Client.SnapshotsReceivedRatio), pct(r.Client.SnapshotsReceivedRatioRaw),
+				d.SnapshotsEst, d.SessionSeconds, d.Samples, d.IntervalSec, d.SampleErrors)
+		}
 		fmt.Fprintf(w, "  rejoin latency (ms, p50/p99/max)   drop->join OK %.1f/%.1f/%.1f   attempt->join OK %.1f/%.1f/%.1f   drop->first keyframe %.1f/%.1f/%.1f\n",
 			c.JoinLatency.P50, c.JoinLatency.P99, c.JoinLatency.Max,
 			c.RejoinJoinLatency.P50, c.RejoinJoinLatency.P99, c.RejoinJoinLatency.Max,
 			c.FirstSnapshotLatency.P50, c.FirstSnapshotLatency.P99, c.FirstSnapshotLatency.Max)
-		if c.ScrapeOK {
-			fmt.Fprintf(w, "  server online count   entities %.0f -> %.0f   players %.0f -> %.0f   kcp sessions %.0f -> %.0f   gateway conns %.0f -> %.0f   settle %.1fs (returned to baseline: %t)\n",
-				c.EntitiesStart, c.EntitiesEnd, c.PlayersOnlineBeg, c.PlayersOnlineEnd,
-				c.KCPSessionsStart, c.KCPSessionsEnd, c.GatewayConnsStart, c.GatewayConnsEnd,
+		if c.StatusOK {
+			fmt.Fprintf(w, "  server /status   non-enemy entities %.0f -> %.0f (entities %.0f -> %.0f, enemies alive %.0f -> %.0f)   players %.0f -> %.0f   settle %.1fs (returned to baseline: %t)\n",
+				c.NonEnemyEntitiesStart, c.NonEnemyEntitiesEnd, c.StatusEntitiesStart, c.StatusEntitiesEnd,
+				c.EnemiesAliveStart, c.EnemiesAliveEnd, c.StatusPlayersOnlineBeg, c.StatusPlayersOnlineEnd,
 				c.SettleSec, c.Settled)
 		} else {
-			fmt.Fprintln(w, "  server online count   not scraped")
+			fmt.Fprintf(w, "  server /status   not read (%s)\n", c.StatusError)
+		}
+		if c.ScrapeOK {
+			fmt.Fprintf(w, "  server /metrics   entities %.0f -> %.0f   players %.0f -> %.0f   kcp sessions %.0f -> %.0f   gateway conns %.0f -> %.0f\n",
+				c.EntitiesStart, c.EntitiesEnd, c.PlayersOnlineBeg, c.PlayersOnlineEnd,
+				c.KCPSessionsStart, c.KCPSessionsEnd, c.GatewayConnsStart, c.GatewayConnsEnd)
+		} else {
+			fmt.Fprintln(w, "  server /metrics   not scraped")
 		}
 		for _, f := range c.SampleFailures {
 			fmt.Fprintf(w, "  failure: %s\n", f)
+		}
+		for _, d := range c.SampleDamaged {
+			fmt.Fprintf(w, "  damaged before hold: %s\n", d)
 		}
 		if c.Pass {
 			fmt.Fprintln(w, "  CHURN PASS")

@@ -133,3 +133,47 @@ func FetchServerRates(ctx context.Context, hc *http.Client, metricsURL string) (
 		Source:     "server /status",
 	}, nil
 }
+
+// statusCounts is the slice of the server's /status that churn reads: the entity
+// count, the enemies among it and the authenticated connections, all from one
+// response so the three numbers describe the same instant.
+type statusCounts struct {
+	Entities      float64
+	EnemiesAlive  float64
+	PlayersOnline float64
+}
+
+// fetchStatusCounts reads entities, enemies_alive and players_online off /status
+// in one request. A field missing from the response is an error, not a zero: a
+// zero read where the server said nothing would let a baseline check pass on a
+// number nobody reported.
+func fetchStatusCounts(ctx context.Context, hc *http.Client, metricsURL string) (statusCounts, error) {
+	u := statusURL(metricsURL)
+	if u == "" {
+		return statusCounts{}, fmt.Errorf("no metrics URL configured, so no /status")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return statusCounts{}, fmt.Errorf("status request: %w", err)
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return statusCounts{}, fmt.Errorf("status unreachable: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return statusCounts{}, fmt.Errorf("status HTTP %d", resp.StatusCode)
+	}
+	var body struct {
+		Entities      *float64 `json:"entities"`
+		EnemiesAlive  *float64 `json:"enemies_alive"`
+		PlayersOnline *float64 `json:"players_online"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return statusCounts{}, fmt.Errorf("status unparseable: %w", err)
+	}
+	if body.Entities == nil || body.EnemiesAlive == nil || body.PlayersOnline == nil {
+		return statusCounts{}, fmt.Errorf("status lacks entities, enemies_alive or players_online")
+	}
+	return statusCounts{Entities: *body.Entities, EnemiesAlive: *body.EnemiesAlive, PlayersOnline: *body.PlayersOnline}, nil
+}

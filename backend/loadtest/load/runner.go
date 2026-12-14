@@ -108,11 +108,16 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 		churn                      *churnShared
 		churnStartGS, churnStartGW *Scrape
 		churnStartErr              error
+		churnStartStatus           statusCounts
+		churnStartStatusErr        error
 	)
 	if r.cfg.ChurnEnabled() {
 		churn = newChurnShared(r.cfg, rates)
 		churnStartGS, churnStartErr = fetchScrape(runCtx, r.hc, r.cfg.GSMetricsURL)
 		churnStartGW, _ = fetchScrape(runCtx, r.hc, r.cfg.GWMetricsURL)
+		// The return-to-baseline gate and the dropped-session estimate both read
+		// /status; its start values are the baseline.
+		churnStartStatus, churnStartStatusErr = fetchStatusCounts(runCtx, r.hc, r.cfg.GSMetricsURL)
 		r.logf("churn: %s drop every %s fleet-wide, offline %s, hold window %s",
 			r.cfg.ChurnMode, r.cfg.ChurnInterval, r.cfg.ChurnOffline, r.cfg.ChurnHold)
 	}
@@ -157,6 +162,20 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	// skew of a few hundred milliseconds at the edges.
 	windowStart := time.Now()
 	measuring.Store(true)
+	// Churn only: the dropped-session sampler covers the server's counter window
+	// (it starts before the first scrape and stops after the last one).
+	var (
+		stopSampler = func() {}
+		samplerDone chan *DroppedSessionStats
+	)
+	if churn != nil {
+		var samplerCtx context.Context
+		samplerCtx, stopSampler = context.WithCancel(runCtx)
+		samplerDone = make(chan *DroppedSessionStats, 1)
+		go func() {
+			samplerDone <- churn.sampleDroppedSessions(samplerCtx, r.hc, r.cfg.GSMetricsURL, churnStartStatus.PlayersOnline)
+		}()
+	}
 	kcpBefore := snapshotKCP()
 	beforeGS, errGS := fetchScrape(runCtx, r.hc, r.cfg.GSMetricsURL)
 	beforeGW, errGW := fetchScrape(runCtx, r.hc, r.cfg.GWMetricsURL)
@@ -172,12 +191,18 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	}
 	if err := sleepCtx(runCtx, r.cfg.Duration); err != nil {
 		stopChurn()
+		stopSampler()
 		return nil, err
 	}
 	stopChurn()
 
 	afterGS, errGS2 := fetchScrape(runCtx, r.hc, r.cfg.GSMetricsURL)
 	afterGW, errGW2 := fetchScrape(runCtx, r.hc, r.cfg.GWMetricsURL)
+	stopSampler()
+	var dropped *DroppedSessionStats
+	if samplerDone != nil {
+		dropped = <-samplerDone
+	}
 	kcpAfter := snapshotKCP()
 	measuring.Store(false)
 	windowSec := time.Since(windowStart).Seconds()
@@ -207,6 +232,7 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	}
 	res.Client = aggregateClients(stats, windowSec)
 	res.Client.KCP = kcpDelta(kcpBefore, kcpAfter)
+	res.Client.DroppedSessions = dropped // nil without churn
 	res.Server = aggregateServer(beforeGS, afterGS, beforeGW, afterGW, serverWindowSec, budgetSec,
 		firstErr(errGS, errGS2), firstErr(errGW, errGW2))
 	reconcile(&res.Client, &res.Server)
@@ -215,40 +241,46 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	res.Host = ReadHostStats()
 	res.Verdict = Evaluate(res)
 	if churn != nil {
-		res.Churn = r.finishChurn(ctx, churn, churnStartGS, churnStartGW, churnStartErr)
+		res.Churn = r.finishChurn(ctx, churn, churnStartGS, churnStartGW, churnStartErr,
+			churnStartStatus, churnStartStatusErr)
 	}
 	return res, nil
 }
 
-// finishChurn waits for the server's online count to return to the baseline taken
-// before the run, then fills in the churn verdict. Every bot has already left (the
-// player teardown sends the polite MsgDisconnect), so entities and players should
-// fall to the baseline at once; the wait is for a hold that was still running when
-// the last bot left, bounded by the hold window plus a margin.
-func (r *Runner) finishChurn(ctx context.Context, c *churnShared, startGS, startGW *Scrape, startErr error) *ChurnStats {
+// finishChurn waits for the server to return to the baseline taken before the
+// run, then fills in the churn verdict. Every bot has already left (the player
+// teardown sends the polite MsgDisconnect), so players and non-enemy entities
+// should fall to the baseline at once; the wait is for a hold that was still
+// running when the last bot left, bounded by the hold window plus a margin. The
+// decision is on /status (see backAtBaseline); /metrics is read beside it and
+// reported.
+func (r *Runner) finishChurn(ctx context.Context, c *churnShared, startGS, startGW *Scrape, startErr error,
+	startStatus statusCounts, startStatusErr error) *ChurnStats {
 	st := c.acct.snapshot()
 	tol := c.tolerance(0)
 	derived := r.cfg.ChurnPosTolerance <= 0
 
 	scrapeOK := startErr == nil && startGS != nil && r.cfg.GSMetricsURL != ""
-	start := viewOf(startGS, startGW)
+	start := viewOf(startGS, startGW).withStatus(startStatus, startStatusErr)
 	end := start
 	settled := false
 	began := time.Now()
-	if scrapeOK {
+	if start.StatusOK {
 		deadline := began.Add(r.cfg.ChurnHold + churnSettleMargin)
 		for {
 			gs, err := fetchScrape(ctx, r.hc, r.cfg.GSMetricsURL)
 			gw, _ := fetchScrape(ctx, r.hc, r.cfg.GWMetricsURL)
 			if err != nil {
 				scrapeOK = false
-				break
 			}
-			end = viewOf(gs, gw)
+			status, statusErr := fetchStatusCounts(ctx, r.hc, r.cfg.GSMetricsURL)
+			end = viewOf(gs, gw).withStatus(status, statusErr)
 			if backAtBaseline(start, end) {
 				settled = true
 				break
 			}
+			// A failed /status read is retried until the deadline; if the last one
+			// failed, end.StatusOK is false and the verdict says so.
 			if time.Now().After(deadline) || ctx.Err() != nil {
 				break
 			}
@@ -401,9 +433,18 @@ func aggregateServer(beforeGS, afterGS, beforeGW, afterGW *Scrape, windowSec, ti
 }
 
 // reconcile derives cross-checks that need both sides of the measurement.
+//
+// The raw received ratio (received / sent) is always set. In churn mode
+// (c.DroppedSessions non-nil) the ratio the verdict reads excludes the estimated
+// snapshots the server enqueued to sessions whose bot had already dropped them;
+// without churn the two are the same number.
 func reconcile(c *ClientStats, s *ServerStats) {
 	if s.SnapshotsSent > 0 {
-		c.SnapshotsReceivedRatio = round4(float64(c.SnapshotsTotal) / s.SnapshotsSent)
+		c.SnapshotsReceivedRatioRaw = round4(float64(c.SnapshotsTotal) / s.SnapshotsSent)
+		c.SnapshotsReceivedRatio = c.SnapshotsReceivedRatioRaw
+		if d := c.DroppedSessions; d != nil {
+			c.SnapshotsReceivedRatio = round4(adjustedReceivedRatio(c.SnapshotsTotal, s.SnapshotsSent, d.SnapshotsEst))
+		}
 	}
 }
 

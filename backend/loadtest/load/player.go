@@ -112,6 +112,9 @@ type player struct {
 	// with it. With both nil, every churn hook below is a no-op.
 	churn   *churnShared
 	tracker *churnTracker
+	// liveCounted is true while this bot's current game-server session is counted
+	// in churn.live (churn runs only). Touched only by the bot's control goroutine.
+	liveCounted bool
 }
 
 // Run executes the whole lifecycle for one virtual player and returns its
@@ -174,6 +177,7 @@ func (p *player) closeAll() {
 	if p.gwConn != nil {
 		_ = p.gwConn.Close()
 	}
+	p.markSessionDown()
 }
 
 // ---------------------------------------------------------------- auth
@@ -275,6 +279,9 @@ func (p *player) gameServerJoin() error {
 	if !joinResp.OK {
 		return fmt.Errorf("join rejected: %s", joinResp.Error)
 	}
+	// Churn: the server now counts this connection in players_online, so the
+	// dropped-session sampler counts it live too.
+	p.markSessionUp()
 
 	if p.cfg.Sealed {
 		if err := p.sealSession(conn); err != nil {
@@ -384,15 +391,21 @@ func (p *player) loop(ctx context.Context) error {
 			if p.tracker != nil && p.tracker.isArmed() {
 				continue
 			}
+			// Churn quiesce before a drop: still inputs (no movement, no attack, abuse
+			// off) with an advancing tick, so the server acknowledges them and the
+			// entity comes to rest before the bot drops (see churnTracker.startQuiesce).
+			quiesce := p.tracker != nil && p.tracker.isQuiescing()
 			// A stale-tick abuser never advances its counter past the first input, so
 			// every later frame trips the server's monotonic check. Tick 1 is sent once
 			// legitimately, which is what makes the rest STALE rather than merely odd.
-			if !abuseStale || tick == 0 {
+			if quiesce || !abuseStale || tick == 0 {
 				tick++
 			}
 
 			msg := messages.InputMessage{Tick: tick, MoveX: moveX, MoveY: moveY}
-			if abuseAttack {
+			if quiesce {
+				msg.MoveX, msg.MoveY = 0, 0
+			} else if abuseAttack {
 				// An id no entity will ever have. The server resolves it, fails, and
 				// records attack_target_unresolved.
 				msg.AttackTargetID = "no-such-entity-" + strconv.Itoa(p.idx)
@@ -406,6 +419,9 @@ func (p *player) loop(ctx context.Context) error {
 			n, err := p.sendCounted(p.gsConn, env)
 			if err != nil {
 				return fmt.Errorf("send input %d: %w", tick, err)
+			}
+			if quiesce {
+				p.tracker.noteQuiesceInput(tick)
 			}
 			if p.measuring.Load() {
 				atomic.AddUint64(&p.stats.BytesTx, uint64(n))
@@ -502,7 +518,11 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 			continue
 		}
 		if p.tracker != nil {
-			p.tracker.observe(state, snap.Full, snap.Tick, now)
+			p.tracker.observe(state, snap.Full, snap.Tick, snap.AckTick, now)
+		}
+		if p.churn != nil {
+			// Peer view: what this bot sees of the bots that are dropped right now.
+			p.churn.watch.observe(state, p.userID, p.idx, snap.Tick, now)
 		}
 
 		if !measuring {

@@ -387,7 +387,7 @@ func TestChurnTracker(t *testing.T) {
 		if err := state.Apply(s); err != nil {
 			t.Fatalf("Apply: %v", err)
 		}
-		tr.observe(state, s.Full, s.Tick, time.Now())
+		tr.observe(state, s.Full, s.Tick, 0, time.Now())
 	}
 
 	if _, ok := tr.lastObs(); ok {
@@ -427,7 +427,7 @@ func TestChurnTracker(t *testing.T) {
 	}
 	at := time.Now()
 	state.Apply(keyframeSnap(5, mkEnt(me, 3.5, 4, 90)))
-	tr.observe(state, true, 5, at)
+	tr.observe(state, true, 5, 0, at)
 	if tr.isArmed() {
 		t.Fatal("tracker still armed after the keyframe")
 	}
@@ -471,7 +471,7 @@ func TestChurnAccountingAndVerdict(t *testing.T) {
 		Drops: 4, RejoinsAttempted: 4, RejoinsSucceeded: 4,
 		ContinuityChecked: 4, ContinuityPass: 4,
 		EntityPass: 4, PositionPass: 4, HPPass: 4,
-		ScrapeOK: true, Settled: true,
+		ScrapeOK: true, StatusOK: true, Settled: true,
 	}
 	with := func(mut func(*ChurnStats)) ChurnStats { s := good; mut(&s); return s }
 	tests := []struct {
@@ -481,7 +481,7 @@ func TestChurnAccountingAndVerdict(t *testing.T) {
 		wantReason string
 	}{
 		{"clean run", good, true, ""},
-		{"no drops", with(func(s *ChurnStats) { *s = ChurnStats{ScrapeOK: true, Settled: true} }), false, "no drops"},
+		{"no drops", with(func(s *ChurnStats) { *s = ChurnStats{ScrapeOK: true, StatusOK: true, Settled: true} }), false, "no drops"},
 		{"a rejoin failed", with(func(s *ChurnStats) {
 			s.RejoinsSucceeded = 3
 			s.Failures = map[string]int{churnFailJoin: 1}
@@ -495,8 +495,22 @@ func TestChurnAccountingAndVerdict(t *testing.T) {
 		{"failure without a rejoin failure", with(func(s *ChurnStats) {
 			s.Failures = map[string]int{churnFailSessionLost: 1}
 		}), false, "failed cycle"},
-		{"did not settle", with(func(s *ChurnStats) { s.Settled = false; s.EntitiesEnd = 7; s.EntitiesStart = 2 }), false, "did not return to baseline"},
+		{"did not settle", with(func(s *ChurnStats) { s.Settled = false; s.NonEnemyEntitiesEnd = 7; s.NonEnemyEntitiesStart = 2 }), false, "non-enemy entities 7 (baseline 2)"},
 		{"not scraped", with(func(s *ChurnStats) { s.ScrapeOK = false }), false, "not scraped"},
+		{"/status unreadable", with(func(s *ChurnStats) {
+			s.StatusOK, s.Settled, s.StatusError = false, false, "end: status HTTP 503"
+		}), false, "/status was not read (end: status HTTP 503)"},
+		{"every sample damaged", with(func(s *ChurnStats) {
+			s.ContinuityChecked, s.ContinuityPass, s.EntityPass, s.PositionPass, s.HPPass = 0, 0, 0, 0, 0
+			s.DamagedBeforeHold, s.DamagedRestored = 4, 4
+		}), false, "no clean continuity sample"},
+		{"damaged and restored beside clean passes", with(func(s *ChurnStats) {
+			s.DamagedBeforeHold, s.DamagedRestored = 2, 2
+		}), true, ""},
+		{"damaged and not restored", with(func(s *ChurnStats) {
+			s.DamagedBeforeHold, s.DamagedNotRestored = 1, 1
+			s.Failures = map[string]int{churnFailHoldNotRestored: 1}
+		}), false, "1/1 damaged_before_hold sample(s) not restored"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -580,21 +594,37 @@ func TestChurnAccountingCounts(t *testing.T) {
 }
 
 func TestBackAtBaseline(t *testing.T) {
-	start := churnServerView{Entities: 3, PlayersOnline: 0, KCPSessions: 0}
+	// /status view: s(entities, enemies_alive, players_online).
+	s := func(ents, enemies, players float64) churnServerView {
+		return churnServerView{}.withStatus(statusCounts{Entities: ents, EnemiesAlive: enemies, PlayersOnline: players}, nil)
+	}
+	// Idle map before the ramp: 6 enemies, nothing else.
+	start := s(6, 6, 0)
+	unread := churnServerView{}.withStatus(statusCounts{}, errTest)
 	tests := []struct {
-		name string
-		now  churnServerView
-		want bool
+		name  string
+		start churnServerView
+		now   churnServerView
+		want  bool
 	}{
-		{"equal", churnServerView{Entities: 3}, true},
-		{"below", churnServerView{Entities: 2}, true},
-		{"a held entity is left", churnServerView{Entities: 4}, false},
-		{"a player is left online", churnServerView{Entities: 3, PlayersOnline: 1}, false},
-		{"kcp sessions alone do not decide", churnServerView{Entities: 3, KCPSessions: 2}, true},
+		{"equal", start, s(6, 6, 0), true},
+		// #546: the enemy population grew to its budget and is still decaying,
+		// raw entities are far above the start, no player entity is left.
+		{"enemies decaying above the start, no leaked player", start, s(240, 240, 0), true},
+		{"a held player entity is left among the enemies", start, s(241, 240, 0), false},
+		{"a player is left online", start, s(7, 6, 1), false},
+		{"below", start, s(3, 3, 0), true},
+		{"raw /metrics entities do not decide", start, func() churnServerView {
+			v := s(6, 6, 0)
+			v.Entities, v.KCPSessions = 300, 2
+			return v
+		}(), true},
+		{"/status unread at the end", start, unread, false},
+		{"/status unread at the start", unread, s(6, 6, 0), false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := backAtBaseline(start, tc.now); got != tc.want {
+			if got := backAtBaseline(tc.start, tc.now); got != tc.want {
 				t.Errorf("backAtBaseline = %v, want %v", got, tc.want)
 			}
 		})
@@ -618,14 +648,27 @@ func TestFinalizeChurn(t *testing.T) {
 	cfg.ChurnInterval, cfg.ChurnOffline, cfg.ChurnHold = 2*time.Second, 5*time.Second, 30*time.Second
 	st := ChurnStats{Drops: 1, RejoinsAttempted: 1, RejoinsSucceeded: 1, ContinuityChecked: 1, ContinuityPass: 1,
 		EntityPass: 1, PositionPass: 1, HPPass: 1}
-	start := churnServerView{Entities: 2}
-	end := churnServerView{Entities: 2}
+	start := churnServerView{Entities: 2}.withStatus(statusCounts{Entities: 8, EnemiesAlive: 6}, nil)
+	end := churnServerView{Entities: 2}.withStatus(statusCounts{Entities: 202, EnemiesAlive: 200}, nil)
 	finalizeChurn(&st, cfg, 2.0116, true, start, end, true, 1500*time.Millisecond, true)
 	if !st.Pass || st.Mode != ChurnAbrupt || st.IntervalS != 2 || st.OfflineS != 5 || st.HoldS != 30 {
 		t.Errorf("finalizeChurn = %+v", st)
 	}
 	if st.PosTolUnit != 2.0116 || !st.PosTolDerived || st.SettleSec != 1.5 || st.EntitiesStart != 2 || st.EntitiesEnd != 2 {
 		t.Errorf("finalizeChurn fields = %+v", st)
+	}
+	if !st.StatusOK || st.StatusEntitiesEnd != 202 || st.EnemiesAliveEnd != 200 ||
+		st.NonEnemyEntitiesStart != 2 || st.NonEnemyEntitiesEnd != 2 {
+		t.Errorf("finalizeChurn /status fields = %+v", st)
+	}
+
+	// /status unreadable at the end: FAIL naming /status, never a silent pass.
+	st2 := ChurnStats{Drops: 1, RejoinsAttempted: 1, RejoinsSucceeded: 1, ContinuityChecked: 1, ContinuityPass: 1,
+		EntityPass: 1, PositionPass: 1, HPPass: 1}
+	bad := churnServerView{}.withStatus(statusCounts{}, errTest)
+	finalizeChurn(&st2, cfg, 2.0116, true, start, bad, true, time.Second, false)
+	if st2.Pass || st2.StatusOK || !strings.Contains(st2.Reason, "/status") || !strings.Contains(st2.StatusError, "end: boom") {
+		t.Errorf("unreadable /status: pass=%v status_ok=%v reason=%q error=%q", st2.Pass, st2.StatusOK, st2.Reason, st2.StatusError)
 	}
 }
 

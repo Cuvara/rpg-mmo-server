@@ -127,11 +127,45 @@ type ClientStats struct {
 	// server dropped frames: Connection.cs uses a bounded channel of 64 with
 	// DropOldest, so a client the writer cannot keep up with loses snapshots
 	// silently rather than blocking the tick.
+	//
+	// In churn mode the denominator excludes the estimated snapshots the server
+	// enqueued to sessions whose bot had already dropped them (DroppedSessions):
+	// received / (sent - estimate). Without churn it is the raw ratio.
 	SnapshotsReceivedRatio float64 `json:"snapshots_received_ratio,omitempty"`
+	// SnapshotsReceivedRatioRaw is always received / sent, the definition the
+	// ratio had before churn mode adjusted it. Equal to SnapshotsReceivedRatio on a
+	// run without churn.
+	SnapshotsReceivedRatioRaw float64 `json:"snapshots_received_ratio_raw,omitempty"`
+	// DroppedSessions is the churn-only estimate behind the adjusted ratio. Nil
+	// (omitted) on a run without churn.
+	DroppedSessions *DroppedSessionStats `json:"dropped_sessions,omitempty"`
 
 	// KCP is the gameplay transport as the clients saw it: segments,
 	// retransmissions, inferred loss and queue depth (see KCPStats).
 	KCP KCPStats `json:"kcp"`
+}
+
+// DroppedSessionStats estimates the snapshots the server enqueued, inside the
+// measurement window, to bot sessions the harness had already dropped.
+//
+// A dropped session stays a snapshot viewer until the server's dead-link check
+// fires (an abrupt drop; a few seconds), and is no longer counted once its entity
+// is held. The server does not report per-session sends, so the harness samples
+// /status players_online (authenticated connections) every IntervalSec and
+// integrates the excess over its own live session count: excess = max(0,
+// players_online - baseline players_online - live sessions). The integral is in
+// session-seconds; times SIM_WORLD_HZ it is the snapshots those sessions were
+// sent. It cannot see a session for less than one sample interval, and a join or
+// rejoin in flight (counted by the server before the bot reads its JoinTokenResp)
+// reads as a few milliseconds of excess.
+type DroppedSessionStats struct {
+	SnapshotsEst    float64 `json:"snapshots_to_dropped_sessions_est"`
+	SessionSeconds  float64 `json:"dropped_session_seconds"`
+	MaxExcess       float64 `json:"max_excess_sessions"`
+	BaselinePlayers float64 `json:"baseline_players_online"`
+	Samples         int     `json:"samples"`
+	SampleErrors    int     `json:"sample_errors"`
+	IntervalSec     float64 `json:"sample_interval_sec"`
 }
 
 // ServerStats is what /metrics reported, differenced across the window.

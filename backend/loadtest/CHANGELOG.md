@@ -27,6 +27,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   container that shares the host namespace. `apply`, `status`, `clear`, `--dry-run`.
 
 ### Fixed
+- **Churn gate failed on an enemy-AI stack for reasons unrelated to reconnect (#546).** Three fixes,
+  harness only, none of which loosens what G5 means:
+  - *Continuity is judged against the server's state at hold start.* A bot ordered to drop first
+    quiesces (still inputs, no attack) until a snapshot acknowledges it at rest, and records that
+    state; other bots then report the dropped entity from their own snapshots, and the newest
+    observation before the rejoin is the hold-start state (a held entity is Linkdead). A rejoin
+    whose state changed between the record and the hold is counted as `damaged_before_hold`
+    (`damaged_restored` / `damaged_not_restored`), never as a pass; an unrestored one is a
+    `hold_state_not_restored` failure. Clean samples are judged exactly as before. New counters
+    `no_peer_view` and `quiesce_timeout`; the verdict also fails when no clean sample was judged.
+  - *Return to baseline excludes the enemies.* `backAtBaseline` compares non-enemy entities
+    (`entities - enemies_alive`) and `players_online` from one `/status` read with the start, so an
+    enemy population still decaying from its budget no longer reads as a leak. New result fields for
+    the `/status` values at start and end; an unreadable `/status` is a FAIL naming it. Raw
+    `/metrics` counts are still reported beside it.
+  - *Snapshots enqueued to dropped sessions leave the received ratio.* In churn mode a sampler
+    integrates `players_online` above the harness's own live sessions over the window and estimates
+    the snapshots sent to sessions whose bot had dropped; `snapshots_received_ratio` excludes them and
+    the new `snapshots_received_ratio_raw` keeps the old definition (equal to the ratio on a run
+    without churn). The estimate is reported in `client.dropped_sessions`.
 - **Sealed runs lost players to a send race.** `player.sendCounted` sealed and wrote frames with no
   lock, yet it is called from the input writer, the reader's pong reply and its resync request.
   `sealed.Session.Seal` is not safe for concurrent use (plain `sendSeq++`, one shared seal buffer), so

@@ -291,27 +291,79 @@ with `-churn-interval` unset nothing below is read and a run is exactly what it 
 | `-churn-hold` | `30s` | The server's reconnect hold window (30 s on a map, 60 s in a dungeon). The harness cannot read it off the server, so it is **declared**; declare the truth. |
 | `-churn-pos-tolerance` | `0` (derived) | Position continuity tolerance in world units. `0` derives it from the entity speed x (snapshot period + input interval + the server's 267 ms input coast) + 0.01, which is about 2.01 units at 5 u/s and 15 Hz. The derived value does **not** include network delay: set it explicitly under netem delay. |
 
-How a rejoin is judged. The bot reconnects with the **same user id** through the same join path
-(direct or gateway, sealed handshake included), stays still, and the **first keyframe** after the
-rejoin is compared with the last state it saw before the drop: the same entity id, a position
-within the tolerance, the same hp. The three fields are counted separately; a rejoin passes only
-if all three hold. An absent entity fails all three.
+How a rejoin is judged: against the **server's state at hold start**, not against the bot's last
+observation (#546). On an enemy-AI stack the server cannot know an abrupt drop happened until its
+dead-link check fires (a few seconds), and until then the entity is a live player that enemies hit
+and sometimes kill. The hold then restores that damaged state exactly, so comparing with what the
+bot saw before it dropped reported `hp_changed` and `position_out_of_tolerance` for restores that
+were correct. The harness now works it out in three steps, without a server change:
+
+1. **Quiesce.** A bot ordered to drop first stops: it keeps sending inputs, with no movement and no
+   attack (abuse modes off), until a snapshot acknowledges the first still input (`AckTick`) and
+   shows its own entity at the same position as the previous acknowledged snapshot. That
+   observation is the **record**; then it drops (abrupt or graceful, as before). The wait is
+   bounded by 2 s (`churnQuiesceTimeout`; a healthy link needs well under 0.5 s, and a longer
+   wait only adds exposure to enemies). On timeout `quiesce_timeout` is counted, the last
+   observation is the record and the bot still drops.
+2. **Peer view.** From the record to the rejoin attempt, every other bot reports what it sees of
+   the dropped entity in its own snapshots, and the newest observation is kept. A held entity is
+   Linkdead (never targeted, never moved), so the newest observation is the state the hold started
+   from; for a graceful drop it is the state before the server saved and removed the entity.
+3. **Classification.** The reference is the peer's hold-start observation, or the record when no
+   peer saw the entity (`no_peer_view`; judged strictly against the record, never skipped). A
+   rejoin is **damaged_before_hold** when the hold-start state differs from the record (hp, or a
+   position farther than the tolerance) or when the bot itself saw its entity change between the
+   record and the drop. A clean rejoin is judged exactly as before: the **first keyframe** after
+   the rejoin must show the same entity id, a position within the tolerance and the same hp, all
+   three; an absent entity fails all three. A damaged rejoin is **never a pass** and is counted on
+   its own: `damaged_restored` when the first keyframe matches the hold-start state on all three
+   fields, `damaged_not_restored` (and a `hold_state_not_restored` failure) when it does not.
+
+What it cannot see: the peer view is only as fresh as the newest bot that still had the entity in
+its area of interest. When no peer saw it, the record is the reference, so damage after the record
+that the bot itself did not see reads as a continuity failure (fail closed). The age of the peer
+observation at the rejoin is printed with each damaged sample.
 
 The churn section of the summary (`--- churn ... ---`) and `result.json` `churn` report: drops,
-rejoins attempted / succeeded / after-hold / aborted, continuity (`entity`, `position`, `hp`
-counts, the tolerance used, the largest displacement seen), rejoin latencies (drop to join,
-attempt to join, drop to first keyframe), and the server's online count before the first bot joined
-and after the last left (`entities`, `players_online`, `kcp_sessions`, `gateway_connections_active`).
-After the last bot leaves the harness waits up to the hold window plus 10 s for `entities` and
-`players_online` to return to their pre-run values; only those two decide the verdict (a KCP
-session is reaped by its own 60 s idle timer, so it is reported, not judged). `churn.pass` is false
-when any drop was not rejoined, any continuity field failed, a bot had no baseline, a cycle was cut
-off by the end of the run, or the counts did not settle.
+rejoins attempted / succeeded / after-hold / aborted, continuity of the clean samples (`entity`,
+`position`, `hp` counts, the tolerance used, the largest displacement seen), the hold-start line
+(`clean pass x/y`, `damaged_before_hold n (restored r / not restored m)`, `no_peer_view`,
+`quiesce_timeout`, plus up to five damaged samples with record, hold-start and rejoin states),
+rejoin latencies (drop to join, attempt to join, drop to first keyframe), and the server's counts
+before the first bot joined and after the last left.
 
-> **Read the entity count against the enemies.** `entities` includes the server's enemies, and
-> their number drifts with the wave cycle. The harness checks `entities <= baseline`; to see a
-> real leak from a stack that runs enemies, also read `gameserver_entities - enemies_alive -
-> players_online` from `/status` (it must be 0).
+**Return to baseline.** After the last bot leaves the harness waits up to the hold window plus 10 s
+for the server to be back where it started, read from **`/status`** in one request so the numbers
+agree: **non-enemy entities (`entities - enemies_alive`) and `players_online` must be at or below
+their start values.** Enemies are excluded because their population grows to its budget during the
+run and decays slowly afterwards, so raw `entities` stays above the start for minutes with no player
+entity left; a leaked player (online, or held past its window) is in the non-enemy count. The raw
+`/metrics` values (`entities`, `players_online`, `kcp_sessions`, `gateway_connections_active`) are
+reported beside it and do not decide (a KCP session is reaped by its own 60 s idle timer). If
+`/status` cannot be read at the start or the end the return to baseline is unproven and the verdict
+is FAIL, naming `/status`.
+
+**Received ratio in churn mode.** An abruptly dropped session stays a snapshot viewer on the server
+until the dead-link check fires, so the server counts snapshots to a session nobody reads, and a
+long-offline cell read as frame loss with none on any live session. In churn mode the harness
+counts its own live game-server sessions (up at `JoinTokenResp` OK, down at a drop or at teardown)
+and, while the measurement window is open, reads `/status` every 500 ms and integrates
+`max(0, players_online - start players_online - live)` over monotonic time (trapezoid rule). The
+integral is in session-seconds; times `SIM_WORLD_HZ` it is
+`client.dropped_sessions.snapshots_to_dropped_sessions_est`. `client.snapshots_received_ratio` is
+then `received / (sent - estimate)` (estimate clamped to `[0, sent)`) and keeps its 0.95 threshold;
+`client.snapshots_received_ratio_raw` is always `received / sent`, the old definition, and is
+printed next to it with the estimate, the session-seconds and the sample count. A held session is
+not counted (`players_online` counts authenticated connections only). The estimate cannot see a
+session for less than one sample interval, a failed sample integrates across its gap, and a join in
+flight (counted by the server before the bot reads its `JoinTokenResp`) reads as a few milliseconds
+of excess. Without churn nothing changes: the ratio is the raw ratio and `dropped_sessions` is
+absent.
+
+`churn.pass` is false when any drop was not rejoined, a cycle was cut off by the end of the run, a
+bot had no baseline, there was **no clean continuity sample**, any clean continuity field failed,
+any damaged sample was not restored, any other cycle failed, `/status` was not read, the counts did
+not return to baseline, or `/metrics` was not scraped.
 
 > **Use `-join direct` for churn.** The gateway admits 10 connections per minute per source IP
 > (`GATEWAY_CONN_RATE_PER_MIN`), so a gateway-path rejoin at a few per minute measures the limiter.
