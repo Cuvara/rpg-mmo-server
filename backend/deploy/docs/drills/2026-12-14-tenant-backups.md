@@ -52,3 +52,139 @@ A subsequent read-only SSH check, using the same documented host and key, timed 
 - Tenant cleanup, timer restoration, security-group revocation, and hold clearing were **not performed by this worker** because no tenant or timer was created and the hold/access belonged to another task.
 - A coordinator with an exclusive VM window must resume from section 1.3. The existing legacy hold and SSH rule state must be reconciled by its owner first.
 
+## 3. Resumed run, 2026-12-14
+
+### 3.1 Resumption plan and preflight
+
+The run lead authorized the exclusive VM window after lane F cleared its hold and revoked its SSH rule, at approximately `17:53Z`. Section 2 remains the history of the first attempt. The resumed run follows section 1.3; lane F's unmerged Prometheus changes are not a dependency.
+
+- A new temporary SSH `/32` rule was created for this drill: `sgr-0c60bfd5e366b800a`, description naming `s4-d-backups`. The operator address is deliberately not recorded.
+- At `18:07:02Z`, both `/home/gha-runner/deploy-hold` and `/var/lib/rpg-deploy-control/deploy-hold` were absent. GitHub's `DEPLOY_HOLD_FILE` variable is unset, so the active path is `/home/gha-runner/deploy-hold`. No `cd.yml` run was in progress when checked before taking the hold.
+- VM `develop` checkout: `c65c182`; only the same two pre-existing untracked `.env.bak-*` files. The running manual gateway image labels report `2b79bba0c97ec6a554625b88d59d4bcf9b051a84`. There are 15 manual, 6 CD and 4 studio containers. The existing offsite timer is active/enabled; no tenant-backup/notifier units or tenant-backup environment file exist.
+- Discord total is `82`; all 13 failed-counter reasons are `0`. At `18:07:40Z`, `stack.sh health` reports all five checks OK. Disk has 7.2 GiB available; memory has 5411 MiB available.
+- Before the timed work, take the hold as `s4-d-backups/oncall-backups`, with a short bounded expiry. Install committed revision `a358de5c` as a separate archive snapshot at `/home/ubuntu/s4-d-backups-oncall-backups`; do not change the VM's `develop` checkout. Provision only `bkdrill` with default TLS and populate all three stores with test data.
+- Install the branch's units with an isolated deploy-path override and a root-only environment derived on the VM from the existing offsite configuration. First use a near-future timer calendar, then restore the daily `04:45` schedule. Expect one off-host set containing three age ciphertexts and the final manifest; expect a forced Redis failure to page through `TenantBackupFailed` and the service's `OnFailure` notifier.
+- Cleanup includes the throwaway project's volumes, local dumps/state and isolated snapshot; restore the original absent tenant-unit state after demonstrating the empty-registry behavior. Preserve the existing offsite timer, revoke this drill's rule and clear only this drill's hold. No secret, private decryption key, webhook or operator address is copied into evidence.
+
+### 3.2 Resumed results
+
+The hold was set at `18:10:11Z` with `owner=s4-d-backups`,
+`task=oncall-backups`, and expiry `19:40:11Z`; it was cleared early after the drill.
+The temporary rule ID was `sgr-0c60bfd5e366b800a`; no operator address is recorded.
+
+#### Alert delivery
+
+- The helper test ran at `18:13:27Z` and was observed at `18:13:57Z`. The Discord
+  notification counter moved `82 -> 83` and the sum of all Discord failure reasons
+  stayed `0 -> 0`. The unique group label was
+  `job=s4-d-backups-oncall-20261214`. The total counts attempts; the unchanged
+  failure counters and isolated group timing support Discord HTTP delivery
+  acceptance. They do not prove that a person saw the message in Discord.
+- The first forced failure at `18:23:37Z` failed the service and exercised both the
+  backup and `OnFailure` routes. For an attributable counter measurement, the run was
+  repeated with `job=s4-d-backups-failure-proof-20261214`: baseline `18:25:11Z`
+  was total `86`, failed `0`; the service returned `1` at `18:25:13Z`; at
+  `18:25:44Z` the total was `87`, failed `0` (delta `+1`, `+0`). The active alert
+  carried `TenantBackupFailed`, `tenant=bkdrill`, `severity=critical`,
+  `source=backup`, and the unique job label. Redis was restored healthy before the
+  counter observation. The synthetic drill alerts were ended before the final health
+  check; no drill alert remained active.
+
+#### Tenant and scheduled backup
+
+- `bkdrill` was provisioned with TLS at `18:15:31Z` and started by `18:15:42Z`.
+  A marker row was written to both PostgreSQL databases and a marker key to Redis;
+  all three read back successfully at `18:16:43Z`.
+- Units were installed from the isolated archive of `a358de5c` at
+  `/home/ubuntu/s4-d-backups-oncall-backups`, with a `0600` root-owned environment.
+  The near-future timer fired at `18:19:30Z`; the service completed successfully at
+  `18:19:40Z`. The run manifest recorded set `20261214T181932Z` and all three local
+  dump names. The configured recipient file contained one public native recipient
+  and no private identity. No decryption identity was copied or generated by the drill.
+- The off-host set contains exactly four objects (the three encrypted dumps and the
+  final manifest):
+
+  | Object | Bytes | SHA-256 |
+  |---|---:|---|
+  | `meta-20261214T181931Z.dump.age` | 50,344 | `d48d67678779225fef2d822f107cdad83a571acbcbc341a244e9384d214f4668` |
+  | `gamestate-20261214T181931Z.dump.age` | 18,294 | `268fc1a1e85f88110256a2910aa8a775d527346870b1eb9882a79ed9efb68006` |
+  | `redis-20261214T181932Z.rdb.age` | 2,404 | `9e44a26a996095462142ae9bd1a80ff349ac522b8828eaffae19e526db5d8083` |
+  | `manifest.txt` | 603 | — |
+
+  Each ciphertext began with `age-encryption.org/v1`; downloaded object sizes and
+  hashes matched the manifest. The manifest's host field was not copied into this
+  record.
+
+#### Cleanup and restoration
+
+- The tenant was stopped and deprovisioned at `18:26:49Z`; its compose volumes,
+  containers, network, retired state, local dumps and logs were removed. A final
+  empty-registry service run returned success and printed `no tenants selected`.
+  Decision: disable and remove the tenant timer because no tenant timer existed
+  before the drill; the empty-registry run proved that a future enabled timer would
+  exit `0` safely. The temporary tenant units and environment were then removed,
+  restoring their preflight absence. The original `rpg-offsite-backup.timer` remains active and
+  enabled with its pre-run configuration hash; the manual stack's five health checks
+  remain `OK`.
+- Deleting the exact four-object test set returned `AccessDenied` (the role cannot
+  delete it). It remains under the tenant prefix. The bucket lifecycle is enabled:
+  current objects expire after 35 days and noncurrent versions after 7 days. No
+  credential, webhook, private age key or operator address was written to the repo,
+  VM evidence or this record.
+- Final VM evidence at `18:29:20Z`: manual stack health `nakama OK (https)`,
+  `gateway OK`, `game server OK`, `redis OK`, and `registry OK`; manual container
+  inventory hash unchanged; checkout remains `c65c182` with only the two pre-existing
+  `.env.bak-*` files; zero `bkdrill` containers, volumes and networks. The CD
+  (`rpg-tc-*`) and `studio-hub-*` stacks were not touched.
+- The `s4-d-backups` hold was cleared after cleanup. Revocation was submitted for
+  `sgr-0c60bfd5e366b800a`; the subsequent describe returned `NotFound` and a group
+  listing confirmed zero rules with a `s4-d-backups` description. An owner-unknown
+  22/tcp rule was preserved rather than risk revoking another operator's access.
+  At `18:35:35Z`, both hold paths were absent, all six checked temporary paths were
+  absent, the command helper was removed, and the original offsite timer remained
+  active/enabled.
+
+#### Command shapes and deviations
+
+Commands below omit public addresses, bucket/account names, credentials and key values.
+
+| Check | Command shape | Observed result |
+|---|---|---|
+| Live helper | `bash monitoring/notify.sh --alertname OnCallTestAlert --severity warning --source test --summary <drill-summary> --label job=<unique-group> --minutes 5` | 1 notification attempt; 0 additional failures, in 30 seconds |
+| Tenant lifecycle | `bash tenant/tenant.sh provision bkdrill --apply`; `start bkdrill --apply`; `status bkdrill` | 6 runtime containers running; one role-provisioning job exited successfully; TLS on |
+| Scheduled run | Timer drop-in clears `OnCalendar`, sets `2026-12-14 18:19:23 UTC`, `RandomizedDelaySec=0`, `Persistent=false`; `systemctl enable --now rpg-tenant-backup.timer` | Timer `LastTriggerUSec=18:19:30Z`; backup service exit 0 in 10 seconds |
+| Off-host evidence | `aws s3api list-objects-v2 --bucket <existing-bucket> --prefix rpg-mmo/test-cloud/tenants/bkdrill/20261214T181932Z/`; `aws s3 cp`; `sha256sum`; `head -c 21` | 4 objects; 3/3 ciphertext sizes, hashes and age headers matched |
+| Failure injection | `docker stop rpgt-bkdrill-redis`; `systemctl start rpg-tenant-backup.service`; `docker start rpgt-bkdrill-redis` | 2 intentional failed runs, each at Redis; 1 isolated counter proof, delta +1 total / +0 failed; Redis restored healthy |
+| Cleanup | `tenant.sh stop`; exact tenant `docker compose ... down --volumes`; `tenant.sh deprovision`; empty-registry service run | 0 tenant containers, volumes or networks; empty-registry exit 0; original absent unit state restored |
+| Daily schedule | Remove drill timer drop-in; `systemctl cat rpg-tenant-backup.timer` before removing temporary units | `OnCalendar=*-*-* 04:45:00`, `RandomizedDelaySec=10m`, `Persistent=true` |
+| Existing infrastructure | `bash stack.sh health`; hashes of existing container IDs/start times and offsite timer definition | 5/5 health checks OK; 25 existing container IDs/start times unchanged; timer hash unchanged |
+| Remote retention | Exact-set `aws s3 rm --recursive`; exact `aws s3api delete-object`; lifecycle configuration read | Delete denied (exact API exit 254, `AccessDenied`); 4 objects retained; enabled whole-bucket expiry 35 days / noncurrent 7 days |
+
+- The snapshot is a git archive, not a Git working tree. Its manifest reports
+  `git_sha=unknown`; the input revision is recorded here as `a358de5c`.
+- The backup service ran as `ubuntu` through a temporary drop-in to reuse the
+  VM's existing AWS credential provider without copying credentials. Its public
+  configuration used the allowed existing `rpg-mmo/test-cloud/` namespace with
+  the new `tenants/bkdrill/` sub-prefix. IAM was not changed.
+- The first failure's shell transport lost the buffered counter output when
+  systemd reported the expected failure on stderr. A second run used an isolated
+  job label via a temporary `TENANT_BACKUP_NOTIFY_CMD` override (same committed
+  helper, with `--label job=... --minutes 2`) and captured an exact before/after
+  pair. Both failure alerts and the `OpsUnitFailed` notification were visible in
+  Alertmanager; only the isolated pair is claimed as the measured +1.
+- Operator command corrections were needed for PowerShell binary piping, S3 path
+  joining and age-header length; the committed backup/notification scripts needed
+  no edits. During an unnecessary cleanup access-rule attempt, AWS's duplicate-rule
+  error echoed the operator address into tool diagnostics. It was not persisted
+  in repository or VM evidence; no address is reproduced here. No additional rule
+  was created, and unrelated rules were left untouched.
+
+#### Acceptance and limits
+
+The resumed run proves on-call routing acceptance, a timer-triggered per-tenant backup
+with a manifest and age-encrypted off-host objects, and a forced backup failure that
+raises `TenantBackupFailed` while Discord failure counters stay unchanged. It does
+not prove human display or acknowledgement in Discord, because Alertmanager exposes
+delivery acceptance but the webhook API has no message listing. The retained test set
+will be removed by the bucket lifecycle because the VM role lacks delete permission.
+
