@@ -658,7 +658,9 @@ class TriggersTests(unittest.TestCase):
         self.assertEqual(group, "cd-${{ github.event.inputs.environment || "
                          "(github.ref_name == 'develop' && (vars.DEVELOP_TARGET || 'test-cloud')) || "
                          "(github.ref_name == 'staging' && 'staging') || 'production' }}")
-        self.assertEqual(self.doc["concurrency"]["cancel-in-progress"], True)
+        self.assertEqual(self.doc["concurrency"]["cancel-in-progress"],
+                         "${{ !(vars.META_DEPLOY_ENABLED == 'true' && "
+                         "github.ref == 'refs/heads/develop') }}")
 
 
 class TriggerTestCloudJobTests(unittest.TestCase):

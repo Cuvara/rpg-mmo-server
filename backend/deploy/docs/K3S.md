@@ -860,6 +860,24 @@ Desktop convention that happens to be inherited, so using it quietly implies a
 Docker Desktop that may not be there; `172.17.0.1` is an unstable bridge IP.
 `host.k3d.internal` is the one k3d injects itself.
 
+**Local hybrid publication exception.** Compose defaults internal host ports to
+`BIND_INTERNAL=127.0.0.1`; a pod cannot reach those through a host alias.
+`k3s/setup-dev.sh` and `k8s/rollback-to-compose.sh` explicitly export
+`DEPLOY_ENVIRONMENT=dev`, `BIND_INTERNAL=0.0.0.0` and
+`INTERNAL_BIND_ALLOW_ALL=1`, print a warning, and recreate the compose data
+containers so Redis 6379 and game Postgres 5433 answer from the pod network.
+Rollback also recreates Nakama/gateway. `docker start` alone keeps the old port
+bindings and is insufficient. Existing volumes and `.env` stay in place.
+
+This exception is for an isolated local dev machine: it exposes internal ports
+on all IPv4 interfaces. The scripts refuse an effective non-dev
+`DEPLOY_ENVIRONMENT` before changing the cluster. The port guard refuses
+`INTERNAL_BIND_ALLOW_ALL=1` outside dev, and cloud isolation preflight refuses it
+even for its `dev` Environment. Never set it on the VM. A later standalone
+Compose command must use the same three variables (or persist them in the
+**local dev** `.env`) while the hybrid fleet is active; otherwise it restores
+the default loopback binds. Loki remains loopback-only even with this exception.
+
 `setup-dev.sh` picks the default from the kubectl context and writes it into the
 `gameserver-config` ConfigMap. Override with `POD_REDIS_ADDR=<host>:6379` when
 the guess is wrong — and if you have to, record the working value in this table

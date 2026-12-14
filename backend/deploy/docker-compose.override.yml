@@ -55,6 +55,7 @@ services:
     ports:
       # Game port is KCP/UDP only; metrics stay TCP.
       - "9000:9000/udp"
+      - "${BIND_INTERNAL:-127.0.0.1}:9101:9101"
       - "${GAMESERVER_CONTENT_BIND:-${BIND_INTERNAL:-127.0.0.1}}:9101:9101"
     environment:
       # Client-dialable address for the published 9000:9000/udp. The host is

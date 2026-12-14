@@ -85,9 +85,11 @@ on:
         default: false
 
 # One deploy at a time per environment; a newer push supersedes a queued one.
+# Meta-enabled develop runs finish before the next run: workflow cancellation
+# must not interrupt the manual stack's up/health (job concurrency cannot help).
 concurrency:
   group: cd-${{ github.event.inputs.environment || (github.ref_name == 'develop' && (vars.DEVELOP_TARGET || 'test-cloud')) || (github.ref_name == 'staging' && 'staging') || 'production' }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !(vars.META_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/develop') }}
 
 permissions:
   contents: read
@@ -726,6 +728,8 @@ jobs:
       # and, at the bottom of that file, what it cannot.
       - name: Isolation preflight (refuse to deploy onto another environment)
         env:
+          BIND_INTERNAL: ${{ vars.BIND_INTERNAL || '127.0.0.1' }}
+          INTERNAL_BIND_ALLOW_ALL: ${{ vars.INTERNAL_BIND_ALLOW_ALL || '0' }}
           DEPLOY_ENVIRONMENT: ${{ needs.resolve.outputs.environment }}
           RPG_DEPLOY_DIR: ${{ vars.RPG_DEPLOY_DIR || '/opt/rpg-mmo' }}
           COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME || 'rpg-mmo-meta' }}

@@ -22,6 +22,17 @@ K8S_FLEET_DUNGEON_AUTOSCALER="${K8S_FLEET_DUNGEON_AUTOSCALER:-dungeon-servers-do
 
 say() { printf '\n== %s\n' "$*"; }
 
+# Only this local dev path widens publications for host.k3d.internal. Validate
+# the existing environment before draining anything, then recreate publications
+# below: docker start alone would retain the old loopback-only bindings.
+source "$HERE/../internal-ports.sh"
+hybrid_compose() {
+  docker compose --project-directory "$HERE/.." \
+    -f "$HERE/../docker-compose.yml" -f "$HERE/../docker-compose.override.yml" \
+    --profile realtime --profile monitoring "$@"
+}
+internal_ports_enable_hybrid_dev hybrid_compose
+
 # Agones does NOT evict an ALLOCATED GameServer when its Fleet is scaled to 0 --
 # allocated means "in use", so scaling alone leaves the pod running AND its
 # registry entry live. Every scale-down here therefore deletes the GameServers
@@ -105,26 +116,8 @@ done
 # 3. Compose back up, in dependency order, then the legacy fleet re-registers
 #    into it on startup.
 say "start the compose dev stack"
-# `docker start` is a Docker Desktop shim under WSL and intermittently returns
-# non-zero with a vsock error AFTER starting the container. Under `set -e` that
-# aborted the rollback BEFORE the legacy fleet was restored, leaving dev with
-# neither stack serving map_01. Tolerate the status, assert on real state.
-# One `docker ps -a` for the whole list; see the note in dev-up.sh. Started in
-# one call so compose's own dependency order is preserved by the daemon.
-existing="$(docker ps -a --format '{{.Names}}' 2>/dev/null || true)"
-to_start=""
-for c in $COMPOSE_DEV_CONTAINERS; do
-  if grep -qx "$c" <<<"$existing"; then
-    to_start="$to_start $c"
-  else
-    echo "WARNING: container $c does not exist -- bring it up with docker compose instead" >&2
-  fi
-done
-if [ -n "$to_start" ]; then
-  echo "starting:$to_start"
-  # shellcheck disable=SC2086
-  docker start $to_start >/dev/null 2>&1 || true
-fi
+hybrid_compose up -d postgres postgres-game redis nakama gateway
+internal_ports_check live hybrid_compose
 running="$(docker ps --format '{{.Names}}' 2>/dev/null || true)"
 missing=""
 for c in $COMPOSE_DEV_CONTAINERS; do

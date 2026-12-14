@@ -47,6 +47,29 @@ class MetaJobContracts(unittest.TestCase):
         self.jobs = workflow()["jobs"]
         self.job = self.jobs["deploy-meta"]
 
+    def test_workflow_cannot_cancel_a_meta_enabled_develop_run(self):
+        # Workflow cancellation happens outside the job graph. Both a new push
+        # and a manual develop dispatch must let the active meta deploy finish.
+        expression = workflow()["concurrency"]["cancel-in-progress"]
+        match = re.fullmatch(r"\$\{\{\s*!\((.*?)\)\s*\}\}", expression)
+        self.assertIsNotNone(match, expression)
+        self.assertEqual(match[1], "vars.META_DEPLOY_ENABLED == 'true' && "
+                         "github.ref == 'refs/heads/develop'")
+        for event in ("push", "workflow_dispatch"):
+            for meta, ref, expected_cancel in (
+                ("true", "refs/heads/develop", False),
+                ("false", "refs/heads/develop", True),
+                ("", "refs/heads/develop", True),
+                ("true", "refs/heads/staging", True),
+                ("true", "refs/heads/release-1", True),
+            ):
+                with self.subTest(event=event, meta=meta, ref=ref):
+                    self.assertEqual(not enabled(match[1], {
+                        "vars.META_DEPLOY_ENABLED": meta,
+                        "github.ref": ref,
+                        "github.event_name": event,
+                    }), expected_cancel)
+
     def test_requires_green_test_cloud_deploy_and_smoke_in_this_run(self):
         self.assertEqual(set(self.job["needs"]),
                          {"resolve", "deploy-hold", "deploy", "post-deploy-smoke"})

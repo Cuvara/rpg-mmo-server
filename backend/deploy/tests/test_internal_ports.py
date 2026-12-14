@@ -16,7 +16,7 @@ BASH = ("C:/Program Files/Git/bin/bash.exe" if os.name == "nt" else shutil.which
 
 
 class InternalPortTests(unittest.TestCase):
-    def render(self, overlays, internal_bind=None):
+    def render(self, overlays, internal_bind=None, content_bind=None):
         docker = shutil.which("docker")
         if not docker:
             self.skipTest("Docker is missing; compose JSON rendering requires docker compose")
@@ -28,6 +28,9 @@ class InternalPortTests(unittest.TestCase):
                if not re.search(r"^(BIND_|COMPOSE_|GRAFANA_|GAMESERVER_CONTENT_BIND|INTERNAL_BIND_ALLOW|.*_PORT$|.*_BIND$)", k)}
         if internal_bind is not None:
             env["BIND_INTERNAL"] = internal_bind
+        if content_bind is not None:
+            env["GAMESERVER_CONTENT_BIND"] = content_bind
+            env["INTERNAL_BIND_ALLOW"] = content_bind
         result = subprocess.run(command + ["--profile", "*", "config", "--format", "json"],
                                 cwd=DEPLOY, env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -45,7 +48,10 @@ class InternalPortTests(unittest.TestCase):
                         self.assertIn(port.get("host_ip", ""), ("", "0.0.0.0"))
                     else:
                         internal += 1
-                        self.assertEqual(port.get("host_ip"), internal_bind or "127.0.0.1")
+                        allowed = {internal_bind or "127.0.0.1"}
+                        if service == "gameserver-dotnet" and target == "9101/tcp" and content_bind:
+                            allowed.add(content_bind)
+                        self.assertIn(port.get("host_ip"), allowed)
         self.assertGreater(internal, 0)
         self.assertGreater(public, 0)
         # Assert public host ports, so a deleted or remapped publication fails too.
@@ -58,6 +64,14 @@ class InternalPortTests(unittest.TestCase):
                   for name, spec in services.items() for p in spec.get("ports", [])
                   if str(p["target"]) + "/" + p.get("protocol", "tcp") in POLICY.get(name, [])}
         self.assertEqual(actual, expected)
+        # Host health must survive the extra StudioHub bridge publication.
+        # The equal/unset case must render once, otherwise Docker cannot bind it.
+        metrics = [p for p in services["gameserver-dotnet"].get("ports", [])
+                   if p["target"] == 9101 and int(p["published"]) == 9101]
+        expected_binds = {internal_bind or "127.0.0.1"}
+        if content_bind:
+            expected_binds.add(content_bind)
+        self.assertCountEqual([p["host_ip"] for p in metrics], expected_binds)
 
     def test_base(self):
         self.render([])
@@ -67,6 +81,12 @@ class InternalPortTests(unittest.TestCase):
 
     def test_agones(self):
         self.render(["docker-compose.agones.yml"])
+
+    def test_content_bind_keeps_host_health_publication(self):
+        for overlays in ([], ["docker-compose.override.yml"]):
+            for content_bind in ("192.168.250.1", "127.0.0.1"):
+                with self.subTest(overlays=overlays, content_bind=content_bind):
+                    self.render(overlays, content_bind=content_bind)
 
     def test_local_opt_out_keeps_loki_loopback(self):
         self.assertEqual(FIXED_LOOPBACK, {"lgtm": ["3100/tcp"]})
@@ -79,4 +99,4 @@ class InternalPortTests(unittest.TestCase):
         result = subprocess.run([BASH, (DEPLOY / "tests/internal_ports_test.sh").as_posix()],
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("passed: 18/18 failed: 0", result.stdout)
+        self.assertIn("passed: 34/34 failed: 0", result.stdout)

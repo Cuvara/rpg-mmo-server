@@ -459,7 +459,8 @@ Everything else inbound stays **closed**, 9101 included: 8100, 9200/udp, 9101, 9
 > NAT/FORWARD rules can bypass INPUT rules. The internal compose publications
 > now bind host loopback by default; retain the provider security group too.
 > `BIND_INTERNAL=0.0.0.0` is an explicit local/scratch development opt-out and is
-> refused on shared deployments (`DEPLOY_ENVIRONMENT=dev` included). Grafana
+> refused by cloud preflight (`DEPLOY_ENVIRONMENT=dev` included). Only the local
+> hybrid scripts have a dev-only exception; see [K3S.md](K3S.md#talking-to-the-host). Grafana
 > uses a separate `GRAFANA_BIND` in compose; CD defaults it to `BIND_INTERNAL`
 > unless explicitly overridden. Restrict any override separately.
 
@@ -482,13 +483,16 @@ INTERNAL_BIND_ALLOW=192.168.250.1
 
 Confirm that this is still StudioHub's bridge gateway before setting it; the
 address comes from that deployment record, not a portable Docker default.
-`GAMESERVER_CONTENT_BIND` otherwise inherits `BIND_INTERNAL=127.0.0.1`. Only
-map_01's 9101 publication uses it; map_02 metrics on 9103 stay internal.
+map_01 always publishes 9101 on `BIND_INTERNAL=127.0.0.1` for host probes. Setting
+`GAMESERVER_CONTENT_BIND=192.168.250.1` adds a second 9101 publication for
+StudioHub. When unset or equal to `BIND_INTERNAL`, Compose renders exactly one
+publication. map_02 metrics on 9103 stay internal.
 `INTERNAL_BIND_ALLOW` is an explicit space-separated list of permitted addresses,
 empty by default. Unlisted private addresses and wildcard addresses (`0.0.0.0`,
 `::`) fail on shared deployments, even if a wildcard is allow-listed. An isolated
 local/scratch stack may still explicitly use the warned `BIND_INTERNAL=0.0.0.0`
-opt-out. Host Caddy needs no exception and reaches `127.0.0.1:9101`.
+opt-out. Host Caddy and `stack.sh`'s `do_health` reach `127.0.0.1:9101`;
+StudioHub's Caddy container reaches `192.168.250.1:9101` through the added bind.
 Verify `/content` and `/status` through public HTTPS after recreating the stack.
 Without the bridge values, a manual `git pull && ./stack.sh up` rebinds 9101 to
 loopback and StudioHub's Caddy can no longer reach `192.168.250.1:9101`; public
@@ -1044,6 +1048,13 @@ dispatches `cd.yml`; the owner does these steps, then the run lead watches the f
 `develop` deploy. The full text with the file contents is in `CICD.md`, "Manual meta
 stack after test-cloud".
 
+With `META_DEPLOY_ENABLED=true`, incoming develop pushes and dispatches wait for
+the active workflow run to finish instead of cancelling it. This lets
+`deploy-meta` finish its backup, update, `up` and localhost health check even if
+a newer commit arrives. The latest pending run starts afterward; older pending
+runs may be superseded. Other refs and meta-disabled runs keep the existing
+cancellation behavior. An operator can still cancel manually.
+
 1. **Install the wrapper and its config on the VM**, as `ubuntu` from a clean
    `develop` checkout of `~/rpg-mmo-server`:
 
@@ -1223,7 +1234,7 @@ Checklist for measure and server-ops tasks on this VM:
 | Run is green, summary says "deploy skipped: held" | A measurement hold file is valid on the runner host | The summary names owner, task and expiry; read the file (see "Measurement deploy hold"); remove it or wait for `expires` |
 | `deploy-hold` job fails | Internal error of `deploy-hold.sh`, or the runner is offline | The job log; the script exits 0 for every hold state, so a red job is a real fault |
 | `resolve` fails: `DEVELOP_TARGET` | The variable holds a value other than `test-cloud` or `dev` | Repository variables; delete it or fix the value |
-| `deploy` job waits for a runner | Runner offline, or labels are not `self-hosted` + `test-cloud` (a `develop` push targets `test-cloud` by default, and the next push cancels the waiting run) | Settings → Actions → Runners; `sudo ./svc.sh status` |
+| `deploy` job waits for a runner | Runner offline, or labels are not `self-hosted` + `test-cloud` (a `develop` push targets `test-cloud` by default; the next push cancels the waiting run only while the meta gate is off) | Settings → Actions → Runners; `sudo ./svc.sh status` |
 | Deploy fails in "Isolation preflight" | A variable disagrees with the `test-cloud` row of `environments.tsv`, or the manual stack holds a port | The `::error::` names the value; `docker ps` on the VM |
 | Deploy fails: `GAMESERVER_PUBLIC_ADDR is not set` | Step 5 skipped it | Environment variables |
 | Smoke fails at the game server join | Missing Elastic IP source rule for `9230/udp`, wrong `GAMESERVER_PUBLIC_ADDR`, or `TRANSPORT_KEY` mismatch | Step 7; §11 first row |

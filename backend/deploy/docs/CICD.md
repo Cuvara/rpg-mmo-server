@@ -327,9 +327,12 @@ registered; today the only self-hosted runner is `oracle-a1-test-cloud` (labels
 has no `pull_request` trigger.
 
 **Concurrency.** The workflow-level group is
-`cd-<dispatch environment | DEVELOP_TARGET for develop | staging | production>` with
-`cancel-in-progress: true`. A `develop` push and a `test-cloud` dispatch therefore
-share the group `cd-test-cloud`, and only the newest one deploys.
+`cd-<dispatch environment | DEVELOP_TARGET for develop | staging | production>`.
+A `develop` push and a `test-cloud` dispatch share `cd-test-cloud`. Normally a
+newer run cancels the active one. When repository variable `META_DEPLOY_ENABLED`
+is exactly `true`, incoming develop runs (push or dispatch) do not cancel the
+active run; it finishes before the newest pending run starts. See the manual
+meta flow below. Other refs and meta-disabled runs retain cancellation.
 
 **A push run never waits forever for a missing runner.**
 `develop` maps only to a runner label that exists by default (`test-cloud`).
@@ -641,9 +644,9 @@ and refuses a failed or cancelled one. It dispatches a **new** run of `cd.yml`
 dispatch names `--ref develop`, so it deploys develop's HEAD **at dispatch time**,
 which can be newer than the commit that started the chain. The dispatched run has
 its own concurrency group `cd-test-cloud`, so `dev` and `test-cloud` never cancel
-each other, and a newer `test-cloud` run supersedes an older one. When `develop`
-targets `test-cloud` directly, the push run itself is in `cd-test-cloud`, so only
-the newest `develop` commit (or `test-cloud` dispatch) deploys.
+each other. When `develop` targets `test-cloud` directly, the push run itself is
+in `cd-test-cloud`. Newer runs supersede older runs unless the meta gate is on;
+then the active run completes and only pending runs are superseded.
 
 **Transport: a self-hosted runner on the VM (chosen).** Labels `self-hosted`,
 `test-cloud`, installed as a systemd service under a dedicated non-root user
@@ -758,7 +761,8 @@ without approval. The deployment-branch rule (`develop` only) stays. The deploy
 hold is therefore the only way to keep a deploy out of a measurement: set it
 before the measurement starts. If a reviewer is added back, each job bound to the
 Environment (`Back up databases`, `Deploy to test-cloud`) waits for approval and a
-newer push cancels the waiting run (concurrency).
+newer push cancels the waiting run when the meta gate is off. Meta-enabled
+develop runs instead let the active run finish before the next one starts.
 
 **Repository variables.** `TEST_CLOUD_ENABLED` (turns the path on), `DEVELOP_TARGET`
 (`test-cloud` default, or `dev`; see above), `DEPLOY_HOLD_FILE` (optional path of
@@ -790,6 +794,15 @@ edges serialize the two stacks even if another matching runner is later added.
 `dev`, staging, release branches and other refs cannot use this path. A dispatch
 from `develop` to `test-cloud` has the same gates. The optional chain from `dev`
 reaches it through the later test-cloud run.
+
+**Cancellation safety.** With `META_DEPLOY_ENABLED=true`, workflow-level
+`cancel-in-progress` is false for incoming develop runs, including manual
+dispatches. This protects the entire active run, including `deploy-meta`'s
+backup, checkout update, `up` and localhost health check, from a newer push.
+A job-level concurrency group alone would not stop workflow cancellation.
+The newest pending run starts after the active run finishes; GitHub may replace
+older pending runs. With the gate off, the existing test-cloud cancellation
+behavior is unchanged. This does not prevent an operator cancelling manually.
 
 The thin job calls `/usr/local/sbin/rpg-meta-deploy` with the full `${{ github.sha }}`,
 the expected checkout path, and the common hold path. Install
@@ -1036,9 +1049,10 @@ built by it (the base image is multi-arch and the plugin needs the runtime's arc
 
 ### Concurrency
 
-`concurrency.group` is `cd-<environment>` with `cancel-in-progress: true` — one
-deploy per environment at a time; a newer push supersedes a queued/running one.
-Two `release-*` branches therefore share the production lock, which is intended.
+`concurrency.group` is `cd-<environment>`: one deploy per environment at a time.
+Newer runs cancel running ones except for incoming meta-enabled develop runs,
+which wait for the active run to finish and may supersede only pending runs.
+Two `release-*` branches share the production lock and retain cancellation.
 
 ---
 

@@ -911,6 +911,9 @@ services:
       # Game port: KCP over UDP only. Publishing it without /udp publishes TCP,
       # and every client join then times out. Metrics/status stay TCP.
       - "${GAMESERVER_CONTAINER_PORT:-9200}:9000/udp"
+      # Keep host health/Caddy reachable even with the StudioHub bridge bind.
+      # Compose deduplicates these entries when the content bind is unset/equal.
+      - "${BIND_INTERNAL:-127.0.0.1}:${GAMESERVER_METRICS_PORT:-9101}:9101"
       - "${GAMESERVER_CONTENT_BIND:-${BIND_INTERNAL:-127.0.0.1}}:${GAMESERVER_METRICS_PORT:-9101}:9101"
 
   # ----------------------------------------------------------- monitoring

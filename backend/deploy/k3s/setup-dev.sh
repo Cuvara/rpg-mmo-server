@@ -50,6 +50,16 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
+# The hybrid fleet reaches compose via a host alias, not host loopback. Refuse
+# a non-dev environment before any cluster changes; the exception is local only.
+source "$DEPLOY_DIR/internal-ports.sh"
+hybrid_compose() {
+  docker compose --project-directory "$DEPLOY_DIR" \
+    -f "$DEPLOY_DIR/docker-compose.yml" -f "$DEPLOY_DIR/docker-compose.override.yml" \
+    --profile realtime --profile monitoring "$@"
+}
+internal_ports_enable_hybrid_dev hybrid_compose
+
 # ---------------------------------------------------------------------------
 # 0. Preflight
 # ---------------------------------------------------------------------------
@@ -68,6 +78,11 @@ case "$KUBE_CONTEXT" in
   *)              CLUSTER_KIND="unknown" ;;
 esac
 log "context: $KUBE_CONTEXT (kind: $CLUSTER_KIND)"
+
+# Recreate existing containers if their publications were loopback-only. A
+# running Redis/Postgres is insufficient: pods must reach the host ports.
+hybrid_compose up -d postgres postgres-game redis
+internal_ports_check live hybrid_compose
 
 # ---------------------------------------------------------------------------
 # 0b. The image is a claim. Verify it, then make sure the cluster can see it.
