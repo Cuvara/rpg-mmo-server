@@ -40,7 +40,13 @@ internal_ports_check() {
     case "$mode" in
         config) payload=$("$@" config --format json) || return ;;
         live)
-            ids=$("$@" ps --all --quiet) || return
+            # INTERNAL_PORTS_LIVE_SERVICES limits the live check to the services
+            # the caller just started. Without it, containers of services that
+            # this step did not (re)create, such as the realtime profile during
+            # the data-tier step, are judged by their old bindings (CD run
+            # 49326272272 failed on the pre-#560 gateway and gameserver).
+            # shellcheck disable=SC2086
+            ids=$("$@" ps --all --quiet ${INTERNAL_PORTS_LIVE_SERVICES:-}) || return
             [ -n "$ids" ] || { echo 'ERROR: no containers found for this compose project' >&2; return 1; }
             # Docker IDs contain no shell metacharacters; split the ID list only.
             payload=$(docker inspect $ids) || return ;;
