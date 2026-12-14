@@ -1,0 +1,9 @@
+{
+  "archived_head": "84631a1be9c6fc78e456bdf6084b8aeda5b1819f",
+  "provision_assertion": "Expected target registration immediately after provision; FileNotFoundError at TARGET.read_text() after successful provision. Archived implementation explicitly registers on start. Continued by building image and starting existing throwaway tenant; did not repeat provision.",
+  "start_assertion": "PASS: exact gameserver 20003 /status and gateway 20001 /metrics target lines; mode 0644.",
+  "healthy_assertion": "FAILED: textfile values were both 1, but node scrape relabeled service to exported_service and added service=host. No matching service=gameserver/gateway series existed. Captured API and rule evidence; cancelled waiting healthy process after diagnosis and cleanup.",
+  "outage_drill": "NOT_RUN on this HEAD: existing rule selectors could not match tenant services.",
+  "cleanup": "PASS: both throwaway projects purged and all 28 baseline containers unchanged; remote directory removed. Hold and SSH rule retained for immediate fixed-HEAD rerun.",
+  "code_changes": "None by drill worker. Lead notified and accepted label bug. Runner expectations adjusted to actual provision-unwatched/start-watched lifecycle."
+}
