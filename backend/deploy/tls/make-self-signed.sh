@@ -23,7 +23,8 @@
 # because every pinned client breaks the moment the certificate changes.
 #
 # Env: TLS_OUT_DIR, TLS_DAYS (default 365), TLS_FORCE=1, TLS_OWNER (default
-# 65532:65532).
+# 65532:65532). TLS_REQUIRE_OWNER=1 requires ownership before publishing the pair;
+# non-root callers then try sudo -n chown and fail if it is unavailable.
 set -euo pipefail
 
 usage() {
@@ -109,6 +110,17 @@ trap 'rm -f "$tmp_key" "$tmp_crt" "$OUT/.openssl.err.$$"' EXIT
 }
 chmod 0644 "$tmp_crt"
 chmod 0400 "$tmp_key"
+owner_set=0
+if [ "$(id -u)" = 0 ]; then
+	chown "$OWNER" "$tmp_key"
+	owner_set=1
+elif [ "${TLS_REQUIRE_OWNER:-0}" = 1 ]; then
+	if ! sudo -n chown "$OWNER" "$tmp_key"; then
+		echo "error: TLS requires the gateway key owner $OWNER; run with sudo or allow sudo -n chown (tenant --no-tls is for local tests only)." >&2
+		exit 1
+	fi
+	owner_set=1
+fi
 rm -f "$CRT" "$KEY"
 mv "$tmp_crt" "$CRT"
 mv "$tmp_key" "$KEY"
@@ -120,8 +132,7 @@ echo "wrote $KEY (0400)"
 echo "  SANs: $san_list"
 echo "  $(openssl x509 -in "$CRT" -noout -fingerprint -sha256)"
 echo "  expires: $(openssl x509 -in "$CRT" -noout -enddate | sed 's/^notAfter=//')"
-if [ "$(id -u)" = 0 ]; then
-	chown "$OWNER" "$KEY"
+if [ "$owner_set" = 1 ]; then
 	echo "  key owner: $OWNER"
 else
 	echo "  not root, so the key is still owned by $(id -un). The gateway runs as 65532 and cannot read it until:"

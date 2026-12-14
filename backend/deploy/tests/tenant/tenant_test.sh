@@ -50,6 +50,35 @@ esac
 exit 0
 SHIM
 chmod +x "$WORK/bin/docker" || exit 1
+# Ownership is an offline contract: never chown fixture keys away from the test
+# operator (snapshots must remain readable). Record the exact owner request and
+# exercise both root and non-root paths, without using the host's sudo policy.
+export TENANT_TEST_REAL_ID TENANT_TEST_REAL_CHMOD
+TENANT_TEST_REAL_ID=$(command -v id)
+TENANT_TEST_REAL_CHMOD=$(command -v chmod)
+export TENANT_TEST_UID=0
+cat > "$WORK/bin/id" <<'SHIM'
+#!/usr/bin/env bash
+if [[ ${1:-} == -u ]]; then printf '%s\n' "$TENANT_TEST_UID"; else exec "$TENANT_TEST_REAL_ID" "$@"; fi
+SHIM
+cat > "$WORK/bin/chown" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/chown.log"
+[[ ${TENANT_TEST_CHOWN_FAIL:-0} != 1 ]]
+SHIM
+cat > "$WORK/bin/sudo" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/sudo.log"
+[[ ${TENANT_TEST_SUDO_DENY:-0} != 1 && ${1:-} == -n ]] || exit 1
+shift
+exec "$@"
+SHIM
+cat > "$WORK/bin/chmod" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/chmod.log"
+exec "$TENANT_TEST_REAL_CHMOD" "$@"
+SHIM
+chmod +x "$WORK/bin/id" "$WORK/bin/chown" "$WORK/bin/sudo" "$WORK/bin/chmod" || exit 1
 export PATH=$WORK/bin:$PATH
 cp "$DEPLOY/.env.example" "$TENANT_ENV_EXAMPLE" || exit 1
 cp "$DEPLOY/environments.tsv" "$TENANT_ENVIRONMENTS_TSV" || exit 1
@@ -359,10 +388,12 @@ PY
 cat > "$WORK/pytools/status_flat.py" <<'PY'
 import json, sys
 doc = json.load(sys.stdin)
-assert list(doc) == ["tenant_id", "compose_project", "state", "services"]
+assert list(doc) == ["tenant_id", "compose_project", "state", "tls", "tls_fingerprint", "services"]
 assert doc["state"] in ("running", "stopped", "partial")
+assert doc["tls"] in ("on", "off")
+assert isinstance(doc["tls_fingerprint"], str)
 assert isinstance(doc["services"], list)
-for k in ("tenant_id", "compose_project", "state"):
+for k in ("tenant_id", "compose_project", "state", "tls", "tls_fingerprint"):
     print(k, doc[k], sep="\t")
 for s in doc["services"]:
     assert list(s) == ["service", "state", "health"]
@@ -390,6 +421,19 @@ no_leak() {
         [[ -n $value ]] || return 1
         if grep -Fq -- "$value" "$WORK/stdout" "$WORK/stderr"; then printf '    secret leaked: %s\n' "${line%%=*}"; return 1; fi
     done <<< "$1"
+}
+tls_key_not_logged() {
+    local line
+    # Check every encoded private-key line, not just a PEM header. The shim
+    # leaves the key owned by this operator so this test can read its fixture.
+    while IFS= read -r line; do
+        [[ -n $line ]] || continue
+        if grep -Fq -- "$line" "$WORK/stdout" "$WORK/stderr"; then
+            printf '    private key appeared in captured output\n'
+            return 1
+        fi
+    done < "$1"
+    ! grep -Eq -- '-----BEGIN .*PRIVATE KEY-----|-----END .*PRIVATE KEY-----' "$WORK/stdout" "$WORK/stderr"
 }
 # Provision must exit 1, change nothing, hold no lock, and match $1 on stderr.
 refused() {
@@ -450,11 +494,13 @@ list_json_check() {
 }
 # Fixture lines (printf format) -> compose ps output; check one status call.
 status_check() {
-    local id=$1 want=$2 content=$3 rel expected_cmd before lines_before fragment first=1 service state health
+    local id=$1 want=$2 content=$3 rel expected_cmd before lines_before fragment first=1 service state health fingerprint
     # shellcheck disable=SC2059
     printf "$content" > "$WORK/compose-ps.out"
     rel=$(realpath -m --relative-to="$DEPLOY_P" -- "$TENANT_STATE_DIR/env/$id.env")
-    expected_cmd="compose -p rpg-t-$id -f docker-compose.yml --env-file $rel --profile realtime ps --all --format "'{{.Service}}\t{{.State}}\t{{.Health}}'
+    fingerprint=$(openssl x509 -in "$TENANT_STATE_DIR/tls/$id/tls.crt" -noout -fingerprint -sha256)
+    fingerprint=${fingerprint#*=}
+    expected_cmd="compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml --env-file $rel --profile realtime ps --all --format "'{{.Service}}\t{{.State}}\t{{.Health}}'
     before=$(snapshot)
     lines_before=$(log_lines)
     expect_exit 0 bash "$TENANT" status "$id" || return 1
@@ -462,8 +508,10 @@ status_check() {
     [[ $(tail -n 1 "$TENANT_DOCKER_LOG") == "$expected_cmd" ]] || { printf '    docker args: %s\n' "$(tail -n 1 "$TENANT_DOCKER_LOG")"; return 1; }
     [[ $(tail -n 1 "$WORK/docker-calls.log") == "$TENANT"$'\t'"$DEPLOY_P"$'\t'"$expected_cmd" ]] || return 1
     [[ $(sed -n 1p "$WORK/stdout") == "TENANT $id PROJECT rpg-t-$id" ]] || return 1
-    tail -n +2 "$WORK/stdout" | cmp -s - "$WORK/compose-ps.out" || return 1
-    grep -q "^+ docker compose -p rpg-t-$id -f docker-compose.yml --env-file .* --profile realtime ps --all --format " "$WORK/stderr" || return 1
+    grep -Fxq 'TLS: on' "$WORK/stdout" &&
+        grep -Fxq "Certificate SHA-256 fingerprint: $fingerprint" "$WORK/stdout" || return 1
+    tail -n +4 "$WORK/stdout" | cmp -s - "$WORK/compose-ps.out" || return 1
+    grep -q "^+ docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml --env-file .* --profile realtime ps --all --format " "$WORK/stderr" || return 1
     # JSON form: the echoed command stays on stderr, stdout is a single document.
     expect_exit 0 bash "$TENANT" status "$id" --json || return 1
     grep -q '^+ docker compose ' "$WORK/stderr" && ! grep -q '^+ ' "$WORK/stdout" || return 1
@@ -475,11 +523,13 @@ status_check() {
         first=0
         fragment+="{\"service\":\"$service\",\"state\":\"$state\",\"health\":\"$health\"}"
     done < "$WORK/compose-ps.out"
-    grep -Fxq "{\"tenant_id\":\"$id\",\"compose_project\":\"rpg-t-$id\",\"state\":\"$want\",\"services\":[$fragment]}" "$WORK/stdout" || {
+    grep -Fxq "{\"tenant_id\":\"$id\",\"compose_project\":\"rpg-t-$id\",\"state\":\"$want\",\"tls\":\"on\",\"tls_fingerprint\":\"$fingerprint\",\"services\":[$fragment]}" "$WORK/stdout" || {
         printf '    json: %s\n' "$(cat "$WORK/stdout")"; return 1; }
+    tls_key_not_logged "$TENANT_STATE_DIR/tls/$id/tls.key" || return 1
     [[ -z $PY ]] && return 0
     {
         printf 'tenant_id\t%s\ncompose_project\trpg-t-%s\nstate\t%s\n' "$id" "$id" "$want"
+        printf 'tls\ton\ntls_fingerprint\t%s\n' "$fingerprint"
         awk -F '\t' 'NF {print "service\t" $1 "\t" $2 "\t" $3}' "$WORK/compose-ps.out"
     } > "$WORK/flat.expected"
     "$PY" -I "$WORK/pytools/status_flat.py" < "$WORK/stdout" | tr -d '\r' > "$WORK/flat.actual" || return 1
@@ -501,7 +551,7 @@ lifecycle_dry() {
     (( rc == 0 )) || return 1
     [[ $(snapshot) == "$before" && $(log_lines) == "$lines_before" ]] || return 1
     printed=$(printed_command)
-    [[ $printed == "docker compose -p rpg-t-$id -f docker-compose.yml --env-file "*" --profile realtime $suffix" ]] || {
+    [[ $printed == "docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml --env-file "*" --profile realtime $suffix" ]] || {
         printf '    printed: %s\n' "$printed"; return 1; }
     grep -Fxq 'DRY RUN: nothing executed (re-run with --apply)' "$WORK/stdout" || return 1
     ! grep -q '^APPLIED' "$WORK/stdout" || return 1
@@ -516,7 +566,7 @@ lifecycle_apply() {
     printed=$(printed_command)
     eval "words=($printed)"
     expected="${words[*]:1}"
-    [[ ${words[0]} == docker && $expected == "compose -p rpg-t-$id -f docker-compose.yml --env-file "*" --profile realtime "* ]] || return 1
+    [[ ${words[0]} == docker && $expected == "compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml --env-file "*" --profile realtime "* ]] || return 1
     [[ $(log_lines) == $((lines_before+1)) && $(tail -n 1 "$TENANT_DOCKER_LOG") == "$expected" ]] || {
         printf '    docker log tail: %s (wanted: %s)\n' "$(tail -n 1 "$TENANT_DOCKER_LOG")" "$expected"; return 1; }
     [[ $(tail -n 1 "$WORK/docker-calls.log") == "$TENANT"$'\t'"$DEPLOY_P"$'\t'"$expected" ]] || return 1
@@ -963,13 +1013,13 @@ run_case 'empty final template limit fails closed without state changes' fixture
 
 echo '== provisioner v0: re-provision rule, --reuse-secrets, verbs, locks =='
 reprovision_registered() {
-    refused 'existing state \(registry row; live env file .*alpha\.env\).*--reuse-secrets' alpha --apply &&
-        refused 'existing state \(registry row; live env file .*alpha\.env\).*--reuse-secrets' alpha
+    refused 'existing state \(registry row; live env file .*alpha\.env; TLS certificate directory .*\).*--reuse-secrets' alpha --apply &&
+        refused 'existing state \(registry row; live env file .*alpha\.env; TLS certificate directory .*\).*--reuse-secrets' alpha
 }
 retired_only_refused() {
     make_retired retonly || return 1
-    refused 'existing state \(retired env file .*retonly\.env\)' retonly --apply &&
-        refused 'existing state \(retired env file .*retonly\.env\)' retonly
+    refused 'existing state \(retired env file .*retonly\.env; retired TLS certificate directory .*\)' retonly --apply &&
+        refused 'existing state \(retired env file .*retonly\.env; retired TLS certificate directory .*\)' retonly
 }
 tenant_wrappers() {
     expect_exit 0 bash "$TENANT" provision wrapdry || return 1
@@ -1032,6 +1082,194 @@ run_case 'a held lock stays held even when mkdir lies about an existing director
 run_case 'three rounds of two concurrent provisions all succeed with distinct port blocks' concurrent_provision
 run_case 'registry port blocks are pairwise disjoint after all provisioning' registry_ports_unique
 run_case 'environments.tsv stayed byte-identical and no lock is left behind' final_registry_untouched
+
+echo '== tenant TLS: offline certificates, ownership shims and client pins =='
+tls_fingerprint() {
+    local value
+    value=$(openssl x509 -in "$1" -noout -fingerprint -sha256) || return 1
+    printf '%s' "${value#*=}"
+}
+tls_modes() {
+    local dir=$1 env_file=$2 key_mode env_mode
+    [[ $(stat -c %a "$dir") == 755 && $(stat -c %a "$dir/tls.crt") == 644 ]] || return 1
+    key_mode=$(stat -c %a "$dir/tls.key") env_mode=$(stat -c %a "$env_file")
+    case "$(uname -s)" in
+        MINGW*|MSYS*|CYGWIN*)
+            # NTFS reports a read-only file as 444 and a writable file as 644;
+            # check chmod's requested Unix modes too. WSL/Linux remain strict.
+            [[ ( $key_mode == 444 || $key_mode == 400 ) && ( $env_mode == 644 || $env_mode == 600 ) ]] ;;
+        *) [[ $key_mode == 400 && $env_mode == 600 ]] ;;
+    esac || return 1
+    grep -Eq '^0400 .*/\.tls\.key\.[0-9]+$' "$WORK/chmod.log" &&
+        grep -Eq '^600 .*/env/\.tenant\.[^/]+$' "$WORK/chmod.log"
+}
+tls_dry_plan() {
+    local mode=$1
+    export TENANT_STATE_DIR=$WORK/tls-dry-$mode
+    if [[ $mode == on ]]; then
+        TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 expect_exit 0 bash "$PROVISION" preview || return 1
+        grep -Fxq "TLS: on (per-tenant self-signed, $(realpath -m "$TENANT_STATE_DIR/tls/preview"))" "$WORK/stdout" &&
+            grep -Fq -- '-f docker-compose.yml -f docker-compose.tls.yml --env-file ' "$WORK/stdout" || return 1
+    else
+        expect_exit 0 bash "$TENANT" provision preview --no-tls || return 1
+        grep -Fxq 'TLS: off (--no-tls)' "$WORK/stdout" &&
+            ! grep -Fq 'docker-compose.tls.yml' "$WORK/stdout" || return 1
+    fi
+    [[ ! -e $TENANT_STATE_DIR && ! -s $WORK/stderr ]] &&
+        grep -Fxq 'DRY RUN: nothing written (re-run with --apply)' "$WORK/stdout"
+}
+tls_default_contract() {
+    local dir key value fingerprint
+    export TENANT_STATE_DIR=$WORK/tls-default
+    apply_tenant secure || return 1
+    dir=$(realpath -m "$TENANT_STATE_DIR/tls/secure")
+    [[ $(env_value secure TLS_DIR) == "$dir" && -f $dir/tls.crt && -f $dir/tls.key ]] || return 1
+    for key in GATEWAY_TLS_CERT GATEWAY_TLS_KEY NAKAMA_TLS_CERT NAKAMA_TLS_KEY NAKAMA_URL NAKAMA_TLS_PIN; do
+        case "$key" in
+            GATEWAY_TLS_CERT) value=/etc/gateway/tls/tls.crt ;;
+            GATEWAY_TLS_KEY) value=/etc/gateway/tls/tls.key ;;
+            NAKAMA_TLS_CERT|NAKAMA_TLS_PIN) value=/nakama/tls/tls.crt ;;
+            NAKAMA_TLS_KEY) value=/nakama/tls/tls.key ;;
+            NAKAMA_URL) value=https://nakama:7350 ;;
+        esac
+        [[ $(env_value secure "$key") == "$value" ]] || return 1
+    done
+    tls_modes "$dir" "$TENANT_STATE_DIR/env/secure.env" || return 1
+    grep -Eq '^65532:65532 .*/\.tls\.key\.[0-9]+$' "$WORK/chown.log" || return 1
+    [[ $(env_value secure GAMESERVER_SEALED) == "$(file_value "$TENANT_ENV_EXAMPLE" GAMESERVER_SEALED)" ]] || return 1
+    fingerprint=$(tls_fingerprint "$dir/tls.crt") || return 1
+    [[ $(grep -Fc "TLS certificate: $dir/tls.crt" "$WORK/stdout") == 1 &&
+       $(grep -Fc "Certificate SHA-256 fingerprint: $fingerprint" "$WORK/stdout") == 1 ]] &&
+        grep -Fq -- '-f docker-compose.yml -f docker-compose.tls.yml --env-file ' "$WORK/stdout" &&
+        ! grep -Fq 'docker-compose.override' "$WORK/stdout" && tls_key_not_logged "$dir/tls.key"
+}
+tls_public_hosts() {
+    export TENANT_STATE_DIR=$WORK/tls-hosts
+    expect_exit 0 bash "$TENANT" provision hosts --apply --tls-host 203.0.113.7 --tls-host tenant.example.org || return 1
+    openssl x509 -in "$TENANT_STATE_DIR/tls/hosts/tls.crt" -noout -ext subjectAltName > "$WORK/sans.out" || return 1
+    local san
+    for san in DNS:nakama DNS:gateway DNS:localhost 'IP Address:127.0.0.1' 'IP Address:203.0.113.7' DNS:tenant.example.org; do
+        grep -Fq "$san" "$WORK/sans.out" || return 1
+    done
+    tls_key_not_logged "$TENANT_STATE_DIR/tls/hosts/tls.key"
+}
+tls_opt_out() {
+    local key verb
+    export TENANT_STATE_DIR=$WORK/tls-off
+    expect_exit 0 bash "$PROVISION" plain --no-tls --apply || return 1
+    grep -Fxq 'TLS: off (--no-tls)' "$WORK/stdout" && [[ ! -e $TENANT_STATE_DIR/tls ]] || return 1
+    for key in TLS_DIR GATEWAY_TLS_CERT GATEWAY_TLS_KEY NAKAMA_TLS_CERT NAKAMA_TLS_KEY NAKAMA_URL NAKAMA_TLS_PIN; do
+        [[ $(env_value plain "$key") == "$(file_value "$TENANT_ENV_EXAMPLE" "$key")" ]] || return 1
+    done
+    for verb in start stop deprovision; do
+        TENANT_TLS=1 expect_exit 0 bash "$TENANT" "$verb" plain || return 1
+        ! grep -Fq 'docker-compose.tls.yml' "$WORK/stdout" || return 1
+    done
+    : > "$WORK/compose-ps.out"
+    expect_exit 0 bash "$TENANT" status plain || return 1
+    grep -Fxq 'TLS: off' "$WORK/stdout" && ! grep -Fq 'fingerprint:' "$WORK/stdout" || return 1
+    expect_exit 0 bash "$TENANT" status plain --json || return 1
+    grep -Fq '"tls":"off","tls_fingerprint":""' "$WORK/stdout" &&
+        ! grep -Fq 'docker-compose.tls.yml' "$WORK/stderr"
+}
+tls_reuse_pin() {
+    local dir fingerprint key_sha before
+    export TENANT_STATE_DIR=$WORK/tls-reuse
+    apply_tenant pinned || return 1
+    dir=$TENANT_STATE_DIR/tls/pinned
+    fingerprint=$(tls_fingerprint "$dir/tls.crt") key_sha=$(sha256sum < "$dir/tls.key")
+    before=$(snapshot)
+    expect_exit 0 bash "$PROVISION" pinned --reuse-secrets || return 1
+    [[ $(snapshot) == "$before" ]] && tls_key_not_logged "$dir/tls.key" || return 1
+    expect_exit 0 bash "$PROVISION" pinned --reuse-secrets --apply --tls-host ignored.example.org || return 1
+    [[ $(tls_fingerprint "$dir/tls.crt") == "$fingerprint" && $(sha256sum < "$dir/tls.key") == "$key_sha" ]] &&
+        tls_key_not_logged "$dir/tls.key"
+}
+tls_retire_restore() {
+    local fingerprint key_sha
+    export TENANT_STATE_DIR=$WORK/tls-retire
+    reset_docker
+    apply_tenant pinned || return 1
+    fingerprint=$(tls_fingerprint "$TENANT_STATE_DIR/tls/pinned/tls.crt")
+    key_sha=$(sha256sum < "$TENANT_STATE_DIR/tls/pinned/tls.key")
+    expect_exit 0 bash "$DEPROVISION" pinned || return 1
+    [[ $(grep -Fc -- '-f docker-compose.yml -f docker-compose.tls.yml --env-file ' "$WORK/stdout") == 2 ]] || return 1
+    expect_exit 0 bash "$DEPROVISION" pinned --apply || return 1
+    [[ ! -e $TENANT_STATE_DIR/tls/pinned && -f $TENANT_STATE_DIR/retired/pinned.tls/tls.key &&
+       $(tls_fingerprint "$TENANT_STATE_DIR/retired/pinned.tls/tls.crt") == "$fingerprint" ]] &&
+        tls_key_not_logged "$TENANT_STATE_DIR/retired/pinned.tls/tls.key" || return 1
+    expect_exit 0 bash "$PROVISION" pinned --reuse-secrets --apply || return 1
+    [[ ! -e $TENANT_STATE_DIR/retired/pinned.tls && ! -e $TENANT_STATE_DIR/retired/pinned.env &&
+       $(tls_fingerprint "$TENANT_STATE_DIR/tls/pinned/tls.crt") == "$fingerprint" &&
+       $(sha256sum < "$TENANT_STATE_DIR/tls/pinned/tls.key") == "$key_sha" ]] &&
+        tls_key_not_logged "$TENANT_STATE_DIR/tls/pinned/tls.key"
+}
+tls_missing_pair() {
+    local missing=$1
+    export TENANT_STATE_DIR=$WORK/tls-missing-$missing
+    apply_tenant pinned || return 1
+    if [[ $missing == empty-key ]]; then
+        chmod 600 "$TENANT_STATE_DIR/tls/pinned/tls.key"
+        : > "$TENANT_STATE_DIR/tls/pinned/tls.key"
+        chmod 400 "$TENANT_STATE_DIR/tls/pinned/tls.key"
+    else
+        rm -f -- "$TENANT_STATE_DIR/tls/pinned/tls.$missing"
+    fi
+    refused 'Cannot reuse TLS:.*pair is missing' pinned --reuse-secrets --apply &&
+        refused 'Cannot reuse TLS:.*pair is missing' pinned --reuse-secrets
+}
+tls_orphan_state() {
+    local location=$1
+    export TENANT_STATE_DIR=$WORK/tls-orphan-$location
+    if [[ $location == live ]]; then
+        mkdir -p "$TENANT_STATE_DIR/tls/orphan"
+    else
+        mkdir -p "$TENANT_STATE_DIR/retired/orphan.tls"
+    fi
+    refused 'existing state.*TLS certificate directory' orphan --apply &&
+        refused 'Cannot reuse secrets without a stored env file' orphan --reuse-secrets --apply
+}
+tls_nonroot_refuses() {
+    export TENANT_STATE_DIR=$WORK/tls-no-sudo
+    TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 expect_exit 1 bash "$PROVISION" secure --apply || return 1
+    [[ ! -e $TENANT_STATE_DIR ]] && grep -Fq 'sudo -n chown 65532:65532' "$WORK/stderr" &&
+        grep -Fq -- '--no-tls for local tests only' "$WORK/stderr" || return 1
+    TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 expect_exit 0 bash "$PROVISION" plain --no-tls --apply || return 1
+    [[ -f $TENANT_STATE_DIR/env/plain.env && ! -e $TENANT_STATE_DIR/tls ]]
+}
+tls_nonroot_sudo() {
+    export TENANT_STATE_DIR=$WORK/tls-sudo
+    TENANT_TEST_UID=1000 expect_exit 0 bash "$PROVISION" secure --apply || return 1
+    grep -Eq '^-n chown 65532:65532 .*/\.tls\.key\.[0-9]+$' "$WORK/sudo.log" &&
+        [[ -f $TENANT_STATE_DIR/tls/secure/tls.key ]] && tls_key_not_logged "$TENANT_STATE_DIR/tls/secure/tls.key"
+}
+tls_generator_owner_failure() {
+    local dir=$WORK/tls-generator-failure
+    TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 TLS_REQUIRE_OWNER=1 TLS_OUT_DIR=$dir \
+        expect_exit 1 bash "$DEPLOY/tls/make-self-signed.sh" localhost || return 1
+    [[ ! -e $dir/tls.crt && ! -e $dir/tls.key && -z $(find "$dir" -type f -print) ]] &&
+        grep -Fq 'TLS requires the gateway key owner 65532:65532' "$WORK/stderr" &&
+        ! grep -Eq -- '-----BEGIN .*PRIVATE KEY-----' "$WORK/stdout" "$WORK/stderr"
+}
+run_case 'TLS dry run is on by default, adds the overlay and writes nothing without sudo' tls_dry_plan on
+run_case '--no-tls dry run says off, omits the overlay and writes nothing' tls_dry_plan off
+run_case 'TLS default env keys, public pin, modes, owner request and sealed KCP are correct' tls_default_contract
+run_case 'repeatable --tls-host passes through tenant.sh and adds IP/DNS SANs to fixed names' tls_public_hosts
+run_case '--no-tls retains template keys, omits every compose overlay and reports status off' tls_opt_out
+run_case 'TLS reuse preserves certificate and key bytes without logging the key' tls_reuse_pin
+run_case 'deprovision retires TLS beside the env file and reuse restores the exact pin and key' tls_retire_restore
+run_case 'TLS reuse refuses a missing key in dry run and apply without changing state' tls_missing_pair key
+run_case 'TLS reuse refuses a missing certificate in dry run and apply without changing state' tls_missing_pair crt
+run_case 'TLS reuse refuses an empty key in dry run and apply without changing state' tls_missing_pair empty-key
+run_case 'a live certificate directory alone is existing state' tls_orphan_state live
+run_case 'a retired certificate directory alone is existing state' tls_orphan_state retired
+run_case 'non-root without sudo refuses before creating state; explicit local opt-out works' tls_nonroot_refuses
+run_case 'non-root provisioning uses sudo -n chown and never logs the key' tls_nonroot_sudo
+run_case 'the certificate generator refuses required ownership before publishing either file' tls_generator_owner_failure
+for args in '--tls-host' '--tls-host --apply' '--no-tls --tls-host example.org'; do
+    # shellcheck disable=SC2086
+    run_case "invalid TLS options exit 2: $args" expect_exit 2 bash "$PROVISION" secure $args
+done
 
 # The deploy and history verbs have their own suite with its own fixtures (deploy_test.sh).
 # Run it standalone with: bash backend/deploy/tests/tenant/deploy_test.sh
