@@ -898,6 +898,11 @@ services:
       # Set together with an https URL or the server refuses to start.
       NAKAMA_TLS_PIN: ${NAKAMA_TLS_PIN:-}
       GAME_DB_URL: postgres://${POSTGRES_GAME_APP_USER:-gamestate}:${POSTGRES_GAME_APP_PASSWORD:-localdev-app}@postgres-game:5432/${POSTGRES_GAME_DB:-gamestate}?sslmode=disable
+      # servers x GAMESERVER_DB_MAX_POOL_SIZE <= gamestate CONNECTION LIMIT:
+      # two map servers x 8 = 16 <= 20, leaving headroom for psql/backup sessions.
+      GAMESERVER_DB_MAX_POOL_SIZE: ${GAMESERVER_DB_MAX_POOL_SIZE:-8}
+      # Must be <= GAMESERVER_DB_MAX_POOL_SIZE.
+      GAMESERVER_SAVE_CONCURRENCY: ${GAMESERVER_SAVE_CONCURRENCY:-4}
     # Meta-hop TLS (ADR-24): the file NAKAMA_TLS_PIN names (/nakama/tls/tls.crt)
     # is mounted by the opt-in docker-compose.tls.yml overlay, not here. It
     # mounts the certificate FILE only: this process runs as uid 65532, the
