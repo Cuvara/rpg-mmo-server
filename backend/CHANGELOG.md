@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `docs/TIER-SIZING.md`: draft customer tier sizing (unit of sale, players per map-server container per gate, per-VM packing, draft tiers) derived only from measured runs D1/I1/I2/I3/I4, with no prices; every unmeasured cell is UNKNOWN and names the run that would close it. Linked from `docs/READINESS-GATES.md` (§5 "Validated capacity") and the root `README.md` ("Deployment Tiers"). No gate value or status changed.
 - `docs/measurements/2026-12-10-load-i1.md` and its run scripts (`2026-12-10-load-i1/`): load run I1, the first bracketed separate-host G1 sweep (generator on its own EC2 host in the server's VPC, three runs per level at 25 / 50 / 100 / 125 / 150 / 200 players, idle controls at both ends of the session, 18 level runs plus 2 controls, none INVALID). Base-tick p99 median 0.99 / 2.42 / 7.36 / 9.37 / 18.38 / 24.05 ms (`i1-20261210-p025` … `p200`, `r1..r3`); bracket at the proposed 8.33 ms gate: last pass 100, first fail 125; at the 16.67 ms budget: last pass 125, first fail 150; 200 players is CFS-quota-bound on the 1-vCPU / 256 MiB container. Raw evidence in `loadtest/results/2026-12-10-develop-7f3ded9-load-i1/`. A bracket for one container shape, not a players-per-server ceiling (ADR-7).
 
 ### Changed
