@@ -4,6 +4,82 @@ set -euo pipefail
 
 tenant_fail() { printf 'tenant: %s\n' "$*" >&2; exit 1; }
 
+# Only these public listeners belong in the cloud ingress policy.
+TENANT_ENDPOINT_INDICES=(0 2 8)
+TENANT_ENDPOINT_PROTOCOLS=(tcp udp tcp)
+TENANT_ENDPOINT_LABELS=(gateway_tcp game_udp nakama_http)
+
+tenant_ipv4_valid() {
+    local value=$1 octet
+    local -a octets=()
+    [[ $value =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || return 1
+    IFS=. read -r -a octets <<< "$value"
+    for octet in "${octets[@]}"; do
+        ((10#$octet <= 255)) || return 1
+    done
+}
+
+tenant_public_host_valid() {
+    local host=$1 label
+    local -a labels=()
+    [[ -n $host && ${#host} -le 253 ]] || return 1
+    if [[ $host =~ ^[0-9.]+$ ]]; then tenant_ipv4_valid "$host"; return; fi
+    [[ $host != .* && $host != *. && $host != *..* && $host != *[!A-Za-z0-9.-]* ]] || return 1
+    IFS=. read -r -a labels <<< "$host"
+    for label in "${labels[@]}"; do
+        [[ ${#label} -le 63 && $label =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$ ]] || return 1
+    done
+}
+
+# Validate before any env write or cloud mutation. Configuration is runtime-only.
+tenant_firewall_validate() {
+    local cidr=${TENANT_FIREWALL_CIDR:-0.0.0.0/0} bits
+    [[ $cidr == */* ]] || tenant_fail 'TENANT_FIREWALL_CIDR must be an IPv4 CIDR'
+    bits=${cidr#*/}
+    tenant_ipv4_valid "${cidr%/*}" && [[ $bits =~ ^[0-9]{1,2}$ ]] && ((10#$bits <= 32)) ||
+        tenant_fail 'TENANT_FIREWALL_CIDR must be an IPv4 CIDR'
+    if [[ -n ${TENANT_FIREWALL_SG_ID:-} ]]; then
+        [[ $TENANT_FIREWALL_SG_ID =~ ^sg-[0-9a-f]{8,17}$ ]] || tenant_fail 'Invalid TENANT_FIREWALL_SG_ID'
+    fi
+    if [[ ${FIREWALL:-} == aws-sg && $APPLY == 1 ]]; then
+        [[ -n ${TENANT_FIREWALL_SG_ID:-} ]] || tenant_fail 'TENANT_FIREWALL_SG_ID is required for firewall apply'
+        command -v "${TENANT_AWS_BIN:-aws}" >/dev/null || tenant_fail 'AWS CLI is required for firewall apply'
+    fi
+}
+
+tenant_endpoint_rules() {
+    local i
+    for ((i=0; i<${#TENANT_ENDPOINT_INDICES[@]}; i++)); do
+        printf '%s %s %s\n' "${TENANT_ENDPOINT_LABELS[i]}" "${TENANT_ENDPOINT_PROTOCOLS[i]}" "${ROW_PORTS[${TENANT_ENDPOINT_INDICES[i]}]}"
+    done
+}
+
+# Always print the precise single-port commands. Execution requires both opt-ins.
+tenant_firewall() {
+    local action=$1 phase=${2:-both} i output expected
+    local -a command_args=()
+    if [[ $phase != execute ]]; then tenant_endpoint_rules; fi
+    for ((i=0; i<${#TENANT_ENDPOINT_INDICES[@]}; i++)); do
+        command_args=("${TENANT_AWS_BIN:-aws}" ec2 "$action-security-group-ingress"
+            --group-id "${TENANT_FIREWALL_SG_ID:-<security-group-id>}"
+            --protocol "${TENANT_ENDPOINT_PROTOCOLS[i]}" --port "${ROW_PORTS[${TENANT_ENDPOINT_INDICES[i]}]}"
+            --cidr "${TENANT_FIREWALL_CIDR:-0.0.0.0/0}")
+        if [[ -n ${TENANT_FIREWALL_REGION:-} ]]; then command_args+=(--region "$TENANT_FIREWALL_REGION"); fi
+        if [[ $phase != execute ]]; then printf '+ '; printf '%q ' "${command_args[@]}"; printf '\n'; fi
+        if [[ $phase != plan && ${FIREWALL:-} == aws-sg && $APPLY == 1 ]]; then
+            if output=$("${command_args[@]}" 2>&1); then continue; fi
+            expected=InvalidPermission.Duplicate
+            [[ $action != revoke ]] || expected=InvalidPermission.NotFound
+            if [[ $output == *"$expected"* ]]; then
+                printf 'Already in requested firewall state: %s\n' "$expected"
+            else
+                printf '%s\n' "$output" >&2
+                return 1
+            fi
+        fi
+    done
+}
+
 # Read the plugin target's literal defaults without requiring make or evaluating
 # Makefile text as shell code. Keep paths relative for Docker Desktop/WSL.
 tenant_plugin_build_args() {

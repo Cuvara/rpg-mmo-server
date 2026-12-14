@@ -5,7 +5,18 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
-    printf 'Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls]\n       tenant.sh deprovision <id> [--apply] [--force]\n       tenant.sh list [--json]\n       tenant.sh status <id> [--json]\n       tenant.sh start <id> [--apply] [--build-plugin]\n       tenant.sh stop <id> [--apply]\n       tenant.sh deploy <id> --image <ref> [--apply]\n       tenant.sh history <id> [--json]\nTLS is on by default; --no-tls is for local tests only.\n' >&2
+    cat >&2 <<'USAGE'
+Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls]
+       tenant.sh deprovision <id> [--apply] [--force] [--firewall aws-sg]
+       tenant.sh endpoint <id> (--host <dns-or-ipv4> | --close) [--apply] [--firewall aws-sg]
+       tenant.sh list [--json]
+       tenant.sh status <id> [--json]
+       tenant.sh start <id> [--apply] [--build-plugin]
+       tenant.sh stop <id> [--apply]
+       tenant.sh deploy <id> --image <ref> [--apply]
+       tenant.sh history <id> [--json]
+TLS is on by default; --no-tls is for local tests only.
+USAGE
     exit 2
 }
 
@@ -110,7 +121,7 @@ list_tenants() {
 
 tenant_status() {
     local output line service state health rest first=1 total=0 running=0 summary
-    local tls=off tls_dir fingerprint=''
+    local tls=off tls_dir fingerprint='' public_host='' scheme=http i
     local -a services=() states=() healths=()
     tenant_compose_args ps --all --format '{{.Service}}\t{{.State}}\t{{.Health}}'
     { printf '+ '; printf '%q' "${COMPOSE_ARGS[0]}"; printf ' %q' "${COMPOSE_ARGS[@]:1}"; printf '\n'; } >&2
@@ -133,12 +144,20 @@ tenant_status() {
     tls_dir=$(tenant_env_get "$ENV_FILE" TLS_DIR) || true
     if [[ -n $tls_dir ]]; then
         tls=on
+        scheme=https
         fingerprint=$(tenant_tls_fingerprint "$tls_dir/tls.crt") || tenant_fail 'Cannot read tenant TLS certificate'
     fi
+    public_host=$(tenant_env_get "$ENV_FILE" TENANT_PUBLIC_HOST) || true
     if [[ $JSON == 0 ]]; then
         printf 'TENANT %s PROJECT %s\n' "$TENANT_ID" "$PROJECT"
         printf 'TLS: %s\n' "$tls"
         if [[ $tls == on ]]; then printf 'Certificate SHA-256 fingerprint: %s\n' "$fingerprint"; fi
+        printf 'Public host: %s\n' "$public_host"
+        for ((i=0; i<${#TENANT_ENDPOINT_INDICES[@]}; i++)); do
+            printf '%s: %s %s:%s' "${TENANT_ENDPOINT_LABELS[i]}" "${TENANT_ENDPOINT_PROTOCOLS[i]}" "$public_host" "${ROW_PORTS[${TENANT_ENDPOINT_INDICES[i]}]}"
+            if [[ ${TENANT_ENDPOINT_LABELS[i]} == nakama_http ]]; then printf ' (%s)' "$scheme"; fi
+            printf '\n'
+        done
         for ((i=0; i<total; i++)); do printf '%s\t%s\t%s\n' "${services[i]}" "${states[i]}" "${healths[i]}"; done
         return
     fi
@@ -147,6 +166,17 @@ tenant_status() {
     printf ',"state":'; json_string "$summary"
     printf ',"tls":'; json_string "$tls"
     printf ',"tls_fingerprint":'; json_string "$fingerprint"
+    printf ',"public_host":'; json_string "$public_host"
+    printf ',"endpoints":{'
+    for ((i=0; i<${#TENANT_ENDPOINT_INDICES[@]}; i++)); do
+        ((i == 0)) || printf ','
+        json_string "${TENANT_ENDPOINT_LABELS[i]}"; printf ':{"protocol":'; json_string "${TENANT_ENDPOINT_PROTOCOLS[i]}"
+        printf ',"host":'; json_string "$public_host"
+        printf ',"port":%d' "$((10#${ROW_PORTS[${TENANT_ENDPOINT_INDICES[i]}]}))"
+        if [[ ${TENANT_ENDPOINT_LABELS[i]} == nakama_http ]]; then printf ',"scheme":'; json_string "$scheme"; fi
+        printf '}'
+    done
+    printf '}'
     printf ',"services":['
     for ((i=0; i<total; i++)); do
         [[ $first == 1 ]] || printf ','
@@ -166,6 +196,7 @@ case "$VERB" in
     provision) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/provision-tenant.sh" "$@" ;;
     deprovision) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/deprovision-tenant.sh" "$@" ;;
     deploy) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/deploy-tenant.sh" "$@" ;;
+    endpoint) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/endpoint-tenant.sh" "$@" ;;
     list|status|start|stop|history) ;;
     *) usage ;;
 esac

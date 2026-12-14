@@ -5,11 +5,22 @@ set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 FORCE=0
+FIREWALL=''
 ARGS=()
-for arg in "$@"; do
-    if [[ $arg == --force ]]; then FORCE=1; else ARGS+=("$arg"); fi
+while (($#)); do
+    case "$1" in
+        --force) FORCE=1 ;;
+        --firewall)
+            if [[ $# -lt 2 || $2 != aws-sg ]]; then
+                printf 'Expected --firewall aws-sg\n' >&2; exit 2
+            fi
+            FIREWALL=$2; shift ;;
+        *) ARGS+=("$1") ;;
+    esac
+    shift
 done
 tenant_init "${ARGS[@]}"
+tenant_firewall_validate
 if [[ $FORCE == 1 && $APPLY != 1 ]]; then
     printf 'NOTE: --force has no effect without --apply; this is a dry run.\n' >&2
 fi
@@ -19,9 +30,11 @@ tenant_lock
 [[ -f $REGISTRY ]] || tenant_fail 'Tenant is not registered'
 ROW=$(tenant_row "$TENANT_ID") || tenant_fail 'Tenant is not registered'
 IFS=$'\t' read -r ENVIRONMENT TENANT_DIR PROJECT PREFIX PORTS <<< "$ROW"
+load_row "$ROW"
 tenant_commands down
 printf 'WARNING: the following command deletes the tenant databases and other named volumes.\n'
 tenant_commands 'down --volumes'
+tenant_firewall revoke plan
 if [[ $APPLY == 1 ]]; then
     DOCKER_FAILED=0
     CONTAINERS=$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Names}}') || DOCKER_FAILED=1
@@ -46,6 +59,7 @@ if [[ $APPLY == 1 ]]; then
     if [[ -e $TLS_CERT_DIR && -e $RETIRED_TLS_DIR ]]; then
         tenant_fail "Cannot retire TLS: $RETIRED_TLS_DIR already exists; preserve the correct client pin and repair state first"
     fi
+    tenant_firewall revoke execute || tenant_fail 'Firewall revoke failed; tenant state retained; re-run deprovision (idempotent)'
     TEMP_REGISTRY=$(mktemp "$STATE_DIR/.registry.XXXXXX")
     awk -F '\t' -v name="$ENVIRONMENT" '$1 != name' "$REGISTRY" > "$TEMP_REGISTRY"
     mkdir -p -- "$STATE_DIR/retired"

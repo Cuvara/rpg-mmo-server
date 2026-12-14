@@ -404,7 +404,7 @@ PY
 cat > "$WORK/pytools/status_flat.py" <<'PY'
 import json, sys
 doc = json.load(sys.stdin)
-assert list(doc) == ["tenant_id", "compose_project", "state", "tls", "tls_fingerprint", "services"]
+assert list(doc) == ["tenant_id", "compose_project", "state", "tls", "tls_fingerprint", "public_host", "endpoints", "services"]
 assert doc["state"] in ("running", "stopped", "partial")
 assert doc["tls"] in ("on", "off")
 assert isinstance(doc["tls_fingerprint"], str)
@@ -526,7 +526,7 @@ status_check() {
     [[ $(sed -n 1p "$WORK/stdout") == "TENANT $id PROJECT rpg-t-$id" ]] || return 1
     grep -Fxq 'TLS: on' "$WORK/stdout" &&
         grep -Fxq "Certificate SHA-256 fingerprint: $fingerprint" "$WORK/stdout" || return 1
-    tail -n +4 "$WORK/stdout" | cmp -s - "$WORK/compose-ps.out" || return 1
+    tail -n +8 "$WORK/stdout" | cmp -s - "$WORK/compose-ps.out" || return 1
     grep -q "^+ docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml --env-file .* --profile realtime ps --all --format " "$WORK/stderr" || return 1
     # JSON form: the echoed command stays on stderr, stdout is a single document.
     expect_exit 0 bash "$TENANT" status "$id" --json || return 1
@@ -539,7 +539,7 @@ status_check() {
         first=0
         fragment+="{\"service\":\"$service\",\"state\":\"$state\",\"health\":\"$health\"}"
     done < "$WORK/compose-ps.out"
-    grep -Fxq "{\"tenant_id\":\"$id\",\"compose_project\":\"rpg-t-$id\",\"state\":\"$want\",\"tls\":\"on\",\"tls_fingerprint\":\"$fingerprint\",\"services\":[$fragment]}" "$WORK/stdout" || {
+    grep -Fxq "{\"tenant_id\":\"$id\",\"compose_project\":\"rpg-t-$id\",\"state\":\"$want\",\"tls\":\"on\",\"tls_fingerprint\":\"$fingerprint\",\"public_host\":\"\",\"endpoints\":{\"gateway_tcp\":{\"protocol\":\"tcp\",\"host\":\"\",\"port\":$(env_value "$id" GATEWAY_CONTAINER_PORT)},\"game_udp\":{\"protocol\":\"udp\",\"host\":\"\",\"port\":$(env_value "$id" GAMESERVER_CONTAINER_PORT)},\"nakama_http\":{\"protocol\":\"tcp\",\"host\":\"\",\"port\":$(env_value "$id" NAKAMA_HTTP_PORT),\"scheme\":\"https\"}},\"services\":[$fragment]}" "$WORK/stdout" || {
         printf '    json: %s\n' "$(cat "$WORK/stdout")"; return 1; }
     tls_key_not_logged "$TENANT_STATE_DIR/tls/$id/tls.key" || return 1
     [[ -z $PY ]] && return 0
@@ -1377,6 +1377,7 @@ deploy_suite() {
     printf '    deploy_test.sh: %s\n' "$(printf '%s\n' "$out" | tail -n 1)"
 }
 run_case 'deploy and history verbs: deploy_test.sh passes (good, rollback, dry run, lock, retention, history, usage)' deploy_suite
+run_case 'public endpoint and firewall contracts: endpoint_test.sh passes' env -u TENANT_STATE_DIR -u TENANT_ENVIRONMENTS_TSV -u TENANT_ENV_EXAMPLE bash "$HERE/endpoint_test.sh"
 
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"
