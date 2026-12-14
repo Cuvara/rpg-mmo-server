@@ -60,7 +60,8 @@ import (
 //   - Unevaluable: quiesce_timeout, no_hold_line, ambiguous,
 //     hold_line_unresolved, no_timestamps.
 //
-// PASS only when the in-process churn verdict in result.json passed, every drop
+// PASS only when result.json's loadtest verdict is present and not INVALID, its
+// in-process churn verdict passed, every drop
 // has a sample, every sample is evaluable, every clean sample passes, every
 // damaged sample is restored, there is at least one clean sample, and no
 // hold_state line in the log was malformed.
@@ -298,6 +299,12 @@ type ChurnJudgement struct {
 	// aborts, baselines, received ratio, return to baseline), required to pass.
 	InProcessPass   bool   `json:"in_process_pass"`
 	InProcessReason string `json:"in_process_reason,omitempty"`
+	// LoadtestVerdict is result.json's run verdict (Evaluate): valid, degraded,
+	// invalid or missing; LoadtestReason is its reason. An invalid run is not a
+	// measurement (validityFailure) and a missing verdict leaves that unproven:
+	// either fails the judgement.
+	LoadtestVerdict string `json:"loadtest_verdict"`
+	LoadtestReason  string `json:"loadtest_reason,omitempty"`
 	Drops           int    `json:"drops"`
 	SampleCount     int    `json:"samples"`
 
@@ -517,6 +524,7 @@ func JudgeChurn(res *Result, log *HoldStateLog) (*ChurnJudgement, error) {
 		Schema: ChurnJudgeSchema, RunID: res.RunID, Label: res.Label, Mode: c.Mode,
 		PositionEpsilon: positionEpsilon, MatchSlackSec: churnJudgeSlack.Seconds(),
 		InProcessPass: c.Pass, InProcessReason: c.Reason,
+		LoadtestVerdict: loadtestVerdict(res.Verdict), LoadtestReason: res.Verdict.Reason,
 		Drops: c.Drops, SampleCount: len(c.Samples),
 		ByKind: map[string]*JudgeKindCounts{},
 		Log: JudgeLogStats{
@@ -618,9 +626,42 @@ func (j *ChurnJudgement) tally(js JudgeSample) {
 	j.Evaluated++
 }
 
+// The loadtest run verdicts loadtestVerdict reports.
+const (
+	loadtestVerdictValid    = "valid"
+	loadtestVerdictDegraded = "degraded"
+	loadtestVerdictInvalid  = "invalid"
+	loadtestVerdictMissing  = "missing"
+)
+
+// loadtestVerdict classifies a result's recorded run verdict. Evaluate never
+// returns the zero Verdict (a level that passes has all four criteria true, one
+// that fails has a Reason), so the zero value means the result carries none.
+func loadtestVerdict(v Verdict) string {
+	switch {
+	case v == (Verdict{}):
+		return loadtestVerdictMissing
+	case v.Invalid:
+		return loadtestVerdictInvalid
+	case v.Degraded:
+		return loadtestVerdictDegraded
+	}
+	return loadtestVerdictValid
+}
+
 // verdict applies the pass rule. The reason lists every failing condition.
 func (j *ChurnJudgement) verdict() (bool, string) {
 	var why []string
+	switch j.LoadtestVerdict {
+	case loadtestVerdictInvalid:
+		r := j.LoadtestReason
+		if r == "" {
+			r = "INVALID (no reason recorded)"
+		}
+		why = append(why, "loadtest verdict "+r)
+	case loadtestVerdictMissing:
+		why = append(why, "result carries no loadtest verdict, so its validity is unproven")
+	}
 	if !j.InProcessPass {
 		why = append(why, "in-process churn verdict failed: "+j.InProcessReason)
 	}
@@ -682,6 +723,11 @@ func WriteChurnJudgement(w io.Writer, j *ChurnJudgement) {
 		inproc = "FAIL (" + j.InProcessReason + ")"
 	}
 	fmt.Fprintf(w, "  in-process churn verdict: %s\n", inproc)
+	lt := j.LoadtestVerdict
+	if j.LoadtestReason != "" {
+		lt += " (" + j.LoadtestReason + ")"
+	}
+	fmt.Fprintf(w, "  loadtest verdict: %s\n", lt)
 	shown := 0
 	for _, js := range j.Judged {
 		if js.Class == judgeCleanPass || js.Class == judgeDamagedRestored || shown >= 10 {

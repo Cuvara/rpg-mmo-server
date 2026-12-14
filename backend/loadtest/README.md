@@ -378,7 +378,9 @@ log). For every sample:
    as continuity pass or fail; a damaged sample as `damaged_restored` or `damaged_not_restored`,
    **never as a pass**, and a damaged sample not restored is a continuity failure.
 
-**PASS** only when result.json's in-process churn verdict passed, every drop has a sample, no
+**PASS** only when result.json carries a loadtest verdict that is not INVALID (an INVALID run, e.g.
+a raw received ratio of 1.40, or a missing verdict FAILS and the reason names it), its in-process
+churn verdict passed, every drop has a sample, no
 `hold_state` line in the log is malformed, every sample is evaluable, every clean sample passes,
 every damaged sample is restored, and there is at least one clean sample. The verdict JSON counts
 all of it (`clean_pass`, `clean_fail` and per field, `damaged_before_hold` / `damaged_restored` /

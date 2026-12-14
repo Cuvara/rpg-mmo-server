@@ -18,7 +18,7 @@ func writeRun(t *testing.T, dir string, holdHP int) (string, string) {
 	t.Helper()
 	drop := time.Date(2026, 12, 14, 6, 0, 0, 0, time.UTC)
 	const user = "lt-cmd-00000"
-	res := load.Result{Schema: load.ResultSchema, RunID: "cmd", Churn: &load.ChurnStats{
+	res := load.Result{Schema: load.ResultSchema, RunID: "cmd", Verdict: load.Verdict{TickBudgetOK: true, SnapshotCadenceOK: true, NoErrors: true, NoFrameLoss: true}, Churn: &load.ChurnStats{
 		Mode: "abrupt", Drops: 1, RejoinsAttempted: 1, RejoinsSucceeded: 1, Pass: true,
 		Samples: []load.ChurnSample{{
 			UserID: user, EntityID: user, Mode: "abrupt",

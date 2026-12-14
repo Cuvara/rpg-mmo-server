@@ -247,12 +247,16 @@ func TestJudgeSample(t *testing.T) {
 	}
 }
 
-// judgeRun builds a passing in-process churn result around samples.
+// validVerdict is the loadtest verdict of a level that met every criterion.
+var validVerdict = Verdict{TickBudgetOK: true, SnapshotCadenceOK: true, NoErrors: true, NoFrameLoss: true}
+
+// judgeRun builds a valid loadtest result with a passing in-process churn verdict
+// around samples.
 func judgeRun(mode string, samples ...ChurnSample) *Result {
 	st := &ChurnStats{Mode: mode, Samples: samples}
 	passingStats(st, len(samples))
 	st.Pass = true
-	return &Result{RunID: "jr", Churn: st}
+	return &Result{RunID: "jr", Churn: st, Verdict: validVerdict}
 }
 
 func TestJudgeChurnVerdict(t *testing.T) {
@@ -342,6 +346,99 @@ func TestJudgeChurnVerdict(t *testing.T) {
 	}
 	if _, err := JudgeChurn(&Result{}, logOf()); err == nil {
 		t.Error("a result without churn must be an error")
+	}
+}
+
+// TestJudgeChurnRequiresAValidLoadtestVerdict: churnjudge cannot pass a run the
+// loadtest marked INVALID (here a raw received ratio of 1.40 behind a passing
+// per-session ratio, churn block and hold_state log) or a result that carries
+// no verdict; the same run with a valid verdict still passes.
+func TestJudgeChurnRequiresAValidLoadtestVerdict(t *testing.T) {
+	u := "lt-jr-00000"
+	line := holdAt(u, holdKindHold, 10, 20, 100)
+	line.LineNo = 1
+	log := &HoldStateLog{Lines: []HoldStateLine{line}, Total: 1, JSON: 1}
+	run := func(raw float64) *Result {
+		r := healthyResult()
+		r.RunID, r.Churn = "jr", judgeRun(ChurnAbrupt, sampleAt(u, 10, 20, 100)).Churn
+		r.Client.SnapshotsReceivedRatio, r.Client.SnapshotsReceivedRatioRaw = 1.00, raw
+		r.Client.SessionSnapshots = &SessionSnapshotStats{Applied: true, Ratio: 1.00}
+		r.Verdict = Evaluate(r)
+		return r
+	}
+	// fromDisk drops the "verdict" key from a result file, the way a result
+	// written without one reads.
+	fromDisk := func(r *Result) *Result {
+		raw, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &m); err != nil {
+			t.Fatal(err)
+		}
+		delete(m, "verdict")
+		if raw, err = json.Marshal(m); err != nil {
+			t.Fatal(err)
+		}
+		res, err := LoadChurnResult(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	tests := []struct {
+		name        string
+		res         *Result
+		wantPass    bool
+		wantVerdict string
+		wantWhy     string
+	}{
+		{"valid run passes", run(0.97), true, loadtestVerdictValid, ""},
+		{"INVALID run (raw 1.40) fails", run(1.40), false, loadtestVerdictInvalid,
+			"loadtest verdict INVALID: clients recorded 1.40x the snapshots the server sent; the two measurement windows disagree"},
+		{"zero verdict fails", func() *Result { r := run(0.97); r.Verdict = Verdict{}; return r }(), false,
+			loadtestVerdictMissing, "result carries no loadtest verdict"},
+		{"verdict absent from result.json fails", fromDisk(run(0.97)), false,
+			loadtestVerdictMissing, "result carries no loadtest verdict"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			j, err := JudgeChurn(tc.res, log)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The churn block and the log pass in every case: only the loadtest
+			// verdict differs.
+			if !j.InProcessPass || j.CleanPass != 1 || j.Clean != 1 || j.Unevaluable != 0 {
+				t.Fatalf("churn block or log did not pass: %+v", j)
+			}
+			if j.Pass != tc.wantPass || j.LoadtestVerdict != tc.wantVerdict {
+				t.Fatalf("pass %v verdict %q reason %q, want pass %v verdict %q",
+					j.Pass, j.LoadtestVerdict, j.Reason, tc.wantPass, tc.wantVerdict)
+			}
+			if tc.wantPass && j.Reason != "" {
+				t.Errorf("a passing judgement carries a reason: %q", j.Reason)
+			}
+			if !strings.Contains(j.Reason, tc.wantWhy) {
+				t.Errorf("reason %q, want %q", j.Reason, tc.wantWhy)
+			}
+			raw, err := json.Marshal(j)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if key := `"loadtest_verdict":"` + tc.wantVerdict + `"`; !bytes.Contains(raw, []byte(key)) {
+				t.Errorf("judgement JSON lacks %s: %s", key, raw)
+			}
+			var out bytes.Buffer
+			WriteChurnJudgement(&out, j)
+			if want := "  loadtest verdict: " + tc.wantVerdict; !strings.Contains(out.String(), want) {
+				t.Errorf("summary lacks %q:\n%s", want, out.String())
+			}
+			if tc.wantPass != strings.Contains(out.String(), "CHURNJUDGE PASS") {
+				t.Errorf("summary verdict line:\n%s", out.String())
+			}
+		})
 	}
 }
 

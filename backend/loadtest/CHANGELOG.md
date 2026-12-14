@@ -81,6 +81,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     mode. The earlier `/status` sampler and its dropped-session lower bound are removed. A run
     without churn serialises and evaluates exactly as before apart from the always-present raw
     ratio.
+  - *churnjudge cannot pass an INVALID run.* It FAILS, naming the loadtest validity reason, when
+    result.json's verdict is INVALID or the result carries no verdict (new `loadtest_verdict` /
+    `loadtest_reason` fields); before, only the in-process churn verdict was required.
 - **Sealed runs lost players to a send race.** `player.sendCounted` sealed and wrote frames with no
   lock, yet it is called from the input writer, the reader's pong reply and its resync request.
   `sealed.Session.Seal` is not safe for concurrent use (plain `sendSeq++`, one shared seal buffer), so
