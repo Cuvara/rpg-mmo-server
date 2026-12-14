@@ -1,0 +1,17 @@
+[Unit]
+Description=Encrypted off-host backups for every registered RPG tenant
+Wants=network-online.target
+After=network-online.target docker.service
+OnFailure=rpg-notify-failure@%n.service
+
+[Service]
+Type=oneshot
+Environment=RPG_DEPLOY_DIR=/opt/rpg-mmo/deploy
+EnvironmentFile=/etc/rpg-mmo/tenant-backup.env
+WorkingDirectory=/
+# systemd does not expand Environment variables in WorkingDirectory. Resolve
+# the checkout in the shell so its path has a single configuration point above.
+ExecStart=/bin/bash -c 'cd -- "$${RPG_DEPLOY_DIR}" && exec bash tenant/backup-tenants.sh --apply'
+UMask=0077
+Nice=10
+IOSchedulingClass=idle

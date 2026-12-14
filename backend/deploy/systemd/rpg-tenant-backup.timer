@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily RPG tenant backups after the local and offsite stack jobs
+
+[Timer]
+OnCalendar=*-*-* 04:45:00
+RandomizedDelaySec=10m
+Persistent=true
+Unit=rpg-tenant-backup.service
+
+[Install]
+WantedBy=timers.target

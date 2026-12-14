@@ -1392,6 +1392,16 @@ deploy_suite() {
 }
 run_case 'deploy and history verbs: deploy_test.sh passes (good, rollback, dry run, lock, retention, history, usage)' deploy_suite
 
+backup_suite() {
+    local out
+    out=$(bash "$HERE/backup_test.sh" 2>&1) || {
+        printf '%s\n' "$out" | grep -v ' PASS ' | sed 's/^/    /'
+        return 1
+    }
+    printf '    backup_test.sh: %s\n' "$(printf '%s\n' "$out" | tail -n 1)"
+}
+run_case 'per-tenant backups: backup_test.sh passes (offsite, alerts, isolation, credentials, dry run)' backup_suite
+
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"
     exit 1

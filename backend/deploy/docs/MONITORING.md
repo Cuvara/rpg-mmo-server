@@ -49,13 +49,14 @@ kube-prometheus-stack — see the graduation paths at the bottom.
 
 ## What we own
 
-Files under `backend/deploy/monitoring/`. Five are mounted into the `lgtm` image,
+Files under `backend/deploy/monitoring/`. Six are mounted into the `lgtm` image,
 one into the `alertmanager` container and one into the `alloy` container; two more
 are the check and its helper:
 
 | File | Mounted at | Purpose |
 |------|-----------|---------|
 | `prometheus.yaml` | `/otel-lgtm/prometheus.yaml` | Scrape config (the documented override point of the image), `rule_files:` and the `alerting:` block that points at Alertmanager |
+| `run-prometheus.sh` | `/otel-lgtm/run-prometheus.sh` | Copied startup script, adds the optional external URL; must be executable (git mode 100755) |
 | `alerts.yaml` | `/otel-lgtm/alerts.yaml` | Prometheus alerting rules (see "Alerting") |
 | `alertmanager.yml` | `/etc/alertmanager/alertmanager.yml` (in `alertmanager`) | Alert routing: info is dropped, warning/critical go to Discord |
 | `grafana-dashboards.yaml` | `/otel-lgtm/grafana/conf/provisioning/dashboards/rpg-dashboards.yaml` | Extra dashboard provider, added *alongside* the image's own |
@@ -78,11 +79,29 @@ so restarts keep the TSDB, Grafana state and Loki chunks.
 
 ### How extra scrape targets work
 
-`grafana/otel-lgtm` documents two override points: mount your own
-`/otel-lgtm/prometheus.yaml` (or `/otel-lgtm/otelcol-config.yaml`), or pass
-`PROMETHEUS_EXTRA_ARGS` / `OTELCOL_EXTRA_ARGS`. We mount `prometheus.yaml` —
-simplest working path: pull-based scraping of processes that already speak
-Prometheus, with no collector pipeline in between.
+We mount `/otel-lgtm/prometheus.yaml` for pull-based scraping of processes that
+already speak Prometheus. The pinned 0.11.15 image's `run-prometheus.sh` has no
+extra-arguments hook, so we also mount our copy of that script read-only.
+It preserves the stock flags and adds the optional external URL flags.
+Prometheus 3.x expands environment variables in `external_labels` automatically.
+On every `OTEL_LGTM_VERSION` bump, inspect `/otel-lgtm/run-prometheus.sh` in the
+new image and re-copy its flags before applying our additions. The bind-mounted
+host script must be executable because the image launches it directly; preserve
+git mode 100755 on Linux checkouts. CD restores mode 0755 after copying the
+downloaded bundle because GitHub artifact uploads do not preserve execute bits.
+
+`PROMETHEUS_ENV` supplies the external `env` label on alerts, defaulting to the
+Compose project name (including `docker compose -p ...`), then `dev` if absent.
+Set it explicitly to distinguish stacks sharing a Discord channel.
+`PROMETHEUS_EXTERNAL_URL` sets the browser-facing Prometheus URL used in Discord's
+Source link. For an SSH tunnel forwarding local port 9090 to the VM's Prometheus,
+use `PROMETHEUS_EXTERNAL_URL=http://localhost:9090`; each reader must open that
+tunnel. Use a reachable authenticated proxy URL for a shared link. Empty preserves
+the image's default container-hostname URL. `--web.route-prefix=/` keeps internal
+API/readiness paths at `/` even if the external URL includes a path; the proxy must
+strip that prefix. Alertmanager's default Discord template uses `.GeneratorURL`,
+so it needs no `--web.external-url` override. CD writes both variables from the
+GitHub Environment variables; `PROMETHEUS_ENV` falls back to its Compose project.
 
 The mount **replaces** the image's file, so `monitoring/prometheus.yaml` starts
 with a verbatim copy of the image's `otlp:` and `storage:` blocks (OTLP push
@@ -106,16 +125,32 @@ Targets:
 | `gameserver` | `host.docker.internal:9101` | host-run C# `dotnet run` |
 | `gateway-container` | `gateway:9102` | up with `--profile realtime` (i.e. `DEPLOY_MODE=containers`) |
 | `gameserver-container` | `gameserver-dotnet:9101` | same profile |
+| `gameserver-map02` | DNS A records for `gameserver-dotnet-map02`, port 9101 | Optional override service; refreshes every 30 s, zero targets when absent |
 
 `host.docker.internal` resolves inside the container because the service
 declares `extra_hosts: host.docker.internal:host-gateway` (needed on a plain
 Linux engine; Docker Desktop provides it anyway). Targets for processes that are
 not running show as **DOWN** — that is normal in a partial dev stack, not a
-misconfiguration.
+misconfiguration. LGTM and map02 share `gameserver-data`. Map02 uses underscore
+metric escaping and preserves exporter labels; `GameMetrics.cs` attaches `game`
+and `map_id` to every series, so the tick and reward rules grouped by those labels
+cover `map_02` automatically (#580).
+
+`GameServerMapTargetDown` warns after 2 minutes for each unreachable container
+target, even while another map is healthy. It excludes the host job, which is down
+by design with loopback-only container publications. A removed map02 container
+eventually disappears from DNS discovery and cannot be detected by this rule;
+`GameServerTargetDown` still covers all configured game-server targets being down.
+This per-target warning also fires for the static map01 container target in a
+host-only dev stack where that container is intentionally absent.
 
 ## Metrics contract
 
 ### Gateway (Go, `backend/gateway/metrics`)
+
+`gateway_redis_up` is refreshed by an in-gateway Redis probe every 15 seconds
+(#578). Compose stacks no longer need `/readyz` traffic or a manual curl after
+gateway restarts to keep `GatewayRedisUnreachable` accurate.
 
 Exposed on a **separate listener** from the realtime port — `--metrics-addr`
 (env `METRICS_ADDR`), default `:9102`; `off`/`none`/empty disables it.
@@ -1039,6 +1074,12 @@ http://localhost:9090/targets should list `node` as UP.
 Alerts are grouped by `alertname, job, game, map_id`, first notification after
 30s, a changed group after 5m, a repeat every 4h while still firing.
 
+Who is paged, escalation, the alert sources (rules, failed backup, failed operation,
+host down and certificate expiry still unwired) and the limits are in
+[ONCALL.md](ONCALL.md). Scripts and systemd jobs raise an alert through
+`monitoring/notify.sh`, which posts to this Alertmanager and never needs the webhook;
+systemd units opt in with `OnFailure=rpg-notify-failure@%n.service`.
+
 The webhook URL is a secret. CD writes it from the GitHub **Environment** secret
 `ALERTMANAGER_DISCORD_WEBHOOK_URL` into the `deploy/.env` it regenerates on every
 deploy (mode 600, never echoed). It is a separate secret from the repo-level
@@ -1073,7 +1114,8 @@ else; each rule's `description` annotation has the longer list.
 | `NakamaRewardsNotLanding` | warning | per `(game, map_id)`: failed reward outcomes (`partial\|not_granted\|unknown`) over all outcomes of `gameserver_nakama_reward_outcomes_total`, 5m rates, > 0.5 | 10m | Players kill things and are not paid while the game looks healthy (ADR-24 §8.1) | `NAKAMA_URL` scheme on the game server matches what Nakama serves; `NAKAMA_TLS_PIN`; Nakama `:7350` answers |
 | `NakamaRewardPathSilent` | info | no `reward_kills` answers in 15m while `gameserver_players_online` > 0 | 30m | Either nothing is dying or the reward path is not reached (`Nakama: disabled` at boot). Not an incident on its own, so it never reaches Discord | Read together with `NakamaRewardsNotLanding`; check the game server boot log for `Nakama: disabled` |
 | `GatewayTargetDown` | critical | `max(up{service="gateway"}) == 0` | 2m | No gateway scrape target is up. The `gateway` (host) and `gateway-container` jobs share `service="gateway"`, so one live target keeps it quiet | Is the gateway running; does `:9102` answer from the Prometheus container; see "Behaviour per deploy mode" |
-| `GameServerTargetDown` | critical | `max(up{service="gameserver"}) == 0` | 2m | No game server scrape target is up (`gameserver` and `gameserver-container` jobs). Does not prove the KCP/UDP listener is down | Is the game server running; does `:9101` answer; see "Behaviour per deploy mode" |
+| `GameServerTargetDown` | critical | `max(up{service="gameserver"}) == 0` | 2m | No game server scrape target is up (host, map01 container and discovered map02 targets). Does not prove the KCP/UDP listener is down | Is the game server running; does `:9101` answer; see "Behaviour per deploy mode" |
+| `GameServerMapTargetDown` | warning | `up == 0` for `gameserver-container` and `gameserver-map02` | 2m | A container target is unreachable while other maps may remain healthy; a map02 target removed from DNS disappears rather than paging | Check the named instance, process and `gameserver-data` network |
 | `GameServerTickOverrun` | warning | per `(game, map_id)`: `rate(gameserver_tick_overruns_total[5m]) / rate(gameserver_tick_duration_seconds_count[5m]) > 0.05` | 10m | More than 5% of base ticks missed their budget: sustained, not a single GC pause | CPU saturation and throttling, GC pauses, simulation-group durations; `SIM_CRITICAL_HZ` against the CPU budget |
 | `PostgresDown` | critical | `pg_up == 0 or up == 0` for `job=~"postgres-meta\|postgres-game"` | 2m | The exporter cannot reach that Postgres, or Prometheus cannot scrape the exporter. Meta and game are separate series | `docker compose ps`, then the database and exporter logs and credentials |
 | `RedisDown` | critical | `redis_up{job="redis"} == 0 or up{job="redis"} == 0` | 2m | Redis, or its exporter, is unreachable. Sessions, registry and event streams depend on it (ADR-4) | `docker compose ps redis redis-exporter`, Redis auth and logs |
@@ -1105,8 +1147,8 @@ Read from `prometheus.yaml`, `docker-compose.yml`, `cd.yml` and `CICD.md`
 
 | `DEPLOY_MODE` | What is scraped | Target-down rules |
 |---------------|-----------------|-------------------|
-| `host` | Host processes through `host.docker.internal:9102` / `:9101` (`gateway`, `gameserver`). The `*-container` jobs read DOWN, harmless | Correct. They fire when the process is stopped |
-| `containers` | The containers through `gateway:9102` / `gameserver-dotnet:9101` (`*-container` jobs), and also through the published host ports (`gateway`, `gameserver` jobs). All four share `service` | Correct. `max(up)` is 1 while either path is up, so they fire only when the container is gone |
+| `host` | Host processes through `host.docker.internal:9102` / `:9101` (`gateway`, `gameserver`). The `*-container` jobs read DOWN, harmless | `GatewayTargetDown` and `GameServerTargetDown` are correct: they fire when the process is stopped. `GameServerMapTargetDown` fires permanently for the static `gameserver-container` target, which is down by design in this mode (no CD environment runs `host` with monitoring today) |
+| `containers` | Service-name jobs reach `gateway:9102`, `gameserver-dotnet:9101` and optional map02; host jobs can be down with loopback-only publications | `max(up)` stays 1 while any target for that service is up; `GameServerMapTargetDown` also warns for each failed container scrape |
 | `k8s` | CD skips the compose steps, so it starts no `lgtm`, `alertmanager` or exporter (`node-exporter` included, so there are no host disk or memory alerts either). A compose stack started by hand cannot reach the pods' metrics ports: k3d publishes only the 7000–7100 range (`k8s/dev-up.sh`), and the compose data tier is not running | On such a hand-started stack `GatewayTargetDown` and `GameServerTargetDown` fire permanently, and so do `RedisDown` and `PostgresDown`. `GatewayRedisUnreachable` has no series and stays silent |
 
 On a CD-deployed `k8s` environment nothing is evaluated or delivered today, so
@@ -1169,7 +1211,7 @@ own default timeout of 5 minutes).
 **Recorded drill.** Every rule was fired or covered once on the cloud test VM manual
 stack on 2026-12-14: [drills/2026-12-14-alerting.md](drills/2026-12-14-alerting.md). It holds the
 per-rule trigger, fire, Discord and resolve times and the two limits found:
-`GatewayRedisUnreachable` pages falsely on compose (#578), and the reward-path rules and the 5%
+`GatewayRedisUnreachable` paged falsely on compose (fixed by the periodic probe in #578), and the reward-path rules and the 5%
 tick-overrun threshold need a drill under load (#579). Two mechanics the drill found:
 
 - A temporary threshold override for a drill can go into the running Prometheus without a
@@ -1266,20 +1308,16 @@ costs about 0.47 GiB of RAM (idle and under a probe load alike) and about 3.4 GB
 disk for the images. The table, the enable and disable commands and the keep decision
 are in `RUNBOOK-CLOUD-VM.md` section 0, "Monitoring baseline".
 
-One gap found there: `gateway_redis_up` is refreshed only when the gateway's
-`/readyz` runs, and compose has no probe that calls it. After a gateway start the
-gauge is `0` until the first `/readyz` request, so `GatewayRedisUnreachable` fires
-after 2 minutes with Redis healthy; it also cannot report a later Redis outage while
-nobody probes `/readyz`. On a manual compose stack, `curl localhost:9102/readyz`
-after every gateway start clears it. A fix (a compose healthcheck that calls
-`/readyz`, or sampling the gauge on a timer in the gateway) is not part of this
-change. The k8s manifests are not affected because the kubelet readiness probe calls
-it.
+The stale `gateway_redis_up` gauge found in that baseline is fixed by #578:
+the gateway samples Redis every 15 seconds independently of `/readyz` traffic.
+Manual compose stacks need no curl after startup or restart to refresh it.
 
 ### Secrets & variables per environment
 
 | Kind | Name | Default | Notes |
 |------|------|---------|-------|
+| var | `PROMETHEUS_ENV` | Compose project name | External alert `env` label; CD defaults to `vars.COMPOSE_PROJECT_NAME`, then `rpg-mmo-meta`. |
+| var | `PROMETHEUS_EXTERNAL_URL` | empty | Browser-facing Source URL, e.g. `http://localhost:9090` with an SSH tunnel; empty keeps the container hostname. CD rejects CR/LF for both Prometheus variables. |
 | **secret** | `GRAFANA_ADMIN_PASSWORD` | *(none — required)* | `GF_SECURITY_ADMIN_PASSWORD`. The deploy **fails** with `::error` if unset while monitoring is enabled. |
 | secret | `ALERTMANAGER_DISCORD_WEBHOOK_URL` | *(empty)* | GitHub **Environment** secret, separate from the repo-level `DISCORD_WEBHOOK_URL` (the CD-red `alert` job). CD writes it into the regenerated `deploy/.env` (mode 600, never echoed). Empty: a `::warning::` in the deploy log, the deploy continues, Discord delivery fails and is logged. A hand edit of `deploy/.env` is overwritten by the next deploy. See "Alerting". |
 | var | `ALERTMANAGER_PORT` / `ALERTMANAGER_BIND` | `9093` / `127.0.0.1` | Loopback-only: Alertmanager has no auth. Also not passed by CD yet, so the compose defaults apply. |

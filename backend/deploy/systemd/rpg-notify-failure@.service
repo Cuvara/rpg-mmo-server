@@ -1,0 +1,11 @@
+[Unit]
+Description=Notify on failure of %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Change this one line when the deploy checkout lives elsewhere.
+Environment=RPG_DEPLOY_DIR=/opt/rpg-mmo/deploy
+Environment=ALERTMANAGER_URL=http://127.0.0.1:9093
+ExecStart=/bin/bash ${RPG_DEPLOY_DIR}/monitoring/notify.sh --alertname OpsUnitFailed --severity warning --source operation --summary "Systemd unit failed: %i" --label "unit=%i"
