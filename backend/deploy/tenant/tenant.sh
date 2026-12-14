@@ -200,6 +200,8 @@ if [[ $VERB == start ]]; then
         ISOLATION_PORTS+=${ISOLATION_PORTS:+ }${PORT_LABELS[i]}:${ROW_PORTS[i]}
     done
     tenant_preflight
+    tenant_internal_ports config
 fi
 (cd -- "$DEPLOY_DIR" && "${COMPOSE_ARGS[@]}") || tenant_fail "Docker compose $VERB failed"
+if [[ $VERB == start ]]; then tenant_internal_ports live; fi
 if [[ $VERB == start ]]; then printf 'APPLIED: started %s\n' "$PROJECT"; else printf 'APPLIED: stopped %s\n' "$PROJECT"; fi

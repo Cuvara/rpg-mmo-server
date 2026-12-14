@@ -44,7 +44,7 @@ services:
           memory: "${GATEWAY_MEM_LIMIT:-128M}"
     ports:
       - "8000:8000"
-      - "9102:9102"
+      - "${BIND_INTERNAL:-127.0.0.1}:9102:9102"
 
   gameserver-dotnet:
     deploy:
@@ -55,7 +55,7 @@ services:
     ports:
       # Game port is KCP/UDP only; metrics stay TCP.
       - "9000:9000/udp"
-      - "9101:9101"
+      - "${GAMESERVER_CONTENT_BIND:-${BIND_INTERNAL:-127.0.0.1}}:9101:9101"
     environment:
       # Client-dialable address for the published 9000:9000/udp. The host is
       # LOCAL_ADVERTISE_HOST, which stack.sh sets to the WSL VM address under
@@ -274,4 +274,4 @@ services:
       GAMESERVER_SPAWN_SCATTER: ${GAMESERVER_SPAWN_SCATTER:-}
     ports:
       - "9002:9000/udp"
-      - "9103:9101"
+      - "${BIND_INTERNAL:-127.0.0.1}:9103:9101"

@@ -53,6 +53,10 @@ case "${1:-}" in
         done
         exit 1 ;;
     inspect)
+        if [[ ${2:-} != --format ]]; then
+            echo '[{"Config":{"Labels":{"com.docker.compose.service":"postgres"}},"HostConfig":{"PortBindings":{}},"NetworkSettings":{"Ports":{}}}]'
+            exit 0
+        fi
         fmt=${3:-} cid=${4:-}
         for f in "$FX"/container-*; do
             [[ -f $f ]] || continue
@@ -72,6 +76,10 @@ case "${1:-}" in
             if [[ -f $FX/ancestor.list ]] && grep -Fxq -- "$ref" "$FX/ancestor.list"; then printf 'deadbeef\n'; fi
         fi ;;
     compose)
+        case " $* " in
+            *" config --environment "*) echo BIND_INTERNAL=127.0.0.1; exit 0 ;;
+            *" config --format json "*) echo '{"services":{"postgres":{"ports":[{"target":5432,"host_ip":"127.0.0.1"}]}}}'; exit 0 ;;
+        esac
         [[ -z ${GAMESERVER_IMAGE+x} ]] || printf 'compose call saw GAMESERVER_IMAGE
 ' >> "$FX/compose-env.log"
         project='' envfile='' sub='' prev=''

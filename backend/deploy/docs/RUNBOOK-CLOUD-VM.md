@@ -393,8 +393,11 @@ whenever no `-f` is given, and `stack.sh` gives none for the default stack, so *
 files apply**. Lists under `ports:` are *added together*, not replaced. With the
 values in `.env.example` the merged config (checked with `docker compose --env-file
 .env --profile realtime config`) publishes **both** the base ports and the override
-ports for the gateway and the map_01 game server, all on `0.0.0.0` (neither file
-sets a host IP for these):
+ports for the gateway and the map_01 game server. Public client ports keep their
+all-interface bindings; **internal TCP publications bind `127.0.0.1` by default**
+through `BIND_INTERNAL`. Grafana alone retains its independent `GRAFANA_BIND`.
+The table below shows the host mappings (the internal rows have the same
+`${BIND_INTERNAL:-127.0.0.1}:` prefix in both compose files):
 
 | Host port | Proto | Service | From `docker-compose.yml` (base) | From `docker-compose.override.yml` | Open to clients? |
 |-----------|-------|---------|----------------------------------|-------------------------------------|------------------|
@@ -404,15 +407,15 @@ sets a host IP for these):
 | **9000** | **UDP** | game server map_01 (KCP) | — | `9000:9000/udp` | **Yes, UDP.** This is the address the game server advertises (§6). |
 | 9200 | UDP | game server map_01 (same container port 9000) | `${GAMESERVER_CONTAINER_PORT:-9200}:9000/udp` (`.env.example` sets 9200) | — | No. Not advertised; close it. |
 | 9002 | UDP | game server map_02 (KCP) | — (service exists only in the override) | `9002:9000/udp` | Only if testers must enter `map_02`. |
-| **9101** | TCP | game server map_01 metrics, `/healthz`, `/status`, **`/content`** | `${GAMESERVER_METRICS_PORT:-9101}:9101` | `9101:9101` | **Not directly.** The stock client refuses plain-http content (§7, #550), so serve `/content` and `/status` through the TLS site of §13 ("TLS content and status site") and keep 9101 closed in the security group. Anything this port exposes (`/metrics`, `/healthz` too) is unauthenticated; open it to clients only for a plain-http test with a non-stock client. |
-| 9103 | TCP | game server map_02 metrics | — | `9103:9101` | No. |
-| 9102 | TCP | gateway metrics, `/healthz` | `${GATEWAY_METRICS_PORT:-9102}:9102` | `9102:9102` | No. |
-| 7349 | TCP | Nakama gRPC | `${NAKAMA_GRPC_PORT:-7349}:7349` | — | No. |
-| 7351 | TCP | Nakama console | `${NAKAMA_CONSOLE_PORT:-7351}:7351` | — | No. |
-| 9100 | TCP | Nakama Prometheus metrics | `${NAKAMA_METRICS_PORT:-9100}:9100` | — | No. |
-| 5432 | TCP | PostgreSQL meta | `${POSTGRES_PORT:-5432}:5432` | — | No. |
-| 5433 | TCP | PostgreSQL game state | `${POSTGRES_GAME_PORT:-5433}:5432` | — | No. |
-| 6379 | TCP | Redis | `${REDIS_PORT:-6379}:6379` | — | No. |
+| **9101** | TCP | game server map_01 metrics, `/healthz`, `/status`, **`/content`** | `${GAMESERVER_CONTENT_BIND:-${BIND_INTERNAL:-127.0.0.1}}:${GAMESERVER_METRICS_PORT:-9101}:9101` | `${GAMESERVER_CONTENT_BIND:-${BIND_INTERNAL:-127.0.0.1}}:9101:9101` | **Not directly.** The stock client refuses plain-http content (§7, #550), so serve `/content` and `/status` through the TLS site of §13 ("TLS content and status site") and keep 9101 closed in the security group. Anything this port exposes (`/metrics`, `/healthz` too) is unauthenticated; use an SSH tunnel for direct operator access. |
+| 9103 | TCP | game server map_02 metrics | — | `${BIND_INTERNAL:-127.0.0.1}:9103:9101` | No. |
+| 9102 | TCP | gateway metrics, `/healthz` | `${BIND_INTERNAL:-127.0.0.1}:${GATEWAY_METRICS_PORT:-9102}:9102` | `${BIND_INTERNAL:-127.0.0.1}:9102:9102` | No. |
+| 7349 | TCP | Nakama gRPC | `${BIND_INTERNAL:-127.0.0.1}:${NAKAMA_GRPC_PORT:-7349}:7349` | — | No. |
+| 7351 | TCP | Nakama console | `${BIND_INTERNAL:-127.0.0.1}:${NAKAMA_CONSOLE_PORT:-7351}:7351` | — | No. |
+| 9100 | TCP | Nakama Prometheus metrics | `${BIND_INTERNAL:-127.0.0.1}:${NAKAMA_METRICS_PORT:-9100}:9100` | — | No. |
+| 5432 | TCP | PostgreSQL meta | `${BIND_INTERNAL:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432` | — | No. |
+| 5433 | TCP | PostgreSQL game state | `${BIND_INTERNAL:-127.0.0.1}:${POSTGRES_GAME_PORT:-5433}:5432` | — | No. |
+| 6379 | TCP | Redis | `${BIND_INTERNAL:-127.0.0.1}:${REDIS_PORT:-6379}:6379` | — | No. |
 
 Where base and override differ, in one line: **the base file only publishes the
 "offset" ports 8100 and 9200/udp (the `.env.example` defaults, there so containers
@@ -452,15 +455,42 @@ Everything else inbound stays **closed**, 9101 included: 8100, 9200/udp, 9101, 9
 9100, 5432, 5433, 6379. Outbound: leave open (image pulls, apt, git).
 
 > **Warning: `ufw` does not reliably protect published Docker ports.** Docker
-> programs its own iptables NAT and FORWARD rules for published ports, and traffic
-> to them does not pass through the `ufw` INPUT rules, so `ufw deny 5432` does not
-> close a published 5432. This runbook did not test that on a VM; it is documented
-> Docker behaviour (`VPS-SETUP.md` makes the related point that a provider firewall
-> sits in front of `ufw`), and the reason the **provider's security group is the
-> control** here. PostgreSQL, Redis and the Nakama
-> console are published on `0.0.0.0` by this compose file; the only thing between
-> them and the internet is the security group. Check it from outside the VM after
-> `up` (§6).
+> NAT/FORWARD rules can bypass INPUT rules. The internal compose publications
+> now bind host loopback by default; retain the provider security group too.
+> `BIND_INTERNAL=0.0.0.0` is an explicit local/scratch development opt-out and is
+> refused on shared deployments (`DEPLOY_ENVIRONMENT=dev` included). Grafana
+> keeps its independent `GRAFANA_BIND`; restrict it separately.
+
+`./stack.sh preflight` validates resolved publications without starting anything.
+`stack.sh up`, CD's compose-stack helper and tenant start/deploy validate before
+starting and inspect only their compose project's containers afterward. They do
+not scan the other game stack or `studio-hub` on the shared VM.
+
+**9101 rollout prerequisite (owner action, before the next `stack.sh up` or
+CD meta deploy):** the live StudioHub Caddy container uses the network gateway
+`192.168.250.1:9101`, recorded in section 13's worked example and
+[`internet-smoke-a5a6.md`](../../docs/measurements/internet-smoke-a5a6.md).
+Preserve that upstream without changing StudioHub by setting these two values
+in **the manual `rpg-mmo-meta` stack's existing `.env` only**:
+
+```dotenv
+GAMESERVER_CONTENT_BIND=192.168.250.1
+INTERNAL_BIND_ALLOW=192.168.250.1
+```
+
+Confirm that this is still StudioHub's bridge gateway before setting it; the
+address comes from that deployment record, not a portable Docker default.
+`GAMESERVER_CONTENT_BIND` otherwise inherits `BIND_INTERNAL=127.0.0.1`. Only
+map_01's 9101 publication uses it; map_02 metrics on 9103 stay internal.
+`INTERNAL_BIND_ALLOW` is an explicit space-separated list of permitted addresses,
+empty by default. Unlisted private addresses and wildcard addresses (`0.0.0.0`,
+`::`) fail on shared deployments, even if a wildcard is allow-listed. An isolated
+local/scratch stack may still explicitly use the warned `BIND_INTERNAL=0.0.0.0`
+opt-out. Host Caddy needs no exception and reaches `127.0.0.1:9101`.
+Verify `/content` and `/status` through public HTTPS after recreating the stack.
+
+MinIO API/console, Prometheus, OTLP, Loki and Alertmanager also default to host
+loopback; containers use service DNS on the Docker network instead of host ports.
 
 A UDP rule alone is not enough for the game port: the gateway port is TCP and the
 game port is UDP-only (no TCP fallback, ADR-32). A rule that opens `9000/tcp` instead
@@ -1354,10 +1384,9 @@ nc -vz -w 3 <vm-public-ip> 9101                                             # mu
 Worked example (cloud test VM, 2026-12-10): host `content.16-178-84-194.sslip.io`
 on the StudioHub Caddy (compose project `studio-hub`, upstream the network gateway
 `192.168.250.1:9101`), Let's Encrypt certificate; `/content` and `/status` 200,
-`/metrics`, `/healthz` and `/` 404, security-group rule for 9101/tcp revoked. Port
-9101 is still published on `0.0.0.0` by compose; the security group is what keeps it
-closed. Binding it to loopback or the bridge needs a stack recreate and is a
-follow-up. Evidence: [`internet-smoke-a5a6.md`](../../docs/measurements/internet-smoke-a5a6.md).
+`/metrics`, `/healthz` and `/` 404, security-group rule for 9101/tcp revoked.
+That capture predates loopback defaults (#560). Preserve this upstream with the
+explicit bridge binding and allow-list in section 5 before the next recreate. Evidence: [`internet-smoke-a5a6.md`](../../docs/measurements/internet-smoke-a5a6.md).
 
 Rollback: remove the site block (or restore the Caddyfile backup), validate and
 reload as in step 3, and reopen 9101/tcp only if a plain-http client must be served;

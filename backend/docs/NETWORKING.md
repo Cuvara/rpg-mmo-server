@@ -167,3 +167,28 @@ post-deploy smoke, `verify.sh` layer 4 `flow.smoke`) and the verify probe
 (`registry.addr_kcp_join`, `probe enterworld` printing `kcp_join=ok`) perform a real KCP join.
 Liveness checks use the game server's HTTP `/healthz`; a TCP connect to the game port is always
 refused, and `nc -u` "succeeds" against anything.
+
+### Compose internal publications
+
+Compose binds databases, Redis, Nakama gRPC/console/metrics, gateway metrics,
+game-server metrics/status/content (9101 and override 9103), MinIO, Prometheus,
+OTLP, Loki and Alertmanager to `BIND_INTERNAL=127.0.0.1` by default. Only an
+isolated local/scratch stack may opt out with `BIND_INTERNAL=0.0.0.0`; shared
+`DEPLOY_ENVIRONMENT` values fail the preflight. Grafana retains `GRAFANA_BIND`.
+Gateway TCP, Nakama HTTP/TLS and game KCP/UDP publications remain unchanged.
+
+Host tools use localhost; other containers use service DNS (`postgres:5432`,
+`redis:6379`, `gameserver-dotnet:9101`, `gateway:9102`) on the stack network.
+Stock clients use the public HTTPS content/status site, never direct port 9101.
+A host Caddy can use `127.0.0.1:9101`. Preserve the recorded StudioHub upstream
+with `GAMESERVER_CONTENT_BIND=192.168.250.1` and
+`INTERNAL_BIND_ALLOW=192.168.250.1` in the manual stack before rollout; confirm
+the bridge address first (RUNBOOK-CLOUD-VM section 5). Other container proxies
+can instead use service DNS on the game network.
+
+The publication guard validates resolved compose config before start and Docker
+bindings afterward, scoped to IDs returned by that compose project alone.
+
+Existing `OTLP_BIND`, `PROMETHEUS_BIND` and `ALERTMANAGER_BIND` overrides inherit
+`BIND_INTERNAL` when empty. An explicit `INTERNAL_BIND_ALLOW` lists permitted
+non-loopback addresses; shared stacks always refuse wildcard publications.

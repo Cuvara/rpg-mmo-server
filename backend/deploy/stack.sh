@@ -544,6 +544,8 @@ fi
 
 # Relative --env-file/-f paths only: the docker.exe shim cannot resolve absolute
 # WSL paths (docs/CICD.md §4a), which is why this script cd's to its own dir.
+source ./internal-ports.sh
+
 dc() { $COMPOSE -p "$PROJECT" $COMPOSE_FILES --env-file "$ENV_FILE" --profile realtime "$@"; }
 
 redis_cli() {
@@ -555,6 +557,7 @@ redis_cli() {
 do_up() {
 	check_secrets
 	check_tls || exit 1
+	internal_ports_check config dc || exit 1
 	if [ "$NO_BUILD" -eq 0 ]; then
 		# Nakama runtime plugin (gateway_token RPC). Built into ./modules,
 		# which the nakama service bind-mounts.
@@ -612,6 +615,7 @@ do_up() {
 
 	echo "==> starting the stack"
 	dc up -d
+	internal_ports_check live dc || exit 1
 
 	echo "==> waiting for the game server to register itself in Redis"
 	# The C# server self-registers into servers:map:<map_id> on boot and
@@ -773,6 +777,7 @@ do_check() {
 }
 
 case "$CMD" in
+preflight) internal_ports_check config dc ;;
 up) do_up ;;
 down)
 	if [ "$WIPE" -eq 1 ]; then dc down -v; else dc down; fi
@@ -782,7 +787,7 @@ logs) dc logs -f --tail=100 gateway gameserver-dotnet ;;
 health) do_health ;;
 check) do_check ;;
 *)
-	echo "unknown subcommand: $CMD (want up|down|ps|logs|health|check|check-secrets)" >&2
+	echo "unknown subcommand: $CMD (want up|down|ps|logs|health|check|check-secrets|preflight)" >&2
 	exit 2
 	;;
 esac

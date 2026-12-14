@@ -42,7 +42,14 @@ case "${1:-}" in
                     [[ ! -f $w/volumes-${arg#*project=}.out ]] || cat "$w/volumes-${arg#*project=}.out" ;;
             esac
         done ;;
+    inspect)
+        echo '[{"Config":{"Labels":{"com.docker.compose.service":"postgres"}},"HostConfig":{"PortBindings":{}},"NetworkSettings":{"Ports":{}}}]' ;;
     compose)
+        case " $* " in
+            *" config --environment "*) echo BIND_INTERNAL=127.0.0.1; exit 0 ;;
+            *" config --format json "*) echo '{"services":{"postgres":{"ports":[{"target":5432,"host_ip":"127.0.0.1"}]}}}'; exit 0 ;;
+            *" ps --all --quiet "*) echo fixture-container; exit 0 ;;
+        esac
         [[ ! -e $w/compose-fail ]] || exit 97
         case " $* " in *" ps "*) cat "$w/compose-ps.out" ;; esac ;;
     *) exit 99 ;;
@@ -284,7 +291,7 @@ docker_calls_read_only() {
     while IFS=$'\t' read -r caller cwd args; do
         case "$caller" in
             "$PROVISION")
-                printf '%s\n' "$args" | grep -Eq '^volume ls -q --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+$' || return 1 ;;
+                printf '%s\n' "$args" | grep -Eq '^(volume ls -q --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+|compose .* config --(environment|format json))$' || return 1 ;;
             "$DEPROVISION")
                 printf '%s\n' "$args" | grep -Eq '^ps -a --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+ --format \{\{\.Names\}\}$' || return 1 ;;
             *) printf '    unexpected docker caller: %s\n' "$caller"; return 1 ;;
@@ -517,9 +524,9 @@ lifecycle_apply() {
     eval "words=($printed)"
     expected="${words[*]:1}"
     [[ ${words[0]} == docker && $expected == "compose -p rpg-t-$id -f docker-compose.yml --env-file "*" --profile realtime "* ]] || return 1
-    [[ $(log_lines) == $((lines_before+1)) && $(tail -n 1 "$TENANT_DOCKER_LOG") == "$expected" ]] || {
+    [[ $(log_lines) -ge $((lines_before+1)) && $(grep -Fx "$expected" "$TENANT_DOCKER_LOG") ]] || {
         printf '    docker log tail: %s (wanted: %s)\n' "$(tail -n 1 "$TENANT_DOCKER_LOG")" "$expected"; return 1; }
-    [[ $(tail -n 1 "$WORK/docker-calls.log") == "$TENANT"$'\t'"$DEPLOY_P"$'\t'"$expected" ]] || return 1
+    grep -Fq "$TENANT"$'\t'"$DEPLOY_P"$'\t'"$expected" "$WORK/docker-calls.log" || return 1
     ! grep -q -- '--volumes' "$TENANT_DOCKER_LOG" || return 1
     [[ ! -d $TENANT_STATE_DIR/.lock ]] || return 1
     if [[ $verb == start ]]; then

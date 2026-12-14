@@ -53,7 +53,12 @@ case "${1:-}" in
         esac ;;
     stats)
         printf 'rpgt-iso-b-gameserver\t12.5%%\t30.1%%\nrpgt-iso-b-postgres-game\t3.0%%\t10.0%%\nrpgt-iso-b-redis\t1.0%%\t5.0%%\n' ;;
-    exec|compose) ;;
+    compose)
+        case " $* " in
+            *" config --environment "*) echo BIND_INTERNAL=127.0.0.1 ;;
+            *" config --format json "*) echo '{"services":{"postgres":{"ports":[{"target":5432,"host_ip":"127.0.0.1"}]}}}' ;;
+        esac ;;
+    exec) ;;
     *) exit 98 ;;
 esac
 exit 0

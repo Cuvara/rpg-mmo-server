@@ -267,3 +267,11 @@ tenant_history_live_images() {
     awk -F '\t' -v n="$keep" 'NR > 1 { sub(/\r$/, ""); if ($5 == "live" && $4 != "") rows[++c] = $4 }
         END { for (i = c; i >= 1 && k < n; i--) if (!(rows[i] in seen)) { seen[rows[i]] = 1; print rows[i]; k++ } }' "$file"
 }
+
+# Port guards never honour TENANT_PREFLIGHT=skip: a tenant is a shared stack.
+tenant_internal_ports() {
+    local mode=$1
+    tenant_compose_args
+    (cd -- "$DEPLOY_DIR" && source ./internal-ports.sh &&
+        DEPLOY_ENVIRONMENT=$ENVIRONMENT internal_ports_check "$mode" "${COMPOSE_ARGS[@]}")
+}

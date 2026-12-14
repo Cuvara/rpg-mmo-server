@@ -1360,3 +1360,18 @@ Free tier covers ~10k series / 50GB logs — enough through soft launch.
 The compose rules ("Alerting") do not carry over by themselves: move them to
 `PrometheusRule` objects. Add what the compose stack lacks: tick p99 over budget,
 allocation failure rate, save errors > 0, gateway auth failure spike, host disk.
+
+### Internal host bindings (#560)
+
+`BIND_INTERNAL=127.0.0.1` covers Prometheus, OTLP, Loki, Alertmanager and application
+metrics host publications. Grafana keeps `GRAFANA_BIND`. Container scrapes keep
+using `nakama:9100`, `gateway:9102`, `gameserver-dotnet:9101` and exporter service
+names; they do not depend on published host ports. The `host.docker.internal`
+jobs target host-run development processes and can stay DOWN in containers mode
+after this change; the `*-container` jobs remain authoritative. Host-run processes
+must listen on an address reachable from Docker for those dev jobs to work.
+Use localhost or an SSH tunnel for host queries; do not widen a shared stack.
+
+Existing `OTLP_BIND`, `PROMETHEUS_BIND` and `ALERTMANAGER_BIND` overrides inherit
+`BIND_INTERNAL` when empty. An explicit `INTERNAL_BIND_ALLOW` lists permitted
+non-loopback addresses; shared stacks always refuse wildcard publications.
