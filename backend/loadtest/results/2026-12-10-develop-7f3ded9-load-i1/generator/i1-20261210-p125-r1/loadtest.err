@@ -1,0 +1,23 @@
+	Command being timed: "/home/ubuntu/loadtest -join direct -sealed -encoding proto -movement cluster -baseline-entities 300 -duration 60s -warmup 5s -ramp 20 -gameserver-addr 172.31.45.78:9000 -server-id gs-dotnet-map_01 -gateway-metrics  -gameserver-metrics http://127.0.0.1:9101/metrics -players 125 -run-id i1-20261210-p125-r1 -label load-i1 i1-20261210-p125-r1 -json /home/ubuntu/load-i1/i1-20261210-p125-r1/result.json"
+	User time (seconds): 32.66
+	System time (seconds): 8.21
+	Percent of CPU this job got: 55%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:13.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 265940
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 116256
+	Voluntary context switches: 993385
+	Involuntary context switches: 44253
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

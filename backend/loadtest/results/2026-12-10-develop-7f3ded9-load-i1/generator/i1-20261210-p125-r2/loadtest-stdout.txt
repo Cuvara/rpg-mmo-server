@@ -1,0 +1,20 @@
+[loadtest] run i1-20261210-p125-r2: ramping 125 players at 20.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 6.251s; settling for 5s
+[loadtest] measuring for 1m0s
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+125      125     cluster  0.35ms    9.54ms    1.04ms     0.68%        60.25    66.7ms    89.5ms    37.1ms   115.2ms  68749     630       100.09%  0.00%     0.00%     0     ok     
+
+
+HIGHEST PASSING LEVEL: 125 players on one game server
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+125      1/1    0        9.5ms       9.5..9.5ms             1.0..1.0ms             67.1
+
+CEILING: at least 125 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/load-i1/i1-20261210-p125-r2/result.json

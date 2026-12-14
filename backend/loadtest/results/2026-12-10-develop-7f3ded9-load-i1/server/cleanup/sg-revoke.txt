@@ -1,0 +1,4 @@
+2026-12-14T04:20:03Z aws ec2 revoke-security-group-ingress --group-id sg-028ae3cac9bf9e296 --security-group-rule-ids sgr-0d7e020b6c05f10e5
+Return: true; revoked sgr-0d7e020b6c05f10e5 tcp 22 <owner-ip>/32 "owner SSH 2026-12-14 (I1 load run, revoke after)"
+Remaining tcp/22 rules after the revoke: sgr-0ffd803087253cfe7 <other owner IP>/32, sgr-07950d58ac2b509ce <other owner IP>/32
+Note: the source addresses were redacted before publication (public repository); rule ids are unchanged.

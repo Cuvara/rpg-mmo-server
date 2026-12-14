@@ -1,0 +1,3 @@
+2026-12-14T04:19:57Z
+{"capacity":100,"sealed_required":true,"players_online":0,"connections":0,"achieved_tick_hz":60.02833236082639,"uptime_seconds":58}
+/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.tls.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.tls.yml

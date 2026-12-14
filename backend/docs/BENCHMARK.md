@@ -42,6 +42,17 @@
 > contrast, is solved — 45.9 KB/s per client at 200 players, inside ADR-7's
 > threshold, measured to 0.3%. See [Part IV](#part-iv--entity-id-interning-2026-08-07)
 > and ADR-7's CURRENT STATE block.
+>
+> **Update 2026-12-14 (load run I1):** a separate-host generator now exists and the
+> first bracketed tick reading is in
+> [`measurements/2026-12-10-load-i1.md`](measurements/2026-12-10-load-i1.md): base-tick
+> p99 median 0.99 / 2.42 / 7.36 / 9.37 / 18.38 / 24.05 ms at 25 / 50 / 100 / 125 / 150
+> / 200 players, three runs per level (`i1-20261210-p025` … `p200`, `r1..r3`), on **one**
+> 1-vCPU / 256 MiB container; at 200 it is CPU-quota-bound. That is a bracket for that
+> container shape, **not a per-server player ceiling** (ADR-7), and it does not
+> re-validate any figure on this page. The 45.9 KB/s at 200 players in the box above is
+> superseded on the engaged mix (300 enemies per AOI, sealed): I1 reads 91.3 KB/s per
+> client at 200 and 29.0 KB/s at 25 (`i1-20261210-p200`, `p025`).
 
 > **Headline (Part I, pre-Protobuf): one game server holds ~150 concurrent players in the worst-case
 > dense-crowd shape before the 15Hz tick budget breaks. The bottleneck is
@@ -719,7 +730,11 @@ Ordered by measured impact:
    [Part V](#part-v--the-spatial-index-that-lost-2026-08-14). It was built,
    verified correct against the brute-force scan, and is **2.8x slower** at
    realistic density. The AOI scan's cost is not the distance tests.
-7. **⛔ BLOCKER — put the generator on a separate machine.** Not "before
+7. **⛔ BLOCKER — put the generator on a separate machine.** *(Done for one container
+   shape on 2026-12-14, load run I1,
+   [`measurements/2026-12-10-load-i1.md`](measurements/2026-12-10-load-i1.md); still
+   open: other container shapes, a server host with no co-tenant stacks, an A/B of
+   builds. The text below is the 2026-08 statement, kept as written.)* Not "before
    publishing a tier table": before *any* further capacity work. Bandwidth is now
    solved to the threshold and tick binds instead, and tick is the statistic a
    co-located generator distorts — measured 3.3x on p99 with a dose-response
@@ -2064,7 +2079,9 @@ makes the AOI gather scale with *area covered* instead of with entity count, and
 declines to engage when there is no area to exploit. What it does **not** do is
 move the per-server player ceiling, which remains **UNKNOWN** and blocked on a
 separate load-generator machine (ADR-7) — the gather is 77–83% of a 200-viewer
-tick, but no tick figure from this host bounds anything.
+tick, but no tick figure from this host bounds anything. *(2026-12-14: a separate-host
+bracket for one container shape now exists, load run I1, see the update at the top of
+this file; the ceiling is still unknown and this Part's statement is as written.)*
 
 ### What was not done
 
@@ -2297,7 +2314,9 @@ suspect the gate can measure instead of arguing.
   roaming tail. They are not telemetry, and the day this game has real position
   telemetry, the crossover should be re-measured against it rather than against this.
 - **Nothing about the per-server player ceiling changes.** It remains **UNKNOWN**
-  and blocked on a separate load-generator machine (ADR-7).
+  and blocked on a separate load-generator machine (ADR-7). *(2026-12-14: a
+  separate-host bracket for one container shape now exists, load run I1, see the update
+  at the top of this file; the ceiling is still unknown.)*
 
 ## Part XII — can a frame reach the decode step out of order? (2026-09-10, ADR-22)
 
