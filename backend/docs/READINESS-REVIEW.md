@@ -1,6 +1,6 @@
 # Readiness review K1 — go / no-go for the rental sprint (concierge pilot)
 
-**Status: DRAFT, 2026-12-14. Pending owner sign-off. Not a decision.** ClickUp K1
+**Status: SIGNED, 2026-12-14 (owner: conditional go, see section 7).** ClickUp K1
 (86ez0e6by, "Readiness review (go / no-go)"; acceptance: "review doc with go/no-go signed
 by the owner"). Section 7 is the owner's signature block and is blank on purpose. This
 document recommends. It decides nothing, changes no gate value or gate status, and runs
@@ -594,7 +594,7 @@ schedules most of them inside the MVP line.
    even if the answer is a manual check list.
    *Status 2026-12-14:* the 13 rules were fired once on the test stack, and Discord accepted
    every notification (`deploy/docs/drills/2026-12-14-alerting.md`). The false positive is
-   filed as #578. Still to do: the owner's display check, the webhook on every other
+   filed as #578. The owner's display check passed on 2026-12-14. Still to do: the webhook on every other
    environment, the drill under load (#579) and tenants (#567).
 6. **Tenant deploy path.** Fix #561 (smoketest secrets) and #562 (Nakama plugin check) or put
    the workarounds in the operator runbook (`TENANTS.md` or `RUNBOOK.md`), and run one tenant
@@ -660,13 +660,19 @@ This block is blank. It is filled by the owner, not by the review.
 
 | Field | Entry |
 |---|---|
-| Name | |
-| Date | |
-| Decision (go / conditional go / no-go) | |
-| Conditions accepted (list the numbers from section 6.1) | |
-| Decisions signed (list D1-D11, with any change to the default) | |
-| Exceptions or added conditions | |
-| Signature | |
+| Name | Project owner |
+| Date | 2026-12-14 |
+| Decision (go / conditional go / no-go) | Conditional go for the concierge pilot (section 6) |
+| Conditions accepted (list the numbers from section 6.1) | 1-16, as written |
+| Decisions signed (list D1-D11, with any change to the default) | D1-D11, all at the recommended default |
+| Exceptions or added conditions | None. Pricing, the payment provider and the selling entity stay open (backlog §5 items 1-3); the run lead proposes options to the owner |
+| Signature | Owner approval given in the owner's chat with the run lead on 2026-12-14 ("I agree to all"), recorded here by the run lead |
+
+**Condition status at signing (2026-12-14).** Condition 1 (#560): loopback binds merged in
+PR #582, the CD rollout fix in PR #583. Condition 2 (#564): tenant TLS merged in PR #575.
+Condition 5: the owner's display check is done (`deploy/docs/drills/2026-12-14-alerting.md`
+§2.3); the webhook on other environments, #579 and #567 stay open. Conditions 3, 4, 6 and 8 are
+open.
 
 ---
 
