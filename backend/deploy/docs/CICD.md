@@ -7,7 +7,7 @@ Two workflows plus one reusable building block:
 | CI | `.github/workflows/ci.yml` | push/PR to `main`/`master` (`backend/**`, `.github/workflows/**`), `workflow_dispatch` | Validate — per-module vet + test + build. Never deploys. |
 | Restore rehearsal | `.github/workflows/restore-drill.yml` | pull requests to `main`/`master`/`develop`/`staging`, weekly schedule, `workflow_dispatch` | Exercise PostgreSQL and Redis backups and restores on disposable GitHub-hosted services. The runner is pinned to Ubuntu 24.04; clients use PostgreSQL 16 and Redis 7.4. |
 | Dev backup rehearsal | `.github/workflows/backup-dev.yml` | `workflow_dispatch` only | Backup dev PostgreSQL and Redis without deployment; optional isolated scratch restore. Requires Environment `dev` protection (pending admin setup, see [RUNNER.md](RUNNER.md)) and a `[self-hosted, dev]` runner. |
-| CD | `.github/workflows/cd.yml` | push to `develop`, `staging`, `release-*`; `workflow_dispatch` (also the only way to reach `test-cloud`) | Build the deployable bundle, then deploy it to a self-hosted runner. |
+| CD | `.github/workflows/cd.yml` | push to `develop`, `staging`, `release-*`; `workflow_dispatch`. A push to `develop` deploys to `test-cloud` by default (repository variable `DEVELOP_TARGET`, see [Ref → environment → runner labels](#ref--environment--runner-labels)) | Build the deployable bundle, then deploy it to a self-hosted runner. |
 | _(reusable)_ | `.github/workflows/_go-module.yml` | `workflow_call` only | vet + test (+ optional build / artifact upload) for **one** Go module. |
 
 The self-hosted runner trust boundary, ephemeral JIT lifecycle, dev soak exclusion, and backup rehearsal procedures are documented in [RUNNER.md](RUNNER.md). The dev backup workflow uses its own `backup-dev` group; it is not serialized with CD, so schedule a no-CD window (see [RUNNER.md](RUNNER.md)). It uploads metadata only and does not deploy.
@@ -211,7 +211,8 @@ production / `build_images=true`; it is **not** on the deploy path.
 
 | Job | Runner | What it does |
 |-----|--------|--------------|
-| `resolve` | `ubuntu-latest` | Maps the ref (or the dispatch input) to an environment name and a runner-label JSON array. Unmapped refs fail loudly. Also emits `deploy_enabled`: always `true` for `dev` / `staging` / `production`; for `test-cloud` `true` only while the repository variable `TEST_CLOUD_ENABLED` is exactly `true` (otherwise a `::notice::` and `false`, exit 0). Runs in parallel with all test jobs. See [test-cloud](#test-cloud-cd-to-the-cloud-test-vm). |
+| `resolve` | `ubuntu-latest` | Maps the ref (or the dispatch input) to an environment name and a runner-label JSON array. Unmapped refs fail loudly. A push to `develop` maps to the repository variable `DEVELOP_TARGET` (`test-cloud` when unset or empty, or `dev`; any other value fails with `::error::`). Also emits `deploy_enabled`: always `true` for `dev` / `staging` / `production`; for `test-cloud` `true` only while the repository variable `TEST_CLOUD_ENABLED` is exactly `true` (otherwise a `::notice::`, a step-summary line naming the variable, and `false`, exit 0). Runs in parallel with all test jobs. See [test-cloud](#test-cloud-cd-to-the-cloud-test-vm). |
+| `deploy-hold` | same labels as `deploy` | "Check measurement deploy hold". Needs `resolve`; runs only when `deploy_enabled` is `true`. Sparse-checks out `backend/deploy/deploy-hold.sh` and runs it against the hold file on the runner host (`vars.DEPLOY_HOLD_FILE`, default `$HOME/deploy-hold`). Outputs `held` and `hold_reason`. **Binds to no Environment**, so it runs without the reviewer approval that `db-migrate` and `deploy` wait for. A failed check fails the run; it never deploys silently. See [Measurement deploy hold](#measurement-deploy-hold). |
 | `test-shared` | `ubuntu-latest` | `_go-module.yml` on `backend/shared`. Gate for the other module tests. |
 | `test-gateway`, `test-gameserver`, `test-nakama`, `test-smoketest` | `ubuntu-latest` | `_go-module.yml`, one job per module, all parallel after `test-shared`. |
 | `test-integration` | `ubuntu-latest` | `_go-module.yml` on `backend/integration_test` (E2E, gateway + gameserver in-process). Needs the four module tests. |
@@ -220,7 +221,7 @@ production / `build_images=true`; it is **not** on the deploy path.
 | `build-plugin` | `ubuntu-latest` | `_go-module.yml` with `needs_docker: true` → `docker build -f nakama-plugin.Dockerfile --target export` → uploads `nakama-plugin-<sha>`. Parallel with the binary builds. |
 | `build-images` | `ubuntu-latest` | Gateway + gameserver container images → GHCR, a matrix with one leg per game (the gateway is built in the `cuvara` leg only). Conditional (see below). |
 | `bundle` | `ubuntu-latest` | Downloads `bin-*-<sha>` (`merge-multiple`) + `nakama-plugin-<sha>`, adds `docker-compose.yml`, `Makefile`, `.env.example`, `deploy-local.sh`, `COMMIT`, asserts every expected file is present, uploads `deploy-bundle-<sha>` (14 days, `include-hidden-files` for `.env.example`). Compiles nothing. |
-| `deploy` | `${{ fromJSON(resolve.runner_labels) }}` | Checkout → download bundle → `install` into `$RPG_DEPLOY_DIR` (keeping `.prev` binaries) → write `.env` from Environment secrets → **bring up the data tier** (postgres, redis, nakama; no `realtime` profile) → **apply pending migrations** → `docker compose up -d` with the remaining profiles → then **either** `deploy-local.sh restart` (host mode) **or** build images + bring up the `realtime` profile + register the game server (containers mode). Outputs `deploy_dir`, `deploy_mode`. See §3b. |
+| `deploy` | `${{ fromJSON(resolve.runner_labels) }}` | Runs only when `deploy_enabled == 'true'` **and** `deploy-hold` reports `held != 'true'` (the same condition gates `db-migrate`). Checkout → download bundle → `install` into `$RPG_DEPLOY_DIR` (keeping `.prev` binaries) → write `.env` from Environment secrets → **bring up the data tier** (postgres, redis, nakama; no `realtime` profile) → **apply pending migrations** → `docker compose up -d` with the remaining profiles → then **either** `deploy-local.sh restart` (host mode) **or** build images + bring up the `realtime` profile + register the game server (containers mode). Outputs `deploy_dir`, `deploy_mode`. See §3b. |
 
 > **Why migrations run inside `deploy` and not in `db-migrate`.** They were in the earlier
 > job, which cannot work on an environment that has never been deployed: the database does
@@ -241,8 +242,9 @@ production / `build_images=true`; it is **not** on the deploy path.
 > because `deploy` depends on it and the backup is still what gates the deploy.
 | `post-deploy-smoke` | same labels as `deploy` | Sources `$RPG_DEPLOY_DIR/deploy/.env`, overrides the two client-facing addresses (below), and runs `bin/smoketest` (Nakama health → device auth → `gateway_token` RPC → gateway `MsgAuth`/`MsgEnterWorld` → game server join → input/snapshot → disconnect). Separate job so "deploy broke" and "the flow broke" are distinguishable at a glance. Takes the deploy dir from `needs.deploy.outputs.deploy_dir`, so it needs no `environment:` (no second production approval). |
 | `post-deploy-smoke` | same labels as `deploy` | Sources `$RPG_DEPLOY_DIR/deploy/.env` and runs `bin/smoketest` (Nakama health → device auth → `gateway_token` RPC → gateway `MsgAuth`/`MsgEnterWorld` → game server join → input/snapshot → disconnect). Separate job so "deploy broke" and "the flow broke" are distinguishable at a glance. Takes the deploy dir from `needs.deploy.outputs.deploy_dir`, so it needs no `environment:` (no second production approval). |
-| `trigger-test-cloud` | `ubuntu-latest` | Optional chain: after a green `develop` push deploy, dispatches `cd.yml` for `test-cloud` (`gh workflow run`, `actions: write`). Skipped unless `TEST_CLOUD_ENABLED` **and** `TEST_CLOUD_AUTO_DEPLOY` are both `true`. See [test-cloud](#test-cloud-cd-to-the-cloud-test-vm). |
-| `summary` | `ubuntu-latest` | `if: always()` — step-summary table with ref, commit, runner, deploy enabled, deploy dir and the `deploy` / `post-deploy-smoke` results. |
+| `trigger-test-cloud` | `ubuntu-latest` | Optional chain, only for `DEVELOP_TARGET=dev` (`resolve.environment == 'dev'`): after a green `dev` deploy of a `develop` push, dispatches `cd.yml` for `test-cloud` (`gh workflow run`, `actions: write`). Skipped unless `TEST_CLOUD_ENABLED` **and** `TEST_CLOUD_AUTO_DEPLOY` are both `true`. When `develop` already targets `test-cloud` the job is skipped, so there is no double deploy. See [test-cloud](#test-cloud-cd-to-the-cloud-test-vm). |
+| `alert` | `ubuntu-latest` | Opens or closes the `cd-red` issue from the deploy result. Needs `deploy-hold`; it runs only when `deploy_enabled == 'true'` and `held != 'true'`, so a deliberate skip (test-cloud disabled, or a measurement hold) neither opens nor closes the issue. |
+| `summary` | `ubuntu-latest` | `if: always()` — step-summary table with ref, commit, runner, deploy enabled, **deploy hold**, **hold reason**, deploy dir and the `deploy` / `post-deploy-smoke` results. |
 
 **`post-deploy-smoke` inputs.** `deploy/.env` is written for the **services**, and the
 smoke test is a **client**, so sourcing it is not sufficient — two of the addresses it
@@ -308,15 +310,34 @@ containers before `deploy-local.sh` starts the binaries again.
 
 | Branch | GitHub Environment | Runner labels |
 |--------|--------------------|---------------|
-| `develop` | `dev` | `self-hosted`, `dev` |
+| `develop` | `DEVELOP_TARGET` (default `test-cloud`; `dev` only when set) | `self-hosted`, `test-cloud` (or `self-hosted`, `dev` when `DEVELOP_TARGET=dev`) |
 | `staging` | `staging` | `self-hosted`, `staging` |
 | `release-*` | `production` | `self-hosted`, `production` |
-| *(none: dispatch only, or chained after a green `develop` deploy when enabled)* | `test-cloud` | `self-hosted`, `test-cloud` |
+
+**`DEVELOP_TARGET`** is a **repository** variable: `test-cloud` (the default when
+unset or empty) or `dev`. Any other value makes `resolve` fail with `::error::`.
+Set it to `dev` only when a runner with the labels `self-hosted`, `dev` is
+registered; today the only self-hosted runner is `oracle-a1-test-cloud` (labels
+`self-hosted`, `test-cloud`). The `staging` and `release-*` rows are unchanged.
 
 `workflow_dispatch` accepts an `environment` choice (`dev` / `staging` /
-`production` / `test-cloud`, default `dev`) that overrides the ref mapping, a
-`skip_tests` boolean for emergency builds, and a `build_images` boolean. No push
-ref maps to `test-cloud`, and `cd.yml` has no `pull_request` trigger.
+`production` / `test-cloud`, default `dev`) that **wins over** the ref mapping, a
+`skip_tests` boolean for emergency builds, and a `build_images` boolean. `cd.yml`
+has no `pull_request` trigger.
+
+**Concurrency.** The workflow-level group is
+`cd-<dispatch environment | DEVELOP_TARGET for develop | staging | production>` with
+`cancel-in-progress: true`. A `develop` push and a `test-cloud` dispatch therefore
+share the group `cd-test-cloud`, and only the newest one deploys.
+
+**A push run never waits forever for a missing runner.**
+`develop` maps only to a runner label that exists by default (`test-cloud`).
+While `TEST_CLOUD_ENABLED` is not `true`, no job binds to the runner, so nothing
+queues. A job queued for a label no runner has is failed by GitHub after 24 h and
+cancelled much earlier by the next push (concurrency). Before this change `develop`
+mapped to `dev`, which has no runner, so every push run queued until the next push
+cancelled it. An Environment **approval** wait (required reviewers) is the owner's
+setting, not a missing runner (see [test-cloud](#test-cloud-cd-to-the-cloud-test-vm)).
 
 ### Two environments on one runner
 
@@ -560,7 +581,8 @@ it at the price of changing the default build, which this change deliberately do
 
 ### test-cloud: CD to the cloud test VM
 
-`test-cloud` deploys `develop` (or any ref chosen at dispatch) to the single AWS
+`test-cloud` is the default target of a push to `develop` (repository variable
+`DEVELOP_TARGET`, default `test-cloud`) and of a dispatch that names it. It deploys to the single AWS
 test VM described in [`RUNBOOK-CLOUD-VM.md`](RUNBOOK-CLOUD-VM.md), through the
 same `db-migrate` / `deploy` / `post-deploy-smoke` jobs the other environments
 use. Nothing in those jobs is specific to it: it is one more row in
@@ -605,9 +627,12 @@ repository variable.
 | Trigger | When it deploys test-cloud |
 |---|---|
 | `workflow_dispatch`, `environment: test-cloud` | Whenever `TEST_CLOUD_ENABLED=true`: `gh workflow run cd.yml --ref develop -f environment=test-cloud` |
-| Push to `develop` | Only through the `trigger-test-cloud` job, and only when `TEST_CLOUD_ENABLED=true` **and** `TEST_CLOUD_AUTO_DEPLOY=true` |
+| Push to `develop`, `DEVELOP_TARGET` unset, empty or `test-cloud` (default) | Directly, whenever `TEST_CLOUD_ENABLED=true`. With the variable off the run is green with a notice and a step-summary line naming `TEST_CLOUD_ENABLED`; no job binds to the runner |
+| Push to `develop`, `DEVELOP_TARGET=dev` | Only through the `trigger-test-cloud` job, and only when `TEST_CLOUD_ENABLED=true` **and** `TEST_CLOUD_AUTO_DEPLOY=true` |
 
-`trigger-test-cloud` runs after the `dev` deploy is green. `post-deploy-smoke` is
+Either way a measurement hold ([below](#measurement-deploy-hold)) can skip the deploy.
+
+`trigger-test-cloud` exists only for `DEVELOP_TARGET=dev` and runs after the `dev` deploy is green. `post-deploy-smoke` is
 skipped on `dev` (it runs `DEPLOY_MODE=k8s`), so the job accepts a skipped smoke
 and refuses a failed or cancelled one. It dispatches a **new** run of `cd.yml`
 (`gh workflow run`, token permission `actions: write`; a `GITHUB_TOKEN` may start
@@ -615,7 +640,9 @@ and refuses a failed or cancelled one. It dispatches a **new** run of `cd.yml`
 dispatch names `--ref develop`, so it deploys develop's HEAD **at dispatch time**,
 which can be newer than the commit that started the chain. The dispatched run has
 its own concurrency group `cd-test-cloud`, so `dev` and `test-cloud` never cancel
-each other, and a newer `test-cloud` run supersedes an older one.
+each other, and a newer `test-cloud` run supersedes an older one. When `develop`
+targets `test-cloud` directly, the push run itself is in `cd-test-cloud`, so only
+the newest `develop` commit (or `test-cloud` dispatch) deploys.
 
 **Transport: a self-hosted runner on the VM (chosen).** Labels `self-hosted`,
 `test-cloud`, installed as a systemd service under a dedicated non-root user
@@ -723,10 +750,41 @@ has no `REDIS_PASSWORD`, so the CD Redis runs without one).
 
 **Required reviewer.** The Environment has one, so each job bound to it (`Back up
 databases`, `Deploy to test-cloud`) waits for approval, including runs started
-by `trigger-test-cloud`.
+by `trigger-test-cloud`. Now that every `develop` push targets `test-cloud`, **each
+develop push deploy waits for the owner's approval**. That wait is an owner
+setting, not a missing runner; the newer push cancels the waiting run
+(concurrency). `deploy-hold` binds to no Environment, so the hold check runs
+before and without that approval.
 
-**Repository variables.** `TEST_CLOUD_ENABLED` (turns the path on) and the
-optional `TEST_CLOUD_AUTO_DEPLOY` (chains it after every green `develop` deploy).
+**Repository variables.** `TEST_CLOUD_ENABLED` (turns the path on), `DEVELOP_TARGET`
+(`test-cloud` default, or `dev`; see above), `DEPLOY_HOLD_FILE` (optional path of
+the hold file on the runner host) and the optional `TEST_CLOUD_AUTO_DEPLOY`
+(chains a `test-cloud` deploy after a green `dev` deploy; only meaningful with
+`DEVELOP_TARGET=dev`).
+
+#### Measurement deploy hold
+
+A deploy replaces the containers on the VM, so a deploy during a load, soak or
+churn run ruins the measurement. A **hold file** on the runner host tells CD to skip
+the deploy.
+
+| | |
+|---|---|
+| Script | `backend/deploy/deploy-hold.sh`, run by the `deploy-hold` job |
+| Path | `DEPLOY_HOLD_FILE` (repository variable, passed as env) if set, else `$HOME/deploy-hold` of the runner user: `/home/gha-runner/deploy-hold` on the VM |
+| Format | `key=value` lines: `owner=`, `task=`, `expires=<ISO-8601 UTC>` (parseable by `date -u -d`, e.g. `2026-12-14T18:00:00Z`), optional `note=`. The file is parsed with `grep`/`sed`, never sourced |
+| No file | `held=false`, summary line "no deploy hold" |
+| `expires` in the future | `held=true`, `::notice::` and summary "Deploy HELD by <owner> for <task> until <expires>: deploy skipped; remove <path> or wait for expiry" |
+| `expires` in the past | `held=false`, `::warning::` "expired deploy hold ignored"; the file stays in place |
+| `expires` missing or unparseable | `held=true`, `::warning::` "deploy hold has no valid expires=; honoured until the file is removed" |
+
+The script writes `held` and `hold_reason` to `$GITHUB_OUTPUT` and the summary, and
+exits 0 in every case above (non-zero only on an internal error). `db-migrate` and
+`deploy` run only when `held != 'true'`; `alert` does too, so a held run neither
+opens nor closes the `cd-red` issue. A failed hold check fails the run, so a skipped
+deploy turns red instead of deploying silently. A hold does **not** stop a deploy
+already running. Set and clear commands and the checklist for measurement tasks:
+[RUNBOOK-CLOUD-VM.md §12 "Measurement deploy hold"](RUNBOOK-CLOUD-VM.md#measurement-deploy-hold).
 
 **Smoke from the VM.** `post-deploy-smoke` runs **on the VM** and dials
 `GAMESERVER_PUBLIC_ADDR`, the Elastic IP. The UDP packets leave through the
@@ -1042,13 +1100,16 @@ Environments are `dev`, `staging`, `production` and `test-cloud` (Settings → E
 Put protection rules (required reviewers, branch restriction to `release-*`) on
 **production**. `test-cloud` is off until `TEST_CLOUD_ENABLED=true`; a
 deployment-branch rule limiting it to `develop` is **required** (enable it before
-setting that variable), and required reviewers are recommended.
+setting that variable), and required reviewers are recommended (the live
+Environment has one, so every `develop` push deploy waits for approval).
 
 **Repository variables for the cloud test VM** (Settings → Secrets and variables →
 Actions → Variables, not an Environment): `TEST_CLOUD_ENABLED` (the exact string
-`true` turns the `test-cloud` path on) and `TEST_CLOUD_AUTO_DEPLOY` (the exact
-string `true`, together with the first, chains a `test-cloud` deploy after every
-green `develop` deploy). The full `test-cloud` Environment variable and secret list
+`true` turns the `test-cloud` path on), `DEVELOP_TARGET` (`test-cloud` default, or
+`dev`: where a `develop` push deploys), `DEPLOY_HOLD_FILE` (optional hold-file
+path) and `TEST_CLOUD_AUTO_DEPLOY` (the exact string `true`, together with
+`TEST_CLOUD_ENABLED` and `DEVELOP_TARGET=dev`, chains a `test-cloud` deploy after a
+green `dev` deploy). The full `test-cloud` Environment variable and secret list
 is in [test-cloud](#test-cloud-cd-to-the-cloud-test-vm).
 
 **Hard requirements.** The deploy job fails loudly if any of these is empty:
@@ -1128,7 +1189,7 @@ the same name does not satisfy `secrets.X` inside a job with
 ```
 feature/*  ──PR──►  main      (ci.yml validates; no deploy)
                       │
-                      ├──►  develop     ──► CD ──► dev VPS
+                      ├──►  develop     ──► CD ──► test-cloud VM (DEVELOP_TARGET, default; `dev` VPS only when set)
                       ├──►  staging     ──► CD ──► staging VPS
                       └──►  release-X.Y ──► CD ──► production VPS
 ```
