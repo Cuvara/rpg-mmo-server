@@ -439,11 +439,13 @@ def main():
         vwb = [v for v in vm if lo <= v[0] < hi]
         sb = [x for x in sw_status if lo <= iso(x["t"]) < hi]
         bk_rows.append({
-            "start_s": b * bsz, "handed_p99": dist(b_hand[b])["p99"] if b_hand[b] else None,
+            "start_s": b * bsz, "handed_p50": dist(b_hand[b])["p50"] if b_hand[b] else None,
+            "handed_p99": dist(b_hand[b])["p99"] if b_hand[b] else None,
             "handed_max": dist(b_hand[b])["max"] if b_hand[b] else None,
             "ack_delay_p50": dist(b_ack[b])["p50"] if b_ack[b] else None,
             "ack_delay_p99": dist(b_ack[b])["p99"] if b_ack[b] else None,
             "ack_delay_max": dist(b_ack[b])["max"] if b_ack[b] else None,
+            "ack_interval_p50": dist(b_ackiv[b])["p50"] if b_ackiv[b] else None,
             "ack_interval_p99": dist(b_ackiv[b])["p99"] if b_ackiv[b] else None,
             "ack_interval_max": dist(b_ackiv[b])["max"] if b_ackiv[b] else None,
             "srtt_mean": dist(srtt_b[b], 1)["mean"] if srtt_b[b] else None,
@@ -680,7 +682,8 @@ def main():
     for n in incidents:
         say(json.dumps(n))
     say("")
-    hdr = ["start_s", "handed_p99", "handed_max", "ack_delay_p50", "ack_delay_p99", "ack_delay_max", "ack_interval_p99", "ack_interval_max",
+    hdr = ["start_s", "handed_p50", "handed_p99", "handed_max", "ack_delay_p50", "ack_delay_p99", "ack_delay_max",
+           "ack_interval_p50", "ack_interval_p99", "ack_interval_max",
            "srtt_mean", "srtt_max", "retx_timeout_in_bucket", "tcp_connect_p50", "tcp_connect_p99", "tcp_connect_max", "lan_ping_max",
            "lan_ping_timeouts", "ws_cpu_mean", "ws_cpu_max", "loadtest_cpu_mean", "loadtest_cpu_max", "host_steal_max", "host_us_sy_max",
            "status_max_update_gap_ms"]
