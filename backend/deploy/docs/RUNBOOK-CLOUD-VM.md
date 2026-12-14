@@ -134,16 +134,20 @@ MiB, average of 3 samples (`MemUsage` of `docker stats`):
   ([drill record](drills/2026-12-14-alerting.md)). Grafana, Prometheus, Alertmanager, Loki and OTLP are bound to
   `127.0.0.1` (`GRAFANA_BIND=127.0.0.1` was set in `.env`, replacing the compose
   default `0.0.0.0`); reach Grafana with `ssh -L 3000:127.0.0.1:3000 ubuntu@<vm-ip>`.
-- **`GatewayRedisUnreachable` fires falsely until `/readyz` is called once.**
-  `gateway_redis_up` is only updated when the gateway's `/readyz` runs
-  (`backend/gateway/cmd/gateway/main.go`, the `redis` readiness check is the
-  sampler), and this compose stack has no probe that calls it. After a gateway
-  restart the gauge reads `0`, and 2 minutes later the alert fires although Redis is
-  fine. This happened here; `curl -s localhost:9102/readyz` set it to `1` and the
-  alert cleared within a minute. The gauge then stays at its last value, so it also
-  cannot show a later Redis outage until something probes `/readyz`. After starting
-  or restarting the gateway on this stack, run that `curl` once. A permanent fix
-  (a compose healthcheck or a periodic probe) is outside this section.
+- **Gateway Redis sampling fixed (#578).** The gateway now probes Redis every
+  15 seconds itself and refreshes `gateway_redis_up`; no `/readyz` curl is needed
+  after a restart or to detect a later outage. The stale-gauge false alert seen
+  in the baseline and the alerting drill is historical.
+- **Stack identity and Source links (#584):** set `PROMETHEUS_ENV=rpg-mmo-meta`
+  and `PROMETHEUS_EXTERNAL_URL=http://localhost:9090` in the manual stack's `.env`.
+  The URL assumes each reader opens `ssh -L 9090:127.0.0.1:9090 ubuntu@<vm-ip>`;
+  use a reachable authenticated proxy URL for shared access. An empty URL keeps
+  the container-hostname default. Other stacks should use their own env label.
+- **Map02 coverage (#580):** DNS discovery scrapes `gameserver-dotnet-map02:9101`
+  over `gameserver-data` when the override service exists. Tick/reward rules retain
+  its `game`/`map_id` labels. `GameServerMapTargetDown` warns on failed container
+  scrapes after 2 minutes; removal from DNS drops map02's target and is not covered
+  by that warning (the all-down rule remains).
 
 **Enable** (new containers only, nothing existing is recreated; run in
 `~/rpg-mmo-server/backend/deploy`; the file list is what `stack.sh` builds for this
@@ -159,7 +163,6 @@ DC="docker compose -p rpg-mmo-meta -f docker-compose.yml -f docker-compose.overr
 MON="lgtm alertmanager redis-exporter postgres-exporter-meta postgres-exporter-game node-exporter docker-socket-proxy alloy"
 $DC up -d --no-recreate --dry-run $MON      # only the monitoring containers may show "Creating"
 $DC up -d --no-recreate $MON                # first run pulls about 3.4 GB; took 71 s here
-curl -s localhost:9102/readyz               # see the gateway_redis_up note above
 ```
 
 `--no-recreate` is the guard: a container that already exists is left alone even if

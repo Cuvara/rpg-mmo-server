@@ -946,6 +946,8 @@ jobs:
           GRAFANA_BIND: ${{ vars.GRAFANA_BIND || vars.BIND_INTERNAL || '127.0.0.1' }}
           PROMETHEUS_PORT: ${{ vars.PROMETHEUS_PORT || '9090' }}
           PROMETHEUS_BIND: ${{ vars.PROMETHEUS_BIND || '127.0.0.1' }}
+          PROMETHEUS_ENV: ${{ vars.PROMETHEUS_ENV || vars.COMPOSE_PROJECT_NAME || 'rpg-mmo-meta' }}
+          PROMETHEUS_EXTERNAL_URL: ${{ vars.PROMETHEUS_EXTERNAL_URL }}
           OTLP_GRPC_PORT: ${{ vars.OTLP_GRPC_PORT || '4317' }}
           OTLP_HTTP_PORT: ${{ vars.OTLP_HTTP_PORT || '4318' }}
           OTLP_BIND: ${{ vars.OTLP_BIND || '127.0.0.1' }}
@@ -1143,6 +1145,17 @@ jobs:
           # so a value set by hand on the host used to be wiped by the next deploy.
           # Empty only warns, so the first deploy of an environment is not blocked;
           # alerts then have no Discord delivery. The value is never printed.
+          # These values become single .env lines. Reject CR/LF before trimming
+          # so even a trailing pasted newline cannot inject another setting.
+          for monitoring_value in "${PROMETHEUS_ENV:-}" "${PROMETHEUS_EXTERNAL_URL:-}"; do
+            if [[ "$monitoring_value" == *$'\n'* || "$monitoring_value" == *$'\r'* ]]; then
+              echo "::error::PROMETHEUS_ENV and PROMETHEUS_EXTERNAL_URL must be single-line values" >&2
+              exit 1
+            fi
+          done
+          prometheus_env=$(trim_ends "${PROMETHEUS_ENV:-}")
+          prometheus_env=${prometheus_env:-$COMPOSE_PROJECT_NAME}
+          prometheus_external_url=$(trim_ends "${PROMETHEUS_EXTERNAL_URL:-}")
           alertmanager_webhook=$(trim_ends "${ALERTMANAGER_DISCORD_WEBHOOK_URL:-}")
           if [ "${MONITORING_ENABLED}" != "false" ] && [ -z "$alertmanager_webhook" ]; then
             echo "::warning::environment secret ALERTMANAGER_DISCORD_WEBHOOK_URL is not set; Alertmanager will run without Discord delivery"
@@ -1281,6 +1294,8 @@ jobs:
             echo "GAMESERVER_CONTENT_BIND=${GAMESERVER_CONTENT_BIND}"
             echo "GRAFANA_BIND=${GRAFANA_BIND}"
             echo "PROMETHEUS_PORT=${PROMETHEUS_PORT}"
+            echo "PROMETHEUS_ENV=${prometheus_env}"
+            echo "PROMETHEUS_EXTERNAL_URL=${prometheus_external_url}"
             echo "PROMETHEUS_BIND=${PROMETHEUS_BIND}"
             echo "OTLP_GRPC_PORT=${OTLP_GRPC_PORT}"
             echo "OTLP_HTTP_PORT=${OTLP_HTTP_PORT}"

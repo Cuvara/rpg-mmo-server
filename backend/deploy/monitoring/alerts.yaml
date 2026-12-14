@@ -113,10 +113,26 @@ groups:
             is reachable from Prometheus, then inspect startup logs and networking.
             In a partial dev stack this also fires when no game server was started.
 
+      # Exclude the host job: loopback-only publications make it DOWN by design
+      # in containers mode. DNS removal of map02 removes its target, so this
+      # rule cannot detect that disappearance; GameServerTargetDown covers all-down.
+      - alert: GameServerMapTargetDown
+        expr: up{service="gameserver", job=~"gameserver-container|gameserver-map02"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Game server target {{ $labels.instance }} ({{ $labels.job }}) has been down for 2 minutes.
+          description: >-
+            This container's metrics endpoint is unreachable even if another map
+            is healthy. Check the process, :9101 listener and gameserver-data
+            network. A map02 container removed from DNS drops out of discovery
+            and cannot be detected by this per-target rule.
+
   - name: gameserver-tick-budget
     rules:
       # GameMetrics.cs: gameserver.tick.overruns is a counter; tick.duration is
-      # a seconds histogram. The underscores escaping on both scrape jobs gives
+      # a seconds histogram. The underscores escaping on all game scrape jobs gives
       # the names below. TickLoop records duration once per base tick, including
       # the early return on non-world ticks; overruns count missed base budgets.
       # More than 5% over a 5m window for 10m means sustained missed deadlines,
@@ -256,7 +272,7 @@ groups:
             Redis process health, authentication and networking first. Sessions,
             registry and event streams depend on this system of record (ADR-4).
 
-      # The gateway's own readiness probe catches a broken consumer-side path
+      # The gateway's periodic 15s Redis probe catches a broken consumer-side path
       # even when the exporter can still reach Redis. Check that path first.
       - alert: GatewayRedisUnreachable
         expr: gateway_redis_up == 0

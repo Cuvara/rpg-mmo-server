@@ -42,7 +42,8 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
   external_labels:
-    env: dev
+    # Expanded by run-prometheus.sh; compose defaults this to the project name.
+    env: ${PROMETHEUS_ENV}
 
 # Alerting rules (alerts.yaml, mounted beside this file). Absent until 2026-09-13:
 # every number this stack collected was visible only to someone already looking at
@@ -142,6 +143,19 @@ scrape_configs:
         labels:
           service: gameserver
     honor_labels: true
+
+  # Optional second map: unresolved DNS produces zero targets on base-only stacks.
+  - job_name: gameserver-map02
+    metric_name_escaping_scheme: underscores
+    honor_labels: true
+    dns_sd_configs:
+      - names: [gameserver-dotnet-map02]
+        type: A
+        port: 9101
+        refresh_interval: 30s
+    relabel_configs:
+      - target_label: service
+        replacement: gameserver
 
   - job_name: gateway-container
     static_configs:
