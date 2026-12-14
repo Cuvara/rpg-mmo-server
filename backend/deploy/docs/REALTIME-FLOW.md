@@ -142,7 +142,7 @@ and a runtime handshake between them.
  .github/workflows/cd.yml
    │
    ├─ resolve ──────────── ref → environment → runner labels        (cd.yml:74-103)
-   │                       develop→dev, staging→staging, release-*→production
+   │                       develop→DEVELOP_TARGET (default test-cloud), staging→staging, release-*→production
    ├─ bundle (ubuntu) ──── go build ×3 + dotnet publish + nakama.so
    │                       → artifact deploy-bundle-<sha>            (cd.yml:278-353)
    ├─ db-migrate ───────── pg_dump both DBs + redis checkpoint       (cd.yml:373-431)

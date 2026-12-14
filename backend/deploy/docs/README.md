@@ -278,7 +278,7 @@ scripts/deploy-local.sh restart     # stop/start gateway+gameserver on this mach
 ```
 
 `.github/workflows/cd.yml` builds the same bundle on `ubuntu-latest` and deploys
-it to a self-hosted runner: `develop` → dev, `staging` → staging, `release-*` →
+it to a self-hosted runner: `develop` → `DEVELOP_TARGET` (default `test-cloud`), `staging` → staging, `release-*` →
 production. Full details in `CICD.md`.
 
 ## Agones (k3s)
