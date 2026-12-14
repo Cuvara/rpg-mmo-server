@@ -1,0 +1,5 @@
+# Soak I3 only: bind-mount a host directory for the snapshot delivery trace.
+services:
+  gameserver-dotnet:
+    volumes:
+      - ${SOAK_TRACE_DIR:?set SOAK_TRACE_DIR}:/trace

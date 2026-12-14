@@ -1,0 +1,11 @@
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 2034677
+  No Ports              = 66155
+  Receive Errors        = 0
+  Datagrams Sent        = 2044853
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State

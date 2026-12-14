@@ -1,0 +1,1 @@
+image=rpg-mmo/gameserver-dotnet:dev digest=sha256:b3c15686359731985df73bb6caa7dc0584beca24b29d4660dbce4b2d2fc93953 revision=7f3ded9bb1b6061d7385e3895517f098789d42a8 started=2026-12-14T10:51:54.277455758Z oomkilled=false restarts=0 status=running
