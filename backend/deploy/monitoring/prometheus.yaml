@@ -82,6 +82,9 @@ scrape_configs:
   # and root filesystem (compose service, `monitoring` profile). Feeds the
   # Host* rules in alerts.yaml.
   - job_name: node
+    # Preserve tenant-watch textfile service labels (gameserver/gateway) so tenant
+    # alerts match; node metrics without a service label still inherit service=host.
+    honor_labels: true
     static_configs:
       - targets: ["node-exporter:9100"]
         labels:

@@ -20,6 +20,13 @@ def find_shell():
 
 
 class TenantWatchStaticTests(unittest.TestCase):
+    def test_node_scrape_preserves_tenant_service_labels(self):
+        config = yaml.safe_load((DEPLOY / "monitoring/prometheus.yaml").read_text(encoding="utf-8"))
+        node = next(job for job in config["scrape_configs"] if job["job_name"] == "node")
+        self.assertIs(node.get("honor_labels"), True,
+                      "tenant probe service labels must survive the node scrape for down alerts")
+        self.assertEqual(node["static_configs"][0]["labels"]["service"], "host")
+
     def test_only_tenant_hosts_opt_in(self):
         service = yaml.safe_load(COMPOSE.read_text())["services"]["tenant-watch"]
         self.assertEqual(service["profiles"], ["tenant-watch"])
