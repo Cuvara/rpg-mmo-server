@@ -309,6 +309,10 @@ func aggregateClients(stats []*PlayerStats, windowSec float64) ClientStats {
 	join := NewSamples(len(stats))
 
 	for _, s := range stats {
+		out.GracefulLeaves += s.GracefulLeaves
+		out.DisconnectSendFailures += s.DisconnectSendFailures
+		out.DisconnectAckTimeouts += s.DisconnectAckTimeouts
+		out.DisconnectAckUnknown += s.DisconnectAckUnknown
 		if s.Joined {
 			out.PlayersJoined++
 			join.AddDuration(s.JoinLatency)
