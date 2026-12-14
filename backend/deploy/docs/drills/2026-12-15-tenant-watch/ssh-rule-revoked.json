@@ -1,0 +1,20 @@
+{
+  "start": "2026-12-14T19:43:13.223555+00:00",
+  "end": "2026-12-14T19:43:17.273697+00:00",
+  "rule_id": "sgr-068d59b60fe6ab717",
+  "response": {
+    "Return": true,
+    "RevokedSecurityGroupRules": [
+      {
+        "SecurityGroupRuleId": "sgr-068d59b60fe6ab717",
+        "GroupId": "sg-028ae3cac9bf9e296",
+        "IsEgress": false,
+        "IpProtocol": "tcp",
+        "FromPort": 22,
+        "ToPort": 22,
+        "CidrIpv4": "<operator-ip>/32"
+      }
+    ]
+  },
+  "absent_after": true
+}

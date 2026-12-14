@@ -1,0 +1,16 @@
+{
+  "Return": true,
+  "SecurityGroupRules": [
+    {
+      "SecurityGroupRuleId": "sgr-068d59b60fe6ab717",
+      "GroupId": "sg-028ae3cac9bf9e296",
+      "GroupOwnerId": "808433582842",
+      "IsEgress": false,
+      "IpProtocol": "tcp",
+      "FromPort": 22,
+      "ToPort": 22,
+      "CidrIpv4": "<operator-ip>/32",
+      "SecurityGroupRuleArn": "arn:aws:ec2:ap-southeast-2:808433582842:security-group-rule/sgr-068d59b60fe6ab717"
+    }
+  ]
+}

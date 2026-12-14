@@ -1,0 +1,7 @@
+Mon Dec 14 19:37:14 UTC 2026
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        29G   22G  6.6G  77% /
+               total        used        free      shared  buff/cache   available
+Mem:            7776        2277        1470          99        4447        5498
+Swap:           4095           0        4095
+Docker Compose version v5.8.1
