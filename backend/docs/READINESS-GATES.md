@@ -155,6 +155,8 @@ with these readings as the first evidence, is open. Downlink loss/delay is still
 Related: `ARCHITECTURE-DECISIONS.md` ADR-7, `CORE-BASELINE-V1.md`, `BENCHMARK.md`,
 `MEASUREMENT.md`, `RELEASE-RUNBOOK.md`.
 
+Gate-by-gate review of this file for the concierge pilot (draft: verdict per gate G1-G7, security and operations checklists, product readiness, go / no-go recommendation with conditions, blank owner signature block): [READINESS-REVIEW.md](READINESS-REVIEW.md).
+
 ## 5. Proposed operating profile
 
 This profile is for review and measurement planning. **No CCU ceiling is proven.** The provisional targets below are kept separate from validated capacity; they must not be read as claims that the current server can sustain them.
