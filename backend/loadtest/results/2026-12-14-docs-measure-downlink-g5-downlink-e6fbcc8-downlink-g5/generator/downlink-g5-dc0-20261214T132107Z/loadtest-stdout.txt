@@ -1,0 +1,4 @@
+[loadtest] run downlink-g5-dc0-20261214T132107Z: ramping 25 players at 2.0/s (movement=cluster auth=presigned)
+[loadtest] churn: abrupt drop every 3s fleet-wide, offline 5s, hold window 30s
+[loadtest] ramp issued in 12.014s; settling for 30s
+[loadtest] measuring for 10m0s

@@ -2,6 +2,8 @@
 
 Records of load, soak, bandwidth and churn runs (one file per run, named `<date>-<kind>-<id>.md`, with raw output in a same-named directory where it exists).
 
+- `2026-12-14-downlink-g5.md`: separate-host generator downlink loss/delay matrix; DC1 has one damaged hold-start continuity miss at 5% loss, so G5 remains open.
+
 ## Before a measurement on the test-cloud VM
 
 A push to `develop` deploys to the cloud test VM automatically (when `TEST_CLOUD_ENABLED=true`), and a deploy recreates the containers. Hold the deploy for the length of the run:

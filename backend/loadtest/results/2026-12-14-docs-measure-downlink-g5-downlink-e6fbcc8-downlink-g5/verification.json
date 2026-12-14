@@ -1,0 +1,25 @@
+{
+  "files_scanned": 305,
+  "json_parsed": 50,
+  "unexpected_dotted_quad_matches": 0,
+  "counted_cells": 6,
+  "excluded_attempts": 2,
+  "churnjudge": {
+    "dc0": {
+      "clean": "163/163",
+      "damaged_restored": "37/37",
+      "exit": 0
+    },
+    "dc1": {
+      "clean": "168/168",
+      "damaged_restored": "30/31",
+      "exit": 3
+    }
+  },
+  "test_suites": "NOT_RUN: independent verify session owns suites per dispatch",
+  "bytes_scanned_uncompressed": 103940660,
+  "bash_syntax_files": 2,
+  "python_compile_files": 3,
+  "syntax_failures": 0,
+  "git_diff_check": "0 whitespace errors"
+}
