@@ -679,8 +679,8 @@ The `test-cloud` GitHub Environment deploys `develop` to this VM through
 **A push to `develop` now deploys here automatically** whenever the repository
 variable `TEST_CLOUD_ENABLED` is `true` (repository variable `DEVELOP_TARGET`
 defaults to `test-cloud`; no `dev` runner exists). The Environment's required
-reviewer still applies: each develop push deploy waits for the owner's approval,
-and a newer push supersedes a waiting run. A measurement task can block the deploy
+reviewer was removed by the owner on 2026-12-14, so a develop push deploys without
+approval, and a newer push supersedes a running or queued one. A measurement task can block the deploy
 with a hold file, see [Measurement deploy hold](#measurement-deploy-hold).
 Why a runner and not SSH, the guard and the variable semantics are in
 `CICD.md`, section "test-cloud: CD to the cloud test VM". This section is the
@@ -1071,7 +1071,8 @@ someone outside the organization could get code onto this VM were checked:
   `Cuvara/rpg-mmo-server/.github/workflows/cd.yml@refs/heads/develop`, so a job
   from any other workflow or ref is not given this runner.
 - **Write access.** The Environment `test-cloud` allows deployments from `develop`
-  only and has a required reviewer, so a `cd.yml` dispatched from another branch
+  only (its required reviewer was removed on 2026-12-14; the branch rule is what
+  keeps other refs out), so a `cd.yml` dispatched from another branch
   with a modified workflow cannot bind to it (nor read its secrets). The runner
   group's workflow restriction blocks such a run from using the runner at all.
 - **Runner user.** `gha-runner` (uid 1001) is in the `docker` group and is not a

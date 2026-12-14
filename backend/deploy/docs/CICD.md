@@ -748,13 +748,13 @@ Optional: `TRANSPORT_KEY`, `ALERTMANAGER_DISCORD_WEBHOOK_URL`. Generate each wit
 stdin as RUNBOOK-CLOUD-VM.md §12 step 6 shows (done on 2026-12-10; that `.env`
 has no `REDIS_PASSWORD`, so the CD Redis runs without one).
 
-**Required reviewer.** The Environment has one, so each job bound to it (`Back up
-databases`, `Deploy to test-cloud`) waits for approval, including runs started
-by `trigger-test-cloud`. Now that every `develop` push targets `test-cloud`, **each
-develop push deploy waits for the owner's approval**. That wait is an owner
-setting, not a missing runner; the newer push cancels the waiting run
-(concurrency). `deploy-hold` binds to no Environment, so the hold check runs
-before and without that approval.
+**No required reviewer (owner decision 2026-12-14).** The owner removed the
+Environment's required reviewer, so a `develop` push deploys to `test-cloud`
+without approval. The deployment-branch rule (`develop` only) stays. The deploy
+hold is therefore the only way to keep a deploy out of a measurement: set it
+before the measurement starts. If a reviewer is added back, each job bound to the
+Environment (`Back up databases`, `Deploy to test-cloud`) waits for approval and a
+newer push cancels the waiting run (concurrency).
 
 **Repository variables.** `TEST_CLOUD_ENABLED` (turns the path on), `DEVELOP_TARGET`
 (`test-cloud` default, or `dev`; see above), `DEPLOY_HOLD_FILE` (optional path of
@@ -1104,8 +1104,8 @@ Environments are `dev`, `staging`, `production` and `test-cloud` (Settings → E
 Put protection rules (required reviewers, branch restriction to `release-*`) on
 **production**. `test-cloud` is off until `TEST_CLOUD_ENABLED=true`; a
 deployment-branch rule limiting it to `develop` is **required** (enable it before
-setting that variable), and required reviewers are recommended (the live
-Environment has one, so every `develop` push deploy waits for approval).
+setting that variable). The live Environment has no required reviewer (owner
+decision 2026-12-14), so every `develop` push deploys without approval.
 
 **Repository variables for the cloud test VM** (Settings → Secrets and variables →
 Actions → Variables, not an Environment): `TEST_CLOUD_ENABLED` (the exact string
