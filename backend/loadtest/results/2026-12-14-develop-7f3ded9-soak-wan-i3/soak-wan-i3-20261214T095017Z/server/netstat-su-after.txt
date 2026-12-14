@@ -1,0 +1,1 @@
+soak-wan-i3/server-arm.sh: line 125: netstat: command not found

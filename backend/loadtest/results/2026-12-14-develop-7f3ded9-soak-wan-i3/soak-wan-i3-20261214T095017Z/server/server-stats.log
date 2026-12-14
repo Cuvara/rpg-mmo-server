@@ -1,0 +1,1828 @@
+2026-12-14T09:50:26Z 1.06% 19.39MiB / 256MiB
+cpustat usage_usec 129617 user_usec 87492 system_usec 42124 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.84 0.46 0.43 1/1359 2278224
+2026-12-14T09:50:32Z 0.82% 19.47MiB / 256MiB
+cpustat usage_usec 181156 user_usec 123229 system_usec 57927 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 93 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.77 0.45 0.42 1/1363 2278475
+2026-12-14T09:50:38Z 0.92% 19.81MiB / 256MiB
+cpustat usage_usec 233799 user_usec 157265 system_usec 76534 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 149 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.87 0.48 0.43 1/1363 2278757
+2026-12-14T09:50:44Z 1.53% 20.69MiB / 256MiB
+cpustat usage_usec 292920 user_usec 190715 system_usec 102205 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 208 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.80 0.47 0.43 2/1363 2278936
+2026-12-14T09:50:50Z 6.26% 37MiB / 256MiB
+cpustat usage_usec 572636 user_usec 369210 system_usec 203425 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 268 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.75 0.47 0.43 1/1363 2279268
+2026-12-14T09:50:56Z 7.64% 49.32MiB / 256MiB
+cpustat usage_usec 1051802 user_usec 730625 system_usec 321177 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 328 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.77 0.48 0.43 1/1364 2279452
+2026-12-14T09:51:02Z 6.44% 48.15MiB / 256MiB
+cpustat usage_usec 1475598 user_usec 1035926 system_usec 439672 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 389 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.35 0.61 0.47 1/1365 2279649
+2026-12-14T09:51:08Z 4.92% 48.37MiB / 256MiB
+cpustat usage_usec 1794183 user_usec 1253297 system_usec 540885 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 449 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.32 0.61 0.48 1/1364 2279928
+2026-12-14T09:51:14Z 4.13% 48.82MiB / 256MiB
+cpustat usage_usec 2064521 user_usec 1441665 system_usec 622856 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 509 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.21 0.60 0.47 3/1364 2280115
+2026-12-14T09:51:20Z 4.37% 48.73MiB / 256MiB
+cpustat usage_usec 2318574 user_usec 1630344 system_usec 688229 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 569 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.18 0.62 0.48 5/1390 2280437
+2026-12-14T09:51:26Z 4.57% 48.93MiB / 256MiB
+cpustat usage_usec 2583897 user_usec 1797649 system_usec 786247 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 630 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.08 0.60 0.48 1/1362 2280681
+2026-12-14T09:51:32Z 4.28% 49.45MiB / 256MiB
+cpustat usage_usec 2842876 user_usec 1973726 system_usec 869149 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 690 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.99 0.59 0.47 2/1362 2280885
+2026-12-14T09:51:38Z 3.98% 49.43MiB / 256MiB
+cpustat usage_usec 3097177 user_usec 2140578 system_usec 956599 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 750 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.91 0.58 0.47 1/1362 2281136
+2026-12-14T09:51:44Z 4.01% 49.66MiB / 256MiB
+cpustat usage_usec 3346712 user_usec 2305173 system_usec 1041538 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 810 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.84 0.57 0.47 1/1361 2281356
+2026-12-14T09:51:50Z 3.93% 50.16MiB / 256MiB
+cpustat usage_usec 3591013 user_usec 2468332 system_usec 1122681 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 871 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.71 0.56 0.46 1/1361 2281606
+2026-12-14T09:51:56Z 4.38% 50.14MiB / 256MiB
+cpustat usage_usec 3842233 user_usec 2640644 system_usec 1201589 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 931 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.65 0.55 0.46 1/1361 2281859
+2026-12-14T09:52:02Z 3.84% 50.39MiB / 256MiB
+cpustat usage_usec 4079785 user_usec 2800132 system_usec 1279652 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 991 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.60 0.54 0.46 1/1361 2282061
+2026-12-14T09:52:08Z 4.18% 50.61MiB / 256MiB
+cpustat usage_usec 4335151 user_usec 2975907 system_usec 1359243 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1051 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.55 0.53 0.45 2/1362 2282300
+2026-12-14T09:52:14Z 3.99% 51.09MiB / 256MiB
+cpustat usage_usec 4581377 user_usec 3137044 system_usec 1444332 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1112 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.59 0.54 0.46 1/1363 2282529
+2026-12-14T09:52:20Z 4.23% 51.32MiB / 256MiB
+cpustat usage_usec 4828493 user_usec 3301233 system_usec 1527259 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1172 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.52 0.45 1/1363 2282775
+2026-12-14T09:52:26Z 4.17% 51.32MiB / 256MiB
+cpustat usage_usec 5073798 user_usec 3458847 system_usec 1614951 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1232 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.46 0.51 0.45 1/1363 2283037
+2026-12-14T09:52:32Z 3.69% 51.8MiB / 256MiB
+cpustat usage_usec 5300786 user_usec 3606288 system_usec 1694498 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1292 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.42 0.50 0.45 2/1362 2283237
+2026-12-14T09:52:38Z 3.86% 51.55MiB / 256MiB
+cpustat usage_usec 5533964 user_usec 3745920 system_usec 1788044 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1353 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.39 0.49 0.44 1/1362 2283486
+2026-12-14T09:52:44Z 3.94% 51.79MiB / 256MiB
+cpustat usage_usec 5768473 user_usec 3902126 system_usec 1866346 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1413 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.36 0.48 0.44 1/1362 2283708
+2026-12-14T09:52:50Z 3.93% 52.03MiB / 256MiB
+cpustat usage_usec 6003920 user_usec 4048314 system_usec 1955606 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1473 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.30 0.47 0.44 1/1361 2283960
+2026-12-14T09:52:56Z 4.11% 52.26MiB / 256MiB
+cpustat usage_usec 6254573 user_usec 4212374 system_usec 2042198 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1533 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.46 0.43 1/1362 2284217
+2026-12-14T09:53:02Z 3.78% 52.5MiB / 256MiB
+cpustat usage_usec 6486409 user_usec 4363675 system_usec 2122733 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1594 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.33 0.47 0.44 1/1361 2284426
+2026-12-14T09:53:08Z 3.93% 53.02MiB / 256MiB
+cpustat usage_usec 6721903 user_usec 4522909 system_usec 2198994 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1654 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.46 0.44 1/1361 2284662
+2026-12-14T09:53:14Z 3.85% 53.45MiB / 256MiB
+cpustat usage_usec 6962136 user_usec 4676628 system_usec 2285507 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1714 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.45 0.43 1/1361 2284839
+2026-12-14T09:53:20Z 3.79% 53.73MiB / 256MiB
+cpustat usage_usec 7193648 user_usec 4841689 system_usec 2351959 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1775 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.48 0.49 0.44 1/1362 2285117
+2026-12-14T09:53:26Z 4.19% 53.5MiB / 256MiB
+cpustat usage_usec 7443375 user_usec 5000241 system_usec 2443134 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1835 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.44 0.48 0.44 5/1397 2285346
+2026-12-14T09:53:33Z 4.22% 54.2MiB / 256MiB
+cpustat usage_usec 7689083 user_usec 5157268 system_usec 2531815 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1895 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.49 0.49 0.45 1/1364 2285586
+2026-12-14T09:53:39Z 4.10% 54.18MiB / 256MiB
+cpustat usage_usec 7937628 user_usec 5308906 system_usec 2628722 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 1956 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.61 0.51 0.45 1/1362 2285828
+2026-12-14T09:53:45Z 4.55% 54.18MiB / 256MiB
+cpustat usage_usec 8194258 user_usec 5477800 system_usec 2716458 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2016 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.56 0.50 0.45 1/1361 2286004
+2026-12-14T09:53:51Z 5.25% 54.92MiB / 256MiB
+cpustat usage_usec 8484504 user_usec 5682891 system_usec 2801613 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2076 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.47 0.49 0.45 2/1361 2286292
+2026-12-14T09:53:57Z 5.82% 54.91MiB / 256MiB
+cpustat usage_usec 8832415 user_usec 5945043 system_usec 2887371 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2136 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.43 0.48 0.44 2/1361 2286478
+2026-12-14T09:54:03Z 5.24% 55.14MiB / 256MiB
+cpustat usage_usec 9200133 user_usec 6213272 system_usec 2986861 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2197 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.40 0.47 0.44 1/1361 2286759
+2026-12-14T09:54:09Z 4.36% 55.64MiB / 256MiB
+cpustat usage_usec 9477576 user_usec 6392064 system_usec 3085512 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2257 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.37 0.46 0.44 1/1362 2287005
+2026-12-14T09:54:15Z 4.03% 55.86MiB / 256MiB
+cpustat usage_usec 9755669 user_usec 6584220 system_usec 3171448 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2317 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.69 0.53 0.46 1/1362 2287184
+2026-12-14T09:54:21Z 4.69% 55.85MiB / 256MiB
+cpustat usage_usec 10020451 user_usec 6761160 system_usec 3259290 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2378 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.71 0.54 0.46 1/1361 2287467
+2026-12-14T09:54:27Z 4.18% 56.32MiB / 256MiB
+cpustat usage_usec 10305120 user_usec 6953890 system_usec 3351230 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2438 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.65 0.53 0.46 1/1361 2287647
+2026-12-14T09:54:33Z 4.32% 56.57MiB / 256MiB
+cpustat usage_usec 10558283 user_usec 7114508 system_usec 3443774 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2498 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.60 0.52 0.46 2/1361 2287930
+2026-12-14T09:54:39Z 4.04% 56.57MiB / 256MiB
+cpustat usage_usec 10820309 user_usec 7282819 system_usec 3537489 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2558 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.55 0.51 0.46 1/1362 2288169
+2026-12-14T09:54:45Z 4.02% 56.85MiB / 256MiB
+cpustat usage_usec 11075298 user_usec 7446289 system_usec 3629008 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2619 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.62 0.53 0.46 4/1362 2288339
+2026-12-14T09:54:51Z 4.15% 56.84MiB / 256MiB
+cpustat usage_usec 11330688 user_usec 7609275 system_usec 3721412 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2679 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.57 0.52 0.46 1/1362 2288595
+2026-12-14T09:54:57Z 4.22% 57.32MiB / 256MiB
+cpustat usage_usec 11601683 user_usec 7774985 system_usec 3826698 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2739 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.53 0.51 0.46 1/1362 2288820
+2026-12-14T09:55:03Z 3.57% 57.81MiB / 256MiB
+cpustat usage_usec 11836891 user_usec 7920373 system_usec 3916518 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2799 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.48 0.50 0.45 1/1361 2289030
+2026-12-14T09:55:09Z 4.16% 57.79MiB / 256MiB
+cpustat usage_usec 12074172 user_usec 8074552 system_usec 3999619 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2860 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.44 0.49 0.45 2/1361 2289357
+2026-12-14T09:55:15Z 3.88% 58.04MiB / 256MiB
+cpustat usage_usec 12315516 user_usec 8244478 system_usec 4071038 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2920 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.38 0.48 0.45 2/1361 2289541
+2026-12-14T09:55:21Z 4.79% 58.5MiB / 256MiB
+cpustat usage_usec 12576268 user_usec 8406766 system_usec 4169502 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 2980 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.35 0.47 0.44 1/1362 2289792
+2026-12-14T09:55:27Z 4.38% 58.49MiB / 256MiB
+cpustat usage_usec 12847250 user_usec 8596189 system_usec 4251061 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3041 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.46 0.44 2/1358 2290014
+2026-12-14T09:55:33Z 4.46% 58.75MiB / 256MiB
+cpustat usage_usec 13110583 user_usec 8779777 system_usec 4330806 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3101 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.37 0.47 0.44 1/1358 2290213
+2026-12-14T09:55:39Z 5.52% 58.97MiB / 256MiB
+cpustat usage_usec 13419489 user_usec 8991391 system_usec 4428098 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3161 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.34 0.46 0.44 2/1358 2290534
+2026-12-14T09:55:45Z 5.19% 59.45MiB / 256MiB
+cpustat usage_usec 13738097 user_usec 9223784 system_usec 4514312 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3221 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.45 0.44 1/1357 2290711
+2026-12-14T09:55:51Z 4.91% 59.45MiB / 256MiB
+cpustat usage_usec 14049140 user_usec 9449082 system_usec 4600058 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3282 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.27 0.44 0.43 2/1357 2290957
+2026-12-14T09:55:57Z 4.50% 59.67MiB / 256MiB
+cpustat usage_usec 14334535 user_usec 9654225 system_usec 4680310 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3342 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.24 0.43 0.43 1/1357 2291184
+2026-12-14T09:56:03Z 4.62% 59.9MiB / 256MiB
+cpustat usage_usec 14605783 user_usec 9829693 system_usec 4776090 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3402 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.22 0.42 0.43 4/1357 2291395
+2026-12-14T09:56:09Z 4.73% 60.14MiB / 256MiB
+cpustat usage_usec 14879802 user_usec 10013920 system_usec 4865882 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3462 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.42 0.43 1/1357 2291720
+2026-12-14T09:56:15Z 4.33% 60.64MiB / 256MiB
+cpustat usage_usec 15151566 user_usec 10201865 system_usec 4949700 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3523 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.17 0.40 0.42 1/1356 2291900
+2026-12-14T09:56:21Z 4.49% 60.61MiB / 256MiB
+cpustat usage_usec 15421221 user_usec 10376492 system_usec 5044728 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3583 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.16 0.39 0.42 2/1355 2292154
+2026-12-14T09:56:27Z 3.95% 60.86MiB / 256MiB
+cpustat usage_usec 15685551 user_usec 10553010 system_usec 5132541 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3643 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.15 0.39 0.42 1/1354 2292376
+2026-12-14T09:56:33Z 3.73% 61.1MiB / 256MiB
+cpustat usage_usec 15923670 user_usec 10706475 system_usec 5217195 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3704 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.13 0.38 0.41 4/1356 2292581
+2026-12-14T09:56:39Z 4.05% 61.34MiB / 256MiB
+cpustat usage_usec 16174339 user_usec 10871652 system_usec 5302687 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3764 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.12 0.37 0.41 4/1381 2292850
+2026-12-14T09:56:45Z 4.00% 61.64MiB / 256MiB
+cpustat usage_usec 16415318 user_usec 11018195 system_usec 5397122 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3824 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.18 0.38 0.41 1/1356 2293077
+2026-12-14T09:56:51Z 4.35% 62.05MiB / 256MiB
+cpustat usage_usec 16665278 user_usec 11173113 system_usec 5492164 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3884 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.57 0.46 0.44 1/1356 2293329
+2026-12-14T09:56:57Z 4.40% 61.84MiB / 256MiB
+cpustat usage_usec 16928004 user_usec 11355941 system_usec 5572062 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 3945 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.52 0.45 0.44 6/1355 2293551
+2026-12-14T09:57:03Z 4.62% 62.58MiB / 256MiB
+cpustat usage_usec 17203751 user_usec 11556168 system_usec 5647583 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4005 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.48 0.44 0.43 1/1356 2293759
+2026-12-14T09:57:10Z 5.88% 62.56MiB / 256MiB
+cpustat usage_usec 17534702 user_usec 11783524 system_usec 5751177 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4065 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.60 0.47 0.44 1/1356 2294003
+2026-12-14T09:57:16Z 5.88% 62.55MiB / 256MiB
+cpustat usage_usec 17869184 user_usec 12013446 system_usec 5855738 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4126 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.59 0.47 0.44 1/1356 2294258
+2026-12-14T09:57:22Z 5.22% 63.27MiB / 256MiB
+cpustat usage_usec 18217566 user_usec 12254831 system_usec 5962734 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4186 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.46 0.44 2/1356 2294507
+2026-12-14T09:57:28Z 4.44% 63.51MiB / 256MiB
+cpustat usage_usec 18513836 user_usec 12455656 system_usec 6058180 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4246 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.58 0.47 0.44 2/1355 2294693
+2026-12-14T09:57:34Z 4.74% 63.51MiB / 256MiB
+cpustat usage_usec 18789951 user_usec 12637747 system_usec 6152203 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4306 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.53 0.46 0.44 4/1356 2294943
+2026-12-14T09:57:40Z 4.28% 63.75MiB / 256MiB
+cpustat usage_usec 19062631 user_usec 12816599 system_usec 6246032 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4367 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.49 0.45 0.44 3/1357 2295187
+2026-12-14T09:57:46Z 4.16% 63.73MiB / 256MiB
+cpustat usage_usec 19304390 user_usec 12961747 system_usec 6342642 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4427 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.46 0.44 1/1356 2295442
+2026-12-14T09:57:52Z 4.06% 64.44MiB / 256MiB
+cpustat usage_usec 19544394 user_usec 13116514 system_usec 6427879 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4487 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.45 0.45 0.44 2/1355 2295692
+2026-12-14T09:57:58Z 4.10% 64.44MiB / 256MiB
+cpustat usage_usec 19788579 user_usec 13286955 system_usec 6501623 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4548 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.42 0.44 0.44 1/1355 2295873
+2026-12-14T09:58:04Z 4.35% 64.39MiB / 256MiB
+cpustat usage_usec 20044049 user_usec 13454818 system_usec 6589231 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4608 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.47 0.45 0.44 4/1356 2296120
+2026-12-14T09:58:10Z 4.61% 64.4MiB / 256MiB
+cpustat usage_usec 20309583 user_usec 13639032 system_usec 6670550 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4668 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.47 0.45 0.44 3/1367 2296358
+2026-12-14T09:58:16Z 5.36% 64.96MiB / 256MiB
+cpustat usage_usec 20610162 user_usec 13837929 system_usec 6772233 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4728 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.44 0.44 0.44 2/1354 2296581
+2026-12-14T09:58:22Z 5.37% 64.93MiB / 256MiB
+cpustat usage_usec 20944562 user_usec 14063666 system_usec 6880896 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4789 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.40 0.44 0.43 1/1355 2296871
+2026-12-14T09:58:28Z 4.91% 64.98MiB / 256MiB
+cpustat usage_usec 21261333 user_usec 14288700 system_usec 6972632 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4849 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.45 0.45 0.44 1/1355 2297049
+2026-12-14T09:58:34Z 4.59% 64.7MiB / 256MiB
+cpustat usage_usec 21549160 user_usec 14487894 system_usec 7061265 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4909 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.41 0.44 0.44 1/1354 2297300
+2026-12-14T09:58:40Z 3.89% 64.5MiB / 256MiB
+cpustat usage_usec 21812061 user_usec 14668641 system_usec 7143420 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 4970 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.35 0.42 0.43 6/1369 2297517
+2026-12-14T09:58:46Z 3.98% 64.52MiB / 256MiB
+cpustat usage_usec 22055838 user_usec 14837321 system_usec 7218516 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5030 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.42 0.43 12/1358 2297757
+2026-12-14T09:58:52Z 4.05% 64.53MiB / 256MiB
+cpustat usage_usec 22292405 user_usec 14996773 system_usec 7295631 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5091 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.41 0.43 1/1353 2298038
+2026-12-14T09:58:58Z 3.55% 64.52MiB / 256MiB
+cpustat usage_usec 22534087 user_usec 15150474 system_usec 7383613 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5151 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.27 0.40 0.42 2/1354 2298220
+2026-12-14T09:59:04Z 4.63% 64.53MiB / 256MiB
+cpustat usage_usec 22776302 user_usec 15318721 system_usec 7457581 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5211 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.25 0.39 0.42 1/1354 2298424
+2026-12-14T09:59:10Z 4.66% 64.78MiB / 256MiB
+cpustat usage_usec 23050784 user_usec 15488333 system_usec 7562450 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5271 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.40 0.42 2/1353 2298661
+2026-12-14T09:59:16Z 5.45% 64.56MiB / 256MiB
+cpustat usage_usec 23349460 user_usec 15687865 system_usec 7661594 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5332 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.26 0.39 0.42 1/1353 2298884
+2026-12-14T09:59:22Z 6.11% 65.06MiB / 256MiB
+cpustat usage_usec 23693772 user_usec 15927957 system_usec 7765814 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5392 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.24 0.38 0.42 1/1354 2299204
+2026-12-14T09:59:28Z 4.89% 64.81MiB / 256MiB
+cpustat usage_usec 24022218 user_usec 16155178 system_usec 7867040 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5452 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.30 0.39 0.42 2/1354 2299386
+2026-12-14T09:59:34Z 4.24% 64.81MiB / 256MiB
+cpustat usage_usec 24304523 user_usec 16358028 system_usec 7946494 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5512 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.39 0.42 1/1354 2299596
+2026-12-14T09:59:40Z 4.00% 64.83MiB / 256MiB
+cpustat usage_usec 24554047 user_usec 16534095 system_usec 8019951 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5573 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.22 0.59 0.48 3/1355 2299834
+2026-12-14T09:59:46Z 3.75% 64.83MiB / 256MiB
+cpustat usage_usec 24782394 user_usec 16695208 system_usec 8087186 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5633 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.12 0.58 0.48 1/1355 2300058
+2026-12-14T09:59:52Z 4.47% 64.61MiB / 256MiB
+cpustat usage_usec 25024418 user_usec 16842788 system_usec 8181630 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5693 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.11 0.59 0.48 4/1355 2300380
+2026-12-14T09:59:58Z 4.39% 65.59MiB / 256MiB
+cpustat usage_usec 25301627 user_usec 17010836 system_usec 8290790 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5754 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.02 0.58 0.48 1/1354 2300560
+2026-12-14T10:00:04Z 5.22% 65.82MiB / 256MiB
+cpustat usage_usec 25598778 user_usec 17210702 system_usec 8388076 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5814 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.94 0.57 0.48 7/1354 2300774
+2026-12-14T10:00:10Z 5.29% 65.79MiB / 256MiB
+cpustat usage_usec 25912415 user_usec 17431108 system_usec 8481306 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5874 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.79 0.55 0.47 2/1355 2301016
+2026-12-14T10:00:16Z 5.79% 65.86MiB / 256MiB
+cpustat usage_usec 26251339 user_usec 17674547 system_usec 8576791 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5934 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.73 0.54 0.47 1/1355 2301235
+2026-12-14T10:00:22Z 5.92% 65.86MiB / 256MiB
+cpustat usage_usec 26605806 user_usec 17923251 system_usec 8682554 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 5995 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.83 0.56 0.48 2/1355 2301519
+2026-12-14T10:00:28Z 4.82% 65.62MiB / 256MiB
+cpustat usage_usec 26938314 user_usec 18157603 system_usec 8780710 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6055 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.01 0.60 0.49 2/1355 2301743
+2026-12-14T10:00:35Z 4.61% 66.12MiB / 256MiB
+cpustat usage_usec 27208206 user_usec 18334892 system_usec 8873314 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6116 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.93 0.59 0.49 1/1355 2301946
+2026-12-14T10:00:41Z 4.64% 65.64MiB / 256MiB
+cpustat usage_usec 27474308 user_usec 18519261 system_usec 8955047 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6176 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.86 0.59 0.49 8/1356 2302149
+2026-12-14T10:00:47Z 4.12% 65.65MiB / 256MiB
+cpustat usage_usec 27718433 user_usec 18690387 system_usec 9028046 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6236 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.79 0.58 0.49 2/1356 2302416
+2026-12-14T10:00:53Z 4.73% 65.89MiB / 256MiB
+cpustat usage_usec 27966298 user_usec 18859203 system_usec 9107094 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6296 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.72 0.57 0.48 1/1357 2302662
+2026-12-14T10:00:59Z 4.82% 65.89MiB / 256MiB
+cpustat usage_usec 28253454 user_usec 19051937 system_usec 9201517 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6357 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.67 0.56 0.48 5/1357 2302911
+2026-12-14T10:01:05Z 5.03% 66.16MiB / 256MiB
+cpustat usage_usec 28556651 user_usec 19247997 system_usec 9308654 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6417 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.61 0.55 0.48 2/1357 2303118
+2026-12-14T10:01:11Z 5.35% 65.93MiB / 256MiB
+cpustat usage_usec 28870267 user_usec 19473560 system_usec 9396707 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6477 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.52 0.53 0.47 2/1357 2303310
+2026-12-14T10:01:17Z 5.56% 65.93MiB / 256MiB
+cpustat usage_usec 29197367 user_usec 19708911 system_usec 9488455 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6537 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.48 0.52 0.47 1/1357 2303578
+2026-12-14T10:01:23Z 5.08% 65.95MiB / 256MiB
+cpustat usage_usec 29510069 user_usec 19920280 system_usec 9589789 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6598 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.44 0.51 0.46 2/1356 2303823
+2026-12-14T10:01:29Z 4.95% 65.94MiB / 256MiB
+cpustat usage_usec 29792785 user_usec 20099167 system_usec 9693617 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6658 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.40 0.50 0.46 1/1357 2304086
+2026-12-14T10:01:35Z 4.20% 65.97MiB / 256MiB
+cpustat usage_usec 30048465 user_usec 20273637 system_usec 9774828 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6718 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.56 0.54 0.47 2/1357 2304295
+2026-12-14T10:01:41Z 4.61% 66.23MiB / 256MiB
+cpustat usage_usec 30316278 user_usec 20463509 system_usec 9852769 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6778 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.52 0.53 0.47 2/1357 2304497
+2026-12-14T10:01:47Z 5.44% 66.03MiB / 256MiB
+cpustat usage_usec 30613968 user_usec 20667077 system_usec 9946891 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6839 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.47 0.52 0.47 1/1356 2304760
+2026-12-14T10:01:53Z 5.88% 66.03MiB / 256MiB
+cpustat usage_usec 30948056 user_usec 20877692 system_usec 10070364 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6899 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.44 0.51 0.46 1/1356 2305018
+2026-12-14T10:01:59Z 4.86% 66.05MiB / 256MiB
+cpustat usage_usec 31284595 user_usec 21104962 system_usec 10179633 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 6959 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.40 0.50 0.46 6/1372 2305218
+2026-12-14T10:02:05Z 5.40% 66.29MiB / 256MiB
+cpustat usage_usec 31598655 user_usec 21325939 system_usec 10272716 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7020 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.41 0.50 0.46 2/1357 2305472
+2026-12-14T10:02:11Z 4.80% 66.31MiB / 256MiB
+cpustat usage_usec 31879020 user_usec 21513955 system_usec 10365065 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7080 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.38 0.49 0.46 2/1357 2305669
+2026-12-14T10:02:17Z 4.92% 66.08MiB / 256MiB
+cpustat usage_usec 32151842 user_usec 21697894 system_usec 10453947 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7140 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.35 0.48 0.45 1/1357 2305941
+2026-12-14T10:02:23Z 5.59% 65.84MiB / 256MiB
+cpustat usage_usec 32447181 user_usec 21917508 system_usec 10529672 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7200 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.47 0.45 1/1357 2306185
+2026-12-14T10:02:29Z 5.03% 66.08MiB / 256MiB
+cpustat usage_usec 32760415 user_usec 22141166 system_usec 10619249 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7261 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.30 0.47 0.45 1/1357 2306369
+2026-12-14T10:02:35Z 5.59% 66.09MiB / 256MiB
+cpustat usage_usec 33090757 user_usec 22372347 system_usec 10718409 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7321 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.25 0.45 0.44 3/1357 2306651
+2026-12-14T10:02:41Z 5.01% 65.86MiB / 256MiB
+cpustat usage_usec 33391290 user_usec 22587761 system_usec 10803528 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7381 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.23 0.44 0.44 1/1357 2306850
+2026-12-14T10:02:47Z 4.61% 66.35MiB / 256MiB
+cpustat usage_usec 33678096 user_usec 22777764 system_usec 10900331 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7441 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.44 0.44 1/1357 2307075
+2026-12-14T10:02:53Z 5.68% 66.35MiB / 256MiB
+cpustat usage_usec 33956299 user_usec 22949935 system_usec 11006363 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7502 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.19 0.43 0.44 3/1357 2307359
+2026-12-14T10:02:59Z 4.88% 65.88MiB / 256MiB
+cpustat usage_usec 34246286 user_usec 23146680 system_usec 11099606 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7562 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.49 0.46 1/1356 2307545
+2026-12-14T10:03:05Z 5.48% 65.89MiB / 256MiB
+cpustat usage_usec 34562873 user_usec 23363480 system_usec 11199392 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7622 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.64 0.52 0.47 2/1356 2307826
+2026-12-14T10:03:11Z 5.73% 66.14MiB / 256MiB
+cpustat usage_usec 34908325 user_usec 23612959 system_usec 11295365 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7682 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.59 0.51 0.46 2/1356 2308023
+2026-12-14T10:03:17Z 5.11% 66.39MiB / 256MiB
+cpustat usage_usec 35246852 user_usec 23840439 system_usec 11406413 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7743 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.50 0.46 1/1357 2308246
+2026-12-14T10:03:23Z 5.89% 65.93MiB / 256MiB
+cpustat usage_usec 35550380 user_usec 24035257 system_usec 11515122 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7803 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.49 0.46 1/1358 2308525
+2026-12-14T10:03:29Z 4.34% 66.23MiB / 256MiB
+cpustat usage_usec 35814295 user_usec 24218416 system_usec 11595879 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7863 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.86 0.57 0.48 1/1358 2308706
+2026-12-14T10:03:35Z 4.66% 66.23MiB / 256MiB
+cpustat usage_usec 36091643 user_usec 24408637 system_usec 11683005 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7923 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.73 0.55 0.48 3/1357 2308909
+2026-12-14T10:03:41Z 5.19% 66.43MiB / 256MiB
+cpustat usage_usec 36385961 user_usec 24621339 system_usec 11764621 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 7984 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.67 0.54 0.47 2/1356 2309179
+2026-12-14T10:03:47Z 5.45% 66.23MiB / 256MiB
+cpustat usage_usec 36704596 user_usec 24837200 system_usec 11867396 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8044 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.62 0.53 0.47 2/1356 2309413
+2026-12-14T10:03:53Z 6.04% 65.97MiB / 256MiB
+cpustat usage_usec 37036076 user_usec 25064098 system_usec 11971978 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8104 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.57 0.52 0.47 2/1355 2309701
+2026-12-14T10:03:59Z 4.45% 66.52MiB / 256MiB
+cpustat usage_usec 37323331 user_usec 25263652 system_usec 12059679 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8164 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.52 0.51 0.47 2/1354 2309879
+2026-12-14T10:04:05Z 4.72% 66.02MiB / 256MiB
+cpustat usage_usec 37609969 user_usec 25470746 system_usec 12139223 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8225 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.44 0.50 0.46 1/1355 2310084
+2026-12-14T10:04:11Z 5.24% 66.03MiB / 256MiB
+cpustat usage_usec 37913853 user_usec 25677170 system_usec 12236683 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8285 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.40 0.49 0.46 1/1355 2310369
+2026-12-14T10:04:18Z 5.52% 66.11MiB / 256MiB
+cpustat usage_usec 38241108 user_usec 25909868 system_usec 12331239 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8345 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.37 0.48 0.45 2/1356 2310592
+2026-12-14T10:04:24Z 5.95% 66.34MiB / 256MiB
+cpustat usage_usec 38580401 user_usec 26161013 system_usec 12419387 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8406 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.34 0.47 0.45 4/1376 2310863
+2026-12-14T10:04:30Z 5.35% 66.36MiB / 256MiB
+cpustat usage_usec 38894526 user_usec 26368161 system_usec 12526365 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8466 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.46 0.45 1/1357 2311058
+2026-12-14T10:04:36Z 4.64% 66.33MiB / 256MiB
+cpustat usage_usec 39189917 user_usec 26566702 system_usec 12623214 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8526 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.27 0.45 0.44 2/1356 2311257
+2026-12-14T10:04:42Z 5.48% 66.1MiB / 256MiB
+cpustat usage_usec 39493329 user_usec 26767500 system_usec 12725829 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8586 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.46 0.45 4/1390 2311530
+2026-12-14T10:04:48Z 5.78% 66.35MiB / 256MiB
+cpustat usage_usec 39799442 user_usec 26983503 system_usec 12815938 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8647 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.30 0.45 0.45 1/1356 2311754
+2026-12-14T10:04:54Z 6.04% 66.6MiB / 256MiB
+cpustat usage_usec 40140851 user_usec 27231364 system_usec 12909487 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8707 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.27 0.44 0.44 2/1355 2312009
+2026-12-14T10:05:00Z 5.68% 66.37MiB / 256MiB
+cpustat usage_usec 40472811 user_usec 27465749 system_usec 13007061 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8767 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.25 0.43 0.44 1/1357 2312235
+2026-12-14T10:05:06Z 4.89% 66.38MiB / 256MiB
+cpustat usage_usec 40791287 user_usec 27685333 system_usec 13105953 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8827 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.42 0.44 2/1355 2312430
+2026-12-14T10:05:12Z 5.20% 66.13MiB / 256MiB
+cpustat usage_usec 41107777 user_usec 27899294 system_usec 13208483 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8888 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.20 0.41 0.43 2/1355 2312646
+2026-12-14T10:05:18Z 5.70% 66.19MiB / 256MiB
+cpustat usage_usec 41419673 user_usec 28116378 system_usec 13303295 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 8948 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.18 0.40 0.43 1/1354 2312930
+2026-12-14T10:05:24Z 5.96% 66.65MiB / 256MiB
+cpustat usage_usec 41747797 user_usec 28331572 system_usec 13416225 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9008 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.16 0.40 0.43 1/1353 2313172
+2026-12-14T10:05:30Z 5.61% 66.45MiB / 256MiB
+cpustat usage_usec 42080645 user_usec 28568631 system_usec 13512014 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9068 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.15 0.39 0.43 2/1353 2313392
+2026-12-14T10:05:36Z 5.31% 66.19MiB / 256MiB
+cpustat usage_usec 42405476 user_usec 28800885 system_usec 13604590 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9129 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.35 0.43 0.44 2/1354 2313597
+2026-12-14T10:05:42Z 5.35% 66.29MiB / 256MiB
+cpustat usage_usec 42713155 user_usec 29023432 system_usec 13689723 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9189 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.42 0.43 1/1355 2313799
+2026-12-14T10:05:48Z 5.73% 66.3MiB / 256MiB
+cpustat usage_usec 43041999 user_usec 29257241 system_usec 13784758 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9249 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.41 0.43 1/1355 2314103
+2026-12-14T10:05:54Z 6.00% 66.51MiB / 256MiB
+cpustat usage_usec 43373960 user_usec 29501445 system_usec 13872514 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9309 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.27 0.40 0.43 1/1355 2314356
+2026-12-14T10:06:00Z 5.40% 66.79MiB / 256MiB
+cpustat usage_usec 43710034 user_usec 29745486 system_usec 13964548 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9370 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.23 0.39 0.43 1/1356 2314576
+2026-12-14T10:06:06Z 5.63% 66.55MiB / 256MiB
+cpustat usage_usec 44032504 user_usec 29978429 system_usec 14054074 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9430 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.69 0.48 0.46 2/1357 2314779
+2026-12-14T10:06:12Z 4.88% 66.56MiB / 256MiB
+cpustat usage_usec 44359338 user_usec 30209901 system_usec 14149436 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9490 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.80 0.51 0.46 2/1357 2314974
+2026-12-14T10:06:18Z 5.62% 66.57MiB / 256MiB
+cpustat usage_usec 44680461 user_usec 30437080 system_usec 14243380 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9550 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.81 0.52 0.47 1/1357 2315274
+2026-12-14T10:06:24Z 6.03% 66.58MiB / 256MiB
+cpustat usage_usec 45018700 user_usec 30662835 system_usec 14355865 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9611 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.75 0.51 0.46 8/1380 2315519
+2026-12-14T10:06:30Z 5.13% 66.35MiB / 256MiB
+cpustat usage_usec 45341185 user_usec 30891802 system_usec 14449382 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9671 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.63 0.49 0.46 1/1357 2315707
+2026-12-14T10:06:36Z 5.52% 66.84MiB / 256MiB
+cpustat usage_usec 45674127 user_usec 31137377 system_usec 14536750 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9731 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.58 0.48 0.45 1/1357 2315943
+2026-12-14T10:06:42Z 5.69% 66.6MiB / 256MiB
+cpustat usage_usec 46005550 user_usec 31366210 system_usec 14639340 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9792 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.78 0.53 0.47 1/1356 2316146
+2026-12-14T10:06:48Z 5.75% 66.38MiB / 256MiB
+cpustat usage_usec 46344970 user_usec 31618558 system_usec 14726411 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9852 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.71 0.52 0.47 1/1356 2316411
+2026-12-14T10:06:54Z 6.37% 66.61MiB / 256MiB
+cpustat usage_usec 46696858 user_usec 31876705 system_usec 14820153 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9912 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.66 0.51 0.46 3/1367 2316643
+2026-12-14T10:07:00Z 5.39% 66.69MiB / 256MiB
+cpustat usage_usec 47034638 user_usec 32135490 system_usec 14899148 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 9972 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.64 0.51 0.46 2/1357 2316883
+2026-12-14T10:07:06Z 5.74% 66.4MiB / 256MiB
+cpustat usage_usec 47371335 user_usec 32396159 system_usec 14975176 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10033 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.58 0.50 0.46 2/1357 2317121
+2026-12-14T10:07:12Z 5.73% 66.45MiB / 256MiB
+cpustat usage_usec 47705591 user_usec 32651918 system_usec 15053672 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10093 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.49 0.46 2/1356 2317315
+2026-12-14T10:07:18Z 6.23% 66.41MiB / 256MiB
+cpustat usage_usec 48067092 user_usec 32912599 system_usec 15154493 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10153 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.49 0.48 0.45 1/1356 2317577
+2026-12-14T10:07:24Z 5.95% 66.92MiB / 256MiB
+cpustat usage_usec 48429901 user_usec 33200452 system_usec 15229448 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10213 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.45 0.47 0.45 1/1356 2317786
+2026-12-14T10:07:30Z 5.43% 66.68MiB / 256MiB
+cpustat usage_usec 48777064 user_usec 33464473 system_usec 15312591 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10274 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.38 0.46 0.45 1/1355 2318041
+2026-12-14T10:07:36Z 5.70% 66.97MiB / 256MiB
+cpustat usage_usec 49128643 user_usec 33715212 system_usec 15413431 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10334 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.75 0.53 0.47 2/1356 2318291
+2026-12-14T10:07:42Z 5.84% 66.74MiB / 256MiB
+cpustat usage_usec 49489675 user_usec 33961258 system_usec 15528416 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10394 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.69 0.52 0.47 1/1357 2318491
+2026-12-14T10:07:48Z 5.81% 66.51MiB / 256MiB
+cpustat usage_usec 49840411 user_usec 34214043 system_usec 15626368 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10454 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.64 0.52 0.47 1/1357 2318709
+2026-12-14T10:07:54Z 6.34% 66.75MiB / 256MiB
+cpustat usage_usec 50193447 user_usec 34477460 system_usec 15715986 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10515 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.59 0.51 0.46 1/1357 2318963
+2026-12-14T10:08:00Z 6.37% 67MiB / 256MiB
+cpustat usage_usec 50555860 user_usec 34740483 system_usec 15815376 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10575 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.09 0.62 0.50 2/1356 2319218
+2026-12-14T10:08:07Z 6.57% 66.53MiB / 256MiB
+cpustat usage_usec 50930462 user_usec 35028276 system_usec 15902186 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10635 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.00 0.61 0.50 4/1370 2319486
+2026-12-14T10:08:13Z 5.95% 66.79MiB / 256MiB
+cpustat usage_usec 51292140 user_usec 35296356 system_usec 15995784 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10695 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.08 0.63 0.51 1/1357 2319675
+2026-12-14T10:08:19Z 6.15% 66.8MiB / 256MiB
+cpustat usage_usec 51653819 user_usec 35556904 system_usec 16096915 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10756 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.99 0.62 0.50 1/1357 2319912
+2026-12-14T10:08:25Z 5.70% 66.79MiB / 256MiB
+cpustat usage_usec 52012915 user_usec 35807450 system_usec 16205465 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10816 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.91 0.61 0.50 1/1357 2320130
+2026-12-14T10:08:31Z 5.79% 66.8MiB / 256MiB
+cpustat usage_usec 52356770 user_usec 36049045 system_usec 16307725 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10876 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.77 0.59 0.49 1/1357 2320422
+2026-12-14T10:08:37Z 6.26% 66.56MiB / 256MiB
+cpustat usage_usec 52714238 user_usec 36295552 system_usec 16418686 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10937 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.71 0.58 0.49 1/1357 2320653
+2026-12-14T10:08:43Z 6.18% 66.59MiB / 256MiB
+cpustat usage_usec 53091327 user_usec 36566983 system_usec 16524344 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 10997 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.65 0.57 0.49 2/1356 2320876
+2026-12-14T10:08:49Z 6.47% 67.08MiB / 256MiB
+cpustat usage_usec 53467086 user_usec 36838625 system_usec 16628460 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11057 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.84 0.61 0.50 2/1356 2321104
+2026-12-14T10:08:55Z 6.18% 67.1MiB / 256MiB
+cpustat usage_usec 53842539 user_usec 37105647 system_usec 16736892 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11117 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.85 0.62 0.50 1/1357 2321321
+2026-12-14T10:09:01Z 5.68% 66.9MiB / 256MiB
+cpustat usage_usec 54193432 user_usec 37348057 system_usec 16845374 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11178 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.72 0.60 0.50 1/1357 2321607
+2026-12-14T10:09:07Z 6.56% 66.62MiB / 256MiB
+cpustat usage_usec 54561732 user_usec 37618790 system_usec 16942941 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11238 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.66 0.59 0.50 1/1357 2321836
+2026-12-14T10:09:13Z 6.11% 66.93MiB / 256MiB
+cpustat usage_usec 54939893 user_usec 37884980 system_usec 17054912 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11298 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.77 0.61 0.50 1/1357 2322066
+2026-12-14T10:09:19Z 6.13% 66.94MiB / 256MiB
+cpustat usage_usec 55294666 user_usec 38122688 system_usec 17171978 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11358 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.71 0.60 0.50 1/1356 2322289
+2026-12-14T10:09:25Z 5.63% 66.9MiB / 256MiB
+cpustat usage_usec 55644036 user_usec 38382914 system_usec 17261121 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11419 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.65 0.59 0.50 1/1356 2322502
+2026-12-14T10:09:31Z 5.10% 66.93MiB / 256MiB
+cpustat usage_usec 55963346 user_usec 38619406 system_usec 17343940 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11479 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.79 0.62 0.51 1/1356 2322792
+2026-12-14T10:09:37Z 5.31% 66.71MiB / 256MiB
+cpustat usage_usec 56271096 user_usec 38850819 system_usec 17420277 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11539 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.73 0.61 0.51 1/1356 2323017
+2026-12-14T10:09:43Z 5.80% 66.93MiB / 256MiB
+cpustat usage_usec 56600010 user_usec 39096129 system_usec 17503881 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11600 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.75 0.62 0.51 1/1356 2323233
+2026-12-14T10:09:49Z 6.31% 66.75MiB / 256MiB
+cpustat usage_usec 56962796 user_usec 39360339 system_usec 17602456 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11660 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.01 0.67 0.53 1/1355 2323459
+2026-12-14T10:09:55Z 5.90% 66.98MiB / 256MiB
+cpustat usage_usec 57321056 user_usec 39601243 system_usec 17719813 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11720 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.86 0.65 0.52 6/1378 2323666
+2026-12-14T10:10:01Z 5.89% 66.75MiB / 256MiB
+cpustat usage_usec 57672473 user_usec 39849090 system_usec 17823382 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11780 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.79 0.64 0.52 1/1357 2323966
+2026-12-14T10:10:07Z 6.17% 66.74MiB / 256MiB
+cpustat usage_usec 58021840 user_usec 40098971 system_usec 17922869 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11841 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.72 0.63 0.52 1/1357 2324184
+2026-12-14T10:10:13Z 5.27% 67.24MiB / 256MiB
+cpustat usage_usec 58348502 user_usec 40327591 system_usec 18020911 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11901 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.66 0.62 0.51 8/1376 2324391
+2026-12-14T10:10:19Z 5.80% 67.02MiB / 256MiB
+cpustat usage_usec 58665879 user_usec 40557302 system_usec 18108577 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 11962 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.61 0.61 0.51 4/1359 2324628
+2026-12-14T10:10:25Z 6.51% 67.04MiB / 256MiB
+cpustat usage_usec 59028598 user_usec 40804463 system_usec 18224134 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12022 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.52 0.59 0.50 4/1355 2324804
+2026-12-14T10:10:31Z 6.66% 67.03MiB / 256MiB
+cpustat usage_usec 59401619 user_usec 41069248 system_usec 18332370 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12082 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.47 0.58 0.50 2/1355 2325125
+2026-12-14T10:10:37Z 6.58% 67.04MiB / 256MiB
+cpustat usage_usec 59770091 user_usec 41332754 system_usec 18437336 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12142 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.44 0.57 0.50 1/1356 2325351
+2026-12-14T10:10:43Z 6.22% 67.06MiB / 256MiB
+cpustat usage_usec 60139982 user_usec 41583533 system_usec 18556449 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12203 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.40 0.56 0.50 1/1357 2325527
+2026-12-14T10:10:49Z 5.82% 66.84MiB / 256MiB
+cpustat usage_usec 60493732 user_usec 41822222 system_usec 18671510 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12263 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.37 0.55 0.49 3/1368 2325783
+2026-12-14T10:10:55Z 5.64% 67.32MiB / 256MiB
+cpustat usage_usec 60833808 user_usec 42045699 system_usec 18788109 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12323 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.53 0.49 1/1358 2325970
+2026-12-14T10:11:01Z 6.48% 66.88MiB / 256MiB
+cpustat usage_usec 61178004 user_usec 42293512 system_usec 18884492 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12384 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.52 0.48 9/1376 2326302
+2026-12-14T10:11:07Z 6.00% 67.17MiB / 256MiB
+cpustat usage_usec 61539509 user_usec 42564355 system_usec 18975153 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12444 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.26 0.51 0.48 2/1359 2326534
+2026-12-14T10:11:13Z 5.48% 67.19MiB / 256MiB
+cpustat usage_usec 61901955 user_usec 42804312 system_usec 19097643 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12504 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.24 0.50 0.48 2/1358 2326722
+2026-12-14T10:11:19Z 5.36% 67.44MiB / 256MiB
+cpustat usage_usec 62234404 user_usec 43039019 system_usec 19195384 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12564 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.22 0.49 0.48 1/1359 2326963
+2026-12-14T10:11:25Z 6.17% 67.42MiB / 256MiB
+cpustat usage_usec 62579776 user_usec 43294870 system_usec 19284905 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12625 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.19 0.48 0.47 3/1358 2327160
+2026-12-14T10:11:31Z 5.47% 67.17MiB / 256MiB
+cpustat usage_usec 62918254 user_usec 43538533 system_usec 19379720 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12685 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.17 0.47 0.47 3/1372 2327443
+2026-12-14T10:11:37Z 5.55% 67.42MiB / 256MiB
+cpustat usage_usec 63236946 user_usec 43762116 system_usec 19474829 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12745 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.16 0.46 0.46 1/1357 2327709
+2026-12-14T10:11:44Z 5.35% 66.96MiB / 256MiB
+cpustat usage_usec 63565195 user_usec 44002319 system_usec 19562875 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12805 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.15 0.45 0.46 1/1356 2327882
+2026-12-14T10:11:50Z 6.50% 67.45MiB / 256MiB
+cpustat usage_usec 63920972 user_usec 44251572 system_usec 19669399 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12866 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.13 0.45 0.46 1/1356 2328119
+2026-12-14T10:11:56Z 6.30% 67.46MiB / 256MiB
+cpustat usage_usec 64297728 user_usec 44530386 system_usec 19767341 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12926 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.11 0.43 0.45 1/1356 2328316
+2026-12-14T10:12:02Z 5.52% 67.22MiB / 256MiB
+cpustat usage_usec 64654268 user_usec 44786535 system_usec 19867733 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 12986 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.10 0.42 0.45 1/1356 2328561
+2026-12-14T10:12:08Z 6.19% 67.47MiB / 256MiB
+cpustat usage_usec 64984368 user_usec 45015816 system_usec 19968552 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13047 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.10 0.42 0.45 1/1356 2328857
+2026-12-14T10:12:14Z 5.47% 67.09MiB / 256MiB
+cpustat usage_usec 65338416 user_usec 45270657 system_usec 20067758 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13107 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.09 0.41 0.44 1/1357 2329035
+2026-12-14T10:12:20Z 5.91% 67.31MiB / 256MiB
+cpustat usage_usec 65685929 user_usec 45524187 system_usec 20161742 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13167 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.08 0.40 0.44 1/1357 2329238
+2026-12-14T10:12:26Z 6.54% 67.52MiB / 256MiB
+cpustat usage_usec 66053358 user_usec 45777470 system_usec 20275887 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13227 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.42 0.45 2/1357 2329472
+2026-12-14T10:12:32Z 6.57% 67.31MiB / 256MiB
+cpustat usage_usec 66439619 user_usec 46037481 system_usec 20402137 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13288 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.20 0.41 0.45 3/1357 2329727
+2026-12-14T10:12:38Z 6.22% 67.09MiB / 256MiB
+cpustat usage_usec 66796188 user_usec 46302457 system_usec 20493731 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13348 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.18 0.41 0.44 1/1356 2330030
+2026-12-14T10:12:44Z 5.07% 67.09MiB / 256MiB
+cpustat usage_usec 67124916 user_usec 46518792 system_usec 20606123 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13408 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.17 0.40 0.44 1/1356 2330203
+2026-12-14T10:12:50Z 5.37% 67.11MiB / 256MiB
+cpustat usage_usec 67443285 user_usec 46727358 system_usec 20715927 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13468 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.23 0.41 0.44 1/1356 2330408
+2026-12-14T10:12:56Z 5.37% 67.61MiB / 256MiB
+cpustat usage_usec 67763612 user_usec 46948215 system_usec 20815396 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13529 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.57 0.48 0.47 2/1356 2330649
+2026-12-14T10:13:02Z 4.18% 67.36MiB / 256MiB
+cpustat usage_usec 68038838 user_usec 47146235 system_usec 20892603 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13589 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.60 0.49 0.47 3/1357 2330901
+2026-12-14T10:13:08Z 4.26% 67.36MiB / 256MiB
+cpustat usage_usec 68288915 user_usec 47331804 system_usec 20957110 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13649 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.55 0.48 0.47 2/1373 2331187
+2026-12-14T10:13:14Z 4.31% 67.38MiB / 256MiB
+cpustat usage_usec 68546371 user_usec 47505096 system_usec 21041275 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13709 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.51 0.47 0.46 1/1357 2331391
+2026-12-14T10:13:20Z 4.30% 67.38MiB / 256MiB
+cpustat usage_usec 68804363 user_usec 47672135 system_usec 21132228 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13770 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.47 0.46 1/1358 2331597
+2026-12-14T10:13:26Z 5.22% 67.15MiB / 256MiB
+cpustat usage_usec 69094441 user_usec 47858512 system_usec 21235929 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13830 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.48 0.47 1/1358 2331834
+2026-12-14T10:13:32Z 4.66% 67.4MiB / 256MiB
+cpustat usage_usec 69404899 user_usec 48078654 system_usec 21326244 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13890 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.47 0.46 1/1358 2332089
+2026-12-14T10:13:38Z 4.60% 67.17MiB / 256MiB
+cpustat usage_usec 69707204 user_usec 48313331 system_usec 21393873 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 13950 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.46 0.46 0.46 3/1363 2332293
+2026-12-14T10:13:44Z 4.84% 67.17MiB / 256MiB
+cpustat usage_usec 69993314 user_usec 48512057 system_usec 21481256 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14011 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.42 0.46 0.46 2/1357 2332564
+2026-12-14T10:13:50Z 5.77% 67.44MiB / 256MiB
+cpustat usage_usec 70327577 user_usec 48745957 system_usec 21581620 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14071 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.36 0.44 0.45 1/1356 2332775
+2026-12-14T10:13:56Z 5.10% 67.2MiB / 256MiB
+cpustat usage_usec 70657900 user_usec 48982274 system_usec 21675625 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14131 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.33 0.43 0.45 1/1355 2332974
+2026-12-14T10:14:02Z 5.18% 67.69MiB / 256MiB
+cpustat usage_usec 70978983 user_usec 49199093 system_usec 21779890 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14191 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.30 0.43 0.45 1/1355 2333274
+2026-12-14T10:14:08Z 5.18% 67.27MiB / 256MiB
+cpustat usage_usec 71274121 user_usec 49412848 system_usec 21861272 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14252 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.42 0.44 2/1371 2333470
+2026-12-14T10:14:14Z 4.82% 67.52MiB / 256MiB
+cpustat usage_usec 71566362 user_usec 49605424 system_usec 21960937 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14312 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.26 0.41 0.44 1/1357 2333759
+2026-12-14T10:14:20Z 4.46% 67.52MiB / 256MiB
+cpustat usage_usec 71857518 user_usec 49800019 system_usec 22057499 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14372 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.22 0.40 0.44 2/1357 2333964
+2026-12-14T10:14:26Z 4.13% 67.75MiB / 256MiB
+cpustat usage_usec 72119027 user_usec 49976858 system_usec 22142169 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14433 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.20 0.39 0.43 4/1357 2334170
+2026-12-14T10:14:32Z 4.90% 67.77MiB / 256MiB
+cpustat usage_usec 72395299 user_usec 50177630 system_usec 22217668 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14493 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.18 0.38 0.43 1/1358 2334470
+2026-12-14T10:14:38Z 4.74% 67.54MiB / 256MiB
+cpustat usage_usec 72690839 user_usec 50384187 system_usec 22306651 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14553 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.17 0.38 0.43 3/1358 2334654
+2026-12-14T10:14:44Z 5.11% 67.31MiB / 256MiB
+cpustat usage_usec 72973187 user_usec 50588543 system_usec 22384643 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14613 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.40 0.44 3/1358 2334960
+2026-12-14T10:14:50Z 6.44% 67.56MiB / 256MiB
+cpustat usage_usec 73307510 user_usec 50829714 system_usec 22477795 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14674 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.27 0.39 0.43 2/1356 2335169
+2026-12-14T10:14:56Z 6.25% 67.82MiB / 256MiB
+cpustat usage_usec 73701083 user_usec 51119688 system_usec 22581394 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14734 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.24 0.38 0.43 2/1355 2335369
+2026-12-14T10:15:02Z 5.43% 67.83MiB / 256MiB
+cpustat usage_usec 74061157 user_usec 51391245 system_usec 22669911 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14794 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.22 0.38 0.43 1/1352 2335668
+2026-12-14T10:15:08Z 6.58% 67.58MiB / 256MiB
+cpustat usage_usec 74431097 user_usec 51647717 system_usec 22783380 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14854 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.37 0.43 2/1352 2335848
+2026-12-14T10:15:14Z 5.96% 67.4MiB / 256MiB
+cpustat usage_usec 74840606 user_usec 51922511 system_usec 22918094 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14915 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.27 0.38 0.43 1/1353 2336110
+2026-12-14T10:15:20Z 5.69% 67.88MiB / 256MiB
+cpustat usage_usec 75182700 user_usec 52171002 system_usec 23011697 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 14975 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.23 0.37 0.43 1/1353 2336361
+2026-12-14T10:15:26Z 5.42% 67.91MiB / 256MiB
+cpustat usage_usec 75525600 user_usec 52418315 system_usec 23107285 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15035 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.36 0.42 1/1354 2336566
+2026-12-14T10:15:33Z 5.79% 67.68MiB / 256MiB
+cpustat usage_usec 75892445 user_usec 52682420 system_usec 23210025 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15095 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.19 0.36 0.42 1/1358 2336818
+2026-12-14T10:15:39Z 5.72% 67.61MiB / 256MiB
+cpustat usage_usec 76234971 user_usec 52926084 system_usec 23308887 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15156 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.18 0.35 0.42 2/1356 2337041
+2026-12-14T10:15:45Z 5.83% 67.63MiB / 256MiB
+cpustat usage_usec 76575042 user_usec 53173091 system_usec 23401950 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15216 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.38 0.43 1/1356 2337264
+2026-12-14T10:15:51Z 6.07% 67.95MiB / 256MiB
+cpustat usage_usec 76950172 user_usec 53441034 system_usec 23509138 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15276 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.35 0.38 0.43 2/1356 2337548
+2026-12-14T10:15:57Z 5.45% 67.65MiB / 256MiB
+cpustat usage_usec 77310863 user_usec 53688903 system_usec 23621959 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15336 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.33 0.38 0.43 1/1355 2337749
+2026-12-14T10:16:03Z 5.41% 67.71MiB / 256MiB
+cpustat usage_usec 77645145 user_usec 53931205 system_usec 23713940 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15397 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.30 0.37 0.42 5/1356 2338003
+2026-12-14T10:16:09Z 5.02% 67.71MiB / 256MiB
+cpustat usage_usec 77964512 user_usec 54162525 system_usec 23801986 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15457 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.43 0.40 0.43 2/1356 2338228
+2026-12-14T10:16:15Z 5.26% 67.96MiB / 256MiB
+cpustat usage_usec 78285115 user_usec 54391051 system_usec 23894064 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15517 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.40 0.39 0.43 1/1356 2338454
+2026-12-14T10:16:21Z 5.67% 67.98MiB / 256MiB
+cpustat usage_usec 78618491 user_usec 54644443 system_usec 23974048 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15577 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.34 0.38 0.42 1/1355 2338737
+2026-12-14T10:16:27Z 5.13% 67.75MiB / 256MiB
+cpustat usage_usec 78949473 user_usec 54865286 system_usec 24084187 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15638 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.37 0.42 1/1355 2338937
+2026-12-14T10:16:33Z 5.22% 68.01MiB / 256MiB
+cpustat usage_usec 79259016 user_usec 55080336 system_usec 24178680 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15698 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.36 0.42 2/1356 2339192
+2026-12-14T10:16:39Z 5.02% 68MiB / 256MiB
+cpustat usage_usec 79561235 user_usec 55287965 system_usec 24273269 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15758 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.26 0.36 0.42 2/1356 2339405
+2026-12-14T10:16:45Z 5.27% 67.78MiB / 256MiB
+cpustat usage_usec 79878420 user_usec 55501123 system_usec 24377297 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15818 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.24 0.35 0.41 1/1356 2339625
+2026-12-14T10:16:51Z 5.35% 67.78MiB / 256MiB
+cpustat usage_usec 80203918 user_usec 55725260 system_usec 24478658 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15879 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.20 0.34 0.41 3/1362 2339875
+2026-12-14T10:16:57Z 5.84% 67.79MiB / 256MiB
+cpustat usage_usec 80547123 user_usec 55954281 system_usec 24592842 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15939 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.19 0.33 0.41 2/1356 2340103
+2026-12-14T10:17:03Z 5.50% 67.81MiB / 256MiB
+cpustat usage_usec 80888147 user_usec 56205520 system_usec 24682627 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 15999 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.17 0.33 0.40 2/1356 2340351
+2026-12-14T10:17:09Z 5.43% 67.8MiB / 256MiB
+cpustat usage_usec 81229837 user_usec 56441930 system_usec 24787906 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16060 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.16 0.32 0.40 5/1389 2340565
+2026-12-14T10:17:15Z 5.40% 67.81MiB / 256MiB
+cpustat usage_usec 81534091 user_usec 56666037 system_usec 24868053 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16120 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.13 0.31 0.40 2/1357 2340798
+2026-12-14T10:17:21Z 5.41% 68.06MiB / 256MiB
+cpustat usage_usec 81843201 user_usec 56884628 system_usec 24958572 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16180 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.12 0.31 0.39 1/1370 2341012
+2026-12-14T10:17:27Z 5.21% 67.83MiB / 256MiB
+cpustat usage_usec 82149449 user_usec 57089720 system_usec 25059729 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16241 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.11 0.30 0.39 1/1357 2341268
+2026-12-14T10:17:33Z 4.33% 68.15MiB / 256MiB
+cpustat usage_usec 82416569 user_usec 57278792 system_usec 25137776 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16301 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.10 0.29 0.39 2/1357 2341519
+2026-12-14T10:17:39Z 5.17% 68.11MiB / 256MiB
+cpustat usage_usec 82700095 user_usec 57470246 system_usec 25229849 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16361 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.09 0.29 0.39 1/1356 2341700
+2026-12-14T10:17:45Z 5.73% 67.68MiB / 256MiB
+cpustat usage_usec 83025144 user_usec 57676529 system_usec 25348614 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16421 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.08 0.28 0.38 1/1356 2341967
+2026-12-14T10:17:51Z 5.11% 67.67MiB / 256MiB
+cpustat usage_usec 83334279 user_usec 57890088 system_usec 25444191 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16482 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.87 0.44 0.43 1/1371 2342190
+2026-12-14T10:17:57Z 5.59% 67.93MiB / 256MiB
+cpustat usage_usec 83658829 user_usec 58102581 system_usec 25556247 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16542 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.80 0.43 0.43 1/1356 2342451
+2026-12-14T10:18:03Z 4.98% 67.92MiB / 256MiB
+cpustat usage_usec 83976475 user_usec 58320870 system_usec 25655605 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16602 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.74 0.43 0.43 1/1356 2342697
+2026-12-14T10:18:09Z 5.19% 68.18MiB / 256MiB
+cpustat usage_usec 84275750 user_usec 58531866 system_usec 25743883 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16662 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.68 0.42 0.43 1/1357 2342879
+2026-12-14T10:18:15Z 5.50% 68.21MiB / 256MiB
+cpustat usage_usec 84599754 user_usec 58750177 system_usec 25849576 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16723 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.57 0.40 0.42 1/1357 2343149
+2026-12-14T10:18:21Z 5.18% 68.2MiB / 256MiB
+cpustat usage_usec 84916280 user_usec 58968562 system_usec 25947717 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16783 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.53 0.40 0.42 2/1356 2343375
+2026-12-14T10:18:27Z 5.29% 67.96MiB / 256MiB
+cpustat usage_usec 85235112 user_usec 59190917 system_usec 26044194 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16843 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.49 0.39 0.42 1/1357 2343628
+2026-12-14T10:18:33Z 5.80% 67.97MiB / 256MiB
+cpustat usage_usec 85572923 user_usec 59420040 system_usec 26152882 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16903 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.45 0.38 0.41 1/1359 2343887
+2026-12-14T10:18:39Z 5.41% 67.74MiB / 256MiB
+cpustat usage_usec 85898780 user_usec 59654969 system_usec 26243811 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 16964 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.41 0.38 0.41 2/1359 2344071
+2026-12-14T10:18:45Z 5.16% 68.01MiB / 256MiB
+cpustat usage_usec 86212237 user_usec 59874209 system_usec 26338027 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17024 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.57 0.41 0.42 7/1359 2344345
+2026-12-14T10:18:51Z 5.94% 68MiB / 256MiB
+cpustat usage_usec 86552071 user_usec 60114077 system_usec 26437993 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17084 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.52 0.41 0.42 3/1359 2344569
+2026-12-14T10:18:57Z 6.69% 68.07MiB / 256MiB
+cpustat usage_usec 86927009 user_usec 60367062 system_usec 26559947 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17145 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.48 0.40 0.42 1/1360 2344753
+2026-12-14T10:19:03Z 5.86% 68.3MiB / 256MiB
+cpustat usage_usec 87301656 user_usec 60618286 system_usec 26683370 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17205 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.44 0.39 0.42 2/1360 2345090
+2026-12-14T10:19:10Z 6.19% 68.3MiB / 256MiB
+cpustat usage_usec 87652446 user_usec 60867239 system_usec 26785207 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17265 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.41 0.39 0.41 2/1359 2345273
+2026-12-14T10:19:16Z 5.73% 68.12MiB / 256MiB
+cpustat usage_usec 88005608 user_usec 61124693 system_usec 26880914 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17325 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.34 0.37 0.41 1/1360 2345494
+2026-12-14T10:19:22Z 5.78% 68.04MiB / 256MiB
+cpustat usage_usec 88355444 user_usec 61387545 system_usec 26967899 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17386 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.37 0.41 4/1357 2345758
+2026-12-14T10:19:28Z 6.27% 68.09MiB / 256MiB
+cpustat usage_usec 88711809 user_usec 61631367 system_usec 27080442 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17446 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.36 0.40 1/1357 2345940
+2026-12-14T10:19:34Z 6.53% 67.88MiB / 256MiB
+cpustat usage_usec 89093977 user_usec 61908196 system_usec 27185780 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17506 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.27 0.35 0.40 3/1356 2346282
+2026-12-14T10:19:40Z 5.41% 68.37MiB / 256MiB
+cpustat usage_usec 89456267 user_usec 62166787 system_usec 27289480 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17567 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.25 0.35 0.40 2/1356 2346455
+2026-12-14T10:19:46Z 5.77% 68.14MiB / 256MiB
+cpustat usage_usec 89785416 user_usec 62399022 system_usec 27386393 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17627 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.34 0.39 1/1368 2346700
+2026-12-14T10:19:52Z 5.58% 67.85MiB / 256MiB
+cpustat usage_usec 90104748 user_usec 62627279 system_usec 27477469 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17687 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.19 0.33 0.39 1/1364 2346966
+2026-12-14T10:19:58Z 5.32% 67.91MiB / 256MiB
+cpustat usage_usec 90448673 user_usec 62866748 system_usec 27581924 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17747 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.17 0.32 0.39 2/1364 2347150
+2026-12-14T10:20:04Z 6.34% 67.9MiB / 256MiB
+cpustat usage_usec 90802122 user_usec 63118236 system_usec 27683885 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17808 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.24 0.34 0.39 1/1362 2347474
+2026-12-14T10:20:10Z 5.99% 67.91MiB / 256MiB
+cpustat usage_usec 91154509 user_usec 63377898 system_usec 27776611 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17868 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.22 0.33 0.39 1/1364 2347653
+2026-12-14T10:20:16Z 5.18% 68.41MiB / 256MiB
+cpustat usage_usec 91485910 user_usec 63605876 system_usec 27880033 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17928 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.27 0.33 0.39 2/1364 2347874
+2026-12-14T10:20:22Z 5.96% 67.93MiB / 256MiB
+cpustat usage_usec 91821055 user_usec 63863920 system_usec 27957135 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 17989 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.25 0.33 0.39 1/1364 2348146
+2026-12-14T10:20:28Z 5.72% 68.18MiB / 256MiB
+cpustat usage_usec 92167023 user_usec 64127171 system_usec 28039852 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18049 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.23 0.32 0.39 2/1363 2348325
+2026-12-14T10:20:34Z 5.14% 67.95MiB / 256MiB
+cpustat usage_usec 92481320 user_usec 64352532 system_usec 28128788 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18109 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.32 0.38 2/1362 2348580
+2026-12-14T10:20:40Z 5.20% 68.21MiB / 256MiB
+cpustat usage_usec 92785205 user_usec 64561053 system_usec 28224152 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18169 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.19 0.31 0.38 2/1362 2348835
+2026-12-14T10:20:46Z 5.32% 67.96MiB / 256MiB
+cpustat usage_usec 93107669 user_usec 64797178 system_usec 28310490 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18230 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.16 0.30 0.38 1/1362 2349059
+2026-12-14T10:20:52Z 5.64% 67.96MiB / 256MiB
+cpustat usage_usec 93443593 user_usec 65038975 system_usec 28404617 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18290 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.15 0.30 0.37 1/1362 2349285
+2026-12-14T10:20:58Z 5.65% 68.23MiB / 256MiB
+cpustat usage_usec 93783375 user_usec 65280244 system_usec 28503130 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18350 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.14 0.29 0.37 1/1361 2349505
+2026-12-14T10:21:04Z 6.31% 68.25MiB / 256MiB
+cpustat usage_usec 94153000 user_usec 65556118 system_usec 28596881 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18410 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.20 0.30 0.38 1/1363 2349755
+2026-12-14T10:21:10Z 5.75% 68.05MiB / 256MiB
+cpustat usage_usec 94513538 user_usec 65816025 system_usec 28697512 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18471 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.33 0.38 1/1362 2350011
+2026-12-14T10:21:16Z 5.61% 68.33MiB / 256MiB
+cpustat usage_usec 94854142 user_usec 66067313 system_usec 28786829 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18531 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.37 0.34 0.39 2/1362 2350237
+2026-12-14T10:21:22Z 6.63% 68.27MiB / 256MiB
+cpustat usage_usec 95208040 user_usec 66330333 system_usec 28877707 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18591 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.34 0.33 0.38 1/1361 2350456
+2026-12-14T10:21:28Z 6.57% 68.53MiB / 256MiB
+cpustat usage_usec 95590010 user_usec 66606858 system_usec 28983151 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18651 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.33 0.38 1/1361 2350687
+2026-12-14T10:21:34Z 5.38% 68.09MiB / 256MiB
+cpustat usage_usec 95953181 user_usec 66874572 system_usec 29078608 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18712 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.32 0.38 1/1361 2350940
+2026-12-14T10:21:40Z 5.85% 68.55MiB / 256MiB
+cpustat usage_usec 96303634 user_usec 67116183 system_usec 29187451 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18772 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.22 0.52 0.44 1/1362 2351193
+2026-12-14T10:21:46Z 5.74% 68.35MiB / 256MiB
+cpustat usage_usec 96646389 user_usec 67366811 system_usec 29279577 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18832 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.13 0.51 0.44 1/1361 2351415
+2026-12-14T10:21:52Z 5.19% 68.36MiB / 256MiB
+cpustat usage_usec 96966302 user_usec 67593947 system_usec 29372355 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18893 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.04 0.50 0.44 1/1361 2351643
+2026-12-14T10:21:58Z 5.75% 68.17MiB / 256MiB
+cpustat usage_usec 97294423 user_usec 67835254 system_usec 29459169 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 18953 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.95 0.50 0.44 1/1361 2351866
+2026-12-14T10:22:04Z 5.33% 68.17MiB / 256MiB
+cpustat usage_usec 97638365 user_usec 68098037 system_usec 29540328 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19013 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.88 0.49 0.43 2/1361 2352120
+2026-12-14T10:22:10Z 4.94% 68.18MiB / 256MiB
+cpustat usage_usec 97948028 user_usec 68311933 system_usec 29636094 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19073 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.06 0.54 0.45 1/1361 2352299
+2026-12-14T10:22:16Z 4.72% 68.68MiB / 256MiB
+cpustat usage_usec 98232670 user_usec 68518437 system_usec 29714232 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19134 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.98 0.53 0.45 3/1362 2352605
+2026-12-14T10:22:22Z 5.81% 68.46MiB / 256MiB
+cpustat usage_usec 98556507 user_usec 68744578 system_usec 29811929 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19194 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.90 0.52 0.45 2/1361 2352832
+2026-12-14T10:22:28Z 5.77% 68.22MiB / 256MiB
+cpustat usage_usec 98916765 user_usec 69009008 system_usec 29907757 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19254 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.83 0.51 0.44 1/1361 2353015
+2026-12-14T10:22:34Z 5.43% 68.47MiB / 256MiB
+cpustat usage_usec 99268745 user_usec 69271959 system_usec 29996786 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19314 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.76 0.50 0.44 2/1362 2353314
+2026-12-14T10:22:40Z 5.52% 68.71MiB / 256MiB
+cpustat usage_usec 99589724 user_usec 69515809 system_usec 30073914 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19375 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.64 0.49 0.44 6/1362 2353490
+2026-12-14T10:22:46Z 6.20% 68.55MiB / 256MiB
+cpustat usage_usec 99943886 user_usec 69759393 system_usec 30184492 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19435 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.59 0.48 0.43 1/1362 2353787
+2026-12-14T10:22:52Z 5.44% 68.24MiB / 256MiB
+cpustat usage_usec 100269578 user_usec 69982726 system_usec 30286852 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19495 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.47 0.43 9/1371 2354014
+2026-12-14T10:22:59Z 5.52% 68.55MiB / 256MiB
+cpustat usage_usec 100588753 user_usec 70205818 system_usec 30382934 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19555 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.46 0.43 2/1362 2354195
+2026-12-14T10:23:05Z 5.52% 68.55MiB / 256MiB
+cpustat usage_usec 100905339 user_usec 70427312 system_usec 30478026 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19616 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.46 0.45 0.43 1/1362 2354475
+2026-12-14T10:23:11Z 5.70% 68.52MiB / 256MiB
+cpustat usage_usec 101247989 user_usec 70663962 system_usec 30584026 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19676 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.47 0.45 0.43 1/1362 2354657
+2026-12-14T10:23:17Z 5.77% 68.83MiB / 256MiB
+cpustat usage_usec 101587692 user_usec 70917533 system_usec 30670159 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19736 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.43 0.45 0.43 7/1387 2354948
+2026-12-14T10:23:23Z 6.46% 68.35MiB / 256MiB
+cpustat usage_usec 101939563 user_usec 71153113 system_usec 30786449 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19797 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.40 0.44 0.42 6/1363 2355135
+2026-12-14T10:23:29Z 6.00% 68.59MiB / 256MiB
+cpustat usage_usec 102318425 user_usec 71420226 system_usec 30898198 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19857 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.36 0.43 0.42 2/1363 2355365
+2026-12-14T10:23:35Z 6.02% 68.83MiB / 256MiB
+cpustat usage_usec 102684247 user_usec 71687654 system_usec 30996593 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19917 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.33 0.42 0.42 1/1362 2355666
+2026-12-14T10:23:41Z 6.01% 68.62MiB / 256MiB
+cpustat usage_usec 103044279 user_usec 71948504 system_usec 31095775 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 19977 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.41 0.41 4/1362 2355843
+2026-12-14T10:23:47Z 5.97% 68.85MiB / 256MiB
+cpustat usage_usec 103416383 user_usec 72226264 system_usec 31190119 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20038 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.34 0.42 0.42 2/1361 2356074
+2026-12-14T10:23:53Z 6.26% 68.62MiB / 256MiB
+cpustat usage_usec 103776334 user_usec 72482289 system_usec 31294045 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20098 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.41 0.41 1/1363 2356328
+2026-12-14T10:23:59Z 5.67% 68.87MiB / 256MiB
+cpustat usage_usec 104132555 user_usec 72742993 system_usec 31389561 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20158 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.41 0.41 1/1363 2356557
+2026-12-14T10:24:05Z 6.06% 68.89MiB / 256MiB
+cpustat usage_usec 104486924 user_usec 73001170 system_usec 31485753 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20218 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.26 0.40 0.41 3/1400 2356850
+2026-12-14T10:24:11Z 6.32% 68.64MiB / 256MiB
+cpustat usage_usec 104866297 user_usec 73263748 system_usec 31602548 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20279 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.22 0.38 0.40 1/1362 2357033
+2026-12-14T10:24:17Z 4.84% 68.9MiB / 256MiB
+cpustat usage_usec 105201704 user_usec 73484121 system_usec 31717583 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20339 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.39 0.41 3/1362 2357253
+2026-12-14T10:24:23Z 5.69% 68.92MiB / 256MiB
+cpustat usage_usec 105518348 user_usec 73691597 system_usec 31826751 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20400 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.42 0.42 0.42 2/1362 2357505
+2026-12-14T10:24:29Z 4.59% 68.68MiB / 256MiB
+cpustat usage_usec 105817105 user_usec 73900966 system_usec 31916138 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20460 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.39 0.41 0.41 1/1361 2357731
+2026-12-14T10:24:35Z 4.77% 68.75MiB / 256MiB
+cpustat usage_usec 106107392 user_usec 74089773 system_usec 32017619 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20520 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.36 0.41 0.41 2/1361 2357982
+2026-12-14T10:24:41Z 5.26% 68.71MiB / 256MiB
+cpustat usage_usec 106408568 user_usec 74300361 system_usec 32108207 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20580 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.30 0.39 0.41 2/1361 2358193
+2026-12-14T10:24:47Z 5.34% 68.77MiB / 256MiB
+cpustat usage_usec 106724575 user_usec 74520241 system_usec 32204333 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20641 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.44 0.42 0.42 1/1359 2358422
+2026-12-14T10:24:53Z 5.83% 68.77MiB / 256MiB
+cpustat usage_usec 107052835 user_usec 74755155 system_usec 32297679 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20701 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.56 0.45 0.42 6/1393 2358675
+2026-12-14T10:24:59Z 5.16% 68.79MiB / 256MiB
+cpustat usage_usec 107373841 user_usec 74975198 system_usec 32398642 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20761 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.52 0.44 0.42 1/1358 2358903
+2026-12-14T10:25:05Z 5.93% 68.78MiB / 256MiB
+cpustat usage_usec 107713136 user_usec 75206863 system_usec 32506273 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20822 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.44 0.42 0.42 1/1358 2359157
+2026-12-14T10:25:11Z 5.65% 68.51MiB / 256MiB
+cpustat usage_usec 108056787 user_usec 75457295 system_usec 32599491 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20882 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.40 0.42 0.41 1/1357 2359372
+2026-12-14T10:25:17Z 5.15% 68.76MiB / 256MiB
+cpustat usage_usec 108376054 user_usec 75681864 system_usec 32694190 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 20942 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.37 0.41 0.41 1/1357 2359593
+2026-12-14T10:25:23Z 5.66% 68.81MiB / 256MiB
+cpustat usage_usec 108700238 user_usec 75903667 system_usec 32796570 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21002 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.34 0.40 0.41 1/1358 2359764
+2026-12-14T10:25:29Z 5.69% 68.81MiB / 256MiB
+cpustat usage_usec 109033284 user_usec 76140032 system_usec 32893252 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21063 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.40 0.41 2/1359 2360074
+2026-12-14T10:25:35Z 5.71% 69.07MiB / 256MiB
+cpustat usage_usec 109366760 user_usec 76376005 system_usec 32990754 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21123 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.34 0.40 0.41 2/1359 2360327
+2026-12-14T10:25:41Z 5.61% 69.09MiB / 256MiB
+cpustat usage_usec 109704649 user_usec 76626064 system_usec 33078585 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21183 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.39 0.41 1/1358 2360547
+2026-12-14T10:25:47Z 5.87% 68.57MiB / 256MiB
+cpustat usage_usec 110042048 user_usec 76869815 system_usec 33172232 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21243 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.39 0.40 1/1358 2360772
+2026-12-14T10:25:53Z 5.57% 68.6MiB / 256MiB
+cpustat usage_usec 110360570 user_usec 77091395 system_usec 33269175 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21304 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.42 0.41 0.41 1/1358 2360953
+2026-12-14T10:25:59Z 6.01% 68.6MiB / 256MiB
+cpustat usage_usec 110708618 user_usec 77338819 system_usec 33369799 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21364 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.39 0.41 0.41 4/1357 2361261
+2026-12-14T10:26:05Z 6.02% 68.91MiB / 256MiB
+cpustat usage_usec 111047288 user_usec 77588528 system_usec 33458760 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21424 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.33 0.39 0.41 2/1358 2361513
+2026-12-14T10:26:11Z 4.92% 68.91MiB / 256MiB
+cpustat usage_usec 111356373 user_usec 77782067 system_usec 33574306 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21484 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.30 0.38 0.40 1/1357 2361688
+2026-12-14T10:26:17Z 4.84% 68.67MiB / 256MiB
+cpustat usage_usec 111639332 user_usec 77967397 system_usec 33671935 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21545 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.38 0.40 2/1356 2361956
+2026-12-14T10:26:23Z 5.14% 69.17MiB / 256MiB
+cpustat usage_usec 111936227 user_usec 78173843 system_usec 33762384 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21605 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.26 0.37 0.40 1/1355 2362136
+2026-12-14T10:26:29Z 5.41% 68.96MiB / 256MiB
+cpustat usage_usec 112259454 user_usec 78417500 system_usec 33841953 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21665 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.24 0.37 0.40 6/1379 2362429
+2026-12-14T10:26:36Z 6.14% 68.97MiB / 256MiB
+cpustat usage_usec 112597130 user_usec 78649773 system_usec 33947357 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21725 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.20 0.35 0.39 1/1356 2362694
+2026-12-14T10:26:42Z 5.47% 69.22MiB / 256MiB
+cpustat usage_usec 112924468 user_usec 78883733 system_usec 34040735 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21786 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.18 0.35 0.39 1/1356 2362869
+2026-12-14T10:26:48Z 5.88% 68.73MiB / 256MiB
+cpustat usage_usec 113261769 user_usec 79137188 system_usec 34124581 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21846 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.17 0.34 0.39 1/1357 2363134
+2026-12-14T10:26:54Z 5.67% 68.99MiB / 256MiB
+cpustat usage_usec 113599050 user_usec 79372329 system_usec 34226721 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21906 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.15 0.33 0.38 2/1357 2363320
+2026-12-14T10:27:00Z 5.04% 68.76MiB / 256MiB
+cpustat usage_usec 113932240 user_usec 79604234 system_usec 34328006 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 21967 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.14 0.33 0.38 4/1372 2363581
+2026-12-14T10:27:06Z 5.47% 69.02MiB / 256MiB
+cpustat usage_usec 114253245 user_usec 79838055 system_usec 34415189 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22027 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.27 0.35 0.39 1/1357 2363869
+2026-12-14T10:27:12Z 5.42% 69.02MiB / 256MiB
+cpustat usage_usec 114577880 user_usec 80064955 system_usec 34512924 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22087 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.25 0.34 0.38 1/1358 2364046
+2026-12-14T10:27:18Z 5.12% 68.77MiB / 256MiB
+cpustat usage_usec 114901599 user_usec 80291332 system_usec 34610267 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22147 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.23 0.34 0.38 1/1358 2364311
+2026-12-14T10:27:24Z 4.59% 69.27MiB / 256MiB
+cpustat usage_usec 115208739 user_usec 80499063 system_usec 34709676 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22208 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.33 0.38 2/1358 2364484
+2026-12-14T10:27:30Z 4.98% 69.27MiB / 256MiB
+cpustat usage_usec 115511951 user_usec 80714588 system_usec 34797363 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22268 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.91 0.48 0.43 1/1358 2364711
+2026-12-14T10:27:36Z 6.27% 68.8MiB / 256MiB
+cpustat usage_usec 115835597 user_usec 80932060 system_usec 34903537 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22328 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.93 0.49 0.43 1/1358 2365047
+2026-12-14T10:27:42Z 5.77% 69.06MiB / 256MiB
+cpustat usage_usec 116189542 user_usec 81206715 system_usec 34982826 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22389 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.86 0.49 0.43 6/1358 2365230
+2026-12-14T10:27:48Z 6.51% 69.07MiB / 256MiB
+cpustat usage_usec 116558810 user_usec 81467202 system_usec 35091608 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22449 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.79 0.48 0.43 1/1358 2365485
+2026-12-14T10:27:54Z 5.51% 69.07MiB / 256MiB
+cpustat usage_usec 116898629 user_usec 81712666 system_usec 35185962 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22509 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.72 0.47 0.43 7/1357 2365667
+2026-12-14T10:28:00Z 6.72% 68.87MiB / 256MiB
+cpustat usage_usec 117286206 user_usec 81989365 system_usec 35296840 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22570 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.67 0.46 0.42 2/1357 2365894
+2026-12-14T10:28:06Z 6.77% 69.09MiB / 256MiB
+cpustat usage_usec 117669858 user_usec 82273074 system_usec 35396784 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22630 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.64 0.46 0.42 11/1375 2366220
+2026-12-14T10:28:12Z 5.55% 69.1MiB / 256MiB
+cpustat usage_usec 118010808 user_usec 82529209 system_usec 35481598 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22690 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.59 0.46 0.42 2/1358 2366410
+2026-12-14T10:28:18Z 5.76% 69.16MiB / 256MiB
+cpustat usage_usec 118347231 user_usec 82763928 system_usec 35583302 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22751 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.45 0.42 2/1358 2366630
+2026-12-14T10:28:24Z 4.90% 69.17MiB / 256MiB
+cpustat usage_usec 118674600 user_usec 82999332 system_usec 35675267 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22811 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.44 0.42 1/1357 2366853
+2026-12-14T10:28:30Z 4.47% 69.18MiB / 256MiB
+cpustat usage_usec 118966626 user_usec 83199249 system_usec 35767377 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22871 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.46 0.43 0.41 2/1357 2367084
+2026-12-14T10:28:36Z 5.09% 69.2MiB / 256MiB
+cpustat usage_usec 119253450 user_usec 83400263 system_usec 35853186 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22931 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.47 0.43 0.41 8/1367 2367371
+2026-12-14T10:28:42Z 5.59% 69.18MiB / 256MiB
+cpustat usage_usec 119549801 user_usec 83620328 system_usec 35929472 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 22992 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.43 0.43 0.41 2/1357 2367585
+2026-12-14T10:28:48Z 4.88% 69.45MiB / 256MiB
+cpustat usage_usec 119842673 user_usec 83823489 system_usec 36019184 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23052 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.40 0.42 0.41 1/1358 2367809
+2026-12-14T10:28:54Z 4.67% 68.96MiB / 256MiB
+cpustat usage_usec 120124012 user_usec 84016367 system_usec 36107644 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23112 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.36 0.41 0.41 1/1358 2368028
+2026-12-14T10:29:00Z 4.69% 69.21MiB / 256MiB
+cpustat usage_usec 120410146 user_usec 84218648 system_usec 36191498 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23172 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.40 0.40 2/1358 2368260
+2026-12-14T10:29:06Z 5.43% 69.23MiB / 256MiB
+cpustat usage_usec 120714160 user_usec 84442247 system_usec 36271912 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23233 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.39 0.40 1/1358 2368509
+2026-12-14T10:29:12Z 5.26% 69.24MiB / 256MiB
+cpustat usage_usec 121013357 user_usec 84646199 system_usec 36367157 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23293 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.26 0.39 0.40 1/1358 2368765
+2026-12-14T10:29:18Z 4.72% 69.49MiB / 256MiB
+cpustat usage_usec 121301143 user_usec 84850701 system_usec 36450442 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23353 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.24 0.38 0.40 3/1358 2368992
+2026-12-14T10:29:24Z 5.57% 69.5MiB / 256MiB
+cpustat usage_usec 121607314 user_usec 85063291 system_usec 36544023 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23414 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.22 0.37 0.39 1/1358 2369208
+2026-12-14T10:29:30Z 4.76% 69.27MiB / 256MiB
+cpustat usage_usec 121933735 user_usec 85287277 system_usec 36646458 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23474 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.18 0.36 0.39 1/1358 2369437
+2026-12-14T10:29:36Z 4.76% 69.25MiB / 256MiB
+cpustat usage_usec 122231823 user_usec 85497571 system_usec 36734251 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23534 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.17 0.35 0.39 1/1358 2369687
+2026-12-14T10:29:42Z 4.53% 69.27MiB / 256MiB
+cpustat usage_usec 122503342 user_usec 85675568 system_usec 36827773 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23594 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.16 0.35 0.38 1/1358 2369937
+2026-12-14T10:29:48Z 4.28% 69.03MiB / 256MiB
+cpustat usage_usec 122769838 user_usec 85858154 system_usec 36911683 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23655 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.30 0.37 0.39 1/1355 2370163
+2026-12-14T10:29:54Z 4.86% 69.31MiB / 256MiB
+cpustat usage_usec 123041892 user_usec 86036087 system_usec 37005804 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23715 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.37 0.39 1/1354 2370339
+2026-12-14T10:30:00Z 4.38% 69.34MiB / 256MiB
+cpustat usage_usec 123313999 user_usec 86208745 system_usec 37105253 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23775 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.24 0.36 0.38 2/1355 2370600
+2026-12-14T10:30:07Z 5.00% 69.36MiB / 256MiB
+cpustat usage_usec 123588010 user_usec 86389518 system_usec 37198491 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23835 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.22 0.35 0.38 1/1356 2370855
+2026-12-14T10:30:13Z 5.82% 69.39MiB / 256MiB
+cpustat usage_usec 123894897 user_usec 86598306 system_usec 37296591 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23896 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.20 0.34 0.38 1/1355 2371075
+2026-12-14T10:30:19Z 4.85% 69.13MiB / 256MiB
+cpustat usage_usec 124206292 user_usec 86815367 system_usec 37390925 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 23956 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.26 0.35 0.38 1/1357 2371338
+2026-12-14T10:30:25Z 5.18% 69.6MiB / 256MiB
+cpustat usage_usec 124507949 user_usec 87016806 system_usec 37491142 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24016 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.24 0.35 0.38 1/1356 2371521
+2026-12-14T10:30:31Z 4.99% 69.63MiB / 256MiB
+cpustat usage_usec 124823048 user_usec 87235649 system_usec 37587398 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24076 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.37 0.37 0.39 2/1357 2371789
+2026-12-14T10:30:37Z 4.77% 69.66MiB / 256MiB
+cpustat usage_usec 125122471 user_usec 87444375 system_usec 37678095 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24137 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.34 0.36 0.38 1/1357 2372040
+2026-12-14T10:30:43Z 4.51% 69.66MiB / 256MiB
+cpustat usage_usec 125393500 user_usec 87625968 system_usec 37767532 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24197 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.36 0.38 1/1356 2372219
+2026-12-14T10:30:49Z 5.58% 69.66MiB / 256MiB
+cpustat usage_usec 125702093 user_usec 87854952 system_usec 37847140 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24257 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.35 0.38 1/1356 2372518
+2026-12-14T10:30:55Z 6.10% 69.18MiB / 256MiB
+cpustat usage_usec 126048388 user_usec 88096168 system_usec 37952219 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24318 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.26 0.35 0.38 2/1357 2372693
+2026-12-14T10:31:01Z 5.51% 69.2MiB / 256MiB
+cpustat usage_usec 126383906 user_usec 88350126 system_usec 38033779 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24378 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.22 0.33 0.37 1/1357 2372966
+2026-12-14T10:31:07Z 5.81% 69.7MiB / 256MiB
+cpustat usage_usec 126733518 user_usec 88596707 system_usec 38136811 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24438 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.20 0.33 0.37 1/1357 2373215
+2026-12-14T10:31:13Z 5.61% 69.45MiB / 256MiB
+cpustat usage_usec 127063291 user_usec 88821679 system_usec 38241612 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24498 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.27 0.34 0.37 1/1357 2373396
+2026-12-14T10:31:19Z 5.35% 69.21MiB / 256MiB
+cpustat usage_usec 127372444 user_usec 89042845 system_usec 38329599 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24559 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.25 0.33 0.37 5/1357 2373707
+2026-12-14T10:31:25Z 5.86% 69.72MiB / 256MiB
+cpustat usage_usec 127667889 user_usec 89253475 system_usec 38414413 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24619 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.22 0.33 0.37 1/1358 2373882
+2026-12-14T10:31:31Z 5.46% 69.48MiB / 256MiB
+cpustat usage_usec 127982397 user_usec 89479830 system_usec 38502567 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24679 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.19 0.32 0.36 1/1357 2374110
+2026-12-14T10:31:37Z 5.37% 69.74MiB / 256MiB
+cpustat usage_usec 128307112 user_usec 89701395 system_usec 38605716 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24740 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.17 0.31 0.36 1/1357 2374399
+2026-12-14T10:31:43Z 5.50% 69.31MiB / 256MiB
+cpustat usage_usec 128627830 user_usec 89932347 system_usec 38695483 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24800 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.16 0.31 0.36 2/1357 2374578
+2026-12-14T10:31:49Z 6.11% 69.76MiB / 256MiB
+cpustat usage_usec 128989183 user_usec 90185719 system_usec 38803464 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24860 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.15 0.30 0.36 2/1357 2374802
+2026-12-14T10:31:55Z 6.67% 69.75MiB / 256MiB
+cpustat usage_usec 129367873 user_usec 90472958 system_usec 38894915 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24920 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.14 0.29 0.36 2/1358 2375064
+2026-12-14T10:32:01Z 5.84% 69.82MiB / 256MiB
+cpustat usage_usec 129708606 user_usec 90732425 system_usec 38976180 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 24981 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.11 0.28 0.35 1/1358 2375293
+2026-12-14T10:32:07Z 5.93% 69.54MiB / 256MiB
+cpustat usage_usec 130068496 user_usec 90994888 system_usec 39073607 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25041 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.10 0.28 0.35 2/1357 2375586
+2026-12-14T10:32:13Z 5.50% 69.35MiB / 256MiB
+cpustat usage_usec 130416974 user_usec 91239469 system_usec 39177505 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25101 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.10 0.27 0.35 1/1356 2375777
+2026-12-14T10:32:19Z 6.28% 69.36MiB / 256MiB
+cpustat usage_usec 130759814 user_usec 91499409 system_usec 39260405 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25162 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.09 0.27 0.35 1/1356 2375996
+2026-12-14T10:32:25Z 6.61% 69.59MiB / 256MiB
+cpustat usage_usec 131125777 user_usec 91776720 system_usec 39349057 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25222 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.07 0.26 0.34 2/1357 2376250
+2026-12-14T10:32:31Z 5.48% 69.39MiB / 256MiB
+cpustat usage_usec 131480730 user_usec 92037802 system_usec 39442927 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25282 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.07 0.26 0.34 1/1357 2376478
+2026-12-14T10:32:37Z 5.73% 69.62MiB / 256MiB
+cpustat usage_usec 131813190 user_usec 92284469 system_usec 39528721 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25342 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.06 0.25 0.34 1/1357 2376773
+2026-12-14T10:32:43Z 5.73% 69.88MiB / 256MiB
+cpustat usage_usec 132128495 user_usec 92507704 system_usec 39620791 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25403 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.06 0.25 0.34 1/1358 2376949
+2026-12-14T10:32:49Z 5.41% 69.41MiB / 256MiB
+cpustat usage_usec 132477760 user_usec 92769308 system_usec 39708452 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25463 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.05 0.24 0.33 1/1358 2377176
+2026-12-14T10:32:55Z 6.87% 69.63MiB / 256MiB
+cpustat usage_usec 132820860 user_usec 93039352 system_usec 39781507 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25523 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.36 0.30 0.35 2/1358 2377426
+2026-12-14T10:33:01Z 5.97% 69.66MiB / 256MiB
+cpustat usage_usec 133183107 user_usec 93302532 system_usec 39880575 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25583 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.33 0.36 3/1358 2377651
+2026-12-14T10:33:07Z 5.58% 69.67MiB / 256MiB
+cpustat usage_usec 133536156 user_usec 93549865 system_usec 39986291 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25644 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.34 0.37 12/1381 2377900
+2026-12-14T10:33:13Z 4.89% 69.67MiB / 256MiB
+cpustat usage_usec 133860597 user_usec 93785549 system_usec 40075047 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25704 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.49 0.33 0.36 1/1358 2378121
+2026-12-14T10:33:19Z 4.88% 69.66MiB / 256MiB
+cpustat usage_usec 134163863 user_usec 94005850 system_usec 40158013 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25764 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.69 0.38 0.38 1/1358 2378348
+2026-12-14T10:33:25Z 6.10% 69.93MiB / 256MiB
+cpustat usage_usec 134481290 user_usec 94215881 system_usec 40265408 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25825 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.59 0.37 0.37 2/1358 2378529
+2026-12-14T10:33:31Z 5.70% 69.75MiB / 256MiB
+cpustat usage_usec 134814350 user_usec 94451535 system_usec 40362815 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25885 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.36 0.37 1/1358 2378837
+2026-12-14T10:33:37Z 5.53% 69.96MiB / 256MiB
+cpustat usage_usec 135148106 user_usec 94693238 system_usec 40454867 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 25945 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.74 0.40 0.38 2/1357 2379037
+2026-12-14T10:33:44Z 5.41% 69.78MiB / 256MiB
+cpustat usage_usec 135481347 user_usec 94947275 system_usec 40534072 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26005 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.76 0.41 0.39 2/1357 2379306
+2026-12-14T10:33:50Z 5.56% 69.54MiB / 256MiB
+cpustat usage_usec 135816868 user_usec 95188048 system_usec 40628819 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26066 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.70 0.41 0.39 3/1356 2379540
+2026-12-14T10:33:56Z 5.46% 69.75MiB / 256MiB
+cpustat usage_usec 136143690 user_usec 95427132 system_usec 40716558 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26126 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.59 0.39 0.38 2/1356 2379715
+2026-12-14T10:34:02Z 5.45% 70.04MiB / 256MiB
+cpustat usage_usec 136455166 user_usec 95655149 system_usec 40800017 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26186 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.39 0.38 1/1356 2380018
+2026-12-14T10:34:08Z 4.75% 69.56MiB / 256MiB
+cpustat usage_usec 136747281 user_usec 95858326 system_usec 40888955 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26246 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.38 0.38 1/1358 2380218
+2026-12-14T10:34:14Z 5.47% 69.81MiB / 256MiB
+cpustat usage_usec 137040535 user_usec 96064742 system_usec 40975792 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26307 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.46 0.37 0.37 1/1357 2380484
+2026-12-14T10:34:20Z 5.29% 69.61MiB / 256MiB
+cpustat usage_usec 137380704 user_usec 96292978 system_usec 41087726 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26367 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.42 0.37 0.37 1/1358 2380713
+2026-12-14T10:34:26Z 5.66% 69.86MiB / 256MiB
+cpustat usage_usec 137698528 user_usec 96518403 system_usec 41180124 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26427 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.36 0.35 0.37 3/1358 2380897
+2026-12-14T10:34:32Z 5.74% 70.12MiB / 256MiB
+cpustat usage_usec 138009813 user_usec 96751131 system_usec 41258681 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26487 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.33 0.35 0.36 1/1358 2381202
+2026-12-14T10:34:38Z 6.27% 69.85MiB / 256MiB
+cpustat usage_usec 138361733 user_usec 96993888 system_usec 41367844 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26548 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.30 0.34 0.36 1/1357 2381406
+2026-12-14T10:34:44Z 5.56% 69.62MiB / 256MiB
+cpustat usage_usec 138718088 user_usec 97240339 system_usec 41477748 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26608 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.34 0.36 1/1357 2381669
+2026-12-14T10:34:50Z 5.74% 69.63MiB / 256MiB
+cpustat usage_usec 139092171 user_usec 97518502 system_usec 41573668 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26668 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.25 0.33 0.36 2/1358 2381895
+2026-12-14T10:34:56Z 7.14% 69.89MiB / 256MiB
+cpustat usage_usec 139456029 user_usec 97789024 system_usec 41667004 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26728 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.32 0.35 2/1358 2382070
+2026-12-14T10:35:02Z 5.47% 69.64MiB / 256MiB
+cpustat usage_usec 139802485 user_usec 98048752 system_usec 41753732 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26789 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.20 0.31 0.35 3/1358 2382292
+2026-12-14T10:35:08Z 6.10% 70.14MiB / 256MiB
+cpustat usage_usec 140169521 user_usec 98330888 system_usec 41838632 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26849 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.18 0.31 0.35 2/1357 2382576
+2026-12-14T10:35:14Z 5.87% 69.97MiB / 256MiB
+cpustat usage_usec 140523247 user_usec 98591941 system_usec 41931305 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26909 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.17 0.30 0.35 7/1387 2382841
+2026-12-14T10:35:20Z 5.91% 70.2MiB / 256MiB
+cpustat usage_usec 140880172 user_usec 98858683 system_usec 42021489 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 26970 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.33 0.36 1/1356 2383075
+2026-12-14T10:35:26Z 7.64% 69.68MiB / 256MiB
+cpustat usage_usec 141268976 user_usec 99136804 system_usec 42132171 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27030 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.73 0.42 0.39 1/1357 2383260
+2026-12-14T10:35:32Z 6.19% 69.97MiB / 256MiB
+cpustat usage_usec 141660688 user_usec 99421959 system_usec 42238728 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27090 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.67 0.41 0.38 1/1356 2383489
+2026-12-14T10:35:38Z 6.73% 69.96MiB / 256MiB
+cpustat usage_usec 142035918 user_usec 99713577 system_usec 42322341 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27150 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.62 0.40 0.38 2/1357 2383769
+2026-12-14T10:35:44Z 5.89% 69.76MiB / 256MiB
+cpustat usage_usec 142394885 user_usec 99982809 system_usec 42412076 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27210 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.57 0.40 0.38 1/1357 2383993
+2026-12-14T10:35:50Z 6.90% 70MiB / 256MiB
+cpustat usage_usec 142796182 user_usec 100276116 system_usec 42520066 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27271 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.52 0.39 0.38 1/1357 2384254
+2026-12-14T10:35:56Z 6.35% 70.24MiB / 256MiB
+cpustat usage_usec 143185348 user_usec 100567731 system_usec 42617617 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27331 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.44 0.38 0.37 1/1357 2384438
+2026-12-14T10:36:02Z 5.64% 70MiB / 256MiB
+cpustat usage_usec 143545542 user_usec 100826353 system_usec 42719188 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27391 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.41 0.37 0.37 1/1357 2384662
+2026-12-14T10:36:08Z 6.55% 70.03MiB / 256MiB
+cpustat usage_usec 143904619 user_usec 101091065 system_usec 42813554 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27452 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.37 0.36 0.37 10/1359 2384943
+2026-12-14T10:36:14Z 5.39% 70.02MiB / 256MiB
+cpustat usage_usec 144246876 user_usec 101330375 system_usec 42916500 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27512 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.42 0.38 0.37 1/1358 2385172
+2026-12-14T10:36:20Z 6.55% 69.8MiB / 256MiB
+cpustat usage_usec 144606192 user_usec 101599153 system_usec 43007038 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27572 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.39 0.37 0.37 2/1358 2385434
+2026-12-14T10:36:26Z 6.77% 70.04MiB / 256MiB
+cpustat usage_usec 144992653 user_usec 101879522 system_usec 43113130 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27632 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.40 0.37 0.37 1/1358 2385609
+2026-12-14T10:36:32Z 5.86% 70.31MiB / 256MiB
+cpustat usage_usec 145374179 user_usec 102155053 system_usec 43219126 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27693 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.37 0.37 0.37 2/1357 2385833
+2026-12-14T10:36:38Z 5.95% 69.82MiB / 256MiB
+cpustat usage_usec 145734050 user_usec 102421647 system_usec 43312402 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27753 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.34 0.36 0.36 1/1357 2386016
+2026-12-14T10:36:44Z 6.78% 70.3MiB / 256MiB
+cpustat usage_usec 146111170 user_usec 102701935 system_usec 43409235 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27813 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.20 0.54 0.42 2/1358 2386344
+2026-12-14T10:36:50Z 6.21% 70.1MiB / 256MiB
+cpustat usage_usec 146494065 user_usec 102998126 system_usec 43495939 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27873 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.01 0.52 0.42 5/1374 2386612
+2026-12-14T10:36:56Z 6.48% 70.11MiB / 256MiB
+cpustat usage_usec 146877123 user_usec 103271347 system_usec 43605775 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27934 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.01 0.53 0.42 1/1358 2386794
+2026-12-14T10:37:02Z 6.69% 70.11MiB / 256MiB
+cpustat usage_usec 147259495 user_usec 103565644 system_usec 43693850 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 27994 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.93 0.52 0.42 2/1356 2387022
+2026-12-14T10:37:08Z 6.17% 70.41MiB / 256MiB
+cpustat usage_usec 147651138 user_usec 103851229 system_usec 43799908 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28054 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.85 0.51 0.41 2/1355 2387200
+2026-12-14T10:37:14Z 5.96% 70.18MiB / 256MiB
+cpustat usage_usec 148012479 user_usec 104122986 system_usec 43889492 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28115 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.79 0.50 0.41 2/1355 2387528
+2026-12-14T10:37:20Z 6.27% 70.41MiB / 256MiB
+cpustat usage_usec 148381652 user_usec 104414132 system_usec 43967519 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28175 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.66 0.48 0.41 1/1355 2387754
+2026-12-14T10:37:26Z 6.21% 69.94MiB / 256MiB
+cpustat usage_usec 148764785 user_usec 104689679 system_usec 44075106 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28235 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.69 0.49 0.41 1/1354 2387977
+2026-12-14T10:37:33Z 6.48% 70.22MiB / 256MiB
+cpustat usage_usec 149116083 user_usec 104943575 system_usec 44172507 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28295 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.64 0.48 0.41 2/1355 2388203
+2026-12-14T10:37:39Z 6.06% 70.21MiB / 256MiB
+cpustat usage_usec 149471562 user_usec 105196851 system_usec 44274711 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28356 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.58 0.48 0.41 1/1353 2388385
+2026-12-14T10:37:45Z 5.87% 70MiB / 256MiB
+cpustat usage_usec 149831556 user_usec 105454737 system_usec 44376818 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28416 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.47 0.40 2/1352 2388695
+2026-12-14T10:37:51Z 5.20% 70.22MiB / 256MiB
+cpustat usage_usec 150175824 user_usec 105693270 system_usec 44482553 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28476 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.45 0.45 0.40 1/1354 2388922
+2026-12-14T10:37:57Z 5.37% 70.48MiB / 256MiB
+cpustat usage_usec 150502269 user_usec 105917311 system_usec 44584957 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28537 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.58 0.48 0.41 1/1354 2389150
+2026-12-14T10:38:03Z 5.06% 70.23MiB / 256MiB
+cpustat usage_usec 150819711 user_usec 106148484 system_usec 44671227 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28597 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.53 0.47 0.40 2/1354 2389375
+2026-12-14T10:38:09Z 5.19% 70.25MiB / 256MiB
+cpustat usage_usec 151124773 user_usec 106371791 system_usec 44752982 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28657 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.49 0.46 0.40 2/1355 2389560
+2026-12-14T10:38:15Z 4.85% 70.27MiB / 256MiB
+cpustat usage_usec 151411651 user_usec 106579831 system_usec 44831820 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28717 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.53 0.47 0.41 2/1356 2389853
+2026-12-14T10:38:21Z 4.99% 70.27MiB / 256MiB
+cpustat usage_usec 151690867 user_usec 106788039 system_usec 44902827 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28778 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.45 0.46 0.40 1/1356 2390117
+2026-12-14T10:38:27Z 4.68% 70.03MiB / 256MiB
+cpustat usage_usec 151982624 user_usec 106991202 system_usec 44991422 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28838 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.41 0.45 0.40 1/1356 2390333
+2026-12-14T10:38:33Z 4.40% 70.28MiB / 256MiB
+cpustat usage_usec 152243882 user_usec 107165033 system_usec 45078848 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28898 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.38 0.44 0.40 1/1356 2390561
+2026-12-14T10:38:39Z 4.22% 70.31MiB / 256MiB
+cpustat usage_usec 152500372 user_usec 107333490 system_usec 45166882 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 28958 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.51 0.47 0.40 2/1356 2390744
+2026-12-14T10:38:45Z 4.23% 70.62MiB / 256MiB
+cpustat usage_usec 152757516 user_usec 107497701 system_usec 45259814 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29019 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.47 0.46 0.40 2/1356 2391036
+2026-12-14T10:38:51Z 4.04% 70.62MiB / 256MiB
+cpustat usage_usec 152995542 user_usec 107646908 system_usec 45348633 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29079 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.56 0.48 0.41 2/1356 2391295
+2026-12-14T10:38:57Z 4.01% 70.35MiB / 256MiB
+cpustat usage_usec 153252857 user_usec 107804780 system_usec 45448076 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29139 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.59 0.49 0.41 1/1356 2391469
+2026-12-14T10:39:03Z 4.01% 70.65MiB / 256MiB
+cpustat usage_usec 153494640 user_usec 107952028 system_usec 45542611 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29200 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.48 0.41 1/1356 2391743
+2026-12-14T10:39:09Z 4.10% 70.64MiB / 256MiB
+cpustat usage_usec 153733422 user_usec 108108583 system_usec 45624839 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29260 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.47 0.41 1/1355 2391919
+2026-12-14T10:39:15Z 3.80% 70.4MiB / 256MiB
+cpustat usage_usec 153982550 user_usec 108256933 system_usec 45725617 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29320 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.46 0.46 0.40 2/1355 2392172
+2026-12-14T10:39:21Z 4.44% 70.41MiB / 256MiB
+cpustat usage_usec 154225970 user_usec 108413268 system_usec 45812702 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29380 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.63 0.50 0.42 1/1355 2392476
+2026-12-14T10:39:27Z 3.93% 70.4MiB / 256MiB
+cpustat usage_usec 154478263 user_usec 108557990 system_usec 45920272 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29441 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.58 0.49 0.41 1/1356 2392656
+2026-12-14T10:39:33Z 3.78% 70.18MiB / 256MiB
+cpustat usage_usec 154704777 user_usec 108700296 system_usec 46004481 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29501 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.53 0.48 0.41 2/1356 2392915
+2026-12-14T10:39:39Z 3.54% 70.18MiB / 256MiB
+cpustat usage_usec 154928574 user_usec 108846881 system_usec 46081693 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29561 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.49 0.47 0.41 1/1356 2393097
+2026-12-14T10:39:45Z 3.70% 70.44MiB / 256MiB
+cpustat usage_usec 155154847 user_usec 108988799 system_usec 46166048 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29621 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.45 0.46 0.41 1/1357 2393341
+2026-12-14T10:39:51Z 4.49% 70.21MiB / 256MiB
+cpustat usage_usec 155394324 user_usec 109142215 system_usec 46252108 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29682 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.38 0.45 0.40 1/1357 2393597
+2026-12-14T10:39:57Z 3.78% 70.7MiB / 256MiB
+cpustat usage_usec 155633797 user_usec 109305117 system_usec 46328679 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29742 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.35 0.44 0.40 1/1357 2393814
+2026-12-14T10:40:03Z 3.57% 70.47MiB / 256MiB
+cpustat usage_usec 155858085 user_usec 109449539 system_usec 46408545 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29802 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.43 0.40 1/1356 2394082
+2026-12-14T10:40:09Z 4.02% 70.47MiB / 256MiB
+cpustat usage_usec 156090643 user_usec 109586934 system_usec 46503708 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29862 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.30 0.42 0.39 1/1357 2394267
+2026-12-14T10:40:15Z 3.63% 70.49MiB / 256MiB
+cpustat usage_usec 156328759 user_usec 109733291 system_usec 46595468 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29923 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.25 0.41 0.39 4/1357 2394517
+2026-12-14T10:40:21Z 4.13% 70.48MiB / 256MiB
+cpustat usage_usec 156554418 user_usec 109879783 system_usec 46674635 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 29983 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.23 0.40 0.39 1/1356 2394781
+2026-12-14T10:40:27Z 3.79% 70.49MiB / 256MiB
+cpustat usage_usec 156799791 user_usec 110044634 system_usec 46755156 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30043 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.40 0.38 2/1357 2394995
+2026-12-14T10:40:33Z 3.96% 70.58MiB / 256MiB
+cpustat usage_usec 157037934 user_usec 110196671 system_usec 46841263 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30104 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.19 0.39 0.38 7/1357 2395212
+2026-12-14T10:40:39Z 3.91% 70.52MiB / 256MiB
+cpustat usage_usec 157275367 user_usec 110353928 system_usec 46921438 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30164 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.18 0.38 0.38 2/1358 2395442
+2026-12-14T10:40:45Z 3.93% 70.81MiB / 256MiB
+cpustat usage_usec 157500926 user_usec 110492473 system_usec 47008453 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30224 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.15 0.37 0.37 1/1359 2395682
+2026-12-14T10:40:51Z 4.01% 70.54MiB / 256MiB
+cpustat usage_usec 157732812 user_usec 110648042 system_usec 47084770 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30284 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.14 0.36 0.37 7/1360 2395913
+2026-12-14T10:40:57Z 4.09% 70.61MiB / 256MiB
+cpustat usage_usec 157983169 user_usec 110803423 system_usec 47179745 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30345 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.13 0.36 0.37 2/1359 2396169
+2026-12-14T10:41:03Z 3.79% 70.61MiB / 256MiB
+cpustat usage_usec 158211927 user_usec 110956351 system_usec 47255576 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30405 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.20 0.37 0.37 1/1357 2396393
+2026-12-14T10:41:09Z 4.19% 70.59MiB / 256MiB
+cpustat usage_usec 158449568 user_usec 111104597 system_usec 47344971 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30465 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.18 0.36 0.37 4/1357 2396616
+2026-12-14T10:41:16Z 3.64% 70.71MiB / 256MiB
+cpustat usage_usec 158675552 user_usec 111252026 system_usec 47423525 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30525 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.15 0.35 0.37 2/1357 2396870
+2026-12-14T10:41:22Z 3.94% 70.71MiB / 256MiB
+cpustat usage_usec 158911912 user_usec 111396657 system_usec 47515255 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30586 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.14 0.34 0.36 5/1386 2397079
+2026-12-14T10:41:28Z 4.16% 70.96MiB / 256MiB
+cpustat usage_usec 159155126 user_usec 111556180 system_usec 47598946 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30646 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.13 0.34 0.36 1/1357 2397301
+2026-12-14T10:41:34Z 4.12% 70.48MiB / 256MiB
+cpustat usage_usec 159392445 user_usec 111710367 system_usec 47682078 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30706 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.12 0.33 0.36 3/1356 2397563
+2026-12-14T10:41:40Z 3.86% 70.73MiB / 256MiB
+cpustat usage_usec 159623287 user_usec 111854979 system_usec 47768307 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30767 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.11 0.33 0.36 1/1357 2397784
+2026-12-14T10:41:46Z 4.03% 70.75MiB / 256MiB
+cpustat usage_usec 159850241 user_usec 112003830 system_usec 47846411 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30827 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.17 0.33 0.36 1/1357 2398027
+2026-12-14T10:41:52Z 4.33% 70.74MiB / 256MiB
+cpustat usage_usec 160093111 user_usec 112171044 system_usec 47922066 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30887 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.15 0.32 0.36 2/1357 2398207
+2026-12-14T10:41:58Z 5.22% 71MiB / 256MiB
+cpustat usage_usec 160385470 user_usec 112359798 system_usec 48025671 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 30947 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.14 0.32 0.36 3/1356 2398470
+2026-12-14T10:42:04Z 5.46% 71.02MiB / 256MiB
+cpustat usage_usec 160709352 user_usec 112587415 system_usec 48121936 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31008 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.33 0.36 2/1356 2398741
+2026-12-14T10:42:10Z 4.06% 70.77MiB / 256MiB
+cpustat usage_usec 160970300 user_usec 112774203 system_usec 48196097 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31068 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.19 0.32 0.36 2/1356 2398933
+2026-12-14T10:42:16Z 3.90% 70.84MiB / 256MiB
+cpustat usage_usec 161224860 user_usec 112938424 system_usec 48286436 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31128 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.16 0.31 0.35 1/1356 2399217
+2026-12-14T10:42:22Z 3.86% 71.09MiB / 256MiB
+cpustat usage_usec 161457335 user_usec 113090863 system_usec 48366472 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31188 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.15 0.31 0.35 2/1356 2399389
+2026-12-14T10:42:28Z 3.86% 70.86MiB / 256MiB
+cpustat usage_usec 161714964 user_usec 113241283 system_usec 48473680 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31249 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.14 0.30 0.35 1/1355 2399617
+2026-12-14T10:42:34Z 3.95% 70.62MiB / 256MiB
+cpustat usage_usec 161945885 user_usec 113397669 system_usec 48548215 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31309 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.13 0.30 0.35 1/1354 2399920
+2026-12-14T10:42:40Z 4.07% 70.63MiB / 256MiB
+cpustat usage_usec 162184608 user_usec 113547455 system_usec 48637153 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31369 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.33 0.36 1/1354 2400098
+2026-12-14T10:42:46Z 3.97% 70.64MiB / 256MiB
+cpustat usage_usec 162420298 user_usec 113701148 system_usec 48719150 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31429 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.23 0.31 0.35 1/1356 2400387
+2026-12-14T10:42:52Z 3.70% 70.64MiB / 256MiB
+cpustat usage_usec 162650354 user_usec 113859119 system_usec 48791235 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31490 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.31 0.35 1/1356 2400569
+2026-12-14T10:42:58Z 5.16% 70.65MiB / 256MiB
+cpustat usage_usec 162910593 user_usec 114025754 system_usec 48884839 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31550 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.20 0.30 0.35 1/1356 2400795
+2026-12-14T10:43:04Z 6.11% 71.16MiB / 256MiB
+cpustat usage_usec 163260247 user_usec 114296015 system_usec 48964231 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31610 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.18 0.30 0.35 1/1357 2401055
+2026-12-14T10:43:10Z 6.44% 70.9MiB / 256MiB
+cpustat usage_usec 163634164 user_usec 114564446 system_usec 49069718 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31670 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.17 0.29 0.35 2/1356 2401272
+2026-12-14T10:43:16Z 6.41% 71.16MiB / 256MiB
+cpustat usage_usec 164016417 user_usec 114857962 system_usec 49158455 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31731 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.14 0.28 0.34 1/1356 2401556
+2026-12-14T10:43:22Z 4.82% 70.93MiB / 256MiB
+cpustat usage_usec 164336378 user_usec 115085770 system_usec 49250608 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31791 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.13 0.28 0.34 1/1357 2401732
+2026-12-14T10:43:28Z 5.12% 70.98MiB / 256MiB
+cpustat usage_usec 164633143 user_usec 115283422 system_usec 49349721 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31851 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.12 0.27 0.34 1/1358 2401959
+2026-12-14T10:43:34Z 3.87% 70.98MiB / 256MiB
+cpustat usage_usec 164871348 user_usec 115438989 system_usec 49432358 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31911 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.11 0.27 0.34 1/1357 2402226
+2026-12-14T10:43:40Z 4.04% 70.99MiB / 256MiB
+cpustat usage_usec 165109863 user_usec 115588204 system_usec 49521659 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 31972 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.10 0.26 0.33 3/1358 2402447
+2026-12-14T10:43:46Z 3.90% 71MiB / 256MiB
+cpustat usage_usec 165347674 user_usec 115738006 system_usec 49609667 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32032 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.16 0.27 0.34 1/1357 2402685
+2026-12-14T10:43:52Z 3.91% 70.97MiB / 256MiB
+cpustat usage_usec 165581006 user_usec 115870656 system_usec 49710349 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32093 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.15 0.27 0.33 1/1357 2402903
+2026-12-14T10:43:58Z 4.24% 71.03MiB / 256MiB
+cpustat usage_usec 165833059 user_usec 116032481 system_usec 49800578 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32153 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.14 0.26 0.33 1/1358 2403127
+2026-12-14T10:44:04Z 4.39% 70.8MiB / 256MiB
+cpustat usage_usec 166083986 user_usec 116188518 system_usec 49895467 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32213 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.29 0.34 1/1358 2403346
+2026-12-14T10:44:10Z 5.30% 70.82MiB / 256MiB
+cpustat usage_usec 166366537 user_usec 116381484 system_usec 49985052 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32273 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.30 0.34 1/1358 2403619
+2026-12-14T10:44:16Z 4.55% 71.31MiB / 256MiB
+cpustat usage_usec 166662029 user_usec 116595892 system_usec 50066136 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32334 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.37 0.31 0.35 2/1358 2403837
+2026-12-14T10:44:22Z 3.91% 71.07MiB / 256MiB
+cpustat usage_usec 166896634 user_usec 116752870 system_usec 50143763 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32394 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.34 0.36 1/1358 2404061
+2026-12-14T10:44:28Z 4.06% 71.32MiB / 256MiB
+cpustat usage_usec 167147179 user_usec 116908398 system_usec 50238780 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32454 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.46 0.33 0.35 2/1358 2404288
+2026-12-14T10:44:34Z 4.16% 71.36MiB / 256MiB
+cpustat usage_usec 167384921 user_usec 117065254 system_usec 50319666 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32514 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.83 0.41 0.38 1/1358 2404521
+2026-12-14T10:44:40Z 4.60% 71.11MiB / 256MiB
+cpustat usage_usec 167645430 user_usec 117244898 system_usec 50400532 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32575 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.78 0.41 0.38 2/1357 2404803
+2026-12-14T10:44:47Z 4.46% 71.1MiB / 256MiB
+cpustat usage_usec 167900473 user_usec 117410043 system_usec 50490429 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32635 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.80 0.42 0.38 1/1357 2405015
+2026-12-14T10:44:53Z 4.36% 71.12MiB / 256MiB
+cpustat usage_usec 168156060 user_usec 117579482 system_usec 50576578 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32696 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.73 0.42 0.38 1/1357 2405234
+2026-12-14T10:44:59Z 3.76% 71.37MiB / 256MiB
+cpustat usage_usec 168404503 user_usec 117750451 system_usec 50654051 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32756 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.91 0.46 0.40 1/1358 2405464
+2026-12-14T10:45:05Z 4.29% 71.38MiB / 256MiB
+cpustat usage_usec 168653503 user_usec 117909261 system_usec 50744242 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32816 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.08 0.50 0.41 2/1357 2405691
+2026-12-14T10:45:11Z 4.51% 70.89MiB / 256MiB
+cpustat usage_usec 168904168 user_usec 118076051 system_usec 50828116 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32877 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.91 0.48 0.40 2/1357 2405943
+2026-12-14T10:45:17Z 4.31% 71.39MiB / 256MiB
+cpustat usage_usec 169154291 user_usec 118224590 system_usec 50929701 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32937 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.92 0.49 0.41 1/1355 2406210
+2026-12-14T10:45:23Z 5.61% 71.4MiB / 256MiB
+cpustat usage_usec 169447587 user_usec 118439225 system_usec 51008362 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 32997 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.85 0.48 0.41 1/1355 2406443
+2026-12-14T10:45:29Z 5.24% 71.41MiB / 256MiB
+cpustat usage_usec 169776003 user_usec 118670355 system_usec 51105648 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33058 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.78 0.48 0.40 1/1356 2406670
+2026-12-14T10:45:35Z 5.01% 71.18MiB / 256MiB
+cpustat usage_usec 170084939 user_usec 118896147 system_usec 51188791 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33118 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.72 0.47 0.40 1/1356 2406897
+2026-12-14T10:45:41Z 4.99% 70.94MiB / 256MiB
+cpustat usage_usec 170389083 user_usec 119099177 system_usec 51289906 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33178 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.61 0.45 0.40 2/1355 2407104
+2026-12-14T10:45:47Z 4.43% 71.21MiB / 256MiB
+cpustat usage_usec 170647480 user_usec 119274266 system_usec 51373214 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33238 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.56 0.44 0.39 1/1355 2407410
+2026-12-14T10:45:53Z 4.25% 71.24MiB / 256MiB
+cpustat usage_usec 170895801 user_usec 119440289 system_usec 51455511 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33298 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.51 0.44 0.39 2/1355 2407587
+2026-12-14T10:45:59Z 4.23% 71.03MiB / 256MiB
+cpustat usage_usec 171165718 user_usec 119625184 system_usec 51540533 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33359 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.47 0.43 0.39 1/1356 2407851
+2026-12-14T10:46:05Z 4.13% 71.27MiB / 256MiB
+cpustat usage_usec 171419198 user_usec 119789703 system_usec 51629494 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33419 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.43 0.42 0.39 1/1356 2408076
+2026-12-14T10:46:11Z 4.82% 71.52MiB / 256MiB
+cpustat usage_usec 171684897 user_usec 119975370 system_usec 51709526 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33479 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.37 0.41 0.38 2/1357 2408276
+2026-12-14T10:46:17Z 4.15% 71.5MiB / 256MiB
+cpustat usage_usec 171943931 user_usec 120146203 system_usec 51797728 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33540 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.34 0.40 0.38 2/1357 2408580
+2026-12-14T10:46:23Z 4.54% 71.54MiB / 256MiB
+cpustat usage_usec 172200615 user_usec 120306413 system_usec 51894202 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33600 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.39 0.38 1/1357 2408758
+2026-12-14T10:46:29Z 4.28% 71.06MiB / 256MiB
+cpustat usage_usec 172451164 user_usec 120469711 system_usec 51981453 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33660 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.36 0.40 0.38 1/1357 2409019
+2026-12-14T10:46:35Z 4.25% 71.06MiB / 256MiB
+cpustat usage_usec 172695253 user_usec 120622179 system_usec 52073074 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33720 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.42 0.41 0.38 1/1357 2409239
+2026-12-14T10:46:41Z 5.07% 71.56MiB / 256MiB
+cpustat usage_usec 172983674 user_usec 120822547 system_usec 52161126 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33781 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.67 0.47 0.40 1/1357 2409449
+2026-12-14T10:46:47Z 4.81% 71.34MiB / 256MiB
+cpustat usage_usec 173272578 user_usec 121033996 system_usec 52238581 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33841 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.62 0.46 0.40 2/1356 2409746
+2026-12-14T10:46:53Z 5.84% 71.59MiB / 256MiB
+cpustat usage_usec 173590546 user_usec 121264276 system_usec 52326269 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33901 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.65 0.47 0.40 1/1356 2409937
+2026-12-14T10:46:59Z 4.09% 71.34MiB / 256MiB
+cpustat usage_usec 173887312 user_usec 121480190 system_usec 52407122 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 33961 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.60 0.46 0.40 1/1356 2410198
+2026-12-14T10:47:05Z 4.02% 71.61MiB / 256MiB
+cpustat usage_usec 174127972 user_usec 121648461 system_usec 52479510 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34022 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.55 0.45 0.40 1/1356 2410433
+2026-12-14T10:47:11Z 4.53% 71.61MiB / 256MiB
+cpustat usage_usec 174387328 user_usec 121817091 system_usec 52570236 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34082 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.45 0.40 1/1356 2410638
+2026-12-14T10:47:17Z 4.22% 71.37MiB / 256MiB
+cpustat usage_usec 174642065 user_usec 122005621 system_usec 52636444 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34142 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.45 0.39 2/1357 2410866
+2026-12-14T10:47:23Z 4.69% 71.38MiB / 256MiB
+cpustat usage_usec 174904079 user_usec 122181399 system_usec 52722679 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34203 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.46 0.44 0.39 3/1357 2411118
+2026-12-14T10:47:29Z 4.08% 71.14MiB / 256MiB
+cpustat usage_usec 175174219 user_usec 122352920 system_usec 52821299 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34263 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.42 0.43 0.39 1/1357 2411341
+2026-12-14T10:47:35Z 4.06% 71.45MiB / 256MiB
+cpustat usage_usec 175416184 user_usec 122493810 system_usec 52922373 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34323 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.39 0.42 0.39 1/1357 2411606
+2026-12-14T10:47:41Z 4.25% 71.21MiB / 256MiB
+cpustat usage_usec 175647252 user_usec 122650279 system_usec 52996973 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34383 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.33 0.41 0.38 2/1355 2411813
+2026-12-14T10:47:47Z 4.74% 71.46MiB / 256MiB
+cpustat usage_usec 175911859 user_usec 122826960 system_usec 53084898 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34444 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.30 0.40 0.38 1/1355 2412032
+2026-12-14T10:47:53Z 4.95% 71.48MiB / 256MiB
+cpustat usage_usec 176206875 user_usec 123023721 system_usec 53183153 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34504 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.28 0.40 0.38 3/1355 2412291
+2026-12-14T10:47:59Z 5.65% 71.7MiB / 256MiB
+cpustat usage_usec 176531471 user_usec 123247307 system_usec 53284163 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34564 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.26 0.39 0.38 2/1354 2412520
+2026-12-14T10:48:05Z 5.08% 71.49MiB / 256MiB
+cpustat usage_usec 176846426 user_usec 123478088 system_usec 53368337 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34624 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.38 0.41 0.38 2/1354 2412797
+2026-12-14T10:48:11Z 4.43% 71.5MiB / 256MiB
+cpustat usage_usec 177106477 user_usec 123641148 system_usec 53465328 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34685 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.35 0.40 0.38 3/1355 2413000
+2026-12-14T10:48:17Z 4.51% 71.77MiB / 256MiB
+cpustat usage_usec 177370991 user_usec 123816881 system_usec 53554110 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34745 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.40 0.38 1/1354 2413221
+2026-12-14T10:48:23Z 5.09% 71.26MiB / 256MiB
+cpustat usage_usec 177647230 user_usec 123985477 system_usec 53661753 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34805 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.39 0.37 3/1353 2413482
+2026-12-14T10:48:30Z 4.53% 71.52MiB / 256MiB
+cpustat usage_usec 177937723 user_usec 124192218 system_usec 53745504 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34866 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.51 0.43 0.39 1/1357 2413711
+2026-12-14T10:48:36Z 4.84% 71.29MiB / 256MiB
+cpustat usage_usec 178216474 user_usec 124380041 system_usec 53836433 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34926 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.43 0.42 0.38 7/1367 2413981
+2026-12-14T10:48:42Z 4.64% 71.54MiB / 256MiB
+cpustat usage_usec 178473585 user_usec 124540922 system_usec 53932662 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 34986 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.40 0.41 0.38 1/1355 2414177
+2026-12-14T10:48:48Z 4.58% 71.54MiB / 256MiB
+cpustat usage_usec 178737951 user_usec 124731232 system_usec 54006719 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35047 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.36 0.40 0.38 2/1355 2414399
+2026-12-14T10:48:54Z 5.31% 71.55MiB / 256MiB
+cpustat usage_usec 179044338 user_usec 124937726 system_usec 54106612 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35107 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.33 0.40 0.38 1/1355 2414575
+2026-12-14T10:49:00Z 5.21% 71.81MiB / 256MiB
+cpustat usage_usec 179362290 user_usec 125158664 system_usec 54203625 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35167 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.31 0.39 0.37 2/1355 2414885
+2026-12-14T10:49:06Z 4.67% 71.82MiB / 256MiB
+cpustat usage_usec 179642638 user_usec 125362562 system_usec 54280075 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35227 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.26 0.38 0.37 2/1355 2415058
+2026-12-14T10:49:12Z 4.56% 71.83MiB / 256MiB
+cpustat usage_usec 179894315 user_usec 125541215 system_usec 54353099 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35288 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.32 0.39 0.37 2/1357 2415348
+2026-12-14T10:49:18Z 4.39% 71.89MiB / 256MiB
+cpustat usage_usec 180148493 user_usec 125718932 system_usec 54429560 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35348 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.29 0.38 0.37 2/1358 2415572
+2026-12-14T10:49:24Z 4.16% 71.61MiB / 256MiB
+cpustat usage_usec 180400974 user_usec 125870000 system_usec 54530974 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35408 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.27 0.37 0.37 1/1357 2415750
+2026-12-14T10:49:30Z 4.20% 71.91MiB / 256MiB
+cpustat usage_usec 180676553 user_usec 126072712 system_usec 54603841 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35468 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.25 0.37 0.37 1/1357 2416055
+2026-12-14T10:49:36Z 4.26% 71.38MiB / 256MiB
+cpustat usage_usec 180940507 user_usec 126252443 system_usec 54688064 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35529 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.21 0.35 0.36 1/1357 2416238
+2026-12-14T10:49:42Z 4.37% 71.43MiB / 256MiB
+cpustat usage_usec 181192746 user_usec 126419931 system_usec 54772814 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35589 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.19 0.35 0.36 2/1357 2416528
+2026-12-14T10:49:48Z 4.73% 71.68MiB / 256MiB
+cpustat usage_usec 181458569 user_usec 126599167 system_usec 54859402 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35649 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.18 0.34 0.36 2/1357 2416750
+2026-12-14T10:49:54Z 5.04% 71.68MiB / 256MiB
+cpustat usage_usec 181746383 user_usec 126808531 system_usec 54937851 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35709 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.16 0.34 0.35 1/1357 2416930
+2026-12-14T10:50:00Z 5.17% 71.96MiB / 256MiB
+cpustat usage_usec 182066437 user_usec 127021809 system_usec 55044627 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35770 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.15 0.33 0.35 4/1386 2417222
+2026-12-14T10:50:06Z 4.93% 71.97MiB / 256MiB
+cpustat usage_usec 182356140 user_usec 127226122 system_usec 55130017 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35830 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.13 0.32 0.35 3/1357 2417406
+2026-12-14T10:50:12Z 4.90% 71.97MiB / 256MiB
+cpustat usage_usec 182618833 user_usec 127416896 system_usec 55201937 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35891 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.12 0.31 0.35 2/1358 2417700
+2026-12-14T10:50:18Z 4.29% 71.98MiB / 256MiB
+cpustat usage_usec 182889139 user_usec 127599584 system_usec 55289554 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 35951 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.11 0.31 0.35 3/1358 2417919
+2026-12-14T10:50:24Z 4.52% 71.98MiB / 256MiB
+cpustat usage_usec 183164935 user_usec 127797230 system_usec 55367705 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 36011 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.66 0.42 0.38 4/1358 2418093
+2026-12-14T10:50:30Z 4.43% 71.75MiB / 256MiB
+cpustat usage_usec 183467942 user_usec 128010896 system_usec 55457045 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 36072 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 1.17 0.53 0.42 1/1359 2418319
+2026-12-14T10:50:36Z 4.49% 71.5MiB / 256MiB
+cpustat usage_usec 183724297 user_usec 128202460 system_usec 55521837 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 36132 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.99 0.51 0.41 3/1359 2418576
+2026-12-14T10:50:42Z 5.10% 71.53MiB / 256MiB
+cpustat usage_usec 184004303 user_usec 128401609 system_usec 55602694 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 36192 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.91 0.50 0.41 1/1358 2418870
+2026-12-14T10:50:48Z 4.92% 71.77MiB / 256MiB
+cpustat usage_usec 184303627 user_usec 128630178 system_usec 55673449 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 36252 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.83 0.49 0.41 1/1358 2419096
+2026-12-14T10:50:54Z 5.32% 71.77MiB / 256MiB
+cpustat usage_usec 184609277 user_usec 128849979 system_usec 55759297 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 36313 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.77 0.49 0.40 1/1358 2419277
+2026-12-14T10:51:00Z 4.79% 71.79MiB / 256MiB
+cpustat usage_usec 184920328 user_usec 129064852 system_usec 55855475 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 36373 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.71 0.48 0.40 2/1358 2419501
+2026-12-14T10:51:06Z 4.63% 71.79MiB / 256MiB
+cpustat usage_usec 185187627 user_usec 129247524 system_usec 55940102 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 36433 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.60 0.46 0.40 1/1357 2419762
+2026-12-14T10:51:12Z 5.01% 71.56MiB / 256MiB
+cpustat usage_usec 185476184 user_usec 129452998 system_usec 56023185 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 36493 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.55 0.45 0.39 1/1357 2420020
+2026-12-14T10:51:18Z 4.81% 71.62MiB / 256MiB
+cpustat usage_usec 185773469 user_usec 129669657 system_usec 56103812 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 36554 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.50 0.45 0.39 2/1359 2420294
+2026-12-14T10:51:24Z 3.72% 71.61MiB / 256MiB
+cpustat usage_usec 186012066 user_usec 129815227 system_usec 56196838 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 36614 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.54 0.45 0.40 1/1358 2420479
+2026-12-14T10:51:30Z 3.21% 71.64MiB / 256MiB
+cpustat usage_usec 186235160 user_usec 129950035 system_usec 56285125 nice_usec 0 core_sched.force_idle_usec 0 nr_periods 36674 nr_throttled 0 throttled_usec 0 nr_bursts 0 burst_usec 0 
+load 0.46 0.44 0.39 1/1358 2420707
+2026-12-14T10:51:36Z 
