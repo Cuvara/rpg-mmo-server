@@ -1,0 +1,11 @@
+/rpg-tc-gameserver running health=none restarts=3 started=2026-12-13T23:49:39.416788672Z
+/rpg-tc-gateway running health=none restarts=0 started=2026-12-10T06:07:18.870100738Z
+/rpg-tc-nakama running health=healthy restarts=0 started=2026-12-10T04:57:21.813232054Z
+/rpg-tc-postgres running health=healthy restarts=0 started=2026-12-10T04:57:16.166475172Z
+/rpg-tc-postgres-game running health=healthy restarts=0 started=2026-12-10T04:57:16.301956772Z
+/rpg-tc-redis running health=healthy restarts=0 started=2026-12-10T04:57:15.978619137Z
+/studio-hub-api-1 running health=healthy restarts=0 started=2026-12-09T12:01:35.87865535Z
+/studio-hub-console-1 running health=healthy restarts=0 started=2026-12-09T12:01:41.521843464Z
+/studio-hub-db-1 running health=healthy restarts=0 started=2026-12-09T12:01:25.610354188Z
+/studio-hub-migrate-1 exited health=none restarts=0 started=2026-12-09T12:01:31.229823731Z
+/studio-hub-proxy-1 running health=none restarts=0 started=2026-12-09T12:01:46.66589666Z

@@ -1,0 +1,2 @@
+studio-hub https 200
+studio-hub root 200

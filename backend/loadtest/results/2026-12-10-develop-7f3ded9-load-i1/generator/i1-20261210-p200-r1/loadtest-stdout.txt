@@ -1,0 +1,22 @@
+[loadtest] run i1-20261210-p200-r1: ramping 200 players at 20.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 10.023s; settling for 5s
+[loadtest] measuring for 1m0s
+[loadtest] players=200 DEGRADED: tick p99 24.0ms over the 16.7ms budget (6.82% of ticks above 10ms)
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%   kcp retx  kcp lost  fail  verdict 
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+200      200     cluster  0.40ms    23.98ms   2.52ms     6.82%        59.98    67.7ms    151.6ms   70.8ms   231.1ms  91341     630       94.25%  0.17%     0.17%     0     DEGRADED
+
+  players=200   DEGRADED: tick p99 24.0ms over the 16.7ms budget (6.82% of ticks above 10ms)
+
+HIGHEST PASSING LEVEL: none — every level degraded
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+200      0/1    0        24.0ms      24.0..24.0ms           2.5..2.5ms             89.2
+
+CEILING: below 200 — the smallest level swept already fails
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/load-i1/i1-20261210-p200-r1/result.json

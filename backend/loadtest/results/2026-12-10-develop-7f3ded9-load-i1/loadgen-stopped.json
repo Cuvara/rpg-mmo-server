@@ -1,0 +1,45 @@
+{
+    "InstanceId": "i-06c39713c4bc8202d",
+    "InstanceType": "c7i-flex.large",
+    "State": {
+        "Code": 80,
+        "Name": "stopped"
+    },
+    "StateReason": {
+        "Code": "Client.UserInitiatedShutdown",
+        "Message": "Client.UserInitiatedShutdown: User initiated shutdown"
+    },
+    "StateTransitionReason": "User initiated (2026-12-14 04:19:30 GMT)",
+    "ImageId": "ami-02929a2256f3ab695",
+    "KeyName": "rpg-test",
+    "SubnetId": "subnet-025a37be6ce3994a6",
+    "VpcId": "vpc-01d79fe0a347ee196",
+    "PrivateIpAddress": "172.31.46.50",
+    "AvailabilityZone": "ap-southeast-2b",
+    "SecurityGroups": [
+        {
+            "GroupId": "sg-0ba3b602ecdcea981",
+            "GroupName": "rpg-mmo-loadgen-i1-sg"
+        }
+    ],
+    "BlockDeviceMappings": [
+        {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+                "AttachTime": "2026-12-14T03:32:19+00:00",
+                "DeleteOnTermination": true,
+                "Status": "attached",
+                "VolumeId": "vol-050bd4147c91ad4dc",
+                "EbsCardIndex": 0,
+                "TrimState": "disabled"
+            }
+        }
+    ],
+    "Tags": [
+        {
+            "Key": "Name",
+            "Value": "rpg-mmo-loadgen-i1"
+        }
+    ],
+    "LaunchTime": "2026-12-14T03:32:18+00:00"
+}
