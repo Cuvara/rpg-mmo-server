@@ -14,7 +14,7 @@ trap 'rm -rf -- "$WORK"' EXIT
 export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip TENANT_DEPLOY_ROOT=$WORK/deploy
 export TENANT_DEPLOY_POLL=0 TENANT_LOCK_TIMEOUT=0
 export FX=$WORK/fx FX_PROJECT=rpg-t-alpha
-unset TENANT_ENVIRONMENTS_TSV TENANT_ENV_EXAMPLE TENANT_DEPLOY_TIMEOUT TENANT_IMAGE_KEEP TENANT_SMOKE_TIMEOUT TENANT_SMOKE_FLAGS SMOKE_SEALED SMOKE_ENCODING
+unset TENANT_ENVIRONMENTS_TSV TENANT_ENV_EXAMPLE TENANT_DEPLOY_TIMEOUT TENANT_IMAGE_KEEP TENANT_SMOKE_TIMEOUT TENANT_SMOKE_FLAGS TENANT_SMOKETEST_BIN SMOKE_SEALED SMOKE_ENCODING
 mkdir "$WORK/bin" || exit 1
 
 # ---------------------------------------------------------------- shims ---
@@ -29,6 +29,7 @@ mkdir "$WORK/bin" || exit 1
 #   stop-fail, up-fail, rm-fail   make that command fail
 #   arm-up-fail          the smoketest fails and makes every later `compose up` fail
 #   compose-env.log      one line per compose call that had GAMESERVER_IMAGE in its environment
+#   smoke-secrets.log    credentials received by smoke (fixture only, never command output)
 cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 printf 'docker %s\n' "$*" >> "$FX/calls.log"
@@ -126,8 +127,9 @@ exit 0
 SHIM
 cat > "$WORK/bin/go" <<'SHIM'
 #!/usr/bin/env bash
-printf 'go cwd=%s %s\n' "$(basename -- "$(pwd)")" "$*" >> "$FX/calls.log"
+printf '%s cwd=%s %s\n' "${0##*/}" "$(basename -- "$(pwd)")" "$*" >> "$FX/calls.log"
 printf 'SMOKE_SEALED=%s SMOKE_ENCODING=%s\n' "${SMOKE_SEALED-unset}" "${SMOKE_ENCODING-unset}" >> "$FX/smoke-env.log"
+printf 'JWT_SECRET=%s\nNAKAMA_SERVER_KEY=%s\nTRANSPORT_KEY=%s\n' "${JWT_SECRET-unset}" "${NAKAMA_SERVER_KEY-unset}" "${TRANSPORT_KEY-unset}" >> "$FX/smoke-secrets.log"
 [[ ! -e $FX/arm-up-fail ]] || { : > "$FX/up-fail"; exit 1; }
 IFS=$'\t' read -r c ref id state < "$FX/container-$FX_PROJECT" || exit 1
 ! grep -Fxq -- "$id" "$FX/smoke-fail-ids" 2> /dev/null || { echo 'smoketest: scenario failed' >&2; exit 1; }
@@ -138,6 +140,7 @@ export PATH=$WORK/bin:$PATH
 
 # -------------------------------------------------------------- fixtures ---
 OLD=rpg/gs:v1 OLD_ID=sha256:old NEW=rpg/gs:v2 NEW_ID=sha256:new
+TENANT_JWT=fixture-tenant-jwt-561 TENANT_NAKAMA=fixture-tenant-nakama-561 TENANT_TRANSPORT=fixture-tenant-transport-561
 PORTS_ALPHA=20100,20101,20102,20103,20104,20105,20106,20107,20108,20109,20110,20111,20112,20113,20114,20115,20116,20117
 PORTS_BRAVO=20300,20301,20302,20303,20304,20305,20306,20307,20308,20309,20310,20311,20312,20313,20314,20315,20316,20317
 REG_HEADER=$'environment\tdeploy_dir\tcompose_project\tname_prefix\tports'
@@ -154,6 +157,7 @@ write_env() { # ID IMAGE-LINE(or empty) PORT-BASE
         printf 'COMPOSE_PROJECT_NAME=rpg-t-%s\n' "$id"
         printf 'GATEWAY_CONTAINER_PORT=%d\nGAMESERVER_METRICS_PORT=%d\nNAKAMA_HTTP_PORT=%d\n' "$base" "$((base+3))" "$((base+8))"
         printf 'GAMESERVER_MAP_ID=map_01\nREDIS_PASSWORD=s3cret\n'
+        printf 'JWT_SECRET=%s\nNAKAMA_SERVER_KEY=%s\nTRANSPORT_KEY=%s\n' "$TENANT_JWT" "$TENANT_NAKAMA" "$TENANT_TRANSPORT"
         [[ -z $image ]] || printf 'GAMESERVER_IMAGE=%s\n' "$image"
         printf 'GRAFANA_PORT=%d\n# trailing comment\n' "$((base+11))"
     } > "$WORK/state/env/$id.env"
@@ -561,7 +565,7 @@ minimal_path_without() {
     local missing=$1 dir=$WORK/min tool real
     rm -rf -- "$dir" && mkdir -p "$dir" || return 1
     for tool in env bash sh dirname basename rm rmdir mkdir mv cp id realpath readlink awk sed grep cat cut head tail tr sort uniq \
-        mktemp date sleep chmod ls wc timeout find stat touch ln tee xargs hostname ps kill sha256sum expr; do
+        mktemp date sleep chmod ls wc timeout find stat touch ln tee xargs hostname ps kill sha256sum expr python3; do
         real=$(command -v "$tool") || continue
         [[ $real == "$WORK/bin/"* ]] && continue
         printf '#!%s\nexec %q "$@"\n' "$BASH" "$real" > "$dir/$tool" && chmod +x "$dir/$tool" || return 1
@@ -584,6 +588,71 @@ missing_tool_aborts_before_stop() { # go|curl
     cmp -s "$WORK/env.orig" "$ENV_ALPHA" || return 1
     [[ $(container_id) == "$OLD_ID" && $(container_state) == running ]] || return 1
     [[ $(hist_field 2 5) == aborted ]] && grep -Fq "preflight: $tool not found" <<< "$(hist_field 2 6)" && no_lock
+}
+
+smoke_secrets_received() {
+    local expected
+    expected=$(printf 'JWT_SECRET=%s\nNAKAMA_SERVER_KEY=%s\nTRANSPORT_KEY=%s' "$TENANT_JWT" "$TENANT_NAKAMA" "$TENANT_TRANSPORT")
+    [[ $(cat "$FX/smoke-secrets.log") == "$expected" ]]
+}
+
+smoke_secrets_not_printed() {
+    local value key
+    for value in "$TENANT_JWT" "$TENANT_NAKAMA" "$TENANT_TRANSPORT" operator-jwt-561 operator-nakama-561 operator-transport-561; do
+        ! grep -Fq -- "$value" "$WORK/stdout" "$WORK/stderr" "$CALLS" || return 1
+    done
+    for key in JWT_SECRET NAKAMA_SERVER_KEY TRANSPORT_KEY; do
+        grep -Fq "$key=<redacted>" "$WORK/stdout" || return 1
+    done
+}
+
+tenant_smoke_credentials() { # apply|dry-run|operator|rollback
+    new_case || return 1
+    case $1 in
+        apply) run_exit 0 deploy "$NEW" --apply && smoke_secrets_received || return 1 ;;
+        dry-run) run_exit 0 deploy "$NEW" && no_calls && [[ ! -e $FX/smoke-secrets.log ]] || return 1 ;;
+        operator)
+            run_exit 0 env JWT_SECRET=operator-jwt-561 NAKAMA_SERVER_KEY=operator-nakama-561 TRANSPORT_KEY=operator-transport-561 \
+                bash "$TENANT" deploy alpha --image "$NEW" --apply && smoke_secrets_received || return 1 ;;
+        rollback)
+            printf '%s\n' "$NEW_ID" > "$FX/smoke-fail-ids"
+            run_exit 1 deploy "$NEW" --apply || return 1
+            smoke_secrets_received && [[ $(hist_field 2 5) == rolled-back ]] || return 1 ;;
+    esac
+    smoke_secrets_not_printed && no_lock
+}
+
+missing_jwt_aborts_before_stop() { # absent|empty
+    new_case || return 1
+    sed '/^JWT_SECRET=/d' "$ENV_ALPHA" > "$WORK/no-jwt"
+    mv "$WORK/no-jwt" "$ENV_ALPHA"
+    if [[ $1 == empty ]]; then printf 'JWT_SECRET=\n' >> "$ENV_ALPHA"; fi
+    cp "$ENV_ALPHA" "$WORK/env.orig"
+    # An operator export cannot hide a missing tenant credential.
+    run_exit 1 env JWT_SECRET=operator-jwt-561 bash "$TENANT" deploy alpha --image "$NEW" --apply || return 1
+    grep -Fq 'JWT_SECRET is missing or empty in tenant env file' "$WORK/stderr" || return 1
+    no_calls && no_lock && cmp -s "$WORK/env.orig" "$ENV_ALPHA" || return 1
+    [[ $(container_id) == "$OLD_ID" && $(container_state) == running && $(hist_field 2 5) == aborted ]] || return 1
+    [[ $(hist_field 2 6) == 'preflight: JWT_SECRET is missing or empty in tenant env file' ]] || return 1
+    ! grep -Fq 'operator-jwt-561' "$WORK/stdout" "$WORK/stderr"
+}
+
+prebuilt_smoke_without_go() {
+    new_case || return 1
+    local minpath binary="$FX/prebuilt smoke"
+    cp "$WORK/bin/go" "$binary" && chmod +x "$binary" || return 1
+    minpath=$(minimal_path_without go) || return 1
+    run_exit 0 env PATH="$minpath" TENANT_SMOKETEST_BIN="$binary" "$BASH" "$DEPLOY_VERB" alpha --image "$NEW" --apply || return 1
+    grep -Fxq 'prebuilt smoke cwd=smoketest -nakama-url http://localhost:20108 -gateway-addr :20100 -map-id map_01' "$CALLS" || return 1
+    ! grep -q '^go ' "$CALLS" || return 1
+    smoke_secrets_received && smoke_secrets_not_printed && [[ $(hist_field 2 5) == live ]] && no_lock
+}
+
+invalid_prebuilt_smoke_aborts() {
+    new_case || return 1
+    run_exit 1 env TENANT_SMOKETEST_BIN="$FX/absent-smoketest" bash "$TENANT" deploy alpha --image "$NEW" --apply || return 1
+    grep -Fq 'TENANT_SMOKETEST_BIN must name an executable file' "$WORK/stderr" || return 1
+    no_calls && no_lock && [[ $(hist_field 2 5) == aborted && $(container_state) == running ]]
 }
 
 set_tenant_sealed() { printf 'GAMESERVER_SEALED=require\n' >> "$ENV_ALPHA"; cp "$ENV_ALPHA" "$WORK/env.orig"; }
@@ -733,6 +802,14 @@ run_case 'an exported GAMESERVER_IMAGE is unset with a NOTE; compose never sees 
 run_case 'a failed image rm is a warning, the deploy stays live' retention_rm_failure_is_warning
 run_case 'a host without go aborts before any docker call: no stop, no pull, history aborted' missing_tool_aborts_before_stop go
 run_case 'a host without curl aborts before any docker call: no stop, no pull, history aborted' missing_tool_aborts_before_stop curl
+run_case 'tenant credentials reach smoke and the apply trace redacts all three' tenant_smoke_credentials apply
+run_case 'dry run redacts tenant credentials and executes nothing' tenant_smoke_credentials dry-run
+run_case 'tenant credentials override different operator exports' tenant_smoke_credentials operator
+run_case 'failed smoke receives credentials and automatic rollback output keeps them redacted' tenant_smoke_credentials rollback
+run_case 'missing tenant JWT_SECRET aborts before any container stop despite operator export' missing_jwt_aborts_before_stop absent
+run_case 'empty tenant JWT_SECRET aborts before any container stop despite operator export' missing_jwt_aborts_before_stop empty
+run_case 'prebuilt smoketest path with spaces runs without go and receives tenant credentials' prebuilt_smoke_without_go
+run_case 'invalid prebuilt smoketest aborts before docker' invalid_prebuilt_smoke_aborts
 run_case 'a sealed tenant (GAMESERVER_SEALED=require) runs the smoketest with SMOKE_SEALED=1 and SMOKE_ENCODING=proto' sealed_tenant_smoke_sealed
 run_case 'an unsealed tenant leaves SMOKE_SEALED and SMOKE_ENCODING unset' unsealed_tenant_smoke_untouched
 run_case 'a sealed tenant honours an exported SMOKE_SEALED=0 and refuses SMOKE_ENCODING=json before any docker call' sealed_tenant_operator_values
