@@ -36,6 +36,8 @@ tenant_setup() {
     REGISTRY=$STATE_DIR/tenants.tsv
     ENV_FILE=$STATE_DIR/env/$TENANT_ID.env
     RETIRED_ENV_FILE=$STATE_DIR/retired/$TENANT_ID.env
+    TLS_CERT_DIR=$STATE_DIR/tls/$TENANT_ID
+    RETIRED_TLS_DIR=$STATE_DIR/retired/$TENANT_ID.tls
     HISTORY_FILE=$STATE_DIR/history/$TENANT_ID.tsv
     EXAMPLE=${TENANT_ENV_EXAMPLE:-$DEPLOY_DIR/.env.example}
     ENVIRONMENTS=${TENANT_ENVIRONMENTS_TSV:-$DEPLOY_DIR/environments.tsv}
@@ -49,7 +51,7 @@ tenant_setup() {
     PORT_KEYS=(GATEWAY_CONTAINER_PORT GATEWAY_METRICS_PORT GAMESERVER_CONTAINER_PORT GAMESERVER_METRICS_PORT POSTGRES_PORT POSTGRES_GAME_PORT REDIS_PORT NAKAMA_GRPC_PORT NAKAMA_HTTP_PORT NAKAMA_CONSOLE_PORT NAKAMA_METRICS_PORT GRAFANA_PORT PROMETHEUS_PORT OTLP_GRPC_PORT OTLP_HTTP_PORT LOKI_PORT MINIO_PORT MINIO_CONSOLE_PORT)
     PORT_LABELS=(gateway gateway-metrics gameserver gameserver-metrics postgres postgres-game redis nakama-grpc nakama-http nakama-console nakama-metrics grafana prometheus otlp-grpc otlp-http loki minio minio-console)
     HEADER=$'environment\tdeploy_dir\tcompose_project\tname_prefix\tports'
-    TEMP_ENV='' TEMP_REGISTRY='' LOCKED=0
+    TEMP_ENV='' TEMP_REGISTRY='' TEMP_TLS_DIR='' LOCKED=0
     trap tenant_cleanup EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
@@ -58,6 +60,10 @@ tenant_setup() {
 tenant_cleanup() {
     [[ -z $TEMP_ENV ]] || rm -f -- "$TEMP_ENV"
     [[ -z $TEMP_REGISTRY ]] || rm -f -- "$TEMP_REGISTRY"
+    if [[ -n $TEMP_TLS_DIR ]]; then
+        rm -f -- "$TEMP_TLS_DIR/tls.crt" "$TEMP_TLS_DIR/tls.key"
+        rmdir -- "$TEMP_TLS_DIR" 2>/dev/null || true
+    fi
     # Release only a lock this process itself holds: never a lock another
     # process took over, and never from a forked subshell that inherited the trap.
     if [[ $LOCKED == 1 && ${BASHPID:-$$} == "$$" ]] && tenant_lock_held; then
@@ -149,9 +155,25 @@ tenant_row() {
 
 # COMPOSE_ARGS is an array suitable for both execution and shell-safe printing.
 tenant_compose_args() {
-    local relative
+    local relative tls=${TENANT_TLS:-0} tls_dir=''
     relative=$(realpath -m --relative-to="$DEPLOY_DIR" -- "$ENV_FILE")
-    COMPOSE_ARGS=(docker compose -p "$PROJECT" -f docker-compose.yml --env-file "$relative" --profile realtime "$@")
+    # The persisted env file decides for every lifecycle verb. Provision has no
+    # env file yet during a dry run, so it supplies its planned TLS decision.
+    if [[ -f $ENV_FILE ]]; then
+        tls=0
+        tls_dir=$(tenant_env_get "$ENV_FILE" TLS_DIR) || true
+        [[ -z $tls_dir ]] || tls=1
+    fi
+    COMPOSE_ARGS=(docker compose -p "$PROJECT" -f docker-compose.yml)
+    if [[ $tls == 1 ]]; then COMPOSE_ARGS+=(-f docker-compose.tls.yml); fi
+    COMPOSE_ARGS+=(--env-file "$relative" --profile realtime "$@")
+}
+
+# Public certificate metadata only; neither status nor provisioning reads the key.
+tenant_tls_fingerprint() {
+    local fingerprint
+    fingerprint=$(openssl x509 -in "$1" -noout -fingerprint -sha256) || return 1
+    printf '%s' "${fingerprint#*=}"
 }
 
 tenant_commands() {

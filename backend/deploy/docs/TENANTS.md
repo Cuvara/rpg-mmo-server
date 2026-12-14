@@ -30,15 +30,18 @@ match the hosting-platform API operations (see
 | Path | Role |
 |------|------|
 | `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history` |
-| `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets]` | Allocate ports, build the env file, add the registry row, print the up command |
-| `tenant/deprovision-tenant.sh <id> [--apply [--force]]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and retire the env file |
+| `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets] [--tls-host <host>]... [--no-tls]` | Allocate ports, build the env file, create the tenant certificate (TLS is the default), add the registry row, print the up command |
+| `tenant/deprovision-tenant.sh <id> [--apply [--force]]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and retire the env file and the certificate directory |
 | `tenant/deploy-tenant.sh <id> --image <ref> [--apply]` | Swap the tenant's game server image with health check, smoketest, automatic rollback and release history |
 | `tenant/lib.sh` | Shared helpers (id validation, paths, lock, registry lookup, compose command), sourced by all scripts |
 | `tenant/state/history/<id>.tsv` | Release history of the tenant, mode 600, kept after deprovision (gitignored) |
 | `tenant/state/tenants.tsv` | Tenant registry (gitignored) |
 | `tenant/state/env/<id>.env` | Per-tenant env file, mode 600 (gitignored) |
 | `tenant/state/retired/<id>.env` | Env file of a deprovisioned tenant, mode 600 (gitignored) |
+| `tenant/state/tls/<id>/tls.crt`, `tls.key` | Tenant certificate (0644) and private key (0400, owner 65532), see [TLS](#tls) (gitignored) |
+| `tenant/state/retired/<id>.tls/` | Certificate directory of a deprovisioned tenant, kept so `--reuse-secrets` restores the same pin (gitignored) |
 | `tenant/state/.lock/` | Lock directory held during `--apply` operations; contains `pid` (informational) |
+| `tls/make-self-signed.sh` | Generates the tenant certificate and key; provision calls it |
 | `tests/tenant/tenant_test.sh` | Bash tests |
 | `tests/tenant/deploy_test.sh` | Bash tests for `deploy` and `history`; `tenant_test.sh` runs it as one case |
 
@@ -54,13 +57,13 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 
 | Verb | Flags | Writes state | Runs Docker | Takes lock | Exit `1` when |
 |------|-------|--------------|-------------|------------|---------------|
-| `provision <id>` | `--apply`, `--reuse-secrets` | Only with `--apply`: env file, registry row | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
-| `deprovision <id>` | `--apply`, `--force` | Only with `--apply`: removes row, retires env file | `docker ps -a` (read only) with `--apply` unless `--force` | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); lock timeout |
+| `provision <id>` | `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; no `sudo -n chown` for the key without `--no-tls`; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
+| `deprovision <id>` | `--apply`, `--force` | Only with `--apply`: removes row, retires env file and certificate directory | `docker ps -a` (read only) with `--apply` unless `--force` | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; lock timeout |
 | `list` | `--json` | No | No | No | Malformed registry row |
-| `status <id>` | `--json` | No | `docker compose ps --all` (read only) | No | Tenant not registered; env file unreadable; compose failed or printed malformed output |
+| `status <id>` | `--json` | No | `docker compose ps --all` (read only) | No | Tenant not registered; env file unreadable; compose failed or printed malformed output; certificate of a TLS tenant unreadable |
 | `start <id>` | `--apply` | No | `docker compose up -d` only with `--apply` | With `--apply` | Tenant not registered; env file unreadable; preflight failed; compose failed; lock timeout |
 | `stop <id>` | `--apply` | No | `docker compose down` only with `--apply` | With `--apply` | Tenant not registered; env file unreadable; compose failed; lock timeout |
-| `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; health or smoketest failed (rolled back, or rollback failed); lock timeout |
+| `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; TLS configured but `TLS_DIR/tls.crt` missing (aborted before anything stops); health or smoketest failed (rolled back, or rollback failed); lock timeout |
 | `history <id>` | `--json` | No | No | No | Never for a valid id (no file prints the header only) |
 
 `--json` is accepted only by `list`, `status` and `history`; `--apply` only by `start`, `stop`
@@ -71,7 +74,8 @@ verb or a missing id exits `2` with usage on stderr.
 # Dry run (default): prints everything, writes nothing
 ./tenant/tenant.sh provision acme
 
-# Write the env file and registry row, then start the stack
+# Write the env file, certificate and registry row, then start the stack
+# (TLS is on by default; add --tls-host <public-ip-or-dns> for a remote client)
 ./tenant/tenant.sh provision acme --apply
 ./tenant/tenant.sh start acme            # prints the command only
 ./tenant/tenant.sh start acme --apply    # preflight, then docker compose up -d
@@ -87,8 +91,11 @@ verb or a missing id exits `2` with usage on stderr.
 ./tenant/tenant.sh deprovision acme --apply
 ./tenant/tenant.sh deprovision acme --apply --force   # skip the container check
 
-# Provision a deprovisioned id again, reusing its stored secrets
+# Provision a deprovisioned id again, reusing its stored secrets and certificate
 ./tenant/tenant.sh provision acme --apply --reuse-secrets
+
+# Local tests only: plaintext stack, no certificate
+./tenant/tenant.sh provision acme --apply --no-tls
 ```
 
 `start` and `stop` print `Run from backend/deploy:` and the exact command, in the same
@@ -109,6 +116,7 @@ A tenant id has **existing state** when any of these holds:
 - a registry row for `tenant-<id>` in `tenants.tsv`;
 - the env file `state/env/<id>.env`;
 - a retired env file `state/retired/<id>.env`;
+- a certificate directory `state/tls/<id>` or a retired one `state/retired/<id>.tls`;
 - Docker volumes labelled `com.docker.compose.project=rpg-t-<id>`.
 
 `provision` of an id with existing state **refuses with exit 1** and names what exists and
@@ -132,6 +140,7 @@ never regenerated silently.
   reused password. Limits and other template lines are regenerated from the template.
 - Output says `Secrets: reused from <relative path>` (otherwise `Secrets: generated`). Secret
   values are never printed; both modes print `<reused>` or `<random>`.
+- With TLS on, the stored `tls.crt` and `tls.key` (live directory, else the retired one) are reused byte for byte; see [TLS](#tls).
 - Under `--apply`, a retired env file is removed once its secrets live in the env file.
 
 All checks run inside the lock under `--apply`. The volume check needs Docker: in a dry
@@ -143,14 +152,15 @@ under `--apply` it refuses with exit `1`, because old volumes cannot be ruled ou
 
 `deprovision --apply` removes the registry row and **moves** the env file to
 `state/retired/<id>.env` (mode 600, directory created with umask 077, an older retired file
-is replaced). Containers and volumes are unchanged. It prints
+is replaced). A TLS tenant's `state/tls/<id>` directory moves to `state/retired/<id>.tls` in the same step
+(refused when that target already exists). Containers and volumes are unchanged. It prints
 `APPLIED: removed tenant registry row; env file retired to state/retired/<id>.env; containers and volumes unchanged`.
 A dry run prints that the env file would be retired.
 
 The retired file keeps the tenant's secrets on the host so the volumes stay usable with
 `provision --reuse-secrets`. There is no purge verb in v0. To remove a tenant for good, an
 operator runs the printed `down --volumes` command (this **deletes the tenant databases**)
-and then deletes `state/retired/<id>.env` by hand. Until both are done, the id counts as
+and then deletes `state/retired/<id>.env` and `state/retired/<id>.tls` by hand. Until both are done, the id counts as
 existing state.
 
 ### Concurrency and the lock
@@ -232,8 +242,10 @@ Every command is printed with a `+ ` prefix before it runs. The lock is taken fi
 
    Each poll prints one progress line. The failure reason names which of the three did not pass.
 7. **Smoketest.** From `backend/smoketest`: `go run ./cmd/smoketest -nakama-url
-   http://localhost:<NAKAMA_HTTP_PORT> -gateway-addr :<GATEWAY_CONTAINER_PORT> -map-id <map>`
-   plus the words of `TENANT_SMOKE_FLAGS`. This is the command `stack.sh check` runs, with the
+   <scheme>://localhost:<NAKAMA_HTTP_PORT> -gateway-addr :<GATEWAY_CONTAINER_PORT> -map-id <map>`
+   plus the words of `TENANT_SMOKE_FLAGS`. For a TLS tenant the scheme is `https` and `deploy` adds
+   `-nakama-tls-cert` and `-gateway-tls-cert`, both pointing at the host `TLS_DIR/tls.crt` (see
+   [TLS](#tls)); a plaintext tenant uses `http` and no pin. This is the command `stack.sh check` runs, with the
    tenant's ports. It is bounded by `TENANT_SMOKE_TIMEOUT` through `timeout` when that exists.
    A missing `go` is a smoke failure (`smoketest: go not found`).
 8. **Live.** Result `live`, history line, image pruning (below), then
@@ -345,23 +357,26 @@ Requires a registry row (otherwise exit `1`, `Tenant is not registered`) and a r
 env file. It runs, from `backend/deploy`:
 
 ```bash
-docker compose -p rpg-t-<id> -f docker-compose.yml \
+docker compose -p rpg-t-<id> -f docker-compose.yml [-f docker-compose.tls.yml] \
   --env-file tenant/state/env/<id>.env --profile realtime \
   ps --all --format '{{.Service}}\t{{.State}}\t{{.Health}}'
 ```
 
-A Docker failure exits `1`. Text form: `TENANT <id> PROJECT <project>`, then one
-`service<TAB>state<TAB>health` line per container.
+The TLS overlay is present when the env file sets `TLS_DIR`. A Docker failure exits `1`. Text form:
+`TENANT <id> PROJECT <project>`, `TLS: on|off`, for a TLS tenant `Certificate SHA-256 fingerprint: <hex>`,
+then one `service<TAB>state<TAB>health` line per container.
 
 ```json
 {"tenant_id":"acme","compose_project":"rpg-t-acme","state":"partial",
+ "tls":"on","tls_fingerprint":"AB:CD:...",
  "services":[{"service":"gateway","state":"running","health":"healthy"},
              {"service":"postgres-game-roles","state":"exited","health":""}]}
 ```
 
 Top-level `state`: `stopped` when there are no services or none is `running`, `running`
 when every service is `running`, otherwise `partial`. `health` is an empty string when
-the container has no health check. The one-shot `postgres-game-roles` service exits after
+the container has no health check. `tls` is `on` or `off`; `tls_fingerprint` is the SHA-256 of the public
+certificate, an empty string when `tls` is `off`. The key is never read. The one-shot `postgres-game-roles` service exits after
 its job, so a healthy stack can report `partial`; read `services` for the detail.
 
 ## OpenAPI mapping
@@ -473,11 +488,86 @@ appends the key when absent.
   `NAKAMA_SERVER_KEY`, `NAKAMA_HTTP_KEY`, `GRAFANA_ADMIN_PASSWORD`, `TRANSPORT_KEY`,
   and every MinIO credential key that `.env.example` names, commented or not.
 
+- **TLS (default on):** `TLS_DIR` (absolute path of the tenant certificate directory),
+  `GATEWAY_TLS_CERT`, `GATEWAY_TLS_KEY`, `NAKAMA_TLS_CERT`, `NAKAMA_TLS_KEY`, `NAKAMA_URL=https://nakama:7350` and
+  `NAKAMA_TLS_PIN`. The `*_TLS_*` and `NAKAMA_TLS_PIN` values are the fixed in-container paths from
+  `docker-compose.tls.yml`. None is a secret; the key stays in `TLS_DIR/tls.key`, never in the env file.
+  With `--no-tls` these keys keep their template values (empty).
+
 After generation the script checks that no secret key still holds a value found in
 `.env.example`. It aborts if one does. The file is created with mode 600. Secret
 values are never printed: a dry run shows the key names with `<random>`, or
 `<reused>` with `--reuse-secrets` (see [Re-provisioning rule](#re-provisioning-rule),
 which copies the stored values instead of generating).
+
+## TLS
+
+New tenants run the gateway TCP hop and Nakama HTTPS over TLS by default. `provision --no-tls` is the
+explicit opt-out and is for local tests only. KCP gameplay transport is unchanged: it stays sealed through
+`TRANSPORT_KEY`, independent of this section.
+
+### Why a per-tenant self-signed certificate
+
+Each tenant gets its own self-signed certificate and key, and clients pin the certificate byte for byte.
+Reasons:
+
+- It is the pin model the main stack (`docker-compose.tls.yml`, `tls/make-self-signed.sh`) and the
+  cloud-test client profile already use, so clients, the smoketest and the runbooks need no new mechanism.
+- There is no shared front proxy. A tenant never shares a key or a failure domain with another tenant, and
+  the isolation check fails when two tenants share certificate material.
+- The gateway hop stays end to end. A TCP front proxy would terminate TLS outside the tenant, and the proxy
+  would hold every tenant's key.
+
+Trade-off: a self-signed pin has no rotation path. Replacing the certificate breaks every client that pins
+the old bytes, so rotation is manual and needs a coordinated client update.
+
+### Provisioning
+
+`provision` generates the pair with `tls/make-self-signed.sh` on the state filesystem and publishes it only
+together with the env file and registry row, so a failed provision leaves no certificate behind. The
+certificate always carries `DNS:localhost`, `DNS:nakama`, `DNS:gateway` and `IP:127.0.0.1`. Add the names
+or addresses remote clients use with `--tls-host <ip-or-dns>` (repeatable; it needs TLS and is refused with
+`--no-tls`), because the SANs are fixed at creation.
+
+| Path | Mode | Notes |
+|------|------|-------|
+| `tenant/state/tls/<id>/tls.crt` | 0644 | public certificate; this is the pin |
+| `tenant/state/tls/<id>/tls.key` | 0400, owner `65532:65532` | the gateway and Nakama run as 65532 and must read it |
+
+The key is root-or-`65532` readable only. A non-root operator needs `sudo -n chown 65532:65532`; without it
+`provision` refuses before it creates any state and names `--no-tls` as the local-test alternative. Nothing
+under `state/` is committed, and the scripts never print or log key bytes.
+
+`provision --apply` prints the certificate path and its SHA-256 fingerprint once (public data); `status`
+shows the fingerprint again. The env file records `TLS_DIR` and the fixed in-container paths, see
+[Env file and secrets](#env-file-and-secrets). `docker-compose.tls.yml` is added to every printed and
+executed compose command for the tenant, see [Printed commands](#printed-commands).
+
+### Reuse and deprovision
+
+- `deprovision --apply` moves `state/tls/<id>` to `state/retired/<id>.tls`, beside the retired env file.
+  Nothing is deleted.
+- `provision --reuse-secrets` restores that directory and keeps the certificate and key bytes, so pinned
+  clients keep working. It never rotates and never regenerates a missing or empty pair: it refuses and asks
+  for the original pair, or for `--no-tls` in a local test.
+- A certificate directory alone, live or retired, counts as existing state.
+- Reusing the secrets of a tenant that had no TLS refuses, because no stored pair exists; use `--no-tls` for
+  it, or provision a new id.
+
+### Deploy and the smoketest
+
+`deploy` reads `NAKAMA_TLS_CERT`, `GATEWAY_TLS_CERT` and `TLS_DIR` from the env file. For a TLS tenant it runs
+the smoketest against `https://localhost:<NAKAMA_HTTP_PORT>` and adds `-nakama-tls-cert` and
+`-gateway-tls-cert`, both with the host path `TLS_DIR/tls.crt` (not the in-container path; a relative
+`TLS_DIR` is resolved against `backend/deploy`). If TLS is configured but the certificate file is missing,
+the dry run warns and `--apply` exits `1` with result `aborted` before any container stops.
+
+### Handing the pin to a client
+
+Give the operator or customer `tenant/state/tls/<id>/tls.crt`, the public file only, and its fingerprint.
+Never hand out `tls.key`. The client pins that file as it does for the main stack (see
+[NETWORKING.md](../../docs/NETWORKING.md) and `RUNBOOK-CLOUD-VM.md`). The certificate must contain the host the
+client dials; recreate the tenant with `--tls-host` if it does not.
 
 ## Resource limits
 
@@ -522,21 +612,25 @@ these; `start --apply` and `stop --apply` run the `up -d` and `down` forms. The
 
 ```bash
 # up
-docker compose -p rpg-t-<id> -f docker-compose.yml \
+docker compose -p rpg-t-<id> -f docker-compose.yml -f docker-compose.tls.yml \
   --env-file tenant/state/env/<id>.env --profile realtime up -d
 
 # down (keeps volumes)
-docker compose -p rpg-t-<id> -f docker-compose.yml \
+docker compose -p rpg-t-<id> -f docker-compose.yml -f docker-compose.tls.yml \
   --env-file tenant/state/env/<id>.env --profile realtime down
 
 # down and delete volumes (DELETES THE TENANT DATABASES)
-docker compose -p rpg-t-<id> -f docker-compose.yml \
+docker compose -p rpg-t-<id> -f docker-compose.yml -f docker-compose.tls.yml \
   --env-file tenant/state/env/<id>.env --profile realtime down --volumes
 ```
 
+`-f docker-compose.tls.yml` is present for a TLS tenant and absent for a `--no-tls` tenant. The env file
+decides for every verb (`TLS_DIR` set means TLS); only a provision dry run uses its own planned choice
+because no env file exists yet.
+
 Two choices to keep:
 
-- **Only `docker-compose.yml`.** `docker compose` merges `docker-compose.override.yml`
+- **Only `docker-compose.yml` and, for TLS, `docker-compose.tls.yml`.** `docker compose` merges `docker-compose.override.yml`
   automatically, but only when no `-f` is given. Passing `-f docker-compose.yml`
   excludes it. The override publishes the default stack's fixed ports (8000, 9000,
   9002, 9101, 9103), which would collide with `dev` and with other tenants.
@@ -586,7 +680,7 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_DEPLOY_TIMEOUT` | `120` seconds to wait for health per game server service (`deploy`); integer `>= 1` |
 | `TENANT_DEPLOY_POLL` | `2` seconds between health polls; integer `>= 0`, `0` checks once without waiting |
 | `TENANT_SMOKE_TIMEOUT` | `120` seconds for the smoketest (`deploy`); integer `>= 1` |
-| `TENANT_SMOKE_FLAGS` | empty; extra smoketest flags, split on whitespace (for example `-nakama-tls-cert <file>`) |
+| `TENANT_SMOKE_FLAGS` | empty; extra smoketest flags, split on whitespace, appended after the flags `deploy` builds itself (the TLS pins are added automatically; this is no longer needed for them) |
 | `TENANT_IMAGE_KEEP` | `3` live images kept per tenant (`deploy`); integer `>= 1` |
 
 The tests set these to run in a temp dir. An invalid value of a `deploy` variable exits `1` before any Docker call.
@@ -607,14 +701,22 @@ limit refusal, deprovision cleanup, the deprovision `--apply` refusal while
 containers exist (and its `--force` override) and slot reuse. For provisioner v0 it
 also covers the re-provision refusal and the `--reuse-secrets` path, `list` and `status`
 JSON shape, `start`/`stop` dry run versus `--apply`, and distinct port blocks under two
-concurrent provisions. `deploy_test.sh` (also run by `tenant_test.sh` as one case) uses fake
+concurrent provisions. The TLS cases cover: the default dry run (overlay printed, nothing written), `--no-tls`
+(no overlay, `TLS: off`), the env keys, file modes and the `65532` owner request, repeatable `--tls-host`,
+`--reuse-secrets` keeping the exact certificate and key bytes (live and retired), refusal for a missing, empty
+or unreadable stored pair, a certificate directory alone counting as existing state, non-root runs with and
+without `sudo -n chown`, no key bytes in output, and the generator refusing to publish a pair without the
+required owner. `deploy_test.sh` (also run by `tenant_test.sh` as one case) uses fake
 `docker`, `curl` and `go` programs on `PATH` and covers: a good image going live (env key and
 history), a broken image rolled back by itself on a failed health check and on a failed
 smoketest (env key restored, previous image serving, history `rolled-back`), a failed
 rollback (`failed-rollback`), a pull failure (`aborted`, env untouched), a dry run that makes
 no call and writes nothing, a concurrent deploy blocked by the lock, retention that keeps the
 last N images and spares an image another tenant uses, `history` text and `--json`, and usage
-errors. Fixtures and state stay in a `mktemp` directory. A Docker shim
+errors. The TLS cases check that `deploy` passes `https` and both pins (the host `tls.crt`, a relative
+`TLS_DIR` resolved against the deploy directory), passes none for a plaintext tenant, and aborts before any
+stop when the certificate is missing. The isolation tests (`tests/isolation`) add a `tls` check that fails when
+two tenants share a certificate directory or certificate bytes. Fixtures and state stay in a `mktemp` directory. A Docker shim
 stands in for `docker` and records its calls. The tests need no Docker and no network
 (`TENANT_PREFLIGHT=skip`, `TENANT_VOLUME_CHECK=skip` where the shim is not used).
 
@@ -622,9 +724,15 @@ stands in for `docker` and records its calls. The tests need no Docker and no ne
 
 This is a spike. Do not read it as a hosting product.
 
-- **No TLS smoke pins.** `deploy` passes no `-nakama-tls-cert` or `-gateway-tls-cert` and
-  uses `http://localhost:<port>`. A TLS tenant needs the flags in `TENANT_SMOKE_FLAGS`, and the
-  `/status` probe is plain HTTP.
+- **Plain HTTP `/status` probe.** `deploy` health-checks `http://127.0.0.1:<GAMESERVER_METRICS_PORT>/status`.
+  The metrics port is not covered by tenant TLS.
+- **Certificate rotation is manual.** There is no rotate verb and no expiry reminder. The generated
+  certificate expires after `TLS_DAYS` (365 by default); replacing it breaks every pinned client until each
+  gets the new file.
+- **SANs are fixed at creation.** A client that dials a name or address not given with `--tls-host` fails
+  the pin check; the certificate cannot be extended in place.
+- **Existing tenants stay plaintext.** A tenant provisioned before TLS became the default has no `TLS_DIR` and
+  keeps running without TLS until it is re-provisioned.
 - **A signal during the swap does not roll back.** `INT` or `TERM` while `deploy --apply` runs
   releases the lock and never leaves the env file half written (atomic `mv`), but the tenant
   can be left stopped or on the new image. Run `status`, then `deploy` again with the previous

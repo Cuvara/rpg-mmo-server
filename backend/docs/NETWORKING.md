@@ -15,6 +15,9 @@ a failure looks like.
 | Client -> content | **HTTP** (`/content` on the game server's metrics port, ADR-19) | game data download |
 | Game server -> Nakama | HTTP (`NAKAMA_URL`, server-to-server key) | reward RPCs |
 
+Tenant stacks (`backend/deploy/tenant/`) run the gateway and Nakama hops over TLS by default with a
+per-tenant pinned certificate; see `backend/deploy/docs/TENANTS.md`, section TLS. Ports do not change.
+
 There is no transport switch any more. The gateway always listens TCP; the game server always
 listens KCP/UDP; the only value of `transport` anywhere (Redis registry, `EnterWorldResponse`)
 is `"kcp"`.
