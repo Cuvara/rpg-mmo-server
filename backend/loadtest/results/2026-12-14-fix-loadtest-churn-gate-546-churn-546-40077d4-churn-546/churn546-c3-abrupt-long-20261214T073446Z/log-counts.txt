@@ -1,0 +1,9 @@
+joined 223
+reconnected_hold_cancelled 198
+disconnected_holding 223
+left_saving_releasing 0
+kcp_dead_link 223
+hold_state_hold 223
+hold_state_release 0
+save_failed_on_removal 0
+hold_expired_lines 25

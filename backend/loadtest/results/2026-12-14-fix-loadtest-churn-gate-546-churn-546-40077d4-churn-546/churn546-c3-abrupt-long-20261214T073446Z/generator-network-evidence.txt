@@ -1,0 +1,30 @@
+# Generator VM journal and apt history around the C3 failures (07:41Z, 2026-12-14).
+# Transcribed by the task lead from its live read of the generator VM after the cell
+# (`journalctl -u systemd-networkd -u systemd-resolved`, `/var/log/apt/history.log`). The VM was
+# stopped afterwards, so these are copies of command output, not the files themselves.
+
+journalctl (selected lines):
+Dec 14 07:41:18 systemd-networkd[11748]: enp39s0: DHCPv4 address <generator private address>/20, gateway <vpc gateway> acquired
+Dec 14 07:41:42 systemd[1]: systemd 255.4-1ubuntu8.19 running in system mode (...)
+Dec 14 07:41:42 systemd[1]: Stopping systemd-networkd.service - Network Configuration...
+Dec 14 07:41:42 systemd[1]: Stopping systemd-resolved.service - Network Name Resolution...
+Dec 14 07:41:42 systemd[1]: systemd-networkd.service: Deactivated successfully.
+Dec 14 07:41:42 systemd[1]: Stopped systemd-networkd.service - Network Configuration.
+Dec 14 07:41:43 systemd[1]: Starting systemd-networkd.service - Network Configuration...
+Dec 14 07:41:43 systemd-networkd[17550]: enp39s0: Link UP
+Dec 14 07:41:43 systemd-networkd[17550]: enp39s0: Gained carrier
+Dec 14 07:41:43 systemd[1]: Started systemd-networkd.service - Network Configuration.
+Dec 14 07:41:43 systemd-networkd[17550]: enp39s0: DHCPv4 address <generator private address>/20, gateway <vpc gateway> acquired
+
+/var/log/apt/history.log (last entries, all `Commandline: /usr/bin/unattended-upgrade`):
+Start-Date: 2026-12-14  07:41:54  Upgrade: rsyslog:amd64 (8.2312.0-3ubuntu9.6, 8.2312.0-3ubuntu9.7)
+Start-Date: 2026-12-14  07:41:57  Upgrade: libarchive13t64:amd64 (3.7.2-2ubuntu0.9, 3.7.2-2ubuntu0.10)
+Start-Date: 2026-12-14  07:42:00  Upgrade: libpopt0:amd64 (1.19+dfsg-1build1, 1.19+dfsg-1ubuntu0.1)
+Start-Date: 2026-12-14  07:42:02  Upgrade: patch:amd64 (2.7.6-7build3, 2.7.6-7ubuntu0.24.04.1)
+(Earlier entries of the same unattended-upgrade session, including the one that re-executed systemd at
+07:41:42, were not printed in the read; that the systemd re-exec came from that session is an inference
+from the timing.)
+
+For the reruns: `sudo systemctl stop apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service`
+at about 07:52Z; re-enabled (`systemctl start apt-daily.timer apt-daily-upgrade.timer`, both `active`)
+before the VM was stopped.

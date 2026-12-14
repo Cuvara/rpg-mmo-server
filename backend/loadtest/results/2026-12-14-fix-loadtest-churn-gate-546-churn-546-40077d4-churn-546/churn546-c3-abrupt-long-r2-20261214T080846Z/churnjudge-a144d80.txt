@@ -1,0 +1,10 @@
+--- churnjudge (run churn546-c3-abrupt-long-r2-20261214T080846Z, mode=abrupt) ---
+  log: 1411 lines (1411 JSON, 0 non-JSON), hold_state 225 (hold=225), malformed 0
+  samples 200 for 200 drops   evaluated 200   clean pass 165/165 (entity fail 0, position fail 0, hp fail 0)   damaged_before_hold 35 (restored 35 / not restored 0)   unevaluable 0
+  kind=hold: samples 200   clean pass 165 / fail 0   damaged restored 35 / not restored 0   unresolved 0
+  graceful drops held (MsgDisconnect not seen, #544) 0   abrupt drops released 0   unmatched hold_state lines of this run: hold=25
+  max position distance 0.000000 units (epsilon 0.01)   hold_state ts - drop (ms, p50/p99/max) 3230.8/3293.1/3295.3
+  in-process churn verdict: PASS
+  loadtest verdict: valid
+  CHURNJUDGE PASS
+  verdict written to results/2026-12-14-fix-loadtest-churn-gate-546-churn-546-40077d4-churn-546/churn546-c3-abrupt-long-r2-20261214T080846Z/churnjudge-a144d80.json

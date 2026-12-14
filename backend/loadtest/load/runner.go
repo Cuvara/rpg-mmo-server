@@ -108,11 +108,16 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 		churn                      *churnShared
 		churnStartGS, churnStartGW *Scrape
 		churnStartErr              error
+		churnStartStatus           statusCounts
+		churnStartStatusErr        error
 	)
 	if r.cfg.ChurnEnabled() {
 		churn = newChurnShared(r.cfg, rates)
 		churnStartGS, churnStartErr = fetchScrape(runCtx, r.hc, r.cfg.GSMetricsURL)
 		churnStartGW, _ = fetchScrape(runCtx, r.hc, r.cfg.GWMetricsURL)
+		// The return-to-baseline gate reads /status; its start values are the
+		// baseline.
+		churnStartStatus, churnStartStatusErr = fetchStatusCounts(runCtx, r.hc, r.cfg.GSMetricsURL)
 		r.logf("churn: %s drop every %s fleet-wide, offline %s, hold window %s",
 			r.cfg.ChurnMode, r.cfg.ChurnInterval, r.cfg.ChurnOffline, r.cfg.ChurnHold)
 	}
@@ -160,6 +165,15 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	kcpBefore := snapshotKCP()
 	beforeGS, errGS := fetchScrape(runCtx, r.hc, r.cfg.GSMetricsURL)
 	beforeGW, errGW := fetchScrape(runCtx, r.hc, r.cfg.GWMetricsURL)
+	// Churn only: the base tick counter at both window edges gives the server's
+	// achieved world rate over the window, reported next to the received ratio.
+	var (
+		tickStart, tickEnd       statusTick
+		tickStartErr, tickEndErr error
+	)
+	if churn != nil {
+		tickStart, tickStartErr = fetchStatusTick(runCtx, r.hc, r.cfg.GSMetricsURL)
+	}
 
 	r.logf("measuring for %s", r.cfg.Duration)
 	// Churn drops are issued only inside the measurement window; the scheduler stops
@@ -176,11 +190,15 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	}
 	stopChurn()
 
+	if churn != nil {
+		tickEnd, tickEndErr = fetchStatusTick(runCtx, r.hc, r.cfg.GSMetricsURL)
+	}
 	afterGS, errGS2 := fetchScrape(runCtx, r.hc, r.cfg.GSMetricsURL)
 	afterGW, errGW2 := fetchScrape(runCtx, r.hc, r.cfg.GWMetricsURL)
 	kcpAfter := snapshotKCP()
 	measuring.Store(false)
-	windowSec := time.Since(windowStart).Seconds()
+	windowEnd := time.Now()
+	windowSec := windowEnd.Sub(windowStart).Seconds()
 
 	// Throughput and cadence are per-second rates over the CLIENT window, but the
 	// server counters cover the slightly shorter scrape-to-scrape window. Use the
@@ -207,6 +225,13 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	}
 	res.Client = aggregateClients(stats, windowSec)
 	res.Client.KCP = kcpDelta(kcpBefore, kcpAfter)
+	if churn != nil {
+		// Churn only: the received ratio is counted per live session (see
+		// SessionSnapshotStats). Nil without churn, so nothing below changes.
+		ss := aggregateSessions(stats, rates, ratesErr, sessionWindow{Start: windowStart, End: windowEnd})
+		ss.setAchievedWorldRate(tickStart, tickEnd, tickStartErr, tickEndErr, rates, ratesErr)
+		res.Client.SessionSnapshots = ss
+	}
 	res.Server = aggregateServer(beforeGS, afterGS, beforeGW, afterGW, serverWindowSec, budgetSec,
 		firstErr(errGS, errGS2), firstErr(errGW, errGW2))
 	reconcile(&res.Client, &res.Server)
@@ -215,47 +240,54 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	res.Host = ReadHostStats()
 	res.Verdict = Evaluate(res)
 	if churn != nil {
-		res.Churn = r.finishChurn(ctx, churn, churnStartGS, churnStartGW, churnStartErr)
+		res.Churn = r.finishChurn(ctx, churn, churnStartGS, churnStartGW, churnStartErr,
+			churnStartStatus, churnStartStatusErr, res.Client.SessionSnapshots, res.Client.SnapshotsReceivedRatio)
 	}
 	return res, nil
 }
 
-// finishChurn waits for the server's online count to return to the baseline taken
-// before the run, then fills in the churn verdict. Every bot has already left (the
-// player teardown sends the polite MsgDisconnect), so entities and players should
-// fall to the baseline at once; the wait is for a hold that was still running when
-// the last bot left, bounded by the hold window plus a margin.
-func (r *Runner) finishChurn(ctx context.Context, c *churnShared, startGS, startGW *Scrape, startErr error) *ChurnStats {
+// finishChurn waits for the server to return to the baseline taken before the
+// run, then fills in the churn verdict. Every bot has already left (the player
+// teardown sends the polite MsgDisconnect), so players and non-enemy entities
+// should fall to the baseline at once; the wait is for a hold that was still
+// running when the last bot left, bounded by the hold window plus a margin. The
+// decision is on /status (see backAtBaseline); /metrics is read beside it and
+// reported. sess and ratio are the per-session received-ratio accounting and the
+// client ratio it produced, which the verdict also reads.
+func (r *Runner) finishChurn(ctx context.Context, c *churnShared, startGS, startGW *Scrape, startErr error,
+	startStatus statusCounts, startStatusErr error, sess *SessionSnapshotStats, ratio float64) *ChurnStats {
 	st := c.acct.snapshot()
 	tol := c.tolerance(0)
 	derived := r.cfg.ChurnPosTolerance <= 0
 
 	scrapeOK := startErr == nil && startGS != nil && r.cfg.GSMetricsURL != ""
-	start := viewOf(startGS, startGW)
+	start := viewOf(startGS, startGW).withStatus(startStatus, startStatusErr)
 	end := start
 	settled := false
 	began := time.Now()
-	if scrapeOK {
+	if start.StatusOK {
 		deadline := began.Add(r.cfg.ChurnHold + churnSettleMargin)
 		for {
 			gs, err := fetchScrape(ctx, r.hc, r.cfg.GSMetricsURL)
 			gw, _ := fetchScrape(ctx, r.hc, r.cfg.GWMetricsURL)
 			if err != nil {
 				scrapeOK = false
-				break
 			}
-			end = viewOf(gs, gw)
+			status, statusErr := fetchStatusCounts(ctx, r.hc, r.cfg.GSMetricsURL)
+			end = viewOf(gs, gw).withStatus(status, statusErr)
 			if backAtBaseline(start, end) {
 				settled = true
 				break
 			}
+			// A failed /status read is retried until the deadline; if the last one
+			// failed, end.StatusOK is false and the verdict says so.
 			if time.Now().After(deadline) || ctx.Err() != nil {
 				break
 			}
 			time.Sleep(time.Second)
 		}
 	}
-	finalizeChurn(&st, r.cfg, tol, derived, start, end, scrapeOK, time.Since(began), settled)
+	finalizeChurn(&st, r.cfg, tol, derived, start, end, scrapeOK, time.Since(began), settled, sess, ratio)
 	return &st
 }
 
@@ -401,11 +433,34 @@ func aggregateServer(beforeGS, afterGS, beforeGW, afterGW *Scrape, windowSec, ti
 }
 
 // reconcile derives cross-checks that need both sides of the measurement.
+//
+// The raw received ratio (received / sent) is always set when the server sent
+// anything. In churn mode (c.SessionSnapshots non-nil) the ratio NoFrameLoss
+// reads is the per-session one when it applied: the bots' own sessions, received
+// over ceil(live seconds x configured world rate), so snapshots the server
+// enqueued to dropped sessions are not in it; snapshots_server_remainder is the
+// server's count minus that expected total. When it did not apply, and always
+// without churn, the ratio is the raw one. Validity reads the raw ratio either
+// way (rawReceivedRatio).
 func reconcile(c *ClientStats, s *ServerStats) {
 	if s.SnapshotsSent > 0 {
-		c.SnapshotsReceivedRatio = round4(float64(c.SnapshotsTotal) / s.SnapshotsSent)
+		c.SnapshotsReceivedRatioRaw = round4(float64(c.SnapshotsTotal) / s.SnapshotsSent)
+		c.SnapshotsReceivedRatio = c.SnapshotsReceivedRatioRaw
+	}
+	if ss := c.SessionSnapshots; ss != nil {
+		if s.Scraped {
+			rem := s.SnapshotsSent - float64(ss.Expected)
+			ss.ServerRemainder = &rem
+		}
+		if ss.Applied {
+			c.SnapshotsReceivedRatio = ss.Ratio
+		}
 	}
 }
+
+// minReceivedRatio is the lowest snapshots_received_ratio that is not frame loss,
+// in Evaluate and in the churn verdict.
+const minReceivedRatio = 0.95
 
 // Evaluate applies the acceptance criteria. Order matters only for the human
 // readable Reason: the first criterion that fails names the run.
@@ -448,7 +503,9 @@ func Evaluate(res *Result) Verdict {
 	}
 	// A ratio meaningfully below 1 means the server's bounded per-connection
 	// send channel (64, DropOldest) threw snapshots away.
-	if res.Client.SnapshotsReceivedRatio > 0 && res.Client.SnapshotsReceivedRatio < 0.95 {
+	// In churn mode this is the per-session ratio when it applied (reconcile);
+	// the validity checks below read the raw one.
+	if res.Client.SnapshotsReceivedRatio > 0 && res.Client.SnapshotsReceivedRatio < minReceivedRatio {
 		v.NoFrameLoss = false
 	}
 
@@ -480,6 +537,11 @@ func Evaluate(res *Result) Verdict {
 		v.Reason = fmt.Sprintf("%d/%d players failed",
 			res.Client.PlayersFailed, res.Client.PlayersRequested)
 	case !v.NoFrameLoss:
+		if ss := res.Client.SessionSnapshots; ss != nil && ss.Applied {
+			v.Reason = fmt.Sprintf("clients received only %.1f%% of the snapshots expected for their live sessions (churn per-session ratio; raw %.1f%%)",
+				res.Client.SnapshotsReceivedRatio*100, res.Client.SnapshotsReceivedRatioRaw*100)
+			break
+		}
 		v.Reason = fmt.Sprintf("clients received only %.1f%% of the snapshots the server enqueued",
 			res.Client.SnapshotsReceivedRatio*100)
 	}
@@ -535,10 +597,12 @@ func validityFailure(res *Result) string {
 	//    different question (did the send queue drop frames?). A ratio of 1.40
 	//    means the client and server windows describe different populations —
 	//    reconnects, a dirty server, or overlapping runs — and nothing derived
-	//    from either side can be trusted.
-	if c.SnapshotsReceivedRatio > 1.05 {
+	//    from either side can be trusted. It reads the RAW ratio (received /
+	//    server sent): the churn per-session ratio has a harness-made denominator
+	//    and must never hide a window disagreement.
+	if raw := rawReceivedRatio(c); raw > 1.05 {
 		return fmt.Sprintf("clients recorded %.2fx the snapshots the server sent; the two measurement windows disagree",
-			c.SnapshotsReceivedRatio)
+			raw)
 	}
 
 	// 3. The server cannot hold more players or entities than were asked of it.
@@ -562,6 +626,21 @@ func validityFailure(res *Result) string {
 		}
 	}
 	return ""
+}
+
+// rawReceivedRatio is received / server sent, the ratio every validity check
+// reads. It is snapshots_received_ratio_raw when set; a result written before
+// that field existed carries only snapshots_received_ratio, which was the raw
+// ratio then (it never had per-session accounting), so it is read instead. A
+// churn result without a raw ratio (server not scraped) has none: 0.
+func rawReceivedRatio(c *ClientStats) float64 {
+	if c.SnapshotsReceivedRatioRaw != 0 {
+		return c.SnapshotsReceivedRatioRaw
+	}
+	if c.SessionSnapshots == nil {
+		return c.SnapshotsReceivedRatio
+	}
+	return 0
 }
 
 // ---------------------------------------------------------------- helpers
