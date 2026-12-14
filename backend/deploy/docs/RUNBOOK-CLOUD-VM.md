@@ -727,7 +727,7 @@ The CD stack differs from the manual stack of §1-§11:
 
 | | Manual stack (§1-§11) | CD stack (`test-cloud`) |
 |---|---|---|
-| Updated by | `git pull` + `./stack.sh up` | `cd.yml` on the runner |
+| Updated by | `git pull` + `./stack.sh up` by hand, or, when the owner enables `META_DEPLOY_ENABLED`, the `deploy-meta` job of `cd.yml` (fast-forward + `./stack.sh up`) | `cd.yml` on the runner (bundle sync) |
 | Directory | `~/rpg-mmo-server/backend/deploy` | `/opt/rpg-mmo-test-cloud` |
 | Compose project / container prefix | `rpg-mmo-meta` / `rpg` | `rpg-mmo-test-cloud` / `rpg-tc` |
 | Client ports | 8000/tcp, 7350/tcp, 9000/udp, 9101/tcp | 8030/tcp, 7380/tcp, 9230/udp, 9131/tcp |
@@ -735,27 +735,50 @@ The CD stack differs from the manual stack of §1-§11:
 | TLS, second map server | Yes (`TLS_DIR`, §13; `gameserver-dotnet-map02` from the override file) | No: `cd.yml` loads only `docker-compose.yml` |
 | Monitoring profile | On (§0 "Monitoring baseline") | Off (`MONITORING_ENABLED=false`, see step 5) |
 
-**Why CD does not deploy into the manual stack.** Both stacks run side by side.
-Pointing `cd.yml` at the manual stack instead was analysed and rejected, because
-it cannot be done without weakening the isolation guards or breaking the manual
-stack:
+**How CD updates the manual stack.** Both stacks run side by side and CD updates
+both from `develop`, but never through the same route. The `test-cloud` stack gets
+the bundle deploy (`db-migrate`, `deploy`, `post-deploy-smoke`). The manual stack
+(`rpg-mmo-meta`) gets the optional `deploy-meta` job, which runs after a green
+`test-cloud` deploy **and** smoke in the same run. Pointing the bundle deploy at the
+manual stack was analysed and rejected, because it cannot be done without weakening
+the isolation guards or breaking the manual stack. `deploy-meta` answers each of
+the five reasons by not using the bundle path at all:
 
-1. `environments.tsv` reserves the manual stack's identity (project `rpg-mmo-meta`,
-   prefix `rpg`, ports 8000, 7350, 9101, 5432 and the rest) for the `dev` row.
-   `preflight-isolation.sh` compares every row regardless of host, so a
-   `test-cloud` deploy that resolves to them fails. Making it pass means editing
-   the `dev` row or making the guard host-aware.
-2. `cd.yml` syncs into `$RPG_DEPLOY_DIR/{bin,deploy,scripts,run,logs}` and replaces
-   `deploy/monitoring` and `deploy/db` with `rm -rf`. The manual stack's directory
-   is the git checkout, so CD would overwrite tracked files in it.
-3. `deploy/.env` is regenerated wholesale from the Environment, and the compose
-   step loads only `docker-compose.yml` (plus the Agones overlay). The manual
-   stack's TLS overlay (`TLS_DIR`), its second map server and
-   `STACK_ADVERTISE_HOST` would be lost, and clients that pin its certificate
-   would stop working.
-4. The runner user `gha-runner` cannot write into `/home/ubuntu` without
-   permission changes.
-5. Every CD run would recreate the containers that testers are connected to.
+1. *`environments.tsv` reserves the manual identity for the `dev` row, and
+   `preflight-isolation.sh` compares every row regardless of host.* The bundle
+   deploy keeps its own identity (`rpg-mmo-test-cloud`, `rpg-tc`, `/opt/rpg-mmo-test-cloud`),
+   so the guard and the `dev` row are unchanged. `deploy-meta` does not resolve an
+   `environments.tsv` row: the wrapper checks project `rpg-mmo-meta`, prefix `rpg`
+   and the compose-project labels of both database containers itself.
+2. *`cd.yml` syncs into `bin`, `deploy`, `scripts`, `run` and `logs` and `rm -rf`s
+   `deploy/monitoring` and `deploy/db`, which would overwrite tracked files in the
+   git checkout.* `deploy-meta` does no bundle sync. It runs
+   `git merge --ff-only <built-sha>` in the checkout, and refuses tracked
+   modifications, a detached HEAD, a branch other than `develop`, a divergent
+   checkout and a commit outside `origin/develop`. It never resets, stashes or cleans.
+3. *`deploy/.env` is regenerated from the Environment and only `docker-compose.yml`
+   is loaded, which would lose the TLS overlay, map02 and `STACK_ADVERTISE_HOST`.*
+   The existing `backend/deploy/.env` is required and kept as is. The wrapper runs
+   `stack.sh up`, so the local compose override (map02) and both TLS overlays
+   (from `TLS_DIR` in that `.env`) stay selected. It also refuses an absent or empty
+   `GAMESERVER_CONTENT_BIND`, to keep the studio-hub content route (section 5).
+4. *`gha-runner` cannot write into `/home/ubuntu`.* The job does not give it write
+   access. It calls the root-owned `/usr/local/sbin/rpg-meta-deploy` through one
+   sudoers rule that runs it **as `ubuntu`** (never root), with exactly three
+   arguments: the full built SHA, the checkout path and the hold path. Host
+   settings come only from the root-owned `/etc/rpg-meta-deploy.conf`.
+5. *Every CD run would recreate the containers testers are connected to.* Not
+   solved, only controlled: the job is off unless `META_DEPLOY_ENABLED` is exactly
+   `true`, it backs up both manual databases first (a failed dump stops the job
+   before the checkout update and `up`), and the measurement deploy hold stops it
+   (see [Measurement deploy hold](#measurement-deploy-hold)). Expect the manual
+   containers to be recreated by a `develop` push when the gate is on.
+
+`deploy-meta` never touches studio-hub or any other compose project, never runs
+`compose down`, and does not roll back: after a failure past the fast-forward the
+checkout keeps the new commit for inspection. Do not update the manual stack by
+hand while a CD run is in progress. Mechanics, the job graph and failure reporting:
+`CICD.md`, "Manual meta stack after test-cloud".
 
 **Side effect of sharing one Docker daemon:** the CD image build tags
 `rpg-mmo/gateway:dev` and `rpg-mmo/gameserver-dotnet:dev`, the same tags the
@@ -1000,16 +1023,98 @@ provider.
    `http://<elastic-ip>:9131/status` for content (§7, with those ports in place of
    8000, 7350 and 9101).
 
+### Owner steps: CD for the manual stack (`rpg-mmo-meta`)
+
+Optional, and off until step 5. The implementation never connects to the VM or
+dispatches `cd.yml`; the owner does these steps, then the run lead watches the first
+`develop` deploy. The full text with the file contents is in `CICD.md`, "Manual meta
+stack after test-cloud".
+
+1. **Install the wrapper and its config on the VM**, as `ubuntu` from a clean
+   `develop` checkout of `~/rpg-mmo-server`:
+
+   ```bash
+   cd /home/ubuntu/rpg-mmo-server
+   git status --short --untracked-files=no
+   git branch --show-current                 # must be develop
+   git fetch origin develop && git merge --ff-only origin/develop
+   sudo install -d -o ubuntu -g ubuntu -m 0700 /var/backups/rpg-mmo-meta
+   sudo install -d -o gha-runner -g ubuntu -m 2750 /var/lib/rpg-deploy-control
+   sudo install -o root -g root -m 0755 backend/deploy/meta-deploy.sh /usr/local/sbin/rpg-meta-deploy
+   sudoedit /etc/rpg-meta-deploy.conf
+   sudo chown root:root /etc/rpg-meta-deploy.conf && sudo chmod 0644 /etc/rpg-meta-deploy.conf
+   ```
+
+   `/etc/rpg-meta-deploy.conf`:
+
+   ```bash
+   META_DEPLOY_DIR=/home/ubuntu/rpg-mmo-server
+   META_BACKUP_DIR=/var/backups/rpg-mmo-meta
+   META_STACK_ADVERTISE_HOST=<elastic-ip>      # public IP or DNS name, no scheme or port
+   DEPLOY_HOLD_FILE=/var/lib/rpg-deploy-control/deploy-hold
+   ```
+
+   Reinstall the wrapper by hand whenever `meta-deploy.sh` changes: CD does not
+   update its own privileged entry point. `ubuntu` needs Docker access, Git fetch
+   access, `bash`, GNU `date`, `realpath`, `flock`, `curl` and Python 3.
+2. **Set the bridge variables in the manual `.env`** (`backend/deploy/.env`)
+   before the first deploy, so studio-hub's Caddy keeps reaching the content
+   listener (section 5; `GAMESERVER_CONTENT_BIND` must not be empty):
+
+   ```dotenv
+   GAMESERVER_CONTENT_BIND=192.168.250.1
+   INTERNAL_BIND_ALLOW=192.168.250.1
+   ```
+3. **Move the hold file to the shared directory.** `/home/gha-runner` is mode 0750,
+   so `ubuntu` cannot read a hold there. Copy an active hold first, and make sure no
+   measurement relies on the old path:
+
+   ```bash
+   sudo test ! -e /home/gha-runner/deploy-hold || sudo install -o gha-runner -g ubuntu -m 0640 /home/gha-runner/deploy-hold /var/lib/rpg-deploy-control/deploy-hold
+   sudo -u ubuntu test -r /var/lib/rpg-deploy-control
+   ```
+
+   From then on create holds as `gha-runner` with `umask 0027` (file mode 0640).
+4. **Add the sudoers rule** with `sudo visudo -f /etc/sudoers.d/rpg-meta-deploy`
+   (this line only; the wrapper validates the arguments):
+
+   ```sudoers
+   gha-runner ALL=(ubuntu) NOPASSWD: /usr/local/sbin/rpg-meta-deploy *
+   ```
+
+   Then `sudo chmod 0440 /etc/sudoers.d/rpg-meta-deploy`,
+   `sudo visudo -cf /etc/sudoers.d/rpg-meta-deploy` and `sudo -l -U gha-runner`.
+   Without this rule `sudo -n` fails and the job goes red.
+5. **Set the repository variables, the gate last** (`TEST_CLOUD_ENABLED=true` is
+   also required):
+
+   ```bash
+   gh variable set META_DEPLOY_DIR --repo Cuvara/rpg-mmo-server --body /home/ubuntu/rpg-mmo-server
+   gh variable set DEPLOY_HOLD_FILE --repo Cuvara/rpg-mmo-server --body /var/lib/rpg-deploy-control/deploy-hold
+   gh variable set META_DEPLOY_ENABLED --repo Cuvara/rpg-mmo-server --body true
+   ```
+
+   To switch it off, set `META_DEPLOY_ENABLED` to anything but `true`; the manual
+   stack then goes back to `git pull` + `./stack.sh up`.
+
 ### Measurement deploy hold
 
 A deploy recreates the containers, so one during a load, soak or churn run ruins
 the measurement. Before such a run put a **hold file** on the runner host. CD's
 `deploy-hold` job reads it (no Environment, so no approval wait) and skips
-`db-migrate` and `deploy` while it is valid. Mechanics: `CICD.md`, "Measurement
-deploy hold".
+`db-migrate` and `deploy` while it is valid. **One hold stops both stacks:** the
+`deploy-meta` job (the manual `rpg-mmo-meta` stack) needs `deploy-hold` too, re-checks
+the same file after its own start, and the wrapper checks it before the fetch and
+backup, after the backup and immediately before `up`. A held `deploy-meta` exits
+75, which the job records as a successful intentional skip. A hold set after the
+fast-forward can leave the manual checkout on the new commit with the containers
+unchanged. Mechanics: `CICD.md`, "Measurement deploy hold" and "Manual meta stack
+after test-cloud".
 
 Path: `/home/gha-runner/deploy-hold` (the runner user's home), unless the
-repository variable `DEPLOY_HOLD_FILE` names another path. Format, `key=value`
+repository variable `DEPLOY_HOLD_FILE` names another path. Once `deploy-meta` is enabled
+(owner step 3 above), the path is `/var/lib/rpg-deploy-control/deploy-hold`, so that
+both `gha-runner` and `ubuntu` can read it; use that path in the commands below. Format, `key=value`
 lines: `owner=`, `task=`, `expires=<UTC ISO time>` (for example
 `2026-12-14T18:00:00Z`), optional `note=`.
 
