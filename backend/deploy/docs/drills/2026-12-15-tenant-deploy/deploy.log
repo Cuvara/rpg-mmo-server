@@ -1,0 +1,43 @@
+Tenant: tdp1215
+Compose project: rpg-t-tdp1215
+Target image: rpg-mmo/gameserver-dotnet:tdp-new
+Current env image: rpg-mmo/gameserver-dotnet:tdp-base
+Env file: /home/ubuntu/tdp-drill/rpg-mmo-server/backend/deploy/tenant/state/env/tdp1215.env
+Game server services: gameserver-dotnet
+Health timeout: 120s, poll: 2s
++ docker image inspect --format \{\{.Id\}\} rpg-mmo/gameserver-dotnet:tdp-new
++ docker compose -p rpg-t-tdp1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tdp1215.env --profile realtime ps -q gameserver-dotnet
++ docker inspect --format $'{{.Config.Image}}\t{{.Image}}' 10abe3fe7a3529cca5f859f90b902ba04994e4af4c2e3b94d3bbfd46ea0d82f7
++ docker image inspect --format \{\{.Id\}\} rpg-mmo/gameserver-dotnet:tdp-base
+From image: rpg-mmo/gameserver-dotnet:tdp-base (sha256:175ff681a8d3e5f534c996937e63bb317efe5f98bd64c63ea6fd1fe1a303f942)
+To image: rpg-mmo/gameserver-dotnet:tdp-new (sha256:9e962c881eff0ff2a8392ecc42e6e763ba46de0654fc81a91a2c8d08c0fe8c40)
+Rollback target: rpg-mmo/gameserver-dotnet:tdp-base
++ docker compose -p rpg-t-tdp1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tdp1215.env --profile realtime stop gameserver-dotnet
+ Container rpgt-tdp1215-gameserver Stopping 
+ Container rpgt-tdp1215-gameserver Stopped 
+Env: GAMESERVER_IMAGE=rpg-mmo/gameserver-dotnet:tdp-new in /home/ubuntu/tdp-drill/rpg-mmo-server/backend/deploy/tenant/state/env/tdp1215.env
++ docker compose -p rpg-t-tdp1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tdp1215.env --profile realtime up -d --no-deps gameserver-dotnet
+ Container rpgt-tdp1215-gameserver Recreate 
+ Container rpgt-tdp1215-gameserver Recreated 
+ Container rpgt-tdp1215-gameserver Starting 
+ Container rpgt-tdp1215-gameserver Started 
++ docker compose -p rpg-t-tdp1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tdp1215.env --profile realtime ps -q gameserver-dotnet
++ docker inspect --format $'{{.State.Status}}\t{{.Image}}' e2779804a8a5670c0b40b89cc34727e37aa4fd95409d006c9682ca07984e3c37
++ docker compose -p rpg-t-tdp1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tdp1215.env --profile realtime exec -T redis sh -c redis-cli\ \$\{REDIS_PASSWORD:+-a\ \"\$REDIS_PASSWORD\"\}\ --no-auth-warning\ hget\ servers:id:gs-dotnet-map_01\ addr
++ curl -fsS --max-time 5 http://127.0.0.1:20003/status
+health gameserver-dotnet attempt 1: container=ok heartbeat=ok status=ok
++ cd ../smoketest
++ timeout 120 env JWT_SECRET=<redacted> NAKAMA_SERVER_KEY=<redacted> TRANSPORT_KEY=<redacted> SMOKE_SEALED=1 SMOKE_ENCODING=proto /home/ubuntu/tdp-drill/smoketest -nakama-url https://localhost:20008 -gateway-addr :20000 -map-id map_01 -nakama-tls-cert /home/ubuntu/tdp-drill/rpg-mmo-server/backend/deploy/tenant/state/tls/tdp1215/tls.crt -gateway-tls-cert /home/ubuntu/tdp-drill/rpg-mmo-server/backend/deploy/tenant/state/tls/tdp1215/tls.crt
+--- smoke test summary ---
+PASS  nakama_health               3ms  https://localhost:20008/healthcheck
+PASS  device_auth                 7ms  device_id=smoketest-089d4298e0c94e21
+PASS  gateway_token_rpc           1ms  user_id=b3829def-5e94-4dc8-acc9-fb8ab7062744
+PASS  gateway_auth                4ms  gateway=tcp map=map_01 server=:20002 (kcp)
+PASS  gameserver_join          1.115s  snapshots=15 (keyframes=2 deltas=13) final_x=5.36 ack_tick=10 sealed=true binding_verified=false identity_key=true identity_checked=true key_hop_authenticated=true server_identity_verified=true
+PASS  nakama_account              2ms  user=b3829def-5e94-4dc8-acc9-fb8ab7062744 username=ozoAOjsmgy devices=1
+PASS  nakama_profile              1ms  player/profile level=1 display_name=ozoAOjsmgy
+SKIP  gamestate_migrations         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_player_row         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_reload             0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SMOKE=PASS
+APPLIED: gameserver-dotnet live on rpg-mmo/gameserver-dotnet:tdp-new

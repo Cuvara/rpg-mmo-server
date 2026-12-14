@@ -1,0 +1,64 @@
+WARNING: Nakama plugin is missing or empty: /home/ubuntu/tdp-drill/rpg-mmo-server/backend/deploy/modules/nakama.so
+Build it before starting the tenant (no make required):
+cd /home/ubuntu/tdp-drill/rpg-mmo-server/backend/deploy && DOCKER_BUILDKIT=1 docker build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local\,dest=modules ..
+Or use tenant.sh start tdp1215 --build-plugin --apply.
+Tenant: tdp1215
+Environment: tenant-tdp1215
+Compose project: rpg-t-tdp1215
+Name prefix: rpgt-tdp1215
+Deploy directory: /opt/rpg-mmo-tenants/tdp1215
+Slot: 0
+Ports: gateway:20000 gateway-metrics:20001 gameserver:20002 gameserver-metrics:20003 postgres:20004 postgres-game:20005 redis:20006 nakama-grpc:20007 nakama-http:20008 nakama-console:20009 nakama-metrics:20010 grafana:20011 prometheus:20012 otlp-grpc:20013 otlp-http:20014 loki:20015 minio:20016 minio-console:20017
+Env file: /home/ubuntu/tdp-drill/rpg-mmo-server/backend/deploy/tenant/state/env/tdp1215.env
+Registry row: tenant-tdp1215	/opt/rpg-mmo-tenants/tdp1215	rpg-t-tdp1215	rpgt-tdp1215	20000,20001,20002,20003,20004,20005,20006,20007,20008,20009,20010,20011,20012,20013,20014,20015,20016,20017
+TLS: on (per-tenant self-signed, /home/ubuntu/tdp-drill/rpg-mmo-server/backend/deploy/tenant/state/tls/tdp1215)
+Secrets: generated
+POSTGRES_PASSWORD=<random>
+POSTGRES_GAME_PASSWORD=<random>
+POSTGRES_GAME_APP_PASSWORD=<random>
+REDIS_PASSWORD=<random>
+JWT_SECRET=<random>
+JOIN_TOKEN_SECRET=<random>
+NAKAMA_CONSOLE_PASSWORD=<random>
+NAKAMA_SERVER_KEY=<random>
+NAKAMA_HTTP_KEY=<random>
+GRAFANA_ADMIN_PASSWORD=<random>
+TRANSPORT_KEY=<random>
+MINIO_ROOT_PASSWORD=<random>
+MINIO_ROOT_USER=<random>
+MINIO_UPLOAD_ACCESS_KEY=<random>
+MINIO_UPLOAD_SECRET_KEY=<random>
+Limits: ALERTMANAGER_CPU_LIMIT=0.25 ALERTMANAGER_MEM_LIMIT=128M ALLOY_CPU_LIMIT=0.3 ALLOY_MEM_LIMIT=256M DOCKER_SOCKET_PROXY_CPU_LIMIT=0.25 DOCKER_SOCKET_PROXY_MEM_LIMIT=64M GAMESERVER_CPU_LIMIT=1.0 GAMESERVER_MEM_LIMIT=256M GATEWAY_CPU_LIMIT=0.5 GATEWAY_MEM_LIMIT=128M LGTM_CPU_LIMIT=1.0 LGTM_MEM_LIMIT=2G MINIO_BUCKETS_CPU_LIMIT=0.25 MINIO_BUCKETS_MEM_LIMIT=256M MINIO_CPU_LIMIT=1.0 MINIO_MEM_LIMIT=1G NAKAMA_CPU_LIMIT=1.0 NAKAMA_MEM_LIMIT=1G NODE_EXPORTER_CPU_LIMIT=0.25 NODE_EXPORTER_MEM_LIMIT=64M POSTGRES_EXPORTER_CPU_LIMIT=0.25 POSTGRES_EXPORTER_MEM_LIMIT=64M POSTGRES_GAME_CPU_LIMIT=1.0 POSTGRES_GAME_MEM_LIMIT=512M POSTGRES_GAME_ROLES_CPU_LIMIT=0.25 POSTGRES_GAME_ROLES_MEM_LIMIT=128M POSTGRES_META_CPU_LIMIT=1.0 POSTGRES_META_MEM_LIMIT=512M REDIS_CPU_LIMIT=0.5 REDIS_EXPORTER_CPU_LIMIT=0.25 REDIS_EXPORTER_MEM_LIMIT=64M REDIS_MEM_LIMIT=256M
+isolation preflight: environment='tenant-tdp1215'
+    deploy dir      : /opt/rpg-mmo-tenants/tdp1215
+    compose project : rpg-t-tdp1215
+    name prefix     : rpgt-tdp1215
+::warning::environment 'tenant-tdp1215' has no row in /home/ubuntu/tdp-drill/rpg-mmo-server/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/tdp1215/deploy/.env — first deploy into this directory
+    port 20000 (gateway): free
+    port 20001 (gateway-metrics): free
+    port 20002 (gameserver): free
+    port 20003 (gameserver-metrics): free
+    port 20004 (postgres): free
+    port 20005 (postgres-game): free
+    port 20006 (redis): free
+    port 20007 (nakama-grpc): free
+    port 20008 (nakama-http): free
+    port 20009 (nakama-console): free
+    port 20010 (nakama-metrics): free
+    port 20011 (grafana): free
+    port 20012 (prometheus): free
+    port 20013 (otlp-grpc): free
+    port 20014 (otlp-http): free
+    port 20015 (loki): free
+    port 20016 (minio): free
+    port 20017 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+TLS certificate: /home/ubuntu/tdp-drill/rpg-mmo-server/backend/deploy/tenant/state/tls/tdp1215/tls.crt
+Certificate SHA-256 fingerprint: 1A:90:59:AA:96:B4:74:EA:D1:02:AC:FF:11:0A:8D:B6:95:1D:CF:0E:63:B7:0C:A9:58:0A:F3:46:87:4D:26:2E
+APPLIED: tenant state written; containers unchanged
+Run from backend/deploy:
+docker compose -p rpg-t-tdp1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tdp1215.env --profile realtime up -d

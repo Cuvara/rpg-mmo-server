@@ -540,7 +540,8 @@ func (s *Server) Shutdown() error {
 }
 
 // DependencyChecker reports the health of an external dependency. It must
-// return promptly — it runs inside a probe handler.
+// honour its context and return promptly — it runs inside readiness handlers
+// and periodic probes.
 type DependencyChecker func(context.Context) error
 
 // Readiness is a mutable set of dependency checks backing /readyz.

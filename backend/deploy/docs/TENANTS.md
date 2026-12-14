@@ -64,13 +64,13 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `deprovision <id>` | `--apply`, `--force` | Only with `--apply`: removes row, retires env file and certificate directory | `docker ps -a` (read only) with `--apply` unless `--force` | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; lock timeout |
 | `list` | `--json` | No | No | No | Malformed registry row |
 | `status <id>` | `--json` | No | `docker compose ps --all` (read only) | No | Tenant not registered; env file unreadable; compose failed or printed malformed output; certificate of a TLS tenant unreadable |
-| `start <id>` | `--apply` | No | `docker compose up -d` only with `--apply` | With `--apply` | Tenant not registered; env file unreadable; preflight failed; compose failed; lock timeout |
+| `start <id>` | `--apply`, `--build-plugin` | No (`--build-plugin --apply` writes `modules/nakama.so`) | `docker compose up -d` only with `--apply`; `docker build` only with `--build-plugin --apply` | With `--apply` | Tenant not registered; env file unreadable; `modules/nakama.so` missing or empty (see [Nakama plugin](#nakama-plugin)); plugin build failed; preflight failed; compose failed; lock timeout |
 | `stop <id>` | `--apply` | No | `docker compose down` only with `--apply` | With `--apply` | Tenant not registered; env file unreadable; compose failed; lock timeout |
-| `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; TLS configured but `TLS_DIR/tls.crt` missing (aborted before anything stops); health or smoketest failed (rolled back, or rollback failed); lock timeout |
+| `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; TLS configured but `TLS_DIR/tls.crt` missing, `JWT_SECRET` missing or empty in the env file, `TENANT_SMOKETEST_BIN` not an executable file, or `curl` (and `go` without `TENANT_SMOKETEST_BIN`) not on PATH (all aborted before anything stops); health or smoketest failed (rolled back, or rollback failed); lock timeout |
 | `history <id>` | `--json` | No | No | No | Never for a valid id (no file prints the header only) |
 
 `--json` is accepted only by `list`, `status` and `history`; `--apply` only by `start`, `stop`
-(and `provision`/`deprovision`/`deploy` through their scripts). Any other combination, an unknown
+(and `provision`/`deprovision`/`deploy` through their scripts); `--build-plugin` only by `start`. Any other combination, an unknown
 verb or a missing id exits `2` with usage on stderr.
 
 ```bash
@@ -81,6 +81,8 @@ verb or a missing id exits `2` with usage on stderr.
 # (TLS is on by default; add --tls-host <public-ip-or-dns> for a remote client)
 ./tenant/tenant.sh provision acme --apply
 ./tenant/tenant.sh start acme            # prints the command only
+# On a fresh checkout modules/nakama.so does not exist: build it first (below), or:
+./tenant/tenant.sh start acme --build-plugin --apply   # build plugin, preflight, docker compose up -d
 ./tenant/tenant.sh start acme --apply    # preflight, then docker compose up -d
 
 # Inspect
@@ -104,13 +106,43 @@ verb or a missing id exits `2` with usage on stderr.
 `start` and `stop` print `Run from backend/deploy:` and the exact command, in the same
 format as the provisioning output. Without `--apply` they end with
 `DRY RUN: nothing executed (re-run with --apply)` and never call Docker. With `--apply`
-they take the lock, `start` runs the isolation preflight with the registered ports (it
-aborts with exit `1` on failure; `TENANT_PREFLIGHT=skip` omits it), then the command
+they take the lock, `start` checks the [Nakama plugin](#nakama-plugin) and runs the isolation preflight with the registered ports (each
+aborts with exit `1` on failure; `TENANT_PREFLIGHT=skip` omits the preflight), then the command
 runs from `backend/deploy`. Success prints `APPLIED: started <project>` or
 `APPLIED: stopped <project>`.
 
 `status` prints `+ <exact command>` on **stderr** before it runs, so `--json` stdout
 stays one pure JSON document.
+
+### Nakama plugin
+
+Nakama loads its Go plugin from `backend/deploy/modules/nakama.so`, which compose bind-mounts into
+the tenant's Nakama container. The file is a build artifact and is not in git, so a fresh checkout has
+none. Without it Nakama starts but registers no RPCs: `gateway_token` answers 404 and no client or
+smoketest can log in (#562). Treat the build as an explicit provisioning step, done once per checkout
+and again after the Nakama sources change:
+
+```bash
+cd backend/deploy
+# No make required. Same build as `make plugin`; the Nakama version comes from deploy/Makefile
+# (override with NAKAMA_VERSION=<version>).
+DOCKER_BUILDKIT=1 docker build -f <dockerfile> --build-arg NAKAMA_VERSION=<version> \
+    --target export --output type=local,dest=modules <context>
+```
+
+Do not type the placeholders: the plugin check prints the exact command with the `Makefile` defaults filled in
+(`CONTEXT`, `DOCKERFILE`, `NAKAMA_VERSION`; read as literal assignments, the Makefile is never evaluated), and so does
+`start <id> --build-plugin` without `--apply`.
+
+- `start <id> --apply` **refuses** (exit `1`, `Nakama plugin required; no containers started`) when
+  `modules/nakama.so` is missing or empty. It prints the build command and the `--build-plugin` alternative on
+  stderr and starts nothing.
+- `start <id> --build-plugin --apply` runs that build first, then the check and `up -d`. Without `--apply` it only
+  prints the build command. A failed build exits `1` and starts nothing.
+- `provision <id> --apply` never builds and never starts containers; it prints a `WARNING` with the same command
+  when the plugin is missing, so the operator can build before `start`.
+- `TENANT_PLUGIN_CHECK=skip` disables the check. It exists for offline test harnesses that stub Docker; do not
+  set it on a live host, where the check protects against a tenant that starts without its RPCs.
 
 ### Re-provisioning rule
 
@@ -249,15 +281,36 @@ Every command is printed with a `+ ` prefix before it runs. The lock is taken fi
    - `curl -fsS --max-time 5 http://127.0.0.1:<GAMESERVER_METRICS_PORT>/status` succeeds.
 
    Each poll prints one progress line. The failure reason names which of the three did not pass.
-7. **Smoketest.** From `backend/smoketest`: `go run ./cmd/smoketest -nakama-url
+7. **Smoketest.** From `backend/smoketest` (see [Smoketest credentials](#smoketest-credentials)): `go run ./cmd/smoketest -nakama-url
    <scheme>://localhost:<NAKAMA_HTTP_PORT> -gateway-addr :<GATEWAY_CONTAINER_PORT> -map-id <map>`
    plus the words of `TENANT_SMOKE_FLAGS`. For a TLS tenant the scheme is `https` and `deploy` adds
    `-nakama-tls-cert` and `-gateway-tls-cert`, both pointing at the host `TLS_DIR/tls.crt` (see
    [TLS](#tls)); a plaintext tenant uses `http` and no pin. This is the command `stack.sh check` runs, with the
    tenant's ports. It is bounded by `TENANT_SMOKE_TIMEOUT` through `timeout` when that exists.
-   A missing `go` is a smoke failure (`smoketest: go not found`).
+   With `TENANT_SMOKETEST_BIN` set, that executable replaces `go run ./cmd/smoketest`. Otherwise a missing `go` is a smoke
+   failure (`smoketest: go not found`), caught earlier by the `--apply` preflight.
 8. **Live.** Result `live`, history line, image pruning (below), then
    `APPLIED: gameserver-dotnet live on <ref>`, exit `0`.
+
+### Smoketest credentials
+
+The smoketest signs and validates tokens with the tenant's own secrets, so `deploy` reads them from
+`tenant/state/env/<id>.env` and passes `JWT_SECRET`, `NAKAMA_SERVER_KEY` and `TRANSPORT_KEY` to the smoketest
+process only (through `env`, never exported in the deploy shell). The operator does **not** export them. Before
+#561 the smoketest got none, failed to authenticate and every deploy rolled back.
+
+- **Precedence:** the env file always wins. A `JWT_SECRET`, `NAKAMA_SERVER_KEY` or `TRANSPORT_KEY` exported in the
+  operator's shell is ignored, because the running tenant uses the file. A key absent from the file reaches the
+  smoketest as an empty value, not as the operator's value.
+- **Required:** `JWT_SECRET`. If it is missing or empty, the dry run prints a `preflight` line on stderr and
+  `--apply` exits `1` with result `aborted` before any container stops. `NAKAMA_SERVER_KEY` and `TRANSPORT_KEY` are
+  optional for this check.
+- **Redaction:** the `+ ` command echo prints each of the three as `NAME=<redacted>`, in the dry-run plan and under
+  `--apply`. Values never reach stdout, stderr or the history file.
+- **`TENANT_SMOKETEST_BIN`:** path to a prebuilt smoketest executable (relative paths resolve against the directory
+  `deploy` is run from). When set, `go` is not needed on the host and not checked; the file must exist and be
+  executable, else the same pre-stop abort. When unset, `go run ./cmd/smoketest` runs from `backend/smoketest`, so `go`
+  and those sources are still required. `curl` is required either way.
 
 ### Automatic rollback
 
@@ -689,6 +742,8 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_DEPLOY_POLL` | `2` seconds between health polls; integer `>= 0`, `0` checks once without waiting |
 | `TENANT_SMOKE_TIMEOUT` | `120` seconds for the smoketest (`deploy`); integer `>= 1` |
 | `TENANT_SMOKE_FLAGS` | empty; extra smoketest flags, split on whitespace, appended after the flags `deploy` builds itself (the TLS pins are added automatically; this is no longer needed for them) |
+| `TENANT_SMOKETEST_BIN` | unset; path to a prebuilt smoketest executable used instead of `go run ./cmd/smoketest`, which removes the `go` requirement (`deploy`) |
+| `TENANT_PLUGIN_CHECK` | `auto` (`start --apply` refuses without `modules/nakama.so`); `skip` is for offline test harnesses only |
 | `TENANT_IMAGE_KEEP` | `3` live images kept per tenant (`deploy`); integer `>= 1` |
 
 The tests set these to run in a temp dir. An invalid value of a `deploy` variable exits `1` before any Docker call.
@@ -749,8 +804,9 @@ This is a spike. Do not read it as a hosting product.
   `gameserver-dotnet-map02` is not part of a tenant stack, and there is no per-map image.
 - **Players are disconnected.** The swap stops the game server before starting the new one, so
   connected players drop during the swap and reconnect. There is no rolling or blue-green swap.
-- **Smoketest runs on the host.** It needs `go` and the `backend/smoketest` sources on the
-  machine that runs `deploy`; without `go` every deploy rolls back.
+- **Smoketest runs on the host.** By default it needs `go` and the `backend/smoketest` sources on the
+  machine that runs `deploy`; without them `deploy --apply` aborts in preflight before anything stops. Set
+  `TENANT_SMOKETEST_BIN` to a prebuilt smoketest to drop the `go` requirement; `curl` is always required.
 - **No CD integration.** Nothing in `cd.yml` provisions, deploys or removes a tenant.
   An operator, or later the platform adapter, runs `tenant.sh` by hand.
 - **No volume purge.** `deprovision` keeps containers' volumes and the retired env

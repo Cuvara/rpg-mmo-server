@@ -357,6 +357,15 @@ so `rate(gateway_kick_publish_total{result="fail"}[5m]) > 0` is alert-worthy.
 and does.** Point the k8s `livenessProbe` at `/healthz` and the
 `readinessProbe` at `/readyz`; do not swap them.
 
+With the Redis backend, `gateway_redis_up` is refreshed immediately at startup
+and every 15 seconds by an in-process PING probe, and on each `/readyz` request.
+Each periodic check uses the Redis default dial timeout (2 seconds), so an
+outage is reflected by the next probe result (up to one interval plus the check
+timeout). Compose monitoring needs no `/readyz` traffic to keep the gauge fresh.
+The probe logs only changes in sampled health: Warn on loss, Info on recovery.
+Shutdown cancels the probe and waits for it before closing the Redis client.
+The memory backend has no Redis check or periodic probe; its gauge stays at 0.
+
 Kubernetes restarts a container that fails liveness, but only takes it out of
 service on a readiness failure. If Redis gated liveness, a single Redis outage
 would fail liveness on every gateway pod simultaneously and trigger a

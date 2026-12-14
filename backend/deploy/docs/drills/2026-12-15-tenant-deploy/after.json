@@ -1,0 +1,254 @@
+[
+  {
+    "id": "544e4ad4a13406a4fb451c5633ccd1343166f98fdd3fcf07b0460e8c5fcc8563",
+    "name": "rpg-lgtm",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:855bb3d2544e8fbf2559f2889faea245041ad97ca16c3e682b7303fb99dbb553",
+    "status": "running",
+    "started": "2026-12-14T16:57:49.972022532Z",
+    "restarts": 0
+  },
+  {
+    "id": "2a0e445fa17ab7f3a7c4a64477eef9f82ba66d8a821aeba41a0ca32a50b9104b",
+    "name": "rpg-gateway",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:588fecc698df305fb17d4951f0d0464c45af69bca04e4b389d820bf626b0ff2c",
+    "status": "running",
+    "started": "2026-12-14T16:49:30.730834489Z",
+    "restarts": 0
+  },
+  {
+    "id": "ddddebe0d35a7f01df3ebf26c2c2beb728f0ba7c07140e0297325864deb721c8",
+    "name": "rpg-tc-gateway",
+    "project": "rpg-mmo-test-cloud",
+    "image": "sha256:6a76d8f5fa54acdd6275a8fb44694cb4a8ae52c9b7a0a437fce263fc9ac3710e",
+    "status": "running",
+    "started": "2026-12-14T16:46:48.138000153Z",
+    "restarts": 0
+  },
+  {
+    "id": "5ec17fd13e288404513598da1b984401b6620010e8527ad078d7847e4302e1fa",
+    "name": "rpg-tc-gameserver",
+    "project": "rpg-mmo-test-cloud",
+    "image": "sha256:2b6ee111e75853e4b9a471cc3ebd1978dd4099973ed97099a6032acf4f94e83d",
+    "status": "running",
+    "started": "2026-12-14T16:46:48.914527294Z",
+    "restarts": 0
+  },
+  {
+    "id": "ed9a50be92060dc3159c7f1f254e8f55df6b1d6c826c5c948f2c246755bce231",
+    "name": "rpg-tc-nakama",
+    "project": "rpg-mmo-test-cloud",
+    "image": "sha256:92fb184e3271be12fd4d239766afb285322a50aaf769a59433445d59624c78cd",
+    "status": "running",
+    "started": "2026-12-14T15:57:30.139493909Z",
+    "restarts": 0
+  },
+  {
+    "id": "69e3928268995d8e31916ea78a8c79084f3c3dae93db75a0c8f4c8971ee444cf",
+    "name": "rpg-tc-postgres-game",
+    "project": "rpg-mmo-test-cloud",
+    "image": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+    "status": "running",
+    "started": "2026-12-14T15:57:24.637146779Z",
+    "restarts": 0
+  },
+  {
+    "id": "f271ba9038433c82e11e96f22daf5b2ed50ff713542a5a480422156e06352e69",
+    "name": "rpg-tc-postgres",
+    "project": "rpg-mmo-test-cloud",
+    "image": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+    "status": "running",
+    "started": "2026-12-14T15:57:24.464305442Z",
+    "restarts": 0
+  },
+  {
+    "id": "45fe30eecba47180b7cea2aa15e729c21a145777b9c4c0ce575eb6c6f7b1c819",
+    "name": "rpg-tc-redis",
+    "project": "rpg-mmo-test-cloud",
+    "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+    "status": "running",
+    "started": "2026-12-14T15:57:24.265107453Z",
+    "restarts": 0
+  },
+  {
+    "id": "22759a32136a0dc13900d3e1384271a1a8ce5ec6f2fe6ff77257ce8151cee467",
+    "name": "rpg-gameserver",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:b3c15686359731985df73bb6caa7dc0584beca24b29d4660dbce4b2d2fc93953",
+    "status": "running",
+    "started": "2026-12-14T14:51:16.382872909Z",
+    "restarts": 0
+  },
+  {
+    "id": "7d5dee5c5debebede4fca4a59014639278cbfb862bb8a4999795154829616f77",
+    "name": "rpg-gameserver-map02",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:b3c15686359731985df73bb6caa7dc0584beca24b29d4660dbce4b2d2fc93953",
+    "status": "running",
+    "started": "2026-12-14T07:31:00.437923392Z",
+    "restarts": 3
+  },
+  {
+    "id": "5a5f5236a672e90cd35db34354de33da98c24778d62c57914cc9f148217764e2",
+    "name": "rpg-alertmanager",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09",
+    "status": "running",
+    "started": "2026-12-10T09:28:05.343369455Z",
+    "restarts": 0
+  },
+  {
+    "id": "a28f1d0753da5dbad841ed9c530b61bb91c168e312b98bbda929e9c8fa897a2b",
+    "name": "rpg-mmo-test-cloud-postgres-game-roles-1",
+    "project": "rpg-mmo-test-cloud",
+    "image": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+    "status": "exited",
+    "started": "2026-12-14T16:46:48.288216205Z",
+    "restarts": 0
+  },
+  {
+    "id": "72d9764f98c89fec8123f50768ab3590f8f997e3263b9081cceb671664baa792",
+    "name": "rpg-alloy",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:8c7256f412feb9f5f48f9f6f9394dc97ca887f63dea9304f347970ecc1787669",
+    "status": "running",
+    "started": "2026-12-10T04:15:15.26339923Z",
+    "restarts": 0
+  },
+  {
+    "id": "80b1cccb5989a8296b26a24ece1e3d8500fd6ea6117f4a353015506cca59f324",
+    "name": "rpg-docker-proxy",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2",
+    "status": "running",
+    "started": "2026-12-10T04:15:04.398152746Z",
+    "restarts": 0
+  },
+  {
+    "id": "05ad56462cacccbeebef66a8a74199c06470aac33a7cb4120767881394c0758c",
+    "name": "rpg-postgres-exporter-meta",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615",
+    "status": "running",
+    "started": "2026-12-10T04:15:05.410704346Z",
+    "restarts": 0
+  },
+  {
+    "id": "92ba06ea2e017365f3b1c214cff224cccc6574e1a11539e8c8761a4664758d79",
+    "name": "rpg-postgres-exporter-game",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615",
+    "status": "running",
+    "started": "2026-12-14T14:49:20.010785496Z",
+    "restarts": 0
+  },
+  {
+    "id": "e4c8b22970738dc8133f8b01446338fc60c4d2f3fe30fc88dce487d14fbf04da",
+    "name": "rpg-redis-exporter",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad",
+    "status": "running",
+    "started": "2026-12-10T04:15:04.001139527Z",
+    "restarts": 0
+  },
+  {
+    "id": "5b7e82adb28625da15f5311d034062cd3fb167ce6dd6ca8c8b521636a6bcfd53",
+    "name": "rpg-node-exporter",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:337ff1d356b68d39cef853e8c6345de11ce7556bb34cda8bd205bcf2ed30b565",
+    "status": "running",
+    "started": "2026-12-14T14:48:04.809778009Z",
+    "restarts": 0
+  },
+  {
+    "id": "079478825c6f111a9a671c9239d38d3f12f3fcf6ba235230c83f3bb93255dc07",
+    "name": "studio-hub-proxy-1",
+    "project": "studio-hub",
+    "image": "sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0",
+    "status": "running",
+    "started": "2026-12-09T12:01:46.66589666Z",
+    "restarts": 0
+  },
+  {
+    "id": "81630e9b5df6e8beeb520e35e7c92d8869c924f8d643ee7c6bf636c61f5f0dcb",
+    "name": "studio-hub-console-1",
+    "project": "studio-hub",
+    "image": "sha256:6c29934df3fb46e4b7b0fde06a1c0f880b6e13b5be692bd451e90071f0de267c",
+    "status": "running",
+    "started": "2026-12-09T12:01:41.521843464Z",
+    "restarts": 0
+  },
+  {
+    "id": "1cf1da44791f4820a2ce295c993cdaf81505c2789472000f1788b20c1893440b",
+    "name": "studio-hub-api-1",
+    "project": "studio-hub",
+    "image": "sha256:90ddb04a343569fa70a967287cc8d3ea489c62e1bc9dc1357996b846b9ffa96e",
+    "status": "running",
+    "started": "2026-12-09T12:01:35.87865535Z",
+    "restarts": 0
+  },
+  {
+    "id": "e6c8cf4551c50f266e9e2577f8880c8e860999aab0a56fb93b9edd0caca5dfaf",
+    "name": "studio-hub-migrate-1",
+    "project": "studio-hub",
+    "image": "sha256:90ddb04a343569fa70a967287cc8d3ea489c62e1bc9dc1357996b846b9ffa96e",
+    "status": "exited",
+    "started": "2026-12-09T12:01:31.229823731Z",
+    "restarts": 0
+  },
+  {
+    "id": "5b7c629e7860cfa8d8dfb8da0e0a3e0155a8daf2bc7e2eeb1f0f47785911adab",
+    "name": "studio-hub-db-1",
+    "project": "studio-hub",
+    "image": "sha256:6dd3eb276d9d3604e4a48ac4a999a2e267814732d57d7e94c04ba71482333a67",
+    "status": "running",
+    "started": "2026-12-09T12:01:25.610354188Z",
+    "restarts": 0
+  },
+  {
+    "id": "68a5f24c160e43fb0e0e0003918acadf032efe9c68ac573f74ba824244e92657",
+    "name": "rpg-nakama",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:92fb184e3271be12fd4d239766afb285322a50aaf769a59433445d59624c78cd",
+    "status": "running",
+    "started": "2026-12-10T13:12:03.387925964Z",
+    "restarts": 0
+  },
+  {
+    "id": "03cc96324dd8395cd6f2a9902ca075ec26c5956ea2db6a0cc73f0fa48d02595a",
+    "name": "rpg-mmo-meta-postgres-game-roles-1",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+    "status": "exited",
+    "started": "2026-12-10T13:21:44.488170848Z",
+    "restarts": 0
+  },
+  {
+    "id": "d0d21bdaac2fb73e83a5d52ac7747573b6cdbded10e2601c0f3727e6feeaa8aa",
+    "name": "rpg-postgres-game",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+    "status": "running",
+    "started": "2026-12-08T16:27:48.720158028Z",
+    "restarts": 0
+  },
+  {
+    "id": "c1bb6444dd32bda71d2cad10adb01bb97e5720d532ef26bacec00e247e889ab2",
+    "name": "rpg-redis",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+    "status": "running",
+    "started": "2026-12-14T16:50:17.088092039Z",
+    "restarts": 0
+  },
+  {
+    "id": "8f6e7a291bdafe2a6cd819c74704b92efa15c932623828f1242c5d849fb41542",
+    "name": "rpg-postgres",
+    "project": "rpg-mmo-meta",
+    "image": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+    "status": "running",
+    "started": "2026-12-08T16:27:48.549094083Z",
+    "restarts": 0
+  }
+]
