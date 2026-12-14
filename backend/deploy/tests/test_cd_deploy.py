@@ -539,7 +539,8 @@ class DeployGuardWiringTests(unittest.TestCase):
                 steps = self.jobs[job]["steps"]
                 names = [st.get("name") for st in steps]
                 recheck = names.index("Re-check measurement hold after approval")
-                self.assertEqual(names[recheck - 1], "Checkout")
+                self.assertEqual(names[recheck - 1], "Assert the checkout is complete")
+                self.assertEqual(names[recheck - 2], "Checkout")
                 step = steps[recheck]
                 self.assertEqual(step["env"]["DEPLOY_HOLD_FILE"], "${{ vars.DEPLOY_HOLD_FILE }}")
                 self.assertIn("bash backend/deploy/deploy-hold.sh", step["run"])
@@ -570,7 +571,8 @@ class DeployGuardWiringTests(unittest.TestCase):
                 names = [s.get("name") for s in steps]
                 reset = names.index("Reset sparse checkout in the workspace")
                 self.assertEqual(names[reset + 1], "Checkout")
-                self.assertIn("sparse-checkout disable", steps[reset]["run"])
+                self.assertIn('rm -rf', steps[reset]["run"])
+                self.assertEqual(names[reset + 2], "Assert the checkout is complete")
 
     def test_alert_suppresses_disabled_and_held_runs_but_reports_hold_check_failure(self):
         job = self.jobs["alert"]

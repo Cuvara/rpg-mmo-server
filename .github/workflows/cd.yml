@@ -528,12 +528,22 @@ jobs:
     runs-on: ${{ fromJSON(needs.resolve.outputs.runner_labels) }}
     environment: ${{ needs.resolve.outputs.environment }}
     steps:
-      # Undo a sparse checkout left in the shared workspace by an earlier run
-      # (actions/checkout does not disable it on a later full checkout).
+      # Start from an empty workspace. A sparse checkout left in this runner's
+      # shared workspace by an earlier deploy-hold job survived both
+      # `git sparse-checkout disable` and actions/checkout's own reset
+      # (runs 49273591079 and 49278384596: backend/deploy/db/backup.sh
+      # missing after a full checkout). The workspace holds only the CI
+      # checkout and downloaded artifacts, so removing it is safe; the
+      # deploy dir and backups live outside it.
       - name: Reset sparse checkout in the workspace
-        run: git -C "$GITHUB_WORKSPACE" sparse-checkout disable 2>/dev/null || true
+        run: |
+          set -euo pipefail
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Assert the checkout is complete
+        run: test -f backend/deploy/db/backup.sh && test -f backend/deploy/deploy-hold.sh
 
       # The deploy-hold job ran before Environment approval. A hold set while this
       # run waited for approval would not have been seen there, so read it again
@@ -663,12 +673,22 @@ jobs:
       # Needed only by containers mode (the image build needs the Dockerfiles
       # and sources), but checking out unconditionally keeps the job simple and
       # costs a few seconds.
-      # Undo a sparse checkout left in the shared workspace by an earlier run
-      # (actions/checkout does not disable it on a later full checkout).
+      # Start from an empty workspace. A sparse checkout left in this runner's
+      # shared workspace by an earlier deploy-hold job survived both
+      # `git sparse-checkout disable` and actions/checkout's own reset
+      # (runs 49273591079 and 49278384596: backend/deploy/db/backup.sh
+      # missing after a full checkout). The workspace holds only the CI
+      # checkout and downloaded artifacts, so removing it is safe; the
+      # deploy dir and backups live outside it.
       - name: Reset sparse checkout in the workspace
-        run: git -C "$GITHUB_WORKSPACE" sparse-checkout disable 2>/dev/null || true
+        run: |
+          set -euo pipefail
+          find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Assert the checkout is complete
+        run: test -f backend/deploy/db/backup.sh && test -f backend/deploy/deploy-hold.sh
 
       # The deploy-hold job ran before Environment approval. A hold set while this
       # run waited for approval would not have been seen there, so read it again
