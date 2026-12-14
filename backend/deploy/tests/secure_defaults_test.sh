@@ -17,6 +17,7 @@ check() {
 	fi
 }
 cp "$STACK_SH" "$WORK/stack.sh"
+cp "$HERE/../internal-ports.sh" "$WORK/internal-ports.sh"
 cp "$HERE/../.env.example" "$WORK/.env.example"
 mkdir "$WORK/bin"
 # Any accidental compose/docker invocation is observable, even if its error is ignored.

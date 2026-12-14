@@ -17,10 +17,14 @@ export DOCKER_SHIM_LOG=$WORK/docker.log
 export TENANT_DOCKER_WORK=$WORK
 : > "$DOCKER_SHIM_LOG"
 mkdir "$WORK/bin" || exit 1
-# Any docker call is recorded and fails: the static check and provisioning (with
-# the volume check skipped) must never need it.
+# Provisioning renders the candidate compose config for its port preflight.
+# Every other Docker call is recorded and fails; isolation-check stays offline.
 cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
+case " $* " in
+    *" config --environment "*) echo BIND_INTERNAL=127.0.0.1; exit 0 ;;
+    *" config --format json "*) echo '{"services":{"postgres":{"ports":[{"target":5432,"host_ip":"127.0.0.1"}]}}}'; exit 0 ;;
+esac
 printf '%s\n' "$*" >> "$DOCKER_SHIM_LOG"
 exit 99
 SHIM
@@ -503,7 +507,7 @@ run_case 'usage: unreadable compose file exits 2' usage_error "$ALPHA" "$BRAVO" 
 run_case '--help exits 0' help_exits_zero
 run_case 'the check works on read-only inputs' check_is_read_only
 run_case 'bash -n on every script in this directory' shell_syntax
-run_case 'docker was never called' docker_never_called
+run_case 'no Docker operations beyond candidate config rendering' docker_never_called
 
 # The noisy-neighbour harness has its own offline test; fold its result in.
 if [[ -f $HERE/noisy_neighbour_test.sh ]]; then

@@ -41,6 +41,13 @@ note "deploy dir      : ${RPG_DEPLOY_DIR}"
 note "compose project : ${COMPOSE_PROJECT_NAME}"
 note "name prefix     : ${COMPOSE_NAME_PREFIX}"
 
+# This is the shared/cloud deploy path, including its dev Environment. The
+# local hybrid scripts deliberately never call this preflight.
+if [ "${INTERNAL_BIND_ALLOW_ALL:-0}" = 1 ] || [ "${BIND_INTERNAL:-127.0.0.1}" = 0.0.0.0 ]; then
+	err 'cloud isolation preflight forbids the local hybrid internal-port opt-out'
+	exit 1
+fi
+
 # --------------------------------------------------------------------------
 # 0. Static registry cross-check (backend/deploy/environments.tsv).
 #

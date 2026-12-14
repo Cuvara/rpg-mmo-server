@@ -39,8 +39,13 @@ production.
 
 | What | Inside the compose network | From the host |
 |---|---|---|
-| S3 API | `http://minio:9000` | `http://<host>:${MINIO_PORT:-9400}` — published on **all interfaces**, because anonymous clients must reach it |
-| Admin console | `http://minio:9001` | `http://127.0.0.1:${MINIO_CONSOLE_PORT:-9401}` — **loopback only**; use an SSH forward to reach it on a VPS |
+| S3 API | `http://minio:9000` | `http://127.0.0.1:${MINIO_PORT:-9400}` — defaults to **loopback** through `BIND_INTERNAL` |
+| Admin console | `http://minio:9001` | `http://127.0.0.1:${MINIO_CONSOLE_PORT:-9401}` — defaults to **loopback** through `BIND_INTERNAL`; use an SSH forward to reach it on a VPS |
+
+Anonymous bucket reads do not make the host API public. Remote clients need a
+public HTTPS reverse proxy or CDN in front of this internal API. Containers on
+the compose network use `minio:9000`; the local development bind opt-out is
+described in `.env.example` and must not be used to expose a cloud MinIO API.
 
 The host port is 9400, not 9000 or 9300: 9000 is the canonical game server port (a
 host-run game server and `docker-compose.override.yml`), and 9300/9301 are already
@@ -77,7 +82,7 @@ Per-environment values are GitHub Environment configuration, not columns of
 |---|---|---|---|---|
 | `MINIO_PORT` | variable | `9400` | `9420` | `9410` |
 | `MINIO_CONSOLE_PORT` | variable | `9401` | `9421` | `9411` |
-| `ASSET_PUBLIC_BASE_URL` | variable | `http://<host>:9400/rpg-assets` | `http://<host>:9420/rpg-assets` | `http://<host>:9410/rpg-assets` until a TLS/CDN front exists, then the CDN URL |
+| `ASSET_PUBLIC_BASE_URL` | variable | `http://localhost:9400/rpg-assets` for host-local clients only; HTTPS/CDN URL for remote clients | HTTPS/CDN URL including `/rpg-assets` once provisioned | HTTPS/CDN URL including `/rpg-assets` once provisioned |
 | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | secret | generated per environment | generated | generated |
 | `MINIO_UPLOAD_ACCESS_KEY`, `MINIO_UPLOAD_SECRET_KEY` | secret | generated per environment | generated | generated |
 
@@ -85,7 +90,8 @@ Per-environment values are GitHub Environment configuration, not columns of
 is the prefix a client or the hub puts in front of an object key to build a public
 URL: `<ASSET_PUBLIC_BASE_URL>/<key>`. It includes the bucket, so swapping to a CDN or
 another provider changes this one value and no key. No service consumes it yet; the
-hub and client legs of ADR-34 will.
+hub and client legs of ADR-34 will. The localhost default works only for clients
+on the host; no public asset URL exists until a TLS/CDN front is configured.
 
 > **Known gap (not fixed here): CD does not carry MinIO yet.**
 > `.github/workflows/cd.yml` does not write any `MINIO_*` value into `deploy/.env` and

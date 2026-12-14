@@ -331,6 +331,7 @@ swap_and_verify() {
     printf 'Env: GAMESERVER_IMAGE=%s in %s\n' "$IMAGE" "$ENV_FILE"
     tenant_env_rewrite "$ENV_FILE" GAMESERVER_IMAGE set "$IMAGE" || { FAIL_REASON='cannot rewrite env file'; return 1; }
     crun up -d --no-deps "${SERVICES[@]}" || { FAIL_REASON='compose up failed'; return 1; }
+    tenant_internal_ports live || { FAIL_REASON='internal port exposure'; return 1; }
     wait_healthy "$TO_ID" || { FAIL_REASON=$HEALTH_REASON; return 1; }
     run_smoke || { FAIL_REASON=$SMOKE_REASON; return 1; }
     return 0
@@ -351,6 +352,7 @@ rollback() {
         tenant_env_rewrite "$ENV_FILE" GAMESERVER_IMAGE unset || { RB_REASON='rollback: cannot rewrite env file'; return 1; }
     fi
     crun up -d --no-deps "${SERVICES[@]}" || { RB_REASON='rollback: compose up failed'; return 1; }
+    tenant_internal_ports live || { RB_REASON='rollback: internal port exposure'; return 1; }
     wait_healthy "$FROM_ID" || { RB_REASON="rollback: $HEALTH_REASON"; return 1; }
     return 0
 }
@@ -410,6 +412,8 @@ prune_images() {
     done
     return 0
 }
+
+tenant_internal_ports config
 
 # Step 5: save players. No -t: compose applies the service's stop grace period (SIGTERM first).
 tenant_assert_locked

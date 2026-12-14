@@ -658,7 +658,9 @@ class TriggersTests(unittest.TestCase):
         self.assertEqual(group, "cd-${{ github.event.inputs.environment || "
                          "(github.ref_name == 'develop' && (vars.DEVELOP_TARGET || 'test-cloud')) || "
                          "(github.ref_name == 'staging' && 'staging') || 'production' }}")
-        self.assertEqual(self.doc["concurrency"]["cancel-in-progress"], True)
+        self.assertEqual(self.doc["concurrency"]["cancel-in-progress"],
+                         "${{ !(vars.META_DEPLOY_ENABLED == 'true' && "
+                         "github.ref == 'refs/heads/develop') }}")
 
 
 class TriggerTestCloudJobTests(unittest.TestCase):
@@ -731,6 +733,18 @@ STUB_DOCKER = r"""#!/usr/bin/env bash
 echo "$*" >> "$STUB_LOG"
 args=" $* "
 case "$args" in
+  *" config --environment"*)
+    printf '%s\n' BIND_INTERNAL=127.0.0.1 DEPLOY_ENVIRONMENT=test-cloud INTERNAL_BIND_ALLOW=
+    exit 0 ;;
+  *" config --format json"*)
+    printf '%s\n' '{"services":{"postgres":{"ports":[{"target":5432,"protocol":"tcp","host_ip":"127.0.0.1","published":"5462"}]}}}'
+    exit 0 ;;
+  *" ps --all --quiet"*)
+    printf '%s\n' stub-postgres
+    exit 0 ;;
+  *" inspect stub-postgres "*)
+    printf '%s\n' '[{"Config":{"Labels":{"com.docker.compose.service":"postgres"}},"HostConfig":{"PortBindings":{"5432/tcp":[{"HostIp":"127.0.0.1","HostPort":"5462"}]}},"NetworkSettings":{"Ports":{"5432/tcp":[{"HostIp":"127.0.0.1","HostPort":"5462"}]}}}]'
+    exit 0 ;;
   *" config --services"*)
     [ -z "${STUB_FAIL_CONFIG:-}" ] || { echo "config failed" >&2; exit 1; }
     printf '%s\n' postgres postgres-game postgres-game-roles nakama redis lgtm docker-socket-proxy alloy gateway

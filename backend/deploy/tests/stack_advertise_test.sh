@@ -20,6 +20,7 @@ check() {
 
 # Run a copy only: never source or create the checkout's real deploy/.env.
 cp "$STACK_SH" "$WORK/stack.sh"
+cp "$HERE/../internal-ports.sh" "$WORK/internal-ports.sh"
 printf '%s\n' 'GAMESERVER_PUBLIC_ADDR=:9200' 'GAMESERVER_MAP_ID=map_01' > "$WORK/.env.example"
 cp "$WORK/.env.example" "$WORK/.env"
 mkdir "$WORK/bin"

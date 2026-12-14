@@ -86,7 +86,7 @@ services:
       # Faster startup for a throwaway dev volume.
       POSTGRES_INITDB_ARGS: "--data-checksums"
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${BIND_INTERNAL:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -122,7 +122,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_GAME_PASSWORD:-localdev}
       POSTGRES_INITDB_ARGS: "--data-checksums"
     ports:
-      - "${POSTGRES_GAME_PORT:-5433}:5432"
+      - "${BIND_INTERNAL:-127.0.0.1}:${POSTGRES_GAME_PORT:-5433}:5432"
     volumes:
       - postgres-game-data:/var/lib/postgresql/data
       # Applied once, on an empty data volume. Schema changes do NOT go here —
@@ -187,8 +187,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio-localdev}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-localdev-minio}
     ports:
-      - "${MINIO_PORT:-9400}:9000"
-      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9401}:9001"
+      - "${BIND_INTERNAL:-127.0.0.1}:${MINIO_PORT:-9400}:9000"
+      - "${BIND_INTERNAL:-127.0.0.1}:${MINIO_CONSOLE_PORT:-9401}:9001"
     volumes:
       - minio-data:/data
     healthcheck:
@@ -343,10 +343,10 @@ services:
           --runtime.http_key "${NAKAMA_HTTP_KEY:-defaulthttpkey}" \
           --metrics.prometheus_port 9100
     ports:
-      - "${NAKAMA_GRPC_PORT:-7349}:7349"      # gRPC API
+      - "${BIND_INTERNAL:-127.0.0.1}:${NAKAMA_GRPC_PORT:-7349}:7349"      # gRPC API
       - "${NAKAMA_HTTP_PORT:-7350}:7350"      # HTTP API / client
-      - "${NAKAMA_CONSOLE_PORT:-7351}:7351"   # Console (web UI)
-      - "${NAKAMA_METRICS_PORT:-9100}:9100"   # Prometheus metrics
+      - "${BIND_INTERNAL:-127.0.0.1}:${NAKAMA_CONSOLE_PORT:-7351}:7351"   # Console (web UI)
+      - "${BIND_INTERNAL:-127.0.0.1}:${NAKAMA_METRICS_PORT:-9100}:9100"   # Prometheus metrics
     volumes:
       # Compiled Go plugin (nakama.so) is dropped here by `make plugin`.
       - ./modules:/nakama/data/modules:ro
@@ -425,7 +425,7 @@ services:
           --maxmemory 128mb \
           $${REDIS_PASSWORD:+--requirepass "$${REDIS_PASSWORD}"}
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${BIND_INTERNAL:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis-data:/data
     healthcheck:
@@ -571,7 +571,7 @@ services:
       ALLOCATOR_KUBECONFIG: ${ALLOCATOR_KUBECONFIG:-/etc/rpg/kubeconfig}
     ports:
       - "${GATEWAY_CONTAINER_PORT:-8100}:8000"
-      - "${GATEWAY_METRICS_PORT:-9102}:9102"
+      - "${BIND_INTERNAL:-127.0.0.1}:${GATEWAY_METRICS_PORT:-9102}:9102"
     # The runtime image is distroless — no shell, no curl, no nc — so a compose
     # healthcheck is impossible. /healthz on the metrics port is published, so
     # probe from the host (CD does exactly that) or use a k8s httpGet probe.
@@ -911,7 +911,10 @@ services:
       # Game port: KCP over UDP only. Publishing it without /udp publishes TCP,
       # and every client join then times out. Metrics/status stay TCP.
       - "${GAMESERVER_CONTAINER_PORT:-9200}:9000/udp"
-      - "${GAMESERVER_METRICS_PORT:-9101}:9101"
+      # Keep host health/Caddy reachable even with the StudioHub bridge bind.
+      # Compose deduplicates these entries when the content bind is unset/equal.
+      - "${BIND_INTERNAL:-127.0.0.1}:${GAMESERVER_METRICS_PORT:-9101}:9101"
+      - "${GAMESERVER_CONTENT_BIND:-${BIND_INTERNAL:-127.0.0.1}}:${GAMESERVER_METRICS_PORT:-9101}:9101"
 
   # ----------------------------------------------------------- monitoring
   # Profile-gated dev observability: `docker compose --profile monitoring up -d`.
@@ -960,15 +963,14 @@ services:
     # 0.0.0.0 (put it behind a firewall rule / reverse proxy — see
     # docs/MONITORING.md §Deploying to a VPS), while the OTLP ingest and the
     # bundled Prometheus default to loopback since nothing off-box talks to
-    # them yet. Set *_BIND in deploy/.env (CD: environment `vars`) to change.
+    # them yet. GRAFANA_BIND controls Grafana; BIND_INTERNAL controls internal ports.
     ports:
       - "${GRAFANA_BIND:-0.0.0.0}:${GRAFANA_PORT:-3000}:3000"        # Grafana UI
-      - "${OTLP_BIND:-127.0.0.1}:${OTLP_GRPC_PORT:-4317}:4317"       # OTLP gRPC (traces/metrics/logs)
-      - "${OTLP_BIND:-127.0.0.1}:${OTLP_HTTP_PORT:-4318}:4318"       # OTLP HTTP
-      - "${PROMETHEUS_BIND:-127.0.0.1}:${PROMETHEUS_PORT:-9090}:9090" # bundled Prometheus (targets/query)
-      # Bundled Loki (query/push API). The bind address is a LITERAL 127.0.0.1 and
-      # deliberately not a *_BIND variable: Loki has no authentication, so there is
-      # no setting that may widen it. Alloy reaches it in-network as lgtm:3100; the
+      - "${OTLP_BIND:-${BIND_INTERNAL:-127.0.0.1}}:${OTLP_GRPC_PORT:-4317}:4317"       # OTLP gRPC (traces/metrics/logs)
+      - "${OTLP_BIND:-${BIND_INTERNAL:-127.0.0.1}}:${OTLP_HTTP_PORT:-4318}:4318"       # OTLP HTTP
+      - "${PROMETHEUS_BIND:-${BIND_INTERNAL:-127.0.0.1}}:${PROMETHEUS_PORT:-9090}:9090" # bundled Prometheus (targets/query)
+      # Bundled Loki (query/push API). Loki has no authentication; always bind
+      # loopback, independently of BIND_INTERNAL. Alloy reaches it as lgtm:3100; the
       # host port exists for LogQL from the host (scripts, `logcli`, the check).
       - "127.0.0.1:${LOKI_PORT:-3100}:3100"                           # bundled Loki, loopback only
     extra_hosts:
@@ -1010,7 +1012,7 @@ services:
     environment:
       ALERTMANAGER_DISCORD_WEBHOOK_URL: ${ALERTMANAGER_DISCORD_WEBHOOK_URL:-}
     ports:
-      - "${ALERTMANAGER_BIND:-127.0.0.1}:${ALERTMANAGER_PORT:-9093}:9093"
+      - "${ALERTMANAGER_BIND:-${BIND_INTERNAL:-127.0.0.1}}:${ALERTMANAGER_PORT:-9093}:9093"
     volumes:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager-data:/alertmanager
