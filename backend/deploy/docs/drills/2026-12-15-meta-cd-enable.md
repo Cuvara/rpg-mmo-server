@@ -69,6 +69,7 @@ sudo install -o root -g root -m 0755 backend/deploy/meta-deploy.sh /usr/local/sb
 #   META_BACKUP_DIR=/var/backups/rpg-mmo-meta
 #   META_STACK_ADVERTISE_HOST=<elastic-ip>
 #   DEPLOY_HOLD_FILE=/var/lib/rpg-deploy-control/deploy-hold
+tmp=$(mktemp)
 echo 'gha-runner ALL=(ubuntu) NOPASSWD: /usr/local/sbin/rpg-meta-deploy *' > "$tmp"
 sudo visudo -cf "$tmp" && sudo install -o root -g root -m 0440 "$tmp" /etc/sudoers.d/rpg-meta-deploy
 sudo visudo -c                       # all files "parsed OK"

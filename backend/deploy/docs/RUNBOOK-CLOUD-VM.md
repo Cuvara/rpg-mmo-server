@@ -1072,6 +1072,10 @@ cancellation behavior. An operator can still cancel manually.
    only after the dry run in step 5. Then:
 
    ```bash
+   # Change hold at the path active now (legacy while DEPLOY_HOLD_FILE is unset).
+   # Refuses if a hold already exists: wait for its owner instead.
+   sudo -u gha-runner sh -c 'umask 0027; test ! -e "$1" && printf "owner=%s\ntask=%s\nexpires=%s\n" "$2" "$3" "$4" > "$1"' \
+     sh /home/gha-runner/deploy-hold '<who>' '<task id>' "$(date -u -d '+90 min' +%Y-%m-%dT%H:%M:%SZ)"
    cd /home/ubuntu/rpg-mmo-server
    git status --short --untracked-files=no
    git branch --show-current                 # must be develop
@@ -1146,8 +1150,9 @@ cancellation behavior. An operator can still cancel manually.
 
    Before the gate, prove the setup without touching the stack: with the shared
    hold still set (see step 3), run the wrapper exactly as the job does. It must
-   exit 75 with `held=true`; any other code means the sudoers rule, the config,
-   the hold's readability by `ubuntu` or the directory/hold agreement is wrong:
+   exit 75 with `held=true`. Any other code is a setup error to fix first, for
+   example the sudoers rule, the config, the hold's readability by `ubuntu`, the
+   directory/hold agreement, a dirty checkout or a missing backup directory:
 
    ```bash
    sha=$(git -C /home/ubuntu/rpg-mmo-server rev-parse HEAD)
@@ -1155,7 +1160,17 @@ cancellation behavior. An operator can still cancel manually.
      "$sha" /home/ubuntu/rpg-mmo-server /var/lib/rpg-deploy-control/deploy-hold; echo "rc=$?"   # rc=75
    ```
 
-   Then clear the hold and set the variables. From Git Bash on Windows, keep
+   Then clear the hold on the VM. After step 3 only the shared file exists; both
+   paths must be empty before the gate, or the first run is held (or, for the
+   legacy file, held regardless of expiry):
+
+   ```bash
+   sudo -u gha-runner rm -f -- /var/lib/rpg-deploy-control/deploy-hold
+   sudo test ! -e /var/lib/rpg-deploy-control/deploy-hold && sudo test ! -e /home/gha-runner/deploy-hold && echo holds-clear
+   ```
+
+   Then set the variables, the gate last. `META_DEPLOY_DIR` and
+   `DEPLOY_HOLD_FILE` are already set in step 3; repeating them is harmless. From Git Bash on Windows, keep
    `MSYS_NO_PATHCONV=1`: without it Git Bash rewrites `/var/lib/...` to
    `C:/Program Files/Git/var/lib/...` before `gh` stores it, and both stacks then
    fail red on the path mismatch. Read the values back:
