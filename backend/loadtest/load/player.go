@@ -53,6 +53,12 @@ type PlayerStats struct {
 	Deltas    int
 	Inputs    int
 
+	// Disconnect diagnostics cover graceful churn leaves and final teardown.
+	GracefulLeaves         int
+	DisconnectSendFailures int
+	DisconnectAckTimeouts  int
+	DisconnectAckUnknown   int
+
 	// Heartbeats counts MsgPing frames answered on the game-server socket, and
 	// GatewayHeartbeats the same on the held gateway socket. They are diagnostic
 	// only: heartbeat frames are deliberately kept out of Snapshots, SnapInterval,
@@ -182,10 +188,7 @@ func (p *player) closeAll() {
 		// Polite disconnect so the server frees the slot immediately instead of
 		// holding the entity for the reconnect window. Without it, back-to-back
 		// sweep levels would inherit the previous level's ghosts.
-		if env, err := messages.NewEnvelopeAs(p.cfg.Encoding, messages.MsgDisconnect, struct{}{}); err == nil {
-			_ = p.send(p.gsConn, env)
-		}
-		_ = p.gsConn.Close()
+		p.disconnectGracefully(p.gsConn)
 	}
 	if p.gwConn != nil {
 		_ = p.gwConn.Close()

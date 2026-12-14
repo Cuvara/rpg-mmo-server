@@ -38,6 +38,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   container that shares the host namespace. `apply`, `status`, `clear`, `--dry-run`.
 
 ### Fixed
+- **Graceful disconnect frames lost on KCP close (#544).** Final teardown and graceful churn
+  now share a send/drain/close helper: poll the peer-ACKed send queue for at most 200 ms before
+  closing. Abrupt churn remains immediate. Whole-run graceful leave, send failure, ACK timeout
+  and ACK-unknown counters appear in result JSON, the text summary and churnjudge JSON/text
+  beside its drop-only held count. The pinned kcp-go private queue accessor validates field
+  types and takes the session mutex; layout changes fall back to a bounded RTT wait reported
+  as ACK unknown. Regression tests cover listener delivery before close, the pinned layout,
+  unacknowledged timeout, abrupt drops, non-KCP sends and diagnostic aggregation/reporting.
 - **Churn gate failed on an enemy-AI stack for reasons unrelated to reconnect (#546).** None of the
   fixes loosens what G5 means:
   - *Continuity is judged against the server's own hold state, by `churnjudge`.* A bot ordered to
