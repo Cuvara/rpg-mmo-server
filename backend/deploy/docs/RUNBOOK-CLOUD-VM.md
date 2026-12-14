@@ -395,7 +395,8 @@ values in `.env.example` the merged config (checked with `docker compose --env-f
 .env --profile realtime config`) publishes **both** the base ports and the override
 ports for the gateway and the map_01 game server. Public client ports keep their
 all-interface bindings; **internal TCP publications bind `127.0.0.1` by default**
-through `BIND_INTERNAL`. Grafana alone retains its independent `GRAFANA_BIND`.
+through `BIND_INTERNAL`. The compose files keep Grafana's separate `GRAFANA_BIND`
+setting; CD defaults it to `BIND_INTERNAL` unless explicitly overridden.
 The table below shows the host mappings (the internal rows have the same
 `${BIND_INTERNAL:-127.0.0.1}:` prefix in both compose files):
 
@@ -459,7 +460,8 @@ Everything else inbound stays **closed**, 9101 included: 8100, 9200/udp, 9101, 9
 > now bind host loopback by default; retain the provider security group too.
 > `BIND_INTERNAL=0.0.0.0` is an explicit local/scratch development opt-out and is
 > refused on shared deployments (`DEPLOY_ENVIRONMENT=dev` included). Grafana
-> keeps its independent `GRAFANA_BIND`; restrict it separately.
+> uses a separate `GRAFANA_BIND` in compose; CD defaults it to `BIND_INTERNAL`
+> unless explicitly overridden. Restrict any override separately.
 
 `./stack.sh preflight` validates resolved publications without starting anything.
 `stack.sh up`, CD's compose-stack helper and tenant start/deploy validate before
@@ -488,6 +490,10 @@ empty by default. Unlisted private addresses and wildcard addresses (`0.0.0.0`,
 local/scratch stack may still explicitly use the warned `BIND_INTERNAL=0.0.0.0`
 opt-out. Host Caddy needs no exception and reaches `127.0.0.1:9101`.
 Verify `/content` and `/status` through public HTTPS after recreating the stack.
+Without the bridge values, a manual `git pull && ./stack.sh up` rebinds 9101 to
+loopback and StudioHub's Caddy can no longer reach `192.168.250.1:9101`; public
+HTTPS `/content` and `/status` then fail. Setting only `GAMESERVER_CONTENT_BIND`
+without its allow-list entry instead fails preflight before starting the stack.
 
 MinIO API/console, Prometheus, OTLP, Loki and Alertmanager also default to host
 loopback; containers use service DNS on the Docker network instead of host ports.
@@ -730,7 +736,7 @@ The CD stack differs from the manual stack of §1-§11:
 | Updated by | `git pull` + `./stack.sh up` by hand, or, when the owner enables `META_DEPLOY_ENABLED`, the `deploy-meta` job of `cd.yml` (fast-forward + `./stack.sh up`) | `cd.yml` on the runner (bundle sync) |
 | Directory | `~/rpg-mmo-server/backend/deploy` | `/opt/rpg-mmo-test-cloud` |
 | Compose project / container prefix | `rpg-mmo-meta` / `rpg` | `rpg-mmo-test-cloud` / `rpg-tc` |
-| Client ports | 8000/tcp, 7350/tcp, 9000/udp, 9101/tcp | 8030/tcp, 7380/tcp, 9230/udp, 9131/tcp |
+| Client ports | 8000/tcp, 7350/tcp, 9000/udp; HTTPS content/status via §13 | 8030/tcp, 7380/tcp, 9230/udp; 9131/tcp is loopback-only |
 | Secrets | `.env` on the VM (§4) | GitHub Environment secrets; `deploy/.env` is rewritten by every deploy |
 | TLS, second map server | Yes (`TLS_DIR`, §13; `gameserver-dotnet-map02` from the override file) | No: `cd.yml` loads only `docker-compose.yml` |
 | Monitoring profile | On (§0 "Monitoring baseline") | Off (`MONITORING_ENABLED=false`, see step 5) |
@@ -909,6 +915,9 @@ provider.
    | `GRAFANA_PORT` / `PROMETHEUS_PORT` | `3004` / `9093` |
    | `OTLP_GRPC_PORT` / `OTLP_HTTP_PORT` | `4347` / `4348` |
    | `GAME_DB_URL` | `postgres://gamestate:localdev-app@localhost:5463/gamestate?sslmode=disable` |
+   | `BIND_INTERNAL` | `127.0.0.1` (default) |
+   | `INTERNAL_BIND_ALLOW` | unset/empty on test-cloud |
+   | `GAMESERVER_CONTENT_BIND` | unset/empty; inherits `BIND_INTERNAL`, so 9131 stays loopback-only |
    | `GRAFANA_BIND` | `127.0.0.1` |
    | `MONITORING_ENABLED` | `false` while the manual stack runs monitoring (below) |
 
@@ -981,10 +990,9 @@ provider.
    | 8030 | TCP | testers' addresses | gateway |
    | 7380 | TCP | same | Nakama |
    | 9230 | **UDP** | same, **and the VM's own Elastic IP `/32`** | gameplay (KCP) |
-   | 9131 | TCP | same | game content / status for the stock client |
 
    Nothing else inbound: in particular `5462`, `5463`, `6409`, `7379`, `7381`,
-   `9130`, `9132`, `3004` and `9093` stay closed. (Grafana is on loopback through
+   `9130`, `9131`, `9132`, `3004` and `9093` stay closed. (Grafana is on loopback through
    `GRAFANA_BIND`.) The runner needs no inbound rule: it connects outbound only.
    The Elastic IP rule is needed because the post-deploy smoke test runs **on the
    VM** and dials `GAMESERVER_PUBLIC_ADDR`, the Elastic IP; those UDP packets leave
@@ -995,7 +1003,7 @@ provider.
    **State on 2026-12-10** (security group `rpg-test-sg`,
    `sg-028ae3cac9bf9e296`): only the self rule was added, rule
    `sgr-025305820237ecb66`, `9230/udp` from `16.178.84.194/32`. The tester rules
-   for `8030/tcp`, `7380/tcp`, `9131/tcp` and `9230/udp` are **not** open on
+   for `8030/tcp`, `7380/tcp` and `9230/udp` are **not** open on
    purpose: add them when testers start using the CD stack. Before that, a
    connect from outside to `8030/tcp` times out even with a listener on the port
    (checked with a temporary `nc -l 8030` on the VM).
@@ -1009,8 +1017,10 @@ provider.
      `self-hosted`, `dev` exists.
    - `TEST_CLOUD_AUTO_DEPLOY` only matters with `DEVELOP_TARGET=dev` (it chains a
      `test-cloud` deploy after a green `dev` deploy). Leave it unset.
-   - Optional `DEPLOY_HOLD_FILE`: path of the hold file on the runner host (default
-     `$HOME/deploy-hold`).
+   - `DEPLOY_HOLD_FILE`: repository variable defining the active hold path;
+     unset/empty defaults to runner `$HOME/deploy-hold`
+     (`/home/gha-runner/deploy-hold`). Once `deploy-meta` is enabled, set it to
+     `/var/lib/rpg-deploy-control/deploy-hold` for both stacks (owner step 3 below).
 9. **First run (a human decision).**
 
    ```bash
@@ -1019,9 +1029,13 @@ provider.
    ```
 
    The image build on the VM is the slow part (§0). When the run is green, point a
-   client at `<elastic-ip>:8030` (gateway) and `<elastic-ip>:7380` (Nakama), and
-   `http://<elastic-ip>:9131/status` for content (§7, with those ports in place of
-   8000, 7350 and 9101).
+   client at `<elastic-ip>:8030` (gateway) and `<elastic-ip>:7380` (Nakama).
+   Port 9131 stays loopback-only: read status on the VM with
+   `curl --fail http://127.0.0.1:9131/status`. The CD stack has no public client
+   content route. The stock client refuses plain-http content; testers need a
+   separately configured HTTPS content/status site (§13) targeting the intended
+   stack. The existing StudioHub TLS site targets the manual stack's 9101,
+   not test-cloud's 9131; do not change StudioHub as part of this rollout.
 
 ### Owner steps: CD for the manual stack (`rpg-mmo-meta`)
 
@@ -1111,25 +1125,45 @@ fast-forward can leave the manual checkout on the new commit with the containers
 unchanged. Mechanics: `CICD.md`, "Measurement deploy hold" and "Manual meta stack
 after test-cloud".
 
-Path: `/home/gha-runner/deploy-hold` (the runner user's home), unless the
-repository variable `DEPLOY_HOLD_FILE` names another path. Once `deploy-meta` is enabled
-(owner step 3 above), the path is `/var/lib/rpg-deploy-control/deploy-hold`, so that
-both `gha-runner` and `ubuntu` can read it; use that path in the commands below. Format, `key=value`
+The **repository variable `DEPLOY_HOLD_FILE` is the source of the active path**.
+When unset/empty it defaults to `$HOME/deploy-hold` of `gha-runner`, normally
+`/home/gha-runner/deploy-hold`. Once `deploy-meta` is enabled (owner step 3 above),
+set it to `/var/lib/rpg-deploy-control/deploy-hold`, so both `gha-runner` and
+`ubuntu` can read it. The commands below resolve that repository variable once;
+run them on the VM with authenticated `gh` access to the repository and keep
+`hold_file` for the whole measurement. Do not change the variable during the run.
+Format, `key=value`
 lines: `owner=`, `task=`, `expires=<UTC ISO time>` (for example
 `2026-12-14T18:00:00Z`), optional `note=`.
 
 ```bash
-# Set (BEFORE the run starts). Expiry = run length plus margin, never open ended.
 ssh ubuntu@<vm>
-sudo -u gha-runner tee /home/gha-runner/deploy-hold <<< $'owner=<who>\ntask=<task id>\nexpires=<UTC ISO time>'
+# Resolve the configured path; abort if GitHub cannot be read (no silent fallback).
+hold_file=$(gh variable list --repo Cuvara/rpg-mmo-server --json name,value \
+  --jq '.[] | select(.name == "DEPLOY_HOLD_FILE") | .value') || exit 1
+runner_home=$(getent passwd gha-runner | cut -d: -f6)
+test -n "$runner_home" || exit 1
+hold_file=${hold_file:-$runner_home/deploy-hold}
+printf 'Deploy hold path: %s\n' "$hold_file"
+
+# Set (BEFORE the run starts). Expiry = run length plus margin, never open ended.
+sudo -u gha-runner sh -c 'umask 0027; cat > "$1"' sh "$hold_file" \
+  <<< $'owner=<who>\ntask=<task id>\nexpires=<UTC ISO time>'
 
 # Check
-sudo -u gha-runner cat /home/gha-runner/deploy-hold
+sudo -u gha-runner cat "$hold_file"
 date -u +%Y-%m-%dT%H:%M:%SZ      # compare with expires=
 
 # Clear (when the run ends, also when it fails)
-sudo -u gha-runner rm -f /home/gha-runner/deploy-hold
+sudo -u gha-runner rm -f -- "$hold_file"
+sudo -u gha-runner test ! -e "$hold_file"
 ```
+
+If a different path is configured but `gha-runner` still has `$HOME/deploy-hold`,
+the check fails closed: `held=true` with a warning naming the legacy path, even
+when its expiry is past. Inspect both files and reconcile their measurement
+owners before removing the legacy hold. Clearing the shared file alone does not
+clear that legacy hold.
 
 A hold does **not** stop a deploy already past its approval. A run that was waiting
 for approval when the hold was set is refused (red) by the re-check at the start of

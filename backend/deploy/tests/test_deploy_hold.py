@@ -20,14 +20,14 @@ class DeployHoldTests(unittest.TestCase):
         self.output = self.root / "output"
         self.summary = self.root / "summary"
 
-    def run_hold(self, content=None, *, override=False, github_output=True):
+    def run_hold(self, content=None, *, override=False, override_default=False, github_output=True):
         hold = self.root / "custom hold" if override else self.hold
         if content is not None:
             hold.write_text(content, encoding="utf-8", newline="\n")
         env = {k: v for k, v in os.environ.items()
                if not k.startswith("GITHUB_") and k != "DEPLOY_HOLD_FILE"}
         env.update(HOME=posix(self.root), GITHUB_STEP_SUMMARY=posix(self.summary))
-        if override:
+        if override or override_default:
             env["DEPLOY_HOLD_FILE"] = posix(hold)
         else:
             env["DEPLOY_HOLD_FILE"] = ""  # GitHub passes an unset repository variable as empty.
@@ -95,11 +95,35 @@ class DeployHoldTests(unittest.TestCase):
         self.assertEqual(outputs["held"], "true")
         self.assertFalse((self.root / "expiry-executed").exists())
 
-    def test_override_path_wins_over_default(self):
-        self.hold.write_text("expires=2000-01-01T00:00:00Z\n", encoding="utf-8")
-        _, outputs, summary = self.run_hold(f"expires={self.future()}\n", override=True)
+    def test_legacy_hold_blocks_even_when_configured_path_is_missing(self):
+        self.hold.write_text(f"expires={self.future()}\n", encoding="utf-8")
+        proc, outputs, summary = self.run_hold(override=True)
+        self.assertEqual(outputs["held"], "true")
+        self.assertIn(f"{self.root.name}/deploy-hold", summary)
+        self.assertIn("legacy hold", summary)
+        self.assertIn("::warning::", proc.stdout)
+
+    def test_legacy_home_hold_fails_closed_when_override_path_is_set(self):
+        self.hold.write_text("owner=measure\ntask=legacy\nexpires=2000-01-01T00:00:00Z\n",
+                             encoding="utf-8")
+        proc, outputs, summary = self.run_hold("expires=2000-01-01T00:00:00Z\n", override=True)
+        self.assertEqual(outputs["held"], "true")
+        self.assertIn("legacy hold", summary)
+        self.assertIn(f"{self.root.name}/deploy-hold", summary)
+        self.assertIn("::warning::", proc.stdout)
+
+    def test_configured_override_is_used_when_no_legacy_file_exists(self):
+        proc, outputs, summary = self.run_hold(f"expires={self.future()}\n", override=True)
         self.assertEqual(outputs["held"], "true")
         self.assertIn("custom hold", summary)
+        self.assertNotIn("legacy hold", summary)
+        self.assertIn("::notice::", proc.stdout)
+
+    def test_explicit_default_path_keeps_normal_expiry_semantics(self):
+        proc, outputs, _ = self.run_hold("expires=2000-01-01T00:00:00Z\n", override_default=True)
+        self.assertEqual(outputs["held"], "false")
+        self.assertIn("expired deploy hold ignored", proc.stdout)
+        self.assertNotIn("legacy hold", proc.stdout)
 
     def test_outputs_use_stdout_without_github_output(self):
         _, outputs, _ = self.run_hold(github_output=False)

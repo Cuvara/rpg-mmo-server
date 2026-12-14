@@ -132,8 +132,12 @@ class MetaJobContracts(unittest.TestCase):
         writer = next(s for s in steps if s.get("name") == "Write environment file")
         self.assertEqual(writer["env"]["BIND_INTERNAL"], "${{ vars.BIND_INTERNAL || '127.0.0.1' }}")
         self.assertEqual(writer["env"]["INTERNAL_BIND_ALLOW"], "${{ vars.INTERNAL_BIND_ALLOW }}")
+        self.assertEqual(writer["env"]["GAMESERVER_CONTENT_BIND"], "${{ vars.GAMESERVER_CONTENT_BIND || '' }}")
         self.assertIn('echo "BIND_INTERNAL=${BIND_INTERNAL}"', writer["run"])
         self.assertIn('echo "INTERNAL_BIND_ALLOW=${INTERNAL_BIND_ALLOW}"', writer["run"])
+        self.assertIn('echo "GAMESERVER_CONTENT_BIND=${GAMESERVER_CONTENT_BIND}"', writer["run"])
+        self.assertEqual(writer["env"]["GRAFANA_BIND"],
+                         "${{ vars.GRAFANA_BIND || vars.BIND_INTERNAL || '127.0.0.1' }}")
 
 
 @unittest.skipUnless(BASH, "bash is not available")
@@ -142,7 +146,7 @@ class MetaHostTests(unittest.TestCase):
         proc = subprocess.run([BASH, posix(DEPLOY / "tests" / "meta_deploy_test.sh")],
                               capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("RESULT=PASS (20 cases)", proc.stdout)
+        self.assertIn("RESULT=PASS (25 cases)", proc.stdout)
 
     def test_alert_classifies_failure_and_preserves_issue_on_hold_or_cancel(self):
         code = workflow()["jobs"]["alert"]["steps"][-1]["run"]

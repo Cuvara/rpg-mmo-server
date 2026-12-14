@@ -2,12 +2,24 @@
 # Read measurement holds as data, never shell code. GNU date is available on the VM.
 set -euo pipefail
 
-hold_file="${DEPLOY_HOLD_FILE:-$HOME/deploy-hold}"
+default_hold_file="$HOME/deploy-hold"
+hold_file="${DEPLOY_HOLD_FILE:-$default_hold_file}"
+legacy_hold_file=false
+# During migration to a shared hold path, a stale runner-home hold must not be
+# silently ignored. Prefer it when the configured path differs and warn below.
+if [[ -n "${DEPLOY_HOLD_FILE:-}" && -e "$default_hold_file" && ! "$hold_file" -ef "$default_hold_file" ]]; then
+  hold_file="$default_hold_file"
+  legacy_hold_file=true
+fi
 held=false
 reason='no deploy hold'
 annotation=''
 
-if [[ -e "$hold_file" ]]; then
+if [[ "$legacy_hold_file" == true ]]; then
+  held=true
+  annotation=warning
+  reason="Deploy HELD by legacy hold at $default_hold_file; configured path is $DEPLOY_HOLD_FILE; reconcile both hold paths before clearing the hold"
+elif [[ -e "$hold_file" ]]; then
   owner=unknown
   task=unspecified
   expires=''

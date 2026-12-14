@@ -714,7 +714,10 @@ disagree with it.
 | `GRAFANA_PORT` / `PROMETHEUS_PORT` | `3004` / `9093` |
 | `OTLP_GRPC_PORT` / `OTLP_HTTP_PORT` | `4347` / `4348` |
 | `GAME_DB_URL` | `postgres://gamestate:<app-password>@localhost:5463/gamestate?sslmode=disable` (the host-side URL the migration step uses; see the note below) |
-| `GRAFANA_BIND` | `127.0.0.1` (recommended on a public VM) |
+| `BIND_INTERNAL` | optional; defaults to `127.0.0.1` for internal host publications; `0.0.0.0` is refused on shared deployments |
+| `INTERNAL_BIND_ALLOW` | optional; empty by default; space-separated, explicit bridge addresses permitted by the internal-port preflight; wildcards are forbidden |
+| `GAMESERVER_CONTENT_BIND` | optional; empty by default, so compose inherits `BIND_INTERNAL`; keep unset on test-cloud so `9131/tcp` stays loopback-only |
+| `GRAFANA_BIND` | optional; CD defaults to `BIND_INTERNAL`, then `127.0.0.1`; set explicitly to override the CD default |
 | `MONITORING_ENABLED` | `false` while the manual stack on the same VM runs its monitoring profile (see below) |
 | `LOKI_PORT` | optional; defaults to `3130` for this environment |
 
@@ -869,8 +872,9 @@ the implementation session does not connect to the VM or dispatch CD.
    INTERNAL_BIND_ALLOW=192.168.250.1
    ```
 
-   The wrapper refuses an absent or empty `GAMESERVER_CONTENT_BIND`. The internal
-   publication preflight checks the allowed bridge binding. This preserves the
+   The wrapper refuses an absent or empty `GAMESERVER_CONTENT_BIND` and validates
+   that it is loopback or explicitly listed in `INTERNAL_BIND_ALLOW` before backup.
+   The internal publication preflight also checks the allowed bridge binding. This preserves the
    public TLS content route through Caddy without modifying studio-hub.
 
 3. Use **one readable hold file for both users**. `/home/gha-runner` is mode 0750,
@@ -944,12 +948,13 @@ the deploy.
 | | |
 |---|---|
 | Script | `backend/deploy/deploy-hold.sh`, run by the `deploy-hold` job |
-| Path | `DEPLOY_HOLD_FILE` (repository variable, passed as env) if set, else `$HOME/deploy-hold` of the runner user: `/home/gha-runner/deploy-hold` on the VM |
+| Path | Repository variable `DEPLOY_HOLD_FILE` is the documented source for the active path. If unset/empty, use runner `$HOME/deploy-hold` (`/home/gha-runner/deploy-hold` on the VM). Once `deploy-meta` is enabled, set it to `/var/lib/rpg-deploy-control/deploy-hold` so both users can read the same hold; see the path-resolving commands in RUNBOOK-CLOUD-VM section 12. |
 | Format | `key=value` lines: `owner=`, `task=`, `expires=<ISO-8601 UTC>` (parseable by `date -u -d`, e.g. `2026-12-14T18:00:00Z`), optional `note=`. The file is read line by line in bash as data, never sourced |
 | No file | `held=false`, summary line "no deploy hold" |
 | `expires` in the future | `held=true`, `::notice::` and summary "Deploy HELD by <owner> for <task> until <expires>: deploy skipped; remove <path> or wait for expiry" |
 | `expires` in the past | `held=false`, `::warning::` "expired deploy hold ignored"; the file stays in place |
 | `expires` missing or unparseable | `held=true`, `::warning::` "deploy hold has no valid expires=; honoured until the file is removed" |
+| Legacy `$HOME/deploy-hold` exists while a different `DEPLOY_HOLD_FILE` is set | `held=true`, `::warning::` naming the legacy path, regardless of its expiry; reconcile both paths before clearing the legacy file |
 
 The script writes `held` and `hold_reason` to `$GITHUB_OUTPUT` and the summary, and
 exits 0 in every case above (non-zero only on an internal error). `db-migrate` and

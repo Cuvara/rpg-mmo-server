@@ -14,8 +14,9 @@ name: CD — Build & Deploy
 # trigger-test-cloud job after a green dev deploy. It is OFF until the repository variable
 # TEST_CLOUD_ENABLED is exactly 'true': `resolve` then reports deploy_enabled=false
 # with a notice, and no job queues for that runner. The deploy-hold job checks
-# $HOME/deploy-hold before environment approval; an active measurement hold skips
-# backup/deploy without changing any environment protection rules.
+# vars.DEPLOY_HOLD_FILE (default: runner $HOME/deploy-hold) before environment
+# approval; deploy-meta uses /var/lib/rpg-deploy-control/deploy-hold for both
+# stacks once enabled. An active hold skips backup/deploy for both stacks.
 # After a green test-cloud smoke, META_DEPLOY_ENABLED=true additionally updates
 # the manual rpg-mmo-meta checkout through an owner-installed restricted wrapper.
 # It keeps that checkout's .env, TLS overlays and map02; see CICD.md owner steps.
@@ -937,6 +938,7 @@ jobs:
           GRAFANA_PORT: ${{ vars.GRAFANA_PORT || '3000' }}
           BIND_INTERNAL: ${{ vars.BIND_INTERNAL || '127.0.0.1' }}
           INTERNAL_BIND_ALLOW: ${{ vars.INTERNAL_BIND_ALLOW }}
+          GAMESERVER_CONTENT_BIND: ${{ vars.GAMESERVER_CONTENT_BIND || '' }}
           GRAFANA_BIND: ${{ vars.GRAFANA_BIND || vars.BIND_INTERNAL || '127.0.0.1' }}
           PROMETHEUS_PORT: ${{ vars.PROMETHEUS_PORT || '9090' }}
           PROMETHEUS_BIND: ${{ vars.PROMETHEUS_BIND || '127.0.0.1' }}
@@ -1272,6 +1274,7 @@ jobs:
             echo "GRAFANA_PORT=${GRAFANA_PORT}"
             echo "BIND_INTERNAL=${BIND_INTERNAL}"
             echo "INTERNAL_BIND_ALLOW=${INTERNAL_BIND_ALLOW}"
+            echo "GAMESERVER_CONTENT_BIND=${GAMESERVER_CONTENT_BIND}"
             echo "GRAFANA_BIND=${GRAFANA_BIND}"
             echo "PROMETHEUS_PORT=${PROMETHEUS_PORT}"
             echo "PROMETHEUS_BIND=${PROMETHEUS_BIND}"

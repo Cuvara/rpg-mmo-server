@@ -86,6 +86,17 @@ tracked_env=$(git_checkout ls-tree --name-only "$commit" -- backend/deploy/.env)
     echo "::error::meta deploy: manual .env must explicitly set GAMESERVER_CONTENT_BIND to preserve the studio-hub HTTPS content path (VM: 192.168.250.1, with INTERNAL_BIND_ALLOW=192.168.250.1)" >&2
     exit 1
   }
+  python3 -c "
+import ipaddress, sys
+host, allowed = sys.argv[1], sys.argv[2].split()
+try:
+    address = ipaddress.ip_address(host)
+    valid = address.is_loopback or (host in allowed and not address.is_unspecified and not address.is_multicast)
+except ValueError:
+    valid = False
+if not valid:
+    sys.exit(\"::error::meta deploy: GAMESERVER_CONTENT_BIND must be loopback or listed in INTERNAL_BIND_ALLOW (wildcard and multicast addresses are forbidden)\")
+" "$GAMESERVER_CONTENT_BIND" "${INTERNAL_BIND_ALLOW:-}"
   [[ ${COMPOSE_NAME_PREFIX:-rpg} = rpg && ${COMPOSE_PROJECT_NAME:-rpg-mmo-meta} = rpg-mmo-meta ]]
   [[ ${COMPOSE:-docker compose} = "docker compose" && -z ${COMPOSE_FILE:-} ]]
 ' _ "$deploy_dir" || die 'manual .env must retain project rpg-mmo-meta / prefix rpg and the standard compose files'

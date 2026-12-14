@@ -181,6 +181,33 @@ run_wrapper; expect_rc 1; no_backup; no_up
 grep -q 'must explicitly set GAMESERVER_CONTENT_BIND' "$root/output"
 ok 'refuses missing studio-hub content bind'
 
+new_fixture content_bind_not_allowlisted
+sed -i '/^INTERNAL_BIND_ALLOW=/d' "$deploy/.env"
+run_wrapper; expect_rc 1; no_backup; no_up
+grep -q 'must be loopback or listed in INTERNAL_BIND_ALLOW' "$root/output"
+ok 'refuses a non-loopback content bind without its allow-list entry'
+
+new_fixture content_bind_wrong_allowlist
+sed -i 's/^INTERNAL_BIND_ALLOW=.*/INTERNAL_BIND_ALLOW=192.168.250.10/' "$deploy/.env"
+run_wrapper; expect_rc 1; no_backup; no_up
+grep -q 'must be loopback or listed in INTERNAL_BIND_ALLOW' "$root/output"
+ok 'requires an exact allow-list address before backup'
+
+new_fixture content_bind_wildcard
+sed -i 's/192.168.250.1/0.0.0.0/g' "$deploy/.env"
+run_wrapper; expect_rc 1; no_backup; no_up
+ok 'refuses a wildcard even when allow-listed'
+
+new_fixture content_bind_loopback
+sed -i -e 's/^GAMESERVER_CONTENT_BIND=.*/GAMESERVER_CONTENT_BIND=127.0.0.1/' -e '/^INTERNAL_BIND_ALLOW=/d' "$deploy/.env"
+run_wrapper; expect_rc 0
+ok 'accepts loopback without an allow-list entry'
+
+new_fixture content_bind_allowlist_whitespace
+printf 'INTERNAL_BIND_ALLOW="192.168.250.10\t192.168.250.1 192.168.250.2"\n' >> "$deploy/.env"
+run_wrapper; expect_rc 0
+ok 'accepts the bridge in a whitespace-separated allow-list'
+
 new_fixture foreign_project
 sed -i 's/COMPOSE_NAME_PREFIX=rpg/COMPOSE_NAME_PREFIX=studio-hub/' "$deploy/.env"
 run_wrapper; expect_rc 1; no_backup; no_up

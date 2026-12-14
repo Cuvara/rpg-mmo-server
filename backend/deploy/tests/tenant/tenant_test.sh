@@ -515,7 +515,7 @@ lifecycle_dry() {
     ! grep -q -- '--volumes' "$WORK/stdout" || return 1
 }
 lifecycle_apply() {
-    local verb=$1 id=ops lines_before printed expected preflight_line applied_line
+    local verb=$1 id=ops lines_before printed expected preflight_line applied_line last_noncheck
     local -a words
     reset_docker
     lines_before=$(log_lines)
@@ -524,8 +524,9 @@ lifecycle_apply() {
     eval "words=($printed)"
     expected="${words[*]:1}"
     [[ ${words[0]} == docker && $expected == "compose -p rpg-t-$id -f docker-compose.yml --env-file "*" --profile realtime "* ]] || return 1
-    [[ $(log_lines) -ge $((lines_before+1)) && $(grep -Fx "$expected" "$TENANT_DOCKER_LOG") ]] || {
-        printf '    docker log tail: %s (wanted: %s)\n' "$(tail -n 1 "$TENANT_DOCKER_LOG")" "$expected"; return 1; }
+    last_noncheck=$(awk '!/ config --environment( |$)| config --format json( |$)| ps --all --quiet( |$)|(^| )inspect( |$)/ {last=$0} END {print last}' "$TENANT_DOCKER_LOG")
+    [[ $(log_lines) -ge $((lines_before+1)) && $last_noncheck == "$expected" ]] || {
+        printf '    last non-check docker call: %s (wanted: %s)\n' "$last_noncheck" "$expected"; return 1; }
     grep -Fq "$TENANT"$'\t'"$DEPLOY_P"$'\t'"$expected" "$WORK/docker-calls.log" || return 1
     ! grep -q -- '--volumes' "$TENANT_DOCKER_LOG" || return 1
     [[ ! -d $TENANT_STATE_DIR/.lock ]] || return 1
