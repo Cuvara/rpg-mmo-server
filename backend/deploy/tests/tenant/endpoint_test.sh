@@ -16,7 +16,16 @@ cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 case "$1" in
     volume|ps) exit 0 ;;
-    compose) printf 'gateway\trunning\thealthy\n' ;;
+    inspect)
+        echo '[{"Config":{"Labels":{"com.docker.compose.service":"postgres"}},"HostConfig":{"PortBindings":{}},"NetworkSettings":{"Ports":{}}}]' ;;
+    compose)
+        # Answer the internal-port guard the way tenant_test.sh's shim does.
+        case " $* " in
+            *" config --environment "*) echo BIND_INTERNAL=127.0.0.1 ;;
+            *" config --format json "*) echo '{"services":{"postgres":{"ports":[{"target":5432,"host_ip":"127.0.0.1"}]}}}' ;;
+            *" ps --all --quiet "*) echo fixture-container ;;
+            *) printf 'gateway\trunning\thealthy\n' ;;
+        esac ;;
     *) exit 99 ;;
 esac
 SHIM
@@ -200,14 +209,15 @@ region_cidr() {
 status_tls() {
     local tls=$WORK/tls
     mkdir "$tls" || return 1
-    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$tls/key" -out "$tls/tls.crt" -days 1 -subj /CN=localhost >/dev/null 2>&1 || return 1
+    # Git Bash would rewrite /CN=... into a Windows path; the variable is inert on Linux.
+    MSYS2_ARG_CONV_EXCL=/CN= openssl req -x509 -newkey rsa:2048 -nodes -keyout "$tls/key" -out "$tls/tls.crt" -days 1 -subj /CN=localhost >/dev/null 2>&1 || return 1
     printf 'TLS_DIR=%s\n' "$tls" >> "$TENANT_STATE_DIR/env/alpha.env"
     status_endpoints alpha 20000 "$HOST" https
 }
 no_hardcoded_addresses() {
     # Filter documented loopback/wildcard defaults; inspect scripts, never runtime state.
     ! grep -En 'sg-[0-9a-f]{8,17}|([0-9]{1,3}\.){3}[0-9]{1,3}|[A-Za-z0-9-]+\.(com|net|org|io|invalid|example)([^A-Za-z0-9-]|$)' "$DEPLOY"/tenant/*.sh |
-        grep -vE '127\.0\.0\.1|0\.0\.0\.0|com\.docker\.compose'
+        grep -vE '127\.0\.0\.1|0\.0\.0\.0|com\.docker\.compose|\.env\.example'
 }
 run_case 'provision allocates three different blocks' provision_three
 for item in 'alpha 20000' 'bravo 20100' 'charlie 20200'; do
