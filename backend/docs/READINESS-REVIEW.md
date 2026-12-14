@@ -576,6 +576,11 @@ schedules most of them inside the MVP line.
    a recorded amendment of those two ADRs first and a written disclosure to the customer of the
    missing server-identity protection; this review does not recommend it. Also,
    `GAMESERVER_SEALED=require` is set on every tenant (S2) and the pilot procedure says so.
+   *Status 2026-12-15:* the pilot procedure (`deploy/docs/PILOT-ONBOARDING.md` step 3) now
+   provisions every tenant with TLS on by default and `GAMESERVER_SEALED=require`, and step 4 hands
+   the customer the certificate pins. The live dry run on the cloud test VM did not happen (SSH
+   unreachable, `deploy/docs/drills/2026-12-15-pilot-onboarding.md`): only the local `provision` dry
+   run passed, so the procedure is unproven on a tenant stack and this condition stays open.
 3. **Tenant backups and a tenant restore drill (ADR 0001 §5).** Tenant-aware off-host encrypted
    backups running (backlog E10 10.5) and a tenant restore on a second host timed (10.6), with
    the DR numbers recorded at realistic data size and the SLO document (10.7). The backlog keeps
@@ -601,6 +606,10 @@ schedules most of them inside the MVP line.
    deploy and rollback end to end after the fix.
 7. **No player-count promise.** The pilot contract and offer name resources (one map-server
    container, memory, CPU) and no CCU or players-per-server figure (ADR-7; ADR 0001 §6).
+   *Status 2026-12-15:* `deploy/docs/PILOT-ONBOARDING.md` step 6 is a contract checklist that lists
+   resources only and forbids a CCU, player-count or availability figure. It was reviewed against
+   ADR 0001 and this condition in the drill record, not executed; the contract itself is not written
+   and condition 8 is still open.
 8. **Selling entity and pilot legal documents.** The owner names the entity that sells and signs
    the pilot contract (backlog §5 decision 3, which blocks E7 and E9), and the terms of service,
    privacy policy and data processing agreement template exist (backlog E9 9.1-9.3, inside the
