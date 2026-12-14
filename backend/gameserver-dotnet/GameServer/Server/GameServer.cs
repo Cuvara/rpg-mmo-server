@@ -357,6 +357,12 @@ public class ServerOptions
     /// </summary>
     public int GatherWorkers { get; set; } = 1;
 
+    /// <summary>Default maximum concurrent removal saves.</summary>
+    public const int DefaultSaveConcurrency = 4;
+
+    /// <summary>Maximum concurrent removal/on-demand saves.</summary>
+    public int SaveConcurrency { get; set; } = DefaultSaveConcurrency;
+
     public TimeSpan HoldTtl { get; set; } = TimeSpan.FromSeconds(30);
     public TimeSpan SaveInterval { get; set; } = TimeSpan.FromSeconds(30);
     public IPlayerStore? PlayerStore { get; set; }
@@ -1131,7 +1137,8 @@ public sealed partial class GameServerHost : IAsyncDisposable
             // permanent teleport as the price of a dungeon run (ADR-26 decision 5).
             _isDungeon ? PlayerSaveScope.StatsOnly : PlayerSaveScope.Full,
             characters: _characterStore,
-            sessions: _characterSessions);
+            sessions: _characterSessions,
+            saveConcurrency: options.SaveConcurrency);
 
         _commands = new Commands.CommandRouter(
             _world,

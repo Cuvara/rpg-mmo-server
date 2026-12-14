@@ -49,6 +49,8 @@ namespace GameServer.Observability;
 /// gameserver.process.cpu.seconds     -> gameserver_process_cpu_seconds_total
 /// gameserver.process.working_set.bytes -> gameserver_process_working_set_bytes
 /// gameserver.player.saves             -> gameserver_player_saves_total
+/// gameserver.player.save.retries      -> gameserver_player_save_retries_total
+/// gameserver.player.saves.failed      -> gameserver_player_saves_failed_total
 /// gameserver.events.published         -> gameserver_events_published_total
 /// gameserver.events.dropped           -> gameserver_events_dropped_total
 /// gameserver.events.publish_failures  -> gameserver_events_publish_failures_total
@@ -117,6 +119,8 @@ public sealed class GameMetrics : IDisposable
 #pragma warning restore CS0414
     private readonly Counter<long> _snapshotRemovalsDeferred;
     private readonly Counter<long> _playerSaves;
+    private readonly Counter<long> _playerSaveRetries;
+    private readonly Counter<long> _playerSavesFailed;
     private readonly Counter<long> _eventsPublished;
     private readonly Counter<long> _eventsDropped;
     private readonly Counter<long> _eventPublishFailures;
@@ -343,6 +347,13 @@ public sealed class GameMetrics : IDisposable
         _playerSaves = _meter.CreateCounter<long>(
             "gameserver.player.saves",
             description: "Player state save attempts, labelled by outcome.");
+
+        _playerSaveRetries = _meter.CreateCounter<long>(
+            "gameserver.player.save.retries",
+            description: "Removal-save retry attempts after a failed attempt.");
+        _playerSavesFailed = _meter.CreateCounter<long>(
+            "gameserver.player.saves.failed",
+            description: "Removal saves abandoned after exhausting their attempt budget.");
 
         _eventsPublished = _meter.CreateCounter<long>(
             "gameserver.events.published",
@@ -1171,6 +1182,28 @@ public sealed class GameMetrics : IDisposable
 
     private long _playerSavesOkCount;
     private long _playerSavesErrorCount;
+    private long _playerSaveRetryCount;
+    private long _playerSavesFailedCount;
+
+    /// <summary>Record an additional removal-save attempt after a failed attempt.</summary>
+    public void RecordPlayerSaveRetry()
+    {
+        Interlocked.Increment(ref _playerSaveRetryCount);
+        _playerSaveRetries.Add(1, _mapTags);
+    }
+
+    /// <summary>Record one removal save that exhausted its attempt budget.</summary>
+    public void RecordPlayerSaveFailed()
+    {
+        Interlocked.Increment(ref _playerSavesFailedCount);
+        _playerSavesFailed.Add(1, _mapTags);
+    }
+
+    /// <summary>Removal-save retry attempts since process start.</summary>
+    public long PlayerSaveRetries => Interlocked.Read(ref _playerSaveRetryCount);
+
+    /// <summary>Removal saves abandoned after the last attempt since process start.</summary>
+    public long PlayerSavesFailed => Interlocked.Read(ref _playerSavesFailedCount);
 
     /// <summary>Player save attempts that succeeded since process start.</summary>
     public long PlayerSavesOk => Interlocked.Read(ref _playerSavesOkCount);
@@ -1470,6 +1503,8 @@ public sealed class GameMetrics : IDisposable
     /// </remarks>
     public void PrimeCounters()
     {
+        _playerSaveRetries.Add(0, _mapTags);
+        _playerSavesFailed.Add(0, _mapTags);
         _economyRetries.Add(0, _mapTags);
         _economyCompensations.Add(0, _mapTags);
         _economyDeliveries.Add(0, _mapTags);
