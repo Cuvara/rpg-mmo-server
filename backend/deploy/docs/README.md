@@ -36,6 +36,14 @@ Docs:
   VM sizing note (no capacity claim), Docker install, deploy key and clone, `.env` with
   every secret generated, firewall / security-group ports, `stack.sh up` / `health` /
   `check`, Unity client launch flags, backups, upgrade and teardown.
+- `PILOT-ONBOARDING.md` — the operator procedure for one concierge pilot customer, in
+  order: pre-checks, StudioHub org and owner account with the first password, tenant
+  provisioning with `tenant.sh` (TLS on, `GAMESERVER_SEALED=require`, public endpoint and
+  firewall, watch registration), the handover data (endpoints, TLS certificate pins, client
+  flags, the one-time Nakama server key reveal), per-tenant backup enrolment, the contract
+  checklist (resources only, no CCU or availability figure) and offboarding. Each step
+  names who runs it, the evidence and the rollback. The VM dry run did not happen
+  (`NOT_RUN`, SSH unreachable): [`drills/2026-12-15-pilot-onboarding.md`](drills/2026-12-15-pilot-onboarding.md).
 - `RUNBOOK.md` — operator procedures for the k8s deployment. Today: the Studio hub's
   access to the cluster. Mint a time-bounded token bound to an empty Secret (and why
   not a never-expiring Secret token), read its expiry, rotate it, revoke it (one
