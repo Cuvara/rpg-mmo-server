@@ -844,9 +844,16 @@ the implementation session does not connect to the VM or dispatch CD.
 1. Keep `META_DEPLOY_ENABLED` unset or `false`. As `ubuntu` on the VM, ensure
    `/home/ubuntu/rpg-mmo-server` is a clean `develop` checkout containing the
    merged helpers. Resolve local work yourself; do not reset or stash it as part
-   of CD setup. Prepare directories and install the fixed wrapper:
+   of CD setup. Set a change hold first, at the path that is active **now**: while
+   `DEPLOY_HOLD_FILE` is unset that is the legacy `/home/gha-runner/deploy-hold`.
+   Step 3 migrates it to the shared path; clear it only after the dry run in
+   step 5. Then prepare directories and install the fixed wrapper:
 
    ```bash
+   # Change hold at the path active now (legacy while DEPLOY_HOLD_FILE is unset).
+   # Refuses if a hold already exists: wait for its owner instead.
+   sudo -u gha-runner sh -c 'umask 0027; test ! -e "$1" && printf "owner=%s\ntask=%s\nexpires=%s\n" "$2" "$3" "$4" > "$1"' \
+     sh /home/gha-runner/deploy-hold '<who>' '<task id>' "$(date -u -d '+90 min' +%Y-%m-%dT%H:%M:%SZ)"
    cd /home/ubuntu/rpg-mmo-server
    git status --short --untracked-files=no
    git branch --show-current                 # must be develop
@@ -907,8 +914,12 @@ the implementation session does not connect to the VM or dispatch CD.
    The copy leaves the legacy file in place. While
    `/home/gha-runner/deploy-hold` exists, the fail-closed migration guard keeps
    **both stacks held**, even after that legacy hold expires or the shared hold
-   is cleared. After verifying the shared copy is readable by `ubuntu` and no
-   measurement relies on the old path, remove the legacy file:
+   is cleared. Set the repository variable `DEPLOY_HOLD_FILE` now (the
+   `META_DEPLOY_DIR` and `DEPLOY_HOLD_FILE` commands of step 5, with
+   `MSYS_NO_PATHCONV=1` from Git Bash): while it is unset the legacy path is the
+   active one, so removing that file first would drop a change hold. After
+   verifying the shared copy is readable by `ubuntu` and no measurement relies on
+   the old path, remove the legacy file:
 
    ```bash
    sudo test ! -e /home/gha-runner/deploy-hold || {
@@ -934,11 +945,47 @@ the implementation session does not connect to the VM or dispatch CD.
    runner restrictions described above. Set repository variables, enabling the
    new gate **last** (the existing `TEST_CLOUD_ENABLED=true` is also required):
 
+   Before the gate, prove the setup without touching the stack: with the shared
+   hold still set (see step 3), run the wrapper exactly as the job does. It must
+   exit 75 with `held=true`. Any other code is a setup error to fix first, for
+   example the sudoers rule, the config, the hold's readability by `ubuntu`, the
+   directory/hold agreement, a dirty checkout or a missing backup directory:
+
    ```bash
+   sha=$(git -C /home/ubuntu/rpg-mmo-server rev-parse HEAD)
+   sudo -u gha-runner sudo -n -H -u ubuntu /usr/local/sbin/rpg-meta-deploy \
+     "$sha" /home/ubuntu/rpg-mmo-server /var/lib/rpg-deploy-control/deploy-hold; echo "rc=$?"   # rc=75
+   ```
+
+   Then clear the hold on the VM. After step 3 only the shared file exists; both
+   paths must be empty before the gate, or the first run is held (or, for the
+   legacy file, held regardless of expiry):
+
+   ```bash
+   sudo -u gha-runner rm -f -- /var/lib/rpg-deploy-control/deploy-hold
+   sudo test ! -e /var/lib/rpg-deploy-control/deploy-hold && sudo test ! -e /home/gha-runner/deploy-hold && echo holds-clear
+   ```
+
+   Then set the variables, the gate last. `META_DEPLOY_DIR` and
+   `DEPLOY_HOLD_FILE` are already set in step 3; repeating them is harmless. From Git Bash on Windows, keep
+   `MSYS_NO_PATHCONV=1`: without it Git Bash rewrites `/var/lib/...` to
+   `C:/Program Files/Git/var/lib/...` before `gh` stores it, and both stacks then
+   fail red on the path mismatch. Read the values back:
+
+   ```bash
+   export MSYS_NO_PATHCONV=1    # Git Bash only; harmless elsewhere
    gh variable set META_DEPLOY_DIR --repo Cuvara/rpg-mmo-server --body /home/ubuntu/rpg-mmo-server
    gh variable set DEPLOY_HOLD_FILE --repo Cuvara/rpg-mmo-server --body /var/lib/rpg-deploy-control/deploy-hold
+   gh variable list --repo Cuvara/rpg-mmo-server --json name,value \
+     --jq '.[] | select(.name | test("META_DEPLOY_DIR|DEPLOY_HOLD_FILE")) | .name + "=" + .value'
    gh variable set META_DEPLOY_ENABLED --repo Cuvara/rpg-mmo-server --body true
    ```
+
+   The first `deploy-meta` after #560 also recreates `rpg-postgres`,
+   `rpg-postgres-game`, `rpg-redis` and `rpg-nakama`, because their publications
+   move to loopback; expect a short data-tier restart. The host-port Prometheus
+   jobs `gateway` and `gameserver` then read DOWN by design (containers mode,
+   `MONITORING.md` "Behaviour per deploy mode"); no alert fires.
 
    The next `develop` test-cloud deploy can now update both stacks. The run lead
    watches that first deployment after merge; do not dispatch `cd.yml` as part

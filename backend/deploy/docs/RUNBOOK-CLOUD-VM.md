@@ -1049,6 +1049,10 @@ provider.
 
 ### Owner steps: CD for the manual stack (`rpg-mmo-meta`)
 
+**Status:** enabled on the cloud test VM on 2026-12-14 UTC, first run green
+([drill record](drills/2026-12-15-meta-cd-enable.md)). The steps stay here for a
+rebuilt VM.
+
 Optional, and off until step 5. The implementation never connects to the VM or
 dispatches `cd.yml`; the owner does these steps, then the run lead watches the first
 `develop` deploy. The full text with the file contents is in `CICD.md`, "Manual meta
@@ -1062,9 +1066,16 @@ runs may be superseded. Other refs and meta-disabled runs keep the existing
 cancellation behavior. An operator can still cancel manually.
 
 1. **Install the wrapper and its config on the VM**, as `ubuntu` from a clean
-   `develop` checkout of `~/rpg-mmo-server`:
+   `develop` checkout of `~/rpg-mmo-server`. Set a change hold first, at the path
+   that is active **now**: while `DEPLOY_HOLD_FILE` is unset that is the legacy
+   `/home/gha-runner/deploy-hold`. Step 3 migrates it to the shared path; clear it
+   only after the dry run in step 5. Then:
 
    ```bash
+   # Change hold at the path active now (legacy while DEPLOY_HOLD_FILE is unset).
+   # Refuses if a hold already exists: wait for its owner instead.
+   sudo -u gha-runner sh -c 'umask 0027; test ! -e "$1" && printf "owner=%s\ntask=%s\nexpires=%s\n" "$2" "$3" "$4" > "$1"' \
+     sh /home/gha-runner/deploy-hold '<who>' '<task id>' "$(date -u -d '+90 min' +%Y-%m-%dT%H:%M:%SZ)"
    cd /home/ubuntu/rpg-mmo-server
    git status --short --untracked-files=no
    git branch --show-current                 # must be develop
@@ -1108,8 +1119,12 @@ cancellation behavior. An operator can still cancel manually.
    The copy leaves the legacy file in place. While
    `/home/gha-runner/deploy-hold` exists, the fail-closed migration guard keeps
    **both stacks held**, even after that legacy hold expires or the shared hold
-   is cleared. After verifying the shared copy is readable by `ubuntu` and no
-   measurement relies on the old path, remove the legacy file:
+   is cleared. Set the repository variable `DEPLOY_HOLD_FILE` now (the
+   `META_DEPLOY_DIR` and `DEPLOY_HOLD_FILE` commands of step 5, with
+   `MSYS_NO_PATHCONV=1` from Git Bash): while it is unset the legacy path is the
+   active one, so removing that file first would drop a change hold. After
+   verifying the shared copy is readable by `ubuntu` and no measurement relies on
+   the old path, remove the legacy file:
 
    ```bash
    sudo test ! -e /home/gha-runner/deploy-hold || {
@@ -1133,11 +1148,47 @@ cancellation behavior. An operator can still cancel manually.
 5. **Set the repository variables, the gate last** (`TEST_CLOUD_ENABLED=true` is
    also required):
 
+   Before the gate, prove the setup without touching the stack: with the shared
+   hold still set (see step 3), run the wrapper exactly as the job does. It must
+   exit 75 with `held=true`. Any other code is a setup error to fix first, for
+   example the sudoers rule, the config, the hold's readability by `ubuntu`, the
+   directory/hold agreement, a dirty checkout or a missing backup directory:
+
    ```bash
+   sha=$(git -C /home/ubuntu/rpg-mmo-server rev-parse HEAD)
+   sudo -u gha-runner sudo -n -H -u ubuntu /usr/local/sbin/rpg-meta-deploy \
+     "$sha" /home/ubuntu/rpg-mmo-server /var/lib/rpg-deploy-control/deploy-hold; echo "rc=$?"   # rc=75
+   ```
+
+   Then clear the hold on the VM. After step 3 only the shared file exists; both
+   paths must be empty before the gate, or the first run is held (or, for the
+   legacy file, held regardless of expiry):
+
+   ```bash
+   sudo -u gha-runner rm -f -- /var/lib/rpg-deploy-control/deploy-hold
+   sudo test ! -e /var/lib/rpg-deploy-control/deploy-hold && sudo test ! -e /home/gha-runner/deploy-hold && echo holds-clear
+   ```
+
+   Then set the variables, the gate last. `META_DEPLOY_DIR` and
+   `DEPLOY_HOLD_FILE` are already set in step 3; repeating them is harmless. From Git Bash on Windows, keep
+   `MSYS_NO_PATHCONV=1`: without it Git Bash rewrites `/var/lib/...` to
+   `C:/Program Files/Git/var/lib/...` before `gh` stores it, and both stacks then
+   fail red on the path mismatch. Read the values back:
+
+   ```bash
+   export MSYS_NO_PATHCONV=1    # Git Bash only; harmless elsewhere
    gh variable set META_DEPLOY_DIR --repo Cuvara/rpg-mmo-server --body /home/ubuntu/rpg-mmo-server
    gh variable set DEPLOY_HOLD_FILE --repo Cuvara/rpg-mmo-server --body /var/lib/rpg-deploy-control/deploy-hold
+   gh variable list --repo Cuvara/rpg-mmo-server --json name,value \
+     --jq '.[] | select(.name | test("META_DEPLOY_DIR|DEPLOY_HOLD_FILE")) | .name + "=" + .value'
    gh variable set META_DEPLOY_ENABLED --repo Cuvara/rpg-mmo-server --body true
    ```
+
+   The first `deploy-meta` after #560 also recreates `rpg-postgres`,
+   `rpg-postgres-game`, `rpg-redis` and `rpg-nakama`, because their publications
+   move to loopback; expect a short data-tier restart. The host-port Prometheus
+   jobs `gateway` and `gameserver` then read DOWN by design (containers mode,
+   `MONITORING.md` "Behaviour per deploy mode"); no alert fires.
 
    To switch it off, set `META_DEPLOY_ENABLED` to anything but `true`; the manual
    stack then goes back to `git pull` + `./stack.sh up`.
@@ -1555,8 +1606,9 @@ Worked example (cloud test VM, 2026-12-10): host `content.16-178-84-194.sslip.io
 on the StudioHub Caddy (compose project `studio-hub`, upstream the network gateway
 `192.168.250.1:9101`), Let's Encrypt certificate; `/content` and `/status` 200,
 `/metrics`, `/healthz` and `/` 404, security-group rule for 9101/tcp revoked.
-That capture predates loopback defaults (#560). Preserve this upstream with the
-explicit bridge binding and allow-list in section 5 before the next recreate. Evidence: [`internet-smoke-a5a6.md`](../../docs/measurements/internet-smoke-a5a6.md).
+That capture predates loopback defaults (#560). The explicit bridge binding and
+allow-list in section 5 preserve this upstream; verified after the first CD
+recreate on 2026-12-14 ([drill](drills/2026-12-15-meta-cd-enable.md)). Evidence: [`internet-smoke-a5a6.md`](../../docs/measurements/internet-smoke-a5a6.md).
 
 Rollback: remove the site block (or restore the Caddyfile backup), validate and
 reload as in step 3, and reopen 9101/tcp only if a plain-http client must be served;
