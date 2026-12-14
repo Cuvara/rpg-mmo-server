@@ -1,0 +1,222 @@
+#!/usr/bin/env bash
+# Offline contract tests, including the unchanged database/offsite helpers.
+# No Docker daemon, network, age identity or real bucket is used.
+set -uo pipefail
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+DEPLOY=$(cd -- "$HERE/../.." && pwd)
+WORK=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$WORK"' EXIT
+export FX=$WORK/fx
+mkdir -p "$WORK/bin"
+# fake-docker.sh in db/tests models rehearsal resource ownership rather than
+# dump/RDB bytes. This fixture models only the backup transport and verifies
+# that credentials reach it through environment variables, never argv.
+cat > "$WORK/bin/docker" <<'SHIM'
+#!/usr/bin/env bash
+set -eu
+printf '%s\n' "$*" >> "$FX/docker.log"
+case $1 in
+    info) exit 0 ;;
+    inspect)
+        [[ ${@: -1} != "${MISSING_CONTAINER:-}" ]] || exit 1
+        echo true; exit 0 ;;
+    exec) shift ;;
+    *) exit 98 ;;
+esac
+[[ ${1:-} != -i ]] || shift
+while [[ ${1:-} == -e ]]; do
+    case $2 in
+        REDISCLI_AUTH) [[ ${REDISCLI_AUTH:-} == 'redis-secret-marker' ]] || exit 91 ;;
+        PGUSER) [[ ${PGUSER:-} == 'pg-user-marker' ]] || exit 92 ;;
+        PGDATABASE) [[ ${PGDATABASE:-} == 'pg-db-marker' ]] || exit 93 ;;
+        *) exit 94 ;;
+    esac
+    shift 2
+done
+container=$1; shift
+case ${1:-} in
+    pg_dump) printf 'PGDMP synthetic archive\n' ;;
+    sh)
+        # The unchanged db_put stages an archive over docker exec stdin.
+        path=${3#*\'}; path=${path%\'}
+        cat > "$FX/$(basename "$path")" ;;
+    md5sum)
+        if [[ $2 == /data/dump.rdb ]]; then printf 'REDIS0011 synthetic RDB bytes\n' | md5sum
+        else md5sum "$FX/$(basename "$2")"; fi ;;
+    pg_restore) [[ -s $FX/$(basename "${@: -1}") ]] ;;
+    rm) rm -f -- "$FX/$(basename "${@: -1}")" ;;
+    redis-cli)
+        shift
+        [[ ${1:-} != --no-auth-warning ]] || shift
+        case $1 in
+            DBSIZE) echo 3 ;;
+            LASTSAVE) if [[ -f $FX/save-$container ]]; then echo 200; else echo 100; fi ;;
+            BGSAVE) touch "$FX/save-$container" ;;
+            INFO) echo rdb_last_bgsave_status:ok ;;
+            *) exit 95 ;;
+        esac ;;
+    cat) printf 'REDIS0011 synthetic RDB bytes\n' ;;
+    redis-check-rdb) exit 0 ;;
+    *) exit 96 ;;
+esac
+SHIM
+cat > "$WORK/bin/notify" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$FX/notify.log"
+[[ ${NOTIFY_FAIL:-0} != 1 ]]
+SHIM
+chmod +x "$WORK/bin/docker" "$WORK/bin/notify"
+export PATH=$WORK/bin:$PATH
+export TENANT_BACKUP_NOTIFY_CMD=$WORK/bin/notify
+export OFFSITE_AGE_CMD="bash $DEPLOY/db/tests/fake-age.sh"
+export OFFSITE_AWS_CMD="bash $DEPLOY/db/tests/fake-aws.sh"
+export OFFSITE_AGE_RECIPIENTS=age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs3290gq
+export TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants
+export TENANT_STATE_DIR=$FX/state TENANT_BACKUP_ROOT=$FX/backups
+export FAKE_AWS_DIR=$FX/s3 FAKE_AGE_LOG=$FX/age.log
+export AWS_ACCESS_KEY_ID=aws-id-marker AWS_SECRET_ACCESS_KEY=aws-secret-marker AWS_SESSION_TOKEN=aws-token-marker
+unset OFFSITE_S3_ENDPOINT OFFSITE_AGE_RECIPIENTS_FILE OFFSITE_RETENTION_DAYS OFFSITE_MAX_AGE_HOURS \
+    FAKE_AWS_FAIL_LS FAKE_AWS_FAIL_CP_MATCH FAKE_AWS_TRUNCATE_MATCH FAKE_AWS_CORRUPT_MATCH FAKE_AWS_FAIL_HEAD FAKE_AWS_FAIL_RM \
+    FAKE_AGE_FAIL FAKE_AGE_PLAINTEXT BACKUP_KEEP
+new_case() {
+    rm -rf -- "$FX"
+    mkdir -p "$FX/state/env"
+    printf 'environment\tdeploy_dir\tcompose_project\tname_prefix\tports\n' > "$FX/state/tenants.tsv"
+    local id
+    for id in alpha beta; do
+        printf 'tenant-%s\t/fixture/%s\trpg-t-%s\tcustom-%s\t21000\n' "$id" "$id" "$id" "$id" >> "$FX/state/tenants.tsv"
+        printf '%s\n' POSTGRES_USER=pg-user-marker POSTGRES_DB=pg-db-marker \
+            POSTGRES_GAME_USER=pg-user-marker POSTGRES_GAME_DB=pg-db-marker \
+            REDIS_PASSWORD=redis-secret-marker 'IGNORED=$(touch forbidden)' > "$FX/state/env/$id.env"
+    done
+    unset MISSING_CONTAINER NOTIFY_FAIL FAKE_AWS_FAIL_CP_MATCH FAKE_AGE_FAIL
+}
+run() {
+    STATUS=0
+    bash "$DEPLOY/tenant/backup-tenants.sh" "$@" > "$FX/output" 2>&1 || STATUS=$?
+}
+manifest() { find "$FX/backups/runs" -name '*.tsv' -type f | head -n 1; }
+remote_manifest_count() { find "$FX/s3/bucket/fixture-bucket/tenants" -name manifest.txt -type f 2>/dev/null | wc -l; }
+two_succeed() {
+    new_case; run --apply
+    [[ $STATUS == 0 && $(remote_manifest_count) == 2 ]] || return 1
+    [[ $(awk -F '\t' '$3 == "success" && $4 ~ /^[0-9]+T[0-9]+Z$/ {n++} END {print n+0}' "$(manifest)") == 2 ]] || return 1
+    local id kind
+    for id in alpha beta; do
+        [[ $(find "$FX/s3/bucket/fixture-bucket/tenants/$id" -name '*.age' | wc -l) == 3 ]] || return 1
+        for kind in postgres postgres-game redis; do
+            grep -Fq "custom-$id-$kind" "$FX/docker.log" || return 1
+        done
+    done
+    [[ ! -s $FX/notify.log && ! -e forbidden ]]
+}
+missing_container() {
+    local kind=$1
+    new_case; export MISSING_CONTAINER=custom-alpha-$kind; run --apply
+    [[ $STATUS == 1 && $(remote_manifest_count) == 1 ]] || return 1
+    [[ -n $(find "$FX/s3/bucket/fixture-bucket/tenants/beta" -name manifest.txt) ]] || return 1
+    [[ $(wc -l < "$FX/notify.log") == 1 ]] || return 1
+    grep -Fq -- '--tenant alpha' "$FX/notify.log" && grep -Fq -- '--alertname TenantBackupFailed --severity critical --source backup' "$FX/notify.log"
+}
+missing_env() {
+    new_case; rm "$FX/state/env/alpha.env"; run --apply
+    [[ $STATUS == 1 && $(remote_manifest_count) == 1 && $(wc -l < "$FX/notify.log") == 1 ]] || return 1
+    grep -Fq $'alpha\tenv\tfailed\t' "$(manifest)"
+}
+notify_fails() {
+    new_case; rm "$FX/state/env/alpha.env"; export NOTIFY_FAIL=1; run --apply
+    [[ $STATUS == 1 && $(remote_manifest_count) == 1 ]] && grep -Fq 'notification failed for tenant alpha' "$FX/output"
+}
+dry_run() {
+    new_case; run
+    [[ $STATUS == 0 && ! -e $FX/backups && ! -e $FX/docker.log && ! -e $FX/s3 && ! -e $FX/notify.log ]] && grep -Fq 'DRY RUN' "$FX/output"
+}
+filter() {
+    new_case; run --apply --tenant beta --tenant beta
+    [[ $STATUS == 0 && $(remote_manifest_count) == 1 && ! -e $FX/backups/alpha ]] || return 1
+    [[ $(wc -l < "$(manifest)") == 2 ]] && ! grep -Fq custom-alpha "$FX/docker.log"
+}
+empty_registry() {
+    new_case; : > "$FX/state/tenants.tsv"; run --apply
+    [[ $STATUS == 0 && ! -e $FX/backups && ! -e $FX/docker.log ]] && grep -Fq 'no tenants' "$FX/output"
+}
+unknown_filter() {
+    new_case; run --apply --tenant unknown
+    [[ $STATUS == 1 && ! -e $FX/backups ]]
+}
+offsite_fails() {
+    new_case; export FAKE_AWS_FAIL_CP_MATCH=/alpha/; run --apply
+    [[ $STATUS == 1 && $(remote_manifest_count) == 1 && $(wc -l < "$FX/notify.log") == 1 ]] || return 1
+    grep -Fq $'alpha\toffsite\tfailed\t' "$(manifest)"
+}
+no_secrets() {
+    new_case; run --apply
+    [[ $STATUS == 0 ]] || return 1
+    local marker
+    local -a logs=()
+    mapfile -t logs < <(find "$FX/backups" -path '*/logs/*.log' -type f)
+    [[ ${#logs[@]} == 2 ]] || return 1
+    for marker in redis-secret-marker pg-user-marker pg-db-marker aws-id-marker aws-secret-marker aws-token-marker; do
+        ! grep -Fq "$marker" "$FX/output" "$FX/docker.log" "$FX/age.log" "$FX/s3/calls.log" "$(manifest)" "${logs[@]}" || return 1
+    done
+    grep -Fq -- '-e REDISCLI_AUTH' "$FX/docker.log" && grep -Fq -- '-e PGUSER -e PGDATABASE' "$FX/docker.log"
+}
+failure_log() {
+    new_case; export MISSING_CONTAINER=custom-alpha-postgres; run --apply
+    [[ $STATUS == 1 ]] || return 1
+    local relative mode private_view public_view
+    relative=$(awk -F '\t' '$1 == "alpha" {print $6}' "$(manifest)")
+    [[ $relative == alpha/logs/*.log && -f $FX/backups/$relative ]] || return 1
+    grep -Fq "[backup] ERROR: 'custom-alpha-postgres' not running" "$FX/backups/$relative" || {
+        echo 'Missing helper error in failed tenant log'; return 1;
+    }
+    grep -Fq "log: $FX/backups/$relative" "$FX/output" || {
+        echo 'Result line does not link the manifest log'; return 1;
+    }
+    mode=$(stat -c %a "$FX/backups/$relative") || return 1
+    # Git Bash noacl mounts synthesize modes using the observing process's
+    # umask: the same file reports 600 under 077 and 644 under 022, even after
+    # chmod 600. Detect that limitation rather than weakening the POSIX check
+    # or changing this test's umask to manufacture a passing stat result.
+    private_view=$(umask 077; stat -c %a "$FX/backups/$relative") || return 1
+    public_view=$(umask 022; stat -c %a "$FX/backups/$relative") || return 1
+    if [[ $private_view != "$public_view" ]]; then
+        printf '    NOT_AVAILABLE: POSIX log mode; stat follows observer umask (%s vs %s)\n' "$private_view" "$public_view"
+        return 0
+    fi
+    [[ $mode == 600 ]] || { printf 'Tenant log mode: expected 600, got %s\n' "$mode"; return 1; }
+}
+log_retention() {
+    new_case
+    mkdir -p "$FX/backups/alpha/logs"
+    local day name
+    for day in {01..15}; do
+        name=202601${day}T000000Z.log
+        printf 'old diagnostic\n' > "$FX/backups/alpha/logs/$name"
+    done
+    run --apply --tenant alpha
+    [[ $STATUS == 0 && $(find "$FX/backups/alpha/logs" -name '*.log' | wc -l) == 14 ]] &&
+        [[ ! -e $FX/backups/alpha/logs/20260101T000000Z.log && ! -e $FX/backups/alpha/logs/20260102T000000Z.log && -e $FX/backups/alpha/logs/20260103T000000Z.log ]]
+}
+cases=0 failures=0
+check() {
+    local label=$1; shift; cases=$((cases+1))
+    if ( "$@" ); then printf '%02d PASS %s\n' "$cases" "$label"
+    else printf '%02d FAIL %s\n' "$cases" "$label"; failures=$((failures+1)); fi
+}
+check 'two tenants: all three stores, separate prefixes, successful manifests' two_succeed
+check 'missing meta container alerts once and continues' missing_container postgres
+check 'missing game container alerts once and continues' missing_container postgres-game
+check 'missing Redis container alerts once and continues' missing_container redis
+check 'missing env fails and alerts' missing_env
+check 'notification failure preserves backup failure and continues' notify_fails
+check 'dry run writes nothing and calls no backup or notification' dry_run
+check 'repeatable tenant filter selects a tenant only once' filter
+check 'zero tenants exits zero with an explicit message' empty_registry
+check 'unknown selected tenant fails before writes' unknown_filter
+check 'offsite failure alerts once and continues' offsite_fails
+check 'secrets never enter output, argv logs, manifest or tenant logs' no_secrets
+check 'failed tenant log preserves helper error, is private and is linked from result and manifest' failure_log
+check 'only the newest fourteen tenant logs are retained' log_retention
+if ((failures || !cases)); then printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"; exit 1; fi
+printf 'RESULT=PASS (%d cases, 0 failures)\n' "$cases"
