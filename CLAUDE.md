@@ -158,19 +158,23 @@ is not bumped.
 
 > **⚠️ COST AND TIER CCU FIGURES ARE STILL ESTIMATES.** Costs below are planning
 > figures and no VPS-hardware load test has been run. Do not size a launch on the
-> tier rows. What *has* been measured is **bandwidth per client**, below; the
-> per-server player ceiling is currently **unknown** and blocked on hardware.
+> tier rows. What *has* been measured is **bandwidth per client** and, since I1,
+> **tick p99 per level on one container shape**, below; the per-server player ceiling
+> is currently **unknown**.
 
-**Measured per-game-server capacity** (`backend/docs/BENCHMARK.md`, 2026-08-07,
-develop @ `cb31656`):
+**Measured per-game-server readings** (separate-host load run I1,
+`backend/docs/measurements/2026-12-10-load-i1.md`, 2026-12-14, develop @ `7f3ded9`,
+sealed, `cluster` mix with 300 enemies, one **1-vCPU / 256 MiB container** on an
+`m7i-flex.large` host that also runs other stacks, generator on its own host; three
+runs per level, run ids `i1-20261210-p<level>-r1..r3`):
 
 | Metric | Measured | Notes |
 |--------|----------|-------|
-| Downstream bandwidth | **45.9 KB/s per client at 200 players** | inside ADR-7's `< 50 KB/s` mobile threshold; ceiling is above 200 and not yet bracketed |
-| Reproducibility of that | **0.3% across six runs** | bytes on the wire do not care what else the host is doing |
+| Base-tick p99 (median of 3, 60 Hz budget 16.67 ms) | **0.99 ms at 25**, **2.42 at 50**, **7.36 at 100**, **9.37 at 125**, **18.38 at 150**, **24.05 at 200** | `i1-20261210-p025…p200`. Passes the proposed `< 8.33 ms` gate up to 100 and the full 16.67 ms budget up to 125. At 200 the container is CFS-throttled in 48% of periods: quota-bound. **Bounds this container shape, not the code.** |
+| Downstream bandwidth | **29.0 KB/s per client at 25 players** (the declared mix), **58.3 at 100**, **91.3 at 200** | `i1-20261210-p025`, `p100`, `p200`. Passes ADR-7's `< 50 KB/s` at 25 and 50 (39.4) players, fails from 100 on this mix. The older 45.9 KB/s at 200 (`cb31656`, 2026-08-07) was a different build and mix and is superseded |
 | Wire encoding | Protobuf + entity-type enum + id interning | **81% smaller than the original JSON** |
-| RAM per game server | **~30 MiB idle → ~82 MiB at 200 players** | well inside the 128Mi pod limit |
-| **Players per game server (tick)** | **UNKNOWN** | ⛔ see below — not measurable on the current hardware |
+| Memory (256 MiB container, sealed, AI on) | working set **76 MiB at 25**, **105 at 100**, **162 at 200** players; idle ~17-28 MiB | `i1-20261210-p025`, `p100`, `p200`, `c0-idle-r1`. Never OOM-killed |
+| **Players per game server** | **UNKNOWN** | ⛔ see below — I1 brackets one container shape, it is not a ceiling |
 
 > ### ⛔ The per-server player ceiling is currently unknown
 >
@@ -179,18 +183,27 @@ develop @ `cb31656`):
 > that removed 81% of the wire and with it the constraint that produced it. **Do
 > not quote 150 as the current ceiling.**
 >
-> A replacement cannot be measured here. The load generator runs on the same
-> machine as the server under test and uses *more CPU than it*, and tick p99 is
-> highly sensitive to that: at a fixed level it read 67.4–70.8ms with the box
-> quiet and 224.7–240.6ms with a deploy sharing it, a **3.3× swing**. So every
-> tick figure from this host is a lower bound of unknown tightness.
+> **What changed (2026-12-14, run I1):** the load generator now runs on its own host
+> in the server's VPC, so tick p99 is no longer measured with the generator on the
+> server's CPU (the old co-located readings swung **3.3×**: 67.4–70.8 ms quiet,
+> 224.7–240.6 ms with a deploy sharing the host, and stay lower bounds of unknown
+> tightness). The first bracket is in the table above: last pass 100 / first fail 125
+> at 8.33 ms and last pass 125 / first fail 150 at 16.67 ms, for **one** 1-vCPU
+> container, three runs per level.
 >
-> **The unblock is a separate machine for the load generator, and nothing else.**
-> Tracked as a blocker in [ADR-7](backend/docs/ARCHITECTURE-DECISIONS.md).
+> **Why it is still not a ceiling (ADR-7):** that bracket is about a 1-vCPU quota on a
+> burstable host shared with other stacks, under synthetic bots that never attack. What
+> the code does with more CPU, on a dedicated host, or under real combat is not
+> measured, and the 100-player result is 56% above the earlier single D1 run for a
+> reason the record cannot attribute. **Do not quote 100 or 125 as a capacity.**
 >
-> **What did change**: bandwidth was the binding constraint at roughly a third of
-> the tick ceiling, and is not any more — tick binds now. That is why the missing
-> number is a blocker rather than a curiosity.
+> **Next:** other container CPU shapes, a server host with no co-tenant stack and an
+> A/B of the pre- and post-engine-hooks images. Tracked in
+> [ADR-7](backend/docs/ARCHITECTURE-DECISIONS.md).
+>
+> **Which limit binds depends on the mix.** On the I1 mix (300 enemies inside every
+> player's AOI) bandwidth already fails the `< 50 KB/s` threshold at 100 players, where
+> tick p99 still passes the 8.33 ms gate; at 200 players the CPU quota binds the tick.
 
 | Tier | Cost/mo ⚠️ | Setup | CCU ⚠️ |
 |------|---------|-------|-----|

@@ -1,0 +1,1 @@
+{"players_online":0,"connections":0,"capacity":100,"sealed_required":true,"entities":6}

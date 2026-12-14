@@ -37,6 +37,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   order. `TestSealedSendIsSerialisedAcrossGoroutines` covers it.
 
 ### Added
+- `results/2026-12-10-develop-7f3ded9-load-i1/`: load run I1, the second separate-host load run and the
+  first with three runs per level, a bracket and idle controls at both ends (generator on its own EC2 host,
+  sealed, 25 / 50 / 100 / 125 / 150 / 200 players, 18 level runs plus 2 controls, none INVALID), raw server and generator evidence and
+  `summary.json`. No loadtest code changed; the generator is the `6e9fe14` build. Write-up in
+  `docs/measurements/2026-12-10-load-i1.md`.
 - `results/2026-12-09-develop-e594667-load-d1/`: the first separate-host load run (generator on its own EC2 host,
   sealed, 25/50/100/200 players plus an idle control), raw server and generator evidence. Write-up in
   `docs/measurements/2026-12-09-load-d1.md`.

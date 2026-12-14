@@ -47,7 +47,7 @@ does not depend on them.
 
 | Item | Blocked on |
 |---|---|
-| Per-game-server player ceiling (ADR-7) | A separate machine for the load generator. The load generator uses more CPU than the server under test; tick p99 read 67-71ms quiet and 225-241ms contended, a 3.3x swing. Every tick figure from this host is a lower bound of unknown tightness. |
+| Per-game-server player ceiling (ADR-7) | The separate generator host now exists (load run I1, `docs/measurements/2026-12-10-load-i1.md`): on one 1-vCPU / 256 MiB container, base-tick p99 passes 8.33 ms up to 100 players and 16.67 ms up to 125 (`i1-20261210-p100`/`p125`/`p150`, three runs each). Still blocked on other container CPU shapes, a server host with no co-tenant stack, and real combat load; that bracket is not a ceiling. The old co-located readings (67-71 ms quiet, 225-241 ms contended) stay lower bounds of unknown tightness. |
 | Enforcement thresholds for A2 and A4 | A baseline measured against **real players on real networks**. Every figure here is from loopback, where the latency that produces most rejections does not exist. `METRICS.md` states this limit in full. A detector that acts before anyone has seen its false-positive curve gets switched off after the first bad night, taking the telemetry with it. |
 | Gateway-hop TLS enabled (ADR-23) | An owner decision: a trusted certificate, or a pin shipped in the client. The code is written and off by default. |
 | Meta-hop TLS enabled (ADR-24) | Two measured blockers recorded at `deploy/k8s/data/nakama.yaml`. |

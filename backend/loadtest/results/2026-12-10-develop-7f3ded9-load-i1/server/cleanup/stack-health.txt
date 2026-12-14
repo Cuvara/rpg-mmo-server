@@ -1,0 +1,7 @@
+2026-12-14T04:19:01Z
+nakama      OK (https)
+gateway     OK
+game server OK
+redis       OK
+registry    OK (gs-dotnet-map_01 serves map map_01)
+health-exit=0
