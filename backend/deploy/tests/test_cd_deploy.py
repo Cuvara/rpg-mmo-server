@@ -533,6 +533,18 @@ class DeployGuardWiringTests(unittest.TestCase):
                 self.assertEqual(str(self.jobs[job]["if"]).strip(), self.HOLD_GUARD)
                 self.assertIn("deploy-hold", self.jobs[job]["needs"])
 
+    def test_db_migrate_and_deploy_recheck_the_hold_after_approval(self):
+        for job in ("db-migrate", "deploy"):
+            with self.subTest(job=job):
+                steps = self.jobs[job]["steps"]
+                names = [st.get("name") for st in steps]
+                recheck = names.index("Re-check measurement hold after approval")
+                self.assertEqual(names[recheck - 1], "Checkout")
+                step = steps[recheck]
+                self.assertEqual(step["env"]["DEPLOY_HOLD_FILE"], "${{ vars.DEPLOY_HOLD_FILE }}")
+                self.assertIn("bash backend/deploy/deploy-hold.sh", step["run"])
+                self.assertIn("exit 1", step["run"])
+
     def test_hold_runs_before_environment_approval_on_the_target_runner(self):
         job = self.jobs["deploy-hold"]
         self.assertEqual(job["needs"], ["resolve"])
@@ -552,7 +564,9 @@ class DeployGuardWiringTests(unittest.TestCase):
         job = self.jobs["alert"]
         self.assertIn("deploy-hold", job["needs"])
         self.assertIn("always()", job["if"])
-        self.assertIn(self.HOLD_GUARD, job["if"])
+        # != 'false', not == 'true': a failed resolve leaves deploy_enabled empty and
+        # must still open the cd-red issue.
+        self.assertIn("needs.resolve.outputs.deploy_enabled != 'false' && needs.deploy-hold.outputs.held != 'true'", job["if"])
         # No success() gate: a failed hold check leaves held empty and deploy skipped,
         # which the red-alert script treats as a failed deployment.
         self.assertNotIn("success()", job["if"])

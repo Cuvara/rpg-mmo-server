@@ -772,7 +772,7 @@ the deploy.
 |---|---|
 | Script | `backend/deploy/deploy-hold.sh`, run by the `deploy-hold` job |
 | Path | `DEPLOY_HOLD_FILE` (repository variable, passed as env) if set, else `$HOME/deploy-hold` of the runner user: `/home/gha-runner/deploy-hold` on the VM |
-| Format | `key=value` lines: `owner=`, `task=`, `expires=<ISO-8601 UTC>` (parseable by `date -u -d`, e.g. `2026-12-14T18:00:00Z`), optional `note=`. The file is parsed with `grep`/`sed`, never sourced |
+| Format | `key=value` lines: `owner=`, `task=`, `expires=<ISO-8601 UTC>` (parseable by `date -u -d`, e.g. `2026-12-14T18:00:00Z`), optional `note=`. The file is read line by line in bash as data, never sourced |
 | No file | `held=false`, summary line "no deploy hold" |
 | `expires` in the future | `held=true`, `::notice::` and summary "Deploy HELD by <owner> for <task> until <expires>: deploy skipped; remove <path> or wait for expiry" |
 | `expires` in the past | `held=false`, `::warning::` "expired deploy hold ignored"; the file stays in place |
@@ -782,8 +782,12 @@ The script writes `held` and `hold_reason` to `$GITHUB_OUTPUT` and the summary, 
 exits 0 in every case above (non-zero only on an internal error). `db-migrate` and
 `deploy` run only when `held != 'true'`; `alert` does too, so a held run neither
 opens nor closes the `cd-red` issue. A failed hold check fails the run, so a skipped
-deploy turns red instead of deploying silently. A hold does **not** stop a deploy
-already running. Set and clear commands and the checklist for measurement tasks:
+deploy turns red instead of deploying silently. Because `deploy-hold` runs before
+the Environment approval, `db-migrate` and `deploy` re-run the script as their first
+step after the checkout ("Re-check measurement hold after approval"): a hold set
+while the run waited for approval refuses the job (red, with an `::error::` and a
+summary line) before it touches the host. A hold does **not** stop a job already past
+that re-check. Set and clear commands and the checklist for measurement tasks:
 [RUNBOOK-CLOUD-VM.md §12 "Measurement deploy hold"](RUNBOOK-CLOUD-VM.md#measurement-deploy-hold).
 
 **Smoke from the VM.** `post-deploy-smoke` runs **on the VM** and dials

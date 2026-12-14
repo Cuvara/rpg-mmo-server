@@ -996,19 +996,24 @@ date -u +%Y-%m-%dT%H:%M:%SZ      # compare with expires=
 sudo -u gha-runner rm -f /home/gha-runner/deploy-hold
 ```
 
-A hold does **not** stop a deploy already running. A held run shows "Deploy HELD by
+A hold does **not** stop a deploy already past its approval. A run that was waiting
+for approval when the hold was set is refused (red) by the re-check at the start of
+`db-migrate` and `deploy`. A held run shows "Deploy HELD by
 <owner> for <task> until <expires>" in its summary and does not open or close the
 `cd-red` issue. An expired hold is ignored with a warning and the file stays until
 someone removes it.
 
 Checklist for measure and server-ops tasks on this VM:
 
-1. Check that no CD run is in progress: `gh run list --workflow cd.yml --branch develop --limit 5`
-   (nothing `in_progress`, `queued` or `waiting`). If one is, wait or cancel it
-   first; a hold cannot stop it.
-2. Set the hold with an `expires=` no later than the run plus a margin. Never set a
-   hold without `expires` (it then stays until removed, and `deploy-hold` warns).
-3. Read the file back (check command above).
+1. Set the hold first, with an `expires=` no later than the run plus a margin. Never
+   set a hold without `expires` (it then stays until removed, and `deploy-hold` warns).
+2. Read the file back (check command above).
+3. Then check for CD runs that started before the hold:
+   `gh run list --workflow cd.yml --branch develop --limit 5`. A run that is
+   `in_progress` past its approval cannot be stopped by the hold: wait for it or
+   cancel it. A run that is `queued` or `waiting` (for approval) is refused by the
+   post-approval re-check in `db-migrate` and `deploy` (it goes red, which opens the
+   `cd-red` issue); cancel it instead if you want no red run.
 4. Run the measurement. Record the hold (owner, task, expiry) in the run record.
 5. Clear the hold as soon as the run ends, and confirm the file is gone.
 6. If develop moved while the hold was set, the newest push deploys on its own

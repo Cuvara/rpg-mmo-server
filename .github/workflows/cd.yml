@@ -526,6 +526,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # The deploy-hold job ran before Environment approval. A hold set while this
+      # run waited for approval would not have been seen there, so read it again
+      # here, after approval and before anything touches the host. Refusing (red)
+      # rather than skipping: the run was already released past the hold check.
+      - name: Re-check measurement hold after approval
+        env:
+          DEPLOY_HOLD_FILE: ${{ vars.DEPLOY_HOLD_FILE }}
+        run: |
+          set -euo pipefail
+          out="$(GITHUB_OUTPUT='' GITHUB_STEP_SUMMARY='' bash backend/deploy/deploy-hold.sh)"
+          if grep -qx 'held=true' <<<"$out"; then
+            echo "::error::a measurement deploy hold was set after this run started; refusing to touch the host. Clear the hold and dispatch cd.yml again."
+            echo "Refused: a measurement deploy hold was set after this run started." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
       - name: Download deployment bundle
         uses: actions/download-artifact@v4
         with:
@@ -640,6 +656,22 @@ jobs:
       # costs a few seconds.
       - name: Checkout
         uses: actions/checkout@v4
+
+      # The deploy-hold job ran before Environment approval. A hold set while this
+      # run waited for approval would not have been seen there, so read it again
+      # here, after approval and before anything touches the host. Refusing (red)
+      # rather than skipping: the run was already released past the hold check.
+      - name: Re-check measurement hold after approval
+        env:
+          DEPLOY_HOLD_FILE: ${{ vars.DEPLOY_HOLD_FILE }}
+        run: |
+          set -euo pipefail
+          out="$(GITHUB_OUTPUT='' GITHUB_STEP_SUMMARY='' bash backend/deploy/deploy-hold.sh)"
+          if grep -qx 'held=true' <<<"$out"; then
+            echo "::error::a measurement deploy hold was set after this run started; refusing to touch the host. Clear the hold and dispatch cd.yml again."
+            echo "Refused: a measurement deploy hold was set after this run started." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       # FIRST thing after the checkout, and deliberately before the bundle sync:
       # everything below this point writes to the deploy directory or claims a
@@ -1846,7 +1878,7 @@ jobs:
   alert:
     name: Alert on red CD (develop)
     needs: [resolve, deploy-hold, deploy, post-deploy-smoke]
-    if: always() && github.event_name == 'push' && github.ref_name == 'develop' && needs.resolve.outputs.deploy_enabled == 'true' && needs.deploy-hold.outputs.held != 'true'
+    if: always() && github.event_name == 'push' && github.ref_name == 'develop' && needs.resolve.outputs.deploy_enabled != 'false' && needs.deploy-hold.outputs.held != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

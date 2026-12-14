@@ -108,3 +108,58 @@ class DeployHoldTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(BASH, "bash is not available")
+class HoldRecheckStepTests(unittest.TestCase):
+    """The real post-approval re-check step of db-migrate and deploy, run with bash."""
+
+    def setUp(self):
+        import yaml
+        from test_cd_deploy import CD, REPO
+        self.repo = REPO
+        jobs = yaml.safe_load(CD.read_text(encoding="utf-8"))["jobs"]
+        self.scripts = {job: [s for s in jobs[job]["steps"]
+                              if s.get("name") == "Re-check measurement hold after approval"][0]["run"]
+                        for job in ("db-migrate", "deploy")}
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = pathlib.Path(self.tmp.name)
+
+    def run_step(self, job, content):
+        hold = self.root / "deploy-hold"
+        if content is not None:
+            hold.write_text(content, encoding="utf-8", newline="\n")
+        script = self.root / "step.sh"
+        script.write_text(self.scripts[job].replace("\r\n", "\n"), encoding="utf-8", newline="\n")
+        summary = self.root / "summary"
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}
+        env.update(HOME=posix(self.root), DEPLOY_HOLD_FILE="",
+                   GITHUB_STEP_SUMMARY=posix(summary))
+        proc = subprocess.run([BASH, posix(script)], cwd=self.repo, env=env,
+                              capture_output=True, text=True)
+        text = summary.read_text(encoding="utf-8") if summary.exists() else ""
+        return proc, text
+
+    def test_no_hold_passes(self):
+        for job in self.scripts:
+            with self.subTest(job=job):
+                proc, summary = self.run_step(job, None)
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                self.assertEqual(summary, "")
+
+    def test_hold_set_after_the_run_started_refuses(self):
+        future = (datetime.datetime.now(datetime.timezone.utc)
+                  + datetime.timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for job in self.scripts:
+            with self.subTest(job=job):
+                proc, summary = self.run_step(job, f"owner=qa\ntask=soak\nexpires={future}\n")
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn("::error::a measurement deploy hold was set after this run started", proc.stdout)
+                self.assertIn("Refused", summary)
+
+    def test_expired_hold_passes(self):
+        for job in self.scripts:
+            with self.subTest(job=job):
+                proc, _ = self.run_step(job, "owner=qa\ntask=soak\nexpires=2001-01-01T00:00:00Z\n")
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
