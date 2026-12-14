@@ -1117,7 +1117,7 @@ own default timeout of 5 minutes).
 |-------|----------------|---------|
 | `GatewayTargetDown` | Host mode: stop the `go run ./cmd/gateway/` process. Containers mode: `docker compose --profile realtime stop gateway` | Start it again |
 | `GameServerTargetDown` | Host mode: stop the `dotnet run` process. Containers mode: `docker compose --profile realtime stop gameserver-dotnet` | Start it again |
-| `GameServerTickOverrun` | Needs a running game server with load. Containers mode: raise load with `GAMESERVER_BOTS=<n>` in `.env` (bots count as players for the spawner, see the compose comment) and throttle with `docker update --cpus 0.1 rpg-gameserver`. Expect `gameserver_tick_overruns_total` to climb on `:9101/metrics` and the alert after 10m. No cheaper trigger exists; this rule cannot be fired synthetically except through the amtool route above | `docker compose --profile realtime up -d --force-recreate gameserver-dotnet` after removing `GAMESERVER_BOTS` |
+| `GameServerTickOverrun` | Needs a running game server with load. Containers mode: raise load with `GAMESERVER_BOTS=<n>` in `.env` (bots count as players for the spawner, see the compose comment) and throttle with `docker update --cpus 0.1 rpg-gameserver`. Expect `gameserver_tick_overruns_total` to climb on `:9101/metrics` and the alert after 10m. The bots are required: an overrun is counted only when one `TickOnce` runs past the budget (`TickLoop.cs`), so on an idle server a CPU limit alone gives none (`--cpus 0.02` gave 0 in 60 s, and a busy loop inside the container about 0.25% of ticks, in the [2026-12-14 drill](drills/2026-12-14-alerting.md)). `docker update` also cannot move a container created with `--cpus` to a long CFS period (`Conflicting options: CPU Period cannot be updated as NanoCPUs has already been set`). No cheaper trigger exists; this rule cannot be fired synthetically except through the amtool route above | `docker compose --profile realtime up -d --force-recreate gameserver-dotnet` after removing `GAMESERVER_BOTS` |
 | `PostgresDown` | `docker compose stop postgres-game` fires the `postgres-game` series; `docker compose stop postgres` fires `postgres-meta` (this also stops Nakama's DB) | `docker compose up -d postgres-game postgres` |
 | `RedisDown` | `docker compose stop redis` | `docker compose up -d redis` |
 | `GatewayRedisUnreachable` | Needs the gateway running. Stop Redis as in `RedisDown`; the gateway probe flips `gateway_redis_up` to 0 and this alert fires with `RedisDown`. Seeing it alone needs a gateway pointed at a wrong `REDIS_ADDR` | Restore Redis and the gateway's address |
@@ -1127,6 +1127,21 @@ own default timeout of 5 minutes).
 | `HostMetricsDown` | `docker compose --profile monitoring stop node-exporter`; fires after about 2 minutes | `docker compose --profile monitoring up -d node-exporter` |
 | `NakamaRewardsNotLanding` | Needs players or bots killing enemies. Point the game server's `NAKAMA_URL` at the wrong scheme (the real failure) and restart it, or break the reward path some other way, for 10m | Fix `NAKAMA_URL`, restart the game server |
 | `NakamaRewardPathSilent` | Players online with no reward answers for 30m, e.g. a game server with `NAKAMA_URL` unset and a connected bot. Info only: it shows in the UIs and never in Discord | Set `NAKAMA_URL` |
+
+**Recorded drill.** Every rule was fired or covered once on the cloud test VM manual
+stack on 2026-12-14: [drills/2026-12-14-alerting.md](drills/2026-12-14-alerting.md). It holds the
+per-rule trigger, fire, Discord and resolve times and the two limits found:
+`GatewayRedisUnreachable` pages falsely on compose (#578), and the reward-path rules and the 5%
+tick-overrun threshold need a drill under load (#579). Two mechanics the drill found:
+
+- A temporary threshold override for a drill can go into the running Prometheus without a
+  restart. Append a rule group to the bind-mounted `alerts.yaml` **in place**
+  (`cat >>`, so the inode stays the same) and send `SIGHUP` to the Prometheus process in
+  `lgtm` (`POST /-/reload` returns 403, the lifecycle API is off). Restore by writing the
+  saved original back with `cat original > alerts.yaml` and sending `SIGHUP` again.
+- When a reload removes a firing rule, Prometheus sends no resolve for it. Alertmanager
+  resolves it at its `endsAt` timeout, about 4 minutes later, and Discord gets the resolved
+  notice on the next group tick.
 
 To see that a rule is loaded and healthy without firing it, open
 http://localhost:9090/rules, or run
