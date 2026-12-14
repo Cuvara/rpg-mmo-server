@@ -13,7 +13,7 @@ missing product-side way for a Go client to send `sgl_id`.
 
 | File | What it is |
 |---|---|
-| `l12probe.go.txt` | Source of the probe `l12probe`. Verbatim copy of the file used in the drill. The `.txt` suffix keeps Go tooling from compiling it. sha256 `b67af7e35bef6eb9be0db5f5f1dd90070bf0975af7c26f440ee34dccaf311757`. |
+| `l12probe.go.txt` | Source of the probe `l12probe`. Verbatim copy of the file used in the drill. The `.txt` suffix keeps Go tooling from compiling it. sha256 of the committed (LF) file `4185291d514f8ddb0b3028adcf976cc2979a783c63dcf4f6307202bd1c702c54`; the drill copy had CRLF line endings (sha256 `b67af7e35bef6eb9be0db5f5f1dd90070bf0975af7c26f440ee34dccaf311757`) and is otherwise identical. |
 | `probe.sh` | Runs on the VM. Reads `NAKAMA_SERVER_KEY` and `TRANSPORT_KEY` from the tenant env file, runs `l12probe` against the tenant's loopback ports, and prints only lines matching a fixed filter. It prints no key. |
 | `deploy.sh` | Runs on the VM. Reads `NAKAMA_SERVER_KEY`, `TRANSPORT_KEY` and `JWT_SECRET` from the tenant env file, exports them for the tenant smoketest (workaround for issue [#561](https://github.com/Cuvara/rpg-mmo-server/issues/561)), runs `tenant.sh deploy ... --apply`, and prints the timing and a filtered log excerpt. It prints no key. |
 
