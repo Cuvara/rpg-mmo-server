@@ -1,7 +1,8 @@
 name: CD — Build & Deploy
 
 # Branch strategy:
-#   develop    -> dev environment        (runner labels: self-hosted, dev)
+#   develop    -> test-cloud by default  (runner labels: self-hosted, test-cloud)
+#                 DEVELOP_TARGET=dev only when a self-hosted,dev runner exists
 #   staging    -> staging environment    (runner labels: self-hosted, staging)
 #   release-*  -> production environment (runner labels: self-hosted, production)
 #
@@ -9,10 +10,12 @@ name: CD — Build & Deploy
 # rollback path: re-run a previous successful run of this workflow).
 #
 # test-cloud (the single-host cloud test VM, runner labels: self-hosted,
-# test-cloud) is reached ONLY by workflow_dispatch, or by the trigger-test-cloud
-# job after a green develop deploy. It is OFF until the repository variable
+# test-cloud) is reached by develop pushes, workflow_dispatch, or the optional
+# trigger-test-cloud job after a green dev deploy. It is OFF until the repository variable
 # TEST_CLOUD_ENABLED is exactly 'true': `resolve` then reports deploy_enabled=false
-# with a notice, and db-migrate / deploy / post-deploy-smoke are skipped, never red.
+# with a notice, and no job queues for that runner. The deploy-hold job checks
+# $HOME/deploy-hold before environment approval; an active measurement hold skips
+# backup/deploy without changing any environment protection rules.
 # See backend/deploy/docs/CICD.md ("test-cloud") and RUNBOOK-CLOUD-VM.md.
 #
 # ci.yml still owns PR/main validation — this workflow does not replace it.
@@ -27,6 +30,8 @@ name: CD — Build & Deploy
 #                └─ test-integration ────────────────►bundle
 #                                     build-images(*)     │
 #                                                         ▼
+#   resolve -> deploy-hold -------------------------------+
+#                                                         v
 #                                      db-migrate (backup only)
 #                                                         │
 #                                                         ▼
@@ -76,7 +81,7 @@ on:
 
 # One deploy at a time per environment; a newer push supersedes a queued one.
 concurrency:
-  group: cd-${{ github.event.inputs.environment || (github.ref_name == 'develop' && 'dev') || (github.ref_name == 'staging' && 'staging') || 'production' }}
+  group: cd-${{ github.event.inputs.environment || (github.ref_name == 'develop' && (vars.DEVELOP_TARGET || 'test-cloud')) || (github.ref_name == 'staging' && 'staging') || 'production' }}
   cancel-in-progress: true
 
 permissions:
@@ -97,6 +102,7 @@ jobs:
         env:
           DISPATCH_ENV: ${{ github.event.inputs.environment }}
           REF_NAME: ${{ github.ref_name }}
+          DEVELOP_TARGET: ${{ vars.DEVELOP_TARGET }}
           # A REPOSITORY variable on purpose: an Environment variable is readable
           # only inside a job bound to that Environment, and this guard must decide
           # before any job binds to `test-cloud` or queues for its runner label
@@ -108,7 +114,13 @@ jobs:
             target="${DISPATCH_ENV}"
           else
             case "${REF_NAME}" in
-              develop)    target=dev ;;
+              develop)
+                target="${DEVELOP_TARGET:-test-cloud}"
+                case "${target}" in
+                  dev|test-cloud) ;;
+                  *) echo "::error::invalid DEVELOP_TARGET '${target}': expected dev or test-cloud"; exit 1 ;;
+                esac
+                ;;
               staging)    target=staging ;;
               release-*)  target=production ;;
               *) echo "::error::no environment mapping for ref '${REF_NAME}'"; exit 1 ;;
@@ -474,33 +486,40 @@ jobs:
           # dist/deploy/.env.example is a dotfile; v4 drops hidden files by default.
           include-hidden-files: true
 
+  # ------------------------------------------------------------- deploy-hold
+  # No Environment binding: check the runner user's hold before reviewer approval.
+  # Set the hold before the run starts; it cannot stop an already-running deploy.
+  deploy-hold:
+    name: Check measurement deploy hold
+    needs: [resolve]
+    if: needs.resolve.outputs.deploy_enabled == 'true'
+    runs-on: ${{ fromJSON(needs.resolve.outputs.runner_labels) }}
+    timeout-minutes: 5
+    outputs:
+      held: ${{ steps.hold.outputs.held }}
+      hold_reason: ${{ steps.hold.outputs.hold_reason }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: backend/deploy/deploy-hold.sh
+          sparse-checkout-cone-mode: false
+      - name: Check measurement hold
+        id: hold
+        env:
+          DEPLOY_HOLD_FILE: ${{ vars.DEPLOY_HOLD_FILE }}
+        run: bash backend/deploy/deploy-hold.sh
+
   # ------------------------------------------------------------- db-migrate
-  # Schema work happens here, on the deploy runner, BEFORE any new binary is
-  # installed or restarted. Ordering rationale:
-  #
-  #   1. Back up first. The backup is worthless if it is taken after a bad
-  #      migration, so it is the first thing that happens and a failure here
-  #      aborts the deploy (except on a first-ever deploy, where the containers
-  #      do not exist yet — --skip-missing turns that into a warning).
-  #   2. Migrate with the NEW binary against the OLD running servers. Migrations
-  #      must therefore be backward compatible with the currently-deployed code,
-  #      which is the normal expand/contract rule.
-  #   3. Only then does `deploy` install and restart the binaries.
-  #
-  # The gameserver also migrates at boot (idempotently, under an advisory lock),
-  # so this job is about determinism and a backup checkpoint, not correctness:
-  # if it is skipped the schema still converges, just at an unpredictable moment
-  # and with no backup taken.
   db-migrate:
     # Backup only. Migrations moved into `deploy`, between the data tier and the
     # realtime profile — see the note where they used to be. The job id is kept
     # because `deploy` depends on it by name and the backup is still what gates the
     # deploy.
     name: Back up databases
-    needs: [resolve, bundle]
-    # Always true for dev, staging and production. False only for a test-cloud run
-    # while the repository variable TEST_CLOUD_ENABLED is not 'true' (see resolve).
-    if: needs.resolve.outputs.deploy_enabled == 'true'
+    needs: [resolve, bundle, deploy-hold]
+    # Disabled targets and active measurement holds skip backup and deployment.
+    # Implicit success() also blocks deployment when the hold check fails.
+    if: needs.resolve.outputs.deploy_enabled == 'true' && needs.deploy-hold.outputs.held != 'true'
     runs-on: ${{ fromJSON(needs.resolve.outputs.runner_labels) }}
     environment: ${{ needs.resolve.outputs.environment }}
     steps:
@@ -574,10 +593,10 @@ jobs:
   # ----------------------------------------------------------------- deploy
   deploy:
     name: Deploy to ${{ needs.resolve.outputs.environment }}
-    needs: [resolve, bundle, db-migrate]
+    needs: [resolve, bundle, db-migrate, deploy-hold]
     # Same guard as db-migrate; stated here too so the skip does not depend on
     # how a skipped dependency propagates.
-    if: needs.resolve.outputs.deploy_enabled == 'true'
+    if: needs.resolve.outputs.deploy_enabled == 'true' && needs.deploy-hold.outputs.held != 'true'
     runs-on: ${{ fromJSON(needs.resolve.outputs.runner_labels) }}
     environment: ${{ needs.resolve.outputs.environment }}
     outputs:
@@ -1826,8 +1845,8 @@ jobs:
   # DISCORD_WEBHOOK_URL is set; the issue alone needs no secret.
   alert:
     name: Alert on red CD (develop)
-    needs: [resolve, deploy, post-deploy-smoke]
-    if: always() && github.event_name == 'push' && github.ref_name == 'develop'
+    needs: [resolve, deploy-hold, deploy, post-deploy-smoke]
+    if: always() && github.event_name == 'push' && github.ref_name == 'develop' && needs.resolve.outputs.deploy_enabled == 'true' && needs.deploy-hold.outputs.held != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1873,6 +1892,7 @@ jobs:
       always()
       && github.event_name == 'push'
       && github.ref_name == 'develop'
+      && needs.resolve.outputs.environment == 'dev'
       && needs.deploy.result == 'success'
       && needs.post-deploy-smoke.result != 'failure'
       && needs.post-deploy-smoke.result != 'cancelled'
@@ -1894,11 +1914,14 @@ jobs:
 
   summary:
     name: Pipeline summary
-    needs: [resolve, deploy, post-deploy-smoke]
+    needs: [resolve, deploy-hold, deploy, post-deploy-smoke]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Write step summary
+        env:
+          DEPLOY_HELD: ${{ needs.deploy-hold.outputs.held }}
+          HOLD_REASON: ${{ needs.deploy-hold.outputs.hold_reason }}
         run: |
           {
             echo "### CD — ${{ needs.resolve.outputs.environment }}"
@@ -1909,6 +1932,8 @@ jobs:
             echo "| commit | \`${{ github.sha }}\` |"
             echo "| runner | \`${{ join(fromJSON(needs.resolve.outputs.runner_labels), ', ') }}\` |"
             echo "| deploy enabled | ${{ needs.resolve.outputs.deploy_enabled }} |"
+            printf '| deploy hold | %s |\n' "$DEPLOY_HELD"
+            printf '| hold reason | %s |\n' "$HOLD_REASON"
             echo "| deploy dir | \`${{ needs.deploy.outputs.deploy_dir }}\` |"
             echo "| deploy mode | \`${{ needs.deploy.outputs.deploy_mode }}\` |"
             echo "| deploy | ${{ needs.deploy.result }} |"
