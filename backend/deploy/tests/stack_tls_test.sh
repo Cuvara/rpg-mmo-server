@@ -25,6 +25,7 @@ absent() { ! grep -Fq -- "$1" "$2"; }
 # Layout mirrors the repo: stack.sh runs `cd ../smoketest` for `check`.
 mkdir -p "$WORK/deploy/tls/certs" "$WORK/smoketest" "$WORK/bin"
 cp "$STACK_SH" "$WORK/deploy/stack.sh"
+cp "$HERE/../internal-ports.sh" "$WORK/deploy/internal-ports.sh"
 cp "$HERE/../.env.example" "$WORK/deploy/.env.example"
 printf 'fixture certificate\n' > "$WORK/deploy/tls/certs/tls.crt"
 printf 'fixture key\n' > "$WORK/deploy/tls/certs/tls.key"
@@ -43,10 +44,18 @@ cat > "$WORK/bin/stack-compose-stub" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$STACK_TLS_LOG/compose.args"
 case "$*" in
+*"config --environment") echo BIND_INTERNAL=127.0.0.1 ;;
+*"config --format json") echo '{"services":{"postgres":{"ports":[{"target":5432,"host_ip":"127.0.0.1"}]}}}' ;;
+*"ps --all --quiet") echo fixture-container ;;
 *" ping") echo PONG ;;
 *"smembers servers:map:"*) echo fixture-server ;;
 *) exit 0 ;;
 esac
+STUB
+cat > "$WORK/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+[ "$*" = 'inspect fixture-container' ] || exit 99
+echo '[{"Config":{"Labels":{"com.docker.compose.service":"postgres"}},"HostConfig":{"PortBindings":{}},"NetworkSettings":{"Ports":{}}}]'
 STUB
 chmod +x "$WORK/bin/"*
 # Only used by the key-owner cases: reports uid 65532 for `stat -c %u`.

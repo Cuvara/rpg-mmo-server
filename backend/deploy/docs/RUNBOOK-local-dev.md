@@ -726,3 +726,16 @@ Until 2026-09-07 an existing `.so` was never rebuilt, which is how a mainline st
 eleven-day-old plugin. A git checkout touches files, so the first `up` after switching branches
 rebuilds once even when nothing changed — that is the intended, cheap side of the trade. To force a
 rebuild by hand: `rm modules/nakama.so && ./stack.sh up`. `--no-build` skips the check entirely.
+
+### Internal publications
+
+Internal compose host ports default to `BIND_INTERNAL=127.0.0.1`. Run
+`./stack.sh preflight` to validate resolved bindings without starting containers.
+An isolated local/scratch stack can explicitly use `BIND_INTERNAL=0.0.0.0`
+(with a warning); any other `DEPLOY_ENVIRONMENT` refuses that opt-out. Public
+client ports and Grafana's independent `GRAFANA_BIND` keep their existing values.
+Container-to-container access uses service DNS; host tools continue using localhost.
+
+Existing `OTLP_BIND`, `PROMETHEUS_BIND` and `ALERTMANAGER_BIND` overrides inherit
+`BIND_INTERNAL` when empty. An explicit `INTERNAL_BIND_ALLOW` lists permitted
+non-loopback addresses; shared stacks always refuse wildcard publications.

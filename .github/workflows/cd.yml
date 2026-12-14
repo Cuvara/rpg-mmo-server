@@ -14,8 +14,12 @@ name: CD — Build & Deploy
 # trigger-test-cloud job after a green dev deploy. It is OFF until the repository variable
 # TEST_CLOUD_ENABLED is exactly 'true': `resolve` then reports deploy_enabled=false
 # with a notice, and no job queues for that runner. The deploy-hold job checks
-# $HOME/deploy-hold before environment approval; an active measurement hold skips
-# backup/deploy without changing any environment protection rules.
+# vars.DEPLOY_HOLD_FILE (default: runner $HOME/deploy-hold) before environment
+# approval; deploy-meta uses /var/lib/rpg-deploy-control/deploy-hold for both
+# stacks once enabled. An active hold skips backup/deploy for both stacks.
+# After a green test-cloud smoke, META_DEPLOY_ENABLED=true additionally updates
+# the manual rpg-mmo-meta checkout through an owner-installed restricted wrapper.
+# It keeps that checkout's .env, TLS overlays and map02; see CICD.md owner steps.
 # See backend/deploy/docs/CICD.md ("test-cloud") and RUNBOOK-CLOUD-VM.md.
 #
 # ci.yml still owns PR/main validation — this workflow does not replace it.
@@ -35,7 +39,8 @@ name: CD — Build & Deploy
 #                                      db-migrate (backup only)
 #                                                         │
 #                                                         ▼
-#                                        deploy ─► post-deploy-smoke ─► summary
+#                                        deploy -> post-deploy-smoke -> deploy-meta
+#                                                               \----> summary / alert
 #
 #   Schema migrations run INSIDE deploy, between bringing up the data tier and
 #   starting the realtime profile. They cannot run in db-migrate: that job is
@@ -80,9 +85,11 @@ on:
         default: false
 
 # One deploy at a time per environment; a newer push supersedes a queued one.
+# Meta-enabled develop runs finish before the next run: workflow cancellation
+# must not interrupt the manual stack's up/health (job concurrency cannot help).
 concurrency:
   group: cd-${{ github.event.inputs.environment || (github.ref_name == 'develop' && (vars.DEVELOP_TARGET || 'test-cloud')) || (github.ref_name == 'staging' && 'staging') || 'production' }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !(vars.META_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/develop') }}
 
 permissions:
   contents: read
@@ -445,6 +452,7 @@ jobs:
           cp backend/deploy/docker-compose.agones.yml dist/deploy/
           cp backend/deploy/Makefile dist/deploy/
           cp backend/deploy/.env.example dist/deploy/
+          cp backend/deploy/internal-ports.sh dist/deploy/
           # Everything docker-compose.yml bind-mounts must travel with it, or
           # `compose up` on a fresh host fails (or, worse, docker creates an
           # empty DIRECTORY where a config file was expected):
@@ -458,6 +466,7 @@ jobs:
           cp scripts/deploy-local.sh dist/scripts/
           echo "${GITHUB_SHA}" > dist/COMMIT
           for f in bin/gateway bin/smoketest bin/verify-probe bin/gameserver-dotnet deploy/nakama.so \
+                   deploy/internal-ports.sh \
                    scripts/deploy-local.sh \
                    deploy/monitoring/prometheus.yaml \
                    deploy/monitoring/alerts.yaml \
@@ -719,6 +728,8 @@ jobs:
       # and, at the bottom of that file, what it cannot.
       - name: Isolation preflight (refuse to deploy onto another environment)
         env:
+          BIND_INTERNAL: ${{ vars.BIND_INTERNAL || '127.0.0.1' }}
+          INTERNAL_BIND_ALLOW_ALL: ${{ vars.INTERNAL_BIND_ALLOW_ALL || '0' }}
           DEPLOY_ENVIRONMENT: ${{ needs.resolve.outputs.environment }}
           RPG_DEPLOY_DIR: ${{ vars.RPG_DEPLOY_DIR || '/opt/rpg-mmo' }}
           COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME || 'rpg-mmo-meta' }}
@@ -799,6 +810,7 @@ jobs:
           install -m 0644 dist/deploy/docker-compose.agones.yml "$RPG_DEPLOY_DIR/deploy/docker-compose.agones.yml"
           install -m 0644 dist/deploy/Makefile           "$RPG_DEPLOY_DIR/deploy/Makefile"
           install -m 0644 dist/deploy/.env.example       "$RPG_DEPLOY_DIR/deploy/.env.example"
+          install -m 0644 dist/deploy/internal-ports.sh   "$RPG_DEPLOY_DIR/deploy/internal-ports.sh"
           # Compose bind-mount sources. Replaced wholesale so a file deleted in
           # git also disappears on the host; docker re-reads them on `up`.
           # Prometheus, Grafana and Alertmanager read these files ONCE at start,
@@ -928,7 +940,10 @@ jobs:
           GRAFANA_USER: ${{ vars.GRAFANA_USER || 'admin' }}
           GRAFANA_ANONYMOUS: ${{ vars.GRAFANA_ANONYMOUS || 'false' }}
           GRAFANA_PORT: ${{ vars.GRAFANA_PORT || '3000' }}
-          GRAFANA_BIND: ${{ vars.GRAFANA_BIND || '0.0.0.0' }}
+          BIND_INTERNAL: ${{ vars.BIND_INTERNAL || '127.0.0.1' }}
+          INTERNAL_BIND_ALLOW: ${{ vars.INTERNAL_BIND_ALLOW }}
+          GAMESERVER_CONTENT_BIND: ${{ vars.GAMESERVER_CONTENT_BIND || '' }}
+          GRAFANA_BIND: ${{ vars.GRAFANA_BIND || vars.BIND_INTERNAL || '127.0.0.1' }}
           PROMETHEUS_PORT: ${{ vars.PROMETHEUS_PORT || '9090' }}
           PROMETHEUS_BIND: ${{ vars.PROMETHEUS_BIND || '127.0.0.1' }}
           OTLP_GRPC_PORT: ${{ vars.OTLP_GRPC_PORT || '4317' }}
@@ -1261,6 +1276,9 @@ jobs:
             echo "ALERTMANAGER_DISCORD_WEBHOOK_URL=${alertmanager_webhook}"
             echo "GRAFANA_ANONYMOUS=${GRAFANA_ANONYMOUS}"
             echo "GRAFANA_PORT=${GRAFANA_PORT}"
+            echo "BIND_INTERNAL=${BIND_INTERNAL}"
+            echo "INTERNAL_BIND_ALLOW=${INTERNAL_BIND_ALLOW}"
+            echo "GAMESERVER_CONTENT_BIND=${GAMESERVER_CONTENT_BIND}"
             echo "GRAFANA_BIND=${GRAFANA_BIND}"
             echo "PROMETHEUS_PORT=${PROMETHEUS_PORT}"
             echo "PROMETHEUS_BIND=${PROMETHEUS_BIND}"
@@ -1901,6 +1919,65 @@ jobs:
           # hostless or wrong for a published port.
           "$RPG_DEPLOY_DIR/bin/smoketest"
 
+  # -------------------------------------------------------------- deploy-meta
+  # One test-cloud runner, after its deploy AND smoke succeeded in this run.
+  # Never feed the manual git checkout through the bundle sync / .env generator.
+  # The root-owned wrapper runs as ubuntu, validates a clean develop lineage,
+  # backs up both databases, re-checks the hold, fast-forwards to github.sha,
+  # then runs stack.sh up + health with the manual .env / TLS / map02 intact.
+  deploy-meta:
+    name: Deploy manual rpg-mmo-meta
+    needs: [resolve, deploy-hold, deploy, post-deploy-smoke]
+    if: >-
+      needs.resolve.outputs.environment == 'test-cloud'
+      && needs.resolve.outputs.deploy_enabled == 'true'
+      && github.ref == 'refs/heads/develop'
+      && vars.META_DEPLOY_ENABLED == 'true'
+      && needs.deploy-hold.outputs.held != 'true'
+      && needs.deploy.result == 'success'
+      && needs.post-deploy-smoke.result == 'success'
+    runs-on: ${{ fromJSON(needs.resolve.outputs.runner_labels) }}
+    environment: test-cloud
+    timeout-minutes: 60
+    outputs:
+      held: ${{ steps.deploy.outputs.held || steps.hold.outputs.held }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: meta-deploy-src
+          sparse-checkout: backend/deploy/deploy-hold.sh
+          sparse-checkout-cone-mode: false
+      - name: Re-check measurement hold before meta backup
+        id: hold
+        env:
+          DEPLOY_HOLD_FILE: ${{ vars.DEPLOY_HOLD_FILE }}
+        run: bash meta-deploy-src/backend/deploy/deploy-hold.sh
+      - name: Back up, update and verify the manual stack
+        id: deploy
+        if: steps.hold.outputs.held == 'false'
+        env:
+          META_COMMIT: ${{ github.sha }}
+          META_DEPLOY_DIR: ${{ vars.META_DEPLOY_DIR || '/home/ubuntu/rpg-mmo-server' }}
+          DEPLOY_HOLD_FILE: ${{ vars.DEPLOY_HOLD_FILE }}
+        run: |
+          set -euo pipefail
+          # Never sudo a script from the runner workspace or a caller-chosen path.
+          # The owner must install the root-owned wrapper and sudoers rule first.
+          rc=0
+          sudo -n -H -u ubuntu /usr/local/sbin/rpg-meta-deploy \
+            "$META_COMMIT" "$META_DEPLOY_DIR" "${DEPLOY_HOLD_FILE:-$HOME/deploy-hold}" || rc=$?
+          case "$rc" in
+            0) echo 'held=false' >> "$GITHUB_OUTPUT" ;;
+            75)
+              echo 'held=true' >> "$GITHUB_OUTPUT"
+              echo 'Meta deploy skipped: measurement hold was set before stack update.' >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo '::error::manual meta deploy failed; check owner setup, checkout, backup and health logs'
+              exit "$rc"
+              ;;
+          esac
+
   # ----------------------------------------------------------------- summary
   # Keeps one issue open while CD on develop is red and closes it on recovery. CD failed
   # on every develop run from 2026-09-13 to 2026-09-24 without anyone noticing -- CI was
@@ -1910,7 +1987,7 @@ jobs:
   # DISCORD_WEBHOOK_URL is set; the issue alone needs no secret.
   alert:
     name: Alert on red CD (develop)
-    needs: [resolve, deploy-hold, deploy, post-deploy-smoke]
+    needs: [resolve, deploy-hold, deploy, post-deploy-smoke, deploy-meta]
     if: always() && github.event_name == 'push' && github.ref_name == 'develop' && needs.resolve.outputs.deploy_enabled != 'false' && needs.deploy-hold.outputs.held != 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -1930,8 +2007,22 @@ jobs:
           SHA: ${{ github.sha }}
           DEPLOY_RESULT: ${{ needs.deploy.result }}
           SMOKE_RESULT: ${{ needs['post-deploy-smoke'].result }}
+          META_RESULT: ${{ needs.deploy-meta.result }}
+          META_HELD: ${{ needs.deploy-meta.outputs.held }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: bash .github/scripts/cd-red-alert.sh
+        run: |
+          set -euo pipefail
+          echo "meta deploy=$META_RESULT held=$META_HELD"
+          # A measurement skip or superseded meta job must not close an open
+          # cd-red issue. A real meta failure joins the existing red-CD alert.
+          if [ "$META_HELD" = true ] || [ "$META_RESULT" = cancelled ]; then
+            echo '::notice::meta deployment held or cancelled; leaving cd-red unchanged'
+            exit 0
+          fi
+          if [ "$META_RESULT" = failure ]; then
+            export DEPLOY_RESULT=failure
+          fi
+          bash .github/scripts/cd-red-alert.sh
 
   # ------------------------------------------------------- trigger-test-cloud
   # Optional auto-deploy of develop to the cloud test VM, AFTER the dev deploy is
@@ -1979,7 +2070,7 @@ jobs:
 
   summary:
     name: Pipeline summary
-    needs: [resolve, deploy-hold, deploy, post-deploy-smoke]
+    needs: [resolve, deploy-hold, deploy, post-deploy-smoke, deploy-meta]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -1987,6 +2078,7 @@ jobs:
         env:
           DEPLOY_HELD: ${{ needs.deploy-hold.outputs.held }}
           HOLD_REASON: ${{ needs.deploy-hold.outputs.hold_reason }}
+          META_HELD: ${{ needs.deploy-meta.outputs.held }}
         run: |
           {
             echo "### CD — ${{ needs.resolve.outputs.environment }}"
@@ -2003,4 +2095,7 @@ jobs:
             echo "| deploy mode | \`${{ needs.deploy.outputs.deploy_mode }}\` |"
             echo "| deploy | ${{ needs.deploy.result }} |"
             echo "| smoke test | ${{ needs['post-deploy-smoke'].result }} |"
+            echo "| meta deploy enabled | ${{ vars.META_DEPLOY_ENABLED == 'true' }} |"
+            echo "| meta deploy | ${{ needs.deploy-meta.result }} |"
+            printf '| meta deploy hold | %s |\n' "$META_HELD"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -245,6 +245,8 @@ if [[ $APPLY == 1 ]]; then
         [[ -n ${WRITTEN[$key]:-} ]] || printf '%s=%s\n' "$key" "${VALUES[$key]}" >> "$TEMP_ENV"
     done
     chmod 600 "$TEMP_ENV"
+    # Validate the candidate before publishing either env or registry state.
+    (ENV_FILE=$TEMP_ENV; tenant_internal_ports config)
     if [[ $REGISTERED == 0 ]]; then
         TEMP_REGISTRY=$(mktemp "$STATE_DIR/.registry.XXXXXX")
         if [[ -f $REGISTRY ]]; then cat -- "$REGISTRY" > "$TEMP_REGISTRY"; else printf '%s\n' "$HEADER" > "$TEMP_REGISTRY"; fi

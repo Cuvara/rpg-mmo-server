@@ -58,6 +58,7 @@ compose_up_collector() {
 
 # compose_up_stack [UP FLAGS...]   e.g. compose_up_stack --remove-orphans
 compose_up_stack() {
+	internal_ports_check config _compose || return
 	local services svc core=()
 	services="$(_compose config --services)" || return
 	while IFS= read -r svc; do
@@ -73,7 +74,11 @@ compose_up_stack() {
 		return 1
 	fi
 	_compose up -d "$@" "${core[@]}" || return
+	internal_ports_check live _compose || return
 	if [ "${MONITORING_ENABLED:-true}" != "false" ]; then
 		compose_up_collector
 	fi
 }
+
+# Publication guards are also used by CD, before and after each core up.
+source "$(dirname -- "${BASH_SOURCE[0]}")/internal-ports.sh"
