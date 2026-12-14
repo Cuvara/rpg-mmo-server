@@ -164,6 +164,8 @@ func WriteSummary(w io.Writer, results []*Result) {
 				best = r.Config.Players
 			}
 		}
+		fmt.Fprintf(w, "  players=%d graceful leaves (whole run, including teardown) %d   send failures %d   ACK timeouts %d   ACK unknown %d\n",
+			r.Config.Players, r.Client.GracefulLeaves, r.Client.DisconnectSendFailures, r.Client.DisconnectAckTimeouts, r.Client.DisconnectAckUnknown)
 	}
 	if best > 0 {
 		fmt.Fprintf(w, "\nHIGHEST PASSING LEVEL: %d players on one game server\n", best)

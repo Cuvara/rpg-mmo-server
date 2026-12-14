@@ -72,6 +72,14 @@ type ResultConfig struct {
 
 // ClientStats is everything the virtual clients observed themselves.
 type ClientStats struct {
+	// Whole-run graceful leaves (including final teardown), and disjoint failure
+	// outcomes. ACK unknown means the pinned KCP layout could not be inspected.
+	// Non-KCP sends do not claim a transport ACK.
+	GracefulLeaves         int `json:"graceful_leaves"`
+	DisconnectSendFailures int `json:"disconnect_send_failures"`
+	DisconnectAckTimeouts  int `json:"disconnect_ack_timeouts"`
+	DisconnectAckUnknown   int `json:"disconnect_ack_unknown"`
+
 	PlayersRequested int `json:"players_requested"`
 	PlayersJoined    int `json:"players_joined"`
 	PlayersFailed    int `json:"players_failed"`

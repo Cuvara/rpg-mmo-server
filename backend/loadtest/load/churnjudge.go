@@ -335,6 +335,12 @@ type ChurnJudgement struct {
 	// AbruptDropsReleased counts the converse, which should not happen.
 	GracefulDropsHeld   int `json:"graceful_drops_held"`
 	AbruptDropsReleased int `json:"abrupt_drops_released"`
+	// Harness diagnostics cover the whole run, including final teardown; they
+	// do not prove that the application processed a transport-ACKed leave.
+	GracefulLeaves         int `json:"graceful_leaves"`
+	DisconnectSendFailures int `json:"disconnect_send_failures"`
+	DisconnectAckTimeouts  int `json:"disconnect_ack_timeouts"`
+	DisconnectAckUnknown   int `json:"disconnect_ack_unknown"`
 	// MaxPositionDistance is the largest reference-to-rejoin displacement over the
 	// judged samples whose entity was present.
 	MaxPositionDistance float64 `json:"max_position_distance_units"`
@@ -526,7 +532,11 @@ func JudgeChurn(res *Result, log *HoldStateLog) (*ChurnJudgement, error) {
 		InProcessPass: c.Pass, InProcessReason: c.Reason,
 		LoadtestVerdict: loadtestVerdict(res.Verdict), LoadtestReason: res.Verdict.Reason,
 		Drops: c.Drops, SampleCount: len(c.Samples),
-		ByKind: map[string]*JudgeKindCounts{},
+		GracefulLeaves:         res.Client.GracefulLeaves,
+		DisconnectSendFailures: res.Client.DisconnectSendFailures,
+		DisconnectAckTimeouts:  res.Client.DisconnectAckTimeouts,
+		DisconnectAckUnknown:   res.Client.DisconnectAckUnknown,
+		ByKind:                 map[string]*JudgeKindCounts{},
 		Log: JudgeLogStats{
 			Lines: log.Total, JSONLines: log.JSON, NonJSONLines: log.NonJSON,
 			HoldStateLines: len(log.Lines), ByKind: map[string]int{}, RunLinesUnmatched: map[string]int{},
@@ -716,6 +726,8 @@ func WriteChurnJudgement(w io.Writer, j *ChurnJudgement) {
 	}
 	fmt.Fprintf(w, "  graceful drops held (MsgDisconnect not seen, #544) %d   abrupt drops released %d   unmatched hold_state lines of this run: %s\n",
 		j.GracefulDropsHeld, j.AbruptDropsReleased, kindSummary(j.Log.RunLinesUnmatched))
+	fmt.Fprintf(w, "  graceful leaves (whole run, including teardown) %d   send failures %d   ACK timeouts %d   ACK unknown %d\n",
+		j.GracefulLeaves, j.DisconnectSendFailures, j.DisconnectAckTimeouts, j.DisconnectAckUnknown)
 	fmt.Fprintf(w, "  max position distance %.6f units (epsilon %.2f)   hold_state ts - drop (ms, p50/p99/max) %.1f/%.1f/%.1f\n",
 		j.MaxPositionDistance, j.PositionEpsilon, j.LineMinusDropMs.P50, j.LineMinusDropMs.P99, j.LineMinusDropMs.Max)
 	inproc := "PASS"
