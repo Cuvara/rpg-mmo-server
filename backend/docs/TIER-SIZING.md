@@ -39,9 +39,12 @@ Sources (all in this repository):
 
 ## 1. Unit of sale
 
-The unit is one **tenant stack**: one compose project (see `environments.tsv`: one row per
-stack, one `compose_project` and one `name_prefix` per row) that holds exactly one loaded
-**map-server container** plus the shared services that serve it.
+The unit of sale is one **map-server container** (1.1). It runs inside a **tenant stack**:
+one compose project (see `environments.tsv`: one row per stack, one `compose_project` and one
+`name_prefix` per row). Each stack carries one set of **shared services** (gateway, Nakama,
+two Postgres, Redis; 1.2) that serves every map-server container of that stack. A tier in
+section 4 is a number of map-server containers, not a number of stacks. The shared services
+are a fixed cost per stack and do not multiply with the map-server count.
 
 ### 1.1 The map-server container
 
@@ -57,7 +60,7 @@ stack, one `compose_project` and one `name_prefix` per row) that holds exactly o
 The I1 run used exactly these limits: `NanoCpus=1000000000` and 256 MiB (I1 §2 "Container
 limits"). Every per-container cell in section 2 is for this shape.
 
-### 1.2 Shared services of one tenant stack
+### 1.2 Shared services of one tenant stack (one set per stack, not per container)
 
 Limits are the compose defaults (`*_CPU_LIMIT` / `*_MEM_LIMIT`). Overrides come from a tenant
 or stack `.env`; `.env.example:459-505` repeats the same defaults.
@@ -108,16 +111,17 @@ Reading this table:
 | Map-server container, loaded: working set (loadtest scrape) / `docker stats` max | **76 / 53 MiB at 25**, 84 / 60 at 50, 105 / 82 at 100, 111 / 90 at 125, 142 / 119 at 150, 162 / 140 at 200 | `i1-20261210-p025-r1..r3` ... `i1-20261210-p200-r1..r3` (I1 §5.2) | sealed, 300 enemies, never OOM-killed (I1 §4) |
 | Map-server container, loaded: CPU median / max (% of quota) | 7.6 / 17.2 at 25; 14.6 / 35.7 at 50; 33.8 / 71.4 at 100; 45.9 / 87.6 at 125; 62.6 / 98.4 at 150; 94.7 / 99.9 at 200 | I1 §5.2 (same run ids) | |
 | Map-server container, 1 h at 10 bots | CPU median / max 4.6 / 7.2%; RSS 64.7 MiB at 10 min, +7.3 MiB by 60 min (about 0.15 MiB/min) | `soak-i3-cloudsoak-20261209T042551Z` (I3 §5.1 rows "Server container CPU" and "Server RSS") | server side only, 10 Go bots |
-| Gateway, Nakama, Postgres x2, Redis | CPU only, **idle** (no client of ours): median 1.0-5.3% of one core for the five together, largest 2 s sample 26.9% | I1 §5.3 ("rest of `rpg-mmo-meta`") | Memory: **UNKNOWN** — no cited run recorded it |
-| Second map server `rpg-gameserver-map02` (idle) | CPU median 0.7-0.8% of one core, max 1.2% | I1 §5.3 | idle |
-| Monitoring stack | CPU median 2.1-3.2% of one core, max 15.7% | I1 §5.3 | idle; memory UNKNOWN |
+| Gateway, Nakama, Postgres x2, Redis: CPU | **Idle** (no client of ours): median 1.0-5.3% of one core for the five together, largest 2 s sample 26.9% | I1 §5.3 ("rest of `rpg-mmo-meta`") | idle, `-join direct` |
+| Gateway, Nakama, Postgres x2, Redis: memory | **Idle**, `docker stats` over 42 samples per run: `rpg-gateway` 11.9-12.2 MiB (r1) and 12.2-12.8 (r2) of 128 MiB; `rpg-nakama` 31.3-31.5 and 35.8-35.9 of 1 GiB; `rpg-postgres` (meta) 41.5-41.8 and 41.5-45.4 of 512 MiB; `rpg-postgres-game` 43.4-47.5 and 41.9-43.9 of 512 MiB; `rpg-redis` 5.4-5.9 and 5.4-5.9 of 256 MiB. Sum of the five, first sample of r1: 134.1 MiB (12.16 + 31.27 + 41.53 + 43.4 + 5.676) | `i1-20261210-c0-idle-r1`, `i1-20261210-c0-idle-r2`; raw: `backend/loadtest/results/2026-12-10-develop-7f3ded9-load-i1/server/<run id>/docker-stats.log` (first sample, lines 3, 23-26; not summarised in the I1 record, read from the log) | 0 players, shared services idle; **no run recorded them under player load** |
+| Second map server `rpg-gameserver-map02` (idle) | CPU median 0.7-0.8% of one core, max 1.2% (I1 §5.3). Memory **177.8-178.1 MiB (r1) and 181.7-182.3 MiB (r2) of 256 MiB** | I1 §5.3; `docker-stats.log` of `i1-20261210-c0-idle-r1` and `i1-20261210-c0-idle-r2` | idle, no players. The first map container idles at 17.2-27.8 MiB in the same logs. The cause of the 8x gap is **UNKNOWN**; I1 does not discuss it (see 4.2, Standard) |
+| Monitoring stack | CPU median 2.1-3.2% of one core, max 15.7% (I1 §5.3). Memory, largest member `rpg-lgtm` 440.4-481.9 MiB of 2 GiB; `rpg-alloy` 93.9-94.4 of 256 MiB | I1 §5.3; the same two `docker-stats.log` files | idle |
 
 **UNKNOWN, and the run that would close each:**
 
 - Memory and CPU of gateway, Nakama, both Postgres and Redis **under player load** (join,
-  login, save-on-leave). Closing run: the G6 loadtest leg (login, enter-world, join through
-  the gateway with `docker stats` on every container). I1 used `-join direct`, so none of
-  these was loaded (I1 §3.8, §9 "No G6").
+  login, save-on-leave). Only their idle memory is recorded (table above). Closing run: the G6
+  loadtest leg (login, enter-world, join through the gateway with `docker stats` on every
+  container). I1 used `-join direct`, so none of these was loaded (I1 §3.8, §9 "No G6").
 - Postgres size and write rate at N tenants' worth of players. No run.
 
 ---
@@ -142,7 +146,7 @@ Protobuf, `-movement cluster`, 300 enemies inside the AOI, enemy AI on, bots nev
 | **G1** at 200 | — | — | **200** fails both thresholds: 24.05 ms (23.98-24.41); CFS throttled in 48.3% of periods (46.1-51.5%); **quota-bound** | `i1-20261210-p200-r1..r3` (I1 §5.2, §7.1) | same |
 | **G2** downstream, declared mix | `< 50 KB/s` per client at 25 players + 300 enemies | **25**: 28.4 KiB/s (28.3-29.2) = **29.0 KB/s**, PASS | not applicable at the declared mix | `i1-20261210-p025-r1..r3` (I1 §8); D1 `d1-20261209-r2-p025` 29.7 KiB/s. Owner decision 2026-12-14 (Gates G2 "Owner decision") | same; the declared mix |
 | **G2** beyond the declared mix | same threshold | 50 players: 38.5 KiB/s = 39.4 KB/s (numeric PASS, **outside the declared mix, not committed**) | **100**: 56.9 KiB/s = **58.3 KB/s** FAIL; 125: 68.4; 150: 77.1; 200: 91.3 KB/s | `i1-20261210-p050-r1..r3`, `i1-20261210-p100-r1..r3`, `p125`, `p150`, `p200` (I1 §8); D1 `d1-20261209-r2-p100` 57.6 KiB/s, `d1-20261209-r2-p200` 93.5 KiB/s | 300 enemies in every AOI |
-| **G3** snapshot delivery gap | `snapshot_cadence` max gap 250 ms; `snapshot_update_gap` 200 ms (policy, unvalidated) | **NOT SETTLED.** Server side only: no gap above 250 ms at 10 sealed bots for 3600 s (bot interval max 85.4 ms) | — | `soak-i3-cloudsoak-20261209T042551Z`, control `soak-i3-cloudctrl-20261209T041457Z` (I3 §5.1; §6). Rendered-client soak `20261023T071851Z-S09-i9fl` FAILED (4695 ms freeze, Gates G3). #473 not reproduced | G3 is **open**: it needs a rendered-client S09 on a quiet host. No players-per-container number from G3 |
+| **G3** snapshot delivery gap | `snapshot_cadence` max gap 250 ms; `snapshot_update_gap` 200 ms (policy, unvalidated) | **NOT SETTLED.** Server side only: no gap above 250 ms at 10 sealed bots for 3600 s (bot interval max 85.4 ms) | — | `soak-i3-cloudsoak-20261209T042551Z`, control `soak-i3-cloudctrl-20261209T041457Z` (I3 §5.1; §6). Rendered-client soak `20261023T071851Z-S09-i9fl` FAILED (4695 ms freeze, Gates G3). #473 not reproduced | G3 is **open**: it needs a rendered-client S09 on a quiet host. The I3 path was in-VPC only, **not a WAN or internet path** (I3 §3.4, §7). No players-per-container number from G3 |
 | **G5** reconnect inside the hold | 100% of attempts resume entity, position, hp | **Partly met.** 999/999 rejoins resumed the same entity at 25 Go bots; 0 leaks; hp/position continuity read 147-166 of 199-200 per cell (FAIL, harness issue) | — | I4 run ids: `churn-i4-c1-abrupt-20261209T125233Z`, `churn-i4-c2-graceful-20261209T130605Z`, `churn-i4-c3-abrupt-long-20261209T131939Z`, `churn-i4-lc1-loss5-abrupt-20261209T141241Z`, `churn-i4-lc2-jitter-abrupt-20261209T142616Z`, control `churn-i4-c0-ctrl-20261209T123944Z` (Gates G5 "Status") | AWS stack, develop `eea53a7`, TLS, sealed; 25 bots only. Open: #544, #545, #546 |
 | **G6** gateway auth p99 `< 100 ms` | | **UNKNOWN** | | `-join direct` skips the gateway in D1, I1 and I3 (I1 §8). Closing run: G6 loadtest leg through the gateway | |
 | **G7** memory `< 256 MiB` per pod | container limit 256 MiB | 200 players: working set 162 MiB, `docker stats` max 140 MiB, never OOM-killed | not reached | `i1-20261210-p200-r1..r3` (I1 §5.2; Gates G7) | 1 vCPU / 256 MiB, sealed, AI on |
@@ -250,14 +254,15 @@ Size to the cells below, not to the first failing level:
 | Tier (draft names) | Map-server containers | Players per container | Players per stack (arithmetic) | Status of each number |
 |---|---|---|---|---|
 | **Starter** | 1 | 25 | 25 | Fully covered: G1 `i1-20261210-p025-r1..r3`, G2 at the declared mix (owner decision), G7 `i1-20261210-p025-r1..r3`. G3 open, G5 partly met (section 2.1) |
-| **Standard** | 2 (`map_01` and `map_02`; ADR-2 gives each map its own container) | 25 | 50 | **Per-container cells only.** Two containers loaded at once on one host is **UNKNOWN** (section 3.2, closing run 2). The second-map container exists in compose (`docker-compose.override.yml:68`) and has been measured **idle** only (I1 §5.3, 0.7-0.8% CPU) |
+| **Standard** | 2 (`map_01` and `map_02`; ADR-2 gives each map its own container), sharing one set of shared services | 25 | 50 | **Per-container cells only.** Two containers loaded at once on one host is **UNKNOWN** (section 3.2, closing run 2). The second-map container exists in compose (`docker-compose.override.yml:68`) and has been measured **idle** only: 0.7-0.8% CPU (I1 §5.3) and 177.8-182.3 MiB of 256 MiB memory (`i1-20261210-c0-idle-r1`, `i1-20261210-c0-idle-r2`, 1.4). Its idle memory is 8x the first container's and unexplained, so its loaded memory is **UNKNOWN** and may not fit 256 MiB; closing run: the section 3.2 run 2 with `docker stats` on both containers |
 | *Open candidate, needs an owner decision* | 1 | 50 | 50 | G1 passes both thresholds 3/3 (2.42 ms, `i1-20261210-p050-r1..r3`, margin 3.4x to 8.33 ms), G2 reads 39.4 KB/s (38.5 KiB/s) numerically under 50, but **50 players is outside the declared mix** the owner committed. It becomes a tier only if the owner widens the committed mix |
 
 For all tiers:
 
 - **VM size: UNKNOWN** (section 3). A tier is not tied to an instance type yet.
-- **Shared services:** one set of gateway, Nakama, two Postgres and Redis per stack (section
-  1.2). Their loaded footprint is UNKNOWN (section 1.4).
+- **Shared services:** one set of gateway, Nakama, two Postgres and Redis per stack, shared by
+  the stack's map-server containers (section 1.2). Their idle memory is measured (section 1.4);
+  their footprint under player load is UNKNOWN.
 - **Dungeon servers:** not sized here. No run measured a dungeon container (Gates G5 "Gap":
   dungeon holds not covered).
 - **The tier list is not a statement about CCU.** "Players per stack" is the product of two
@@ -319,6 +324,16 @@ in the window), against 6 gen1 at 100-150 (I1 §7.1).
 - **G3 is open.** It needs a clean rendered-client S09 on a quiet host (#473, Gates G3). The
   server-side soak `soak-i3-cloudsoak-20261209T042551Z` did not reproduce it (I3 §6) and does
   not close it.
+- **G3 internet path: open.** Every server-side reading in this file came from a generator in
+  the same VPC and AZ as the server, with in-VPC RTT well under 1 ms (I3 §3.4). I3 states that
+  the soak is not a WAN path: "The generator is in the VPC; the owner's real clients are not"
+  (I3 §3.4, §7). So no cell here says what a customer's player on the internet sees: snapshot
+  gaps, loss, jitter and reconnect behaviour over a WAN are **UNKNOWN**. Closing run: a
+  rendered-client S09 soak (#473) whose client reaches the server across the internet, on a
+  quiet host. No run id exists yet. The I4 loss and jitter arms
+  (`churn-i4-lc1-loss5-abrupt-20261209T141241Z`, `churn-i4-lc2-jitter-abrupt-20261209T142616Z`)
+  injected uplink impairment on the generator's namespace of the AWS stack, not a WAN path
+  (Gates G5 "Status" and "Gap").
 - **G5 is partly met.** Open issues: **#544** (the loadtest's `MsgDisconnect` is lost on close,
   so graceful churn is not exercised), **#545** (save-on-removal can fail under a burst of hold
   expiries), **#546** (hp continuity check compares with the bot's last pre-drop observation on
