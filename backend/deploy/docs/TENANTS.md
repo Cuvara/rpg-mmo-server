@@ -58,7 +58,8 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | Verb | Flags | Writes state | Runs Docker | Takes lock | Exit `1` when |
 |------|-------|--------------|-------------|------------|---------------|
 | `provision <id>` | `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; no `sudo -n chown` for the key without `--no-tls`; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
-| `deprovision <id>` | `--apply`, `--force` | Only with `--apply`: removes row, retires env file and certificate directory | `docker ps -a` (read only) with `--apply` unless `--force` | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; lock timeout |
+| `deprovision <id>` | `--apply`, `--force`, `--firewall aws-sg` | Only with `--apply`: removes row, retires env file and certificate directory | `docker ps -a` (read only) with `--apply` unless `--force` | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; lock timeout |
+| `endpoint <id>` | `--host <public-dns-or-ip>` or `--close`, `--apply`, `--firewall aws-sg` | Only with `--apply`: `TENANT_PUBLIC_HOST` and `GAMESERVER_PUBLIC_ADDR` in the env file | No (`aws ec2 *-security-group-ingress` only with `--apply --firewall aws-sg`) | With `--apply` | Tenant not registered; invalid host, group id or CIDR; `--firewall aws-sg --apply` without `TENANT_FIREWALL_SG_ID` or without the AWS CLI; an AWS error other than duplicate/not-found (env changes stay); lock timeout |
 | `list` | `--json` | No | No | No | Malformed registry row |
 | `status <id>` | `--json` | No | `docker compose ps --all` (read only) | No | Tenant not registered; env file unreadable; compose failed or printed malformed output; certificate of a TLS tenant unreadable |
 | `start <id>` | `--apply`, `--build-plugin` | No (`--build-plugin --apply` writes `modules/nakama.so`) | `docker compose up -d` only with `--apply`; `docker build` only with `--build-plugin --apply` | With `--apply` | Tenant not registered; env file unreadable; `modules/nakama.so` missing or empty (see [Nakama plugin](#nakama-plugin)); plugin build failed; preflight failed; compose failed; lock timeout |
@@ -67,7 +68,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `history <id>` | `--json` | No | No | No | Never for a valid id (no file prints the header only) |
 
 `--json` is accepted only by `list`, `status` and `history`; `--apply` only by `start`, `stop`
-(and `provision`/`deprovision`/`deploy` through their scripts); `--build-plugin` only by `start`. Any other combination, an unknown
+(and `provision`/`deprovision`/`deploy`/`endpoint` through their scripts); `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`. Any other combination, an unknown
 verb or a missing id exits `2` with usage on stderr.
 
 ```bash
@@ -92,6 +93,15 @@ verb or a missing id exits `2` with usage on stderr.
 ./tenant/tenant.sh deprovision acme
 ./tenant/tenant.sh deprovision acme --apply
 ./tenant/tenant.sh deprovision acme --apply --force   # skip the container check
+TENANT_FIREWALL_SG_ID=<security-group-id> \
+  ./tenant/tenant.sh deprovision acme --apply --firewall aws-sg   # also revokes the three rules
+
+# Publish the tenant: plan only (default), then persist the host, then open the three rules
+./tenant/tenant.sh endpoint acme --host <public-dns-or-ip>
+./tenant/tenant.sh endpoint acme --host <public-dns-or-ip> --apply
+TENANT_FIREWALL_SG_ID=<security-group-id> \
+  ./tenant/tenant.sh endpoint acme --host <public-dns-or-ip> --apply --firewall aws-sg
+./tenant/tenant.sh endpoint acme --close --apply --firewall aws-sg   # unpublish and revoke
 
 # Provision a deprovisioned id again, reusing its stored secrets and certificate
 ./tenant/tenant.sh provision acme --apply --reuse-secrets
@@ -209,7 +219,10 @@ hand. Dry runs and read-only verbs (`list`, `status`, `history`) take no lock.
 ### Teardown order
 
 Run `tenant.sh stop <id> --apply` (or the printed `down` / `down --volumes` command)
-**before** `deprovision-tenant.sh --apply`. Those commands read the env file, and
+**before** `deprovision-tenant.sh --apply`. If the tenant was published with `--firewall aws-sg`,
+pass the same flag (and `TENANT_FIREWALL_SG_ID`) to `deprovision --apply`, or run
+`endpoint <id> --close --apply --firewall aws-sg` first: it closes the three rules before the
+tenant state is retired. Those commands read the env file, and
 `--apply` retires it from `state/env/`. After that the printed
 commands no longer find it at the path they use. To address the containers of a
 retired tenant, run compose by hand with `--env-file tenant/state/retired/<id>.env`.
@@ -219,6 +232,58 @@ retired tenant, run compose by hand with `--env-file tenant/state/retired/<id>.e
 container exists, or `docker` fails, it exits 1 and changes nothing. `--force` skips
 that refusal and prints a warning; use it only when the containers are already
 handled or Docker is unavailable. A dry run does not call Docker.
+
+## Public endpoint and firewall
+
+`tenant.sh endpoint <id>` gives a tenant a public address and plans the matching cloud
+firewall change. It is the data-plane side of K2 2.6.
+
+Of the 18 ports in a block, exactly three are public:
+
+| Block index | Service | Protocol | Status field |
+|-------------|---------|----------|--------------|
+| 0 | gateway | TCP | `gateway_tcp` |
+| 2 | game server | UDP (KCP) | `game_udp` |
+| 8 | Nakama HTTP(S) | TCP | `nakama_http` |
+
+The other 15 ports (databases, Redis, Nakama gRPC and console, every metrics port and the
+unused monitoring and storage ports) are never opened. The rules are one port each, never a
+range, because a range such as the whole block would expose Postgres, Redis and the Nakama
+console. The three indices are fixed in `lib.sh` (`TENANT_ENDPOINT_INDICES`); the ports
+are read from the tenant's registry row, so the rule set follows the block for any slot.
+
+**The host is never committed.** It is an operator input (`--host <public-dns-or-ip>`, a DNS
+name or an IPv4 address) and lives only in the tenant env file under `state/`, which is not
+tracked. No script, test or doc holds an address or a security group id.
+
+### Behaviour
+
+- **Default: plan only.** Without `--apply` the command prints the lines it would write
+  (`TENANT_PUBLIC_HOST=<host>`, `GAMESERVER_PUBLIC_ADDR=<host>:<udp-port>`), the three
+  rules and the exact `aws ec2 authorize-security-group-ingress` commands, then
+  `DRY RUN: nothing written (re-run with --apply)`. It writes nothing and calls no cloud API.
+- **`--apply`** takes the lock and writes `TENANT_PUBLIC_HOST` and `GAMESERVER_PUBLIC_ADDR` in the
+  env file. The cloud is still untouched.
+- **`--apply --firewall aws-sg`** also runs the three AWS commands. This is the only way the
+  cloud changes. It needs the AWS CLI on `PATH` (`TENANT_AWS_BIN` overrides) and
+  `TENANT_FIREWALL_SG_ID`; both are checked before any write.
+- **Configuration** (environment, never a file): `TENANT_FIREWALL_SG_ID` (the security group id),
+  `TENANT_FIREWALL_CIDR` (source range, default `0.0.0.0/0`; narrow it for a private pilot) and
+  `TENANT_FIREWALL_REGION` (passed as `--region` when set). A malformed value exits `1`
+  before any write.
+- **Idempotent.** AWS `InvalidPermission.Duplicate` (authorize) and `InvalidPermission.NotFound`
+  (revoke) count as already done. Any other AWS error exits `1` with the env changes kept;
+  re-run the same command.
+- **Restart needed.** The running game server keeps its old `GAMESERVER_PUBLIC_ADDR`. Run
+  `tenant.sh stop <id> --apply` and `start <id> --apply`, or `deploy`, to advertise the new one.
+- **Close:** `endpoint <id> --close [--apply] [--firewall aws-sg]` unsets `TENANT_PUBLIC_HOST`,
+  sets `GAMESERVER_PUBLIC_ADDR` back to `:<udp-port>` and revokes the same three rules.
+- **Deprovision** with `--apply --firewall aws-sg` revokes the same three rules before it
+  removes any local state. A revoke failure exits `1` and keeps the tenant state, so the
+  command can be re-run. Without `--firewall` the rules stay: `deprovision` prints the revoke
+  plan, but never touches the cloud on its own.
+
+`status <id>` shows the result (see [`status`](#status)).
 
 ## Deploy, rollback and history
 
@@ -417,11 +482,15 @@ docker compose -p rpg-t-<id> -f docker-compose.yml [-f docker-compose.tls.yml] \
 
 The TLS overlay is present when the env file sets `TLS_DIR`. A Docker failure exits `1`. Text form:
 `TENANT <id> PROJECT <project>`, `TLS: on|off`, for a TLS tenant `Certificate SHA-256 fingerprint: <hex>`,
-then one `service<TAB>state<TAB>health` line per container.
+`Public host: <host>` (empty when unpublished), one `gateway_tcp`, `game_udp` and `nakama_http` line
+(`<protocol> <host>:<port>`, the last with its scheme), then one `service<TAB>state<TAB>health` line per container.
 
 ```json
 {"tenant_id":"acme","compose_project":"rpg-t-acme","state":"partial",
- "tls":"on","tls_fingerprint":"AB:CD:...",
+ "tls":"on","tls_fingerprint":"AB:CD:...","public_host":"<public-dns-or-ip>",
+ "endpoints":{"gateway_tcp":{"protocol":"tcp","host":"<public-dns-or-ip>","port":20000},
+              "game_udp":{"protocol":"udp","host":"<public-dns-or-ip>","port":20002},
+              "nakama_http":{"protocol":"tcp","host":"<public-dns-or-ip>","port":20008,"scheme":"https"}},
  "services":[{"service":"gateway","state":"running","health":"healthy"},
              {"service":"postgres-game-roles","state":"exited","health":""}]}
 ```
@@ -429,7 +498,9 @@ then one `service<TAB>state<TAB>health` line per container.
 Top-level `state`: `stopped` when there are no services or none is `running`, `running`
 when every service is `running`, otherwise `partial`. `health` is an empty string when
 the container has no health check. `tls` is `on` or `off`; `tls_fingerprint` is the SHA-256 of the public
-certificate, an empty string when `tls` is `off`. The key is never read. The one-shot `postgres-game-roles` service exits after
+certificate, an empty string when `tls` is `off`. The key is never read. `public_host` is `TENANT_PUBLIC_HOST`
+from the env file, an empty string until `endpoint --apply` ran. `endpoints` always lists the three public ports
+(block indices 0, 2 and 8); `scheme` is `https` for a TLS tenant, else `http`. The one-shot `postgres-game-roles` service exits after
 its job, so a healthy stack can report `partial`; read `services` for the detail.
 
 ## OpenAPI mapping
@@ -498,6 +569,10 @@ Fixed order, same as the `environments.tsv` `ports` column:
 | 6 | redis | `REDIS_PORT` | 15 | loki | `LOKI_PORT` |
 | 7 | nakama-grpc | `NAKAMA_GRPC_PORT` | 16 | minio | `MINIO_PORT` |
 | 8 | nakama-http | `NAKAMA_HTTP_PORT` | 17 | minio-console | `MINIO_CONSOLE_PORT` |
+
+Only indices 0 (gateway, TCP), 2 (gameserver, UDP) and 8 (nakama-http, TCP) are public; see
+[Public endpoint and firewall](#public-endpoint-and-firewall). Every other port of the block is
+internal and must stay closed in the cloud firewall.
 
 The allocator picks the **lowest** slot whose 18 ports are all outside the reserved
 set. It is first-fit, so a deprovisioned slot is reused. If no slot is free it exits 1.
@@ -736,6 +811,10 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_SMOKE_FLAGS` | empty; extra smoketest flags, split on whitespace, appended after the flags `deploy` builds itself (the TLS pins are added automatically; this is no longer needed for them) |
 | `TENANT_SMOKETEST_BIN` | unset; path to a prebuilt smoketest executable used instead of `go run ./cmd/smoketest`, which removes the `go` requirement (`deploy`) |
 | `TENANT_PLUGIN_CHECK` | `auto` (`start --apply` refuses without `modules/nakama.so`); `skip` is for offline test harnesses only |
+| `TENANT_FIREWALL_SG_ID` | unset; AWS security group id for `endpoint` and `deprovision` with `--firewall aws-sg`; required for apply, `<security-group-id>` in plans |
+| `TENANT_FIREWALL_CIDR` | `0.0.0.0/0`; IPv4 source range of the three rules |
+| `TENANT_FIREWALL_REGION` | unset; AWS region passed as `--region` |
+| `TENANT_AWS_BIN` | `aws`; AWS CLI executable (tests point it at a stub) |
 | `TENANT_IMAGE_KEEP` | `3` live images kept per tenant (`deploy`); integer `>= 1` |
 
 The tests set these to run in a temp dir. An invalid value of a `deploy` variable exits `1` before any Docker call.
@@ -745,6 +824,7 @@ The tests set these to run in a temp dir. An invalid value of a `deploy` variabl
 ```bash
 bash backend/deploy/tests/tenant/tenant_test.sh
 bash backend/deploy/tests/tenant/deploy_test.sh   # deploy and history only
+bash backend/deploy/tests/tenant/endpoint_test.sh # endpoint, firewall plan/apply, deprovision revoke
 ```
 
 The file prints numbered cases, then `RESULT=PASS` or `RESULT=FAIL` and a case count.
@@ -772,7 +852,13 @@ errors. The TLS cases check that `deploy` passes `https` and both pins (the host
 `TLS_DIR` resolved against the deploy directory), passes none for a plaintext tenant, and aborts before any
 stop when the certificate is missing. The isolation tests (`tests/isolation`) add a `tls` check that fails when
 two tenants share a certificate directory or certificate bytes. Fixtures and state stay in a `mktemp` directory. A Docker shim
-stands in for `docker` and records its calls. The tests need no Docker and no network
+stands in for `docker` and records its calls. `endpoint_test.sh` (25 cases, an AWS stub records every call) checks that
+`--apply --firewall aws-sg` opens exactly block indices 0, 2 and 8 for three different blocks and nothing else of the 18
+ports, that `deprovision --apply --firewall aws-sg` and `endpoint --close` revoke exactly those three, that
+`GAMESERVER_PUBLIC_ADDR` and `TENANT_PUBLIC_HOST` land in the env file, that `status --json` shows the three endpoints
+(HTTPS for a TLS tenant), that the dry run and an apply without `--firewall` never call AWS, that bad hosts, group ids and
+CIDRs fail before any write, duplicate and not-found AWS errors are idempotent, other AWS errors fail, the region and CIDR
+reach the commands, and that no script holds an address or group id literal. The tests need no Docker and no network
 (`TENANT_PREFLIGHT=skip`, `TENANT_VOLUME_CHECK=skip` where the shim is not used).
 
 ## Limitations
@@ -833,5 +919,10 @@ This is a spike. Do not read it as a hosting product.
 - **Tenant capacity per host is not measured.** The 100-slot limit is a port-scheme
   limit, not a capacity claim. How many tenants one host carries is unknown. See the
   per-server capacity warning in the module `CLAUDE.md`.
-- **Public address.** `GAMESERVER_PUBLIC_ADDR` is set to `:<port>`. A real customer
-  needs a public host name or IP and firewall rules. Those are not handled.
+- **Firewall: AWS security groups only.** `--firewall aws-sg` is the only apply mode. For any other cloud
+  `endpoint` prints the plan (port and protocol per rule) and the operator applies it by hand.
+- **Host firewall not managed.** The cloud rules are the only layer `endpoint` changes. The host's
+  `DOCKER-USER` / iptables rules are not managed, and Docker publication binds are governed by `BIND_INTERNAL`.
+- **Public address.** `provision` still writes `GAMESERVER_PUBLIC_ADDR=:<port>`; the public host
+  comes from `endpoint --host` and needs a game server restart. The tool does not create DNS records or check that the
+  host resolves to the machine.
