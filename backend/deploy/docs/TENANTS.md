@@ -33,6 +33,8 @@ match the hosting-platform API operations (see
 | `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets] [--tls-host <host>]... [--no-tls]` | Allocate ports, build the env file, create the tenant certificate (TLS is the default), add the registry row, print the up command |
 | `tenant/deprovision-tenant.sh <id> [--apply [--force]]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and retire the env file and the certificate directory |
 | `tenant/deploy-tenant.sh <id> --image <ref> [--apply]` | Swap the tenant's game server image with health check, smoketest, automatic rollback and release history |
+| `tenant/backup-tenants.sh [--apply] [--tenant <id>]...` | Back up every registered tenant: meta DB, game-state DB and Redis dumped, age-encrypted and copied off host under a per-tenant prefix, with a failure alert; see [DISASTER-RECOVERY.md, Per-tenant backups](DISASTER-RECOVERY.md#per-tenant-backups) |
+| `systemd/rpg-tenant-backup.service`, `rpg-tenant-backup.timer`, `rpg-notify-failure@.service`, `tenant-backup.env.example` | Daily schedule for `backup-tenants.sh` and the failure notifier; installed by the operator |
 | `tenant/lib.sh` | Shared helpers (id validation, paths, lock, registry lookup, compose command), sourced by all scripts |
 | `tenant/state/history/<id>.tsv` | Release history of the tenant, mode 600, kept after deprovision (gitignored) |
 | `tenant/state/tenants.tsv` | Tenant registry (gitignored) |
@@ -43,6 +45,7 @@ match the hosting-platform API operations (see
 | `tenant/state/.lock/` | Lock directory held during `--apply` operations; contains `pid` (informational) |
 | `tls/make-self-signed.sh` | Generates the tenant certificate and key; provision calls it |
 | `tests/tenant/tenant_test.sh` | Bash tests |
+| `tests/tenant/backup_test.sh` | Offline contract tests for `backup-tenants.sh` (fake docker, age and aws) |
 | `tests/tenant/deploy_test.sh` | Bash tests for `deploy` and `history`; `tenant_test.sh` runs it as one case |
 
 `tenant/state/` is listed in `backend/deploy/.gitignore`. Nothing under it is committed.
@@ -207,6 +210,11 @@ blocks. A waiting run retries every 0.2 s for up to `TENANT_LOCK_TIMEOUT` second
 hand. Dry runs and read-only verbs (`list`, `status`, `history`) take no lock.
 
 ### Teardown order
+
+If the tenant's data matters, back it up **first**: run
+`bash tenant/backup-tenants.sh --apply --tenant <id>` and confirm the run reports
+`success` and an off-host set id. Neither `stop`, the printed `down --volumes` command nor
+`deprovision` takes a backup; once the volumes are removed the data is gone.
 
 Run `tenant.sh stop <id> --apply` (or the printed `down` / `down --volumes` command)
 **before** `deprovision-tenant.sh --apply`. Those commands read the env file, and
@@ -827,9 +835,16 @@ This is a spike. Do not read it as a hosting product.
   one monitoring stack was not tried either.
 - **Secrets at rest on the host.** The env file holds every secret in plain text,
   mode 600, on the host disk. There is no vault, rotation or encryption at rest.
-- **No backup integration.** `db/` backup scripts and
-  [DISASTER-RECOVERY.md](DISASTER-RECOVERY.md) do not know about tenants. The volume
-  removal command deletes data with no backup step.
+- **Backups exist, restore is not drilled.** `tenant/backup-tenants.sh` backs up each
+  registered tenant's meta DB, game-state DB and Redis, encrypted, off host, with a manifest
+  and a failure alert ([DISASTER-RECOVERY.md](DISASTER-RECOVERY.md#per-tenant-backups)).
+  It ran once on the cloud test VM for a throwaway tenant
+  ([drill](drills/2026-12-14-tenant-backups.md)); the shipped systemd timer is
+  installed by the operator and is not running on that VM now. **Restoring a tenant from its
+  set is UNTESTED** (task 10.6). The volume removal command and `deprovision` still run no
+  backup: run `backup-tenants.sh` first (see [Teardown order](#teardown-order)). The tenant
+  list comes from `tenants.tsv` until the control plane store (E1 1.1) exists, and no tenant
+  lock is taken during a run.
 - **Tenant capacity per host is not measured.** The 100-slot limit is a port-scheme
   limit, not a capacity claim. How many tenants one host carries is unknown. See the
   per-server capacity warning in the module `CLAUDE.md`.

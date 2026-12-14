@@ -1041,6 +1041,12 @@ http://localhost:9090/targets should list `node` as UP.
 Alerts are grouped by `alertname, job, game, map_id`, first notification after
 30s, a changed group after 5m, a repeat every 4h while still firing.
 
+Who is paged, escalation, the alert sources (rules, failed backup, failed operation,
+host down and certificate expiry still unwired) and the limits are in
+[ONCALL.md](ONCALL.md). Scripts and systemd jobs raise an alert through
+`monitoring/notify.sh`, which posts to this Alertmanager and never needs the webhook;
+systemd units opt in with `OnFailure=rpg-notify-failure@%n.service`.
+
 The webhook URL is a secret. CD writes it from the GitHub **Environment** secret
 `ALERTMANAGER_DISCORD_WEBHOOK_URL` into the `deploy/.env` it regenerates on every
 deploy (mode 600, never echoed). It is a separate secret from the repo-level
