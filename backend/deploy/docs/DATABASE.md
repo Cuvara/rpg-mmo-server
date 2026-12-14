@@ -35,6 +35,42 @@ of the shared instance's connections (ADR-33 D7), leaving room for other games
 and operations. Size fleet pools and the combined game budgets against the
 instance's `max_connections`; CPU and query load remain shared.
 
+### Connection-limit sizing (#545)
+
+`GAMESERVER_DB_MAX_POOL_SIZE` caps each game server's Npgsql game-state pool
+(default **8**). `GAMESERVER_SAVE_CONCURRENCY` bounds concurrent removal saves
+(default **4**) and must be at or below that pool size. Compose forwards both
+from `.env`; map fleets read optional `gameserver-config` keys `db-max-pool-size`
+and `save-concurrency`. The dungeon fleet uses `dungeon-db-max-pool-size` and
+`dungeon-save-concurrency` because its instances hold a party of at most four.
+Missing keys keep the server defaults. Removal-save concurrency does not replace
+the pool budget: other persistence operations also use the same pool.
+
+For each shared role, keep **servers x GAMESERVER_DB_MAX_POOL_SIZE <= CONNECTION
+LIMIT**, summing individual pools if servers use different sizes. The compose
+stack's `gameserver-dotnet` and `gameserver-dotnet-map02` share `gamestate`:
+**2 x 8 = 16 <= 20**, leaving four connections of headroom for psql/backup
+sessions using that role. Both provisioning scripts keep the role and database
+limit at 20 by default. `environments.tsv` reserves stack identities and ports;
+it does not derive connection limits. Tenant provisioning uses an isolated
+compose stack and the same pool defaults, so its default needs no larger limit.
+
+For Kubernetes/Agones, count every live map and dungeon replica using the same
+role, including rollout overlap and any legacy dev fleet still running. The
+configured budgets are:
+
+| deployment | pool budget | total |
+| --- | ---: | ---: |
+| Compose: 2 map servers x 8 | 8 | **16** |
+| Kubernetes: 1 map x 6 + 6 dungeon x 2 | 6 / 2 | **18** |
+
+Both totals fit the role `CONNECTION LIMIT 20`, leaving two connections for
+psql/backup sessions in Kubernetes. The dungeon autoscaler starts at zero but
+allows six replicas; raise the role limit or lower the pools before raising
+`maxReplicas`. Raising a role budget also requires checking PostgreSQL's
+`max_connections` against all games and other users. The manifests do not derive
+or automatically raise database limits.
+
 The script revokes PUBLIC's CONNECT and TEMPORARY privileges on the new game's
 database, then grants CONNECT to its owner role. PostgreSQL normally grants
 PUBLIC CONNECT to other databases, so this alone does not isolate the login.

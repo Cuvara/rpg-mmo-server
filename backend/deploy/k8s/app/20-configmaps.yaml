@@ -141,3 +141,11 @@ data:
   # fleet, the dungeon fleet and the Agones dev fleet forward them.
   log-level: "Information"
   log-format: "json"
+  # Map pool: 1 map x 6 plus 6 dungeon x 2 = 18 <= gamestate CONNECTION LIMIT 20.
+  # Keep two connections of headroom for psql/backup sessions.
+  db-max-pool-size: "6"
+  # Map removal-save concurrency; must be <= db-max-pool-size.
+  save-concurrency: "4"
+  # Dungeon instances hold a party of at most four and use a separate smaller pool.
+  dungeon-db-max-pool-size: "2"
+  dungeon-save-concurrency: "2"

@@ -17,7 +17,9 @@
 # roles relying on PUBLIC lose new connections there. Direct grants, ownership
 # of another database, and any role membership fail the final isolation check.
 # Admin-created public tables/sequences grant ALL to gamestate by default.
-# Default 20 connections per role AND database matches provision-gamestate.sh.
+# Default 20 connections per role AND database matches provision-gamestate.sh:
+# two compose map servers x GAMESERVER_DB_MAX_POOL_SIZE=8 use at most 16,
+# leaving 4 for psql/backup sessions. Resize the budget before adding servers.
 # Exit codes: 0 success/dry run, 1 provisioning/isolation failure, 2 bad input.
 set +x
 set -euo pipefail

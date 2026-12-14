@@ -428,6 +428,25 @@ spec:
                 # name as a const in ServerEnv makes both gates demand it.
 
                 # ------------------------------------------------------------
+                # PERSISTENCE CONNECTION BUDGET (#545)
+                # Map pool is 6, save concurrency 4: 1 map x 6 + 6 dungeon x 2
+                # = 18 <= gamestate CONNECTION LIMIT 20, leaving two for operations.
+                # See docs/DATABASE.md for the role CONNECTION LIMIT budget.
+                # ------------------------------------------------------------
+                - name: GAMESERVER_DB_MAX_POOL_SIZE
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gameserver-config
+                      key: db-max-pool-size
+                      optional: true
+                - name: GAMESERVER_SAVE_CONCURRENCY
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gameserver-config
+                      key: save-concurrency
+                      optional: true
+
+                # ------------------------------------------------------------
                 # REPLICATION AND DOWNLINK BUDGET
                 # ------------------------------------------------------------
                 # GAMESERVER_MAX_SNAPSHOT_BYTES is the knob whose absence from compose was the

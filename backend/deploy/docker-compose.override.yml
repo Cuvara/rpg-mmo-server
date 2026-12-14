@@ -209,6 +209,11 @@ services:
       # The file itself is mounted by docker-compose.override.tls.yml (TLS_DIR).
       NAKAMA_TLS_PIN: ${NAKAMA_TLS_PIN:-}
       GAME_DB_URL: postgres://${POSTGRES_GAME_APP_USER:-gamestate}:${POSTGRES_GAME_APP_PASSWORD:-localdev-app}@postgres-game:5432/${POSTGRES_GAME_DB:-gamestate}?sslmode=disable
+      # servers x GAMESERVER_DB_MAX_POOL_SIZE <= gamestate CONNECTION LIMIT:
+      # two map servers x 8 = 16 <= 20, leaving headroom for psql/backup sessions.
+      GAMESERVER_DB_MAX_POOL_SIZE: ${GAMESERVER_DB_MAX_POOL_SIZE:-8}
+      # Must be <= GAMESERVER_DB_MAX_POOL_SIZE.
+      GAMESERVER_SAVE_CONCURRENCY: ${GAMESERVER_SAVE_CONCURRENCY:-4}
       # Enemy AI and synthetic players. Repeated here rather than inherited: this service
       # declares its OWN environment block, so anything absent from it is not passed to
       # map_02 however it is set. Bots are per-server, so map_02 needs its own count.
