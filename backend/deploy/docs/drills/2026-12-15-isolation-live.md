@@ -102,8 +102,9 @@ Postgres, Redis, gateway, gameserver metrics and Nakama, by service name and all
 reported IPs) was REFUSED; the A Redis control probe was reachable. The run is
 **FAIL** under the fixed 20% plus 10 ms thresholds because CPU, pgbench and Redis
 load moved B's database probe latency outside those provisional limits. Tick and
-gateway RTT metrics passed throughout. The result demonstrates measurable shared
-disk/CPU contention under the harness and does not establish a tenant density or
+gateway RTT metrics passed throughout. The result measures increased end-to-end
+probe latency under A's load; it does not separate probe overhead from latency
+inside B's services (attribution below), or establish a tenant density or
 production availability guarantee. The full per-metric limits, verdicts and
 baseline/stressed numbers are in [report.md](2026-12-15-isolation-live/report.md)
 and [report.tsv](2026-12-15-isolation-live/report.tsv); raw measurements and the
@@ -125,6 +126,55 @@ These are single `docker stats --no-stream` samples, CPU as Docker reports it
 (100% is one CPU), and memory as percent of each container's limit. Other B
 services' usage is NOT_MEASURED. CPU/memory usage has no pass/fail bound in the
 harness; it is INFO as declared before measurement.
+
+### Attribution of the 10 latency FAILs
+
+The evidence points mostly to probe-path overhead from `docker exec` on a
+contended host. Each database sample times a fresh `docker exec` and client
+process, including the Docker daemon/containerd/runc path, before a trivial
+Postgres `select 1` or Redis `PING`. Even with A idle, these probes take about
+60 ms (Postgres median 63.047 ms, Redis median 60.831 ms), consistent with
+startup overhead dominating such small operations. The run did not measure
+server-side query time, so sub-millisecond execution of these trivial commands
+is an expectation, not a measured result of this drill.
+
+B's game Postgres CPU was only 0.02%, 0.00% and 0.00% in the `cpu`, `pgbench`
+and `redis` phases. Those single `docker stats` samples suggest an idle service;
+they cannot exclude short stalls or I/O waits. Postgres and Redis probe medians
+rose together in every FAIL phase, including when A stressed only its Redis
+or only its Postgres. That common-cause pattern is consistent with the shared
+exec/process-start path competing for host CPU, rather than demonstrating a
+service-specific database bottleneck. It does not prove that disk or database
+contention was absent.
+
+B's realtime probe path also saw smaller changes: gateway RTT median rose from
+2.839 ms to 3.777 ms under CPU stress (+0.938 ms) and to 4.236 ms under pgbench
+(+1.397 ms); pgbench RTT p95 was 7.983 ms against baseline 3.078 ms. These changes
+are consistent with some host contention reaching that path, but remained inside
+the fixed bounds. Tick rate, tick p50/p99 and gateway RTT passed in all phases.
+RTT times loopback TCP connection setup and process overhead, not player latency.
+
+**Verdict stays FAIL, and condition 9 stays OPEN.** Probe-path overhead is the
+leading explanation, but no in-container service-latency measurement or exec-only
+control was collected. The FAILs cannot be fully attributed, and some portion
+may be real latency B's services would see. The harness path to closing condition
+9 remains incomplete; an explicit owner decision D3 (tenant count and acceptance
+of ADR 0001 trigger 5) remains the alternative. No acceptance of D3 is inferred.
+
+Proposed next run, with thresholds fixed before measurement and A-idle baseline:
+
+1. Time repeated probes inside B's containers, using one long-running probe per
+   container rather than a fresh `docker exec` per sample (for example, a
+   persistent `psql` session with `\timing` and repeated queries, and
+   `redis-cli --latency`). This separates service-path latency from exec startup.
+2. Collect timed `docker exec <B-container> true` controls for both database
+   containers at baseline and in every stress phase to isolate the exec/process
+   overhead from database/client work.
+3. Optionally repeat with tighter CPU and/or explicit I/O limits on A, stating
+   those limits beforehand; compare both service and exec-control measurements.
+
+No follow-up run has been performed by this documentation update. The 80 metric
+PASS, 10 metric FAIL, 16 probe PASS and zero NOT_MEASURED counts remain unchanged.
 
 | Probe target | By name | By each network IP | Verdict |
 |---|---|---|---|
@@ -271,4 +321,12 @@ The harness now records tick p50 from the same histogram window as p99, gateway 
 
 Final report totals are 80 metric PASS, 10 metric FAIL, 36 resource INFO, 16 probe PASS, and zero NOT_MEASURED. B had no connected players; tick p50/p99 stayed in the first 0.5 ms bucket. Database probes include Docker exec/process overhead. The memory phase OOM-kills only its 256 MiB generator; pgbench mixes CPU and disk. Host published ports, full NIC saturation, shared kernel/daemon failure, host OOM, and loaded-player RTT remain unmeasured.
 
-SHA-256 (local files equal VM snapshot): `noisy-neighbour.sh` `30f798a0e96c2b379dc1cb364f4f26bf1f7becf53d6bee90e63a979c2713a70b`; `isolation-check.sh` `76d5965ebfa5a76a2e5c9faa038d7160f144b900f21c52871ec3afea5ee6c5b8`.
+SHA-256 of the live-run snapshot (before the review fixes below): `noisy-neighbour.sh` `30f798a0e96c2b379dc1cb364f4f26bf1f7becf53d6bee90e63a979c2713a70b`; `isolation-check.sh` `76d5965ebfa5a76a2e5c9faa038d7160f144b900f21c52871ec3afea5ee6c5b8`.
+
+### Post-run review fixes, 2026-12-15
+
+The dry-run plan now prints the conditional sealed-setting append using the same command builder as `--apply`, followed by both `--build-plugin` starts in execution order. A new offline regression case checks that the printed setup commands can be replayed with a state path containing spaces, append only once and preserve an existing sealed setting. Documentation now states the static check's realtime service scope and its unsupported indentless YAML block lists; readiness S6 opens with the measured evidence. These changes do not alter the recorded measurements or the live-run snapshot hashes above. The verification counts in the table are from before these review fixes; the fix worker runs syntax checks only, and the verify session owns the updated test-suite results.
+
+Fix-worker checks with `RPG_FACTORY_WORKSPACE=C:/Workspaces/UnityIndie`: `bash -n` on `noisy-neighbour.sh`, `noisy_neighbour_test.sh` and `isolation-check.sh`: 3 passed, 0 failed; `git diff --check`: 1 passed, 0 failed. `bash backend/deploy/tests/isolation/noisy_neighbour_test.sh` and `bash backend/deploy/tests/isolation/isolation_test.sh`: NOT_RUN, because the fix-round spec reserves test-suite execution for the verify session. No new VM run was required for these review fixes; the original live FAIL and cleanup evidence remain unchanged.
+
+The subsequent attribution update changes four Markdown files only (this record, `TENANT-ISOLATION.md`, `READINESS-REVIEW.md` and `CHANGELOG.md`); no shell syntax check applies to that update. `git diff --check`: 1 passed, 0 failed. Both test suites and a new VM run remain NOT_RUN for this documentation-only follow-up; the verify session owns suite execution.
