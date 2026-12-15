@@ -293,9 +293,9 @@ ciphertext and decrypt, then requires all three plaintext stores before stopping
 `gateway`, `gameserver-dotnet` and `nakama`. It checks data again after their final
 saves, runs `db/restore.sh` for meta then gamestate, and `db/redis-restore.sh --mode
 live --yes` for Redis. These are the existing dump, crypto and S3 implementations.
-The wrapper passes connection values through child environments; its Docker shim
-keeps user/database/password values out of argv and authenticates the live Redis
-verification without sending its password to the passwordless seed container.
+The wrapper passes users and passwords through child environments; its Docker shim
+retains the non-secret database argument (`-d`) required by `pg_restore` and authenticates
+the live Redis verification without sending its password to the passwordless seed container.
 Logs mask secret values and retain non-secret database names such as `game` and
 `gamestate`. The wrapper prints exact player/user/key counts, reruns
 `postgres-game-roles` with this host's app password, and restarts the writers.
@@ -349,10 +349,11 @@ set=... elapsed_seconds=...` times the wrapper, **not** smoke: drill RTO starts
 before `--apply` and ends at smoke PASS. No per-tenant RPO/RTO measurement is
 claimed by this procedure; record the live result separately.
 
-Without `--dir`, apply uses a new private `mktemp` directory; an explicit directory
-must be new or empty and is made mode 0700. Both plaintext dumps and ciphertexts
-stay there, including after a downstream restore failure. Prefer tmpfs with room
-for both copies; remove the directory and temporary age identity after verification.
+Without `--dir`, apply uses a new private `mktemp` directory and removes it on both
+success and failure. An explicit directory must be new or empty and is made mode
+0700; its plaintext dumps and ciphertexts remain on success or failure. Prefer tmpfs
+with room for both copies; remove any explicit directory and temporary age identity
+after verification.
 On a replacement host, new secrets invalidate old sessions. **Its TLS certificate
 is new, so client pins change**, unless the previous certificate/key directory is
 recovered with the env file (a retired pair belongs at

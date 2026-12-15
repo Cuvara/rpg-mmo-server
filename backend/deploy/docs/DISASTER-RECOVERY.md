@@ -1491,6 +1491,9 @@ tenant/restore-tenant.sh <id> (--set <YYYYMMDDTHHMMSSZ> | --latest) \
   `player_states` rows, non-system Nakama users, or non-bootstrap Redis keys) unless
   you pass `--force`. It takes the tenant lock and stops the tenant's writers during
   the restore. If it fails midway, the writers stay stopped.
+- **Work directory.** Without `--dir` the script creates a private temporary directory
+  for the decrypted dumps and removes it on exit, success or failure. A `--dir` you pass
+  must be new or empty and is kept, so remove its plaintext yourself.
 - **Containers.** They are `<name_prefix>-postgres`, `<name_prefix>-postgres-game`
   and `<name_prefix>-redis`. `name_prefix` is the `name_prefix` column of the tenant
   registry row, not the compose project name.

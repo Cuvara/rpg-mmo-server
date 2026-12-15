@@ -50,12 +50,12 @@ if [[ $APPLY == 0 ]]; then
     printf '5. bash db/restore.sh --file <verified-meta-dump> --db meta --yes (META_CONTAINER=%s).\n' "$META_CONTAINER"
     printf '6. bash db/restore.sh --file <verified-gamestate-dump> --db gamestate --yes (GAME_CONTAINER=%s).\n' "$GAME_CONTAINER"
     printf '7. bash db/redis-restore.sh --file <verified-redis-rdb> --mode live --yes (REDIS_CONTAINER=%s).\n' "$REDIS_CONTAINER"
-    printf '8. Print counts; reapply postgres-game-roles; restart writers; remind the operator to check registry TTLs and run the tenant smoke test.\n'
+    printf '8. Print counts; reapply postgres-game-roles; restart writers; remove any wrapper-created work directory; remind the operator to check registry TTLs and run the tenant smoke test.\n'
     printf '[tenant-restore] PLAN_COMPLETE tenant=%s; pass --apply to act.\n' "$TENANT_ID"
     exit 0
 fi
 
-STARTED=$SECONDS WRITERS_STOPPED=0
+STARTED=$SECONDS WRITERS_STOPPED=0 RESTORE_TEMP_DIR=''
 restore_cleanup() {
     if [[ $WRITERS_STOPPED == 1 ]]; then
         # A failed compose up can have restarted only some writers. Stop them
@@ -65,6 +65,9 @@ restore_cleanup() {
         else
             printf '[tenant-restore] Restore incomplete and writer stop failed: inspect tenant status and stop writers before repairing the stores.\n' >&2
         fi
+    fi
+    if [[ -n $RESTORE_TEMP_DIR ]]; then
+        rm -rf -- "$RESTORE_TEMP_DIR" || printf '[tenant-restore] Could not remove private plaintext work directory; remove it manually: %s\n' "$RESTORE_TEMP_DIR" >&2
     fi
     tenant_cleanup
 }
@@ -93,8 +96,9 @@ unset value
 export COMPOSE_NAME_PREFIX=$PREFIX COMPOSE_PROJECT_NAME=$PROJECT
 unset BACKUP_KUBE_CONTEXT DB_CONNECTION_MODE REDIS_CONNECTION_MODE OFFSITE_RESTORE_CMD OFFSITE_REDIS_RESTORE_CMD GAMESERVER_IMAGE
 
-# The helpers use -U/-d and redis-cli -a internally. Intercept those before any
-# external process starts. Authenticate EVERY exec on the live Redis container,
+# The helpers use -U/-d and redis-cli -a internally. Forward users and passwords
+# through the environment; retain non-secret -d because pg_restore requires it.
+# Authenticate EVERY exec on the live Redis container,
 # including redis-restore.sh's `sh -c 'redis-cli ...'` durable-key verification.
 # Its temporary seed has no password, so never forward auth to that container.
 docker() {
@@ -108,7 +112,7 @@ docker() {
     case ${1:-} in psql|pg_restore) pg=1 ;; esac
     while (($#)); do
         if [[ $pg == 1 && $1 == -U ]]; then PGUSER=$2; shift 2
-        elif [[ $pg == 1 && $1 == -d ]]; then PGDATABASE=$2; shift 2
+        elif [[ $pg == 1 && $1 == -d ]]; then PGDATABASE=$2; args+=("$1" "$2"); shift 2
         elif [[ ${args[0]:-} == redis-cli && $1 == -a ]]; then shift 2
         else args+=("$1"); shift; fi
     done
@@ -205,12 +209,14 @@ guard_empty
 umask 077
 if [[ -z $OUT_DIR ]]; then
     OUT_DIR=$(mktemp -d) || tenant_fail 'Cannot create private restore directory'
+    RESTORE_TEMP_DIR=$OUT_DIR
+    printf '[tenant-restore] work directory (plaintext; automatically removed on exit): %s\n' "$OUT_DIR"
 else
     [[ ! -e $OUT_DIR || ( -d $OUT_DIR && -z $(find "$OUT_DIR" -mindepth 1 -maxdepth 1 -print -quit) ) ]] || tenant_fail 'Restore work directory must be new or empty'
     mkdir -p -- "$OUT_DIR"
     chmod 700 "$OUT_DIR"
+    printf '[tenant-restore] work directory (plaintext; remove after verification): %s\n' "$OUT_DIR"
 fi
-printf '[tenant-restore] work directory (plaintext; remove after verification): %s\n' "$OUT_DIR"
 bash "$DEPLOY_DIR/db/offsite-restore.sh" --set "$SET_ARG" --identity "$IDENTITY" --dir "$OUT_DIR" 2>&1 | redact_log
 # offsite-restore.sh already validates names, sizes, hashes and decrypts all
 # files. Resolve its verified manifest, requiring Redis too, before any restore.
@@ -247,5 +253,5 @@ compose_run run --rm --no-deps postgres-game-roles
 compose_run up -d --no-deps nakama gateway "${TENANT_GAMESERVER_SERVICES[@]}"
 WRITERS_STOPPED=0
 printf '[tenant-restore] After Redis restore: verify servers:id:* re-register within ~5s with TTL 1..15; map indexes have no TTL. Clients re-authenticate. See DISASTER-RECOVERY.md, After any Redis restore.\n'
-printf '[tenant-restore] Run tenant status and smoke next; remove the plaintext work directory and temporary age identity after verification. This completion line does not mean smoke PASS.\n'
+printf '[tenant-restore] Run tenant status and smoke next; remove any --dir work directory and temporary age identity after verification. This completion line does not mean smoke PASS.\n'
 printf 'RESTORE_COMPLETE tenant=%s set=%s elapsed_seconds=%s\n' "$TENANT_ID" "$RESOLVED_SET" "$((SECONDS-STARTED))"

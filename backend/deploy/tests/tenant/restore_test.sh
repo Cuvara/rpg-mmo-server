@@ -79,15 +79,23 @@ case $1 in
         [[ -s $FX/$(basename "${@: -1}") ]] || exit 102
         if [[ " $* " == *' --clean '* ]]; then
             [[ $pguser == 1 && $pgdb == 1 ]] || exit 103
+            # PGDATABASE does not select a target for pg_restore. Archive-only
+            # validation (-f /dev/null) above needs no DB; a restore requires -d.
+            database=''
+            restore_args=("$@")
+            for ((i=1; i<${#restore_args[@]}; i++)); do
+                [[ ${restore_args[i]} != -d ]] || database=${restore_args[i+1]:-}
+            done
+            [[ -n $database ]] || { echo 'fixture pg_restore requires -d <db> for a restore' >&2; exit 110; }
             if [[ $container == custom-alpha-postgres ]]; then
-                [[ ${PGUSER:-} == meta-user-marker && ${PGDATABASE:-} == game ]] || exit 104
+                [[ ${PGUSER:-} == meta-user-marker && ${PGDATABASE:-} == game && $database == game ]] || exit 104
                 echo pg-meta >> "$FX/mutations"
                 if [[ ${FAIL_META_RESTORE:-0} == 1 ]]; then
                     echo 'fixture error: redis-secret-marker aws-secret-marker game gamestate' >&2; exit 1
                 fi
                 echo 5 > "$FX/meta-users"
             elif [[ $container == custom-alpha-postgres-game ]]; then
-                [[ ${PGUSER:-} == game-user-marker && ${PGDATABASE:-} == gamestate ]] || exit 105
+                [[ ${PGUSER:-} == game-user-marker && ${PGDATABASE:-} == gamestate && $database == gamestate ]] || exit 105
                 echo pg-gamestate >> "$FX/mutations"; echo 7 > "$FX/player-rows"
             else exit 106; fi
         fi ;;
@@ -188,14 +196,15 @@ applies() {
     # Ambient single-stack configuration must never redirect this restore.
     export BACKUP_KUBE_CONTEXT=forbidden-cluster DB_CONNECTION_MODE=host REDIS_CONNECTION_MODE=host
     restore_alpha --apply
-    [[ $STATUS == 0 && ! -e $FX/state/.lock && -s $FX/injected.rdb ]] || return 1
+    [[ $STATUS == 0 && ! -e $FX/state/.lock && -s $FX/injected.rdb && -s $FX/restored/meta-$SET_ID.dump ]] || return 1
     [[ $(cat "$FX/player-rows") == 7 && $(cat "$FX/meta-users") == 5 && $(cat "$FX/redis-keys") == 6 ]] || return 1
     [[ $(grep -Ec '^pg-(meta|gamestate)$' "$FX/mutations") == 2 ]] || return 1
     [[ $(sed -n '1p' "$FX/mutations") == writers-stop && $(tail -n 2 "$FX/mutations") == $'roles\nwriters-start' ]] || return 1
     grep -Fq 'gamestate.player_states=7 meta.users_without_system=5 redis.keys=6' "$FX/output" || return 1
     grep -Eq "^RESTORE_COMPLETE tenant=alpha set=$SET_ID elapsed_seconds=[0-9]+$" "$FX/output" || return 1
     grep -Fq 'After Redis restore:' "$FX/output" || return 1
-    grep -Fq 'custom-alpha-postgres pg_restore' "$FX/docker.log" && grep -Fq 'custom-alpha-postgres-game pg_restore' "$FX/docker.log" &&
+    grep -Fq 'custom-alpha-postgres pg_restore -d game --clean ' "$FX/docker.log" &&
+        grep -Fq 'custom-alpha-postgres-game pg_restore -d gamestate --clean ' "$FX/docker.log" &&
         grep -Fq 'custom-alpha-redis' "$FX/docker.log" && ! grep -Fq 'forbidden-cluster' "$FX/docker.log"
 }
 forced() {
@@ -247,7 +256,7 @@ partial_failure() {
     new_case || return 1
     export FAIL_META_RESTORE=1
     restore_alpha --apply
-    [[ $STATUS == 1 && ! -e $FX/state/.lock ]] || return 1
+    [[ $STATUS == 1 && ! -e $FX/state/.lock && -s $FX/restored/meta-$SET_ID.dump ]] || return 1
     grep -Fxq pg-meta "$FX/mutations" && ! grep -Eq '^pg-gamestate$|^writers-start$' "$FX/mutations" &&
         grep -Fq 'writers remain stopped' "$FX/output" && ! grep -Fq RESTORE_COMPLETE "$FX/output" &&
         grep -Fq 'fixture error: [REDACTED] [REDACTED] game gamestate' "$FX/output"
@@ -263,6 +272,26 @@ conflicting_selectors() {
     new_case || return 1
     restore_alpha --latest --apply
     [[ $STATUS == 2 && ! -e $FX/docker.log ]] && no_actions
+}
+private_workdir_cleanup() {
+    local failure=$1 workdir
+    new_case || return 1
+    # Confine every helper's temporary files to this fixture. The wrapper's
+    # printed work directory must disappear while its parent remains intact.
+    mkdir "$FX/tmp"
+    export TMPDIR=$FX/tmp
+    case $failure in
+        download) export FAKE_AWS_CORRUPT_MATCH=gamestate- ;;
+        restore) export FAIL_META_RESTORE=1 ;;
+    esac
+    run alpha --set "$SET_ID" --identity "$FX/identity" --apply
+    workdir=$(sed -n 's/^\[tenant-restore\] work directory (plaintext; automatically removed on exit): //p' "$FX/output")
+    [[ $workdir == "$TMPDIR/"* && ! -e $workdir && -d $TMPDIR && ! -e $FX/state/.lock ]] || return 1
+    if [[ $failure == none ]]; then
+        [[ $STATUS == 0 ]] && grep -Fq RESTORE_COMPLETE "$FX/output"
+    else
+        [[ $STATUS == 1 ]] && ! grep -Fq RESTORE_COMPLETE "$FX/output"
+    fi
 }
 cases=0 failures=0
 check() {
@@ -286,5 +315,8 @@ check 'set without Redis refuses before stopping writers' missing_redis
 check 'helper failure leaves writers stopped, unlocks and redacts only secrets' partial_failure
 check 'existing nonempty work directory is preserved and refused' nonempty_workdir
 check '--set and --latest together refuse' conflicting_selectors
+check 'wrapper-created plaintext work directory is removed after success' private_workdir_cleanup none
+check 'wrapper-created work directory is removed after download verification failure' private_workdir_cleanup download
+check 'wrapper-created plaintext work directory is removed after restore failure' private_workdir_cleanup restore
 if ((failures || !cases)); then printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"; exit 1; fi
 printf 'RESULT=PASS (%d cases, 0 failures)\n' "$cases"
