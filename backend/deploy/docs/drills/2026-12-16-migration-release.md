@@ -221,9 +221,14 @@ also requires image IDs from the running containers tagged before release,
 
 ## 5. Client revert-based rollback (dry run)
 
-PLACEHOLDER: the client subtask owns the [client revert rollback dry-run
-record](./2026-12-16-client-revert-rollback.md). This VM drill makes no client
-build or client rollback claim.
+Summary of the [client revert rollback dry-run
+record](./2026-12-16-client-revert-rollback.md): in an isolated clone,
+`git revert` of the latest client pin-bump commit (SGL `sgl-v0.10.0` back to
+`sgl-v0.9.0`) applied with no conflict and changed exactly three files
+(`CHANGELOG.md`, `Packages/manifest.json`, `Packages/packages-lock.json`). The
+three embedded `02-package-pins.yml` checks passed on the reverted tree. Unity
+compile, EditMode tests and CI are NOT_RUN; the record lists the owner steps.
+This VM drill makes no client build or client rollback claim.
 
 ## 6. VM restoration and limitations
 
@@ -282,13 +287,3 @@ deployment shell suites, because the implementation dispatch reserves test
 suites for its verification session. Live smoke was explicitly required by the
 drill and is the only functional execution reported here. No additional
 deployment or schema change was made for the local checks.
-
-## 5. Client revert-based rollback (dry run)
-
-PLACEHOLDER: a separate subtask owns the [client revert rollback dry-run
-record](./2026-12-16-client-revert-rollback.md). This VM drill makes no client
-build or client rollback claim.
-
-## 6. Not drilled
-
-Pending final limitations.

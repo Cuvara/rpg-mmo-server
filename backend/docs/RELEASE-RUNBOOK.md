@@ -5,8 +5,14 @@ build: `rpg-mmo-server` (Shared.GameLogic, gateway, game server), `Netcode`, `Un
 `IndieRPGMMOAdventure` (the Unity client) and `rpg-factory` (testlab and checks). This file
 is the order to do things in, what to read back after each step, and how to undo each one.
 
-**Status: DRILLED 2026-12-10 (partly).** Written 2026-10-24 from audit A4 OE-05, drilled on
-2026-12-10 (release drill J3). Evidence:
+**Status: DRILLED 2026-12-10 and 2026-12-16 (partly).** Written 2026-10-24 from audit A4 OE-05,
+drilled on 2026-12-10 (release drill J3) and again on 2026-12-16 (migration release drill and client
+revert dry run). Evidence for 2026-12-16:
+[`deploy/docs/drills/2026-12-16-migration-release.md`](../deploy/docs/drills/2026-12-16-migration-release.md)
+(a release that carries a migration, rollback to the previous image against the newer schema,
+roll-forward) and
+[`deploy/docs/drills/2026-12-16-client-revert-rollback.md`](../deploy/docs/drills/2026-12-16-client-revert-rollback.md)
+(client revert dry run in an isolated clone). Evidence for 2026-12-10:
 [`deploy/docs/drills/2026-12-10-release-rollback.md`](../deploy/docs/drills/2026-12-10-release-rollback.md)
 (server image release, rollback and roll-forward on the cloud test VM) and
 [`deploy/docs/drills/2026-12-10-release-verification.md`](../deploy/docs/drills/2026-12-10-release-verification.md)
@@ -18,6 +24,22 @@ several steps wrong; they are fixed below.
 passing remote smoke (TLS + sealed); the previous image running against the current schema; a
 client-pin rollback rehearsal.
 
+**Drilled 2026-12-16 (migration release drill):** on the manual VM stack, a drill-only additive
+migration `005_drill_additive` (nullable column plus a new table) was released (game-state schema
+4 to 5, gateway and game server rebuilt as drill tags), the stack was rolled back to the `prev-`
+images against schema 5, then rolled forward. Each of the three states passed a sealed smoke
+(10 passed, 0 failed, 0 skipped; with the baseline smoke 40/0/0 over four runs). The previous
+image saved a `player_states` row and reloaded it at the same position. Swap times (`up
+--no-build`): release 5.0 s, rollback 5.0 s, roll-forward 4.9 s. The VM was restored (schema back
+to 4, original `.env` and image IDs) and the hold cleared. Record:
+[migration release drill](../deploy/docs/drills/2026-12-16-migration-release.md) §2, §3. The
+migration rule that this proves is in §3 "Migration rule: expand, then contract".
+
+**Drilled 2026-12-16 (client revert dry run, isolated clone):** `git revert` of the latest client
+pin-bump commit (SGL `sgl-v0.10.0` back to `sgl-v0.9.0`) applied cleanly, and the three embedded
+`02-package-pins.yml` checks passed on the reverted tree. Unity compile, EditMode tests and CI are
+NOT_RUN. Record: [client revert dry run](../deploy/docs/drills/2026-12-16-client-revert-rollback.md).
+
 **Not drilled (human-gated, or no qualifying change):**
 
 - A fresh `sgl-v*` / `v*` tag push, `npm publish`, the GitHub Release cut and the client
@@ -25,11 +47,16 @@ client-pin rollback rehearsal.
   release; owner approval was available, but no component qualified, so nothing was tagged. A published version cannot be
   withdrawn.
 - Unity batch resolution of the pins (§2 step 3 "Resolution") and a client build.
-- A revert-based client rollback against a real merge commit (needs a merge to `develop`).
+- A revert-based client rollback against a real merge commit (needs a merge to `develop`). The
+  2026-12-16 dry run reverted a real pin-bump commit in an isolated clone but did not compile it:
+  Unity compile, EditMode tests, CI and a player build are NOT_RUN, and a revert of Netcode/DOTS
+  API adoption is not drilled (owner step in the client revert record).
 - The §2 row 4 "Live state" after each step: it was read once, at the final roll-forward state
   (rollback doc §3.7), and `/status` publishes neither `revision` nor the protocol version.
-- A release that carries a migration (the schema stayed at version 4), so tolerance of a newer
-  schema is only tested as "no newer schema".
+- A migration release through the registry or CD stack, a Nakama migration change, and a
+  migration whose old-image behaviour matters beyond the drill's additive `005` (character
+  economy under an old image, migration 003 reconciliation). The 2026-12-16 drill covers only a
+  throwaway additive migration on locally built images on the manual stack.
 - A server image from `publish-images.yml` pinned by registry digest, and `cd.yml` on `rpg-tc`.
 
 **Rules that apply to every step**
@@ -165,15 +192,51 @@ If a check reads "no output", treat it as a failure until shown otherwise.
 | Component | Rollback | Notes |
 |---|---|---|
 | **Server image** (gateway, game server) | **Registry images (CD stack):** redeploy the previous registry digest; documented paths in `deploy/docs/CICD.md` §7 (re-run the last good CD run; dispatch an older ref). **Manual VM stack (`rpg-mmo-meta`, local builds):** before the release, tag the image ID of the **running container**, not `:dev` (`docker tag "$(docker inspect -f '{{.Image}}' rpg-gateway)" rpg-mmo/gateway:prev-<old-sha>`, same for `rpg-gameserver` and `rpg-mmo/gameserver-dotnet`), check the revision label of each `prev-` tag, and release with `STACK_GIT_REVISION=<sha>`. Do not tag `rpg-mmo/*:dev`: `cd.yml` rebuilds `rpg-mmo/*:dev` for the `rpg-tc` stack on the same VM, so `:dev` can point at the `rpg-tc` build, and the rollback would run the wrong commit. To roll back, set `GATEWAY_IMAGE` and `GAMESERVER_IMAGE` **in `.env`** to the `prev-` tags, `export STACK_ADVERTISE_HOST=<vm-public-ip>`, then `./stack.sh up --no-build && ./stack.sh health`. To roll forward, restore the original `.env` and repeat. DRILLED: rollback 4.5 s, roll-forward 4.3 s, smoke green each time | Local builds have **no registry digest**: the "previous digest" is the image ID plus the revision label. On the containerd image store an image that loses its last tag is deleted even while containers run from it, so when CD or `stack.sh up` moves `:dev` the previous build is gone. The manual stack's image is lost on every CD run, not only on release. Tag before the release; if already lost, rebuild the old commit (byte-identical binaries proven only with a warm build cache). `GATEWAY_IMAGE=... ./stack.sh up` on the command line is **silently overridden by `.env`** (the names are not in `STACK_OVERRIDABLE`; follow-up: add them in `stack.sh`). The CICD.md §7 raw `docker compose up -d` drops the TLS overlay and `LOCAL_ADVERTISE_HOST` on the manual stack; do not use it there. `git checkout <old-sha>` + `./stack.sh up` (RUNBOOK-CLOUD-VM §9) works but rebuilds for minutes; keep it for a rollback that needs an old compose file. A release stops Nakama for the whole image build (3.7 min measured): plan the window. Evidence: rollback doc §3.4, §3.5, §4. |
-| **Client pins** | **Not "re-pin two files".** `git revert` the client commit(s) that moved the pins, **including the imported DOTS Sample copy** under `Assets/Samples/` and any client code that adopted APIs added after the previous tag, then rebuild the client | DRILLED (rehearsal): re-pinning only `manifest.json` and `packages-lock.json` resolves (`git ls-remote` confirms all four hashes) but fails CI. Draft PR Cuvara/IndieRPGMMOAdventure#191, run 48552833634: `Imported DOTS Sample matches the netcode pin` and compile errors (`NetworkSettings.SglId`, `NetworkException.IsSglVersionMismatch`, `DotsViewBootstrap.GetOverlayBuffer`). A revert against a real merge commit is not drilled. A shipped client build cannot be recalled; rollback is the next build. Evidence: verification doc §4. |
+| **Client pins** | **Not "re-pin two files".** `git revert` the client commit(s) that moved the pins, **including the imported DOTS Sample copy** under `Assets/Samples/` and any client code that adopted APIs added after the previous tag, then rebuild the client | DRILLED (rehearsal): re-pinning only `manifest.json` and `packages-lock.json` resolves (`git ls-remote` confirms all four hashes) but fails CI. Draft PR Cuvara/IndieRPGMMOAdventure#191, run 48552833634: `Imported DOTS Sample matches the netcode pin` and compile errors (`NetworkSettings.SglId`, `NetworkException.IsSglVersionMismatch`, `DotsViewBootstrap.GetOverlayBuffer`). A revert against a real merge commit is not drilled. A shipped client build cannot be recalled; rollback is the next build. Evidence: verification doc §4. DRILLED 2026-12-16 (dry run): `git revert` of the latest pin-bump commit (SGL only) was clean, touched exactly `CHANGELOG.md`, `Packages/manifest.json` and `Packages/packages-lock.json`, and the three `02-package-pins.yml` checks passed (6 pins identical in manifest and lock, 6 refs exist, DOTS Sample matches the Netcode pin). Unity compile and CI are NOT_RUN. A pin-only revert cannot be assumed to restore API adoption or samples introduced in other commits: identify and revert those commits together and require Unity compilation before shipping. Evidence: [client revert dry run](../deploy/docs/drills/2026-12-16-client-revert-rollback.md). |
 | **Netcode / UnityDots** | Do **not** try to withdraw. Re-pin clients to the previous tag. Ship a fixed version as a new `vX.Y.Z+1` | npm publish is permanent. |
 | **Shared.GameLogic** | Re-pin the client to the previous `sgl-v*` tag and redeploy the previous server image built from it | Server and client must run the same simulation version; roll both or neither. Never delete a published `sgl-v*` tag. |
 | **Wire protocol bump** | Roll back the **client** first (it is the side that needs the newer protocol), then the server, so the server window always covers the clients in the field | A server older than a deployed client's protocol refuses that client. Follow `wire-contract`. |
-| **Database** | **Migrations are additive-only** (audit A2 rule; stated in `deploy/docs/DATABASE.md` §1 "Adding a migration"). A schema rollback is not an operation: the previous image must run against the newer schema. Do not write a migration the previous image cannot tolerate (no dropped or renamed column, no tightened constraint in the same release). Drilled weakly: the previous image booted and saved a `player_states` row at `schema_migrations` version 4, but that release carried no migration (rollback doc §2) | The migrator runs one transaction per migration with a `schema_migrations` row (`deploy/docs/DATABASE.md`). Data loss recovery is restore from backup (`deploy/docs/DISASTER-RECOVERY.md`), not "down" migrations. |
+| **Database** | **Migrations are additive-only** (audit A2 rule; stated in `deploy/docs/DATABASE.md` §1 "Adding a migration"). A schema rollback is not an operation: the previous image must run against the newer schema. Do not write a migration the previous image cannot tolerate (no dropped or renamed column, no tightened constraint in the same release). Follow "Migration rule: expand, then contract" below. DRILLED 2026-12-16: the previous image booted against schema 5 (a newer, unknown `schema_migrations` row), passed the sealed smoke and saved and reloaded a `player_states` row; no existing migration (001-004) is backward incompatible with the image before it (drill §3.3). Earlier, weakly: at version 4 with no migration in the release (rollback doc §2) | The migrator runs one transaction per migration with a `schema_migrations` row (`deploy/docs/DATABASE.md`). Data loss recovery is restore from backup (`deploy/docs/DISASTER-RECOVERY.md`), not "down" migrations. |
 | **rpg-factory** | `git revert` on `main` | No deployable. |
 
 Rollback is not complete until the same §2 read-backs confirm the **previous** versions are
 the live ones.
+
+### Migration rule: expand, then contract
+
+A rollback runs the previous image against the schema the newer image left behind, so every
+migration must be safe for the image before it. Ship schema changes in two releases:
+
+1. **Expand (release N).** Ship only additive changes: a new table, a new nullable column or one
+   with a default, a new index. The migration ships with or before the code that uses it, and the
+   previous image must tolerate it: it neither reads nor writes the new objects and its existing
+   queries keep their meaning. Keep old columns and data populated while both image versions may
+   run.
+2. **Contract (a later release, N+k).** Drop, rename, tighten (`NOT NULL`, new constraint, type
+   change) or remove legacy data only after no image that needs the old shape can still be rolled
+   back to. **Never in the same release as the code change that stops using the old shape.** A
+   rename is an expand (add the new column, write both), then a contract (drop the old one).
+3. **A schema rollback is not a down migration.** Roll back by running the previous image against
+   the newer schema. Recover from data loss by restore from backup
+   (`deploy/docs/DISASTER-RECOVERY.md`).
+
+How the previous image treats an unknown newer row, as measured on 2026-12-16
+([drill](../deploy/docs/drills/2026-12-16-migration-release.md) §3.3): the game server's
+embedded migrator found `schema_migrations` version 5 (`005_drill_additive`), which its binary
+does not contain, and booted normally; `/status` read `ok=true` and `postgres=connected`, and the
+sealed smoke (10 passed, 0 failed, 0 skipped) saved and reloaded a player row. The source has a
+warning for this case (`database has migration {Version} ({Name}) which this binary does not
+contain -- running an older build against a newer schema`), but normal boot calls `MigrateAsync`
+without a logger (`PostgresPlayerStore` passes `NullLogger.Instance`), so **no warning line is
+emitted**. Do not treat a quiet log as proof: read the schema version and run the smoke.
+Nakama's own migrations (`nakama migrate up`, `migration_info`) are separate and were not
+changed by the drill.
+
+Check before merging a migration: it is additive, the previous image's queries still work against
+it (run the previous image against the new schema in a drill or CI before release), and any data
+the old image can write in the old shape is reconciled before roll-forward (drill §3.3:
+migration `003` keeps legacy `xp`, so rows an old image updates in `character_state.xp` need
+reconciling with `experience`).
 
 ---
 
@@ -207,14 +270,21 @@ Open items (verification doc §3, rollback doc §4):
 - Workflow dependencies were pinned inconsistently (`@v7` and `@main`) at A4; not re-checked.
 - `stack.sh` `STACK_OVERRIDABLE` does not list `GATEWAY_IMAGE` and `GAMESERVER_IMAGE`.
 - `/status` does not publish the running `revision` or the wire protocol version (rollback doc §3.7).
-- Not drilled: a release that carries a migration, and a fresh tag push (see Status).
+- Normal boot emits no warning when the database holds a migration the binary does not contain
+  (`NullLogger` in `PostgresPlayerStore`; migration drill §3.3). Not fixed by the drill.
+- The 2026-12-16 migration drill's local image IDs are not registry-pullable digests (manual stack);
+  a registry-pinned migration release is not drilled.
+- Client revert: Unity compile, EditMode tests and CI on the reverted tree are NOT_RUN (client
+  revert dry run, "CI and Unity: NOT_RUN").
+- Not drilled: a fresh tag push (see Status). The migration release drill is done (2026-12-16).
 
 ## 5. Keeping this file honest
 
 1. Update the matrix in the same change as any pin move, and re-derive it from the §2
    commands, not from this table.
 2. A step stops being UNDRILLED only when a named drill ran and its read-backs are recorded.
-   The first drill is 2026-12-10; the "Not drilled" list under Status is what remains.
+   The first drill is 2026-12-10, the second 2026-12-16; the "Not drilled" list under Status is
+   what remains.
 3. If a workflow named here changes its trigger or checks, change this file in that PR.
 
 Related: `READINESS-GATES.md`, `CORE-BASELINE-V1.md` (§6, re-baseline rule),
