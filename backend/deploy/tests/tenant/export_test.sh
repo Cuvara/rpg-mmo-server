@@ -50,22 +50,37 @@ case $1 in
         [[ " $* " == *' --no-owner '* && " $* " == *' --no-privileges '* ]] || exit 96
         if [[ ${FAIL_DUMP:-} == "$kind" ]]; then
             printf 'partial archive\n'
-            echo 'alpha-POSTGRES_PASSWORD-secret beta-JWT_SECRET-secret' >&2
+            echo 'pg_dump: fixture database read failed' >&2
+            # Only the selected tenant container can produce diagnostics.
+            for key in POSTGRES_PASSWORD JWT_SECRET MINIO_SECRET_KEY; do
+                printf 'credential=%s\n' "alpha-$key-secret" >&2
+            done
             exit 1
         fi
         case ${2:-} in
             -Fc) printf 'PGDMP synthetic %s selected-player-data\n' "$kind" ;;
-            --format=plain) printf -- '-- synthetic %s\nCREATE TABLE selected_players (id integer);\nINSERT INTO selected_players VALUES (7);\n' "$kind" ;;
             *) exit 97 ;;
         esac ;;
     pg_restore)
-        [[ $stdin == 1 && ${2:-} == --list ]] || exit 98
+        [[ $stdin == 1 ]] || exit 98
         archive=$(cat)
         [[ $archive == "PGDMP synthetic $kind selected-player-data" ]] || exit 99
-        [[ ${FAIL_RESTORE_LIST:-} != "$kind" ]] || exit 1
-        if [[ ${EMPTY_RESTORE_LIST:-0} == 1 ]]; then echo '; archive comments only'
-        else printf '; archive contents\n1; 1259 1 TABLE public selected_players\n'; fi ;;
-    psql) [[ ${@: -1} == 'SHOW server_version' ]] || exit 100; echo 16.6 ;;
+        case "$*" in
+            'pg_restore --list')
+                [[ ${FAIL_RESTORE_LIST:-} != "$kind" ]] || exit 1
+                if [[ ${EMPTY_RESTORE_LIST:-0} == 1 ]]; then echo '; archive comments only'
+                else printf '; archive contents\n1; 1259 1 TABLE public selected_players\n'; fi ;;
+            'pg_restore --no-owner --no-privileges -f -')
+                if [[ ${FAIL_RENDER:-} == "$kind" ]]; then
+                    echo 'pg_restore: fixture SQL rendering failed' >&2; exit 1
+                fi
+                printf -- '-- synthetic %s\nCREATE TABLE selected_players (id integer);\nINSERT INTO selected_players VALUES (7);\n' "$kind" ;;
+            *) exit 98 ;;
+        esac ;;
+    psql)
+        [[ ${@: -1} == 'SHOW server_version' ]] || exit 100
+        if [[ ${FAIL_VERSION:-} == "$kind" ]]; then echo 'psql: fixture version query failed' >&2; exit 1; fi
+        echo 16.6 ;;
     *) exit 101 ;;
 esac
 SHIM
@@ -100,7 +115,7 @@ new_case() {
     printf 'TLS-PRIVATE-KEY-marker\n' > "$FX/state/tls/alpha/tls.key"
     printf 'AGE-SECRET-KEY-marker\n' > "$FX/identity"
     export SOPS_AGE_KEY_FILE=$FX/identity
-    unset FAIL_DUMP FAIL_RESTORE_LIST UNHEALTHY_CONTAINER EMPTY_RESTORE_LIST
+    unset FAIL_DUMP FAIL_RESTORE_LIST FAIL_RENDER FAIL_VERSION UNHEALTHY_CONTAINER EMPTY_RESTORE_LIST
     OUT_DIR=$TENANT_EXPORT_ROOT/alpha/20261215T010203Z
 }
 run() {
@@ -165,7 +180,7 @@ apply_export() {
     validate_manifest && no_leaks || return 1
     grep -Fq 'EXPORT_COMPLETE tenant=alpha' "$FX/stdout" || return 1
     [[ $(grep -c ' pg_dump -Fc ' "$FX/docker.log") == 2 &&
-       $(grep -c ' pg_dump --format=plain ' "$FX/docker.log") == 2 &&
+       $(grep -c ' pg_restore --no-owner --no-privileges -f -' "$FX/docker.log") == 2 &&
        $(grep -c ' pg_restore --list' "$FX/docker.log") == 2 ]]
 }
 private_modes() {
@@ -217,12 +232,21 @@ failure_cleanup() {
         dump-game) export FAIL_DUMP=gamestate ;;
         list-meta) export FAIL_RESTORE_LIST=meta ;;
         list-game) export FAIL_RESTORE_LIST=gamestate ;;
+        render-meta) export FAIL_RENDER=meta ;;
+        render-game) export FAIL_RENDER=gamestate ;;
+        version-meta) export FAIL_VERSION=meta ;;
+        version-game) export FAIL_VERSION=gamestate ;;
         empty-list) export EMPTY_RESTORE_LIST=1 ;;
         unhealthy-meta) export UNHEALTHY_CONTAINER=custom-alpha-postgres ;;
         unhealthy-game) export UNHEALTHY_CONTAINER=custom-alpha-postgres-game ;;
     esac
     run alpha --apply
     [[ $STATUS == 1 && ! -e $OUT_DIR && ! -d $TENANT_STATE_DIR/.lock ]] && no_leaks
+}
+dump_diagnostic() {
+    failure_cleanup dump-meta || return 1
+    grep -Fxq 'pg_dump: fixture database read failed' "$FX/stderr" || return 1
+    [[ $(grep -c '^credential=\[REDACTED\]$' "$FX/stderr") == 3 ]]
 }
 unknown_tenant() {
     new_case; run unknown --apply
@@ -239,6 +263,53 @@ existing_directory() {
     run alpha --apply
     [[ $STATUS == 1 && ! -e $FX/docker.log && $(find "$OUT_DIR" -type f | wc -l) == 1 ]] || return 1
     grep -Fxq 'preserve existing export' "$OUT_DIR/sentinel" && no_leaks
+}
+# Match the exporter's umask: Git Bash mkdir -m otherwise tries an unsupported
+# permission adjustment when the requested mode differs from the inherited mask.
+mkdir_private() { (umask 077; mkdir -m 700 -- "$@"); }
+unsafe_parent() {
+    local level=$1 path private_view public_view
+    new_case
+    path=$TENANT_EXPORT_ROOT
+    if [[ $level == tenant ]]; then
+        mkdir_private "$path" || return 1
+        path=$path/alpha
+    fi
+    mkdir -m 755 -- "$path" || return 1
+    private_view=$(umask 077; stat -c %a "$path") || return 1
+    public_view=$(umask 022; stat -c %a "$path") || return 1
+    if [[ $private_view != "$public_view" ]]; then
+        printf '    NOT_AVAILABLE: unsafe-parent POSIX mode check; stat follows observer umask (%s vs %s)\n' "$private_view" "$public_view"
+        return 0
+    fi
+    [[ $private_view == 755 ]] || return 1
+    run alpha --apply
+    [[ $STATUS == 1 && $(stat -c %a "$path") == 755 && ! -e $OUT_DIR && ! -e $FX/docker.log ]] || return 1
+    [[ -z $(find "$path" -mindepth 1 -print -quit) ]] && no_leaks
+}
+symlink_parent() {
+    local level=$1 path target
+    new_case
+    path=$TENANT_EXPORT_ROOT; target=$FX/symlink-target
+    if [[ $level == tenant ]]; then
+        mkdir_private "$path" || return 1
+        path=$path/alpha
+    fi
+    mkdir_private "$target" || return 1
+    ln -s -- "$target" "$path" || return 1
+    if [[ ! -L $path ]]; then
+        printf '    NOT_AVAILABLE: filesystem does not create directory symlinks\n'
+        return 0
+    fi
+    run alpha --apply
+    [[ $STATUS == 1 && -L $path && ! -e $OUT_DIR && ! -e $FX/docker.log ]] || return 1
+    [[ -z $(find "$target" -mindepth 1 -print -quit) ]] && no_leaks
+}
+existing_private_parents() {
+    new_case
+    mkdir_private "$TENANT_EXPORT_ROOT" "$TENANT_EXPORT_ROOT/alpha" || return 1
+    run alpha --apply
+    [[ $STATUS == 0 && -d $OUT_DIR ]] && validate_manifest && no_leaks
 }
 explicit_root() {
     new_case
@@ -258,9 +329,15 @@ check 'export directories are 0700 and files 0600 on POSIX filesystems' private_
 check 'JSON dry run is one parseable planned object' json_summary planned
 check 'JSON apply is one parseable exported object with matching metadata' json_summary exported
 check 'explicit --dir overrides TENANT_EXPORT_ROOT' explicit_root
-for mode in dump-meta dump-game list-meta list-game empty-list unhealthy-meta unhealthy-game; do
+for mode in dump-meta dump-game list-meta list-game render-meta render-game version-meta version-game empty-list unhealthy-meta unhealthy-game; do
     check "$mode fails, removes incomplete export and releases lock" failure_cleanup "$mode"
 done
+check 'pg_dump failure retains its diagnostic and redacts tenant secrets' dump_diagnostic
+for level in root tenant; do
+    check "pre-existing 0755 $level is refused without chmod or writes" unsafe_parent "$level"
+    check "symlink $level is refused without writes" symlink_parent "$level"
+done
+check 'pre-existing private export parents can be reused' existing_private_parents
 check 'unregistered tenant exits 1 before any export or Docker call' unknown_tenant
 check 'missing tenant exits 2' bad_usage
 check 'unknown flag exits 2' bad_usage alpha --bogus

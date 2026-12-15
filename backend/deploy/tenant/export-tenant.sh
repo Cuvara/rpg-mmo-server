@@ -46,7 +46,8 @@ validate_identity() {
     [[ $PREFIX =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ && $PROJECT =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || tenant_fail 'Malformed tenant registry identity'
 }
 validate_identity
-ROOT=$(realpath -m -- "${ROOT:-${TENANT_EXPORT_ROOT:-/var/lib/rpg-mmo-tenant-exports}}") || tenant_fail 'Cannot resolve export root'
+# Preserve symlinks for the directory checks below instead of resolving them away.
+ROOT=$(realpath -ms -- "${ROOT:-${TENANT_EXPORT_ROOT:-/var/lib/rpg-mmo-tenant-exports}}") || tenant_fail 'Cannot resolve export root'
 STAMP=$(date -u +%Y%m%dT%H%M%SZ) || tenant_fail 'Cannot read UTC time'
 CREATED_AT=${STAMP:0:4}-${STAMP:4:2}-${STAMP:6:2}T${STAMP:9:2}:${STAMP:11:2}:${STAMP:13:2}Z
 OUT_DIR=$ROOT/$TENANT_ID/$STAMP
@@ -65,9 +66,10 @@ if [[ $APPLY == 0 ]]; then
 fi
 
 umask 077
-PARTIAL_DIR=''
+PARTIAL_DIR='' ERROR_LOG=''
 export_cleanup() {
     local status=$?
+    [[ -z $ERROR_LOG ]] || rm -f -- "$ERROR_LOG"
     if ((status != 0)); then
         printf 'tenant: Export failed; incomplete export removed\n' >&2
         if [[ -n $PARTIAL_DIR ]]; then
@@ -81,6 +83,23 @@ trap export_cleanup EXIT
 tenant_lock
 require_row
 validate_identity
+private_directory() {
+    local path=$1 required_mode=${2:-} owner mode
+    [[ ! -L $path ]] || tenant_fail 'Export parent must not be a symlink'
+    if [[ -e $path ]]; then
+        [[ -d $path ]] || tenant_fail 'Export parent must be a directory'
+        owner=$(stat -c %u -- "$path") || tenant_fail 'Cannot read export parent owner'
+        mode=$(stat -c %a -- "$path") || tenant_fail 'Cannot read export parent mode'
+        [[ $owner == "$EUID" && $mode =~ ^[0-7]{3,4}$ ]] || tenant_fail 'Export parent must belong to the effective user'
+        (( (8#$mode & 0077) == 0 )) || tenant_fail 'Export parent must have no group or other permissions'
+        [[ -z $required_mode || $mode == "$required_mode" ]] || tenant_fail 'Tenant export parent must be mode 0700'
+    else
+        # Do not create or change any ancestor of the configured export root.
+        mkdir -m 700 -- "$path" || tenant_fail 'Cannot create private export parent; its parent must exist'
+    fi
+}
+private_directory "$ROOT"
+private_directory "$ROOT/$TENANT_ID" 700
 META_CONTAINER=$PREFIX-postgres GAME_CONTAINER=$PREFIX-postgres-game
 DOCKER=$(type -P docker || type -P docker.exe || true)
 [[ -n $DOCKER ]] || tenant_fail 'Docker CLI is required'
@@ -95,20 +114,42 @@ for container in "$META_CONTAINER" "$GAME_CONTAINER"; do
     [[ ${state%$'\r'} == 'true healthy' ]] || tenant_fail 'Data containers must be running and healthy'
 done
 
-# Never follow a tenant-directory symlink to another tenant's export tree.
-[[ ! -L $ROOT/$TENANT_ID ]] || tenant_fail 'Tenant export parent must not be a symlink'
-mkdir -p -- "$ROOT/$TENANT_ID" || tenant_fail 'Cannot create export parent'
-chmod 700 -- "$ROOT" "$ROOT/$TENANT_ID" || tenant_fail 'Cannot protect export parents'
-mkdir -- "$OUT_DIR" || tenant_fail 'Export directory already exists or cannot be created'
+mkdir -m 700 -- "$OUT_DIR" || tenant_fail 'Export directory already exists or cannot be created'
 PARTIAL_DIR=$OUT_DIR
-chmod 700 -- "$OUT_DIR"
+ERROR_LOG=$(mktemp "$OUT_DIR/.stderr.XXXXXX") || tenant_fail 'Cannot create private diagnostic file'
+
+# Read secret values only for literal redaction, never source or export them.
+# As in restore-tenant.sh redact_log, quoted substitution treats secrets literally.
+redact_log() {
+    local key secret line
+    local -a secrets=()
+    while IFS= read -r line || [[ -n $line ]]; do
+        if [[ $line =~ ^[[:space:]]*([A-Z0-9_]+)= ]]; then
+            key=${BASH_REMATCH[1]}
+            case $key in
+                *PASSWORD*|*SECRET*|*KEY*|*TOKEN*|MINIO_ROOT_USER)
+                    secret=$(tenant_env_get "$ENV_FILE" "$key") || true
+                    [[ -z $secret ]] || secrets+=("$secret") ;;
+            esac
+        fi
+    done < "$ENV_FILE"
+    while IFS= read -r line || [[ -n $line ]]; do
+        for secret in "${secrets[@]}"; do line=${line//"$secret"/[REDACTED]}; done
+        printf '%s\n' "$line" || return 1
+    done
+}
+pg_command() {
+    if "$@" 2> "$ERROR_LOG"; then return 0; fi
+    tail -n 5 -- "$ERROR_LOG" | redact_log >&2
+    return 1
+}
 
 # Local socket authentication inside each exact tenant container; no passwords.
 pg_exec() {
     local container=$1 PGUSER=$2 PGDATABASE=$3
     shift 3
     export PGUSER PGDATABASE
-    "$DOCKER" exec -e PGUSER -e PGDATABASE "$container" "$@" 2>/dev/null
+    pg_command "$DOCKER" exec -e PGUSER -e PGDATABASE "$container" "$@"
 }
 write_dump() {
     local name=$1 format=$2 container=$3 user=$4 database=$5
@@ -118,14 +159,15 @@ write_dump() {
     mv -- "$OUT_DIR/$name.partial" "$OUT_DIR/$name"
 }
 write_dump meta.dump -Fc "$META_CONTAINER" "$POSTGRES_USER" "$POSTGRES_DB"
-write_dump meta.sql --format=plain "$META_CONTAINER" "$POSTGRES_USER" "$POSTGRES_DB"
 write_dump gamestate.dump -Fc "$GAME_CONTAINER" "$POSTGRES_GAME_USER" "$POSTGRES_GAME_DB"
-write_dump gamestate.sql --format=plain "$GAME_CONTAINER" "$POSTGRES_GAME_USER" "$POSTGRES_GAME_DB"
 for kind in meta gamestate; do
     container=$META_CONTAINER; [[ $kind != gamestate ]] || container=$GAME_CONTAINER
-    listing=$("$DOCKER" exec -i "$container" pg_restore --list < "$OUT_DIR/$kind.dump" 2>/dev/null) || tenant_fail "Unreadable archive: $kind.dump"
+    listing=$(pg_command "$DOCKER" exec -i "$container" pg_restore --list < "$OUT_DIR/$kind.dump") || tenant_fail "Unreadable archive: $kind.dump"
     # pg_restore emits semicolon-prefixed comments even for an empty archive.
     [[ -n $(printf '%s\n' "$listing" | sed '/^[[:space:]]*;/d; /^[[:space:]]*$/d') ]] || tenant_fail "Archive has no entries: $kind.dump"
+    pg_command "$DOCKER" exec -i "$container" pg_restore --no-owner --no-privileges -f - < "$OUT_DIR/$kind.dump" > "$OUT_DIR/$kind.sql.partial" || tenant_fail "Cannot render $kind.sql"
+    [[ -s $OUT_DIR/$kind.sql.partial ]] || tenant_fail "Empty SQL copy: $kind.sql"
+    mv -- "$OUT_DIR/$kind.sql.partial" "$OUT_DIR/$kind.sql"
 done
 
 META_VERSION=$(pg_exec "$META_CONTAINER" "$POSTGRES_USER" "$POSTGRES_DB" psql -X -v ON_ERROR_STOP=1 -tA -c 'SHOW server_version') || tenant_fail 'Cannot read meta version'
@@ -135,6 +177,8 @@ image_version() { "$DOCKER" inspect -f '{{.Config.Image}}' "$PREFIX-$1" 2>/dev/n
 NAKAMA_IMAGE=$(image_version nakama)
 GAME_IMAGE=$(image_version gameserver)
 GATEWAY_IMAGE=$(image_version gateway)
+rm -f -- "$ERROR_LOG"
+ERROR_LOG=''
 SIZES=() HASHES=()
 for name in "${NAMES[@]}"; do
     size=$(wc -c < "$OUT_DIR/$name"); size=${size//[[:space:]]/}

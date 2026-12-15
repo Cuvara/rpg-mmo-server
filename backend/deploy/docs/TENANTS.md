@@ -513,6 +513,9 @@ the new public pin and endpoint to clients when retaining the old pair is imposs
 customer can take it away. It is the stable control-plane interface for data export
 (hosting-platform ADR 0001 section 5 and Follow-up 3). It is not a backup: see
 [DISASTER-RECOVERY.md, Customer export versus backups](DISASTER-RECOVERY.md#customer-export-versus-backups).
+The verb does not yet cover customer-supplied content in object storage (R1), an explicit
+`Shared.GameLogic` revision beyond the gameserver image reference, or Nakama-side configuration;
+the asynchronous, idempotent operation belongs to the control plane (ADR 0001 Follow-up 3).
 
 ```bash
 tenant/tenant.sh export <id> [--dir <export-root>] [--apply] [--json]
@@ -524,21 +527,24 @@ tenant/tenant.sh export <id> [--dir <export-root>] [--apply] [--json]
 | `--apply` | Takes the tenant lock, dumps both databases, verifies each `.dump` with `pg_restore --list`, writes `manifest.json` and `SHA256SUMS`. Ends with `[tenant-export] EXPORT_COMPLETE tenant=<id> dir=<export-dir>` |
 | `--dir <export-root>` | Export root. Default `$TENANT_EXPORT_ROOT`, else `/var/lib/rpg-mmo-tenant-exports` |
 | `--json` | One JSON object as the last stdout line; progress goes to stderr |
-| Export directory | `<export-root>/<id>/<YYYYMMDDTHHMMSSZ>` (UTC). The three directory levels are mode 0700, every file 0600. An existing export directory is refused |
+| Export directory | `<export-root>/<id>/<YYYYMMDDTHHMMSSZ>` (UTC). New directories are 0700, every file 0600. Existing root and tenant directories are accepted only when real directories (no symlink), owned by the effective user, with no group/other permission bits (the tenant directory must be 0700); otherwise the export refuses without changing their modes. The root's parent must already exist. An existing export directory is refused with exit `1`, including a second run in the same second |
 | Exit codes | `0` plan printed or export complete; `1` refused or failed (the partial export directory is removed and `tenant: <reason>` goes to stderr); `2` usage |
 
 Unknown tenant ids exit `1`. The tenant's `<prefix>-postgres` and `<prefix>-postgres-game`
-containers must be running and healthy. The script reads only `POSTGRES_USER`, `POSTGRES_DB`,
-`POSTGRES_GAME_USER` and `POSTGRES_GAME_DB` from the tenant env file; it never reads a password.
+containers must be running and healthy. Connections use only `POSTGRES_USER`, `POSTGRES_DB`,
+`POSTGRES_GAME_USER` and `POSTGRES_GAME_DB` from the tenant env file. On a database command
+failure, password/key/secret/token values are read only to redact diagnostics, never exported
+or passed to Docker. At most the last five diagnostic lines reach stderr; the private temporary
+diagnostic file is removed on success or failure.
 
 **Included** (all inside the export directory):
 
 | File | Content |
 |------|---------|
 | `meta.dump` | `pg_dump -Fc --no-owner --no-privileges` of the Nakama (meta) database |
-| `meta.sql` | Plain SQL dump of the same database |
+| `meta.sql` | Plain SQL rendered from the verified `meta.dump` archive with `pg_restore --no-owner --no-privileges -f -`; the same snapshot |
 | `gamestate.dump` | `pg_dump -Fc --no-owner --no-privileges` of the game-state database |
-| `gamestate.sql` | Plain SQL dump of the same database |
+| `gamestate.sql` | Plain SQL rendered from the verified `gamestate.dump` archive with the same `pg_restore` flags; the same snapshot |
 | `manifest.json` | Schema `rpg-mmo.tenant-export/1`, tenant id, creation time, versions (both Postgres servers, `pg_dump`, Nakama, game server and gateway images), name, size, format and sha256 per file, and the `excluded` list |
 | `SHA256SUMS` | `sha256sum` format, covering the four dump files and `manifest.json` |
 
