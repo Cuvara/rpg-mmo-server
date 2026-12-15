@@ -22,10 +22,17 @@
 #   GAME_PORT_BASE first host UDP port for the game port 9000 (default 19001,
 #             +1 per map), so a loadtest can join with -join direct
 #   SECRET    JOIN_TOKEN_SECRET of the containers (default idle-memory-not-a-secret)
+#   READY_TIMEOUT seconds to wait for each container's /status before sampling
+#             (default 60); a container that never answers fails the run
 #
 # No Redis, Postgres or Nakama: the server runs on its in-memory defaults. Sealed
 # is off (pass -sealed=false to a loadtest, which is its default). Output: <outdir>/<run id>/samples.tsv plus each
 # container's inspect, first and last /status and the full log.
+#
+# A scrape that fails during sampling (container gone, /status or /metrics empty) is a recorded
+# gap, not an abort: the affected columns read NA (or stay empty for a missing metric) and a note
+# goes to stderr. On any exit, including INT and TERM, the logs of the containers this run
+# started are written to <outdir>/<run id>/ and the containers are removed (unless KEEP=1).
 set -euo pipefail
 
 RUN_ID="${1:?usage: idle-memory.sh <run id> <minutes> <outdir> [map_id ...]}"
@@ -43,6 +50,23 @@ mkdir -p "$OUT"
 
 names=()
 ports=()
+created=() # container names this run started, in "name:map" pairs, for the exit trap
+
+cleanup() {
+	local rc=$? entry n m
+	trap - EXIT INT TERM
+	for entry in "${created[@]+"${created[@]}"}"; do
+		n="${entry%%:*}"
+		m="${entry#*:}"
+		"$DOCKER" logs "$n" >"$OUT/gameserver-${m}.log" 2>&1 || true
+		[ "${KEEP:-0}" = 1 ] || "$DOCKER" rm -f "$n" >/dev/null 2>&1 || true
+	done
+	exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 port="${PORT_BASE:-19101}"
 gport="${GAME_PORT_BASE:-19001}"
 for map in "${MAPS[@]}"; do
@@ -52,6 +76,7 @@ for map in "${MAPS[@]}"; do
 		-e GAMESERVER_SEALED=off -e SIM_CRITICAL_HZ=60 -e SIM_WORLD_HZ=15 -e SIM_BACKGROUND_HZ=5)
 	for kv in ${EXTRA_ENV:-}; do envs+=(-e "$kv"); done
 	"$DOCKER" rm -f "$name" >/dev/null 2>&1 || true
+	created+=("$name:$map") # before `run`, so a failed or interrupted start is still cleaned up
 	"$DOCKER" run -d --name "$name" --cpus 1.0 --memory 256m --pids-limit 256 \
 		--user 65532:65532 --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
 		--cap-drop ALL --security-opt no-new-privileges \
@@ -64,6 +89,20 @@ done
 
 for i in "${!names[@]}"; do
 	"$DOCKER" inspect "${names[$i]}" >"$OUT/inspect-${MAPS[$i]}.json"
+done
+
+# Wait for /status of every container, bounded. A container that never answers is a failed run
+# with a clear message, not a table of empty samples.
+READY_TIMEOUT="${READY_TIMEOUT:-60}"
+for i in "${!names[@]}"; do
+	deadline=$(($(date +%s) + READY_TIMEOUT))
+	until curl -sf --max-time 2 "http://127.0.0.1:${ports[$i]}/status" >/dev/null 2>&1; do
+		if [ "$(date +%s)" -ge "$deadline" ]; then
+			echo "idle-memory: ${names[$i]} (${MAPS[$i]}) did not answer /status on 127.0.0.1:${ports[$i]} within ${READY_TIMEOUT}s; check $OUT/gameserver-${MAPS[$i]}.log" >&2
+			exit 1
+		fi
+		sleep 1
+	done
 done
 
 metric() { # <metrics text> <regex> -> first value or NA
@@ -92,8 +131,11 @@ while :; do
 		s=$(curl -s --max-time 5 "http://127.0.0.1:${p}/status" || true)
 		[ "$first" = 1 ] && printf '%s\n' "$s" >"$OUT/status-first-${MAPS[$i]}.json"
 		printf '%s\n' "$s" >"$OUT/status-last-${MAPS[$i]}.json"
-		ent=$(printf '%s' "$s" | grep -o '"entities":[0-9]*' | head -1 | cut -d: -f2)
-		ply=$(printf '%s' "$s" | grep -o '"players_online":[0-9]*' | head -1 | cut -d: -f2)
+		# `|| true`: with pipefail a status body without the field must read NA, not abort the run
+		ent=$(printf '%s' "$s" | grep -o '"entities":[0-9]*' | head -1 | cut -d: -f2 || true)
+		ply=$(printf '%s' "$s" | grep -o '"players_online":[0-9]*' | head -1 | cut -d: -f2 || true)
+		[ -n "$s" ] || echo "idle-memory: WARN no /status from $n (${MAPS[$i]}) at t=$((now - start))s; entities and players recorded as NA" >&2
+		[ -n "$m" ] || echo "idle-memory: WARN no /metrics from $n (${MAPS[$i]}) at t=$((now - start))s; metric columns left empty" >&2
 		printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
 			"$ts" "$((now - start))" "${MAPS[$i]}" "${dm:-NA}" "$cur" \
 			"$(memstat "$ms" anon)" "$(memstat "$ms" file)" "$(memstat "$ms" shmem)" "$(memstat "$ms" kernel)" \
@@ -110,8 +152,5 @@ while :; do
 	sleep "$INTERVAL"
 done
 
-for i in "${!names[@]}"; do
-	"$DOCKER" logs "${names[$i]}" >"$OUT/gameserver-${MAPS[$i]}.log" 2>&1 || true
-	[ "${KEEP:-0}" = 1 ] || "$DOCKER" rm -f "${names[$i]}" >/dev/null 2>&1 || true
-done
 echo "samples: $OUT/samples.tsv"
+# Logs and container removal happen in the EXIT trap (cleanup), also on failure or a signal.
