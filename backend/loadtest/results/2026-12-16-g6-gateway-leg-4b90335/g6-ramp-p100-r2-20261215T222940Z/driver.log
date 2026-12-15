@@ -1,0 +1,23 @@
+RUN g6-ramp-p100-r2-20261215T222940Z -players 100 -warmup 30s -duration 120s 2026-12-15T22:29:41Z
+{"players_online":0,"connections":0,"entities":30,"enemies_alive":30,"capacity":100,"sim_world_hz":15,"sim_critical_hz":60,"sealed_required":true,"enemy_ai":"chase=on max=30+45/player wave=2+6/player every 1.5s spawn@13 min=8 contact=1 hp=16 atk=5 def=2 speed=2.5 attacks=3/target every 0.5s respawn=on budget=300 separation=0.8"}
+ready=1 status=[0	0] gateway_connections_active=0
+window_s=178 eval_unix=1797373988 generator_start=2026-12-15T22:30:10.274Z generator_end=2026-12-15T22:32:53.516Z scrape_interval=15s
+gateway_auth_duration_seconds q=0.5 0.0005494505494505496
+gateway_auth_duration_seconds q=0.95 0.0027777777777777753
+gateway_auth_duration_seconds q=0.99 0.004555555555555556
+gateway_auth_duration_seconds ok_count_increase 107.87878787878789
+gateway_auth_duration_seconds non_ok_count_increase 0
+gateway_auth_duration_seconds ok_le_0.1_increase 107.87878787878789
+gateway_session_setup_duration_seconds q=0.5 0.003
+gateway_session_setup_duration_seconds q=0.95 0.004874999999999999
+gateway_session_setup_duration_seconds q=0.99 0.0075
+gateway_session_setup_duration_seconds ok_count_increase 107.87878787878789
+gateway_session_setup_duration_seconds non_ok_count_increase 0
+gateway_session_setup_duration_seconds ok_le_0.1_increase 107.87878787878789
+gateway_rate_limited_total increase 0
+up_gateway_container 1
+containers-unchanged
+cotenants-unchanged
+exit=0
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+END g6-ramp-p100-r2-20261215T222940Z 2026-12-15T22:34:05Z

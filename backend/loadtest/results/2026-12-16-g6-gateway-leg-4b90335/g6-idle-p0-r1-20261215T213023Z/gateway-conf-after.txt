@@ -1,0 +1,7 @@
+GATEWAY_CONN_BURST=10
+GATEWAY_CONN_RATE_PER_MIN=10
+GATEWAY_TLS_CERT=/etc/gateway/tls/tls.crt
+GATEWAY_TLS_KEY=/etc/gateway/tls/tls.key
+config_hash=a857285d174748010d560e53a9f281a82b65a4c97df993932215422ed393b3f8 image=sha256:0946174ea9ed5fee4f9275969fbc59f7953bf6e5f3c94d3cd9ce90391f5b6c63 started=2026-12-15T21:09:27.892519788Z
+{"time":"2026-12-15T21:09:28.255516343Z","level":"INFO","msg":"starting gateway","addr":":8000","backend":"redis","transport":"tcp","gameplay_transport":"kcp","conn_rate_per_min":10,"msg_rate_per_sec":60,"wire_protocol_version":3,"min_protocol_version":0}
+{"time":"2026-12-15T21:09:28.259910098Z","level":"INFO","msg":"gateway listening","addr":"[::]:8000","transport":"tcp","tls":true,"encrypted":true,"authenticated":true,"cipher":"tls","conn_limit":true,"msg_limit":true}

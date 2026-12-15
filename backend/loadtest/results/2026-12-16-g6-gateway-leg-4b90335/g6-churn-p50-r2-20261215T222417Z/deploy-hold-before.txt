@@ -1,0 +1,5 @@
+owner=run-lead-worker
+task=g6-gateway-leg
+expires=2026-12-15T23:09:23Z
+note=G6 gateway leg measurement
+legacy hold absent

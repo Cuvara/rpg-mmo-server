@@ -1,0 +1,25 @@
+RUN g6-churn-p50-r2-20261215T222417Z -players 50 -warmup 30s -duration 180s -churn-mode graceful -churn-interval 1.5s -churn-offline 5s -churn-hold 30s 2026-12-15T22:24:17Z
+{"players_online":0,"connections":0,"entities":300,"enemies_alive":300,"capacity":100,"sim_world_hz":15,"sim_critical_hz":60,"sealed_required":true,"enemy_ai":"chase=on max=30+45/player wave=2+6/player every 1.5s spawn@13 min=8 contact=1 hp=16 atk=5 def=2 speed=2.5 attacks=3/target every 0.5s respawn=on budget=300 separation=0.8"}
+ready=1 status=[0	0] gateway_connections_active=0
+window_s=240 eval_unix=1797373726 generator_start=2026-12-15T22:24:46.434Z generator_end=2026-12-15T22:28:31.033Z scrape_interval=15s
+gateway_auth_duration_seconds q=0.5 0.0006976744186046512
+gateway_auth_duration_seconds q=0.95 0.004294117647058823
+gateway_auth_duration_seconds q=0.99 0.004858823529411764
+gateway_auth_duration_seconds ok_count_increase 128
+gateway_auth_duration_seconds non_ok_count_increase 0
+gateway_auth_duration_seconds ok_le_0.1_increase 128
+gateway_session_setup_duration_seconds q=0.5 0.003
+gateway_session_setup_duration_seconds q=0.95 0.0048000000000000004
+gateway_session_setup_duration_seconds q=0.99 0.00496
+gateway_session_setup_duration_seconds ok_count_increase 128
+gateway_session_setup_duration_seconds non_ok_count_increase 0
+gateway_session_setup_duration_seconds ok_le_0.1_increase 128
+gateway_rate_limited_total increase 0
+up_gateway_container 1
+containers-unchanged
+cotenants-unchanged
+exit=0
+  vs_record (informational, not the G5 verdict): 117/120 match   entity 120/120   position 120/120 (tolerance 2.012 units derived, max seen 0.000)   hp 117/120
+  received ratio: verdict 99.95%   raw 100.45% (validity reads raw)   per session 99.95% (127912/127973 over 167 live sessions, 8526.8 session-seconds)   achieved world rate 15.001 Hz (100.00% of the configured 15 Hz; from /status current_tick delta between the window-edge reads / their interval on the harness's monotonic clock / (sim_critical_hz / sim_world_hz))   snapshots_server_remainder -637   per-session ratio: applied (expected = ceil(live seconds x 15 Hz configured), worst session 88.89%, 0 session(s) with fewer than two snapshots included)
+  tick-span diagnostic (not in the verdict): 127912 received / 127912 between first and last received ticks   off-cadence gaps 0   non-increasing ticks 0
+END g6-churn-p50-r2-20261215T222417Z 2026-12-15T22:29:40Z

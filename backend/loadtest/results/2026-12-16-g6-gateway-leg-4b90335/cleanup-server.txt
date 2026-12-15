@@ -1,0 +1,19 @@
+owner=run-lead-worker
+task=g6-gateway-leg
+expires=2026-12-15T23:27:47Z
+note=G6 gateway leg measurement
+hold cleared 2026-12-15T22:45:41Z
+legacy-hold-absent
+nakama      OK (https)
+gateway     OK
+game server OK
+redis       OK
+registry    OK (gs-dotnet-map_01 serves map map_01)
+{"players_online":0,"connections":0}
+gateway_connections_active 0
+GATEWAY_CONN_BURST=10
+GATEWAY_CONN_RATE_PER_MIN=10
+hash=a857285d174748010d560e53a9f281a82b65a4c97df993932215422ed393b3f8 image=sha256:0946174ea9ed5fee4f9275969fbc59f7953bf6e5f3c94d3cd9ce90391f5b6c63
+/rpg-gameserver image=sha256:c0b10503ee0ae3e4bd3b968b1a13082211c752e52b0ca341d5a7db016ad871dd started=2026-12-15T21:09:29.175763025Z restarts=0
+/rpg-gameserver-map02 image=sha256:c0b10503ee0ae3e4bd3b968b1a13082211c752e52b0ca341d5a7db016ad871dd started=2026-12-15T21:09:29.787797135Z restarts=0
+882c8a5123e3d315595567bc42e96f98b6f475b3

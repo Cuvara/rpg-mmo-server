@@ -1,0 +1,41 @@
+[loadtest] run g6-lim-p25-r1-20261215T213323Z: ramping 25 players at 10.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 2.41s; settling for 5s
+[loadtest] measuring for 30s
+[loadtest] players=25 DEGRADED: INVALID: 25/25 players failed, so this level did not run at 25 players — rerun this level
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%  kcp retx  kcp lost  fail  verdict
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+25       0       cluster  0.25ms    0.49ms    0.03ms     0%           60.04    0.0ms     0.0ms     0.0ms    0.0ms    0         0         0%     0%        0%        25    INVALID
+
+  players=25    INVALID: 25/25 players failed, so this level did not run at 25 players — rerun this level
+  players=25 graceful leaves (whole run, including teardown) 10   send failures 0   ACK timeouts 0   ACK unknown 0
+  session lifecycle players=25 (whole run; milliseconds)
+    arm      phase          count      p50      p95      p99      max
+    initial  gateway_dial     10     2.87     3.72     3.72     3.72
+    initial  auth             10     0.71     4.74     4.74     4.74
+    initial  enter_world      10     0.91     1.05     1.05     1.05
+    initial  join             10     5.45    22.79    22.79    22.79
+    initial  in_world          0     0.00     0.00     0.00     0.00
+    initial  login_total       0     0.00     0.00     0.00     0.00
+    initial failures: map[gateway_dial:15 in_world:10]
+    rejoin   gateway_dial      0     0.00     0.00     0.00     0.00
+    rejoin   auth              0     0.00     0.00     0.00     0.00
+    rejoin   enter_world       0     0.00     0.00     0.00     0.00
+    rejoin   join              0     0.00     0.00     0.00     0.00
+    rejoin   in_world          0     0.00     0.00     0.00     0.00
+    rejoin   login_total       0     0.00     0.00     0.00     0.00
+    gateway auth result=ok count=10 p50=0.71 p95=4.33 p99=4.87 ms (before ramp through teardown)
+    gateway session_setup result=ok count=10 p50=3.00 p95=4.80 p99=4.96 ms (before ramp through teardown)
+
+HIGHEST PASSING LEVEL: none — every level degraded
+1 level(s) were INVALID and excluded — the sweep above is incomplete, rerun them.
+
+--- capacity (0 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+25       0/0    1        0.0ms       0.0..0.0ms             0.0..0.0ms             0.0
+
+CEILING: undetermined — no level produced a usable verdict
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/g6/g6-lim-p25-r1-20261215T213323Z/result.json

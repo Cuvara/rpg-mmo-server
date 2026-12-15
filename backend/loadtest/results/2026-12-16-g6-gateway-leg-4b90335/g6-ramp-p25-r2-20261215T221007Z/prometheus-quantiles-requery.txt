@@ -1,0 +1,14 @@
+window_s=216 eval_unix=1797372822 (generator start - 30 s to end + 30 s)
+gateway_auth_duration_seconds q=0.5 0.0005434782608695652
+gateway_auth_duration_seconds q=0.95 0.002499999999999995
+gateway_auth_duration_seconds q=0.99 0.004500000000000002
+gateway_auth_duration_seconds ok_count_increase 25.71428571428571
+gateway_auth_duration_seconds ok_le_0.1_increase 25.71428571428571
+gateway_auth_duration_seconds non_ok_count_increase 0
+gateway_session_setup_duration_seconds q=0.5 0.003
+gateway_session_setup_duration_seconds q=0.95 0.0048
+gateway_session_setup_duration_seconds q=0.99 0.00496
+gateway_session_setup_duration_seconds ok_count_increase 25.71428571428571
+gateway_session_setup_duration_seconds ok_le_0.1_increase 25.71428571428571
+gateway_session_setup_duration_seconds non_ok_count_increase 0
+gateway_rate_limited_total increase 0

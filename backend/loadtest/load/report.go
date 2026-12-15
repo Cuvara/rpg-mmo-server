@@ -166,6 +166,7 @@ func WriteSummary(w io.Writer, results []*Result) {
 		}
 		fmt.Fprintf(w, "  players=%d graceful leaves (whole run, including teardown) %d   send failures %d   ACK timeouts %d   ACK unknown %d\n",
 			r.Config.Players, r.Client.GracefulLeaves, r.Client.DisconnectSendFailures, r.Client.DisconnectAckTimeouts, r.Client.DisconnectAckUnknown)
+		writeLifecycleReport(w, r)
 	}
 	if best > 0 {
 		fmt.Fprintf(w, "\nHIGHEST PASSING LEVEL: %d players on one game server\n", best)
@@ -177,6 +178,38 @@ func WriteSummary(w io.Writer, results []*Result) {
 	}
 	// Prints nothing unless a result carries churn accounting.
 	WriteChurnReport(w, results)
+}
+
+func writeLifecycleReport(w io.Writer, r *Result) {
+	fmt.Fprintf(w, "  session lifecycle players=%d (whole run; milliseconds)\n", r.Config.Players)
+	fmt.Fprintln(w, "    arm      phase          count      p50      p95      p99      max")
+	for _, arm := range []struct {
+		name  string
+		stats LifecycleAttempt
+	}{{"initial", r.Client.SessionLifecycle.Initial}, {"rejoin", r.Client.SessionLifecycle.Rejoin}} {
+		for _, phase := range []struct {
+			name string
+			dist Dist
+		}{{"gateway_dial", arm.stats.GatewayDial}, {"auth", arm.stats.Auth}, {"enter_world", arm.stats.EnterWorld}, {"join", arm.stats.Join}, {"in_world", arm.stats.InWorld}, {"login_total", arm.stats.LoginTotal}} {
+			d := phase.dist
+			fmt.Fprintf(w, "    %-8s %-13s %5d %8.2f %8.2f %8.2f %8.2f\n", arm.name, phase.name, d.Count, d.P50, d.P95, d.P99, d.Max)
+		}
+		if len(arm.stats.FailuresByPhase) > 0 {
+			fmt.Fprintf(w, "    %s failures: %v\n", arm.name, arm.stats.FailuresByPhase)
+		}
+	}
+	if g := r.Server.GatewayLifecycle; g != nil {
+		for _, row := range []struct {
+			name string
+			h    HistogramLatency
+		}{{"auth", g.Auth}, {"session_setup", g.SessionSetup}} {
+			if row.h.Available {
+				fmt.Fprintf(w, "    gateway %s result=ok count=%d p50=%.2f p95=%.2f p99=%.2f ms (before ramp through teardown)\n", row.name, row.h.Count, row.h.P50, row.h.P95, row.h.P99)
+			} else {
+				fmt.Fprintf(w, "    gateway %s result=ok unavailable: %s\n", row.name, row.h.Reason)
+			}
+		}
+	}
 }
 
 func ms(sec float64) string {
