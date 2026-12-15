@@ -1,0 +1,52 @@
+Run from backend/deploy:
+docker compose -p rpg-t-isoa -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/isoa.env --profile realtime down
+Remove watch target file: /home/ubuntu/repo/backend/deploy/tenant/watch/isoa.targets
+APPLIED: stopped rpg-t-isoa
+Run from backend/deploy:
+docker compose -p rpg-t-isoa -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/isoa.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-isoa -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/isoa.env --profile realtime down --volumes
+gateway_tcp tcp 20000
+game_udp udp 20002
+nakama_http tcp 20008
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20000 --cidr <network-address-19e36255>/0
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20002 --cidr <network-address-19e36255>/0
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20008 --cidr <network-address-19e36255>/0
+TLS certificate directory retired to state/retired/isoa.tls
+Remove watch target file: /home/ubuntu/repo/backend/deploy/tenant/watch/isoa.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/isoa.env; containers and volumes unchanged
+Run from backend/deploy:
+docker compose -p rpg-t-isob -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/isob.env --profile realtime down
+Remove watch target file: /home/ubuntu/repo/backend/deploy/tenant/watch/isob.targets
+APPLIED: stopped rpg-t-isob
+Run from backend/deploy:
+docker compose -p rpg-t-isob -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/isob.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-isob -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/isob.env --profile realtime down --volumes
+gateway_tcp tcp 20100
+game_udp udp 20102
+nakama_http tcp 20108
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20100 --cidr <network-address-19e36255>/0
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20102 --cidr <network-address-19e36255>/0
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20108 --cidr <network-address-19e36255>/0
+TLS certificate directory retired to state/retired/isob.tls
+Remove watch target file: /home/ubuntu/repo/backend/deploy/tenant/watch/isob.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/isob.env; containers and volumes unchanged
+CLEANUP_COUNTS
+0
+4
+0
+ Volume rpg-t-isoa_postgres-data Removing
+ Volume rpg-t-isoa_redis-data Removing
+ Volume rpg-t-isoa_postgres-game-data Removing
+ Volume rpg-t-isoa_postgres-data Removed
+ Volume rpg-t-isoa_postgres-game-data Removed
+ Volume rpg-t-isoa_redis-data Removed
+ Volume rpg-t-isob_redis-data Removing
+ Volume rpg-t-isob_postgres-game-data Removing
+ Volume rpg-t-isob_postgres-data Removing
+ Volume rpg-t-isob_redis-data Removed
+ Volume rpg-t-isob_postgres-data Removed
+ Volume rpg-t-isob_postgres-game-data Removed

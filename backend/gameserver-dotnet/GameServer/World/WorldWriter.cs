@@ -218,6 +218,31 @@ public sealed class WorldWriter
     /// </summary>
     public int StableKey(string id) => _world.StableKeyLocked(id);
 
+    /// <summary>
+    /// Rent an actor id of the form <paramref name="prefix"/> + number that is returned to its
+    /// pool when the entity carrying it is removed, and handed out again once
+    /// <see cref="GameplayState.IdQuarantineSeconds"/> have passed.
+    ///
+    /// <para>Every distinct id string keeps a world-stable key, a record and a per-connection
+    /// delta slot for the life of the world, so a spawner that mints a fresh id per spawn grows
+    /// all three without bound whenever its entities churn. Recycling bounds the distinct ids
+    /// by the most that were ever alive plus the churn of one quarantine window. A reused id
+    /// returns the same string instance, so renting allocates nothing once the pool is warm;
+    /// the record's status and stat versions keep increasing across lives.</para>
+    ///
+    /// <para>The pool is a property of the id's record and survives its reset. Use it for
+    /// actor types (<see cref="GameplayState.IsActorType"/>): the return happens when the record
+    /// of a removed actor still names the id. The caller must spawn exactly one entity with
+    /// the returned id.</para>
+    /// </summary>
+    public string RentRecycledActorId(string prefix)
+    {
+        GameplayState g = _world.Gameplay;
+        string id = g.RentRecycledId(prefix, out EntityIdPool pool);
+        g.GetOrCreate(_world.StableKeyLocked(id)).IdPool = pool;
+        return id;
+    }
+
     /// <summary>Gameplay record of a live entity, or null when it has none.</summary>
     public SimRecord? RecordOf(in EntityHandle handle)
     {

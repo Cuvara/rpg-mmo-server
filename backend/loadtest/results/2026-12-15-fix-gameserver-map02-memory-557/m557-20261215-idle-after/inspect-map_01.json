@@ -1,0 +1,243 @@
+[
+    {
+        "Id": "b9c505f42b2bfb310c8c7d14b4c15cbaa3cb161d83cb33e0d4121499011905de",
+        "Created": "2026-12-15T10:14:53.486093161Z",
+        "Path": "./GameServer",
+        "Args": [],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 4133990,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-12-15T10:14:54.112769666Z",
+            "FinishedAt": "0001-01-01T00:00:00Z"
+        },
+        "Image": "sha256:753fb11f09ac52fdcd250ed4d7a095b24803337df8dc262540bd1b0ef00557e6",
+        "ResolvConfPath": "/var/lib/docker/containers/b9c505f42b2bfb310c8c7d14b4c15cbaa3cb161d83cb33e0d4121499011905de/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/b9c505f42b2bfb310c8c7d14b4c15cbaa3cb161d83cb33e0d4121499011905de/hostname",
+        "HostsPath": "/var/lib/docker/containers/b9c505f42b2bfb310c8c7d14b4c15cbaa3cb161d83cb33e0d4121499011905de/hosts",
+        "LogPath": "/var/lib/docker/containers/b9c505f42b2bfb310c8c7d14b4c15cbaa3cb161d83cb33e0d4121499011905de/b9c505f42b2bfb310c8c7d14b4c15cbaa3cb161d83cb33e0d4121499011905de-json.log",
+        "Name": "/m557-m557-20261215-idle-after-map_01",
+        "RestartCount": 0,
+        "Driver": "overlayfs",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": null,
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "json-file",
+                "Config": {}
+            },
+            "NetworkMode": "bridge",
+            "PortBindings": {
+                "9000/udp": [
+                    {
+                        "HostIp": "127.0.0.1",
+                        "HostPort": "19021"
+                    }
+                ],
+                "9101/tcp": [
+                    {
+                        "HostIp": "127.0.0.1",
+                        "HostPort": "19121"
+                    }
+                ]
+            },
+            "RestartPolicy": {
+                "Name": "no",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": [
+                "ALL"
+            ],
+            "CgroupnsMode": "private",
+            "Dns": null,
+            "DnsOptions": [],
+            "DnsSearch": [],
+            "ExtraHosts": null,
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": true,
+            "SecurityOpt": [
+                "no-new-privileges"
+            ],
+            "Tmpfs": {
+                "/tmp": "rw,noexec,nosuid,nodev,size=16m"
+            },
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 268435456,
+            "NanoCpus": 1000000000,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": [],
+            "BlkioDeviceReadBps": [],
+            "BlkioDeviceWriteBps": [],
+            "BlkioDeviceReadIOps": [],
+            "BlkioDeviceWriteIOps": [],
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": [],
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 536870912,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": 256,
+            "Ulimits": [],
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/acpi",
+                "/proc/asound",
+                "/proc/interrupts",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/sys/devices/virtual/powercap",
+                "/sys/firmware"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "Storage": {
+            "RootFS": {
+                "Snapshot": {
+                    "Name": "overlayfs"
+                }
+            }
+        },
+        "Mounts": [],
+        "Config": {
+            "Hostname": "b9c505f42b2b",
+            "Domainname": "",
+            "User": "65532:65532",
+            "AttachStdin": false,
+            "AttachStdout": false,
+            "AttachStderr": false,
+            "ExposedPorts": {
+                "9000/udp": {},
+                "9101/tcp": {}
+            },
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "SIM_BACKGROUND_HZ=5",
+                "JOIN_TOKEN_SECRET=idle-memory-not-a-secret",
+                "GAMESERVER_ADDR=:9000",
+                "GAMESERVER_MODE=map",
+                "SIM_WORLD_HZ=15",
+                "GAMESERVER_MAP_ID=map_01",
+                "GAMESERVER_ID=gs-map_01",
+                "GAMESERVER_SEALED=off",
+                "SIM_CRITICAL_HZ=60",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "APP_UID=1654",
+                "ASPNETCORE_HTTP_PORTS=8080",
+                "DOTNET_RUNNING_IN_CONTAINER=true"
+            ],
+            "Cmd": null,
+            "Image": "rpg-mmo/gameserver-dotnet:m557-fix",
+            "Volumes": null,
+            "WorkingDir": "/app",
+            "Entrypoint": [
+                "./GameServer"
+            ],
+            "Labels": {
+                "org.opencontainers.image.revision": "unknown",
+                "org.opencontainers.image.source": "https://github.com/cuvara/rpg-mmo-server",
+                "org.opencontainers.image.title": "rpg-mmo gameserver (.NET 10 NativeAOT)"
+            }
+        },
+        "NetworkSettings": {
+            "SandboxID": "72ba863f69e164628b2bebda798d7f66d458e938f623cf19f2ce5ed1be023b61",
+            "SandboxKey": "/var/run/docker/netns/72ba863f69e1",
+            "Ports": {
+                "9000/udp": [
+                    {
+                        "HostIp": "127.0.0.1",
+                        "HostPort": "19021"
+                    }
+                ],
+                "9101/tcp": [
+                    {
+                        "HostIp": "127.0.0.1",
+                        "HostPort": "19121"
+                    }
+                ]
+            },
+            "Networks": {
+                "bridge": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": null,
+                    "DriverOpts": null,
+                    "GwPriority": 0,
+                    "NetworkID": "f9bbc9b519047fcee53de303e0662f472797db85ffa0428405894bb48f627d65",
+                    "EndpointID": "275daaad2f13090d6916347874a6be39eb8f0e68f9ebf81c38c27ab753ac0b1d",
+                    "Gateway": "172.17.0.1",
+                    "IPAddress": "172.17.0.3",
+                    "MacAddress": "02:0c:08:3b:df:bb",
+                    "IPPrefixLen": 16,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DNSNames": null
+                }
+            }
+        },
+        "ImageManifestDescriptor": {
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "digest": "sha256:b5333c166d43c21572a1bf29015c531904db5a365da2a0d9a5c7f3abda95120d",
+            "size": 1619,
+            "platform": {
+                "architecture": "amd64",
+                "os": "linux"
+            }
+        }
+    }
+]

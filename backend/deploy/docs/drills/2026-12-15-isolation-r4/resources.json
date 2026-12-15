@@ -1,0 +1,7 @@
+{
+  "instance": "i-083ef2c7c27a9bc97",
+  "type": "m7i-flex.large",
+  "security_group": "sg-0984bfea7c75d8401",
+  "key_pair": "rpg-mmo-isolation-r4-20261215",
+  "run_id": "iso-r4-20261215-r1"
+}

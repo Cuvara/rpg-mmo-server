@@ -1,0 +1,41 @@
+Timing is on.
+1
+Time: 0.215 ms
+1
+Time: 0.040 ms
+1
+Time: 0.025 ms
+1
+Time: 0.023 ms
+1
+Time: 0.021 ms
+1
+Time: 0.022 ms
+1
+Time: 0.021 ms
+1
+Time: 0.029 ms
+1
+Time: 0.067 ms
+1
+Time: 0.031 ms
+1
+Time: 0.029 ms
+1
+Time: 0.039 ms
+1
+Time: 0.028 ms
+1
+Time: 0.037 ms
+1
+Time: 0.037 ms
+1
+Time: 0.033 ms
+1
+Time: 0.027 ms
+1
+Time: 0.039 ms
+1
+Time: 0.043 ms
+1
+Time: 0.022 ms

@@ -1,0 +1,7 @@
+Tenant cleanup exit 0
+Instance terminated i-083ef2c7c27a9bc97
+Security group InvalidGroup.NotFound True
+Key pair InvalidKeyPair.NotFound True
+Local private key absent True
+Live tagged instances 0
+Tagged volumes 0
