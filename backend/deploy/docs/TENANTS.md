@@ -361,7 +361,7 @@ the new lifecycle's backups, without inheriting the archived lifecycle's off-hos
 `state: planned`. Without `--json` the first line is `APPLIED` or `DRY RUN: nothing changed
 (re-run with --apply)`, followed by the same JSON, indented. `purge` requires `python3` on the host (every run) and `flock` (`--apply` only), and refuses while a `backup-tenants.sh` run holds the backup-root lock.
 Tests: `tests/tenant/purge_test.sh`; the live drill is
-`docs/drills/<date>-tenant-purge.md`.
+[`docs/drills/2026-12-15-tenant-purge.md`](drills/2026-12-15-tenant-purge.md).
 
 ### Concurrency and the lock
 
