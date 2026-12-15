@@ -1,0 +1,39 @@
+Test run for C:\Workspaces\UnityIndie\fix-gameserver-map02-memory-map02-memory\backend\gameserver-dotnet\GameServer.Tests\bin\Debug\net10.0\GameServer.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+C:\Workspaces\UnityIndie\fix-gameserver-map02-memory-map02-memory\backend\gameserver-dotnet\GameServer.Tests\bin\Debug\net10.0\GameServer.Tests.dll
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 10.0.11)
+[xUnit.net 00:00:00.68]   Discovering: GameServer.Tests
+[xUnit.net 00:00:01.88]   Discovered:  GameServer.Tests
+[xUnit.net 00:00:01.90]   Starting:    GameServer.Tests
+  Passed GameServer.Tests.Bench.IdleEnemyRetentionBench.Bench_IdleRetainedBytes(enemies: False) [507 ms]
+  Standard Output Messages:
+ arm	enemies=False	minutes=60
+ sim_min	retained_bytes	delta_kib_per_min	enemies_alive
+ 0	18173568		0
+ 10	18336784	15.9	0
+ 20	18336848	0.0	0
+ 30	18336840	-0.0	0
+ 40	18336848	0.0	0
+ 50	18337256	0.0	0
+ 60	18337256	0.0	0
+
+
+[xUnit.net 00:00:04.42]   Finished:    GameServer.Tests
+  Passed GameServer.Tests.Bench.IdleEnemyRetentionBench.Bench_IdleRetainedBytes(enemies: True) [1 s]
+  Standard Output Messages:
+ arm	enemies=True	minutes=60
+ sim_min	retained_bytes	delta_kib_per_min	enemies_alive
+ 0	18182464		0
+ 10	18443024	25.4	6
+ 20	18444064	0.1	6
+ 30	18444056	-0.0	6
+ 40	18532864	8.7	6
+ 50	18533272	0.0	6
+ 60	18533272	0.0	6
+
+
+
+Test Run Successful.
+Total tests: 2
+     Passed: 2
+ Total time: 5.2714 Seconds

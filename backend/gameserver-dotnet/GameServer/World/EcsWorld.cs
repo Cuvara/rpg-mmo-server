@@ -199,6 +199,12 @@ public sealed class EcsWorld : IDisposable
     private int _nextStableId = 1;
 
     /// <summary>
+    /// Distinct id strings that were ever given a stable key (never decreases). Diagnostics
+    /// and tests: a spawner that churns entities must keep this bounded by recycling ids.
+    /// </summary>
+    internal int StableIdCount => _stableIds.Count;
+
+    /// <summary>
     /// The gameplay side of the world (ADR-28..31): geometry, statuses, stats, projectiles,
     /// items, hitbox history. Same lock discipline as component storage.
     /// </summary>

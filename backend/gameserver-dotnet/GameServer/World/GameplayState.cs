@@ -114,6 +114,14 @@ public sealed class SimRecord
     /// <summary>Death bookkeeping (statuses cleared, loot rolled) already ran for this life.</summary>
     internal bool DeathHandled;
 
+    /// <summary>
+    /// The recycled-id pool this key's id was rented from (<see cref="WorldWriter.RentRecycledActorId"/>),
+    /// or null for ids that are not recycled. A property of the key, not of one life of it:
+    /// <see cref="ResetPayload"/> deliberately leaves it alone, so the removal that follows
+    /// the next life still knows where to return the id.
+    /// </summary>
+    internal EntityIdPool? IdPool;
+
     // ── Projectile ──
 
     /// <summary>Simulation state of the projectile.</summary>
@@ -217,7 +225,8 @@ public readonly struct RosterEntry
 }
 
 /// <summary>
-/// Reusable entity id strings for short-lived entities (projectiles, dropped items).
+/// Reusable entity id strings for short-lived entities (projectiles, dropped items) and for
+/// actors a scaffold spawns and reaps continuously (<see cref="WorldWriter.RentRecycledActorId"/>).
 /// </summary>
 /// <remarks>
 /// Every distinct id string gets a world-stable key that is never released
@@ -691,9 +700,47 @@ public sealed class GameplayState
         {
             if (rec.Kind == SimKind.Projectile) _projectileIds.Release(rec.Id, CurrentTick);
             else if (rec.Kind == SimKind.Item) _itemIds.Release(rec.Id, CurrentTick);
+            else if (rec.IdPool != null) rec.IdPool.Release(rec.Id, CurrentTick);
         }
 
         rec.ResetPayload();
+    }
+
+    private readonly Dictionary<string, EntityIdPool> _recycledPools = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Rent an id of the form <c>prefix + number</c> from the pool for <paramref name="prefix"/>
+    /// (created on first use). Callers go through <see cref="WorldWriter.RentRecycledActorId"/>,
+    /// which also marks the id's record so the removal of the entity returns the id.
+    /// </summary>
+    internal string RentRecycledId(string prefix, out EntityIdPool pool)
+    {
+        if (!_recycledPools.TryGetValue(prefix, out EntityIdPool? p))
+        {
+            p = new EntityIdPool(prefix);
+            _recycledPools[prefix] = p;
+        }
+
+        pool = p;
+        return p.Rent(CurrentTick, IdQuarantineTicks);
+    }
+
+    /// <summary>Distinct ids ever minted from the recycled pool of <paramref name="prefix"/> (diagnostics, tests).</summary>
+    internal int RecycledIdsMinted(string prefix) =>
+        _recycledPools.TryGetValue(prefix, out EntityIdPool? p) ? p.Minted : 0;
+
+    /// <summary>Length of the record table (it only grows, by doubling, with the highest stable key). Diagnostics and tests.</summary>
+    internal int RecordCapacity => _records.Length;
+
+    /// <summary>Allocated records (non-null slots of the record table). Diagnostics and tests.</summary>
+    internal int RecordCount
+    {
+        get
+        {
+            int n = 0;
+            foreach (SimRecord? r in _records) if (r != null) n++;
+            return n;
+        }
     }
 
     internal ulong IdQuarantineTicks => (ulong)IdQuarantineSeconds * (ulong)Math.Max(1, BaseHz);

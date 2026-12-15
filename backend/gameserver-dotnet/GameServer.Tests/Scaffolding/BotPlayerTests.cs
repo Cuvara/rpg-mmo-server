@@ -291,32 +291,29 @@ public class BotPlayerTests
         var (world, loop, _, enemyPhase) = NewWorld(Bots(6, spread: 10f), enemies);
         using (world)
         {
-            // Distinct enemy ids seen over the run, NOT the standing population.
+            // Enemies SPAWNED over the run, NOT the standing population.
             //
             // The standing count is the wrong instrument and an earlier version of this
             // test used it: "the population reached zero" is trivially true for the 22
             // ticks before the first wave, so the assertion passed with the bots' attack
-            // deliberately removed. Enemy ids are monotonic and never reused, so counting
-            // distinct ids measures TURNOVER, and with bots present the only thing that
-            // removes an enemy is death — the centre despawn applies only when there is
-            // nothing to chase, and a bot is something to chase.
-            var everSeen = new HashSet<string>(StringComparer.Ordinal);
+            // deliberately removed. The spawn counter measures TURNOVER, and with bots
+            // present the only thing that removes an enemy is death — the centre despawn
+            // applies only when there is nothing to chase, and a bot is something to chase.
+            // (It used to be counted as distinct enemy ids; ids are recycled now, so a
+            // reused id would hide a replacement. The spawn counter cannot be hidden.)
             int peakEnemies = 0;
             for (int t = 0; t < 15 * 60; t++)
             {
                 loop.TickOnce();
                 peakEnemies = Math.Max(peakEnemies, enemyPhase.AliveCount);
-                foreach (EntityState e in world.GetEntitiesInRange(new Vec2(0, 0), 10_000f))
-                {
-                    if (e.Type == "mob") everSeen.Add(e.Id);
-                }
             }
 
             Assert.True(peakEnemies > 0, "no enemies ever spawned, so nothing was tested");
 
-            // Capped at 6. Without kills the same 6 ids live for the whole run.
-            Assert.True(everSeen.Count > 12,
-                $"only {everSeen.Count} distinct enemies existed across the run at a cap of 6 " +
+            // Capped at 6. Without kills the same 6 enemies live for the whole run.
+            long spawned = enemyPhase.SpawnedCount;
+            Assert.True(spawned > 12,
+                $"only {spawned} enemies were spawned across the run at a cap of 6 " +
                 $"(peak alive {peakEnemies}) — nothing is dying, so the bots are not fighting");
         }
     }

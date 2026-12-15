@@ -1,0 +1,24 @@
+[loadtest] run e48e40fa: ramping 25 players at 20.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 1.24s; settling for 5s
+[loadtest] measuring for 5m0s
+[loadtest] players=25 DEGRADED: INVALID: 9/25 players failed, so this level did not run at 25 players — rerun this level
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+25       16      cluster  0.25ms    0.50ms    0.12ms     0%           56.23    71.1ms    79.0ms    41.1ms   78.2ms   12258     240       100.00%  0.15%     0.15%     9     INVALID
+
+  players=25    INVALID: 9/25 players failed, so this level did not run at 25 players — rerun this level
+  players=25 graceful leaves (whole run, including teardown) 25   send failures 0   ACK timeouts 9   ACK unknown 0
+
+HIGHEST PASSING LEVEL: none — every level degraded
+1 level(s) were INVALID and excluded — the sweep above is incomplete, rerun them.
+
+--- capacity (0 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+25       0/0    1        0.0ms       0.0..0.0ms             0.0..0.0ms             0.0
+
+CEILING: undetermined — no level produced a usable verdict
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to results/2026-12-15-fix-gameserver-map02-memory-557/m557-20261215-loaded-fix/loadtest-map_01.json
