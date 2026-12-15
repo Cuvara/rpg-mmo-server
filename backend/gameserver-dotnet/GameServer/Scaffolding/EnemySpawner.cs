@@ -165,9 +165,11 @@ public sealed class EnemySpawner : ISimulationPhase
     {
         get
         {
-            long spawned = 0;
-            _world.UpdateComponents(w => spawned = w.Singleton<EnemySpawnState>().Spawned);
-            return spawned;
+            // Static lambda with an explicit box: a capturing lambda would compile to a closure
+            // class with a mutable field, which SimulationStateArchitectureTests rejects.
+            var spawned = new System.Runtime.CompilerServices.StrongBox<long>();
+            _world.UpdateComponents(spawned, static (box, w) => box.Value = w.Singleton<EnemySpawnState>().Spawned);
+            return spawned.Value;
         }
     }
 
