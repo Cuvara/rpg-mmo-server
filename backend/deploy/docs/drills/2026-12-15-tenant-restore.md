@@ -270,9 +270,8 @@ sudo -u gha-runner sh -c 'umask 0027; cat > "$1"' sh /var/lib/rpg-deploy-control
   <<< $'owner=s4-d-live-drill\ntask=live-drill\nexpires=<now+2h>'
 bash tenant/tenant.sh provision rsdrill --apply
 bash tenant/tenant.sh start rsdrill --build-plugin --apply
-docker exec -i -e PGUSER=<game-admin-user> -e PGDATABASE=<game-db> rpgt-rsdrill-postgres-game psql ...  # INSERT ... generate_series(1,200000)
-docker exec -i -e PGUSER=<meta-user> -e PGDATABASE=<meta-db> rpgt-rsdrill-postgres psql ...           # users 20000, storage 60000
-docker exec -i -e REDISCLI_AUTH rpgt-rsdrill-redis redis-cli EVAL '<XADD x5000, SET x2000>' 0
+# Data load and checks: the helpers and `checks` of the next block
+load_data; echo "LAST_WRITE $(date -u +%FT%T.%3NZ)"; checks
 TENANT_OFFSITE_S3_BASE=<s3-uri>/tenants OFFSITE_AGE_RECIPIENTS_FILE=<recipients> AWS_DEFAULT_REGION=ap-southeast-2 \
   TENANT_BACKUP_ROOT=~/rsdrill-1215/backups TENANT_BACKUP_NOTIFY_CMD=true \
   bash tenant/backup-tenants.sh --apply --tenant rsdrill
@@ -285,8 +284,12 @@ bash tenant/restore-tenant.sh rsdrill --set 20261215T022935Z --identity /dev/shm
 bash tenant/restore-tenant.sh rsdrill --set 20261215T022935Z --identity /dev/shm/rsdrill/identity.txt --dir /dev/shm/rsdrill/set --apply
 shred -u /dev/shm/rsdrill/identity.txt
 find /dev/shm/rsdrill/set -type f -exec shred -u {} +; rm -rf /dev/shm/rsdrill
-# counts and md5 queries of section 1.2 on both hosts, then the TENANTS.md smoke snippet with:
-go run ./cmd/smoketest ... --require-db -expect-migration-version 4 -sealed -encoding proto "${pins[@]}"
+sleep 5; checks   # the same `checks` as on the source, before smoke
+# Smoke: the TENANTS.md snippet (tenant_setup, require_row, secrets exported from the env
+# file, GAME_DB_URL on the loopback game-state port, TLS pins), with this final command:
+go run ./cmd/smoketest -nakama-url "$scheme://127.0.0.1:${ROW_PORTS[8]}" \
+    -gateway-addr "127.0.0.1:${ROW_PORTS[0]}" -map-id "$map_id" \
+    --require-db -expect-migration-version 4 -sealed -encoding proto "${pins[@]}"
 
 # Cleanup, both hosts
 bash tenant/tenant.sh stop rsdrill --apply
@@ -301,10 +304,60 @@ aws ec2 terminate-instances --instance-ids i-026b85e8fa3d9640f
 aws ec2 delete-security-group --group-id <sg>
 ```
 
-The data-load SQL inserts deterministic rows: `player_states.user_id = md5('rsdrill-'||i)::uuid::text`,
-`users.id = md5('rsuser-'||i)::uuid` with username `rsdrill_<i>`, three `storage` objects per
-user in collection `drill` with a JSON value of about 200 bytes, and fixed timestamps from
-`2026-12-15 00:00:00+00`.
+The data load and the 11 checks ran through these helpers, sourced on both hosts from
+`backend/deploy` of the snapshot. They are copied as they ran. The helpers read user names,
+database names and the Redis password from the tenant's env file at run time, so no value
+appears here. `load_data` is the body of the source VM's load step; `checks` produced every
+row of section 2.5, on the source right after `LAST_WRITE` and on the restore host five
+seconds after `RESTORE_COMPLETE`.
+
+```bash
+ID=rsdrill
+envget() { grep -m1 "^$1=" "tenant/state/env/$ID.env" | cut -d= -f2- | sed -e "s/^['\"]//" -e "s/['\"]$//"; }
+prefix() { awk -F'\t' -v e="tenant-$ID" '$1==e{print $4}' "tenant/state/tenants.tsv"; }
+meta_sql() { docker exec -i -e PGUSER="$(envget POSTGRES_USER)" -e PGDATABASE="$(envget POSTGRES_DB)" "$(prefix)-postgres" psql -X -v ON_ERROR_STOP=1 -tA "$@"; }
+game_sql() { docker exec -i -e PGUSER="$(envget POSTGRES_GAME_USER)" -e PGDATABASE="$(envget POSTGRES_GAME_DB)" "$(prefix)-postgres-game" psql -X -v ON_ERROR_STOP=1 -tA "$@"; }
+rcli() { REDISCLI_AUTH="$(envget REDIS_PASSWORD)" docker exec -i -e REDISCLI_AUTH "$(prefix)-redis" redis-cli --no-auth-warning "$@"; }
+
+load_data() {
+  game_sql <<'SQL'
+INSERT INTO player_states(user_id,map_id,x,y,hp,max_hp,updated_at)
+SELECT md5('rsdrill-'||i)::uuid::text, CASE WHEN i%2=0 THEN 'map_01' ELSE 'map_02' END,
+       (i%1000)/10.0, (i%777)/7.0, 50+i%50, 100, timestamptz '2026-12-15 00:00:00+00' + i*interval '1 second'
+FROM generate_series(1,200000) i;
+SQL
+  meta_sql <<'SQL'
+INSERT INTO users(id,username,display_name,create_time,update_time)
+SELECT md5('rsuser-'||i)::uuid, 'rsdrill_'||i, 'Drill User '||i,
+       timestamptz '2026-12-15 00:00:00+00' + i*interval '1 second', timestamptz '2026-12-15 00:00:00+00' + i*interval '1 second'
+FROM generate_series(1,20000) i;
+INSERT INTO storage(collection,key,user_id,value,version,read,write,create_time,update_time)
+SELECT 'drill', 'k'||k, md5('rsuser-'||i)::uuid,
+       jsonb_build_object('i',i,'k',k,'pad',repeat(md5(i::text||'/'||k::text),5)),
+       md5(i::text||'-'||k::text), 1, 1,
+       timestamptz '2026-12-15 00:00:00+00' + i*interval '1 second', timestamptz '2026-12-15 00:00:00+00' + i*interval '1 second'
+FROM generate_series(1,20000) i, generate_series(1,3) k;
+SQL
+  rcli EVAL "for i=1,5000 do redis.call('XADD','drill:events','*','seq',tostring(i),'kind','drill','payload',string.rep(string.format('%05d',i),16)) end for i=1,2000 do redis.call('SET','drill:kv:'..string.format('%05d',i),'value-'..i..'-'..string.rep('v',40)) end return 'OK'" 0
+}
+
+checks() {
+  echo "game.player_states $(game_sql -c "SELECT count(*)||' '||md5(string_agg(t::text, E'\n' ORDER BY user_id)) FROM player_states t")"
+  echo "meta.users_nonsystem $(meta_sql -c "SELECT count(*)||' '||md5(string_agg(t::text, E'\n' ORDER BY id)) FROM users t WHERE id <> '00000000-0000-0000-0000-000000000000'")"
+  echo "meta.storage $(meta_sql -c "SELECT count(*)||' '||md5(string_agg(t::text, E'\n' ORDER BY collection, key, user_id)) FROM storage t")"
+  echo "redis.xlen_drill_events $(rcli XLEN drill:events | tr -d '\r')"
+  echo "redis.xrange_md5 $(rcli --raw XRANGE drill:events - + | md5sum | cut -c1-32)"
+  echo "redis.kv_count $(rcli --raw EVAL "return #redis.call('KEYS','drill:kv:*')" 0 | tr -d '\r')"
+  echo "redis.kv_md5 $(rcli --raw EVAL "local ks=redis.call('KEYS','drill:kv:*'); table.sort(ks); local o={} for _,k in ipairs(ks) do o[#o+1]=k..'='..redis.call('GET',k) end return table.concat(o,'\n')" 0 | md5sum | cut -c1-32)"
+  echo "redis.dbsize $(rcli DBSIZE | tr -d '\r')"
+}
+```
+
+In the drill script the env and state paths were absolute under the snapshot
+(`$D/tenant/state/...`, `D=~/rsdrill-1215/rpg-mmo-server/backend/deploy`); they are shown
+relative to `backend/deploy` here. The stream XADDs use `*` ids, so the XRANGE md5 checks
+that the restore kept the source's ids; it is not reproducible across separate loads. The
+other checksums are deterministic for a given load.
 
 ## 3. Deviations and gaps found
 
