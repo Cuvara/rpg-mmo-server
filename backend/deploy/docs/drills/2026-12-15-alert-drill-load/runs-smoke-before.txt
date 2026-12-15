@@ -1,0 +1,1 @@
+{"players_online":0,"enemies_alive":6,"attacks_received":0,"attacks_accepted":0,"attacks_rejected":0,"attack_kills":0}

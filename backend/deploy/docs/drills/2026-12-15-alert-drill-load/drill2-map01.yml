@@ -1,0 +1,5 @@
+services:
+  gameserver-dotnet:
+    environment:
+      NAKAMA_URL: ""
+      NAKAMA_TLS_PIN: ""

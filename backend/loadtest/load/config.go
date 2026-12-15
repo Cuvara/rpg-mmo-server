@@ -171,6 +171,8 @@ type Config struct {
 	TickRate int           // client input sends per second
 	AuthMode AuthMode
 	Movement string
+	// Attack is opt-in real combat; empty preserves historical movement-only runs.
+	Attack string
 
 	// RunID fixes the run identifier that user ids are derived from
 	// ("lt-<runID>-<idx>"). Empty means a fresh random one per run, which is the
@@ -350,6 +352,7 @@ func LoadConfig(getenv func(string) string, args []string) (Config, error) {
 	fs.IntVar(&cfg.TickRate, "tick-rate", cfg.TickRate, "Client input sends per second")
 	fs.StringVar(&authMode, "auth", authMode, "Auth path: presigned (default, benchmarks the game path) or nakama (adds real login cost)")
 	fs.StringVar(&cfg.Movement, "movement", cfg.Movement, "Input pattern: cluster, still or spread")
+	fs.StringVar(&cfg.Attack, "attack", cfg.Attack, "Real combat: off (default) or nearest (chase and attack live mobs)")
 	fs.StringVar(&cfg.RunID, "run-id", cfg.RunID, "Fix the run id user ids are derived from (default: random per run). Reusing one makes the same accounts reconnect, which is how the reconnect path is measured")
 	fs.StringVar(&cfg.Abuse, "abuse", cfg.Abuse, "Misbehaviour for the abusive share: none, direction (oversized move vector), stale (replayed input tick) or attack (nonexistent target). Exercises the server's input-rejection telemetry; the server refuses all of it, so nothing here gains an advantage")
 	fs.IntVar(&cfg.AbusePlayers, "abuse-players", cfg.AbusePlayers, "How many players misbehave, chosen by index (0 = none)")
@@ -418,6 +421,15 @@ func (c Config) Validate() error {
 	case MovementStill, MovementCluster, MovementSpread:
 	default:
 		return fmt.Errorf("movement must be one of still|cluster|spread, got %q", c.Movement)
+	}
+
+	switch c.Attack {
+	case "", "off", "nearest":
+	default:
+		return fmt.Errorf("attack must be one of off|nearest, got %q", c.Attack)
+	}
+	if c.Attack == "nearest" && c.AbusePlayers > 0 && c.Abuse != "" && c.Abuse != AbuseNone {
+		return fmt.Errorf("attack=nearest cannot be combined with active abuse players")
 	}
 
 	switch c.Abuse {

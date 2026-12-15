@@ -73,6 +73,7 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 			ClientTickHz:      r.cfg.TickRate,
 			AuthMode:          string(r.cfg.AuthMode),
 			Movement:          r.cfg.Movement,
+			Attack:            resultAttackMode(r.cfg.Attack),
 			Encoding:          r.cfg.Encoding.String(),
 			BaselineEntities:  r.cfg.BaselineEntities,
 			MapID:             r.cfg.MapID,
@@ -138,7 +139,7 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			p := &player{cfg: r.cfg, idx: idx, runID: runID, auth: auth, measuring: &measuring, churn: churn}
+			p := &player{cfg: r.cfg, idx: idx, runID: runID, auth: auth, measuring: &measuring, churn: churn, combatCriticalHz: rates.CriticalHz}
 			st := p.Run(runCtx, joined)
 			mu.Lock()
 			stats = append(stats, st)
@@ -337,6 +338,7 @@ func aggregateClients(stats []*PlayerStats, windowSec float64) ClientStats {
 		out.KeyframesTotal += s.Keyframes
 		out.DeltasTotal += s.Deltas
 		out.InputsTotal += s.Inputs
+		out.AttacksSentTotal += s.AttacksSent
 		out.HeartbeatsTotal += s.Heartbeats
 		out.GatewayHeartbeatsTotal += int(atomic.LoadUint64(&s.GatewayHeartbeats))
 		out.RxBytesPerSecTotal += float64(atomic.LoadUint64(&s.BytesRx))
