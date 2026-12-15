@@ -802,12 +802,15 @@ a set back.
 > - Per-tenant sets (task 10.5) were backed up off host once on the same VM, from a
 >   throwaway tenant, by a timer-triggered run on 2026-12-14; a forced failure raised
 >   `TenantBackupFailed`. The tenant units were removed afterwards, so no tenant timer
->   runs there now. A per-tenant restore path exists (`tenant/restore-tenant.sh`, tested
->   offline only); restoring a set on another host is **UNTESTED** until the cross-host
->   drill of task 10.6 runs. See
->   [Per-tenant backups](#per-tenant-backups),
->   [Per-tenant restore](#per-tenant-restore) and
+>   runs there now. See
+>   [Per-tenant backups](#per-tenant-backups) and
 >   [`drills/2026-12-14-tenant-backups.md`](drills/2026-12-14-tenant-backups.md).
+> - On 2026-12-15 a throwaway tenant with 12.5 MB of plaintext dumps was backed up on
+>   the test VM and restored with `tenant/restore-tenant.sh` on a **second** VM. All
+>   counts and checksums matched and a sealed smoke test passed. Measured: RPO 10.8 s
+>   (backup right after the last write), RTO 1 min 17 s (restore start to smoke PASS).
+>   See [Per-tenant restore](#per-tenant-restore) and
+>   [`drills/2026-12-15-tenant-restore.md`](drills/2026-12-15-tenant-restore.md).
 >
 > The 2026-12-09 drill restored about 85 KB of plaintext dumps. **Do not extrapolate its
 > timings to real data.** Rows in the RPO/RTO tables below that the drill did not
@@ -1499,10 +1502,26 @@ tenant/restore-tenant.sh <id> (--set <YYYYMMDDTHHMMSSZ> | --latest) \
   and `<name_prefix>-redis`. `name_prefix` is the `name_prefix` column of the tenant
   registry row, not the compose project name.
 
-**Status: tested offline only** (`bash tests/tenant/restore_test.sh`, fake docker,
-age and aws). The cross-host restore drill (task 10.6, live part) is **pending**.
-Per-tenant restore RPO and RTO are **not measured**; do not quote a number for them.
-The 2026-12-09 drill restored a host-level set, not a tenant set.
+**Status: tested offline** (`bash tests/tenant/restore_test.sh`, fake docker, age and
+aws) **and in one live cross-host drill** on 2026-12-15:
+[`drills/2026-12-15-tenant-restore.md`](drills/2026-12-15-tenant-restore.md). A
+throwaway tenant was backed up with `backup-tenants.sh` on the cloud test VM
+(`rpg-test`) and restored with `restore-tenant.sh --apply` on a new VM in the same
+region (`rpg-mmo-tenant-restore-drill`, c7i-flex.large, terminated afterwards).
+
+| Quantity | Measured (2026-12-15) |
+|---|---|
+| Data size | 12,483,311 B plaintext (meta 5.5 MB, gamestate 6.8 MB, Redis RDB 0.16 MB): 200,000 player rows, 20,000 users, 60,000 storage objects, 2,000 Redis keys, 5,000 stream entries |
+| RPO (last write to set time) | **10.8 s**, because the backup ran right after the load. With the daily tenant timer the worst case is about 24 h plus the run time |
+| RTO (start of `restore-tenant.sh --apply` to `SMOKE=PASS`) | **1 min 17 s**: restore wrapper 33.7 s, checks 6.5 s, smoke 36.4 s (33 s of it is `gamestate_reload` waiting for the disconnect hold) |
+| Restore host, launch to tenant running | 7 min 26 s on 2 vCPU / 4 GiB, including the image builds (no memory kill) |
+| Counts and checksums | 11 of 11 equal: row counts and md5 of `player_states`, `users`, `storage`, Redis stream and keys |
+
+The RTO excludes noticing the loss, deciding, building the host and fetching the
+identity. Do not extrapolate it to data much larger than 12.5 MB. On a fresh host,
+build the gateway and game server images before `tenant.sh start` (the drill's gap 1),
+and run the sealed smoke test with `-sealed -encoding proto` against a tenant whose env
+file sets `GAMESERVER_SEALED=require` (gap 2).
 
 **Limits.** No tenant lock is taken: a provision or deprovision during a run fails
 the affected backup (and pages). Backups are not application-consistent across the
