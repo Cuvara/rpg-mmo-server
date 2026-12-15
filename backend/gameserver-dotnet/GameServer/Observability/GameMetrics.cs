@@ -14,6 +14,7 @@ namespace GameServer.Observability;
 /// gameserver.tick.duration            -> gameserver_tick_duration_seconds
 /// gameserver.players.online           -> gameserver_players_online
 /// gameserver.entities                 -> gameserver_entities
+/// gameserver.schema_ahead             -> gameserver_schema_ahead
 /// gameserver.snapshots.sent           -> gameserver_snapshots_sent_total
 /// gameserver.snapshots.coalesced      -> gameserver_snapshots_coalesced_total
 /// gameserver.snapshots.frames_written  -> gameserver_snapshots_frames_written_total
@@ -149,6 +150,7 @@ public sealed class GameMetrics : IDisposable
     private readonly Counter<long> _economyChangesets;
     private readonly Counter<long> _economyDeliveries;
     private long _economyOutboxPending;
+    private int _schemaAhead;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TagList> _commandRejectTags = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long[]> _commandRejectCounts = new();
 
@@ -602,6 +604,11 @@ public sealed class GameMetrics : IDisposable
                          "strictly oldest-first, so this is bounded by the number of dirty " +
                          "entities in one observer's AOI, not by session length -- a value " +
                          "that keeps climbing means the budget is too small for the crowd.");
+
+        _meter.CreateObservableGauge(
+            "gameserver.schema_ahead",
+            ObserveSchemaAhead,
+            description: "1 when the database schema is ahead of this binary during a rollback, otherwise 0.");
 
         _meter.CreateObservableGauge(
             "gameserver.players.online",
@@ -1519,6 +1526,11 @@ public sealed class GameMetrics : IDisposable
         _anomalyAlerts.Add(0, _mapTags);
         _attackRateViolations.Add(0, _mapTags);
     }
+
+    /// <summary>Set the schema-ahead rollback gauge (0 or 1).</summary>
+    public void SetSchemaAhead(bool ahead) => Volatile.Write(ref _schemaAhead, ahead ? 1 : 0);
+
+    private Measurement<int> ObserveSchemaAhead() => new(Volatile.Read(ref _schemaAhead), _mapTagArray);
 
     /// <summary>
     /// Record one client input refused by validation.

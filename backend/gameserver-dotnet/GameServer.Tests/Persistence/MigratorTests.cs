@@ -218,20 +218,47 @@ public class MigratorTests
     public async Task DatabaseAheadOfBinary_IsAllowed()
     {
         _pg.SkipUnlessAvailable(nameof(DatabaseAheadOfBinary_IsAllowed));
-
         var (ds, _) = await FreshDatabaseAsync();
         await using var _ds = ds;
-
         var v1 = Script(1, "001_init", "CREATE TABLE t1 (id int PRIMARY KEY);");
         var v2 = Script(2, "002_later", "CREATE TABLE t2 (id int PRIMARY KEY);");
-        await MigratorFor(ds, [v1, v2]).ApplyAsync();
+        var v3 = Script(3, "003_latest", "CREATE TABLE t3 (id int PRIMARY KEY);");
+        await MigratorFor(ds, [v1, v2, v3]).ApplyAsync();
 
-        // Roll back to a binary that only knows about 001 — must still start.
-        var result = await MigratorFor(ds, [v1]).ApplyAsync();
+        var logger = new SchemaCompatTests.CaptureLogger();
+        var result = await new Migrator(ds, logger, [v1, v2]).ApplyAsync();
+        var state = SchemaCompat.Report(logger, result);
 
         Assert.True(result.NoOp);
-        Assert.Contains(1, result.AlreadyApplied);
-        Assert.Contains(2, result.AlreadyApplied);
+        Assert.True(result.SchemaAhead);
+        Assert.Equal(new[] { 3 }, result.UnknownVersions);
+        Assert.Equal(3, result.DatabaseMaxVersion);
+        Assert.Equal(2, result.BinaryMaxVersion);
+        Assert.Equal(new SchemaState(true, 3, 2), state);
+        Assert.Equal(2, logger.Warnings.Count);
+        Assert.Contains("database has migration 3 (003_latest) which this binary does not contain", logger.Warnings[0]);
+        Assert.Equal("schema ahead of binary: database at migration 3, binary knows up to 2 (unknown: 3) -- an older image is running on a newer schema (rollback); see RELEASE-RUNBOOK section 3", logger.Warnings[1]);
+    }
+
+    [SkippableFact]
+    public async Task DatabaseMatchesBinary_ReportsVersionsWithoutWarnings()
+    {
+        _pg.SkipUnlessAvailable(nameof(DatabaseMatchesBinary_ReportsVersionsWithoutWarnings));
+        var (ds, _) = await FreshDatabaseAsync();
+        await using var _ds = ds;
+        var v1 = Script(1, "001_init", "CREATE TABLE t1 (id int PRIMARY KEY);");
+        var v2 = Script(2, "002_later", "CREATE TABLE t2 (id int PRIMARY KEY);");
+        var logger = new SchemaCompatTests.CaptureLogger();
+        var migrator = new Migrator(ds, logger, [v1, v2]);
+        foreach (var result in new[] { await migrator.ApplyAsync(), await migrator.ApplyAsync() })
+        {
+            Assert.False(result.SchemaAhead);
+            Assert.Empty(result.UnknownVersions);
+            Assert.Equal(2, result.DatabaseMaxVersion);
+            Assert.Equal(2, result.BinaryMaxVersion);
+            Assert.Equal(new SchemaState(false, 2, 2), SchemaCompat.Report(logger, result));
+        }
+        Assert.Empty(logger.Warnings);
     }
 
     [SkippableFact]

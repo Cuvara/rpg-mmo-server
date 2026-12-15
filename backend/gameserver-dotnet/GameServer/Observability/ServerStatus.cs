@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using GameServer.Server;
+using GameServer.Persistence;
 
 namespace GameServer.Observability;
 
@@ -95,6 +96,18 @@ public sealed class ServerStatus
     /// </summary>
     [JsonPropertyName("current_tick")]
     public ulong CurrentTick { get; set; }
+
+    /// <summary>True when a rollback image runs against a newer schema; expected only during the rollback window under expand-then-contract. False when no game database is configured.</summary>
+    [JsonPropertyName("schema_ahead")]
+    public bool SchemaAhead { get; set; }
+
+    /// <summary>Highest migration recorded in the database; compare with <see cref="SchemaBinaryVersion"/> during rollback.</summary>
+    [JsonPropertyName("schema_db_version")]
+    public int SchemaDbVersion { get; set; }
+
+    /// <summary>Highest migration embedded in this image; expand-then-contract deployments should only differ during rollback.</summary>
+    [JsonPropertyName("schema_binary_version")]
+    public int SchemaBinaryVersion { get; set; }
 
     [JsonPropertyName("players_online")]
     public int PlayersOnline { get; set; }
@@ -945,6 +958,14 @@ public sealed class ServerStatus
     /// </summary>
     [JsonPropertyName("uptime_seconds")]
     public long UptimeSeconds { get; set; }
+
+    /// <summary>Copy the schema compatibility state resolved at boot onto this status object.</summary>
+    public void ApplySchema(SchemaState state)
+    {
+        SchemaAhead = state.Ahead;
+        SchemaDbVersion = state.DatabaseVersion;
+        SchemaBinaryVersion = state.BinaryVersion;
+    }
 
     /// <summary>
     /// Copy the resolved simulation rates onto this status object.
