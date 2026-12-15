@@ -246,6 +246,18 @@ Provision **the same tenant id** as the source: the id selects its offsite prefi
 the receiving registry's `name_prefix` selects its three containers. Ports and
 compose project names may differ between hosts.
 
+The tenant compose files have no `build:` section. On a fresh host `tenant.sh start`
+fails with `pull access denied for rpg-mmo/gateway` until the gateway and game server
+images exist locally. Build them first from `backend/` with the two `docker build`
+commands that `deploy/stack.sh` runs (`docker build -f deploy/docker/Dockerfile.gateway
+-t rpg-mmo/gateway:dev .` and `docker build -f deploy/docker/Dockerfile.gameserver-dotnet
+-t rpg-mmo/gameserver-dotnet:dev .`), using the same tags the tenant env file names.
+
+If the smoke test below runs sealed, the tenant env file needs `GAMESERVER_SEALED=require`
+**before** `tenant.sh start`. `provision` does not write it and compose defaults it to
+`off`, so add the line to `tenant/state/env/<id>.env` by hand and restart the tenant
+if it already runs.
+
 ```bash
 cd backend/deploy
 id=acme
@@ -345,15 +357,18 @@ generated URI-safe app password and current schema version 4:
     cd "$DEPLOY_DIR/../smoketest"
     go run ./cmd/smoketest -nakama-url "$scheme://127.0.0.1:${ROW_PORTS[8]}" \
         -gateway-addr "127.0.0.1:${ROW_PORTS[0]}" -map-id "$map_id" \
-        --require-db -expect-migration-version 4 "${pins[@]}"
+        --require-db -expect-migration-version 4 -sealed -encoding proto "${pins[@]}"
 )
 ```
 
 Require `SMOKE=PASS`; compare the restored counts/checksums with the source before
 running smoke, since smoke creates a user and a player. `RESTORE_COMPLETE tenant=...
 set=... elapsed_seconds=...` times the wrapper, **not** smoke: drill RTO starts
-before `--apply` and ends at smoke PASS. No per-tenant RPO/RTO measurement is
-claimed by this procedure; record the live result separately.
+before `--apply` and ends at smoke PASS. `-sealed` needs `-encoding proto` (`-sealed`
+alone is rejected) and a tenant started with `GAMESERVER_SEALED=require`. The live
+cross-host drill measured RPO 10.8 s and RTO 1 min 17.0 s for 12,483,311 B of
+plaintext: see [drills/2026-12-15-tenant-restore.md](drills/2026-12-15-tenant-restore.md).
+That is one run on one data size, not a guarantee.
 
 Without `--dir`, apply uses a new private `mktemp` directory and removes it on both
 success and failure. An explicit directory must be new or empty and is made mode
