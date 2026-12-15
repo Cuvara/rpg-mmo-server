@@ -124,7 +124,11 @@ cross_report() {
 # ------------------------------------------------------------- compose parsing
 # One awk pass over the compose file. Comments are dropped, structure is read from
 # indentation (service level and attribute level are detected, so 2- and 4-space
-# files both work). Records (tab separated):
+# files both work). Block lists under profiles: and volumes: must indent their
+# items beyond the attribute; indentless lists are not supported. An indentless
+# realtime profile entry is missed, so that service is skipped; use resolved
+# --compose-config JSON for compose files with this YAML layout.
+# Records (tab separated):
 #   CN <container_name>   HOSTNS <svc> <key>   BIND <svc> <src> <ro|rw>
 #   NETFLAG|VOLFLAG <name> <reason>
 read -r -d '' COMPOSE_AWK <<'AWK' || true
@@ -134,7 +138,20 @@ function unq(v) {
     if (v ~ /^".*"$/ || v ~ /^'.*'$/) v = substr(v, 2, length(v) - 2)
     return v
 }
-function emit_bind(src, mode) { printf "BIND\t%s\t%s\t%s\n", svc, src, mode }
+# Tenants start only the realtime profile. Buffer service records because a
+# profiles attribute can appear after the dangerous setting or bind it gates.
+function service_record(s) { records = records s "\n" }
+function flush_service() {
+    flush_long()
+    if (!profiled || active_profile) printf "%s", records
+    records = ""; profiled = 0; active_profile = 0; in_profiles = 0
+}
+function profile_value(s,    n,a,i) {
+    gsub(/[\[\],"\047]/, " ", s)
+    n = split(s, a, /[[:space:]]+/)
+    for (i=1; i<=n; i++) if (a[i] == "realtime") active_profile = 1
+}
+function emit_bind(src, mode) { service_record("BIND\t" svc "\t" src "\t" mode) }
 function flush_long() {
     if (lactive && ltype == "bind" && lsrc != "") emit_bind(lsrc, lro)
     lactive = 0; ltype = ""; lsrc = ""; lro = "rw"
@@ -159,7 +176,7 @@ function flag(ent, key, val) {
     ind = indent_of(line)
     c = substr(line, ind + 1); sub(/[[:space:]]+#.*$/, "", c)
     if (ind == 0) {
-        flush_long(); in_vol = 0; svc = ""; ent = ""
+        flush_service(); in_vol = 0; svc = ""; ent = ""
         top = ""
         if (c ~ /^services:/) top = "services"
         else if (c ~ /^networks:/) top = "networks"
@@ -169,19 +186,25 @@ function flag(ent, key, val) {
     }
     if (top == "services") {
         if (svc_ind < 0) svc_ind = ind
-        if (ind == svc_ind) { flush_long(); in_vol = 0; svc = c; sub(/:.*$/, "", svc); next }
+        if (ind == svc_ind) { flush_service(); in_vol = 0; svc = c; sub(/:.*$/, "", svc); next }
         if (attr_ind < 0 && ind > svc_ind) attr_ind = ind
         if (ind == attr_ind) {
             flush_long()
+            in_profiles = (c ~ /^profiles:[[:space:]]*$/)
+            if (c ~ /^profiles:/) {
+                v = c; sub(/^profiles:[[:space:]]*/, "", v)
+                if (v != "[]") { profiled = 1; profile_value(v) }
+            }
             in_vol = (c ~ /^volumes:[[:space:]]*$/)
-            if (c ~ /^container_name:/) { v = c; sub(/^container_name:[[:space:]]*/, "", v); printf "CN\t%s\n", unq(v) }
+            if (c ~ /^container_name:/) { v = c; sub(/^container_name:[[:space:]]*/, "", v); service_record("CN\t" unq(v)) }
             if (c ~ /^(network_mode|pid|ipc):/) {
                 k = c; sub(/:.*$/, "", k)
                 v = c; sub(/^[a-z_]+:[[:space:]]*/, "", v)
-                if (unq(v) == "host") printf "HOSTNS\t%s\t%s\n", svc, k
+                if (unq(v) == "host") service_record("HOSTNS\t" svc "\t" k)
             }
             next
         }
+        if (in_profiles && ind > attr_ind) { v = c; sub(/^-[[:space:]]*/, "", v); profile_value(v); next }
         if (in_vol && ind > attr_ind) {
             if (c ~ /^- /) {
                 flush_long()
@@ -226,7 +249,7 @@ function flag(ent, key, val) {
         }
     }
 }
-END { flush_long() }
+END { flush_service() }
 AWK
 
 COMPOSE_RECORDS=$(awk "$COMPOSE_AWK" "$COMPOSE_FILE") || { printf 'isolation-check: cannot parse compose file: %s\n' "$COMPOSE_FILE" >&2; exit 2; }

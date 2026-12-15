@@ -71,7 +71,7 @@ container, 50 players), with 300 enemies, on the one container shape measured**.
 | S3 | TLS | FAIL for tenant stacks, PASS on the cloud test stack | Tenant stacks cannot run gateway or Nakama TLS (#564; `tenant/lib.sh` never adds `docker-compose.tls.yml`). Test stack: TLS and pinning proven (`RUNBOOK-CLOUD-VM.md` §13, A5 reruns) | A pilot tenant's gateway hop is plain TCP and Nakama plain HTTP; the sealed session protects the gameplay hop only. ADR-22 decision 8: the sealed model "does not ship until the gateway hop is also confidential"; ADR-25 §3: a server key delivered over a plaintext gateway hop cannot authenticate the server, so `server_identity_verified=false`. **Launch blocker (condition 2)** | #564 |
 | S4 | Secrets handling | CONDITIONAL | Env file holds every secret in plain text, mode 600; no vault, rotation or encryption at rest (`TENANTS.md` Limitations; ADR 0001 §4). No secret value found in the I1, #544 or DR records | Host compromise reads every tenant's secrets; age identity single-copy (O3) | Project owner (ADR 0001 decision) |
 | S5 | Exposed ports (#560) | FAIL | `docker-compose.yml` publishes Postgres, Redis, Nakama console and metrics on all interfaces; only the provider security group keeps them private; `ufw` does not protect published Docker ports (#560; `RUNBOOK-CLOUD-VM.md` §5) | Every tenant publishes 11 ports on the host (`TENANTS.md` Limitations); no preflight check for non-loopback internal ports | #560 |
-| S6 | Tenant isolation | OPEN | No evidence found: the live noisy-neighbour run (ClickUp J1) "has not been done" (`TENANT-ISOLATION.md` line 14). Static check proves configuration only | Shared kernel, disk I/O, NIC, Docker daemon, memory overcommit (`TENANT-ISOLATION.md` Known gaps); 20% tolerance is an unmeasured proposal | ClickUp J1 (unassigned) |
+| S6 | Tenant isolation | OPEN (updated 2026-12-15, live drill FAIL) | Dedicated-VM run `iso-live-20261215-r3`: 80 metric PASS, 10 metric FAIL, 16 probe PASS, 0 NOT_MEASURED. B's database probes exceeded the 20% / 10 ms bound in `cpu`, `pgbench` and `redis`; tick, RTT and cross-tenant probes passed. The evidence points mostly to docker-exec/client-start overhead on a contended host, but in-container latency was not measured and some real B service latency remains possible. Record `backend/deploy/docs/drills/2026-12-15-isolation-live.md`; see 3.6 | Condition 9 stays OPEN: FAIL attribution is incomplete and the harness path is not closed; owner decision D3 remains the alternative. Follow-up needs persistent in-container probes and per-phase exec-only controls; shared kernel, disk I/O, NIC, Docker daemon and memory overcommit gaps remain. Thresholds are uncalibrated after one idle-B run | ClickUp J1 (unassigned); owner (D3) |
 | S7 | Least privilege for customer code (L11) | CONDITIONAL | Container controls set and checked: user 65532, read-only root, `cap_drop ALL`, `no-new-privileges`, pids 256 (`SECURITY.md`); static scan `builder/sgl-scan` (ADR 0002 §3 step 3) | Not a sandbox (ADR 0002 §7); internet egress not blocked; DB login not split (Follow-up 13); CI `sgl-scan` skipped for a missing secret (L12 drill §2 step 1). Not exercised by a default-image pilot | Unassigned (ADR 0002 Follow-ups 13, 14) |
 | O1 | Alerting fires, once per rule | CONDITIONAL (updated 2026-12-14, alerting drill) | All 13 rules fired or covered once on the cloud test VM manual stack (`rpg-mmo-meta`), each with trigger, fire, Discord and resolve times (`deploy/docs/drills/2026-12-14-alerting.md` §2.1). 7 fired at the production threshold, 4 with a lowered threshold (drill override), and 2 (reward path) only as synthetic alerts. Discord accepted 28 of 28 notifications (13 firing, 15 resolved; `alertmanager_notifications_total{integration="discord"}` 52 to 80, 0 failed). `info` routed to `null`, no Discord request | Display in the channel not yet confirmed by the owner (drill §2.3). Reward-path rules and the 5% tick-overrun threshold unproven until a drill under load (#579). `GatewayRedisUnreachable` pages falsely on compose and kept paging for 4 days (#578). `map02` not scraped (#580). CD stack runs no monitoring; tenant stacks run no Prometheus (#567; v0 watch added 2026-12-15, see the note under section 6.1 condition 5) | Project owner (Discord display check); #578; #579; #580; #567; #455 (open, stale text) |
 | O2 | Off-host encrypted backups | CONDITIONAL | Daily timer wrote complete sets since 2026-12-08T16:34Z on the test VM (`DISASTER-RECOVERY.md` "Off-host backups") | Scripts do not know about tenants (`TENANTS.md` Limitations); one age recipient, one identity copy; one bucket, no second copy | ClickUp E10 10.5 (backlog); Project owner (key custody) |
@@ -338,15 +338,50 @@ are not handled".
 
 ### 3.6 Tenant isolation — OPEN
 
-No evidence found of behaviour under load. `TENANT-ISOLATION.md` states: "the live run has not
-been done" and "no isolation claim and no tolerance in this document is measured". What exists:
-a static check of two tenants' configuration and an offline-tested harness
-(`tests/isolation/`). The known gaps stay open by design of compose-per-tenant: shared kernel,
+The first live noisy-neighbour run is recorded below, with verdict FAIL. The static check
+of two tenants' configuration and offline-tested harness (`tests/isolation/`) do not by
+themselves prove isolation under load. Known gaps stay open by design of compose-per-tenant: shared kernel,
 disk I/O, NIC and conntrack, Docker daemon, host-global read-only binds, memory overcommit, CPU
 quotas that are not reservations. ADR 0001 §2 trigger 5 accepts "pilot-grade isolation" under
-contract. Closing run: `bash tests/isolation/noisy-neighbour.sh --apply --scratch-host-ack`, on a
-scratch host only, human-gated (TIER-SIZING §3.2 run 1). Tenants per host is UNKNOWN
+contract. Any follow-up run of `bash tests/isolation/noisy-neighbour.sh --apply --scratch-host-ack`
+is scratch-host only, human-gated (TIER-SIZING §3.2 run 1). Tenants per host is UNKNOWN
 (`TENANTS.md`: the 100 slots are a port-scheme limit, not a capacity).
+
+**Status 2026-12-15 (live run done, verdict FAIL).** Evidence: `backend/deploy/docs/drills/2026-12-15-isolation-live.md`
+(run `iso-live-20261215-r3`; raw output in `drills/2026-12-15-isolation-live/`). Dedicated VM
+`m7i-flex.large` (2 vCPU, 8 GiB, Ubuntu 24.04, `ap-southeast-2`), two throwaway tenants at the
+default limits, sealed, 30 s per phase, 20 probes, tolerance 20% and floor 10 ms fixed before the
+run. Baseline B: tick 59.984 Hz, tick p50/p99 0.500/0.500 ms, Postgres 63.047/86.706 ms,
+Redis 60.831/72.580 ms, gateway RTT 2.839/3.078 ms. Totals: 80 metric PASS, 10 metric FAIL,
+16 probe PASS, 0 NOT_MEASURED. FAIL phases: `cpu` (Postgres median+p95 89.374/143.164 ms,
+Redis median 79.434 ms), `pgbench` (Postgres 96.215/104.463, Redis 94.903/135.749) and `redis`
+(Postgres median 81.767, Redis 85.768/128.308). Tick rate (about 60 Hz), tick p50/p99,
+gateway RTT, failed probes, restarts and OOM kills passed in all six phases, and every
+cross-tenant probe (six names, ten IPs) was refused.
+
+**Attribution:** the evidence points mostly to probe-path overhead (`docker exec` and client
+process startup on a contended host). Baseline probes already take about 60 ms for trivial
+`select 1`/`PING` operations; this run did not time those operations inside the services.
+B game-Postgres CPU samples were 0.02%, 0.00% and 0.00% in `cpu`, `pgbench` and `redis`,
+suggesting an idle service but not excluding short stalls or I/O waits. Both database probe
+medians rose together even under stress on only A's Redis or only A's Postgres, consistent
+with common exec-path overhead rather than proof of service-specific contention. Gateway
+RTT median also rose from 2.839 ms to 3.777 ms (`cpu`, +0.938 ms) and 4.236 ms (`pgbench`,
++1.397 ms); pgbench p95 was 7.983 ms against baseline 3.078 ms. That path saw changes consistent
+with host contention, within the bounds; it measures loopback connection setup and process
+overhead, not player latency. Tick rate, tick p50/p99 and RTT passed in every phase.
+
+**Verdict remains FAIL and condition 9 remains OPEN.** No in-container service-latency or
+exec-only control was collected, so the 10 FAILs cannot be fully attributed and some part
+may be real latency B's services would see. The 20% / 10 ms bound remains uncalibrated
+(one idle-B run, one host); the run proves no tenant density or tenants-per-host number.
+The next harness run should use persistent timed loops inside B's database containers
+(for example a `psql` session with `\timing`, or `redis-cli --latency`), plus timed
+`docker exec <B-container> true` controls at baseline and in every phase. Optionally repeat
+with explicit CPU/I/O limits on A; set all thresholds before measurement. The harness path
+is not closed by the recorded FAIL. An explicit owner decision D3 fixing the tenant count
+and accepting ADR 0001 trigger 5 remains the alternative; no such decision is inferred here.
+Overall verdict unchanged.
 
 ### 3.7 Least privilege for customer code (L11) — CONDITIONAL
 
@@ -553,7 +588,7 @@ tenant's `deprovision` keeps volumes and `down --volumes` deletes data with no b
 
 **Why not a plain go.** Three items the K1 checklist names are FAIL or OPEN today with no
 mitigation in the code: TLS on tenant stacks (S3, #564), exposed ports (S5, #560) and tenant
-isolation (S6, no live run). Alerting delivery (O1) is now drilled on the test stack (every rule
+isolation (S6, live FAIL with incomplete service/probe attribution). Alerting delivery (O1) is now drilled on the test stack (every rule
 once, 28 of 28 notifications accepted by Discord, 2026-12-14), but a tenant has no alerting at
 all (#567). ADR 0001 §5 forbids selling a tenant as backed up before a
 tenant restore is drilled (O2, O3). **Why not a no-go.** The measured cells for Starter and Plus
@@ -629,6 +664,20 @@ schedules most of them inside the MVP line.
 9. **Isolation.** Run the live noisy-neighbour harness on a scratch host (ClickUp J1) and record
    it, or the owner fixes the number of pilot tenants per host in writing and accepts ADR 0001
    trigger 5 (decision D3). No tenants-per-host number exists in any source.
+   *Status 2026-12-15:* the live run was done and recorded in
+   `backend/deploy/docs/drills/2026-12-15-isolation-live.md` (run `iso-live-20261215-r3`),
+   verdict **FAIL**: 80 metric PASS, 10 FAIL (B's Postgres and Redis probe latency past the
+   provisional 20% / 10 ms bound in the `cpu`, `pgbench` and `redis` phases), 16 probe PASS,
+   0 NOT_MEASURED. Tick, gateway RTT and cross-tenant refusal passed. **Condition 9 stays OPEN:**
+   evidence points mostly to docker-exec/client-start overhead on a contended host (about
+   60 ms baseline probes, B game-Postgres CPU samples 0.00-0.02%, both database probes rising
+   together even when A stresses only one database), but no in-container latency was measured.
+   Some of the FAIL may be real latency B's services would see; attribution is incomplete and
+   the harness path is not closed. Next run: persistent in-container service probes and
+   per-phase timed `docker exec <B-container> true` controls, optionally with explicit A CPU/I/O
+   limits and thresholds fixed beforehand. Owner decision D3 (tenant count in writing and
+   acceptance of trigger 5) remains the alternative; this run sets no tenants-per-host number
+   (see 3.6).
 10. **Disclose or close G3 and G5 gaps.** Either run the rendered-client S09 on a quiet host
     (#506, #507) and a Unity-client reconnect cell, or the pilot contract names them as
     unmeasured (decision D5).

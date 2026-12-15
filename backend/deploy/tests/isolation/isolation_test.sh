@@ -141,7 +141,7 @@ real_pair_passes() {
     a_tls=$(val "$ALPHA" TLS_DIR) b_tls=$(val "$BRAVO" TLS_DIR)
     [[ -n $a_tls && -n $b_tls && $a_tls != "$b_tls" &&
         -s $a_tls/tls.crt && -s $a_tls/tls.key && -s $b_tls/tls.crt && -s $b_tls/tls.key ]] || return 1
-    check 0 "$ALPHA" "$BRAVO" && passes_listed && no_fail && has_line 'RESULT: PASS (0 failures, 4 known-gap warnings)' || return 1
+    check 0 "$ALPHA" "$BRAVO" && passes_listed && no_fail && has_line 'RESULT: PASS (0 failures, 0 known-gap warnings)' || return 1
 }
 real_plaintext_passes() {
     provision plain --no-tls || return 1
@@ -155,7 +155,8 @@ real_pair_warns() {
     # ./modules is mounted :ro, a repo-relative read-only bind, so it is not a gap.
     ! has 'WARN known-gap ./modules ' || { printf '    unexpected WARN for ./modules
 '; return 1; }
-    for b in /var/run/docker.sock /proc /sys /; do has "WARN known-gap $b " || { printf '    missing WARN for %s\n' "$b"; return 1; }; done
+    # Host exporters, socket proxy and watcher are in inactive host profiles.
+    ! has 'read-only host bind in service'
 }
 same_file_twice() {
     check 1 "$ALPHA" "$ALPHA" &&
@@ -364,8 +365,15 @@ compose_fails() { # <fixture> <expected text>...
     for line in "$@"; do has "$line" || { printf '    missing: %s\n' "$line"; return 1; }; done
 }
 real_compose_unchanged_binds() {
-    # The real file: every PASS, four documented gaps and not one FAIL.
-    check 0 "$ALPHA" "$BRAVO" --compose-file "$DEPLOY/docker-compose.yml" && no_fail && has 'WARN known-gap / (read-only host bind in service node-exporter)'
+    # Only the realtime services are part of a tenant's executed stack.
+    check 0 "$ALPHA" "$BRAVO" --compose-file "$DEPLOY/docker-compose.yml" && no_fail && has_line 'RESULT: PASS (0 failures, 0 known-gap warnings)'
+}
+profile_scope() {
+    local f=$WORK/profiles.yml
+    printf 'services:\n  watcher:\n    network_mode: host\n    volumes:\n      - /host:/data\n    profiles: ["tenant-watch"]\n  app:\n    profiles:\n      - storage\n      - realtime\n    network_mode: host\n' > "$f"
+    check 1 "$ALPHA" "$BRAVO" --compose-file "$f" &&
+        has 'FAIL host-namespaces: service app sets network_mode: host' &&
+        ! has 'service watcher' && ! has '/host is a writable host bind'
 }
 
 # --------------------------------------------------------------- compose config
@@ -439,8 +447,9 @@ TENANT_TEST_UID=1000 run_case 'provision tenant bravo (--apply, non-root ownersh
 run_case 'two real provisioned tenants pass every check' real_pair_passes
 run_case 'real TLS tenant and provisioned --no-tls tenant pass every check' real_plaintext_passes
 run_case 'real pair passes in swapped order' real_pair_swapped
-run_case 'real pair: host-global binds are WARN known-gap; the read-only ./modules bind is not' real_pair_warns
-run_case 'real docker-compose.yml: no FAIL, four known-gap warnings' real_compose_unchanged_binds
+run_case 'real pair: inactive host-profile binds are outside realtime tenant scope' real_pair_warns
+run_case 'real docker-compose.yml: no FAIL or known-gap warnings in realtime scope' real_compose_unchanged_binds
+run_case 'profiles after dangerous settings and block lists select only realtime services' profile_scope
 run_case 'the same tenant against itself clashes on project, prefix and secrets' same_file_twice
 run_case 'fixture pair ok-a/ok-b passes' fixture_pair_passes
 run_case 'deliberately clashing fixture pair fails and names every clash' fixture_pair_clashes
