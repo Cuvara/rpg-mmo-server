@@ -1,0 +1,49 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:\\Users\\duycu\\.claude\\plans\\s4-d-alert-drill-load.plan.json",
+  "task": "alert-drill-load",
+  "subtasks": [
+    {
+      "id": "bot-attack",
+      "objective": "Add a real-combat mode to the load generator so bots kill enemies and the game server issues reward_kills RPCs (issue #579). Today backend/loadtest bots only move; the only attack is the abuse mode `-abuse attack`, which targets a nonexistent id. Add an opt-in flag (for example `-attack nearest`, default off so every existing run is byte-identical) with which each bot picks the nearest live enemy from its merged snapshot state, steers toward it and sets MsgInput.AttackTargetID while in range, retargeting when the target despawns or dies. Read backend/docs/GAMEPLAY-CONTRACT.md (input contract, attack range and cooldown are server-owned), backend/loadtest/load/player.go (input loop, abuse modes, snapshot merge), load/config.go (flag registration and validation) and the server's attack validation (gameserver-dotnet, InputRejection reasons) so the bot sends inputs the server accepts. Report the kill counters the bot sees (for example kills per bot or attacks sent / accepted) in the run result if cheap. Table-driven unit tests for target selection and flag validation; README section on the mode; loadtest CHANGELOG [Unreleased] entry. Do not change wire.proto or the server. Check: cd backend/loadtest && go vet ./... && go test ./... -race.",
+      "paths": [
+        "backend/loadtest/"
+      ],
+      "placement": "shared",
+      "grade": "standard",
+      "grade_reason": "New opt-in bot behaviour in one module following existing input/abuse patterns; needs some design (targeting, steering) and new tests.",
+      "implementer": "codex",
+      "reason": "Go loadtest change; codex implements so the VM-drill subtasks (claude) and this one split across model families for review diversity."
+    },
+    {
+      "id": "webhook-coverage",
+      "objective": "Audit the alert delivery path of every environment and record, per environment, whether an alert webhook is configured or missing (issue #579 item 4). Environments: the cloud test VM manual stack (compose project rpg-mmo-meta, rpg-alertmanager: does /run/alertmanager-secrets/discord-webhook-url exist and is it non-empty - byte count only, never read or print the value), the CD stack on the same VM (rpg-tc-*: MONITORING_ENABLED, any Alertmanager), every tenant stack (backend/deploy/tenant/, issue #567: is there any alerting path), and the control-plane host-down monitor (find it in backend/deploy and the hosting docs; record whether its webhook or notification target is set). Read-only on the VM: no container change, no hold needed for reads, reuse the existing SSH /32 rule described temp-run-lead-2026-12-15 (never revoke it, never write any IP to a file or log). Never print, log or commit a webhook URL, token or IP. Write the result as backend/deploy/docs/drills/2026-12-15-alert-webhook-coverage.md: a table with environment, alert source, receiver, webhook configured/missing/not-applicable, evidence command (with secrets elided) and time UTC, plus the gaps as follow-up items.",
+      "paths": [
+        "backend/deploy/docs/drills/2026-12-15-alert-webhook-coverage.md"
+      ],
+      "placement": "shared",
+      "grade": "light",
+      "grade_reason": "Read-only inspection and a single new record file.",
+      "implementer": "claude"
+    },
+    {
+      "id": "load-drill",
+      "objective": "Run the alert drill under load on the cloud test VM manual stack (rpg-mmo-meta) for the three rules that could not fire idle in the 2026-12-14 drill (backend/deploy/docs/drills/2026-12-14-alerting.md, issue #579), using the bot attack mode from subtask bot-attack (build the loadtest binary from this worktree for linux/amd64; run the generator on the VM or the owner PC as the 2026-12-14 records did). Follow the VM rules exactly: read /home/gha-runner/deploy-hold and /var/lib/rpg-deploy-control/deploy-hold first and wait while another task holds them; take the hold under task alert-drill-load with a short expiry; then wait until `gh api orgs/Cuvara/actions/runners` shows cuvara-vm-1 and cuvara-vm-2 busy=false before timing anything; reuse the SSH /32 rule temp-run-lead-2026-12-15 (do not revoke it); never kill processes by name (no pkill -f, no taskkill /IM), kill only PIDs you started; never print the webhook. Write the plan section of the record BEFORE the drill (expected fire times, triggers, restore). Drills: (1) NakamaRewardsNotLanding: one game server with NAKAMA_URL on the wrong scheme (ADR-24 section 8.1) while attacking bots kill enemies for 10+ min; the production expression fires and the Discord counter steps with no failure (display in the IU channel is an owner check, mark it). (2) NakamaRewardPathSilent: a game server with NAKAMA_URL unset and a connected bot for 30+ min; it reaches the null receiver and never Discord (counter unchanged in its window). (3) GameServerTickOverrun: attacking bots plus a CPU limit push overruns above 5% for 10 min; the production rule fires. If a rule cannot fire as written under realistic load, fix the expression or threshold in backend/deploy/monitoring/alerts.yaml with evidence and add a promtool rule test (promtool test rules) next to it. Run (1) and (2) on separate game servers or in sequence, keeping Discord counter steps attributable. Restore every changed setting (NAKAMA_URL, CPU limit, containers: docker start/recreate per RUNBOOK-CLOUD-VM.md section 12) and verify ./stack.sh health and all Prometheus targets up; clear the hold. Write backend/deploy/docs/drills/2026-12-15-alert-drill-load.md with run ids, UTC times, overrun and outcome counts, Discord counter steps, the hold taken and cleared and the restored VM state; link the webhook coverage record 2026-12-15-alert-webhook-coverage.md (written by another subtask; do not edit it). Update backend/deploy/docs/MONITORING.md 'How to test-fire each rule': replace the docker update --cpus 0.1 tick-overrun trigger with the one that produced overruns above 5%, and the two reward rules' triggers with the bot attack procedure. Add a backend/deploy/CHANGELOG.md [Unreleased] entry. No webhook URL, IP or secret in any file.",
+      "paths": [
+        "backend/deploy/docs/drills/2026-12-15-alert-drill-load.md",
+        "backend/deploy/docs/drills/2026-12-15-alert-drill-load",
+        "backend/deploy/docs/MONITORING.md",
+        "backend/deploy/CHANGELOG.md",
+        "backend/deploy/monitoring/"
+      ],
+      "deps": [
+        "bot-attack",
+        "webhook-coverage"
+      ],
+      "placement": "shared",
+      "grade": "heavy",
+      "grade_reason": "Live operation on a shared VM (hold, container env and CPU changes, restore), timed evidence that must be attributable, and a possible production alert-rule change; a wrong step disturbs other lanes.",
+      "implementer": "claude"
+    }
+  ]
+}
