@@ -88,12 +88,30 @@ if [[ $APPLY == 1 ]]; then
     # Persist the verified plan before irreversible volume removals. On failure
     # the incomplete record and retired state permit inspection and retry.
     printf '%s\n' "$PLAN" | python3 "$HERE/purge-state.py" record || tenant_fail 'Cannot persist purge intent'
+    record_volume() {
+        PLAN=$(printf '%s\n' "$PLAN" | python3 "$HERE/purge-state.py" volume "$1" "$2" "$3") || tenant_fail 'Cannot persist volume cleanup result; purge incomplete'
+    }
     for volume in "${NAMED[@]}"; do
         tenant_assert_locked
         owner=$(docker volume inspect --format '{{index .Labels "com.docker.compose.project"}}' "$volume") || tenant_fail 'Cannot recheck named volume ownership'
         [[ $owner == "$PROJECT" ]] || tenant_fail 'Named volume ownership changed'
         docker volume rm -- "$volume" >&2 || tenant_fail 'Cannot remove named volume; purge incomplete'
+        record_volume named_volumes "$volume" removed
     done
+    # Record the inspect result for every anonymous entry, including volumes
+    # deprovision already removed, before the shared remover clears the ledger.
+    while IFS= read -r volume; do
+        [[ -n $volume ]] || continue
+        tenant_assert_locked
+        if ! owner=$(LC_ALL=C tenant_anon_volume_label "$volume" 2>&1); then
+            [[ $owner == *'No such volume:'* || $owner == *'no such volume:'* || $owner == *': no such volume' ]] || tenant_fail 'Cannot recheck anonymous volume ownership'
+            record_volume anonymous_volumes "$volume" absent
+        else
+            [[ $owner == 'anonymous|' ]] || tenant_fail 'Anonymous volume ownership changed'
+            docker volume rm -- "$volume" >&2 || tenant_fail 'Cannot remove anonymous volume; purge incomplete'
+            record_volume anonymous_volumes "$volume" removed
+        fi
+    done <<< "$anonymous"
     tenant_anon_volumes_remove "$TENANT_ID" >&2 || tenant_fail 'Cannot remove anonymous volumes; purge incomplete'
     remaining=$(tenant_anon_volumes_list "$TENANT_ID") || tenant_fail 'Cannot verify anonymous cleanup'
     [[ -z $remaining ]] || tenant_fail 'Anonymous volumes remain; purge incomplete'

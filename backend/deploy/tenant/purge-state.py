@@ -14,6 +14,12 @@ import shutil
 import sys
 import tempfile
 
+RUN_HEADER = ['tenant', 'step', 'result', 'offsite_set_id', 'local_dumps', 'log_file']
+
+
+def is_run_header(row):
+    return row.rstrip('\r\n').split('\t') == RUN_HEADER
+
 
 def require(ok, message):
     if not ok:
@@ -93,7 +99,10 @@ def backup_rows(root, tenant):
         for path in sorted(runs.glob('*.tsv')):
             safe_path(path)
             rows = path.read_text(encoding='utf-8').splitlines(keepends=True)
-            own = [row for row in rows if row.split('\t', 1)[0] == tenant]
+            # The canonical run manifest has a header whose first field is the
+            # literal string ``tenant``.  A real tenant may use that id.
+            own = [row for row in rows if not is_run_header(row)
+                   and row.split('\t', 1)[0] == tenant]
             if not own:
                 continue
             manifests.append(str(path))
@@ -139,9 +148,24 @@ def plan(args):
     record_path = safe_path(state / 'purged' / (tenant + '.json'))
     require(not record_path.exists() or record_path.is_file(), 'Invalid purge record path')
     previous = {}
+    archive_previous = None
     if record_path.exists():
         previous = json.loads(record_path.read_text(encoding='utf-8'))
-        require(previous.get('state') == 'incomplete', 'Tenant has already been purged')
+        if previous.get('state') == 'purged':
+            # A later provision/deprovision cycle with the same id starts a new
+            # lifecycle. Keep the completed record as immutable history rather
+            # than allowing it to block the new purge forever.
+            reprovisioned = any((state / part).exists() for part in (
+                'retired/' + tenant + '.env',
+                'retired/' + tenant + '.tls',
+                'volumes/' + tenant + '.anonymous'))
+            require(reprovisioned, 'Tenant has already been purged')
+            stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
+            archive_previous = str(safe_path(state / 'purged' / (tenant + '.' + stamp + '.json')))
+            require(not Path(archive_previous).exists(), 'Purge record archive already exists; retry')
+            previous = {}
+        else:
+            require(previous.get('state') == 'incomplete', 'Invalid purge record state')
     manifests, off_host = backup_rows(backup, tenant)
     # Preserve inventory from an interrupted attempt even if its run TSV rows
     # have already been removed during local cleanup.
@@ -149,13 +173,16 @@ def plan(args):
                      previous.get('off_host_sets', []) + off_host}.values())
     def volume_inventory(key, current):
         # A retry must still name volumes deleted before the interrupted attempt.
-        names = {item['name'] for item in previous.get(key, [])}
-        names.update(v for v in current.splitlines() if v)
-        return [{'name': name, 'status': 'planned'} for name in sorted(names)]
+        items = {item['name']: 'removed' if item.get('status') == 'removed' else 'absent'
+                 for item in previous.get(key, [])}
+        for name in (v for v in current.splitlines() if v):
+            items[name] = 'planned'
+        return [{'name': name, 'status': items[name]} for name in sorted(items)]
 
     return {'schema': 'rpg-mmo.tenant-purge/1', 'tenant_id': tenant,
             'time': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
             'state': 'planned', 'proof': proof, 'record_path': str(record_path),
+            'archive_previous': archive_previous,
             'registry': {'path': str(state / 'tenants.tsv'), 'status': 'absent'},
             'named_volumes': volume_inventory('named_volumes', named),
             'anonymous_volumes': volume_inventory('anonymous_volumes', anonymous),
@@ -183,7 +210,8 @@ def complete(record):
     for name in record['backup_run_manifests']:
         path = safe_path(Path(name))
         rows = path.read_text(encoding='utf-8').splitlines(keepends=True)
-        atomic_write(path, ''.join(row for row in rows if row.split('\t', 1)[0] != tenant))
+        atomic_write(path, ''.join(row for row in rows
+                                   if is_run_header(row) or row.split('\t', 1)[0] != tenant))
     for item in record['local_items']:
         path = safe_path(Path(item['path']))
         if path.exists():
@@ -196,7 +224,7 @@ def complete(record):
             # The shell already removed the anonymous ledger when successful.
             item['status'] = 'removed_or_absent'
     for item in record['named_volumes'] + record['anonymous_volumes']:
-        item['status'] = 'removed_or_absent'
+        require(item['status'] in ('removed', 'absent'), 'Volume cleanup was not recorded')
     record['state'] = 'purged'
     save(record)
     return record
@@ -209,11 +237,23 @@ def main():
     else:
         record = json.load(sys.stdin)
         if command == 'record':
+            archive = record.get('archive_previous')
+            if archive and Path(record['record_path']).exists():
+                safe_path(Path(archive))
+                os.replace(record['record_path'], archive)
             record['state'] = 'incomplete'
             save(record)
             return
         if command == 'complete':
             record = complete(record)
+        elif command == 'volume':
+            category, name, status = sys.argv[2:]
+            require(category in ('named_volumes', 'anonymous_volumes')
+                    and status in ('removed', 'absent'), 'Invalid volume result')
+            item = next(item for item in record[category] if item['name'] == name)
+            item['status'] = status
+            record['state'] = 'incomplete'
+            save(record)
         elif command == 'describe':
             print('APPLIED' if record['state'] == 'purged' else 'DRY RUN: nothing changed (re-run with --apply)')
             print(json.dumps(record, indent=2))

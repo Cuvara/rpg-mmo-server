@@ -27,13 +27,14 @@ for arg in "$@"; do
 done
 case "$1 $2" in
     'ps -a')
-        [[ $project == rpg-t-alpha ]] || exit 90
+        [[ $project == rpg-t-${PURGE_TEST_ID:-alpha} ]] || exit 90
         [[ ! -f $PURGE_FX/docker-fail ]] || exit 1
         [[ ! -f $PURGE_FX/containers ]] || cat "$PURGE_FX/containers" ;;
     'volume ls')
-        [[ $project == rpg-t-alpha ]] || exit 91
+        [[ $project == rpg-t-${PURGE_TEST_ID:-alpha} ]] || exit 91
         [[ ! -f $PURGE_FX/list-fail ]] || exit 1
-        [[ ! -f $PURGE_FX/volumes/rpg-t-alpha_meta ]] || echo rpg-t-alpha_meta ;;
+        name=rpg-t-${PURGE_TEST_ID:-alpha}_meta
+        [[ ! -f $PURGE_FX/volumes/$name ]] || echo "$name" ;;
     'volume inspect')
         name=${@: -1}
         [[ ! -f $PURGE_FX/inspect-fail ]] || exit 1
@@ -43,7 +44,7 @@ case "$1 $2" in
         [[ $3 == -- && $# == 4 ]] || exit 92
         [[ ! -f $PURGE_FX/remove-fail ]] || exit 1
         case $4 in
-            rpg-t-alpha_meta|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)
+            rpg-t-${PURGE_TEST_ID:-alpha}_meta|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)
                 rm -- "$PURGE_FX/volumes/$4" ;;
             *) exit 93 ;;
         esac ;;
@@ -88,7 +89,7 @@ PY
 }
 run() {
     STATUS=0
-    bash "$DEPLOY/tenant/tenant.sh" purge alpha "$@" > "$WORK/stdout" 2> "$WORK/stderr" || STATUS=$?
+    bash "$DEPLOY/tenant/tenant.sh" purge "${PURGE_TEST_ID:-alpha}" "$@" > "$WORK/stdout" 2> "$WORK/stderr" || STATUS=$?
 }
 snapshot() {
     python3 - "$PURGE_FX" <<'PY'
@@ -169,7 +170,9 @@ s = p['off_host_sets'][0]
 assert s['set_id'] == '20261215T010203Z' and s['deleted'] is False
 assert s['current_expiry_eligible_at'] == '2027-01-20T00:00:00Z'
 assert s['noncurrent_expiry_eligible_at'] == '2027-01-27T00:00:00Z'
-if mode != 'dry': assert json.loads(pathlib.Path(p['record_path']).read_text()) == p
+if mode != 'dry':
+    assert json.loads(pathlib.Path(p['record_path']).read_text()) == p
+    assert all(v['status'] == 'removed' for v in p['named_volumes'] + p['anonymous_volumes'])
 assert not any(s in json.dumps(p) for s in ('alpha-secret-marker', 'beta-secret-marker', 'TLS-PRIVATE-marker', 'player-data'))
 PY
     [[ $? == 0 ]] && isolated
@@ -201,6 +204,80 @@ backup_lock_refusal() {
     grep -Fq 'A tenant backup run is active' "$WORK/stderr" || return 1
     ! grep -q 'volume rm' "$PURGE_FX/docker.log"
 }
+header_named_tenant() {
+    new_case || return 1
+    export PURGE_TEST_ID=tenant
+    mv "$TENANT_STATE_DIR/retired/alpha.env" "$TENANT_STATE_DIR/retired/tenant.env" || return 1
+    mv "$TENANT_STATE_DIR/retired/alpha.tls" "$TENANT_STATE_DIR/retired/tenant.tls" || return 1
+    mv "$TENANT_STATE_DIR/volumes/alpha.anonymous" "$TENANT_STATE_DIR/volumes/tenant.anonymous" || return 1
+    mv "$TENANT_BACKUP_ROOT/alpha" "$TENANT_BACKUP_ROOT/tenant" || return 1
+    mv "$TENANT_WATCH_DIR/alpha.targets" "$TENANT_WATCH_DIR/tenant.targets" || return 1
+    mv "$PURGE_FX/volumes/rpg-t-alpha_meta" "$PURGE_FX/volumes/rpg-t-tenant_meta" || return 1
+    printf 'rpg-t-tenant\n' > "$PURGE_FX/volumes/rpg-t-tenant_meta"
+    sed -i 's/^alpha\t/tenant\t/' "$TENANT_BACKUP_ROOT/runs/run.tsv"
+    local before
+    before=$(snapshot) || return 1
+    run --waiver header-proof --json
+    [[ $STATUS == 0 && $(snapshot) == "$before" ]] || return 1
+    run --waiver header-proof --apply --json
+    [[ $STATUS == 0 ]] || { cat "$WORK/stderr"; return 1; }
+    python3 - "$TENANT_BACKUP_ROOT/runs/run.tsv" "$WORK/stdout" "$TENANT_STATE_DIR" <<'PY'
+import json, pathlib, sys
+rows = pathlib.Path(sys.argv[1]).read_text().splitlines()
+assert rows[0] == 'tenant\tstep\tresult\toffsite_set_id\tlocal_dumps\tlog_file'
+assert len(rows) == 2 and rows[1].startswith('beta\t')
+record = json.loads(pathlib.Path(sys.argv[2]).read_text())
+assert record['tenant_id'] == 'tenant' and record['state'] == 'purged'
+assert [s['set_id'] for s in record['off_host_sets']] == ['20261215T010203Z']
+assert not (pathlib.Path(sys.argv[3]) / 'retired/tenant.env').exists()
+PY
+    [[ $? == 0 && ! -e $TENANT_BACKUP_ROOT/tenant && ! -e $PURGE_FX/volumes/rpg-t-tenant_meta ]] && isolated
+}
+reprovisioned_id() {
+    new_case || return 1
+    run --waiver first-cycle --apply --json
+    [[ $STATUS == 0 ]] || return 1
+    cp "$TENANT_STATE_DIR/purged/alpha.json" "$WORK/first-record.json" || return 1
+    # Retired state from a second provision/deprovision cycle proves reuse.
+    printf 'second-cycle-secret\n' > "$TENANT_STATE_DIR/retired/alpha.env"
+    printf 'rpg-t-alpha\n' > "$PURGE_FX/volumes/rpg-t-alpha_meta"
+    printf 'alpha\toffsite\tsuccess\t20261215T040506Z\tmeta/new.dump\talpha/new.log\n' >> "$TENANT_BACKUP_ROOT/runs/run.tsv"
+    local before
+    before=$(snapshot) || return 1
+    run --waiver second-cycle --json
+    [[ $STATUS == 0 && $(snapshot) == "$before" ]] || return 1
+    run --waiver second-cycle --apply --json
+    [[ $STATUS == 0 ]] || { cat "$WORK/stderr"; return 1; }
+    python3 - "$TENANT_STATE_DIR/purged" "$WORK/first-record.json" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1]); archives = list(root.glob('alpha.*.json'))
+assert len(archives) == 1
+assert archives[0].read_bytes() == pathlib.Path(sys.argv[2]).read_bytes()
+record = json.loads((root / 'alpha.json').read_text())
+assert record['state'] == 'purged' and record['proof'] == {'waiver_id': 'second-cycle'}
+assert [s['set_id'] for s in record['off_host_sets']] == ['20261215T040506Z']
+assert pathlib.Path(record['archive_previous']) == archives[0]
+PY
+    [[ $? == 0 ]] || return 1
+    before=$(snapshot) || return 1
+    run --waiver already-purged --apply --json
+    [[ $STATUS == 1 && $(snapshot) == "$before" ]] && isolated
+}
+volume_results() {
+    new_case || return 1
+    # An already-gone ledger volume must not be claimed as removed by purge.
+    rm "$PURGE_FX/volumes/$(printf '%064d' 0 | tr 0 a)" || return 1
+    run --waiver exact-volume-results --apply --json
+    [[ $STATUS == 0 ]] || return 1
+    python3 - "$WORK/stdout" <<'PY'
+import json, pathlib, sys
+record = json.loads(pathlib.Path(sys.argv[1]).read_text())
+assert record['named_volumes'] == [{'name': 'rpg-t-alpha_meta', 'status': 'removed'}]
+assert record['anonymous_volumes'] == [{'name': 'a' * 64, 'status': 'absent'}]
+assert json.loads(pathlib.Path(record['record_path']).read_text()) == record
+PY
+    [[ $? == 0 ]] && isolated
+}
 cases=0 failures=0
 check() {
     local label=$1; shift; cases=$((cases+1))
@@ -215,6 +292,9 @@ check 'waiver is recorded exactly and tenant/main isolation holds' happy waiver
 check 'default dry run produces JSON and changes nothing' happy dry
 check 'failed volume deletion leaves an incomplete record and can be retried' retry_failure
 check 'backup run lock refuses apply without changing state' backup_lock_refusal
+check 'tenant id tenant preserves the run-manifest header and other rows' header_named_tenant
+check 'reprovisioned id archives its prior record on apply and can be purged again' reprovisioned_id
+check 'each volume records removed or absent from its inspect result' volume_results
 if ((failures != 0 || cases == 0)); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"; exit 1
 fi

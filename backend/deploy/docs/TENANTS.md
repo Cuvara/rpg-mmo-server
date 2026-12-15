@@ -55,7 +55,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tenant/state/tls/<id>/tls.crt`, `tls.key` | Tenant certificate (0644) and private key (0400, owner 65532), see [TLS](#tls) (gitignored) |
 | `tenant/state/retired/<id>.tls/` | Certificate directory of a deprovisioned tenant, kept so `--reuse-secrets` restores the same pin (gitignored) |
 | `tenant/state/volumes/<id>.anonymous` | Ledger of the tenant's anonymous Docker volumes (one 64-hex name per line, mode 600, gitignored); see [Anonymous volumes](#anonymous-volumes) |
-| `tenant/state/purged/<id>.json` | Purge record of a tenant (mode 600 file in a 0700 directory, gitignored, no secrets); see [Purge a tenant](#purge-a-tenant) |
+| `tenant/state/purged/<id>.json` | Latest purge record of a tenant (mode 600 file in a 0700 directory, gitignored, no secrets); a later lifecycle archives it as `<id>.<UTC>.json`; see [Purge a tenant](#purge-a-tenant) |
 | `tenant/watch/<id>.targets` | Watch target file of a started tenant: one `<service> <port> <path>` line per service, mode 0644, no secret (gitignored). See [Decision](#decision-how-a-tenant-is-watched) |
 | `monitoring/tenant-watch.sh` | The host probe that reads the target files; runs as the `tenant-watch` compose service |
 | `tenant/state/.lock/` | Lock directory held during `--apply` operations; contains `pid` (informational) |
@@ -65,7 +65,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tests/tenant/restore_test.sh` | Offline restore contracts using the existing offsite, PostgreSQL and Redis helpers with fake docker, age and aws |
 | `tests/tenant/deploy_test.sh` | Bash tests for `deploy` and `history`; `tenant_test.sh` runs it as one case |
 | `tests/tenant/export_test.sh` | Offline export contracts (fake docker): dry run writes nothing, `--apply` manifest and checksums, no secrets or other tenants, failure exits non-zero; `tenant_test.sh` runs it as one case |
-| `tests/tenant/purge_test.sh` | Offline purge contracts (fake docker): 18 refusal modes, export and waiver happy paths, dry run, failed-removal retry and backup-lock refusal, each checking that another tenant and the main stack stay untouched; `tenant_test.sh` runs it as one case |
+| `tests/tenant/purge_test.sh` | Offline purge contracts (fake docker): 18 refusal modes, export and waiver happy paths, dry run, failed-removal retry, backup-lock refusal, tenant id `tenant`, reused ids and per-volume statuses, each checking that another tenant and the main stack stay untouched; `tenant_test.sh` runs it as one case |
 
 `tenant/state/` is listed in `backend/deploy/.gitignore`. Nothing under it is committed.
 `provision-tenant.sh`, `deprovision-tenant.sh` and `deploy-tenant.sh` can still be run directly;
@@ -312,7 +312,7 @@ tenant/tenant.sh purge <id> --waiver <waiver-id> --json   # one JSON object on s
 - No container of project `rpg-t-<id>` exists, running **or stopped**; Docker must answer.
 - Every named volume labelled `com.docker.compose.project=rpg-t-<id>` really belongs to that
   project, and every ledger entry is still anonymous-only (or already gone).
-- The proof verifies, and the tenant has not already been purged.
+- The proof verifies, and the tenant has not already been purged in this lifecycle.
 - With `--apply`: `flock` is available and no `backup-tenants.sh` run holds the backup lock.
   The plan is rebuilt after the lock is taken.
 
@@ -324,7 +324,7 @@ tenant/tenant.sh purge <id> --waiver <waiver-id> --json   # one JSON object on s
 | Anonymous volumes | The ledger's volumes, and the ledger `state/volumes/<id>.anonymous` |
 | Retired state | `state/retired/<id>.env` and `state/retired/<id>.tls/` |
 | Registry row | Already removed by `deprovision`; the plan reports it as `absent` and purge refuses if it reappears |
-| Local backup copies | `<TENANT_BACKUP_ROOT>/<id>/` (default `/var/backups/rpg-mmo-tenants`) and this tenant's rows in the shared run manifests `<root>/runs/*.tsv`; other tenants' rows stay |
+| Local backup copies | `<TENANT_BACKUP_ROOT>/<id>/` (default `/var/backups/rpg-mmo-tenants`) and this tenant's rows in the shared run manifests `<root>/runs/*.tsv`; the header and other tenants' rows stay, including when the tenant id is `tenant` |
 | Watch file | `tenant/watch/<id>.targets` (`TENANT_WATCH_DIR`), if present |
 
 **What it keeps.** Release history `state/history/<id>.tsv`: it holds image references and never env contents, so it carries no secret and is retained as the tenant's deploy trail.
@@ -344,12 +344,18 @@ done. The file (mode 600, no secrets, env values or paths of secrets) holds sche
 `rpg-mmo.tenant-purge/1`, tenant id, UTC time, the proof (export manifest path and sha256, or the waiver
 id), volume names and local paths with their status, the backup run manifests edited, the off-host
 sets with their expiry estimates, the off-host policy and the retained release history. The record is the
-only trace that remains; keep the waiver or export reference resolvable in your ticket.
+only trace that remains; keep the waiver or export reference resolvable in your ticket. Each volume
+is recorded as `removed` after successful deletion or `absent` when inspect confirms it was already
+gone; results are persisted after each volume so interrupted cleanup retains its evidence.
 
 **Failure and retry.** If a step fails after the record is written, purge exits 1 and says it is
 incomplete; the record stays `incomplete` and the retired state stays in place. Fix the cause
 (for example, a volume still in use) and run the same command again: the inventory of the
-interrupted attempt is kept. A tenant whose record is `purged` is refused.
+interrupted attempt is kept. A tenant whose record is `purged` is refused unless a later
+provision/deprovision cycle has created new retired state for the same id. In that case, the new
+purge archives the completed record as `state/purged/<id>.<UTC>.json` before writing its new
+incomplete record; dry runs leave the previous record untouched. The new record inventories only
+the new lifecycle's backups, without inheriting the archived lifecycle's off-host sets.
 
 `--json` prints the record as the last stdout line; the dry run prints the plan with
 `state: planned`. Without `--json` the first line is `APPLIED` or `DRY RUN: nothing changed
