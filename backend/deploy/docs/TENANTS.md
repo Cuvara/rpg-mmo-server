@@ -30,7 +30,7 @@ match the hosting-platform API operations (see
 | Path | Role |
 |------|------|
 | `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history` |
-| `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets] [--tls-host <host>]... [--no-tls]` | Allocate ports, build the env file, create the tenant certificate (TLS is the default), add the registry row, print the up command |
+| `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets] [--tls-host <host>]... [--no-tls] [--no-sealed]` | Allocate ports, build the env file, require sealed transport, create the tenant certificate (TLS is the default), add the registry row, print the up command |
 | `tenant/deprovision-tenant.sh <id> [--apply [--force]]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and retire the env file and the certificate directory |
 | `tenant/deploy-tenant.sh <id> --image <ref> [--apply]` | Swap the tenant's game server image with health check, smoketest, automatic rollback and release history |
 | `tenant/backup-tenants.sh [--apply] [--tenant <id>]...` | Back up every registered tenant: meta DB, game-state DB and Redis dumped, age-encrypted and copied off host under a per-tenant prefix, with a failure alert; see [DISASTER-RECOVERY.md, Per-tenant backups](DISASTER-RECOVERY.md#per-tenant-backups) |
@@ -62,7 +62,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 
 | Verb | Flags | Writes state | Runs Docker | Takes lock | Exit `1` when |
 |------|-------|--------------|-------------|------------|---------------|
-| `provision <id>` | `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; no `sudo -n chown` for the key without `--no-tls`; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
+| `provision <id>` | `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls`, `--no-sealed` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; no `sudo -n chown` for the key without `--no-tls`; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
 | `deprovision <id>` | `--apply`, `--force`, `--firewall aws-sg` | Only with `--apply`: removes row, retires env file and certificate directory | `docker ps -a` (read only) with `--apply` unless `--force` | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; lock timeout |
 | `endpoint <id>` | `--host <public-dns-or-ip>` or `--close`, `--apply`, `--firewall aws-sg` | Only with `--apply`: `TENANT_PUBLIC_HOST` and `GAMESERVER_PUBLIC_ADDR` in the env file | No (`aws ec2 *-security-group-ingress` only with `--apply --firewall aws-sg`) | With `--apply` | Tenant not registered; invalid host, group id or CIDR; `--firewall aws-sg --apply` without `TENANT_FIREWALL_SG_ID` or without the AWS CLI; an AWS error other than duplicate/not-found (env changes stay); lock timeout |
 | `list` | `--json` | No | No | No | Malformed registry row |
@@ -75,6 +75,12 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 `--json` is accepted only by `list`, `status` and `history`; `--apply` only by `start`, `stop`
 (and `provision`/`deprovision`/`deploy`/`endpoint` through their scripts); `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`. Any other combination, an unknown
 verb or a missing id exits `2` with usage on stderr.
+
+Provision requires sealed gameplay transport by default (`GAMESERVER_SEALED=require`), independently
+of TLS. `--no-sealed` writes `off` for local tests only; `--no-tls` does not disable sealing.
+Both dry run and apply print `Sealed: require` or `Sealed: off (--no-sealed)` beside the TLS line.
+Provision also prints `tenant.sh endpoint <id> --host <public-dns-or-ip> --apply`: run it before starting
+the tenant to replace the hostless `GAMESERVER_PUBLIC_ADDR=:<game-udp-port>` with a reachable address.
 
 ```bash
 # Dry run (default): prints everything, writes nothing
@@ -111,8 +117,8 @@ TENANT_FIREWALL_SG_ID=<security-group-id> \
 # Provision a deprovisioned id again, reusing its stored secrets and certificate
 ./tenant/tenant.sh provision acme --apply --reuse-secrets
 
-# Local tests only: plaintext stack, no certificate
-./tenant/tenant.sh provision acme --apply --no-tls
+# Local tests only: plaintext stack, no certificate or sealed-session requirement
+./tenant/tenant.sh provision acme --apply --no-tls --no-sealed
 ```
 
 `start` and `stop` print `Run from backend/deploy:` and the exact command, in the same
@@ -185,6 +191,8 @@ never regenerated silently.
   the reserved list; otherwise the lowest free block is allocated.
 - `GAME_DB_URL` and `GAMESERVER_PUBLIC_ADDR` are recomputed from the chosen ports and the
   reused password. Limits and other template lines are regenerated from the template.
+- `GAMESERVER_SEALED` keeps its stored value (live or retired); if absent it defaults to `require`.
+  An explicit `--no-sealed` overrides the stored value with `off` for local tests only.
 - Output says `Secrets: reused from <relative path>` (otherwise `Secrets: generated`). Secret
   values are never printed; both modes print `<reused>` or `<random>`.
 - With TLS on, the stored `tls.crt` and `tls.key` (live directory, else the retired one) are reused byte for byte; see [TLS](#tls).
@@ -223,9 +231,19 @@ hand. Dry runs and read-only verbs (`list`, `status`, `history`) take no lock.
 
 ### Teardown order
 
-If the tenant's data matters, back it up **first**: run
-`bash tenant/backup-tenants.sh --apply --tenant <id>` and confirm the run reports
-`success` and an off-host set id. Neither `stop`, the printed `down --volumes` command nor
+If the tenant's data matters, back it up **first**, using the configured service from
+[PILOT-ONBOARDING.md step 5](PILOT-ONBOARDING.md#52-first-backup-set-on-demand):
+
+```bash
+sudo systemctl start rpg-tenant-backup.service
+systemctl show rpg-tenant-backup.service -p Result -p ExecMainStatus
+```
+
+The configured unit loads `/etc/rpg-mmo/tenant-backup.env` and backs up **every registered tenant**;
+it does not accept a tenant filter. Verify its checkout-path drop-ins as in step 5.1 first.
+Expect `Result=success` and `ExecMainStatus=0`, then inspect the journal and run manifest to confirm
+the tenant reports `success` and an off-host set id. A bare `bash tenant/backup-tenants.sh --apply`
+does not load the root-only environment file. Neither `stop`, the printed `down --volumes` command nor
 `deprovision` takes a backup; once the volumes are removed the data is gone.
 
 Run `tenant.sh stop <id> --apply` (or the printed `down` / `down --volumes` command)
@@ -620,6 +638,11 @@ appends the key when absent.
 - **Identity:** `COMPOSE_PROJECT_NAME`, `COMPOSE_NAME_PREFIX`, `DEPLOY_ENVIRONMENT`,
   all 18 port variables, `GAMESERVER_PUBLIC_ADDR=:<gameserver port>`, and `GAME_DB_URL`
   rebuilt with the tenant's game-DB app password and postgres-game port.
+- **Sealed transport (default required):** `GAMESERVER_SEALED=require`, even when the template says
+  `off` or omits the key. `--no-sealed` writes `off` for local tests only. `--reuse-secrets` preserves
+  an existing value unless `--no-sealed` is given; a missing stored key defaults to `require`.
+  Compose passes this value to the game server. Deploy derives `SMOKE_SEALED=1` and
+  `SMOKE_ENCODING=proto` for `require`, while honouring explicit smoke overrides.
 - **Secrets:** each gets its own `openssl rand -hex 32` value, distinct per key and
   per tenant: `POSTGRES_PASSWORD`, `POSTGRES_GAME_PASSWORD`, `POSTGRES_GAME_APP_PASSWORD`,
   `REDIS_PASSWORD`, `JWT_SECRET`, `JOIN_TOKEN_SECRET`, `NAKAMA_CONSOLE_PASSWORD`,
@@ -641,8 +664,8 @@ which copies the stored values instead of generating).
 ## TLS
 
 New tenants run the gateway TCP hop and Nakama HTTPS over TLS by default. `provision --no-tls` is the
-explicit opt-out and is for local tests only. KCP gameplay transport is unchanged: it stays sealed through
-`TRANSPORT_KEY`, independent of this section.
+explicit opt-out and is for local tests only. KCP gameplay requires sealed sessions by default through
+`GAMESERVER_SEALED=require` and `TRANSPORT_KEY`, independently of TLS; only `--no-sealed` opts out.
 
 ### Why a per-tenant self-signed certificate
 

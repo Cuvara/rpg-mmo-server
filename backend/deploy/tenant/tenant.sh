@@ -6,7 +6,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
     cat >&2 <<'USAGE'
-Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls]
+Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls] [--no-sealed]
        tenant.sh deprovision <id> [--apply] [--force] [--firewall aws-sg]
        tenant.sh endpoint <id> (--host <dns-or-ipv4> | --close) [--apply] [--firewall aws-sg]
        tenant.sh list [--json]
@@ -15,7 +15,7 @@ Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-d
        tenant.sh stop <id> [--apply]
        tenant.sh deploy <id> --image <ref> [--apply]
        tenant.sh history <id> [--json]
-TLS is on by default; --no-tls is for local tests only.
+TLS is on and sealed transport is required by default; --no-tls and --no-sealed are for local tests only.
 USAGE
     exit 2
 }

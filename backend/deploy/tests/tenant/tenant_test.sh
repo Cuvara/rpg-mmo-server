@@ -1245,7 +1245,7 @@ tls_default_contract() {
     done
     tls_modes "$dir" "$TENANT_STATE_DIR/env/secure.env" || return 1
     grep -Eq '^65532:65532 .*/\.tls\.key\.[0-9]+$' "$WORK/chown.log" || return 1
-    [[ $(env_value secure GAMESERVER_SEALED) == "$(file_value "$TENANT_ENV_EXAMPLE" GAMESERVER_SEALED)" ]] || return 1
+    [[ $(env_value secure GAMESERVER_SEALED) == require ]] || return 1
     fingerprint=$(tls_fingerprint "$dir/tls.crt") || return 1
     [[ $(grep -Fc "TLS certificate: $dir/tls.crt" "$WORK/stdout") == 1 &&
        $(grep -Fc "Certificate SHA-256 fingerprint: $fingerprint" "$WORK/stdout") == 1 ]] &&
@@ -1362,6 +1362,63 @@ tls_generator_owner_failure() {
         grep -Fq 'TLS requires the gateway key owner 65532:65532' "$WORK/stderr" &&
         ! grep -Eq -- '-----BEGIN .*PRIVATE KEY-----' "$WORK/stdout" "$WORK/stderr"
 }
+sealed_dry_plan() {
+    local mode=$1
+    local -a flags=()
+    export TENANT_STATE_DIR=$WORK/sealed-dry-$mode
+    [[ $mode != off ]] || flags+=(--no-sealed)
+    expect_exit 0 bash "$TENANT" provision preview "${flags[@]}" || return 1
+    if [[ $mode == off ]]; then
+        grep -Fxq 'Sealed: off (--no-sealed)' "$WORK/stdout" || return 1
+    else
+        grep -Fxq 'Sealed: require' "$WORK/stdout" || return 1
+    fi
+    grep -Fxq 'Public endpoint: run tenant.sh endpoint preview --host <public-dns-or-ip> --apply to advertise a reachable address.' "$WORK/stdout" &&
+        grep -Fxq 'DRY RUN: nothing written (re-run with --apply)' "$WORK/stdout" &&
+        [[ ! -e $TENANT_STATE_DIR ]]
+}
+sealed_provision() {
+    local mode=$1
+    local -a flags=()
+    export TENANT_STATE_DIR=$WORK/sealed-new-$mode
+    [[ $mode != off ]] || flags+=(--no-sealed)
+    expect_exit 0 bash "$TENANT" provision secure --no-tls "${flags[@]}" --apply || return 1
+    [[ $(env_value secure GAMESERVER_SEALED) == "$mode" &&
+       $(env_value secure GAMESERVER_PUBLIC_ADDR) == ":$(env_value secure GAMESERVER_CONTAINER_PORT)" ]] &&
+        grep -Fq 'tenant.sh endpoint secure --host <public-dns-or-ip> --apply' "$WORK/stdout"
+}
+sealed_reuse() {
+    local mode=$1 before
+    local -a flags=()
+    export TENANT_STATE_DIR=$WORK/sealed-reuse-$mode
+    expect_exit 0 bash "$PROVISION" secure --no-tls --apply || return 1
+    case "$mode" in
+        off) sed -i 's/^GAMESERVER_SEALED=.*/GAMESERVER_SEALED=off/' "$TENANT_STATE_DIR/env/secure.env" ;;
+        override) flags+=(--no-sealed) ;;
+        missing) sed -i '/^GAMESERVER_SEALED=/d' "$TENANT_STATE_DIR/env/secure.env" ;;
+        retired)
+            sed -i 's/^GAMESERVER_SEALED=.*/GAMESERVER_SEALED=off/' "$TENANT_STATE_DIR/env/secure.env"
+            expect_exit 0 bash "$DEPROVISION" secure --apply --force || return 1 ;;
+    esac
+    before=$(snapshot)
+    expect_exit 0 bash "$PROVISION" secure --no-tls --reuse-secrets "${flags[@]}" || return 1
+    [[ $(snapshot) == "$before" ]] || return 1
+    expect_exit 0 bash "$PROVISION" secure --no-tls --reuse-secrets "${flags[@]}" --apply || return 1
+    case "$mode" in
+        require|missing) [[ $(env_value secure GAMESERVER_SEALED) == require ]] ;;
+        *) [[ $(env_value secure GAMESERVER_SEALED) == off ]] ;;
+    esac
+}
+run_case 'sealed default dry run prints require and the endpoint hint, writes nothing' sealed_dry_plan require
+run_case '--no-sealed dry run prints the opt-out and writes nothing' sealed_dry_plan off
+run_case 'new tenant requires sealed transport and retains the hostless public port' sealed_provision require
+run_case '--no-sealed explicitly writes off for a local tenant' sealed_provision off
+run_case 'reuse preserves sealed require' sealed_reuse require
+run_case 'reuse preserves an existing sealed off value' sealed_reuse off
+run_case '--no-sealed overrides a stored require value on reuse' sealed_reuse override
+run_case 'reuse defaults a missing sealed key to require' sealed_reuse missing
+run_case 'reuse preserves sealed off from the retired env file' sealed_reuse retired
+
 run_case 'TLS dry run is on by default, adds the overlay and writes nothing without sudo' tls_dry_plan on
 run_case '--no-tls dry run says off, omits the overlay and writes nothing' tls_dry_plan off
 run_case 'TLS default env keys, public pin, modes, owner request and sealed KCP are correct' tls_default_contract
