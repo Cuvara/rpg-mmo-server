@@ -43,8 +43,28 @@ case "${1:-}" in
         fi ;;
     ps)
         [[ ! -e $w/docker-fail ]] || exit 99
+        if [[ -e $w/anonymous-fixtures ]]; then
+            for arg in "$@"; do
+                case "$arg" in label=com.docker.compose.project=*)
+                    file=$w/containers-${arg#*project=}.out
+                    [[ ! -f $file ]] || cat "$file"
+                    exit 0 ;;
+                esac
+            done
+        fi
         cat "$w/docker-ps.out" ;;
     volume)
+        if [[ ${2:-} == inspect ]]; then
+            file=$w/label-${!#}.out
+            [[ ! -e $w/volume-inspect-fail ]] || { echo 'Cannot connect to the Docker daemon' >&2; exit 98; }
+            [[ -f $file ]] || { printf 'Error response from daemon: get %s: no such volume\n' "${!#}" >&2; exit 98; }
+            cat "$file"; exit 0
+        elif [[ ${2:-} == rm ]]; then
+            printf '%s\n' "${!#}" >> "$w/removed-volumes.out"
+            [[ ! -e $w/volume-rm-fail ]] || exit 98
+            rm -f -- "$w/label-${!#}.out"
+            exit 0
+        fi
         [[ ! -e $w/volume-fail && ${2:-} == ls ]] || exit 98
         for arg in "$@"; do
             case "$arg" in
@@ -53,6 +73,9 @@ case "${1:-}" in
             esac
         done ;;
     inspect)
+        if [[ -e $w/anonymous-fixtures && ${2:-} == --format ]]; then
+            cat "$w/mounts-${!#}.out"; exit $?
+        fi
         echo '[{"Config":{"Labels":{"com.docker.compose.service":"postgres"}},"HostConfig":{"PortBindings":{}},"NetworkSettings":{"Ports":{}}}]' ;;
     compose)
         case " $* " in
@@ -61,6 +84,16 @@ case "${1:-}" in
             *" ps --all --quiet "*) echo fixture-container; exit 0 ;;
         esac
         [[ ! -e $w/compose-fail ]] || exit 97
+        if [[ -e $w/anonymous-fixtures && " $* " == *' down '* ]]; then
+            if [[ -e $w/corrupt-ledger-on-down ]]; then
+                printf 'invalid-volume\n' > "$TENANT_STATE_DIR/volumes/anon.anonymous"
+            fi
+            for ((i=1; i<=$#; i++)); do
+                if [[ ${!i} == -p ]]; then
+                    i=$((i+1)); : > "$w/containers-${!i}.out"; break
+                fi
+            done
+        fi
         case " $* " in *" ps "*) cat "$w/compose-ps.out" ;; esac ;;
     *) exit 99 ;;
 esac
@@ -332,7 +365,7 @@ docker_calls_read_only() {
             "$PROVISION")
                 printf '%s\n' "$args" | grep -Eq '^(volume ls -q --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+|compose .* config --(environment|format json))$' || return 1 ;;
             "$DEPROVISION")
-                printf '%s\n' "$args" | grep -Eq '^ps -a --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+ --format \{\{\.Names\}\}$' || return 1 ;;
+                printf '%s\n' "$args" | grep -Eq '^(ps -a --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+ --format \{\{\.Names\}\}|inspect --format .* rpg-t-[a-z0-9-]+)$' || return 1 ;;
             *) printf '    unexpected docker caller: %s\n' "$caller"; return 1 ;;
         esac
     done < "$WORK/docker-calls.log"
@@ -666,7 +699,7 @@ lifecycle_apply() {
     eval "words=($printed)"
     expected="${words[*]:1}"
     [[ ${words[0]} == docker && $expected == "compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml --env-file "*" --profile realtime "* ]] || return 1
-    last_noncheck=$(awk '!/ config --environment( |$)| config --format json( |$)| ps --all --quiet( |$)|(^| )inspect( |$)/ {last=$0} END {print last}' "$TENANT_DOCKER_LOG")
+    last_noncheck=$(awk '!/ config --environment( |$)| config --format json( |$)| ps --all --quiet( |$)|^ps -a --filter label=com.docker.compose.project=|(^| )inspect( |$)/ {last=$0} END {print last}' "$TENANT_DOCKER_LOG")
     [[ $(log_lines) -ge $((lines_before+1)) && $last_noncheck == "$expected" ]] || {
         printf '    last non-check docker call: %s (wanted: %s)\n' "$last_noncheck" "$expected"; return 1; }
     grep -Fq "$TENANT"$'\t'"$DEPLOY_P"$'\t'"$expected" "$WORK/docker-calls.log" || return 1
@@ -906,7 +939,7 @@ deprovision_retires() {
     grep -Fxq "Env file would be retired to state/retired/$id.env" "$WORK/stdout" &&
         [[ -f $TENANT_STATE_DIR/env/$id.env && ! -e $TENANT_STATE_DIR/retired/$id.env ]] || return 1
     expect_exit 0 bash "$DEPROVISION" $id --apply || return 1
-    grep -Fxq "APPLIED: removed tenant registry row; env file retired to state/retired/$id.env; containers and volumes unchanged" "$WORK/stdout" &&
+    grep -Fxq "APPLIED: removed tenant registry row; env file retired to state/retired/$id.env; containers and named volumes retained; recorded anonymous volume cleanup attempted" "$WORK/stdout" &&
         [[ ! -e $TENANT_STATE_DIR/env/$id.env && $(sha256sum < "$TENANT_STATE_DIR/retired/$id.env") == "$sha" &&
            -z $(ports_for $id) ]] || return 1
     # Second cycle: reuse consumes the retired file, a new retirement replaces a stale one.
@@ -1484,6 +1517,156 @@ export_suite() {
     printf '    export_test.sh: %s\n' "$(printf '%s\n' "$out" | tail -n 1)"
 }
 run_case 'customer exports: export_test.sh passes (dumps, manifest, JSON, isolation, cleanup, modes)' export_suite
+
+# Each anonymous-volume case owns a Docker fixture directory and tenant state.
+# Project-filtered ps fixtures include another tenant and the main stack so a
+# missing/wrong filter cannot accidentally pass an isolation assertion.
+anonymous_volumes() (
+    local mode=$1 fixture=$WORK/anonymous-$1 own other main named before
+    fixture=$WORK/anonymous-$mode
+    mkdir -p "$fixture" || return 1
+    export TENANT_STATE_DIR=$fixture/state TENANT_WATCH_DIR=$fixture/watch
+    export TENANT_DOCKER_WORK=$fixture TENANT_DOCKER_LOG=$fixture/docker.log
+    : > "$fixture/docker-ps.out"
+    : > "$fixture/compose-ps.out"
+    : > "$fixture/anonymous-fixtures"
+    : > "$fixture/removed-volumes.out"
+    printf -v own '%064d' 1
+    printf -v other '%064d' 2
+    printf -v main '%064d' 3
+    named=rpg-t-anon_postgres
+    expect_exit 0 bash "$PROVISION" anon --no-tls --apply || return 1
+    printf 'rpg-t-anon-db\n' > "$fixture/containers-rpg-t-anon.out"
+    printf 'rpg-t-other-db\n' > "$fixture/containers-rpg-t-other.out"
+    printf 'rpg-main-db\n' > "$fixture/containers-rpg-main.out"
+    printf 'rpg-t-anon\n%s\n%s\n' "$own" "$named" > "$fixture/mounts-rpg-t-anon-db.out"
+    printf 'rpg-t-other\n%s\n' "$other" > "$fixture/mounts-rpg-t-other-db.out"
+    printf 'rpg-main\n%s\n' "$main" > "$fixture/mounts-rpg-main-db.out"
+    printf 'anonymous|\n' | tee "$fixture/label-$own.out" "$fixture/label-$other.out" > "$fixture/label-$main.out"
+    printf '|rpg-t-anon\n' > "$fixture/label-$named.out"
+    # A named volume whose name happens to look anonymous must also be excluded.
+    local hex_named
+    printf -v hex_named '%064d' 4
+    printf '%s\n' "$hex_named" >> "$fixture/mounts-rpg-t-anon-db.out"
+    printf '|rpg-t-anon\n' > "$fixture/label-$hex_named.out"
+    if [[ $mode == wrong-project || $mode == inspect-failure ]]; then
+        if [[ $mode == wrong-project ]]; then
+            printf 'rpg-t-other\n%s\n' "$other" > "$fixture/mounts-rpg-t-anon-db.out"
+        else
+            rm -- "$fixture/mounts-rpg-t-anon-db.out"
+        fi
+        expect_exit 1 bash "$TENANT" stop anon --apply || return 1
+        [[ ! -s $fixture/removed-volumes.out && ! -e $TENANT_STATE_DIR/volumes/anon.anonymous ]] &&
+            ! grep -q ' --profile realtime down$' "$TENANT_DOCKER_LOG"
+        return
+    fi
+    # start captures ownership before and after up, deduplicating the ledger.
+    expect_exit 0 bash "$TENANT" start anon --apply || return 1
+    [[ $(cat "$TENANT_STATE_DIR/volumes/anon.anonymous") == "$own" ]] || return 1
+    grep -Fq "600 $TENANT_STATE_DIR/volumes/.anonymous." "$fixture/chmod.log" || return 1
+    if [[ $mode == dry-stop || $mode == dry-deprovision ]]; then
+        local verb=stop
+        [[ $mode != dry-deprovision ]] || verb=deprovision
+        before=$(snapshot)
+        cp "$TENANT_DOCKER_LOG" "$fixture/before.log"
+        expect_exit 0 bash "$TENANT" "$verb" anon || return 1
+        [[ $(snapshot) == "$before" && ! -s $fixture/removed-volumes.out ]] &&
+            cmp -s "$TENANT_DOCKER_LOG" "$fixture/before.log" &&
+            grep -Fxq "Remove recorded anonymous volume: $own" "$WORK/stdout"
+        return
+    fi
+    case "$mode" in
+        invalid-stop|invalid-deprovision)
+            local verb=deprovision
+            if [[ $mode == invalid-stop ]]; then
+                verb=stop
+                : > "$fixture/corrupt-ledger-on-down"
+            else
+                : > "$fixture/containers-rpg-t-anon.out"
+                printf 'invalid-volume\n' > "$TENANT_STATE_DIR/volumes/anon.anonymous"
+            fi
+            expect_exit 0 bash "$TENANT" "$verb" anon --apply || return 1
+            grep -q 'WARNING: anonymous volume ledger cleanup failed' "$WORK/stderr" &&
+                grep -q '^APPLIED:' "$WORK/stdout" && [[ ! -s $fixture/removed-volumes.out ]] || return 1
+            if [[ $verb == deprovision ]]; then
+                [[ ! -e $TENANT_STATE_DIR/env/anon.env && -f $TENANT_STATE_DIR/retired/anon.env && $(registry_rows anon) == 0 ]] || return 1
+            fi
+            [[ $(cat "$TENANT_STATE_DIR/volumes/anon.anonymous") == invalid-volume ]]
+            return ;;
+        absent|inspect-error|mixed)
+            : > "$fixture/containers-rpg-t-anon.out"
+            if [[ $mode == absent ]]; then
+                rm -- "$fixture/label-$own.out"
+            elif [[ $mode == inspect-error ]]; then
+                : > "$fixture/volume-inspect-fail"
+            else
+                local missing
+                printf -v missing '%064d' 5
+                printf '%s\n' "$missing" >> "$TENANT_STATE_DIR/volumes/anon.anonymous"
+                : > "$fixture/volume-rm-fail"
+            fi
+            expect_exit 0 bash "$DEPROVISION" anon --apply || return 1
+            if [[ $mode == absent ]]; then
+                [[ ! -e $TENANT_STATE_DIR/volumes/anon.anonymous && ! -s $fixture/removed-volumes.out && ! -s $WORK/stderr ]] || return 1
+                # Already retired; exercise the helper directly for an idempotent retry.
+                (source "$DEPLOY/tenant/lib.sh"; STATE_DIR=$TENANT_STATE_DIR APPLY=1; tenant_anon_volumes_remove anon) > "$fixture/retry.out" 2> "$fixture/retry.err"
+                [[ ! -s $fixture/retry.out && ! -s $fixture/retry.err ]]
+            else
+                [[ $(cat "$TENANT_STATE_DIR/volumes/anon.anonymous") == "$own" ]] &&
+                    grep -Fq "600 $TENANT_STATE_DIR/volumes/.anonymous." "$fixture/chmod.log"
+            fi
+            return ;;
+        stop) expect_exit 0 bash "$TENANT" stop anon --apply || return 1 ;;
+        deprovision)
+            # Containers already removed externally: only the saved ownership
+            # permits attributing the otherwise unlabelled volume now.
+            : > "$fixture/containers-rpg-t-anon.out"
+            expect_exit 0 bash "$DEPROVISION" anon --apply || return 1 ;;
+        in-use)
+            : > "$fixture/volume-rm-fail"
+            expect_exit 0 bash "$DEPROVISION" anon --force --apply || return 1
+            grep -q 'WARNING: cannot remove recorded anonymous volume' "$WORK/stderr" || return 1 ;;
+        relabelled)
+            printf 'anonymous|rpg-t-other\n' > "$fixture/label-$own.out"
+            : > "$fixture/containers-rpg-t-anon.out"
+            expect_exit 0 bash "$DEPROVISION" anon --apply || return 1
+            [[ ! -s $fixture/removed-volumes.out ]] &&
+                grep -q 'leaving it untouched' "$WORK/stderr"
+            return ;;
+    esac
+    # Assert the complete rm argument set, including no cross-tenant/main/named
+    # volume. The failed in-use attempt is logged too, and must retire state.
+    [[ $(cat "$fixture/removed-volumes.out") == "$own" &&
+       -f $fixture/label-$other.out && -f $fixture/label-$main.out &&
+       -f $fixture/label-$named.out && -f $fixture/label-$hex_named.out &&
+       -s $fixture/containers-rpg-t-other.out && -s $fixture/containers-rpg-main.out ]] || return 1
+    if [[ $mode != stop ]]; then
+        [[ ! -e $TENANT_STATE_DIR/env/anon.env && -f $TENANT_STATE_DIR/retired/anon.env &&
+           $(registry_rows anon) == 0 ]] || return 1
+        # The helper remains usable after retirement, without a registry row.
+        local listed
+        listed=$(source "$DEPLOY/tenant/lib.sh"; STATE_DIR=$TENANT_STATE_DIR; tenant_anon_volumes_list anon) || return 1
+        if [[ $mode == in-use ]]; then [[ $listed == "$own" ]] || return 1; else [[ -z $listed ]] || return 1; fi
+    fi
+    if [[ $mode == in-use ]]; then
+        [[ -f $TENANT_STATE_DIR/volumes/anon.anonymous ]]
+    else
+        [[ ! -e $TENANT_STATE_DIR/volumes/anon.anonymous ]]
+    fi
+)
+run_case 'stop removes only project-attributed anonymous volumes, retaining named/other/main volumes' anonymous_volumes stop
+run_case 'deprovision removes anonymous volumes using the ledger after containers are gone' anonymous_volumes deprovision
+run_case 'stop dry run prints recorded anonymous removals and changes nothing' anonymous_volumes dry-stop
+run_case 'deprovision dry run prints recorded anonymous removals and changes nothing' anonymous_volumes dry-deprovision
+run_case 'in-use anonymous volume removal warns and does not prevent force retirement' anonymous_volumes in-use
+run_case 'container project mismatch refuses stop before down or volume deletion' anonymous_volumes wrong-project
+run_case 'container inspection failure refuses stop before down or volume deletion' anonymous_volumes inspect-failure
+run_case 'recorded volume with a new project label remains untouched' anonymous_volumes relabelled
+run_case 'invalid ledger warns without interrupting deprovision retirement' anonymous_volumes invalid-deprovision
+run_case 'ledger corrupted during down warns without failing completed stop' anonymous_volumes invalid-stop
+run_case 'already absent volume is pruned and cleanup retry has no stale warnings' anonymous_volumes absent
+run_case 'Docker inspection failure retains the ledger for retry' anonymous_volumes inspect-error
+run_case 'mixed ledger atomically prunes absent ids while retaining in-use ids' anonymous_volumes mixed
 
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"

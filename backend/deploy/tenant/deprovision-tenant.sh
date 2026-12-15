@@ -62,6 +62,11 @@ if [[ $APPLY == 1 ]]; then
         exit 1
     fi
     tenant_assert_locked
+    if [[ $FORCE == 1 && $DOCKER_FAILED == 0 && -n $CONTAINERS ]]; then
+        if ! tenant_anon_volumes_record "$TENANT_ID" "$PROJECT"; then
+            printf 'WARNING: cannot record remaining tenant anonymous volumes; existing ledger retained.\n' >&2
+        fi
+    fi
     if [[ -e $TLS_CERT_DIR && -e $RETIRED_TLS_DIR ]]; then
         tenant_fail "Cannot retire TLS: $RETIRED_TLS_DIR already exists; preserve the correct client pin and repair state first"
     fi
@@ -82,10 +87,12 @@ if [[ $APPLY == 1 ]]; then
         mv -- "$ENV_FILE" "$RETIRED_ENV_FILE"
     fi
     tenant_watch_unregister
+    tenant_anon_volumes_remove "$TENANT_ID" || printf 'WARNING: anonymous volume ledger cleanup failed; continuing tenant retirement.\n' >&2
     mv -- "$TEMP_REGISTRY" "$REGISTRY"
     TEMP_REGISTRY=''
-    printf 'APPLIED: removed tenant registry row; env file retired to state/retired/%s.env; containers and volumes unchanged\n' "$TENANT_ID"
+    printf 'APPLIED: removed tenant registry row; env file retired to state/retired/%s.env; containers and named volumes retained; recorded anonymous volume cleanup attempted\n' "$TENANT_ID"
 else
+    tenant_anon_volumes_remove "$TENANT_ID"
     tenant_watch_unregister
     printf 'Env file would be retired to state/retired/%s.env\n' "$TENANT_ID"
     if [[ -e $TLS_CERT_DIR ]]; then printf 'TLS certificate directory would be retired to state/retired/%s.tls\n' "$TENANT_ID"; fi

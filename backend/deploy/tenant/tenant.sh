@@ -242,6 +242,7 @@ if [[ $VERB == start ]]; then
 fi
 if [[ $VERB == start ]]; then tenant_commands up -d; else tenant_commands down; fi
 if [[ $APPLY == 0 ]]; then
+    if [[ $VERB == stop ]]; then tenant_anon_volumes_remove "$TENANT_ID"; fi
     if [[ $VERB == start ]]; then tenant_watch_register; else tenant_watch_unregister; fi
     printf 'DRY RUN: nothing executed (re-run with --apply)\n'
     exit 0
@@ -254,9 +255,14 @@ if [[ $VERB == start ]]; then
     tenant_preflight
     tenant_internal_ports config
 fi
+tenant_anon_volumes_record "$TENANT_ID" "$PROJECT" || tenant_fail 'Cannot record tenant anonymous volumes; containers retained'
 if [[ $VERB == stop ]]; then tenant_watch_unregister; fi
 (cd -- "$DEPLOY_DIR" && "${COMPOSE_ARGS[@]}") || tenant_fail "Docker compose $VERB failed"
+if [[ $VERB == stop ]]; then
+    tenant_anon_volumes_remove "$TENANT_ID" || printf 'WARNING: anonymous volume ledger cleanup failed; tenant containers already stopped.\n' >&2
+fi
 if [[ $VERB == start ]]; then
+    tenant_anon_volumes_record "$TENANT_ID" "$PROJECT" || tenant_fail 'Cannot record anonymous volumes of started tenant; retry stop before removing containers'
     if ! tenant_watch_register; then
         printf 'WARNING: tenant watch registration failed: %s\n' "$WATCH_ERROR" >&2
     fi
