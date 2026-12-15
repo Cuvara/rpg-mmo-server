@@ -1,0 +1,66 @@
+{
+  "schema": "rpg-mmo.tenant-purge/1",
+  "tenant_id": "tpurge1215b",
+  "time": "2026-12-15T16:21:27Z",
+  "state": "purged",
+  "proof": {
+    "export_manifest": "/home/ubuntu/purge-drill/exports/tpurge1215b/20261215T161955Z/manifest.json",
+    "sha256": "0360e45fbc287aadb76501556f9c603c4e27cef2da72d101e9f1c56df805628c"
+  },
+  "record_path": "/home/ubuntu/purge-drill/rpg-mmo-server/backend/deploy/tenant/state/purged/tpurge1215b.json",
+  "archive_previous": null,
+  "registry": {
+    "path": "/home/ubuntu/purge-drill/rpg-mmo-server/backend/deploy/tenant/state/tenants.tsv",
+    "status": "absent"
+  },
+  "named_volumes": [
+    {
+      "name": "rpg-t-tpurge1215b_postgres-data",
+      "status": "removed"
+    },
+    {
+      "name": "rpg-t-tpurge1215b_postgres-game-data",
+      "status": "removed"
+    },
+    {
+      "name": "rpg-t-tpurge1215b_redis-data",
+      "status": "removed"
+    }
+  ],
+  "anonymous_volumes": [],
+  "local_items": [
+    {
+      "path": "/home/ubuntu/purge-drill/backups/tpurge1215b",
+      "status": "removed"
+    },
+    {
+      "path": "/home/ubuntu/purge-drill/rpg-mmo-server/backend/deploy/tenant/watch/tpurge1215b.targets",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/purge-drill/rpg-mmo-server/backend/deploy/tenant/state/volumes/tpurge1215b.anonymous",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/purge-drill/rpg-mmo-server/backend/deploy/tenant/state/retired/tpurge1215b.tls",
+      "status": "removed"
+    },
+    {
+      "path": "/home/ubuntu/purge-drill/rpg-mmo-server/backend/deploy/tenant/state/retired/tpurge1215b.env",
+      "status": "removed"
+    }
+  ],
+  "backup_run_manifests": [],
+  "off_host_sets": [],
+  "off_host_policy": {
+    "deleted": false,
+    "current_days": 35,
+    "noncurrent_days": 7,
+    "source": "DISASTER-RECOVERY.md Variant B",
+    "inventory": "local backup run manifests only; remote inventory not queried"
+  },
+  "release_history": {
+    "path": "/home/ubuntu/purge-drill/rpg-mmo-server/backend/deploy/tenant/state/history/tpurge1215b.tsv",
+    "status": "retained"
+  }
+}

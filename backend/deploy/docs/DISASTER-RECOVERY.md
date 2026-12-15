@@ -1399,7 +1399,7 @@ manifest.txt
 The tenant prefix is the isolation boundary: a tenant's sets never share a prefix
 with another tenant or with the host-level `rpg-offsite-backup` sets. Retention is
 the existing offsite behaviour (`OFFSITE_RETENTION_DAYS`, or bucket lifecycle on a
-no-delete role, see [Variant B](#variant-b-no-delete-role-retention-by-bucket-lifecycle-aws-s3)).
+no-delete role, see [Variant B](#variant-b-no-delete-role-retention-by-bucket-lifecycle-aws-s3)). `tenant.sh purge` does not delete off-host sets; see [Tenant purge and backup retention](#tenant-purge-and-backup-retention).
 
 **Configuration** (`/etc/rpg-mmo/tenant-backup.env`, root-only, mode 0600; template
 `systemd/tenant-backup.env.example`):
@@ -1547,6 +1547,35 @@ the same `pg_dump` custom format as the backups, so the customer restores it wit
 `pg_restore`. Redis is not exported: it holds sessions and a server registry that rebuild
 themselves, and it is not customer data. Procedure, contents and the JSON summary:
 [TENANTS.md, Customer data export](TENANTS.md#customer-data-export).
+
+#### Tenant purge and backup retention
+
+`tenant/tenant.sh purge <id>` ends a tenant's life on the host (see
+[TENANTS.md, Purge a tenant](TENANTS.md#purge-a-tenant)). Its interaction with backups:
+
+| Copy of the tenant's data | After `purge --apply` |
+|---|---|
+| Docker volumes (named and anonymous) | Removed |
+| Local backup copies `<TENANT_BACKUP_ROOT>/<id>/` and the tenant's rows in `<root>/runs/*.tsv` | Removed; other tenants' rows stay |
+| Off-host encrypted sets `<TENANT_OFFSITE_S3_BASE>/<id>/<set-id>/` | **Not deleted.** The backup role has no delete permission ([Variant B](#variant-b-no-delete-role-retention-by-bucket-lifecycle-aws-s3)); they expire by the bucket lifecycle |
+| Customer export directory | Not touched; delete it by the export procedure (at most 7 days after hand-off) |
+
+- **Expiry.** With Variant B, a set is eligible for expiry 35 days after upload (rounded up to the
+  next UTC midnight; S3 runs the rule asynchronously) and its noncurrent version 7 days later. The purge
+  record `state/purged/<id>.json` lists every off-host set id found in the local run manifests with
+  `current_expiry_eligible_at` and `noncurrent_expiry_eligible_at`, computed from the set id timestamp
+  and marked as estimates. Purge does not query the bucket. A set that no local manifest names is not
+  listed; check the prefix `<id>/` in the bucket if this matters.
+- **A purged tenant stays restorable until its sets expire.** `restore-tenant.sh` reads the registry row and env file, so an operator would first have to provision the id again (new secrets); only
+  an operator who holds the age identity can then restore, within that
+  window. State this to the customer: deletion of backup copies is complete only after the noncurrent
+  window ends. An earlier lifecycle or manual deletion with a privileged principal shortens it; a
+  tenant-specific deletion deadline stricter than 42 days needs a privileged delete outside this tooling.
+- **Daily backups stop.** A deprovisioned tenant is no longer in the registry, so `backup-tenants.sh`
+  creates no new set after deprovision. Purge refuses while a backup run holds
+  `<root>/.backup-tenants.lock`, so a run cannot recreate local copies during the purge.
+- **Order.** Take a final backup, export or waive, `stop`, `deprovision`, then `purge`. Purge does not
+  replace the backup: it requires proof of an export or a waiver, not a backup.
 
 ### RPO and RTO targets for a hosted customer stack
 
