@@ -68,23 +68,26 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 		RunID:   runID,
 		Started: started,
 		Config: ResultConfig{
-			Players:           r.cfg.Players,
-			RampRate:          r.cfg.RampRate,
-			DurationSec:       r.cfg.Duration.Seconds(),
-			ClientTickHz:      r.cfg.TickRate,
-			AuthMode:          string(r.cfg.AuthMode),
-			Movement:          r.cfg.Movement,
-			Attack:            resultAttackMode(r.cfg.Attack),
-			Encoding:          r.cfg.Encoding.String(),
-			BaselineEntities:  r.cfg.BaselineEntities,
-			MapID:             r.cfg.MapID,
-			Transport:         transport.Gameplay,
-			HoldGateway:       r.cfg.HoldGateway,
-			TickBudgetSec:     budgetSec,
-			SnapshotPeriodSec: rates.SnapshotPeriod().Seconds(),
-			SimCriticalHz:     rates.CriticalHz,
-			SimWorldHz:        rates.WorldHz,
-			RatesSource:       rates.Source,
+			Players:            r.cfg.Players,
+			RampRate:           r.cfg.RampRate,
+			DurationSec:        r.cfg.Duration.Seconds(),
+			ClientTickHz:       r.cfg.TickRate,
+			AuthMode:           string(r.cfg.AuthMode),
+			Movement:           r.cfg.Movement,
+			Attack:             resultAttackMode(r.cfg.Attack),
+			Encoding:           r.cfg.Encoding.String(),
+			BaselineEntities:   r.cfg.BaselineEntities,
+			MapID:              r.cfg.MapID,
+			Transport:          transport.Gameplay,
+			HoldGateway:        r.cfg.HoldGateway,
+			JoinMode:           string(r.cfg.JoinMode),
+			GatewayTLS:         r.cfg.GatewayTLS,
+			GatewayTLSInsecure: r.cfg.GatewayTLSInsecure,
+			TickBudgetSec:      budgetSec,
+			SnapshotPeriodSec:  rates.SnapshotPeriod().Seconds(),
+			SimCriticalHz:      rates.CriticalHz,
+			SimWorldHz:         rates.WorldHz,
+			RatesSource:        rates.Source,
 		},
 	}
 
@@ -136,6 +139,7 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 			r.cfg.ChurnMode, r.cfg.ChurnInterval, r.cfg.ChurnOffline, r.cfg.ChurnHold)
 	}
 
+	lifecycleBefore, lifecycleBeforeErr := fetchScrape(runCtx, r.hc, r.cfg.GWMetricsURL)
 	rampStart := time.Now()
 	gap := time.Duration(0)
 	if r.cfg.RampRate > 0 {
@@ -249,6 +253,7 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 		}
 		sort.Slice(res.Teardown.Players, func(i, j int) bool { return res.Teardown.Players[i].UserID < res.Teardown.Players[j].UserID })
 	}
+	lifecycleAfter, lifecycleAfterErr := fetchScrape(ctx, r.hc, r.cfg.GWMetricsURL)
 
 	if serverWindowSec <= 0 {
 		serverWindowSec = windowSec
@@ -264,6 +269,9 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	}
 	res.Server = aggregateServer(beforeGS, afterGS, beforeGW, afterGW, serverWindowSec, budgetSec,
 		firstErr(errGS, errGS2), firstErr(errGW, errGW2))
+	if r.cfg.GWMetricsURL != "" {
+		res.Server.GatewayLifecycle = gatewayLifecycle(lifecycleBefore, lifecycleAfter, firstErr(lifecycleBeforeErr, lifecycleAfterErr))
+	}
 	reconcile(&res.Client, &res.Server)
 	// Sampled after the window so it describes the run rather than whatever
 	// preceded it.
@@ -380,6 +388,7 @@ func aggregateClients(stats []*PlayerStats, windowSec float64) ClientStats {
 	out.SnapshotInterval = snap.Describe()
 	out.AckLatency = ack.Describe()
 	out.JoinLatency = join.Describe()
+	out.SessionLifecycle = aggregateLifecycle(stats)
 
 	if windowSec > 0 {
 		out.RxBytesPerSecTotal = round2(out.RxBytesPerSecTotal / windowSec)

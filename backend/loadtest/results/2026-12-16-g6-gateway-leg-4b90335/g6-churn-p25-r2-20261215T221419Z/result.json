@@ -1,0 +1,1785 @@
+{
+  "schema": "rpg-mmo.loadtest/v1",
+  "label": "g6 g6-churn-p25-r2-20261215T221419Z",
+  "run_id": "g6-churn-p25-r2-20261215T221419Z",
+  "started": "2026-12-15T22:14:48.081783307Z",
+  "config": {
+    "players": 25,
+    "ramp_players_per_sec": 10,
+    "duration_sec": 180,
+    "client_tick_hz": 15,
+    "auth_mode": "presigned",
+    "movement": "cluster",
+    "encoding": "proto",
+    "baseline_entities": 300,
+    "map_id": "map_01",
+    "transport": "kcp",
+    "hold_gateway": true,
+    "join_mode": "gateway",
+    "gateway_tls": true,
+    "tick_budget_sec": 0.016666666,
+    "snapshot_period_sec": 0.066666666,
+    "sim_critical_hz": 60,
+    "sim_world_hz": 15,
+    "rates_source": "server /status"
+  },
+  "client": {
+    "graceful_leaves": 84,
+    "disconnect_send_failures": 0,
+    "disconnect_ack_timeouts": 0,
+    "disconnect_ack_unknown": 0,
+    "players_requested": 25,
+    "players_joined": 25,
+    "players_failed": 0,
+    "snapshot_interval": {
+      "count": 63931,
+      "mean_ms": 66.67,
+      "p50_ms": 66.72,
+      "p95_ms": 67.74,
+      "p99_ms": 69.21,
+      "max_ms": 75.38
+    },
+    "ack_latency": {
+      "count": 63870,
+      "mean_ms": 46.82,
+      "p50_ms": 53.87,
+      "p95_ms": 56.99,
+      "p99_ms": 67.48,
+      "max_ms": 123.45
+    },
+    "join_latency": {
+      "count": 25,
+      "mean_ms": 7.34,
+      "p50_ms": 6.55,
+      "p95_ms": 11.16,
+      "p99_ms": 14.63,
+      "max_ms": 14.63
+    },
+    "session_lifecycle": {
+      "initial": {
+        "gateway_dial": {
+          "count": 25,
+          "mean_ms": 2.96,
+          "p50_ms": 2.76,
+          "p95_ms": 3.81,
+          "p99_ms": 5.19,
+          "max_ms": 5.19
+        },
+        "auth": {
+          "count": 25,
+          "mean_ms": 0.92,
+          "p50_ms": 0.69,
+          "p95_ms": 2.38,
+          "p99_ms": 3.64,
+          "max_ms": 3.64
+        },
+        "enter_world": {
+          "count": 25,
+          "mean_ms": 1.11,
+          "p50_ms": 0.9,
+          "p95_ms": 2.18,
+          "p99_ms": 3.58,
+          "max_ms": 3.58
+        },
+        "join": {
+          "count": 25,
+          "mean_ms": 6.42,
+          "p50_ms": 5.74,
+          "p95_ms": 9.78,
+          "p99_ms": 13.21,
+          "max_ms": 13.21
+        },
+        "in_world": {
+          "count": 25,
+          "mean_ms": 31.61,
+          "p50_ms": 20.26,
+          "p95_ms": 52.82,
+          "p99_ms": 54.94,
+          "max_ms": 54.94
+        },
+        "login_total": {
+          "count": 25,
+          "mean_ms": 36.71,
+          "p50_ms": 27.09,
+          "p95_ms": 57.8,
+          "p99_ms": 59.48,
+          "max_ms": 59.48
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 59,
+          "mean_ms": 2.83,
+          "p50_ms": 2.58,
+          "p95_ms": 3.85,
+          "p99_ms": 10.52,
+          "max_ms": 10.52
+        },
+        "auth": {
+          "count": 59,
+          "mean_ms": 1.35,
+          "p50_ms": 1.34,
+          "p95_ms": 1.95,
+          "p99_ms": 3.5,
+          "max_ms": 3.5
+        },
+        "enter_world": {
+          "count": 59,
+          "mean_ms": 1,
+          "p50_ms": 0.89,
+          "p95_ms": 1.85,
+          "p99_ms": 2.77,
+          "max_ms": 2.77
+        },
+        "join": {
+          "count": 59,
+          "mean_ms": 2.04,
+          "p50_ms": 1.67,
+          "p95_ms": 2.87,
+          "p99_ms": 14.3,
+          "max_ms": 14.3
+        },
+        "in_world": {
+          "count": 59,
+          "mean_ms": 55.67,
+          "p50_ms": 58.07,
+          "p95_ms": 59.5,
+          "p99_ms": 61.96,
+          "max_ms": 61.96
+        },
+        "login_total": {
+          "count": 59,
+          "mean_ms": 60.95,
+          "p50_ms": 63.14,
+          "p95_ms": 64.52,
+          "p99_ms": 67.09,
+          "max_ms": 67.09
+        }
+      }
+    },
+    "sealed_players": 25,
+    "sealed_binding_verified": 25,
+    "snapshots_total": 63989,
+    "keyframes_total": 2112,
+    "deltas_total": 61877,
+    "inputs_total": 63894,
+    "heartbeats_total": 460,
+    "gateway_heartbeats_total": 461,
+    "rx_bytes_per_sec_per_player": 12976.6,
+    "tx_bytes_per_sec_per_player": 586.77,
+    "rx_bytes_per_sec_total": 324414.97,
+    "tx_bytes_per_sec_total": 14669.21,
+    "snapshots_received_ratio": 0.9995,
+    "snapshots_received_ratio_raw": 1.005,
+    "session_snapshots": {
+      "applied": true,
+      "expected_basis": "per live session (JoinTokenResp OK to drop or teardown, monotonic clock, clipped to the measurement window): ceil(live seconds x configured sim_world_hz from /status)",
+      "configured_world_hz": 15,
+      "window_sec": 182.405,
+      "live_session_sec": 4265.5755,
+      "sessions": 83,
+      "sessions_under_two_snapshots": 0,
+      "received": 63989,
+      "expected": 64024,
+      "ratio": 0.9995,
+      "min_session_ratio": 0.9677,
+      "achieved_world_hz": 15.0008,
+      "achieved_over_configured_world_hz": 1.0001,
+      "achieved_world_hz_source": "/status current_tick delta between the window-edge reads / their interval on the harness's monotonic clock / (sim_critical_hz / sim_world_hz)",
+      "snapshots_server_remainder": -352,
+      "diagnostic_tick_span": {
+        "note": "diagnostic only, never in the verdict: per session (last - first received tick) / ticks_per_snapshot + 1; blind to loss before a session's first and after its last received frame",
+        "ticks_per_snapshot": 4,
+        "received": 63989,
+        "expected_from_received_ticks": 63989,
+        "off_cadence_gaps": 0,
+        "non_increasing_ticks": 0
+      }
+    },
+    "kcp": {
+      "out_segs": 152035,
+      "in_segs": 152036,
+      "out_pkts": 152035,
+      "in_pkts": 152036,
+      "out_bytes": 6364733,
+      "in_bytes": 62855654,
+      "retrans_segs": 0,
+      "fast_retrans_segs": 0,
+      "early_retrans_segs": 0,
+      "lost_segs": 0,
+      "repeat_segs": 0,
+      "in_errs": 0,
+      "in_csum_errors": 0,
+      "kcp_in_errors": 0,
+      "retrans_ratio": 0,
+      "loss_ratio": 0,
+      "snd_queue": 0,
+      "snd_buffer": 0,
+      "rcv_queue": 0
+    }
+  },
+  "server": {
+    "scraped": true,
+    "tick_p50_sec": 0.000283,
+    "tick_p95_sec": 0.000797,
+    "tick_p99_sec": 0.000972,
+    "tick_mean_sec": 0.000251,
+    "tick_count": 10893,
+    "tick_over_budget_ratio": 0,
+    "tick_over_budget_edge_sec": 0.01,
+    "ticks_per_sec": 60.04,
+    "players_online": 24,
+    "entities": 324,
+    "snapshots_sent_window": 63672,
+    "processed_inputs_window": 64159,
+    "gateway_connections_active": 24,
+    "gateway_auth_ok_window": 58,
+    "gateway_auth_fail_window": 0,
+    "gateway_enter_world_ok_window": 58,
+    "gateway_enter_world_fail_window": 0,
+    "gateway_rate_limited_window": 0,
+    "gateway_lifecycle": {
+      "start": "2026-12-15T22:14:49.939032508Z",
+      "end": "2026-12-15T22:18:26.051349307Z",
+      "auth": {
+        "available": true,
+        "count": 84,
+        "p50_ms": 0.82,
+        "p95_ms": 4.49,
+        "p99_ms": 4.9
+      },
+      "session_setup": {
+        "available": true,
+        "count": 84,
+        "p50_ms": 3.02,
+        "p95_ms": 4.85,
+        "p99_ms": 5.8
+      }
+    },
+    "cpu_cores": 0.068,
+    "working_set_bytes": 100274176,
+    "gc_heap_bytes": 66191176,
+    "alloc_bytes_per_sec": 5575133.83,
+    "gc_gen0_window": 49,
+    "gc_gen1_window": 4,
+    "gc_gen2_window": 0,
+    "gc_pause_sec_window": 0.110848,
+    "gc_pause_ratio": 0.000611,
+    "kcp_sessions_live": 24,
+    "kcp_sessions_created_window": 58,
+    "kcp_sessions_rejected_window": 0,
+    "kcp_sessions_closed_window": 0,
+    "kcp_datagrams_dropped_window": 0,
+    "kcp_rejected_per_ip_cap_window": 0,
+    "kcp_receive_busy_ratio": 0.0071,
+    "kcp_datagrams_in_per_sec": 832.71
+  },
+  "host": {
+    "load_avg_5": 0.04,
+    "load_avg_15": 0.07,
+    "cpus": 2
+  },
+  "verdict": {
+    "tick_budget_ok": true,
+    "snapshot_cadence_ok": true,
+    "no_errors": true,
+    "no_frame_loss": true,
+    "invalid": false,
+    "degraded": false
+  },
+  "churn": {
+    "mode": "graceful",
+    "interval_sec": 3,
+    "offline_sec": 5,
+    "hold_sec": 30,
+    "position_tolerance_units": 2.0117,
+    "position_tolerance_derived": true,
+    "skipped_no_idle_bot": 0,
+    "drops": 59,
+    "rejoins_attempted": 59,
+    "rejoins_succeeded": 59,
+    "rejoins_after_hold": 0,
+    "aborted": 0,
+    "no_baseline": 0,
+    "continuity": "pending hold-state judgement (churnjudge)",
+    "continuity_vs_record": {
+      "note": "informational: each rejoin's first keyframe compared with the bot's own at-rest record taken before the drop, NOT the G5 continuity verdict (churnjudge judges against the server's hold_state line)",
+      "checked": 59,
+      "pass": 59,
+      "entity_pass": 59,
+      "entity_fail": 0,
+      "position_pass": 59,
+      "position_fail": 0,
+      "hp_pass": 59,
+      "hp_fail": 0,
+      "max_position_distance_units": 0
+    },
+    "quiesce_timeout": 0,
+    "self_damaged": 0,
+    "samples": [
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00000",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00000",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:15:26.700624311Z",
+        "rejoin_attempt_utc": "2026-12-15T22:15:31.703135106Z",
+        "join_ok_utc": "2026-12-15T22:15:31.709578977Z",
+        "record": {
+          "tick": 237393,
+          "x": 181.95213,
+          "y": -2.9282684,
+          "hp": 80
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00000",
+          "tick": 237701,
+          "x": 181.95213,
+          "y": -2.9282684,
+          "hp": 80
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00001",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00001",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:15:29.69952713Z",
+        "rejoin_attempt_utc": "2026-12-15T22:15:34.7030635Z",
+        "join_ok_utc": "2026-12-15T22:15:34.710247537Z",
+        "record": {
+          "tick": 237573,
+          "x": 197.52765,
+          "y": 0,
+          "hp": 15
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00001",
+          "tick": 237881,
+          "x": 197.52765,
+          "y": 0,
+          "hp": 15
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00002",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00002",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:15:32.699552043Z",
+        "rejoin_attempt_utc": "2026-12-15T22:15:37.702573269Z",
+        "join_ok_utc": "2026-12-15T22:15:37.709813149Z",
+        "record": {
+          "tick": 237753,
+          "x": 210.09654,
+          "y": -0.27712122,
+          "hp": 17
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00002",
+          "tick": 238061,
+          "x": 210.09654,
+          "y": -0.27712122,
+          "hp": 17
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00003",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00003",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:15:35.700654879Z",
+        "rejoin_attempt_utc": "2026-12-15T22:15:40.703169476Z",
+        "join_ok_utc": "2026-12-15T22:15:40.710391682Z",
+        "record": {
+          "tick": 237933,
+          "x": 225.4992,
+          "y": 1.8465755,
+          "hp": 51
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00003",
+          "tick": 238241,
+          "x": 225.4992,
+          "y": 1.8465755,
+          "hp": 51
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00004",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00004",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:15:38.699576498Z",
+        "rejoin_attempt_utc": "2026-12-15T22:15:43.704762085Z",
+        "join_ok_utc": "2026-12-15T22:15:43.714659731Z",
+        "record": {
+          "tick": 238113,
+          "x": 239.71472,
+          "y": -1.8227824,
+          "hp": 58
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00004",
+          "tick": 238421,
+          "x": 239.71472,
+          "y": -1.8227824,
+          "hp": 58
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00005",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00005",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:15:41.699616173Z",
+        "rejoin_attempt_utc": "2026-12-15T22:15:46.703011399Z",
+        "join_ok_utc": "2026-12-15T22:15:46.70945562Z",
+        "record": {
+          "tick": 238293,
+          "x": 252.85718,
+          "y": 0.8820281,
+          "hp": 21
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00005",
+          "tick": 238601,
+          "x": 252.85718,
+          "y": 0.8820281,
+          "hp": 21
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00006",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00006",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:15:44.632504269Z",
+        "rejoin_attempt_utc": "2026-12-15T22:15:49.635816835Z",
+        "join_ok_utc": "2026-12-15T22:15:49.642609201Z",
+        "record": {
+          "tick": 238469,
+          "x": 267.03418,
+          "y": -1.329553,
+          "hp": 27
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00006",
+          "tick": 238777,
+          "x": 267.03418,
+          "y": -1.329553,
+          "hp": 27
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00007",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00007",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:15:47.699874895Z",
+        "rejoin_attempt_utc": "2026-12-15T22:15:52.702701156Z",
+        "join_ok_utc": "2026-12-15T22:15:52.710881554Z",
+        "record": {
+          "tick": 238653,
+          "x": 282.35446,
+          "y": 2.3363197,
+          "hp": 90
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00007",
+          "tick": 238961,
+          "x": 282.35446,
+          "y": 2.3363197,
+          "hp": 90
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00008",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00008",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:15:50.632903752Z",
+        "rejoin_attempt_utc": "2026-12-15T22:15:55.636230217Z",
+        "join_ok_utc": "2026-12-15T22:15:55.644269798Z",
+        "record": {
+          "tick": 238829,
+          "x": 297.95273,
+          "y": -2.9282684,
+          "hp": 90
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00008",
+          "tick": 239137,
+          "x": 297.95273,
+          "y": -2.9282684,
+          "hp": 90
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00009",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00009",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:15:53.699704139Z",
+        "rejoin_attempt_utc": "2026-12-15T22:15:58.703494796Z",
+        "join_ok_utc": "2026-12-15T22:15:58.711119167Z",
+        "record": {
+          "tick": 239013,
+          "x": 310.86368,
+          "y": 0.8820281,
+          "hp": 25
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00009",
+          "tick": 239321,
+          "x": 310.86368,
+          "y": 0.8820281,
+          "hp": 25
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00010",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00010",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:15:56.632361535Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:01.635950952Z",
+        "join_ok_utc": "2026-12-15T22:16:01.64455818Z",
+        "record": {
+          "tick": 239189,
+          "x": 325.04126,
+          "y": -1.329553,
+          "hp": 29
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00010",
+          "tick": 239497,
+          "x": 325.04126,
+          "y": -1.329553,
+          "hp": 29
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00011",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00011",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:15:59.69915427Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:04.70311687Z",
+        "join_ok_utc": "2026-12-15T22:16:04.710142726Z",
+        "record": {
+          "tick": 239373,
+          "x": 340.36154,
+          "y": 2.3363197,
+          "hp": 91
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00011",
+          "tick": 239681,
+          "x": 340.36154,
+          "y": 2.3363197,
+          "hp": 91
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00012",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00012",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:02.63368306Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:07.636475115Z",
+        "join_ok_utc": "2026-12-15T22:16:07.644543655Z",
+        "record": {
+          "tick": 239549,
+          "x": 355.9598,
+          "y": -2.9282684,
+          "hp": 91
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00012",
+          "tick": 239857,
+          "x": 355.9598,
+          "y": -2.9282684,
+          "hp": 91
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00013",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00013",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:05.698543591Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:10.704088256Z",
+        "join_ok_utc": "2026-12-15T22:16:10.716505519Z",
+        "record": {
+          "tick": 239733,
+          "x": 368.87076,
+          "y": 0.8820281,
+          "hp": 20
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00013",
+          "tick": 240041,
+          "x": 368.87076,
+          "y": 0.8820281,
+          "hp": 20
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00014",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00014",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:08.632116488Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:13.63518515Z",
+        "join_ok_utc": "2026-12-15T22:16:13.642695373Z",
+        "record": {
+          "tick": 239909,
+          "x": 383.04834,
+          "y": -1.329553,
+          "hp": 30
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00014",
+          "tick": 240217,
+          "x": 383.04834,
+          "y": -1.329553,
+          "hp": 30
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00015",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00015",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:11.699983743Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:16.702921113Z",
+        "join_ok_utc": "2026-12-15T22:16:16.711882712Z",
+        "record": {
+          "tick": 240093,
+          "x": 398.36862,
+          "y": 2.3363197,
+          "hp": 92
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00015",
+          "tick": 240401,
+          "x": 398.36862,
+          "y": 2.3363197,
+          "hp": 92
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00016",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00016",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:14.632362347Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:19.635489319Z",
+        "join_ok_utc": "2026-12-15T22:16:19.642992597Z",
+        "record": {
+          "tick": 240269,
+          "x": 413.9669,
+          "y": -2.9282684,
+          "hp": 89
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00016",
+          "tick": 240577,
+          "x": 413.9669,
+          "y": -2.9282684,
+          "hp": 89
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00017",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00017",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:17.69995138Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:22.702883351Z",
+        "join_ok_utc": "2026-12-15T22:16:22.7102966Z",
+        "record": {
+          "tick": 240453,
+          "x": 426.87784,
+          "y": 0.8820281,
+          "hp": 20
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00017",
+          "tick": 240761,
+          "x": 426.87784,
+          "y": 0.8820281,
+          "hp": 20
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00018",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00018",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:20.632716333Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:25.635640349Z",
+        "join_ok_utc": "2026-12-15T22:16:25.642848234Z",
+        "record": {
+          "tick": 240629,
+          "x": 441.05542,
+          "y": -1.329553,
+          "hp": 30
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00018",
+          "tick": 240937,
+          "x": 441.05542,
+          "y": -1.329553,
+          "hp": 30
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00019",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00019",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:23.699402645Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:28.704463104Z",
+        "join_ok_utc": "2026-12-15T22:16:28.712307244Z",
+        "record": {
+          "tick": 240813,
+          "x": 456.3757,
+          "y": 2.3363197,
+          "hp": 93
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00019",
+          "tick": 241121,
+          "x": 456.3757,
+          "y": 2.3363197,
+          "hp": 93
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00020",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00020",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:26.69882505Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:31.701543777Z",
+        "join_ok_utc": "2026-12-15T22:16:31.711361917Z",
+        "record": {
+          "tick": 240993,
+          "x": 471.97397,
+          "y": -2.9282684,
+          "hp": 90
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00020",
+          "tick": 241301,
+          "x": 471.97397,
+          "y": -2.9282684,
+          "hp": 90
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00021",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00021",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:29.699365719Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:34.702752822Z",
+        "join_ok_utc": "2026-12-15T22:16:34.710047383Z",
+        "record": {
+          "tick": 241173,
+          "x": 484.88492,
+          "y": 0.8820281,
+          "hp": 13
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00021",
+          "tick": 241481,
+          "x": 484.88492,
+          "y": 0.8820281,
+          "hp": 13
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00022",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00022",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:32.632421035Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:37.635582655Z",
+        "join_ok_utc": "2026-12-15T22:16:37.644449592Z",
+        "record": {
+          "tick": 241349,
+          "x": 499.0625,
+          "y": -1.329553,
+          "hp": 16
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00022",
+          "tick": 241657,
+          "x": 499.0625,
+          "y": -1.329553,
+          "hp": 16
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00023",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00023",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:35.699642981Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:40.702797929Z",
+        "join_ok_utc": "2026-12-15T22:16:40.712125866Z",
+        "record": {
+          "tick": 241533,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 29
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00023",
+          "tick": 241841,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 29
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00024",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00024",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:38.632135884Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:43.634995431Z",
+        "join_ok_utc": "2026-12-15T22:16:43.642174504Z",
+        "record": {
+          "tick": 241709,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 89
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00024",
+          "tick": 242017,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 89
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00000",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00000",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:41.699902115Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:46.702905436Z",
+        "join_ok_utc": "2026-12-15T22:16:46.709760698Z",
+        "record": {
+          "tick": 241893,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 80
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00000",
+          "tick": 242201,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 80
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00001",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00001",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:44.699289081Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:49.70295088Z",
+        "join_ok_utc": "2026-12-15T22:16:49.710110513Z",
+        "record": {
+          "tick": 242073,
+          "x": 500,
+          "y": 0,
+          "hp": 15
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00001",
+          "tick": 242381,
+          "x": 500,
+          "y": 0,
+          "hp": 15
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00002",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00002",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:47.699468269Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:52.702504332Z",
+        "join_ok_utc": "2026-12-15T22:16:52.710547216Z",
+        "record": {
+          "tick": 242253,
+          "x": 500,
+          "y": -0.27712122,
+          "hp": 17
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00002",
+          "tick": 242561,
+          "x": 500,
+          "y": -0.27712122,
+          "hp": 17
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00003",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00003",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:50.699330106Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:55.702611192Z",
+        "join_ok_utc": "2026-12-15T22:16:55.710418741Z",
+        "record": {
+          "tick": 242433,
+          "x": 500,
+          "y": 1.8465755,
+          "hp": 51
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00003",
+          "tick": 242741,
+          "x": 500,
+          "y": 1.8465755,
+          "hp": 51
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00004",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00004",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:53.701395605Z",
+        "rejoin_attempt_utc": "2026-12-15T22:16:58.705421338Z",
+        "join_ok_utc": "2026-12-15T22:16:58.712973436Z",
+        "record": {
+          "tick": 242613,
+          "x": 500,
+          "y": -1.8227824,
+          "hp": 58
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00004",
+          "tick": 242921,
+          "x": 500,
+          "y": -1.8227824,
+          "hp": 58
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00005",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00005",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:56.698870449Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:01.702454051Z",
+        "join_ok_utc": "2026-12-15T22:17:01.709098709Z",
+        "record": {
+          "tick": 242793,
+          "x": 500,
+          "y": 0.8820281,
+          "hp": 21
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00005",
+          "tick": 243101,
+          "x": 500,
+          "y": 0.8820281,
+          "hp": 21
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00006",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00006",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:16:59.642220996Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:04.646234466Z",
+        "join_ok_utc": "2026-12-15T22:17:04.653289529Z",
+        "record": {
+          "tick": 242973,
+          "x": 500,
+          "y": -1.329553,
+          "hp": 27
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00006",
+          "tick": 243277,
+          "x": 500,
+          "y": -1.329553,
+          "hp": 27
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00007",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00007",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:02.699493538Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:07.702975279Z",
+        "join_ok_utc": "2026-12-15T22:17:07.712690943Z",
+        "record": {
+          "tick": 243153,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 90
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00007",
+          "tick": 243461,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 90
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00008",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00008",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:05.643976606Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:10.647075858Z",
+        "join_ok_utc": "2026-12-15T22:17:10.654580989Z",
+        "record": {
+          "tick": 243333,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 90
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00008",
+          "tick": 243637,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 90
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00009",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00009",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:08.701862619Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:13.705029456Z",
+        "join_ok_utc": "2026-12-15T22:17:13.71209678Z",
+        "record": {
+          "tick": 243513,
+          "x": 500,
+          "y": 0.8820281,
+          "hp": 25
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00009",
+          "tick": 243821,
+          "x": 500,
+          "y": 0.8820281,
+          "hp": 25
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00010",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00010",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:11.644041167Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:16.646458559Z",
+        "join_ok_utc": "2026-12-15T22:17:16.664844911Z",
+        "record": {
+          "tick": 243693,
+          "x": 500,
+          "y": -1.329553,
+          "hp": 29
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00010",
+          "tick": 243997,
+          "x": 500,
+          "y": -1.329553,
+          "hp": 29
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00011",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00011",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:14.699246711Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:19.70453915Z",
+        "join_ok_utc": "2026-12-15T22:17:19.711664237Z",
+        "record": {
+          "tick": 243873,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 91
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00011",
+          "tick": 244181,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 91
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00012",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00012",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:17.643977963Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:22.646295621Z",
+        "join_ok_utc": "2026-12-15T22:17:22.653881747Z",
+        "record": {
+          "tick": 244053,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 91
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00012",
+          "tick": 244357,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 91
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00013",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00013",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:20.69894355Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:25.702233748Z",
+        "join_ok_utc": "2026-12-15T22:17:25.709538289Z",
+        "record": {
+          "tick": 244233,
+          "x": 500,
+          "y": 0.8820281,
+          "hp": 20
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00013",
+          "tick": 244541,
+          "x": 500,
+          "y": 0.8820281,
+          "hp": 20
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00014",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00014",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:23.643044384Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:28.647064116Z",
+        "join_ok_utc": "2026-12-15T22:17:28.654004328Z",
+        "record": {
+          "tick": 244413,
+          "x": 500,
+          "y": -1.329553,
+          "hp": 30
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00014",
+          "tick": 244717,
+          "x": 500,
+          "y": -1.329553,
+          "hp": 30
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00015",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00015",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:26.699781008Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:31.703289909Z",
+        "join_ok_utc": "2026-12-15T22:17:31.713875811Z",
+        "record": {
+          "tick": 244593,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 92
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00015",
+          "tick": 244901,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 92
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00016",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00016",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:29.643029758Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:34.647101674Z",
+        "join_ok_utc": "2026-12-15T22:17:34.654455317Z",
+        "record": {
+          "tick": 244773,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 89
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00016",
+          "tick": 245077,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 89
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00017",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00017",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:32.70010514Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:37.70302865Z",
+        "join_ok_utc": "2026-12-15T22:17:37.709965042Z",
+        "record": {
+          "tick": 244953,
+          "x": 500,
+          "y": 0.8820281,
+          "hp": 20
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00017",
+          "tick": 245261,
+          "x": 500,
+          "y": 0.8820281,
+          "hp": 20
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00018",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00018",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:35.642376323Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:40.645452457Z",
+        "join_ok_utc": "2026-12-15T22:17:40.653249497Z",
+        "record": {
+          "tick": 245133,
+          "x": 500,
+          "y": -1.329553,
+          "hp": 30
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00018",
+          "tick": 245437,
+          "x": 500,
+          "y": -1.329553,
+          "hp": 30
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00019",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00019",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:38.704699655Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:43.70695669Z",
+        "join_ok_utc": "2026-12-15T22:17:43.714936338Z",
+        "record": {
+          "tick": 245313,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 93
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00019",
+          "tick": 245621,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 93
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00020",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00020",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:41.705155886Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:46.708379192Z",
+        "join_ok_utc": "2026-12-15T22:17:46.715198747Z",
+        "record": {
+          "tick": 245493,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 90
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00020",
+          "tick": 245801,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 90
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00021",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00021",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:44.700296965Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:49.703165751Z",
+        "join_ok_utc": "2026-12-15T22:17:49.709413881Z",
+        "record": {
+          "tick": 245673,
+          "x": 500,
+          "y": 0.8820281,
+          "hp": 12
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00021",
+          "tick": 245981,
+          "x": 500,
+          "y": 0.8820281,
+          "hp": 12
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00022",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00022",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:47.643933273Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:52.6469496Z",
+        "join_ok_utc": "2026-12-15T22:17:52.653974508Z",
+        "record": {
+          "tick": 245853,
+          "x": 4.5303297,
+          "y": 0,
+          "hp": 100
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00022",
+          "tick": 246157,
+          "x": 4.5303297,
+          "y": 0,
+          "hp": 100
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00023",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00023",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:50.698860932Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:55.702521804Z",
+        "join_ok_utc": "2026-12-15T22:17:55.709882706Z",
+        "record": {
+          "tick": 246033,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 29
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00023",
+          "tick": 246341,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 29
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00024",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00024",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:53.642078833Z",
+        "rejoin_attempt_utc": "2026-12-15T22:17:58.644239729Z",
+        "join_ok_utc": "2026-12-15T22:17:58.652234404Z",
+        "record": {
+          "tick": 246213,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 89
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00024",
+          "tick": 246517,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 89
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00000",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00000",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:56.6995238Z",
+        "rejoin_attempt_utc": "2026-12-15T22:18:01.702855921Z",
+        "join_ok_utc": "2026-12-15T22:18:01.709484875Z",
+        "record": {
+          "tick": 246393,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 80
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00000",
+          "tick": 246701,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 80
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00001",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00001",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:17:59.698600416Z",
+        "rejoin_attempt_utc": "2026-12-15T22:18:04.700855319Z",
+        "join_ok_utc": "2026-12-15T22:18:04.710877547Z",
+        "record": {
+          "tick": 246573,
+          "x": 50.770153,
+          "y": -1.1813136,
+          "hp": 100
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00001",
+          "tick": 246881,
+          "x": 50.770153,
+          "y": -1.1813136,
+          "hp": 100
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00002",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00002",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:18:02.699412042Z",
+        "rejoin_attempt_utc": "2026-12-15T22:18:07.702338263Z",
+        "join_ok_utc": "2026-12-15T22:18:07.726275467Z",
+        "record": {
+          "tick": 246753,
+          "x": 72.989235,
+          "y": 0.62047756,
+          "hp": 100
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00002",
+          "tick": 247061,
+          "x": 72.989235,
+          "y": 0.62047756,
+          "hp": 100
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00003",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00003",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:18:05.699561008Z",
+        "rejoin_attempt_utc": "2026-12-15T22:18:10.70252302Z",
+        "join_ok_utc": "2026-12-15T22:18:10.710868293Z",
+        "record": {
+          "tick": 246933,
+          "x": 500,
+          "y": 1.8465755,
+          "hp": 16
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00003",
+          "tick": 247241,
+          "x": 500,
+          "y": 1.8465755,
+          "hp": 16
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00004",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00004",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:18:08.69949837Z",
+        "rejoin_attempt_utc": "2026-12-15T22:18:13.702731783Z",
+        "join_ok_utc": "2026-12-15T22:18:13.710416928Z",
+        "record": {
+          "tick": 247113,
+          "x": 41.720543,
+          "y": 0.75008917,
+          "hp": 100
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00004",
+          "tick": 247421,
+          "x": 41.720543,
+          "y": 0.75008917,
+          "hp": 100
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00005",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00005",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:18:11.699607831Z",
+        "rejoin_attempt_utc": "2026-12-15T22:18:16.703118138Z",
+        "join_ok_utc": "2026-12-15T22:18:16.711130227Z",
+        "record": {
+          "tick": 247293,
+          "x": 85.48435,
+          "y": -0.9440544,
+          "hp": 100
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00005",
+          "tick": 247601,
+          "x": 85.48435,
+          "y": -0.9440544,
+          "hp": 100
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00006",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00006",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:18:14.653631584Z",
+        "rejoin_attempt_utc": "2026-12-15T22:18:19.65629356Z",
+        "join_ok_utc": "2026-12-15T22:18:19.663338489Z",
+        "record": {
+          "tick": 247473,
+          "x": 115.93824,
+          "y": 1.1135179,
+          "hp": 100
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00006",
+          "tick": 247777,
+          "x": 115.93824,
+          "y": 1.1135179,
+          "hp": 100
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00007",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00007",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:18:17.69928511Z",
+        "rejoin_attempt_utc": "2026-12-15T22:18:22.702349156Z",
+        "join_ok_utc": "2026-12-15T22:18:22.709793147Z",
+        "record": {
+          "tick": 247653,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 90
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00007",
+          "tick": 247961,
+          "x": 500,
+          "y": 2.3363197,
+          "hp": 90
+        }
+      },
+      {
+        "user_id": "lt-g6-churn-p25-r2-20261215T221419Z-00008",
+        "entity_id": "lt-g6-churn-p25-r2-20261215T221419Z-00008",
+        "mode": "graceful",
+        "drop_utc": "2026-12-15T22:18:20.654437958Z",
+        "rejoin_attempt_utc": "2026-12-15T22:18:25.657369561Z",
+        "join_ok_utc": "2026-12-15T22:18:25.664633329Z",
+        "record": {
+          "tick": 247833,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 90
+        },
+        "quiesce_timeout": false,
+        "self_damaged": false,
+        "after": {
+          "ok": true,
+          "id": "lt-g6-churn-p25-r2-20261215T221419Z-00008",
+          "tick": 248137,
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 90
+        }
+      }
+    ],
+    "join_latency": {
+      "count": 59,
+      "mean_ms": 5011.51,
+      "p50_ms": 5010.86,
+      "p95_ms": 5017.96,
+      "p99_ms": 5026.86,
+      "max_ms": 5026.86
+    },
+    "rejoin_join_latency": {
+      "count": 59,
+      "mean_ms": 8.23,
+      "p50_ms": 7.5,
+      "p95_ms": 12.42,
+      "p99_ms": 23.94,
+      "max_ms": 23.94
+    },
+    "first_snapshot_latency": {
+      "count": 59,
+      "mean_ms": 5064.25,
+      "p50_ms": 5066.49,
+      "p95_ms": 5067.47,
+      "p99_ms": 5070.16,
+      "max_ms": 5070.16
+    },
+    "snapshots_received_ratio": 0.9995,
+    "snapshots_received_ratio_per_session": true,
+    "status_ok": true,
+    "status_entities_start": 300,
+    "status_entities_end": 300,
+    "enemies_alive_start": 300,
+    "enemies_alive_end": 300,
+    "non_enemy_entities_start": 0,
+    "non_enemy_entities_end": 0,
+    "status_players_online_start": 0,
+    "status_players_online_end": 0,
+    "scrape_ok": true,
+    "entities_start": 300,
+    "entities_end": 300,
+    "players_online_start": 0,
+    "players_online_end": 0,
+    "kcp_sessions_start": 0,
+    "kcp_sessions_end": 0,
+    "gateway_connections_start": 0,
+    "gateway_connections_end": 0,
+    "settle_sec": 0.99,
+    "settled_to_baseline": true,
+    "pass": true
+  }
+}

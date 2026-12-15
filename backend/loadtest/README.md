@@ -107,6 +107,7 @@ because it kept the run alive past the 30s timeout.
 | Snapshot interval p50/p95/p99 | client-side, gap between `MsgSnapshot` arrivals |
 | Input→ack latency p50/p95/p99 | client-side, `MsgInput` send → first snapshot whose `ack_tick` covers it |
 | Join latency | client-side |
+| Session lifecycle (`session_lifecycle`) | client-side histograms for initial joins and churn rejoins: gateway dial, auth, enter-world, join (including KCP dial), first in-world snapshot, and total; failures are counted by phase |
 | Bytes/sec per client, both directions | client-side, full wire frames incl. length prefix |
 | Connection failures by phase | client-side (`auth`, `gateway`, `join`, `run`) |
 | Heartbeats answered, per hop | client-side, `MsgPing` → `MsgPong`; excluded from every gameplay figure above |
@@ -119,6 +120,60 @@ because it kept the run alive past the 30s timeout.
 
 Output is a compact table plus JSON (`-json`, schema `rpg-mmo.loadtest/v1`) so
 runs are directly comparable.
+
+The `client.session_lifecycle.initial` and `.rejoin` blocks keep the first login path
+separate from churn reconnects. Durations are milliseconds and use the same
+`count`, `p50_ms`, `p95_ms`, `p99_ms`, and `max_ms` fields as other distributions.
+Each block also has `mean_ms` and `failures_by_phase`. Lifecycle samples cover
+the whole run, including ramp, warmup and drained churn cycles. They do not
+change `client.join_latency` or the existing churn latency definitions.
+
+| Field | Client interval |
+|---|---|
+| `gateway_dial` | TCP connect plus TLS handshake when `-gateway-tls` is set |
+| `auth` | `MsgAuth` request to decoded `MsgAuthResp`, including rejected responses |
+| `enter_world` | `MsgEnterWorld` request to decoded `MsgEnterWorldResp`, including rejected responses |
+| `join` | KCP dial start through decoded `MsgJoinTokenResp` OK (excludes sealed handshake) |
+| `in_world` | `MsgJoinToken` request through the first successfully reconstructed snapshot containing the own entity; includes sealed handshake |
+| `login_total` | Gateway dial start through in-world; direct mode starts at KCP dial |
+
+The own entity ID is the authenticated user ID, matching the churn tracker. Only
+when the user ID is unknown does `in_world` fall back to the first reconstructed
+snapshot; a known user absent from snapshots remains incomplete and counts an
+`in_world` failure. Completed phases retain their samples on later failure.
+`join` samples require OK; auth and enter-world samples also count rejections.
+Failed or interrupted attempts count once at their current phase (`gateway_dial`,
+`auth`, `enter_world`, `join`, `in_world`); missing in-world at shutdown counts as
+an incomplete attempt. Direct joins have zero gateway-phase sample counts.
+JWT/Nakama token acquisition precedes `login_total`; token acquisition failures
+count under `auth` without an auth round-trip sample. No gameplay defaults or
+verdict thresholds change.
+
+`-gateway-tls` enables TLS on the gateway hop. Use `-gateway-ca <pem>` for a
+private CA or `-gateway-tls-insecure` only for a test stack. System roots are the
+default. These flags are additive; TLS remains off by default.
+
+With `-gateway-metrics`, `server.gateway_lifecycle.auth` and `.session_setup`
+contain `available`, `count`, `p50_ms`, `p95_ms`, `p99_ms`, and an unavailable
+`reason` when applicable. Its `start`/`end` identify a separate scrape window
+from before the ramp through final teardown, including drained churn cycles.
+The existing gateway counters retain their steady-state measurement window.
+The histograms subtract before/after cumulative buckets for **`result="ok"`
+only**, sum other labels, and use Prometheus `histogram_quantile` semantics:
+linear interpolation within the containing bucket, a zero lower bound for the
+first positive bucket, and the last finite edge if the rank lands in `+Inf`.
+Histogram quantiles are estimates; no exact maximum is inferred. Empty/missing
+scrapes or detected counter resets report unavailable rather than zero latency.
+These metrics cover all traffic reaching that gateway in the scrape window,
+so isolate the gateway population for G6. Client quantiles use nearest-rank
+over the exact samples and need not equal the server's bucket estimates.
+
+For G6, use `-join gateway -gateway-metrics <url> -run-id <id> -json result.json`
+with the chosen ramp, then repeat with `-churn-interval <gap>` for steady churn.
+Read `server.gateway_lifecycle.auth.p99_ms` against the **less than 100 ms**
+gate only when `available` is true and `count` is nonzero. Record the auth,
+session-setup, and both client lifecycle arms alongside the run ID. A direct-join
+control reports the gameplay subset but supplies no gateway-auth evidence.
 
 ### Verdict
 

@@ -1,0 +1,2 @@
+{"time":"2026-12-15T22:43:58.652595505Z","level":"INFO","msg":"starting gateway","addr":":8000","backend":"redis","transport":"tcp","gameplay_transport":"kcp","conn_rate_per_min":10,"msg_rate_per_sec":60,"wire_protocol_version":3,"min_protocol_version":0}
+{"time":"2026-12-15T22:43:58.653682622Z","level":"INFO","msg":"gateway listening","addr":"[::]:8000","transport":"tcp","tls":true,"encrypted":true,"authenticated":true,"cipher":"tls","conn_limit":true,"msg_limit":true}

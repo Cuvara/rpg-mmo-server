@@ -1,0 +1,45 @@
+{"time":"2026-12-15T21:33:53.301795762Z","level":"INFO","msg":"auth ok","conn":3,"game":"cuvara","user":"lt-g6-lim-p25-r1-20261215T213323Z-00000","ip":"<addr>","dur_ms":1}
+{"time":"2026-12-15T21:33:53.304203286Z","level":"INFO","msg":"enter world assigned","conn":3,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00000","game":"cuvara","map":"map_01","party":"","server":"gs-dotnet-map_01","server_addr":"<addr>:9000","transport":"kcp","server_key":true,"dur_ms":0}
+{"time":"2026-12-15T21:33:53.33056672Z","level":"INFO","msg":"client disconnected","conn":3,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00000","ip":"<addr>","dur_ms":34}
+{"time":"2026-12-15T21:33:53.39908272Z","level":"INFO","msg":"auth ok","conn":4,"game":"cuvara","user":"lt-g6-lim-p25-r1-20261215T213323Z-00001","ip":"<addr>","dur_ms":0}
+{"time":"2026-12-15T21:33:53.399822015Z","level":"INFO","msg":"enter world assigned","conn":4,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00001","game":"cuvara","map":"map_01","party":"","server":"gs-dotnet-map_01","server_addr":"<addr>:9000","transport":"kcp","server_key":true,"dur_ms":0}
+{"time":"2026-12-15T21:33:53.408698706Z","level":"INFO","msg":"client disconnected","conn":4,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00001","ip":"<addr>","dur_ms":12}
+{"time":"2026-12-15T21:33:53.500814348Z","level":"INFO","msg":"auth ok","conn":5,"game":"cuvara","user":"lt-g6-lim-p25-r1-20261215T213323Z-00002","ip":"<addr>","dur_ms":1}
+{"time":"2026-12-15T21:33:53.501595311Z","level":"INFO","msg":"enter world assigned","conn":5,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00002","game":"cuvara","map":"map_01","party":"","server":"gs-dotnet-map_01","server_addr":"<addr>:9000","transport":"kcp","server_key":true,"dur_ms":0}
+{"time":"2026-12-15T21:33:53.513800686Z","level":"INFO","msg":"client disconnected","conn":5,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00002","ip":"<addr>","dur_ms":17}
+{"time":"2026-12-15T21:33:53.599330799Z","level":"INFO","msg":"auth ok","conn":6,"game":"cuvara","user":"lt-g6-lim-p25-r1-20261215T213323Z-00003","ip":"<addr>","dur_ms":0}
+{"time":"2026-12-15T21:33:53.600042792Z","level":"INFO","msg":"enter world assigned","conn":6,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00003","game":"cuvara","map":"map_01","party":"","server":"gs-dotnet-map_01","server_addr":"<addr>:9000","transport":"kcp","server_key":true,"dur_ms":0}
+{"time":"2026-12-15T21:33:53.609374119Z","level":"INFO","msg":"client disconnected","conn":6,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00003","ip":"<addr>","dur_ms":12}
+{"time":"2026-12-15T21:33:53.703987301Z","level":"INFO","msg":"auth ok","conn":7,"game":"cuvara","user":"lt-g6-lim-p25-r1-20261215T213323Z-00004","ip":"<addr>","dur_ms":1}
+{"time":"2026-12-15T21:33:53.704744141Z","level":"INFO","msg":"enter world assigned","conn":7,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00004","game":"cuvara","map":"map_01","party":"","server":"gs-dotnet-map_01","server_addr":"<addr>:9000","transport":"kcp","server_key":true,"dur_ms":0}
+{"time":"2026-12-15T21:33:53.71351671Z","level":"INFO","msg":"client disconnected","conn":7,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00004","ip":"<addr>","dur_ms":16}
+{"time":"2026-12-15T21:33:53.799858423Z","level":"INFO","msg":"auth ok","conn":8,"game":"cuvara","user":"lt-g6-lim-p25-r1-20261215T213323Z-00005","ip":"<addr>","dur_ms":0}
+{"time":"2026-12-15T21:33:53.800879254Z","level":"INFO","msg":"enter world assigned","conn":8,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00005","game":"cuvara","map":"map_01","party":"","server":"gs-dotnet-map_01","server_addr":"<addr>:9000","transport":"kcp","server_key":true,"dur_ms":0}
+{"time":"2026-12-15T21:33:53.810021977Z","level":"INFO","msg":"client disconnected","conn":8,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00005","ip":"<addr>","dur_ms":12}
+{"time":"2026-12-15T21:33:53.901590186Z","level":"INFO","msg":"auth ok","conn":9,"game":"cuvara","user":"lt-g6-lim-p25-r1-20261215T213323Z-00006","ip":"<addr>","dur_ms":0}
+{"time":"2026-12-15T21:33:53.902456719Z","level":"INFO","msg":"enter world assigned","conn":9,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00006","game":"cuvara","map":"map_01","party":"","server":"gs-dotnet-map_01","server_addr":"<addr>:9000","transport":"kcp","server_key":true,"dur_ms":0}
+{"time":"2026-12-15T21:33:53.911214812Z","level":"INFO","msg":"client disconnected","conn":9,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00006","ip":"<addr>","dur_ms":12}
+{"time":"2026-12-15T21:33:54.001439946Z","level":"INFO","msg":"auth ok","conn":10,"game":"cuvara","user":"lt-g6-lim-p25-r1-20261215T213323Z-00007","ip":"<addr>","dur_ms":0}
+{"time":"2026-12-15T21:33:54.002138089Z","level":"INFO","msg":"enter world assigned","conn":10,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00007","game":"cuvara","map":"map_01","party":"","server":"gs-dotnet-map_01","server_addr":"<addr>:9000","transport":"kcp","server_key":true,"dur_ms":0}
+{"time":"2026-12-15T21:33:54.011115524Z","level":"INFO","msg":"client disconnected","conn":10,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00007","ip":"<addr>","dur_ms":12}
+{"time":"2026-12-15T21:33:54.10284749Z","level":"INFO","msg":"auth ok","conn":11,"game":"cuvara","user":"lt-g6-lim-p25-r1-20261215T213323Z-00008","ip":"<addr>","dur_ms":0}
+{"time":"2026-12-15T21:33:54.103530837Z","level":"INFO","msg":"enter world assigned","conn":11,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00008","game":"cuvara","map":"map_01","party":"","server":"gs-dotnet-map_01","server_addr":"<addr>:9000","transport":"kcp","server_key":true,"dur_ms":0}
+{"time":"2026-12-15T21:33:54.111922651Z","level":"INFO","msg":"client disconnected","conn":11,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00008","ip":"<addr>","dur_ms":11}
+{"time":"2026-12-15T21:33:54.203377364Z","level":"INFO","msg":"auth ok","conn":12,"game":"cuvara","user":"lt-g6-lim-p25-r1-20261215T213323Z-00009","ip":"<addr>","dur_ms":0}
+{"time":"2026-12-15T21:33:54.204069283Z","level":"INFO","msg":"enter world assigned","conn":12,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00009","game":"cuvara","map":"map_01","party":"","server":"gs-dotnet-map_01","server_addr":"<addr>:9000","transport":"kcp","server_key":true,"dur_ms":0}
+{"time":"2026-12-15T21:33:54.212723198Z","level":"INFO","msg":"client disconnected","conn":12,"user":"lt-g6-lim-p25-r1-20261215T213323Z-00009","ip":"<addr>","dur_ms":11}
+{"time":"2026-12-15T21:33:54.302032881Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:54.402399011Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:54.503183752Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:54.603323673Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:54.703545298Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:54.803703988Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:54.903845921Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:55.004104148Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:55.104592841Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:55.204859018Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:55.305062336Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:55.405398827Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:55.505515922Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:55.605772598Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}
+{"time":"2026-12-15T21:33:55.70630605Z","level":"WARN","msg":"connection rate limited","ip":"<addr>"}

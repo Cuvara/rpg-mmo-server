@@ -1,0 +1,37 @@
+[loadtest] run g6-ramp-p25-r2-20261215T221007Z: ramping 25 players at 10.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 2.414s; settling for 30s
+[loadtest] measuring for 2m0s
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+25       25      cluster  0.27ms    0.94ms    0.24ms     0%           59.99    66.7ms    68.5ms    37.2ms   50.0ms   9824      630       100.77%  0%        0%        0     ok     
+
+  players=25 graceful leaves (whole run, including teardown) 25   send failures 0   ACK timeouts 0   ACK unknown 0
+  session lifecycle players=25 (whole run; milliseconds)
+    arm      phase          count      p50      p95      p99      max
+    initial  gateway_dial     25     2.73     3.19     3.28     3.28
+    initial  auth             25     0.67     1.59     1.82     1.82
+    initial  enter_world      25     0.89     1.46     1.67     1.67
+    initial  join             25     5.45     8.92     9.34     9.34
+    initial  in_world         25    45.21    55.86    56.34    56.34
+    initial  login_total      25    49.06    59.97    61.25    61.25
+    rejoin   gateway_dial      0     0.00     0.00     0.00     0.00
+    rejoin   auth              0     0.00     0.00     0.00     0.00
+    rejoin   enter_world       0     0.00     0.00     0.00     0.00
+    rejoin   join              0     0.00     0.00     0.00     0.00
+    rejoin   in_world          0     0.00     0.00     0.00     0.00
+    rejoin   login_total       0     0.00     0.00     0.00     0.00
+    gateway auth result=ok count=25 p50=0.54 p95=2.50 p99=4.50 ms (before ramp through teardown)
+    gateway session_setup result=ok count=25 p50=3.00 p95=4.80 p99=4.96 ms (before ramp through teardown)
+
+HIGHEST PASSING LEVEL: 25 players on one game server
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+25       1/1    0        0.9ms       0.9..0.9ms             0.2..0.2ms             9.6
+
+CEILING: at least 25 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/g6/g6-ramp-p25-r2-20261215T221007Z/result.json

@@ -23,6 +23,62 @@ type Scrape struct {
 	At      time.Time
 }
 
+// GatewayLifecycleStats covers the ramp and all completed churn cycles, unlike
+// the existing steady-state gateway counters. Quantiles are server durations.
+type GatewayLifecycleStats struct {
+	Start        time.Time        `json:"start"`
+	End          time.Time        `json:"end"`
+	Auth         HistogramLatency `json:"auth"`
+	SessionSetup HistogramLatency `json:"session_setup"`
+}
+
+// Histograms cannot establish an exact maximum. Unavailable is explicit so a
+// failed scrape, empty window or reset cannot be mistaken for zero latency.
+type HistogramLatency struct {
+	Available bool    `json:"available"`
+	Reason    string  `json:"reason,omitempty"`
+	Count     int     `json:"count"`
+	P50       float64 `json:"p50_ms"`
+	P95       float64 `json:"p95_ms"`
+	P99       float64 `json:"p99_ms"`
+}
+
+func gatewayLifecycle(before, after *Scrape, err error) *GatewayLifecycleStats {
+	out := &GatewayLifecycleStats{}
+	if before != nil {
+		out.Start = before.At
+	}
+	if after != nil {
+		out.End = after.At
+	}
+	out.Auth = gatewayHistogram(before, after, "gateway_auth_duration_seconds|result=ok", err)
+	out.SessionSetup = gatewayHistogram(before, after, "gateway_session_setup_duration_seconds|result=ok", err)
+	return out
+}
+func gatewayHistogram(before, after *Scrape, family string, scrapeErr error) HistogramLatency {
+	bad := func(reason string) HistogramLatency { return HistogramLatency{Reason: reason} }
+	if scrapeErr != nil {
+		return bad(scrapeErr.Error())
+	}
+	if before == nil || after == nil {
+		return bad("missing before/after scrape")
+	}
+	for bound, count := range after.Buckets[family] {
+		if count < before.Buckets[family][bound] {
+			return bad("counter reset")
+		}
+	}
+	b := BucketDelta(before, after, family)
+	count, ok := b[math.Inf(1)]
+	if !ok || count <= 0 {
+		return bad("no observations or missing +Inf bucket")
+	}
+	if len(b) < 2 {
+		return bad("missing finite buckets")
+	}
+	return HistogramLatency{Available: true, Count: int(count), P50: round2(HistogramQuantile(b, .5) * 1000), P95: round2(HistogramQuantile(b, .95) * 1000), P99: round2(HistogramQuantile(b, .99) * 1000)}
+}
+
 // scrapeText parses the Prometheus text exposition format. It is intentionally
 // minimal — enough for the counters, gauges and single histogram this benchmark
 // reads, and no more. Label sets are collapsed by summing, which is correct here
@@ -66,6 +122,13 @@ func scrapeText(body string, at time.Time) *Scrape {
 				s.Buckets[family] = map[float64]float64{}
 			}
 			s.Buckets[family][bound] += val
+			if result, ok := labelValue(labels, "result"); ok {
+				key := family + "|result=" + result
+				if s.Buckets[key] == nil {
+					s.Buckets[key] = map[float64]float64{}
+				}
+				s.Buckets[key][bound] += val
+			}
 			continue
 		}
 		s.Values[name] += val

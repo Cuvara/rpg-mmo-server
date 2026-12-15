@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Client session-lifecycle histograms for initial gateway/direct joins and
+  churn rejoins, with phase failure counts and first in-world snapshot timing;
+  gateway auth and session-setup Prometheus histogram deltas now appear in the
+  result JSON using `result="ok"` quantiles.
+
 - Opt-in final `-teardown graceful|abrupt` barrier burst for #545 persistence
   measurements, with UTC bounds and each bot's last self state and disconnect-send
   evidence in result JSON. Omitted flag preserves existing teardown and JSON.
