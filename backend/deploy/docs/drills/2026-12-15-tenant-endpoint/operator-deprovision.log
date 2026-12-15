@@ -1,0 +1,13 @@
+Run from backend/deploy:
+docker compose -p rpg-t-tep1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tep1215.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-tep1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tep1215.env --profile realtime down --volumes
+gateway_tcp tcp 20000
+game_udp udp 20002
+nakama_http tcp 20008
++ aws ec2 revoke-security-group-ingress --group-id <security-group-id> --protocol tcp --port 20000 --cidr <operator-cidr> --region <region>
++ aws ec2 revoke-security-group-ingress --group-id <security-group-id> --protocol udp --port 20002 --cidr <operator-cidr> --region <region>
++ aws ec2 revoke-security-group-ingress --group-id <security-group-id> --protocol tcp --port 20008 --cidr <operator-cidr> --region <region>
+Remove watch target file: /tmp/tep1215-operator-j8fnt573/source/backend/deploy/tenant/watch/tep1215.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/tep1215.env; containers and volumes unchanged

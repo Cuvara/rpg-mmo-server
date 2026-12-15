@@ -1,0 +1,141 @@
+{
+    "SecurityGroupRules": [
+        {
+            "SecurityGroupRuleId": "<rule-id>",
+            "GroupId": "<security-group-id>",
+            "GroupOwnerId": "<account-id>",
+            "IsEgress": false,
+            "IpProtocol": "tcp",
+            "FromPort": 22,
+            "ToPort": 22,
+            "CidrIpv4": "<address>",
+            "Description": "owner SSH 2026-12-08 (A4 cleanup)",
+            "Tags": [],
+            "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+        },
+        {
+            "SecurityGroupRuleId": "<rule-id>",
+            "GroupId": "<security-group-id>",
+            "GroupOwnerId": "<account-id>",
+            "IsEgress": false,
+            "IpProtocol": "udp",
+            "FromPort": 9230,
+            "ToPort": 9230,
+            "CidrIpv4": "<vm-public-host>/32",
+            "Description": "test-cloud CD smoke: VM self hairpin (s1-ops C3)",
+            "Tags": [],
+            "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+        },
+        {
+            "SecurityGroupRuleId": "<rule-id>",
+            "GroupId": "<security-group-id>",
+            "GroupOwnerId": "<account-id>",
+            "IsEgress": false,
+            "IpProtocol": "tcp",
+            "FromPort": 8000,
+            "ToPort": 8000,
+            "CidrIpv4": "<address>",
+            "Tags": [],
+            "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+        },
+        {
+            "SecurityGroupRuleId": "<rule-id>",
+            "GroupId": "<security-group-id>",
+            "GroupOwnerId": "<account-id>",
+            "IsEgress": false,
+            "IpProtocol": "tcp",
+            "FromPort": 80,
+            "ToPort": 80,
+            "CidrIpv4": "<address>",
+            "Description": "StudioHub H2 2026-12-09: Caddy ACME HTTP-01 + HTTPS redirect",
+            "Tags": [],
+            "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+        },
+        {
+            "SecurityGroupRuleId": "<rule-id>",
+            "GroupId": "<security-group-id>",
+            "GroupOwnerId": "<account-id>",
+            "IsEgress": false,
+            "IpProtocol": "tcp",
+            "FromPort": 22,
+            "ToPort": 22,
+            "CidrIpv4": "<address>",
+            "Tags": [],
+            "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+        },
+        {
+            "SecurityGroupRuleId": "<rule-id>",
+            "GroupId": "<security-group-id>",
+            "GroupOwnerId": "<account-id>",
+            "IsEgress": false,
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIpv4": "<address>",
+            "Description": "StudioHub H2 2026-12-09: Caddy HTTPS",
+            "Tags": [],
+            "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+        },
+        {
+            "SecurityGroupRuleId": "<rule-id>",
+            "GroupId": "<security-group-id>",
+            "GroupOwnerId": "<account-id>",
+            "IsEgress": false,
+            "IpProtocol": "udp",
+            "FromPort": 9002,
+            "ToPort": 9002,
+            "CidrIpv4": "<address>",
+            "Tags": [],
+            "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+        },
+        {
+            "SecurityGroupRuleId": "<rule-id>",
+            "GroupId": "<security-group-id>",
+            "GroupOwnerId": "<account-id>",
+            "IsEgress": false,
+            "IpProtocol": "tcp",
+            "FromPort": 7350,
+            "ToPort": 7350,
+            "CidrIpv4": "<address>",
+            "Tags": [],
+            "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+        },
+        {
+            "SecurityGroupRuleId": "<rule-id>",
+            "GroupId": "<security-group-id>",
+            "GroupOwnerId": "<account-id>",
+            "IsEgress": false,
+            "IpProtocol": "udp",
+            "FromPort": 9000,
+            "ToPort": 9000,
+            "CidrIpv4": "<address>",
+            "Tags": [],
+            "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+        },
+        {
+            "SecurityGroupRuleId": "<rule-id>",
+            "GroupId": "<security-group-id>",
+            "GroupOwnerId": "<account-id>",
+            "IsEgress": false,
+            "IpProtocol": "tcp",
+            "FromPort": 22,
+            "ToPort": 22,
+            "CidrIpv4": "<operator-cidr>",
+            "Description": "temp-run-lead-2026-12-15",
+            "Tags": [],
+            "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+        },
+        {
+            "SecurityGroupRuleId": "<rule-id>",
+            "GroupId": "<security-group-id>",
+            "GroupOwnerId": "<account-id>",
+            "IsEgress": true,
+            "IpProtocol": "-1",
+            "FromPort": -1,
+            "ToPort": -1,
+            "CidrIpv4": "<address>",
+            "Tags": [],
+            "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+        }
+    ]
+}

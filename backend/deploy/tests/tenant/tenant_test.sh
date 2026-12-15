@@ -405,7 +405,7 @@ PY
 cat > "$WORK/pytools/status_flat.py" <<'PY'
 import json, sys
 doc = json.load(sys.stdin)
-assert list(doc) == ["tenant_id", "compose_project", "state", "tls", "watched", "tls_fingerprint", "services"]
+assert list(doc) == ["tenant_id", "compose_project", "state", "tls", "watched", "tls_fingerprint", "public_host", "endpoints", "services"]
 assert doc["state"] in ("running", "stopped", "partial")
 assert doc["tls"] in ("on", "off")
 assert type(doc["watched"]) is bool
@@ -531,7 +531,7 @@ status_check() {
     grep -Fxq 'TLS: on' "$WORK/stdout" &&
         grep -Fxq "Certificate SHA-256 fingerprint: $fingerprint" "$WORK/stdout" || return 1
     [[ $(sed -n 3p "$WORK/stdout") == "Watch: $watch" ]] || return 1
-    tail -n +5 "$WORK/stdout" | cmp -s - "$WORK/compose-ps.out" || return 1
+    tail -n +9 "$WORK/stdout" | cmp -s - "$WORK/compose-ps.out" || return 1
     grep -q "^+ docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml --env-file .* --profile realtime ps --all --format " "$WORK/stderr" || return 1
     # JSON form: the echoed command stays on stderr, stdout is a single document.
     expect_exit 0 bash "$TENANT" status "$id" --json || return 1
@@ -544,7 +544,7 @@ status_check() {
         first=0
         fragment+="{\"service\":\"$service\",\"state\":\"$state\",\"health\":\"$health\"}"
     done < "$WORK/compose-ps.out"
-    grep -Fxq "{\"tenant_id\":\"$id\",\"compose_project\":\"rpg-t-$id\",\"state\":\"$want\",\"tls\":\"on\",\"watched\":$watched,\"tls_fingerprint\":\"$fingerprint\",\"services\":[$fragment]}" "$WORK/stdout" || {
+    grep -Fxq "{\"tenant_id\":\"$id\",\"compose_project\":\"rpg-t-$id\",\"state\":\"$want\",\"tls\":\"on\",\"watched\":$watched,\"tls_fingerprint\":\"$fingerprint\",\"public_host\":\"\",\"endpoints\":{\"gateway_tcp\":{\"protocol\":\"tcp\",\"host\":\"\",\"port\":$(env_value "$id" GATEWAY_CONTAINER_PORT)},\"game_udp\":{\"protocol\":\"udp\",\"host\":\"\",\"port\":$(env_value "$id" GAMESERVER_CONTAINER_PORT)},\"nakama_http\":{\"protocol\":\"tcp\",\"host\":\"\",\"port\":$(env_value "$id" NAKAMA_HTTP_PORT),\"scheme\":\"https\"}},\"services\":[$fragment]}" "$WORK/stdout" || {
         printf '    json: %s\n' "$(cat "$WORK/stdout")"; return 1; }
     tls_key_not_logged "$TENANT_STATE_DIR/tls/$id/tls.key" || return 1
     [[ -z $PY ]] && return 0
@@ -847,10 +847,12 @@ reuse_keeps_free_block() {
     check_identity $id && registry_ports_unique
 }
 reuse_moves_taken_block() {
-    local ports_before secrets_before base newbase pw
+    local ports_before secrets_before base newbase pw host
     local -a p
     reset_docker
     apply_tenant moved || return 1
+    host=$(printf '%s.%s' reuse-host invalid)
+    printf 'TENANT_PUBLIC_HOST=%s\nGAMESERVER_PUBLIC_ADDR=%s:%s\n' "$host" "$host" "$(env_value moved GAMESERVER_CONTAINER_PORT)" >> "$TENANT_STATE_DIR/env/moved.env"
     ports_before=$(ports_for moved)
     secrets_before=$(secrets_of "$TENANT_STATE_DIR/env/moved.env")
     expect_exit 0 bash "$DEPROVISION" moved --apply || return 1
@@ -865,7 +867,8 @@ reuse_moves_taken_block() {
     [[ $newbase != "$base" && $(secrets_of "$TENANT_STATE_DIR/env/moved.env") == "$secrets_before" &&
        $(registry_rows moved) == 1 && ! -e $TENANT_STATE_DIR/retired/moved.env ]] || return 1
     [[ $(env_value moved GATEWAY_CONTAINER_PORT) == "$newbase" &&
-       $(env_value moved GAMESERVER_PUBLIC_ADDR) == ":$((newbase+2))" &&
+       $(env_value moved TENANT_PUBLIC_HOST) == "$host" &&
+       $(env_value moved GAMESERVER_PUBLIC_ADDR) == "$host:$((newbase+2))" &&
        $(env_value moved GAME_DB_URL) == *":$pw@localhost:$((newbase+5))/"* ]] || return 1
     registry_ports_unique
 }
@@ -1142,7 +1145,7 @@ run_case '--reuse-secrets with no existing state refuses: nothing to reuse' refu
 run_case '--reuse-secrets dry run with no existing state refuses too' refused 'nothing to reuse' brandnew --reuse-secrets
 run_case '--reuse-secrets on a registered tenant keeps secrets, ports and registry byte-identical' reuse_registered
 run_case '--reuse-secrets from the retired file keeps secrets and a still-free port block' reuse_keeps_free_block
-run_case '--reuse-secrets moves to a free block when the stored block was taken' reuse_moves_taken_block
+run_case '--reuse-secrets moves to a free block and keeps the public host when the stored block was taken' reuse_moves_taken_block
 run_case '--reuse-secrets refuses a stored env file with a missing or empty secret' reuse_incomplete_secrets
 run_case '--reuse-secrets never overrides a foreign or mismatched registry identity' reuse_foreign_identity
 run_case 'deprovision retires the env file; reuse consumes it; a stale retired file is replaced' deprovision_retires
@@ -1245,7 +1248,7 @@ tls_default_contract() {
     done
     tls_modes "$dir" "$TENANT_STATE_DIR/env/secure.env" || return 1
     grep -Eq '^65532:65532 .*/\.tls\.key\.[0-9]+$' "$WORK/chown.log" || return 1
-    [[ $(env_value secure GAMESERVER_SEALED) == "$(file_value "$TENANT_ENV_EXAMPLE" GAMESERVER_SEALED)" ]] || return 1
+    [[ $(env_value secure GAMESERVER_SEALED) == require ]] || return 1
     fingerprint=$(tls_fingerprint "$dir/tls.crt") || return 1
     [[ $(grep -Fc "TLS certificate: $dir/tls.crt" "$WORK/stdout") == 1 &&
        $(grep -Fc "Certificate SHA-256 fingerprint: $fingerprint" "$WORK/stdout") == 1 ]] &&
@@ -1278,7 +1281,9 @@ tls_opt_out() {
     expect_exit 0 bash "$TENANT" status plain || return 1
     grep -Fxq 'TLS: off' "$WORK/stdout" && ! grep -Fq 'fingerprint:' "$WORK/stdout" || return 1
     expect_exit 0 bash "$TENANT" status plain --json || return 1
-    grep -Fxq '{"tenant_id":"plain","compose_project":"rpg-t-plain","state":"stopped","tls":"off","watched":false,"tls_fingerprint":"","services":[]}' "$WORK/stdout" &&
+    grep -Fq '{"tenant_id":"plain","compose_project":"rpg-t-plain","state":"stopped","tls":"off","watched":false,"tls_fingerprint":"","public_host":"",' "$WORK/stdout" &&
+        grep -Fq '"nakama_http":{"protocol":"tcp","host":"","port":' "$WORK/stdout" &&
+        grep -Fq ',"scheme":"http"}},"services":[]}' "$WORK/stdout" &&
         ! grep -Fq 'docker-compose.tls.yml' "$WORK/stderr"
 }
 tls_reuse_pin() {
@@ -1360,6 +1365,63 @@ tls_generator_owner_failure() {
         grep -Fq 'TLS requires the gateway key owner 65532:65532' "$WORK/stderr" &&
         ! grep -Eq -- '-----BEGIN .*PRIVATE KEY-----' "$WORK/stdout" "$WORK/stderr"
 }
+sealed_dry_plan() {
+    local mode=$1
+    local -a flags=()
+    export TENANT_STATE_DIR=$WORK/sealed-dry-$mode
+    [[ $mode != off ]] || flags+=(--no-sealed)
+    expect_exit 0 bash "$TENANT" provision preview "${flags[@]}" || return 1
+    if [[ $mode == off ]]; then
+        grep -Fxq 'Sealed: off (--no-sealed)' "$WORK/stdout" || return 1
+    else
+        grep -Fxq 'Sealed: require' "$WORK/stdout" || return 1
+    fi
+    grep -Fxq 'Public endpoint: run tenant.sh endpoint preview --host <public-dns-or-ip> --apply to advertise a reachable address.' "$WORK/stdout" &&
+        grep -Fxq 'DRY RUN: nothing written (re-run with --apply)' "$WORK/stdout" &&
+        [[ ! -e $TENANT_STATE_DIR ]]
+}
+sealed_provision() {
+    local mode=$1
+    local -a flags=()
+    export TENANT_STATE_DIR=$WORK/sealed-new-$mode
+    [[ $mode != off ]] || flags+=(--no-sealed)
+    expect_exit 0 bash "$TENANT" provision secure --no-tls "${flags[@]}" --apply || return 1
+    [[ $(env_value secure GAMESERVER_SEALED) == "$mode" &&
+       $(env_value secure GAMESERVER_PUBLIC_ADDR) == ":$(env_value secure GAMESERVER_CONTAINER_PORT)" ]] &&
+        grep -Fq 'tenant.sh endpoint secure --host <public-dns-or-ip> --apply' "$WORK/stdout"
+}
+sealed_reuse() {
+    local mode=$1 before
+    local -a flags=()
+    export TENANT_STATE_DIR=$WORK/sealed-reuse-$mode
+    expect_exit 0 bash "$PROVISION" secure --no-tls --apply || return 1
+    case "$mode" in
+        off) sed -i 's/^GAMESERVER_SEALED=.*/GAMESERVER_SEALED=off/' "$TENANT_STATE_DIR/env/secure.env" ;;
+        override) flags+=(--no-sealed) ;;
+        missing) sed -i '/^GAMESERVER_SEALED=/d' "$TENANT_STATE_DIR/env/secure.env" ;;
+        retired)
+            sed -i 's/^GAMESERVER_SEALED=.*/GAMESERVER_SEALED=off/' "$TENANT_STATE_DIR/env/secure.env"
+            expect_exit 0 bash "$DEPROVISION" secure --apply --force || return 1 ;;
+    esac
+    before=$(snapshot)
+    expect_exit 0 bash "$PROVISION" secure --no-tls --reuse-secrets "${flags[@]}" || return 1
+    [[ $(snapshot) == "$before" ]] || return 1
+    expect_exit 0 bash "$PROVISION" secure --no-tls --reuse-secrets "${flags[@]}" --apply || return 1
+    case "$mode" in
+        require|missing) [[ $(env_value secure GAMESERVER_SEALED) == require ]] ;;
+        *) [[ $(env_value secure GAMESERVER_SEALED) == off ]] ;;
+    esac
+}
+run_case 'sealed default dry run prints require and the endpoint hint, writes nothing' sealed_dry_plan require
+run_case '--no-sealed dry run prints the opt-out and writes nothing' sealed_dry_plan off
+run_case 'new tenant requires sealed transport and retains the hostless public port' sealed_provision require
+run_case '--no-sealed explicitly writes off for a local tenant' sealed_provision off
+run_case 'reuse preserves sealed require' sealed_reuse require
+run_case 'reuse preserves an existing sealed off value' sealed_reuse off
+run_case '--no-sealed overrides a stored require value on reuse' sealed_reuse override
+run_case 'reuse defaults a missing sealed key to require' sealed_reuse missing
+run_case 'reuse preserves sealed off from the retired env file' sealed_reuse retired
+
 run_case 'TLS dry run is on by default, adds the overlay and writes nothing without sudo' tls_dry_plan on
 run_case '--no-tls dry run says off, omits the overlay and writes nothing' tls_dry_plan off
 run_case 'TLS default env keys, public pin, modes, owner request and sealed KCP are correct' tls_default_contract
@@ -1391,6 +1453,7 @@ deploy_suite() {
     printf '    deploy_test.sh: %s\n' "$(printf '%s\n' "$out" | tail -n 1)"
 }
 run_case 'deploy and history verbs: deploy_test.sh passes (good, rollback, dry run, lock, retention, history, usage)' deploy_suite
+run_case 'public endpoint and firewall contracts: endpoint_test.sh passes' env -u TENANT_STATE_DIR -u TENANT_ENVIRONMENTS_TSV -u TENANT_ENV_EXAMPLE bash "$HERE/endpoint_test.sh"
 
 backup_suite() {
     local out

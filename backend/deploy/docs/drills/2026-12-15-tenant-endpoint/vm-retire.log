@@ -1,0 +1,25 @@
+Run from backend/deploy:
+docker compose -p rpg-t-tep1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tep1215.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-tep1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tep1215.env --profile realtime down --volumes
+gateway_tcp tcp 20000
+game_udp udp 20002
+nakama_http tcp 20008
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20000 --cidr <address>
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20002 --cidr <address>
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20008 --cidr <address>
+TLS certificate directory retired to state/retired/tep1215.tls
+Remove watch target file: <vm-home>/tep1215-drill/source/backend/deploy/tenant/watch/tep1215.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/tep1215.env; containers and volumes unchanged
+rpg-t-tep1215_postgres-data
+rpg-t-tep1215_postgres-game-data
+rpg-t-tep1215_redis-data
+Untagged: rpg-mmo/gameserver-dotnet:tep1215-drill
+Deleted: sha256:ecfe5ad8bcf7e4b288b0ab3d5261177caa6cbaafa60e1cb88896c1f9aed7cf8f
+{"remaining":{"containers":0,"volumes":0,"networks":0},"baseline_containers":28,"existing_stacks_equal":false,"containers_equal":true,"after_counts":{"containers":28,"volumes":36,"networks":12},"inventory_redacted":true}
+Traceback (most recent call last):
+  File "<vm-home>/tep1215-drill/vm.py", line 102, in <module>
+    assert before == after
+           ^^^^^^^^^^^^^^^
+AssertionError

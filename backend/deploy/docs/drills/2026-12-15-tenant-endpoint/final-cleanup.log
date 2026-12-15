@@ -1,0 +1,2 @@
+﻿{"baseline_containers": 28, "containers_equal": true, "diff": {"volume": {"added": [], "removed": []}, "network": {"added": [], "removed": []}}}
+{"directory_removed": true, "existing_stacks_equal": true, "baseline_containers": 28, "baseline_volumes": 34, "baseline_networks": 12}
