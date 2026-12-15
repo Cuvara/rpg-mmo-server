@@ -69,6 +69,19 @@ assert (end - start).total_seconds() == 1800
 assert abs((start - dt.datetime.now(dt.timezone.utc)).total_seconds()) < 60
 PY
 
+cp "$tmp/body" "$tmp/firing-body"
+invoke "${base[@]}" --source backup --tenant pilot --label job=tenant-backup --label region=ap-southeast-2 --resolve
+check 'resolve exit' code_is 0
+check 'resolve preserves labels and ends now' json_check "$tmp/firing-body" <<'PY'
+import datetime as dt, json, sys
+resolved = json.load(open(sys.argv[1]))[0]
+firing = json.load(open(sys.argv[2]))[0]
+assert resolved['labels'] == firing['labels']
+assert resolved['endsAt'] == resolved['startsAt']
+end = dt.datetime.fromisoformat(resolved['endsAt'].replace('Z', '+00:00'))
+assert abs((end - dt.datetime.now(dt.timezone.utc)).total_seconds()) < 60
+PY
+
 for status in 200 201 202 204 299 300 400 401 429 500 503; do
   export FAKE_STATUS=$status FAKE_EXIT=0
   invoke "${base[@]}"

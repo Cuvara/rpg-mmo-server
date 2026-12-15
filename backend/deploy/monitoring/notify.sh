@@ -7,7 +7,7 @@ usage() {
   cat >&2 <<'USAGE'
 Usage: notify.sh --alertname Name --severity warning|critical|info --summary text
   [--source backup|operation|host|certificate|test] [--tenant id]
-  [--label key=value]... [--minutes N] [--dry-run]
+  [--label key=value]... [--minutes N] [--resolve] [--dry-run]
 ALERTMANAGER_URL defaults to http://127.0.0.1:9093; NOTIFY_CURL_CMD defaults to curl.
 USAGE
   exit 2
@@ -35,12 +35,13 @@ json_string() {
   REPLY+='"'
 }
 
-alertname= severity= summary= tenant= source=operation minutes=30 dry_run=false
+alertname= severity= summary= tenant= source=operation minutes=30 dry_run=false resolve=false
 summary_given=false tenant_given=false
 keys=() values=()
 while (($#)); do
   case "$1" in
     --dry-run) dry_run=true; shift; continue ;;
+    --resolve) resolve=true; shift; continue ;;
     --alertname|--severity|--summary|--source|--tenant|--label|--minutes)
       (($# >= 2)) || usage
       [[ $2 != --* ]] || usage ;;
@@ -85,7 +86,11 @@ json_string "$summary"
 summary_json=$REPLY
 now=$(date -u +%s)
 starts_at=$(date -u -d "@$now" +%Y-%m-%dT%H:%M:%SZ)
-ends_at=$(date -u -d "@$((now + minutes * 60))" +%Y-%m-%dT%H:%M:%SZ)
+if [[ $resolve == true ]]; then
+  ends_at=$starts_at
+else
+  ends_at=$(date -u -d "@$((now + minutes * 60))" +%Y-%m-%dT%H:%M:%SZ)
+fi
 body="[{\"labels\":{$labels},\"annotations\":{\"summary\":$summary_json},\"startsAt\":\"$starts_at\",\"endsAt\":\"$ends_at\"}]"
 if [[ $dry_run == true ]]; then printf '%s\n' "$body"; exit 0; fi
 

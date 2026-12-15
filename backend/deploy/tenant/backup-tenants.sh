@@ -36,7 +36,7 @@ selected() {
 # are likewise passed through PGUSER/PGDATABASE rather than process arguments.
 # No shim files contain credentials; all values exist only in child environments.
 docker() {
-    local a container interactive='' auth=0 pg=0
+    local container interactive='' auth=0 pg=0
     local -a args=() envs=()
     if [[ ${1:-} != exec ]]; then "$TENANT_BACKUP_DOCKER" "$@"; return; fi
     shift
@@ -64,23 +64,30 @@ docker() {
 }
 docker.exe() { docker "$@"; }
 
-notify_failure() {
-    local id=$1 step=$2
-    local -a cmd
+notify_backup() {
+    local id=$1 step=$2 result=$3
+    local -a cmd lifetime=(--minutes 1500)
+    [[ $result != success ]] || lifetime=(--resolve)
     read -r -a cmd <<< "${TENANT_BACKUP_NOTIFY_CMD:-bash $DEPLOY/monitoring/notify.sh}"
     if ! "${cmd[@]}" --alertname TenantBackupFailed --severity critical --source backup \
-        --tenant "$id" --summary "$step failed for tenant $id" >/dev/null 2>&1; then
+        --tenant "$id" --summary "$step $result for tenant $id" "${lifetime[@]}" >/dev/null 2>&1; then
         printf '[tenant-backup] notification failed for tenant %s\n' "$id" >&2
     fi
 }
 
-# Connection names appear in backup.sh's progress messages. Redact credentials
-# before writing any persistent log, including when a helper echoes an error.
+# Database and user names identify connections and are not authentication secrets;
+# preserve them for diagnostics. Mask passwords and AWS credentials only.
 redact_log() {
     local file=$1 key value line
     local -a secrets=()
     if [[ -r $file ]]; then
-        for key in POSTGRES_USER POSTGRES_DB POSTGRES_GAME_USER POSTGRES_GAME_DB REDIS_PASSWORD; do
+        local -a password_keys=(REDIS_PASSWORD)
+        while IFS= read -r line || [[ -n $line ]]; do
+            if [[ $line =~ ^[[:space:]]*(POSTGRES_[A-Z0-9_]*PASSWORD)= ]]; then
+                password_keys+=("${BASH_REMATCH[1]}")
+            fi
+        done < "$file"
+        for key in "${password_keys[@]}"; do
             value=$(tenant_env_get "$file" "$key") || true
             [[ -z $value ]] || secrets+=("$value")
         done
@@ -149,6 +156,11 @@ if [[ $APPLY == 0 ]]; then
     exit 0
 fi
 umask 077
+# Serialize applies sharing this backup root, before any manifest or dump writes.
+# Contention is an operator/run error, not a tenant failure: exit without paging.
+mkdir -p -- "$ROOT"
+exec 9> "$ROOT/.backup-tenants.lock"
+flock -n 9 || { echo '[tenant-backup] another backup run holds the run lock' >&2; exit 1; }
 mkdir -p -- "$ROOT/runs"
 MANIFEST=$(mktemp "$ROOT/runs/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.tsv")
 printf 'tenant\tstep\tresult\toffsite_set_id\tlocal_dumps\tlog_file\n' > "$MANIFEST"
@@ -169,7 +181,7 @@ for i in "${!IDS[@]}"; do
     log_file=$(mktemp "$log_dir/$(date -u +%Y%m%dT%H%M%S%NZ)-XXXXXX.log")
     log_name=${log_file##*/}
     # Persist progress outside the subshell without exposing credentials to the
-    # parent. Redact connection names before persisting the helper diagnostics.
+    # parent. Redact secrets before persisting the helper diagnostics.
     printf 'env\n' > "$WORK/step"
     : > "$WORK/set-id"
     if (
@@ -211,7 +223,8 @@ for i in "${!IDS[@]}"; do
     prune_logs "$log_dir"
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$step" "$result" "$set_id" "$dumps" "$id/logs/$log_name" >> "$MANIFEST"
     printf '[tenant-backup] tenant %s: %s (%s); log: %s\n' "$id" "$result" "$step" "$log_file"
-    if [[ $result != success ]]; then failed=1; notify_failure "$id" "$step"; fi
+    if [[ $result != success ]]; then failed=1; fi
+    notify_backup "$id" "$step" "$result"
 done
 printf '[tenant-backup] run manifest: %s\n' "$MANIFEST"
 exit "$failed"

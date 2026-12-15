@@ -1462,6 +1462,16 @@ backup_suite() {
 }
 run_case 'per-tenant backups: backup_test.sh passes (offsite, alerts, isolation, credentials, dry run)' backup_suite
 
+restore_suite() {
+    local out
+    out=$(bash "$HERE/restore_test.sh" 2>&1) || {
+        printf '%s\n' "$out" | grep -v ' PASS ' | sed 's/^/    /'
+        return 1
+    }
+    printf '    restore_test.sh: %s\n' "$(printf '%s\n' "$out" | tail -n 1)"
+}
+run_case 'per-tenant restores: restore_test.sh passes (dry run, overwrite refusal, helpers, credentials, recovery)' restore_suite
+
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"
     exit 1

@@ -28,14 +28,20 @@ while [[ ${1:-} == -e ]]; do
     case $2 in
         REDISCLI_AUTH) [[ ${REDISCLI_AUTH:-} == 'redis-secret-marker' ]] || exit 91 ;;
         PGUSER) [[ ${PGUSER:-} == 'pg-user-marker' ]] || exit 92 ;;
-        PGDATABASE) [[ ${PGDATABASE:-} == 'pg-db-marker' ]] || exit 93 ;;
+        PGDATABASE) [[ ${PGDATABASE:-} == pg-db-marker || ${PGDATABASE:-} == game || ${PGDATABASE:-} == gamestate ]] || exit 93 ;;
         *) exit 94 ;;
     esac
     shift 2
 done
 container=$1; shift
 case ${1:-} in
-    pg_dump) printf 'PGDMP synthetic archive\n' ;;
+    pg_dump)
+        if [[ ${LOG_SECRETS:-0} == 1 ]]; then
+            printf '%s\n' 'gamestate game pg-user-marker redis-secret-marker pg-secret-marker pg-game-secret-marker pg-admin-secret-marker aws-id-marker aws-secret-marker aws-token-marker' >&2
+            # backup.sh forwards pg_dump diagnostics only on failure.
+            exit 1
+        fi
+        printf 'PGDMP synthetic archive\n' ;;
     sh)
         # The unchanged db_put stages an archive over docker exec stdin.
         path=${3#*\'}; path=${path%\'}
@@ -89,7 +95,7 @@ new_case() {
             POSTGRES_GAME_USER=pg-user-marker POSTGRES_GAME_DB=pg-db-marker \
             REDIS_PASSWORD=redis-secret-marker 'IGNORED=$(touch forbidden)' > "$FX/state/env/$id.env"
     done
-    unset MISSING_CONTAINER NOTIFY_FAIL FAKE_AWS_FAIL_CP_MATCH FAKE_AGE_FAIL
+    unset MISSING_CONTAINER NOTIFY_FAIL FAKE_AWS_FAIL_CP_MATCH FAKE_AGE_FAIL LOG_SECRETS
 }
 run() {
     STATUS=0
@@ -108,19 +114,19 @@ two_succeed() {
             grep -Fq "custom-$id-$kind" "$FX/docker.log" || return 1
         done
     done
-    [[ ! -s $FX/notify.log && ! -e forbidden ]]
+    [[ $(grep -c -- '--resolve' "$FX/notify.log") == 2 && ! -e forbidden ]]
 }
 missing_container() {
     local kind=$1
     new_case; export MISSING_CONTAINER=custom-alpha-$kind; run --apply
     [[ $STATUS == 1 && $(remote_manifest_count) == 1 ]] || return 1
     [[ -n $(find "$FX/s3/bucket/fixture-bucket/tenants/beta" -name manifest.txt) ]] || return 1
-    [[ $(wc -l < "$FX/notify.log") == 1 ]] || return 1
+    [[ $(wc -l < "$FX/notify.log") == 2 && $(grep -c -- '--resolve' "$FX/notify.log") == 1 ]] || return 1
     grep -Fq -- '--tenant alpha' "$FX/notify.log" && grep -Fq -- '--alertname TenantBackupFailed --severity critical --source backup' "$FX/notify.log"
 }
 missing_env() {
     new_case; rm "$FX/state/env/alpha.env"; run --apply
-    [[ $STATUS == 1 && $(remote_manifest_count) == 1 && $(wc -l < "$FX/notify.log") == 1 ]] || return 1
+    [[ $STATUS == 1 && $(remote_manifest_count) == 1 && $(wc -l < "$FX/notify.log") == 2 ]] || return 1
     grep -Fq $'alpha\tenv\tfailed\t' "$(manifest)"
 }
 notify_fails() {
@@ -146,7 +152,7 @@ unknown_filter() {
 }
 offsite_fails() {
     new_case; export FAKE_AWS_FAIL_CP_MATCH=/alpha/; run --apply
-    [[ $STATUS == 1 && $(remote_manifest_count) == 1 && $(wc -l < "$FX/notify.log") == 1 ]] || return 1
+    [[ $STATUS == 1 && $(remote_manifest_count) == 1 && $(wc -l < "$FX/notify.log") == 2 ]] || return 1
     grep -Fq $'alpha\toffsite\tfailed\t' "$(manifest)"
 }
 no_secrets() {
@@ -156,10 +162,64 @@ no_secrets() {
     local -a logs=()
     mapfile -t logs < <(find "$FX/backups" -path '*/logs/*.log' -type f)
     [[ ${#logs[@]} == 2 ]] || return 1
-    for marker in redis-secret-marker pg-user-marker pg-db-marker aws-id-marker aws-secret-marker aws-token-marker; do
+    for marker in redis-secret-marker aws-id-marker aws-secret-marker aws-token-marker; do
         ! grep -Fq "$marker" "$FX/output" "$FX/docker.log" "$FX/age.log" "$FX/s3/calls.log" "$(manifest)" "${logs[@]}" || return 1
     done
+    # Public connection names remain in diagnostic logs, but not process argv.
+    ! grep -Eq 'pg-user-marker|pg-db-marker' "$FX/docker.log" || return 1
     grep -Fq -- '-e REDISCLI_AUTH' "$FX/docker.log" && grep -Fq -- '-e PGUSER -e PGDATABASE' "$FX/docker.log"
+}
+secret_redaction() {
+    new_case
+    printf '%s\n' POSTGRES_DB=game POSTGRES_GAME_DB=gamestate \
+        POSTGRES_PASSWORD=pg-secret-marker POSTGRES_GAME_PASSWORD=pg-game-secret-marker \
+        POSTGRES_ADMIN_PASSWORD=pg-admin-secret-marker >> "$FX/state/env/alpha.env"
+    export LOG_SECRETS=1
+    run --apply --tenant alpha
+    [[ $STATUS == 1 ]] || return 1
+    local log marker
+    log=$(find "$FX/backups/alpha/logs" -name '*.log' -type f | head -n 1)
+    grep -Fq 'gamestate game pg-user-marker' "$log" || return 1
+    grep -Fq '[REDACTED]' "$log" || return 1
+    for marker in redis-secret-marker pg-secret-marker pg-game-secret-marker pg-admin-secret-marker \
+        aws-id-marker aws-secret-marker aws-token-marker; do
+        ! grep -Fq "$marker" "$log" || return 1
+    done
+}
+recovery_notification() {
+    new_case
+    export MISSING_CONTAINER=custom-alpha-postgres
+    run --apply --tenant alpha
+    [[ $STATUS == 1 ]] || return 1
+    grep -Fq -- '--minutes 1500' "$FX/notify.log" || return 1
+    ! grep -Fq -- '--resolve' "$FX/notify.log" || return 1
+    unset MISSING_CONTAINER
+    run --apply --tenant alpha
+    [[ $STATUS == 0 && $(wc -l < "$FX/notify.log") == 2 ]] || return 1
+    grep -Fq -- '--resolve' "$FX/notify.log" || return 1
+    [[ $(grep -c -- '--alertname TenantBackupFailed --severity critical --source backup --tenant alpha' "$FX/notify.log") == 2 ]]
+}
+resolve_failure() {
+    new_case; export NOTIFY_FAIL=1; run --apply --tenant alpha
+    [[ $STATUS == 0 && $(remote_manifest_count) == 1 ]] || return 1
+    grep -Fq -- '--resolve' "$FX/notify.log" && grep -Fq 'notification failed for tenant alpha' "$FX/output"
+}
+run_locked() {
+    new_case
+    mkdir -p "$FX/backups"
+    (
+        exec 8> "$FX/backups/.backup-tenants.lock"
+        flock -n 8 || exit 1
+        run --apply
+        [[ $STATUS == 1 && ! -d $FX/backups/runs && ! -e $FX/docker.log && ! -e $FX/notify.log ]] || exit 1
+        grep -Fq 'another backup run holds the run lock' "$FX/output" || exit 1
+        run
+        [[ $STATUS == 0 && ! -d $FX/backups/runs ]] || exit 1
+        grep -Fq 'DRY RUN' "$FX/output"
+    ) || return 1
+    # The same lock file can be acquired after the holder exits.
+    run --apply --tenant alpha
+    [[ $STATUS == 0 && -n $(manifest) ]]
 }
 failure_log() {
     new_case; export MISSING_CONTAINER=custom-alpha-postgres; run --apply
@@ -218,5 +278,9 @@ check 'offsite failure alerts once and continues' offsite_fails
 check 'secrets never enter output, argv logs, manifest or tenant logs' no_secrets
 check 'failed tenant log preserves helper error, is private and is linked from result and manifest' failure_log
 check 'only the newest fourteen tenant logs are retained' log_retention
+check 'database names survive while Redis, all PostgreSQL passwords and AWS secrets are masked' secret_redaction
+check 'failure lasts 1500 minutes and a later success resolves the same tenant labels' recovery_notification
+check 'resolution delivery failure does not fail a successful backup' resolve_failure
+check 'held run lock refuses apply without manifest or page, permits dry run and releases on exit' run_locked
 if ((failures || !cases)); then printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"; exit 1; fi
 printf 'RESULT=PASS (%d cases, 0 failures)\n' "$cases"
