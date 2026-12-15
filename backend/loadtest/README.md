@@ -42,6 +42,43 @@ the game servers run with a `TRANSPORT_KEY`, pass the same key with
 `-transport-key` (or `TRANSPORT_KEY`); a mismatch shows up as datagrams dropped
 as checksum errors (`client.kcp.in_csum_errors`) and players timing out at join.
 
+### Real combat (`-attack nearest`)
+
+Real combat is opt-in; the default (also `-attack off`) keeps the existing
+movement-only inputs and result JSON unchanged. For a reward-path drill, add:
+
+```bash
+./loadtest -players 10 -duration 12m -attack nearest -run-id combat-drill -json combat.json
+```
+
+Each bot selects the nearest live `mob` in its reconstructed snapshot AOI,
+steers toward it with a unit movement vector, stops within 2.5 units, and sends
+its real entity ID in `MsgInput.AttackTargetID`. Equal distances use entity ID
+order. Death, despawn and keyframes trigger selection again. Field-level deltas
+preserve the last known position, HP and type. A missing/dead player, no visible
+live mob, a resync, or a snapshot older than one second stops combat inputs;
+selection resumes when usable snapshots arrive. While enabled, combat steering
+replaces `-movement`, including `still`. Churn quiescing still stops all actions.
+
+The server owns range, damage, cooldown, kills and rewards. The current basic
+attack has a 3-unit range and a 500 ms simulation cooldown; bots leave a range
+margin and wait 750 ms worth of **observed server ticks**, plus one tick, between
+attack attempts. The rate comes from the run's server-rate discovery (60 Hz
+fallback). Snapshot age and concurrent combat can still cause rejected attempts;
+this mode does not claim that every sent attack lands. Active abuse players
+cannot be combined with `-attack nearest`.
+
+Combat results record `config.attack: "nearest"` and
+`client.attacks_sent_total` (omitted when zero), counting successful attack-input
+writes inside the measurement window. This is not an accepted-attack or kill
+counter: snapshot acknowledgements do not acknowledge combat acceptance. Compare
+the server's `/status` `attacks_received`, `attacks_accepted`, `attacks_rejected`,
+`attacks_unresolved` and `attack_kills` before/after the run, and inspect
+`inputs_rejected_by_reason` for range/cooldown failures. Use Nakama-authenticated
+accounts (`-auth nakama`) when verifying actual reward recipients, and ensure the
+server has enemies and its reward RPC path configured. Presigned accounts can
+exercise combat but do not by themselves prove Nakama reward delivery.
+
 ### Heartbeat
 
 Both peers run the same heartbeat: they send `MsgPing` every 10s and close any

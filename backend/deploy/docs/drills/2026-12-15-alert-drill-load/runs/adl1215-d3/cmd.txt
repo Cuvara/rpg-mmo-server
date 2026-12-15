@@ -1,0 +1,1 @@
+./loadtest -join direct -sealed -encoding proto -auth presigned -attack nearest -players 50 -ramp 2 -duration 24m -tick-rate 15 -warmup 5s -baseline-entities 300 -gameserver-addr 127.0.0.1:9000 -server-id gs-dotnet-map_01 -gameserver-metrics http://127.0.0.1:9101/metrics -gateway-metrics '' -run-id adl1215-d3 -label adl1215-d3 -json runs/adl1215-d3/result.json 

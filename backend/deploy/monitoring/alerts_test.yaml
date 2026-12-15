@@ -1,0 +1,161 @@
+# promtool unit tests for alerts.yaml: the three rules the idle alerting drill could not
+# fire (issue #579; drills/2026-12-15-alert-drill-load.md).
+#
+# Run from backend/deploy:
+#   docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint promtool \
+#     prom/prometheus test rules /m/alerts_test.yaml
+#
+# Not loaded by Prometheus: prometheus.yaml names /otel-lgtm/alerts.yaml only, and
+# compose mounts alerts.yaml by name.
+
+rule_files:
+  - alerts.yaml
+
+evaluation_interval: 15s
+
+tests:
+  # NakamaRewardPathSilent, the case it is named for: NAKAMA_URL unset, so the server
+  # makes no reward call and the outcome counter is never exported. A player is online
+  # for 45 minutes. The old expression (`rate(outcomes[15m]) == 0 and players > 0`)
+  # returned nothing here, so this test failed on it.
+  - interval: 1m
+    input_series:
+      - series: 'gameserver_players_online{job="gameserver-container",game="cuvara",map_id="map_01"}'
+        values: '1+0x45'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: NakamaRewardPathSilent
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: NakamaRewardPathSilent
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              game: cuvara
+              map_id: map_01
+            exp_annotations:
+              summary: >-
+                No reward_kills answers on cuvara/map_01 in 15 minutes
+                with players online.
+              description: >-
+                Either nothing is dying, or the reward path is not being reached at all
+                (NAKAMA_URL unset logs `Nakama: disabled` at boot and issues no RPC -- which
+                is exactly how the k8s fleet ran for weeks with every deploy green). Info,
+                not warning: an empty map is a normal state and this rule cannot tell the
+                two apart on its own.
+
+  # NakamaRewardPathSilent, the case the old expression did cover: the server was paid,
+  # then reward answers stopped. Answers until 10m, flat after; rate[15m] reaches 0 at
+  # 25m, so the alert fires at 55m.
+  - interval: 1m
+    input_series:
+      - series: 'gameserver_players_online{job="gameserver-container",game="cuvara",map_id="map_01"}'
+        values: '1+0x60'
+      - series: 'gameserver_nakama_reward_outcomes_total{job="gameserver-container",game="cuvara",map_id="map_01",outcome="granted"}'
+        values: '0+2x10 20+0x50'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: NakamaRewardPathSilent
+        exp_alerts: []
+      - eval_time: 56m
+        alertname: NakamaRewardPathSilent
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              game: cuvara
+              map_id: map_01
+            exp_annotations:
+              summary: >-
+                No reward_kills answers on cuvara/map_01 in 15 minutes
+                with players online.
+              description: >-
+                Either nothing is dying, or the reward path is not being reached at all
+                (NAKAMA_URL unset logs `Nakama: disabled` at boot and issues no RPC -- which
+                is exactly how the k8s fleet ran for weeks with every deploy green). Info,
+                not warning: an empty map is a normal state and this rule cannot tell the
+                two apart on its own.
+
+  # NakamaRewardPathSilent stays quiet while rewards land, and on an empty map.
+  - interval: 1m
+    input_series:
+      - series: 'gameserver_players_online{job="gameserver-container",game="cuvara",map_id="map_01"}'
+        values: '1+0x60'
+      - series: 'gameserver_nakama_reward_outcomes_total{job="gameserver-container",game="cuvara",map_id="map_01",outcome="granted"}'
+        values: '0+2x60'
+      - series: 'gameserver_players_online{job="gameserver-map02",game="cuvara",map_id="map_02"}'
+        values: '0+0x60'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: NakamaRewardPathSilent
+        exp_alerts: []
+
+  # NakamaRewardsNotLanding: every answer not_granted (plaintext NAKAMA_URL against an
+  # HTTPS Nakama, ADR-24 §8.1). Ratio 1.0 from the first rate at 1m, firing at 11m.
+  # A map whose answers are all granted stays quiet.
+  - interval: 1m
+    input_series:
+      - series: 'gameserver_nakama_reward_outcomes_total{job="gameserver-map02",game="cuvara",map_id="map_02",outcome="not_granted"}'
+        values: '0+3x20'
+      - series: 'gameserver_nakama_reward_outcomes_total{job="gameserver-container",game="cuvara",map_id="map_01",outcome="granted"}'
+        values: '0+3x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: NakamaRewardsNotLanding
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: NakamaRewardsNotLanding
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              game: cuvara
+              map_id: map_02
+            exp_annotations:
+              summary: >-
+                More than half of reward_kills answers on cuvara/map_02
+                did not land for 10 minutes.
+              description: >-
+                Players are killing things and not being paid, while the game itself looks
+                healthy -- this hop fails quietly by design of the code around it (ADR-24
+                §8.1). Check, in order: whether NAKAMA_URL on the pod matches the scheme
+                Nakama is actually serving (a stale Allocated GameServer keeps the env it
+                was created with), whether NAKAMA_TLS_PIN is set for a self-signed
+                certificate, and whether Nakama's client API on :7350 answers at all -- the
+                k8s probes watch :9100 and cannot see :7350 wedge.
+                Per-pod attribution (namespace rpg-k8s-realtime for the default game
+                cuvara, rpg-k8s-realtime-<game> for any other, ADR-33 D7):
+                kubectl -n rpg-k8s-realtime logs -l agones.dev/role=gameserver --prefix
+                --tail=200 | grep -E 'NakamaTLS|reward|certificate'
+
+  # GameServerTickOverrun at the production 5%: 60 Hz base ticks (3600 per minute).
+  # map_01 overruns 10% of ticks and fires 10m after the first rate (11m); map_02
+  # overruns 3% and stays quiet.
+  - interval: 1m
+    input_series:
+      - series: 'gameserver_tick_duration_seconds_count{job="gameserver-container",game="cuvara",map_id="map_01"}'
+        values: '0+3600x20'
+      - series: 'gameserver_tick_overruns_total{job="gameserver-container",game="cuvara",map_id="map_01"}'
+        values: '0+360x20'
+      - series: 'gameserver_tick_duration_seconds_count{job="gameserver-map02",game="cuvara",map_id="map_02"}'
+        values: '0+3600x20'
+      - series: 'gameserver_tick_overruns_total{job="gameserver-map02",game="cuvara",map_id="map_02"}'
+        values: '0+108x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: GameServerTickOverrun
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: GameServerTickOverrun
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              game: cuvara
+              map_id: map_01
+            exp_annotations:
+              summary: >-
+                More than 5% of base ticks on cuvara/map_01
+                have overrun their budget for 10 minutes.
+              description: >-
+                The configured base simulation rate is not sustainable with the
+                current workload. Check CPU saturation and throttling, GC pauses,
+                and simulation-group durations first; compare SIM_CRITICAL_HZ with
+                the available CPU budget before changing rates or capacity.

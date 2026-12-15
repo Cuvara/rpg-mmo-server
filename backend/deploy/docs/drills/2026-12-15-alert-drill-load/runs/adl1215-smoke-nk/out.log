@@ -1,0 +1,24 @@
+[loadtest] run adl1215-smoke-nk: ramping 5 players at 2.0/s (movement=cluster auth=nakama)
+[loadtest] ramp issued in 2.003s; settling for 5s
+[loadtest] measuring for 1m30s
+[loadtest] players=5 DEGRADED: INVALID: server reported 403 entities for a 5-player level with a 300-entity baseline; it was not empty when the level started — rerun this level
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+5        5       cluster  0.26ms    0.86ms    0.19ms     0%           60.00    66.6ms    68.5ms    48.9ms   68.7ms   17190     568       100.00%  0%        0%        0     INVALID
+
+  players=5     INVALID: server reported 403 entities for a 5-player level with a 300-entity baseline; it was not empty when the level started — rerun this level
+  players=5 graceful leaves (whole run, including teardown) 5   send failures 0   ACK timeouts 0   ACK unknown 0
+
+HIGHEST PASSING LEVEL: none — every level degraded
+1 level(s) were INVALID and excluded — the sweep above is incomplete, rerun them.
+
+--- capacity (0 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+5        0/0    1        0.0ms       0.0..0.0ms             0.0..0.0ms             0.0
+
+CEILING: undetermined — no level produced a usable verdict
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to runs/adl1215-smoke-nk/result.json

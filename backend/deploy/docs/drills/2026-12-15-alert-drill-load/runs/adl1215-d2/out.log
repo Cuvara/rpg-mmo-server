@@ -1,0 +1,4 @@
+[loadtest] run adl1215-d2: ramping 1 players at 2.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 0s; settling for 5s
+[loadtest] measuring for 50m0s
+loadtest: no run completed

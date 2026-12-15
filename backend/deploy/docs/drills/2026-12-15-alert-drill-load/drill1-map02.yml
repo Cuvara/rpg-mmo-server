@@ -1,0 +1,5 @@
+services:
+  gameserver-dotnet-map02:
+    environment:
+      NAKAMA_URL: http://nakama:7350
+      NAKAMA_TLS_PIN: ""

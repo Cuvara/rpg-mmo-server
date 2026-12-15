@@ -39,6 +39,7 @@ type ResultConfig struct {
 	ClientTickHz int     `json:"client_tick_hz"`
 	AuthMode     string  `json:"auth_mode"`
 	Movement     string  `json:"movement"`
+	Attack       string  `json:"attack,omitempty"`
 	// Encoding is the wire encoding the virtual players spoke ("json" or
 	// "proto"). Recorded so a result file is self-describing: the two encodings
 	// produce very different bandwidth numbers from identical load parameters.
@@ -113,6 +114,7 @@ type ClientStats struct {
 	KeyframesTotal        int `json:"keyframes_total"`
 	DeltasTotal           int `json:"deltas_total"`
 	InputsTotal           int `json:"inputs_total"`
+	AttacksSentTotal      int `json:"attacks_sent_total,omitempty"`
 
 	// HeartbeatsTotal counts MsgPing frames the virtual players answered, on the
 	// game-server socket and on the held gateway socket respectively. They are
