@@ -1,0 +1,217 @@
+#!/usr/bin/env bash
+# Back up registered tenants. Read-only registry snapshot; no tenant state lock:
+# concurrent lifecycle changes fail the affected backup and page its owner.
+# Default: plan only. --apply writes dumps, encrypted offsite sets and a run TSV.
+set -euo pipefail
+set +x
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+DEPLOY=$(cd -- "$HERE/.." && pwd)
+source "$HERE/lib.sh"
+STATE_DIR=${TENANT_STATE_DIR:-$HERE/state}
+ROOT=${TENANT_BACKUP_ROOT:-/var/backups/rpg-mmo-tenants}
+BASE=${TENANT_OFFSITE_S3_BASE:-}
+APPLY=0
+FILTER=()
+usage() { echo 'Usage: backup-tenants.sh [--apply] [--tenant <id>]...'; }
+valid_id() { [[ $1 =~ ^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$ && $1 != *--* ]]; }
+while (($#)); do
+    case $1 in
+        --apply) APPLY=1; shift ;;
+        --tenant) [[ $# -ge 2 ]] && valid_id "$2" || { usage >&2; exit 2; }; FILTER+=("$2"); shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+done
+[[ $ROOT != *$'\t'* && $ROOT != *$'\n'* ]] || exit 2
+selected() {
+    local wanted
+    ((${#FILTER[@]})) || return 0
+    for wanted in "${FILTER[@]}"; do [[ $wanted != "$1" ]] || return 0; done
+    return 1
+}
+
+# The unchanged Redis helper calls docker with `redis-cli -a PASSWORD`.
+# Intercept that call as an inherited Bash function, before exec creates a
+# process, and forward REDISCLI_AUTH by name only. PostgreSQL connection names
+# are likewise passed through PGUSER/PGDATABASE rather than process arguments.
+# No shim files contain credentials; all values exist only in child environments.
+docker() {
+    local a container interactive='' auth=0 pg=0
+    local -a args=() envs=()
+    if [[ ${1:-} != exec ]]; then "$TENANT_BACKUP_DOCKER" "$@"; return; fi
+    shift
+    if [[ ${1:-} == -i ]]; then interactive=-i; shift; fi
+    container=$1; shift
+    if [[ ${1:-} == redis-cli ]]; then
+        args+=(redis-cli); shift
+        if [[ ${1:-} == -a ]]; then
+            export REDISCLI_AUTH=$2
+            auth=1; shift 2
+        fi
+    elif [[ ${1:-} == pg_dump ]]; then
+        args+=(pg_dump); shift; pg=1
+    fi
+    while (($#)); do
+        if [[ $pg == 1 && $1 == -U ]]; then export PGUSER=$2; shift 2
+        elif [[ $pg == 1 && $1 == -d ]]; then export PGDATABASE=$2; shift 2
+        else args+=("$1"); shift; fi
+    done
+    [[ $auth == 0 ]] || envs+=(-e REDISCLI_AUTH)
+    [[ $pg == 0 ]] || envs+=(-e PGUSER -e PGDATABASE)
+    local -a call=(exec)
+    [[ -z $interactive ]] || call+=("$interactive")
+    "$TENANT_BACKUP_DOCKER" "${call[@]}" "${envs[@]}" "$container" "${args[@]}"
+}
+docker.exe() { docker "$@"; }
+
+notify_failure() {
+    local id=$1 step=$2
+    local -a cmd
+    read -r -a cmd <<< "${TENANT_BACKUP_NOTIFY_CMD:-bash $DEPLOY/monitoring/notify.sh}"
+    if ! "${cmd[@]}" --alertname TenantBackupFailed --severity critical --source backup \
+        --tenant "$id" --summary "$step failed for tenant $id" >/dev/null 2>&1; then
+        printf '[tenant-backup] notification failed for tenant %s\n' "$id" >&2
+    fi
+}
+
+# Connection names appear in backup.sh's progress messages. Redact credentials
+# before writing any persistent log, including when a helper echoes an error.
+redact_log() {
+    local file=$1 key value line
+    local -a secrets=()
+    if [[ -r $file ]]; then
+        for key in POSTGRES_USER POSTGRES_DB POSTGRES_GAME_USER POSTGRES_GAME_DB REDIS_PASSWORD; do
+            value=$(tenant_env_get "$file" "$key") || true
+            [[ -z $value ]] || secrets+=("$value")
+        done
+    fi
+    for key in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do
+        value=${!key:-}
+        [[ -z $value ]] || secrets+=("$value")
+    done
+    while IFS= read -r line || [[ -n $line ]]; do
+        for value in "${secrets[@]}"; do line=${line//"$value"/[REDACTED]}; done
+        printf '%s\n' "$line" || return 1
+    done
+}
+
+prune_logs() {
+    local dir=$1 name index=0
+    local -a names=()
+    mapfile -t names < <(find "$dir" -maxdepth 1 -type f -name '*.log' -printf '%f\n' | sort -r)
+    for name in "${names[@]}"; do
+        [[ $name =~ ^[0-9]{8}T[0-9]{6}([0-9]{9})?Z(-[a-zA-Z0-9]{6})?\.log$ ]] || continue
+        index=$((index+1))
+        if ((index > 14)); then rm -f -- "$dir/$name"; fi
+    done
+}
+
+# Extract only the public set id before redaction: a short credential could
+# otherwise match text in the helper's final status message.
+record_offsite_set() {
+    local line
+    while IFS= read -r line || [[ -n $line ]]; do
+        if [[ $line =~ ^\[offsite-backup\]\ done:\ set\ ([0-9]{8}T[0-9]{6}Z)$ ]]; then
+            printf '%s\n' "${BASH_REMATCH[1]}" > "$WORK/set-id" || return 1
+        fi
+        printf '%s\n' "$line" || return 1
+    done
+}
+
+# Capture the registry once; provisioning publishes it atomically. Never source
+# tenant env files: only the explicit connection keys are read with lib.sh.
+ROWS=()
+if [[ -e $STATE_DIR/tenants.tsv ]]; then
+    [[ -r $STATE_DIR/tenants.tsv ]] || { echo 'Cannot read tenant registry' >&2; exit 1; }
+    mapfile -t ROWS < "$STATE_DIR/tenants.tsv"
+fi
+IDS=() PREFIXES=()
+declare -A SEEN=()
+for row in "${ROWS[@]}"; do
+    IFS=$'\t' read -r environment directory project prefix ports <<< "$row"
+    [[ $environment == tenant-* ]] || continue
+    id=${environment#tenant-}
+    valid_id "$id" && [[ $prefix =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || { echo 'Malformed tenant registry identity' >&2; exit 1; }
+    [[ -z ${SEEN[$id]+x} ]] || { echo 'Duplicate tenant registry identity' >&2; exit 1; }
+    SEEN[$id]=1
+    selected "$id" || continue
+    IDS+=("$id"); PREFIXES+=("$prefix")
+done
+for id in "${FILTER[@]}"; do
+    [[ -n ${SEEN[$id]+x} ]] || { printf 'Tenant %s is not registered\n' "$id" >&2; exit 1; }
+done
+if ((${#IDS[@]} == 0)); then echo '[tenant-backup] no tenants selected (no tenants in registry)'; exit 0; fi
+if [[ $APPLY == 0 ]]; then
+    for i in "${!IDS[@]}"; do
+        printf '[tenant-backup] DRY RUN: tenant %s containers %s-{postgres,postgres-game,redis}; dumps %s/%s; offsite %s/%s\n' \
+            "${IDS[i]}" "${PREFIXES[i]}" "$ROOT" "${IDS[i]}" "$BASE" "${IDS[i]}"
+    done
+    exit 0
+fi
+umask 077
+mkdir -p -- "$ROOT/runs"
+MANIFEST=$(mktemp "$ROOT/runs/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.tsv")
+printf 'tenant\tstep\tresult\toffsite_set_id\tlocal_dumps\tlog_file\n' > "$MANIFEST"
+WORK=$(mktemp -d)
+trap 'rm -rf -- "$WORK"' EXIT
+TENANT_BACKUP_DOCKER=$(type -P docker || type -P docker.exe || true)
+export TENANT_BACKUP_DOCKER
+export -f docker docker.exe
+failed=0
+for i in "${!IDS[@]}"; do
+    id=${IDS[i]} prefix=${PREFIXES[i]}
+    step=env result=failed set_id='' dumps=''
+    log_dir=$ROOT/$id/logs
+    mkdir -p -- "$log_dir"
+    # Reserve a private file before pipeline subprocesses open it. mktemp
+    # creates mode 0600 and prevents timestamp collisions from truncating
+    # a previous run's diagnostics, even on clocks with coarse resolution.
+    log_file=$(mktemp "$log_dir/$(date -u +%Y%m%dT%H%M%S%NZ)-XXXXXX.log")
+    log_name=${log_file##*/}
+    # Persist progress outside the subshell without exposing credentials to the
+    # parent. Redact connection names before persisting the helper diagnostics.
+    printf 'env\n' > "$WORK/step"
+    : > "$WORK/set-id"
+    if (
+        set -e
+        env_file=$STATE_DIR/env/$id.env
+        [[ -r $env_file ]] || exit 1
+        for key in POSTGRES_USER POSTGRES_DB POSTGRES_GAME_USER POSTGRES_GAME_DB REDIS_PASSWORD; do
+            value=$(tenant_env_get "$env_file" "$key") || exit 1
+            [[ -n $value ]] || exit 1
+            export "$key=$value"
+        done
+        export META_CONTAINER=$prefix-postgres GAME_CONTAINER=$prefix-postgres-game REDIS_CONTAINER=$prefix-redis
+        # Force compose transport and all three data stores, regardless of the
+        # operator's ambient single-stack backup configuration.
+        unset BACKUP_KUBE_CONTEXT DB_CONNECTION_MODE REDIS_CONNECTION_MODE
+        export BACKUP_DIR=$ROOT/$id REDIS_BACKUP_DIR=$ROOT/$id/redis OFFSITE_INCLUDE_REDIS=1
+        printf 'config\n' > "$WORK/step"
+        [[ $BASE =~ ^s3://[^/[:space:]]+(/[^[:space:]]*)?$ ]] || exit 1
+        export OFFSITE_S3_URI=${BASE%/}/$id
+        [[ -n $TENANT_BACKUP_DOCKER ]] || exit 1
+        printf 'postgres\n' > "$WORK/step"
+        bash "$DEPLOY/db/backup.sh" --dir "$ROOT/$id" || exit 1
+        printf 'redis\n' > "$WORK/step"
+        bash "$DEPLOY/db/redis-backup.sh" --dir "$ROOT/$id/redis" || exit 1
+        printf 'offsite\n' > "$WORK/step"
+        bash "$DEPLOY/db/offsite-backup.sh" --apply --dir "$ROOT/$id" | record_offsite_set || exit 1
+    ) 2>&1 | redact_log "$STATE_DIR/env/$id.env" > "$log_file"; then
+        # A successful offsite exit includes its committed remote set id.
+        set_id=$(cat "$WORK/set-id")
+        if [[ $set_id =~ ^[0-9]{8}T[0-9]{6}Z$ ]]; then result=success; fi
+    fi
+    step=$(cat "$WORK/step")
+    # Only timestamped canonical names enter the manifest, never arbitrary paths.
+    for kind in meta gamestate redis; do
+        extension=dump; [[ $kind != redis ]] || extension=rdb
+        latest=$(find "$ROOT/$id/$kind" -maxdepth 1 -type f -name "$kind-*.$extension" -printf '%f\n' 2>/dev/null | sort -r | head -n 1) || true
+        if [[ $latest =~ ^(meta|gamestate|redis)-[0-9]{8}T[0-9]{6}Z\.(dump|rdb)$ ]]; then dumps+=${dumps:+,}$kind/$latest; fi
+    done
+    prune_logs "$log_dir"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$step" "$result" "$set_id" "$dumps" "$id/logs/$log_name" >> "$MANIFEST"
+    printf '[tenant-backup] tenant %s: %s (%s); log: %s\n' "$id" "$result" "$step" "$log_file"
+    if [[ $result != success ]]; then failed=1; notify_failure "$id" "$step"; fi
+done
+printf '[tenant-backup] run manifest: %s\n' "$MANIFEST"
+exit "$failed"

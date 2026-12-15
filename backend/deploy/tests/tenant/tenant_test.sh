@@ -11,6 +11,7 @@ DEPLOY_P=$(cd -- "$DEPLOY" && pwd -P)
 WORK=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$WORK"' EXIT
 export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip
+export TENANT_WATCH_DIR=$WORK/watch
 # Legacy lifecycle cases stub Docker and do not need a host-built plugin.
 # Dedicated plugin cases below use auto and their own deploy-tree fixture.
 export TENANT_PLUGIN_CHECK=skip
@@ -404,13 +405,15 @@ PY
 cat > "$WORK/pytools/status_flat.py" <<'PY'
 import json, sys
 doc = json.load(sys.stdin)
-assert list(doc) == ["tenant_id", "compose_project", "state", "tls", "tls_fingerprint", "public_host", "endpoints", "services"]
+assert list(doc) == ["tenant_id", "compose_project", "state", "tls", "watched", "tls_fingerprint", "public_host", "endpoints", "services"]
 assert doc["state"] in ("running", "stopped", "partial")
 assert doc["tls"] in ("on", "off")
+assert type(doc["watched"]) is bool
 assert isinstance(doc["tls_fingerprint"], str)
 assert isinstance(doc["services"], list)
-for k in ("tenant_id", "compose_project", "state", "tls", "tls_fingerprint"):
-    print(k, doc[k], sep="\t")
+for k in ("tenant_id", "compose_project", "state", "tls", "watched", "tls_fingerprint"):
+    value = str(doc[k]).lower() if k == "watched" else doc[k]
+    print(k, value, sep="\t")
 for s in doc["services"]:
     assert list(s) == ["service", "state", "health"]
     assert all(isinstance(v, str) for v in s.values())
@@ -510,9 +513,10 @@ list_json_check() {
 }
 # Fixture lines (printf format) -> compose ps output; check one status call.
 status_check() {
-    local id=$1 want=$2 content=$3 rel expected_cmd before lines_before fragment first=1 service state health fingerprint
+    local id=$1 want=$2 content=$3 watch=${4:-off} watched=false rel expected_cmd before lines_before fragment first=1 service state health fingerprint
     # shellcheck disable=SC2059
     printf "$content" > "$WORK/compose-ps.out"
+    if [[ $watch == on ]]; then watched=true; fi
     rel=$(realpath -m --relative-to="$DEPLOY_P" -- "$TENANT_STATE_DIR/env/$id.env")
     fingerprint=$(openssl x509 -in "$TENANT_STATE_DIR/tls/$id/tls.crt" -noout -fingerprint -sha256)
     fingerprint=${fingerprint#*=}
@@ -526,7 +530,8 @@ status_check() {
     [[ $(sed -n 1p "$WORK/stdout") == "TENANT $id PROJECT rpg-t-$id" ]] || return 1
     grep -Fxq 'TLS: on' "$WORK/stdout" &&
         grep -Fxq "Certificate SHA-256 fingerprint: $fingerprint" "$WORK/stdout" || return 1
-    tail -n +8 "$WORK/stdout" | cmp -s - "$WORK/compose-ps.out" || return 1
+    [[ $(sed -n 3p "$WORK/stdout") == "Watch: $watch" ]] || return 1
+    tail -n +9 "$WORK/stdout" | cmp -s - "$WORK/compose-ps.out" || return 1
     grep -q "^+ docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml --env-file .* --profile realtime ps --all --format " "$WORK/stderr" || return 1
     # JSON form: the echoed command stays on stderr, stdout is a single document.
     expect_exit 0 bash "$TENANT" status "$id" --json || return 1
@@ -539,17 +544,25 @@ status_check() {
         first=0
         fragment+="{\"service\":\"$service\",\"state\":\"$state\",\"health\":\"$health\"}"
     done < "$WORK/compose-ps.out"
-    grep -Fxq "{\"tenant_id\":\"$id\",\"compose_project\":\"rpg-t-$id\",\"state\":\"$want\",\"tls\":\"on\",\"tls_fingerprint\":\"$fingerprint\",\"public_host\":\"\",\"endpoints\":{\"gateway_tcp\":{\"protocol\":\"tcp\",\"host\":\"\",\"port\":$(env_value "$id" GATEWAY_CONTAINER_PORT)},\"game_udp\":{\"protocol\":\"udp\",\"host\":\"\",\"port\":$(env_value "$id" GAMESERVER_CONTAINER_PORT)},\"nakama_http\":{\"protocol\":\"tcp\",\"host\":\"\",\"port\":$(env_value "$id" NAKAMA_HTTP_PORT),\"scheme\":\"https\"}},\"services\":[$fragment]}" "$WORK/stdout" || {
+    grep -Fxq "{\"tenant_id\":\"$id\",\"compose_project\":\"rpg-t-$id\",\"state\":\"$want\",\"tls\":\"on\",\"watched\":$watched,\"tls_fingerprint\":\"$fingerprint\",\"public_host\":\"\",\"endpoints\":{\"gateway_tcp\":{\"protocol\":\"tcp\",\"host\":\"\",\"port\":$(env_value "$id" GATEWAY_CONTAINER_PORT)},\"game_udp\":{\"protocol\":\"udp\",\"host\":\"\",\"port\":$(env_value "$id" GAMESERVER_CONTAINER_PORT)},\"nakama_http\":{\"protocol\":\"tcp\",\"host\":\"\",\"port\":$(env_value "$id" NAKAMA_HTTP_PORT),\"scheme\":\"https\"}},\"services\":[$fragment]}" "$WORK/stdout" || {
         printf '    json: %s\n' "$(cat "$WORK/stdout")"; return 1; }
     tls_key_not_logged "$TENANT_STATE_DIR/tls/$id/tls.key" || return 1
     [[ -z $PY ]] && return 0
     {
         printf 'tenant_id\t%s\ncompose_project\trpg-t-%s\nstate\t%s\n' "$id" "$id" "$want"
-        printf 'tls\ton\ntls_fingerprint\t%s\n' "$fingerprint"
+        printf 'tls\ton\nwatched\t%s\ntls_fingerprint\t%s\n' "$watched" "$fingerprint"
         awk -F '\t' 'NF {print "service\t" $1 "\t" $2 "\t" $3}' "$WORK/compose-ps.out"
     } > "$WORK/flat.expected"
     "$PY" -I "$WORK/pytools/status_flat.py" < "$WORK/stdout" | tr -d '\r' > "$WORK/flat.actual" || return 1
     cmp -s "$WORK/flat.expected" "$WORK/flat.actual" || { diff "$WORK/flat.expected" "$WORK/flat.actual" | head -n 10; return 1; }
+}
+status_watched() {
+    mkdir -p "$TENANT_WATCH_DIR" || return 1
+    printf 'gameserver 20003 /status\ngateway 20001 /metrics\n' > "$TENANT_WATCH_DIR/alpha.targets"
+    local result=0
+    status_check alpha running 'gateway\trunning\thealthy\n' on || result=1
+    rm -f "$TENANT_WATCH_DIR/alpha.targets"
+    return "$result"
 }
 printed_command() { awk '/^Run from backend\/deploy:$/ {getline; print; exit}' "$WORK/stdout"; }
 
@@ -1142,6 +1155,7 @@ run_case 'status prints the exact compose ps command; running fixture reports ru
 run_case 'status reports partial when only some services run' status_check alpha partial 'gateway\trunning\thealthy\nnakama\texited\t\n'
 run_case 'status reports stopped when no service runs' status_check alpha stopped 'gateway\texited\t\nredis\texited\t\n'
 run_case 'status reports stopped with an empty service list' status_check alpha stopped ''
+run_case 'status reports Watch on and watched true for an existing target' status_watched
 run_case 'status fails when docker compose fails' status_failure
 run_case 'status, start and stop refuse an unregistered tenant without calling docker' unregistered_verbs
 run_case 'status, start and stop refuse a registered tenant whose env file is missing' missing_env_file
@@ -1264,7 +1278,9 @@ tls_opt_out() {
     expect_exit 0 bash "$TENANT" status plain || return 1
     grep -Fxq 'TLS: off' "$WORK/stdout" && ! grep -Fq 'fingerprint:' "$WORK/stdout" || return 1
     expect_exit 0 bash "$TENANT" status plain --json || return 1
-    grep -Fq '"tls":"off","tls_fingerprint":""' "$WORK/stdout" &&
+    grep -Fq '{"tenant_id":"plain","compose_project":"rpg-t-plain","state":"stopped","tls":"off","watched":false,"tls_fingerprint":"","public_host":"",' "$WORK/stdout" &&
+        grep -Fq '"nakama_http":{"protocol":"tcp","host":"","port":' "$WORK/stdout" &&
+        grep -Fq ',"scheme":"http"}},"services":[]}' "$WORK/stdout" &&
         ! grep -Fq 'docker-compose.tls.yml' "$WORK/stderr"
 }
 tls_reuse_pin() {
@@ -1378,6 +1394,16 @@ deploy_suite() {
 }
 run_case 'deploy and history verbs: deploy_test.sh passes (good, rollback, dry run, lock, retention, history, usage)' deploy_suite
 run_case 'public endpoint and firewall contracts: endpoint_test.sh passes' env -u TENANT_STATE_DIR -u TENANT_ENVIRONMENTS_TSV -u TENANT_ENV_EXAMPLE bash "$HERE/endpoint_test.sh"
+
+backup_suite() {
+    local out
+    out=$(bash "$HERE/backup_test.sh" 2>&1) || {
+        printf '%s\n' "$out" | grep -v ' PASS ' | sed 's/^/    /'
+        return 1
+    }
+    printf '    backup_test.sh: %s\n' "$(printf '%s\n' "$out" | tail -n 1)"
+}
+run_case 'per-tenant backups: backup_test.sh passes (offsite, alerts, isolation, credentials, dry run)' backup_suite
 
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"

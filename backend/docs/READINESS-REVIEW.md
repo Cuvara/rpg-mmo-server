@@ -73,7 +73,7 @@ container, 50 players), with 300 enemies, on the one container shape measured**.
 | S5 | Exposed ports (#560) | FAIL | `docker-compose.yml` publishes Postgres, Redis, Nakama console and metrics on all interfaces; only the provider security group keeps them private; `ufw` does not protect published Docker ports (#560; `RUNBOOK-CLOUD-VM.md` §5) | Every tenant publishes 11 ports on the host (`TENANTS.md` Limitations); no preflight check for non-loopback internal ports | #560 |
 | S6 | Tenant isolation | OPEN | No evidence found: the live noisy-neighbour run (ClickUp J1) "has not been done" (`TENANT-ISOLATION.md` line 14). Static check proves configuration only | Shared kernel, disk I/O, NIC, Docker daemon, memory overcommit (`TENANT-ISOLATION.md` Known gaps); 20% tolerance is an unmeasured proposal | ClickUp J1 (unassigned) |
 | S7 | Least privilege for customer code (L11) | CONDITIONAL | Container controls set and checked: user 65532, read-only root, `cap_drop ALL`, `no-new-privileges`, pids 256 (`SECURITY.md`); static scan `builder/sgl-scan` (ADR 0002 §3 step 3) | Not a sandbox (ADR 0002 §7); internet egress not blocked; DB login not split (Follow-up 13); CI `sgl-scan` skipped for a missing secret (L12 drill §2 step 1). Not exercised by a default-image pilot | Unassigned (ADR 0002 Follow-ups 13, 14) |
-| O1 | Alerting fires, once per rule | CONDITIONAL (updated 2026-12-14, alerting drill) | All 13 rules fired or covered once on the cloud test VM manual stack (`rpg-mmo-meta`), each with trigger, fire, Discord and resolve times (`deploy/docs/drills/2026-12-14-alerting.md` §2.1). 7 fired at the production threshold, 4 with a lowered threshold (drill override), and 2 (reward path) only as synthetic alerts. Discord accepted 28 of 28 notifications (13 firing, 15 resolved; `alertmanager_notifications_total{integration="discord"}` 52 to 80, 0 failed). `info` routed to `null`, no Discord request | Display in the channel not yet confirmed by the owner (drill §2.3). Reward-path rules and the 5% tick-overrun threshold unproven until a drill under load (#579). `GatewayRedisUnreachable` pages falsely on compose and kept paging for 4 days (#578). `map02` not scraped (#580). CD stack runs no monitoring; tenant stacks run no Prometheus (#567) | Project owner (Discord display check); #578; #579; #580; #567; #455 (open, stale text) |
+| O1 | Alerting fires, once per rule | CONDITIONAL (updated 2026-12-14, alerting drill) | All 13 rules fired or covered once on the cloud test VM manual stack (`rpg-mmo-meta`), each with trigger, fire, Discord and resolve times (`deploy/docs/drills/2026-12-14-alerting.md` §2.1). 7 fired at the production threshold, 4 with a lowered threshold (drill override), and 2 (reward path) only as synthetic alerts. Discord accepted 28 of 28 notifications (13 firing, 15 resolved; `alertmanager_notifications_total{integration="discord"}` 52 to 80, 0 failed). `info` routed to `null`, no Discord request | Display in the channel not yet confirmed by the owner (drill §2.3). Reward-path rules and the 5% tick-overrun threshold unproven until a drill under load (#579). `GatewayRedisUnreachable` pages falsely on compose and kept paging for 4 days (#578). `map02` not scraped (#580). CD stack runs no monitoring; tenant stacks run no Prometheus (#567; v0 watch added 2026-12-15, see the note under section 6.1 condition 5) | Project owner (Discord display check); #578; #579; #580; #567; #455 (open, stale text) |
 | O2 | Off-host encrypted backups | CONDITIONAL | Daily timer wrote complete sets since 2026-12-08T16:34Z on the test VM (`DISASTER-RECOVERY.md` "Off-host backups") | Scripts do not know about tenants (`TENANTS.md` Limitations); one age recipient, one identity copy; one bucket, no second copy | ClickUp E10 10.5 (backlog); Project owner (key custody) |
 | O3 | DR drill (RTO / RPO) | PASS for the test-VM stack, not for a tenant | RTO 8 min 08 s vs target 4 h, RPO 14 min 47 s vs target 26 h, counts and md5 equal (`drills/2026-12-09-dr-drill.md` §2.3, §2.4) | About 85 KB of data; restored a stack, not a tenant backup (ADR 0001 §5 wants a tenant backup restored on another host); identity on one machine | ClickUp E10 10.6 (backlog) |
 | O4 | Release and rollback drills | CONDITIONAL | Server image release 224 s, rollback 4.5 s, roll-forward 4.3 s, each followed by a passing sealed smoke (`drills/2026-12-10-release-rollback.md` §2). Tenant deploy rollback worked in L12 (4.68 s deliberate) | No migration release; client-pin rollback by re-pin does not compile (`drills/2026-12-10-release-verification.md` §4); release stopped Nakama for about 3.7 min | Unassigned (migration release drill, client rollback by revert) |
@@ -405,7 +405,9 @@ bullets below are the review's original findings.
   workaround is `curl localhost:9102/readyz`). The gauge then also cannot show a later Redis
   outage until something probes `/readyz` (`RUNBOOK-CLOUD-VM.md` §0).
 - Per-tenant stacks run no Prometheus or Alertmanager (`TENANTS.md` Limitations; #567). A pilot
-  tenant has no alerting at all today.
+  tenant has no alerting at all today. *Update 2026-12-15:* a v0 watch exists: a host probe pages on
+  tenant game server down and gateway down (`TENANTS.md` "Decision: how a tenant is watched"). The
+  tenant stack itself still runs no Prometheus.
 - #455 ("Alerting notifies nobody") is still open with its October text ("The stack has no
   Alertmanager"); its "A test firing that reaches the receiver" box is the item this review
   asks for.
@@ -576,6 +578,11 @@ schedules most of them inside the MVP line.
    a recorded amendment of those two ADRs first and a written disclosure to the customer of the
    missing server-identity protection; this review does not recommend it. Also,
    `GAMESERVER_SEALED=require` is set on every tenant (S2) and the pilot procedure says so.
+   *Status 2026-12-15:* the pilot procedure (`deploy/docs/PILOT-ONBOARDING.md` step 3) now
+   provisions every tenant with TLS on by default and `GAMESERVER_SEALED=require`, and step 4 hands
+   the customer the certificate pins. The live dry run on the cloud test VM did not happen (SSH
+   unreachable, `deploy/docs/drills/2026-12-15-pilot-onboarding.md`): only the local `provision` dry
+   run passed, so the procedure is unproven on a tenant stack and this condition stays open.
 3. **Tenant backups and a tenant restore drill (ADR 0001 §5).** Tenant-aware off-host encrypted
    backups running (backlog E10 10.5) and a tenant restore on a second host timed (10.6), with
    the DR numbers recorded at realistic data size and the SLO document (10.7). The backlog keeps
@@ -596,11 +603,20 @@ schedules most of them inside the MVP line.
    every notification (`deploy/docs/drills/2026-12-14-alerting.md`). The false positive is
    filed as #578. The owner's display check passed on 2026-12-14. Still to do: the webhook on every other
    environment, the drill under load (#579) and tenants (#567).
+   *Note 2026-12-15 (tenants, #567):* the decision is written (`deploy/docs/TENANTS.md`, "Decision:
+   how a tenant is watched": a host-network `/status` probe feeding the platform Prometheus, rules
+   `TenantGameServerDown`, `TenantGatewayDown` and `TenantWatchStale`, routed to the existing Discord
+   receiver). The live drill record is `deploy/docs/drills/2026-12-15-tenant-watch.md`. The capacity
+   columns half of #567 is owned by the Sprint 4 Fleet manager epic.
 6. **Tenant deploy path.** Fix #561 (smoketest secrets) and #562 (Nakama plugin check) or put
    the workarounds in the operator runbook (`TENANTS.md` or `RUNBOOK.md`), and run one tenant
    deploy and rollback end to end after the fix.
 7. **No player-count promise.** The pilot contract and offer name resources (one map-server
    container, memory, CPU) and no CCU or players-per-server figure (ADR-7; ADR 0001 §6).
+   *Status 2026-12-15:* `deploy/docs/PILOT-ONBOARDING.md` step 6 is a contract checklist that lists
+   resources only and forbids a CCU, player-count or availability figure. It was reviewed against
+   ADR 0001 and this condition in the drill record, not executed; the contract itself is not written
+   and condition 8 is still open.
 8. **Selling entity and pilot legal documents.** The owner names the entity that sells and signs
    the pilot contract (backlog §5 decision 3, which blocks E7 and E9), and the terms of service,
    privacy policy and data processing agreement template exist (backlog E9 9.1-9.3, inside the

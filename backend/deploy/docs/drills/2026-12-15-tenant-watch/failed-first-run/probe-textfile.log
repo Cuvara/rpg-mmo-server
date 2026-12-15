@@ -1,0 +1,10 @@
+# HELP rpg_tenant_probe_up Whether the tenant service probe succeeded.
+# TYPE rpg_tenant_probe_up gauge
+rpg_tenant_probe_up{tenant="twd1215",service="gameserver"} 1
+rpg_tenant_probe_up{tenant="twd1215",service="gateway"} 1
+# HELP rpg_tenant_watch_targets Number of configured tenant probe targets.
+# TYPE rpg_tenant_watch_targets gauge
+rpg_tenant_watch_targets 2
+# HELP rpg_tenant_watch_last_run_timestamp_seconds Unix timestamp of the last probe run.
+# TYPE rpg_tenant_watch_last_run_timestamp_seconds gauge
+rpg_tenant_watch_last_run_timestamp_seconds 1797276650

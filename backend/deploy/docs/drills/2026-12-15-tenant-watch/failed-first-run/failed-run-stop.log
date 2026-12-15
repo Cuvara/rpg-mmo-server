@@ -1,0 +1,38 @@
+Run from backend/deploy:
+docker compose -p rpg-t-twd1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/twd1215.env --profile realtime down
+Remove watch target file: /home/ubuntu/tw-drill/rpg-mmo-server/backend/deploy/tenant/watch/twd1215.targets
+ Container rpgt-twd1215-gateway Stopping 
+ Container rpgt-twd1215-nakama Stopping 
+ Container rpgt-twd1215-gameserver Stopping 
+ Container rpgt-twd1215-gateway Stopped 
+ Container rpgt-twd1215-gateway Removing 
+ Container rpgt-twd1215-gateway Removed 
+ Container rpgt-twd1215-nakama Stopped 
+ Container rpgt-twd1215-nakama Removing 
+ Container rpgt-twd1215-nakama Removed 
+ Container rpgt-twd1215-postgres Stopping 
+ Container rpgt-twd1215-postgres Stopped 
+ Container rpgt-twd1215-postgres Removing 
+ Container rpgt-twd1215-postgres Removed 
+ Container rpgt-twd1215-gameserver Stopped 
+ Container rpgt-twd1215-gameserver Removing 
+ Container rpgt-twd1215-gameserver Removed 
+ Container rpgt-twd1215-redis Stopping 
+ Container rpg-t-twd1215-postgres-game-roles-1 Stopping 
+ Container rpg-t-twd1215-postgres-game-roles-1 Stopped 
+ Container rpg-t-twd1215-postgres-game-roles-1 Removing 
+ Container rpg-t-twd1215-postgres-game-roles-1 Removed 
+ Container rpgt-twd1215-postgres-game Stopping 
+ Container rpgt-twd1215-redis Stopped 
+ Container rpgt-twd1215-redis Removing 
+ Container rpgt-twd1215-postgres-game Stopped 
+ Container rpgt-twd1215-postgres-game Removing 
+ Container rpgt-twd1215-redis Removed 
+ Container rpgt-twd1215-postgres-game Removed 
+ Network rpg-t-twd1215_gameserver-edge Removing 
+ Network rpg-t-twd1215_gameserver-data Removing 
+ Network rpg-t-twd1215_default Removing 
+ Network rpg-t-twd1215_default Removed 
+ Network rpg-t-twd1215_gameserver-edge Removed 
+ Network rpg-t-twd1215_gameserver-data Removed 
+APPLIED: stopped rpg-t-twd1215

@@ -163,6 +163,7 @@ tenant_setup() {
     case "$TENANT_ID" in dev|staging|production|local|scratch) printf 'Reserved tenant id: %s\n' "$TENANT_ID" >&2; exit 2 ;; esac
     DEPLOY_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
     STATE_DIR=$(realpath -m -- "${TENANT_STATE_DIR:-$DEPLOY_DIR/tenant/state}")
+    WATCH_DIR=${TENANT_WATCH_DIR:-$DEPLOY_DIR/tenant/watch}
     REGISTRY=$STATE_DIR/tenants.tsv
     ENV_FILE=$STATE_DIR/env/$TENANT_ID.env
     RETIRED_ENV_FILE=$STATE_DIR/retired/$TENANT_ID.env
@@ -181,7 +182,7 @@ tenant_setup() {
     PORT_KEYS=(GATEWAY_CONTAINER_PORT GATEWAY_METRICS_PORT GAMESERVER_CONTAINER_PORT GAMESERVER_METRICS_PORT POSTGRES_PORT POSTGRES_GAME_PORT REDIS_PORT NAKAMA_GRPC_PORT NAKAMA_HTTP_PORT NAKAMA_CONSOLE_PORT NAKAMA_METRICS_PORT GRAFANA_PORT PROMETHEUS_PORT OTLP_GRPC_PORT OTLP_HTTP_PORT LOKI_PORT MINIO_PORT MINIO_CONSOLE_PORT)
     PORT_LABELS=(gateway gateway-metrics gameserver gameserver-metrics postgres postgres-game redis nakama-grpc nakama-http nakama-console nakama-metrics grafana prometheus otlp-grpc otlp-http loki minio minio-console)
     HEADER=$'environment\tdeploy_dir\tcompose_project\tname_prefix\tports'
-    TEMP_ENV='' TEMP_REGISTRY='' TEMP_TLS_DIR='' LOCKED=0
+    TEMP_ENV='' TEMP_REGISTRY='' TEMP_TLS_DIR='' TEMP_WATCH='' LOCKED=0
     trap tenant_cleanup EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
@@ -190,6 +191,7 @@ tenant_setup() {
 tenant_cleanup() {
     [[ -z $TEMP_ENV ]] || rm -f -- "$TEMP_ENV"
     [[ -z $TEMP_REGISTRY ]] || rm -f -- "$TEMP_REGISTRY"
+    [[ -z $TEMP_WATCH ]] || rm -f -- "$TEMP_WATCH"
     if [[ -n $TEMP_TLS_DIR ]]; then
         rm -f -- "$TEMP_TLS_DIR/tls.crt" "$TEMP_TLS_DIR/tls.key"
         rmdir -- "$TEMP_TLS_DIR" 2>/dev/null || true
@@ -346,6 +348,44 @@ require_row() {
     row=$(tenant_row "$TENANT_ID") || tenant_fail 'Tenant is not registered'
     load_row "$row"
     [[ -f $ENV_FILE && -r $ENV_FILE ]] || tenant_fail "Cannot read tenant env file: $ENV_FILE"
+}
+
+# Public, port-only handoff to the host watcher. Keep this independent of state.
+tenant_watch_contents() {
+    printf 'gameserver %s /status\ngateway %s /metrics\n' "${ROW_PORTS[3]}" "${ROW_PORTS[1]}"
+}
+
+tenant_watch_register() {
+    local file=$WATCH_DIR/$TENANT_ID.targets
+    printf 'Watch target file: %s\n' "$file"
+    tenant_watch_contents
+    [[ $APPLY == 1 ]] || return 0
+    WATCH_ERROR=''
+    if [[ ! -d $WATCH_DIR ]]; then
+        (umask 022 && mkdir -p -m 755 -- "$WATCH_DIR") || {
+            WATCH_ERROR="cannot create directory $WATCH_DIR"; return 1;
+        }
+    fi
+    TEMP_WATCH=$(mktemp "$WATCH_DIR/.tenant-watch.XXXXXX") || {
+        WATCH_ERROR="cannot create temporary file for $file"; return 1;
+    }
+    if ! tenant_watch_contents > "$TEMP_WATCH"; then
+        WATCH_ERROR="cannot write $file"; return 1
+    fi
+    if ! chmod 644 "$TEMP_WATCH"; then
+        WATCH_ERROR="cannot set permissions for $file"; return 1
+    fi
+    if ! mv -- "$TEMP_WATCH" "$file"; then
+        WATCH_ERROR="cannot publish $file"; return 1
+    fi
+    TEMP_WATCH=''
+}
+
+tenant_watch_unregister() {
+    local file=$WATCH_DIR/$TENANT_ID.targets
+    printf 'Remove watch target file: %s\n' "$file"
+    [[ $APPLY == 1 ]] || return 0
+    rm -f -- "$file" || tenant_fail "Cannot remove tenant watch target: $file"
 }
 
 # Print the value of the last active KEY=value line of an env file (never sourced).

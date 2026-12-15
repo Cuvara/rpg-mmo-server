@@ -1,0 +1,244 @@
+{
+  "status": "success",
+  "data": {
+    "activeTargets": [
+      {
+        "discoveredLabels": {
+          "__address__": "host.docker.internal:9101",
+          "__metrics_path__": "/metrics",
+          "__scheme__": "http",
+          "__scrape_interval__": "15s",
+          "__scrape_timeout__": "10s",
+          "job": "gameserver",
+          "service": "gameserver"
+        },
+        "labels": {
+          "instance": "host.docker.internal:9101",
+          "job": "gameserver",
+          "service": "gameserver"
+        },
+        "scrapePool": "gameserver",
+        "scrapeUrl": "http://host.docker.internal:9101/metrics",
+        "globalUrl": "http://host.docker.internal:9101/metrics",
+        "lastError": "Get \"http://host.docker.internal:9101/metrics\": dial tcp 172.17.0.1:9101: connect: connection refused",
+        "lastScrape": "2026-12-14T19:30:43.097361277Z",
+        "lastScrapeDuration": 0.000479203,
+        "health": "down",
+        "scrapeInterval": "15s",
+        "scrapeTimeout": "10s"
+      },
+      {
+        "discoveredLabels": {
+          "__address__": "gameserver-dotnet:9101",
+          "__metrics_path__": "/metrics",
+          "__scheme__": "http",
+          "__scrape_interval__": "15s",
+          "__scrape_timeout__": "10s",
+          "job": "gameserver-container",
+          "service": "gameserver"
+        },
+        "labels": {
+          "instance": "gameserver-dotnet:9101",
+          "job": "gameserver-container",
+          "service": "gameserver"
+        },
+        "scrapePool": "gameserver-container",
+        "scrapeUrl": "http://gameserver-dotnet:9101/metrics",
+        "globalUrl": "http://gameserver-dotnet:9101/metrics",
+        "lastError": "Get \"http://gameserver-dotnet:9101/metrics\": dial tcp: lookup gameserver-dotnet on 127.0.0.11:53: server misbehaving",
+        "lastScrape": "2026-12-14T19:30:49.503381426Z",
+        "lastScrapeDuration": 0.003435232,
+        "health": "down",
+        "scrapeInterval": "15s",
+        "scrapeTimeout": "10s"
+      },
+      {
+        "discoveredLabels": {
+          "__address__": "host.docker.internal:9102",
+          "__metrics_path__": "/metrics",
+          "__scheme__": "http",
+          "__scrape_interval__": "15s",
+          "__scrape_timeout__": "10s",
+          "job": "gateway",
+          "service": "gateway"
+        },
+        "labels": {
+          "instance": "host.docker.internal:9102",
+          "job": "gateway",
+          "service": "gateway"
+        },
+        "scrapePool": "gateway",
+        "scrapeUrl": "http://host.docker.internal:9102/metrics",
+        "globalUrl": "http://host.docker.internal:9102/metrics",
+        "lastError": "Get \"http://host.docker.internal:9102/metrics\": dial tcp 172.17.0.1:9102: connect: connection refused",
+        "lastScrape": "2026-12-14T19:30:54.129453764Z",
+        "lastScrapeDuration": 0.000344896,
+        "health": "down",
+        "scrapeInterval": "15s",
+        "scrapeTimeout": "10s"
+      },
+      {
+        "discoveredLabels": {
+          "__address__": "gateway:9102",
+          "__metrics_path__": "/metrics",
+          "__scheme__": "http",
+          "__scrape_interval__": "15s",
+          "__scrape_timeout__": "10s",
+          "job": "gateway-container",
+          "service": "gateway"
+        },
+        "labels": {
+          "instance": "gateway:9102",
+          "job": "gateway-container",
+          "service": "gateway"
+        },
+        "scrapePool": "gateway-container",
+        "scrapeUrl": "http://gateway:9102/metrics",
+        "globalUrl": "http://gateway:9102/metrics",
+        "lastError": "Get \"http://gateway:9102/metrics\": dial tcp: lookup gateway on 127.0.0.11:53: server misbehaving",
+        "lastScrape": "2026-12-14T19:30:45.167154932Z",
+        "lastScrapeDuration": 0.001885102,
+        "health": "down",
+        "scrapeInterval": "15s",
+        "scrapeTimeout": "10s"
+      },
+      {
+        "discoveredLabels": {
+          "__address__": "nakama:9100",
+          "__metrics_path__": "/metrics",
+          "__scheme__": "http",
+          "__scrape_interval__": "15s",
+          "__scrape_timeout__": "10s",
+          "job": "nakama",
+          "service": "nakama"
+        },
+        "labels": {
+          "instance": "nakama:9100",
+          "job": "nakama",
+          "service": "nakama"
+        },
+        "scrapePool": "nakama",
+        "scrapeUrl": "http://nakama:9100/metrics",
+        "globalUrl": "http://nakama:9100/metrics",
+        "lastError": "Get \"http://nakama:9100/metrics\": dial tcp: lookup nakama on 127.0.0.11:53: server misbehaving",
+        "lastScrape": "2026-12-14T19:30:50.5928298Z",
+        "lastScrapeDuration": 0.002244232,
+        "health": "down",
+        "scrapeInterval": "15s",
+        "scrapeTimeout": "10s"
+      },
+      {
+        "discoveredLabels": {
+          "__address__": "node-exporter:9100",
+          "__metrics_path__": "/metrics",
+          "__scheme__": "http",
+          "__scrape_interval__": "15s",
+          "__scrape_timeout__": "10s",
+          "job": "node",
+          "service": "host"
+        },
+        "labels": {
+          "instance": "node-exporter:9100",
+          "job": "node",
+          "service": "host"
+        },
+        "scrapePool": "node",
+        "scrapeUrl": "http://node-exporter:9100/metrics",
+        "globalUrl": "http://node-exporter:9100/metrics",
+        "lastError": "",
+        "lastScrape": "2026-12-14T19:30:42.089680166Z",
+        "lastScrapeDuration": 0.068962593,
+        "health": "up",
+        "scrapeInterval": "15s",
+        "scrapeTimeout": "10s"
+      },
+      {
+        "discoveredLabels": {
+          "__address__": "postgres-exporter-game:9187",
+          "__metrics_path__": "/metrics",
+          "__scheme__": "http",
+          "__scrape_interval__": "15s",
+          "__scrape_timeout__": "10s",
+          "job": "postgres-game",
+          "service": "postgres"
+        },
+        "labels": {
+          "instance": "postgres-exporter-game:9187",
+          "job": "postgres-game",
+          "service": "postgres"
+        },
+        "scrapePool": "postgres-game",
+        "scrapeUrl": "http://postgres-exporter-game:9187/metrics",
+        "globalUrl": "http://postgres-exporter-game:9187/metrics",
+        "lastError": "Get \"http://postgres-exporter-game:9187/metrics\": dial tcp: lookup postgres-exporter-game on 127.0.0.11:53: server misbehaving",
+        "lastScrape": "2026-12-14T19:30:43.553326747Z",
+        "lastScrapeDuration": 0.001785642,
+        "health": "down",
+        "scrapeInterval": "15s",
+        "scrapeTimeout": "10s"
+      },
+      {
+        "discoveredLabels": {
+          "__address__": "postgres-exporter-meta:9187",
+          "__metrics_path__": "/metrics",
+          "__scheme__": "http",
+          "__scrape_interval__": "15s",
+          "__scrape_timeout__": "10s",
+          "job": "postgres-meta",
+          "service": "postgres"
+        },
+        "labels": {
+          "instance": "postgres-exporter-meta:9187",
+          "job": "postgres-meta",
+          "service": "postgres"
+        },
+        "scrapePool": "postgres-meta",
+        "scrapeUrl": "http://postgres-exporter-meta:9187/metrics",
+        "globalUrl": "http://postgres-exporter-meta:9187/metrics",
+        "lastError": "Get \"http://postgres-exporter-meta:9187/metrics\": dial tcp: lookup postgres-exporter-meta on 127.0.0.11:53: server misbehaving",
+        "lastScrape": "2026-12-14T19:30:51.092272071Z",
+        "lastScrapeDuration": 0.001734516,
+        "health": "down",
+        "scrapeInterval": "15s",
+        "scrapeTimeout": "10s"
+      },
+      {
+        "discoveredLabels": {
+          "__address__": "redis-exporter:9121",
+          "__metrics_path__": "/metrics",
+          "__scheme__": "http",
+          "__scrape_interval__": "15s",
+          "__scrape_timeout__": "10s",
+          "job": "redis",
+          "service": "redis"
+        },
+        "labels": {
+          "instance": "redis-exporter:9121",
+          "job": "redis",
+          "service": "redis"
+        },
+        "scrapePool": "redis",
+        "scrapeUrl": "http://redis-exporter:9121/metrics",
+        "globalUrl": "http://redis-exporter:9121/metrics",
+        "lastError": "Get \"http://redis-exporter:9121/metrics\": dial tcp: lookup redis-exporter on 127.0.0.11:53: server misbehaving",
+        "lastScrape": "2026-12-14T19:30:52.805118324Z",
+        "lastScrapeDuration": 0.003344783,
+        "health": "down",
+        "scrapeInterval": "15s",
+        "scrapeTimeout": "10s"
+      }
+    ],
+    "droppedTargets": [],
+    "droppedTargetCounts": {
+      "gameserver": 0,
+      "gameserver-container": 0,
+      "gateway": 0,
+      "gateway-container": 0,
+      "nakama": 0,
+      "node": 0,
+      "postgres-game": 0,
+      "postgres-meta": 0,
+      "redis": 0
+    }
+  }
+}

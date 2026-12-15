@@ -455,6 +455,7 @@ where the two differ.
 | Monitoring: Postgres meta exporter | `postgres-exporter-meta` | `postgres-exporter-meta` | none |
 | Monitoring: Postgres game exporter | `postgres-exporter-game` | `postgres-exporter-game` | none |
 | Monitoring: Node exporter | `node-exporter` | `node-exporter` | none |
+| Monitoring: tenant watch probe (opt-in `tenant-watch` profile) | `tenant-watch` | `tenant-watch` | none |
 | Monitoring: Docker socket proxy | `docker-socket-proxy` | `docker-socket-proxy` | none |
 | Monitoring: the collector | `alloy` | `alloy` | `alloy` |
 | MinIO object storage (asset bucket, docs/OBJECT-STORAGE.md) | `minio` | `minio` | `minio` |
@@ -1011,6 +1012,38 @@ Every service has `*_CPU_LIMIT` / `*_MEM_LIMIT` keys there; `node-exporter` uses
 `NODE_EXPORTER_CPU_LIMIT` (0.25) and `NODE_EXPORTER_MEM_LIMIT` (64M), both
 PROVISIONAL (unmeasured) like the other exporters.
 
+#### Tenant watch
+
+Tenant stacks run no Prometheus ([TENANTS.md, decision](TENANTS.md#decision-how-a-tenant-is-watched)).
+The platform stack watches them with one extra service, `tenant-watch`, in its **own**
+compose profile `tenant-watch`. It is opt-in per tenant host
+(`docker compose --profile monitoring --profile tenant-watch up -d`), and it is not in
+`monitoring`, because the CD stack has no tenants and its bundle does not stage `tenant/watch`.
+
+- **What it is.** `monitoring/tenant-watch.sh` run by the pinned `node-exporter` image
+  (`network_mode: host`, read-only root filesystem, all capabilities dropped, `no-new-privileges`,
+  `NODE_EXPORTER_*` limits). Every 15 s (`TENANT_WATCH_INTERVAL`) it reads
+  `${TENANT_WATCH_DIR:-./tenant/watch}/<tenant>.targets` and sends one `wget` to each target on
+  `127.0.0.1` with a 5 s timeout. It publishes no port and holds no secret.
+- **What Prometheus sees.** The probe writes `tenant_watch.prom` into the `tenant-watch-textfile`
+  volume, which `node-exporter` reads through `--collector.textfile.directory=/textfile`. The
+  existing `node` scrape (job `node`) carries it, so Prometheus needs no new job and no tenant
+  config. Series: `rpg_tenant_probe_up{tenant,service}` (1 answered, 0 did not),
+  `rpg_tenant_watch_targets` and `rpg_tenant_watch_last_run_timestamp_seconds`.
+- **Rules** (group `tenant-watch` in `monitoring/alerts.yaml`): `TenantGameServerDown` and
+  `TenantGatewayDown`, critical, `for: 1m`; `TenantWatchStale`, warning, `for: 1m` when the last run is
+  older than 120 s. The two tenant rules carry the `tenant` label from the series and name it in the
+  summary. The Alertmanager `group_by` gains `tenant`, so two tenants down at once produce two
+  notifications and not one merged message. Routing is unchanged: critical and warning go to Discord.
+- **Check it.** `node-exporter` is in-network only, so query Prometheus instead of `curl`:
+  `rpg_tenant_probe_up` in http://localhost:9090/graph (one series per tenant and service, 1 when
+  healthy), and `rpg_tenant_watch_targets` for the number of targets read. A tenant that is stopped
+  or deprovisioned has no series, so its alert resolves. `tenant.sh status <id>` prints
+  `Watch: on` or `Watch: off` for the target file.
+- **Limits.** Gateway liveness is its metrics listener, not the client TCP listener. One host only.
+  A host whose `monitoring` profile is down watches nothing. `TenantWatchStale` covers a probe that
+  stopped, not one that never started.
+
 #### node-exporter
 
 `node-exporter` runs on the compose bridge network with its own PID namespace,
@@ -1040,6 +1073,12 @@ http://localhost:9090/targets should list `node` as UP.
 
 Alerts are grouped by `alertname, job, game, map_id`, first notification after
 30s, a changed group after 5m, a repeat every 4h while still firing.
+
+Who is paged, escalation, the alert sources (rules, failed backup, failed operation,
+host down and certificate expiry still unwired) and the limits are in
+[ONCALL.md](ONCALL.md). Scripts and systemd jobs raise an alert through
+`monitoring/notify.sh`, which posts to this Alertmanager and never needs the webhook;
+systemd units opt in with `OnFailure=rpg-notify-failure@%n.service`.
 
 The webhook URL is a secret. CD writes it from the GitHub **Environment** secret
 `ALERTMANAGER_DISCORD_WEBHOOK_URL` into the `deploy/.env` it regenerates on every
@@ -1086,6 +1125,9 @@ else; each rule's `description` annotation has the longer list.
 | `HostMemoryAvailableLow` | warning | `node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1` (10%), `job="node"` | 10m | Real memory pressure (MemAvailable already counts reclaimable cache); the OOM killer is next. Warning rather than critical because the container limits are still unmeasured | `docker stats`, compare with each `*_MEM_LIMIT`, look for `OOMKilled` |
 | `HostMetricsDown` | warning | `up{job="node"} == 0` | 2m | Prometheus cannot scrape `node-exporter`, so the three host rules above cannot fire | `docker compose ps node-exporter`, its logs |
 | `RedisMemoryNearMax` | warning | `redis_memory_used_bytes / redis_memory_max_bytes > 0.8`, only when `redis_memory_max_bytes > 0` | 5m | Redis is near the 128mb `maxmemory` set in compose. With `noeviction` (ADR-4) it refuses writes at the limit | Memory growth, stream lengths, session TTLs, registry cleanup. Do not switch to an evicting policy |
+| `TenantGameServerDown` | critical | `rpg_tenant_probe_up{service="gameserver"} == 0`, one series per `tenant` | 1m | The tenant's game server `/status` did not answer the host probe. See [Tenant watch](#tenant-watch) | `tenant.sh status <tenant>`, then `curl` the tenant's loopback game server metrics port |
+| `TenantGatewayDown` | critical | `rpg_tenant_probe_up{service="gateway"} == 0`, one series per `tenant` | 1m | The tenant's gateway metrics listener did not answer the host probe. It does not prove the client TCP listener is up | `tenant.sh status <tenant>`, then `curl` the tenant's loopback gateway metrics port |
+| `TenantWatchStale` | warning | `time() - rpg_tenant_watch_last_run_timestamp_seconds > 120` | 1m | The probe has not written its textfile for two minutes, so the two tenant rules above are blind. Not a tenant incident | `docker compose logs --tail=100 tenant-watch`; is the container running |
 
 **Host disk and memory** rules read `node-exporter` (job `node`). The disk rules
 watch the root filesystem only (`mountpoint="/"`); a separate data volume mounted
@@ -1161,6 +1203,8 @@ own default timeout of 5 minutes).
 | `HostRootFilesystemUsageHigh` / `HostRootFilesystemUsageCritical` | Do not fill a real disk. Test the expression instead: open http://localhost:9090/graph and run `1 - node_filesystem_avail_bytes{job="node",mountpoint="/"} / node_filesystem_size_bytes{job="node",mountpoint="/"}`; it must return one series close to `df /` on the host. To see the alert fire, temporarily lower the threshold (`> 0.8` to `> 0.01`) and the `for:` in `monitoring/alerts.yaml`, then `docker compose --profile monitoring restart lgtm`. Or use the amtool route with `alertname=HostRootFilesystemUsageHigh severity=warning` to test only the Discord side | Revert the edit to `alerts.yaml` and restart `lgtm` |
 | `HostMemoryAvailableLow` | Same approach: run `node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"}` in the Prometheus UI and compare with `free -m` on the host, then lower the threshold from `< 0.1` to `< 0.99` temporarily. Do not exhaust real memory on a shared host | Revert the edit and restart `lgtm` |
 | `HostMetricsDown` | `docker compose --profile monitoring stop node-exporter`; fires after about 2 minutes | `docker compose --profile monitoring up -d node-exporter` |
+| `TenantGameServerDown` / `TenantGatewayDown` | Start a throwaway tenant (`tenant.sh start <id> --apply`) with `--profile tenant-watch` up, see `rpg_tenant_probe_up{tenant="<id>"}` at 1, then stop that tenant's `gameserver-dotnet` (or `gateway`) container. Fires after about 1 minute plus one evaluation. Never stop a real tenant | Start the container again; the alert resolves after the next probe |
+| `TenantWatchStale` | `docker compose --profile tenant-watch stop tenant-watch`; fires after about 3 minutes | `docker compose --profile tenant-watch up -d tenant-watch` |
 | `NakamaRewardsNotLanding` | Needs players or bots killing enemies. Point the game server's `NAKAMA_URL` at the wrong scheme (the real failure) and restart it, or break the reward path some other way, for 10m | Fix `NAKAMA_URL`, restart the game server |
 | `NakamaRewardPathSilent` | Players online with no reward answers for 30m, e.g. a game server with `NAKAMA_URL` unset and a connected bot. Info only: it shows in the UIs and never in Discord | Set `NAKAMA_URL` |
 

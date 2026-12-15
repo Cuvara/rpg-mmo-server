@@ -36,6 +36,14 @@ Docs:
   VM sizing note (no capacity claim), Docker install, deploy key and clone, `.env` with
   every secret generated, firewall / security-group ports, `stack.sh up` / `health` /
   `check`, Unity client launch flags, backups, upgrade and teardown.
+- `PILOT-ONBOARDING.md` — the operator procedure for one concierge pilot customer, in
+  order: pre-checks, StudioHub org and owner account with the first password, tenant
+  provisioning with `tenant.sh` (TLS on, `GAMESERVER_SEALED=require`, public endpoint and
+  firewall, watch registration), the handover data (endpoints, TLS certificate pins, client
+  flags, the one-time Nakama server key reveal), per-tenant backup enrolment, the contract
+  checklist (resources only, no CCU or availability figure) and offboarding. Each step
+  names who runs it, the evidence and the rollback. The VM dry run did not happen
+  (`NOT_RUN`, SSH unreachable): [`drills/2026-12-15-pilot-onboarding.md`](drills/2026-12-15-pilot-onboarding.md).
 - `RUNBOOK.md` — operator procedures for the k8s deployment. Today: the Studio hub's
   access to the cluster. Mint a time-bounded token bound to an empty Secret (and why
   not a never-expiring Secret token), read its expiry, rotate it, revoke it (one
@@ -60,12 +68,16 @@ Docs:
   PostgreSQL instances, Nakama, gateway, game server, lgtm), what players
   experience, recovery commands, RTO/RPO, `db/redis-backup.sh` / `db/redis-restore.sh`,
   the open code gaps that make Redis data loss an unbounded outage, and the
-  Sentinel upgrade path.
+  Sentinel upgrade path, and the per-tenant encrypted off-host backups
+  (`tenant/backup-tenants.sh`, systemd units, failure alert).
 - `MONITORING.md` — `make monitoring-up` (one `grafana/otel-lgtm` container), scrape
   targets, the "RPG Gameplay" dashboard, metric contracts, log shipping (Alloy →
   Loki: socket-proxy decision, label contract, 7-day retention, LogQL; and on k8s
   the Alloy DaemonSet, how it reaches Loki and the residual risk, its RBAC, labels
   and log knobs), Grafana Cloud / k3s paths.
+- `ONCALL.md` — who is paged (the owner), routing and escalation limits, alert sources
+  and which are still unwired, and the `monitoring/notify.sh` helper that posts a test
+  or failure alert to the existing Alertmanager/Discord path.
 - `REALTIME-FLOW.md` — what happens hop by hop when a player enters a map: the
   compose flow that runs today (deploy → `.env` → handshake → direct gameplay
   connection), the Agones flow as it stands (fleets Ready, `ALLOCATED 0`, and the

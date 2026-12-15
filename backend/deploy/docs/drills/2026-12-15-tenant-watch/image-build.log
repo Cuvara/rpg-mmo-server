@@ -1,0 +1,76 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.gameserver-dotnet
+#1 transferring dockerfile: 6.00kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for mcr.microsoft.com/dotnet/sdk:10.0-alpine
+#2 DONE 0.2s
+
+#3 [internal] load metadata for mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra
+#3 DONE 0.2s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [runtime 1/5] FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra@sha256:3cbe25f1191732382e57618b43441c81fe08aee21e5a69efc18e5054c85a2b53
+#5 resolve mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra@sha256:3cbe25f1191732382e57618b43441c81fe08aee21e5a69efc18e5054c85a2b53 0.1s done
+#5 DONE 0.1s
+
+#6 [internal] load build context
+#6 transferring context: 3.28MB 0.1s done
+#6 DONE 0.1s
+
+#7 [rid-probe 1/2] FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e
+#7 resolve mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e 0.1s done
+#7 DONE 0.1s
+
+#8 [build 8/8] RUN dotnet publish GameServer/GameServer.csproj       -c Release       -r "$(cat /tmp/dotnet-rid)"       -o /app
+#8 CACHED
+
+#9 [build 3/8] COPY gameserver-dotnet/Shared.GameLogic/Shared.GameLogic.csproj Shared.GameLogic/
+#9 CACHED
+
+#10 [build 7/8] COPY gameserver-dotnet/GameServer/ GameServer/
+#10 CACHED
+
+#11 [build 4/8] COPY gameserver-dotnet/GameServer/GameServer.csproj GameServer/
+#11 CACHED
+
+#12 [build 1/8] RUN apk add --no-cache clang build-base zlib-dev
+#12 CACHED
+
+#13 [runtime 2/5] RUN addgroup -g 65532 -S nonroot &&     adduser -u 65532 -S nonroot -G nonroot
+#13 CACHED
+
+#14 [build 2/8] WORKDIR /src
+#14 CACHED
+
+#15 [runtime 4/5] COPY --from=build /app .
+#15 CACHED
+
+#16 [build 6/8] COPY gameserver-dotnet/Shared.GameLogic/ Shared.GameLogic/
+#16 CACHED
+
+#17 [rid-probe 2/2] RUN case "amd64" in       amd64) rid=linux-musl-x64 ;;       arm64) rid=linux-musl-arm64 ;;       *) echo "Unsupported TARGETARCH 'amd64'; supported values: amd64, arm64" >&2; exit 1 ;;     esac &&     printf '%s\n' "$rid" > /tmp/dotnet-rid &&     printf 'Selected NativeAOT RID: %s\n' "$rid"
+#17 CACHED
+
+#18 [runtime 3/5] WORKDIR /app
+#18 CACHED
+
+#19 [build 5/8] RUN dotnet restore GameServer/GameServer.csproj
+#19 CACHED
+
+#20 [runtime 5/5] COPY content/ ./content/
+#20 CACHED
+
+#21 exporting to image
+#21 exporting layers done
+#21 exporting manifest sha256:713188adcc99a045d0b5525a7c82bda56019b836741aafdae6abaeff09e5aff8 done
+#21 exporting config sha256:c6e0bbf7588f829aeda09c923694dab3a1466c2c72c3eacad37db9edefc46e99 done
+#21 exporting attestation manifest sha256:013f25a09e524b2070204c9a32afa1e40300b6fea79a1f5521fa2f74cff80416 0.0s done
+#21 exporting manifest list sha256:b3567de363056354a571f0a3c8eb81c92c9a186f2c81ac7cef30d21cadad9cdc 0.0s done
+#21 naming to docker.io/rpg-mmo/gameserver-dotnet:tw-drill done
+#21 unpacking to docker.io/rpg-mmo/gameserver-dotnet:tw-drill done
+#21 DONE 0.1s

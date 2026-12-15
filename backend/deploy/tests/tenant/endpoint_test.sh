@@ -143,7 +143,7 @@ import json, sys
 path, tenant, base, host, scheme = sys.argv[1:]
 doc = json.load(open(path))
 assert doc['tenant_id'] == tenant and doc['public_host'] == host
-assert set(doc) == {'tenant_id', 'compose_project', 'state', 'tls', 'tls_fingerprint', 'public_host', 'endpoints', 'services'}
+assert set(doc) == {'tenant_id', 'compose_project', 'state', 'tls', 'watched', 'tls_fingerprint', 'public_host', 'endpoints', 'services'}
 expected = {}
 for label, protocol, offset in [('gateway_tcp', 'tcp', 0), ('game_udp', 'udp', 2), ('nakama_http', 'tcp', 8)]:
     expected[label] = dict(protocol=protocol, host=host, port=int(base)+offset)
