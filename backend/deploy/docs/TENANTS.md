@@ -25,6 +25,10 @@ match the hosting-platform API operations (see
   `TENANT_PREFLIGHT=skip`; that preflight makes read-only `docker ps`,
   `docker inspect` and `docker port` queries when Docker is on PATH.
 
+Backups and restores are standalone commands. `tenant/restore-tenant.sh` plans by
+default; `--apply` restores the three stores, temporarily stops the tenant's writers,
+reapplies the game-state role and starts the writers again. See [Restore a tenant](#restore-a-tenant).
+
 ## Files
 
 | Path | Role |
@@ -34,6 +38,7 @@ match the hosting-platform API operations (see
 | `tenant/deprovision-tenant.sh <id> [--apply [--force]]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and retire the env file and the certificate directory |
 | `tenant/deploy-tenant.sh <id> --image <ref> [--apply]` | Swap the tenant's game server image with health check, smoketest, automatic rollback and release history |
 | `tenant/backup-tenants.sh [--apply] [--tenant <id>]...` | Back up every registered tenant: meta DB, game-state DB and Redis dumped, age-encrypted and copied off host under a per-tenant prefix, with a failure alert; see [DISASTER-RECOVERY.md, Per-tenant backups](DISASTER-RECOVERY.md#per-tenant-backups) |
+| `tenant/restore-tenant.sh <id> (--set <set-id> \| --latest) --identity <file> [--dir <dir>] [--apply] [--force]` | Restore one tenant's offsite set into its registered containers; dry run by default, refuse existing data without `--force` |
 | `systemd/rpg-tenant-backup.service`, `rpg-tenant-backup.timer`, `rpg-notify-failure@.service`, `tenant-backup.env.example` | Daily schedule for `backup-tenants.sh` and the failure notifier; installed by the operator |
 | `tenant/lib.sh` | Shared helpers (id validation, paths, lock, registry lookup, compose command), sourced by all scripts |
 | `tenant/state/history/<id>.tsv` | Release history of the tenant, mode 600, kept after deprovision (gitignored) |
@@ -48,6 +53,7 @@ match the hosting-platform API operations (see
 | `tls/make-self-signed.sh` | Generates the tenant certificate and key; provision calls it |
 | `tests/tenant/tenant_test.sh` | Bash tests |
 | `tests/tenant/backup_test.sh` | Offline contract tests for `backup-tenants.sh` (fake docker, age and aws) |
+| `tests/tenant/restore_test.sh` | Offline restore contracts using the existing offsite, PostgreSQL and Redis helpers with fake docker, age and aws |
 | `tests/tenant/deploy_test.sh` | Bash tests for `deploy` and `history`; `tenant_test.sh` runs it as one case |
 
 `tenant/state/` is listed in `backend/deploy/.gitignore`. Nothing under it is committed.
@@ -229,6 +235,137 @@ retired tenant, run compose by hand with `--env-file tenant/state/retired/<id>.e
 container exists, or `docker` fails, it exits 1 and changes nothing. `--force` skips
 that refusal and prints a warning; use it only when the containers are already
 handled or Docker is unavailable. A dry run does not call Docker.
+
+## Restore a tenant
+
+Use this on the same host or a replacement host. On a new host, install the stack
+per [RUNBOOK-CLOUD-VM.md](RUNBOOK-CLOUD-VM.md), including Docker Compose, the built
+Nakama plugin, `age` 1.3+, AWS CLI v2 and `sha256sum`. Configure get/list access to
+the backup bucket through an instance role, AWS profile or child environment.
+Provision **the same tenant id** as the source: the id selects its offsite prefix;
+the receiving registry's `name_prefix` selects its three containers. Ports and
+compose project names may differ between hosts.
+
+```bash
+cd backend/deploy
+id=acme
+# Reuse only when a live or retired tenant env file actually exists here.
+# Use the matching paths under TENANT_STATE_DIR when overriding that directory.
+if [[ -f tenant/state/env/$id.env || -f tenant/state/retired/$id.env ]]; then
+    bash tenant/tenant.sh provision "$id" --reuse-secrets --apply
+else
+    bash tenant/tenant.sh provision "$id" --apply
+fi
+bash tenant/tenant.sh start "$id" --apply
+bash tenant/tenant.sh status "$id"       # wait for healthy data services
+
+export TENANT_OFFSITE_S3_BASE='s3://<bucket>/<tenant-backup-prefix>'
+# Bring the offline age identity to a private tmpfs directory, mode 0600.
+identity=/dev/shm/tenant-recovery/identity.txt
+restore_dir=/dev/shm/tenant-recovery/set
+set_id='<YYYYMMDDTHHMMSSZ>'               # or replace --set "$set_id" with --latest
+bash tenant/restore-tenant.sh "$id" --set "$set_id" --identity "$identity" --dir "$restore_dir"
+bash tenant/restore-tenant.sh "$id" --set "$set_id" --identity "$identity" --dir "$restore_dir" --apply
+bash tenant/tenant.sh status "$id"
+```
+
+The default dry run validates the id, registry/env file, set-id format, S3 base and
+identity path, then prints the plan. It makes **no Docker, S3 or age calls and writes
+nothing**, including no download or decryption. Apply takes the tenant state lock,
+requires `<name_prefix>-postgres`, `<name_prefix>-postgres-game` and
+`<name_prefix>-redis` running and healthy, and checks existing data **before** making
+a work directory, downloading or stopping writers. It exits `1` if any check fails
+or it finds player rows in `public.player_states`, Nakama users other than the system
+user, or non-bootstrap Redis keys. Bad usage/set-id format exits `2`.
+
+Nakama's [initial migration at v3.40.0](https://github.com/heroiclabs/nakama/blob/v3.40.0/migrate/sql/20180103142001_initial_schema.sql)
+inserts the system user with id `00000000-0000-0000-0000-000000000000`; that row is
+excluded, so a freshly migrated meta database passes. Fresh running Redis contains
+`servers:id:*` hashes with TTLs, `servers:map:*` set indexes, and empty `events:*`
+streams created by subscriptions. The guard allows these registry structures and
+virgin event streams (length zero, last-generated-id `0-0`); every other key is
+protected as data. Counts print the total Redis `DBSIZE` as well as protected keys.
+This guard detects these stores' player/user/key data; it is not a full database
+emptiness or application-consistency proof. To deliberately replace an existing
+tenant, back it up first, review the selected set, then add **`--force --apply`**.
+Force does not bypass health, checksum or complete-set checks.
+
+Apply calls `db/offsite-restore.sh` **without `--yes`** to download, verify every
+ciphertext and decrypt, then requires all three plaintext stores before stopping
+`gateway`, `gameserver-dotnet` and `nakama`. It checks data again after their final
+saves, runs `db/restore.sh` for meta then gamestate, and `db/redis-restore.sh --mode
+live --yes` for Redis. These are the existing dump, crypto and S3 implementations.
+The wrapper passes users and passwords through child environments; its Docker shim
+retains the non-secret database argument (`-d`) required by `pg_restore` and authenticates
+the live Redis verification without sending its password to the passwordless seed container.
+Logs mask secret values and retain non-secret database names such as `game` and
+`gamestate`. The wrapper prints exact player/user/key counts, reruns
+`postgres-game-roles` with this host's app password, and restarts the writers.
+
+If the second data check refuses because stopping writers flushed new data, no
+store is restored and the wrapper restarts the writers before exiting nonzero.
+If that restart fails, it prints the exact tenant start command to retry.
+
+If a helper fails after the writers stop, they **remain stopped** and the command
+exits nonzero; it does not report completion or automatically resume a partial
+restore. If a partial restart fails it attempts to stop writers again, reporting
+when that stop also fails. Repair or retry with `--force` as appropriate. After manual recovery,
+reapply `postgres-game-roles` and restart the writers using the tenant compose
+command and env file. The lock is released on success or failure; it serializes
+tenant lifecycle operations, while backup runs and external writers remain an
+operator responsibility. Pause the tenant backup timer/manual runs and external
+database clients for the recovery window.
+
+After Redis restore, allow roughly 5 seconds for game servers to re-register;
+verify each live `servers:id:*` key has TTL 1..15 seconds (map indexes have no TTL),
+as in [DISASTER-RECOVERY.md, After any Redis restore](DISASTER-RECOVERY.md#after-any-redis-restore--the-step-people-forget).
+Clients re-authenticate. Then run the smoke test with this tenant's secrets,
+allocated ports, TLS pins and loopback database connection; the following uses the
+generated URI-safe app password and current schema version 4:
+
+```bash
+(
+    set +x
+    source tenant/lib.sh
+    tenant_setup "$id"
+    require_row
+    for key in JWT_SECRET NAKAMA_SERVER_KEY TRANSPORT_KEY; do
+        value=$(tenant_env_get "$ENV_FILE" "$key") || value=''
+        export "$key=$value"
+    done
+    export GAME_DB_URL="postgres://$(tenant_env_get "$ENV_FILE" POSTGRES_GAME_APP_USER):$(tenant_env_get "$ENV_FILE" POSTGRES_GAME_APP_PASSWORD)@127.0.0.1:${ROW_PORTS[5]}/$(tenant_env_get "$ENV_FILE" POSTGRES_GAME_DB)?sslmode=disable"
+    scheme=http; pins=()
+    tls_dir=$(tenant_env_get "$ENV_FILE" TLS_DIR) || tls_dir=''
+    if [[ -n $tls_dir ]]; then
+        [[ $tls_dir == /* ]] || tls_dir=$DEPLOY_DIR/$tls_dir
+        scheme=https
+        pins=(-nakama-tls-cert "$tls_dir/tls.crt" -gateway-tls-cert "$tls_dir/tls.crt")
+    fi
+    map_id=$(tenant_env_get "$ENV_FILE" GAMESERVER_MAP_ID) || map_id=map_01
+    cd "$DEPLOY_DIR/../smoketest"
+    go run ./cmd/smoketest -nakama-url "$scheme://127.0.0.1:${ROW_PORTS[8]}" \
+        -gateway-addr "127.0.0.1:${ROW_PORTS[0]}" -map-id "$map_id" \
+        --require-db -expect-migration-version 4 "${pins[@]}"
+)
+```
+
+Require `SMOKE=PASS`; compare the restored counts/checksums with the source before
+running smoke, since smoke creates a user and a player. `RESTORE_COMPLETE tenant=...
+set=... elapsed_seconds=...` times the wrapper, **not** smoke: drill RTO starts
+before `--apply` and ends at smoke PASS. No per-tenant RPO/RTO measurement is
+claimed by this procedure; record the live result separately.
+
+Without `--dir`, apply uses a new private `mktemp` directory and removes it on both
+success and failure. An explicit directory must be new or empty and is made mode
+0700; its plaintext dumps and ciphertexts remain on success or failure. Prefer tmpfs
+with room for both copies; remove any explicit directory and temporary age identity
+after verification.
+On a replacement host, new secrets invalidate old sessions. **Its TLS certificate
+is new, so client pins change**, unless the previous certificate/key directory is
+recovered with the env file (a retired pair belongs at
+`tenant/state/retired/<id>.tls/` before `provision --reuse-secrets`). An env file
+alone is insufficient for reuse when it references a missing TLS pair. Distribute
+the new public pin and endpoint to clients when retaining the old pair is impossible.
 
 ## Deploy, rollback and history
 
@@ -748,6 +885,7 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_PLUGIN_CHECK` | `auto` (`start --apply` refuses without `modules/nakama.so`); `skip` is for offline test harnesses only |
 | `TENANT_WATCH_DIR` | `<deploy>/tenant/watch`; directory of the `<id>.targets` files. `tenant.sh` writes it and the platform `tenant-watch` service mounts it, so both must use the same path |
 | `TENANT_IMAGE_KEEP` | `3` live images kept per tenant (`deploy`); integer `>= 1` |
+| `TENANT_OFFSITE_S3_BASE` | required for backup/restore; `s3://bucket/prefix`; restore appends `/<id>` and replaces ambient `OFFSITE_S3_URI` |
 
 The tests set these to run in a temp dir. An invalid value of a `deploy` variable exits `1` before any Docker call.
 
@@ -756,7 +894,13 @@ The tests set these to run in a temp dir. An invalid value of a `deploy` variabl
 ```bash
 bash backend/deploy/tests/tenant/tenant_test.sh
 bash backend/deploy/tests/tenant/deploy_test.sh   # deploy and history only
+bash backend/deploy/tests/tenant/restore_test.sh  # offline restore, real helpers with fake tools
 ```
+
+`tenant_test.sh` also runs `deploy_test.sh`, `backup_test.sh` and `restore_test.sh`
+as aggregate cases, so the CI tenant command includes all three suites. The restore
+suite covers refusal when writer shutdown flushes data, automatic writer restart,
+and the recovery command when that restart fails.
 
 The file prints numbered cases, then `RESULT=PASS` or `RESULT=FAIL` and a case count.
 It exits 0 only when every case passes and the count is above 0. It covers id

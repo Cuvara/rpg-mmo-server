@@ -802,8 +802,11 @@ a set back.
 > - Per-tenant sets (task 10.5) were backed up off host once on the same VM, from a
 >   throwaway tenant, by a timer-triggered run on 2026-12-14; a forced failure raised
 >   `TenantBackupFailed`. The tenant units were removed afterwards, so no tenant timer
->   runs there now. Restoring a per-tenant set is **UNTESTED** (task 10.6). See
->   [Per-tenant backups](#per-tenant-backups) and
+>   runs there now. A per-tenant restore path exists (`tenant/restore-tenant.sh`, tested
+>   offline only); restoring a set on another host is **UNTESTED** until the cross-host
+>   drill of task 10.6 runs. See
+>   [Per-tenant backups](#per-tenant-backups),
+>   [Per-tenant restore](#per-tenant-restore) and
 >   [`drills/2026-12-14-tenant-backups.md`](drills/2026-12-14-tenant-backups.md).
 >
 > The 2026-12-09 drill restored about 85 KB of plaintext dumps. **Do not extrapolate its
@@ -1357,12 +1360,13 @@ once at the start of a run. This is a stopgap until the control plane store
 `--apply` the script only prints what it would do.
 
 **What is dumped, per tenant.** The tenant's meta database, game-state database and
-Redis, from the containers `<project>-postgres`, `<project>-postgres-game` and
-`<project>-redis` (the project prefix is stored in the registry row). Connection
+Redis, from the containers `<name_prefix>-postgres`, `<name_prefix>-postgres-game` and
+`<name_prefix>-redis` (`name_prefix` is a column of the registry row, not the compose
+project name). Connection
 names and the Redis password are read from `tenant/state/env/<id>.env` by key
 name; the env file is never sourced, and credentials reach the helpers through
 child environment variables, not arguments. Local logs are redacted before they
-are written.
+are written (secrets only, see below).
 
 **Local layout** (root `TENANT_BACKUP_ROOT`, default `/var/backups/rpg-mmo-tenants`):
 
@@ -1434,7 +1438,7 @@ checkout lives elsewhere. The unit has no `User=`, so it runs as root, which can
 
 **Failure alert.** One tenant failing does not stop the others. For each failed
 tenant the script calls `monitoring/notify.sh` (alert `TenantBackupFailed`,
-`critical`, `source=backup`, label `tenant=<id>`), and the script exits 1, so the
+`critical`, `source=backup`, label `tenant=<id>`, `--minutes 1500`), and the script exits 1, so the
 unit fails and `OnFailure=` additionally sends `OpsUnitFailed` through
 `rpg-notify-failure@`. Both go to the manual stack's Alertmanager and then Discord;
 routing, escalation and limits are in [ONCALL.md](ONCALL.md). Proof in the drill:
@@ -1453,14 +1457,52 @@ were removed after the drill, so **no tenant timer runs on that VM now**. The te
 set could not be deleted (the VM's no-delete role returned `AccessDenied`); the
 bucket lifecycle expires it (current objects 35 days, noncurrent versions 7 days).
 
-**Restore. UNTESTED until task 10.6 drills it.** The restore path should be
-`db/offsite-restore.sh` pointed at the tenant prefix
-(`OFFSITE_S3_URI=<base>/<id>`), decrypting with the offline identity, then loading
-the three dumps into the tenant's own containers (provision the tenant with
-`tenant.sh provision <id> --reuse-secrets` first so passwords match, start it,
-then restore into `<project>-postgres`, `<project>-postgres-game`, `<project>-redis`
-as in [Restore walkthrough](#restore-walkthrough)). No per-tenant restore has been
-run. The 2026-12-09 drill restored a host-level set, not a tenant set.
+**Run lock and alert lifecycle.** `backup-tenants.sh --apply` takes a non-blocking
+`flock` on `<TENANT_BACKUP_ROOT>/.backup-tenants.lock` before it writes any manifest or
+dump. A second `--apply` run on the same root exits 1 with `another backup run holds
+the run lock` and does not page a tenant failure. A dry run takes no lock.
+`TenantBackupFailed` is sent with `--minutes 1500`. A later good run of the same tenant
+sends `monitoring/notify.sh --resolve` with the same labels, so a RESOLVED notice
+means a later good run. With no later run the alert expires after 25 hours. See
+[ONCALL.md](ONCALL.md#reusable-notification-helper).
+
+**Log redaction.** The local run log masks secrets only: `REDIS_PASSWORD`, every
+`POSTGRES_*PASSWORD` key in the tenant env file, and AWS credentials. Database names
+such as `game` and `gamestate`, and user names, stay readable.
+
+#### Per-tenant restore
+
+`tenant/restore-tenant.sh` restores one tenant set through the existing
+`db/offsite-restore.sh`, `db/restore.sh` and `db/redis-restore.sh`. Steps and
+prerequisites: [TENANTS.md, Restore a tenant](TENANTS.md#restore-a-tenant).
+
+```bash
+tenant/restore-tenant.sh <id> (--set <YYYYMMDDTHHMMSSZ> | --latest) \
+  --identity <age-key-file> [--dir <work-dir>] [--apply] [--force]
+```
+
+- **Dry run by default.** It prints the plan and makes no Docker call, download,
+  decryption or write. `--apply` acts.
+- **Set.** `--set <id>` names one set; `--latest` takes the newest. The set comes from
+  `<TENANT_OFFSITE_S3_BASE>/<id>`.
+- **Identity.** `--identity` is the offline age private key file; it must be readable.
+- **Guards.** The tenant must be registered. Its three containers must run and be
+  healthy. The script refuses a tenant that already has data (game-state
+  `player_states` rows, non-system Nakama users, or non-bootstrap Redis keys) unless
+  you pass `--force`. It takes the tenant lock and stops the tenant's writers during
+  the restore. If the data check after the writer stop refuses, nothing is restored and
+  the writers are restarted. If a restore step fails midway, the writers stay stopped.
+- **Work directory.** Without `--dir` the script creates a private temporary directory
+  for the decrypted dumps and removes it on exit, success or failure. A `--dir` you pass
+  must be new or empty and is kept, so remove its plaintext yourself.
+- **Containers.** They are `<name_prefix>-postgres`, `<name_prefix>-postgres-game`
+  and `<name_prefix>-redis`. `name_prefix` is the `name_prefix` column of the tenant
+  registry row, not the compose project name.
+
+**Status: tested offline only** (`bash tests/tenant/restore_test.sh`, fake docker,
+age and aws). The cross-host restore drill (task 10.6, live part) is **pending**.
+Per-tenant restore RPO and RTO are **not measured**; do not quote a number for them.
+The 2026-12-09 drill restored a host-level set, not a tenant set.
 
 **Limits.** No tenant lock is taken: a provision or deprovision during a run fails
 the affected backup (and pages). Backups are not application-consistent across the

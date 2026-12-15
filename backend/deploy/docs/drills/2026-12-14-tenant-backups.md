@@ -1,4 +1,4 @@
-﻿# Tenant backup and on-call drill, 2026-12-14
+# Tenant backup and on-call drill, 2026-12-14
 
 This record covers the on-call notification path and the per-tenant backup rehearsal authorized by plan `s4-d-backups`. The live run is recorded with UTC timestamps; the file name follows the plan date.
 
