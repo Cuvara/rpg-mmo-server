@@ -1056,6 +1056,7 @@ logger.LogInformation(
 
 IPlayerStore playerStore = new MemoryPlayerStore();
 PostgresPlayerStore? postgresStore = null;
+SchemaState schemaState = SchemaState.None;
 // Character store (ADR-31): chosen with the player store, sharing its pool. Joins load the
 // character named by the join token's cid through it, and the save sweep writes
 // character_state (plus the legacy player_states row for an account's default character).
@@ -1070,7 +1071,8 @@ if (!string.IsNullOrWhiteSpace(gameDbUrl))
     {
         postgresStore = await PostgresPlayerStore.ConnectAsync(
             gameDbUrl, CancellationToken.None, maxPoolSize: dbMaxPoolSize);
-        await postgresStore.MigrateAsync(CancellationToken.None);
+        var migrationResult = await postgresStore.MigrateAsync(CancellationToken.None, logger);
+        schemaState = SchemaCompat.Report(logger, migrationResult);
         playerStore = postgresStore;
         characterStore = PostgresCharacterStore.Over(postgresStore);
         economyOutbox = PostgresEconomyOutbox.Over(postgresStore);
@@ -1088,6 +1090,7 @@ else
 {
     logger.LogInformation("using in-memory player store (GAME_DB_URL unset -- state is lost on restart)");
 }
+metrics.SetSchemaAhead(schemaState.Ahead);
 
 // ── Server registry (self-registration + heartbeat) ──
 //
@@ -1529,6 +1532,7 @@ metricsEndpoint?.SetStatusProvider(() =>
         Postgres = postgresStore != null ? "connected" : "disconnected",
         UptimeSeconds = (long)uptime.Elapsed.TotalSeconds
     };
+    status.ApplySchema(schemaState);
     status.ApplyRates(simulationRates);
     // The 1 Hz sample's published view: no KCP session lock on this scrape thread.
     status.ApplyKcpSample(server.KcpSampler, System.Diagnostics.Stopwatch.GetTimestamp(),

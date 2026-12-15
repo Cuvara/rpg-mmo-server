@@ -659,6 +659,15 @@ gameserver-dotnet --migrate-only --game-db-url "$GAME_DB_URL"
 Adding a migration and the backward-compatibility rules are documented in
 `backend/deploy/docs/DATABASE.md`.
 
+**Rollback signal (#605).** If the database holds a migration this binary does not
+contain (an older image running on a newer schema), boot logs one Warning per
+unknown migration plus a summary Warning, and `/status` publishes three fields:
+`schema_ahead` (bool), `schema_db_version` (highest version in `schema_migrations`)
+and `schema_binary_version` (highest migration embedded in this binary). They read
+`false`, `0` and `0` when `GAME_DB_URL` is unset. The gauge `gameserver_schema_ahead`
+(0/1) carries the same state. Expected during a rollback only; see
+`backend/docs/RELEASE-RUNBOOK.md` §3 and `docs/METRICS.md`.
+
 ### Run Tests
 
 ```bash
