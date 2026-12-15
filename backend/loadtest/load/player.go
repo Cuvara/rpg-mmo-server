@@ -3,11 +3,14 @@ package load
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/binary"
 	"fmt"
 	"io"
 	"math"
 	"net"
+	"os"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -83,7 +86,9 @@ type PlayerStats struct {
 	Err         error
 	// ErrPhase names the phase that failed: auth, gateway, join or run, and under
 	// churn also rejoin.
-	ErrPhase string
+	ErrPhase         string
+	initialLifecycle *lifecycleAttempt
+	rejoinLifecycles []*lifecycleAttempt
 }
 
 func newPlayerStats(hint int) *PlayerStats {
@@ -139,6 +144,7 @@ type player struct {
 	// Reader publishes immutable combat observations; the input loop owns pacing.
 	combat           atomic.Pointer[combatObservation]
 	combatCriticalHz float64
+	lifecycle        *lifecycleAttempt
 }
 
 // Run executes the whole lifecycle for one virtual player and returns its
@@ -146,6 +152,7 @@ type player struct {
 func (p *player) Run(ctx context.Context, joined chan<- struct{}) *PlayerStats {
 	p.stats = newPlayerStats(int(p.cfg.Duration.Seconds()) * p.cfg.TickRate)
 	defer p.closeAll()
+	p.beginLifecycle(false)
 
 	if err := p.acquireToken(ctx); err != nil {
 		p.fail("auth", err)
@@ -193,9 +200,32 @@ func (p *player) Run(ctx context.Context, joined chan<- struct{}) *PlayerStats {
 func (p *player) fail(phase string, err error) {
 	p.stats.ErrPhase = phase
 	p.stats.Err = err
+	if p.lifecycle != nil {
+		if p.lifecycle.phase == "" {
+			p.lifecycle.phase = phase
+		}
+		p.lifecycle.fail(p.lifecycle.phase)
+		p.lifecycle = nil
+	}
+}
+
+func (p *player) beginLifecycle(rejoin bool) {
+	a := newLifecycleAttempt()
+	a.started = time.Now()
+	a.phase = "auth"
+	p.lifecycle = a
+	if rejoin {
+		p.stats.rejoinLifecycles = append(p.stats.rejoinLifecycles, a)
+	} else {
+		p.stats.initialLifecycle = a
+	}
 }
 
 func (p *player) closeAll() {
+	if p.lifecycle != nil {
+		p.lifecycle.fail(p.lifecycle.phase)
+		p.lifecycle = nil
+	}
 	if p.teardownReady != nil {
 		p.teardownReady <- struct{}{}
 		<-p.teardownRelease
@@ -249,7 +279,11 @@ func (p *player) acquireToken(ctx context.Context) error {
 // ---------------------------------------------------------------- gateway
 
 func (p *player) gatewayHandshake() error {
+	if p.lifecycle == nil {
+		p.beginLifecycle(false)
+	}
 	if p.cfg.JoinMode == JoinDirect {
+		p.lifecycle.phase = "join"
 		// Mint the same join token the gateway would have minted: HS256 over the
 		// user id with the target server's id in the `sid` claim, which is what
 		// GameServer.cs verifies. No gateway socket is opened at all.
@@ -262,7 +296,9 @@ func (p *player) gatewayHandshake() error {
 		p.srvTrans = transport.Gameplay
 		return nil
 	}
-
+	p.lifecycle.started = time.Now()
+	p.lifecycle.phase = "gateway_dial"
+	dialStart := time.Now()
 	conn, err := p.dialGateway(p.cfg.GatewayAddr)
 	if err != nil {
 		return fmt.Errorf("dial gateway: %w", err)
@@ -270,21 +306,28 @@ func (p *player) gatewayHandshake() error {
 	p.gwConn = conn
 	r := bufio.NewReaderSize(conn, 8192)
 	p.gwRead = r
+	p.lifecycle.dial.AddDuration(time.Since(dialStart))
 
 	var authResp messages.AuthResponse
+	p.lifecycle.phase = "auth"
+	authStart := time.Now()
 	if err := p.roundTrip(conn, r, messages.MsgAuth,
 		messages.AuthRequest{Token: p.gwJWT}, messages.MsgAuthResp, &authResp); err != nil {
 		return fmt.Errorf("gateway auth: %w", err)
 	}
+	p.lifecycle.auth.AddDuration(time.Since(authStart))
 	if !authResp.OK {
 		return fmt.Errorf("gateway auth rejected: %s", authResp.Error)
 	}
 
 	var enterResp messages.EnterWorldResponse
+	p.lifecycle.phase = "enter_world"
+	enterStart := time.Now()
 	if err := p.roundTrip(conn, r, messages.MsgEnterWorld,
 		messages.EnterWorldRequest{MapID: p.cfg.MapID}, messages.MsgEnterWorldResp, &enterResp); err != nil {
 		return fmt.Errorf("enter world: %w", err)
 	}
+	p.lifecycle.enter.AddDuration(time.Since(enterStart))
 	if enterResp.Error != "" {
 		return fmt.Errorf("enter world rejected: %s", enterResp.Error)
 	}
@@ -307,6 +350,14 @@ func (p *player) gatewayHandshake() error {
 // ---------------------------------------------------------------- game server
 
 func (p *player) gameServerJoin() error {
+	if p.lifecycle == nil {
+		p.beginLifecycle(false)
+	}
+	p.lifecycle.phase = "join"
+	joinStart := time.Now()
+	if p.cfg.JoinMode == JoinDirect {
+		p.lifecycle.started = joinStart
+	}
 	conn, err := p.dialGameServer(p.srvTrans, p.srvAddr)
 	if err != nil {
 		return fmt.Errorf("dial gameserver: %w", err)
@@ -315,6 +366,7 @@ func (p *player) gameServerJoin() error {
 	p.gsRead = bufio.NewReaderSize(conn, 64*1024)
 
 	var joinResp messages.JoinTokenResponse
+	p.lifecycle.joinSent = time.Now()
 	if err := p.roundTrip(conn, p.gsRead, messages.MsgJoinToken,
 		messages.JoinTokenRequest{Token: p.joinToken}, messages.MsgJoinTokenResp, &joinResp); err != nil {
 		return fmt.Errorf("join: %w", err)
@@ -325,6 +377,8 @@ func (p *player) gameServerJoin() error {
 	// The server may start serving the session from here on, so a churn
 	// session's live interval starts here, before the sealed handshake.
 	joinOKAt := time.Now()
+	p.lifecycle.join.AddDuration(joinOKAt.Sub(joinStart))
+	p.lifecycle.phase = "in_world"
 
 	if p.cfg.Sealed {
 		if err := p.sealSession(conn); err != nil {
@@ -611,6 +665,7 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 		if p.cfg.Attack == "nearest" {
 			p.combat.Store(nearestCombatObservation(state, p.userID, now))
 		}
+		p.observeLifecycle(state, now)
 		if p.tracker != nil {
 			p.tracker.observe(state, snap.Full, snap.Tick, snap.AckTick, now)
 		}
@@ -793,6 +848,34 @@ func (p *player) dialGateway(addr string) (net.Conn, error) {
 	conn, err := transport.Dial(transport.KindTCP, target, p.cfg.Timeout)
 	if err != nil {
 		return nil, fmt.Errorf("dial gateway %s: %w", target, err)
+	}
+	if p.cfg.GatewayTLS {
+		host, _, err := net.SplitHostPort(target)
+		if err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
+		cfg := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: host, InsecureSkipVerify: p.cfg.GatewayTLSInsecure}
+		if p.cfg.GatewayCA != "" {
+			pem, err := os.ReadFile(p.cfg.GatewayCA)
+			if err != nil {
+				_ = conn.Close()
+				return nil, fmt.Errorf("gateway CA: %w", err)
+			}
+			cfg.RootCAs = x509.NewCertPool()
+			if !cfg.RootCAs.AppendCertsFromPEM(pem) {
+				_ = conn.Close()
+				return nil, fmt.Errorf("gateway CA: no certificates")
+			}
+		}
+		tc := tls.Client(conn, cfg)
+		_ = tc.SetDeadline(time.Now().Add(p.cfg.Timeout))
+		if err := tc.Handshake(); err != nil {
+			_ = conn.Close()
+			return nil, fmt.Errorf("gateway TLS: %w", err)
+		}
+		_ = tc.SetDeadline(time.Time{})
+		return tc, nil
 	}
 	return conn, nil
 }

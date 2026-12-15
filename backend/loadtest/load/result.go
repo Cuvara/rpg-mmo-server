@@ -69,10 +69,13 @@ type ResultConfig struct {
 	// BaselineEntities is the entity count the run was told to expect from an
 	// empty server (-baseline-entities). Recorded because it loosens the
 	// validity gate, and a loosened gate must be visible in the result.
-	BaselineEntities int    `json:"baseline_entities"`
-	MapID            string `json:"map_id"`
-	Transport        string `json:"transport"`
-	HoldGateway      bool   `json:"hold_gateway"`
+	BaselineEntities   int    `json:"baseline_entities"`
+	MapID              string `json:"map_id"`
+	Transport          string `json:"transport"`
+	HoldGateway        bool   `json:"hold_gateway"`
+	JoinMode           string `json:"join_mode,omitempty"`
+	GatewayTLS         bool   `json:"gateway_tls,omitempty"`
+	GatewayTLSInsecure bool   `json:"gateway_tls_insecure,omitempty"`
 	// TickBudgetSec is 1/SIM_CRITICAL_HZ: the budget for ONE BASE TICK, which is
 	// what gameserver_tick_duration_seconds times.
 	TickBudgetSec float64 `json:"tick_budget_sec"`
@@ -111,9 +114,10 @@ type ClientStats struct {
 	// SampleErrors keeps a few representative error strings for the write-up.
 	SampleErrors []string `json:"sample_errors,omitempty"`
 
-	SnapshotInterval Dist `json:"snapshot_interval"`
-	AckLatency       Dist `json:"ack_latency"`
-	JoinLatency      Dist `json:"join_latency"`
+	SnapshotInterval Dist                  `json:"snapshot_interval"`
+	AckLatency       Dist                  `json:"ack_latency"`
+	JoinLatency      Dist                  `json:"join_latency"`
+	SessionLifecycle SessionLifecycleStats `json:"session_lifecycle"`
 
 	// Resyncs counts keyframes requested because a snapshot referenced an entity
 	// handle the client had no binding for. Non-zero means client and server
@@ -178,6 +182,22 @@ type ClientStats struct {
 	// KCP is the gameplay transport as the clients saw it: segments,
 	// retransmissions, inferred loss and queue depth (see KCPStats).
 	KCP KCPStats `json:"kcp"`
+}
+
+// SessionLifecycleStats separates first joins from churn rejoins. Durations are
+// client-observed milliseconds; failure counts name the phase that failed.
+type SessionLifecycleStats struct {
+	Initial LifecycleAttempt `json:"initial"`
+	Rejoin  LifecycleAttempt `json:"rejoin"`
+}
+type LifecycleAttempt struct {
+	GatewayDial     Dist           `json:"gateway_dial"`
+	Auth            Dist           `json:"auth"`
+	EnterWorld      Dist           `json:"enter_world"`
+	Join            Dist           `json:"join"`
+	InWorld         Dist           `json:"in_world"`
+	LoginTotal      Dist           `json:"login_total"`
+	FailuresByPhase map[string]int `json:"failures_by_phase,omitempty"`
 }
 
 // SessionSnapshotStats is the churn-mode received ratio, counted per live
@@ -272,18 +292,19 @@ type ServerStats struct {
 	// rate the server is not merely slow per tick, it is losing whole ticks.
 	TicksPerSec float64 `json:"ticks_per_sec"`
 
-	PlayersOnline       float64 `json:"players_online"`
-	Entities            float64 `json:"entities"`
-	SnapshotsSent       float64 `json:"snapshots_sent_window"`
-	ProcessedInputs     float64 `json:"processed_inputs_window"`
-	GatewayConnsActive  float64 `json:"gateway_connections_active"`
-	GatewayAuthOK       float64 `json:"gateway_auth_ok_window"`
-	GatewayAuthFail     float64 `json:"gateway_auth_fail_window"`
-	GatewayEnterOK      float64 `json:"gateway_enter_world_ok_window"`
-	GatewayEnterFail    float64 `json:"gateway_enter_world_fail_window"`
-	GatewayRateLimited  float64 `json:"gateway_rate_limited_window"`
-	ScrapeErrGameserver string  `json:"scrape_error_gameserver,omitempty"`
-	ScrapeErrGateway    string  `json:"scrape_error_gateway,omitempty"`
+	PlayersOnline       float64                `json:"players_online"`
+	Entities            float64                `json:"entities"`
+	SnapshotsSent       float64                `json:"snapshots_sent_window"`
+	ProcessedInputs     float64                `json:"processed_inputs_window"`
+	GatewayConnsActive  float64                `json:"gateway_connections_active"`
+	GatewayAuthOK       float64                `json:"gateway_auth_ok_window"`
+	GatewayAuthFail     float64                `json:"gateway_auth_fail_window"`
+	GatewayEnterOK      float64                `json:"gateway_enter_world_ok_window"`
+	GatewayEnterFail    float64                `json:"gateway_enter_world_fail_window"`
+	GatewayRateLimited  float64                `json:"gateway_rate_limited_window"`
+	GatewayLifecycle    *GatewayLifecycleStats `json:"gateway_lifecycle,omitempty"`
+	ScrapeErrGameserver string                 `json:"scrape_error_gameserver,omitempty"`
+	ScrapeErrGateway    string                 `json:"scrape_error_gateway,omitempty"`
 
 	// RestartedMidRun is set when a monotonic counter went backwards between the
 	// two scrapes, which can only mean the process restarted. On a shared dev box

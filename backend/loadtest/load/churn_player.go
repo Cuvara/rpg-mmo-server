@@ -213,6 +213,10 @@ func (p *player) beginChurnSample(record entityObs, quiesceTimedOut bool) churnS
 // just closes the sockets, which is a link drop as far as the server can tell. The
 // bot's identity (user id, JWT) is kept for the rejoin.
 func (p *player) dropSession(graceful bool) {
+	if p.lifecycle != nil {
+		p.lifecycle.fail(p.lifecycle.phase)
+		p.lifecycle = nil
+	}
 	if p.gsConn != nil {
 		if graceful {
 			p.disconnectGracefully(p.gsConn)
@@ -238,6 +242,7 @@ func (p *player) dropSession(graceful bool) {
 // token round trip and, with -sealed, the sealed handshake. It returns the phase
 // that failed ("gateway" or "join").
 func (p *player) rejoin(ctx context.Context) (string, error) {
+	p.beginLifecycle(true)
 	if err := p.gatewayHandshake(); err != nil {
 		return "gateway", err
 	}

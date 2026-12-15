@@ -148,9 +148,12 @@ const (
 // Config holds every knob of a load run.
 type Config struct {
 	// --- topology ---
-	NakamaURL   string
-	ServerKey   string
-	GatewayAddr string
+	NakamaURL          string
+	ServerKey          string
+	GatewayAddr        string
+	GatewayTLS         bool
+	GatewayCA          string
+	GatewayTLSInsecure bool
 	// TransportKey is the pre-shared KCP key (TRANSPORT_KEY) the game servers
 	// were started with; empty = plaintext. The gateway hop is always TCP and
 	// the game-server hop always KCP, so there is no transport to choose.
@@ -347,6 +350,9 @@ func LoadConfig(getenv func(string) string, args []string) (Config, error) {
 	fs.StringVar(&cfg.NakamaURL, "nakama-url", cfg.NakamaURL, "Nakama HTTP base URL (only used with -auth=nakama)")
 	fs.StringVar(&cfg.ServerKey, "server-key", cfg.ServerKey, "Nakama server key")
 	fs.StringVar(&cfg.GatewayAddr, "gateway-addr", cfg.GatewayAddr, "Gateway address")
+	fs.BoolVar(&cfg.GatewayTLS, "gateway-tls", false, "Use TLS for the gateway TCP hop")
+	fs.StringVar(&cfg.GatewayCA, "gateway-ca", "", "PEM CA file for gateway TLS (system roots by default)")
+	fs.BoolVar(&cfg.GatewayTLSInsecure, "gateway-tls-insecure", false, "Skip gateway TLS certificate verification (test stacks only)")
 	fs.StringVar(&cfg.TransportKey, "transport-key", cfg.TransportKey, "Pre-shared KCP key of the game servers (env TRANSPORT_KEY; empty = plaintext)")
 	fs.StringVar(&cfg.JWTSecret, "jwt-secret", cfg.JWTSecret, "Shared HS256 secret (env JWT_SECRET)")
 	fs.StringVar(&cfg.MapID, "map-id", cfg.MapID, "Map ID to enter")
