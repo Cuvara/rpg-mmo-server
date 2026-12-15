@@ -64,10 +64,20 @@ groups:
       # counted at all: a hop that answers nothing produces no failures either.
       # Firing together with the rule above means "broken"; this one alone means
       # "nobody is playing", which is not an incident.
+      #
+      # Written as "players online UNLESS reward answers arrived", not as
+      # "rate(outcomes) == 0 and players online". The outcome counter is an
+      # OpenTelemetry counter: it is exported only after its first answer, so a
+      # server with NAKAMA_URL unset (the case this rule names) never has the
+      # series at all, and `rate(...) == 0` returns nothing for it. The old form
+      # could only fire on a server that had once been paid and then stopped.
+      # Measured on the cloud test VM, 2026-12-15 (drills/2026-12-15-alert-drill-load.md);
+      # regression test in alerts_test.yaml.
       - alert: NakamaRewardPathSilent
         expr: |
-          sum by (game, map_id) (rate(gameserver_nakama_reward_outcomes_total[15m])) == 0
-          and on (game, map_id) sum by (game, map_id) (gameserver_players_online) > 0
+          sum by (game, map_id) (gameserver_players_online) > 0
+          unless on (game, map_id)
+          sum by (game, map_id) (rate(gameserver_nakama_reward_outcomes_total[15m])) > 0
         for: 30m
         labels:
           severity: info

@@ -49,9 +49,10 @@ type PlayerStats struct {
 	// join-token secret. A shipped client cannot, and reports false.
 	SealedBindingVerified bool
 
-	Keyframes int
-	Deltas    int
-	Inputs    int
+	Keyframes   int
+	Deltas      int
+	Inputs      int
+	AttacksSent int // real-combat attack inputs sent inside the measurement window
 
 	// Disconnect diagnostics cover graceful churn leaves and final teardown.
 	GracefulLeaves         int
@@ -130,6 +131,10 @@ type player struct {
 	// counted by the session's readLoop, closed by dropSession or at the end of
 	// the bot (closeSession).
 	sess *sessionSnapshots
+
+	// Reader publishes immutable combat observations; the input loop owns pacing.
+	combat           atomic.Pointer[combatObservation]
+	combatCriticalHz float64
 }
 
 // Run executes the whole lifecycle for one virtual player and returns its
@@ -398,8 +403,9 @@ type pendingInput struct {
 //
 // The reader owns all measurement: snapshot arrival intervals and ack latency
 // are both observed on receipt. The writer only records send timestamps into a
-// channel the reader drains, so the two goroutines never share mutable state.
+// channel the reader drains. Combat observations use an atomic immutable pointer.
 func (p *player) loop(ctx context.Context) error {
+	p.combat.Store(nil)
 	sentCh := make(chan pendingInput, 1024)
 	readErr := make(chan error, 1)
 
@@ -412,6 +418,7 @@ func (p *player) loop(ctx context.Context) error {
 	abuseStale := p.abusive() && p.cfg.Abuse == AbuseStale
 	abuseAttack := p.abusive() && p.cfg.Abuse == AbuseAttack
 	var tick uint64
+	var nextAttackTick uint64
 	for {
 		select {
 		case <-ctx.Done():
@@ -442,12 +449,16 @@ func (p *player) loop(ctx context.Context) error {
 			}
 
 			msg := messages.InputMessage{Tick: tick, MoveX: moveX, MoveY: moveY}
+			var combatObs *combatObservation
 			if quiesce {
 				msg.MoveX, msg.MoveY = 0, 0
 			} else if abuseAttack {
 				// An id no entity will ever have. The server resolves it, fails, and
 				// records attack_target_unresolved.
 				msg.AttackTargetID = "no-such-entity-" + strconv.Itoa(p.idx)
+			} else if p.cfg.Attack == "nearest" {
+				combatObs = p.combat.Load()
+				msg.MoveX, msg.MoveY, msg.AttackTargetID = combatInput(combatObs, time.Now(), nextAttackTick)
 			}
 
 			env, err := messages.NewEnvelopeAs(p.cfg.Encoding, messages.MsgInput, msg)
@@ -462,9 +473,15 @@ func (p *player) loop(ctx context.Context) error {
 			if quiesce {
 				p.tracker.noteQuiesceInput(tick)
 			}
+			if combatObs != nil && msg.AttackTargetID != "" {
+				nextAttackTick = combatObs.tick + combatCooldownTicks(p.combatCriticalHz)
+			}
 			if p.measuring.Load() {
 				atomic.AddUint64(&p.stats.BytesTx, uint64(n))
 				p.stats.Inputs++
+				if p.cfg.Attack == "nearest" && msg.AttackTargetID != "" {
+					p.stats.AttacksSent++
+				}
 				select {
 				case sentCh <- pendingInput{tick: tick, sent: now}:
 				default: // reader is behind; drop the pairing rather than block the tick
@@ -554,7 +571,11 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 		// bandwidth number for a stream it never actually reconstructed — the
 		// same shape as the run that reported a 97% saving because its clients
 		// had died.
+		if p.cfg.Attack == "nearest" {
+			expandCombatFields(state, &snap)
+		}
 		if err := state.Apply(snap); err != nil {
+			p.combat.Store(nil)
 			// Desynchronised: the only correct response is to ask for a keyframe,
 			// which resets the handle space on both sides. Counted, so a run that
 			// is quietly resyncing every tick is visible rather than merely slow.
@@ -563,6 +584,9 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 				_ = p.send(p.gsConn, rq)
 			}
 			continue
+		}
+		if p.cfg.Attack == "nearest" {
+			p.combat.Store(nearestCombatObservation(state, p.userID, now))
 		}
 		if p.tracker != nil {
 			p.tracker.observe(state, snap.Full, snap.Tick, snap.AckTick, now)
