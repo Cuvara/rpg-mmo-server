@@ -41,6 +41,36 @@ public sealed class RedisEventStreamRedisTests(RedisFixture fixture)
         return done();
     }
 
+    /// <summary>
+    /// Wait until <paramref name="done"/> holds, for as long as <paramref name="progress"/>
+    /// keeps increasing. Fails after <paramref name="stallSeconds"/> with no progress or
+    /// <paramref name="capSeconds"/> overall, both on a monotonic clock (#153). A slow
+    /// but moving drain is not a failure; a stuck one is.
+    /// </summary>
+    private static async Task<bool> WaitForProgressAsync(
+        Func<long> progress, Func<bool> done, int stallSeconds = 15, int capSeconds = 60)
+    {
+        var total = Stopwatch.StartNew();
+        var sinceProgress = Stopwatch.StartNew();
+        long last = progress();
+        while (total.Elapsed < TimeSpan.FromSeconds(capSeconds))
+        {
+            if (done()) return true;
+            long now = progress();
+            if (now != last)
+            {
+                last = now;
+                sinceProgress.Restart();
+            }
+            else if (sinceProgress.Elapsed >= TimeSpan.FromSeconds(stallSeconds))
+            {
+                break;
+            }
+            await Task.Delay(50);
+        }
+        return done();
+    }
+
     [SkippableFact]
     public async Task Publish_WritesTheGoContract_KeyFieldsAndPayloadBytes()
     {
@@ -119,8 +149,18 @@ public sealed class RedisEventStreamRedisTests(RedisFixture fixture)
                 await stream.PublishAsync(
                     EventStreams.Game, new GameEvent("entity_killed", [(byte)i]), CancellationToken.None);
             }
-            Assert.True(await EventuallyAsync(() => stream.Published == total),
-                $"only {stream.Published}/{total} events were XADDed");
+            // The 300 events fit the 4096-slot queue, so nothing is displaced by overflow:
+            // every event is either XADDed (Published) or given up on after its retries
+            // (PublishFailures), and the drain is merely slow when the host is loaded (a
+            // full-suite run XADDed only 108-219 of 300 inside a flat 10 s). Wait while
+            // the drain makes progress, and stop early once every event is accounted
+            // for, because a lost event means Published can never reach `total`.
+            bool allPublished = await WaitForProgressAsync(
+                () => stream.Published,
+                () => stream.Published + stream.PublishFailures + stream.Dropped >= total);
+            Assert.True(allPublished && stream.Published == total,
+                $"only {stream.Published}/{total} events were XADDed " +
+                $"(publishFailures={stream.PublishFailures}, dropped={stream.Dropped})");
         }
 
         await using var mux = await ConnectRawAsync(fixture.Addr);
