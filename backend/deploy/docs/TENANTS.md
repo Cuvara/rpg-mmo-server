@@ -303,6 +303,12 @@ tracked. No script, test or doc holds an address or a security group id.
   `TENANT_FIREWALL_APPLIED_CIDR`, `TENANT_FIREWALL_APPLIED_SG_ID` and, when set,
   `TENANT_FIREWALL_APPLIED_REGION` in the host-local, gitignored tenant env file. The
   configuration is saved before AWS runs so partial authorization can also be recovered.
+  Reapplying with a different `TENANT_FIREWALL_CIDR`, `TENANT_FIREWALL_SG_ID` or
+  `TENANT_FIREWALL_REGION` exits `1` before any env write or AWS call. The error names
+  the differing variables without their values. Run
+  `tenant.sh endpoint <id> --close --apply --firewall aws-sg` first, then apply the
+  new configuration. Reapplying the same configuration remains idempotent and may
+  change `--host`. Applying without `--firewall` preserves the recorded keys.
   Close and deprovision revoke using that record, including the default region when no
   region was recorded. A differing environment value produces a note; the record wins.
   Without a record, the operator environment supplies the configuration. A successful
@@ -897,12 +903,15 @@ errors. The TLS cases check that `deploy` passes `https` and both pins (the host
 `TLS_DIR` resolved against the deploy directory), passes none for a plaintext tenant, and aborts before any
 stop when the certificate is missing. The isolation tests (`tests/isolation`) add a `tls` check that fails when
 two tenants share a certificate directory or certificate bytes. Fixtures and state stay in a `mktemp` directory. A Docker shim
-stands in for `docker` and records its calls. `endpoint_test.sh` (25 cases, an AWS stub records every call) checks that
+stands in for `docker` and records its calls. `endpoint_test.sh` (33 cases, an AWS stub records every call) checks that
 `--apply --firewall aws-sg` opens exactly block indices 0, 2 and 8 for three different blocks and nothing else of the 18
 ports, that `deprovision --apply --firewall aws-sg` and `endpoint --close` revoke exactly those three, that
 `GAMESERVER_PUBLIC_ADDR` and `TENANT_PUBLIC_HOST` land in the env file, that `status --json` shows the three endpoints
 (HTTPS for a TLS tenant), that the dry run and an apply without `--firewall` never call AWS, that bad hosts, group ids and
-CIDRs fail before any write, duplicate and not-found AWS errors are idempotent, other AWS errors fail, the region and CIDR
+CIDRs fail before any write, changed firewall configuration refuses reapplication without AWS calls or env writes,
+same-configuration reapplication permits host changes and preserves the record, applying without `--firewall` preserves
+the record, close permits a new CIDR and region, deprovision with a missing env file produces no stderr noise,
+duplicate and not-found AWS errors are idempotent, other AWS errors fail, the region and CIDR
 reach the commands, and that no script holds an address or group id literal. The tests need no Docker and no network
 (`TENANT_PREFLIGHT=skip`, `TENANT_VOLUME_CHECK=skip` where the shim is not used).
 

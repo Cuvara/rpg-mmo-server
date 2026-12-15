@@ -30,14 +30,14 @@ tenant_lock
 ROW=$(tenant_row "$TENANT_ID") || tenant_fail 'Tenant is not registered'
 IFS=$'\t' read -r ENVIRONMENT TENANT_DIR PROJECT PREFIX PORTS <<< "$ROW"
 load_row "$ROW"
-tenant_firewall_use_recorded
+if [[ -f $ENV_FILE ]]; then tenant_firewall_use_recorded; fi
 tenant_firewall_validate
 tenant_commands down
 printf 'WARNING: the following command deletes the tenant databases and other named volumes.\n'
 tenant_commands 'down --volumes'
 tenant_firewall revoke plan
 if [[ $APPLY == 1 ]]; then
-    if [[ -z $FIREWALL && $(tenant_env_get "$ENV_FILE" TENANT_FIREWALL_APPLIED) == aws-sg ]]; then
+    if [[ -z $FIREWALL && -f $ENV_FILE && $(tenant_env_get "$ENV_FILE" TENANT_FIREWALL_APPLIED) == aws-sg ]]; then
         printf 'WARNING: the three cloud firewall ingress rules stay open because --firewall was omitted.\n' >&2
         printf 'Before retirement, close them with: tenant.sh endpoint %s --close --apply --firewall aws-sg\n' "$TENANT_ID" >&2
         printf 'After retirement, run the three printed revoke-security-group-ingress commands (TENANT_FIREWALL_SG_ID=<security-group-id>).\n' >&2

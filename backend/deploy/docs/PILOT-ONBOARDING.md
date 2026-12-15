@@ -279,8 +279,7 @@ holds every secret of the tenant: do not print it, do not copy it.
 env_file=tenant/state/env/<tenant>.env
 ./tenant/tenant.sh endpoint <tenant> --host <public-host>                 # dry run: prints the env lines and the firewall plan
 ./tenant/tenant.sh endpoint <tenant> --host <public-host> --apply         # writes TENANT_PUBLIC_HOST and GAMESERVER_PUBLIC_ADDR
-# On AWS, to open the three ports in the security group as well (group id from configuration, never committed):
-#   TENANT_FIREWALL_SG_ID=<security-group-id> ./tenant/tenant.sh endpoint <tenant> --host <public-host> --apply --firewall aws-sg
+# No --firewall here: step 3.6 opens the ports once, with the customer's source range.
 ls -l "$env_file"                                        # still -rw-------
 grep -E '^(GAMESERVER_SEALED|GAMESERVER_PUBLIC_ADDR|TLS_DIR)=' "$env_file"   # no secret keys in this grep
 ```
@@ -328,9 +327,13 @@ second layer and `ufw` does not protect published Docker ports
    from `tenant.sh list --json`. Only the three public ports may show a wildcard bind; the rest must show
    `127.0.0.1`.
 2. **Provider firewall:** the step 3.4 `endpoint` run printed the plan for exactly those three ports, one
-   single-port rule each. On AWS, apply it with `--firewall aws-sg` and `TENANT_FIREWALL_CIDR` set to the
-   customer's range when known, else the narrowest range the owner accepts; on other providers add the
-   printed rules by hand. SSH stays the operator's `/32` only.
+   single-port rule each. Choose the source range first: the customer's range when known, else the narrowest
+   range the owner accepts. On AWS, open the rules once with that range:
+   `TENANT_FIREWALL_SG_ID=<security-group-id> TENANT_FIREWALL_CIDR=<source-range> ./tenant/tenant.sh endpoint <tenant> --host <public-host> --apply --firewall aws-sg`.
+   The tenant env file records the applied range and group. To change either later, close the recorded rules
+   first (`./tenant/tenant.sh endpoint <tenant> --close --apply --firewall aws-sg`), then open them again with
+   the new value: AWS rules are additive, and `endpoint` refuses a different range or group while a record
+   exists. On other providers add the printed rules by hand. SSH stays the operator's `/32` only.
    List the resulting inbound rules (ids and ports, no addresses of operators) and attach the listing to the
    record. This listing, or the `stack.sh preflight`-style output, is the evidence K1 condition 1 asks for.
 3. **From outside the host** (operator machine, with a copy of the public `tls.crt`):

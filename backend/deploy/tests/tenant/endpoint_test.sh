@@ -99,12 +99,43 @@ dry_run() {
         grep -Fq 'authorize-security-group-ingress' "$WORK/stdout"
 }
 no_firewall() {
-    local id=$1
+    local id=$1 recorded
+    recorded=$(grep '^TENANT_FIREWALL_APPLIED' "$TENANT_STATE_DIR/env/$id.env")
     : > "$WORK/aws.log"
     unset TENANT_FIREWALL_SG_ID
     expect_exit 0 bash "$TENANT" endpoint "$id" --host "$HOST" --apply &&
-        [[ ! -s $WORK/aws.log && $(value "$id" TENANT_PUBLIC_HOST) == "$HOST" ]] &&
+        [[ ! -s $WORK/aws.log && $(value "$id" TENANT_PUBLIC_HOST) == "$HOST" &&
+            $(grep '^TENANT_FIREWALL_APPLIED' "$TENANT_STATE_DIR/env/$id.env") == "$recorded" ]] &&
         grep -Fq 'security-group-id' "$WORK/stdout"
+}
+reapply_changed() {
+    local key=$1 val=$2
+    cp "$TENANT_STATE_DIR/env/alpha.env" "$WORK/reapply.env" || return 1
+    cp "$WORK/aws.log" "$WORK/reapply.aws.log" || return 1
+    # Start from the recorded configuration so only $key differs.
+    export TENANT_FIREWALL_CIDR="$(value alpha TENANT_FIREWALL_APPLIED_CIDR)"
+    export TENANT_FIREWALL_SG_ID="$(value alpha TENANT_FIREWALL_APPLIED_SG_ID)"
+    export TENANT_FIREWALL_REGION="$(value alpha TENANT_FIREWALL_APPLIED_REGION)"
+    if [[ $val == unset ]]; then unset "$key"; else export "$key=$val"; fi
+    expect_exit 1 bash "$TENANT" endpoint alpha --host "$IP" --apply --firewall aws-sg &&
+        cmp -s "$WORK/reapply.env" "$TENANT_STATE_DIR/env/alpha.env" &&
+        cmp -s "$WORK/reapply.aws.log" "$WORK/aws.log" &&
+        grep -Fq "$key differs from TENANT_FIREWALL_APPLIED_${key#TENANT_FIREWALL_}" "$WORK/stderr" &&
+        grep -Fq 'tenant.sh endpoint <id> --close --apply --firewall aws-sg first' "$WORK/stderr" &&
+        ! grep -Fq -- "$SG" "$WORK/stderr" && ! grep -Fq -- "$IP" "$WORK/stderr" &&
+        { [[ $val == unset ]] || ! grep -Fq -- "$val" "$WORK/stderr"; }
+}
+reapply_same() {
+    local recorded
+    recorded=$(grep '^TENANT_FIREWALL_APPLIED' "$TENANT_STATE_DIR/env/alpha.env")
+    export ENDPOINT_AWS_ERROR=InvalidPermission.Duplicate
+    # An explicit default is equivalent to the initially omitted CIDR/region.
+    export TENANT_FIREWALL_CIDR=0.0.0.0/0 TENANT_FIREWALL_REGION=''
+    : > "$WORK/aws.log"
+    expect_exit 0 bash "$TENANT" endpoint alpha --host "$IP" --apply --firewall aws-sg &&
+        exact_rules authorize 20000 &&
+        [[ $(value alpha TENANT_PUBLIC_HOST) == "$IP" && $(value alpha GAMESERVER_PUBLIC_ADDR) == "$IP:20002" &&
+            $(grep '^TENANT_FIREWALL_APPLIED' "$TENANT_STATE_DIR/env/alpha.env") == "$recorded" ]]
 }
 missing_sg() {
     local before
@@ -210,6 +241,11 @@ deprovision_failure() {
         grep -Fq 'tenant state retained' "$WORK/stderr"
 }
 region_cidr() {
+    # Existing authorization must be closed before its configuration changes.
+    : > "$WORK/aws.log"
+    expect_exit 0 bash "$TENANT" endpoint alpha --close --apply --firewall aws-sg &&
+        exact_rules revoke 20000 &&
+        ! grep -q '^TENANT_FIREWALL_APPLIED' "$TENANT_STATE_DIR/env/alpha.env" || return 1
     export TENANT_FIREWALL_REGION=fixture-region TENANT_FIREWALL_CIDR=$IP/32
     : > "$WORK/aws.log"
     expect_exit 0 bash "$TENANT" endpoint alpha --host "$IP" --apply --firewall aws-sg &&
@@ -233,6 +269,15 @@ deprovision_warning() {
         ! grep -Fq 'ingress rules stay open' "$WORK/stderr"
     fi
 }
+deprovision_missing_env() {
+    local id=missing-env
+    expect_exit 0 bash "$TENANT" provision "$id" --no-tls --apply || return 1
+    rm -- "$TENANT_STATE_DIR/env/$id.env" || return 1
+    : > "$WORK/aws.log"
+    expect_exit 0 bash "$TENANT" deprovision "$id" --apply &&
+        [[ ! -s $WORK/stderr && ! -s $WORK/aws.log ]] &&
+        ! grep -q "^tenant-$id"$'\t' "$TENANT_STATE_DIR/tenants.tsv"
+}
 status_tls() {
     local tls=$WORK/tls
     mkdir "$tls" || return 1
@@ -253,8 +298,12 @@ for item in 'alpha 20000' 'bravo 20100' 'charlie 20200'; do
 done
 run_case 'status JSON includes host and all three endpoints' status_endpoints alpha 20000 "$HOST"
 run_case 'status JSON with TLS reports HTTPS' status_tls
+run_case 'changed CIDR refuses reapply without AWS calls or env writes' reapply_changed TENANT_FIREWALL_CIDR "$IP/32"
+run_case 'changed group refuses reapply without AWS calls or env writes' reapply_changed TENANT_FIREWALL_SG_ID "$(printf 'sg-%08x' 456)"
+run_case 'changed region refuses reapply without AWS calls or env writes' reapply_changed TENANT_FIREWALL_REGION changed-region
+run_case 'same config reapply tolerates duplicates and host changes while preserving record' reapply_same
 run_case 'dry run prints address and AWS plan without changes' dry_run
-run_case 'apply without firewall opt-in never invokes AWS' no_firewall charlie
+run_case 'apply without firewall opt-in never invokes AWS and preserves recorded rules' no_firewall charlie
 run_case 'missing security group fails before writing' missing_sg
 run_case 'malformed group fails before writing' bad_config TENANT_FIREWALL_SG_ID bad
 run_case 'malformed CIDR fails before writing' bad_config TENANT_FIREWALL_CIDR "$IP/33"
@@ -267,9 +316,11 @@ run_case 'revoke missing rule is idempotent' aws_error InvalidPermission.NotFoun
 run_case 'authorize errors fail with env changes retained' aws_error AccessDenied authorize 1
 run_case 'revoke errors fail' aws_error AccessDenied revoke 1
 run_case 'deprovision errors retain all local state' deprovision_failure
-run_case 'AWS commands include configured region and CIDR' region_cidr
+run_case 'after close a new CIDR and region apply and are recorded' region_cidr
+run_case 'omitted recorded region refuses reapply without AWS calls or env writes' reapply_changed TENANT_FIREWALL_REGION unset
 run_case 'deprovision without firewall warns for applied rules' deprovision_warning yes
 run_case 'deprovision without applied rules does not warn' deprovision_warning no
+run_case 'deprovision with missing env succeeds without stderr noise' deprovision_missing_env
 for item in 'bravo 20100' 'charlie 20200' 'alpha 20000'; do
     read -r id base <<< "$item"
     run_case "deprovision $id revokes exactly indices 0, 2, 8" deprovision_block "$id" "$base"
