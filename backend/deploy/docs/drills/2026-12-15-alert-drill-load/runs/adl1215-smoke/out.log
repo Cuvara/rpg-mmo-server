@@ -1,0 +1,24 @@
+[loadtest] run adl1215-smoke: ramping 10 players at 2.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 4.505s; settling for 5s
+[loadtest] measuring for 2m30s
+[loadtest] players=10 DEGRADED: INVALID: server reported 592 entities for a 10-player level with a 300-entity baseline; it was not empty when the level started — rerun this level
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+10       10      cluster  0.33ms    1.43ms    0.29ms     0%           60.00    66.7ms    69.8ms    57.9ms   64.2ms   24941     568       100.02%  0%        0%        0     INVALID
+
+  players=10    INVALID: server reported 592 entities for a 10-player level with a 300-entity baseline; it was not empty when the level started — rerun this level
+  players=10 graceful leaves (whole run, including teardown) 10   send failures 0   ACK timeouts 0   ACK unknown 0
+
+HIGHEST PASSING LEVEL: none — every level degraded
+1 level(s) were INVALID and excluded — the sweep above is incomplete, rerun them.
+
+--- capacity (0 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+10       0/0    1        0.0ms       0.0..0.0ms             0.0..0.0ms             0.0
+
+CEILING: undetermined — no level produced a usable verdict
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to runs/adl1215-smoke/result.json

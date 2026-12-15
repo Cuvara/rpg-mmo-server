@@ -1112,7 +1112,7 @@ else; each rule's `description` annotation has the longer list.
 | Alert | Severity | Expression (summary) | For | What it means | First check |
 |-------|----------|----------------------|-----|---------------|-------------|
 | `NakamaRewardsNotLanding` | warning | per `(game, map_id)`: failed reward outcomes (`partial\|not_granted\|unknown`) over all outcomes of `gameserver_nakama_reward_outcomes_total`, 5m rates, > 0.5 | 10m | Players kill things and are not paid while the game looks healthy (ADR-24 §8.1) | `NAKAMA_URL` scheme on the game server matches what Nakama serves; `NAKAMA_TLS_PIN`; Nakama `:7350` answers |
-| `NakamaRewardPathSilent` | info | no `reward_kills` answers in 15m while `gameserver_players_online` > 0 | 30m | Either nothing is dying or the reward path is not reached (`Nakama: disabled` at boot). Not an incident on its own, so it never reaches Discord | Read together with `NakamaRewardsNotLanding`; check the game server boot log for `Nakama: disabled` |
+| `NakamaRewardPathSilent` | info | `gameserver_players_online` > 0 and no `reward_kills` answers in 15m, including a server that never made a reward call (the outcome series does not exist until the first answer; fixed 2026-12-15) | 30m | Either nothing is dying or the reward path is not reached (`Nakama: disabled` at boot). Not an incident on its own, so it never reaches Discord | Read together with `NakamaRewardsNotLanding`; check the game server boot log for `Nakama: disabled` |
 | `GatewayTargetDown` | critical | `max(up{service="gateway"}) == 0` | 2m | No gateway scrape target is up. The `gateway` (host) and `gateway-container` jobs share `service="gateway"`, so one live target keeps it quiet | Is the gateway running; does `:9102` answer from the Prometheus container; see "Behaviour per deploy mode" |
 | `GameServerTargetDown` | critical | `max(up{service="gameserver"}) == 0` | 2m | No game server scrape target is up (host, map01 container and discovered map02 targets). Does not prove the KCP/UDP listener is down | Is the game server running; does `:9101` answer; see "Behaviour per deploy mode" |
 | `GameServerMapTargetDown` | warning | `up == 0` for `gameserver-container` and `gameserver-map02` | 2m | A container target is unreachable while other maps may remain healthy; a map02 target removed from DNS disappears rather than paging | Check the named instance, process and `gameserver-data` network |
@@ -1195,7 +1195,7 @@ own default timeout of 5 minutes).
 |-------|----------------|---------|
 | `GatewayTargetDown` | Host mode: stop the `go run ./cmd/gateway/` process. Containers mode: `docker compose --profile realtime stop gateway` | Start it again |
 | `GameServerTargetDown` | Host mode: stop the `dotnet run` process. Containers mode: `docker compose --profile realtime stop gameserver-dotnet` | Start it again |
-| `GameServerTickOverrun` | Needs a running game server with load. Containers mode: raise load with `GAMESERVER_BOTS=<n>` in `.env` (bots count as players for the spawner, see the compose comment) and throttle with `docker update --cpus 0.1 rpg-gameserver`. Expect `gameserver_tick_overruns_total` to climb on `:9101/metrics` and the alert after 10m. The bots are required: an overrun is counted only when one `TickOnce` runs past the budget (`TickLoop.cs`), so on an idle server a CPU limit alone gives none (`--cpus 0.02` gave 0 in 60 s, and a busy loop inside the container about 0.25% of ticks, in the [2026-12-14 drill](drills/2026-12-14-alerting.md)). `docker update` also cannot move a container created with `--cpus` to a long CFS period (`Conflicting options: CPU Period cannot be updated as NanoCPUs has already been set`). No cheaper trigger exists; this rule cannot be fired synthetically except through the amtool route above | `docker compose --profile realtime up -d --force-recreate gameserver-dotnet` after removing `GAMESERVER_BOTS` |
+| `GameServerTickOverrun` | Needs real players or attacking bots; a CPU limit alone on an idle server gives no overruns (`--cpus 0.02` gave 0 in 60 s in the [2026-12-14 drill](drills/2026-12-14-alerting.md), because an overrun is counted only when one `TickOnce` runs past the budget, `TickLoop.cs`). Trigger that worked on the cloud test VM ([2026-12-15 drill](drills/2026-12-15-alert-drill-load.md)): 50 attacking bots from `backend/loadtest` (`-join direct -sealed -encoding proto -attack nearest -players 50 -tick-rate 15`, run on the same 2-vCPU host) against `map_01`, then `docker update --cpus 0.25 rpg-gameserver`. Overruns were 16-17% of base ticks (7-8% already at `--cpus 1` and `0.5` with the generator sharing the host, too close to 5% to rely on), the rule went `pending` 3m35s after the bots started (the 5 m rate window had to fill with overruns) and `firing` 10 m later. Read the ratio before waiting: two `:9101/metrics` reads 30 s apart, `delta(gameserver_tick_overruns_total) / delta(gameserver_tick_duration_seconds_count)`; aim above 0.10. `docker update` cannot move a container created with `--cpus` to a long CFS period (`Conflicting options: CPU Period cannot be updated as NanoCPUs has already been set`). `GAMESERVER_BOTS` (server-side bots) was not tried | Stop the bots, `docker update --cpus 1 rpg-gameserver` (the value compose sets) |
 | `PostgresDown` | `docker compose stop postgres-game` fires the `postgres-game` series; `docker compose stop postgres` fires `postgres-meta` (this also stops Nakama's DB) | `docker compose up -d postgres-game postgres` |
 | `RedisDown` | `docker compose stop redis` | `docker compose up -d redis` |
 | `GatewayRedisUnreachable` | Needs the gateway running. Stop Redis as in `RedisDown`; the gateway probe flips `gateway_redis_up` to 0 and this alert fires with `RedisDown`. Seeing it alone needs a gateway pointed at a wrong `REDIS_ADDR` | Restore Redis and the gateway's address |
@@ -1205,8 +1205,8 @@ own default timeout of 5 minutes).
 | `HostMetricsDown` | `docker compose --profile monitoring stop node-exporter`; fires after about 2 minutes | `docker compose --profile monitoring up -d node-exporter` |
 | `TenantGameServerDown` / `TenantGatewayDown` | Start a throwaway tenant (`tenant.sh start <id> --apply`) with `--profile tenant-watch` up, see `rpg_tenant_probe_up{tenant="<id>"}` at 1, then stop that tenant's `gameserver-dotnet` (or `gateway`) container. Fires after about 1 minute plus one evaluation. Never stop a real tenant | Start the container again; the alert resolves after the next probe |
 | `TenantWatchStale` | `docker compose --profile tenant-watch stop tenant-watch`; fires after about 3 minutes | `docker compose --profile tenant-watch up -d tenant-watch` |
-| `NakamaRewardsNotLanding` | Needs players or bots killing enemies. Point the game server's `NAKAMA_URL` at the wrong scheme (the real failure) and restart it, or break the reward path some other way, for 10m | Fix `NAKAMA_URL`, restart the game server |
-| `NakamaRewardPathSilent` | Players online with no reward answers for 30m, e.g. a game server with `NAKAMA_URL` unset and a connected bot. Info only: it shows in the UIs and never in Discord | Set `NAKAMA_URL` |
+| `NakamaRewardsNotLanding` | Needs bots killing enemies **as Nakama users**: `loadtest -join direct -sealed -encoding proto -auth nakama -nakama-url https://localhost:7350 -attack nearest -players 10` (with a self-signed Nakama certificate, run it with `SSL_CERT_FILE=<TLS_DIR>/tls.crt`; the certificate names `localhost`). Presigned bots (`-auth presigned`) are paid `not_granted` even on a healthy path, because Nakama does not know their user ids, so they fire this rule without any fault. **A wrong-scheme `NAKAMA_URL` no longer reaches play**: the server reads the catalog from Nakama at boot, gets `HTTP 400` and exits (`catalog_get returned HTTP 400`), so the container restart-loops instead of playing unpaid. Break the hop **after** start instead, which is the real ADR-24 §8.1 case (the pod predates the Nakama change): `sudo nsenter -t $(docker inspect -f '{{.State.Pid}}' rpg-gameserver-map02) -n iptables -I OUTPUT -p tcp --dport 7350 -j REJECT --reject-with tcp-reset` (only that container's network namespace). Reward answers become `unknown`, the catalog poll only logs a warning, play continues. `pending` at the first evaluation, `firing` 10 m later | Recreate the container (`up -d --no-deps --force-recreate gameserver-dotnet-map02`), which also drops the rule |
+| `NakamaRewardPathSilent` | Players online with no reward answers, for 30m: a game server with `NAKAMA_URL` **empty** and one connected bot. Setting it empty needs a compose override file (`environment: {NAKAMA_URL: "", NAKAMA_TLS_PIN: ""}` for that service), because compose fills an unset `NAKAMA_URL` with `http://nakama:7350`. The boot log must say `Nakama: disabled (NAKAMA_URL unset)`. If the server was paid in the last 15 m, the alert goes `pending` only once that old series leaves the 15 m window. Info only: it shows in the UIs and Alertmanager under receiver `null`, never in Discord | Recreate the container without the override file |
 
 **Recorded drill.** Every rule was fired or covered once on the cloud test VM manual
 stack on 2026-12-14: [drills/2026-12-14-alerting.md](drills/2026-12-14-alerting.md). It holds the
@@ -1223,6 +1223,26 @@ tick-overrun threshold need a drill under load (#579). Two mechanics the drill f
   resolves it at its `endsAt` timeout, about 4 minutes later, and Discord gets the resolved
   notice on the next group tick.
 
+**Drill under load, 2026-12-15** ([drills/2026-12-15-alert-drill-load.md](drills/2026-12-15-alert-drill-load.md)):
+`NakamaRewardsNotLanding` and `GameServerTickOverrun` fired at their production thresholds
+with attacking bots and reached Discord; `NakamaRewardPathSilent` could not fire as written
+when `NAKAMA_URL` is unset and was rewritten (regression test `monitoring/alerts_test.yaml`,
+run with `promtool test rules`, command in its header). Two more mechanics:
+
+- **Check that `lgtm` sees the checkout's files before an in-place edit.** `git pull`
+  replaces `alerts.yaml` and `prometheus.yaml` with new files, and the running `lgtm`
+  container keeps the old ones through its bind mounts. `stack.sh up` (and the `deploy-meta`
+  CD job that calls it) starts only the `realtime` profile, so it never recreates `lgtm`.
+  On 2026-12-15 the manual stack's Prometheus had run a day-old config (13 rules, no
+  `gameserver-map02` job). Compare
+  `docker exec rpg-lgtm sha256sum /otel-lgtm/alerts.yaml` with `sha256sum monitoring/alerts.yaml`;
+  if they differ, recreate `lgtm` from the checkout first
+  (`docker compose ... --profile monitoring up -d --no-deps --force-recreate lgtm`, TSDB is
+  on the `lgtm-data` volume), and only then edit in place.
+- **`kill` is not a binary in the `lgtm` image.** Send the reload through its shell:
+  `docker exec rpg-lgtm sh -c 'kill -HUP <pid>'`, with the pid of `./prometheus/prometheus`
+  read from `/proc/*/cmdline` inside the container.
+
 To see that a rule is loaded and healthy without firing it, open
 http://localhost:9090/rules, or run
 `curl -s http://localhost:9090/api/v1/rules | head`.
@@ -1235,6 +1255,10 @@ No running stack needed, only Docker. Run from `backend/deploy`:
 # Rule syntax and expressions (promtool ships in the prom/prometheus image)
 docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint promtool \
   prom/prometheus check rules /m/alerts.yaml
+
+# Rule unit tests (reward-path and tick-overrun rules, monitoring/alerts_test.yaml)
+docker run --rm -v "$PWD/monitoring:/m:ro" -w /m --entrypoint promtool \
+  prom/prometheus test rules alerts_test.yaml
 
 # Alertmanager config (amtool ships in the alertmanager image). On v0.35.1,
 # check-config succeeds without the webhook file that the service creates at startup.
