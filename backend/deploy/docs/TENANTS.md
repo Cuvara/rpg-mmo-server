@@ -12,11 +12,15 @@ match the hosting-platform API operations (see
 
 - `provision` and `deprovision` never start or stop containers. `provision`
   makes one read-only `docker volume ls` query and `deprovision --apply` one
-  read-only `docker ps -a` query.
+  read-only `docker ps -a` query. `deprovision --apply` also removes the tenant's
+  recorded anonymous volumes (and only those); it removes no named volume.
 - `status` runs one read-only `docker compose ... ps --all`.
 - `start --apply` and `stop --apply` run `docker compose up -d` and
   `docker compose down`. Without `--apply` they only print the command. `stop`
-  never passes `--volumes`.
+  never passes `--volumes`. Before `down` it records the tenant's anonymous volumes
+  (see [Anonymous volumes](#anonymous-volumes)) and after `down` it removes them.
+- `purge` is the only verb that deletes a tenant's data volumes. Without `--apply` it
+  is a read-only plan. See [Purge a tenant](#purge-a-tenant).
 - `deploy --apply` is the only other verb that stops and starts containers: it
   swaps the game server image of one tenant and touches no other service. Without
   `--apply` it only prints its plan and makes no Docker, curl or Go call.
@@ -33,10 +37,12 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 
 | Path | Role |
 |------|------|
-| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export` |
+| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export`, `purge` |
 | `tenant/export-tenant.sh <id> [--dir <export-root>] [--apply] [--json]` | Plain customer data export (both Postgres databases as custom-format and plain dumps, manifest, checksums); see [Customer data export](#customer-data-export) |
 | `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets] [--tls-host <host>]... [--no-tls] [--no-sealed]` | Allocate ports, build the env file, require sealed transport, create the tenant certificate (TLS is the default), add the registry row, print the up command |
-| `tenant/deprovision-tenant.sh <id> [--apply [--force]] [--firewall aws-sg]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and retire the env file and the certificate directory; `--firewall aws-sg` also revokes the three public ingress rules |
+| `tenant/deprovision-tenant.sh <id> [--apply [--force]] [--firewall aws-sg]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row, retire the env file and the certificate directory and remove the tenant's recorded anonymous volumes (named volumes stay); `--firewall aws-sg` also revokes the three public ingress rules |
+| `tenant/purge-tenant.sh <id> (--export-manifest <path> \| --waiver <id>) [--apply] [--json]` | Permanent cleanup of a deprovisioned tenant after a verified export or a waiver; see [Purge a tenant](#purge-a-tenant) |
+| `tenant/purge-state.py` | Helper of `purge-tenant.sh` (Python 3, stdlib only): verifies the export manifest, builds the plan, writes the purge record, removes the local files; never calls the network |
 | `tenant/deploy-tenant.sh <id> --image <ref> [--apply]` | Swap the tenant's game server image with health check, smoketest, automatic rollback and release history |
 | `tenant/backup-tenants.sh [--apply] [--tenant <id>]...` | Back up every registered tenant: meta DB, game-state DB and Redis dumped, age-encrypted and copied off host under a per-tenant prefix, with a failure alert; see [DISASTER-RECOVERY.md, Per-tenant backups](DISASTER-RECOVERY.md#per-tenant-backups) |
 | `tenant/restore-tenant.sh <id> (--set <set-id> \| --latest) --identity <file> [--dir <dir>] [--apply] [--force]` | Restore one tenant's offsite set into its registered containers; dry run by default, refuse existing data without `--force` |
@@ -48,6 +54,8 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tenant/state/retired/<id>.env` | Env file of a deprovisioned tenant, mode 600 (gitignored) |
 | `tenant/state/tls/<id>/tls.crt`, `tls.key` | Tenant certificate (0644) and private key (0400, owner 65532), see [TLS](#tls) (gitignored) |
 | `tenant/state/retired/<id>.tls/` | Certificate directory of a deprovisioned tenant, kept so `--reuse-secrets` restores the same pin (gitignored) |
+| `tenant/state/volumes/<id>.anonymous` | Ledger of the tenant's anonymous Docker volumes (one 64-hex name per line, mode 600, gitignored); see [Anonymous volumes](#anonymous-volumes) |
+| `tenant/state/purged/<id>.json` | Purge record of a tenant (mode 600 file in a 0700 directory, gitignored, no secrets); see [Purge a tenant](#purge-a-tenant) |
 | `tenant/watch/<id>.targets` | Watch target file of a started tenant: one `<service> <port> <path>` line per service, mode 0644, no secret (gitignored). See [Decision](#decision-how-a-tenant-is-watched) |
 | `monitoring/tenant-watch.sh` | The host probe that reads the target files; runs as the `tenant-watch` compose service |
 | `tenant/state/.lock/` | Lock directory held during `--apply` operations; contains `pid` (informational) |
@@ -57,6 +65,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tests/tenant/restore_test.sh` | Offline restore contracts using the existing offsite, PostgreSQL and Redis helpers with fake docker, age and aws |
 | `tests/tenant/deploy_test.sh` | Bash tests for `deploy` and `history`; `tenant_test.sh` runs it as one case |
 | `tests/tenant/export_test.sh` | Offline export contracts (fake docker): dry run writes nothing, `--apply` manifest and checksums, no secrets or other tenants, failure exits non-zero; `tenant_test.sh` runs it as one case |
+| `tests/tenant/purge_test.sh` | Offline purge contracts (fake docker): 18 refusal modes, export and waiver happy paths, dry run, failed-removal retry and backup-lock refusal, each checking that another tenant and the main stack stay untouched; `tenant_test.sh` runs it as one case |
 
 `tenant/state/` is listed in `backend/deploy/.gitignore`. Nothing under it is committed.
 `provision-tenant.sh`, `deprovision-tenant.sh` and `deploy-tenant.sh` can still be run directly;
@@ -71,18 +80,19 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | Verb | Flags | Writes state | Runs Docker | Takes lock | Exit `1` when |
 |------|-------|--------------|-------------|------------|---------------|
 | `provision <id>` | `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls`, `--no-sealed` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; no `sudo -n chown` for the key without `--no-tls`; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
-| `deprovision <id>` | `--apply`, `--force`, `--firewall aws-sg` | Only with `--apply`: removes row, retires env file and certificate directory | `docker ps -a` (read only) with `--apply` unless `--force` | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; firewall revoke failure with `--firewall aws-sg`; lock timeout |
+| `deprovision <id>` | `--apply`, `--force`, `--firewall aws-sg` | Only with `--apply`: removes row, retires env file and certificate directory, removes the tenant's recorded anonymous volumes and their ledger | `docker ps -a` (read only) with `--apply` unless `--force`; `docker volume inspect` and `docker volume rm` of recorded anonymous volumes only | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; firewall revoke failure with `--firewall aws-sg`; lock timeout |
 | `endpoint <id>` | `--host <public-dns-or-ip>` or `--close`, `--apply`, `--firewall aws-sg` | Only with `--apply`: `TENANT_PUBLIC_HOST` and `GAMESERVER_PUBLIC_ADDR` in the env file | No (`aws ec2 *-security-group-ingress` only with `--apply --firewall aws-sg`) | With `--apply` | Tenant not registered; invalid host, group id, CIDR or region; `--firewall aws-sg --apply` without `TENANT_FIREWALL_SG_ID` or without the AWS CLI; an AWS error other than duplicate/not-found (env changes stay); lock timeout |
 | `list` | `--json` | No | No | No | Malformed registry row |
 | `status <id>` | `--json` | No | `docker compose ps --all` (read only) | No | Tenant not registered; env file unreadable; compose failed or printed malformed output; certificate of a TLS tenant unreadable |
 | `start <id>` | `--apply`, `--build-plugin` | No (`--build-plugin --apply` writes `modules/nakama.so`) | `docker compose up -d` only with `--apply`; `docker build` only with `--build-plugin --apply` | With `--apply` | Tenant not registered; env file unreadable; `modules/nakama.so` missing or empty (see [Nakama plugin](#nakama-plugin)); plugin build failed; preflight failed; compose failed; lock timeout |
-| `stop <id>` | `--apply` | No | `docker compose down` only with `--apply` | With `--apply` | Tenant not registered; env file unreadable; compose failed; lock timeout |
+| `stop <id>` | `--apply` | Only with `--apply`: anonymous volume ledger | With `--apply`: `docker ps -a`, `docker inspect` and `docker volume inspect` (record), `docker compose down`, then `docker volume rm` of the recorded anonymous volumes | With `--apply` | Tenant not registered; env file unreadable; the anonymous volumes could not be recorded (containers retained); compose failed; lock timeout |
+| `purge <id>` | `--export-manifest <path>` or `--waiver <id>` (exactly one), `--apply`, `--json` | Only with `--apply`: purge record, then removal of volumes, retired env file and certificate directory, ledger, local backup copies and watch file | `docker ps -a`, `docker volume ls` and `docker volume inspect` (read only); with `--apply` also `docker volume rm` | With `--apply` (and the backup run lock) | See [Purge a tenant](#purge-a-tenant) |
 | `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; TLS configured but `TLS_DIR/tls.crt` missing, `JWT_SECRET` missing or empty in the env file, `TENANT_SMOKETEST_BIN` not an executable file, or `curl` (and `go` without `TENANT_SMOKETEST_BIN`) not on PATH (all aborted before anything stops); health or smoketest failed (rolled back, or rollback failed); lock timeout |
 | `history <id>` | `--json` | No | No | No | Never for a valid id (no file prints the header only) |
 | `export <id>` | `--dir <export-root>`, `--apply`, `--json` | Only with `--apply`: the export directory (0700, files 0600) under the export root | With `--apply`: `docker inspect` and read-only `docker exec` calls to `pg_dump`, `pg_restore --list`, `pg_restore --no-owner --no-privileges -f -` and `psql` (`SHOW server_version`) in the tenant's two Postgres containers | With `--apply` | Tenant not registered; export directory exists; a Postgres container not running or not healthy; a dump failed or is unreadable; lock timeout |
 
-`--json` is accepted only by `list`, `status`, `history` and `export`; `--apply` only by `start`, `stop`
-(and `provision`/`deprovision`/`deploy`/`endpoint`/`export` through their scripts); `--dir` only by `export`; `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`. Any other combination, an unknown
+`--json` is accepted only by `list`, `status`, `history`, `export` and `purge`; `--apply` only by `start`, `stop`
+(and `provision`/`deprovision`/`deploy`/`endpoint`/`export`/`purge` through their scripts); `--dir` only by `export`; `--export-manifest` and `--waiver` only by `purge`; `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`. Any other combination, an unknown
 verb or a missing id exits `2` with usage on stderr.
 
 Provision requires sealed gameplay transport by default (`GAMESERVER_SEALED=require`), independently
@@ -179,7 +189,10 @@ A tenant id has **existing state** when any of these holds:
 - the env file `state/env/<id>.env`;
 - a retired env file `state/retired/<id>.env`;
 - a certificate directory `state/tls/<id>` or a retired one `state/retired/<id>.tls`;
-- Docker volumes labelled `com.docker.compose.project=rpg-t-<id>`.
+- Docker volumes labelled `com.docker.compose.project=rpg-t-<id>`;
+- an anonymous volume ledger `state/volumes/<id>.anonymous` (see [Anonymous volumes](#anonymous-volumes)).
+
+A completed [purge](#purge-a-tenant) removes all of these, and writes the purge record `state/purged/<id>.json`.
 
 `provision` of an id with existing state **refuses with exit 1** and names what exists and
 the flag. Reason: a new provision would generate new secrets, but the old Postgres and
@@ -192,7 +205,7 @@ never regenerated silently.
   secret list (see [Env file and secrets](#env-file-and-secrets)) is copied verbatim.
 - With the flag but no existing state, it refuses ("nothing to reuse").
 - With the flag but only volumes and no stored env file, it refuses; restore the env file
-  or purge the volumes manually. It never generates.
+  or [purge](#purge-a-tenant) the tenant. It never generates.
 - If a secret key is missing or empty in the stored file, it refuses.
 - Port block: if the registry row still exists, its ports are kept and no second row is
   appended (only the env file is rewritten). Without a row, the ports in the stored file
@@ -219,20 +232,130 @@ run a missing Docker or a failed `docker volume ls` prints a `WARNING` and conti
 under `--apply` it refuses with exit `1`, because old volumes cannot be ruled out. Set
 `TENANT_VOLUME_CHECK=skip` to bypass the check explicitly (the tests do).
 
-### Retired env files and manual purge
+### Retired env files
 
 `deprovision --apply` removes the registry row and **moves** the env file to
 `state/retired/<id>.env` (mode 600, directory created with umask 077, an older retired file
 is replaced). A TLS tenant's `state/tls/<id>` directory moves to `state/retired/<id>.tls` in the same step
-(refused when that target already exists). Containers and volumes are unchanged. It prints
-`APPLIED: removed tenant registry row; env file retired to state/retired/<id>.env; containers and volumes unchanged`.
-A dry run prints that the env file would be retired.
+(refused when that target already exists). Named volumes and (with `--force`) containers are
+unchanged; the tenant's recorded anonymous volumes are removed (see below). It prints
+`APPLIED: removed tenant registry row; env file retired to state/retired/<id>.env; containers and named volumes retained; recorded anonymous volume cleanup attempted`.
+A dry run prints that the env file would be retired and lists the recorded anonymous volumes it
+would remove (from the ledger only, no Docker call).
 
-The retired file keeps the tenant's secrets on the host so the volumes stay usable with
-`provision --reuse-secrets`. There is no purge verb in v0. To remove a tenant for good, an
-operator runs the printed `down --volumes` command (this **deletes the tenant databases**)
-and then deletes `state/retired/<id>.env` and `state/retired/<id>.tls` by hand. Until both are done, the id counts as
-existing state.
+The retired file keeps the tenant's secrets on the host so the named volumes stay usable with
+`provision --reuse-secrets`. To remove a tenant for good, use [`purge`](#purge-a-tenant).
+Do not run the printed `down --volumes` command and delete files by hand.
+
+### Anonymous volumes
+
+Some images declare a `VOLUME` that the compose file does not name. Docker then creates an
+anonymous volume (a 64-hex-digit name, label `com.docker.volume.anonymous`, no Compose
+project label). `compose down` without `--volumes` leaves it behind, and no label ties it to
+the tenant (#594). `stop`, `start` and `deprovision` therefore keep a ledger:
+
+- **Record.** `stop --apply` (before `down`), `start --apply` (after `up`) and
+  `deprovision --apply --force` (while containers still exist) inspect the containers of that
+  compose project `rpg-t-<id>` and append the anonymous volumes they mount to
+  `state/volumes/<id>.anonymous` (mode 600, directory umask 077). A volume is recorded only
+  when it is mounted by a container of that project, its name is 64 hex digits and its
+  labels show it anonymous with no Compose project. Ownership is never inferred from a global
+  volume listing. If recording fails, `stop` aborts before `down` with `Cannot record tenant
+  anonymous volumes; containers retained`.
+- **Remove.** `stop --apply` (after `down`), `deprovision --apply` and `purge --apply` remove
+  the ledger's volumes with `docker volume rm`. Before each removal the labels are checked
+  again; a volume that is no longer anonymous-only is left untouched. A volume Docker reports as
+  absent is dropped from the ledger; a volume that cannot be removed (for example, still in
+  use) keeps its ledger entry and prints a `WARNING`, so a later `deprovision` or `purge` retries it.
+- **Scope.** Only names in that tenant's ledger are removed. Another tenant's volumes, the main
+  stack's volumes and named volumes are never touched.
+- Dry runs of `stop` and `deprovision` print `Remove recorded anonymous volume: <name>` per
+  ledger entry and change nothing.
+
+Tenants stopped or deprovisioned before this change have no ledger; their old anonymous volumes
+cannot be identified and stay. Find them by hand (`docker volume ls --filter dangling=true`)
+and review each before removing.
+
+### Purge a tenant
+
+`tenant.sh purge` permanently removes everything a deprovisioned tenant left on this host,
+after the customer data has been exported or the owner has waived the export. It implements
+hosting-platform ADR 0001 section 5 (rental backlog 9.7). **It deletes the tenant databases and
+cannot be undone.**
+
+```bash
+tenant/tenant.sh purge <id> --export-manifest <export-dir>/manifest.json   # dry run (default)
+tenant/tenant.sh purge <id> --export-manifest <export-dir>/manifest.json --apply
+tenant/tenant.sh purge <id> --waiver <waiver-id> --apply
+tenant/tenant.sh purge <id> --waiver <waiver-id> --json   # one JSON object on stdout
+```
+
+**Proof (exactly one is required).**
+
+- `--export-manifest <path>`: the `manifest.json` of an export of **this** tenant (see
+  [Customer data export](#customer-data-export)). Purge verifies, with no network access: schema
+  `rpg-mmo.tenant-export/1`; `tenant_id` equals the purged id; exactly the four files `meta.dump`,
+  `meta.sql`, `gamestate.dump`, `gamestate.sql`; `SHA256SUMS` in the same directory lists them and
+  `manifest.json` with no duplicate or extra entry; each file exists, is not a symlink, has the
+  recorded size and its sha256 equals both the manifest and `SHA256SUMS`; the manifest's own sha256
+  equals its `SHA256SUMS` line. The export is not deleted by purge; delete it by the
+  [export procedure](#operator-procedure).
+- `--waiver <id>`: an opaque reference to the owner's decision to waive the export (a ticket or
+  decision id; 1-128 characters from `A-Za-z0-9._:-`, first character alphanumeric). Purge records
+  it verbatim and does not check it; the operator is responsible that it exists.
+
+**Preconditions (all refuse with exit 1 and change nothing).**
+
+- The tenant is deprovisioned: no registry row, no `state/env/<id>.env`, no `state/tls/<id>`.
+- Retired state proves the tenant existed (a retired env file or certificate directory, an
+  anonymous ledger or an earlier incomplete purge record). An unknown id is refused.
+- No container of project `rpg-t-<id>` exists, running **or stopped**; Docker must answer.
+- Every named volume labelled `com.docker.compose.project=rpg-t-<id>` really belongs to that
+  project, and every ledger entry is still anonymous-only (or already gone).
+- The proof verifies, and the tenant has not already been purged.
+- With `--apply`: `flock` is available and no `backup-tenants.sh` run holds the backup lock.
+  The plan is rebuilt after the lock is taken.
+
+**What `--apply` removes (this host only).**
+
+| Item | Detail |
+|------|--------|
+| Named volumes | Every volume labelled with project `rpg-t-<id>` (`docker volume rm`) |
+| Anonymous volumes | The ledger's volumes, and the ledger `state/volumes/<id>.anonymous` |
+| Retired state | `state/retired/<id>.env` and `state/retired/<id>.tls/` |
+| Registry row | Already removed by `deprovision`; the plan reports it as `absent` and purge refuses if it reappears |
+| Local backup copies | `<TENANT_BACKUP_ROOT>/<id>/` (default `/var/backups/rpg-mmo-tenants`) and this tenant's rows in the shared run manifests `<root>/runs/*.tsv`; other tenants' rows stay |
+| Watch file | `tenant/watch/<id>.targets` (`TENANT_WATCH_DIR`), if present |
+
+**What it keeps.** Release history `state/history/<id>.tsv`: it holds image references and never env contents, so it carries no secret and is retained as the tenant's deploy trail.
+**Off-host backup sets are not deleted**: the backup role has no delete permission (see
+[DISASTER-RECOVERY.md, Variant B](DISASTER-RECOVERY.md#variant-b-no-delete-role-retention-by-bucket-lifecycle-aws-s3)).
+They expire by the bucket lifecycle (current versions after 35 days, noncurrent versions 7 days
+later). The purge record lists each set id found in this tenant's local run manifests with an
+**estimate** of when it becomes eligible (set timestamp plus 36 days to the next UTC midnight, then 7
+more days). The estimate is not evidence of deletion: S3 runs lifecycle asynchronously, objects may be
+newer than the set id, and remote inventory is not queried. Tell the customer that encrypted copies
+remain until then, and check the bucket if a proof of deletion is required. Sets that no local
+manifest names are not listed.
+
+**Purge record.** Before the first volume is removed, `--apply` writes
+`state/purged/<id>.json` with state `incomplete`; it becomes `purged` when the local cleanup is
+done. The file (mode 600, no secrets, env values or paths of secrets) holds schema
+`rpg-mmo.tenant-purge/1`, tenant id, UTC time, the proof (export manifest path and sha256, or the waiver
+id), volume names and local paths with their status, the backup run manifests edited, the off-host
+sets with their expiry estimates, the off-host policy and the retained release history. The record is the
+only trace that remains; keep the waiver or export reference resolvable in your ticket.
+
+**Failure and retry.** If a step fails after the record is written, purge exits 1 and says it is
+incomplete; the record stays `incomplete` and the retired state stays in place. Fix the cause
+(for example, a volume still in use) and run the same command again: the inventory of the
+interrupted attempt is kept. A tenant whose record is `purged` is refused.
+
+`--json` prints the record as the last stdout line; the dry run prints the plan with
+`state: planned`. Without `--json` the first line is `APPLIED` or `DRY RUN: nothing changed
+(re-run with --apply)`, followed by the same JSON, indented. `purge` requires `python3` on the host (every run) and `flock` (`--apply` only), and refuses while a `backup-tenants.sh` run holds the backup-root lock.
+Tests: `tests/tenant/purge_test.sh`; the live drill is
+`docs/drills/<date>-tenant-purge.md`.
 
 ### Concurrency and the lock
 
@@ -259,10 +382,10 @@ The configured unit loads `/etc/rpg-mmo/tenant-backup.env` and backs up **every 
 it does not accept a tenant filter. Verify its checkout-path drop-ins as in step 5.1 first.
 Expect `Result=success` and `ExecMainStatus=0`, then inspect the journal and run manifest to confirm
 the tenant reports `success` and an off-host set id. A bare `bash tenant/backup-tenants.sh --apply`
-does not load the root-only environment file. Neither `stop`, the printed `down --volumes` command nor
-`deprovision` takes a backup; once the volumes are removed the data is gone.
+does not load the root-only environment file. Neither `stop`, the printed `down --volumes` command, `deprovision` nor `purge` takes a backup. `purge` requires a verified export or a waiver, but once
+the volumes are removed the data is gone.
 
-Run `tenant.sh stop <id> --apply` (or the printed `down` / `down --volumes` command)
+Run `tenant.sh stop <id> --apply` (or the printed `down` command; do not use `down --volumes`, `purge` removes volumes with proof and a record),
 **before** `deprovision-tenant.sh --apply`. If the tenant was published with `--firewall aws-sg`,
 pass the same flag to `deprovision --apply` (it uses the recorded firewall configuration), or run
 `endpoint <id> --close --apply --firewall aws-sg` first: it closes the three rules before the
@@ -823,7 +946,7 @@ API grows one.
 | `createStack` | `tenant.sh provision <id>` (dry run), `provision <id> --apply`, then `start <id> --apply` |
 | `startStack` | `tenant.sh start <id> --apply` |
 | `stopStack` | `tenant.sh stop <id> --apply` |
-| `deleteStack` | `tenant.sh stop <id> --apply`, `tenant.sh status <id>` shows `stopped`, then `tenant.sh deprovision <id> --apply` (volumes stay; no purge verb) |
+| `deleteStack` | `tenant.sh stop <id> --apply`, `tenant.sh status <id>` shows `stopped`, then `tenant.sh deprovision <id> --apply` (named volumes stay), then `tenant.sh purge <id> (--export-manifest <path> or --waiver <id>) --apply` after an export or a waiver (see [Purge a tenant](#purge-a-tenant)) |
 | `getStackHealth` | `tenant.sh status <id> --json` (container state and health only; partial backing) |
 | `listStackEvents` | No verb (gap) |
 | `revealStackCredentials` | No verb (gap); secrets are only in the host env file |
@@ -1137,10 +1260,11 @@ bash backend/deploy/tests/tenant/deploy_test.sh   # deploy and history only
 bash backend/deploy/tests/tenant/endpoint_test.sh # endpoint, firewall plan/apply, deprovision revoke
 bash backend/deploy/tests/tenant/restore_test.sh  # offline restore, real helpers with fake tools
 bash backend/deploy/tests/tenant/export_test.sh   # offline customer data export, fake docker
+bash backend/deploy/tests/tenant/purge_test.sh    # offline purge: proofs, refusals, isolation, record
 ```
 
 `tenant_test.sh` also runs `deploy_test.sh`, `backup_test.sh`, `restore_test.sh` and
-`export_test.sh` as aggregate cases, so the CI tenant command includes all four suites. The restore
+`export_test.sh` and `purge_test.sh` as aggregate cases, so the CI tenant command includes all five suites. The restore
 suite covers refusal when writer shutdown flushes data, automatic writer restart,
 and the recovery command when that restart fails.
 
@@ -1280,9 +1404,10 @@ This is a spike. Do not read it as a hosting product.
   `TENANT_SMOKETEST_BIN` to a prebuilt smoketest to drop the `go` requirement; `curl` is always required.
 - **No CD integration.** Nothing in `cd.yml` provisions, deploys or removes a tenant.
   An operator, or later the platform adapter, runs `tenant.sh` by hand.
-- **No volume purge.** `deprovision` keeps containers' volumes and the retired env
-  file. Deleting a tenant for good is a manual `down --volumes` plus removing
-  `state/retired/<id>.env`.
+- **Purge is local only.** `purge` removes this host's volumes, retired state and local backup
+  copies. Off-host backup sets stay until the bucket lifecycle expires them (35 days, then 7 days
+  noncurrent); the purge record gives an estimate, not a deletion proof. Anonymous volumes of tenants
+  stopped before the ledger existed are not identified and must be reviewed by hand.
 - **Single host.** All tenants share one machine, one Docker daemon and one kernel.
   Per-service CPU and memory limits constrain each container, but there is no
   aggregate tenant budget or host admission check; disk and network remain shared.
