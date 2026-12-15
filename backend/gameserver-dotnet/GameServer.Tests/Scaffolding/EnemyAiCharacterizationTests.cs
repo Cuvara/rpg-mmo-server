@@ -286,25 +286,22 @@ public class EnemyAiCharacterizationTests
             // Walk until the first wave is gone, checking every tick that nothing is
             // ever observable inside the despawn radius.
             float despawnSq = DespawnRadius * DespawnRadius;
-            var everSeen = new HashSet<string>();
 
             for (int t = 0; t < 400; t++)
             {
                 loop.TickOnce();
                 foreach (EntityState e in Enemies(world))
                 {
-                    everSeen.Add(e.Id);
                     float dSq = e.Position.X * e.Position.X + e.Position.Y * e.Position.Y;
                     Assert.True(dSq > despawnSq,
                         $"{e.Id} observable at distance^2 {dSq} inside the despawn zone");
                 }
             }
 
-            // Reaping happened iff some id that existed earlier is now gone. Counting
-            // AliveCount down would not show it — fresh waves keep the count up.
-            var stillAlive = new HashSet<string>();
-            foreach (EntityState e in Enemies(world)) stillAlive.Add(e.Id);
-            Assert.True(everSeen.Count > stillAlive.Count,
+            // Reaping happened iff more enemies were spawned than are alive now. Counting
+            // AliveCount down would not show it — fresh waves keep the count up — and
+            // counting distinct ids would not either, since ids are recycled.
+            Assert.True(ai.SpawnedCount > ai.AliveCount,
                 "no enemy ever reached the centre and was reaped in 400 ticks");
         }
     }
@@ -339,28 +336,160 @@ public class EnemyAiCharacterizationTests
         }
     }
 
+    // ── Id recycling (#557) ──────────────────────────────────────────────────
+
+    /// <summary>Quarantine in loop ticks once the gameplay base rate is the loop's rate.</summary>
+    private const int QuarantineTicks = GameplayState.IdQuarantineSeconds * TickRate;
+
+    /// <summary>
+    /// The world's gameplay base rate defaults to the 60 Hz critical rate while these tests
+    /// tick at <see cref="TickRate"/>; the id quarantine is counted in base ticks, so align
+    /// them or it would be four times longer than the seconds it is documented in.
+    /// </summary>
+    private static void AlignBaseRate(EcsWorld world) => world.Gameplay.Configure(baseHz: TickRate);
+
+    private static (uint Statuses, uint Stats) RecordVersions(EcsWorld world, string id)
+    {
+        uint statuses = 0, stats = 0;
+        world.UpdateComponents(w =>
+        {
+            SimRecord rec = w.Gameplay.Get(w.StableKey(id))!;
+            statuses = rec.StatusesVersion;
+            stats = rec.StatsVersion;
+        });
+        return (statuses, stats);
+    }
+
+    /// <summary>
+    /// An enemy id comes back only after the quarantine that follows its despawn: a stable
+    /// key that returned sooner could be read by a delta encoder as the same entity
+    /// teleporting. The run also has to reuse ids at all, or the test proves nothing.
+    /// </summary>
     [Fact]
-    public void ReapedEnemyIdsAreNotReused()
+    public void ReapedEnemyIdIsNotReusedBeforeTheQuarantineElapses()
     {
         var (loop, world, ai) = NewLoop();
         using (world)
         {
-            var seen = new HashSet<string>();
-            for (int t = 0; t < 300; t++)
+            AlignBaseRate(world);
+            var alive = new HashSet<string>(StringComparer.Ordinal);
+            var goneAt = new Dictionary<string, int>(StringComparer.Ordinal);
+            int reuses = 0;
+
+            for (int t = 1; t <= 1200; t++)
             {
                 loop.TickOnce();
-                foreach (EntityState e in Enemies(world)) seen.Add(e.Id);
+                var now = new HashSet<string>(StringComparer.Ordinal);
+                foreach (EntityState e in Enemies(world)) now.Add(e.Id);
+
+                foreach (string id in now)
+                {
+                    if (alive.Contains(id) || !goneAt.TryGetValue(id, out int gone)) continue;
+                    reuses++;
+                    Assert.True(t - gone >= QuarantineTicks,
+                        $"{id} despawned at tick {gone} and was back at tick {t}: " +
+                        $"{t - gone} ticks, quarantine is {QuarantineTicks}");
+                }
+
+                foreach (string id in alive)
+                {
+                    if (!now.Contains(id)) goneAt[id] = t;
+                }
+
+                alive = now;
             }
 
-            // Ids are monotonic, so the highest suffix seen equals the number of distinct
-            // ids ever issued — a reused id would break that equality.
-            int highest = 0;
-            foreach (string id in seen)
+            Assert.True(reuses > 0, "no enemy id was ever reused in 80 s, so the quarantine was not exercised");
+        }
+    }
+
+    /// <summary>
+    /// The #557 leak: with nobody online enemies walk to the centre and are reaped, and a
+    /// replacement wave spawns about every 1.5 s. Distinct ids, world stable keys and
+    /// gameplay records must stay bounded by the most enemies ever alive plus one
+    /// quarantine window of churn, however long the server idles.
+    /// </summary>
+    [Fact]
+    public void IdleEnemyChurnKeepsIdsStableKeysAndRecordsBounded()
+    {
+        var (loop, world, ai) = NewLoop();
+        using (world)
+        {
+            AlignBaseRate(world);
+            const int Minutes = 20;
+            int peakAlive = 0;
+            int stableAtMidRun = 0;
+
+            for (int t = 1; t <= Minutes * 60 * TickRate; t++)
             {
-                int n = int.Parse(id.Substring("enemy-".Length));
-                if (n > highest) highest = n;
+                loop.TickOnce();
+                peakAlive = Math.Max(peakAlive, ai.AliveCount);
+                if (t == Minutes * 30 * TickRate) stableAtMidRun = world.StableIdCount;
             }
-            Assert.Equal(highest, seen.Count);
+
+            // Ids alive at once, plus the ids still in quarantine: one quarantine window of
+            // waves, plus the wave being spawned.
+            int waves = (int)Math.Ceiling(GameplayState.IdQuarantineSeconds / WaveIntervalSec) + 2;
+            int bound = peakAlive + (waves * EnemiesPerWave);
+
+            long spawned = ai.SpawnedCount;
+            int minted = world.Gameplay.RecycledIdsMinted("enemy-");
+
+            Assert.True(spawned > 20 * bound,
+                $"only {spawned} enemies spawned in {Minutes} min: the run is too short to show a leak");
+            Assert.InRange(minted, 1, bound);
+            Assert.InRange(world.StableIdCount, 1, bound);
+            Assert.InRange(world.Gameplay.RecordCount, 1, bound);
+            Assert.InRange(world.Gameplay.RecordCapacity, 1, 4 * bound);
+
+            // Settled, not still creeping: the second half of the run added no id.
+            Assert.True(world.StableIdCount <= stableAtMidRun + EnemiesPerWave,
+                $"stable ids grew from {stableAtMidRun} at mid-run to {world.StableIdCount} at the end");
+        }
+    }
+
+    /// <summary>
+    /// A reused id is a new life of the same key. The record's versions are what the encoder
+    /// compares to decide whether it must resend statuses and stats, so they have to keep
+    /// increasing across lives: the same number for different contents would be skipped.
+    /// </summary>
+    [Fact]
+    public void ReusedEnemyIdKeepsRaisingRecordVersions()
+    {
+        var (loop, world, ai) = NewLoop();
+        using (world)
+        {
+            AlignBaseRate(world);
+            var alive = new HashSet<string>(StringComparer.Ordinal);
+            var lastLife = new Dictionary<string, (uint Statuses, uint Stats)>(StringComparer.Ordinal);
+            int reborn = 0;
+
+            for (int t = 1; t <= 1500; t++)
+            {
+                loop.TickOnce();
+                var now = new HashSet<string>(StringComparer.Ordinal);
+                foreach (EntityState e in Enemies(world)) now.Add(e.Id);
+
+                foreach (string id in now)
+                {
+                    if (alive.Contains(id)) continue; // not a new life
+                    var v = RecordVersions(world, id);
+                    if (lastLife.TryGetValue(id, out var previous))
+                    {
+                        reborn++;
+                        Assert.True(v.Statuses > previous.Statuses,
+                            $"{id}: StatusesVersion {previous.Statuses} -> {v.Statuses} across a reuse");
+                        Assert.True(v.Stats > previous.Stats,
+                            $"{id}: StatsVersion {previous.Stats} -> {v.Stats} across a reuse");
+                    }
+
+                    lastLife[id] = v;
+                }
+
+                alive = now;
+            }
+
+            Assert.True(reborn > 0, "no enemy id was ever reused in 100 s, so nothing was compared");
         }
     }
 

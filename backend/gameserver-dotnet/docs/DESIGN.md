@@ -2435,6 +2435,19 @@ placeholder pending design.
   10-second quarantine. Stable keys are never released, so a fresh id per projectile would grow
   `_stableIds` and every per-connection delta map without bound; the quarantine keeps a
   recycled key from looking like the previous holder teleporting.
+- **Enemy ids are recycled too** (2026-12-15, #557). The scaffolding enemy spawner used to mint
+  `enemy-{counter}` for every spawn; on an idle server enemies walk to the centre and are
+  reaped about 80 times a minute, so each replacement added a stable key and a `SimRecord`
+  (status set and stat array) that live forever (about 0.11 MiB/min on the I1 idle map_02
+  container). `WorldWriter.RentRecycledActorId(prefix)` now rents from a per-prefix
+  `EntityIdPool` (`GameplayState.RentRecycledId`) and sets `SimRecord.IdPool`; that field is a
+  property of the key and survives `ResetPayload`, so `OnEntityRemoved` returns the id to its
+  pool after the same 10-second quarantine. Distinct ids, stable keys and records are bounded
+  by the most actors alive plus one quarantine window of churn. The core knows only the
+  prefix string and the actor record, nothing about enemies; `EnemySpawnState.Spawned`
+  (`EnemySpawner.SpawnedCount`) counts turnover, since distinct ids no longer do. Use it only
+  for actor types (the return keys on the record's `Id`, which `OnEntityCreated` sets for
+  actors, projectiles and items).
 
 ### The critical scope, in order (one write lock per base tick)
 

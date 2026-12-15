@@ -157,6 +157,21 @@ public sealed class EnemySpawner : ISimulationPhase
     public int AliveCount => _world.CountWith<EnemyAi>();
 
     /// <summary>
+    /// Enemies spawned since the world started, read from the spawner's world state. With
+    /// recycled ids the number of distinct ids no longer measures turnover; this does.
+    /// Takes the world write lock briefly: diagnostics and tests, not the tick path.
+    /// </summary>
+    public long SpawnedCount
+    {
+        get
+        {
+            long spawned = 0;
+            _world.UpdateComponents(w => spawned = w.Singleton<EnemySpawnState>().Spawned);
+            return spawned;
+        }
+    }
+
+    /// <summary>
     /// The tuning in force. Published so <c>/status</c> can report what this server is
     /// actually doing rather than what the manifest that was supposed to have produced it
     /// says — an already-allocated GameServer does not necessarily reflect that manifest,

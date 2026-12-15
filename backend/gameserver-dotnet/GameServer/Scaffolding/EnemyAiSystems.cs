@@ -39,6 +39,9 @@ internal sealed class EnemySpawnSystem : IEcsSystem
     /// </summary>
     private const int PlacementAttempts = 6;
 
+    /// <summary>Prefix of enemy ids (<c>enemy-1</c>, <c>enemy-2</c>, ...); the ids are recycled.</summary>
+    internal const string EnemyIdPrefix = "enemy-";
+
     private readonly ILogger _logger;
     private readonly float _dt;
     private readonly EnemyAiSettings _settings;
@@ -117,8 +120,13 @@ internal sealed class EnemySpawnSystem : IEcsSystem
             // storage. Cheap, and the alternative is a bug that only appears once the
             // singleton's archetype happens to compact.
             ref EnemySpawnState s = ref writer.Singleton<EnemySpawnState>();
-            s.NextEnemyNumber++;
-            string id = $"enemy-{s.NextEnemyNumber}";
+            s.Spawned++;
+
+            // Recycled, not minted: every distinct id keeps a stable key, a SimRecord and
+            // per-connection delta slots for the life of the world, and an idle map reaps and
+            // respawns about 80 enemies a minute (#557). The pool bounds distinct ids by the
+            // most enemies ever alive plus one quarantine window of churn.
+            string id = writer.RentRecycledActorId(EnemyIdPrefix);
 
             // NOT re-read inside the loop, deliberately. The players this wave is placed
             // around are the ones that were there when the wave began; refreshing per
