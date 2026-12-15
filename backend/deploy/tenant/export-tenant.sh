@@ -71,9 +71,11 @@ export_cleanup() {
     local status=$?
     [[ -z $ERROR_LOG ]] || rm -f -- "$ERROR_LOG"
     if ((status != 0)); then
-        printf 'tenant: Export failed; incomplete export removed\n' >&2
         if [[ -n $PARTIAL_DIR ]]; then
+            printf 'tenant: Export failed; incomplete export removed\n' >&2
             rm -rf -- "$PARTIAL_DIR" || printf 'tenant: Cannot remove incomplete export: %s\n' "$PARTIAL_DIR" >&2
+        else
+            printf 'tenant: Export failed\n' >&2
         fi
     fi
     tenant_cleanup
@@ -153,12 +155,21 @@ pg_exec() {
 }
 write_dump() {
     local name=$1 format=$2 container=$3 user=$4 database=$5
-    pg_exec "$container" "$user" "$database" pg_dump "$format" --no-owner --no-privileges > "$OUT_DIR/$name.partial" || tenant_fail "Cannot dump $name"
+    shift 5
+    pg_exec "$container" "$user" "$database" pg_dump "$format" --no-owner --no-privileges "$@" > "$OUT_DIR/$name.partial" || tenant_fail "Cannot dump $name"
     [[ -s $OUT_DIR/$name.partial ]] || tenant_fail "Empty dump: $name"
     chmod 600 -- "$OUT_DIR/$name.partial"
     mv -- "$OUT_DIR/$name.partial" "$OUT_DIR/$name"
 }
-write_dump meta.dump -Fc "$META_CONTAINER" "$POSTGRES_USER" "$POSTGRES_DB"
+# Nakama v3.40.0 migrate/sql: 20201005180855-console.sql creates console_user;
+# 20240801100859-add-console-user-mfa.sql adds its MFA secrets/recovery codes;
+# 20250926112031-console-fine-grained-acl.sql keeps ACLs on that same table;
+# 20251015150737-add-user-notes-audit-acl-templates.sql adds console_audit_log.
+# Exclude operator credentials and console audit data, retaining their schemas.
+# console_acl_template and setting contain permissions/preferences, not credentials
+# or audit records (20250703094700-add-console-settings.sql creates setting).
+write_dump meta.dump -Fc "$META_CONTAINER" "$POSTGRES_USER" "$POSTGRES_DB" \
+    --exclude-table-data=public.console_user --exclude-table-data=public.console_audit_log
 write_dump gamestate.dump -Fc "$GAME_CONTAINER" "$POSTGRES_GAME_USER" "$POSTGRES_GAME_DB"
 for kind in meta gamestate; do
     container=$META_CONTAINER; [[ $kind != gamestate ]] || container=$GAME_CONTAINER
@@ -209,7 +220,7 @@ write_manifest() {
     printf ',"gameserver_image":'; json_string "$GAME_IMAGE"
     printf ',"gateway_image":'; json_string "$GATEWAY_IMAGE"
     printf '},"files":['; file_entries manifest
-    printf '],"excluded":["redis","secrets","tls","object-storage"]}\n'
+    printf '],"excluded":["redis","secrets","tls","object-storage","nakama-console-users"]}\n'
 }
 write_manifest > "$OUT_DIR/manifest.json.partial"
 mv -- "$OUT_DIR/manifest.json.partial" "$OUT_DIR/manifest.json"

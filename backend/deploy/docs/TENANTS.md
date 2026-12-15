@@ -79,7 +79,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `stop <id>` | `--apply` | No | `docker compose down` only with `--apply` | With `--apply` | Tenant not registered; env file unreadable; compose failed; lock timeout |
 | `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; TLS configured but `TLS_DIR/tls.crt` missing, `JWT_SECRET` missing or empty in the env file, `TENANT_SMOKETEST_BIN` not an executable file, or `curl` (and `go` without `TENANT_SMOKETEST_BIN`) not on PATH (all aborted before anything stops); health or smoketest failed (rolled back, or rollback failed); lock timeout |
 | `history <id>` | `--json` | No | No | No | Never for a valid id (no file prints the header only) |
-| `export <id>` | `--dir <export-root>`, `--apply`, `--json` | Only with `--apply`: the export directory (0700, files 0600) under the export root | With `--apply`: `docker inspect`, `docker exec pg_dump` and `pg_restore --list` in the tenant's two Postgres containers | With `--apply` | Tenant not registered; export directory exists; a Postgres container not running or not healthy; a dump failed or is unreadable; lock timeout |
+| `export <id>` | `--dir <export-root>`, `--apply`, `--json` | Only with `--apply`: the export directory (0700, files 0600) under the export root | With `--apply`: `docker inspect` and read-only `docker exec` calls to `pg_dump`, `pg_restore --list`, `pg_restore --no-owner --no-privileges -f -` and `psql` (`SHOW server_version`) in the tenant's two Postgres containers | With `--apply` | Tenant not registered; export directory exists; a Postgres container not running or not healthy; a dump failed or is unreadable; lock timeout |
 
 `--json` is accepted only by `list`, `status`, `history` and `export`; `--apply` only by `start`, `stop`
 (and `provision`/`deprovision`/`deploy`/`endpoint`/`export` through their scripts); `--dir` only by `export`; `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`. Any other combination, an unknown
@@ -541,7 +541,7 @@ diagnostic file is removed on success or failure.
 
 | File | Content |
 |------|---------|
-| `meta.dump` | `pg_dump -Fc --no-owner --no-privileges` of the Nakama (meta) database |
+| `meta.dump` | `pg_dump -Fc --no-owner --no-privileges --exclude-table-data=public.console_user --exclude-table-data=public.console_audit_log` of the Nakama (meta) database; console schemas remain |
 | `meta.sql` | Plain SQL rendered from the verified `meta.dump` archive with `pg_restore --no-owner --no-privileges -f -`; the same snapshot |
 | `gamestate.dump` | `pg_dump -Fc --no-owner --no-privileges` of the game-state database |
 | `gamestate.sql` | Plain SQL rendered from the verified `gamestate.dump` archive with the same `pg_restore` flags; the same snapshot |
@@ -552,6 +552,11 @@ diagnostic file is removed on success or failure.
 certificates, age identities, Redis (sessions and a registry that rebuilds itself), object
 storage, and any other tenant's data. Database names, user names and the env file path are not
 written to the manifest. Only the tenant's two named Postgres containers are touched.
+
+Nakama console-user data (`public.console_user`, including password hashes, MFA secrets and
+recovery codes) and console audit records (`public.console_audit_log`) belong to the operator,
+so their rows are excluded from `meta.dump` and its rendered `meta.sql`. The table schemas
+remain for restoration. The manifest records this exclusion as `nakama-console-users`.
 
 JSON summary (stable; the control plane may rely on these keys):
 

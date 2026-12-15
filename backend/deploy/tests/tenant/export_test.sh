@@ -58,13 +58,21 @@ case $1 in
             exit 1
         fi
         case ${2:-} in
-            -Fc) printf 'PGDMP synthetic %s selected-player-data\n' "$kind" ;;
+            -Fc)
+                printf 'PGDMP synthetic %s selected-player-data\n' "$kind"
+                if [[ $kind == meta ]]; then
+                    printf 'SCHEMA console_user console_audit_log\n'
+                    [[ " $* " == *' --exclude-table-data=public.console_user '* ]] ||
+                        printf 'ROW console_user CONSOLE-CREDENTIAL-marker\n'
+                    [[ " $* " == *' --exclude-table-data=public.console_audit_log '* ]] ||
+                        printf 'ROW console_audit_log CONSOLE-AUDIT-marker\n'
+                fi ;;
             *) exit 97 ;;
         esac ;;
     pg_restore)
         [[ $stdin == 1 ]] || exit 98
         archive=$(cat)
-        [[ $archive == "PGDMP synthetic $kind selected-player-data" ]] || exit 99
+        [[ ${archive%%$'\n'*} == "PGDMP synthetic $kind selected-player-data" ]] || exit 99
         case "$*" in
             'pg_restore --list')
                 [[ ${FAIL_RESTORE_LIST:-} != "$kind" ]] || exit 1
@@ -74,7 +82,16 @@ case $1 in
                 if [[ ${FAIL_RENDER:-} == "$kind" ]]; then
                     echo 'pg_restore: fixture SQL rendering failed' >&2; exit 1
                 fi
-                printf -- '-- synthetic %s\nCREATE TABLE selected_players (id integer);\nINSERT INTO selected_players VALUES (7);\n' "$kind" ;;
+                printf -- '-- synthetic %s\nCREATE TABLE selected_players (id integer);\nINSERT INTO selected_players VALUES (7);\n' "$kind"
+                if [[ $kind == meta ]]; then
+                    printf 'CREATE TABLE console_user (value text);\nCREATE TABLE console_audit_log (value text);\n'
+                    for table in console_user console_audit_log; do
+                        while IFS= read -r row; do
+                            [[ $row != "ROW $table "* ]] ||
+                                printf "INSERT INTO %s VALUES ('%s');\n" "$table" "${row#ROW "$table" }"
+                        done <<< "$archive"
+                    done
+                fi ;;
             *) exit 98 ;;
         esac ;;
     psql)
@@ -132,7 +149,7 @@ no_leaks() {
             ! grep -rFq -- "$id-$key-secret" "${targets[@]}" || return 1
         done
     done
-    for value in beta TLS-PRIVATE-KEY-marker AGE-SECRET-KEY-marker "$FX/identity" "$FX/state/env"; do
+    for value in beta TLS-PRIVATE-KEY-marker AGE-SECRET-KEY-marker CONSOLE-CREDENTIAL-marker CONSOLE-AUDIT-marker "$FX/identity" "$FX/state/env"; do
         ! grep -rFq -- "$value" "${targets[@]}" || return 1
     done
     [[ ! -e $FX/env-was-sourced ]] || return 1
@@ -158,7 +175,7 @@ assert m['versions'] == {
     'postgres_meta_server': '16.6', 'postgres_game_server': '16.6',
     'pg_dump': 'pg_dump (PostgreSQL) 16.6',
     **{k + '_image': 'fixture/' + k + ':1' for k in ('nakama', 'gameserver', 'gateway')}}
-assert set(m['excluded']) == {'redis', 'secrets', 'tls', 'object-storage'}
+assert set(m['excluded']) == {'redis', 'secrets', 'tls', 'object-storage', 'nakama-console-users'}
 expected = {'meta.dump', 'meta.sql', 'gamestate.dump', 'gamestate.sql'}
 assert len(m['files']) == 4 and {f['name'] for f in m['files']} == expected
 for f in m['files']:
@@ -182,6 +199,33 @@ apply_export() {
     [[ $(grep -c ' pg_dump -Fc ' "$FX/docker.log") == 2 &&
        $(grep -c ' pg_restore --no-owner --no-privileges -f -' "$FX/docker.log") == 2 &&
        $(grep -c ' pg_restore --list' "$FX/docker.log") == 2 ]]
+}
+console_credentials_excluded() {
+    # Prove the fake archive/SQL renderer would leak both rows without filtering.
+    new_case
+    PGUSER=alpha-meta-user PGDATABASE=alpha-meta-db docker exec -e PGUSER -e PGDATABASE \
+        custom-alpha-postgres pg_dump -Fc --no-owner --no-privileges > "$FX/unfiltered.dump" || return 1
+    docker exec -i custom-alpha-postgres pg_restore --no-owner --no-privileges -f - \
+        < "$FX/unfiltered.dump" > "$FX/unfiltered.sql" || return 1
+    local marker table
+    for marker in CONSOLE-CREDENTIAL-marker CONSOLE-AUDIT-marker; do
+        grep -Fq "$marker" "$FX/unfiltered.dump" && grep -Fq "$marker" "$FX/unfiltered.sql" || return 1
+    done
+    new_case; run alpha --apply
+    [[ $STATUS == 0 ]] || return 1
+    for marker in CONSOLE-CREDENTIAL-marker CONSOLE-AUDIT-marker; do
+        ! grep -Fq "$marker" "$OUT_DIR/meta.dump" "$OUT_DIR/meta.sql" || return 1
+    done
+    grep -Fxq 'SCHEMA console_user console_audit_log' "$OUT_DIR/meta.dump" || return 1
+    for table in console_user console_audit_log; do
+        grep -Fq "CREATE TABLE $table " "$OUT_DIR/meta.sql" || return 1
+        [[ $(grep -Fc -- "--exclude-table-data=public.$table" "$FX/docker.log") == 1 ]] || return 1
+        grep -F 'custom-alpha-postgres pg_dump -Fc ' "$FX/docker.log" |
+            grep -Fq -- "--exclude-table-data=public.$table" || return 1
+    done
+    ! grep -F 'custom-alpha-postgres-game pg_dump -Fc ' "$FX/docker.log" |
+        grep -Fq -- '--exclude-table-data=' || return 1
+    validate_manifest && no_leaks
 }
 private_modes() {
     new_case; run alpha --apply
@@ -241,7 +285,14 @@ failure_cleanup() {
         unhealthy-game) export UNHEALTHY_CONTAINER=custom-alpha-postgres-game ;;
     esac
     run alpha --apply
-    [[ $STATUS == 1 && ! -e $OUT_DIR && ! -d $TENANT_STATE_DIR/.lock ]] && no_leaks
+    [[ $STATUS == 1 && ! -e $OUT_DIR && ! -d $TENANT_STATE_DIR/.lock ]] || return 1
+    if [[ $mode == unhealthy-* ]]; then
+        grep -Fxq 'tenant: Export failed' "$FX/stderr" || return 1
+        ! grep -Fq 'incomplete export removed' "$FX/stderr" || return 1
+    else
+        grep -Fxq 'tenant: Export failed; incomplete export removed' "$FX/stderr" || return 1
+    fi
+    no_leaks
 }
 dump_diagnostic() {
     failure_cleanup dump-meta || return 1
@@ -325,6 +376,7 @@ check() {
 }
 check 'dry run writes nothing, calls no Docker and prints PLAN_COMPLETE' dry_run
 check 'apply writes four isolated dumps, manifest and valid checksums' apply_export
+check 'operator console credentials and audit data are excluded only from meta; schemas remain' console_credentials_excluded
 check 'export directories are 0700 and files 0600 on POSIX filesystems' private_modes
 check 'JSON dry run is one parseable planned object' json_summary planned
 check 'JSON apply is one parseable exported object with matching metadata' json_summary exported
