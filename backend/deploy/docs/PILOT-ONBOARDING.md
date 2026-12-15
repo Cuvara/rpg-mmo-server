@@ -44,8 +44,8 @@ the one that is "yours".
 | Item | State on this branch | Effect on the procedure |
 |---|---|---|
 | Tenant TLS by default (#564, PR #575) | Implemented: per-tenant self-signed pair, pinned by clients | Step 3 relies on it. Certificate rotation is manual, no expiry alert |
-| `GAMESERVER_SEALED=require` on a tenant | **Not set by `provision`.** Compose defaults to `off` | Step 3.4 sets it by hand in the env file |
-| Public endpoint of a tenant (backlog 2.6) | **PENDING.** `provision` writes `GAMESERVER_PUBLIC_ADDR=:<game-udp-port>` (no host). A remote client cannot dial a hostless address | Step 3.4 sets the host by hand. When 2.6 merges, replace 3.4 and the firewall note with its verb. Work for it is in flight on a sibling branch that is not merged into this one |
+| `GAMESERVER_SEALED=require` on a tenant | **Written by `provision` by default** (`--no-sealed` writes `off`, local tests only) | Step 3.4 checks it in the env file |
+| Public endpoint of a tenant (backlog 2.6) | `tenant.sh endpoint` writes `GAMESERVER_PUBLIC_ADDR=<public-host>:<game-udp-port>` and plans (or with `--firewall aws-sg` applies) the three ingress rules | Step 3.4 runs it; step 3.6 checks binds and the rules |
 | Tenant watch (#567, PR #591) | Implemented: `start --apply` registers the tenant; the platform stack's opt-in `tenant-watch` service probes it | Step 3.8 enables the profile and verifies registration, probe series and rules |
 | Tenant restore (backlog 10.6) | **PENDING.** `restore-tenant.sh` is not on this branch; the DR document marks a tenant restore UNTESTED | Step 5 and step 6 must not say "backed up". Work for it is in flight on a sibling branch that is not merged into this one |
 | StudioHub org provisioning (backlog 6.9) | Implemented in StudioHub PR #17 (`studio.org.provision`, forced password change), present on `origin/main`. The local `main` checkout read during the dry run was stale; the Hub on the cloud VM was built from an older commit (`studiohub-aws-vm.md`) | Step 2 needs a Hub that contains PR #17. Verify first (step 2.1). The customer-accounts decision (ADR 0002) is still "Proposed, owner review pending" |
@@ -267,33 +267,37 @@ keeps the same certificate, so the pin does not change.
 ./tenant/tenant.sh status <tenant> # TLS: on, fingerprint, services (empty until started)
 ```
 
-### 3.4 Edit the env file: sealed transport and public address
+### 3.4 Check sealed transport and set the public endpoint
 
-Two values are not written by `provision` and both are needed before the first start. The env file is mode
-600 and holds every secret of the tenant: edit it as the operator, do not print it, do not copy it.
+`provision` writes `GAMESERVER_SEALED=require` by default (`--no-sealed` is for local tests only; never use it
+for a customer) and a hostless `GAMESERVER_PUBLIC_ADDR=:<game-udp-port>`. The `endpoint` verb writes the
+reachable address and plans the cloud firewall change for exactly the gateway TCP, game UDP and Nakama HTTP(S)
+ports of the block ([`TENANTS.md`, "Public endpoint and firewall"](TENANTS.md)). The env file is mode 600 and
+holds every secret of the tenant: do not print it, do not copy it.
 
 ```bash
 env_file=tenant/state/env/<tenant>.env
-set_env() { grep -q "^$1=" "$env_file" && sed -i "s|^$1=.*|$1=$2|" "$env_file" || echo "$1=$2" >> "$env_file"; }
-set_env GAMESERVER_SEALED require
-set_env GAMESERVER_PUBLIC_ADDR <public-host>:<game-udp-port>
+./tenant/tenant.sh endpoint <tenant> --host <public-host>                 # dry run: prints the env lines and the firewall plan
+./tenant/tenant.sh endpoint <tenant> --host <public-host> --apply         # writes TENANT_PUBLIC_HOST and GAMESERVER_PUBLIC_ADDR
+# On AWS, to open the three ports in the security group as well (group id from configuration, never committed):
+#   TENANT_FIREWALL_SG_ID=<security-group-id> ./tenant/tenant.sh endpoint <tenant> --host <public-host> --apply --firewall aws-sg
 ls -l "$env_file"                                        # still -rw-------
 grep -E '^(GAMESERVER_SEALED|GAMESERVER_PUBLIC_ADDR|TLS_DIR)=' "$env_file"   # no secret keys in this grep
 ```
 
 Why each:
 
-- `GAMESERVER_SEALED=require`: compose defaults it to `off` and `provision` leaves it unset
-  ([`READINESS-REVIEW.md` §3.2](../../docs/READINESS-REVIEW.md)). Sealed sessions need the TLS gateway hop
-  beside them (ADR-22 decision 8, ADR-25 §3), which step 3.2 provides.
+- `GAMESERVER_SEALED=require`: compose defaults it to `off`, so `provision` writes it into every new tenant env
+  file ([`READINESS-REVIEW.md` §3.2](../../docs/READINESS-REVIEW.md)). Sealed sessions need the TLS gateway hop
+  beside them (ADR-22 decision 8, ADR-25 §3), which step 3.2 provides. The `grep` must show `require`.
 - `GAMESERVER_PUBLIC_ADDR`: the gateway returns it verbatim as `ServerAddr` and a client cannot dial a hostless
-  `:<port>` (comment in `docker-compose.yml`, `.env.example`). **Discrepancy:** `TENANTS.md` says the address
-  is "not handled" and `provision-tenant.sh` writes `:<port>`; this procedure follows the script's behaviour
-  and fixes it by hand. **PENDING backlog 2.6** replaces this step.
+  `:<port>` (comment in `docker-compose.yml`, `.env.example`). `tenant.sh endpoint` sets it to
+  `<public-host>:<game-udp-port>` (backlog 2.6).
 
-**Evidence:** the two `grep` lines (not the whole file), mode 600 confirmed.
-**Rollback:** `set_env GAMESERVER_SEALED off` and set the old address, then `start --apply` again. Do not go
-back to unsealed for a customer; this is for a failed first start only.
+**Evidence:** the `grep` line (not the whole file), mode 600 confirmed, the printed firewall plan or the
+`--firewall aws-sg` output.
+**Rollback:** `./tenant/tenant.sh endpoint <tenant> --close --apply` (add `--firewall aws-sg` if the rules were
+opened), then `start --apply` again. Do not go back to unsealed for a customer.
 
 ### 3.5 Start
 
@@ -323,8 +327,10 @@ second layer and `ufw` does not protect published Docker ports
 1. **Verify binds on the host:** `ss -ltnup | grep -E ':(<block-first>|...)'` using the 18 ports of the block
    from `tenant.sh list --json`. Only the three public ports may show a wildcard bind; the rest must show
    `127.0.0.1`.
-2. **Provider firewall:** add inbound rules for exactly those three ports, source the customer's addresses
-   when they are known, else the narrowest range the owner accepts; SSH stays the operator's `/32` only.
+2. **Provider firewall:** the step 3.4 `endpoint` run printed the plan for exactly those three ports, one
+   single-port rule each. On AWS, apply it with `--firewall aws-sg` and `TENANT_FIREWALL_CIDR` set to the
+   customer's range when known, else the narrowest range the owner accepts; on other providers add the
+   printed rules by hand. SSH stays the operator's `/32` only.
    List the resulting inbound rules (ids and ports, no addresses of operators) and attach the listing to the
    record. This listing, or the `stack.sh preflight`-style output, is the evidence K1 condition 1 asks for.
 3. **From outside the host** (operator machine, with a copy of the public `tls.crt`):
@@ -335,8 +341,8 @@ openssl s_client -connect <public-host>:<gateway-port> -CAfile tls.crt -verify_r
 ```
 
    Both must verify against the pinned certificate. The UDP port cannot be probed this way: the sealed join
-   in the customer's first client run (step 4.5) or a remote smoketest is its proof. **PENDING backlog 2.6:**
-   when the endpoint verb lands, it replaces items 1 and 2.
+   in the customer's first client run (step 4.5) or a remote smoketest is its proof (the 2.6 drill
+   [`drills/2026-12-15-tenant-endpoint.md`](drills/2026-12-15-tenant-endpoint.md) shows both).
 
 **Evidence:** the bind check (port, bind address, no process arguments), the provider rule ids and ports, both
 outside-in results, UTC time.
@@ -758,8 +764,8 @@ uses the same headings with placeholders and is committed.
 
 | Topic | Source says | Script does | This procedure follows |
 |---|---|---|---|
-| Sealed transport on a tenant | K1 condition 2: "the pilot procedure sets `require`" | `provision-tenant.sh` never writes `GAMESERVER_SEALED`; compose default is `off` | Script: step 3.4 sets it by hand and 3.7 proves it |
-| Public address | `TENANTS.md`: "Public address ... not handled" | Writes `GAMESERVER_PUBLIC_ADDR=:<game-udp-port>`, hostless | Script, plus a manual edit until backlog 2.6 |
+| Sealed transport on a tenant | K1 condition 2: "the pilot procedure sets `require`" | `provision-tenant.sh` writes `GAMESERVER_SEALED=require` by default; compose default is `off` | Script: step 3.4 checks it and 3.7 proves it |
+| Public address | `TENANTS.md`, "Public endpoint and firewall" | `provision` writes a hostless `:<game-udp-port>`; `tenant.sh endpoint` writes `<public-host>:<game-udp-port>` | Script: step 3.4 runs `endpoint` |
 | Tenant TLS | K1 §3.3 "FAIL for tenant stacks" | TLS is on by default since PR #575 | Script. The readiness review §3.3 text predates PR #575 |
 | Credential reveal | OpenAPI `revealStackCredentials` | No verb | No verb: manual recorded reveal |
 | Nakama server key secrecy | `RUNBOOK-CLOUD-VM.md` §4: "cannot be secret" (typed into every client) | Generated per tenant, mode 600 file | Handled as a secret anyway: it is tenant-scoped |
