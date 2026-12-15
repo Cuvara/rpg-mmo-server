@@ -343,6 +343,98 @@ tenant_row() {
     printf '%s\n' "$row"
 }
 
+# Anonymous volumes have no Compose project label. Record their ownership while
+# the project containers still exist; never try to infer ownership from a global
+# volume listing after teardown. Keep the ledger after retirement for purge.
+tenant_anon_volumes_list() {
+    local id=$1 volume file
+    [[ $id =~ ^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$ && $id != *--* ]] || return 1
+    file=$STATE_DIR/volumes/$id.anonymous
+    [[ -f $file ]] || return 0
+    while IFS= read -r volume || [[ -n $volume ]]; do
+        [[ $volume =~ ^[0-9a-f]{64}$ ]] || { printf 'tenant: Invalid anonymous volume ledger: %s\n' "$file" >&2; return 1; }
+        printf '%s\n' "$volume"
+    done < "$file"
+}
+
+tenant_anon_volume_label() {
+    docker volume inspect --format '{{range $key, $value := .Labels}}{{if eq $key "com.docker.volume.anonymous"}}anonymous{{end}}{{end}}|{{with index .Labels "com.docker.compose.project"}}{{.}}{{end}}' "$1"
+}
+
+# Called under the state lock, before down (and before/after up). A failed
+# snapshot must prevent down, otherwise anonymous volume ownership is lost.
+tenant_anon_volumes_record() {
+    local id=$1 project=$2 containers container mounts owner volume label existing tmp
+    local -a volumes=()
+    [[ $project == "rpg-t-$id" ]] || return 1
+    existing=$(tenant_anon_volumes_list "$id") || return 1
+    containers=$(docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}}') || return 1
+    while IFS= read -r container; do
+        [[ -n $container ]] || continue
+        mounts=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}{{println}}{{range .Mounts}}{{if eq .Type "volume"}}{{println .Name}}{{end}}{{end}}' "$container") || return 1
+        owner=${mounts%%$'\n'*}
+        [[ $owner == "$project" ]] || return 1
+        while IFS= read -r volume; do
+            # Docker-generated anonymous names are 64 hex digits. Named mounts
+            # are excluded by both this check and the anonymous-label check.
+            [[ $volume =~ ^[0-9a-f]{64}$ ]] || continue
+            label=$(tenant_anon_volume_label "$volume") || return 1
+            [[ $label == 'anonymous|' ]] || continue
+            volumes+=("$volume")
+        done <<< "${mounts#*$'\n'}"
+    done <<< "$containers"
+    ((${#volumes[@]})) || return 0
+    (umask 077 && mkdir -p -- "$STATE_DIR/volumes") || return 1
+    tmp=$(umask 077 && mktemp "$STATE_DIR/volumes/.anonymous.XXXXXX") || return 1
+    if ! { { [[ -z $existing ]] || printf '%s\n' "$existing"; printf '%s\n' "${volumes[@]}"; } |
+        LC_ALL=C sort -u > "$tmp" && chmod 600 "$tmp" && mv -- "$tmp" "$STATE_DIR/volumes/$id.anonymous"; }; then
+        rm -f -- "$tmp"
+        return 1
+    fi
+}
+
+# Works without a registry row. Dry runs read only the ledger, without Docker.
+# Failed removals (notably in-use mounts during --force) must not prevent state
+# retirement. Keep only unresolved entries for a subsequent cleanup/purge retry.
+tenant_anon_volumes_remove() {
+    local id=$1 volumes volume label file tmp
+    local -a remaining=()
+    volumes=$(tenant_anon_volumes_list "$id") || return 1
+    while IFS= read -r volume; do
+        [[ -n $volume ]] || continue
+        printf 'Remove recorded anonymous volume: %s\n' "$volume"
+        [[ $APPLY == 1 ]] || continue
+        if ! label=$(LC_ALL=C tenant_anon_volume_label "$volume" 2>&1); then
+            # Docker's explicit not-found response proves the ledger entry is
+            # stale. Daemon/permission/transport failures do not prove absence.
+            if [[ $label == *'No such volume:'* || $label == *'no such volume:'* || $label == *': no such volume' ]]; then continue; fi
+            printf 'WARNING: cannot inspect recorded anonymous volume %s; retained ledger entry for retry.\n' "$volume" >&2
+            remaining+=("$volume")
+            continue
+        fi
+        if [[ $label != 'anonymous|' ]]; then
+            printf 'WARNING: recorded volume %s no longer has anonymous-only labels; leaving it untouched.\n' "$volume" >&2
+            remaining+=("$volume")
+            continue
+        fi
+        if ! docker volume rm -- "$volume"; then
+            printf 'WARNING: cannot remove recorded anonymous volume %s (possibly in use); retained ledger entry for retry.\n' "$volume" >&2
+            remaining+=("$volume")
+        fi
+    done <<< "$volumes"
+    [[ $APPLY == 1 && -n $volumes ]] || return 0
+    file=$STATE_DIR/volumes/$id.anonymous
+    if ((${#remaining[@]} == 0)); then
+        rm -f -- "$file" || return 1
+        return 0
+    fi
+    tmp=$(umask 077 && mktemp "$STATE_DIR/volumes/.anonymous.XXXXXX") || return 1
+    if ! { printf '%s\n' "${remaining[@]}" > "$tmp" && chmod 600 "$tmp" && mv -- "$tmp" "$file"; }; then
+        rm -f -- "$tmp"
+        return 1
+    fi
+}
+
 # COMPOSE_ARGS is an array suitable for both execution and shell-safe printing.
 tenant_compose_args() {
     local relative tls=${TENANT_TLS:-0} tls_dir=''

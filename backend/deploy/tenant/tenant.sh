@@ -15,6 +15,7 @@ Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-d
        tenant.sh stop <id> [--apply]
        tenant.sh deploy <id> --image <ref> [--apply]
        tenant.sh export <id> [--dir <export-root>] [--apply] [--json]
+       tenant.sh purge <id> (--export-manifest <path> | --waiver <id>) [--apply] [--json]
        tenant.sh history <id> [--json]
 TLS is on and sealed transport is required by default; --no-tls and --no-sealed are for local tests only.
 USAGE
@@ -201,6 +202,7 @@ case "$VERB" in
     deprovision) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/deprovision-tenant.sh" "$@" ;;
     deploy) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/deploy-tenant.sh" "$@" ;;
     export) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/export-tenant.sh" "$@" ;;
+    purge) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/purge-tenant.sh" "$@" ;;
     endpoint) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/endpoint-tenant.sh" "$@" ;;
     list|status|start|stop|history) ;;
     *) usage ;;
@@ -242,6 +244,7 @@ if [[ $VERB == start ]]; then
 fi
 if [[ $VERB == start ]]; then tenant_commands up -d; else tenant_commands down; fi
 if [[ $APPLY == 0 ]]; then
+    if [[ $VERB == stop ]]; then tenant_anon_volumes_remove "$TENANT_ID"; fi
     if [[ $VERB == start ]]; then tenant_watch_register; else tenant_watch_unregister; fi
     printf 'DRY RUN: nothing executed (re-run with --apply)\n'
     exit 0
@@ -254,9 +257,14 @@ if [[ $VERB == start ]]; then
     tenant_preflight
     tenant_internal_ports config
 fi
+tenant_anon_volumes_record "$TENANT_ID" "$PROJECT" || tenant_fail 'Cannot record tenant anonymous volumes; containers retained'
 if [[ $VERB == stop ]]; then tenant_watch_unregister; fi
 (cd -- "$DEPLOY_DIR" && "${COMPOSE_ARGS[@]}") || tenant_fail "Docker compose $VERB failed"
+if [[ $VERB == stop ]]; then
+    tenant_anon_volumes_remove "$TENANT_ID" || printf 'WARNING: anonymous volume ledger cleanup failed; tenant containers already stopped.\n' >&2
+fi
 if [[ $VERB == start ]]; then
+    tenant_anon_volumes_record "$TENANT_ID" "$PROJECT" || tenant_fail 'Cannot record anonymous volumes of started tenant; retry stop before removing containers'
     if ! tenant_watch_register; then
         printf 'WARNING: tenant watch registration failed: %s\n' "$WATCH_ERROR" >&2
     fi
