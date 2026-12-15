@@ -1475,6 +1475,16 @@ restore_suite() {
 }
 run_case 'per-tenant restores: restore_test.sh passes (dry run, overwrite refusal, helpers, credentials, recovery)' restore_suite
 
+export_suite() {
+    local out
+    out=$(bash "$HERE/export_test.sh" 2>&1) || {
+        printf '%s\n' "$out" | grep -v ' PASS ' | sed 's/^/    /'
+        return 1
+    }
+    printf '    export_test.sh: %s\n' "$(printf '%s\n' "$out" | tail -n 1)"
+}
+run_case 'customer exports: export_test.sh passes (dumps, manifest, JSON, isolation, cleanup, modes)' export_suite
+
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"
     exit 1
