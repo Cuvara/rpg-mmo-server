@@ -68,6 +68,8 @@ bash tests/isolation/noisy-neighbour.sh --apply --scratch-host-ack       # the r
 
 Options: `--tenant-a` and `--tenant-b` (defaults `iso-a` and `iso-b`; A is stressed, B is measured), `--run-id`, `--out` (default `./isolation-runs/<run id>`), `--duration` (seconds per stress phase, default 30), `--samples` (probes per measurement, default 20), `--tolerance-pct` (default 20), `--floor-ms` (default 10), `--keep` (leave both tenants running).
 
+Before the first run on a cold host, pre-pull the Redis inner-probe sidecar image: `docker pull python:3.12-alpine`. The image name is hard-coded, not digest-pinned, and the harness does not pull it. A cold pull inside the 30 s probe timeout can leave the baseline `NOT_MEASURED`. A failed exec-only control (INFO) also makes the run INCOMPLETE (exit 3), because the `NOT_MEASURED` check runs before the INFO check.
+
 Steps of a run:
 
 1. Check the scratch-host acknowledgement and that no registered non-tenant stack runs.

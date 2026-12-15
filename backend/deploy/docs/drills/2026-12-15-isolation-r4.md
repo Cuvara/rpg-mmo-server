@@ -29,6 +29,8 @@ independent percentiles is descriptive and does not estimate paired SQL time.
 **Closing rule:** condition 9 can close only when every persistent in-container
 B latency median and p95 is PASS in every phase; any missing or failing inner
 metric leaves it OPEN. r4 judges its own A-idle baseline, never r3's baseline.
+This is intended: r3 has no inner metrics to baseline against, and r3 used the
+same same-run rule. The r3 numbers are reference only.
 
 | Reference only: r3 baseline | Value |
 |---|---:|
@@ -48,8 +50,10 @@ also receive 20 separately timed `docker exec <container> true` controls.
 
 CPU limits are supported: provision copies `*_CPU_LIMIT` from the env template,
 and compose consumes those keys. No tenant I/O-limit setting was found; do not
-change tenant scripts. The optional tighter-CPU arm is not selected for this run;
-the required arm retains r3 default limits for comparability.
+change tenant scripts. The optional second arm with explicit CPU limits on A was
+not run. The spec makes it optional and the closing rule does not need it, so the
+run kept r3's default limits for comparability. It is a follow-up, not a result.
+The finding stays: no tenant I/O-limit setting exists.
 
 Cleanup, also on failure: stop tenants, compose down with volumes, deprovision
 both, terminate the dedicated instance, delete the new group; verify zero live
@@ -129,7 +133,8 @@ Postgres uses a Unix socket in its container; Redis uses loopback in its network
 namespace. Sidecar scheduling is on the shared host. Shared kernel, disk I/O,
 NIC, Docker daemon, memory overcommit and CPU-quota limits remain architectural
 gaps. Tick and loopback gateway RTT passed; WAN/player gameplay is unmeasured.
-The optional tighter CPU arm was not run; no tenant I/O-limit setting exists.
+The optional CPU-limit arm on A was not run (optional, not needed for the closing
+rule; follow-up); no tenant I/O-limit setting exists.
 No tenant scripts were changed, and no D3 tenant-count decision is inferred.
 
 All 14 inner probe batches (two services, baseline plus six phases) contain

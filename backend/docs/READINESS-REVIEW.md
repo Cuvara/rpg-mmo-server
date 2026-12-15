@@ -610,7 +610,7 @@ tenant's `deprovision` keeps volumes and `down --volumes` deletes data with no b
 
 **Why not a plain go.** Three items the K1 checklist names are FAIL or OPEN today with no
 mitigation in the code: TLS on tenant stacks (S3, #564), exposed ports (S5, #560) and tenant
-isolation (S6, live FAIL with incomplete service/probe attribution). Alerting delivery (O1) is now drilled on the test stack (every rule
+isolation (S6, OPEN for density: owner decision D3 sets the tenants-per-host number; condition 9 is closed for the harness path by r4, run `iso-r4-20261215-r1`). Alerting delivery (O1) is now drilled on the test stack (every rule
 once, 28 of 28 notifications accepted by Discord, 2026-12-14), but a tenant has no alerting at
 all (#567). ADR 0001 §5 forbids selling a tenant as backed up before a
 tenant restore is drilled (O2, O3). **Why not a no-go.** The measured cells for Starter and Plus
