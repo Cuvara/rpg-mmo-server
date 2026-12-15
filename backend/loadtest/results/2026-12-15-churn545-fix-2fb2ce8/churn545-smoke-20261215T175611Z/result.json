@@ -1,0 +1,197 @@
+{
+  "schema": "rpg-mmo.loadtest/v1",
+  "label": "churn545 churn545-smoke-20261215T175611Z",
+  "run_id": "churn545-smoke-20261215T175611Z",
+  "started": "2026-12-15T17:56:43.9094613Z",
+  "config": {
+    "players": 5,
+    "ramp_players_per_sec": 2,
+    "duration_sec": 60,
+    "client_tick_hz": 15,
+    "auth_mode": "presigned",
+    "movement": "cluster",
+    "encoding": "proto",
+    "baseline_entities": 300,
+    "map_id": "map_01",
+    "transport": "kcp",
+    "hold_gateway": true,
+    "tick_budget_sec": 0.016666666,
+    "snapshot_period_sec": 0.066666666,
+    "sim_critical_hz": 60,
+    "sim_world_hz": 15,
+    "rates_source": "server /status"
+  },
+  "client": {
+    "graceful_leaves": 0,
+    "disconnect_send_failures": 0,
+    "disconnect_ack_timeouts": 0,
+    "disconnect_ack_unknown": 0,
+    "players_requested": 5,
+    "players_joined": 5,
+    "players_failed": 0,
+    "snapshot_interval": {
+      "count": 4585,
+      "mean_ms": 66.67,
+      "p50_ms": 66.5,
+      "p95_ms": 67.52,
+      "p99_ms": 67.99,
+      "max_ms": 69.74
+    },
+    "ack_latency": {
+      "count": 4583,
+      "mean_ms": 22.06,
+      "p50_ms": 9.43,
+      "p95_ms": 45.35,
+      "p99_ms": 45.9,
+      "max_ms": 47.63
+    },
+    "join_latency": {
+      "count": 5,
+      "mean_ms": 8.73,
+      "p50_ms": 6.68,
+      "p95_ms": 15.98,
+      "p99_ms": 15.98,
+      "max_ms": 15.98
+    },
+    "sealed_players": 5,
+    "sealed_binding_verified": 5,
+    "snapshots_total": 4585,
+    "keyframes_total": 148,
+    "deltas_total": 4437,
+    "inputs_total": 4585,
+    "heartbeats_total": 45,
+    "rx_bytes_per_sec_per_player": 3064.21,
+    "tx_bytes_per_sec_per_player": 630.02,
+    "rx_bytes_per_sec_total": 15321.04,
+    "tx_bytes_per_sec_total": 3150.09,
+    "snapshots_received_ratio": 1.0088,
+    "snapshots_received_ratio_raw": 1.0088,
+    "kcp": {
+      "out_segs": 9232,
+      "in_segs": 9232,
+      "out_pkts": 9232,
+      "in_pkts": 9232,
+      "out_bytes": 415626,
+      "in_bytes": 1159440,
+      "retrans_segs": 0,
+      "fast_retrans_segs": 0,
+      "early_retrans_segs": 0,
+      "lost_segs": 0,
+      "repeat_segs": 0,
+      "in_errs": 0,
+      "in_csum_errors": 0,
+      "kcp_in_errors": 0,
+      "retrans_ratio": 0,
+      "loss_ratio": 0,
+      "snd_queue": 0,
+      "snd_buffer": 0,
+      "rcv_queue": 0
+    }
+  },
+  "server": {
+    "scraped": true,
+    "tick_p50_sec": 0.000251,
+    "tick_p95_sec": 0.000477,
+    "tick_p99_sec": 0.000497,
+    "tick_mean_sec": 0.000142,
+    "tick_count": 3634,
+    "tick_over_budget_ratio": 0,
+    "tick_over_budget_edge_sec": 0.01,
+    "ticks_per_sec": 60,
+    "players_online": 5,
+    "entities": 260,
+    "snapshots_sent_window": 4545,
+    "processed_inputs_window": 4543,
+    "gateway_connections_active": 0,
+    "gateway_auth_ok_window": 0,
+    "gateway_auth_fail_window": 0,
+    "gateway_enter_world_ok_window": 0,
+    "gateway_enter_world_fail_window": 0,
+    "gateway_rate_limited_window": 0,
+    "cpu_cores": 0.0275,
+    "working_set_bytes": 65769472,
+    "gc_heap_bytes": 18272200,
+    "alloc_bytes_per_sec": 683487.76,
+    "gc_gen0_window": 3,
+    "gc_gen1_window": 2,
+    "gc_gen2_window": 1,
+    "gc_pause_sec_window": 0.002497,
+    "gc_pause_ratio": 0.000041,
+    "kcp_sessions_live": 5,
+    "kcp_sessions_created_window": 0,
+    "kcp_sessions_rejected_window": 0,
+    "kcp_sessions_closed_window": 0,
+    "kcp_datagrams_dropped_window": 0,
+    "kcp_rejected_per_ip_cap_window": 0,
+    "kcp_receive_busy_ratio": 0.0028,
+    "kcp_datagrams_in_per_sec": 151.04
+  },
+  "host": {
+    "cpus": 2
+  },
+  "verdict": {
+    "tick_budget_ok": true,
+    "snapshot_cadence_ok": true,
+    "no_errors": true,
+    "no_frame_loss": true,
+    "invalid": false,
+    "degraded": false
+  },
+  "teardown": {
+    "mode": "abrupt",
+    "start_utc": "2026-12-15T17:58:17.62902023Z",
+    "end_utc": "2026-12-15T17:58:17.629080353Z",
+    "players": [
+      {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00000",
+        "last_self": {
+          "x": 465.96637,
+          "y": 0,
+          "hp": 62,
+          "tick": 7081
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00001",
+        "last_self": {
+          "x": 462.25827,
+          "y": 0.62047756,
+          "hp": 61,
+          "tick": 7081
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00002",
+        "last_self": {
+          "x": 460.53906,
+          "y": -1.1813136,
+          "hp": 64,
+          "tick": 7081
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00003",
+        "last_self": {
+          "x": 458.78888,
+          "y": 1.1135179,
+          "hp": 36,
+          "tick": 7081
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00004",
+        "last_self": {
+          "x": 453.8679,
+          "y": -0.27712122,
+          "hp": 15,
+          "tick": 7081
+        },
+        "msg_disconnect_sent": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,400 @@
+{
+  "schema": "rpg-mmo.loadtest/v1",
+  "label": "churn545 churn545-c0-r2-20261215T184226Z",
+  "run_id": "churn545-c0-r2-20261215T184226Z",
+  "started": "2026-12-15T18:42:58.700603963Z",
+  "config": {
+    "players": 25,
+    "ramp_players_per_sec": 2,
+    "duration_sec": 600,
+    "client_tick_hz": 15,
+    "auth_mode": "presigned",
+    "movement": "cluster",
+    "encoding": "proto",
+    "baseline_entities": 300,
+    "map_id": "map_01",
+    "transport": "kcp",
+    "hold_gateway": true,
+    "tick_budget_sec": 0.016666666,
+    "snapshot_period_sec": 0.066666666,
+    "sim_critical_hz": 60,
+    "sim_world_hz": 15,
+    "rates_source": "server /status"
+  },
+  "client": {
+    "graceful_leaves": 0,
+    "disconnect_send_failures": 0,
+    "disconnect_ack_timeouts": 0,
+    "disconnect_ack_unknown": 0,
+    "players_requested": 25,
+    "players_joined": 25,
+    "players_failed": 0,
+    "snapshot_interval": {
+      "count": 225425,
+      "mean_ms": 66.67,
+      "p50_ms": 66.63,
+      "p95_ms": 67.77,
+      "p99_ms": 68.84,
+      "max_ms": 78.02
+    },
+    "ack_latency": {
+      "count": 225406,
+      "mean_ms": 38.42,
+      "p50_ms": 47.4,
+      "p95_ms": 59.28,
+      "p99_ms": 67.55,
+      "max_ms": 134.73
+    },
+    "join_latency": {
+      "count": 25,
+      "mean_ms": 7.2,
+      "p50_ms": 6.23,
+      "p95_ms": 11.93,
+      "p99_ms": 24.41,
+      "max_ms": 24.41
+    },
+    "sealed_players": 25,
+    "sealed_binding_verified": 25,
+    "snapshots_total": 225425,
+    "keyframes_total": 7270,
+    "deltas_total": 218155,
+    "inputs_total": 225426,
+    "heartbeats_total": 1582,
+    "rx_bytes_per_sec_per_player": 12513.84,
+    "tx_bytes_per_sec_per_player": 630,
+    "rx_bytes_per_sec_total": 312845.96,
+    "tx_bytes_per_sec_total": 15750.06,
+    "snapshots_received_ratio": 1.0009,
+    "snapshots_received_ratio_raw": 1.0009,
+    "kcp": {
+      "out_segs": 535799,
+      "in_segs": 535800,
+      "out_pkts": 535800,
+      "in_pkts": 535800,
+      "out_bytes": 22399278,
+      "in_bytes": 200983042,
+      "retrans_segs": 0,
+      "fast_retrans_segs": 0,
+      "early_retrans_segs": 0,
+      "lost_segs": 0,
+      "repeat_segs": 0,
+      "in_errs": 0,
+      "in_csum_errors": 0,
+      "kcp_in_errors": 0,
+      "retrans_ratio": 0,
+      "loss_ratio": 0,
+      "snd_queue": 0,
+      "snd_buffer": 0,
+      "rcv_queue": 0
+    }
+  },
+  "server": {
+    "scraped": true,
+    "tick_p50_sec": 0.000283,
+    "tick_p95_sec": 0.000802,
+    "tick_p99_sec": 0.000981,
+    "tick_mean_sec": 0.000218,
+    "tick_count": 36034,
+    "tick_over_budget_ratio": 0,
+    "tick_over_budget_edge_sec": 0.01,
+    "ticks_per_sec": 60,
+    "players_online": 25,
+    "entities": 325,
+    "snapshots_sent_window": 225225,
+    "processed_inputs_window": 235987,
+    "gateway_connections_active": 0,
+    "gateway_auth_ok_window": 0,
+    "gateway_auth_fail_window": 0,
+    "gateway_enter_world_ok_window": 0,
+    "gateway_enter_world_fail_window": 0,
+    "gateway_rate_limited_window": 0,
+    "cpu_cores": 0.0732,
+    "working_set_bytes": 78479360,
+    "gc_heap_bytes": 29478736,
+    "alloc_bytes_per_sec": 5434729.77,
+    "gc_gen0_window": 159,
+    "gc_gen1_window": 14,
+    "gc_gen2_window": 1,
+    "gc_pause_sec_window": 0.271894,
+    "gc_pause_ratio": 0.000453,
+    "kcp_sessions_live": 25,
+    "kcp_sessions_created_window": 0,
+    "kcp_sessions_rejected_window": 0,
+    "kcp_sessions_closed_window": 0,
+    "kcp_datagrams_dropped_window": 0,
+    "kcp_rejected_per_ip_cap_window": 0,
+    "kcp_receive_busy_ratio": 0.0082,
+    "kcp_datagrams_in_per_sec": 891.4
+  },
+  "host": {
+    "load_avg_1": 0.34,
+    "load_avg_5": 0.18,
+    "load_avg_15": 0.1,
+    "cpus": 2
+  },
+  "verdict": {
+    "tick_budget_ok": true,
+    "snapshot_cadence_ok": true,
+    "no_errors": true,
+    "no_frame_loss": true,
+    "invalid": false,
+    "degraded": false
+  },
+  "teardown": {
+    "mode": "abrupt",
+    "start_utc": "2026-12-15T18:53:42.462303807Z",
+    "end_utc": "2026-12-15T18:53:42.462514262Z",
+    "players": [
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00000",
+        "last_self": {
+          "x": 198.05121,
+          "y": 0.75008917,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00001",
+        "last_self": {
+          "x": 208.83356,
+          "y": 1.8465755,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00002",
+        "last_self": {
+          "x": 25.863714,
+          "y": 0,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00003",
+        "last_self": {
+          "x": 261.98383,
+          "y": 0.62047756,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00004",
+        "last_self": {
+          "x": 100.373146,
+          "y": -1.329553,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00005",
+        "last_self": {
+          "x": 221.09587,
+          "y": -0.27712122,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00006",
+        "last_self": {
+          "x": 351.43326,
+          "y": 2.4267957,
+          "hp": 67,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00007",
+        "last_self": {
+          "x": 249.43115,
+          "y": -1.1813136,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00008",
+        "last_self": {
+          "x": 319.04053,
+          "y": -1.329553,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00009",
+        "last_self": {
+          "x": 281.86057,
+          "y": 0,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00010",
+        "last_self": {
+          "x": 92.0252,
+          "y": -0.5917022,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00011",
+        "last_self": {
+          "x": 383.70605,
+          "y": -2.2011862,
+          "hp": 32,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00012",
+        "last_self": {
+          "x": 59.620213,
+          "y": -2.9282684,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00013",
+        "last_self": {
+          "x": 114.095665,
+          "y": 2.4267957,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00014",
+        "last_self": {
+          "x": 218.81345,
+          "y": -0.9440544,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00015",
+        "last_self": {
+          "x": 399.2078,
+          "y": 0.8820281,
+          "hp": 15,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00016",
+        "last_self": {
+          "x": 161.86273,
+          "y": 0.8820281,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00017",
+        "last_self": {
+          "x": 0.6560168,
+          "y": 0.62047756,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00018",
+        "last_self": {
+          "x": 500,
+          "y": -2.9282684,
+          "hp": 1,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00019",
+        "last_self": {
+          "x": 79.6909,
+          "y": 2.3363197,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00020",
+        "last_self": {
+          "x": 146.36383,
+          "y": -2.2011862,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00021",
+        "last_self": {
+          "x": 314.35837,
+          "y": 2.3363197,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00022",
+        "last_self": {
+          "x": 200.38379,
+          "y": -1.8227824,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00023",
+        "last_self": {
+          "x": 294.2856,
+          "y": -2.9282684,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      },
+      {
+        "user_id": "lt-churn545-c0-r2-20261215T184226Z-00024",
+        "last_self": {
+          "x": 244.84814,
+          "y": 1.1135179,
+          "hp": 100,
+          "tick": 40085
+        },
+        "msg_disconnect_sent": false
+      }
+    ]
+  }
+}

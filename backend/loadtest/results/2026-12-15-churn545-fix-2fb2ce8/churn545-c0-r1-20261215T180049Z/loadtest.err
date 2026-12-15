@@ -1,0 +1,23 @@
+	Command being timed: "/home/ubuntu/churn545/loadtest -join direct -sealed -encoding proto -movement cluster -players 25 -ramp 2 -tick-rate 15 -warmup 30s -duration 600s -baseline-entities 300 -gameserver-addr <server-private-addr>:9000 -server-id gs-dotnet-map_01 -gateway-metrics  -gameserver-metrics http://127.0.0.1:9101/metrics -run-id churn545-c0-r1-20261215T180049Z -label churn545 churn545-c0-r1-20261215T180049Z -json /home/ubuntu/churn545/churn545-c0-r1-20261215T180049Z/result.json -teardown abrupt"
+	User time (seconds): 43.84
+	System time (seconds): 18.05
+	Percent of CPU this job got: 9%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 10:43.63
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 71140
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 23415
+	Voluntary context switches: 2779484
+	Involuntary context switches: 28907
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 48
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

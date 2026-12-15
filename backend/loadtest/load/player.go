@@ -30,6 +30,7 @@ const joinTokenTTL = 30 * time.Second
 // observations made inside the measurement window are recorded; connection
 // counters cover the whole run.
 type PlayerStats struct {
+	Teardown     TeardownPlayer
 	SnapInterval *Samples // gap between consecutive MsgSnapshot arrivals (ms)
 	AckLatency   *Samples // MsgInput send -> first snapshot whose ack_tick covers it (ms)
 
@@ -94,10 +95,13 @@ func newPlayerStats(hint int) *PlayerStats {
 
 // player is a single virtual client walking the full connection flow.
 type player struct {
-	cfg   Config
-	idx   int
-	runID string
-	auth  *authProvider
+	teardownReady   chan<- struct{}
+	teardownRelease <-chan struct{}
+	teardownTracker *churnTracker
+	cfg             Config
+	idx             int
+	runID           string
+	auth            *authProvider
 
 	userID    string
 	gwJWT     string
@@ -147,6 +151,9 @@ func (p *player) Run(ctx context.Context, joined chan<- struct{}) *PlayerStats {
 		p.fail("auth", err)
 		return p.stats
 	}
+	if p.cfg.RecordTeardown {
+		p.teardownTracker = newChurnTracker(p.userID)
+	}
 	if err := p.gatewayHandshake(); err != nil {
 		p.fail("gateway", err)
 		return p.stats
@@ -189,11 +196,27 @@ func (p *player) fail(phase string, err error) {
 }
 
 func (p *player) closeAll() {
+	if p.teardownReady != nil {
+		p.teardownReady <- struct{}{}
+		<-p.teardownRelease
+	}
+	if p.stats != nil {
+		p.stats.Teardown.UserID = p.userID
+		if p.teardownTracker != nil {
+			if o, ok := p.teardownTracker.lastObs(); ok {
+				p.stats.Teardown.LastSelf = &TeardownObservation{X: o.X, Y: o.Y, HP: o.HP, Tick: o.Tick}
+			}
+		}
+	}
 	if p.gsConn != nil {
 		// Polite disconnect so the server frees the slot immediately instead of
 		// holding the entity for the reconnect window. Without it, back-to-back
 		// sweep levels would inherit the previous level's ghosts.
-		p.disconnectGracefully(p.gsConn)
+		if p.cfg.Teardown == ChurnAbrupt {
+			_ = p.gsConn.Close()
+		} else {
+			p.stats.Teardown.DisconnectSent = p.disconnectGracefully(p.gsConn)
+		}
 	}
 	if p.gwConn != nil {
 		_ = p.gwConn.Close()
@@ -590,6 +613,9 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 		}
 		if p.tracker != nil {
 			p.tracker.observe(state, snap.Full, snap.Tick, snap.AckTick, now)
+		}
+		if p.teardownTracker != nil {
+			p.teardownTracker.observe(state, snap.Full, snap.Tick, snap.AckTick, now)
 		}
 
 		if !measuring {

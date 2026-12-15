@@ -1,0 +1,160 @@
+{
+  "since": "2026-12-15T17:58:17.62902023Z",
+  "until": "2026-12-15T17:59:59.594Z",
+  "pass": true,
+  "classes": {
+    "match": 5,
+    "mismatch": 0,
+    "missing_row": 0,
+    "stale_row": 0
+  },
+  "log_lines": {
+    "failed_save": 0,
+    "sql_53300": 0,
+    "too_many_connections": 0,
+    "save_retries": 0,
+    "save_final_failures": 0
+  },
+  "players": [
+    {
+      "user_id": "lt-churn545-smoke-20261215T175611Z-00000",
+      "class": "match",
+      "hold": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00000",
+        "x": 466.88315,
+        "y": 0,
+        "hp": 62,
+        "at": "2026-12-15T17:58:20.906Z"
+      },
+      "row": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00000",
+        "x": 466.88315,
+        "y": 0,
+        "hp": 62,
+        "at": "2026-12-15T17:58:50.917603Z"
+      },
+      "bot": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00000",
+        "last_self": {
+          "x": 465.96637,
+          "y": 0,
+          "hp": 62,
+          "tick": 7081
+        },
+        "msg_disconnect_sent": false
+      }
+    },
+    {
+      "user_id": "lt-churn545-smoke-20261215T175611Z-00001",
+      "class": "match",
+      "hold": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00001",
+        "x": 463.34174,
+        "y": 0.62047756,
+        "hp": 61,
+        "at": "2026-12-15T17:58:20.905Z"
+      },
+      "row": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00001",
+        "x": 463.34174,
+        "y": 0.62047756,
+        "hp": 61,
+        "at": "2026-12-15T17:58:50.907888Z"
+      },
+      "bot": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00001",
+        "last_self": {
+          "x": 462.25827,
+          "y": 0.62047756,
+          "hp": 61,
+          "tick": 7081
+        },
+        "msg_disconnect_sent": false
+      }
+    },
+    {
+      "user_id": "lt-churn545-smoke-20261215T175611Z-00002",
+      "class": "match",
+      "hold": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00002",
+        "x": 461.45584,
+        "y": -1.1813136,
+        "hp": 64,
+        "at": "2026-12-15T17:58:20.906Z"
+      },
+      "row": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00002",
+        "x": 461.45584,
+        "y": -1.1813136,
+        "hp": 64,
+        "at": "2026-12-15T17:58:50.915383Z"
+      },
+      "bot": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00002",
+        "last_self": {
+          "x": 460.53906,
+          "y": -1.1813136,
+          "hp": 64,
+          "tick": 7081
+        },
+        "msg_disconnect_sent": false
+      }
+    },
+    {
+      "user_id": "lt-churn545-smoke-20261215T175611Z-00003",
+      "class": "match",
+      "hold": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00003",
+        "x": 459.87234,
+        "y": 1.1135179,
+        "hp": 36,
+        "at": "2026-12-15T17:58:20.905Z"
+      },
+      "row": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00003",
+        "x": 459.87234,
+        "y": 1.1135179,
+        "hp": 36,
+        "at": "2026-12-15T17:58:50.916369Z"
+      },
+      "bot": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00003",
+        "last_self": {
+          "x": 458.78888,
+          "y": 1.1135179,
+          "hp": 36,
+          "tick": 7081
+        },
+        "msg_disconnect_sent": false
+      }
+    },
+    {
+      "user_id": "lt-churn545-smoke-20261215T175611Z-00004",
+      "class": "match",
+      "hold": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00004",
+        "x": 454.78467,
+        "y": -0.27712122,
+        "hp": 15,
+        "at": "2026-12-15T17:58:20.905Z"
+      },
+      "row": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00004",
+        "x": 454.78467,
+        "y": -0.27712122,
+        "hp": 15,
+        "at": "2026-12-15T17:58:50.909351Z"
+      },
+      "bot": {
+        "user_id": "lt-churn545-smoke-20261215T175611Z-00004",
+        "last_self": {
+          "x": 453.8679,
+          "y": -0.27712122,
+          "hp": 15,
+          "tick": 7081
+        },
+        "msg_disconnect_sent": false
+      }
+    }
+  ]
+}

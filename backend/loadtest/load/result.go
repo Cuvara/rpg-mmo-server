@@ -25,7 +25,29 @@ type Result struct {
 	// Churn is the disconnect/rejoin accounting, present only on a run that used
 	// -churn-interval. Absent (omitted from the JSON) otherwise, so a run without
 	// churn serialises exactly as before.
-	Churn *ChurnStats `json:"churn,omitempty"`
+	Churn    *ChurnStats    `json:"churn,omitempty"`
+	Teardown *TeardownStats `json:"teardown,omitempty"`
+}
+
+// TeardownStats records the explicitly requested final burst (UTC RFC3339Nano).
+type TeardownStats struct {
+	Mode    string           `json:"mode"`
+	Start   time.Time        `json:"start_utc"`
+	End     time.Time        `json:"end_utc"`
+	Players []TeardownPlayer `json:"players"`
+}
+
+type TeardownPlayer struct {
+	UserID         string               `json:"user_id"`
+	LastSelf       *TeardownObservation `json:"last_self"`
+	DisconnectSent bool                 `json:"msg_disconnect_sent"`
+}
+
+type TeardownObservation struct {
+	X    float32 `json:"x"`
+	Y    float32 `json:"y"`
+	HP   int     `json:"hp"`
+	Tick uint64  `json:"tick"`
 }
 
 // ResultSchema versions the JSON so a later sweep can be compared safely.
