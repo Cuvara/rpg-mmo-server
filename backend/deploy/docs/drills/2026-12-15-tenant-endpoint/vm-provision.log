@@ -1,6 +1,6 @@
-WARNING: Nakama plugin is missing or empty: /home/ubuntu/tep1215-drill/source/backend/deploy/modules/nakama.so
+WARNING: Nakama plugin is missing or empty: <vm-home>/tep1215-drill/source/backend/deploy/modules/nakama.so
 Build it before starting the tenant (no make required):
-cd /home/ubuntu/tep1215-drill/source/backend/deploy && DOCKER_BUILDKIT=1 docker build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local\,dest=modules ..
+cd <vm-home>/tep1215-drill/source/backend/deploy && DOCKER_BUILDKIT=1 docker build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local\,dest=modules ..
 Or use tenant.sh start tep1215 --build-plugin --apply.
 Tenant: tep1215
 Environment: tenant-tep1215
@@ -9,9 +9,9 @@ Name prefix: rpgt-tep1215
 Deploy directory: /opt/rpg-mmo-tenants/tep1215
 Slot: 0
 Ports: gateway:20000 gateway-metrics:20001 gameserver:20002 gameserver-metrics:20003 postgres:20004 postgres-game:20005 redis:20006 nakama-grpc:20007 nakama-http:20008 nakama-console:20009 nakama-metrics:20010 grafana:20011 prometheus:20012 otlp-grpc:20013 otlp-http:20014 loki:20015 minio:20016 minio-console:20017
-Env file: /home/ubuntu/tep1215-drill/source/backend/deploy/tenant/state/env/tep1215.env
+Env file: <vm-home>/tep1215-drill/source/backend/deploy/tenant/state/env/tep1215.env
 Registry row: tenant-tep1215	/opt/rpg-mmo-tenants/tep1215	rpg-t-tep1215	rpgt-tep1215	20000,20001,20002,20003,20004,20005,20006,20007,20008,20009,20010,20011,20012,20013,20014,20015,20016,20017
-TLS: on (per-tenant self-signed, /home/ubuntu/tep1215-drill/source/backend/deploy/tenant/state/tls/tep1215)
+TLS: on (per-tenant self-signed, <vm-home>/tep1215-drill/source/backend/deploy/tenant/state/tls/tep1215)
 Sealed: require
 Public endpoint: run tenant.sh endpoint tep1215 --host <public-dns-or-ip> --apply to advertise a reachable address.
 Secrets: generated
@@ -35,7 +35,7 @@ isolation preflight: environment='tenant-tep1215'
     deploy dir      : /opt/rpg-mmo-tenants/tep1215
     compose project : rpg-t-tep1215
     name prefix     : rpgt-tep1215
-::warning::environment 'tenant-tep1215' has no row in /home/ubuntu/tep1215-drill/source/backend/deploy/environments.tsv — only the live checks apply to it
+::warning::environment 'tenant-tep1215' has no row in <vm-home>/tep1215-drill/source/backend/deploy/environments.tsv — only the live checks apply to it
     static registry: consistent
     deploy dir: no existing /opt/rpg-mmo-tenants/tep1215/deploy/.env — first deploy into this directory
     port 20000 (gateway): free
@@ -59,7 +59,7 @@ isolation preflight: environment='tenant-tep1215'
     game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
     game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
 isolation preflight OK
-TLS certificate: /home/ubuntu/tep1215-drill/source/backend/deploy/tenant/state/tls/tep1215/tls.crt
+TLS certificate: <vm-home>/tep1215-drill/source/backend/deploy/tenant/state/tls/tep1215/tls.crt
 Certificate SHA-256 fingerprint: EF:93:D4:4F:4F:A1:D5:17:CA:A6:B6:19:33:10:DA:70:84:87:1D:40:A3:27:A9:4E:79:DA:47:3F:85:FE:C8:D0
 APPLIED: tenant state written; containers unchanged
 Run from backend/deploy:

@@ -101,7 +101,7 @@ elif phase == "retire":
                       "existing_stacks_equal": before == after, "after": after}))
     assert before == after
 elif phase == "purge":
-    assert ROOT.resolve() == Path("/home/ubuntu/tep1215-drill") and not ROOT.is_symlink()
+    assert ROOT.resolve() == Path("<vm-home>/tep1215-drill") and not ROOT.is_symlink()
     shutil.rmtree(ROOT)
     print(json.dumps({"drill_directory_removed": not ROOT.exists()}))
 else:

@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 
-root = Path('/home/ubuntu/tep1215-drill')
+root = Path('<vm-home>/tep1215-drill')
 assert root.resolve() == root and not root.is_symlink()
 before = json.loads((root / 'before.json').read_text())
 

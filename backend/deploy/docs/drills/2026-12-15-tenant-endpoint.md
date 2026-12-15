@@ -93,7 +93,7 @@ Operator preparation, with target placeholders:
 $env:RPG_FACTORY_WORKSPACE = 'C:/Workspaces/UnityIndie'
 $env:DRILL_HOST = '<vm-public-host>'
 $env:DRILL_REGION = '<region>'
-$env:DRILL_SSH_KEY = 'C:/Users/duycu/.ssh/oracle_a1'
+$env:DRILL_SSH_KEY = '<operator-home>/.ssh/oracle_a1'
 aws ec2 describe-instances --region <region> --filters Name=ip-address,Values=<vm-public-host> --output json
 python run.py
 ```
@@ -107,7 +107,7 @@ actual firewall mutations ran on the operator machine with its existing credenti
 No SSH rule was changed.
 
 The fresh checkout uses `git archive HEAD`, transferred with SSH stdin to the new
-`/home/ubuntu/tep1215-drill/source` directory. The archive is also extracted in a
+`<vm-home>/tep1215-drill/source` directory. The archive is also extracted in a
 private local temporary directory so the **same committed scripts** execute the
 firewall leg. Only the throwaway tenant's env and registry are copied privately.
 No env contents are printed. `TENANT_FIREWALL_SG_ID`,

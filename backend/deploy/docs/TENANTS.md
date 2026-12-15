@@ -31,7 +31,7 @@ match the hosting-platform API operations (see
 |------|------|
 | `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history` |
 | `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets] [--tls-host <host>]... [--no-tls] [--no-sealed]` | Allocate ports, build the env file, require sealed transport, create the tenant certificate (TLS is the default), add the registry row, print the up command |
-| `tenant/deprovision-tenant.sh <id> [--apply [--force]]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and retire the env file and the certificate directory |
+| `tenant/deprovision-tenant.sh <id> [--apply [--force]] [--firewall aws-sg]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and retire the env file and the certificate directory; `--firewall aws-sg` also revokes the three public ingress rules |
 | `tenant/deploy-tenant.sh <id> --image <ref> [--apply]` | Swap the tenant's game server image with health check, smoketest, automatic rollback and release history |
 | `tenant/backup-tenants.sh [--apply] [--tenant <id>]...` | Back up every registered tenant: meta DB, game-state DB and Redis dumped, age-encrypted and copied off host under a per-tenant prefix, with a failure alert; see [DISASTER-RECOVERY.md, Per-tenant backups](DISASTER-RECOVERY.md#per-tenant-backups) |
 | `systemd/rpg-tenant-backup.service`, `rpg-tenant-backup.timer`, `rpg-notify-failure@.service`, `tenant-backup.env.example` | Daily schedule for `backup-tenants.sh` and the failure notifier; installed by the operator |
@@ -63,7 +63,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | Verb | Flags | Writes state | Runs Docker | Takes lock | Exit `1` when |
 |------|-------|--------------|-------------|------------|---------------|
 | `provision <id>` | `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls`, `--no-sealed` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; no `sudo -n chown` for the key without `--no-tls`; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
-| `deprovision <id>` | `--apply`, `--force`, `--firewall aws-sg` | Only with `--apply`: removes row, retires env file and certificate directory | `docker ps -a` (read only) with `--apply` unless `--force` | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; lock timeout |
+| `deprovision <id>` | `--apply`, `--force`, `--firewall aws-sg` | Only with `--apply`: removes row, retires env file and certificate directory | `docker ps -a` (read only) with `--apply` unless `--force` | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; firewall revoke failure with `--firewall aws-sg`; lock timeout |
 | `endpoint <id>` | `--host <public-dns-or-ip>` or `--close`, `--apply`, `--firewall aws-sg` | Only with `--apply`: `TENANT_PUBLIC_HOST` and `GAMESERVER_PUBLIC_ADDR` in the env file | No (`aws ec2 *-security-group-ingress` only with `--apply --firewall aws-sg`) | With `--apply` | Tenant not registered; invalid host, group id or CIDR; `--firewall aws-sg --apply` without `TENANT_FIREWALL_SG_ID` or without the AWS CLI; an AWS error other than duplicate/not-found (env changes stay); lock timeout |
 | `list` | `--json` | No | No | No | Malformed registry row |
 | `status <id>` | `--json` | No | `docker compose ps --all` (read only) | No | Tenant not registered; env file unreadable; compose failed or printed malformed output; certificate of a TLS tenant unreadable |
@@ -248,7 +248,7 @@ does not load the root-only environment file. Neither `stop`, the printed `down 
 
 Run `tenant.sh stop <id> --apply` (or the printed `down` / `down --volumes` command)
 **before** `deprovision-tenant.sh --apply`. If the tenant was published with `--firewall aws-sg`,
-pass the same flag (and `TENANT_FIREWALL_SG_ID`) to `deprovision --apply`, or run
+pass the same flag to `deprovision --apply` (it uses the recorded firewall configuration), or run
 `endpoint <id> --close --apply --firewall aws-sg` first: it closes the three rules before the
 tenant state is retired. Those commands read the env file, and
 `--apply` retires it from `state/env/`. After that the printed
@@ -295,10 +295,18 @@ tracked. No script, test or doc holds an address or a security group id.
 - **`--apply --firewall aws-sg`** also runs the three AWS commands. This is the only way the
   cloud changes. It needs the AWS CLI on `PATH` (`TENANT_AWS_BIN` overrides) and
   `TENANT_FIREWALL_SG_ID`; both are checked before any write.
-- **Configuration** (environment, never a file): `TENANT_FIREWALL_SG_ID` (the security group id),
+- **Configuration** (operator environment, never committed): `TENANT_FIREWALL_SG_ID` (the security group id),
   `TENANT_FIREWALL_CIDR` (source range, default `0.0.0.0/0`; narrow it for a private pilot) and
   `TENANT_FIREWALL_REGION` (passed as `--region` when set). A malformed value exits `1`
   before any write.
+- **Recorded firewall state:** an authorize apply saves `TENANT_FIREWALL_APPLIED=aws-sg`,
+  `TENANT_FIREWALL_APPLIED_CIDR`, `TENANT_FIREWALL_APPLIED_SG_ID` and, when set,
+  `TENANT_FIREWALL_APPLIED_REGION` in the host-local, gitignored tenant env file. The
+  configuration is saved before AWS runs so partial authorization can also be recovered.
+  Close and deprovision revoke using that record, including the default region when no
+  region was recorded. A differing environment value produces a note; the record wins.
+  Without a record, the operator environment supplies the configuration. A successful
+  `endpoint --close --apply --firewall aws-sg` removes all recorded keys.
 - **Idempotent.** AWS `InvalidPermission.Duplicate` (authorize) and `InvalidPermission.NotFound`
   (revoke) count as already done. Any other AWS error exits `1` with the env changes kept;
   re-run the same command.
@@ -309,7 +317,10 @@ tracked. No script, test or doc holds an address or a security group id.
 - **Deprovision** with `--apply --firewall aws-sg` revokes the same three rules before it
   removes any local state. A revoke failure exits `1` and keeps the tenant state, so the
   command can be re-run. Without `--firewall` the rules stay: `deprovision` prints the revoke
-  plan, but never touches the cloud on its own.
+  plan, but never touches the cloud on its own. If applied rules are recorded,
+  `deprovision --apply` without `--firewall` also warns on stderr that the three rules
+  stay open and prints the close command. After retirement, use the three printed
+  AWS revoke commands directly; the endpoint verb needs the active registry row.
 
 `status <id>` shows the result (see [`status`](#status)).
 

@@ -27,7 +27,7 @@ HOST = os.environ["DRILL_HOST"]
 REGION = os.environ["DRILL_REGION"]
 KEY = os.environ["DRILL_SSH_KEY"]
 SSH = ["ssh", "-i", KEY, "-o", "BatchMode=yes", "-o", "ConnectTimeout=12", "ubuntu@" + HOST]
-REMOTE = "/home/ubuntu/tep1215-drill"
+REMOTE = "<vm-home>/tep1215-drill"
 TENANT = "tep1215"
 SECRETS = []
 PRIVATE = Path(tempfile.mkdtemp(prefix="tep1215-operator-"))

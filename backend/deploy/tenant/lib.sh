@@ -80,6 +80,50 @@ tenant_firewall() {
     done
 }
 
+tenant_firewall_use_recorded() {
+    local recorded key current variable
+    [[ $(tenant_env_get "$ENV_FILE" TENANT_FIREWALL_APPLIED) == aws-sg ]] || return 0
+    for key in CIDR SG_ID REGION; do
+        recorded=$(tenant_env_get "$ENV_FILE" "TENANT_FIREWALL_APPLIED_$key") || recorded=''
+        variable=TENANT_FIREWALL_$key
+        current=${!variable:-}
+        if [[ -n $current && $current != "$recorded" ]]; then
+            printf 'NOTE: using recorded TENANT_FIREWALL_APPLIED_%s=%s (environment value differs)\n' "$key" "$recorded" >&2
+        fi
+        case "$key" in
+            CIDR) TENANT_FIREWALL_CIDR=$recorded ;;
+            SG_ID) TENANT_FIREWALL_SG_ID=$recorded ;;
+            REGION) TENANT_FIREWALL_REGION=$recorded ;;
+        esac
+    done
+}
+
+tenant_firewall_record_applied() {
+    local key value
+    tenant_env_rewrite "$ENV_FILE" TENANT_FIREWALL_APPLIED set aws-sg || return 1
+    for key in CIDR SG_ID REGION; do
+        case "$key" in
+            CIDR) value=${TENANT_FIREWALL_CIDR:-0.0.0.0/0} ;;
+            SG_ID) value=${TENANT_FIREWALL_SG_ID:-} ;;
+            REGION) value=${TENANT_FIREWALL_REGION:-} ;;
+        esac
+        if [[ -n $value ]]; then
+            tenant_env_rewrite "$ENV_FILE" "TENANT_FIREWALL_APPLIED_$key" set "$value" || return 1
+        else
+            tenant_env_rewrite "$ENV_FILE" "TENANT_FIREWALL_APPLIED_$key" unset || return 1
+        fi
+    done
+}
+
+tenant_firewall_clear_recorded() {
+    local key
+    for key in TENANT_FIREWALL_APPLIED TENANT_FIREWALL_APPLIED_CIDR TENANT_FIREWALL_APPLIED_SG_ID TENANT_FIREWALL_APPLIED_REGION; do
+        while tenant_env_get "$ENV_FILE" "$key" >/dev/null; do
+            tenant_env_rewrite "$ENV_FILE" "$key" unset || return 1
+        done
+    done
+}
+
 # Read the plugin target's literal defaults without requiring make or evaluating
 # Makefile text as shell code. Keep paths relative for Docker Desktop/WSL.
 tenant_plugin_build_args() {

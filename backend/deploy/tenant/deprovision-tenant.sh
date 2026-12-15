@@ -20,7 +20,6 @@ while (($#)); do
     shift
 done
 tenant_init "${ARGS[@]}"
-tenant_firewall_validate
 if [[ $FORCE == 1 && $APPLY != 1 ]]; then
     printf 'NOTE: --force has no effect without --apply; this is a dry run.\n' >&2
 fi
@@ -31,11 +30,18 @@ tenant_lock
 ROW=$(tenant_row "$TENANT_ID") || tenant_fail 'Tenant is not registered'
 IFS=$'\t' read -r ENVIRONMENT TENANT_DIR PROJECT PREFIX PORTS <<< "$ROW"
 load_row "$ROW"
+tenant_firewall_use_recorded
+tenant_firewall_validate
 tenant_commands down
 printf 'WARNING: the following command deletes the tenant databases and other named volumes.\n'
 tenant_commands 'down --volumes'
 tenant_firewall revoke plan
 if [[ $APPLY == 1 ]]; then
+    if [[ -z $FIREWALL && $(tenant_env_get "$ENV_FILE" TENANT_FIREWALL_APPLIED) == aws-sg ]]; then
+        printf 'WARNING: the three cloud firewall ingress rules stay open because --firewall was omitted.\n' >&2
+        printf 'Before retirement, close them with: tenant.sh endpoint %s --close --apply --firewall aws-sg\n' "$TENANT_ID" >&2
+        printf 'After retirement, run the three printed revoke-security-group-ingress commands (TENANT_FIREWALL_SG_ID=<security-group-id>).\n' >&2
+    fi
     DOCKER_FAILED=0
     CONTAINERS=$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Names}}') || DOCKER_FAILED=1
     if [[ $FORCE == 1 ]]; then

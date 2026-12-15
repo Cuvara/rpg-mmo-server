@@ -85,7 +85,8 @@ apply_block() {
     local id=$1 base=$2
     : > "$WORK/aws.log"
     expect_exit 0 bash "$TENANT" endpoint "$id" --host "$HOST" --apply --firewall aws-sg &&
-        exact_rules authorize "$base" && [[ $(value "$id" TENANT_PUBLIC_HOST) == "$HOST" && $(value "$id" GAMESERVER_PUBLIC_ADDR) == "$HOST:$((base+2))" ]]
+        exact_rules authorize "$base" && [[ $(value "$id" TENANT_PUBLIC_HOST) == "$HOST" && $(value "$id" GAMESERVER_PUBLIC_ADDR) == "$HOST:$((base+2))" ]] &&
+        [[ $(value "$id" TENANT_FIREWALL_APPLIED) == aws-sg && $(value "$id" TENANT_FIREWALL_APPLIED_CIDR) == 0.0.0.0/0 && $(value "$id" TENANT_FIREWALL_APPLIED_SG_ID) == "$SG" ]]
 }
 dry_run() {
     local before
@@ -159,8 +160,11 @@ PY
     fi
 }
 close_endpoint() {
+    export TENANT_FIREWALL_CIDR=$IP/32 TENANT_FIREWALL_SG_ID=$(printf 'sg-%08x' 456)
     : > "$WORK/aws.log"
     expect_exit 0 bash "$TENANT" endpoint bravo --close --apply --firewall aws-sg && exact_rules revoke 20100 &&
+        grep -Fq 'environment value differs' "$WORK/stderr" &&
+        ! grep -q '^TENANT_FIREWALL_APPLIED' "$TENANT_STATE_DIR/env/bravo.env" &&
         ! grep -q '^TENANT_PUBLIC_HOST=' "$TENANT_STATE_DIR/env/bravo.env" &&
         [[ $(value bravo GAMESERVER_PUBLIC_ADDR) == :20102 ]] && status_endpoints bravo 20100 ''
 }
@@ -173,8 +177,13 @@ close_dry() {
 }
 deprovision_block() {
     local id=$1 base=$2
+    local region='' cidr=0.0.0.0/0
+    if [[ $id == alpha ]]; then region=' --region fixture-region'; cidr=$IP/32; fi
+    export TENANT_FIREWALL_CIDR=$IP/24 TENANT_FIREWALL_SG_ID=$(printf 'sg-%08x' 456) TENANT_FIREWALL_REGION=changed-region
+    # Bravo was explicitly closed and has no recorded configuration to prefer.
+    if [[ $id == bravo ]]; then export TENANT_FIREWALL_SG_ID=$SG TENANT_FIREWALL_CIDR=0.0.0.0/0; unset TENANT_FIREWALL_REGION; fi
     : > "$WORK/aws.log"
-    expect_exit 0 bash "$TENANT" deprovision "$id" --apply --firewall aws-sg && exact_rules revoke "$base" &&
+    expect_exit 0 bash "$TENANT" deprovision "$id" --apply --firewall aws-sg && exact_rules revoke "$base" "$region" "$cidr" &&
         [[ ! -f $TENANT_STATE_DIR/env/$id.env && -f $TENANT_STATE_DIR/retired/$id.env ]] &&
         ! grep -q "^tenant-$id"$'\t' "$TENANT_STATE_DIR/tenants.tsv"
 }
@@ -204,7 +213,25 @@ region_cidr() {
     export TENANT_FIREWALL_REGION=fixture-region TENANT_FIREWALL_CIDR=$IP/32
     : > "$WORK/aws.log"
     expect_exit 0 bash "$TENANT" endpoint alpha --host "$IP" --apply --firewall aws-sg &&
-        exact_rules authorize 20000 ' --region fixture-region' "$IP/32"
+        exact_rules authorize 20000 ' --region fixture-region' "$IP/32" &&
+        [[ $(value alpha TENANT_FIREWALL_APPLIED_REGION) == fixture-region && $(value alpha TENANT_FIREWALL_APPLIED_CIDR) == "$IP/32" ]]
+}
+deprovision_warning() {
+    local applied=$1 id=warning-$1
+    expect_exit 0 bash "$TENANT" provision "$id" --no-tls --apply || return 1
+    if [[ $applied == yes ]]; then
+        expect_exit 0 bash "$TENANT" endpoint "$id" --host "$HOST" --apply --firewall aws-sg || return 1
+    fi
+    : > "$WORK/aws.log"
+    expect_exit 0 bash "$TENANT" deprovision "$id" --apply || return 1
+    [[ ! -s $WORK/aws.log ]] || return 1
+    if [[ $applied == yes ]]; then
+        grep -Fq 'three cloud firewall ingress rules stay open' "$WORK/stderr" &&
+            grep -Fq "tenant.sh endpoint $id --close --apply --firewall aws-sg" "$WORK/stderr" &&
+            grep -Fq 'revoke-security-group-ingress' "$WORK/stdout"
+    else
+        ! grep -Fq 'ingress rules stay open' "$WORK/stderr"
+    fi
 }
 status_tls() {
     local tls=$WORK/tls
@@ -241,6 +268,8 @@ run_case 'authorize errors fail with env changes retained' aws_error AccessDenie
 run_case 'revoke errors fail' aws_error AccessDenied revoke 1
 run_case 'deprovision errors retain all local state' deprovision_failure
 run_case 'AWS commands include configured region and CIDR' region_cidr
+run_case 'deprovision without firewall warns for applied rules' deprovision_warning yes
+run_case 'deprovision without applied rules does not warn' deprovision_warning no
 for item in 'bravo 20100' 'charlie 20200' 'alpha 20000'; do
     read -r id base <<< "$item"
     run_case "deprovision $id revokes exactly indices 0, 2, 8" deprovision_block "$id" "$base"

@@ -22,9 +22,10 @@ done
 [[ -n $ID ]] || usage
 if [[ $CLOSE == 1 ]]; then [[ -z $HOST ]] || usage; else [[ -n $HOST ]] || usage; fi
 tenant_setup "$ID"
-tenant_firewall_validate
 tenant_lock
 require_row
+if [[ $CLOSE == 1 ]]; then tenant_firewall_use_recorded; fi
+tenant_firewall_validate
 ACTION=authorize
 if [[ $CLOSE == 1 ]]; then
     ACTION=revoke
@@ -45,5 +46,12 @@ if [[ $APPLY == 1 ]]; then
     tenant_env_rewrite "$ENV_FILE" GAMESERVER_PUBLIC_ADDR set "${HOST}:${ROW_PORTS[2]}" || tenant_fail 'Cannot write game public address'
 fi
 printf 'NOTE: restart the game server with tenant.sh stop/start or deploy to advertise the address.\n'
+if [[ $APPLY == 1 && $FIREWALL == aws-sg && $CLOSE == 0 ]]; then
+    # Keep recovery configuration even if authorize only partially succeeds.
+    tenant_firewall_record_applied || tenant_fail 'Cannot record firewall configuration'
+fi
 tenant_firewall "$ACTION" || tenant_fail 'Firewall change failed; env changes remain; re-run the endpoint command (idempotent)'
+if [[ $APPLY == 1 && $FIREWALL == aws-sg && $CLOSE == 1 ]]; then
+    tenant_firewall_clear_recorded || tenant_fail 'Cannot clear recorded firewall configuration'
+fi
 if [[ $APPLY == 0 ]]; then printf 'DRY RUN: nothing written (re-run with --apply)\n'; fi
