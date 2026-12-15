@@ -2447,7 +2447,10 @@ placeholder pending design.
   prefix string and the actor record, nothing about enemies; `EnemySpawnState.Spawned`
   (`EnemySpawner.SpawnedCount`) counts turnover, since distinct ids no longer do. Use it only
   for actor types (the return keys on the record's `Id`, which `OnEntityCreated` sets for
-  actors, projectiles and items).
+  actors, projectiles and items). Measured: 91-117 KiB/min retained before, flat after a
+  10-minute warm-up (`Bench/IdleEnemyRetentionBench.cs`, `BENCH_IDLE_RETENTION=1`; record
+  `backend/docs/measurements/2026-12-15-map02-memory-557.md`). Any other spawner that mints
+  ids per spawn has the same leak; rent from a pool instead.
 
 ### The critical scope, in order (one write lock per base tick)
 
