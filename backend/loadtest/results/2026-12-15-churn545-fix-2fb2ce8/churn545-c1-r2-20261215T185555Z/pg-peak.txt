@@ -1,0 +1,3 @@
+samples 3793 first 2026-12-15T18:56:26.111Z last 2026-12-15T19:09:04.507Z
+whole_cell peak gs_total 5 map01 4 map02 1 db_nonsuper 5 role_limit 20
+burst_window [2026-12-15T19:07:17.294740829Z, 2026-12-15T19:09:04.503Z] samples 536 peak gs_total 5 at 2026-12-15T19:07:17.506Z peak map01 4 peak active 1

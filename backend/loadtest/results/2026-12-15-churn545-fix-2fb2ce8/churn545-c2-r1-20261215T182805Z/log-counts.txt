@@ -1,0 +1,14 @@
+joined 225
+reconnected_hold_cancelled 200
+disconnected_holding 225
+left_saving_releasing 0
+kcp_dead_link 225
+hold_state_hold 225
+hold_state_release 0
+failed_save_lines 0
+save_retry_lines 0
+save_final_failure_lines 0
+raw_53300_lines 0
+raw_too_many_connections_lines 0
+hold_expired_lines 25
+player_states_rows 25

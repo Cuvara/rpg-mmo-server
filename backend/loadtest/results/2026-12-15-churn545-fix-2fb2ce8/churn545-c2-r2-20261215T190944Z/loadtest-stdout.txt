@@ -1,0 +1,38 @@
+[loadtest] run churn545-c2-r2-20261215T190944Z: ramping 25 players at 2.0/s (movement=cluster auth=presigned)
+[loadtest] churn: abrupt drop every 3s fleet-wide, offline 5s, hold window 30s
+[loadtest] ramp issued in 12.012s; settling for 30s
+[loadtest] measuring for 10m0s
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%   kcp retx  kcp lost  fail  verdict
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+25       25      cluster  0.29ms    0.98ms    0.23ms     0%           60.01    66.7ms    69.5ms    63.5ms   67.3ms   12307     585       99.98%  0%        0%        0     ok     
+
+  players=25 graceful leaves (whole run, including teardown) 0   send failures 0   ACK timeouts 0   ACK unknown 0
+
+HIGHEST PASSING LEVEL: 25 players on one game server
+
+--- churn (run churn545-c2-r2-20261215T190944Z, mode=abrupt, drop every 3s fleet-wide, offline 5s, hold window 30s) ---
+  drops 200   rejoins attempted 200   succeeded 200   after hold 0   aborted 0   skipped (no idle bot) 0   no baseline 0
+  continuity: pending hold-state judgement (churnjudge)   samples 200   quiesce_timeout 0   self_damaged 3
+  vs_record (informational, not the G5 verdict): 157/200 match   entity 200/200   position 193/200 (tolerance 2.012 units derived, max seen 499.155)   hp 157/200
+  received ratio: verdict 99.98%   raw 95.72% (validity reads raw)   per session 99.98% (210712/210753 over 223 live sessions, 14047.7 session-seconds)   achieved world rate 15.000 Hz (100.00% of the configured 15 Hz; from /status current_tick delta between the window-edge reads / their interval on the harness's monotonic clock / (sim_critical_hz / sim_world_hz))   snapshots_server_remainder 9383   per-session ratio: applied (expected = ceil(live seconds x 15 Hz configured), worst session 96.00%, 0 session(s) with fewer than two snapshots included)
+  tick-span diagnostic (not in the verdict): 210712 received / 210712 between first and last received ticks   off-cadence gaps 0   non-increasing ticks 0
+  rejoin latency (ms, p50/p99/max)   drop->join OK 5002.3/5009.2/5010.8   attempt->join OK 1.8/8.2/10.2   drop->first keyframe 5066.5/5070.3/5070.6
+  server /status   non-enemy entities 0 -> 0 (entities 4 -> 300, enemies alive 4 -> 300)   players 0 -> 0   settle 34.3s (returned to baseline: true)
+  server /metrics   entities 6 -> 300   players 0 -> 0   kcp sessions 0 -> 0   gateway conns 0 -> 0
+  vs_record mismatch (informational): lt-churn545-c2-r2-20261215T190944Z-00001: hp_changed: entity lt-churn545-c2-r2-20261215T190944Z-00001 -> lt-churn545-c2-r2-20261215T190944Z-00001, distance 0.000 (tolerance 2.012), hp 74 -> 65
+  vs_record mismatch (informational): lt-churn545-c2-r2-20261215T190944Z-00002: hp_changed: entity lt-churn545-c2-r2-20261215T190944Z-00002 -> lt-churn545-c2-r2-20261215T190944Z-00002, distance 0.000 (tolerance 2.012), hp 70 -> 64
+  vs_record mismatch (informational): lt-churn545-c2-r2-20261215T190944Z-00003: hp_changed: entity lt-churn545-c2-r2-20261215T190944Z-00003 -> lt-churn545-c2-r2-20261215T190944Z-00003, distance 0.000 (tolerance 2.012), hp 51 -> 45
+  vs_record mismatch (informational): lt-churn545-c2-r2-20261215T190944Z-00004: hp_changed: entity lt-churn545-c2-r2-20261215T190944Z-00004 -> lt-churn545-c2-r2-20261215T190944Z-00004, distance 0.000 (tolerance 2.012), hp 39 -> 33
+  vs_record mismatch (informational): lt-churn545-c2-r2-20261215T190944Z-00005: hp_changed: entity lt-churn545-c2-r2-20261215T190944Z-00005 -> lt-churn545-c2-r2-20261215T190944Z-00005, distance 0.000 (tolerance 2.012), hp 51 -> 45
+  CHURN PASS (in process: rejoins, received ratio, return to baseline; continuity: pending hold-state judgement (churnjudge))
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+25       1/1    0        1.0ms       1.0..1.0ms             0.2..0.2ms             12.0
+
+CEILING: at least 25 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/churn545/churn545-c2-r2-20261215T190944Z/result.json

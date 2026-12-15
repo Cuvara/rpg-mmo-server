@@ -1,0 +1,14 @@
+teardown {"mode":"abrupt","start":"2026-12-15T19:21:07.416377866Z","end":"2026-12-15T19:21:07.416540884Z","players":25,"last_self_null":0,"msg_disconnect_sent":0}
+final_hold_state      25 kind=hold 
+final_hold_state_ts 2026-12-15T19:21:10.714Z 2026-12-15T19:21:10.725Z 
+removal_save_lines_after_teardown 2026-12-15T19:21:40.720Z 2026-12-15T19:21:40.753Z 
+churn {"drops":200,"rejoins_attempted":200,"rejoins_succeeded":200,"aborted":0,"rejoins_after_hold":0,"skipped_no_idle_bot":0,"settled_to_baseline":true,"settle_sec":34.31}
+verdict {"tick_budget_ok":true,"snapshot_cadence_ok":true,"no_errors":true,"no_frame_loss":true,"invalid":false,"degraded":false}
+players {"joined":25,"failed":0,"graceful_leaves":0,"ack_timeouts":0}
+metrics-before.txt gameserver_player_save_retries_total 0 gameserver_player_saves_failed_total 0 
+metrics-after.txt gameserver_player_save_retries_total 0 gameserver_player_saves_failed_total 0 gameserver_player_saves_total[ok] 610 
+metrics-map02-before.txt gameserver_player_save_retries_total 0 gameserver_player_saves_failed_total 0 
+metrics-map02-after.txt gameserver_player_save_retries_total 0 gameserver_player_saves_failed_total 0 
+persistcheck pass=true players=25 failed_save=0 53300=0 too_many_connections=0 retries=0 final_failures=0 JSON=C:/Workspaces/UnityIndie/test-measure-churn545-fix-churn545-measure/backend/loadtest/results/2026-12-15-churn545-fix-2fb2ce8/churn545-c2-r2-20261215T190944Z/persistcheck.json exit=0
+persistcheck_classes {"match":25,"mismatch":0,"missing_row":0,"stale_row":0}
+persistcheck_log_lines {"failed_save":0,"sql_53300":0,"too_many_connections":0,"save_retries":0,"save_final_failures":0}

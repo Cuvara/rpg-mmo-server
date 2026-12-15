@@ -1,0 +1,28 @@
+RUN churn545-c1-r1-20261215T181419Z -teardown graceful -churn-mode graceful -churn-interval 3s -churn-hold 30s -churn-offline 5s 2026-12-15T18:14:19Z
+{"players_online":0,"connections":0,"entities":6,"enemies_alive":6,"sim_world_hz":15,"sim_critical_hz":60,"sealed_required":true,"player_saves_failed":0,"enemy_ai":"chase=on max=30+45/player wave=2+6/player every 1.5s spawn@13 min=8 contact=1 hp=16 atk=5 def=2 speed=2.5 attacks=3/target every 0.5s respawn=on budget=300 separation=0.8"}
+ready players_online=0 connections=0 current_tick 0 -> 59
+/rpg-gameserver cid=c2fcf5c75668dbb05333a133b18e44de3915544c2b9bc888e665f8f9350a94a5 image=rpg-mmo/gameserver-dotnet:dev digest=sha256:ae798d7cdb370c68cd6443340443b14c6902ed73c99d6251dfde5eaae021868d rev=2f24ae0a511ff830f08cc492d7713c297f2c8ad1 started=2026-12-15T18:14:27.388353701Z oomkilled=false restarts=0 status=running
+/rpg-gameserver-map02 cid=ef016178884c972ce2e408b8c7c547d90e1d8195a1609264982089b2ba39e4f2 image=rpg-mmo/gameserver-dotnet:dev digest=sha256:ae798d7cdb370c68cd6443340443b14c6902ed73c99d6251dfde5eaae021868d rev=2f24ae0a511ff830f08cc492d7713c297f2c8ad1 started=2026-12-15T15:16:13.492623297Z oomkilled=false restarts=0 status=running
+/rpg-postgres-game cid=e0d6da9f69e2ef8af9c69bb3005f0c35362a7386d4877cea1f9852084daadb99 image=postgres:16.4-alpine digest=sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c rev=<no value> started=2026-12-14T18:52:00.855087827Z oomkilled=false restarts=0 status=running
+joined 225
+reconnected_hold_cancelled 0
+disconnected_holding 0
+left_saving_releasing 225
+kcp_dead_link 0
+hold_state_hold 0
+hold_state_release 225
+failed_save_lines 0
+save_retry_lines 0
+save_final_failure_lines 0
+raw_53300_lines 0
+raw_too_many_connections_lines 0
+hold_expired_lines 225
+player_states_rows 25
+cotenants-unchanged
+0
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%   kcp retx  kcp lost  fail  verdict
+  vs_record (informational, not the G5 verdict): 196/200 match   entity 200/200   position 200/200 (tolerance 2.012 units derived, max seen 0.000)   hp 196/200
+  received ratio: verdict 99.99%   raw 100.07% (validity reads raw)   per session 99.99% (210712/210742 over 223 live sessions, 14047.6 session-seconds)   achieved world rate 15.000 Hz (100.00% of the configured 15 Hz; from /status current_tick delta between the window-edge reads / their interval on the harness's monotonic clock / (sim_critical_hz / sim_world_hz))   snapshots_server_remainder -176   per-session ratio: applied (expected = ceil(live seconds x 15 Hz configured), worst session 96.00%, 0 session(s) with fewer than two snapshots included)
+  tick-span diagnostic (not in the verdict): 210712 received / 210712 between first and last received ticks   off-cadence gaps 0   non-increasing ticks 0
+  CHURN PASS (in process: rejoins, received ratio, return to baseline; continuity: pending hold-state judgement (churnjudge))
+END churn545-c1-r1-20261215T181419Z 2026-12-15T18:28:03Z
