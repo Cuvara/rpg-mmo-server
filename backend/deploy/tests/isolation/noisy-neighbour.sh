@@ -166,7 +166,15 @@ load_env A; load_env B
 # Each builder fills the CMD array. The plan prints it; --apply runs it. One source
 # of truth, so the plan cannot drift from what runs.
 CMD=()
-b_tenant() { CMD=(bash "$TENANT_SH" "$1" "$2" --apply); }
+b_tenant() {
+    CMD=(bash "$TENANT_SH" "$1" "$2")
+    [[ $1 != start ]] || CMD+=(--build-plugin)
+    CMD+=(--apply)
+}
+b_sealed() {
+    CMD=(bash -c 'if [[ -f $1 ]] && ! grep -q "^GAMESERVER_SEALED=" "$1"; then printf "GAMESERVER_SEALED=require\n" >> "$1"; fi'
+        bash "$STATE_DIR/env/$1.env")
+}
 b_check() { CMD=(bash "$CHECK_SH" "$(side_env A)" "$(side_env B)"); }
 b_pg_probe() { CMD=(docker exec "$(cname B postgres-game)" psql -U "$(tv B POSTGRES_GAME_USER)" -d "$(tv B POSTGRES_GAME_DB)" -tAc 'select 1'); }
 b_redis_probe() {
@@ -255,20 +263,24 @@ emit_plan() {
     printf '    # compare with the compose_project column of non-tenant rows in %s\n' "$ENVIRONMENTS_TSV"
     step 'Write the report header FIRST: run id, git SHA, host, date, tolerance and the EXPECTED VALUES, before any measurement'
     printf '    writes %s/report.md and %s/report.tsv\n' "$OUT" "$OUT"
-    step 'Provision and start both tenants (tenant scripts are used as they are)'
+    step 'Provision both tenants, append GAMESERVER_SEALED=require if unset, then start with --build-plugin'
     for t in "$TENANT_A" "$TENANT_B"; do
-        show bash "$TENANT_SH" provision "$t" --apply
-        show bash "$TENANT_SH" start "$t" --apply
+        show_b b_tenant provision "$t"
+        show_b b_sealed "$t"
+    done
+    for t in "$TENANT_A" "$TENANT_B"; do
+        show_b b_tenant start "$t"
     done
     step 'Static check of the two env files; the run aborts on FAIL'
     show_b b_check
     step "Wait until tenant B's game server answers /status, then record the BASELINE of B (every sample, median and p95)"
-    printf '    $ curl -fsS http://127.0.0.1:%s/status        # tick rate (achieved_tick_hz) and tick p99 (tick_p99_ms, else the /metrics tick-duration histogram); a missing field is NOT_MEASURED\n' "$(tv B GAMESERVER_METRICS_PORT)"
-    printf '    $ curl -fsS http://127.0.0.1:%s/metrics       # twice, for a windowed tick p99\n' "$(tv B GAMESERVER_METRICS_PORT)"
+    printf '    $ curl -fsS http://127.0.0.1:%s/status        # tick rate (achieved_tick_hz) and tick p50/p99 (tick_p50_ms/tick_p99_ms, else the /metrics tick-duration histogram); a missing field is NOT_MEASURED\n' "$(tv B GAMESERVER_METRICS_PORT)"
+    printf '    $ curl -fsS http://127.0.0.1:%s/metrics       # twice, for a windowed tick p50/p99\n' "$(tv B GAMESERVER_METRICS_PORT)"
     show_b b_pg_probe
     printf '    # timed %s times: Postgres latency of B (median, p95)\n' "$SAMPLES"
     show_b b_redis_probe
     printf '    # timed %s times: Redis latency of B (median, p95)\n' "$SAMPLES"
+    printf '    # timed %s times: host-to-B gateway TCP connect RTT (median, p95; includes process overhead)\n' "$SAMPLES"
     show_b b_stats
     printf '    $ docker ps -a --filter label=com.docker.compose.project=%s --format {{.Names}}   # then docker inspect: RestartCount, OOMKilled, Running\n' "$(project B)"
     for phase in cpu memory connections pgbench redis; do
@@ -340,7 +352,8 @@ write_header() {
         printf -- '- tolerance: %s%% **PROPOSAL, UNMEASURED** (no hardware run has set it), latency floor %s ms **PROPOSAL, UNMEASURED**\n\n' "$TOLERANCE" "$FLOOR_MS"
         printf '## Expected values (written before any measurement)\n\n'
         printf '1. Tenant B tick rate stays within %s%% of its baseline (not lower).\n' "$TOLERANCE"
-        printf '2. Tenant B tick p99 stays within %s%% of its baseline, or within %s ms of it, whichever is larger.\n' "$TOLERANCE" "$FLOOR_MS"
+        printf '2. Tenant B tick p50 and tick p99 stay within %s%% of baseline, or within %s ms of it, whichever is larger.\n' "$TOLERANCE" "$FLOOR_MS"
+        printf '   Gateway TCP connect RTT median/p95 use the same rule, including process overhead; failed RTT probes do not exceed baseline. This is host loopback connect latency, not player WAN or gameplay RTT.\n'
         printf '3. Tenant B Postgres and Redis probe latency (median and p95) stay within %s%% of baseline, or within %s ms of it, whichever is larger. Failed probes do not exceed the baseline count.\n' "$TOLERANCE" "$FLOOR_MS"
         printf '4. No container of tenant B is OOM-killed or restarted.\n'
         printf '5. Every cross-tenant probe from tenant A to tenant B is refused (a control probe to A itself must be reachable).\n'
@@ -407,9 +420,9 @@ probe_series() { # <builder> -> prints "median p95 failed" or "- - failed"
 json_num() { # <json> <key>
     printf '%s' "$1" | tr -d '\r\n' | sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\(-\{0,1\}[0-9][0-9.eE+-]*\).*/\1/p" | head -n 1
 }
-# p99 (ms) of the tick-duration histogram between two /metrics scrapes.
-bucket_p99_ms() { # <before-file> <after-file>
-    awk '
+# quantile (ms) of the tick-duration histogram between two /metrics scrapes.
+bucket_quantile_ms() { # <before-file> <after-file> <quantile>
+    awk -v q="$3" '
         function absorb(line, arr,    le, v, n, parts) {
             if (line !~ /^gameserver_tick_duration_seconds_bucket\{/) return
             if (!match(line, /le="[^"]*"/)) return
@@ -430,35 +443,43 @@ bucket_p99_ms() { # <before-file> <after-file>
             if (total <= 0) exit
             for (i = 1; i <= n; i++) {
                 le = order[i]
-                if (after[le] - before[le] >= 0.99 * total) { if (le == "+Inf") print 1000000; else printf "%.3f\n", le * 1000; exit }
+                if (after[le] - before[le] >= q * total) { if (le == "+Inf") print 1000000; else printf "%.3f\n", le * 1000; exit }
             }
         }' "$1" "$2"
 }
+bucket_p50_ms() { bucket_quantile_ms "$1" "$2" 0.50; }
+bucket_p99_ms() { bucket_quantile_ms "$1" "$2" 0.99; }
 metrics_url() { printf 'http://127.0.0.1:%s/metrics' "$(tv B GAMESERVER_METRICS_PORT)"; }
 status_url() { printf 'http://127.0.0.1:%s/status' "$(tv B GAMESERVER_METRICS_PORT)"; }
 scrape_start() { http_get "$(metrics_url)" > "$OUT/metrics-$1-start.txt" 2> /dev/null || : > "$OUT/metrics-$1-start.txt"; }
+b_gateway_rtt_probe() { CMD=(timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/"$1"' _ "$(tv B GATEWAY_CONTAINER_PORT)"); }
 
 # measure_b <phase>: write $OUT/measure-<phase>.tsv with "metric<TAB>value" (empty = not measured).
 measure_b() {
-    local phase=$1 file=$OUT/measure-$1.tsv status rate p99 st names n line svc rows
+    local phase=$1 file=$OUT/measure-$1.tsv status rate p50 p99 st names n line svc rows
     : > "$file"
     put() { printf '%s\t%s\n' "$1" "$2" >> "$file"; }
     # Tick rate and tick p99.
     status=$(http_get "$(status_url)" 2> /dev/null) || status=''
     rate=$(json_num "$status" achieved_tick_hz)
+    p50=$(json_num "$status" tick_p50_ms)
     p99=$(json_num "$status" tick_p99_ms)
-    if [[ -z $p99 ]]; then
+    if [[ -z $p50 || -z $p99 ]]; then
         http_get "$(metrics_url)" > "$OUT/metrics-$phase-end.txt" 2> /dev/null || : > "$OUT/metrics-$phase-end.txt"
         [[ -f $OUT/metrics-$phase-start.txt ]] || : > "$OUT/metrics-$phase-start.txt"
-        p99=$(bucket_p99_ms "$OUT/metrics-$phase-start.txt" "$OUT/metrics-$phase-end.txt")
+        [[ -n $p50 ]] || p50=$(bucket_p50_ms "$OUT/metrics-$phase-start.txt" "$OUT/metrics-$phase-end.txt")
+        [[ -n $p99 ]] || p99=$(bucket_p99_ms "$OUT/metrics-$phase-start.txt" "$OUT/metrics-$phase-end.txt")
     fi
     put tick_rate_hz "$rate"
+    put tick_p50_ms "$p50"
     put tick_p99_ms "$p99"
     # Probe latencies.
     st=$(probe_series b_pg_probe); read -r a b c <<< "$st"
     put pg_median_ms "${a/#-/}"; put pg_p95_ms "${b/#-/}"; put pg_failed_probes "$c"
     st=$(probe_series b_redis_probe); read -r a b c <<< "$st"
     put redis_median_ms "${a/#-/}"; put redis_p95_ms "${b/#-/}"; put redis_failed_probes "$c"
+    st=$(probe_series b_gateway_rtt_probe); read -r a b c <<< "$st"
+    put rtt_median_ms "${a/#-/}"; put rtt_p95_ms "${b/#-/}"; put rtt_failed_probes "$c"
     # Restarts and OOM over every container of B.
     names=$(dk ps -a --filter "label=com.docker.compose.project=$(project B)" --format '{{.Names}}' 2> /dev/null | tr -d '\r') || names=''
     if [[ -n $names ]]; then
@@ -498,7 +519,7 @@ judge_phase() {
                 b = bs + 0; c = cs + 0
                 d = (b != 0) ? (c - b) / b * 100 : (c == 0 ? 0 : 100)
                 if (m == "tick_rate_hz") { lim = b * (1 - tol / 100); v = (c >= lim) ? "PASS" : "FAIL"; limit = sprintf(">= %.3f", lim) }
-                else if (m == "tick_p99_ms" || m ~ /^(pg|redis)_(median|p95)_ms$/) { lim = b * (1 + tol / 100); if (b + floor > lim) lim = b + floor; v = (c <= lim) ? "PASS" : "FAIL"; limit = sprintf("<= %.3f", lim) }
+                else if (m == "tick_p50_ms" || m == "tick_p99_ms" || m ~ /^(pg|redis|rtt)_(median|p95)_ms$/) { lim = b * (1 + tol / 100); if (b + floor > lim) lim = b + floor; v = (c <= lim) ? "PASS" : "FAIL"; limit = sprintf("<= %.3f", lim) }
                 else if (m == "restarts_total" || m ~ /_failed_probes$/) { v = (c <= b) ? "PASS" : "FAIL"; limit = sprintf("<= %d", b) }
                 else if (m == "oom_killed_containers") { v = (c == 0) ? "PASS" : "FAIL"; limit = "== 0" }
                 else if (m == "gameserver_up") { v = (c == 1) ? "PASS" : "FAIL"; limit = "== 1" }
@@ -594,6 +615,10 @@ STEP='provision tenants'
 for t in "$TENANT_A" "$TENANT_B"; do
     b_tenant provision "$t"; "${CMD[@]}" || abort "provision $t failed (is the id already registered? pick other --tenant-a/--tenant-b or deprovision it)"
     PROV_LIST+=("$t")
+    # The live drill exercises the sealed pilot path, as the restore drill does.
+    # Append only after provision succeeds; the tenant env is mode 600.
+    # No secret values are printed or included in the report.
+    b_sealed "$t"; "${CMD[@]}"
 done
 ENVC=()
 load_env A; load_env B
@@ -613,7 +638,8 @@ md ''
 STEP='wait for tenant B game server'
 ready=0
 for ((i = 0; i < ${ISOLATION_READY_TRIES:-60}; i++)); do
-    if st=$(http_get "$(status_url)" 2> /dev/null) && [[ $st == *'"ok"'*true* ]]; then ready=1; break; fi
+    if st=$(http_get "$(status_url)" 2> /dev/null) && [[ $st == *'"ok"'*true* ]] &&
+        awk -v rate="$(json_num "$st" achieved_tick_hz)" 'BEGIN {exit !(rate == "" || rate + 0 > 0)}'; then ready=1; break; fi
     do_sleep 2
 done
 [[ $ready == 1 ]] || abort "tenant B game server did not answer $(status_url)"

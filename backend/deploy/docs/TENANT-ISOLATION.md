@@ -11,9 +11,11 @@ The harness lives in `backend/deploy/tests/isolation/`:
 | `isolation_test.sh`, `noisy_neighbour_test.sh` | Offline shell tests with shims. They need no docker. |
 | `fixtures/` | Env files used by the tests, including a deliberately clashing pair. |
 
-**Status: the live run has not been done.** It is a human-gated step for the owner, on a scratch host. Until a first run exists, no isolation claim and no tolerance in this document is measured. The static check proves only that the configuration of two tenants does not collide. It proves nothing about behaviour under load.
+**Status (2026-12-15): one live run exists, verdict FAIL.** Run `iso-live-20261215-r3` ran on a dedicated, since terminated VM (`m7i-flex.large`, 2 vCPU, 8 GiB, Ubuntu 24.04, `ap-southeast-2`) with two throwaway tenants at the default limits. Final report totals: 80 metric PASS, 10 metric FAIL, 16 probe PASS, 0 NOT_MEASURED and 36 resource INFO rows. The 10 FAILs are all database probe latency of B (Postgres and Redis median or p95) in the `cpu`, `pgbench` and `redis` phases. Tick rate, tick p50/p99 and gateway RTT passed in all six phases, B had no failed probes, restarts or OOM kills, and every cross-tenant probe was refused. Record: [drills/2026-12-15-isolation-live.md](drills/2026-12-15-isolation-live.md), with raw output in `drills/2026-12-15-isolation-live/`. Two earlier attempts (`r1`: invalid zero-Hz control; `r2`: FAIL, plugin built too late) are retained there as diagnostics only.
 
-Related: `backend/deploy/tenant/` (the scripts that provision, start and stop tenants; the harness uses them as they are), `backend/deploy/preflight-isolation.sh` (host preflight, owned separately), and `docs/TENANTS.md`.
+What the run does and does not show: it measured increased end-to-end database probe latency under A's load, at idle B (no connected players). The evidence points mostly to `docker exec`/client-start overhead on a contended host: baseline probes already take about 60 ms, B's game Postgres CPU samples in the FAIL phases are 0.00-0.02%, and both database probes rise together even when only one of A's databases is stressed. No in-container service latency or exec-only control was measured, so attribution remains incomplete and part of the increase may be real latency B's services would see. Gateway RTT also rose slightly while staying inside the bound; tick metrics passed. The verdict stays FAIL and condition 9 stays OPEN; owner decision D3 remains the alternative to closing the harness path. The run sets no tenants-per-host number, capacity or availability figure. The static check proves only that the configuration of two tenants does not collide.
+
+Related: `backend/deploy/tenant/` (the scripts that provision, start and stop tenants; after provisioning, the harness appends `GAMESERVER_SEALED=require` if no active assignment exists, then starts each tenant with `--build-plugin`), `backend/deploy/preflight-isolation.sh` (host preflight, owned separately), and `docs/TENANTS.md`.
 
 ## What is checked statically
 
@@ -33,20 +35,22 @@ Output is one line per result: `PASS <check>`, `FAIL <check>: <detail>`, `WARN k
 | Check | A clash (FAIL) is |
 |-------|-------------------|
 | `project` | `COMPOSE_PROJECT_NAME` empty, or the same in A and B. Volumes and networks are per project, so the same project means the same Postgres data. |
-| `prefix` | `COMPOSE_NAME_PREFIX` empty (the compose default `rpg` is shared) or equal in A and B; any `container_name` in the compose file that does not use the prefix; any resolved container name used by both. |
+| `prefix` | `COMPOSE_NAME_PREFIX` empty (the compose default `rpg` is shared) or equal in A and B; any `container_name` in an unprofiled or `realtime` service in the compose file that does not use the prefix; any resolved container name used by both. |
 | `ports` | Any of the 18 port keys (gateway, game server, both Postgres, Redis, Nakama, Grafana, Prometheus, OTLP, Loki, MinIO) missing, invalid, duplicated inside one tenant, or equal between A and B. `GAMESERVER_PUBLIC_ADDR` port is included. |
 | `db` | Postgres host ports (`POSTGRES_PORT`, `POSTGRES_GAME_PORT`, the port in `GAME_DB_URL`) shared, or the same project name. The same database name in two distinct instances is only an `INFO`. |
 | `credentials` | A secret key empty, a `<random>` or `<reused>` placeholder, or equal (by hash) between A and B. Keys: Postgres and game DB passwords, `REDIS_PASSWORD`, `JWT_SECRET`, `JOIN_TOKEN_SECRET`, Nakama console/server/HTTP keys, Grafana admin password, `TRANSPORT_KEY`, and any `MINIO_*` user, password, key or token present. |
 | `redis` | `REDIS_PORT` missing, shared; `REDIS_PASSWORD` empty (Redis would run without auth), a placeholder, or shared. |
 | `tls` | Both tenants have the same non-empty `TLS_DIR` after path normalisation, or their `tls.crt` resolves to the same file (including symlinks and hardlinks), or readable certificates have identical bytes. Each tenant must hold its own certificate and private key; sharing a certificate implies shared access to its identity. The check reads only the public certificate, never the private key, and reports key names without certificate content. Empty or absent `TLS_DIR` is allowed for plaintext local tests. Fixed in-container `GATEWAY_TLS_*`, `NAKAMA_TLS_*`, `NAKAMA_TLS_PIN` and `NAKAMA_URL` values may match. |
 | `networks-volumes` | A top-level network or volume in the compose file with an explicit `name:` that does not use the project or prefix variable, or `external: true`. Both are shared across projects. |
-| `host-namespaces` | A service with `network_mode: host`, `pid: host` or `ipc: host`. |
-| `bind-mounts` | A writable absolute host bind (for example `/var/lib/...:/data`). |
+| `host-namespaces` | An unprofiled or `realtime` service with `network_mode: host`, `pid: host` or `ipc: host`; services exclusive to other profiles are skipped. |
+| `bind-mounts` | A writable absolute host bind (for example `/var/lib/...:/data`) in an unprofiled or `realtime` service; services exclusive to other profiles are skipped. |
 | `compose-config` (only with `--compose-config`) | Resolved project name, container name, network name, volume name or writable bind source used by both tenants, or a host namespace. TLS directory mounts at `/nakama/tls` and `/etc/gateway/tls`, and certificate mounts at their `tls.crt` paths, are also compared using the `tls` rules, even when read-only and without `TLS_DIR` env hints. |
 
-Allowed binds, reported as `WARN known-gap` and not as FAIL:
+The compose-file parser checks unprofiled services and services that include the `realtime` profile, matching tenant startup. Service records in other profiles are ignored; top-level network and volume checks still apply. Block list items under `profiles:` and `volumes:` must be indented beyond the attribute; indentless lists are unsupported (an indentless realtime entry can cause a service to be skipped). Use resolved `--compose-config` JSON for that layout.
 
-- Read-only host binds (`:ro`), such as the Docker socket proxy and node-exporter's `/proc`, `/sys` and `/`. They cannot be written, but they expose host-global state to the container. Shared TLS material is checked separately and fails even when mounted read-only. See the gaps below.
+Allowed binds in that service scope, reported as `WARN known-gap` and not as FAIL:
+
+- Read-only absolute host binds (`:ro`). They cannot be written, but they expose host-global state to the container. The Docker socket proxy and node-exporter's `/proc`, `/sys` and `/` binds are outside the realtime profile, so the checked-in compose file emits no warnings for them. Shared TLS material is checked separately and fails even when mounted read-only. See the gaps below.
 - A **writable repo-relative bind**. Every tenant started from `backend/deploy` would share that directory. The Nakama service's `./modules` bind was one; it is mounted `:ro` since the hosting-w6 change, so it is no longer reported.
 
 ## Live procedure
@@ -66,7 +70,7 @@ Steps of a run:
 
 1. Check the scratch-host acknowledgement and that no registered non-tenant stack runs.
 2. Write the report header, including the expected values, **before any measurement**.
-3. Provision and start both tenants with `tenant/tenant.sh`.
+3. Provision both tenants with `tenant/tenant.sh`, append `GAMESERVER_SEALED=require` to each env file only if no active `GAMESERVER_SEALED` assignment exists (preserve existing values), then start both with `tenant/tenant.sh start <id> --build-plugin --apply`. The plan prints this conditional append and the startup commands.
 4. Run `isolation-check.sh` on the two env files. FAIL aborts the run.
 5. Wait for B's game server to answer `/status`.
 6. Record B's baseline.
@@ -90,8 +94,9 @@ The client CPU of the load generators is therefore capped, but it is still host 
 
 Metrics recorded for B at baseline and in each phase:
 
-- Tick rate from `/status` (`achieved_tick_hz`).
-- Tick p99. `/status` has no tick p99 field today, so `tick_p99_ms` comes from the `/metrics` tick-duration histogram, computed between two scrapes. If neither works, the metric is `NOT_MEASURED`.
+- Tick rate from `/status` (`achieved_tick_hz`). A zero-Hz reading (the game server's first `/status` interval has not elapsed) is rejected as a baseline and re-read.
+- Tick p50 and p99. `/status` has no tick percentile field today, so `tick_p50_ms` and `tick_p99_ms` come from the `/metrics` tick-duration histogram, computed from the same pair of scrapes, and are histogram bucket upper bounds. If neither works, the metric is `NOT_MEASURED`. With no connected players B stayed in the first 0.5 ms bucket in every phase, so these two metrics have little resolving power at idle.
+- Gateway RTT (`rtt_median_ms`, `rtt_p95_ms`): timed TCP connect from the host to B's published gateway port, `--samples` probes. It includes process overhead and covers loopback connection setup only, not WAN, player or gameplay latency.
 - Postgres and Redis latency: `--samples` timed probes through `docker exec`, with median, p95 and failed-probe count. The probes include docker-exec overhead, which is why a latency floor exists.
 - Restart count, OOM-killed containers and whether B's game server is up.
 - CPU and memory percent per B container. These are recorded but not judged, because a neighbour on shared cores may legitimately move them.
@@ -126,12 +131,13 @@ The run writes `<out>/report.md` (for people) and `<out>/report.tsv` (columns `r
   - `NOT_MEASURED`: the baseline or the stressed value could not be read, or the stress command failed. This is never a pass.
   - `INFO`: recorded, not judged (CPU and memory percent).
 - Limits: tick rate must stay at or above baseline minus the tolerance. Tick p99 and the latency medians and p95 must stay at or below baseline plus the tolerance, or baseline plus the floor, whichever is larger. Failed probes and restarts must not exceed baseline. OOM-killed containers must be 0. B's game server must be up.
-- **The tolerance (20%) and the latency floor (10 ms) are a PROPOSAL and UNMEASURED.** No hardware run has set them. The first live run on the real host class should calibrate them; until then a PASS means "within an unvalidated guess".
+- Tick p50 and p99, RTT median and p95 use the same latency bound as the database probes.
+- **The tolerance (20%) and the latency floor (10 ms) are still a PROPOSAL, not calibrated.** Run `iso-live-20261215-r3` applied them as fixed before measurement, on one host class, one run, idle B. The record does not claim calibration. Its numbers show the limit is tight for the docker-exec database probes: baseline B Postgres median was 63.047 ms (limit 75.656), and the `cpu`, `pgbench` and `redis` phases reached 89.374, 96.215 and 81.767 ms. A PASS still means "within an unvalidated guess", and so does a FAIL on those probes: more than one run is needed to separate noise from contention.
 - A run that stops early ends with `Verdict: ABORTED`. Nothing above that line proves isolation.
 
 Exit codes of `noisy-neighbour.sh`: `0` PASS (nothing FAILed and nothing NOT_MEASURED), `1` FAIL or the run aborted, `2` usage error or refused to run, `3` INCOMPLETE (no FAIL, but some metric or probe is NOT_MEASURED, so the run proves nothing about it).
 
-A PASS from one run on one scratch host does not prove isolation under production load. It shows the absence of an effect at this stress level and this tolerance.
+A PASS from one run on one scratch host does not prove isolation under production load. The run on record is a FAIL on end-to-end database probe latency; its service-latency component is unresolved. For the next run, use a persistent in-container probe in each B database container (for example `psql` with `\timing`, or `redis-cli --latency`) and timed `docker exec <B-container> true` controls at baseline and in every stress phase. Optionally repeat with explicit CPU/I/O limits on A. Fix thresholds before measurement; see the drill record's attribution section.
 
 ## Known gaps
 
@@ -143,10 +149,12 @@ A compose-per-tenant setup on one host separates names, networks, volumes, crede
 | Shared disk I/O | No `blkio`/io limits are set. One tenant's `pgbench` or fsync storm can starve another's WAL fsync, and the memory and CPU limits do not help. The harness probes latency but does not isolate the disk. | A separate disk or volume per tenant, or io limits (`blkio` weights and `device_*_bps/iops`) with a measured value. |
 | Shared NIC and host network stack | Bandwidth, the conntrack table, UDP receive buffers and the ephemeral port range are host-global. A UDP or connection flood on A can fill conntrack or drop B's packets. | Per-tenant NIC or VLAN, traffic shaping (`tc`) per tenant, per-tenant conntrack limits, or separate hosts. |
 | Shared Docker daemon | A daemon restart or hang stops every tenant. The Docker socket is reachable through the socket-proxy bind, and a compromise there reaches all tenants. | A daemon per tenant (VM or rootless daemon), or separate hosts. |
-| Host-global read-only binds | node-exporter binds `/proc`, `/sys` and `/` read-only. The static check only WARNs. They expose host state of every tenant to that container. | Run the exporter once per host, outside tenant projects, or drop the binds. |
+| Host-global read-only binds | node-exporter binds `/proc`, `/sys` and `/` read-only; the socket proxy also mounts the Docker socket read-only. These services are outside the realtime tenant profile and the static compose-file check skips them (no WARN in the checked-in compose file). If included in its service scope, read-only absolute binds produce WARN. They expose host state of every tenant to that container when enabled. | Run the exporter once per host, outside tenant projects, or drop the binds. |
 | Host ports published on `0.0.0.0` | Reachable from A's containers through the host address by design. The reachability probes do not cover them. | Bind published ports to `127.0.0.1` or a per-tenant interface, plus host firewall rules. |
 | Memory overcommit | Limits can sum to more than host RAM. When the host runs out, the kernel OOM killer picks a victim from any tenant, and the memory phase does not test this (it only hits one container's own limit). | Keep the sum of limits below host RAM (the harness does not check this), or give tenants separate hosts. |
-| CPU limits are quotas, not reservations | A quota caps a tenant. It does not guarantee it cores, so A's burn on shared cores can still slow B under contention. The `cpu` phase burns exactly A's quota, so it measures that case; whole-host saturation is not measured. | CPU pinning (`cpuset`) or reserved shares, measured, or separate hosts. |
+| CPU limits are quotas, not reservations | A quota caps a tenant. It does not guarantee it cores, so A's burn on shared cores can still slow B under contention. The `cpu` phase burns exactly A's quota, so it measures that case; whole-host saturation is not measured. Run `iso-live-20261215-r3` saw it: B's database probe latency FAILed the bound in the `cpu` phase (Postgres median 89.374 ms against 75.656) on 2 shared vCPUs. | CPU pinning (`cpuset`) or reserved shares, measured, or separate hosts. |
+
+Observed in run `iso-live-20261215-r3` (see the record): the `pgbench` and `redis` phases also moved B's Postgres and Redis probe latency past the bound. The common rise points mostly to the shared exec/process-start path on contended host CPU; the run cannot quantify the portion inside B's services or establish a disk-I/O cause. Shared disk, CPU and Docker daemon gaps remain open. Still unmeasured: host published ports, full NIC saturation, shared kernel or daemon failure, host OOM, loaded-player RTT, and reachability from A's `game-data` and `edge` networks (the probe origin is the default network only).
 
 ## Related
 
