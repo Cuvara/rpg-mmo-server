@@ -64,7 +64,7 @@ container, 50 players), with 300 enemies, on the one container shape measured**.
 | G3 | Snapshot delivery gap | OPEN | No server-side gap above 250 ms: bot interval max 85.4 ms (`soak-i3-cloudsoak-20261209T042551Z`), 196.6 ms over the internet (`soak-wan-i3-20261214T095017Z`). Rendered-client S09 not run clean (`20261023T071851Z-S09-i9fl` FAILED) | #473 not reproduced and not closed; Go bots on a shared workstation are not the rendered-client gate | #473 (open, no assignee); #506 (provision a clean-host VPS, "Not started", needs owner cost authorization, no assignee); #507 (clean-host preflight and S01/S04, blocked on #506, no assignee) |
 | G4 | Client frame time | OPEN | No evidence found at `READINESS-GATES.md` G4 beyond "synthetic device benchmark; connected-client mode is instrument-only" | No product frame target, no named reference device; client gate, not server | Project owner (device tier names); A4 OE-02 |
 | G5 | Reconnect inside the hold | CONDITIONAL | Hold claim PASS on the Go-bot matrix: 169/169, 167/167, 165/165 clean rejoins, 200/200 each (`churn546-c1-abrupt-20261214T070730Z`, `churn546-c2-graceful-r2-20261214T075502Z`, `churn546-c3-abrupt-long-r2-20261214T080846Z`); graceful path 200/200 released (`churn544-c2-graceful-20261214T105959Z`); #545 fix PASS on 6 of 6 cells, 25-player simultaneous release, 150/150 burst players persisted exactly, 0 retries, 0 failed saves, 0 `53300`, peak 5 `gamestate` connections against the limit of 20 (`churn545-c0-r1-20261215T180049Z`, `churn545-c1-r1-20261215T181419Z`, `churn545-c2-r1-20261215T182805Z`, `churn545-c0-r2-20261215T184226Z`, `churn545-c1-r2-20261215T185555Z`, `churn545-c2-r2-20261215T190944Z`; `docs/measurements/2026-12-15-churn545-fix.md` §5, §7); same record: 1 of 200 held entity frozen at hp 0 came back respawned (`churn545-c2-r1-20261215T182805Z`, §6.2) | Unity client reconnect policy, downlink loss, WAN, dungeon holds, map transfer not covered; #545 retry path not exercised (no save failed), bursts above 25 and more than two map servers not measured | Unassigned (Unity-client and downlink cells; no task found) |
-| G6 | Session lifecycle latency | OPEN | No evidence found at `docs/measurements/`: D1, I1 and I3 used `-join direct`, which skips the gateway (I1 §8) | Gateway auth p99 `< 100 ms` never measured; metrics exist (`gateway_auth_duration_seconds`) | Backlog E4 task 4.5 "the G6 loadtest leg" (`../hosting-platform/docs/rental-mvp-backlog.md` §E4; unassigned; E4 is below the MVP line, backlog §4) |
+| G6 | Session lifecycle latency | PASS (auth gate, on the AWS test stack) | `docs/measurements/2026-12-16-g6-gateway-leg.md`, 2026-12-15, develop `882c8a51`, TLS on, pre-signed tokens: gateway auth p99 3.67-4.91 ms in all twelve valid cells (login ramp and churn at 25, 50, 100 players, two repeats), 1 539 of 1 539 `ok` observations at or under 10 ms, 0 non-`ok`; run ids `g6-ramp-p{25,50,100}-r{1,2}-*`, `g6-churn-p{25,50,100}-r{1,2}-*` | Not covered: Nakama login (`-auth nakama`), limiter-on path with many source addresses (the default limiter refused 15 of 25 logins from one address), WAN path, Unity client login, more than 100 players; enter-world and join have no target | None for the auth gate. Open readings are listed in `READINESS-GATES.md` G6 |
 | G7 | Memory per pod | PASS for `map_01` | Working set 76 MiB at 25 players, 84 at 50, 162 at 200, against 256 MiB, never OOM-killed (`i1-20261210-p025`..`p200`, TIER-SIZING §1.4) | Second map server idles at 178-182 MiB of 256 MiB (#557), unexplained; gateway, Nakama, Postgres, Redis never measured under load | #557 |
 | S1 | Secure defaults | CONDITIONAL | Provisioner generates fresh random secrets and refuses template defaults (`tenant/provision-tenant.sh` secret list and default check); runtime hardening in compose (`SECURITY.md`) | Compose default `GAMESERVER_SEALED=off`; `.env.example` ships `NAKAMA_CONSOLE_PASSWORD=password`; hardening measured on Docker Desktop, not a Linux VPS | #564 (TLS); unassigned (sealed default) |
 | S2 | Sealed gameplay transport | CONDITIONAL | Sealed `require` verified on the test stack: A5, A6 reruns (`20261210T075635Z-A5-tls`), nightly smoke, load and churn runs; L12 tenant ran `require` with `sealed=true` | Off by default; a tenant is sealed only if the operator sets it in its env file | Unassigned (make `require` the tenant default; no task found) |
@@ -217,19 +217,33 @@ re-run (#546 closed).
   (60 s), map transfer (`READINESS-GATES.md` G5 "Gap"; graceful-544 §8).
 - One valid run per cell, Go bots, shared 2-vCPU host; no spread is claimed.
 
-### G6. Session lifecycle latency — OPEN
+### G6. Session lifecycle latency — PASS (auth gate, on the AWS test stack)
 
-No evidence found. The gate is gateway auth p99 `< 100 ms` (ADR-7 acceptance table). The metrics
-`gateway_auth_duration_seconds` and `gateway_session_setup_duration_seconds` exist, and
-`READINESS-GATES.md` G6 says no value has been measured. D1, I1 and I3 used `-join direct`, so
-the gateway and its TLS hop were never in the path (I1 §8, §9). TIER-SIZING §1.4 lists the
-shared services' load footprint as UNKNOWN for the same reason. Enter-world and join latency
-have no target. The closing run is the G6 loadtest leg (login, enter-world, join through the
-gateway, `docker stats` on every container). That leg is task 4.5 of backlog E4 ("Integration
-test in `backend/integration_test` and the G6 loadtest leg"; acceptance: "the G6 reading is
-recorded with a run id"; `../hosting-platform/docs/rental-mvp-backlog.md` §E4). It is
-unassigned, and E4 is entirely below the MVP line (backlog §4), so it is not scheduled for the
-pilot sprint.
+**Gate:** gateway auth p99 `< 100 ms` (ADR-7 acceptance table), `gateway_auth_duration_seconds{result="ok"}`.
+Enter-world and join latency have no target and are reported, not judged.
+
+**Reading (2026-12-15, `docs/measurements/2026-12-16-g6-gateway-leg.md`):** the first run through the
+gateway. Develop `882c8a51`, TLS on the gateway hop, Go bots with pre-signed JWTs, generator on its own
+host in the same VPC, gateway connection limiter disabled for the cells (declared deviation), 2-vCPU
+host shared with other stacks. Server-side auth p99 by bucket delta, ms (r1 / r2):
+
+| Cell | p99 (ms) | Run ids |
+|---|---|---|
+| Login ramp, 25 / 50 / 100 players | 4.50 / 4.50, 4.50 / 4.00, 3.67 / 4.56 | `g6-ramp-p25-r1-20261215T214045Z` ... `g6-ramp-p100-r2-20261215T222940Z` |
+| Login churn, 25 / 50 / 100 players | 4.90 / 4.90, 4.75 / 4.82, 4.83 / 4.91 | `g6-churn-p25-r1-20261215T214456Z` ... `g6-churn-p100-r2-20261215T223405Z` |
+
+All twelve valid cells PASS: 1 539 of 1 539 `ok` observations at or under 10 ms, 0 non-`ok`; the
+p95 and p99 are interpolations inside the 1-5 ms bucket. Client side, initial logins: gateway dial
+p50 2.6-2.9 ms, auth 0.7-0.8, enter-world 0.9, KCP join 5.3-5.8, join token to in-world 20.3-47.2,
+login total 27.1-52.2; the 839 churn rejoins all succeeded (in-world p50 57.6-58.5 ms, cause not
+determined). The shared-service footprint under the same load is in TIER-SIZING §1.4. No issue was
+filed.
+
+**Not covered:** Nakama login under load (`-auth nakama`), the limiter-on path with many source
+addresses (the default limiter of 10 connections per minute per address refused 15 of 25 logins from
+the one generator address, `g6-lim-p25-r1-20261215T213323Z`), a WAN path, the Unity client's login,
+more than 100 players (registry `capacity` 100). One valid run pair per cell, one source address.
+This is a latency reading on this stack, not a capacity.
 
 ### G7. Memory per pod — PASS for `map_01`
 
@@ -721,9 +735,13 @@ schedules most of them inside the MVP line.
 
 **C. During the pilot (tracked, not blocking).**
 
-12. G6: one loadtest leg through the gateway (login, enter-world, join) with `docker stats` on
-    every container; this also gives the shared-service footprint under load (TIER-SIZING §1.4).
-    Backlog E4 task 4.5 owns it; E4 is below the MVP line, so it needs scheduling.
+12. ~~G6: one loadtest leg through the gateway (login, enter-world, join) with `docker stats` on
+    every container.~~ **Done 2026-12-15, PASS** (auth p99 3.67-4.91 ms against `< 100 ms` in twelve
+    of twelve valid cells at 25, 50 and 100 players, ramp and churn, two repeats each;
+    `g6-ramp-p25-r1-20261215T214045Z` ... `g6-churn-p100-r2-20261215T223405Z`;
+    `docs/measurements/2026-12-16-g6-gateway-leg.md` §7). The shared-service footprint under load is in
+    TIER-SIZING §1.4. Still open: Nakama login under load, the limiter-on path with many source
+    addresses, a WAN path, the Unity client's login.
 13. G1: A/B of the pre- and post-engine-hooks images, and a run on a dedicated host
     (`READINESS-GATES.md` §3).
 14. ~~Measure the #545 fix (graceful and abrupt churn with a 25-player simultaneous release).~~
