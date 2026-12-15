@@ -12,9 +12,10 @@ WORK=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$WORK"' EXIT
 REAL_DATE=$(command -v date)
 export REAL_DATE ISO_WORK=$WORK ISO_REPORT=$WORK/run/report.md
-export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip
+export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip TENANT_PLUGIN_CHECK=skip
 export TENANT_ENVIRONMENTS_TSV=$WORK/environments.tsv
 export TENANT_ENV_EXAMPLE=$WORK/env.example TENANT_DEPLOY_ROOT=$WORK/deploy
+export TENANT_WATCH_DIR=$WORK/watch
 export TENANT_DOCKER_WORK=$WORK
 unset ISOLATION_SCRATCH_HOST
 mkdir "$WORK/bin" "$WORK/cwd" || exit 1
@@ -62,7 +63,7 @@ case "${1:-}" in
             *" config --format json "*) echo '{"services":{"postgres":{"ports":[{"target":5432,"host_ip":"127.0.0.1"}]}}}' ;;
             *" ps --all --quiet "*) echo internal-ports-container ;;
         esac ;;
-    exec) ;;
+    exec|build) ;;
     *) exit 98 ;;
 esac
 exit 0
@@ -106,6 +107,16 @@ else
 fi
 SHIM
 printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/sleep"
+cat > "$WORK/bin/timeout" <<'SHIM'
+#!/usr/bin/env bash
+# Only the TCP connect probe is mocked; never open a real socket offline.
+if [[ $* == *'/dev/tcp/'* ]]; then
+    [[ ! -e $ISO_WORK/rtt-fail ]]
+else
+    shift
+    exec "$@"
+fi
+SHIM
 if ! command -v openssl > /dev/null 2>&1; then
     cat > "$WORK/bin/openssl" <<'SHIM'
 #!/usr/bin/env bash
@@ -174,9 +185,9 @@ run_case() {
 }
 
 # ------------------------------------------------------------------- fixtures
-status_json() { printf '{"ok": true, "achieved_tick_hz": %s, "tick_p99_ms": %s, "players_online": 0}\n' "$1" "$2"; }
+status_json() { printf '{"ok": true, "achieved_tick_hz": %s, "tick_p50_ms": 5, "tick_p99_ms": %s, "players_online": 0}\n' "$1" "$2"; }
 reset() {
-    rm -rf -- "$TENANT_STATE_DIR" "$WORK/run" "$WORK/cwd"/* "$WORK/stressed" "$WORK/metrics-hist" "$WORK/metrics.n" "$WORK/restarts.stress" "$WORK/curl-fail" "$WORK/docker-fail" "$WORK/b-ips"
+    rm -rf -- "$TENANT_STATE_DIR" "$WORK/run" "$WORK/cwd"/* "$WORK/stressed" "$WORK/metrics-hist" "$WORK/metrics.n" "$WORK/restarts.stress" "$WORK/curl-fail" "$WORK/docker-fail" "$WORK/b-ips" "$WORK/rtt-fail"
     : > "$WORK/calls.log"
     : > "$WORK/docker-ps.out"
     printf 'rpgt-iso-b-gameserver\nrpgt-iso-b-postgres\nrpgt-iso-b-postgres-game\nrpgt-iso-b-redis\nrpgt-iso-b-nakama\nrpgt-iso-b-gateway\n' > "$WORK/b-names.out"
@@ -530,6 +541,44 @@ real_tenants_end_to_end() {
         [[ -f $TENANT_STATE_DIR/env/iso-a.env && -f $TENANT_STATE_DIR/env/iso-b.env ]] &&
         grep -q 'docker compose -p rpg-t-iso-a .* up -d' "$WORK/calls.log" && grep -q 'docker compose -p rpg-t-iso-b .* down' "$WORK/calls.log"
 }
+new_metrics_judged() {
+    reset; fast
+    live; rc_is 0 $? || return 1
+    tsv_row metric tick_p50_ms PASS && tsv_row metric rtt_median_ms PASS && tsv_row metric rtt_p95_ms PASS
+}
+sealed_and_default_state() {
+    reset
+    unset ISOLATION_TENANT_SH ISOLATION_CHECK_SH TENANT_STATE_DIR
+    # Use a temporary harness deployment: never write state into the real repo.
+    export TENANT_STATE_DIR=$WORK/state
+    live; rc_is 0 $? || return 1
+    grep -qx 'GAMESERVER_SEALED=require' "$TENANT_STATE_DIR/env/iso-a.env" &&
+        grep -qx 'GAMESERVER_SEALED=require' "$TENANT_STATE_DIR/env/iso-b.env" &&
+        grep -q 'docker build -f nakama-plugin.Dockerfile' "$WORK/calls.log"
+}
+zero_rate_not_ready() {
+    reset; fast
+    status_json 0 10 > "$WORK/status.base.json"
+    ISOLATION_READY_TRIES=2 live; rc_is 1 $? && report_has 'ABORTED' &&
+        [[ ! -f $WORK/run/measure-baseline.tsv ]]
+}
+tick_p50_rise_fails() {
+    reset; fast
+    sed -i 's/"tick_p50_ms": 5/"tick_p50_ms": 50/' "$WORK/status.stress.json"
+    live; rc_is 1 $? && tsv_row metric tick_p50_ms FAIL
+}
+rtt_failure_not_measured() {
+    reset; fast; touch "$WORK/rtt-fail"
+    live; rc_is 3 $? && tsv_row metric rtt_median_ms NOT_MEASURED && ! tsv_row metric rtt_median_ms PASS
+}
+p50_from_metrics_histogram() {
+    reset; fast
+    printf '{"ok": true, "achieved_tick_hz": 60}\n' > "$WORK/status.base.json"
+    cp "$WORK/status.base.json" "$WORK/status.stress.json"
+    touch "$WORK/metrics-hist"
+    live; rc_is 0 $? || return 1
+    awk -F '\t' '$2 == "metric" && $4 == "tick_p50_ms" && $5 == "10.000" && $9 == "PASS" {f=1} END {exit !f}' "$WORK/run/report.tsv"
+}
 shell_syntax() { bash -n "$NN" && bash -n "$HERE/noisy_neighbour_test.sh"; }
 
 run_case 'default run prints the plan, exits 0' default_prints_plan
@@ -575,6 +624,12 @@ run_case 'a B container with no IP is NOT_MEASURED, never PASS' no_b_ip_is_not_m
 run_case 'report.md and report.tsv are written with the run header' report_files_written
 run_case 'real tenant.sh, provision-tenant.sh and isolation-check.sh end to end (docker shimmed)' real_tenants_end_to_end
 run_case 'bash -n on noisy-neighbour.sh and this test' shell_syntax
+run_case 'tick p50 and RTT metrics have PASS verdicts' new_metrics_judged
+run_case 'tick p50 outside tolerance fails' tick_p50_rise_fails
+run_case 'failed TCP RTT is NOT_MEASURED' rtt_failure_not_measured
+run_case 'tick p50 uses the same histogram window as p99' p50_from_metrics_histogram
+run_case 'sealed mode is set before starting both tenants' sealed_and_default_state
+run_case 'startup zero tick rate cannot become the control baseline' zero_rate_not_ready
 
 printf '%d cases, %d passed, %d failed\n' "$cases" "$((cases-failures))" "$failures"
 (( failures == 0 ))
