@@ -172,11 +172,13 @@ b_tenant() {
     CMD+=(--apply)
 }
 b_sealed() {
-    CMD=(bash -c 'if [[ -f $1 ]] && ! grep -q "^GAMESERVER_SEALED=" "$1"; then printf "GAMESERVER_SEALED=require\n" >> "$1"; fi'
+    CMD=(bash -c '[[ -f $1 ]] || exit 1; if ! grep -q "^GAMESERVER_SEALED=" "$1"; then printf "GAMESERVER_SEALED=require\n" >> "$1"; fi'
         bash "$STATE_DIR/env/$1.env")
 }
 b_check() { CMD=(bash "$CHECK_SH" "$(side_env A)" "$(side_env B)"); }
 b_pg_probe() { CMD=(docker exec "$(cname B postgres-game)" psql -U "$(tv B POSTGRES_GAME_USER)" -d "$(tv B POSTGRES_GAME_DB)" -tAc 'select 1'); }
+b_exec_pg_probe() { CMD=(docker exec "$(cname B postgres-game)" true); }
+b_exec_redis_probe() { CMD=(docker exec "$(cname B redis)" true); }
 b_redis_probe() {
     if [[ -n $(tv B REDIS_PASSWORD x) && $(tv B REDIS_PASSWORD x) != x ]]; then
         CMD=(docker exec -e REDISCLI_AUTH "$(cname B redis)" redis-cli --no-auth-warning PING)
@@ -280,6 +282,9 @@ emit_plan() {
     printf '    # timed %s times: Postgres latency of B (median, p95)\n' "$SAMPLES"
     show_b b_redis_probe
     printf '    # timed %s times: Redis latency of B (median, p95)\n' "$SAMPLES"
+    show_b b_exec_pg_probe
+    show_b b_exec_redis_probe
+    printf '    # same sample count: exec-only controls, INFO; also one persistent psql session and one Redis socket client in a python:3.12-alpine sidecar sharing B Redis network namespace. Startup is outside the inner timers.\n'
     printf '    # timed %s times: host-to-B gateway TCP connect RTT (median, p95; includes process overhead)\n' "$SAMPLES"
     show_b b_stats
     printf '    $ docker ps -a --filter label=com.docker.compose.project=%s --format {{.Names}}   # then docker inspect: RestartCount, OOMKilled, Running\n' "$(project B)"
@@ -355,6 +360,7 @@ write_header() {
         printf '2. Tenant B tick p50 and tick p99 stay within %s%% of baseline, or within %s ms of it, whichever is larger.\n' "$TOLERANCE" "$FLOOR_MS"
         printf '   Gateway TCP connect RTT median/p95 use the same rule, including process overhead; failed RTT probes do not exceed baseline. This is host loopback connect latency, not player WAN or gameplay RTT.\n'
         printf '3. Tenant B Postgres and Redis probe latency (median and p95) stay within %s%% of baseline, or within %s ms of it, whichever is larger. Failed probes do not exceed the baseline count.\n' "$TOLERANCE" "$FLOOR_MS"
+        printf '   Persistent inner Postgres/Redis median and p95 use the SAME bounds. Each phase uses one psql session and one Redis socket connection (sidecar in B Redis network namespace); startup is excluded. Exec-only controls and old-probe minus control are INFO; differences of percentiles are descriptive, not paired service-time estimates.\n'
         printf '4. No container of tenant B is OOM-killed or restarted.\n'
         printf '5. Every cross-tenant probe from tenant A to tenant B is refused (a control probe to A itself must be reachable).\n'
         printf '6. Tenant B game server is still running after the kill -9 of tenant A game server.\n\n'
@@ -415,6 +421,50 @@ probe_series() { # <builder> -> prints "median p95 failed" or "- - failed"
     done
     if ((${#vals[@]} == 0)); then printf -- '- - %d\n' "$failed"; return; fi
     st=$(stats_of "${vals[@]}")
+    printf '%s %s %d\n' "${st%% *}" "$(awk '{print $2}' <<< "$st")" "$failed"
+}
+# One persistent client per service and phase. Client startup is outside the
+# timers; all SAMPLES queries share its connection. Keep raw output for audit.
+# psql reports client-observed SQL roundtrip with \\timing. Redis's stock image
+# has no precision scripting runtime: a stdlib-only Python sidecar shares its
+# network namespace and times RESP PING roundtrips, authenticating once first.
+inner_pg() {
+    { printf '\\timing on\n'; for ((i=0; i<SAMPLES; i++)); do printf 'select 1;\n'; done; } |
+        timeout 30 docker exec -i "$(cname B postgres-game)" psql -X -v ON_ERROR_STOP=1 -U "$(tv B POSTGRES_GAME_USER)" -d "$(tv B POSTGRES_GAME_DB)" -tA
+}
+inner_redis() {
+    export REDISCLI_AUTH; REDISCLI_AUTH=$(tv B REDIS_PASSWORD)
+    timeout 30 docker run --rm --label "$LABEL" --network "container:$(cname B redis)" -e REDISCLI_AUTH \
+        python:3.12-alpine python -c '
+import os, socket, sys, time
+s = socket.create_connection(("127.0.0.1", 6379), timeout=5)
+f = s.makefile("rb")
+pw = os.environ.get("REDISCLI_AUTH", "")
+if pw:
+    p = pw.encode()
+    s.sendall(b"*2\r\n$4\r\nAUTH\r\n$%d\r\n" % len(p) + p + b"\r\n")
+    if f.readline() != b"+OK\r\n": raise RuntimeError("Redis authentication failed")
+for _ in range(int(sys.argv[1])):
+    start = time.perf_counter_ns()
+    s.sendall(b"*1\r\n$4\r\nPING\r\n")
+    if f.readline() != b"+PONG\r\n": raise RuntimeError("Redis PING failed")
+    print("INNER_MS %.6f" % ((time.perf_counter_ns() - start) / 1e6), flush=True)
+' "$SAMPLES"
+}
+inner_series() { # <pg|redis> <phase>: strict numeric parsing, missing samples fail
+    local svc=$1 phase=$2 raw rc=0 st count failed vals
+    raw=$OUT/inner-$svc-$phase.txt
+    "inner_$svc" > "$raw" 2> "$OUT/inner-$svc-$phase.err" || rc=$?
+    vals=$(awk -v svc="$svc" '
+        svc == "pg" && $1 == "Time:" && $2 ~ /^[0-9]+([.][0-9]+)?$/ && $3 == "ms" {print $2}
+        svc == "redis" && $1 == "INNER_MS" && NF == 2 && $2 ~ /^[0-9]+([.][0-9]+)?$/ {print $2}
+    ' "$raw" | head -n "$SAMPLES")
+    count=$(printf '%s\n' "$vals" | awk 'NF {n++} END {print n+0}')
+    failed=$((SAMPLES-count))
+    # A nonzero exit invalidates the batch even if some timing lines arrived.
+    if ((rc != 0)); then printf -- '- - %d\n' "$SAMPLES"; return; fi
+    if ((count == 0)); then printf -- '- - %d\n' "$failed"; return; fi
+    st=$(stats_of $vals)
     printf '%s %s %d\n' "${st%% *}" "$(awk '{print $2}' <<< "$st")" "$failed"
 }
 json_num() { # <json> <key>
@@ -478,6 +528,20 @@ measure_b() {
     put pg_median_ms "${a/#-/}"; put pg_p95_ms "${b/#-/}"; put pg_failed_probes "$c"
     st=$(probe_series b_redis_probe); read -r a b c <<< "$st"
     put redis_median_ms "${a/#-/}"; put redis_p95_ms "${b/#-/}"; put redis_failed_probes "$c"
+    local svc q old control residual
+    for svc in pg redis; do
+        st=$(inner_series "$svc" "$phase"); read -r a b c <<< "$st"
+        put "${svc}_inner_median_ms" "${a/#-/}"; put "${svc}_inner_p95_ms" "${b/#-/}"; put "${svc}_inner_failed_probes" "$c"
+        st=$(probe_series "b_exec_${svc}_probe"); read -r a b c <<< "$st"
+        put "exec_${svc}_median_ms" "${a/#-/}"; put "exec_${svc}_p95_ms" "${b/#-/}"; put "exec_${svc}_failed_probes" "$c"
+        for q in median p95; do
+            old=$(awk -F '\t' -v m="${svc}_${q}_ms" '$1==m {print $2}' "$file")
+            control=$(awk -F '\t' -v m="exec_${svc}_${q}_ms" '$1==m {print $2}' "$file")
+            residual=''
+            if [[ -n $old && -n $control ]]; then residual=$(awk -v o="$old" -v c="$control" 'BEGIN {printf "%.3f", o-c}'); fi
+            put "${svc}_minus_exec_${q}_ms" "$residual"
+        done
+    done
     st=$(probe_series b_gateway_rtt_probe); read -r a b c <<< "$st"
     put rtt_median_ms "${a/#-/}"; put rtt_p95_ms "${b/#-/}"; put rtt_failed_probes "$c"
     # Restarts and OOM over every container of B.
@@ -518,8 +582,9 @@ judge_phase() {
                 if (bs == "" || cs == "") { printf "%s\t%s\t%s\t-\t-\tNOT_MEASURED\n", m, (bs == "" ? "-" : bs), (cs == "" ? "-" : cs); continue }
                 b = bs + 0; c = cs + 0
                 d = (b != 0) ? (c - b) / b * 100 : (c == 0 ? 0 : 100)
-                if (m == "tick_rate_hz") { lim = b * (1 - tol / 100); v = (c >= lim) ? "PASS" : "FAIL"; limit = sprintf(">= %.3f", lim) }
-                else if (m == "tick_p50_ms" || m == "tick_p99_ms" || m ~ /^(pg|redis|rtt)_(median|p95)_ms$/) { lim = b * (1 + tol / 100); if (b + floor > lim) lim = b + floor; v = (c <= lim) ? "PASS" : "FAIL"; limit = sprintf("<= %.3f", lim) }
+                if (m ~ /^exec_/ || m ~ /_minus_exec_/) { v = "INFO"; limit = "-" }
+                else if (m == "tick_rate_hz") { lim = b * (1 - tol / 100); v = (c >= lim) ? "PASS" : "FAIL"; limit = sprintf(">= %.3f", lim) }
+                else if (m == "tick_p50_ms" || m == "tick_p99_ms" || m ~ /^(pg|redis|rtt)_(inner_)?(median|p95)_ms$/) { lim = b * (1 + tol / 100); if (b + floor > lim) lim = b + floor; v = (c <= lim) ? "PASS" : "FAIL"; limit = sprintf("<= %.3f", lim) }
                 else if (m == "restarts_total" || m ~ /_failed_probes$/) { v = (c <= b) ? "PASS" : "FAIL"; limit = sprintf("<= %d", b) }
                 else if (m == "oom_killed_containers") { v = (c == 0) ? "PASS" : "FAIL"; limit = "== 0" }
                 else if (m == "gameserver_up") { v = (c == 1) ? "PASS" : "FAIL"; limit = "== 1" }
@@ -616,9 +681,10 @@ for t in "$TENANT_A" "$TENANT_B"; do
     b_tenant provision "$t"; "${CMD[@]}" || abort "provision $t failed (is the id already registered? pick other --tenant-a/--tenant-b or deprovision it)"
     PROV_LIST+=("$t")
     # The live drill exercises the sealed pilot path, as the restore drill does.
+    # Provision defaults to sealed; this is a safety net for older env files.
     # Append only after provision succeeds; the tenant env is mode 600.
     # No secret values are printed or included in the report.
-    b_sealed "$t"; "${CMD[@]}"
+    b_sealed "$t"; "${CMD[@]}" || abort "sealed setup $t failed (missing or unwritable env file)"
 done
 ENVC=()
 load_env A; load_env B

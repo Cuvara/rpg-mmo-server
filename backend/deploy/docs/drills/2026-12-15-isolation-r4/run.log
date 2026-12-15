@@ -1,0 +1,798 @@
+[iso-r4-20261215-r1] report header written: /tmp/r4-evidence/report.md
+Tenant: isoa
+Environment: tenant-isoa
+Compose project: rpg-t-isoa
+Name prefix: rpgt-isoa
+Deploy directory: /opt/rpg-mmo-tenants/isoa
+Slot: 0
+Ports: gateway:20000 gateway-metrics:20001 gameserver:20002 gameserver-metrics:20003 postgres:20004 postgres-game:20005 redis:20006 nakama-grpc:20007 nakama-http:20008 nakama-console:20009 nakama-metrics:20010 grafana:20011 prometheus:20012 otlp-grpc:20013 otlp-http:20014 loki:20015 minio:20016 minio-console:20017
+Env file: /home/ubuntu/repo/backend/deploy/tenant/state/env/isoa.env
+Registry row: tenant-isoa	/opt/rpg-mmo-tenants/isoa	rpg-t-isoa	rpgt-isoa	20000,20001,20002,20003,20004,20005,20006,20007,20008,20009,20010,20011,20012,20013,20014,20015,20016,20017
+TLS: on (per-tenant self-signed, /home/ubuntu/repo/backend/deploy/tenant/state/tls/isoa)
+Sealed: require
+Public endpoint: run tenant.sh endpoint isoa --host <public-dns-or-ip> --apply to advertise a reachable address.
+Secrets: generated
+POSTGRES_PASSWORD=<random>
+POSTGRES_GAME_PASSWORD=<random>
+POSTGRES_GAME_APP_PASSWORD=<random>
+REDIS_PASSWORD=<random>
+JWT_SECRET=<random>
+JOIN_TOKEN_SECRET=<random>
+NAKAMA_CONSOLE_PASSWORD=<random>
+NAKAMA_SERVER_KEY=<random>
+NAKAMA_HTTP_KEY=<random>
+GRAFANA_ADMIN_PASSWORD=<random>
+TRANSPORT_KEY=<random>
+MINIO_ROOT_PASSWORD=<random>
+MINIO_ROOT_USER=<random>
+MINIO_UPLOAD_ACCESS_KEY=<random>
+MINIO_UPLOAD_SECRET_KEY=<random>
+Limits: ALERTMANAGER_CPU_LIMIT=0.25 ALERTMANAGER_MEM_LIMIT=128M ALLOY_CPU_LIMIT=0.3 ALLOY_MEM_LIMIT=256M DOCKER_SOCKET_PROXY_CPU_LIMIT=0.25 DOCKER_SOCKET_PROXY_MEM_LIMIT=64M GAMESERVER_CPU_LIMIT=1.0 GAMESERVER_MEM_LIMIT=256M GATEWAY_CPU_LIMIT=0.5 GATEWAY_MEM_LIMIT=128M LGTM_CPU_LIMIT=1.0 LGTM_MEM_LIMIT=2G MINIO_BUCKETS_CPU_LIMIT=0.25 MINIO_BUCKETS_MEM_LIMIT=256M MINIO_CPU_LIMIT=1.0 MINIO_MEM_LIMIT=1G NAKAMA_CPU_LIMIT=1.0 NAKAMA_MEM_LIMIT=1G NODE_EXPORTER_CPU_LIMIT=0.25 NODE_EXPORTER_MEM_LIMIT=64M POSTGRES_EXPORTER_CPU_LIMIT=0.25 POSTGRES_EXPORTER_MEM_LIMIT=64M POSTGRES_GAME_CPU_LIMIT=1.0 POSTGRES_GAME_MEM_LIMIT=512M POSTGRES_GAME_ROLES_CPU_LIMIT=0.25 POSTGRES_GAME_ROLES_MEM_LIMIT=128M POSTGRES_META_CPU_LIMIT=1.0 POSTGRES_META_MEM_LIMIT=512M REDIS_CPU_LIMIT=0.5 REDIS_EXPORTER_CPU_LIMIT=0.25 REDIS_EXPORTER_MEM_LIMIT=64M REDIS_MEM_LIMIT=256M
+isolation preflight: environment='tenant-isoa'
+    deploy dir      : /opt/rpg-mmo-tenants/isoa
+    compose project : rpg-t-isoa
+    name prefix     : rpgt-isoa
+::warning::environment 'tenant-isoa' has no row in /home/ubuntu/repo/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/isoa/deploy/.env — first deploy into this directory
+    port 20000 (gateway): free
+    port 20001 (gateway-metrics): free
+    port 20002 (gameserver): free
+    port 20003 (gameserver-metrics): free
+    port 20004 (postgres): free
+    port 20005 (postgres-game): free
+    port 20006 (redis): free
+    port 20007 (nakama-grpc): free
+    port 20008 (nakama-http): free
+    port 20009 (nakama-console): free
+    port 20010 (nakama-metrics): free
+    port 20011 (grafana): free
+    port 20012 (prometheus): free
+    port 20013 (otlp-grpc): free
+    port 20014 (otlp-http): free
+    port 20015 (loki): free
+    port 20016 (minio): free
+    port 20017 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+TLS certificate: /home/ubuntu/repo/backend/deploy/tenant/state/tls/isoa/tls.crt
+Certificate SHA-256 fingerprint: 24:54:75:31:F7:03:DE:FD:C2:E9:4A:2A:8D:66:5A:14:B8:7E:62:FF:62:B7:A1:EE:0A:22:C3:CB:D8:6C:42:51
+APPLIED: tenant state written; containers unchanged
+Run from backend/deploy:
+docker compose -p rpg-t-isoa -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/isoa.env --profile realtime up -d
+Watch: tenant is watched once started.
+Tenant: isob
+Environment: tenant-isob
+Compose project: rpg-t-isob
+Name prefix: rpgt-isob
+Deploy directory: /opt/rpg-mmo-tenants/isob
+Slot: 1
+Ports: gateway:20100 gateway-metrics:20101 gameserver:20102 gameserver-metrics:20103 postgres:20104 postgres-game:20105 redis:20106 nakama-grpc:20107 nakama-http:20108 nakama-console:20109 nakama-metrics:20110 grafana:20111 prometheus:20112 otlp-grpc:20113 otlp-http:20114 loki:20115 minio:20116 minio-console:20117
+Env file: /home/ubuntu/repo/backend/deploy/tenant/state/env/isob.env
+Registry row: tenant-isob	/opt/rpg-mmo-tenants/isob	rpg-t-isob	rpgt-isob	20100,20101,20102,20103,20104,20105,20106,20107,20108,20109,20110,20111,20112,20113,20114,20115,20116,20117
+TLS: on (per-tenant self-signed, /home/ubuntu/repo/backend/deploy/tenant/state/tls/isob)
+Sealed: require
+Public endpoint: run tenant.sh endpoint isob --host <public-dns-or-ip> --apply to advertise a reachable address.
+Secrets: generated
+POSTGRES_PASSWORD=<random>
+POSTGRES_GAME_PASSWORD=<random>
+POSTGRES_GAME_APP_PASSWORD=<random>
+REDIS_PASSWORD=<random>
+JWT_SECRET=<random>
+JOIN_TOKEN_SECRET=<random>
+NAKAMA_CONSOLE_PASSWORD=<random>
+NAKAMA_SERVER_KEY=<random>
+NAKAMA_HTTP_KEY=<random>
+GRAFANA_ADMIN_PASSWORD=<random>
+TRANSPORT_KEY=<random>
+MINIO_ROOT_PASSWORD=<random>
+MINIO_ROOT_USER=<random>
+MINIO_UPLOAD_ACCESS_KEY=<random>
+MINIO_UPLOAD_SECRET_KEY=<random>
+Limits: ALERTMANAGER_CPU_LIMIT=0.25 ALERTMANAGER_MEM_LIMIT=128M ALLOY_CPU_LIMIT=0.3 ALLOY_MEM_LIMIT=256M DOCKER_SOCKET_PROXY_CPU_LIMIT=0.25 DOCKER_SOCKET_PROXY_MEM_LIMIT=64M GAMESERVER_CPU_LIMIT=1.0 GAMESERVER_MEM_LIMIT=256M GATEWAY_CPU_LIMIT=0.5 GATEWAY_MEM_LIMIT=128M LGTM_CPU_LIMIT=1.0 LGTM_MEM_LIMIT=2G MINIO_BUCKETS_CPU_LIMIT=0.25 MINIO_BUCKETS_MEM_LIMIT=256M MINIO_CPU_LIMIT=1.0 MINIO_MEM_LIMIT=1G NAKAMA_CPU_LIMIT=1.0 NAKAMA_MEM_LIMIT=1G NODE_EXPORTER_CPU_LIMIT=0.25 NODE_EXPORTER_MEM_LIMIT=64M POSTGRES_EXPORTER_CPU_LIMIT=0.25 POSTGRES_EXPORTER_MEM_LIMIT=64M POSTGRES_GAME_CPU_LIMIT=1.0 POSTGRES_GAME_MEM_LIMIT=512M POSTGRES_GAME_ROLES_CPU_LIMIT=0.25 POSTGRES_GAME_ROLES_MEM_LIMIT=128M POSTGRES_META_CPU_LIMIT=1.0 POSTGRES_META_MEM_LIMIT=512M REDIS_CPU_LIMIT=0.5 REDIS_EXPORTER_CPU_LIMIT=0.25 REDIS_EXPORTER_MEM_LIMIT=64M REDIS_MEM_LIMIT=256M
+isolation preflight: environment='tenant-isob'
+    deploy dir      : /opt/rpg-mmo-tenants/isob
+    compose project : rpg-t-isob
+    name prefix     : rpgt-isob
+::warning::environment 'tenant-isob' has no row in /home/ubuntu/repo/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/isob/deploy/.env — first deploy into this directory
+    port 20100 (gateway): free
+    port 20101 (gateway-metrics): free
+    port 20102 (gameserver): free
+    port 20103 (gameserver-metrics): free
+    port 20104 (postgres): free
+    port 20105 (postgres-game): free
+    port 20106 (redis): free
+    port 20107 (nakama-grpc): free
+    port 20108 (nakama-http): free
+    port 20109 (nakama-console): free
+    port 20110 (nakama-metrics): free
+    port 20111 (grafana): free
+    port 20112 (prometheus): free
+    port 20113 (otlp-grpc): free
+    port 20114 (otlp-http): free
+    port 20115 (loki): free
+    port 20116 (minio): free
+    port 20117 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+TLS certificate: /home/ubuntu/repo/backend/deploy/tenant/state/tls/isob/tls.crt
+Certificate SHA-256 fingerprint: 20:7B:41:FB:A5:A5:0C:0F:0C:83:D6:4A:76:04:E3:E3:DE:24:68:EE:FA:B5:42:5D:80:04:F9:55:CF:D6:D7:D7
+APPLIED: tenant state written; containers unchanged
+Run from backend/deploy:
+docker compose -p rpg-t-isob -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/isob.env --profile realtime up -d
+Watch: tenant is watched once started.
+Plugin build:
+cd /home/ubuntu/repo/backend/deploy && DOCKER_BUILDKIT=1 docker build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local\,dest=modules ..
+Run from backend/deploy:
+docker compose -p rpg-t-isoa -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/isoa.env --profile realtime up -d
+isolation preflight: environment='tenant-isoa'
+    deploy dir      : /opt/rpg-mmo-tenants/isoa
+    compose project : rpg-t-isoa
+    name prefix     : rpgt-isoa
+::warning::environment 'tenant-isoa' has no row in /home/ubuntu/repo/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/isoa/deploy/.env — first deploy into this directory
+    port 20000 (gateway): free
+    port 20001 (gateway-metrics): free
+    port 20002 (gameserver): free
+    port 20003 (gameserver-metrics): free
+    port 20004 (postgres): free
+    port 20005 (postgres-game): free
+    port 20006 (redis): free
+    port 20007 (nakama-grpc): free
+    port 20008 (nakama-http): free
+    port 20009 (nakama-console): free
+    port 20010 (nakama-metrics): free
+    port 20011 (grafana): free
+    port 20012 (prometheus): free
+    port 20013 (otlp-grpc): free
+    port 20014 (otlp-http): free
+    port 20015 (loki): free
+    port 20016 (minio): free
+    port 20017 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+Watch target file: /home/ubuntu/repo/backend/deploy/tenant/watch/isoa.targets
+gameserver 20003 /status
+gateway 20001 /metrics
+APPLIED: started rpg-t-isoa
+Plugin build:
+cd /home/ubuntu/repo/backend/deploy && DOCKER_BUILDKIT=1 docker build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local\,dest=modules ..
+Run from backend/deploy:
+docker compose -p rpg-t-isob -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/isob.env --profile realtime up -d
+isolation preflight: environment='tenant-isob'
+    deploy dir      : /opt/rpg-mmo-tenants/isob
+    compose project : rpg-t-isob
+    name prefix     : rpgt-isob
+::warning::environment 'tenant-isob' has no row in /home/ubuntu/repo/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/isob/deploy/.env — first deploy into this directory
+    port 20100 (gateway): free
+    port 20101 (gateway-metrics): free
+    port 20102 (gameserver): free
+    port 20103 (gameserver-metrics): free
+    port 20104 (postgres): free
+    port 20105 (postgres-game): free
+    port 20106 (redis): free
+    port 20107 (nakama-grpc): free
+    port 20108 (nakama-http): free
+    port 20109 (nakama-console): free
+    port 20110 (nakama-metrics): free
+    port 20111 (grafana): free
+    port 20112 (prometheus): free
+    port 20113 (otlp-grpc): free
+    port 20114 (otlp-http): free
+    port 20115 (loki): free
+    port 20116 (minio): free
+    port 20117 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+Watch target file: /home/ubuntu/repo/backend/deploy/tenant/watch/isob.targets
+gameserver 20103 /status
+gateway 20101 /metrics
+APPLIED: started rpg-t-isob
+[iso-r4-20261215-r1] measuring baseline of B
+[iso-r4-20261215-r1] stress phase: cpu
+[iso-r4-20261215-r1] stress phase: memory
+[iso-r4-20261215-r1] stress phase: connections
+[iso-r4-20261215-r1] stress phase: pgbench
+[iso-r4-20261215-r1] stress phase: redis
+[iso-r4-20261215-r1] stress phase: kill
+[iso-r4-20261215-r1] cross-tenant probes
+[iso-r4-20261215-r1] verdict: FAIL (report: /tmp/r4-evidence/report.md)
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from nakama-plugin.Dockerfile
+#1 transferring dockerfile: 2.85kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/heroiclabs/nakama-pluginbuilder:3.40.0
+#2 DONE 0.7s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#4 resolve docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 10.02kB done
+#5 DONE 0.0s
+
+#6 [builder 2/7] WORKDIR /backend
+#6 CACHED
+
+#7 [builder 6/7] RUN go mod download
+#7 CACHED
+
+#8 [builder 7/7] RUN go build --trimpath --buildmode=plugin -o /out/nakama.so .
+#8 CACHED
+
+#9 [builder 3/7] COPY shared/ shared/
+#9 CACHED
+
+#10 [builder 4/7] COPY nakama/ nakama/
+#10 CACHED
+
+#11 [builder 5/7] WORKDIR /backend/nakama
+#11 CACHED
+
+#12 [export 1/1] COPY --from=builder /out/nakama.so /nakama.so
+#12 CACHED
+
+#13 exporting to client directory
+#13 copying files 19.23MB 0.1s done
+#13 DONE 0.1s
+ Image postgres:16.4-alpine Pulling
+ Image redis:7.4-alpine Pulling
+ Image heroiclabs/nakama:3.40.0 Pulling
+ Image postgres:16.4-alpine Pulling
+ Image postgres:16.4-alpine Pulling
+ 4a603bc2424c Pulling fs layer 0B
+ 710f3da1112f Pulling fs layer 0B
+ 6c0bde7286d0 Pulling fs layer 0B
+ ad83137ff0b2 Pulling fs layer 0B
+ f55179448640 Pulling fs layer 0B
+ 4f4fb700ef54 Pulling fs layer 0B
+ 0e50696bc150 Pulling fs layer 0B
+ 4f4fb700ef54 Already exists 0B
+ 500aaa681781 Pulling fs layer 0B
+ 4f90fd4705e0 Pulling fs layer 0B
+ da9db072f522 Pulling fs layer 0B
+ 7c35d0b2112f Pulling fs layer 0B
+ d68e4f14dc32 Pulling fs layer 0B
+ 3c23ffc3610d Pulling fs layer 0B
+ 6886cb0fa181 Pulling fs layer 0B
+ b6fcda863f21 Pulling fs layer 0B
+ 09852ea151b6 Pulling fs layer 0B
+ 5b2b0e42c692 Pulling fs layer 0B
+ 754dcd3183db Pulling fs layer 0B
+ 500aaa681781 Pulling fs layer 0B
+ 4f90fd4705e0 Pulling fs layer 0B
+ d68e4f14dc32 Pulling fs layer 0B
+ da9db072f522 Pulling fs layer 0B
+ 5b2b0e42c692 Pulling fs layer 0B
+ 7c35d0b2112f Pulling fs layer 0B
+ 3c23ffc3610d Pulling fs layer 0B
+ b6fcda863f21 Pulling fs layer 0B
+ 6886cb0fa181 Pulling fs layer 0B
+ 09852ea151b6 Pulling fs layer 0B
+ 754dcd3183db Pulling fs layer 0B
+ 500aaa681781 Pulling fs layer 0B
+ da9db072f522 Pulling fs layer 0B
+ 09852ea151b6 Pulling fs layer 0B
+ 3c23ffc3610d Pulling fs layer 0B
+ 6886cb0fa181 Pulling fs layer 0B
+ d68e4f14dc32 Pulling fs layer 0B
+ 7c35d0b2112f Pulling fs layer 0B
+ 754dcd3183db Pulling fs layer 0B
+ 5b2b0e42c692 Pulling fs layer 0B
+ b6fcda863f21 Pulling fs layer 0B
+ 4f90fd4705e0 Pulling fs layer 0B
+ 79f0a77e8f9e Pulling fs layer 0B
+ 4f4fb700ef54 Pulling fs layer 0B
+ 826a44b2813c Pulling fs layer 0B
+ 68629629b516 Pulling fs layer 0B
+ 4f4fb700ef54 Already exists 0B
+ 0e50696bc150 Download complete 0B
+ 4a603bc2424c Download complete 0B
+ 710f3da1112f Download complete 0B
+ 6c0bde7286d0 Download complete 0B
+ 710f3da1112f Extracting 1B
+ 710f3da1112f Extracting 1B
+ f55179448640 Download complete 0B
+ ad83137ff0b2 Download complete 0B
+ 710f3da1112f Extracting 1B
+ b6fcda863f21 Download complete 0B
+ b6fcda863f21 Download complete 0B
+ b6fcda863f21 Download complete 0B
+ 710f3da1112f Extracting 1B
+ da9db072f522 Downloading 1.049MB
+ 4f90fd4705e0 Download complete 0B
+ da9db072f522 Downloading 1.049MB
+ 4f90fd4705e0 Download complete 0B
+ 4f90fd4705e0 Download complete 0B
+ da9db072f522 Downloading 1.049MB
+ 710f3da1112f Extracting 1B
+ da9db072f522 Download complete 0B
+ 710f3da1112f Extracting 1B
+ da9db072f522 Download complete 0B
+ da9db072f522 Download complete 0B
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ 500aaa681781 Download complete 0B
+ 710f3da1112f Extracting 1B
+ da9db072f522 Extracting 1B
+ 500aaa681781 Download complete 0B
+ 500aaa681781 Download complete 0B
+ 7c35d0b2112f Downloading 986B
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ 7c35d0b2112f Download complete 0B
+ 710f3da1112f Extracting 1B
+ da9db072f522 Extracting 1B
+ 7c35d0b2112f Download complete 0B
+ 7c35d0b2112f Download complete 0B
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ 3c23ffc3610d Download complete 0B
+ 710f3da1112f Extracting 1B
+ 3c23ffc3610d Download complete 0B
+ da9db072f522 Extracting 1B
+ 3c23ffc3610d Download complete 0B
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ 710f3da1112f Extracting 1B
+ 6886cb0fa181 Download complete 0B
+ d68e4f14dc32 Downloading 24.12MB
+ 6886cb0fa181 Download complete 0B
+ d68e4f14dc32 Downloading 24.12MB
+ d68e4f14dc32 Downloading 25.17MB
+ 6886cb0fa181 Download complete 0B
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ d68e4f14dc32 Downloading 54.53MB
+ d68e4f14dc32 Downloading 54.53MB
+ 710f3da1112f Extracting 2B
+ d68e4f14dc32 Downloading 55.57MB
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ d68e4f14dc32 Downloading 82.84MB
+ 09852ea151b6 Download complete 0B
+ 710f3da1112f Extracting 2B
+ 754dcd3183db Download complete 0B
+ 09852ea151b6 Download complete 0B
+ d68e4f14dc32 Downloading 83.89MB
+ 754dcd3183db Download complete 0B
+ 754dcd3183db Download complete 0B
+ d68e4f14dc32 Downloading 83.89MB
+ 09852ea151b6 Download complete 0B
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ d68e4f14dc32 Downloading 94.39MB
+ 710f3da1112f Extracting 2B
+ da9db072f522 Extracting 1B
+ d68e4f14dc32 Downloading 94.39MB
+ da9db072f522 Extracting 1B
+ d68e4f14dc32 Downloading 94.39MB
+ da9db072f522 Extracting 1B
+ d68e4f14dc32 Download complete 0B
+ 5b2b0e42c692 Download complete 0B
+ 710f3da1112f Extracting 2B
+ d68e4f14dc32 Download complete 0B
+ 5b2b0e42c692 Download complete 0B
+ d68e4f14dc32 Download complete 0B
+ da9db072f522 Extracting 1B
+ 5b2b0e42c692 Download complete 0B
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ 79f0a77e8f9e Downloading 10.49MB
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ da9db072f522 Extracting 1B
+ 710f3da1112f Pull complete 0B
+ 6c0bde7286d0 Pull complete 0B
+ ad83137ff0b2 Pull complete 0B
+ 79f0a77e8f9e Downloading 19.92MB
+ 68629629b516 Downloading 5.243MB
+ da9db072f522 Extracting 2B
+ f55179448640 Extracting 1B
+ da9db072f522 Extracting 2B
+ da9db072f522 Extracting 2B
+ 79f0a77e8f9e Download complete 0B
+ 826a44b2813c Downloading 5.243MB
+ 68629629b516 Downloading 19.92MB
+ da9db072f522 Extracting 2B
+ f55179448640 Extracting 1B
+ da9db072f522 Extracting 2B
+ da9db072f522 Extracting 2B
+ f55179448640 Extracting 1B
+ 826a44b2813c Download complete 0B
+ da9db072f522 Extracting 2B
+ 68629629b516 Download complete 0B
+ 68629629b516 Extracting 1B
+ da9db072f522 Extracting 2B
+ da9db072f522 Extracting 2B
+ 0e50696bc150 Pull complete 0B
+ f55179448640 Pull complete 0B
+ da9db072f522 Extracting 2B
+ da9db072f522 Extracting 2B
+ da9db072f522 Extracting 2B
+ 68629629b516 Extracting 1B
+ 4f4fb700ef54 Pull complete 0B
+ 4a603bc2424c Pull complete 0B
+ da9db072f522 Pull complete 0B
+ da9db072f522 Pull complete 0B
+ da9db072f522 Pull complete 0B
+ 68629629b516 Extracting 1B
+ 7c35d0b2112f Pull complete 0B
+ 7c35d0b2112f Pull complete 0B
+ 7c35d0b2112f Pull complete 0B
+ 68629629b516 Extracting 1B
+ 3c23ffc3610d Extracting 1B
+ 3c23ffc3610d Extracting 1B
+ 3c23ffc3610d Extracting 1B
+ 4f90fd4705e0 Extracting 1B
+ dfed3a5d50b9 Download complete 0B
+ 3c23ffc3610d Pull complete 0B
+ 5864e364268f Download complete 0B
+ 4f90fd4705e0 Pull complete 0B
+ 6886cb0fa181 Pull complete 0B
+ 3c23ffc3610d Pull complete 0B
+ 4f90fd4705e0 Pull complete 0B
+ 6886cb0fa181 Pull complete 0B
+ 3c23ffc3610d Pull complete 0B
+ 68629629b516 Extracting 1B
+ 6886cb0fa181 Pull complete 0B
+ 4f90fd4705e0 Pull complete 0B
+ 68629629b516 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ b08f8b45cd60 Downloading 45.82kB
+ 8c562a277ca2 Download complete 0B
+ 8c562a277ca2 Download complete 0B
+ 8c562a277ca2 Download complete 0B
+ 68629629b516 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ Image redis:7.4-alpine Pulled
+ b08f8b45cd60 Download complete 0B
+ b08f8b45cd60 Download complete 0B
+ b08f8b45cd60 Download complete 0B
+ d68e4f14dc32 Extracting 1B
+ 68629629b516 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ b4f8433f22d1 Download complete 0B
+ 68629629b516 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ 68629629b516 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ 68629629b516 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ 68629629b516 Extracting 2B
+ d68e4f14dc32 Extracting 1B
+ 68629629b516 Extracting 2B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ 68629629b516 Extracting 2B
+ d68e4f14dc32 Extracting 1B
+ 68629629b516 Extracting 2B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 2B
+ 68629629b516 Extracting 2B
+ d68e4f14dc32 Extracting 1B
+ d68e4f14dc32 Extracting 2B
+ 68629629b516 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ 68629629b516 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ 68629629b516 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ 68629629b516 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ 68629629b516 Extracting 3B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ 826a44b2813c Extracting 1B
+ 68629629b516 Pull complete 0B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ 826a44b2813c Extracting 1B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ 826a44b2813c Extracting 1B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ 4f4fb700ef54 Pull complete 0B
+ 79f0a77e8f9e Extracting 1B
+ 826a44b2813c Pull complete 0B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ d68e4f14dc32 Extracting 2B
+ 79f0a77e8f9e Extracting 1B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ 79f0a77e8f9e Extracting 1B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ 79f0a77e8f9e Extracting 1B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ 79f0a77e8f9e Extracting 1B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ 79f0a77e8f9e Extracting 1B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ 79f0a77e8f9e Extracting 1B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ 79f0a77e8f9e Extracting 1B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ 79f0a77e8f9e Extracting 1B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ 79f0a77e8f9e Extracting 1B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 3B
+ 79f0a77e8f9e Extracting 2B
+ d68e4f14dc32 Extracting 3B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ 79f0a77e8f9e Pull complete 0B
+ Image heroiclabs/nakama:3.40.0 Pulled
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 4B
+ d68e4f14dc32 Extracting 5B
+ d68e4f14dc32 Extracting 5B
+ d68e4f14dc32 Extracting 5B
+ d68e4f14dc32 Extracting 5B
+ d68e4f14dc32 Extracting 5B
+ d68e4f14dc32 Extracting 5B
+ d68e4f14dc32 Extracting 5B
+ d68e4f14dc32 Extracting 5B
+ d68e4f14dc32 Extracting 5B
+ d68e4f14dc32 Pull complete 0B
+ d68e4f14dc32 Pull complete 0B
+ d68e4f14dc32 Pull complete 0B
+ 5b2b0e42c692 Extracting 1B
+ b6fcda863f21 Pull complete 0B
+ b6fcda863f21 Pull complete 0B
+ b6fcda863f21 Pull complete 0B
+ 09852ea151b6 Pull complete 0B
+ 754dcd3183db Pull complete 0B
+ 754dcd3183db Pull complete 0B
+ 09852ea151b6 Pull complete 0B
+ 5b2b0e42c692 Pull complete 0B
+ 09852ea151b6 Pull complete 0B
+ 754dcd3183db Pull complete 0B
+ 5b2b0e42c692 Pull complete 0B
+ 5b2b0e42c692 Pull complete 0B
+ 500aaa681781 Pull complete 0B
+ 500aaa681781 Pull complete 0B
+ Image postgres:16.4-alpine Pulled
+ 500aaa681781 Pull complete 0B
+ Image postgres:16.4-alpine Pulled
+ Image postgres:16.4-alpine Pulled
+ Network rpg-t-isoa_default Creating
+ Network rpg-t-isoa_gameserver-data Creating
+ Network rpg-t-isoa_gameserver-edge Creating
+ Volume rpg-t-isoa_postgres-data Creating
+ Volume rpg-t-isoa_postgres-game-data Creating
+ Volume rpg-t-isoa_redis-data Creating
+ Volume rpg-t-isoa_redis-data Created
+ Volume rpg-t-isoa_postgres-data Created
+ Volume rpg-t-isoa_postgres-game-data Created
+ Network rpg-t-isoa_gameserver-edge Created
+ Network rpg-t-isoa_gameserver-data Created
+ Network rpg-t-isoa_default Created
+ Container rpgt-isoa-redis Creating
+ Container rpgt-isoa-postgres-game Creating
+ Container rpgt-isoa-postgres Creating
+ Container rpgt-isoa-redis Created
+ Container rpgt-isoa-gateway Creating
+ Container rpgt-isoa-postgres-game Created
+ Container rpg-t-isoa-postgres-game-roles-1 Creating
+ Container rpgt-isoa-postgres Created
+ Container rpgt-isoa-nakama Creating
+ Container rpgt-isoa-gateway Created
+ Container rpgt-isoa-nakama Created
+ Container rpg-t-isoa-postgres-game-roles-1 Created
+ Container rpgt-isoa-gameserver Creating
+ Container rpgt-isoa-gameserver Created
+ Container rpgt-isoa-postgres Starting
+ Container rpgt-isoa-postgres-game Starting
+ Container rpgt-isoa-redis Starting
+ Container rpgt-isoa-postgres Started
+ Container rpgt-isoa-postgres Waiting
+ Container rpgt-isoa-postgres-game Started
+ Container rpgt-isoa-postgres-game Waiting
+ Container rpgt-isoa-redis Started
+ Container rpgt-isoa-redis Waiting
+ Container rpgt-isoa-postgres Healthy
+ Container rpgt-isoa-nakama Starting
+ Container rpgt-isoa-redis Healthy
+ Container rpgt-isoa-gateway Starting
+ Container rpgt-isoa-postgres-game Healthy
+ Container rpg-t-isoa-postgres-game-roles-1 Starting
+ Container rpgt-isoa-nakama Started
+ Container rpgt-isoa-gateway Started
+ Container rpg-t-isoa-postgres-game-roles-1 Started
+ Container rpg-t-isoa-postgres-game-roles-1 Waiting
+ Container rpg-t-isoa-postgres-game-roles-1 Exited
+ Container rpgt-isoa-gameserver Starting
+ Container rpgt-isoa-gameserver Started
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from nakama-plugin.Dockerfile
+#1 transferring dockerfile: 2.85kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/heroiclabs/nakama-pluginbuilder:3.40.0
+#2 DONE 0.3s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#4 resolve docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 10.02kB done
+#5 DONE 0.0s
+
+#6 [builder 4/7] COPY nakama/ nakama/
+#6 CACHED
+
+#7 [builder 6/7] RUN go mod download
+#7 CACHED
+
+#8 [builder 5/7] WORKDIR /backend/nakama
+#8 CACHED
+
+#9 [builder 7/7] RUN go build --trimpath --buildmode=plugin -o /out/nakama.so .
+#9 CACHED
+
+#10 [builder 3/7] COPY shared/ shared/
+#10 CACHED
+
+#11 [builder 2/7] WORKDIR /backend
+#11 CACHED
+
+#12 [export 1/1] COPY --from=builder /out/nakama.so /nakama.so
+#12 CACHED
+
+#13 exporting to client directory
+#13 copying files 19.23MB 0.1s done
+#13 DONE 0.1s
+ Network rpg-t-isob_default Creating
+ Network rpg-t-isob_gameserver-data Creating
+ Network rpg-t-isob_gameserver-edge Creating
+ Volume rpg-t-isob_postgres-data Creating
+ Volume rpg-t-isob_postgres-game-data Creating
+ Volume rpg-t-isob_redis-data Creating
+ Volume rpg-t-isob_postgres-data Created
+ Volume rpg-t-isob_postgres-game-data Created
+ Volume rpg-t-isob_redis-data Created
+ Network rpg-t-isob_default Created
+ Container rpgt-isob-postgres Creating
+ Network rpg-t-isob_gameserver-edge Created
+ Network rpg-t-isob_gameserver-data Created
+ Container rpgt-isob-postgres-game Creating
+ Container rpgt-isob-redis Creating
+ Container rpgt-isob-postgres Created
+ Container rpgt-isob-nakama Creating
+ Container rpgt-isob-redis Created
+ Container rpgt-isob-gateway Creating
+ Container rpgt-isob-postgres-game Created
+ Container rpg-t-isob-postgres-game-roles-1 Creating
+ Container rpgt-isob-nakama Created
+ Container rpgt-isob-gateway Created
+ Container rpg-t-isob-postgres-game-roles-1 Created
+ Container rpgt-isob-gameserver Creating
+ Container rpgt-isob-gameserver Created
+ Container rpgt-isob-postgres Starting
+ Container rpgt-isob-postgres-game Starting
+ Container rpgt-isob-redis Starting
+ Container rpgt-isob-postgres Started
+ Container rpgt-isob-postgres Waiting
+ Container rpgt-isob-postgres-game Started
+ Container rpgt-isob-postgres-game Waiting
+ Container rpgt-isob-redis Started
+ Container rpgt-isob-redis Waiting
+ Container rpgt-isob-postgres Healthy
+ Container rpgt-isob-nakama Starting
+ Container rpgt-isob-redis Healthy
+ Container rpgt-isob-gateway Starting
+ Container rpgt-isob-nakama Started
+ Container rpgt-isob-postgres-game Healthy
+ Container rpg-t-isob-postgres-game-roles-1 Starting
+ Container rpgt-isob-gateway Started
+ Container rpg-t-isob-postgres-game-roles-1 Started
+ Container rpg-t-isob-postgres-game-roles-1 Waiting
+ Container rpg-t-isob-postgres-game-roles-1 Exited
+ Container rpgt-isob-gameserver Starting
+ Container rpgt-isob-gameserver Started

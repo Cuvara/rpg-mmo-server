@@ -39,6 +39,10 @@ case "${1:-}" in
     kill) touch "$w/stressed" ;;
     run)
         case " $* " in
+            *" python:3.12-alpine "*)
+                phase=base; [[ ! -e $w/stressed ]] || phase=stress
+                cat "$w/inner-redis.$phase"
+                [[ ! -e $w/inner-fail ]] || exit 1 ;;
             *" -d "*) touch "$w/stressed"; echo fakeid ;;
             *)
                 host=${*: -2:1}
@@ -63,7 +67,14 @@ case "${1:-}" in
             *" config --format json "*) echo '{"services":{"postgres":{"ports":[{"target":5432,"host_ip":"127.0.0.1"}]}}}' ;;
             *" ps --all --quiet "*) echo internal-ports-container ;;
         esac ;;
-    exec|build) ;;
+    exec)
+        if [[ $* == *' psql -X '* ]]; then
+            cat > /dev/null
+            phase=base; [[ ! -e $w/stressed ]] || phase=stress
+            cat "$w/inner-pg.$phase"
+            [[ ! -e $w/inner-fail ]] || exit 1
+        elif [[ ${*: -1} == true && -e $w/exec-fail ]]; then exit 1; fi ;;
+    build) ;;
     *) exit 98 ;;
 esac
 exit 0
@@ -187,6 +198,7 @@ run_case() {
 # ------------------------------------------------------------------- fixtures
 status_json() { printf '{"ok": true, "achieved_tick_hz": %s, "tick_p50_ms": 5, "tick_p99_ms": %s, "players_online": 0}\n' "$1" "$2"; }
 reset() {
+    rm -f "$WORK/inner-fail" "$WORK/exec-fail"
     rm -rf -- "$TENANT_STATE_DIR" "$WORK/run" "$WORK/cwd"/* "$WORK/stressed" "$WORK/metrics-hist" "$WORK/metrics.n" "$WORK/restarts.stress" "$WORK/curl-fail" "$WORK/docker-fail" "$WORK/b-ips" "$WORK/rtt-fail"
     : > "$WORK/calls.log"
     : > "$WORK/docker-ps.out"
@@ -197,6 +209,10 @@ reset() {
     echo 6000000 > "$WORK/step.stress"    # 6 ms: inside tolerance
     status_json 59.9 10 > "$WORK/status.base.json"
     status_json 59.8 11 > "$WORK/status.stress.json"
+    printf 'Time: 0.200 ms\n' > "$WORK/inner-pg.base"
+    printf 'Time: 0.300 ms\n' > "$WORK/inner-pg.stress"
+    printf 'INNER_MS 0.100\n' > "$WORK/inner-redis.base"
+    printf 'INNER_MS 0.150\n' > "$WORK/inner-redis.stress"
 }
 calls() { grep -c . "$WORK/calls.log" 2> /dev/null || true; }
 # nn <args...>: dry or live run from an empty cwd; stdout in out, stderr in err.
@@ -611,6 +627,75 @@ p50_from_metrics_histogram() {
     awk -F '\t' '$2 == "metric" && $4 == "tick_p50_ms" && $5 == "10.000" && $9 == "PASS" {f=1} END {exit !f}' "$WORK/run/report.tsv"
 }
 shell_syntax() { bash -n "$NN" && bash -n "$HERE/noisy_neighbour_test.sh"; }
+
+inner_probes_normal() {
+    reset; fast
+    live; rc_is 0 $? || return 1
+    tsv_row metric pg_inner_median_ms PASS && tsv_row metric redis_inner_p95_ms PASS &&
+        grep -q $'^pg_inner_median_ms\t0.200$' "$WORK/run/measure-baseline.tsv" &&
+        grep -q $'^redis_inner_median_ms\t0.150$' "$WORK/run/measure-cpu.tsv"
+}
+inner_probes_invalid() {
+    reset; fast
+    printf 'Time: garbage ms\nTime: -1 ms\n' > "$WORK/inner-pg.stress"
+    : > "$WORK/inner-redis.stress"
+    live; rc_is 1 $? || return 1
+    tsv_row metric pg_inner_p95_ms NOT_MEASURED && tsv_row metric redis_inner_median_ms NOT_MEASURED &&
+        tsv_row metric pg_inner_failed_probes FAIL && tsv_row metric redis_inner_failed_probes FAIL
+}
+inner_probes_failed_exit() {
+    reset; fast; touch "$WORK/inner-fail"
+    live; rc_is 3 $? || return 1
+    tsv_row metric pg_inner_median_ms NOT_MEASURED && tsv_row metric redis_inner_p95_ms NOT_MEASURED &&
+        grep -q $'^pg_inner_failed_probes\t1$' "$WORK/run/measure-baseline.tsv"
+}
+inner_probes_outside_bound() {
+    reset; fast
+    printf 'Time: 10.201 ms\n' > "$WORK/inner-pg.stress"
+    printf 'INNER_MS 10.101\n' > "$WORK/inner-redis.stress"
+    live; rc_is 1 $? || return 1
+    tsv_row metric pg_inner_median_ms FAIL && tsv_row metric pg_inner_p95_ms FAIL &&
+        tsv_row metric redis_inner_median_ms FAIL && tsv_row metric redis_inner_p95_ms FAIL
+}
+exec_controls_info() {
+    reset; fast
+    live; rc_is 0 $? || return 1
+    tsv_row metric exec_pg_median_ms INFO && tsv_row metric exec_redis_p95_ms INFO &&
+        tsv_row metric pg_minus_exec_median_ms INFO &&
+        grep -q $'^pg_minus_exec_median_ms\t0.000$' "$WORK/run/measure-cpu.tsv" &&
+        [[ $(grep -c 'docker exec rpgt-iso-b-postgres-game true$' "$WORK/calls.log") == 7 ]] &&
+        [[ $(grep -c 'docker exec rpgt-iso-b-redis true$' "$WORK/calls.log") == 7 ]]
+}
+exec_control_failure() {
+    reset; fast; touch "$WORK/exec-fail"
+    live; rc_is 3 $? || return 1
+    tsv_row metric exec_pg_median_ms NOT_MEASURED && tsv_row metric exec_redis_p95_ms NOT_MEASURED &&
+        tsv_row metric exec_pg_failed_probes INFO &&
+        tsv_row metric pg_minus_exec_median_ms NOT_MEASURED
+}
+sealed_missing_env_aborts() {
+    reset; fast
+    rm "$TENANT_STATE_DIR/env/iso-a.env"
+    live; rc_is 1 $? || return 1
+    report_has 'sealed setup iso-a failed' && ! grep -q ' up -d' "$WORK/calls.log"
+}
+sealed_append_failure_aborts() {
+    reset; fast
+    # procfs is read-only even when this suite runs as root.
+    rm "$TENANT_STATE_DIR/env/iso-a.env"
+    ln -s /proc/version "$TENANT_STATE_DIR/env/iso-a.env"
+    live; rc_is 1 $? || return 1
+    report_has 'sealed setup iso-a failed' && ! grep -q ' up -d' "$WORK/calls.log"
+}
+
+run_case 'persistent probes parse timing and RESP samples' inner_probes_normal
+run_case 'garbage and empty inner output is NOT_MEASURED with failed counts' inner_probes_invalid
+run_case 'failed inner command invalidates timing output' inner_probes_failed_exit
+run_case 'inner metrics use the same baseline plus 10 ms bounds' inner_probes_outside_bound
+run_case 'exec controls are measured each phase and residuals are INFO' exec_controls_info
+run_case 'failed exec controls are NOT_MEASURED with failed count' exec_control_failure
+run_case 'sealed setup aborts when provision leaves no env file' sealed_missing_env_aborts
+run_case 'sealed setup aborts when its append fails' sealed_append_failure_aborts
 
 run_case 'default run prints the plan, exits 0' default_prints_plan
 run_case 'default run makes no docker, curl or tenant call' default_makes_no_docker_call

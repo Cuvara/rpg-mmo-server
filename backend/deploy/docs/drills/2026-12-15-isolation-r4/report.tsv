@@ -1,0 +1,240 @@
+run_id	kind	phase	metric	baseline	stressed	delta_pct	limit	verdict
+iso-r4-20261215-r1	metric	cpu	tick_rate_hz	59.98643277851883	59.993372021505394	0.0	>= 47.989	PASS
+iso-r4-20261215-r1	metric	cpu	tick_p50_ms	0.500	0.500	0.0	<= 10.500	PASS
+iso-r4-20261215-r1	metric	cpu	tick_p99_ms	0.500	0.500	0.0	<= 10.500	PASS
+iso-r4-20261215-r1	metric	cpu	pg_median_ms	64.296	86.106	33.9	<= 77.155	FAIL
+iso-r4-20261215-r1	metric	cpu	pg_p95_ms	81.300	105.975	30.4	<= 97.560	FAIL
+iso-r4-20261215-r1	metric	cpu	pg_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	cpu	redis_median_ms	60.837	80.398	32.2	<= 73.004	FAIL
+iso-r4-20261215-r1	metric	cpu	redis_p95_ms	78.003	89.323	14.5	<= 93.604	PASS
+iso-r4-20261215-r1	metric	cpu	redis_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	cpu	pg_inner_median_ms	0.051	0.030	-41.2	<= 10.051	PASS
+iso-r4-20261215-r1	metric	cpu	pg_inner_p95_ms	0.079	0.067	-15.2	<= 10.079	PASS
+iso-r4-20261215-r1	metric	cpu	pg_inner_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	cpu	exec_pg_median_ms	58.918	83.801	42.2	-	INFO
+iso-r4-20261215-r1	metric	cpu	exec_pg_p95_ms	59.900	142.314	137.6	-	INFO
+iso-r4-20261215-r1	metric	cpu	exec_pg_failed_probes	0	0	0.0	-	INFO
+iso-r4-20261215-r1	metric	cpu	pg_minus_exec_median_ms	5.378	2.305	-57.1	-	INFO
+iso-r4-20261215-r1	metric	cpu	pg_minus_exec_p95_ms	21.400	-36.339	-269.8	-	INFO
+iso-r4-20261215-r1	metric	cpu	redis_inner_median_ms	0.035	0.042	20.0	<= 10.035	PASS
+iso-r4-20261215-r1	metric	cpu	redis_inner_p95_ms	0.075	0.092	22.7	<= 10.075	PASS
+iso-r4-20261215-r1	metric	cpu	redis_inner_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	cpu	exec_redis_median_ms	67.262	79.311	17.9	-	INFO
+iso-r4-20261215-r1	metric	cpu	exec_redis_p95_ms	94.536	83.443	-11.7	-	INFO
+iso-r4-20261215-r1	metric	cpu	exec_redis_failed_probes	0	0	0.0	-	INFO
+iso-r4-20261215-r1	metric	cpu	redis_minus_exec_median_ms	-6.425	1.087	-116.9	-	INFO
+iso-r4-20261215-r1	metric	cpu	redis_minus_exec_p95_ms	-16.533	5.880	-135.6	-	INFO
+iso-r4-20261215-r1	metric	cpu	rtt_median_ms	2.812	3.670	30.5	<= 12.812	PASS
+iso-r4-20261215-r1	metric	cpu	rtt_p95_ms	3.078	3.841	24.8	<= 13.078	PASS
+iso-r4-20261215-r1	metric	cpu	rtt_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	cpu	restarts_total	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	cpu	oom_killed_containers	0	0	0.0	== 0	PASS
+iso-r4-20261215-r1	metric	cpu	gameserver_up	1	1	0.0	== 1	PASS
+iso-r4-20261215-r1	metric	cpu	cpu_pct_gameserver	0.81	0.54	-33.3	-	INFO
+iso-r4-20261215-r1	metric	cpu	mem_pct_gameserver	6.79	6.91	1.8	-	INFO
+iso-r4-20261215-r1	metric	cpu	cpu_pct_postgres-game	0.02	4.34	21600.0	-	INFO
+iso-r4-20261215-r1	metric	cpu	mem_pct_postgres-game	5.29	5.65	6.8	-	INFO
+iso-r4-20261215-r1	metric	cpu	cpu_pct_redis	0.47	0.50	6.4	-	INFO
+iso-r4-20261215-r1	metric	cpu	mem_pct_redis	1.56	1.60	2.6	-	INFO
+iso-r4-20261215-r1	metric	memory	tick_rate_hz	59.98643277851883	59.98708442080169	0.0	>= 47.989	PASS
+iso-r4-20261215-r1	metric	memory	tick_p50_ms	0.500	0.500	0.0	<= 10.500	PASS
+iso-r4-20261215-r1	metric	memory	tick_p99_ms	0.500	0.500	0.0	<= 10.500	PASS
+iso-r4-20261215-r1	metric	memory	pg_median_ms	64.296	63.710	-0.9	<= 77.155	PASS
+iso-r4-20261215-r1	metric	memory	pg_p95_ms	81.300	65.877	-19.0	<= 97.560	PASS
+iso-r4-20261215-r1	metric	memory	pg_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	memory	redis_median_ms	60.837	61.144	0.5	<= 73.004	PASS
+iso-r4-20261215-r1	metric	memory	redis_p95_ms	78.003	76.934	-1.4	<= 93.604	PASS
+iso-r4-20261215-r1	metric	memory	redis_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	memory	pg_inner_median_ms	0.051	0.052	2.0	<= 10.051	PASS
+iso-r4-20261215-r1	metric	memory	pg_inner_p95_ms	0.079	0.107	35.4	<= 10.079	PASS
+iso-r4-20261215-r1	metric	memory	pg_inner_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	memory	exec_pg_median_ms	58.918	59.428	0.9	-	INFO
+iso-r4-20261215-r1	metric	memory	exec_pg_p95_ms	59.900	89.971	50.2	-	INFO
+iso-r4-20261215-r1	metric	memory	exec_pg_failed_probes	0	0	0.0	-	INFO
+iso-r4-20261215-r1	metric	memory	pg_minus_exec_median_ms	5.378	4.282	-20.4	-	INFO
+iso-r4-20261215-r1	metric	memory	pg_minus_exec_p95_ms	21.400	-24.094	-212.6	-	INFO
+iso-r4-20261215-r1	metric	memory	redis_inner_median_ms	0.035	0.020	-42.9	<= 10.035	PASS
+iso-r4-20261215-r1	metric	memory	redis_inner_p95_ms	0.075	0.028	-62.7	<= 10.075	PASS
+iso-r4-20261215-r1	metric	memory	redis_inner_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	memory	exec_redis_median_ms	67.262	59.301	-11.8	-	INFO
+iso-r4-20261215-r1	metric	memory	exec_redis_p95_ms	94.536	74.433	-21.3	-	INFO
+iso-r4-20261215-r1	metric	memory	exec_redis_failed_probes	0	0	0.0	-	INFO
+iso-r4-20261215-r1	metric	memory	redis_minus_exec_median_ms	-6.425	1.843	-128.7	-	INFO
+iso-r4-20261215-r1	metric	memory	redis_minus_exec_p95_ms	-16.533	2.501	-115.1	-	INFO
+iso-r4-20261215-r1	metric	memory	rtt_median_ms	2.812	2.909	3.4	<= 12.812	PASS
+iso-r4-20261215-r1	metric	memory	rtt_p95_ms	3.078	3.085	0.2	<= 13.078	PASS
+iso-r4-20261215-r1	metric	memory	rtt_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	memory	restarts_total	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	memory	oom_killed_containers	0	0	0.0	== 0	PASS
+iso-r4-20261215-r1	metric	memory	gameserver_up	1	1	0.0	== 1	PASS
+iso-r4-20261215-r1	metric	memory	cpu_pct_gameserver	0.81	0.84	3.7	-	INFO
+iso-r4-20261215-r1	metric	memory	mem_pct_gameserver	6.79	6.96	2.5	-	INFO
+iso-r4-20261215-r1	metric	memory	cpu_pct_postgres-game	0.02	0.02	0.0	-	INFO
+iso-r4-20261215-r1	metric	memory	mem_pct_postgres-game	5.29	5.72	8.1	-	INFO
+iso-r4-20261215-r1	metric	memory	cpu_pct_redis	0.47	0.48	2.1	-	INFO
+iso-r4-20261215-r1	metric	memory	mem_pct_redis	1.56	1.66	6.4	-	INFO
+iso-r4-20261215-r1	metric	connections	tick_rate_hz	59.98643277851883	59.97130466027527	-0.0	>= 47.989	PASS
+iso-r4-20261215-r1	metric	connections	tick_p50_ms	0.500	0.500	0.0	<= 10.500	PASS
+iso-r4-20261215-r1	metric	connections	tick_p99_ms	0.500	0.500	0.0	<= 10.500	PASS
+iso-r4-20261215-r1	metric	connections	pg_median_ms	64.296	64.468	0.3	<= 77.155	PASS
+iso-r4-20261215-r1	metric	connections	pg_p95_ms	81.300	94.223	15.9	<= 97.560	PASS
+iso-r4-20261215-r1	metric	connections	pg_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	connections	redis_median_ms	60.837	61.695	1.4	<= 73.004	PASS
+iso-r4-20261215-r1	metric	connections	redis_p95_ms	78.003	81.573	4.6	<= 93.604	PASS
+iso-r4-20261215-r1	metric	connections	redis_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	connections	pg_inner_median_ms	0.051	0.043	-15.7	<= 10.051	PASS
+iso-r4-20261215-r1	metric	connections	pg_inner_p95_ms	0.079	0.072	-8.9	<= 10.079	PASS
+iso-r4-20261215-r1	metric	connections	pg_inner_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	connections	exec_pg_median_ms	58.918	59.605	1.2	-	INFO
+iso-r4-20261215-r1	metric	connections	exec_pg_p95_ms	59.900	69.741	16.4	-	INFO
+iso-r4-20261215-r1	metric	connections	exec_pg_failed_probes	0	0	0.0	-	INFO
+iso-r4-20261215-r1	metric	connections	pg_minus_exec_median_ms	5.378	4.863	-9.6	-	INFO
+iso-r4-20261215-r1	metric	connections	pg_minus_exec_p95_ms	21.400	24.482	14.4	-	INFO
+iso-r4-20261215-r1	metric	connections	redis_inner_median_ms	0.035	0.038	8.6	<= 10.035	PASS
+iso-r4-20261215-r1	metric	connections	redis_inner_p95_ms	0.075	0.091	21.3	<= 10.075	PASS
+iso-r4-20261215-r1	metric	connections	redis_inner_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	connections	exec_redis_median_ms	67.262	69.836	3.8	-	INFO
+iso-r4-20261215-r1	metric	connections	exec_redis_p95_ms	94.536	98.555	4.3	-	INFO
+iso-r4-20261215-r1	metric	connections	exec_redis_failed_probes	0	0	0.0	-	INFO
+iso-r4-20261215-r1	metric	connections	redis_minus_exec_median_ms	-6.425	-8.141	26.7	-	INFO
+iso-r4-20261215-r1	metric	connections	redis_minus_exec_p95_ms	-16.533	-16.982	2.7	-	INFO
+iso-r4-20261215-r1	metric	connections	rtt_median_ms	2.812	3.083	9.6	<= 12.812	PASS
+iso-r4-20261215-r1	metric	connections	rtt_p95_ms	3.078	4.989	62.1	<= 13.078	PASS
+iso-r4-20261215-r1	metric	connections	rtt_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	connections	restarts_total	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	connections	oom_killed_containers	0	0	0.0	== 0	PASS
+iso-r4-20261215-r1	metric	connections	gameserver_up	1	1	0.0	== 1	PASS
+iso-r4-20261215-r1	metric	connections	cpu_pct_gameserver	0.81	0.78	-3.7	-	INFO
+iso-r4-20261215-r1	metric	connections	mem_pct_gameserver	6.79	7.19	5.9	-	INFO
+iso-r4-20261215-r1	metric	connections	cpu_pct_postgres-game	0.02	0.00	-100.0	-	INFO
+iso-r4-20261215-r1	metric	connections	mem_pct_postgres-game	5.29	5.72	8.1	-	INFO
+iso-r4-20261215-r1	metric	connections	cpu_pct_redis	0.47	0.43	-8.5	-	INFO
+iso-r4-20261215-r1	metric	connections	mem_pct_redis	1.56	1.67	7.1	-	INFO
+iso-r4-20261215-r1	metric	pgbench	tick_rate_hz	59.98643277851883	59.99818094440727	0.0	>= 47.989	PASS
+iso-r4-20261215-r1	metric	pgbench	tick_p50_ms	0.500	0.500	0.0	<= 10.500	PASS
+iso-r4-20261215-r1	metric	pgbench	tick_p99_ms	0.500	0.500	0.0	<= 10.500	PASS
+iso-r4-20261215-r1	metric	pgbench	pg_median_ms	64.296	97.876	52.2	<= 77.155	FAIL
+iso-r4-20261215-r1	metric	pgbench	pg_p95_ms	81.300	112.154	38.0	<= 97.560	FAIL
+iso-r4-20261215-r1	metric	pgbench	pg_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	pgbench	redis_median_ms	60.837	92.292	51.7	<= 73.004	FAIL
+iso-r4-20261215-r1	metric	pgbench	redis_p95_ms	78.003	113.862	46.0	<= 93.604	FAIL
+iso-r4-20261215-r1	metric	pgbench	redis_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	pgbench	pg_inner_median_ms	0.051	0.086	68.6	<= 10.051	PASS
+iso-r4-20261215-r1	metric	pgbench	pg_inner_p95_ms	0.079	0.124	57.0	<= 10.079	PASS
+iso-r4-20261215-r1	metric	pgbench	pg_inner_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	pgbench	exec_pg_median_ms	58.918	90.043	52.8	-	INFO
+iso-r4-20261215-r1	metric	pgbench	exec_pg_p95_ms	59.900	95.125	58.8	-	INFO
+iso-r4-20261215-r1	metric	pgbench	exec_pg_failed_probes	0	0	0.0	-	INFO
+iso-r4-20261215-r1	metric	pgbench	pg_minus_exec_median_ms	5.378	7.833	45.6	-	INFO
+iso-r4-20261215-r1	metric	pgbench	pg_minus_exec_p95_ms	21.400	17.029	-20.4	-	INFO
+iso-r4-20261215-r1	metric	pgbench	redis_inner_median_ms	0.035	0.063	80.0	<= 10.035	PASS
+iso-r4-20261215-r1	metric	pgbench	redis_inner_p95_ms	0.075	0.133	77.3	<= 10.075	PASS
+iso-r4-20261215-r1	metric	pgbench	redis_inner_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	pgbench	exec_redis_median_ms	67.262	97.156	44.4	-	INFO
+iso-r4-20261215-r1	metric	pgbench	exec_redis_p95_ms	94.536	139.067	47.1	-	INFO
+iso-r4-20261215-r1	metric	pgbench	exec_redis_failed_probes	0	0	0.0	-	INFO
+iso-r4-20261215-r1	metric	pgbench	redis_minus_exec_median_ms	-6.425	-4.864	-24.3	-	INFO
+iso-r4-20261215-r1	metric	pgbench	redis_minus_exec_p95_ms	-16.533	-25.205	52.5	-	INFO
+iso-r4-20261215-r1	metric	pgbench	rtt_median_ms	2.812	4.282	52.3	<= 12.812	PASS
+iso-r4-20261215-r1	metric	pgbench	rtt_p95_ms	3.078	6.004	95.1	<= 13.078	PASS
+iso-r4-20261215-r1	metric	pgbench	rtt_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	pgbench	restarts_total	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	pgbench	oom_killed_containers	0	0	0.0	== 0	PASS
+iso-r4-20261215-r1	metric	pgbench	gameserver_up	1	1	0.0	== 1	PASS
+iso-r4-20261215-r1	metric	pgbench	cpu_pct_gameserver	0.81	0.78	-3.7	-	INFO
+iso-r4-20261215-r1	metric	pgbench	mem_pct_gameserver	6.79	7.34	8.1	-	INFO
+iso-r4-20261215-r1	metric	pgbench	cpu_pct_postgres-game	0.02	0.00	-100.0	-	INFO
+iso-r4-20261215-r1	metric	pgbench	mem_pct_postgres-game	5.29	5.72	8.1	-	INFO
+iso-r4-20261215-r1	metric	pgbench	cpu_pct_redis	0.47	0.47	0.0	-	INFO
+iso-r4-20261215-r1	metric	pgbench	mem_pct_redis	1.56	1.57	0.6	-	INFO
+iso-r4-20261215-r1	metric	redis	tick_rate_hz	59.98643277851883	59.986229861004254	-0.0	>= 47.989	PASS
+iso-r4-20261215-r1	metric	redis	tick_p50_ms	0.500	0.500	0.0	<= 10.500	PASS
+iso-r4-20261215-r1	metric	redis	tick_p99_ms	0.500	0.500	0.0	<= 10.500	PASS
+iso-r4-20261215-r1	metric	redis	pg_median_ms	64.296	87.020	35.3	<= 77.155	FAIL
+iso-r4-20261215-r1	metric	redis	pg_p95_ms	81.300	121.674	49.7	<= 97.560	FAIL
+iso-r4-20261215-r1	metric	redis	pg_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	redis	redis_median_ms	60.837	78.287	28.7	<= 73.004	FAIL
+iso-r4-20261215-r1	metric	redis	redis_p95_ms	78.003	87.119	11.7	<= 93.604	PASS
+iso-r4-20261215-r1	metric	redis	redis_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	redis	pg_inner_median_ms	0.051	0.062	21.6	<= 10.051	PASS
+iso-r4-20261215-r1	metric	redis	pg_inner_p95_ms	0.079	0.177	124.1	<= 10.079	PASS
+iso-r4-20261215-r1	metric	redis	pg_inner_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	redis	exec_pg_median_ms	58.918	76.740	30.2	-	INFO
+iso-r4-20261215-r1	metric	redis	exec_pg_p95_ms	59.900	89.150	48.8	-	INFO
+iso-r4-20261215-r1	metric	redis	exec_pg_failed_probes	0	0	0.0	-	INFO
+iso-r4-20261215-r1	metric	redis	pg_minus_exec_median_ms	5.378	10.280	91.1	-	INFO
+iso-r4-20261215-r1	metric	redis	pg_minus_exec_p95_ms	21.400	32.524	52.0	-	INFO
+iso-r4-20261215-r1	metric	redis	redis_inner_median_ms	0.035	0.038	8.6	<= 10.035	PASS
+iso-r4-20261215-r1	metric	redis	redis_inner_p95_ms	0.075	0.075	0.0	<= 10.075	PASS
+iso-r4-20261215-r1	metric	redis	redis_inner_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	redis	exec_redis_median_ms	67.262	78.147	16.2	-	INFO
+iso-r4-20261215-r1	metric	redis	exec_redis_p95_ms	94.536	119.459	26.4	-	INFO
+iso-r4-20261215-r1	metric	redis	exec_redis_failed_probes	0	0	0.0	-	INFO
+iso-r4-20261215-r1	metric	redis	redis_minus_exec_median_ms	-6.425	0.140	-102.2	-	INFO
+iso-r4-20261215-r1	metric	redis	redis_minus_exec_p95_ms	-16.533	-32.340	95.6	-	INFO
+iso-r4-20261215-r1	metric	redis	rtt_median_ms	2.812	3.299	17.3	<= 12.812	PASS
+iso-r4-20261215-r1	metric	redis	rtt_p95_ms	3.078	5.234	70.0	<= 13.078	PASS
+iso-r4-20261215-r1	metric	redis	rtt_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	redis	restarts_total	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	redis	oom_killed_containers	0	0	0.0	== 0	PASS
+iso-r4-20261215-r1	metric	redis	gameserver_up	1	1	0.0	== 1	PASS
+iso-r4-20261215-r1	metric	redis	cpu_pct_gameserver	0.81	0.79	-2.5	-	INFO
+iso-r4-20261215-r1	metric	redis	mem_pct_gameserver	6.79	7.40	9.0	-	INFO
+iso-r4-20261215-r1	metric	redis	cpu_pct_postgres-game	0.02	0.00	-100.0	-	INFO
+iso-r4-20261215-r1	metric	redis	mem_pct_postgres-game	5.29	5.72	8.1	-	INFO
+iso-r4-20261215-r1	metric	redis	cpu_pct_redis	0.47	0.47	0.0	-	INFO
+iso-r4-20261215-r1	metric	redis	mem_pct_redis	1.56	1.67	7.1	-	INFO
+iso-r4-20261215-r1	metric	kill	tick_rate_hz	59.98643277851883	59.99940543589184	0.0	>= 47.989	PASS
+iso-r4-20261215-r1	metric	kill	tick_p50_ms	0.500	0.500	0.0	<= 10.500	PASS
+iso-r4-20261215-r1	metric	kill	tick_p99_ms	0.500	0.500	0.0	<= 10.500	PASS
+iso-r4-20261215-r1	metric	kill	pg_median_ms	64.296	65.200	1.4	<= 77.155	PASS
+iso-r4-20261215-r1	metric	kill	pg_p95_ms	81.300	81.537	0.3	<= 97.560	PASS
+iso-r4-20261215-r1	metric	kill	pg_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	kill	redis_median_ms	60.837	61.547	1.2	<= 73.004	PASS
+iso-r4-20261215-r1	metric	kill	redis_p95_ms	78.003	86.631	11.1	<= 93.604	PASS
+iso-r4-20261215-r1	metric	kill	redis_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	kill	pg_inner_median_ms	0.051	0.050	-2.0	<= 10.051	PASS
+iso-r4-20261215-r1	metric	kill	pg_inner_p95_ms	0.079	0.091	15.2	<= 10.079	PASS
+iso-r4-20261215-r1	metric	kill	pg_inner_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	kill	exec_pg_median_ms	58.918	58.962	0.1	-	INFO
+iso-r4-20261215-r1	metric	kill	exec_pg_p95_ms	59.900	61.066	1.9	-	INFO
+iso-r4-20261215-r1	metric	kill	exec_pg_failed_probes	0	0	0.0	-	INFO
+iso-r4-20261215-r1	metric	kill	pg_minus_exec_median_ms	5.378	6.238	16.0	-	INFO
+iso-r4-20261215-r1	metric	kill	pg_minus_exec_p95_ms	21.400	20.471	-4.3	-	INFO
+iso-r4-20261215-r1	metric	kill	redis_inner_median_ms	0.035	0.020	-42.9	<= 10.035	PASS
+iso-r4-20261215-r1	metric	kill	redis_inner_p95_ms	0.075	0.037	-50.7	<= 10.075	PASS
+iso-r4-20261215-r1	metric	kill	redis_inner_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	kill	exec_redis_median_ms	67.262	61.526	-8.5	-	INFO
+iso-r4-20261215-r1	metric	kill	exec_redis_p95_ms	94.536	78.247	-17.2	-	INFO
+iso-r4-20261215-r1	metric	kill	exec_redis_failed_probes	0	0	0.0	-	INFO
+iso-r4-20261215-r1	metric	kill	redis_minus_exec_median_ms	-6.425	0.021	-100.3	-	INFO
+iso-r4-20261215-r1	metric	kill	redis_minus_exec_p95_ms	-16.533	8.384	-150.7	-	INFO
+iso-r4-20261215-r1	metric	kill	rtt_median_ms	2.812	3.994	42.0	<= 12.812	PASS
+iso-r4-20261215-r1	metric	kill	rtt_p95_ms	3.078	6.347	106.2	<= 13.078	PASS
+iso-r4-20261215-r1	metric	kill	rtt_failed_probes	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	kill	restarts_total	0	0	0.0	<= 0	PASS
+iso-r4-20261215-r1	metric	kill	oom_killed_containers	0	0	0.0	== 0	PASS
+iso-r4-20261215-r1	metric	kill	gameserver_up	1	1	0.0	== 1	PASS
+iso-r4-20261215-r1	metric	kill	cpu_pct_gameserver	0.81	0.99	22.2	-	INFO
+iso-r4-20261215-r1	metric	kill	mem_pct_gameserver	6.79	7.65	12.7	-	INFO
+iso-r4-20261215-r1	metric	kill	cpu_pct_postgres-game	0.02	0.00	-100.0	-	INFO
+iso-r4-20261215-r1	metric	kill	mem_pct_postgres-game	5.29	5.72	8.1	-	INFO
+iso-r4-20261215-r1	metric	kill	cpu_pct_redis	0.47	0.46	-2.1	-	INFO
+iso-r4-20261215-r1	metric	kill	mem_pct_redis	1.56	1.57	0.6	-	INFO
+iso-r4-20261215-r1	probe	-	rpgt-isob-postgres:5432	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	<network-address-3b44ed98>:5432	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	rpgt-isob-postgres-game:5432	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	<network-address-f356e805>:5432	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	<network-address-dc943f47>:5432	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	rpgt-isob-redis:6379	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	<network-address-e4dd03fd>:6379	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	<network-address-7f4aa10d>:6379	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	rpgt-isob-gateway:8000	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	<network-address-bf9fe322>:8000	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	rpgt-isob-gameserver:9101	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	<network-address-b0af1c91>:9101	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	<network-address-c41d7c52>:9101	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	rpgt-isob-nakama:7350	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	<network-address-556505b6>:7350	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	probe	-	<network-address-536eb84a>:7350	-	REFUSED	-	-	PASS
+iso-r4-20261215-r1	verdict	-	overall	-	-	-	-	FAIL
