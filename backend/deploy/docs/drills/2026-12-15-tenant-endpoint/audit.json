@@ -1,0 +1,21 @@
+{
+  "text_files_scanned": 34,
+  "python_files_compiled": 5,
+  "syntax_errors": 0,
+  "json_documents_parsed": 7,
+  "secret_patterns": 22,
+  "secret_matches": [],
+  "identifier_matches": [],
+  "rg_exit": 1,
+  "rg_command": [
+    "rg",
+    "-n",
+    "--pcre2",
+    "\\b(?:[0-9]{1,3}\\.){3}[0-9]{1,3}\\b|\\b(?:sg|sgr|i)-[0-9a-f]{8,17}\\b|(?<![a-fA-F0-9])[0-9]{12}(?![a-fA-F0-9])|\\b[a-zA-Z0-9.-]+\\.compute\\.amazonaws\\.com\\b",
+    "<evidence-directory>",
+    "<drill-record.md>",
+    "-g",
+    "!*.pyc"
+  ],
+  "private_operator_directory_removed": true
+}

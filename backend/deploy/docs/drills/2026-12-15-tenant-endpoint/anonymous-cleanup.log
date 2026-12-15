@@ -1,0 +1,32 @@
+﻿0dfeac087f9a86a7087602fd931799dcede20629f9e5256b6edde866512c15e2
+5ca7f2bb46ff876528dc9c3f16fa55fc45a3db8920ec264eae94cec8e5c52b5a
+{"baseline_containers": 28, "containers_equal": true, "diff": {"volume": {"added": ["0dfeac087f9a86a7087602fd931799dcede20629f9e5256b6edde866512c15e2", "5ca7f2bb46ff876528dc9c3f16fa55fc45a3db8920ec264eae94cec8e5c52b5a"], "removed": []}, "network": {"added": [], "removed": []}}}
+[
+    {
+        "CreatedAt": "2026-12-15T02:10:05Z",
+        "Driver": "local",
+        "Labels": {
+            "com.docker.volume.anonymous": ""
+        },
+        "Mountpoint": "/var/lib/docker/volumes/0dfeac087f9a86a7087602fd931799dcede20629f9e5256b6edde866512c15e2/_data",
+        "Name": "0dfeac087f9a86a7087602fd931799dcede20629f9e5256b6edde866512c15e2",
+        "Options": null,
+        "Scope": "local"
+    }
+]
+
+[
+    {
+        "CreatedAt": "2026-12-15T02:10:35Z",
+        "Driver": "local",
+        "Labels": {
+            "com.docker.volume.anonymous": ""
+        },
+        "Mountpoint": "/var/lib/docker/volumes/5ca7f2bb46ff876528dc9c3f16fa55fc45a3db8920ec264eae94cec8e5c52b5a/_data",
+        "Name": "5ca7f2bb46ff876528dc9c3f16fa55fc45a3db8920ec264eae94cec8e5c52b5a",
+        "Options": null,
+        "Scope": "local"
+    }
+]
+
+{"anonymous_volumes_removed": 2, "exact_baseline_equality": true}
