@@ -1,0 +1,18 @@
+Bad permissions. Try removing permissions for user: \\OWNER RIGHTS (S-1-3-4) on file <operator-path>
+
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+@         WARNING: UNPROTECTED PRIVATE KEY FILE!          @
+
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+Permissions for '<operator-path>' are too open.
+
+It is required that your private key files are NOT accessible by others.
+
+This private key will be ignored.
+
+Load key "<operator-path>": bad permissions
+
+ubuntu@<network-address-3f32bda2>: Permission denied (publickey).
+

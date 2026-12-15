@@ -1,0 +1,443 @@
+3.12-alpine: Pulling from library/python
+07dc6d8c2232: Pulling fs layer
+916b0eb93fde: Pulling fs layer
+523f0a6ad4f4: Pulling fs layer
+bdcb1ad7561a: Pulling fs layer
+916b0eb93fde: Already exists
+07dc6d8c2232: Download complete
+bdcb1ad7561a: Download complete
+523f0a6ad4f4: Download complete
+523f0a6ad4f4: Pull complete
+69b68ea8fdc9: Download complete
+07dc6d8c2232: Pull complete
+bdcb1ad7561a: Pull complete
+603f8446fa39: Download complete
+Digest: sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7
+Status: Downloaded newer image for python:3.12-alpine
+docker.io/library/python:3.12-alpine
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.gateway
+#1 transferring dockerfile: 2.99kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/golang:1.26-alpine
+#2 DONE 1.9s
+
+#3 [internal] load metadata for gcr.io/distroless/static-debian12:nonroot
+#3 DONE 3.2s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [runtime 1/2] FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+#5 resolve gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab 0.0s done
+#5 DONE 0.2s
+
+#6 [internal] load build context
+#6 transferring context: 1.83MB 0.0s done
+#6 DONE 0.1s
+
+#7 [builder 1/8] FROM docker.io/library/golang:1.26-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd
+#7 resolve docker.io/library/golang:1.26-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd 0.0s done
+#7 sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1 0B / 32B 0.2s
+#7 sha256:9e52f5702e5cce82a387f9f432f6bc1637f2ff8d8af8b2f11145b1f1ef4c373a 0B / 126B 0.2s
+#7 sha256:a3d9582c694a4ac77411c5d6ef57fed792f33e17857d0a2fa4e1be151c6cbc9e 0B / 244.46kB 0.2s
+#7 sha256:c47c3303b1366b81636a10ea5346d0373fdfc43f512a0221b170c41406674d1c 0B / 67.53MB 0.2s
+#7 sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1 32B / 32B 0.2s done
+#7 sha256:9e52f5702e5cce82a387f9f432f6bc1637f2ff8d8af8b2f11145b1f1ef4c373a 126B / 126B 0.4s done
+#7 sha256:916b0eb93fdee80c2fba4dbe91e5d1bec47c7d8424a3a15ad7f7526b3032a30b 0B / 3.87MB 0.2s
+#7 sha256:a3d9582c694a4ac77411c5d6ef57fed792f33e17857d0a2fa4e1be151c6cbc9e 244.46kB / 244.46kB 0.6s done
+#7 sha256:c47c3303b1366b81636a10ea5346d0373fdfc43f512a0221b170c41406674d1c 35.65MB / 67.53MB 0.8s
+#7 sha256:916b0eb93fdee80c2fba4dbe91e5d1bec47c7d8424a3a15ad7f7526b3032a30b 3.87MB / 3.87MB 0.4s done
+#7 extracting sha256:916b0eb93fdee80c2fba4dbe91e5d1bec47c7d8424a3a15ad7f7526b3032a30b
+#7 extracting sha256:916b0eb93fdee80c2fba4dbe91e5d1bec47c7d8424a3a15ad7f7526b3032a30b 0.2s done
+#7 extracting sha256:a3d9582c694a4ac77411c5d6ef57fed792f33e17857d0a2fa4e1be151c6cbc9e 0.1s done
+#7 sha256:c47c3303b1366b81636a10ea5346d0373fdfc43f512a0221b170c41406674d1c 67.53MB / 67.53MB 0.9s done
+#7 extracting sha256:c47c3303b1366b81636a10ea5346d0373fdfc43f512a0221b170c41406674d1c
+#7 extracting sha256:c47c3303b1366b81636a10ea5346d0373fdfc43f512a0221b170c41406674d1c 1.8s done
+#7 extracting sha256:9e52f5702e5cce82a387f9f432f6bc1637f2ff8d8af8b2f11145b1f1ef4c373a done
+#7 extracting sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1 done
+#7 DONE 2.9s
+
+#5 [runtime 1/2] FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+#5 sha256:96ed2737ae312e0bc637b40783f7c2f23416cb72ca957aa01855f1614278e64b 143.35kB / 143.35kB 2.0s done
+#5 sha256:dcaa5a89b0ccda4b283e16d0b4d0891cd93d5fe05c6798f7806781a6a2d84354 314B / 314B 1.4s done
+#5 sha256:dd64bf2dd177757451a98fcdc999a339c35dee5d9872d8f4dc69c8f3c4dd0112 80B / 80B 1.4s done
+#5 sha256:b839dfae01f66e15c6a8b63520557ed315bdfe036342fa7a0c537259f10d7a9a 351B / 351B 0.6s done
+#5 sha256:52630fc75a18675c530ed9eba5f55eca09b03e91bd5bc15307918bbc1a7e7296 162B / 162B 0.4s done
+#5 sha256:7c12895b777bcaa8ccae0605b4de635b68fc32d60fa08f421dc3818bf55ee212 188B / 188B 0.4s done
+#5 sha256:3214acf345c0cc6bbdb56b698a41ccdefc624a09d6beb0d38b5de0b2303ecaf4 123B / 123B 0.4s done
+#5 sha256:2780920e5dbfbe103d03a583ed75345306e572ec5a48cb10361f046767d9f29a 67B / 67B 0.4s done
+#5 sha256:bf7a4185f01524837d19abde915ffde84e64368b250f5b5e9f6f75aea62a11d4 0B / 29.00kB 1.1s
+#5 sha256:39dc083afc39bd8dc43d456fe7ff7d39292e593bb2769972c11bb2e5f9119386 0B / 445.71kB 0.8s
+#5 sha256:990a9c434e5e0f11549a8d4a41a1991e621b04e30cd63269adbc97b1dc38fd7e 12.48kB / 12.48kB 0.8s done
+#5 sha256:a5789fc40e828c4e7467626e3f69ec5dea8e5da22fe660db8ae6d16f777b0bbf 0B / 83.90kB 0.6s
+#5 sha256:a5789fc40e828c4e7467626e3f69ec5dea8e5da22fe660db8ae6d16f777b0bbf 83.90kB / 83.90kB 1.1s
+#5 sha256:bf7a4185f01524837d19abde915ffde84e64368b250f5b5e9f6f75aea62a11d4 29.00kB / 29.00kB 2.0s
+#5 sha256:a5789fc40e828c4e7467626e3f69ec5dea8e5da22fe660db8ae6d16f777b0bbf 83.90kB / 83.90kB 1.2s done
+#5 sha256:bf7a4185f01524837d19abde915ffde84e64368b250f5b5e9f6f75aea62a11d4 29.00kB / 29.00kB 2.1s done
+#5 extracting sha256:a5789fc40e828c4e7467626e3f69ec5dea8e5da22fe660db8ae6d16f777b0bbf
+#5 extracting sha256:a5789fc40e828c4e7467626e3f69ec5dea8e5da22fe660db8ae6d16f777b0bbf 0.2s done
+#5 extracting sha256:990a9c434e5e0f11549a8d4a41a1991e621b04e30cd63269adbc97b1dc38fd7e 0.0s done
+#5 sha256:39dc083afc39bd8dc43d456fe7ff7d39292e593bb2769972c11bb2e5f9119386 445.71kB / 445.71kB 2.8s done
+#5 extracting sha256:39dc083afc39bd8dc43d456fe7ff7d39292e593bb2769972c11bb2e5f9119386
+#5 extracting sha256:39dc083afc39bd8dc43d456fe7ff7d39292e593bb2769972c11bb2e5f9119386 0.2s done
+#5 DONE 5.1s
+
+#8 [builder 2/8] WORKDIR /backend
+#8 ...
+
+#5 [runtime 1/2] FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+#5 extracting sha256:bf7a4185f01524837d19abde915ffde84e64368b250f5b5e9f6f75aea62a11d4 0.0s done
+#5 extracting sha256:2780920e5dbfbe103d03a583ed75345306e572ec5a48cb10361f046767d9f29a 0.0s done
+#5 extracting sha256:7c12895b777bcaa8ccae0605b4de635b68fc32d60fa08f421dc3818bf55ee212 0.0s done
+#5 DONE 5.2s
+
+#8 [builder 2/8] WORKDIR /backend
+#8 DONE 2.4s
+
+#9 [builder 3/8] COPY shared/go.mod shared/go.sum shared/
+#9 DONE 0.1s
+
+#5 [runtime 1/2] FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+#5 extracting sha256:3214acf345c0cc6bbdb56b698a41ccdefc624a09d6beb0d38b5de0b2303ecaf4 0.1s done
+#5 extracting sha256:52630fc75a18675c530ed9eba5f55eca09b03e91bd5bc15307918bbc1a7e7296 0.0s done
+#5 extracting sha256:dd64bf2dd177757451a98fcdc999a339c35dee5d9872d8f4dc69c8f3c4dd0112 0.0s done
+#5 extracting sha256:b839dfae01f66e15c6a8b63520557ed315bdfe036342fa7a0c537259f10d7a9a 0.0s done
+#5 extracting sha256:dcaa5a89b0ccda4b283e16d0b4d0891cd93d5fe05c6798f7806781a6a2d84354
+#5 extracting sha256:dcaa5a89b0ccda4b283e16d0b4d0891cd93d5fe05c6798f7806781a6a2d84354 0.0s done
+#5 extracting sha256:96ed2737ae312e0bc637b40783f7c2f23416cb72ca957aa01855f1614278e64b 0.0s done
+#5 DONE 5.4s
+
+#10 [builder 4/8] COPY gateway/go.mod gateway/go.sum gateway/
+#10 DONE 0.0s
+
+#11 [builder 5/8] RUN cd gateway && go mod download
+#11 DONE 3.1s
+
+#12 [builder 6/8] COPY shared/ shared/
+#12 DONE 0.1s
+
+#13 [builder 7/8] COPY gateway/ gateway/
+#13 DONE 0.0s
+
+#14 [builder 8/8] RUN cd gateway && go build     -trimpath     -ldflags "-s -w"     -o /out/gateway ./cmd/gateway/
+#14 DONE 48.9s
+
+#15 [runtime 2/2] COPY --from=builder /out/gateway /usr/local/bin/gateway
+#15 DONE 0.0s
+
+#16 exporting to image
+#16 exporting layers
+#16 exporting layers 0.6s done
+#16 exporting manifest sha256:211692b4ccfc45e383ddd264ab922d924aabc83b774e2d5ab3ea95c7302ba33f done
+#16 exporting config sha256:a2c408fd7dac6a5fbeae9acdd236d47a56301925bf034090ebc4c1ab9c4edd1a done
+#16 exporting attestation manifest sha256:b21c8b7b0ef1c48756c8328d95016e32b641dea8c6168dc4e14e2ba7b8b3e78a 0.0s done
+#16 exporting manifest list sha256:e93ba343d72c52fcafd3608809a17546adddd1aa176ce7597732d817cee67567 done
+#16 naming to docker.io/rpg-mmo/gateway:dev done
+#16 unpacking to docker.io/rpg-mmo/gateway:dev 0.1s done
+#16 DONE 0.7s
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.gameserver-dotnet
+#1 transferring dockerfile: 6.00kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for mcr.microsoft.com/dotnet/sdk:10.0-alpine
+#2 DONE 0.5s
+
+#3 [internal] load metadata for mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra
+#3 DONE 0.6s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 3.28MB 0.0s done
+#5 DONE 0.1s
+
+#6 [runtime 1/5] FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra@sha256:3cbe25f1191732382e57618b43441c81fe08aee21e5a69efc18e5054c85a2b53
+#6 resolve mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra@sha256:3cbe25f1191732382e57618b43441c81fe08aee21e5a69efc18e5054c85a2b53 0.0s done
+#6 DONE 0.1s
+
+#7 [rid-probe 1/2] FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e
+#7 resolve mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e 0.0s done
+#7 DONE 0.2s
+
+#6 [runtime 1/5] FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra@sha256:3cbe25f1191732382e57618b43441c81fe08aee21e5a69efc18e5054c85a2b53
+#6 sha256:402a5917e9686c63284525497b0257343ab1435abcf7038edcc948893e0b8488 0B / 19.69MB 0.2s
+#6 sha256:f26b690fb2dff61de4b15501e16d5172a09e04a1c939d364409c84f7128aca18 951B / 951B 0.1s done
+#6 sha256:881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17 0B / 3.85MB 0.2s
+#6 sha256:402a5917e9686c63284525497b0257343ab1435abcf7038edcc948893e0b8488 19.69MB / 19.69MB 0.3s done
+#6 sha256:881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17 3.85MB / 3.85MB 0.3s done
+#6 extracting sha256:881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17
+#6 extracting sha256:881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17 0.1s done
+#6 extracting sha256:402a5917e9686c63284525497b0257343ab1435abcf7038edcc948893e0b8488
+#6 extracting sha256:402a5917e9686c63284525497b0257343ab1435abcf7038edcc948893e0b8488 0.7s done
+#6 DONE 1.3s
+
+#7 [rid-probe 1/2] FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e
+#7 sha256:e310d2f74445816f56d2ede13fc2d9ab68ee44e52f0dd141ef25f5c1011cb890 18.87MB / 18.87MB 0.2s done
+#7 sha256:17cbdeff7698d776c27860641f0e1c5d026b3091031412537ce6cd9ce6bcca68 18.97MB / 18.97MB 0.3s done
+#7 sha256:82f845d570698bd0e279208eeb39095e36bcd800b50cfd174407b439dfcf418d 544B / 544B 0.1s done
+#7 sha256:b884df6d1b6a6968607d541363549ad5c816cc0c69c52b91c7724ce7f31e9a8d 90.18MB / 197.37MB 0.8s
+#7 sha256:b734775db565747fb7c97f6dc0a8cdb619595924359525cc9ce7f108a698f88a 22.72MB / 22.72MB 0.3s done
+#7 sha256:c186700492bf303b60c197e9ec089588625bfcdd13ca3116ca8653bdb94b456a 13.12MB / 13.12MB 0.3s done
+#7 sha256:b57b2c083078599f9b888570e7d420f7780e475589a99b67f87b700a73324297 168B / 168B 0.1s done
+#7 sha256:28e70e4e54d75e8f9d40516f547afbcd6447f103c1bda4b7f5f23e3a197f0046 37.64MB / 37.64MB 0.4s done
+#7 sha256:c81010c2d8eca8c3382d033e545b746117667cfec88b5be0493dad727805e57c 949B / 949B 0.1s done
+#7 sha256:0b740f1415ff12b04da231ad944b3fed2709a94045d5ae4994b250f60932095a 3.71MB / 3.71MB 0.2s done
+#7 extracting sha256:0b740f1415ff12b04da231ad944b3fed2709a94045d5ae4994b250f60932095a 0.2s done
+#7 extracting sha256:c81010c2d8eca8c3382d033e545b746117667cfec88b5be0493dad727805e57c 0.0s done
+#7 extracting sha256:28e70e4e54d75e8f9d40516f547afbcd6447f103c1bda4b7f5f23e3a197f0046
+#7 ...
+
+#6 [runtime 1/5] FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra@sha256:3cbe25f1191732382e57618b43441c81fe08aee21e5a69efc18e5054c85a2b53
+#6 extracting sha256:f26b690fb2dff61de4b15501e16d5172a09e04a1c939d364409c84f7128aca18 0.0s done
+#6 DONE 1.3s
+
+#7 [rid-probe 1/2] FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e
+#7 sha256:b884df6d1b6a6968607d541363549ad5c816cc0c69c52b91c7724ce7f31e9a8d 138.41MB / 197.37MB 1.1s
+#7 sha256:b884df6d1b6a6968607d541363549ad5c816cc0c69c52b91c7724ce7f31e9a8d 164.63MB / 197.37MB 1.2s
+#7 sha256:b884df6d1b6a6968607d541363549ad5c816cc0c69c52b91c7724ce7f31e9a8d 191.89MB / 197.37MB 1.4s
+#7 extracting sha256:28e70e4e54d75e8f9d40516f547afbcd6447f103c1bda4b7f5f23e3a197f0046 1.3s done
+#7 extracting sha256:b57b2c083078599f9b888570e7d420f7780e475589a99b67f87b700a73324297
+#7 sha256:b884df6d1b6a6968607d541363549ad5c816cc0c69c52b91c7724ce7f31e9a8d 197.37MB / 197.37MB 2.2s done
+#7 ...
+
+#8 [runtime 2/5] RUN addgroup -g 65532 -S nonroot &&     adduser -u 65532 -S nonroot -G nonroot
+#8 DONE 2.2s
+
+#9 [runtime 3/5] WORKDIR /app
+#9 DONE 0.0s
+
+#7 [rid-probe 1/2] FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e
+#7 extracting sha256:b57b2c083078599f9b888570e7d420f7780e475589a99b67f87b700a73324297 1.0s done
+#7 extracting sha256:c186700492bf303b60c197e9ec089588625bfcdd13ca3116ca8653bdb94b456a 0.2s done
+#7 DONE 3.6s
+
+#7 [rid-probe 1/2] FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e
+#7 extracting sha256:b734775db565747fb7c97f6dc0a8cdb619595924359525cc9ce7f108a698f88a
+#7 extracting sha256:b734775db565747fb7c97f6dc0a8cdb619595924359525cc9ce7f108a698f88a 0.3s done
+#7 DONE 3.9s
+
+#7 [rid-probe 1/2] FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e
+#7 extracting sha256:b884df6d1b6a6968607d541363549ad5c816cc0c69c52b91c7724ce7f31e9a8d
+#7 extracting sha256:b884df6d1b6a6968607d541363549ad5c816cc0c69c52b91c7724ce7f31e9a8d 2.4s done
+#7 DONE 6.3s
+
+#7 [rid-probe 1/2] FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e
+#7 extracting sha256:17cbdeff7698d776c27860641f0e1c5d026b3091031412537ce6cd9ce6bcca68 0.0s done
+#7 extracting sha256:82f845d570698bd0e279208eeb39095e36bcd800b50cfd174407b439dfcf418d 0.0s done
+#7 extracting sha256:e310d2f74445816f56d2ede13fc2d9ab68ee44e52f0dd141ef25f5c1011cb890
+#7 extracting sha256:e310d2f74445816f56d2ede13fc2d9ab68ee44e52f0dd141ef25f5c1011cb890 0.3s done
+#7 DONE 6.7s
+
+#10 [rid-probe 2/2] RUN case "amd64" in       amd64) rid=linux-musl-x64 ;;       arm64) rid=linux-musl-arm64 ;;       *) echo "Unsupported TARGETARCH 'amd64'; supported values: amd64, arm64" >&2; exit 1 ;;     esac &&     printf '%s\n' "$rid" > /tmp/dotnet-rid &&     printf 'Selected NativeAOT RID: %s\n' "$rid"
+#10 0.146 Selected NativeAOT RID: linux-musl-x64
+#10 DONE 4.6s
+
+#11 [build 1/8] RUN apk add --no-cache clang build-base zlib-dev
+#11 0.441 ( 1/28) Installing jansson (2.15.0-r0)
+#11 0.444 ( 2/28) Installing binutils (2.45.1-r1)
+#11 0.499 ( 3/28) Installing libmagic (5.47-r2)
+#11 0.517 ( 4/28) Installing file (5.47-r2)
+#11 0.519 ( 5/28) Installing libgcc-static (15.2.0-r5)
+#11 0.535 ( 6/28) Installing libgomp (15.2.0-r5)
+#11 0.539 ( 7/28) Installing gmp (6.3.0-r4)
+#11 0.544 ( 8/28) Installing isl26 (0.26-r2)
+#11 0.559 ( 9/28) Installing mpfr4 (4.2.2-r0)
+#11 0.565 (10/28) Installing mpc1 (1.3.1-r1)
+#11 0.567 (11/28) Installing gcc (15.2.0-r5)
+#11 1.348 (12/28) Installing libstdc++-dev (15.2.0-r5)
+#11 1.448 (13/28) Installing musl-dev (1.2.6-r3)
+#11 1.493 (14/28) Installing g++ (15.2.0-r5)
+#11 1.747 (15/28) Installing make (4.4.1-r4)
+#11 1.750 (16/28) Installing fortify-headers (3.0.1-r2)
+#11 1.752 (17/28) Installing patch (2.8.1-r0)
+#11 1.755 (18/28) Installing build-base (0.5-r4)
+#11 1.755 (19/28) Installing clang22-headers (22.1.3-r2)
+#11 1.789 (20/28) Installing libffi (3.8.3-r0)
+#11 1.791 (21/28) Installing xz-libs (5.8.5-r0)
+#11 1.794 (22/28) Installing libxml2 (2.13.9-r5)
+#11 1.803 (23/28) Installing llvm22-libs (22.1.3-r1)
+#11 2.663 (24/28) Installing clang22-libs (22.1.3-r2)
+#11 3.148 (25/28) Installing llvm22-linker-tools (22.1.3-r1)
+#11 3.151 (26/28) Installing clang22 (22.1.3-r2)
+#11 3.164 (27/28) Installing pkgconf (2.5.1-r0)
+#11 3.167 (28/28) Installing zlib-dev (1.4-r0)
+#11 3.170 Executing busybox-1.37.0-r31.trigger
+#11 3.176 OK: 615.7 MiB in 64 packages
+#11 DONE 6.8s
+
+#12 [build 2/8] WORKDIR /src
+#12 DONE 0.0s
+
+#13 [build 3/8] COPY gameserver-dotnet/Shared.GameLogic/Shared.GameLogic.csproj Shared.GameLogic/
+#13 DONE 0.0s
+
+#14 [build 4/8] COPY gameserver-dotnet/GameServer/GameServer.csproj GameServer/
+#14 DONE 0.0s
+
+#15 [build 5/8] RUN dotnet restore GameServer/GameServer.csproj
+#15 0.633   Determining projects to restore...
+#15 0.969 /src/GameServer/GameServer.csproj : warning NU1510: PackageReference System.Text.Json will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item.
+#15 3.484   Restored /src/Shared.GameLogic/Shared.GameLogic.csproj (in 2.53 sec).
+#15 5.500   Restored /src/GameServer/GameServer.csproj (in 4.54 sec).
+#15 DONE 5.6s
+
+#16 [build 6/8] COPY gameserver-dotnet/Shared.GameLogic/ Shared.GameLogic/
+#16 DONE 0.1s
+
+#17 [build 7/8] COPY gameserver-dotnet/GameServer/ GameServer/
+#17 DONE 0.0s
+
+#18 [build 8/8] RUN dotnet publish GameServer/GameServer.csproj       -c Release       -r "$(cat /tmp/dotnet-rid)"       -o /app
+#18 0.801   Determining projects to restore...
+#18 1.237 /src/GameServer/GameServer.csproj : warning NU1510: PackageReference System.Text.Json will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item.
+#18 1.489   Restored /src/Shared.GameLogic/Shared.GameLogic.csproj (in 305 ms).
+#18 1.547   Restored /src/GameServer/GameServer.csproj (in 364 ms).
+#18 1.671 /src/GameServer/GameServer.csproj : warning NU1510: PackageReference System.Text.Json will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item.
+#18 4.471   Shared.GameLogic -> /src/Shared.GameLogic/bin/Release/net10.0/Shared.GameLogic.dll
+#18 62.28 /src/GameServer/World/EcsWorld.cs(2222,31): warning CS0420: 'EcsWorld._queuedStructuralOps': a reference to a volatile field will not be treated as volatile [/src/GameServer/GameServer.csproj]
+#18 62.28 /src/GameServer/World/EcsWorld.cs(2457,28): warning CS0420: 'EcsWorld._queuedStructuralOps': a reference to a volatile field will not be treated as volatile [/src/GameServer/GameServer.csproj]
+#18 62.28 /src/GameServer/Scaffolding/LoadTestSpawner.cs(102,46): warning CA2014: Potential stack overflow. Move the stackalloc out of the loop. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2014) [/src/GameServer/GameServer.csproj]
+#18 62.44   GameServer -> /src/GameServer/bin/Release/net10.0/linux-musl-x64/GameServer.dll
+#18 63.04   Generating native code
+#18 69.30 /root/.nuget/packages/collections.pooled/2.0.0-preview.27/lib/netcoreapp3.0/Collections.Pooled.dll : warning IL3053: Assembly 'Collections.Pooled' produced AOT analysis warnings. [/src/GameServer/GameServer.csproj]
+#18 69.50 /root/.nuget/packages/collections.pooled/2.0.0-preview.27/lib/netcoreapp3.0/Collections.Pooled.dll : warning IL2104: Assembly 'Collections.Pooled' produced trim warnings. For more information see https://aka.ms/il2104 [/src/GameServer/GameServer.csproj]
+#18 119.1   GameServer -> /app/
+#18 DONE 119.4s
+
+#19 [runtime 4/5] COPY --from=build /app .
+#19 DONE 0.4s
+
+#20 [runtime 5/5] COPY content/ ./content/
+#20 DONE 0.0s
+
+#21 exporting to image
+#21 exporting layers
+#21 exporting layers 2.0s done
+#21 exporting manifest sha256:726768ebe6992516efadeec19a9334b3ce32f8394b2414d999c87b7bbfbf6fda done
+#21 exporting config sha256:44f460b6d76bb322790542e163a7cb2c674d71ef64b9b784be24d5e5c3c8b5fc done
+#21 exporting attestation manifest sha256:bf8b400716cdbe7723b7fd3ec06bfa52c847beefeb210577eedb30700bea717b done
+#21 exporting manifest list sha256:8c226512aff193d54280e531cbab1a964dc3e3ed5e624aedd3a1ddf3b195b741 done
+#21 naming to docker.io/rpg-mmo/gameserver-dotnet:dev done
+#21 unpacking to docker.io/rpg-mmo/gameserver-dotnet:dev
+#21 unpacking to docker.io/rpg-mmo/gameserver-dotnet:dev 0.3s done
+#21 DONE 2.3s
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from nakama-plugin.Dockerfile
+#1 transferring dockerfile: 2.85kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/heroiclabs/nakama-pluginbuilder:3.40.0
+#2 DONE 1.8s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 1.78MB 0.0s done
+#4 DONE 0.1s
+
+#5 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#5 resolve docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c 0.0s done
+#5 DONE 0.2s
+
+#5 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#5 sha256:9cf8ae60ec82167425286870c8cd08d0532afdbb38565bcac8508dd3d43f74dd 0B / 97B 0.2s
+#5 sha256:9cf8ae60ec82167425286870c8cd08d0532afdbb38565bcac8508dd3d43f74dd 97B / 97B 0.2s done
+#5 sha256:607a28de4f39cf3bdc54e2c3304cd002adb19241d5af2952217b1411c1ef9681 0B / 11.98MB 0.3s
+#5 sha256:8762a7ccadbe26c9bc347185819cb2ed1ec7b1535b7b38b021175758cf37e2a2 0B / 126B 0.2s
+#5 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 0B / 92.51MB 0.2s
+#5 sha256:607a28de4f39cf3bdc54e2c3304cd002adb19241d5af2952217b1411c1ef9681 6.29MB / 11.98MB 0.5s
+#5 sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 0B / 67.29MB 0.2s
+#5 sha256:607a28de4f39cf3bdc54e2c3304cd002adb19241d5af2952217b1411c1ef9681 11.98MB / 11.98MB 0.5s done
+#5 sha256:8762a7ccadbe26c9bc347185819cb2ed1ec7b1535b7b38b021175758cf37e2a2 126B / 126B 0.6s done
+#5 sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 8.39MB / 67.29MB 0.5s
+#5 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 0B / 64.40MB 0.2s
+#5 sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff 0B / 24.04MB 0.2s
+#5 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 33.55MB / 92.51MB 0.8s
+#5 sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 36.70MB / 67.29MB 0.6s
+#5 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 10.49MB / 64.40MB 0.3s
+#5 sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff 9.44MB / 24.04MB 0.3s
+#5 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 51.38MB / 92.51MB 0.9s
+#5 sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 55.57MB / 67.29MB 0.8s
+#5 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 27.26MB / 64.40MB 0.5s
+#5 sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff 24.04MB / 24.04MB 0.5s
+#5 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 92.51MB / 92.51MB 1.2s
+#5 sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 67.29MB / 67.29MB 0.9s done
+#5 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 47.19MB / 64.40MB 0.6s
+#5 sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff 24.04MB / 24.04MB 0.5s done
+#5 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 64.40MB / 64.40MB 0.8s
+#5 sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b 0B / 48.50MB 0.2s
+#5 sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b 28.31MB / 48.50MB 0.3s
+#5 sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b 48.50MB / 48.50MB 0.5s
+#5 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 92.51MB / 92.51MB 2.3s done
+#5 sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b 48.50MB / 48.50MB 1.2s done
+#5 extracting sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b
+#5 extracting sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b 0.8s done
+#5 DONE 3.3s
+
+#5 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#5 extracting sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff
+#5 extracting sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff 0.3s done
+#5 DONE 3.6s
+
+#5 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#5 extracting sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a
+#5 extracting sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 1.0s done
+#5 DONE 4.7s
+
+#5 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#5 extracting sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4
+#5 extracting sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 1.3s done
+#5 DONE 5.9s
+
+#5 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#5 extracting sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910
+#5 extracting sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 1.8s done
+#5 DONE 7.7s
+
+#5 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#5 extracting sha256:8762a7ccadbe26c9bc347185819cb2ed1ec7b1535b7b38b021175758cf37e2a2 done
+#5 extracting sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1 0.0s done
+#5 extracting sha256:607a28de4f39cf3bdc54e2c3304cd002adb19241d5af2952217b1411c1ef9681
+#5 extracting sha256:607a28de4f39cf3bdc54e2c3304cd002adb19241d5af2952217b1411c1ef9681 0.4s done
+#5 DONE 8.1s
+
+#5 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#5 extracting sha256:9cf8ae60ec82167425286870c8cd08d0532afdbb38565bcac8508dd3d43f74dd
+#5 extracting sha256:9cf8ae60ec82167425286870c8cd08d0532afdbb38565bcac8508dd3d43f74dd 0.2s done
+#5 DONE 8.4s
+
+#6 [builder 2/7] WORKDIR /backend
+#6 DONE 5.0s
+
+#7 [builder 3/7] COPY shared/ shared/
+#7 DONE 0.1s
+
+#8 [builder 4/7] COPY nakama/ nakama/
+#8 DONE 0.1s
+
+#9 [builder 5/7] WORKDIR /backend/nakama
+#9 DONE 0.0s
+
+#10 [builder 6/7] RUN go mod download
+#10 DONE 2.1s
+
+#11 [builder 7/7] RUN go build --trimpath --buildmode=plugin -o /out/nakama.so .
+#11 DONE 24.8s
+
+#12 [export 1/1] COPY --from=builder /out/nakama.so /nakama.so
+#12 DONE 0.0s
+
+#13 exporting to client directory
+#13 copying files 19.23MB 0.1s done
+#13 DONE 0.1s
