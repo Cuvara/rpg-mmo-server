@@ -180,9 +180,9 @@ def volume_mappings(svc):
     for entry in svc.get("volumes") or []:
         if isinstance(entry, dict):
             mode = "ro" if entry.get("read_only") else "rw"
-            out.append((str(entry.get("source", "")), str(entry.get("target", "")), mode))
+            out.append((interpolate(str(entry.get("source", ""))), str(entry.get("target", "")), mode))
             continue
-        parts = str(entry).split(":")
+        parts = interpolate(str(entry)).split(":")
         if len(parts) == 1:
             out.append(("", parts[0], "rw"))
         else:
@@ -512,6 +512,7 @@ class ComposeMonitoringTests(unittest.TestCase):
         checked = 0
         for name, svc in monitoring_services(self.merged).items():
             for source, target, mode in volume_mappings(svc):
+                source = interpolate(source)
                 if not is_bind(source):
                     continue
                 with self.subTest(service=name, source=source):
@@ -527,7 +528,7 @@ class ComposeMonitoringTests(unittest.TestCase):
                                       f"host mount {source} must be read-only")
                         continue
                     self.assertTrue(source.startswith("./"), "bind source must be relative")
-                    self.assertNotIn("$", source, "bind source must be a literal path")
+                    self.assertNotIn("$", source, "bind default must resolve to a literal path")
                     self.assertNotIn("..", source.split("/"))
                     path = (DEPLOY / source).resolve()
                     self.assertTrue(path.exists(), f"{source} does not exist")

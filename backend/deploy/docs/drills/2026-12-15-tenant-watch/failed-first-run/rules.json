@@ -1,0 +1,449 @@
+{
+  "status": "success",
+  "data": {
+    "groups": [
+      {
+        "name": "data-tier-health",
+        "file": "/otel-lgtm/alerts.yaml",
+        "rules": [
+          {
+            "state": "pending",
+            "name": "PostgresDown",
+            "query": "pg_up{job=~\"postgres-meta|postgres-game\"} == 0 or up{job=~\"postgres-meta|postgres-game\"} == 0",
+            "duration": 120,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "critical"
+            },
+            "annotations": {
+              "description": "The {{ $labels.job }} exporter on {{ $labels.instance }} cannot connect to Postgres, or Prometheus cannot scrape the exporter. Check target health first, then the database process, exporter connection settings, credentials and database logs.",
+              "summary": "Postgres or its exporter is down for {{ $labels.job }}."
+            },
+            "alerts": [
+              {
+                "labels": {
+                  "alertname": "PostgresDown",
+                  "instance": "postgres-exporter-game:9187",
+                  "job": "postgres-game",
+                  "service": "postgres",
+                  "severity": "critical"
+                },
+                "annotations": {
+                  "description": "The postgres-game exporter on postgres-exporter-game:9187 cannot connect to Postgres, or Prometheus cannot scrape the exporter. Check target health first, then the database process, exporter connection settings, credentials and database logs.",
+                  "summary": "Postgres or its exporter is down for postgres-game."
+                },
+                "state": "pending",
+                "activeAt": "2026-12-14T19:30:04.320591549Z",
+                "value": "0e+00"
+              },
+              {
+                "labels": {
+                  "alertname": "PostgresDown",
+                  "instance": "postgres-exporter-meta:9187",
+                  "job": "postgres-meta",
+                  "service": "postgres",
+                  "severity": "critical"
+                },
+                "annotations": {
+                  "description": "The postgres-meta exporter on postgres-exporter-meta:9187 cannot connect to Postgres, or Prometheus cannot scrape the exporter. Check target health first, then the database process, exporter connection settings, credentials and database logs.",
+                  "summary": "Postgres or its exporter is down for postgres-meta."
+                },
+                "state": "pending",
+                "activeAt": "2026-12-14T19:30:19.320591549Z",
+                "value": "0e+00"
+              }
+            ],
+            "health": "ok",
+            "evaluationTime": 0.000523437,
+            "lastEvaluation": "2026-12-14T19:30:49.321366696Z",
+            "type": "alerting"
+          },
+          {
+            "state": "pending",
+            "name": "RedisDown",
+            "query": "redis_up{job=\"redis\"} == 0 or up{job=\"redis\"} == 0",
+            "duration": 120,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "critical"
+            },
+            "annotations": {
+              "description": "Redis on {{ $labels.instance }} is unreachable from its exporter, or Prometheus cannot scrape that exporter. Check target health, Redis process health, authentication and networking first. Sessions, registry and event streams depend on this system of record (ADR-4).",
+              "summary": "Redis or its exporter has been down for 2 minutes."
+            },
+            "alerts": [
+              {
+                "labels": {
+                  "alertname": "RedisDown",
+                  "instance": "redis-exporter:9121",
+                  "job": "redis",
+                  "service": "redis",
+                  "severity": "critical"
+                },
+                "annotations": {
+                  "description": "Redis on redis-exporter:9121 is unreachable from its exporter, or Prometheus cannot scrape that exporter. Check target health, Redis process health, authentication and networking first. Sessions, registry and event streams depend on this system of record (ADR-4).",
+                  "summary": "Redis or its exporter has been down for 2 minutes."
+                },
+                "state": "pending",
+                "activeAt": "2026-12-14T19:30:19.320591549Z",
+                "value": "0e+00"
+              }
+            ],
+            "health": "ok",
+            "evaluationTime": 0.000156439,
+            "lastEvaluation": "2026-12-14T19:30:49.321895987Z",
+            "type": "alerting"
+          },
+          {
+            "state": "inactive",
+            "name": "GatewayRedisUnreachable",
+            "query": "gateway_redis_up == 0",
+            "duration": 120,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "critical"
+            },
+            "annotations": {
+              "description": "The gateway Redis readiness probe has failed for 2 minutes. Check gateway readiness and its Redis address, credentials and network path first, then Redis logs. Login and map assignment depend on this connection even if the Redis exporter reports healthy.",
+              "summary": "Gateway {{ $labels.instance }} cannot reach Redis."
+            },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 2.6079e-05,
+            "lastEvaluation": "2026-12-14T19:30:49.32205565Z",
+            "type": "alerting"
+          },
+          {
+            "state": "inactive",
+            "name": "RedisMemoryNearMax",
+            "query": "(redis_memory_used_bytes{job=\"redis\"} / redis_memory_max_bytes{job=\"redis\"} > 0.8) and (redis_memory_max_bytes{job=\"redis\"} > 0)",
+            "duration": 300,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "warning"
+            },
+            "annotations": {
+              "description": "Redis on {{ $labels.instance }} is approaching its configured memory ceiling (128mb in compose). With noeviction it refuses writes at the limit. Check memory growth, stream lengths, session TTLs and registry cleanup first; retain ADR-4's noeviction policy when planning headroom.",
+              "summary": "Redis memory has exceeded 80% of maxmemory for 5 minutes."
+            },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 9.0855e-05,
+            "lastEvaluation": "2026-12-14T19:30:49.322083542Z",
+            "type": "alerting"
+          }
+        ],
+        "interval": 15,
+        "limit": 0,
+        "evaluationTime": 0.000853272,
+        "lastEvaluation": "2026-12-14T19:30:49.321323163Z"
+      },
+      {
+        "name": "gameserver-tick-budget",
+        "file": "/otel-lgtm/alerts.yaml",
+        "rules": [
+          {
+            "state": "inactive",
+            "name": "GameServerTickOverrun",
+            "query": "sum by (game, map_id) (rate(gameserver_tick_overruns_total[5m])) / sum by (game, map_id) (rate(gameserver_tick_duration_seconds_count[5m])) > 0.05",
+            "duration": 600,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "warning"
+            },
+            "annotations": {
+              "description": "The configured base simulation rate is not sustainable with the current workload. Check CPU saturation and throttling, GC pauses, and simulation-group durations first; compare SIM_CRITICAL_HZ with the available CPU budget before changing rates or capacity.",
+              "summary": "More than 5% of base ticks on {{ $labels.game }}/{{ $labels.map_id }} have overrun their budget for 10 minutes."
+            },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 0.000225205,
+            "lastEvaluation": "2026-12-14T19:30:50.852768566Z",
+            "type": "alerting"
+          }
+        ],
+        "interval": 15,
+        "limit": 0,
+        "evaluationTime": 0.000252359,
+        "lastEvaluation": "2026-12-14T19:30:50.852744512Z"
+      },
+      {
+        "name": "host-resources",
+        "file": "/otel-lgtm/alerts.yaml",
+        "rules": [
+          {
+            "state": "inactive",
+            "name": "HostRootFilesystemUsageHigh",
+            "query": "(1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|ramfs\",job=\"node\",mountpoint=\"/\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|ramfs\",job=\"node\",mountpoint=\"/\"}) > 0.8",
+            "duration": 600,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "warning"
+            },
+            "annotations": {
+              "description": "Usage is {{ $value | humanizePercentage }}. Check what grew first (`docker system df`, Postgres and Loki volumes, Redis AOF, logs under /var/log), then prune or extend the disk before the 90% critical rule fires. Both rules fire above 90%; the warning is the early notice.",
+              "summary": "Host root filesystem on {{ $labels.instance }} has been over 80% used for 10 minutes."
+            },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 0.000301112,
+            "lastEvaluation": "2026-12-14T19:30:51.011316054Z",
+            "type": "alerting"
+          },
+          {
+            "state": "inactive",
+            "name": "HostRootFilesystemUsageCritical",
+            "query": "(1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|ramfs\",job=\"node\",mountpoint=\"/\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|ramfs\",job=\"node\",mountpoint=\"/\"}) > 0.9",
+            "duration": 300,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "critical"
+            },
+            "annotations": {
+              "description": "Usage is {{ $value | humanizePercentage }}. Postgres, Redis and Loki fail writes when the disk is full. Free space now: prune unused images and volumes, rotate or delete logs, and check backup and dump directories on the host.",
+              "summary": "Host root filesystem on {{ $labels.instance }} has been over 90% used for 5 minutes."
+            },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 7.7084e-05,
+            "lastEvaluation": "2026-12-14T19:30:51.011622415Z",
+            "type": "alerting"
+          },
+          {
+            "state": "inactive",
+            "name": "HostMemoryAvailableLow",
+            "query": "node_memory_MemAvailable_bytes{job=\"node\"} / node_memory_MemTotal_bytes{job=\"node\"} < 0.1",
+            "duration": 600,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "warning"
+            },
+            "annotations": {
+              "description": "Available memory is {{ $value | humanizePercentage }} of the total. Check `docker stats` for the container using the most, compare it with its *_MEM_LIMIT, and look for OOM kills in `dmesg` or `docker inspect` (OOMKilled). Redis uses noeviction (ADR-4), so a Redis that grows is not trimmed.",
+              "summary": "Host {{ $labels.instance }} has had under 10% of memory available for 10 minutes."
+            },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 4.1851e-05,
+            "lastEvaluation": "2026-12-14T19:30:51.011701655Z",
+            "type": "alerting"
+          },
+          {
+            "state": "inactive",
+            "name": "HostMetricsDown",
+            "query": "up{job=\"node\"} == 0",
+            "duration": 120,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "warning"
+            },
+            "annotations": {
+              "description": "Prometheus cannot scrape node-exporter, so the host disk and memory alerts cannot fire. Check `docker compose ps node-exporter` and its logs.",
+              "summary": "The host metrics target {{ $labels.instance }} has been down for 2 minutes."
+            },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 2.5377e-05,
+            "lastEvaluation": "2026-12-14T19:30:51.011748029Z",
+            "type": "alerting"
+          }
+        ],
+        "interval": 15,
+        "limit": 0,
+        "evaluationTime": 0.000486757,
+        "lastEvaluation": "2026-12-14T19:30:51.011288414Z"
+      },
+      {
+        "name": "nakama-reward-path",
+        "file": "/otel-lgtm/alerts.yaml",
+        "rules": [
+          {
+            "state": "inactive",
+            "name": "NakamaRewardsNotLanding",
+            "query": "sum by (game, map_id) (rate(gameserver_nakama_reward_outcomes_total{outcome=~\"partial|not_granted|unknown\"}[5m])) / clamp_min(sum by (game, map_id) (rate(gameserver_nakama_reward_outcomes_total[5m])), 0.001) > 0.5",
+            "duration": 600,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "warning"
+            },
+            "annotations": {
+              "description": "Players are killing things and not being paid, while the game itself looks healthy -- this hop fails quietly by design of the code around it (ADR-24 \u00a78.1). Check, in order: whether NAKAMA_URL on the pod matches the scheme Nakama is actually serving (a stale Allocated GameServer keeps the env it was created with), whether NAKAMA_TLS_PIN is set for a self-signed certificate, and whether Nakama's client API on :7350 answers at all -- the k8s probes watch :9100 and cannot see :7350 wedge. Per-pod attribution (namespace rpg-k8s-realtime for the default game cuvara, rpg-k8s-realtime-<game> for any other, ADR-33 D7): kubectl -n rpg-k8s-realtime logs -l agones.dev/role=gameserver --prefix --tail=200 | grep -E 'NakamaTLS|reward|certificate'",
+              "summary": "More than half of reward_kills answers on {{ $labels.game }}/{{ $labels.map_id }} did not land for 10 minutes."
+            },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 0.000197221,
+            "lastEvaluation": "2026-12-14T19:30:49.136776665Z",
+            "type": "alerting"
+          },
+          {
+            "state": "inactive",
+            "name": "NakamaRewardPathSilent",
+            "query": "sum by (game, map_id) (rate(gameserver_nakama_reward_outcomes_total[15m])) == 0 and on (game, map_id) sum by (game, map_id) (gameserver_players_online) > 0",
+            "duration": 1800,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "info"
+            },
+            "annotations": {
+              "description": "Either nothing is dying, or the reward path is not being reached at all (NAKAMA_URL unset logs `Nakama: disabled` at boot and issues no RPC -- which is exactly how the k8s fleet ran for weeks with every deploy green). Info, not warning: an empty map is a normal state and this rule cannot tell the two apart on its own.",
+              "summary": "No reward_kills answers on {{ $labels.game }}/{{ $labels.map_id }} in 15 minutes with players online."
+            },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 4.6524e-05,
+            "lastEvaluation": "2026-12-14T19:30:49.13697804Z",
+            "type": "alerting"
+          }
+        ],
+        "interval": 15,
+        "limit": 0,
+        "evaluationTime": 0.000272431,
+        "lastEvaluation": "2026-12-14T19:30:49.136753946Z"
+      },
+      {
+        "name": "realtime-availability",
+        "file": "/otel-lgtm/alerts.yaml",
+        "rules": [
+          {
+            "state": "pending",
+            "name": "GatewayTargetDown",
+            "query": "max(up{service=\"gateway\"}) == 0",
+            "duration": 120,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "critical"
+            },
+            "annotations": {
+              "description": "All configured gateway targets are unreachable. Check whether the gateway process is running and its metrics listener on :9102 is reachable from Prometheus, then inspect startup logs and networking. In a partial dev stack this also fires when no gateway was started.",
+              "summary": "No gateway scrape target has been up for 2 minutes."
+            },
+            "alerts": [
+              {
+                "labels": {
+                  "alertname": "GatewayTargetDown",
+                  "severity": "critical"
+                },
+                "annotations": {
+                  "description": "All configured gateway targets are unreachable. Check whether the gateway process is running and its metrics listener on :9102 is reachable from Prometheus, then inspect startup logs and networking. In a partial dev stack this also fires when no gateway was started.",
+                  "summary": "No gateway scrape target has been up for 2 minutes."
+                },
+                "state": "pending",
+                "activeAt": "2026-12-14T19:30:06.181224456Z",
+                "value": "0e+00"
+              }
+            ],
+            "health": "ok",
+            "evaluationTime": 0.000272158,
+            "lastEvaluation": "2026-12-14T19:30:51.183067396Z",
+            "type": "alerting"
+          },
+          {
+            "state": "pending",
+            "name": "GameServerTargetDown",
+            "query": "max(up{service=\"gameserver\"}) == 0",
+            "duration": 120,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "critical"
+            },
+            "annotations": {
+              "description": "All configured game server targets are unreachable. Check whether the game server process is running and its metrics listener on :9101 is reachable from Prometheus, then inspect startup logs and networking. In a partial dev stack this also fires when no game server was started.",
+              "summary": "No game server scrape target has been up for 2 minutes."
+            },
+            "alerts": [
+              {
+                "labels": {
+                  "alertname": "GameServerTargetDown",
+                  "severity": "critical"
+                },
+                "annotations": {
+                  "description": "All configured game server targets are unreachable. Check whether the game server process is running and its metrics listener on :9101 is reachable from Prometheus, then inspect startup logs and networking. In a partial dev stack this also fires when no game server was started.",
+                  "summary": "No game server scrape target has been up for 2 minutes."
+                },
+                "state": "pending",
+                "activeAt": "2026-12-14T19:30:06.181224456Z",
+                "value": "0e+00"
+              }
+            ],
+            "health": "ok",
+            "evaluationTime": 0.000101495,
+            "lastEvaluation": "2026-12-14T19:30:51.183344458Z",
+            "type": "alerting"
+          }
+        ],
+        "interval": 15,
+        "limit": 0,
+        "evaluationTime": 0.000392682,
+        "lastEvaluation": "2026-12-14T19:30:51.183055471Z"
+      },
+      {
+        "name": "tenant-watch",
+        "file": "/otel-lgtm/alerts.yaml",
+        "rules": [
+          {
+            "state": "inactive",
+            "name": "TenantGameServerDown",
+            "query": "rpg_tenant_probe_up{service=\"gameserver\"} == 0",
+            "duration": 60,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "critical"
+            },
+            "annotations": {
+              "description": "Run `tenant.sh status {{ $labels.tenant }}` and curl the tenant's loopback game server status port to inspect the failure.",
+              "summary": "Tenant {{ $labels.tenant }} game server is down."
+            },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 0.000141657,
+            "lastEvaluation": "2026-12-14T19:30:56.648786941Z",
+            "type": "alerting"
+          },
+          {
+            "state": "inactive",
+            "name": "TenantGatewayDown",
+            "query": "rpg_tenant_probe_up{service=\"gateway\"} == 0",
+            "duration": 60,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "critical"
+            },
+            "annotations": {
+              "description": "Run `tenant.sh status {{ $labels.tenant }}` and curl the tenant's loopback gateway metrics port to inspect the failure.",
+              "summary": "Tenant {{ $labels.tenant }} gateway is down."
+            },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 1.8777e-05,
+            "lastEvaluation": "2026-12-14T19:30:56.648931499Z",
+            "type": "alerting"
+          },
+          {
+            "state": "inactive",
+            "name": "TenantWatchStale",
+            "query": "time() - rpg_tenant_watch_last_run_timestamp_seconds > 120",
+            "duration": 60,
+            "keepFiringFor": 0,
+            "labels": {
+              "severity": "warning"
+            },
+            "annotations": {
+              "description": "Run `docker compose logs --tail=100 tenant-watch` and check that the tenant-watch container is running and can write its textfile metrics.",
+              "summary": "Host tenant watch metrics are stale."
+            },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 5.7602e-05,
+            "lastEvaluation": "2026-12-14T19:30:56.648951796Z",
+            "type": "alerting"
+          }
+        ],
+        "interval": 15,
+        "limit": 0,
+        "evaluationTime": 0.000249754,
+        "lastEvaluation": "2026-12-14T19:30:56.648761578Z"
+      }
+    ]
+  }
+}

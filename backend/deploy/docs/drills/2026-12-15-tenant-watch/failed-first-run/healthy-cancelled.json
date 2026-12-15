@@ -1,0 +1,7 @@
+{
+  "time": "2026-12-14T19:32:13.632978+00:00",
+  "cancelled_pids": [
+    3581121
+  ],
+  "reason": "Known service label clash; healthy assertion cannot pass on first HEAD"
+}

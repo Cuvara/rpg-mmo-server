@@ -277,4 +277,5 @@ if [[ $APPLY == 1 ]]; then
     printf 'APPLIED: tenant state written; containers unchanged\n'
 fi
 tenant_commands 'up -d'
+printf 'Watch: tenant is watched once started.\n'
 if [[ $APPLY == 0 ]]; then printf 'DRY RUN: nothing written (re-run with --apply)\n'; fi

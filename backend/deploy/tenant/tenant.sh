@@ -110,7 +110,8 @@ list_tenants() {
 
 tenant_status() {
     local output line service state health rest first=1 total=0 running=0 summary
-    local tls=off tls_dir fingerprint=''
+    local tls=off tls_dir fingerprint='' watched=false watch=off
+    if [[ -f $WATCH_DIR/$TENANT_ID.targets ]]; then watched=true; watch=on; fi
     local -a services=() states=() healths=()
     tenant_compose_args ps --all --format '{{.Service}}\t{{.State}}\t{{.Health}}'
     { printf '+ '; printf '%q' "${COMPOSE_ARGS[0]}"; printf ' %q' "${COMPOSE_ARGS[@]:1}"; printf '\n'; } >&2
@@ -138,6 +139,7 @@ tenant_status() {
     if [[ $JSON == 0 ]]; then
         printf 'TENANT %s PROJECT %s\n' "$TENANT_ID" "$PROJECT"
         printf 'TLS: %s\n' "$tls"
+        printf 'Watch: %s\n' "$watch"
         if [[ $tls == on ]]; then printf 'Certificate SHA-256 fingerprint: %s\n' "$fingerprint"; fi
         for ((i=0; i<total; i++)); do printf '%s\t%s\t%s\n' "${services[i]}" "${states[i]}" "${healths[i]}"; done
         return
@@ -146,6 +148,7 @@ tenant_status() {
     printf ',"compose_project":'; json_string "$PROJECT"
     printf ',"state":'; json_string "$summary"
     printf ',"tls":'; json_string "$tls"
+    printf ',"watched":%s' "$watched"
     printf ',"tls_fingerprint":'; json_string "$fingerprint"
     printf ',"services":['
     for ((i=0; i<total; i++)); do
@@ -206,6 +209,7 @@ if [[ $VERB == start ]]; then
 fi
 if [[ $VERB == start ]]; then tenant_commands up -d; else tenant_commands down; fi
 if [[ $APPLY == 0 ]]; then
+    if [[ $VERB == start ]]; then tenant_watch_register; else tenant_watch_unregister; fi
     printf 'DRY RUN: nothing executed (re-run with --apply)\n'
     exit 0
 fi
@@ -217,6 +221,12 @@ if [[ $VERB == start ]]; then
     tenant_preflight
     tenant_internal_ports config
 fi
+if [[ $VERB == stop ]]; then tenant_watch_unregister; fi
 (cd -- "$DEPLOY_DIR" && "${COMPOSE_ARGS[@]}") || tenant_fail "Docker compose $VERB failed"
+if [[ $VERB == start ]]; then
+    if ! tenant_watch_register; then
+        printf 'WARNING: tenant watch registration failed: %s\n' "$WATCH_ERROR" >&2
+    fi
+fi
 if [[ $VERB == start ]]; then tenant_internal_ports live; fi
 if [[ $VERB == start ]]; then printf 'APPLIED: started %s\n' "$PROJECT"; else printf 'APPLIED: stopped %s\n' "$PROJECT"; fi

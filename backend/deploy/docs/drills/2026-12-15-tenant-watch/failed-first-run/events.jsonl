@@ -1,0 +1,13 @@
+{"event": "before", "time": "2026-12-14T19:28:50.457+00:00", "containers": 28}
+{"event": "registered", "time": "2026-12-14T19:29:40.568+00:00", "target": "gameserver 20003 /status\ngateway 20001 /metrics\n", "mode": "0o644"}
+{"event": "label-conflict", "time": "2026-12-14T19:30:57.067+00:00", "metrics": [{"metric": {"__name__": "rpg_tenant_probe_up", "exported_service": "gameserver", "instance": "node-exporter:9100", "job": "node", "service": "host", "tenant": "twd1215"}, "value": [1797276657.066, "1"]}, {"metric": {"__name__": "rpg_tenant_probe_up", "exported_service": "gateway", "instance": "node-exporter:9100", "job": "node", "service": "host", "tenant": "twd1215"}, "value": [1797276657.066, "1"]}]}
+{"event": "healthy-retry", "time": "2026-12-14T19:31:57.776+00:00", "error": "<urlopen error [Errno 111] Connection refused>"}
+{"event": "after", "time": "2026-12-14T19:31:58.205+00:00", "containers": 28}
+{"event": "isolation-pass", "time": "2026-12-14T19:31:58.205+00:00", "unchanged": 28}
+{"event": "healthy-retry", "time": "2026-12-14T19:31:59.777+00:00", "error": "<urlopen error [Errno 111] Connection refused>"}
+{"event": "healthy-retry", "time": "2026-12-14T19:32:01.777+00:00", "error": "<urlopen error [Errno 111] Connection refused>"}
+{"event": "healthy-retry", "time": "2026-12-14T19:32:03.778+00:00", "error": "<urlopen error [Errno 111] Connection refused>"}
+{"event": "healthy-retry", "time": "2026-12-14T19:32:05.779+00:00", "error": "<urlopen error [Errno 111] Connection refused>"}
+{"event": "healthy-retry", "time": "2026-12-14T19:32:07.779+00:00", "error": "<urlopen error [Errno 111] Connection refused>"}
+{"event": "healthy-retry", "time": "2026-12-14T19:32:09.780+00:00", "error": "<urlopen error [Errno 111] Connection refused>"}
+{"event": "healthy-retry", "time": "2026-12-14T19:32:11.781+00:00", "error": "<urlopen error [Errno 111] Connection refused>"}
