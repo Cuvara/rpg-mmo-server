@@ -48,6 +48,22 @@
       "grade": "light",
       "grade_reason": "Bounded doc edits in two files from a finished record.",
       "implementer": "claude"
+    },
+    {
+      "id": "persistcheck-exception",
+      "objective": "Fix a blind spot in backend/loadtest/cmd/persistcheck (added in dd65dd2d). The server writes JSON log lines like {\"ts\":...,\"level\":...,\"category\":...,\"msg\":...,\"exception\":...} (see backend/loadtest/results/2026-12-15-churn545-fix-2fb2ce8/*/gameserver.log). Npgsql puts the SQLSTATE '53300' and 'too many connections' text in the exception field, not in msg. logEntry() in cmd/persistcheck/main.go returns doc.Msg only, so the sql_53300 and too_many_connections counters read 0 even when the exception carries them. Make the counters (and the 'relevant' filter) also see the exception text: return or append the exception field for JSON entries, and keep docker-wrapped {\"log\":...} lines and plain lines working. Do not change the hold_state parsing or the retry/final regexes. Add table-driven test cases: a JSON entry with 53300 only in exception, 'too many connections for role \"gamestate\"' only in exception, and a control entry with neither. Add a one-line Fixed entry under [Unreleased] in backend/loadtest/CHANGELOG.md (merge into an existing ### Fixed heading if present). Check: cd backend/loadtest && go vet ./... && go test ./cmd/persistcheck/ -race. Do not commit.",
+      "paths": [
+        "backend/loadtest/cmd/persistcheck/",
+        "backend/loadtest/CHANGELOG.md"
+      ],
+      "placement": "shared",
+      "grade": "light",
+      "grade_reason": "One function and three test cases in a small offline tool.",
+      "implementer": "codex",
+      "reason": "Found by the churn545-runs session; codex wrote the tool.",
+      "deps": [
+        "burst-harness"
+      ]
     }
   ]
 }

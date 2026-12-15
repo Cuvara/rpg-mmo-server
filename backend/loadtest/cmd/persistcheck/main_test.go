@@ -30,6 +30,30 @@ func TestLogFormats(t *testing.T) {
 	}
 }
 
+func TestJSONExceptionCounts(t *testing.T) {
+	at, _ := time.Parse(time.RFC3339Nano, stamp)
+	for _, tc := range []struct {
+		name        string
+		line        string
+		wantSQL     int
+		wantTooMany int
+	}{
+		{name: "sqlstate in exception", line: `{"ts":"` + stamp + `","msg":"ordinary log","exception":"Npgsql.PostgresException: 53300"}`, wantSQL: 1},
+		{name: "too many connections in exception", line: `{"ts":"` + stamp + `","msg":"ordinary log","exception":"Npgsql.PostgresException: too many connections for role \"gamestate\""}`, wantTooMany: 1},
+		{name: "control without exception markers", line: `{"ts":"` + stamp + `","msg":"ordinary log"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			last, counts, err := readLog(strings.NewReader(tc.line), at, at)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(last) != 0 || counts.SQL53300 != tc.wantSQL || counts.TooManyConnections != tc.wantTooMany {
+				t.Fatalf("last=%+v counts=%+v", last, counts)
+			}
+		})
+	}
+}
+
 func TestClasses(t *testing.T) {
 	at, _ := time.Parse(time.RFC3339Nano, stamp)
 	h, err := parseState("bot", "1.00000001", "2.5", "7", at)

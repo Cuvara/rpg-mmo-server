@@ -159,12 +159,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 func logEntry(raw string) (time.Time, string) {
 	msg := strings.TrimSpace(raw)
 	var at time.Time
+	exceptionText := ""
 	for depth := 0; depth < 4; depth++ {
 		var doc struct {
-			TS   string `json:"ts"`
-			Time string `json:"time"`
-			Msg  string `json:"msg"`
-			Log  string `json:"log"`
+			TS        string `json:"ts"`
+			Time      string `json:"time"`
+			Msg       string `json:"msg"`
+			Exception string `json:"exception"`
+			Log       string `json:"log"`
 		}
 		if strings.HasPrefix(msg, "{") && json.Unmarshal([]byte(msg), &doc) == nil {
 			stamp := doc.TS
@@ -174,12 +176,15 @@ func logEntry(raw string) (time.Time, string) {
 			if parsed, err := time.Parse(time.RFC3339Nano, stamp); err == nil {
 				at = parsed.UTC()
 			}
+			if doc.Exception != "" {
+				exceptionText = joinLogText(exceptionText, doc.Exception)
+			}
 			if doc.Log != "" {
 				msg = strings.TrimSpace(doc.Log)
 				continue
 			}
-			if doc.Msg != "" {
-				return at, doc.Msg
+			if doc.Msg != "" || doc.Exception != "" {
+				return at, joinLogText(doc.Msg, exceptionText)
 			}
 		}
 		parts := strings.SplitN(msg, " ", 2)
@@ -193,6 +198,18 @@ func logEntry(raw string) (time.Time, string) {
 		break
 	}
 	return at, msg
+}
+
+func joinLogText(msg, exception string) string {
+	msg = strings.TrimSpace(msg)
+	exception = strings.TrimSpace(exception)
+	if msg == "" {
+		return exception
+	}
+	if exception == "" {
+		return msg
+	}
+	return msg + "\n" + exception
 }
 
 func readLog(r io.Reader, since, until time.Time) (map[string]state, counts, error) {

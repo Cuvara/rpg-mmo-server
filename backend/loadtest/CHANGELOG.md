@@ -57,6 +57,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   container that shares the host namespace. `apply`, `status`, `clear`, `--dry-run`.
 
 ### Fixed
+
+- `cmd/persistcheck` now includes JSON `exception` text when counting SQLSTATE
+  `53300` and too-many-connections log lines.
+
 - **`scripts/idle-memory.sh` hardening (#557).** It waits for `/status` of each container (bounded by `READY_TIMEOUT`, default 60 s) and fails with a clear message, records a failed `/status` or `/metrics` scrape as an NA or empty gap with a stderr note instead of aborting under `set -euo pipefail`, and an `EXIT`/`INT`/`TERM` trap writes the logs of, and removes, only the containers the run started (`KEEP=1` still keeps them). `samples.tsv` columns are unchanged.
 - **Graceful disconnect frames lost on KCP close (#544).** Final teardown and graceful churn
   now share a send/drain/close helper: poll the peer-ACKed send queue for at most 200 ms before
