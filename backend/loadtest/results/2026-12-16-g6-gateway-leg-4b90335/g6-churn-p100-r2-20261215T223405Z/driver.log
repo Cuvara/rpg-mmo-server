@@ -1,0 +1,25 @@
+RUN g6-churn-p100-r2-20261215T223405Z -players 100 -warmup 30s -duration 180s -churn-mode graceful -churn-interval 750ms -churn-offline 5s -churn-hold 30s 2026-12-15T22:34:05Z
+{"players_online":0,"connections":0,"entities":300,"enemies_alive":300,"capacity":100,"sim_world_hz":15,"sim_critical_hz":60,"sealed_required":true,"enemy_ai":"chase=on max=30+45/player wave=2+6/player every 1.5s spawn@13 min=8 contact=1 hp=16 atk=5 def=2 speed=2.5 attacks=3/target every 0.5s respawn=on budget=300 separation=0.8"}
+ready=1 status=[0	0] gateway_connections_active=0
+window_s=245 eval_unix=1797374319 generator_start=2026-12-15T22:34:34.938Z generator_end=2026-12-15T22:38:24.632Z scrape_interval=15s
+gateway_auth_duration_seconds q=0.5 0.0007674999999999998
+gateway_auth_duration_seconds q=0.95 0.004458490566037735
+gateway_auth_duration_seconds q=0.99 0.004921886792452829
+gateway_auth_duration_seconds ok_count_increase 334.28888888888883
+gateway_auth_duration_seconds non_ok_count_increase 0
+gateway_auth_duration_seconds ok_le_0.1_increase 334.28888888888883
+gateway_session_setup_duration_seconds q=0.5 0.003033333333333333
+gateway_session_setup_duration_seconds q=0.95 0.004875333333333333
+gateway_session_setup_duration_seconds q=0.99 0.007441666666666673
+gateway_session_setup_duration_seconds ok_count_increase 334.28888888888883
+gateway_session_setup_duration_seconds non_ok_count_increase 0
+gateway_session_setup_duration_seconds ok_le_0.1_increase 334.28888888888883
+gateway_rate_limited_total increase 0
+up_gateway_container 1
+containers-unchanged
+cotenants-unchanged
+exit=0
+  vs_record (informational, not the G5 verdict): 240/240 match   entity 240/240   position 240/240 (tolerance 2.012 units derived, max seen 0.000)   hp 240/240
+  received ratio: verdict 99.94%   raw 100.44% (validity reads raw)   per session 99.94% (256039/256205 over 335 live sessions, 17071.0 session-seconds)   achieved world rate 15.008 Hz (100.05% of the configured 15 Hz; from /status current_tick delta between the window-edge reads / their interval on the harness's monotonic clock / (sim_critical_hz / sim_world_hz))   snapshots_server_remainder -1285   per-session ratio: applied (expected = ceil(live seconds x 15 Hz configured), worst session 0%, 1 session(s) with fewer than two snapshots included)
+  tick-span diagnostic (not in the verdict): 256039 received / 256072 between first and last received ticks   off-cadence gaps 0   non-increasing ticks 0
+END g6-churn-p100-r2-20261215T223405Z 2026-12-15T22:39:35Z

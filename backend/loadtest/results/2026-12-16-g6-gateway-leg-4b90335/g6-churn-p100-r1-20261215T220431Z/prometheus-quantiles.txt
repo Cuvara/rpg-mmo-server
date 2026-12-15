@@ -1,0 +1,15 @@
+window_s=245 eval_unix=1797372545 generator_start=2026-12-15T22:05:00.545Z generator_end=2026-12-15T22:08:50.431Z scrape_interval=15s
+gateway_auth_duration_seconds q=0.5 0.0006675126903553299
+gateway_auth_duration_seconds q=0.95 0.0042030303030303005
+gateway_auth_duration_seconds q=0.99 0.004840606060606061
+gateway_auth_duration_seconds ok_count_increase 286.37777777777774
+gateway_auth_duration_seconds non_ok_count_increase 0
+gateway_auth_duration_seconds ok_le_0.1_increase 286.37777777777774
+gateway_session_setup_duration_seconds q=0.5 0.003030888030888031
+gateway_session_setup_duration_seconds q=0.95 0.004858687258687258
+gateway_session_setup_duration_seconds q=0.99 0.006712499999999992
+gateway_session_setup_duration_seconds ok_count_increase 286.37777777777774
+gateway_session_setup_duration_seconds non_ok_count_increase 0
+gateway_session_setup_duration_seconds ok_le_0.1_increase 286.37777777777774
+gateway_rate_limited_total increase 0
+up_gateway_container 1

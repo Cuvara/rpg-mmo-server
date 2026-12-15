@@ -1,0 +1,391 @@
+== g6-churn-p100-r1-20261215T220431Z
+gate auth ok_total=340 le_0.1=340 share_le_0.1=1.0000 buckets=0.001:262,0.005:340,0.01:340,0.025:340,0.05:340,0.1:340,0.25:340,0.5:340,1:340,2.5:340,5:340,10:340,20:340,+Inf:340 non_ok=[]
+gate setup ok_total=340 le_0.1=340 share_le_0.1=1.0000 buckets=0.001:0,0.005:336,0.01:340,0.025:340,0.05:340,0.1:340,0.25:340,0.5:340,1:340,2.5:340,5:340,10:340,20:340,+Inf:340 non_ok=[]
+server auth (loadtest delta) n=340 p50=0.65 p95=4.13 p99=4.83
+server setup (loadtest delta) n=340 p50=3.02 p95=4.85 p99=5.75
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=4.476
+client initial dial[n=100 p50=2.7 p95=5.29 p99=6.47 max=7.04] auth[n=100 p50=0.69 p95=1.95 p99=2.57 max=4.16] enter[n=100 p50=0.91 p95=2.01 p99=2.63 max=4.11] join[n=100 p50=5.38 p95=12.07 p99=16.4 max=21.05] in_world[n=100 p50=38.88 p95=70.5 p99=72.97 max=73.52] total[n=100 p50=43.7 p95=76.15 p99=79.23 max=83.54] failures={}
+client rejoin dial[n=240 p50=2.74 p95=6.44 p99=12.56 max=14.15] auth[n=240 p50=0.89 p95=2.18 p99=3.56 max=4.1] enter[n=240 p50=0.95 p95=1.71 p99=4.08 max=5.31] join[n=240 p50=1.76 p95=5.95 p99=17.83 max=34.03] in_world[n=240 p50=58.24 p95=63.92 p99=69.66 max=83.7] total[n=240 p50=63.88 p95=69.1 p99=76.52 max=88.73] failures={}
+client connected=? failed=? failures_by_phase={}
+churn drops=240 rejoins=240/240 aborted=null pass=true
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 0.0006675126903553299
+prom gateway_auth_duration_seconds q=0.95 0.0042030303030303005
+prom gateway_auth_duration_seconds q=0.99 0.004840606060606061
+prom gateway_auth_duration_seconds ok_count_increase 286.37777777777774
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 286.37777777777774
+prom gateway_session_setup_duration_seconds q=0.5 0.003030888030888031
+prom gateway_session_setup_duration_seconds q=0.95 0.004858687258687258
+prom gateway_session_setup_duration_seconds q=0.99 0.006712499999999992
+prom gateway_session_setup_duration_seconds ok_count_increase 286.37777777777774
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 286.37777777777774
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 15%
+server host cpu busy median 26% max 67%
+== g6-churn-p100-r2-20261215T223405Z
+gate auth ok_total=340 le_0.1=340 share_le_0.1=1.0000 buckets=0.001:232,0.005:339,0.01:340,0.025:340,0.05:340,0.1:340,0.25:340,0.5:340,1:340,2.5:340,5:340,10:340,20:340,+Inf:340 non_ok=[]
+gate setup ok_total=340 le_0.1=340 share_le_0.1=1.0000 buckets=0.001:1,0.005:334,0.01:340,0.025:340,0.05:340,0.1:340,0.25:340,0.5:340,1:340,2.5:340,5:340,10:340,20:340,+Inf:340 non_ok=[]
+server auth (loadtest delta) n=340 p50=0.73 p95=4.4 p99=4.91
+server setup (loadtest delta) n=340 p50=3.03 p95=4.87 p99=7.17
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=4.86
+client initial dial[n=100 p50=2.71 p95=5.8 p99=8.22 max=11.73] auth[n=100 p50=0.75 p95=2.15 p99=4.35 max=5.53] enter[n=100 p50=0.93 p95=2.04 p99=2.47 max=6.03] join[n=100 p50=5.78 p95=17.18 p99=35.22 max=78.31] in_world[n=100 p50=40.71 p95=72.93 p99=83.29 max=119.33] total[n=100 p50=45.78 p95=81.58 p99=90.38 max=138.17] failures={}
+client rejoin dial[n=240 p50=2.91 p95=6.11 p99=10.59 max=14.14] auth[n=240 p50=1.24 p95=2.53 p99=4.81 max=7.44] enter[n=240 p50=0.98 p95=2.26 p99=3.23 max=6.09] join[n=240 p50=1.78 p95=5.8 p99=13.16 max=16.92] in_world[n=240 p50=58.13 p95=62.9 p99=71.12 max=72.76] total[n=240 p50=64 p95=69.66 p99=76.57 max=79.98] failures={}
+client connected=? failed=? failures_by_phase={}
+churn drops=240 rejoins=240/240 aborted=null pass=true
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 0.0007674999999999998
+prom gateway_auth_duration_seconds q=0.95 0.004458490566037735
+prom gateway_auth_duration_seconds q=0.99 0.004921886792452829
+prom gateway_auth_duration_seconds ok_count_increase 334.28888888888883
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 334.28888888888883
+prom gateway_session_setup_duration_seconds q=0.5 0.003033333333333333
+prom gateway_session_setup_duration_seconds q=0.95 0.004875333333333333
+prom gateway_session_setup_duration_seconds q=0.99 0.007441666666666673
+prom gateway_session_setup_duration_seconds ok_count_increase 334.28888888888883
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 334.28888888888883
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 16%
+server host cpu busy median 26% max 67%
+== g6-churn-p25-r1-20261215T214456Z
+gate auth ok_total=85 le_0.1=85 share_le_0.1=1.0000 buckets=0.001:51,0.005:85,0.01:85,0.025:85,0.05:85,0.1:85,0.25:85,0.5:85,1:85,2.5:85,5:85,10:85,20:85,+Inf:85 non_ok=[]
+gate setup ok_total=85 le_0.1=85 share_le_0.1=1.0000 buckets=0.001:0,0.005:85,0.01:85,0.025:85,0.05:85,0.1:85,0.25:85,0.5:85,1:85,2.5:85,5:85,10:85,20:85,+Inf:85 non_ok=[]
+server auth (loadtest delta) n=85 p50=0.83 p95=4.5 p99=4.9
+server setup (loadtest delta) n=85 p50=3 p95=4.8 p99=4.96
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=0.972
+client initial dial[n=25 p50=2.83 p95=4.16 p99=5.46 max=5.46] auth[n=25 p50=0.74 p95=1.69 p99=1.93 max=1.93] enter[n=25 p50=0.93 p95=1.31 p99=2.47 max=2.47] join[n=25 p50=5.76 p95=8.95 p99=9.28 max=9.28] in_world[n=25 p50=40.36 p95=69.75 p99=70.22 max=70.22] total[n=25 p50=44.62 p95=75.79 p99=76.9 max=76.9] failures={}
+client rejoin dial[n=60 p50=2.56 p95=3.63 p99=5.04 max=5.04] auth[n=60 p50=1.3 p95=1.68 p99=1.78 max=1.78] enter[n=60 p50=0.88 p95=1.44 p99=2.88 max=2.88] join[n=60 p50=1.72 p95=3 p99=7.31 max=7.31] in_world[n=60 p50=57.59 p95=59.58 p99=60.33 max=60.33] total[n=60 p50=62.67 p95=64.63 p99=65.24 max=65.24] failures={}
+client connected=? failed=? failures_by_phase={}
+churn drops=60 rejoins=60/60 aborted=null pass=true
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 0.0008333333333333335
+prom gateway_auth_duration_seconds q=0.95 0.004499999999999999
+prom gateway_auth_duration_seconds q=0.99 0.004899999999999999
+prom gateway_auth_duration_seconds ok_count_increase 89.53333333333333
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 89.53333333333333
+prom gateway_session_setup_duration_seconds q=0.5 0.003
+prom gateway_session_setup_duration_seconds q=0.95 0.0048000000000000004
+prom gateway_session_setup_duration_seconds q=0.99 0.00496
+prom gateway_session_setup_duration_seconds ok_count_increase 89.53333333333333
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 89.53333333333333
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 5%
+server host cpu busy median 16% max 33%
+== g6-churn-p25-r2-20261215T221419Z
+gate auth ok_total=84 le_0.1=84 share_le_0.1=1.0000 buckets=0.001:51,0.005:84,0.01:84,0.025:84,0.05:84,0.1:84,0.25:84,0.5:84,1:84,2.5:84,5:84,10:84,20:84,+Inf:84 non_ok=[]
+gate setup ok_total=84 le_0.1=84 share_le_0.1=1.0000 buckets=0.001:0,0.005:83,0.01:84,0.025:84,0.05:84,0.1:84,0.25:84,0.5:84,1:84,2.5:84,5:84,10:84,20:84,+Inf:84 non_ok=[]
+server auth (loadtest delta) n=84 p50=0.82 p95=4.49 p99=4.9
+server setup (loadtest delta) n=84 p50=3.02 p95=4.85 p99=5.8
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=0.972
+client initial dial[n=25 p50=2.76 p95=3.81 p99=5.19 max=5.19] auth[n=25 p50=0.69 p95=2.38 p99=3.64 max=3.64] enter[n=25 p50=0.9 p95=2.18 p99=3.58 max=3.58] join[n=25 p50=5.74 p95=9.78 p99=13.21 max=13.21] in_world[n=25 p50=20.26 p95=52.82 p99=54.94 max=54.94] total[n=25 p50=27.09 p95=57.8 p99=59.48 max=59.48] failures={}
+client rejoin dial[n=59 p50=2.58 p95=3.85 p99=10.52 max=10.52] auth[n=59 p50=1.34 p95=1.95 p99=3.5 max=3.5] enter[n=59 p50=0.89 p95=1.85 p99=2.77 max=2.77] join[n=59 p50=1.67 p95=2.87 p99=14.3 max=14.3] in_world[n=59 p50=58.07 p95=59.5 p99=61.96 max=61.96] total[n=59 p50=63.14 p95=64.52 p99=67.09 max=67.09] failures={}
+client connected=? failed=? failures_by_phase={}
+churn drops=59 rejoins=59/59 aborted=null pass=true
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 0.0011935483870967741
+prom gateway_auth_duration_seconds q=0.95 0.004619354838709677
+prom gateway_auth_duration_seconds q=0.99 0.004923870967741936
+prom gateway_auth_duration_seconds ok_count_increase 61.36
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 61.36
+prom gateway_session_setup_duration_seconds q=0.5 0.003
+prom gateway_session_setup_duration_seconds q=0.95 0.0048000000000000004
+prom gateway_session_setup_duration_seconds q=0.99 0.00496
+prom gateway_session_setup_duration_seconds ok_count_increase 61.36
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 61.36
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 5%
+server host cpu busy median 16% max 62%
+== g6-churn-p50-r1-20261215T215442Z
+gate auth ok_total=170 le_0.1=170 share_le_0.1=1.0000 buckets=0.001:143,0.005:170,0.01:170,0.025:170,0.05:170,0.1:170,0.25:170,0.5:170,1:170,2.5:170,5:170,10:170,20:170,+Inf:170 non_ok=[]
+gate setup ok_total=170 le_0.1=170 share_le_0.1=1.0000 buckets=0.001:1,0.005:169,0.01:170,0.025:170,0.05:170,0.1:170,0.25:170,0.5:170,1:170,2.5:170,5:170,10:170,20:170,+Inf:170 non_ok=[]
+server auth (loadtest delta) n=170 p50=0.59 p95=3.74 p99=4.75
+server setup (loadtest delta) n=170 p50=3 p95=4.82 p99=4.98
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=2.274
+client initial dial[n=50 p50=2.62 p95=3.55 p99=6.13 max=6.13] auth[n=50 p50=0.69 p95=1.37 p99=3.16 max=3.16] enter[n=50 p50=0.88 p95=1.98 p99=2.85 max=2.85] join[n=50 p50=5.32 p95=8.76 p99=8.98 max=8.98] in_world[n=50 p50=30.81 p95=62.72 p99=64.23 max=64.23] total[n=50 p50=36.82 p95=67 p99=69.06 max=69.06] failures={}
+client rejoin dial[n=120 p50=2.56 p95=3.9 p99=5.47 max=6.18] auth[n=120 p50=0.93 p95=1.76 p99=1.96 max=3.32] enter[n=120 p50=0.89 p95=1.86 p99=2.84 max=3.19] join[n=120 p50=1.73 p95=3.18 p99=3.59 max=3.81] in_world[n=120 p50=57.96 p95=61.12 p99=62.25 max=62.86] total[n=120 p50=63.02 p95=65.86 p99=67.53 max=68.54] failures={}
+client connected=? failed=? failures_by_phase={}
+churn drops=120 rejoins=120/120 aborted=null pass=true
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 0.0006315789473684211
+prom gateway_auth_duration_seconds q=0.95 0.00404
+prom gateway_auth_duration_seconds q=0.99 0.004808
+prom gateway_auth_duration_seconds ok_count_increase 136.57142857142856
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 136.57142857142856
+prom gateway_session_setup_duration_seconds q=0.5 0.003016806722689075
+prom gateway_session_setup_duration_seconds q=0.95 0.004831932773109244
+prom gateway_session_setup_duration_seconds q=0.99 0.004993277310924369
+prom gateway_session_setup_duration_seconds ok_count_increase 136.57142857142856
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 136.57142857142856
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 7%
+server host cpu busy median 19% max 45%
+== g6-churn-p50-r2-20261215T222417Z
+gate auth ok_total=170 le_0.1=170 share_le_0.1=1.0000 buckets=0.001:132,0.005:170,0.01:170,0.025:170,0.05:170,0.1:170,0.25:170,0.5:170,1:170,2.5:170,5:170,10:170,20:170,+Inf:170 non_ok=[]
+gate setup ok_total=170 le_0.1=170 share_le_0.1=1.0000 buckets=0.001:0,0.005:170,0.01:170,0.025:170,0.05:170,0.1:170,0.25:170,0.5:170,1:170,2.5:170,5:170,10:170,20:170,+Inf:170 non_ok=[]
+server auth (loadtest delta) n=170 p50=0.64 p95=4.11 p99=4.82
+server setup (loadtest delta) n=170 p50=3 p95=4.8 p99=4.96
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=1.852
+client initial dial[n=50 p50=2.73 p95=5.9 p99=8.36 max=8.36] auth[n=50 p50=0.69 p95=1.58 p99=3.53 max=3.53] enter[n=50 p50=0.91 p95=1.76 p99=2.22 max=2.22] join[n=50 p50=5.7 p95=10.18 p99=12.91 max=12.91] in_world[n=50 p50=38.09 p95=70.04 p99=73.92 max=73.92] total[n=50 p50=42.83 p95=74.66 p99=79.66 max=79.66] failures={}
+client rejoin dial[n=120 p50=2.57 p95=5.51 p99=6.61 max=7.06] auth[n=120 p50=0.98 p95=1.72 p99=2.46 max=2.76] enter[n=120 p50=0.91 p95=1.89 p99=2.72 max=2.91] join[n=120 p50=1.7 p95=3.13 p99=5.6 max=10.97] in_world[n=120 p50=58.45 p95=60.3 p99=62.8 max=66.49] total[n=120 p50=63.22 p95=65.58 p99=67.46 max=70.62] failures={}
+client connected=? failed=? failures_by_phase={}
+churn drops=120 rejoins=120/120 aborted=null pass=true
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 0.0006976744186046512
+prom gateway_auth_duration_seconds q=0.95 0.004294117647058823
+prom gateway_auth_duration_seconds q=0.99 0.004858823529411764
+prom gateway_auth_duration_seconds ok_count_increase 128
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 128
+prom gateway_session_setup_duration_seconds q=0.5 0.003
+prom gateway_session_setup_duration_seconds q=0.95 0.0048000000000000004
+prom gateway_session_setup_duration_seconds q=0.99 0.00496
+prom gateway_session_setup_duration_seconds ok_count_increase 128
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 128
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 8%
+server host cpu busy median 18% max 55%
+== g6-ctl-p5-r1-20261215T213629Z
+gate auth ok_total=5 le_0.1=5 share_le_0.1=1.0000 buckets=0.001:4,0.005:5,0.01:5,0.025:5,0.05:5,0.1:5,0.25:5,0.5:5,1:5,2.5:5,5:5,10:5,20:5,+Inf:5 non_ok=[]
+gate setup ok_total=5 le_0.1=5 share_le_0.1=1.0000 buckets=0.001:0,0.005:5,0.01:5,0.025:5,0.05:5,0.1:5,0.25:5,0.5:5,1:5,2.5:5,5:5,10:5,20:5,+Inf:5 non_ok=[]
+server auth (loadtest delta) n=5 p50=0.63 p95=4 p99=4.8
+server setup (loadtest delta) n=5 p50=3 p95=4.8 p99=4.96
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=0.497
+client initial dial[n=5 p50=2.76 p95=4.97 p99=4.97 max=4.97] auth[n=5 p50=0.65 p95=2.53 p99=2.53 max=2.53] enter[n=5 p50=1.06 p95=1.42 p99=1.42 max=1.42] join[n=5 p50=7.99 p95=10.79 p99=10.79 max=10.79] in_world[n=5 p50=22.98 p95=57.85 p99=57.85 max=57.85] total[n=5 p50=29.59 p95=62.34 p99=62.34 max=62.34] failures={}
+client rejoin dial[n=0 p50=0 p95=0 p99=0 max=0] auth[n=0 p50=0 p95=0 p99=0 max=0] enter[n=0 p50=0 p95=0 p99=0 max=0] join[n=0 p50=0 p95=0 p99=0 max=0] in_world[n=0 p50=0 p95=0 p99=0 max=0] total[n=0 p50=0 p95=0 p99=0 max=0] failures={}
+client connected=? failed=? failures_by_phase={}
+churn none
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 NaN
+prom gateway_auth_duration_seconds q=0.95 NaN
+prom gateway_auth_duration_seconds q=0.99 NaN
+prom gateway_auth_duration_seconds ok_count_increase 0
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 0
+prom gateway_session_setup_duration_seconds q=0.5 NaN
+prom gateway_session_setup_duration_seconds q=0.95 NaN
+prom gateway_session_setup_duration_seconds q=0.99 NaN
+prom gateway_session_setup_duration_seconds ok_count_increase 0
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 0
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 2%
+server host cpu busy median 12% max 46%
+== g6-ctl-p5-r2-20261215T223935Z
+gate auth ok_total=5 le_0.1=5 share_le_0.1=1.0000 buckets=0.001:4,0.005:5,0.01:5,0.025:5,0.05:5,0.1:5,0.25:5,0.5:5,1:5,2.5:5,5:5,10:5,20:5,+Inf:5 non_ok=[]
+gate setup ok_total=5 le_0.1=5 share_le_0.1=1.0000 buckets=0.001:0,0.005:5,0.01:5,0.025:5,0.05:5,0.1:5,0.25:5,0.5:5,1:5,2.5:5,5:5,10:5,20:5,+Inf:5 non_ok=[]
+server auth (loadtest delta) n=5 p50=0.63 p95=4 p99=4.8
+server setup (loadtest delta) n=5 p50=3 p95=4.8 p99=4.96
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=0.498
+client initial dial[n=5 p50=2.75 p95=2.82 p99=2.82 max=2.82] auth[n=5 p50=0.6 p95=1.45 p99=1.45 max=1.45] enter[n=5 p50=0.86 p95=0.97 p99=0.97 max=0.97] join[n=5 p50=5.83 p95=6.98 p99=6.98 max=6.98] in_world[n=5 p50=43.32 p95=45.24 p99=45.24 max=45.24] total[n=5 p50=47.63 p95=49.9 p99=49.9 max=49.9] failures={}
+client rejoin dial[n=0 p50=0 p95=0 p99=0 max=0] auth[n=0 p50=0 p95=0 p99=0 max=0] enter[n=0 p50=0 p95=0 p99=0 max=0] join[n=0 p50=0 p95=0 p99=0 max=0] in_world[n=0 p50=0 p95=0 p99=0 max=0] total[n=0 p50=0 p95=0 p99=0 max=0] failures={}
+client connected=? failed=? failures_by_phase={}
+churn none
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 NaN
+prom gateway_auth_duration_seconds q=0.95 NaN
+prom gateway_auth_duration_seconds q=0.99 NaN
+prom gateway_auth_duration_seconds ok_count_increase 0
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 0
+prom gateway_session_setup_duration_seconds q=0.5 NaN
+prom gateway_session_setup_duration_seconds q=0.95 NaN
+prom gateway_session_setup_duration_seconds q=0.99 NaN
+prom gateway_session_setup_duration_seconds ok_count_increase 0
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 0
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 2%
+server host cpu busy median 12% max 43%
+== g6-idle-p0-r1-20261215T213023Z (no result.json)
+== g6-lim-p25-r1-20261215T213323Z
+gate auth ok_total=10 le_0.1=10 share_le_0.1=1.0000 buckets=0.001:7,0.005:10,0.01:10,0.025:10,0.05:10,0.1:10,0.25:10,0.5:10,1:10,2.5:10,5:10,10:10,20:10,+Inf:10 non_ok=[]
+gate setup ok_total=10 le_0.1=10 share_le_0.1=1.0000 buckets=0.001:0,0.005:10,0.01:10,0.025:10,0.05:10,0.1:10,0.25:10,0.5:10,1:10,2.5:10,5:10,10:10,20:10,+Inf:10 non_ok=[]
+server auth (loadtest delta) n=10 p50=0.71 p95=4.33 p99=4.87
+server setup (loadtest delta) n=10 p50=3 p95=4.8 p99=4.96
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=0.495
+client initial dial[n=10 p50=2.87 p95=3.72 p99=3.72 max=3.72] auth[n=10 p50=0.71 p95=4.74 p99=4.74 max=4.74] enter[n=10 p50=0.91 p95=1.05 p99=1.05 max=1.05] join[n=10 p50=5.45 p95=22.79 p99=22.79 max=22.79] in_world[n=0 p50=0 p95=0 p99=0 max=0] total[n=0 p50=0 p95=0 p99=0 max=0] failures={"gateway_dial":15,"in_world":10}
+client rejoin dial[n=0 p50=0 p95=0 p99=0 max=0] auth[n=0 p50=0 p95=0 p99=0 max=0] enter[n=0 p50=0 p95=0 p99=0 max=0] join[n=0 p50=0 p95=0 p99=0 max=0] in_world[n=0 p50=0 p95=0 p99=0 max=0] total[n=0 p50=0 p95=0 p99=0 max=0] failures={}
+client connected=? failed=? failures_by_phase={"gateway":15,"join":10}
+churn none
+verdict invalid=true degraded=true reason=INVALID: 25/25 players failed, so this level did not run at 25 players — rerun this level
+prom gateway_auth_duration_seconds q=0.5 NaN
+prom gateway_auth_duration_seconds q=0.95 NaN
+prom gateway_auth_duration_seconds q=0.99 NaN
+prom gateway_auth_duration_seconds ok_count_increase 0
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 0
+prom gateway_session_setup_duration_seconds q=0.5 NaN
+prom gateway_session_setup_duration_seconds q=0.95 NaN
+prom gateway_session_setup_duration_seconds q=0.99 NaN
+prom gateway_session_setup_duration_seconds ok_count_increase 0
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 0
+prom gateway_rate_limited_total increase 8.555555555555557
+generator cpu busy median 0%
+server host cpu busy median 13% max 26%
+== g6-ramp-p100-r1-20261215T220005Z
+gate auth ok_total=100 le_0.1=100 share_le_0.1=1.0000 buckets=0.001:97,0.005:100,0.01:100,0.025:100,0.05:100,0.1:100,0.25:100,0.5:100,1:100,2.5:100,5:100,10:100,20:100,+Inf:100 non_ok=[]
+gate setup ok_total=100 le_0.1=100 share_le_0.1=1.0000 buckets=0.001:1,0.005:99,0.01:100,0.025:100,0.05:100,0.1:100,0.25:100,0.5:100,1:100,2.5:100,5:100,10:100,20:100,+Inf:100 non_ok=[]
+server auth (loadtest delta) n=100 p50=0.52 p95=0.98 p99=3.67
+server setup (loadtest delta) n=100 p50=3 p95=4.84 p99=5
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=9.417
+client initial dial[n=100 p50=2.7 p95=5.35 p99=7.2 max=9.36] auth[n=100 p50=0.68 p95=1.75 p99=2.66 max=3.61] enter[n=100 p50=0.89 p95=1.97 p99=4.33 max=4.67] join[n=100 p50=5.53 p95=9.98 p99=14.51 max=18.72] in_world[n=100 p50=42.67 p95=70.2 p99=74.37 max=77.3] total[n=100 p50=46.55 p95=74.53 p99=78.37 max=87.8] failures={}
+client rejoin dial[n=0 p50=0 p95=0 p99=0 max=0] auth[n=0 p50=0 p95=0 p99=0 max=0] enter[n=0 p50=0 p95=0 p99=0 max=0] join[n=0 p50=0 p95=0 p99=0 max=0] in_world[n=0 p50=0 p95=0 p99=0 max=0] total[n=0 p50=0 p95=0 p99=0 max=0] failures={}
+client connected=? failed=? failures_by_phase={}
+churn none
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 0.0005185185185185185
+prom gateway_auth_duration_seconds q=0.95 0.000985185185185185
+prom gateway_auth_duration_seconds q=0.99 0.003879999999999996
+prom gateway_auth_duration_seconds ok_count_increase 60.412121212121214
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 60.412121212121214
+prom gateway_session_setup_duration_seconds q=0.5 0.003
+prom gateway_session_setup_duration_seconds q=0.95 0.004866666666666667
+prom gateway_session_setup_duration_seconds q=0.99 0.007199999999999989
+prom gateway_session_setup_duration_seconds ok_count_increase 60.412121212121214
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 60.412121212121214
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 18%
+server host cpu busy median 28% max 61%
+== g6-ramp-p100-r2-20261215T222940Z
+gate auth ok_total=100 le_0.1=100 share_le_0.1=1.0000 buckets=0.001:91,0.005:100,0.01:100,0.025:100,0.05:100,0.1:100,0.25:100,0.5:100,1:100,2.5:100,5:100,10:100,20:100,+Inf:100 non_ok=[]
+gate setup ok_total=100 le_0.1=100 share_le_0.1=1.0000 buckets=0.001:2,0.005:98,0.01:100,0.025:100,0.05:100,0.1:100,0.25:100,0.5:100,1:100,2.5:100,5:100,10:100,20:100,+Inf:100 non_ok=[]
+server auth (loadtest delta) n=100 p50=0.55 p95=2.78 p99=4.56
+server setup (loadtest delta) n=100 p50=3 p95=4.88 p99=7.5
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=4.28
+client initial dial[n=100 p50=2.69 p95=6.8 p99=9.24 max=10.28] auth[n=100 p50=0.73 p95=1.98 p99=2.93 max=5.2] enter[n=100 p50=0.92 p95=1.83 p99=3.81 max=4.69] join[n=100 p50=5.61 p95=25.96 p99=40.99 max=51.56] in_world[n=100 p50=47.2 p95=84.44 p99=114.76 max=116.85] total[n=100 p50=52.23 p95=88.65 p99=125.46 max=131.44] failures={}
+client rejoin dial[n=0 p50=0 p95=0 p99=0 max=0] auth[n=0 p50=0 p95=0 p99=0 max=0] enter[n=0 p50=0 p95=0 p99=0 max=0] join[n=0 p50=0 p95=0 p99=0 max=0] in_world[n=0 p50=0 p95=0 p99=0 max=0] total[n=0 p50=0 p95=0 p99=0 max=0] failures={}
+client connected=? failed=? failures_by_phase={}
+churn none
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 0.0005494505494505496
+prom gateway_auth_duration_seconds q=0.95 0.0027777777777777753
+prom gateway_auth_duration_seconds q=0.99 0.004555555555555556
+prom gateway_auth_duration_seconds ok_count_increase 107.87878787878789
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 107.87878787878789
+prom gateway_session_setup_duration_seconds q=0.5 0.003
+prom gateway_session_setup_duration_seconds q=0.95 0.004874999999999999
+prom gateway_session_setup_duration_seconds q=0.99 0.0075
+prom gateway_session_setup_duration_seconds ok_count_increase 107.87878787878789
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 107.87878787878789
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 19%
+server host cpu busy median 25% max 63%
+== g6-ramp-p25-r1-20261215T214045Z
+gate auth ok_total=25 le_0.1=25 share_le_0.1=1.0000 buckets=0.001:23,0.005:25,0.01:25,0.025:25,0.05:25,0.1:25,0.25:25,0.5:25,1:25,2.5:25,5:25,10:25,20:25,+Inf:25 non_ok=[]
+gate setup ok_total=25 le_0.1=25 share_le_0.1=1.0000 buckets=0.001:0,0.005:25,0.01:25,0.025:25,0.05:25,0.1:25,0.25:25,0.5:25,1:25,2.5:25,5:25,10:25,20:25,+Inf:25 non_ok=[]
+server auth (loadtest delta) n=25 p50=0.54 p95=2.5 p99=4.5
+server setup (loadtest delta) n=25 p50=3 p95=4.8 p99=4.96
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=0.896
+client initial dial[n=25 p50=2.6 p95=3.96 p99=6.68 max=6.68] auth[n=25 p50=0.66 p95=2.57 p99=3.71 max=3.71] enter[n=25 p50=0.92 p95=1.15 p99=1.52 max=1.52] join[n=25 p50=5.63 p95=10.82 p99=13.48 max=13.48] in_world[n=25 p50=30.93 p95=62.79 p99=63.54 max=63.54] total[n=25 p50=36.73 p95=68.19 p99=69.76 max=69.76] failures={}
+client rejoin dial[n=0 p50=0 p95=0 p99=0 max=0] auth[n=0 p50=0 p95=0 p99=0 max=0] enter[n=0 p50=0 p95=0 p99=0 max=0] join[n=0 p50=0 p95=0 p99=0 max=0] in_world[n=0 p50=0 p95=0 p99=0 max=0] total[n=0 p50=0 p95=0 p99=0 max=0] failures={}
+client connected=? failed=? failures_by_phase={}
+churn none
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 NaN
+prom gateway_auth_duration_seconds q=0.95 NaN
+prom gateway_auth_duration_seconds q=0.99 NaN
+prom gateway_auth_duration_seconds ok_count_increase 0
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 0
+prom gateway_session_setup_duration_seconds q=0.5 NaN
+prom gateway_session_setup_duration_seconds q=0.95 NaN
+prom gateway_session_setup_duration_seconds q=0.99 NaN
+prom gateway_session_setup_duration_seconds ok_count_increase 0
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 0
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 5%
+server host cpu busy median 13% max 39%
+== g6-ramp-p25-r2-20261215T221007Z
+gate auth ok_total=25 le_0.1=25 share_le_0.1=1.0000 buckets=0.001:23,0.005:25,0.01:25,0.025:25,0.05:25,0.1:25,0.25:25,0.5:25,1:25,2.5:25,5:25,10:25,20:25,+Inf:25 non_ok=[]
+gate setup ok_total=25 le_0.1=25 share_le_0.1=1.0000 buckets=0.001:0,0.005:25,0.01:25,0.025:25,0.05:25,0.1:25,0.25:25,0.5:25,1:25,2.5:25,5:25,10:25,20:25,+Inf:25 non_ok=[]
+server auth (loadtest delta) n=25 p50=0.54 p95=2.5 p99=4.5
+server setup (loadtest delta) n=25 p50=3 p95=4.8 p99=4.96
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=0.94
+client initial dial[n=25 p50=2.73 p95=3.19 p99=3.28 max=3.28] auth[n=25 p50=0.67 p95=1.59 p99=1.82 max=1.82] enter[n=25 p50=0.89 p95=1.46 p99=1.67 max=1.67] join[n=25 p50=5.45 p95=8.92 p99=9.34 max=9.34] in_world[n=25 p50=45.21 p95=55.86 p99=56.34 max=56.34] total[n=25 p50=49.06 p95=59.97 p99=61.25 max=61.25] failures={}
+client rejoin dial[n=0 p50=0 p95=0 p99=0 max=0] auth[n=0 p50=0 p95=0 p99=0 max=0] enter[n=0 p50=0 p95=0 p99=0 max=0] join[n=0 p50=0 p95=0 p99=0 max=0] in_world[n=0 p50=0 p95=0 p99=0 max=0] total[n=0 p50=0 p95=0 p99=0 max=0] failures={}
+client connected=? failed=? failures_by_phase={}
+churn none
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 NaN
+prom gateway_auth_duration_seconds q=0.95 NaN
+prom gateway_auth_duration_seconds q=0.99 NaN
+prom gateway_auth_duration_seconds ok_count_increase 0
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 0
+prom gateway_session_setup_duration_seconds q=0.5 NaN
+prom gateway_session_setup_duration_seconds q=0.95 NaN
+prom gateway_session_setup_duration_seconds q=0.99 NaN
+prom gateway_session_setup_duration_seconds ok_count_increase 0
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 0
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 5%
+server host cpu busy median 15% max 39%
+== g6-ramp-p50-r1-20261215T215019Z
+gate auth ok_total=50 le_0.1=50 share_le_0.1=1.0000 buckets=0.001:46,0.005:50,0.01:50,0.025:50,0.05:50,0.1:50,0.25:50,0.5:50,1:50,2.5:50,5:50,10:50,20:50,+Inf:50 non_ok=[]
+gate setup ok_total=50 le_0.1=50 share_le_0.1=1.0000 buckets=0.001:0,0.005:49,0.01:50,0.025:50,0.05:50,0.1:50,0.25:50,0.5:50,1:50,2.5:50,5:50,10:50,20:50,+Inf:50 non_ok=[]
+server auth (loadtest delta) n=50 p50=0.54 p95=2.5 p99=4.5
+server setup (loadtest delta) n=50 p50=3.04 p95=4.88 p99=7.5
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=1.411
+client initial dial[n=50 p50=2.89 p95=6.41 p99=8.87 max=8.87] auth[n=50 p50=0.75 p95=2.39 p99=6.65 max=6.65] enter[n=50 p50=0.9 p95=1.96 p99=2.24 max=2.24] join[n=50 p50=5.83 p95=14.71 p99=15.37 max=15.37] in_world[n=50 p50=41.62 p95=71.63 p99=73.49 max=73.49] total[n=50 p50=46.55 p95=76.66 p99=77.99 max=77.99] failures={}
+client rejoin dial[n=0 p50=0 p95=0 p99=0 max=0] auth[n=0 p50=0 p95=0 p99=0 max=0] enter[n=0 p50=0 p95=0 p99=0 max=0] join[n=0 p50=0 p95=0 p99=0 max=0] in_world[n=0 p50=0 p95=0 p99=0 max=0] total[n=0 p50=0 p95=0 p99=0 max=0] failures={}
+client connected=? failed=? failures_by_phase={}
+churn none
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 NaN
+prom gateway_auth_duration_seconds q=0.95 NaN
+prom gateway_auth_duration_seconds q=0.99 NaN
+prom gateway_auth_duration_seconds ok_count_increase 0
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 0
+prom gateway_session_setup_duration_seconds q=0.5 NaN
+prom gateway_session_setup_duration_seconds q=0.95 NaN
+prom gateway_session_setup_duration_seconds q=0.99 NaN
+prom gateway_session_setup_duration_seconds ok_count_increase 0
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 0
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 8%
+server host cpu busy median 18% max 43%
+== g6-ramp-p50-r2-20261215T221943Z
+gate auth ok_total=50 le_0.1=50 share_le_0.1=1.0000 buckets=0.001:48,0.005:50,0.01:50,0.025:50,0.05:50,0.1:50,0.25:50,0.5:50,1:50,2.5:50,5:50,10:50,20:50,+Inf:50 non_ok=[]
+gate setup ok_total=50 le_0.1=50 share_le_0.1=1.0000 buckets=0.001:1,0.005:50,0.01:50,0.025:50,0.05:50,0.1:50,0.25:50,0.5:50,1:50,2.5:50,5:50,10:50,20:50,+Inf:50 non_ok=[]
+server auth (loadtest delta) n=50 p50=0.52 p95=0.99 p99=4
+server setup (loadtest delta) n=50 p50=2.96 p95=4.8 p99=4.96
+server rate_limited_window=0 auth_fail_window=0 tick_p99_ms=2.279
+client initial dial[n=50 p50=2.7 p95=5.04 p99=7.01 max=7.01] auth[n=50 p50=0.66 p95=1.44 p99=3.13 max=3.13] enter[n=50 p50=0.89 p95=1.29 p99=2.24 max=2.24] join[n=50 p50=5.54 p95=9.05 p99=11.74 max=11.74] in_world[n=50 p50=37.68 p95=71.88 p99=73.45 max=73.45] total[n=50 p50=44.4 p95=76.13 p99=79.46 max=79.46] failures={}
+client rejoin dial[n=0 p50=0 p95=0 p99=0 max=0] auth[n=0 p50=0 p95=0 p99=0 max=0] enter[n=0 p50=0 p95=0 p99=0 max=0] join[n=0 p50=0 p95=0 p99=0 max=0] in_world[n=0 p50=0 p95=0 p99=0 max=0] total[n=0 p50=0 p95=0 p99=0 max=0] failures={}
+client connected=? failed=? failures_by_phase={}
+churn none
+verdict invalid=false degraded=false reason=
+prom gateway_auth_duration_seconds q=0.5 NaN
+prom gateway_auth_duration_seconds q=0.95 NaN
+prom gateway_auth_duration_seconds q=0.99 NaN
+prom gateway_auth_duration_seconds ok_count_increase 0
+prom gateway_auth_duration_seconds non_ok_count_increase 0
+prom gateway_auth_duration_seconds ok_le_0.1_increase 0
+prom gateway_session_setup_duration_seconds q=0.5 NaN
+prom gateway_session_setup_duration_seconds q=0.95 NaN
+prom gateway_session_setup_duration_seconds q=0.99 NaN
+prom gateway_session_setup_duration_seconds ok_count_increase 0
+prom gateway_session_setup_duration_seconds non_ok_count_increase 0
+prom gateway_session_setup_duration_seconds ok_le_0.1_increase 0
+prom gateway_rate_limited_total increase 0
+generator cpu busy median 9%
+server host cpu busy median 19% max 47%
