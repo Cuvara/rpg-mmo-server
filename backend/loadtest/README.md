@@ -309,6 +309,59 @@ tick time to serialization and ~20% to the AOI scan.
 control: at 5 u/s with a 50-unit AOI radius, a 60s run cannot separate more than
 ~9 players out of AOI. Use `still` as the cheap-serialization control.
 
+## Final teardown burst and persistence (#545)
+
+`-teardown graceful|abrupt` controls the final leave, independently of churn drops.
+The default remains graceful and uses the existing concurrent send/drain/close path.
+Explicitly supplying either value enables a barrier: all bot loops stop before any
+final socket close is released. `graceful` sends `MsgDisconnect` and drains KCP as
+before; `abrupt` closes the game-server socket without sending `MsgDisconnect`.
+The server detects that link loss later and starts its hold then. A simultaneous
+client close does not itself prove simultaneous server detection or hold expiry;
+check the server log ticks and times in the measurement.
+
+Explicit use adds `teardown` to `result.json`: `mode`, `start_utc`, `end_utc`
+(UTC RFC3339Nano), and `players` sorted by `user_id`, with `last_self` (`x`, `y`,
+`hp`, `tick`, or null if never observed) and `msg_disconnect_sent` (a successful
+write, not proof of server processing). Start is barrier release; end is all bot
+teardowns completed. Omitting the flag preserves the existing JSON shape and wire
+behavior. Last observations are evidence, not the hold-state reference: movement
+coast or damage before link-loss detection can change what the server holds.
+
+After holds expire and saves finish, export `player_states` using psql CSV header
+(scope the query to the measurement users if desired):
+
+```sh
+psql "$GAMESTATE_DATABASE_URL" -c '\copy (select user_id,map_id,x,y,hp,max_hp,updated_at from player_states) to stdout csv header' > player-states.csv
+go run ./cmd/persistcheck -log gs-log.jsonl -states player-states.csv \
+  -since 2026-12-15T00:00:00Z -until 2026-12-15T00:05:00Z \
+  -result result.json -out persistcheck.json
+```
+
+`persistcheck` uses only Go's standard library for log/CSV parsing (no DB driver).
+It accepts production `{ts,msg}` JSONL, Docker `{time,log}` envelopes containing
+JSON or plain text, and timestamped plain lines from `docker logs --timestamps`.
+Plain exception continuations inherit the preceding timestamp; a relevant entry
+without a timestamp is an error. The inclusive time window selects users whose
+**last** hold/release observation in the entire supplied log falls inside it.
+Use a complete run log, including teardown and save completion.
+
+Each selected user is classified as `match`, `mismatch`, `missing_row`, or
+`stale_row`. Coordinates must be equal after parsing both with float32 precision;
+HP must be equal; `updated_at` must be at least the hold time minus one second.
+Staleness takes precedence over coordinate/HP mismatch. The JSON includes expected
+and actual state, class counts and in-window line counts for `Failed to save player`,
+`53300`, `too many connections`, and the exact removal retry/final-failure messages
+from `AsyncSaver.cs`. A line may contribute to multiple counters.
+
+The optional `-result` attaches each bot's last observation and requires every
+teardown user to have a final hold/release observation in the window. It does not
+require the bot observation to equal the server's later frozen state. JSON is
+written to `-out` (default `persistcheck.json`), with a short text table on stdout.
+Exit codes: 0 all rows match and no save/connection failures; 3 any row failure,
+save/connection error, or no selected users; 1 invalid input or missing teardown
+hold evidence. Retry lines count as failed-save lines even if a later retry succeeds.
+
 ## Churn: disconnect/rejoin (readiness gate G5)
 
 Gate G5 says a dropped client that rejoins inside the hold window resumes the same entity,

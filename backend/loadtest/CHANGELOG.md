@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Opt-in final `-teardown graceful|abrupt` barrier burst for #545 persistence
+  measurements, with UTC bounds and each bot's last self state and disconnect-send
+  evidence in result JSON. Omitted flag preserves existing teardown and JSON.
+- `cmd/persistcheck`: JSONL/plain server-log and psql CSV persistence comparison,
+  float32 position/HP and update freshness checks, save retry/failure and Postgres
+  connection-error counts, optional teardown bot evidence, JSON and text output.
+
 - Opt-in `-attack nearest` real combat for reward-path drills (#579): bots chase
   live mobs from merged snapshots, preserve combat fields across partial deltas,
   retarget on death/despawn, and send in-range attacks paced by server ticks.
@@ -15,7 +22,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   default movement-only runs retain their existing wire and JSON shape. Includes
   target-selection, delta-merge, input-pacing and flag-validation unit cases.
 
-### Added
 - **`scripts/idle-memory.sh`** (#557): starts hardened game server containers (I1 limits) per map id and samples `docker stats`, cgroup `memory.stat` (anon / file / shmem / kernel), GC metrics and `/status` entity counts; publishes the UDP game port so a `-join direct` loadtest can load the same containers. Results of the #557 runs (idle before and after the enemy-id recycling fix, the enemies-off control, the 25-player loaded arms and the in-process retention bench output) in `results/2026-12-15-fix-gameserver-map02-memory-557/`; record `backend/docs/measurements/2026-12-15-map02-memory-557.md`.
 - **`scripts/netem-ingress-guard.sh`**: guarded server-to-client loss and delay on the generator VM's ingress through an IFB device, scoped to the selected server address and UDP game port, with a detached revert watchdog, ownership checks, `apply`, `status`, `clear` and `--dry-run`.
 - **Downlink G5 matrix** (`results/2026-12-14-docs-measure-downlink-g5-downlink-e6fbcc8-downlink-g5/`, record `docs/measurements/2026-12-14-downlink-g5.md`): same-session controls D0/DC0 and downlink fault cells D1-D3/DC1 on develop `520bd1cf`, with raw delivery, churnjudge, CPU, retransmit and cleanup evidence. DC1 has one damaged hold-start hp continuity miss; G5 remains open.
