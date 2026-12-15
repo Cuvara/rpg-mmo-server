@@ -11,7 +11,9 @@ The harness lives in `backend/deploy/tests/isolation/`:
 | `isolation_test.sh`, `noisy_neighbour_test.sh` | Offline shell tests with shims. They need no docker. |
 | `fixtures/` | Env files used by the tests, including a deliberately clashing pair. |
 
-**Status: the live run has not been done.** It is a human-gated step for the owner, on a scratch host. Until a first run exists, no isolation claim and no tolerance in this document is measured. The static check proves only that the configuration of two tenants does not collide. It proves nothing about behaviour under load.
+**Status (2026-12-15): one live run exists, verdict FAIL.** Run `iso-live-20261215-r3` ran on a dedicated, since terminated VM (`m7i-flex.large`, 2 vCPU, 8 GiB, Ubuntu 24.04, `ap-southeast-2`) with two throwaway tenants at the default limits. Final report totals: 80 metric PASS, 10 metric FAIL, 16 probe PASS, 0 NOT_MEASURED and 36 resource INFO rows. The 10 FAILs are all database probe latency of B (Postgres and Redis median or p95) in the `cpu`, `pgbench` and `redis` phases. Tick rate, tick p50/p99 and gateway RTT passed in all six phases, B had no failed probes, restarts or OOM kills, and every cross-tenant probe was refused. Record: [drills/2026-12-15-isolation-live.md](drills/2026-12-15-isolation-live.md), with raw output in `drills/2026-12-15-isolation-live/`. Two earlier attempts (`r1`: invalid zero-Hz control; `r2`: FAIL, plugin built too late) are retained there as diagnostics only.
+
+What the run does and does not show: it measured shared CPU and disk contention under the harness stress, at idle B (no connected players). It does not set a tenants-per-host number, a capacity or an availability figure. The static check proves only that the configuration of two tenants does not collide.
 
 Related: `backend/deploy/tenant/` (the scripts that provision, start and stop tenants; the harness uses them as they are), `backend/deploy/preflight-isolation.sh` (host preflight, owned separately), and `docs/TENANTS.md`.
 
@@ -90,8 +92,9 @@ The client CPU of the load generators is therefore capped, but it is still host 
 
 Metrics recorded for B at baseline and in each phase:
 
-- Tick rate from `/status` (`achieved_tick_hz`).
-- Tick p99. `/status` has no tick p99 field today, so `tick_p99_ms` comes from the `/metrics` tick-duration histogram, computed between two scrapes. If neither works, the metric is `NOT_MEASURED`.
+- Tick rate from `/status` (`achieved_tick_hz`). A zero-Hz reading (the game server's first `/status` interval has not elapsed) is rejected as a baseline and re-read.
+- Tick p50 and p99. `/status` has no tick percentile field today, so `tick_p50_ms` and `tick_p99_ms` come from the `/metrics` tick-duration histogram, computed from the same pair of scrapes, and are histogram bucket upper bounds. If neither works, the metric is `NOT_MEASURED`. With no connected players B stayed in the first 0.5 ms bucket in every phase, so these two metrics have little resolving power at idle.
+- Gateway RTT (`rtt_median_ms`, `rtt_p95_ms`): timed TCP connect from the host to B's published gateway port, `--samples` probes. It includes process overhead and covers loopback connection setup only, not WAN, player or gameplay latency.
 - Postgres and Redis latency: `--samples` timed probes through `docker exec`, with median, p95 and failed-probe count. The probes include docker-exec overhead, which is why a latency floor exists.
 - Restart count, OOM-killed containers and whether B's game server is up.
 - CPU and memory percent per B container. These are recorded but not judged, because a neighbour on shared cores may legitimately move them.
@@ -126,12 +129,13 @@ The run writes `<out>/report.md` (for people) and `<out>/report.tsv` (columns `r
   - `NOT_MEASURED`: the baseline or the stressed value could not be read, or the stress command failed. This is never a pass.
   - `INFO`: recorded, not judged (CPU and memory percent).
 - Limits: tick rate must stay at or above baseline minus the tolerance. Tick p99 and the latency medians and p95 must stay at or below baseline plus the tolerance, or baseline plus the floor, whichever is larger. Failed probes and restarts must not exceed baseline. OOM-killed containers must be 0. B's game server must be up.
-- **The tolerance (20%) and the latency floor (10 ms) are a PROPOSAL and UNMEASURED.** No hardware run has set them. The first live run on the real host class should calibrate them; until then a PASS means "within an unvalidated guess".
+- Tick p50 and p99, RTT median and p95 use the same latency bound as the database probes.
+- **The tolerance (20%) and the latency floor (10 ms) are still a PROPOSAL, not calibrated.** Run `iso-live-20261215-r3` applied them as fixed before measurement, on one host class, one run, idle B. The record does not claim calibration. Its numbers show the limit is tight for the docker-exec database probes: baseline B Postgres median was 63.047 ms (limit 75.656), and the `cpu`, `pgbench` and `redis` phases reached 89.374, 96.215 and 81.767 ms. A PASS still means "within an unvalidated guess", and so does a FAIL on those probes: more than one run is needed to separate noise from contention.
 - A run that stops early ends with `Verdict: ABORTED`. Nothing above that line proves isolation.
 
 Exit codes of `noisy-neighbour.sh`: `0` PASS (nothing FAILed and nothing NOT_MEASURED), `1` FAIL or the run aborted, `2` usage error or refused to run, `3` INCOMPLETE (no FAIL, but some metric or probe is NOT_MEASURED, so the run proves nothing about it).
 
-A PASS from one run on one scratch host does not prove isolation under production load. It shows the absence of an effect at this stress level and this tolerance.
+A PASS from one run on one scratch host does not prove isolation under production load. The run on record (above) is a FAIL. It shows the absence of an effect at this stress level and this tolerance.
 
 ## Known gaps
 
@@ -146,7 +150,9 @@ A compose-per-tenant setup on one host separates names, networks, volumes, crede
 | Host-global read-only binds | node-exporter binds `/proc`, `/sys` and `/` read-only. The static check only WARNs. They expose host state of every tenant to that container. | Run the exporter once per host, outside tenant projects, or drop the binds. |
 | Host ports published on `0.0.0.0` | Reachable from A's containers through the host address by design. The reachability probes do not cover them. | Bind published ports to `127.0.0.1` or a per-tenant interface, plus host firewall rules. |
 | Memory overcommit | Limits can sum to more than host RAM. When the host runs out, the kernel OOM killer picks a victim from any tenant, and the memory phase does not test this (it only hits one container's own limit). | Keep the sum of limits below host RAM (the harness does not check this), or give tenants separate hosts. |
-| CPU limits are quotas, not reservations | A quota caps a tenant. It does not guarantee it cores, so A's burn on shared cores can still slow B under contention. The `cpu` phase burns exactly A's quota, so it measures that case; whole-host saturation is not measured. | CPU pinning (`cpuset`) or reserved shares, measured, or separate hosts. |
+| CPU limits are quotas, not reservations | A quota caps a tenant. It does not guarantee it cores, so A's burn on shared cores can still slow B under contention. The `cpu` phase burns exactly A's quota, so it measures that case; whole-host saturation is not measured. Run `iso-live-20261215-r3` saw it: B's database probe latency FAILed the bound in the `cpu` phase (Postgres median 89.374 ms against 75.656) on 2 shared vCPUs. | CPU pinning (`cpuset`) or reserved shares, measured, or separate hosts. |
+
+Observed in run `iso-live-20261215-r3` (see the record): the `pgbench` and `redis` phases also moved B's Postgres and Redis probe latency past the bound, which is the shared disk, CPU and Docker daemon gap showing up. Still unmeasured: host published ports, full NIC saturation, shared kernel or daemon failure, host OOM, loaded-player RTT, and reachability from A's `game-data` and `edge` networks (the probe origin is the default network only).
 
 ## Related
 
