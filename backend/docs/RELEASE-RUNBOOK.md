@@ -196,7 +196,7 @@ If a check reads "no output", treat it as a failure until shown otherwise.
 | **Netcode / UnityDots** | Do **not** try to withdraw. Re-pin clients to the previous tag. Ship a fixed version as a new `vX.Y.Z+1` | npm publish is permanent. |
 | **Shared.GameLogic** | Re-pin the client to the previous `sgl-v*` tag and redeploy the previous server image built from it | Server and client must run the same simulation version; roll both or neither. Never delete a published `sgl-v*` tag. |
 | **Wire protocol bump** | Roll back the **client** first (it is the side that needs the newer protocol), then the server, so the server window always covers the clients in the field | A server older than a deployed client's protocol refuses that client. Follow `wire-contract`. |
-| **Database** | **Migrations are additive-only** (audit A2 rule; stated in `deploy/docs/DATABASE.md` §1 "Adding a migration"). A schema rollback is not an operation: the previous image must run against the newer schema. Do not write a migration the previous image cannot tolerate (no dropped or renamed column, no tightened constraint in the same release). Follow "Migration rule: expand, then contract" below. DRILLED 2026-12-16: the previous image booted against schema 5 (a newer, unknown `schema_migrations` row), passed the sealed smoke and saved and reloaded a `player_states` row; no existing migration (001-004) is backward incompatible with the image before it (drill §3.3). Earlier, weakly: at version 4 with no migration in the release (rollback doc §2) | The migrator runs one transaction per migration with a `schema_migrations` row (`deploy/docs/DATABASE.md`). Data loss recovery is restore from backup (`deploy/docs/DISASTER-RECOVERY.md`), not "down" migrations. |
+| **Database** | **Migrations are additive-only** (audit A2 rule; stated in `deploy/docs/DATABASE.md` §1 "Adding a migration"). A schema rollback is not an operation: the previous image must run against the newer schema. Do not write a migration the previous image cannot tolerate (no dropped or renamed column, no tightened constraint in the same release). Follow "Migration rule: expand, then contract" below. DRILLED 2026-12-16: the previous image booted against schema 5 (a newer, unknown `schema_migrations` row; since #605 this shows as `schema_ahead` on `/status`, see below), passed the sealed smoke and saved and reloaded a `player_states` row; no existing migration (001-004) is backward incompatible with the image before it (drill §3.3). Earlier, weakly: at version 4 with no migration in the release (rollback doc §2) | The migrator runs one transaction per migration with a `schema_migrations` row (`deploy/docs/DATABASE.md`). Data loss recovery is restore from backup (`deploy/docs/DISASTER-RECOVERY.md`), not "down" migrations. |
 | **rpg-factory** | `git revert` on `main` | No deployable. |
 
 Rollback is not complete until the same §2 read-backs confirm the **previous** versions are
@@ -224,11 +224,28 @@ How the previous image treats an unknown newer row, as measured on 2026-12-16
 ([drill](../deploy/docs/drills/2026-12-16-migration-release.md) §3.3): the game server's
 embedded migrator found `schema_migrations` version 5 (`005_drill_additive`), which its binary
 does not contain, and booted normally; `/status` read `ok=true` and `postgres=connected`, and the
-sealed smoke (10 passed, 0 failed, 0 skipped) saved and reloaded a player row. The source has a
-warning for this case (`database has migration {Version} ({Name}) which this binary does not
-contain -- running an older build against a newer schema`), but normal boot calls `MigrateAsync`
-without a logger (`PostgresPlayerStore` passes `NullLogger.Instance`), so **no warning line is
-emitted**. Do not treat a quiet log as proof: read the schema version and run the smoke.
+sealed smoke (10 passed, 0 failed, 0 skipped) saved and reloaded a player row. The drill found
+that normal boot logged no warning for this case (`PostgresPlayerStore` passed `NullLogger.Instance`
+to `MigrateAsync`). Fixed by #605; the drill itself was not re-run, so the 2026-12-16 measurement
+above still describes the earlier build.
+
+**What the operator sees during a rollback (#605).** After the game server image is rolled back
+to the previous release while the database keeps the newer migration, the game server shows the
+condition in four places:
+
+- Boot log, one Warning per unknown migration:
+  `database has migration {Version} ({Name}) which this binary does not contain -- running an older build against a newer schema`.
+- Boot log, one summary Warning:
+  `schema ahead of binary: database at migration {DatabaseVersion}, binary knows up to {BinaryVersion} (unknown: {Unknown}) -- an older image is running on a newer schema (rollback); see RELEASE-RUNBOOK section 3`.
+- `/status`: `schema_ahead=true`, with `schema_db_version` greater than `schema_binary_version`.
+  All three fields read `false` / `0` / `0` when no game database is configured.
+- Prometheus: `gameserver_schema_ahead` = `1` (`0` otherwise; no labels beyond `map_id` and `game`).
+
+This is expected and is not an error while the rollback lasts. It must return to `false` / `0`
+after the newer image is redeployed. If it shows on a normal (non-rollback) deploy, the running
+image is older than the database: check the deployed image tag. There is no alert rule, because a
+rollback is intentional; a dashboard may show the gauge. A quiet log is still not proof that the
+schema matches: read `/status` and run the smoke.
 Nakama's own migrations (`nakama migrate up`, `migration_info`) are separate and were not
 changed by the drill.
 
@@ -270,8 +287,10 @@ Open items (verification doc §3, rollback doc §4):
 - Workflow dependencies were pinned inconsistently (`@v7` and `@main`) at A4; not re-checked.
 - `stack.sh` `STACK_OVERRIDABLE` does not list `GATEWAY_IMAGE` and `GAMESERVER_IMAGE`.
 - `/status` does not publish the running `revision` or the wire protocol version (rollback doc §3.7).
-- Normal boot emits no warning when the database holds a migration the binary does not contain
-  (`NullLogger` in `PostgresPlayerStore`; migration drill §3.3). Not fixed by the drill.
+- ~~Normal boot emits no warning when the database holds a migration the binary does not contain~~
+  Fixed by #605: normal boot logs the per-version warning and a summary warning, and `/status` and
+  `gameserver_schema_ahead` report it (see "Migration rule: expand, then contract"). The 2026-12-16
+  migration drill (§3.3) found the gap and was not re-run after the fix.
 - The 2026-12-16 migration drill's local image IDs are not registry-pullable digests (manual stack);
   a registry-pinned migration release is not drilled.
 - Client revert: Unity compile, EditMode tests and CI on the reverted tree are NOT_RUN (client

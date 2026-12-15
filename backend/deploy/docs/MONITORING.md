@@ -239,6 +239,18 @@ one base tag set, so no instrument can drop either. `game` is the process's
 the label adds no series; it exists because a `map_id` is only unique within a
 game (two games may both have a `map_01`).
 
+`gameserver_schema_ahead` (gauge, `map_id` and `game` labels only) is `1` when the
+game-state database holds a migration the running binary does not contain, so an
+older image is running on a newer schema, and `0` otherwise (also with no
+`GAME_DB_URL`). It is set once at boot, with `/status` `schema_ahead`,
+`schema_db_version` and `schema_binary_version` (#605). It is `1` during an
+intentional rollback and returns to `0` after the newer image is redeployed
+(`docs/RELEASE-RUNBOOK.md` §3, "Migration rule: expand, then contract"). **No alert
+rule uses it**: a rollback is a deliberate operator action, so firing would page
+for a state the operator just chose. Show it on a dashboard if a rollback should be
+visible to the rest of the team. A `1` that nobody rolled back means the deployed
+image tag is older than the database.
+
 > Until 2026-09-13 this said `gameserver_save_errors_total`, which **has never
 > existed** — the instrument is `gameserver.player.saves`, exported as
 > `gameserver_player_saves_total` with a `status` label. The save-errors panel
