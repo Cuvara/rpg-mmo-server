@@ -33,7 +33,8 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 
 | Path | Role |
 |------|------|
-| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history` |
+| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export` |
+| `tenant/export-tenant.sh <id> [--dir <export-root>] [--apply] [--json]` | Plain customer data export (both Postgres databases as custom-format and plain dumps, manifest, checksums); see [Customer data export](#customer-data-export) |
 | `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets] [--tls-host <host>]... [--no-tls] [--no-sealed]` | Allocate ports, build the env file, require sealed transport, create the tenant certificate (TLS is the default), add the registry row, print the up command |
 | `tenant/deprovision-tenant.sh <id> [--apply [--force]] [--firewall aws-sg]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row and retire the env file and the certificate directory; `--firewall aws-sg` also revokes the three public ingress rules |
 | `tenant/deploy-tenant.sh <id> --image <ref> [--apply]` | Swap the tenant's game server image with health check, smoketest, automatic rollback and release history |
@@ -55,6 +56,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tests/tenant/backup_test.sh` | Offline contract tests for `backup-tenants.sh` (fake docker, age and aws) |
 | `tests/tenant/restore_test.sh` | Offline restore contracts using the existing offsite, PostgreSQL and Redis helpers with fake docker, age and aws |
 | `tests/tenant/deploy_test.sh` | Bash tests for `deploy` and `history`; `tenant_test.sh` runs it as one case |
+| `tests/tenant/export_test.sh` | Offline export contracts (fake docker): dry run writes nothing, `--apply` manifest and checksums, no secrets or other tenants, failure exits non-zero; `tenant_test.sh` runs it as one case |
 
 `tenant/state/` is listed in `backend/deploy/.gitignore`. Nothing under it is committed.
 `provision-tenant.sh`, `deprovision-tenant.sh` and `deploy-tenant.sh` can still be run directly;
@@ -77,9 +79,10 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `stop <id>` | `--apply` | No | `docker compose down` only with `--apply` | With `--apply` | Tenant not registered; env file unreadable; compose failed; lock timeout |
 | `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; TLS configured but `TLS_DIR/tls.crt` missing, `JWT_SECRET` missing or empty in the env file, `TENANT_SMOKETEST_BIN` not an executable file, or `curl` (and `go` without `TENANT_SMOKETEST_BIN`) not on PATH (all aborted before anything stops); health or smoketest failed (rolled back, or rollback failed); lock timeout |
 | `history <id>` | `--json` | No | No | No | Never for a valid id (no file prints the header only) |
+| `export <id>` | `--dir <export-root>`, `--apply`, `--json` | Only with `--apply`: the export directory (0700, files 0600) under the export root | With `--apply`: `docker inspect` and read-only `docker exec` calls to `pg_dump`, `pg_restore --list`, `pg_restore --no-owner --no-privileges -f -` and `psql` (`SHOW server_version`) in the tenant's two Postgres containers | With `--apply` | Tenant not registered; export directory exists; a Postgres container not running or not healthy; a dump failed or is unreadable; lock timeout |
 
-`--json` is accepted only by `list`, `status` and `history`; `--apply` only by `start`, `stop`
-(and `provision`/`deprovision`/`deploy`/`endpoint` through their scripts); `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`. Any other combination, an unknown
+`--json` is accepted only by `list`, `status`, `history` and `export`; `--apply` only by `start`, `stop`
+(and `provision`/`deprovision`/`deploy`/`endpoint`/`export` through their scripts); `--dir` only by `export`; `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`. Any other combination, an unknown
 verb or a missing id exits `2` with usage on stderr.
 
 Provision requires sealed gameplay transport by default (`GAMESERVER_SEALED=require`), independently
@@ -503,6 +506,87 @@ recovered with the env file (a retired pair belongs at
 `tenant/state/retired/<id>.tls/` before `provision --reuse-secrets`). An env file
 alone is insufficient for reuse when it references a missing TLS pair. Distribute
 the new public pin and endpoint to clients when retaining the old pair is impossible.
+
+## Customer data export
+
+`tenant.sh export` writes a plain (not encrypted) copy of one tenant's game data so the
+customer can take it away. It is the stable control-plane interface for data export
+(hosting-platform ADR 0001 section 5 and Follow-up 3). It is not a backup: see
+[DISASTER-RECOVERY.md, Customer export versus backups](DISASTER-RECOVERY.md#customer-export-versus-backups).
+The verb does not yet cover customer-supplied content in object storage (R1), an explicit
+`Shared.GameLogic` revision beyond the gameserver image reference, or Nakama-side configuration;
+the asynchronous, idempotent operation belongs to the control plane (ADR 0001 Follow-up 3).
+
+```bash
+tenant/tenant.sh export <id> [--dir <export-root>] [--apply] [--json]
+```
+
+| Item | Behaviour |
+|------|-----------|
+| Dry run (default) | Makes no Docker call and creates no file or directory. Prints the plan (the two Postgres containers, the target directory, the file list) and ends with `[tenant-export] PLAN_COMPLETE tenant=<id>; pass --apply to act.` |
+| `--apply` | Takes the tenant lock, dumps both databases, verifies each `.dump` with `pg_restore --list`, writes `manifest.json` and `SHA256SUMS`. Ends with `[tenant-export] EXPORT_COMPLETE tenant=<id> dir=<export-dir>` |
+| `--dir <export-root>` | Export root. Default `$TENANT_EXPORT_ROOT`, else `/var/lib/rpg-mmo-tenant-exports` |
+| `--json` | One JSON object as the last stdout line; progress goes to stderr |
+| Export directory | `<export-root>/<id>/<YYYYMMDDTHHMMSSZ>` (UTC). New directories are 0700, every file 0600. Existing root and tenant directories are accepted only when real directories (no symlink), owned by the effective user, with no group/other permission bits (the tenant directory must be 0700); otherwise the export refuses without changing their modes. The root's parent must already exist. An existing export directory is refused with exit `1`, including a second run in the same second |
+| Exit codes | `0` plan printed or export complete; `1` refused or failed (the partial export directory is removed and `tenant: <reason>` goes to stderr); `2` usage |
+
+Unknown tenant ids exit `1`. The tenant's `<prefix>-postgres` and `<prefix>-postgres-game`
+containers must be running and healthy. Connections use only `POSTGRES_USER`, `POSTGRES_DB`,
+`POSTGRES_GAME_USER` and `POSTGRES_GAME_DB` from the tenant env file. On a database command
+failure, password/key/secret/token values are read only to redact diagnostics, never exported
+or passed to Docker. At most the last five diagnostic lines reach stderr; the private temporary
+diagnostic file is removed on success or failure.
+
+**Included** (all inside the export directory):
+
+| File | Content |
+|------|---------|
+| `meta.dump` | `pg_dump -Fc --no-owner --no-privileges --exclude-table-data=public.console_user --exclude-table-data=public.console_audit_log` of the Nakama (meta) database; console schemas remain |
+| `meta.sql` | Plain SQL rendered from the verified `meta.dump` archive with `pg_restore --no-owner --no-privileges -f -`; the same snapshot |
+| `gamestate.dump` | `pg_dump -Fc --no-owner --no-privileges` of the game-state database |
+| `gamestate.sql` | Plain SQL rendered from the verified `gamestate.dump` archive with the same `pg_restore` flags; the same snapshot |
+| `manifest.json` | Schema `rpg-mmo.tenant-export/1`, tenant id, creation time, versions (both Postgres servers, `pg_dump`, Nakama, game server and gateway images), name, size, format and sha256 per file, and the `excluded` list |
+| `SHA256SUMS` | `sha256sum` format, covering the four dump files and `manifest.json` |
+
+**Not included:** env-file values (passwords, JWT, join, transport and Nakama keys), TLS keys and
+certificates, age identities, Redis (sessions and a registry that rebuilds itself), object
+storage, and any other tenant's data. Database names, user names and the env file path are not
+written to the manifest. Only the tenant's two named Postgres containers are touched.
+
+Nakama console-user data (`public.console_user`, including password hashes, MFA secrets and
+recovery codes) and console audit records (`public.console_audit_log`) belong to the operator,
+so their rows are excluded from `meta.dump` and its rendered `meta.sql`. The table schemas
+remain for restoration. The manifest records this exclusion as `nakama-console-users`.
+
+JSON summary (stable; the control plane may rely on these keys):
+
+```json
+{"tenant_id":"acme","state":"planned","export_dir":"<path>","files":["meta.dump","meta.sql","gamestate.dump","gamestate.sql","manifest.json","SHA256SUMS"]}
+{"tenant_id":"acme","state":"exported","export_dir":"<path>","created_at":"2026-12-15T10:00:00Z","manifest":"manifest.json","files":[{"name":"meta.dump","bytes":123,"sha256":"<hex>"}]}
+```
+
+The first line is the dry run (`planned`), the second `--apply` (`exported`). On failure the exit
+code is `1` and stdout needs no JSON object.
+
+### Operator procedure
+
+An export is plaintext customer data. Keep the export root at mode 0700 and never inside a path
+that a backup or sync job reads.
+
+1. Dry run: `tenant/tenant.sh export <id>`. Check the plan and the target directory.
+2. Export: `tenant/tenant.sh export <id> --apply`. Note the `dir=` value.
+3. Verify: `cd <export-dir> && sha256sum -c SHA256SUMS` must report `OK` for all five files.
+4. Hand off over an authenticated channel the customer controls: a short-lived presigned
+   object-storage link, or customer-provided SFTP. Never send it as an email attachment and never
+   use a public link.
+5. Record the hand-off in the ticket: ticket id, sha256 of `manifest.json`, and the date.
+6. Keep the export on the host at most 7 days after hand-off. The owner may change this period
+   (rental backlog 9.6).
+7. Delete it: `rm -rf <export-dir>`. Record the deletion (date) in the same ticket. Remove an
+   empty `<export-root>/<id>` directory too.
+
+The customer restores a dump with standard tooling, for example
+`pg_restore --no-owner -d <scratch-database> meta.dump`.
 
 ## Deploy, rollback and history
 
@@ -1052,10 +1136,11 @@ bash backend/deploy/tests/tenant/tenant_test.sh
 bash backend/deploy/tests/tenant/deploy_test.sh   # deploy and history only
 bash backend/deploy/tests/tenant/endpoint_test.sh # endpoint, firewall plan/apply, deprovision revoke
 bash backend/deploy/tests/tenant/restore_test.sh  # offline restore, real helpers with fake tools
+bash backend/deploy/tests/tenant/export_test.sh   # offline customer data export, fake docker
 ```
 
-`tenant_test.sh` also runs `deploy_test.sh`, `backup_test.sh` and `restore_test.sh`
-as aggregate cases, so the CI tenant command includes all three suites. The restore
+`tenant_test.sh` also runs `deploy_test.sh`, `backup_test.sh`, `restore_test.sh` and
+`export_test.sh` as aggregate cases, so the CI tenant command includes all four suites. The restore
 suite covers refusal when writer shutdown flushes data, automatic writer restart,
 and the recovery command when that restart fails.
 

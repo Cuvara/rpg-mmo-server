@@ -1529,6 +1529,25 @@ three stores (each is dumped separately). `deprovision` and the volume-removal c
 run a backup; see [TENANTS.md, Teardown order](TENANTS.md#teardown-order).
 Tests: `bash tests/tenant/backup_test.sh` (offline, fake docker, age and aws).
 
+#### Customer export versus backups
+
+`tenant/tenant.sh export <id> --apply` produces a customer data export. It is not a backup.
+
+| | Backup | Customer export |
+|---|---|---|
+| Purpose | Recover the tenant after a loss | Give the customer a copy of their data |
+| Form | Age-encrypted sets, copied offsite | Plain files on the host, mode 0700 / 0600 |
+| Trigger | Daily timer (`backup-tenants.sh`) | Operator, on request |
+| Restore | `restore-tenant.sh` | The customer, with standard `pg_restore` |
+| Contents | Meta DB, game-state DB, Redis | Meta DB and game-state DB; no Redis, no secrets |
+| Lifetime | Offsite retention | On the host at most 7 days after hand-off, then deleted |
+
+Do not use an export to recover a tenant, and do not count it in RPO or RTO. The export uses
+the same `pg_dump` custom format as the backups, so the customer restores it with standard
+`pg_restore`. Redis is not exported: it holds sessions and a server registry that rebuild
+themselves, and it is not customer data. Procedure, contents and the JSON summary:
+[TENANTS.md, Customer data export](TENANTS.md#customer-data-export).
+
 ### RPO and RTO targets for a hosted customer stack
 
 > **These are TARGETS, not results.** They are what the stack should meet, derived
