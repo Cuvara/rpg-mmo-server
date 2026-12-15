@@ -1,3 +1,4 @@
+using GameServer.World;
 using GameServer.World.Components;
 using Shared.GameLogic.Components;
 
@@ -7,7 +8,7 @@ namespace GameServer.Scaffolding;
 /// The enemy spawner's own simulation state, held on an entity in the world rather than
 /// in fields on the system.
 ///
-/// <para><b>Why this exists.</b> The wave accumulator and the next-id counter were private
+/// <para><b>Why this exists.</b> The wave accumulator and an id counter were private
 /// instance fields on <c>EnemySpawnSystem</c>. That is simulation state living in a class
 /// — the exact thing ADR-12 says gameplay must not do — and it had two concrete
 /// consequences, not just a stylistic one: the state was invisible to anything that
@@ -32,6 +33,11 @@ public struct EnemySpawnState
     /// <summary>Seconds accumulated toward the next wave.</summary>
     public float Accumulator;
 
-    /// <summary>Monotonic counter behind enemy ids. Never reused.</summary>
-    public int NextEnemyNumber;
+    /// <summary>
+    /// Enemies spawned since the world started (diagnostics and tests). Enemy ids are NOT
+    /// derived from it: they come from a recycled pool
+    /// (<see cref="WorldWriter.RentRecycledActorId"/>), so the id of an enemy that was reaped
+    /// comes back after the id quarantine and this counter is the only measure of turnover.
+    /// </summary>
+    public long Spawned;
 }

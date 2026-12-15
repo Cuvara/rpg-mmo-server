@@ -1,0 +1,73 @@
+  Determining projects to restore...
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer\GameServer.csproj : warning NU1510: PackageReference System.Text.Json will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item. [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer\GameServer.csproj : warning NU1903: Package 'Microsoft.DotNet.ILCompiler' 10.0.11 has a known high severity vulnerability, https://github.com/advisories/GHSA-p3jp-9v83-76w9 [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+  Restored C:\tmp\m557-base\backend\gameserver-dotnet\Shared.GameLogic\Shared.GameLogic.csproj (in 1.39 sec).
+  Restored C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj (in 1.57 sec).
+  Restored C:\tmp\m557-base\backend\gameserver-dotnet\GameServer\GameServer.csproj (in 1.58 sec).
+  Shared.GameLogic -> C:\tmp\m557-base\backend\gameserver-dotnet\Shared.GameLogic\bin\Debug\net10.0\Shared.GameLogic.dll
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer\GameServer.csproj : warning NU1510: PackageReference System.Text.Json will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item.
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer\GameServer.csproj : warning NU1903: Package 'Microsoft.DotNet.ILCompiler' 10.0.11 has a known high severity vulnerability, https://github.com/advisories/GHSA-p3jp-9v83-76w9
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer\World\EcsWorld.cs(2222,31): warning CS0420: 'EcsWorld._queuedStructuralOps': a reference to a volatile field will not be treated as volatile [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer\GameServer.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer\World\EcsWorld.cs(2457,28): warning CS0420: 'EcsWorld._queuedStructuralOps': a reference to a volatile field will not be treated as volatile [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer\GameServer.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer\Scaffolding\LoadTestSpawner.cs(102,46): warning CA2014: Potential stack overflow. Move the stackalloc out of the loop. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2014) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer\GameServer.csproj]
+  GameServer -> C:\tmp\m557-base\backend\gameserver-dotnet\GameServer\bin\Debug\net10.0\GameServer.dll
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\World\SpawnJoinRaceTests.cs(269,31): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Commands\ShopCommandTests.cs(127,20): warning xUnit2031: Do not use a Where clause to filter before calling Assert.Single. Use the overload of Assert.Single that accepts a filtering function. (https://xunit.net/xunit.analyzers/rules/xUnit2031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Commands\CommandChannelTests.cs(155,27): warning xUnit2031: Do not use a Where clause to filter before calling Assert.Single. Use the overload of Assert.Single that accepts a filtering function. (https://xunit.net/xunit.analyzers/rules/xUnit2031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Commands\CommandChannelTests.cs(156,9): warning xUnit2031: Do not use a Where clause to filter before calling Assert.Single. Use the overload of Assert.Single that accepts a filtering function. (https://xunit.net/xunit.analyzers/rules/xUnit2031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Commands\ShopCommandTests.cs(174,9): warning xUnit2031: Do not use a Where clause to filter before calling Assert.Single. Use the overload of Assert.Single that accepts a filtering function. (https://xunit.net/xunit.analyzers/rules/xUnit2031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Commands\ShopCommandTests.cs(197,9): warning xUnit2031: Do not use a Where clause to filter before calling Assert.Single. Use the overload of Assert.Single that accepts a filtering function. (https://xunit.net/xunit.analyzers/rules/xUnit2031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Commands\ShopCommandTests.cs(237,9): warning xUnit2031: Do not use a Where clause to filter before calling Assert.Single. Use the overload of Assert.Single that accepts a filtering function. (https://xunit.net/xunit.analyzers/rules/xUnit2031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Commands\CommandChannelTests.cs(253,37): warning xUnit2031: Do not use a Where clause to filter before calling Assert.Single. Use the overload of Assert.Single that accepts a filtering function. (https://xunit.net/xunit.analyzers/rules/xUnit2031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Commands\CommandChannelTests.cs(257,33): warning xUnit2031: Do not use a Where clause to filter before calling Assert.Single. Use the overload of Assert.Single that accepts a filtering function. (https://xunit.net/xunit.analyzers/rules/xUnit2031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Commands\ShopCommandTests.cs(251,9): warning xUnit2031: Do not use a Where clause to filter before calling Assert.Single. Use the overload of Assert.Single that accepts a filtering function. (https://xunit.net/xunit.analyzers/rules/xUnit2031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\CoreV3\AckAppliedTickTests.cs(171,95): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Content\GameManifestTests.cs(83,9): warning xUnit2000: The literal or constant value GameManifest.CompiledSharedGameLogicVersion should be passed as the 'expected' argument in the call to 'Assert.Equal(expected, actual)' in method 'CompiledVersionMatchesPackage' on type 'GameManifestTests'. Swap the parameter values. (https://xunit.net/xunit.analyzers/rules/xUnit2000) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\World\EcsWorldTests.cs(206,41): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Games\GameIdTests.cs(107,9): warning xUnit2000: The literal or constant value GameId.DefaultGameId should be passed as the 'expected' argument in the call to 'Assert.Equal(expected, actual)' in method 'SharedFixture_MatchesConstantsAndValidators' on type 'GameIdTests'. Swap the parameter values. (https://xunit.net/xunit.analyzers/rules/xUnit2000) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Persistence\RemovalSaveTests.cs(96,21): warning xUnit2031: Do not use a Where clause to filter before calling Assert.Single. Use the overload of Assert.Single that accepts a filtering function. (https://xunit.net/xunit.analyzers/rules/xUnit2031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Persistence\RemovalSavePostgresTests.cs(98,9): warning xUnit2030: Do not use Assert.NotEmpty to check if a value exists in a collection. Use Assert.Contains instead. (https://xunit.net/xunit.analyzers/rules/xUnit2030) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Registry\RegistrationServiceTests.cs(348,25): warning xUnit2031: Do not use a Where clause to filter before calling Assert.Single. Use the overload of Assert.Single that accepts a filtering function. (https://xunit.net/xunit.analyzers/rules/xUnit2031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Server\ConnectionManagerTests.cs(196,41): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Server\TickSleeperFallbackTests.cs(100,17): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\Server\TickPacingCpuTests.cs(228,13): warning xUnit1031: Test methods should not use blocking task operations, as they can cause deadlocks. Use an async test method and await instead. (https://xunit.net/xunit.analyzers/rules/xUnit1031) [C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\GameServer.Tests.csproj]
+  GameServer.Tests -> C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\bin\Debug\net10.0\GameServer.Tests.dll
+Test run for C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\bin\Debug\net10.0\GameServer.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+C:\tmp\m557-base\backend\gameserver-dotnet\GameServer.Tests\bin\Debug\net10.0\GameServer.Tests.dll
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 10.0.11)
+[xUnit.net 00:00:01.41]   Discovering: GameServer.Tests
+[xUnit.net 00:00:02.61]   Discovered:  GameServer.Tests
+[xUnit.net 00:00:02.62]   Starting:    GameServer.Tests
+  Passed GameServer.Tests.Bench.IdleEnemyRetentionBench.Bench_IdleRetainedBytes(enemies: False) [426 ms]
+  Standard Output Messages:
+ arm	enemies=False	minutes=60
+ sim_min	retained_bytes	delta_kib_per_min	enemies_alive
+ 0	17616760		0
+ 10	17779832	15.9	0
+ 20	17780792	0.1	0
+ 30	17780808	0.0	0
+ 40	17780808	0.0	0
+ 50	17781224	0.0	0
+ 60	17781224	0.0	0
+
+
+[xUnit.net 00:00:04.27]   Finished:    GameServer.Tests
+  Passed GameServer.Tests.Bench.IdleEnemyRetentionBench.Bench_IdleRetainedBytes(enemies: True) [1 s]
+  Standard Output Messages:
+ arm	enemies=True	minutes=60
+ sim_min	retained_bytes	delta_kib_per_min	enemies_alive
+ 0	17625696		0
+ 10	18822728	116.9	6
+ 20	19792184	94.7	6
+ 30	20802272	98.6	6
+ 40	21736672	91.2	6
+ 50	22671488	91.3	6
+ 60	23846992	114.8	6
+
+
+
+Test Run Successful.
+Total tests: 2
+     Passed: 2
+ Total time: 5.2680 Seconds

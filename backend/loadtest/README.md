@@ -619,6 +619,33 @@ docker restart rpg-gameserver
 until [ "$(curl -s localhost:9101/metrics | awk '/^gameserver_entities/{print $2}')" = "0" ]; do sleep 2; done
 ```
 
+## idle-memory: game server memory with or without load (#557)
+
+`scripts/idle-memory.sh` starts one game server container per map id with the compose hardening
+and the I1 limits (1 vCPU, 256 MiB, read-only root, tmpfs `/tmp` 16m) and samples, every
+`INTERVAL` seconds: `docker stats` memory, cgroup `memory.current` and `memory.stat`
+(anon / file / shmem / kernel, so page cache is visible separately), the GC metrics of `/metrics`
+and the entity and player counts of `/status`. No Redis, Postgres or Nakama: the server runs on
+its in-memory defaults.
+
+```bash
+cd backend/loadtest
+IMAGE=rpg-mmo/gameserver-dotnet:dev bash scripts/idle-memory.sh <run id> 45 results/<dir> map_01 map_02
+```
+
+Each container also publishes its UDP game port (`GAME_PORT_BASE`, default 19001, +1 per map), so
+a loaded arm drives it with `-join direct -gameserver-addr 127.0.0.1:<port> -server-id gs-<map>
+-join-token-secret idle-memory-not-a-secret`. Other knobs: `PORT_BASE` (host port of `/metrics`),
+`EXTRA_ENV`, `SECRET`, `KEEP=1`, `READY_TIMEOUT` (seconds to wait for each container's `/status`, default 60).
+A failed scrape while sampling is recorded as `NA` (or an empty metric column) with a note on stderr,
+and the logs are written and the containers removed on any exit, including Ctrl-C.
+
+**Read the GC columns before the `docker stats` column.** Without Redis the idle server allocates
+only a few KB/s and its server GC may not collect for the whole run (one gen0 collection in
+40 minutes in `m557-20261215-idle-before`), so `docker stats` grows with garbage that a later GC
+would free. Retained memory needs a forced collection: `GameServer.Tests/Bench/IdleEnemyRetentionBench.cs`
+(`BENCH_IDLE_RETENTION=1`) measures it in process. Record: `backend/docs/measurements/2026-12-15-map02-memory-557.md`.
+
 ## Tests
 
 ```bash

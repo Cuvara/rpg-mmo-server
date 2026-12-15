@@ -1,0 +1,21 @@
+[loadtest] run 10544dfa: ramping 25 players at 20.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 1.248s; settling for 5s
+[loadtest] measuring for 5m0s
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99   rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+25       25      cluster  0.25ms    0.50ms    0.13ms     0%           56.28    71.0ms    89.2ms    42.4ms   1056.2ms  13815     240       100.67%  0.52%     0.52%     0     ok     
+
+  players=25 graceful leaves (whole run, including teardown) 25   send failures 0   ACK timeouts 0   ACK unknown 0
+
+HIGHEST PASSING LEVEL: 25 players on one game server
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+25       1/1    0        0.5ms       0.5..0.5ms             0.1..0.1ms             13.5
+
+CEILING: at least 25 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to results/2026-12-15-fix-gameserver-map02-memory-557/m557-20261215-loaded2-base/loadtest-map_01.json

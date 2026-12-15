@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **`scripts/idle-memory.sh`** (#557): starts hardened game server containers (I1 limits) per map id and samples `docker stats`, cgroup `memory.stat` (anon / file / shmem / kernel), GC metrics and `/status` entity counts; publishes the UDP game port so a `-join direct` loadtest can load the same containers. Results of the #557 runs (idle before and after the enemy-id recycling fix, the enemies-off control, the 25-player loaded arms and the in-process retention bench output) in `results/2026-12-15-fix-gameserver-map02-memory-557/`; record `backend/docs/measurements/2026-12-15-map02-memory-557.md`.
 - **`scripts/netem-ingress-guard.sh`**: guarded server-to-client loss and delay on the generator VM's ingress through an IFB device, scoped to the selected server address and UDP game port, with a detached revert watchdog, ownership checks, `apply`, `status`, `clear` and `--dry-run`.
 - **Downlink G5 matrix** (`results/2026-12-14-docs-measure-downlink-g5-downlink-e6fbcc8-downlink-g5/`, record `docs/measurements/2026-12-14-downlink-g5.md`): same-session controls D0/DC0 and downlink fault cells D1-D3/DC1 on develop `520bd1cf`, with raw delivery, churnjudge, CPU, retransmit and cleanup evidence. DC1 has one damaged hold-start hp continuity miss; G5 remains open.
 - **Graceful churn re-run after the #544 fix** (`results/2026-12-14-fix-loadtest-graceful-544-e97c446-graceful-544/`, record `docs/measurements/2026-12-14-graceful-544.md`): run `churn544-c2-graceful-20261214T105959Z` (25 bots, 600 s, `-churn-mode graceful`, generator `e97c446a`, AWS test stack, separate-host generator) judged by `cmd/churnjudge` at `e97c446a`: 200 of 200 graceful drops released (`graceful_drops_held` 0), `disconnect_ack_timeouts` 0, `disconnect_send_failures` 0, `disconnect_ack_unknown` 0, `graceful_leaves` 225 (200 drops + 25 teardown), clean continuity 195/195, damaged 5 restored 5, settle 0.74 s. Before the fix, `churn546-c2-graceful-r2-20261214T075502Z` released 18 of 200. Pre-check `churn544-smoke-20261214T105456Z` (10 bots, 120 s) kept as raw evidence, not a cell. The directory has its own `README.md`.
@@ -41,6 +42,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   container that shares the host namespace. `apply`, `status`, `clear`, `--dry-run`.
 
 ### Fixed
+- **`scripts/idle-memory.sh` hardening (#557).** It waits for `/status` of each container (bounded by `READY_TIMEOUT`, default 60 s) and fails with a clear message, records a failed `/status` or `/metrics` scrape as an NA or empty gap with a stderr note instead of aborting under `set -euo pipefail`, and an `EXIT`/`INT`/`TERM` trap writes the logs of, and removes, only the containers the run started (`KEEP=1` still keeps them). `samples.tsv` columns are unchanged.
 - **Graceful disconnect frames lost on KCP close (#544).** Final teardown and graceful churn
   now share a send/drain/close helper: poll the peer-ACKed send queue for at most 200 ms before
   closing. Abrupt churn remains immediate. Whole-run graceful leave, send failure, ACK timeout
