@@ -6,6 +6,8 @@ compose project `rpg-t-tep1215`, port block **20000–20017**. The operator mach
 ran the external probes on Windows; the target was the authorized AWS test VM.
 Target identifiers and addresses below and in the evidence use placeholders.
 
+The later changes in commits `93cb28cf` and `b3d4e899`, plus this fix round, were not live-tested; they have offline regression coverage only, and this fix round awaits the separate verification session.
+
 Read first: [the previous tenant deploy drill](2026-12-15-tenant-deploy.md),
 [TENANTS.md](../TENANTS.md), backend `NETWORKING.md`, hosting-platform backlog
 row 2.6 and mapping gaps 10/11. No test suite was run. The new tenant used the
@@ -194,6 +196,10 @@ removes the plugin artifact, retired credentials, private certificate/key and
 source archive. Existing `studio-hub`, `rpg-mmo-meta` and `rpg-mmo-test-cloud`
 resources were unchanged. Anonymous-volume retention is an out-of-scope lifecycle
 finding, not a new firewall behavior.
+
+The committed `vm-baseline.log` and `vm-retire.log` summarize the other stacks'
+inventory as counts and equality results. The original snapshots were compared during
+the live run; their full container, volume and network inventories are not retained here.
 
 Live scope covers one slot, not every possible block. Automated block/allocation
 tests remain owned by the verification session. **NOT_RUN:** tenant shell test

@@ -66,6 +66,10 @@ if [[ $APPLY == 1 ]]; then
         tenant_fail "Cannot retire TLS: $RETIRED_TLS_DIR already exists; preserve the correct client pin and repair state first"
     fi
     tenant_firewall revoke execute || tenant_fail 'Firewall revoke failed; tenant state retained; re-run deprovision (idempotent)'
+    if [[ $FIREWALL == aws-sg && -f $ENV_FILE ]]; then
+        # Do not leave a retired env file claiming that revoked rules are open.
+        tenant_firewall_clear_recorded || tenant_fail 'Cannot clear recorded firewall configuration'
+    fi
     TEMP_REGISTRY=$(mktemp "$STATE_DIR/.registry.XXXXXX")
     awk -F '\t' -v name="$ENVIRONMENT" '$1 != name' "$REGISTRY" > "$TEMP_REGISTRY"
     mkdir -p -- "$STATE_DIR/retired"

@@ -121,7 +121,7 @@ reapply_changed() {
         cmp -s "$WORK/reapply.env" "$TENANT_STATE_DIR/env/alpha.env" &&
         cmp -s "$WORK/reapply.aws.log" "$WORK/aws.log" &&
         grep -Fq "$key differs from TENANT_FIREWALL_APPLIED_${key#TENANT_FIREWALL_}" "$WORK/stderr" &&
-        grep -Fq 'tenant.sh endpoint <id> --close --apply --firewall aws-sg first' "$WORK/stderr" &&
+        grep -Fq 'tenant.sh endpoint alpha --close --apply --firewall aws-sg first' "$WORK/stderr" &&
         ! grep -Fq -- "$SG" "$WORK/stderr" && ! grep -Fq -- "$IP" "$WORK/stderr" &&
         { [[ $val == unset ]] || ! grep -Fq -- "$val" "$WORK/stderr"; }
 }
@@ -152,6 +152,24 @@ bad_config() {
     : > "$WORK/aws.log"
     expect_exit 1 bash "$TENANT" endpoint alpha --host "$HOST" --apply --firewall aws-sg &&
         [[ $(snapshot) == "$before" && ! -s $WORK/aws.log ]]
+}
+invalid_regions() {
+    local id=region-invalid region before
+    expect_exit 0 bash "$TENANT" provision "$id" --no-tls --apply || return 1
+    before=$(snapshot)
+    : > "$WORK/aws.log"
+    for region in 'has space' 'Uppercase' 'region/name' 'region_name'; do
+        export TENANT_FIREWALL_REGION=$region
+        expect_exit 2 bash "$TENANT" endpoint "$id" --host "$HOST" --apply --firewall aws-sg &&
+            grep -Fq 'Invalid TENANT_FIREWALL_REGION' "$WORK/stderr" &&
+            [[ $(snapshot) == "$before" && ! -s $WORK/aws.log ]] || return 1
+        # Validation also precedes the changed-config guard on published tenants.
+        expect_exit 2 bash "$TENANT" endpoint alpha --host "$HOST" --apply --firewall aws-sg &&
+            grep -Fq 'Invalid TENANT_FIREWALL_REGION' "$WORK/stderr" &&
+            [[ $(snapshot) == "$before" && ! -s $WORK/aws.log ]] || return 1
+    done
+    unset TENANT_FIREWALL_REGION
+    expect_exit 0 bash "$TENANT" deprovision "$id" --apply
 }
 invalid_hosts() {
     local host before
@@ -216,7 +234,52 @@ deprovision_block() {
     : > "$WORK/aws.log"
     expect_exit 0 bash "$TENANT" deprovision "$id" --apply --firewall aws-sg && exact_rules revoke "$base" "$region" "$cidr" &&
         [[ ! -f $TENANT_STATE_DIR/env/$id.env && -f $TENANT_STATE_DIR/retired/$id.env ]] &&
+        ! grep -q '^TENANT_FIREWALL_APPLIED' "$TENANT_STATE_DIR/retired/$id.env" &&
         ! grep -q "^tenant-$id"$'\t' "$TENANT_STATE_DIR/tenants.tsv"
+}
+reuse_endpoint() {
+    local mode=$1 id=reuse-$1 base before recorded key
+    export TENANT_FIREWALL_CIDR=$IP/32 TENANT_FIREWALL_REGION=fixture-region
+    expect_exit 0 bash "$TENANT" provision "$id" --no-tls --apply || return 1
+    base=$(value "$id" GATEWAY_CONTAINER_PORT)
+    : > "$WORK/aws.log"
+    expect_exit 0 bash "$TENANT" endpoint "$id" --host "$HOST" --apply --firewall aws-sg &&
+        exact_rules authorize "$base" ' --region fixture-region' "$IP/32" || return 1
+    recorded=$(grep '^TENANT_FIREWALL_APPLIED' "$TENANT_STATE_DIR/env/$id.env" | LC_ALL=C sort)
+    : > "$WORK/aws.log"
+    if [[ $mode == retired ]]; then
+        expect_exit 0 bash "$TENANT" deprovision "$id" --apply &&
+            [[ $(grep '^TENANT_FIREWALL_APPLIED' "$TENANT_STATE_DIR/retired/$id.env" | LC_ALL=C sort) == "$recorded" ]] || return 1
+    fi
+    before=$(snapshot)
+    expect_exit 0 bash "$TENANT" provision "$id" --no-tls --reuse-secrets &&
+        [[ $(snapshot) == "$before" && ! -s $WORK/aws.log ]] || return 1
+    for key in TENANT_FIREWALL_APPLIED TENANT_FIREWALL_APPLIED_CIDR TENANT_FIREWALL_APPLIED_SG_ID TENANT_FIREWALL_APPLIED_REGION; do
+        grep -Fxq "$key=<reused>" "$WORK/stdout" || return 1
+    done
+    ! grep -Fq -- "$SG" "$WORK/stdout" && ! grep -Fq -- "$IP/32" "$WORK/stdout" || return 1
+    expect_exit 0 bash "$TENANT" provision "$id" --no-tls --reuse-secrets --apply &&
+        [[ ! -s $WORK/aws.log && $(value "$id" TENANT_PUBLIC_HOST) == "$HOST" &&
+            $(value "$id" GAMESERVER_PUBLIC_ADDR) == "$HOST:$((base+2))" &&
+            $(grep '^TENANT_FIREWALL_APPLIED' "$TENANT_STATE_DIR/env/$id.env" | LC_ALL=C sort) == "$recorded" ]] &&
+        ! grep -Fq -- "$SG" "$WORK/stdout" && ! grep -Fq -- "$IP/32" "$WORK/stdout" || return 1
+    status_endpoints "$id" "$base" "$HOST" || return 1
+    # Teardown must prefer the reused record even after operator settings change.
+    export TENANT_FIREWALL_SG_ID=$(printf 'sg-%08x' 456) TENANT_FIREWALL_CIDR=0.0.0.0/0 TENANT_FIREWALL_REGION=changed-region
+    expect_exit 0 bash "$TENANT" deprovision "$id" --apply --force --firewall aws-sg &&
+        exact_rules revoke "$base" ' --region fixture-region' "$IP/32" &&
+        ! grep -Fq -- '--cidr 0.0.0.0/0' "$WORK/aws.log" &&
+        ! grep -Fq -- "$SG" "$WORK/stdout" && ! grep -Fq -- "$IP/32" "$WORK/stdout" &&
+        ! grep -Fq -- "$SG" "$WORK/stderr" && ! grep -Fq -- "$IP/32" "$WORK/stderr" &&
+        ! grep -q '^TENANT_FIREWALL_APPLIED' "$TENANT_STATE_DIR/retired/$id.env" || return 1
+    : > "$WORK/aws.log"
+    # A successful revoke must not be resurrected by later retired-file reuse.
+    expect_exit 0 bash "$TENANT" provision "$id" --no-tls --reuse-secrets --apply &&
+        [[ $(value "$id" TENANT_PUBLIC_HOST) == "$HOST" &&
+            $(value "$id" GAMESERVER_PUBLIC_ADDR) == "$HOST:$((base+2))" && ! -s $WORK/aws.log ]] &&
+        ! grep -q '^TENANT_FIREWALL_APPLIED' "$TENANT_STATE_DIR/env/$id.env" || return 1
+    expect_exit 0 bash "$TENANT" deprovision "$id" --apply &&
+        [[ ! -s $WORK/aws.log ]] && ! grep -Fq 'ingress rules stay open' "$WORK/stderr"
 }
 aws_error() {
     local error=$1 action=$2 want=$3
@@ -308,6 +371,7 @@ run_case 'missing security group fails before writing' missing_sg
 run_case 'malformed group fails before writing' bad_config TENANT_FIREWALL_SG_ID bad
 run_case 'malformed CIDR fails before writing' bad_config TENANT_FIREWALL_CIDR "$IP/33"
 run_case 'malformed CIDR address fails before writing' bad_config TENANT_FIREWALL_CIDR "$BAD_IP/24"
+run_case 'invalid regions exit 2 before env writes or AWS calls' invalid_regions
 run_case 'invalid public hosts exit 2 before changes' invalid_hosts
 run_case 'close dry run writes nothing and calls no AWS' close_dry
 run_case 'close revokes exactly three ports and clears advertised host' close_endpoint
@@ -321,6 +385,8 @@ run_case 'omitted recorded region refuses reapply without AWS calls or env write
 run_case 'deprovision without firewall warns for applied rules' deprovision_warning yes
 run_case 'deprovision without applied rules does not warn' deprovision_warning no
 run_case 'deprovision with missing env succeeds without stderr noise' deprovision_missing_env
+run_case 'live reuse preserves host and firewall record until successful revoke' reuse_endpoint live
+run_case 'retired reuse preserves host and firewall record until successful revoke' reuse_endpoint retired
 for item in 'bravo 20100' 'charlie 20200' 'alpha 20000'; do
     read -r id base <<< "$item"
     run_case "deprovision $id revokes exactly indices 0, 2, 8" deprovision_block "$id" "$base"

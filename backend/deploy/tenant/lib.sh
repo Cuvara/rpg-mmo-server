@@ -41,6 +41,12 @@ tenant_firewall_validate() {
     if [[ -n ${TENANT_FIREWALL_SG_ID:-} ]]; then
         [[ $TENANT_FIREWALL_SG_ID =~ ^sg-[0-9a-f]{8,17}$ ]] || tenant_fail 'Invalid TENANT_FIREWALL_SG_ID'
     fi
+    if [[ -n ${TENANT_FIREWALL_REGION:-} ]]; then
+        [[ $TENANT_FIREWALL_REGION =~ ^[a-z0-9-]+$ ]] || {
+            printf 'tenant: Invalid TENANT_FIREWALL_REGION\n' >&2
+            exit 2
+        }
+    fi
     if [[ ${FIREWALL:-} == aws-sg && $APPLY == 1 ]]; then
         [[ -n ${TENANT_FIREWALL_SG_ID:-} ]] || tenant_fail 'TENANT_FIREWALL_SG_ID is required for firewall apply'
         command -v "${TENANT_AWS_BIN:-aws}" >/dev/null || tenant_fail 'AWS CLI is required for firewall apply'
@@ -57,7 +63,7 @@ tenant_endpoint_rules() {
 # Always print the precise single-port commands. Execution requires both opt-ins.
 tenant_firewall() {
     local action=$1 phase=${2:-both} i output expected
-    local -a command_args=()
+    local -a command_args=() plan_args=()
     if [[ $phase != execute ]]; then tenant_endpoint_rules; fi
     for ((i=0; i<${#TENANT_ENDPOINT_INDICES[@]}; i++)); do
         command_args=("${TENANT_AWS_BIN:-aws}" ec2 "$action-security-group-ingress"
@@ -65,7 +71,15 @@ tenant_firewall() {
             --protocol "${TENANT_ENDPOINT_PROTOCOLS[i]}" --port "${ROW_PORTS[${TENANT_ENDPOINT_INDICES[i]}]}"
             --cidr "${TENANT_FIREWALL_CIDR:-0.0.0.0/0}")
         if [[ -n ${TENANT_FIREWALL_REGION:-} ]]; then command_args+=(--region "$TENANT_FIREWALL_REGION"); fi
-        if [[ $phase != execute ]]; then printf '+ '; printf '%q ' "${command_args[@]}"; printf '\n'; fi
+        if [[ $phase != execute ]]; then
+            plan_args=("${command_args[@]}")
+            if [[ -f $ENV_FILE && $(tenant_env_get "$ENV_FILE" TENANT_FIREWALL_APPLIED) == aws-sg ]]; then
+                # Keep recovery configuration private even when printing teardown.
+                plan_args[4]='<recorded-security-group-id>'
+                plan_args[10]='<recorded-source-cidr>'
+            fi
+            printf '+ '; printf '%q ' "${plan_args[@]}"; printf '\n'
+        fi
         if [[ $phase != plan && ${FIREWALL:-} == aws-sg && $APPLY == 1 ]]; then
             if output=$("${command_args[@]}" 2>&1); then continue; fi
             expected=InvalidPermission.Duplicate
@@ -88,7 +102,7 @@ tenant_firewall_use_recorded() {
         variable=TENANT_FIREWALL_$key
         current=${!variable:-}
         if [[ -n $current && $current != "$recorded" ]]; then
-            printf 'NOTE: using recorded TENANT_FIREWALL_APPLIED_%s=%s (environment value differs)\n' "$key" "$recorded" >&2
+            printf 'NOTE: using recorded TENANT_FIREWALL_APPLIED_%s (environment value differs)\n' "$key" >&2
         fi
         case "$key" in
             CIDR) TENANT_FIREWALL_CIDR=$recorded ;;

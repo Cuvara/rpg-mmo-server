@@ -24,6 +24,8 @@ if [[ $CLOSE == 1 ]]; then [[ -z $HOST ]] || usage; else [[ -n $HOST ]] || usage
 tenant_setup "$ID"
 tenant_lock
 require_row
+if [[ $CLOSE == 1 ]]; then tenant_firewall_use_recorded; fi
+tenant_firewall_validate
 if [[ $APPLY == 1 && $FIREWALL == aws-sg && $CLOSE == 0 && $(tenant_env_get "$ENV_FILE" TENANT_FIREWALL_APPLIED) == aws-sg ]]; then
     # AWS authorization is additive: never orphan the rules needed for teardown.
     for key in CIDR SG_ID REGION; do
@@ -33,11 +35,9 @@ if [[ $APPLY == 1 && $FIREWALL == aws-sg && $CLOSE == 0 && $(tenant_env_get "$EN
             SG_ID) requested=${TENANT_FIREWALL_SG_ID:-} ;;
             REGION) requested=${TENANT_FIREWALL_REGION:-} ;;
         esac
-        [[ $requested == "$recorded" ]] || tenant_fail "TENANT_FIREWALL_$key differs from TENANT_FIREWALL_APPLIED_$key; run tenant.sh endpoint <id> --close --apply --firewall aws-sg first"
+        [[ $requested == "$recorded" ]] || tenant_fail "TENANT_FIREWALL_$key differs from TENANT_FIREWALL_APPLIED_$key; run tenant.sh endpoint $ID --close --apply --firewall aws-sg first"
     done
 fi
-if [[ $CLOSE == 1 ]]; then tenant_firewall_use_recorded; fi
-tenant_firewall_validate
 ACTION=authorize
 if [[ $CLOSE == 1 ]]; then
     ACTION=revoke

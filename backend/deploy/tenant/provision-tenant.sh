@@ -149,6 +149,21 @@ VALUES[COMPOSE_PROJECT_NAME]=$PROJECT
 VALUES[COMPOSE_NAME_PREFIX]=$PREFIX
 VALUES[DEPLOY_ENVIRONMENT]=$ENVIRONMENT
 VALUES[GAMESERVER_PUBLIC_ADDR]=:$((base+2))
+if [[ $REUSE_SECRETS == 1 ]]; then
+    # Endpoint and firewall state belongs to the tenant identity, so preserve
+    # it when rebuilding the env file from either live or retired state.
+    if [[ -v STORED_VALUES[TENANT_PUBLIC_HOST] ]]; then
+        VALUES[TENANT_PUBLIC_HOST]=${STORED_VALUES[TENANT_PUBLIC_HOST]}
+        if [[ -n ${VALUES[TENANT_PUBLIC_HOST]} ]]; then
+            tenant_public_host_valid "${VALUES[TENANT_PUBLIC_HOST]}" ||
+                tenant_fail 'Stored env file has an invalid TENANT_PUBLIC_HOST'
+            VALUES[GAMESERVER_PUBLIC_ADDR]=${VALUES[TENANT_PUBLIC_HOST]}:$((base+2))
+        fi
+    fi
+    for key in TENANT_FIREWALL_APPLIED TENANT_FIREWALL_APPLIED_CIDR TENANT_FIREWALL_APPLIED_SG_ID TENANT_FIREWALL_APPLIED_REGION; do
+        if [[ -v STORED_VALUES[$key] ]]; then VALUES[$key]=${STORED_VALUES[$key]}; fi
+    done
+fi
 VALUES[GAMESERVER_SEALED]=require
 if [[ $NO_SEALED == 1 ]]; then
     VALUES[GAMESERVER_SEALED]=off
@@ -219,7 +234,15 @@ if [[ $NO_SEALED == 1 ]]; then
 else
     printf 'Sealed: %s\n' "${VALUES[GAMESERVER_SEALED]}"
 fi
-printf 'Public endpoint: run tenant.sh endpoint %s --host <public-dns-or-ip> --apply to advertise a reachable address.\n' "$TENANT_ID"
+if [[ -n ${VALUES[TENANT_PUBLIC_HOST]:-} ]]; then
+    printf 'Public endpoint: reused\nTENANT_PUBLIC_HOST=%s\nGAMESERVER_PUBLIC_ADDR=%s\n' \
+        "${VALUES[TENANT_PUBLIC_HOST]}" "${VALUES[GAMESERVER_PUBLIC_ADDR]}"
+else
+    printf 'Public endpoint: run tenant.sh endpoint %s --host <public-dns-or-ip> --apply to advertise a reachable address.\n' "$TENANT_ID"
+fi
+for key in TENANT_FIREWALL_APPLIED TENANT_FIREWALL_APPLIED_CIDR TENANT_FIREWALL_APPLIED_SG_ID TENANT_FIREWALL_APPLIED_REGION; do
+    if [[ -v VALUES[$key] ]]; then printf '%s=<reused>\n' "$key"; fi
+done
 if [[ $REUSE_SECRETS == 1 ]]; then
     printf 'Secrets: reused from %s\n' "$(realpath -m --relative-to="$DEPLOY_DIR" -- "$STORED_ENV")"
     SECRET_PLACEHOLDER='<reused>'

@@ -70,7 +70,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 |------|-------|--------------|-------------|------------|---------------|
 | `provision <id>` | `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls`, `--no-sealed` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; no `sudo -n chown` for the key without `--no-tls`; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
 | `deprovision <id>` | `--apply`, `--force`, `--firewall aws-sg` | Only with `--apply`: removes row, retires env file and certificate directory | `docker ps -a` (read only) with `--apply` unless `--force` | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; firewall revoke failure with `--firewall aws-sg`; lock timeout |
-| `endpoint <id>` | `--host <public-dns-or-ip>` or `--close`, `--apply`, `--firewall aws-sg` | Only with `--apply`: `TENANT_PUBLIC_HOST` and `GAMESERVER_PUBLIC_ADDR` in the env file | No (`aws ec2 *-security-group-ingress` only with `--apply --firewall aws-sg`) | With `--apply` | Tenant not registered; invalid host, group id or CIDR; `--firewall aws-sg --apply` without `TENANT_FIREWALL_SG_ID` or without the AWS CLI; an AWS error other than duplicate/not-found (env changes stay); lock timeout |
+| `endpoint <id>` | `--host <public-dns-or-ip>` or `--close`, `--apply`, `--firewall aws-sg` | Only with `--apply`: `TENANT_PUBLIC_HOST` and `GAMESERVER_PUBLIC_ADDR` in the env file | No (`aws ec2 *-security-group-ingress` only with `--apply --firewall aws-sg`) | With `--apply` | Tenant not registered; invalid host, group id, CIDR or region; `--firewall aws-sg --apply` without `TENANT_FIREWALL_SG_ID` or without the AWS CLI; an AWS error other than duplicate/not-found (env changes stay); lock timeout |
 | `list` | `--json` | No | No | No | Malformed registry row |
 | `status <id>` | `--json` | No | `docker compose ps --all` (read only) | No | Tenant not registered; env file unreadable; compose failed or printed malformed output; certificate of a TLS tenant unreadable |
 | `start <id>` | `--apply`, `--build-plugin` | No (`--build-plugin --apply` writes `modules/nakama.so`) | `docker compose up -d` only with `--apply`; `docker build` only with `--build-plugin --apply` | With `--apply` | Tenant not registered; env file unreadable; `modules/nakama.so` missing or empty (see [Nakama plugin](#nakama-plugin)); plugin build failed; preflight failed; compose failed; lock timeout |
@@ -196,7 +196,14 @@ never regenerated silently.
   are kept when all 18 form a free block against `environments.tsv`, the registry and
   the reserved list; otherwise the lowest free block is allocated.
 - `GAME_DB_URL` and `GAMESERVER_PUBLIC_ADDR` are recomputed from the chosen ports and the
-  reused password. Limits and other template lines are regenerated from the template.
+  reused password. If `TENANT_PUBLIC_HOST` is present in the live or retired env file, it is
+  kept and the game address becomes `<stored-host>:<chosen-base+2>`, even if the block moves.
+  Without a stored host, the game address remains `:<chosen-base+2>`.
+- `TENANT_FIREWALL_APPLIED`, `TENANT_FIREWALL_APPLIED_CIDR`, `TENANT_FIREWALL_APPLIED_SG_ID`
+  and `TENANT_FIREWALL_APPLIED_REGION` are copied when present, from the same live or retired
+  file. Provision does not call AWS. Its plan shows the reused host and game address and
+  prints `<reused>` for the firewall record, without its values. Limits and other template
+  lines are regenerated from the template.
 - `GAMESERVER_SEALED` keeps its stored value (live or retired); if absent it defaults to `require`.
   An explicit `--no-sealed` overrides the stored value with `off` for local tests only.
 - Output says `Secrets: reused from <relative path>` (otherwise `Secrets: generated`). Secret
@@ -303,8 +310,9 @@ tracked. No script, test or doc holds an address or a security group id.
   `TENANT_FIREWALL_SG_ID`; both are checked before any write.
 - **Configuration** (operator environment, never committed): `TENANT_FIREWALL_SG_ID` (the security group id),
   `TENANT_FIREWALL_CIDR` (source range, default `0.0.0.0/0`; narrow it for a private pilot) and
-  `TENANT_FIREWALL_REGION` (passed as `--region` when set). A malformed value exits `1`
-  before any write.
+  `TENANT_FIREWALL_REGION` (passed as `--region` when set; only lowercase letters, digits
+  and hyphens, matching `^[a-z0-9-]+$`). A malformed region exits `2`; a malformed group
+  id or CIDR exits `1`, before any write or AWS call.
 - **Recorded firewall state:** an authorize apply saves `TENANT_FIREWALL_APPLIED=aws-sg`,
   `TENANT_FIREWALL_APPLIED_CIDR`, `TENANT_FIREWALL_APPLIED_SG_ID` and, when set,
   `TENANT_FIREWALL_APPLIED_REGION` in the host-local, gitignored tenant env file. The
@@ -316,9 +324,13 @@ tracked. No script, test or doc holds an address or a security group id.
   new configuration. Reapplying the same configuration remains idempotent and may
   change `--host`. Applying without `--firewall` preserves the recorded keys.
   Close and deprovision revoke using that record, including the default region when no
-  region was recorded. A differing environment value produces a note; the record wins.
+  region was recorded. A differing environment value produces a note naming the key
+  without its value; the record wins. Plans replace recorded group ids and CIDRs with
+  `<recorded-security-group-id>` and `<recorded-source-cidr>`; execution uses the stored values.
   Without a record, the operator environment supplies the configuration. A successful
-  `endpoint --close --apply --firewall aws-sg` removes all recorded keys.
+  `endpoint --close --apply --firewall aws-sg` removes all recorded keys. Successful
+  `deprovision --apply --firewall aws-sg` also clears them before retiring the env file,
+  so a later `provision --reuse-secrets` cannot restore an already revoked record.
 - **Idempotent.** AWS `InvalidPermission.Duplicate` (authorize) and `InvalidPermission.NotFound`
   (revoke) count as already done. Any other AWS error exits `1` with the env changes kept;
   re-run the same command.
@@ -332,7 +344,10 @@ tracked. No script, test or doc holds an address or a security group id.
   plan, but never touches the cloud on its own. If applied rules are recorded,
   `deprovision --apply` without `--firewall` also warns on stderr that the three rules
   stay open and prints the close command. After retirement, use the three printed
-  AWS revoke commands directly; the endpoint verb needs the active registry row.
+  AWS revoke commands directly, replacing the placeholders with the private recorded
+  values from the retired env file; the endpoint verb needs the active registry row. The
+  retired env keeps the applied record when firewall revocation was omitted, and
+  `provision --reuse-secrets` restores it for later teardown.
 
 `status <id>` shows the result (see [`status`](#status)).
 
@@ -358,6 +373,12 @@ If the smoke test below runs sealed, the tenant env file needs `GAMESERVER_SEALE
 `--reuse-secrets` keeps the value of the reused env file. Compose defaults it to `off`, so
 check the line in `tenant/state/env/<id>.env` and restart the tenant if you change it while
 it runs.
+
+The reuse step below also keeps `TENANT_PUBLIC_HOST` and the applied-firewall record from
+the live env file, else the retired file, and rebuilds `GAMESERVER_PUBLIC_ADDR` with that
+host and the allocated game port. It does not authorize ingress. A successful earlier
+deprovision with `--firewall aws-sg` has cleared the record; publish the endpoint again
+with `endpoint --apply --firewall aws-sg` when ingress is needed after that restore.
 
 ```bash
 cd backend/deploy
@@ -1016,7 +1037,7 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_PLUGIN_CHECK` | `auto` (`start --apply` refuses without `modules/nakama.so`); `skip` is for offline test harnesses only |
 | `TENANT_FIREWALL_SG_ID` | unset; AWS security group id for `endpoint` and `deprovision` with `--firewall aws-sg`; required for apply, `<security-group-id>` in plans |
 | `TENANT_FIREWALL_CIDR` | `0.0.0.0/0`; IPv4 source range of the three rules |
-| `TENANT_FIREWALL_REGION` | unset; AWS region passed as `--region` |
+| `TENANT_FIREWALL_REGION` | unset; AWS region passed as `--region`; when set must match `^[a-z0-9-]+$`, otherwise exits `2` before env writes or AWS calls |
 | `TENANT_AWS_BIN` | `aws`; AWS CLI executable (tests point it at a stub) |
 | `TENANT_WATCH_DIR` | `<deploy>/tenant/watch`; directory of the `<id>.targets` files. `tenant.sh` writes it and the platform `tenant-watch` service mounts it, so both must use the same path |
 | `TENANT_IMAGE_KEEP` | `3` live images kept per tenant (`deploy`); integer `>= 1` |
@@ -1063,14 +1084,16 @@ errors. The TLS cases check that `deploy` passes `https` and both pins (the host
 `TLS_DIR` resolved against the deploy directory), passes none for a plaintext tenant, and aborts before any
 stop when the certificate is missing. The isolation tests (`tests/isolation`) add a `tls` check that fails when
 two tenants share a certificate directory or certificate bytes. Fixtures and state stay in a `mktemp` directory. A Docker shim
-stands in for `docker` and records its calls. `endpoint_test.sh` (33 cases, an AWS stub records every call) checks that
+stands in for `docker` and records its calls. `endpoint_test.sh` (36 cases, an AWS stub records every call) checks that
 `--apply --firewall aws-sg` opens exactly block indices 0, 2 and 8 for three different blocks and nothing else of the 18
 ports, that `deprovision --apply --firewall aws-sg` and `endpoint --close` revoke exactly those three, that
 `GAMESERVER_PUBLIC_ADDR` and `TENANT_PUBLIC_HOST` land in the env file, that `status --json` shows the three endpoints
 (HTTPS for a TLS tenant), that the dry run and an apply without `--firewall` never call AWS, that bad hosts, group ids and
-CIDRs fail before any write, changed firewall configuration refuses reapplication without AWS calls or env writes,
+CIDRs fail before any write, malformed regions exit `2` before writes or AWS calls, changed firewall configuration refuses reapplication without AWS calls or env writes,
 same-configuration reapplication permits host changes and preserves the record, applying without `--firewall` preserves
-the record, close permits a new CIDR and region, deprovision with a missing env file produces no stderr noise,
+the record, live and retired reuse keep the host and applied record, teardown after reuse revokes the recorded
+source range and group, successful revoke clears the record before retirement, close permits a new CIDR and region,
+deprovision with a missing env file produces no stderr noise,
 duplicate and not-found AWS errors are idempotent, other AWS errors fail, the region and CIDR
 reach the commands, and that no script holds an address or group id literal. The tests need no Docker and no network
 (`TENANT_PREFLIGHT=skip`, `TENANT_VOLUME_CHECK=skip` where the shim is not used).

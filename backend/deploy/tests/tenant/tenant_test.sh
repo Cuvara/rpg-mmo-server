@@ -847,10 +847,12 @@ reuse_keeps_free_block() {
     check_identity $id && registry_ports_unique
 }
 reuse_moves_taken_block() {
-    local ports_before secrets_before base newbase pw
+    local ports_before secrets_before base newbase pw host
     local -a p
     reset_docker
     apply_tenant moved || return 1
+    host=$(printf '%s.%s' reuse-host invalid)
+    printf 'TENANT_PUBLIC_HOST=%s\nGAMESERVER_PUBLIC_ADDR=%s:%s\n' "$host" "$host" "$(env_value moved GAMESERVER_CONTAINER_PORT)" >> "$TENANT_STATE_DIR/env/moved.env"
     ports_before=$(ports_for moved)
     secrets_before=$(secrets_of "$TENANT_STATE_DIR/env/moved.env")
     expect_exit 0 bash "$DEPROVISION" moved --apply || return 1
@@ -865,7 +867,8 @@ reuse_moves_taken_block() {
     [[ $newbase != "$base" && $(secrets_of "$TENANT_STATE_DIR/env/moved.env") == "$secrets_before" &&
        $(registry_rows moved) == 1 && ! -e $TENANT_STATE_DIR/retired/moved.env ]] || return 1
     [[ $(env_value moved GATEWAY_CONTAINER_PORT) == "$newbase" &&
-       $(env_value moved GAMESERVER_PUBLIC_ADDR) == ":$((newbase+2))" &&
+       $(env_value moved TENANT_PUBLIC_HOST) == "$host" &&
+       $(env_value moved GAMESERVER_PUBLIC_ADDR) == "$host:$((newbase+2))" &&
        $(env_value moved GAME_DB_URL) == *":$pw@localhost:$((newbase+5))/"* ]] || return 1
     registry_ports_unique
 }
@@ -1142,7 +1145,7 @@ run_case '--reuse-secrets with no existing state refuses: nothing to reuse' refu
 run_case '--reuse-secrets dry run with no existing state refuses too' refused 'nothing to reuse' brandnew --reuse-secrets
 run_case '--reuse-secrets on a registered tenant keeps secrets, ports and registry byte-identical' reuse_registered
 run_case '--reuse-secrets from the retired file keeps secrets and a still-free port block' reuse_keeps_free_block
-run_case '--reuse-secrets moves to a free block when the stored block was taken' reuse_moves_taken_block
+run_case '--reuse-secrets moves to a free block and keeps the public host when the stored block was taken' reuse_moves_taken_block
 run_case '--reuse-secrets refuses a stored env file with a missing or empty secret' reuse_incomplete_secrets
 run_case '--reuse-secrets never overrides a foreign or mismatched registry identity' reuse_foreign_identity
 run_case 'deprovision retires the env file; reuse consumes it; a stale retired file is replaced' deprovision_retires
