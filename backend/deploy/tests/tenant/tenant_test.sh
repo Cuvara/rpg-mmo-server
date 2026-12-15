@@ -1518,6 +1518,16 @@ export_suite() {
 }
 run_case 'customer exports: export_test.sh passes (dumps, manifest, JSON, isolation, cleanup, modes)' export_suite
 
+purge_suite() {
+    local out
+    out=$(bash "$HERE/purge_test.sh" 2>&1) || {
+        printf '%s\n' "$out" | grep -v ' PASS ' | sed 's/^/    /'
+        return 1
+    }
+    printf '    purge_test.sh: %s\n' "$(printf '%s\n' "$out" | tail -n 1)"
+}
+run_case 'tenant purge: purge_test.sh passes (proof, guards, dry run, isolation, audit)' purge_suite
+
 # Each anonymous-volume case owns a Docker fixture directory and tenant state.
 # Project-filtered ps fixtures include another tenant and the main stack so a
 # missing/wrong filter cannot accidentally pass an isolation assertion.

@@ -15,6 +15,7 @@ Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-d
        tenant.sh stop <id> [--apply]
        tenant.sh deploy <id> --image <ref> [--apply]
        tenant.sh export <id> [--dir <export-root>] [--apply] [--json]
+       tenant.sh purge <id> (--export-manifest <path> | --waiver <id>) [--apply] [--json]
        tenant.sh history <id> [--json]
 TLS is on and sealed transport is required by default; --no-tls and --no-sealed are for local tests only.
 USAGE
@@ -201,6 +202,7 @@ case "$VERB" in
     deprovision) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/deprovision-tenant.sh" "$@" ;;
     deploy) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/deploy-tenant.sh" "$@" ;;
     export) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/export-tenant.sh" "$@" ;;
+    purge) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/purge-tenant.sh" "$@" ;;
     endpoint) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/endpoint-tenant.sh" "$@" ;;
     list|status|start|stop|history) ;;
     *) usage ;;
