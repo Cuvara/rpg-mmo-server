@@ -1490,7 +1490,8 @@ tenant/restore-tenant.sh <id> (--set <YYYYMMDDTHHMMSSZ> | --latest) \
   healthy. The script refuses a tenant that already has data (game-state
   `player_states` rows, non-system Nakama users, or non-bootstrap Redis keys) unless
   you pass `--force`. It takes the tenant lock and stops the tenant's writers during
-  the restore. If it fails midway, the writers stay stopped.
+  the restore. If the data check after the writer stop refuses, nothing is restored and
+  the writers are restarted. If a restore step fails midway, the writers stay stopped.
 - **Work directory.** Without `--dir` the script creates a private temporary directory
   for the decrypted dumps and removes it on exit, success or failure. A `--dir` you pass
   must be new or empty and is kept, so remove its plaintext yourself.

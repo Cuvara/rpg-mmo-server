@@ -55,12 +55,21 @@ if [[ $APPLY == 0 ]]; then
     exit 0
 fi
 
-STARTED=$SECONDS WRITERS_STOPPED=0 RESTORE_TEMP_DIR=''
+STARTED=$SECONDS WRITERS_STOPPED=0 RESTORE_REFUSED=0 RESTORE_TEMP_DIR=''
 restore_cleanup() {
     if [[ $WRITERS_STOPPED == 1 ]]; then
-        # A failed compose up can have restarted only some writers. Stop them
-        # again before leaving a partial restore for operator recovery.
-        if compose_run stop gateway "${TENANT_GAMESERVER_SERVICES[@]}" nakama >/dev/null 2>&1; then
+        # Resume only a refusal before any restore. A failed restore may be
+        # partial, so stop even writers a failed compose up already restarted.
+        if [[ $RESTORE_REFUSED == 1 ]]; then
+            printf '[tenant-restore] Restore refused after writer stop: tenant has data; nothing was restored.\n' >&2
+            if compose_run up -d --no-deps nakama gateway "${TENANT_GAMESERVER_SERVICES[@]}"; then
+                WRITERS_STOPPED=0
+                printf '[tenant-restore] Tenant writers restarted after refusal.\n' >&2
+            else
+                printf '[tenant-restore] Writer restart failed; restart with: TENANT_STATE_DIR=%q bash %q start %q --apply\n' \
+                    "$STATE_DIR" "$DEPLOY_DIR/tenant/tenant.sh" "$TENANT_ID" >&2
+            fi
+        elif compose_run stop gateway "${TENANT_GAMESERVER_SERVICES[@]}" nakama >/dev/null 2>&1; then
             printf '[tenant-restore] Restore incomplete: tenant writers remain stopped. Repair the failure, reapply postgres-game-roles and start the tenant before smoke testing.\n' >&2
         else
             printf '[tenant-restore] Restore incomplete and writer stop failed: inspect tenant status and stop writers before repairing the stores.\n' >&2
@@ -194,6 +203,9 @@ read_counts() {
 }
 guard_empty() {
     if [[ $FORCE == 0 && ( $PLAYER_ROWS != 0 || $META_USERS != 0 || $REDIS_DATA != 0 ) ]]; then
+        # The second guard can detect writes flushed while stopping. No store
+        # has been restored yet, so cleanup may safely restart these writers.
+        [[ $WRITERS_STOPPED != 1 ]] || RESTORE_REFUSED=1
         tenant_fail 'Tenant has data; refusing overwrite without --force (no restore run)'
     fi
 }

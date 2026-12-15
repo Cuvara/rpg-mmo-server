@@ -27,9 +27,13 @@ case $1 in
     compose)
         [[ ${COMPOSE_NAME_PREFIX:-} == custom-alpha && ${COMPOSE_PROJECT_NAME:-} == rpg-t-alpha ]] || exit 90
         case " $* " in
-            *' stop '*) echo writers-stop >> "$FX/mutations" ;;
+            *' stop '*)
+                echo writers-stop >> "$FX/mutations"
+                [[ ${DATA_ON_STOP:-0} != 1 ]] || echo 1 > "$FX/player-rows" ;;
             *' run '*) [[ ${POSTGRES_GAME_APP_PASSWORD:-} == app-secret-marker ]] || exit 91; echo roles >> "$FX/mutations" ;;
-            *' up '*) echo writers-start >> "$FX/mutations" ;;
+            *' up '*)
+                echo writers-start >> "$FX/mutations"
+                [[ ${FAIL_WRITER_RESTART:-0} != 1 ]] || exit 111 ;;
             *) exit 92 ;;
         esac
         exit 0 ;;
@@ -163,7 +167,7 @@ new_case() {
             "$(wc -c < "$remote/$src.age" | tr -d '[:space:]')" "$src" >> "$remote/manifest.txt"
     done
     rm -f "$FX/age.log"
-    unset UNHEALTHY_CONTAINER FAIL_META_RESTORE FAKE_AWS_CORRUPT_MATCH
+    unset UNHEALTHY_CONTAINER FAIL_META_RESTORE FAKE_AWS_CORRUPT_MATCH DATA_ON_STOP FAIL_WRITER_RESTART
 }
 run() {
     STATUS=0
@@ -190,6 +194,23 @@ has_data() {
     echo 1 > "$FX/$store"
     restore_alpha --apply
     [[ $STATUS == 1 ]] && no_actions && grep -Fq 'refusing overwrite without --force' "$FX/output"
+}
+data_after_stop() {
+    local fail_restart=$1
+    new_case || return 1
+    export DATA_ON_STOP=1 FAIL_WRITER_RESTART=$fail_restart
+    restore_alpha --apply
+    [[ $STATUS == 1 && ! -e $FX/state/.lock ]] || return 1
+    [[ $(cat "$FX/mutations") == $'writers-stop\nwriters-start' ]] || return 1
+    [[ $(cat "$FX/player-rows") == 1 && $(cat "$FX/meta-users") == 0 && $(cat "$FX/redis-keys") == 5 ]] || return 1
+    grep -Fq 'Restore refused after writer stop: tenant has data; nothing was restored.' "$FX/output" || return 1
+    ! grep -Eq 'Restore incomplete|RESTORE_COMPLETE' "$FX/output" || return 1
+    if [[ $fail_restart == 1 ]]; then
+        grep -Fq "Writer restart failed; restart with: TENANT_STATE_DIR=$FX/state bash $DEPLOY/tenant/tenant.sh start alpha --apply" "$FX/output" &&
+            ! grep -Fq 'Tenant writers restarted' "$FX/output"
+    else
+        grep -Fq 'Tenant writers restarted after refusal.' "$FX/output"
+    fi
 }
 applies() {
     new_case || return 1
@@ -304,6 +325,8 @@ check 'unregistered tenant refuses before Docker or downloads' unknown_tenant
 check 'player rows refuse overwrite before any action' has_data player-rows
 check 'non-system Nakama users refuse overwrite before any action' has_data meta-users
 check 'non-bootstrap Redis keys refuse overwrite before any action' has_data redis-data
+check 'data flushed during writer stop refuses restore and restarts writers' data_after_stop 0
+check 'writer restart failure after refusal prints the exact recovery command' data_after_stop 1
 check 'fresh system user and bootstrap Redis pass; all three real helpers target registry containers' applies
 check '--force replaces an existing dataset' forced
 check 'credentials absent from argv and output; env file never executed' no_secrets

@@ -300,6 +300,10 @@ Logs mask secret values and retain non-secret database names such as `game` and
 `gamestate`. The wrapper prints exact player/user/key counts, reruns
 `postgres-game-roles` with this host's app password, and restarts the writers.
 
+If the second data check refuses because stopping writers flushed new data, no
+store is restored and the wrapper restarts the writers before exiting nonzero.
+If that restart fails, it prints the exact tenant start command to retry.
+
 If a helper fails after the writers stop, they **remain stopped** and the command
 exits nonzero; it does not report completion or automatically resume a partial
 restore. If a partial restart fails it attempts to stop writers again, reporting
@@ -889,6 +893,11 @@ bash backend/deploy/tests/tenant/tenant_test.sh
 bash backend/deploy/tests/tenant/deploy_test.sh   # deploy and history only
 bash backend/deploy/tests/tenant/restore_test.sh  # offline restore, real helpers with fake tools
 ```
+
+`tenant_test.sh` also runs `deploy_test.sh`, `backup_test.sh` and `restore_test.sh`
+as aggregate cases, so the CI tenant command includes all three suites. The restore
+suite covers refusal when writer shutdown flushes data, automatic writer restart,
+and the recovery command when that restart fails.
 
 The file prints numbered cases, then `RESULT=PASS` or `RESULT=FAIL` and a case count.
 It exits 0 only when every case passes and the count is above 0. It covers id
