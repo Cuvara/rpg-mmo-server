@@ -1,0 +1,21 @@
+[loadtest] run churn545-smoke-20261215T175611Z: ramping 5 players at 2.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 2.003s; settling for 30s
+[loadtest] measuring for 1m0s
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+5        5       cluster  0.25ms    0.50ms    0.14ms     0%           60.00    66.5ms    68.0ms    9.4ms    45.9ms   3064      630       100.88%  0%        0%        0     ok     
+
+  players=5 graceful leaves (whole run, including teardown) 0   send failures 0   ACK timeouts 0   ACK unknown 0
+
+HIGHEST PASSING LEVEL: 5 players on one game server
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+5        1/1    0        0.5ms       0.5..0.5ms             0.1..0.1ms             3.0
+
+CEILING: at least 5 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/churn545/churn545-smoke-20261215T175611Z/result.json

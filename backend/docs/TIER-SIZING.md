@@ -359,8 +359,13 @@ in the window), against 6 gen1 at 100-150 (I1 §7.1).
   were measured in [churn-546](measurements/2026-12-14-churn-546.md) and
   [graceful-544](measurements/2026-12-14-graceful-544.md). Downlink loss and delay are measured in
   [downlink-g5](measurements/2026-12-14-downlink-g5.md), with one DC1 hold-start hp continuity
-  miss; G5 remains open. The selected #545-image cells had zero removal-save failures;
-  save-burst remeasurement remains open. A WAN path, dungeon holds, map transfer, graceful
+  miss; G5 remains open. The #545 fix passed its measurement 2026-12-15 on all six cells
+  (25-player simultaneous release, 150 of 150 players persisted, 0 failed saves, 0 `53300`, peak
+  5 `gamestate` connections against the limit of 20;
+  [churn545-fix](measurements/2026-12-15-churn545-fix.md); runs
+  `churn545-c0-r1-20261215T180049Z` to `churn545-c2-r2-20261215T190944Z`). Issues #544, #545
+  and #546 are all CLOSED on GitHub (checked 2026-12-15 with `gh issue view`; closed
+  2026-12-14T11:43Z, 09:39Z and 09:19Z). A WAN path, dungeon holds, map transfer, graceful
   churn under downlink faults and the Unity client's reconnect policy remain uncovered
   (Gates G5 "Gap").
 - **G6 not measured** (section 2.1).

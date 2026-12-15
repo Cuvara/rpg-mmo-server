@@ -1,0 +1,15 @@
+2026-12-15T17:21:22Z	2026-12-15T17:29:22Z	CD — Build & Deploy	completed	success	develop
+2026-12-15T17:21:22Z	2026-12-15T17:27:12Z	CI — Backend	completed	success	develop
+2026-12-15T17:07:45Z	2026-12-15T17:20:32Z	CI — GameServer .NET	completed	success	feat/deploy/tenant-purge
+2026-12-15T17:07:45Z	2026-12-15T17:08:53Z	Restore rehearsal	completed	success	feat/deploy/tenant-purge
+2026-12-15T17:07:45Z	2026-12-15T17:15:02Z	CI — Backend	completed	success	feat/deploy/tenant-purge
+2026-12-15T16:18:47Z	2026-12-15T16:25:45Z	CI — Backend	completed	success	develop
+2026-12-15T16:18:47Z	2026-12-15T16:26:40Z	CD — Build & Deploy	completed	success	develop
+2026-12-15T16:04:42Z	2026-12-15T16:10:47Z	CI — Backend	completed	success	test/monitoring/alert-drill-load
+2026-12-15T16:04:42Z	2026-12-15T16:16:46Z	CI — GameServer .NET	completed	success	test/monitoring/alert-drill-load
+2026-12-15T16:04:42Z	2026-12-15T16:05:50Z	Restore rehearsal	completed	success	test/monitoring/alert-drill-load
+2026-12-15T16:02:06Z	2026-12-15T16:02:29Z	Nightly remote smoke	completed	success	develop
+2026-12-15T13:59:50Z	2026-12-15T14:23:12Z	CD — Build & Deploy	completed	success	develop
+2026-12-15T13:59:49Z	2026-12-15T14:06:05Z	CI — Backend	completed	success	develop
+2026-12-15T13:59:49Z	2026-12-15T14:02:49Z	Publish images	completed	success	develop
+2026-12-15T13:59:49Z	2026-12-15T14:12:40Z	CI — GameServer .NET	completed	success	develop

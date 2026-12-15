@@ -1,0 +1,14 @@
+teardown {"mode":"abrupt","start":"2026-12-15T17:58:17.62902023Z","end":"2026-12-15T17:58:17.629080353Z","players":5,"last_self_null":0,"msg_disconnect_sent":0}
+final_hold_state       5 kind=hold 
+final_hold_state_ts 2026-12-15T17:58:20.905Z 2026-12-15T17:58:20.906Z 
+removal_save_lines_after_teardown 2026-12-15T17:58:50.911Z 2026-12-15T17:58:50.919Z 
+churn null
+verdict {"tick_budget_ok":true,"snapshot_cadence_ok":true,"no_errors":true,"no_frame_loss":true,"invalid":false,"degraded":false}
+players {"joined":5,"failed":0,"graceful_leaves":0,"ack_timeouts":0}
+metrics-before.txt gameserver_player_save_retries_total 0 gameserver_player_saves_failed_total 0 
+metrics-after.txt gameserver_player_save_retries_total 0 gameserver_player_saves_failed_total 0 gameserver_player_saves_total[ok] 35 
+metrics-map02-before.txt gameserver_player_save_retries_total 0 gameserver_player_saves_failed_total 0 
+metrics-map02-after.txt gameserver_player_save_retries_total 0 gameserver_player_saves_failed_total 0 
+persistcheck pass=true players=5 failed_save=0 53300=0 too_many_connections=0 retries=0 final_failures=0 JSON=C:/Workspaces/UnityIndie/test-measure-churn545-fix-churn545-measure/backend/loadtest/results/2026-12-15-churn545-fix-2fb2ce8/churn545-smoke-20261215T175611Z/persistcheck.json exit=0
+persistcheck_classes {"match":5,"mismatch":0,"missing_row":0,"stale_row":0}
+persistcheck_log_lines {"failed_save":0,"sql_53300":0,"too_many_connections":0,"save_retries":0,"save_final_failures":0}

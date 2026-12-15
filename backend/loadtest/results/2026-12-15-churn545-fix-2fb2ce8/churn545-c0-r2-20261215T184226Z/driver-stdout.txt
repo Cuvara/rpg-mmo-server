@@ -1,0 +1,24 @@
+RUN churn545-c0-r2-20261215T184226Z -teardown abrupt 2026-12-15T18:42:26Z
+{"players_online":0,"connections":0,"entities":4,"enemies_alive":4,"sim_world_hz":15,"sim_critical_hz":60,"sealed_required":true,"player_saves_failed":0,"enemy_ai":"chase=on max=30+45/player wave=2+6/player every 1.5s spawn@13 min=8 contact=1 hp=16 atk=5 def=2 speed=2.5 attacks=3/target every 0.5s respawn=on budget=300 separation=0.8"}
+ready players_online=0 connections=0 current_tick 59 -> 119
+/rpg-gameserver cid=c2fcf5c75668dbb05333a133b18e44de3915544c2b9bc888e665f8f9350a94a5 image=rpg-mmo/gameserver-dotnet:dev digest=sha256:ae798d7cdb370c68cd6443340443b14c6902ed73c99d6251dfde5eaae021868d rev=2f24ae0a511ff830f08cc492d7713c297f2c8ad1 started=2026-12-15T18:42:34.038345667Z oomkilled=false restarts=0 status=running
+/rpg-gameserver-map02 cid=ef016178884c972ce2e408b8c7c547d90e1d8195a1609264982089b2ba39e4f2 image=rpg-mmo/gameserver-dotnet:dev digest=sha256:ae798d7cdb370c68cd6443340443b14c6902ed73c99d6251dfde5eaae021868d rev=2f24ae0a511ff830f08cc492d7713c297f2c8ad1 started=2026-12-15T15:16:13.492623297Z oomkilled=false restarts=0 status=running
+/rpg-postgres-game cid=e0d6da9f69e2ef8af9c69bb3005f0c35362a7386d4877cea1f9852084daadb99 image=postgres:16.4-alpine digest=sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c rev=<no value> started=2026-12-14T18:52:00.855087827Z oomkilled=false restarts=0 status=running
+joined 25
+reconnected_hold_cancelled 0
+disconnected_holding 25
+left_saving_releasing 0
+kcp_dead_link 25
+hold_state_hold 25
+hold_state_release 0
+failed_save_lines 0
+save_retry_lines 0
+save_final_failure_lines 0
+raw_53300_lines 0
+raw_too_many_connections_lines 0
+hold_expired_lines 25
+player_states_rows 25
+cotenants-unchanged
+0
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+END churn545-c0-r2-20261215T184226Z 2026-12-15T18:55:54Z

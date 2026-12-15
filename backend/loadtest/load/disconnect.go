@@ -69,7 +69,7 @@ func disconnectKCPSession(conn net.Conn) *kcp.UDPSession {
 // disconnectGracefully is the single send/wait/close path for teardown and
 // graceful churn. Counters cover the whole lifecycle, including final teardown.
 // A KCP ACK proves transport receipt, not application processing or release.
-func (p *player) disconnectGracefully(conn net.Conn) {
+func (p *player) disconnectGracefully(conn net.Conn) (sent bool) {
 	defer conn.Close()
 	p.stats.GracefulLeaves++
 	env, err := messages.NewEnvelopeAs(p.cfg.Encoding, messages.MsgDisconnect, struct{}{})
@@ -80,6 +80,7 @@ func (p *player) disconnectGracefully(conn net.Conn) {
 		p.stats.DisconnectSendFailures++
 		return
 	}
+	sent = true
 	s := disconnectKCPSession(conn)
 	if s == nil {
 		return // TCP and test connections need no KCP drain.

@@ -171,6 +171,9 @@ type Config struct {
 	TickRate int           // client input sends per second
 	AuthMode AuthMode
 	Movement string
+	// Teardown defaults to graceful. Evidence is opt-in via an explicit flag.
+	Teardown       string
+	RecordTeardown bool
 	// Attack is opt-in real combat; empty preserves historical movement-only runs.
 	Attack string
 
@@ -314,6 +317,7 @@ func LoadConfig(getenv func(string) string, args []string) (Config, error) {
 		TickRate:     DefaultTickRate,
 		AuthMode:     AuthPresigned,
 		Movement:     MovementCluster,
+		Teardown:     ChurnGraceful,
 		// Protobuf is what the Unity client speaks (ADR-9); JSON is the legacy
 		// arm. A sweep that does not say which encoding it drove measures the
 		// wrong wire by default — and did, for one sweep, before this default.
@@ -352,6 +356,7 @@ func LoadConfig(getenv func(string) string, args []string) (Config, error) {
 	fs.IntVar(&cfg.TickRate, "tick-rate", cfg.TickRate, "Client input sends per second")
 	fs.StringVar(&authMode, "auth", authMode, "Auth path: presigned (default, benchmarks the game path) or nakama (adds real login cost)")
 	fs.StringVar(&cfg.Movement, "movement", cfg.Movement, "Input pattern: cluster, still or spread")
+	fs.StringVar(&cfg.Teardown, "teardown", cfg.Teardown, "Final burst: graceful (MsgDisconnect) or abrupt (socket close); explicit use records teardown evidence")
 	fs.StringVar(&cfg.Attack, "attack", cfg.Attack, "Real combat: off (default) or nearest (chase and attack live mobs)")
 	fs.StringVar(&cfg.RunID, "run-id", cfg.RunID, "Fix the run id user ids are derived from (default: random per run). Reusing one makes the same accounts reconnect, which is how the reconnect path is measured")
 	fs.StringVar(&cfg.Abuse, "abuse", cfg.Abuse, "Misbehaviour for the abusive share: none, direction (oversized move vector), stale (replayed input tick) or attack (nonexistent target). Exercises the server's input-rejection telemetry; the server refuses all of it, so nothing here gains an advantage")
@@ -375,6 +380,11 @@ func LoadConfig(getenv func(string) string, args []string) (Config, error) {
 		return cfg, err
 	}
 	cfg.AuthMode = AuthMode(authMode)
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "teardown" {
+			cfg.RecordTeardown = true
+		}
+	})
 	cfg.JoinMode = JoinMode(joinMode)
 	enc, err := messages.ParseEncoding(encoding)
 	if err != nil {
@@ -391,6 +401,9 @@ func LoadConfig(getenv func(string) string, args []string) (Config, error) {
 
 // Validate rejects configurations the runner cannot execute.
 func (c Config) Validate() error {
+	if (c.Teardown != "" || c.RecordTeardown) && c.Teardown != ChurnGraceful && c.Teardown != ChurnAbrupt {
+		return fmt.Errorf("teardown must be graceful or abrupt, got %q", c.Teardown)
+	}
 	if c.JWTSecret == "" {
 		return fmt.Errorf("JWT_SECRET is required (env or -jwt-secret)")
 	}

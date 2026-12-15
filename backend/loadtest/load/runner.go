@@ -9,6 +9,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -89,6 +90,18 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	var teardownReady chan struct{}
+	var teardownRelease chan struct{}
+	teardownReleased := false
+	if r.cfg.RecordTeardown {
+		teardownReady = make(chan struct{}, r.cfg.Players)
+		teardownRelease = make(chan struct{})
+		defer func() {
+			if !teardownReleased {
+				close(teardownRelease)
+			}
+		}()
+	}
 
 	var (
 		measuring atomic.Bool
@@ -140,6 +153,7 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 		go func(idx int) {
 			defer wg.Done()
 			p := &player{cfg: r.cfg, idx: idx, runID: runID, auth: auth, measuring: &measuring, churn: churn, combatCriticalHz: rates.CriticalHz}
+			p.teardownReady, p.teardownRelease = teardownReady, teardownRelease
 			st := p.Run(runCtx, joined)
 			mu.Lock()
 			stats = append(stats, st)
@@ -219,7 +233,22 @@ func (r *Runner) Run(ctx context.Context) (*Result, error) {
 	}
 
 	cancel()
+	if teardownReady != nil {
+		for i := 0; i < r.cfg.Players; i++ {
+			<-teardownReady
+		}
+		res.Teardown = &TeardownStats{Mode: r.cfg.Teardown, Start: time.Now().UTC(), Players: make([]TeardownPlayer, 0, r.cfg.Players)}
+		close(teardownRelease)
+		teardownReleased = true
+	}
 	wg.Wait()
+	if res.Teardown != nil {
+		res.Teardown.End = time.Now().UTC()
+		for _, st := range stats {
+			res.Teardown.Players = append(res.Teardown.Players, st.Teardown)
+		}
+		sort.Slice(res.Teardown.Players, func(i, j int) bool { return res.Teardown.Players[i].UserID < res.Teardown.Players[j].UserID })
+	}
 
 	if serverWindowSec <= 0 {
 		serverWindowSec = windowSec

@@ -1,0 +1,7 @@
+USER                                      CLASS  HOLD UTC                  ROW UPDATED UTC
+lt-churn545-smoke-20261215T175611Z-00000  match  2026-12-15T17:58:20.906Z  2026-12-15T17:58:50.917603Z
+lt-churn545-smoke-20261215T175611Z-00001  match  2026-12-15T17:58:20.905Z  2026-12-15T17:58:50.907888Z
+lt-churn545-smoke-20261215T175611Z-00002  match  2026-12-15T17:58:20.906Z  2026-12-15T17:58:50.915383Z
+lt-churn545-smoke-20261215T175611Z-00003  match  2026-12-15T17:58:20.905Z  2026-12-15T17:58:50.916369Z
+lt-churn545-smoke-20261215T175611Z-00004  match  2026-12-15T17:58:20.905Z  2026-12-15T17:58:50.909351Z
+pass=true players=5 failed_save=0 53300=0 too_many_connections=0 retries=0 final_failures=0 JSON=C:/Workspaces/UnityIndie/test-measure-churn545-fix-churn545-measure/backend/loadtest/results/2026-12-15-churn545-fix-2fb2ce8/churn545-smoke-20261215T175611Z/persistcheck.json
