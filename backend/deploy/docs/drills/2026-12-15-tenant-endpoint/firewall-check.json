@@ -1,0 +1,48 @@
+{
+  "added": [
+    {
+      "SecurityGroupRuleId": "<rule-id>",
+      "GroupId": "<security-group-id>",
+      "GroupOwnerId": "<account-id>",
+      "IsEgress": false,
+      "IpProtocol": "udp",
+      "FromPort": 20002,
+      "ToPort": 20002,
+      "CidrIpv4": "<operator-cidr>",
+      "Tags": [],
+      "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+    },
+    {
+      "SecurityGroupRuleId": "<rule-id>",
+      "GroupId": "<security-group-id>",
+      "GroupOwnerId": "<account-id>",
+      "IsEgress": false,
+      "IpProtocol": "tcp",
+      "FromPort": 20008,
+      "ToPort": 20008,
+      "CidrIpv4": "<operator-cidr>",
+      "Tags": [],
+      "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+    },
+    {
+      "SecurityGroupRuleId": "<rule-id>",
+      "GroupId": "<security-group-id>",
+      "GroupOwnerId": "<account-id>",
+      "IsEgress": false,
+      "IpProtocol": "tcp",
+      "FromPort": 20000,
+      "ToPort": 20000,
+      "CidrIpv4": "<operator-cidr>",
+      "Tags": [],
+      "SecurityGroupRuleArn": "arn:aws:ec2:<region>:<account-id>:security-group-rule/<rule-id>"
+    }
+  ],
+  "added_count": 3,
+  "existing_rules_unchanged": true,
+  "indices": [
+    0,
+    2,
+    8
+  ],
+  "head": "23b601a649b08023da6d7605629cbf2e46640cc2"
+}

@@ -1,0 +1,114 @@
+Run from backend/deploy:
+docker compose -p rpg-t-tep1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tep1215.env --profile realtime down
+Remove watch target file: /home/ubuntu/tep1215-drill/source/backend/deploy/tenant/watch/tep1215.targets
+ Container rpgt-tep1215-gameserver Stopping 
+ Container rpgt-tep1215-nakama Stopping 
+ Container rpgt-tep1215-gateway Stopping 
+ Container rpgt-tep1215-gateway Stopped 
+ Container rpgt-tep1215-gateway Removing 
+ Container rpgt-tep1215-gateway Removed 
+ Container rpgt-tep1215-nakama Stopped 
+ Container rpgt-tep1215-nakama Removing 
+ Container rpgt-tep1215-nakama Removed 
+ Container rpgt-tep1215-postgres Stopping 
+ Container rpgt-tep1215-postgres Stopped 
+ Container rpgt-tep1215-postgres Removing 
+ Container rpgt-tep1215-postgres Removed 
+ Container rpgt-tep1215-gameserver Stopped 
+ Container rpgt-tep1215-gameserver Removing 
+ Container rpgt-tep1215-gameserver Removed 
+ Container rpgt-tep1215-redis Stopping 
+ Container rpg-t-tep1215-postgres-game-roles-1 Stopping 
+ Container rpg-t-tep1215-postgres-game-roles-1 Stopped 
+ Container rpg-t-tep1215-postgres-game-roles-1 Removing 
+ Container rpg-t-tep1215-postgres-game-roles-1 Removed 
+ Container rpgt-tep1215-postgres-game Stopping 
+ Container rpgt-tep1215-postgres-game Stopped 
+ Container rpgt-tep1215-postgres-game Removing 
+ Container rpgt-tep1215-redis Stopped 
+ Container rpgt-tep1215-redis Removing 
+ Container rpgt-tep1215-postgres-game Removed 
+ Container rpgt-tep1215-redis Removed 
+ Network rpg-t-tep1215_default Removing 
+ Network rpg-t-tep1215_gameserver-edge Removing 
+ Network rpg-t-tep1215_gameserver-data Removing 
+ Network rpg-t-tep1215_gameserver-edge Removed 
+ Network rpg-t-tep1215_gameserver-data Removed 
+ Network rpg-t-tep1215_default Removed 
+APPLIED: stopped rpg-t-tep1215
+Run from backend/deploy:
+docker compose -p rpg-t-tep1215 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tep1215.env --profile realtime up -d
+isolation preflight: environment='tenant-tep1215'
+    deploy dir      : /opt/rpg-mmo-tenants/tep1215
+    compose project : rpg-t-tep1215
+    name prefix     : rpgt-tep1215
+::warning::environment 'tenant-tep1215' has no row in /home/ubuntu/tep1215-drill/source/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/tep1215/deploy/.env — first deploy into this directory
+    port 20000 (gateway): free
+    port 20001 (gateway-metrics): free
+    port 20002 (gameserver): free
+    port 20003 (gameserver-metrics): free
+    port 20004 (postgres): free
+    port 20005 (postgres-game): free
+    port 20006 (redis): free
+    port 20007 (nakama-grpc): free
+    port 20008 (nakama-http): free
+    port 20009 (nakama-console): free
+    port 20010 (nakama-metrics): free
+    port 20011 (grafana): free
+    port 20012 (prometheus): free
+    port 20013 (otlp-grpc): free
+    port 20014 (otlp-http): free
+    port 20015 (loki): free
+    port 20016 (minio): free
+    port 20017 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+ Network rpg-t-tep1215_default Creating 
+ Network rpg-t-tep1215_gameserver-data Creating 
+ Network rpg-t-tep1215_gameserver-edge Creating 
+ Network rpg-t-tep1215_default Created 
+ Container rpgt-tep1215-postgres Creating 
+ Network rpg-t-tep1215_gameserver-edge Created 
+ Network rpg-t-tep1215_gameserver-data Created 
+ Container rpgt-tep1215-postgres-game Creating 
+ Container rpgt-tep1215-redis Creating 
+ Container rpgt-tep1215-postgres Created 
+ Container rpgt-tep1215-nakama Creating 
+ Container rpgt-tep1215-redis Created 
+ Container rpgt-tep1215-gateway Creating 
+ Container rpgt-tep1215-postgres-game Created 
+ Container rpg-t-tep1215-postgres-game-roles-1 Creating 
+ Container rpgt-tep1215-nakama Created 
+ Container rpgt-tep1215-gateway Created 
+ Container rpg-t-tep1215-postgres-game-roles-1 Created 
+ Container rpgt-tep1215-gameserver Creating 
+ Container rpgt-tep1215-gameserver Created 
+ Container rpgt-tep1215-postgres Starting 
+ Container rpgt-tep1215-postgres-game Starting 
+ Container rpgt-tep1215-redis Starting 
+ Container rpgt-tep1215-postgres Started 
+ Container rpgt-tep1215-postgres Waiting 
+ Container rpgt-tep1215-postgres-game Started 
+ Container rpgt-tep1215-postgres-game Waiting 
+ Container rpgt-tep1215-redis Started 
+ Container rpgt-tep1215-redis Waiting 
+ Container rpgt-tep1215-redis Healthy 
+ Container rpgt-tep1215-gateway Starting 
+ Container rpgt-tep1215-postgres Healthy 
+ Container rpgt-tep1215-nakama Starting 
+ Container rpgt-tep1215-gateway Started 
+ Container rpgt-tep1215-postgres-game Healthy 
+ Container rpg-t-tep1215-postgres-game-roles-1 Starting 
+ Container rpgt-tep1215-nakama Started 
+ Container rpg-t-tep1215-postgres-game-roles-1 Started 
+ Container rpg-t-tep1215-postgres-game-roles-1 Waiting 
+ Container rpg-t-tep1215-postgres-game-roles-1 Exited 
+ Container rpgt-tep1215-gameserver Starting 
+ Container rpgt-tep1215-gameserver Started 
+Watch target file: /home/ubuntu/tep1215-drill/source/backend/deploy/tenant/watch/tep1215.targets
+gameserver 20003 /status
+gateway 20001 /metrics
+APPLIED: started rpg-t-tep1215

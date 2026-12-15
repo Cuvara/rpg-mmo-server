@@ -1,0 +1,318 @@
+[
+  {
+    "phase": "instance",
+    "command": [
+      "aws",
+      "ec2",
+      "describe-instances",
+      "--filters",
+      "Name=ip-address,Values=<vm-public-host>",
+      "--region",
+      "<region>",
+      "--output",
+      "json"
+    ],
+    "utc": "2026-12-15T02:09:23.525592+00:00",
+    "seconds": 1.827,
+    "exit": 0
+  },
+  {
+    "phase": "sg-before",
+    "command": [
+      "aws",
+      "ec2",
+      "describe-security-group-rules",
+      "--filters",
+      "Name=group-id,Values=<security-group-id>",
+      "--region",
+      "<region>",
+      "--output",
+      "json"
+    ],
+    "utc": "2026-12-15T02:09:25.585219+00:00",
+    "seconds": 1.664,
+    "exit": 0
+  },
+  {
+    "phase": "archive",
+    "command": [
+      "git",
+      "archive",
+      "--format=tar.gz",
+      "-o",
+      "C:\\Users\\duycu\\AppData\\Local\\Temp\\tep1215-operator-j8fnt573\\source.tar.gz",
+      "23b601a649b08023da6d7605629cbf2e46640cc2"
+    ],
+    "utc": "2026-12-15T02:09:27.284954+00:00",
+    "seconds": 1.435,
+    "exit": 0
+  },
+  {
+    "phase": "vm-directory",
+    "command": [
+      "ssh",
+      "-i",
+      "C:/Users/duycu/.ssh/oracle_a1",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=12",
+      "ubuntu@<vm-public-host>",
+      "umask 077; test ! -e /home/ubuntu/tep1215-drill && mkdir -p /home/ubuntu/tep1215-drill/source"
+    ],
+    "utc": "2026-12-15T02:09:36.967923+00:00",
+    "seconds": 1.925,
+    "exit": 0
+  },
+  {
+    "phase": "vm-extract",
+    "command": [
+      "ssh",
+      "-i",
+      "C:/Users/duycu/.ssh/oracle_a1",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=12",
+      "ubuntu@<vm-public-host>",
+      "tar -xzf /home/ubuntu/tep1215-drill/source.tar.gz -C /home/ubuntu/tep1215-drill/source"
+    ],
+    "utc": "2026-12-15T02:09:47.074227+00:00",
+    "seconds": 2.187,
+    "exit": 0
+  },
+  {
+    "phase": "vm-baseline",
+    "command": [
+      "ssh",
+      "-i",
+      "C:/Users/duycu/.ssh/oracle_a1",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=12",
+      "ubuntu@<vm-public-host>",
+      "python3 /home/ubuntu/tep1215-drill/vm.py baseline"
+    ],
+    "utc": "2026-12-15T02:09:49.261631+00:00",
+    "seconds": 2.547,
+    "exit": 0
+  },
+  {
+    "phase": "vm-provision",
+    "command": [
+      "ssh",
+      "-i",
+      "C:/Users/duycu/.ssh/oracle_a1",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=12",
+      "ubuntu@<vm-public-host>",
+      "python3 /home/ubuntu/tep1215-drill/vm.py provision <vm-public-host>"
+    ],
+    "utc": "2026-12-15T02:09:51.809078+00:00",
+    "seconds": 3.727,
+    "exit": 0
+  },
+  {
+    "phase": "vm-build",
+    "command": [
+      "ssh",
+      "-i",
+      "C:/Users/duycu/.ssh/oracle_a1",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=12",
+      "ubuntu@<vm-public-host>",
+      "python3 /home/ubuntu/tep1215-drill/vm.py build"
+    ],
+    "utc": "2026-12-15T02:09:55.536330+00:00",
+    "seconds": 2.434,
+    "exit": 0
+  },
+  {
+    "phase": "vm-start",
+    "command": [
+      "ssh",
+      "-i",
+      "C:/Users/duycu/.ssh/oracle_a1",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=12",
+      "ubuntu@<vm-public-host>",
+      "python3 /home/ubuntu/tep1215-drill/vm.py start"
+    ],
+    "utc": "2026-12-15T02:09:57.971617+00:00",
+    "seconds": 13.836,
+    "exit": 0
+  },
+  {
+    "phase": "operator-endpoint",
+    "command": [
+      "C:/Program Files/Git/bin/bash.exe",
+      "tenant/tenant.sh",
+      "endpoint",
+      "tep1215",
+      "--host",
+      "<vm-public-host>",
+      "--apply",
+      "--firewall",
+      "aws-sg"
+    ],
+    "utc": "2026-12-15T02:10:15.648377+00:00",
+    "seconds": 7.723,
+    "exit": 0
+  },
+  {
+    "phase": "sg-open",
+    "command": [
+      "aws",
+      "ec2",
+      "describe-security-group-rules",
+      "--filters",
+      "Name=group-id,Values=<security-group-id>",
+      "--region",
+      "<region>",
+      "--output",
+      "json"
+    ],
+    "utc": "2026-12-15T02:10:26.143828+00:00",
+    "seconds": 1.661,
+    "exit": 0
+  },
+  {
+    "phase": "vm-restart",
+    "command": [
+      "ssh",
+      "-i",
+      "C:/Users/duycu/.ssh/oracle_a1",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=12",
+      "ubuntu@<vm-public-host>",
+      "python3 /home/ubuntu/tep1215-drill/vm.py restart"
+    ],
+    "utc": "2026-12-15T02:10:27.807097+00:00",
+    "seconds": 14.333,
+    "exit": 0
+  },
+  {
+    "phase": "vm-status",
+    "command": [
+      "ssh",
+      "-i",
+      "C:/Users/duycu/.ssh/oracle_a1",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=12",
+      "ubuntu@<vm-public-host>",
+      "python3 /home/ubuntu/tep1215-drill/vm.py status"
+    ],
+    "utc": "2026-12-15T02:10:42.141155+00:00",
+    "seconds": 2.389,
+    "exit": 0
+  },
+  {
+    "phase": "smoketest-build",
+    "command": [
+      "go",
+      "build",
+      "-o",
+      "C:\\Users\\duycu\\AppData\\Local\\Temp\\tep1215-operator-j8fnt573\\smoketest.exe",
+      "./cmd/smoketest"
+    ],
+    "utc": "2026-12-15T02:10:50.512891+00:00",
+    "seconds": 11.244,
+    "exit": 0
+  },
+  {
+    "phase": "outside-smoke",
+    "command": [
+      "C:\\Users\\duycu\\AppData\\Local\\Temp\\tep1215-operator-j8fnt573\\smoketest.exe",
+      "-nakama-url",
+      "https://<vm-public-host>:20008",
+      "-gateway-addr",
+      "<vm-public-host>:20000",
+      "-map-id",
+      "map_01",
+      "-nakama-tls-cert",
+      "C:\\Users\\duycu\\AppData\\Local\\Temp\\tep1215-operator-j8fnt573\\tenant.crt",
+      "-gateway-tls-cert",
+      "C:\\Users\\duycu\\AppData\\Local\\Temp\\tep1215-operator-j8fnt573\\tenant.crt"
+    ],
+    "utc": "2026-12-15T02:11:01.757582+00:00",
+    "seconds": 3.155,
+    "exit": 0
+  },
+  {
+    "phase": "vm-stop",
+    "command": [
+      "ssh",
+      "-i",
+      "C:/Users/duycu/.ssh/oracle_a1",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=12",
+      "ubuntu@<vm-public-host>",
+      "python3 /home/ubuntu/tep1215-drill/vm.py stop"
+    ],
+    "utc": "2026-12-15T02:11:04.914396+00:00",
+    "seconds": 4.644,
+    "exit": 0
+  },
+  {
+    "phase": "operator-deprovision",
+    "command": [
+      "C:/Program Files/Git/bin/bash.exe",
+      "tenant/tenant.sh",
+      "deprovision",
+      "tep1215",
+      "--apply",
+      "--firewall",
+      "aws-sg"
+    ],
+    "utc": "2026-12-15T02:11:09.560327+00:00",
+    "seconds": 7.304,
+    "exit": 0
+  },
+  {
+    "phase": "vm-retire",
+    "command": [
+      "ssh",
+      "-i",
+      "C:/Users/duycu/.ssh/oracle_a1",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectTimeout=12",
+      "ubuntu@<vm-public-host>",
+      "python3 /home/ubuntu/tep1215-drill/vm.py retire"
+    ],
+    "utc": "2026-12-15T02:11:16.865359+00:00",
+    "seconds": 2.993,
+    "exit": 1
+  },
+  {
+    "phase": "sg-after",
+    "command": [
+      "aws",
+      "ec2",
+      "describe-security-group-rules",
+      "--filters",
+      "Name=group-id,Values=<security-group-id>",
+      "--region",
+      "<region>",
+      "--output",
+      "json"
+    ],
+    "utc": "2026-12-15T02:11:19.859115+00:00",
+    "seconds": 1.093,
+    "exit": 0
+  }
+]
