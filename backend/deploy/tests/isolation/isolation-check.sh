@@ -124,7 +124,11 @@ cross_report() {
 # ------------------------------------------------------------- compose parsing
 # One awk pass over the compose file. Comments are dropped, structure is read from
 # indentation (service level and attribute level are detected, so 2- and 4-space
-# files both work). Records (tab separated):
+# files both work). Block lists under profiles: and volumes: must indent their
+# items beyond the attribute; indentless lists are not supported. An indentless
+# realtime profile entry is missed, so that service is skipped; use resolved
+# --compose-config JSON for compose files with this YAML layout.
+# Records (tab separated):
 #   CN <container_name>   HOSTNS <svc> <key>   BIND <svc> <src> <ro|rw>
 #   NETFLAG|VOLFLAG <name> <reason>
 read -r -d '' COMPOSE_AWK <<'AWK' || true

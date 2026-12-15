@@ -171,6 +171,10 @@ b_tenant() {
     [[ $1 != start ]] || CMD+=(--build-plugin)
     CMD+=(--apply)
 }
+b_sealed() {
+    CMD=(bash -c 'if [[ -f $1 ]] && ! grep -q "^GAMESERVER_SEALED=" "$1"; then printf "GAMESERVER_SEALED=require\n" >> "$1"; fi'
+        bash "$STATE_DIR/env/$1.env")
+}
 b_check() { CMD=(bash "$CHECK_SH" "$(side_env A)" "$(side_env B)"); }
 b_pg_probe() { CMD=(docker exec "$(cname B postgres-game)" psql -U "$(tv B POSTGRES_GAME_USER)" -d "$(tv B POSTGRES_GAME_DB)" -tAc 'select 1'); }
 b_redis_probe() {
@@ -259,10 +263,13 @@ emit_plan() {
     printf '    # compare with the compose_project column of non-tenant rows in %s\n' "$ENVIRONMENTS_TSV"
     step 'Write the report header FIRST: run id, git SHA, host, date, tolerance and the EXPECTED VALUES, before any measurement'
     printf '    writes %s/report.md and %s/report.tsv\n' "$OUT" "$OUT"
-    step 'Provision and start both tenants (tenant scripts are used as they are)'
+    step 'Provision both tenants, append GAMESERVER_SEALED=require if unset, then start with --build-plugin'
     for t in "$TENANT_A" "$TENANT_B"; do
-        show bash "$TENANT_SH" provision "$t" --apply
-        show bash "$TENANT_SH" start "$t" --build-plugin --apply
+        show_b b_tenant provision "$t"
+        show_b b_sealed "$t"
+    done
+    for t in "$TENANT_A" "$TENANT_B"; do
+        show_b b_tenant start "$t"
     done
     step 'Static check of the two env files; the run aborts on FAIL'
     show_b b_check
@@ -609,12 +616,9 @@ for t in "$TENANT_A" "$TENANT_B"; do
     b_tenant provision "$t"; "${CMD[@]}" || abort "provision $t failed (is the id already registered? pick other --tenant-a/--tenant-b or deprovision it)"
     PROV_LIST+=("$t")
     # The live drill exercises the sealed pilot path, as the restore drill does.
-    # Append only after provision succeeds; the tenant env is mode 600 and this
-    # is never printed or included in the report.
-    env_path="$STATE_DIR/env/$t.env"
-    if [[ -f $env_path ]] && ! grep -q '^GAMESERVER_SEALED=' "$env_path"; then
-        printf 'GAMESERVER_SEALED=require\n' >> "$env_path"
-    fi
+    # Append only after provision succeeds; the tenant env is mode 600.
+    # No secret values are printed or included in the report.
+    b_sealed "$t"; "${CMD[@]}"
 done
 ENVC=()
 load_env A; load_env B
