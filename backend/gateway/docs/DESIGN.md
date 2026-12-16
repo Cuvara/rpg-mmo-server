@@ -711,6 +711,16 @@ All allocation keys use `constants.AllocationKeyPrefix` (`alloc:`):
 | `alloc:slots:{game}:{server_id}` | ZSET of user IDs, score = expiry in Unix milliseconds | at least the latest reservation's TTL; never shorten a live key's TTL |
 | `alloc:player:{game}:{user_id}` | reserved server ID | caller's positive reservation TTL |
 
+The reserve script also reads game-server-owned registry keys:
+
+| Key | Value | Lifetime |
+|---|---|---|
+| `servers:id:{server_id}` | HASH including committed `player_count` | registry heartbeat TTL |
+| `servers:admitted:{game}:{server_id}` | SET of users counted in that committed count | registry TTL, refreshed on publish; empty snapshots delete it |
+
+The game server alone publishes the admitted set. The gateway reads it to reconcile
+reservations; the `alloc:` prefix remains gateway-only (TEAM.md, ADR-1).
+
 `game` is always `constants.GameOrDefault(gameID)`. TTLs are supplied by the
 gateway; the primitives require positive durations and round up to milliseconds.
 Every key except the single fence counter has a TTL, as required by ADR-4's
@@ -736,7 +746,10 @@ the player's index names any server whose ZSET still holds that user at a score
 `> now`, it refreshes that reservation and player key to `now + TTL` and returns
 the same allocation with `Existing=true`, even when a different server was
 requested. Otherwise it refuses with `ErrSlotFull` when
-`PlayerCount + ZCARD >= Capacity`; if there is room it adds the user, ensures the
+`max(PlayerCount, servers:id:{id}.player_count) + pending >= Capacity`, where
+`pending` is the live ZSET membership absent from `servers:admitted:{game}:{id}`.
+An already-admitted requester uses its committed slot without a new-user capacity
+check. If there is room it adds the user, ensures the
 ZSET's TTL is at least `TTL`, writes the player key with `PX TTL`, and returns
 `Existing=false`. The count and writes are atomic across replicas.
 
@@ -747,12 +760,18 @@ that server, so releasing an old server cannot erase a replacement allocation.
 Reservations expire even if a gateway dies after reserving and before replying;
 a retry before expiry returns the same allocation and consumes no second slot.
 
-The reservation and the game server's reported `player_count` both count a player
-after it connects until the reservation expires. This known over-count is
-conservative: it can temporarily refuse a join but never admits more reservations
-than the reported remaining capacity. The gateway must pass a current,
-non-negative player count and a finite reservation TTL; the C# registry and join
-protocol remain unchanged. Redis scripts span several keys and resolve an
+The game server atomically publishes its connection snapshot as the admitted set
+and `player_count` on joins, leaves, every heartbeat and (re)registration. Redis
+registration runs the canonical register and publish scripts in one call, avoiding
+a new count paired with an old set. A user transitions from one pending slot to
+one committed slot without deleting its retry reservation. The canonical publish
+script is `shared/storage/redisstore/testdata/publish_admissions.lua`, embedded in
+Go and byte-pinned against the C# constant by tests. Ownership-checked deregistration
+removes the hash and admitted set together. An absent set retains the conservative
+legacy over-count for older game servers; the memory coordinator retains that
+rule because no game server publishes admissions into it. The gateway must pass
+a non-negative player count and a finite reservation TTL; hash fields and the join
+protocol stay unchanged. Redis scripts span several keys and resolve an
 existing reservation's server dynamically, so this follows the existing registry
 requirement for standalone Redis or a Sentinel-managed primary, not Redis Cluster.
 

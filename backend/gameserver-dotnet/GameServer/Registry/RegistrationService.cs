@@ -115,11 +115,11 @@ public sealed class RegistrationService : IAsyncDisposable
     private readonly IServerRegistry _registry;
     private readonly RegistrationOptions _options;
     private readonly ILogger _logger;
-    private readonly Func<int> _playerCount;
+    private readonly Func<IReadOnlyCollection<string>> _admittedUsers;
+    private readonly SemaphoreSlim _publishLock = new(1, 1);
     private readonly TimeSpan _interval;
 
     private Task? _loop;
-    private int _lastPublishedCount = -1;
 
     /// <summary>
     /// The address actually advertised. Seeded from <see cref="RegistrationOptions.PublicAddr"/>
@@ -138,7 +138,7 @@ public sealed class RegistrationService : IAsyncDisposable
     public RegistrationService(
         IServerRegistry registry,
         RegistrationOptions options,
-        Func<int> playerCount,
+        Func<IReadOnlyCollection<string>> admittedUsers,
         ILogger logger,
         TimeSpan? interval = null)
     {
@@ -154,7 +154,7 @@ public sealed class RegistrationService : IAsyncDisposable
             Transport = GameServer.Net.Transport.TransportKind.Kcp,
             GameId = GameServer.Games.GameId.GameOrDefault(options.GameId),
         };
-        _playerCount = playerCount;
+        _admittedUsers = admittedUsers;
         _logger = logger;
         _interval = interval ?? RegistryDefaults.HeartbeatInterval(options.Ttl);
         _publicAddr = options.PublicAddr;
@@ -190,13 +190,13 @@ public sealed class RegistrationService : IAsyncDisposable
         Volatile.Write(ref _publicAddr, addr);
     }
 
-    private ServerInfo BuildInfo() => new(
+    private ServerInfo BuildInfo(int playerCount) => new(
         _options.ServerId,
         _options.MapId,
         PublicAddr,
         _options.Transport,
         _options.Capacity,
-        _playerCount(),
+        playerCount,
         _options.IdentityKey,
         GameServer.Games.GameId.GameOrDefault(_options.GameId),
         _options.SglId,
@@ -248,7 +248,8 @@ public sealed class RegistrationService : IAsyncDisposable
                 }
                 else
                 {
-                    await PublishPlayerCountIfChangedAsync(ct);
+                    // Refresh even an unchanged snapshot: the admitted set has a TTL.
+                    await PublishAdmissionsAsync(ct);
                 }
             }
             catch (OperationCanceledException) { break; }
@@ -267,11 +268,28 @@ public sealed class RegistrationService : IAsyncDisposable
     /// <summary>Register, swallowing transport errors. Returns whether it succeeded.</summary>
     private async Task<bool> TryRegisterAsync(CancellationToken ct)
     {
+        await _publishLock.WaitAsync(ct);
         try
         {
-            await _registry.RegisterAsync(BuildInfo(), _options.Scope, ct);
+            var userIds = _admittedUsers();
+            await _registry.RegisterWithAdmissionsAsync(BuildInfo(userIds.Count), _options.Scope, userIds, ct);
             Interlocked.Increment(ref _registerCount);
-            _lastPublishedCount = _playerCount();
+            try
+            {
+                // Redis registration already published this atomic pair. Also publish
+                // through the interface for registries with a separate notification hook.
+                if (!await _registry.PublishAdmissionsAsync(_options.ServerId, _options.GameId, userIds, ct))
+                    _logger.LogWarning("Registry admissions publish after registration refused for {ServerId} (game={GameId})",
+                        _options.ServerId, _options.GameId);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                // The entry was registered successfully; a later publish failure must
+                // not report it as unregistered. The next heartbeat retries publication.
+                _logger.LogWarning(ex, "Registry admissions publish after registration failed for {ServerId} (game={GameId})",
+                    _options.ServerId, _options.GameId);
+            }
             return true;
         }
         catch (OperationCanceledException) { throw; }
@@ -288,43 +306,41 @@ public sealed class RegistrationService : IAsyncDisposable
             _logger.LogWarning(ex, "Registry registration failed for {ServerId} (game={GameId})", _options.ServerId, _options.GameId);
             return false;
         }
+        finally { _publishLock.Release(); }
     }
 
     /// <summary>
-    /// Push the player count when it moved. Called from the heartbeat loop and
-    /// directly on join/leave, so the gateway's capacity view is fresh without
-    /// putting a Redis round trip on the connection path.
+    /// Publish the admitted users and their count, even if the count is unchanged.
+    /// Snapshots are taken inside the semaphore so an older queued notification
+    /// cannot overwrite newer admissions. Registration uses the same semaphore.
     /// </summary>
-    public async Task PublishPlayerCountIfChangedAsync(CancellationToken ct)
+    public async Task PublishAdmissionsAsync(CancellationToken ct)
     {
-        int count = _playerCount();
-        if (count == _lastPublishedCount) return;
-
+        await _publishLock.WaitAsync(ct);
         try
         {
-            if (await _registry.UpdatePlayerCountAsync(_options.ServerId, _options.GameId, count, ct))
-            {
-                _lastPublishedCount = count;
-            }
+            var userIds = _admittedUsers();
+            await _registry.PublishAdmissionsAsync(_options.ServerId, _options.GameId, userIds, ct);
             // A false result means the entry is absent or foreign; the next heartbeat
             // attempts registration with the current count.
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Registry player-count update failed for {ServerId} (game={GameId})", _options.ServerId, _options.GameId);
+            _logger.LogDebug(ex, "Registry admissions update failed for {ServerId} (game={GameId})", _options.ServerId, _options.GameId);
         }
+        finally { _publishLock.Release(); }
     }
 
     /// <summary>
-    /// Fire-and-forget player-count publish, for the connection hot path: joining
+    /// Fire-and-forget admissions publish, for the connection hot path: joining
     /// or leaving must never block on Redis.
     /// </summary>
     public void NotifyPlayerCountChanged()
     {
         _ = Task.Run(async () =>
         {
-            try { await PublishPlayerCountIfChangedAsync(CancellationToken.None); }
+            try { await PublishAdmissionsAsync(CancellationToken.None); }
             catch { /* best effort; the heartbeat loop reconciles */ }
         });
     }

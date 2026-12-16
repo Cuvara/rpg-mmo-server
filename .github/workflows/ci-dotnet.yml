@@ -5,6 +5,7 @@ on:
     branches: [main, master, develop, staging]
     paths:
       - 'backend/gameserver-dotnet/**'
+      - 'backend/shared/storage/redisstore/testdata/publish_admissions.lua'
       - '.github/workflows/ci-dotnet.yml'
 
   # No `paths:` filter here, for the same reason as ci.yml: a filtered-out PR

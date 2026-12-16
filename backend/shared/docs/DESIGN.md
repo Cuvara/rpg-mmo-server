@@ -5,7 +5,7 @@ Dated, append-only log of decisions that other modules inherit.
 ## 2026-12-16 - Fenced allocation leases and expiring capacity reservations
 
 `storage.AllocationCoordinator` adds coordination without changing sessions, the
-server registry, or wire messages. Redis implements it using `redis.NewScript`;
+server registry hash fields, or wire messages. Redis implements it using `redis.NewScript`;
 the memory implementation serializes the same operations under a mutex and
 exposes `SetClock` for deterministic expiry tests. The gateway can leave its
 coordinator nil for the existing single-process memory path. The gateway's
@@ -33,19 +33,30 @@ One reservation script first checks fencing, then obtains Redis `TIME`, prunes
 expired members (`score <= now`), and refreshes the player's live reservation
 when one exists. The existing server wins even when a retry requested a
 different server. A new reservation requires
-`PlayerCount + ZCARD < Capacity`; the check, membership, index, and TTL writes
+`max(PlayerCount, servers:id:{id}.player_count) + pending < Capacity`, where
+`pending` counts live reservations absent from `servers:admitted:{game}:{id}`.
+An already-admitted requester keeps its committed slot without another capacity
+check. The check, membership, index, and TTL writes
 are atomic. Refresh and creation never shorten another user's ZSET lifetime.
 Lookup atomically prunes and validates both the player index and membership
 without extending expiry. Release removes membership and deletes the player
 index only if it still names the server being released.
 
-This deliberately over-counts a connected player while both the reported
-`player_count` and its pending reservation remain live. The result is
-conservative: temporary early refusals rather than exceeding the supplied
-remaining capacity. Reservation TTL bounds this window and releases abandoned
-joins after a crash. Retrying a live allocation returns it without spending
-another slot. Guarantees depend on Redis retaining acknowledged coordination
-state: a wipe or asynchronous failover with lost writes is outside this contract.
+The game server owns the registry set `servers:admitted:{game}:{server_id}` and
+atomically replaces it with `player_count` from one connection snapshot. It uses
+the registry TTL and refreshes on every heartbeat; an empty snapshot or an
+ownership-checked deregistration deletes it. Redis (re)registration combines the
+canonical register and publish scripts in one call, so no new count can coexist
+with an old set. The publish script is embedded from
+`storage/redisstore/testdata/publish_admissions.lua` and pinned against the C#
+constant by drift tests. The gateway reads this set and never publishes it;
+`alloc:` remains gateway-only. Each admitted user consumes one committed slot,
+while an unpublished or departed user with a live reservation consumes a pending
+slot. An absent set preserves the conservative legacy over-count; the memory
+coordinator retains that rule because it has no admission publisher. Reservation
+TTL releases abandoned joins, and retrying a live allocation spends no second
+slot. Guarantees depend on Redis retaining acknowledged coordination state: a
+wipe or asynchronous failover with lost writes is outside this contract.
 
 The scripts span multiple keys and dynamically resolve an existing reservation's
 server, matching the registry's standalone/Sentinel requirement; Redis Cluster

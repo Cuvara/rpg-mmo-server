@@ -48,6 +48,18 @@ public sealed class ConnectionManager
     /// <summary>Number of active connections.</summary>
     public int Count => _connections.Count;
 
+    /// <summary>
+    /// Copy the user ids from one stable connection snapshot for registry publication.
+    /// Called off the tick loop; allocates only the returned array.
+    /// </summary>
+    public IReadOnlyCollection<string> SnapshotUserIds()
+    {
+        var snapshot = _snapshot;
+        var userIds = new string[snapshot.Length];
+        for (int i = 0; i < snapshot.Length; i++) userIds[i] = snapshot[i].UserId;
+        return userIds;
+    }
+
     /// <summary>Register a connection. Replaces any existing connection for the same user ID.</summary>
     public void Add(Connection conn)
     {

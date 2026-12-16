@@ -41,6 +41,10 @@ func allocationPlayerKey(gameID, userID string) string {
 	return constants.AllocationKeyPrefix + "player:" + constants.GameOrDefault(gameID) + ":" + userID
 }
 
+func allocationAdmittedKey(gameID, serverID string) string {
+	return constants.ServerRegistryKey + "admitted:" + constants.GameOrDefault(gameID) + ":" + serverID
+}
+
 func allocationTTLMillis(ttl time.Duration) (int64, error) {
 	if ttl <= 0 {
 		return 0, fmt.Errorf("storage: allocation TTL must be positive")
@@ -131,6 +135,8 @@ func (c *AllocationCoordinator) ReleaseLock(ctx context.Context, lease storage.L
 	return result == 1, nil
 }
 
+// KEYS[4] is the game-server-owned servers:id:{id} hash and KEYS[5] is its
+// servers:admitted:{game}:{id} set; this gateway script only reads those keys.
 var reserveAllocationSlotScript = redis.NewScript(`
 -- Check fencing before pruning or writing anything.
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then
@@ -161,13 +167,26 @@ if previous then
         return record(slots, previous, 1)
     end
 end
-if tonumber(ARGV[6]) + redis.call('ZCARD', KEYS[2]) >= tonumber(ARGV[5]) then
+-- Admitted users already occupy a committed slot, even after their reservation expires.
+if redis.call('SISMEMBER', KEYS[5], ARGV[3]) == 1 then
+    return record(KEYS[2], ARGV[2], 0)
+end
+local committed = math.max(tonumber(ARGV[6]), tonumber(redis.call('HGET', KEYS[4], 'player_count')) or 0)
+local pending = 0
+for _, user in ipairs(redis.call('ZRANGE', KEYS[2], 0, -1)) do
+    if redis.call('SISMEMBER', KEYS[5], user) == 0 then
+        pending = pending + 1
+    end
+end
+if committed + pending >= tonumber(ARGV[5]) then
     return {-2}
 end
 return record(KEYS[2], ARGV[2], 0)
 `)
 
-// ReserveSlot checks ownership, reuses an allocation, and enforces capacity in Lua.
+// ReserveSlot atomically fences the holder and reuses live allocations. New users
+// require room for max(req.PlayerCount, registry player_count) plus live reservations
+// absent from the game server's admitted set. Already-admitted users retain their slot.
 func (c *AllocationCoordinator) ReserveSlot(ctx context.Context, lease storage.Lease, req storage.SlotRequest) (storage.SlotReservation, error) {
 	ms, err := allocationTTLMillis(req.TTL)
 	if err != nil {
@@ -182,7 +201,8 @@ func (c *AllocationCoordinator) ReserveSlot(ctx context.Context, lease storage.L
 	req.GameID = constants.GameOrDefault(req.GameID)
 	prefix := allocationSlotsPrefix(req.GameID)
 	values, err := reserveAllocationSlotScript.Run(ctx, c.client,
-		[]string{allocationLockKey(lease.Name), prefix + req.ServerID, allocationPlayerKey(req.GameID, req.UserID)},
+		[]string{allocationLockKey(lease.Name), prefix + req.ServerID, allocationPlayerKey(req.GameID, req.UserID),
+			serverKey(req.ServerID), allocationAdmittedKey(req.GameID, req.ServerID)},
 		lease.Token, req.ServerID, req.UserID, ms, req.Capacity, req.PlayerCount, prefix).Slice()
 	if err != nil {
 		return storage.SlotReservation{}, fmt.Errorf("redis reserve allocation slot: %w", err)

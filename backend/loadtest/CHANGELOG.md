@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Issue #612 allocation-reservation reconciliation G6 rerun evidence and a
+  same-method VM controller under
+  `results/2026-12-16-alloc-reserve-fix-g6-0669eedd/`; generator source and flags
+  are unchanged from the preceding allocation reading.
+
 - Client session-lifecycle histograms for initial gateway/direct joins and
   churn rejoins, with phase failure counts and first in-world snapshot timing;
   gateway auth and session-setup Prometheus histogram deltas now appear in the
