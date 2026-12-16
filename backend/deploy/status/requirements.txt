@@ -1,0 +1,2 @@
+# Direct dependency pin. Transitive dependencies are resolved by pip; see README.
+uptime-kuma-api==1.2.1

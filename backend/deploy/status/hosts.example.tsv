@@ -1,0 +1,5 @@
+group	name	type	port	environment	keyword	target
+Control plane	Control plane health	http				https://control.example.com/health
+Portal	StudioHub HTTPS	http				https://studio.example.com/
+Hosts	Cloud test			test-cloud		203.0.113.10
+Hosts	Dedicated test			dev		198.51.100.10
