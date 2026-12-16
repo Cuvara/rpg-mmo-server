@@ -97,7 +97,7 @@ transport.
 
 | Id | Message | Precondition | Behavior |
 |----|---------|--------------|----------|
-| 1 | `MsgAuth` | none — the only frame accepted without a session | Verify JWT locally (`session.VerifyClientJWT`, shared secret, no Nakama call) → check the token's game (`gid`, absent = `cuvara`) is in `GAMES` → `SessionStore.Set(constants.SessionKey(game, user_id), TTL=1h)` (`session:{user_id}` for `cuvara`, `session:{game}:{user_id}` otherwise) → reply `MsgAuthResp{OK}`. Invalid token/payload → `MsgAuthResp{OK:false, Error}`; a game not in `GAMES` → `game not configured`, with no session read or write |
+| 1 | `MsgAuth` | none — the only frame accepted without a session | Verify JWT locally (`session.VerifyClientJWT`, shared secret, no Nakama call), admit the token's game (`gid`, absent = `cuvara`) through `GAMES`, atomically claim the session with a new owner token (TTL=1h), kick the previous login, and verify ownership before replying `MsgAuthResp{OK}`. Keys stay `session:{user_id}` for `cuvara`, `session:{game}:{user_id}` otherwise. Invalid token/payload returns `MsgAuthResp{OK:false, Error}`; an unconfigured game returns `game not configured` without session access |
 | 3 | `MsgEnterWorld` | live session | Validate `MapID` (also the dungeon content id when `PartyID` is set) against `^[A-Za-z0-9_-]{1,64}$` → require a join keyring for the session's game → least-loaded live server for **(game, `MapID`)** with `PlayerCount < Capacity`; a map with **no** live server may be allocated from that game's fleet (waited for), a map whose servers are all full is refused → 30s join token (`sid` claim = server id, `gid` for a non-default game), minted last with that game's join secret → `MsgEnterWorldResp`. The game is the session's verified `gid` (absent = `cuvara`); the request never names it (ADR-33) |
 | 9 | `MsgDisconnect` | live session | Destroy the session record, half-close the socket |
 | 11 | `MsgPing` | **none — handled before the session check** | Reply `MsgPong{Timestamp echoed, ServerTime}` |
@@ -117,8 +117,9 @@ never has its session expire under the live connection. The refresh is bounded
 to once per `sessionRefreshInterval` (**1 min**) per connection so a 10 s
 heartbeat cadence does not translate into a store write per pong, and a store
 error fails open exactly like `checkSession`: the refresh is skipped, the
-connection is untouched, and nothing is sent — a pong never draws a reply. An
-unauthenticated pong refreshes nothing.
+connection is untouched, and nothing is sent. A confirmed successor instead
+causes the standard duplicate-login eviction. An unauthenticated pong refreshes
+nothing.
 
 The gateway pings on its own initiative every **10 s** (`pingInterval`) and closes
 any connection that has not produced a `MsgPong` within **30 s** (`pongTimeout`).
@@ -150,14 +151,20 @@ therefore part of the contract, not an implementation detail.
 
 | Reason | Emitted when |
 |---|---|
-| `duplicate_login` | the same user authenticated **in the same game** on another connection (ADR-33: a login to game B never reads, supersedes or kicks the account's game-A session). The gateway evicts the old **gateway socket** it holds itself (same gateway), and publishes a `session_superseded` event on the `events:kick` Redis Stream so the **game server** evicts the old gameplay connection with the same two-frame pair and the same reason — the client sees one vocabulary no matter which hop evicted it (ADR-20). When the old session belongs to another gateway, the same payload also goes to `events:gateway_kick` as `gateway_superseded` (ADR-17); that gateway closes only its (`game_id`, `user_id`) connection whose last join-token jti equals the event's `jti`, and treats any other jti as a no-op |
+| `duplicate_login` | The same user authenticated **in the same game** on another connection. The old gateway socket is evicted locally or through `events:gateway_kick` (`gateway_superseded`), guarded by `old_session_token` (legacy events use jti). A session that entered a world also emits the unchanged `session_superseded` on `events:kick` so the game server can evict the old gameplay connection by jti. A login to another game does not supersede this game's session (ADR-33) |
 
-**Kick payload** (`server.SessionSupersededEvent`, JSON, both streams):
-`{game_id, user_id, server_id, jti, old_gateway, new_gateway}`. `game_id` is
-always written, `cuvara` included; a consumer reads an absent `game_id` as
-`cuvara` (events from a pre-ADR-33 gateway). Both events are published only for
-an old session that completed an EnterWorld, so `jti` is always the old login's
-last join-token id.
+**Game-server kick payload** (`server.SessionSupersededEvent`, JSON,
+`events:kick`): `{game_id, user_id, server_id, jti, old_gateway, new_gateway}`.
+It is unchanged and published only when the old session has a server and join
+token jti. `game_id` is always written, `cuvara` included; a consumer reads an
+absent `game_id` as `cuvara` (events from a pre-ADR-33 gateway).
+
+**Gateway kick payload** (`events:gateway_kick`, `gateway_superseded`): the
+same fields plus `old_session_token`, the old session's fencing token. Every
+login replacing a remote owner publishes it, including before EnterWorld when
+`server_id` and `jti` are empty. Only the matching login socket is closed;
+events from legacy gateways without a token retain the non-empty jti guard.
+The wire protocol and the two-frame eviction sequence above are unchanged.
 
 `wire.proto` names further reasons (`server_shutdown`, `session_expired`,
 `rate_limited`) as an intended vocabulary. **The gateway does not emit them
@@ -175,18 +182,26 @@ handles transparently.
 
 ## Session enforcement (added 2026-08-04)
 
-Every frame except `MsgAuth` goes through `checkSession`:
+Every frame except `MsgAuth`, `MsgPing` and `MsgPong` goes through `checkSession`:
 
 1. Connection must be past `StateConnected` and carry a `UserID`; otherwise
    `not authenticated`.
 2. `SessionStore.Get` on the connection's game-scoped key (`session:{user_id}` for
-   `cuvara`, `session:{game}:{user_id}` otherwise) must return the same user id; otherwise the
+   `cuvara`, `session:{game}:{user_id}` otherwise) must return a live session; otherwise the
    connection is demoted to `StateConnected` and the client gets `session expired`.
    **Only `storage.ErrNotFound` counts as "gone".** A store *failure* (Redis
    unreachable, timeout) is a different condition and fails open: the connection
    stays authenticated and the frame is processed. See "Store failures" below.
-3. On success `SessionStore.Refresh(key, SessionTTL)` re-arms the TTL — a sliding window
-   driven by client activity.
+3. A different `owner_token` evicts the socket with `duplicate_login`.
+   Otherwise `RefreshIfOwner` re-arms the TTL without extending a successor's
+   record. Pong-driven refresh checks ownership at most once per minute, so
+   an idle socket converges even if its gateway kick signal was missed.
+
+Cleanup uses `DeleteIfOwner`; EnterWorld uses `SetIfOwner` and sends no
+`EnterWorldResp` when superseded during assignment. Store failures retain the
+existing fail-open behavior. A login atomically replaces any old record,
+without waiting for the old gateway to respond, so a crashed owner cannot
+block it. The existing session key and sliding one-hour TTL are unchanged.
 
 ### Store failures vs expiry (changed 2026-08-06)
 
@@ -571,7 +586,7 @@ start-up. For the two wait knobs a non-positive env value is also ignored; for
 | `session.GameSessionKey(game, userID) string` | `gateway/session` | `constants.SessionKey`: `session:{user_id}` for `cuvara`, `session:{game}:{user_id}` otherwise. `CreateGameSession` / `GetGameSession` / `UpdateGameSession` take the game; the user-only forms use `cuvara` |
 | `session.ParseGames(raw) (Games, error)` / `session.EnvGames` | `gateway/session` | The `GAMES` allow-list (empty = `cuvara` only; invalid entry = `ErrInvalidGames`). `Games.Allowed(game)`, `Games.IDs()` |
 | `server.WithGames(session.Games) Option` | `gateway/server` | Games admitted at auth; the zero value admits only `cuvara` |
-| `(*Gateway).FindAndCloseConnection(game, userID, jti)` / `server.ConnectionCloser` | `gateway/server` | `gateway_kick` callback: closes the (game, user) connection only when its last join-token jti equals `jti` |
+| `(*Gateway).FindAndCloseConnection(game, userID, jti, sessionToken)` / `server.ConnectionCloser` | `gateway/server` | `gateway_kick` callback: closes only the token-matched login; an absent token uses the legacy non-empty jti guard |
 | `(*metrics.Metrics).SetGames(ids)` / `GameLabel(game)` | `gateway/metrics` | Configured `game` label values (unconfigured → `other`); recorders take the verified game |
 | `(*SessionManager).RefreshSession(ctx, sessionID) error` | `gateway/session` | Re-arms the session TTL; errors when the session is gone |
 | `registry.NewRegistryServiceWithAllocator(reg, alloc)` | `gateway/registry` | Registry that asks an `Allocator` for a new instance when a map has **no** live server |
@@ -607,3 +622,7 @@ start-up. For the two wait knobs a non-positive env value is also ignored; for
 
 `server.New` keeps its original 4-argument form (options are variadic), so existing
 callers — including `integration_test` — compile unchanged.
+
+### Fenced duplicate-login semantics
+
+Each successful authentication receives an internal `owner_token` in the session record. A later login atomically replaces that record and emits a gateway-only `gateway_superseded` event with `old_session_token`, including when the old socket has not entered a world. The consumer matches that token before closing a socket; legacy events without it fall back to the join-token jti guard. A superseded socket cannot delete or rewrite its successor's record. Client kick frames and the existing game-server `events:kick` payload remain unchanged.

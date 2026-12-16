@@ -433,7 +433,9 @@ func main() {
 	// on the memory backend MemoryEventStream dispatches by stream name.
 	kickConsumer := server.NewKickConsumer(
 		eventStream, gatewayID,
-		func(game, userID, jti string) { gw.FindAndCloseConnection(game, userID, jti) },
+		func(game, userID, jti, sessionToken string) {
+			gw.FindAndCloseConnection(game, userID, jti, sessionToken)
+		},
 		log,
 	)
 

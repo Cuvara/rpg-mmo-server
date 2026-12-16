@@ -50,6 +50,7 @@ type ClientConn struct {
 	characterID  string
 	game         string
 	joinTokenJTI string
+	sessionToken string
 	// sessionSetupStart is the MsgAuth receipt time awaiting its first
 	// enter-world reply. Guarded by mu; identity expiry preserves it so the
 	// refusal reply can still consume the pending measurement.
@@ -131,7 +132,8 @@ type ClientConn struct {
 	// closeAfterFlush tells WriteLoop to shut the connection down once sendCh
 	// is empty, so a final error frame actually reaches the client instead of
 	// racing an immediate Close.
-	closeAfterFlush atomic.Bool
+	closeAfterFlush  atomic.Bool
+	duplicateEvicted atomic.Bool
 
 	// halfClosed is set once the write side has been shut down with
 	// CloseWrite. It guards the transition so the half-close happens exactly
@@ -263,6 +265,12 @@ func (c *ClientConn) IdentityGame() (string, ConnState, string) {
 	return c.userID, c.state, constants.GameOrDefault(c.game)
 }
 
+func (c *ClientConn) identitySession() (string, ConnState, string, string) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.userID, c.state, constants.GameOrDefault(c.game), c.sessionToken
+}
+
 // SetAuthenticated binds a verified user to the connection, playing the
 // account's default character.
 func (c *ClientConn) SetAuthenticated(userID string) {
@@ -278,16 +286,20 @@ func (c *ClientConn) SetAuthenticatedCharacter(userID, characterID string) {
 
 // SetAuthenticatedGame latches the verified account, character and game together.
 func (c *ClientConn) SetAuthenticatedGame(userID, characterID, game string) {
-	c.setAuthenticatedGameAt(userID, characterID, game, time.Time{})
+	c.setAuthenticatedGameAt(userID, characterID, game, time.Time{}, "")
 }
 
-func (c *ClientConn) setAuthenticatedGameAt(userID, characterID, game string, start time.Time) {
+func (c *ClientConn) setAuthenticatedGameAt(userID, characterID, game string, start time.Time, token string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.duplicateEvicted.Load() {
+		return
+	}
 	c.userID = userID
 	c.characterID = characterID
 	c.game = constants.GameOrDefault(game)
 	c.joinTokenJTI = ""
+	c.sessionToken = token
 	c.state = StateAuthenticated
 	c.sessionSetupStart = start
 }
@@ -332,6 +344,13 @@ func (c *ClientConn) JoinTokenJTI() string {
 	return c.joinTokenJTI
 }
 
+// SessionToken returns this socket's login fencing token.
+func (c *ClientConn) SessionToken() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.sessionToken
+}
+
 // SetInWorld marks the connection as assigned to a game server. It is a no-op
 // if the connection lost its identity in the meantime, so a late assignment
 // cannot resurrect a torn-down connection into StateInWorld with no user.
@@ -358,15 +377,23 @@ func (c *ClientConn) ClearIdentity() string {
 
 // ClearIdentityGame atomically clears identity and returns its previous game and user.
 func (c *ClientConn) ClearIdentityGame() (game, userID string) {
+	game, userID, _ = c.clearSessionIdentity()
+	return game, userID
+}
+
+// clearSessionIdentity takes the identity and its token under the same lock.
+func (c *ClientConn) clearSessionIdentity() (game, userID, token string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	game, userID = constants.GameOrDefault(c.game), c.userID
+	token = c.sessionToken
 	c.game = ""
 	c.joinTokenJTI = ""
+	c.sessionToken = ""
 	c.userID = ""
 	c.characterID = ""
 	c.state = StateConnected
-	return game, userID
+	return game, userID, token
 }
 
 // SetReadDeadline sets the read deadline on the underlying connection.

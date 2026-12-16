@@ -1,5 +1,177 @@
 # Gateway — Design Decisions
 
+## 2026-12-16 — Cross-instance duplicate-login kick (ADR-17, ADR-20)
+
+### Context
+
+**Current behaviour (before this change).** `handleAuth` reads the existing session
+record `session:{game?}:{user}` with `GetGameSession` (`server/server.go:940`), kicks and
+publishes, then writes a fresh record with `CreateGameSession` (`server/server.go:980`),
+a plain `SET` with `SessionTTL` (`session/manager.go:73`). Read and write are two
+separate store operations, so the last writer wins.
+
+- **Same gateway.** When `existing.GatewayID` equals the own id, `kickLocalUser`
+  (`server/server.go:1058`) sends `MsgKick` then `MsgDisconnect` (both
+  `reason=duplicate_login`, `sendKickAndClose`, `server/server.go:1087`) to the old
+  socket, clears its identity and untracks it. Re-auth on the same socket is not a
+  duplicate.
+- **Game server half (ADR-20).** `publishSupersede` (`server/kick.go:28`) publishes
+  `session_superseded` on `events:kick` when the old record has `server_id` and
+  `join_token_jti`.
+- **Gateway to gateway (ADR-17, 2026-09-04).** When the old record names another
+  gateway, `publishSupersede` also calls `publishGatewayKick` (`server/kick.go:62`),
+  which publishes `gateway_superseded` on `events:gateway_kick` with the same payload.
+  Every gateway's `KickConsumer` (consumer group `gw:{gateway_id}`,
+  `server/kick_consumer.go:110`) acts when `old_gateway` is itself and calls
+  `FindAndCloseConnection(game, user, jti)` (`server/server.go:647`), which evicts the
+  socket only when its `JoinTokenJTI` equals the event jti.
+
+**Gaps.** Five problems remain, and this decision closes all of them:
+
+1. **No kick before EnterWorld.** `publishSupersede` returns early without `server_id`
+   or `join_token_jti` (`server/kick.go:29`), and `FindAndCloseConnection` refuses an
+   empty jti (`server/server.go:652`). A user authenticated on gateway A but not yet in
+   a world is never kicked when they log in on gateway B.
+2. **Login race.** A and B both read "no session", both `SET`. Both sockets stay live
+   and nobody is kicked.
+3. **Successor clobbering.** The superseded socket on A later runs `cleanupSession`
+   (`server/server.go:706`), which does a plain `DEL` and removes B's record.
+   EnterWorld's `UpdateGameSession` (`server/server.go:1270`) and the refresh paths
+   (`checkSession`, `server/server.go:849`; `refreshSessionOnPong`,
+   `server/server.go:803`) read-modify-write or extend a record that B now owns.
+4. **A lost signal never converges.** If the `gateway_superseded` event is lost (stream
+   down, consumer not started, event processed before the socket was tracked), A's
+   socket stays live for its whole life.
+5. **No cross-instance kick metrics.** Only `gateway_kick_publish_total` exists, and it
+   counts the game-server half (`events:kick`).
+
+### Decision 1 — the session record carries a fencing token
+
+The session record stays the one key it is today: no new Redis key, ADR-4 unchanged.
+`session.SessionData` gains `owner_token` (`json:"owner_token,omitempty"`): a random
+128-bit hex token minted per successful `MsgAuth`. The record's `gateway_id` names the
+owner instance; `owner_token` is the fencing token. After login, every write or delete
+a gateway does to the record is conditional on `owner_token` equal to the token its
+socket holds. A superseded owner can no longer touch the successor's record. The TTL
+stays `constants.SessionTTL`, sliding.
+
+### Decision 2 — `SessionOwnershipStore` primitives (`shared/storage`)
+
+A new optional interface next to `SessionStore` adds four operations. Each conditional
+operation compares its token with the stored value's `owner_token`. An empty token, an
+absent key, and a value that is not a JSON object with a string `owner_token` never
+match. A non-match is `(false, nil)`, never an error.
+
+| Operation | Effect |
+|---|---|
+| `Swap(key, value, ttl)` | Writes `value` and returns the previous value atomically (`nil` when absent) |
+| `SetIfOwner(key, token, value, ttl)` | Replaces value and TTL only while `owner_token == token` |
+| `RefreshIfOwner(key, token, ttl)` | Extends TTL only while `owner_token == token` |
+| `DeleteIfOwner(key, token)` | Deletes the key only while `owner_token == token` |
+
+`MemorySessionStore` implements them under its mutex. `redisstore.SessionStore`
+implements `Swap` with `SET ... GET` (or a Lua script) and the three conditional
+operations with one Lua script each, using `cjson.decode` inside `pcall`. TTLs are in
+milliseconds, rounded up, as in `redisstore/allocation.go`. A store that does not
+implement the interface (test fakes) makes the manager fall back to today's
+`Get` + `Set`, `Delete` and `Refresh` calls.
+
+### Decision 3 — login claims, then verifies (`handleAuth`)
+
+`SessionManager` gains `ClaimGameSession`, `ReleaseGameSession`,
+`RefreshOwnedGameSession` and `UpdateOwnedGameSession`; the old methods stay.
+`ClientConn` holds the token (`SessionToken()`), set with the identity and cleared by
+`ClearIdentityGame`. The order in `handleAuth` is:
+
+1. `ClaimGameSession` mints the token and `Swap`s the new record in. It returns the
+   previous record. This replaces the `GetGameSession` + `CreateGameSession` pair. Redis
+   serialises two concurrent `Swap`s, so exactly one login sees the other as `prev`.
+   A store error stays `session creation failed`.
+2. If `prev` exists and its `owner_token` is not this socket's own token (same-socket
+   re-auth is not a duplicate):
+   - **Own gateway:** kick the local socket whose `SessionToken()` equals
+     `prev.OwnerToken`. For a legacy `prev` with an empty token, keep today's rule:
+     any other tracked socket of the user.
+   - **Another gateway:** publish `gateway_superseded` on `events:gateway_kick`
+     **always**, no longer gated on `server_id` or `join_token_jti`. The payload gains
+     `old_session_token = prev.OwnerToken`.
+   - **Game server half unchanged:** `session_superseded` on `events:kick` when `prev`
+     has `server_id` and `join_token_jti`. The gateway payload is built separately so
+     the `events:kick` payload keeps its shape for the C# consumer.
+3. Set identity and token on the connection, then `trackUser`.
+4. **Post-claim verify.** Read the record once more. If it exists and its `owner_token`
+   is not this login's token, a newer login won while this one was being tracked. Evict
+   with `sendKickAndClose(cc, duplicate_login)`, clear identity, and send no
+   `AuthResp OK`. This closes the window where the other gateway's kick event arrives
+   before `trackUser`. A store error here fails open.
+5. Send `AuthResp OK` as today.
+
+Two simultaneous logins on two gateways end with exactly one live socket: Redis orders
+the two `Swap`s, and the later login kicks the earlier one by event or by the earlier
+login's own post-claim verify.
+
+### Decision 4 — the kick event names the session, not the join token
+
+`SessionSupersededEvent` gains `OldSessionToken` (`json:"old_session_token,omitempty"`),
+used on `events:gateway_kick` only. `ConnectionCloser` takes the token as a fourth
+argument. `FindAndCloseConnection` matches on `cc.SessionToken()` when the token is
+present, so a stale event for an older login is a no-op. When the token is empty (an
+event from an older gateway during a rolling deploy) it keeps the jti rule. Eviction
+uses the existing `sendKickAndClose(cc, duplicate_login)` two-frame sequence. Kick
+reason, `MsgKick` and `MsgDisconnect` frames are unchanged: **no wire change**. Pub/Sub
+is not used (ADR-5); the Streams consumer group stays.
+
+The implementation rechecks the token/jti under the connection identity lock
+before marking an eviction. A per-socket latch counts and queues it once when
+stream redelivery races an ownership check. Token lookup also checks accepted
+connections when overlapping local auth handlers tracked in a different order
+from their claims. A socket already marked for eviction cannot acquire a new
+identity; an in-flight claim on that socket is released conditionally.
+
+### Decision 5 — fenced cleanup, refresh, update and convergence
+
+- `cleanupSession` calls `ReleaseGameSession(token)`. A superseded socket never deletes
+  the successor's record.
+- `checkSession` reads the record on every non-heartbeat frame. Absent keeps today's
+  "session expired". A different `owner_token` (when the socket holds a token) means
+  superseded: evict with `duplicate_login`, metric path `ownership_check`. Otherwise it
+  calls `RefreshOwnedGameSession`. Store errors fail open, as today.
+- `refreshSessionOnPong` calls `RefreshOwnedGameSession`. On `owned=false` it reads the
+  record and evicts when another owner holds it. This bounds a lost kick signal to
+  `sessionRefreshInterval` (1 minute) for an idle socket, so signal loss converges.
+- EnterWorld's session update calls `UpdateOwnedGameSession`. `owned=false` means the
+  socket was superseded while the assignment ran: evict with `duplicate_login` and do
+  not send `EnterWorldResp`. The client never receives the join token, so no game server
+  connection starts for a superseded login.
+
+### Decision 6 — metrics
+
+- `gateway_duplicate_login_kicks_total{game, path}`: one per evicted socket. `path` is
+  `local` (same gateway, in `handleAuth`), `remote` (closed by the kick consumer),
+  `self_check` (post-claim verify) or `ownership_check` (`checkSession`, pong refresh or
+  EnterWorld update found another owner).
+- `gateway_gateway_kick_publish_total{result}`: `ok` or `error` for `events:gateway_kick`
+  publishes. `gateway_kick_publish_total` keeps counting `events:kick`.
+- The `game` label goes through the existing `GameLabel` cardinality guard.
+
+### Consequences
+
+- **One replica.** Every `prev` is local, so login behaves as today: local kick, same
+  reason, same frames. The visible differences are fixes only: a superseded socket no
+  longer deletes the successor's record. The memory backend implements the same
+  interface.
+- **Crashed owner.** Login never asks the old owner anything: it `Swap`s the record.
+  A dead gateway cannot block a new login. The kick event for the dead owner goes
+  unread, which is harmless, and its stale record expires by TTL if no login replaces
+  it.
+- **Rolling deploy.** A new gateway publishes `old_session_token`; an old gateway
+  ignores the unknown field and uses the jti rule. A legacy record without `owner_token`
+  never matches a conditional operation, so only a new login can replace it.
+- **No new Redis key and no wire change.** `wire.proto` and the protocol version stay.
+  The `events:kick` payload for game servers is unchanged.
+- **Out of scope.** Game server duplicate handling (C#), the hostPort exposure question
+  and Redis topology (ADR-17) stay open.
+
 ## 2026-11-13 — EnterWorld is routed per (game, map) (ADR-33 leg 3, routing)
 
 ### Context

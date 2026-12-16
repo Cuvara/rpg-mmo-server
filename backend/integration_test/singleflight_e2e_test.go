@@ -37,16 +37,31 @@ func TestSingleflightSamePlayer(t *testing.T) {
 		t.Fatal(err)
 	}
 	addrs := startSingleflightGateways(t, client, nil)
-	// One connection per replica avoids same-replica duplicate-login kicks.
-	clients := []*MockClient{dialSingleflight(t, addrs[0], "same-player"), dialSingleflight(t, addrs[1], "same-player")}
 	const rounds = 12
 	for round := 0; round < rounds; round++ {
-		responses := concurrentSingleflightJoins(t, clients, info.MapID)
-		if len(responses) != 2 {
-			t.Fatalf("round %d: responses = %d, want 2", round, len(responses))
+		// Ownership is per login, so each round authenticates fresh sockets before
+		// racing the assignment. One loser may receive the duplicate-login kick
+		// instead of an EnterWorld response.
+		clients := []*MockClient{dialSingleflight(t, addrs[0], "same-player"), dialSingleflight(t, addrs[1], "same-player")}
+		outcomes := concurrentSingleflightEnterOutcomes(t, clients, info.MapID)
+		succeeded := 0
+		for i, outcome := range outcomes {
+			if outcome.kicked {
+				// B authenticated last and must retain ownership; only A may
+				// take the superseded-session outcome in this ordered setup.
+				if i != 0 {
+					t.Fatalf("round %d: latest login on B was kicked", round)
+				}
+				continue
+			}
+			if outcome.err != nil {
+				t.Fatalf("round %d: enter world: %v", round, outcome.err)
+			}
+			assertSingleflightAssignment(t, outcome.response, info, "same-player")
+			succeeded++
 		}
-		for _, response := range responses {
-			assertSingleflightAssignment(t, response, info, "same-player")
+		if succeeded == 0 {
+			t.Fatalf("round %d: both sockets were superseded", round)
 		}
 		assertSingleflightSlots(t, client, info.ServerID, 1)
 		reservation, err := redisstore.NewAllocationCoordinatorWithClient(client).LookupReservation(context.Background(), constants.DefaultGameID, "same-player")
@@ -288,6 +303,62 @@ func concurrentSingleflightJoins(t *testing.T, clients []*MockClient, mapID stri
 		responses = append(responses, response)
 	}
 	return responses
+}
+
+type singleflightEnterOutcome struct {
+	response messages.EnterWorldResponse
+	kicked   bool
+	err      error
+}
+
+func concurrentSingleflightEnterOutcomes(t *testing.T, clients []*MockClient, mapID string) []singleflightEnterOutcome {
+	t.Helper()
+	start := make(chan struct{})
+	outcomes := make([]singleflightEnterOutcome, len(clients))
+	var wg sync.WaitGroup
+	for i, client := range clients {
+		wg.Add(1)
+		go func(index int, c *MockClient) {
+			defer wg.Done()
+			<-start
+			outcomes[index] = enterSingleflightOutcome(c, mapID)
+		}(i, client)
+	}
+	close(start)
+	wg.Wait()
+	return outcomes
+}
+
+func enterSingleflightOutcome(c *MockClient, mapID string) singleflightEnterOutcome {
+	env, err := messages.NewEnvelopeAs(messages.EncodingProto, messages.MsgEnterWorld, messages.EnterWorldRequest{MapID: mapID})
+	if err != nil {
+		return singleflightEnterOutcome{err: err}
+	}
+	if err := c.Send(env); err != nil {
+		return singleflightEnterOutcome{err: err}
+	}
+	got, err := c.Receive()
+	if err != nil {
+		return singleflightEnterOutcome{err: err}
+	}
+	if got.Type == messages.MsgKick {
+		var kick messages.KickMessage
+		if err := got.UnmarshalPayload(&kick); err != nil {
+			return singleflightEnterOutcome{err: err}
+		}
+		if kick.Reason != gwserver.KickReasonDuplicateLogin {
+			return singleflightEnterOutcome{err: fmt.Errorf("unexpected kick reason %q", kick.Reason)}
+		}
+		return singleflightEnterOutcome{kicked: true}
+	}
+	if got.Type != messages.MsgEnterWorldResp {
+		return singleflightEnterOutcome{err: fmt.Errorf("enter world response type = %v", got.Type)}
+	}
+	var response messages.EnterWorldResponse
+	if err := got.UnmarshalPayload(&response); err != nil {
+		return singleflightEnterOutcome{err: err}
+	}
+	return singleflightEnterOutcome{response: response}
 }
 
 func enterSingleflightMap(t *testing.T, c *MockClient, mapID string) messages.EnterWorldResponse {
