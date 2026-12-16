@@ -70,6 +70,7 @@ go run ./cmd/gateway/ --backend=redis --instance-id=gw-1
 | `--allocator-fleet-dungeon` | *(none)* | Fleet used for dungeon allocations. No default: no dungeon fleet is deployed, so a dungeon allocation fails immediately with `no fleet configured for allocation kind` instead of a Kubernetes 404 |
 | `--allocation-wait-timeout` | `ALLOCATION_WAIT_TIMEOUT` (`15s`) | How long to wait for an allocated pod to register itself before failing the join as retryable (`server is starting, retry shortly`). **Hard ceiling 20s** (`pongTimeout - pingInterval`): the wait blocks the connection's read loop, which is what records `MsgPong`, so a larger value lets the heartbeat disconnect the client mid-allocation — the gateway refuses to start above it |
 | `--allocation-poll-interval` | `ALLOCATION_POLL_INTERVAL` (`250ms`) | Registry re-check interval during that wait |
+| `--slot-reservation-ttl` | `30s` (`constants.JoinTokenTTL`) | Redis pending map slots; must be positive and at most 30s. Memory wiring keeps the coordinator nil |
 | `--allocator-kubeconfig` | in-cluster → `$KUBECONFIG` → `~/.kube/config` | Credential source for the allocation API |
 | `--tls-cert` / `--tls-key` | `GATEWAY_TLS_CERT` / `GATEWAY_TLS_KEY` (empty) | PEM paths making the gateway **terminate TLS itself** (ADR-23). Both empty = plaintext, the default. **Exactly one set is a startup error**, never a fall back to plaintext |
 | `--join-token-secret` | `JOIN_TOKEN_SECRET` (**required**, no fallback) | HS256 secret for gateway→gameserver join tokens (default game). Comma-separated to rotate. Unset is **fatal** at startup. Sharing any key with `JWT_SECRET` or another game's join secret is **fatal** (see `JOIN_TOKEN_SECRET_<GAME>`) |
@@ -213,7 +214,12 @@ only an *explicitly exported* `REDIS_ADDR` opts into Redis.)
 | `memory` | `storage.MemorySessionStore` | `storage.MemoryServerRegistry` | `storage.MemoryEventStream` |
 | `redis` | `redisstore.SessionStore` | `redisstore.ServerRegistry` (heartbeat TTL) | `redisstore.EventStream` (consumer group + ACK) |
 
-All three Redis stores share one client/pool.
+All Redis stores and the allocation coordinator share one client/pool. Redis
+wiring enables cross-replica map allocation leases, per-player assignment
+leases, and atomic pending-slot capacity checks. A retry reuses its reserved
+server and gets a fresh join token. Full maps are refused without allocating
+another server (ADR-2). Memory wiring leaves the coordinator nil and retains
+in-process single-flight. See [API.md](API.md) and [RUNBOOK.md](RUNBOOK.md).
 
 ## Configuration
 
@@ -315,6 +321,10 @@ curl localhost:9102/readyz      # 200 "ready", or 503 "not ready: redis"
 | `gateway_auth_total` | counter | `game`, `result=ok\|fail` |
 | `gateway_enter_world_total` | counter | `game`, `result=ok\|fail` |
 | `gateway_allocations_total` | counter | `game`, `result=ok\|fail` |
+| `gateway_allocation_lock_contention_total` | counter | `game`, `kind=map\|player` |
+| `gateway_allocation_lease_lost_total` | counter | `game`, `kind=map\|player` |
+| `gateway_allocation_retries_total` | counter | `game`, `reason=reservation_reused\|lock_wait` |
+| `gateway_slot_reservations_total` | counter | `game`, `result=ok\|existing\|full\|error` |
 | `gateway_relay_events_total` | counter | — |
 | `gateway_rate_limited_total` | counter | `reason=connection\|message` |
 | `gateway_transport_encrypted` | gauge | `transport`, `cipher` | 1 when packets leave the gateway as ciphertext, 0 when cleartext. **0 is the default** (the listener is `tcp`, which has no packet encryption; only TLS sets it to 1). A gauge, not a counter, so it is present when it reads 0 — a security question must never be answered by a missing field |

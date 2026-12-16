@@ -88,6 +88,11 @@ type Metrics struct {
 	EnterWorldTotal *prometheus.CounterVec
 	// AllocationsTotal counts allocator (Agones) requests, labelled ok/fail.
 	AllocationsTotal *prometheus.CounterVec
+	// Allocation coordination counters use bounded game, kind and outcome labels.
+	AllocationLockContentionTotal *prometheus.CounterVec
+	AllocationLeaseLostTotal      *prometheus.CounterVec
+	AllocationRetriesTotal        *prometheus.CounterVec
+	SlotReservationsTotal         *prometheus.CounterVec
 	// RelayEventsTotal counts cross-server events delivered by the relay.
 	RelayEventsTotal prometheus.Counter
 	// RateLimitedTotal counts requests rejected by a rate limiter, labelled
@@ -204,6 +209,22 @@ func New(reg prometheus.Registerer) *Metrics {
 			Name: "gateway_allocations_total",
 			Help: "Game server allocation requests by result.",
 		}, []string{"game", "result"}),
+		AllocationLockContentionTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "gateway_allocation_lock_contention_total",
+			Help: "Allocation lease acquisitions contended by another gateway, by kind.",
+		}, []string{"game", "kind"}),
+		AllocationLeaseLostTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "gateway_allocation_lease_lost_total",
+			Help: "Allocation leases lost before fenced work or release, by kind.",
+		}, []string{"game", "kind"}),
+		AllocationRetriesTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "gateway_allocation_retries_total",
+			Help: "Allocation retries that wait for a lease or reuse a reservation, by reason.",
+		}, []string{"game", "reason"}),
+		SlotReservationsTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "gateway_slot_reservations_total",
+			Help: "Map slot reservation attempts by result.",
+		}, []string{"game", "result"}),
 		RelayEventsTotal: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "gateway_relay_events_total",
 			Help: "Cross-server events delivered by the event relay.",
@@ -271,6 +292,10 @@ func New(reg prometheus.Registerer) *Metrics {
 			m.AuthTotal,
 			m.EnterWorldTotal,
 			m.AllocationsTotal,
+			m.AllocationLockContentionTotal,
+			m.AllocationLeaseLostTotal,
+			m.AllocationRetriesTotal,
+			m.SlotReservationsTotal,
 			m.RelayEventsTotal,
 			m.RateLimitedTotal,
 			m.UnversionedHandshakesTotal,
@@ -362,10 +387,12 @@ func (m *Metrics) SetGames(ids []string) {
 			for _, result := range []string{SessionCheckOK, SessionCheckExpired, SessionCheckStoreError} {
 				m.SessionChecksTotal.DeleteLabelValues(id, result)
 			}
+			m.coordinationSeries(id, true)
 		}
 	}
 	m.games = next
 	for id := range next {
+		m.coordinationSeries(id, false)
 		for _, cv := range []*prometheus.CounterVec{m.AuthTotal, m.EnterWorldTotal, m.AllocationsTotal} {
 			cv.WithLabelValues(id, ResultOK)
 			cv.WithLabelValues(id, ResultFail)

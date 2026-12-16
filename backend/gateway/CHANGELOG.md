@@ -5,6 +5,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Redis-backed cross-replica allocation coordination through the shared client:
+  fenced map allocation leases, per-player assignment leases, and atomic pending
+  slot reservations. Retries reuse the same live allocation with a fresh join
+  token; capacity exhaustion never allocates a second map server. Memory wiring
+  leaves the coordinator nil and retains the existing assignment path.
+- `--slot-reservation-ttl` (default 30s, positive and no greater than join-token
+  lifetime), closed-label contention/lease-loss/retry/slot counters, and an
+  allocation recovery runbook. Wire messages, token claims and server hashes
+  are unchanged; dungeon assignment is unchanged.
+- Regression coverage for two registry replicas, crashed map-lease expiry,
+  concurrent same-player joins, near-full capacity, cleanup, nil compatibility,
+  game/map validation, metrics and production Redis wiring. Tests are authored
+  for the task's dedicated verify session.
+
 ### Security
 - **The gateway refuses to start when a key is shared across keyrings (MG-02 of
   `backend/docs/MULTI-GAME-CROSS-REVIEW.md`).** Every keyring is split with the same

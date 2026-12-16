@@ -5,6 +5,9 @@ const (
 	SessionKeyPrefix  = "session:" // session:{user_id} (default) or session:{game}:{user_id}
 	ServerRegistryKey = "servers:" // servers:{map_id}
 	EventStreamPrefix = "events:"  // events:{stream_name}
+	// AllocationKeyPrefix namespaces expiring allocation locks and reservations.
+	// alloc:fence is the only permanent key: one bounded integer fencing counter.
+	AllocationKeyPrefix = "alloc:"
 
 	// GameEventStream is the LOGICAL name of the cross-server gameplay event
 	// stream.

@@ -186,6 +186,67 @@ type EventStream interface {
 `Subscribe` is non-blocking in every implementation: it registers/starts delivery and
 returns. Durable implementations ACK a message only after `handler` returns.
 
+### Allocation coordination
+
+```go
+var ErrLeaseLost = errors.New("storage: lease lost")
+var ErrSlotFull = errors.New("storage: slot full")
+
+type Lease struct { Name string; Token int64 }
+type SlotRequest struct {
+    GameID, ServerID, UserID string
+    Capacity, PlayerCount int
+    TTL time.Duration
+}
+type SlotReservation struct {
+    GameID, ServerID, UserID string
+    ExpiresAt time.Time
+    Existing bool
+}
+type AllocationCoordinator interface {
+    AcquireLock(ctx context.Context, name string, ttl time.Duration) (Lease, bool, error)
+    ExtendLock(ctx context.Context, lease Lease, ttl time.Duration) (bool, error)
+    ReleaseLock(ctx context.Context, lease Lease) (bool, error)
+    ReserveSlot(ctx context.Context, lease Lease, req SlotRequest) (SlotReservation, error)
+    LookupReservation(ctx context.Context, gameID, userID string) (SlotReservation, error)
+    ReleaseSlot(ctx context.Context, gameID, serverID, userID string) error
+}
+func NewMemoryAllocationCoordinator() *MemoryAllocationCoordinator
+func (c *MemoryAllocationCoordinator) SetClock(now func() time.Time)
+// Package redisstore; the caller retains ownership of the shared client.
+func NewAllocationCoordinatorWithClient(client redis.UniversalClient) *AllocationCoordinator
+```
+
+Lease names are caller-defined and should include both game and allocation scope.
+An acquired token is positive and increases globally. A contended acquire returns
+`ok=false, err=nil`; extending or releasing an obsolete token returns `false, nil`.
+TTLs must be positive and are rounded up to milliseconds. `PlayerCount` must be
+non-negative. Invalid inputs return an error before writing.
+
+`ReserveSlot` fences a lost holder with `ErrLeaseLost`, then uses Redis `TIME` and
+one script to prune expired membership, return and refresh the player's existing
+reservation (even on a different requested server), or check
+`PlayerCount + live reservations < Capacity` before creating a reservation.
+A full server returns `ErrSlotFull`. Retry refreshes both the reservation score
+and player index to `now + TTL`; a shorter TTL never expires a server ZSET that
+still holds another user's longer reservation. `LookupReservation` prunes and
+returns a live reservation with `Existing=true` without refreshing it, or an
+error wrapping `ErrNotFound`. `ReleaseSlot` removes the named membership and
+deletes the player index only when it still names the supplied server.
+Test sentinels with `errors.Is`.
+
+Empty game IDs normalize through `constants.GameOrDefault`. Allocation keys are
+`alloc:lock:{name}`, `alloc:fence`, `alloc:slots:{game}:{server_id}` (ZSET, score =
+Unix-millisecond expiry), and `alloc:player:{game}:{user_id}` (server ID). Every
+key has a TTL except `alloc:fence`, one bounded permanent int64 counter.
+These multi-key scripts require standalone Redis or a Sentinel-managed primary.
+The memory implementation exposes the same methods with a mutex and injectable
+clock. A gateway with a nil coordinator retains its existing single-process path.
+
+Reported players and pending reservations can temporarily count the same user
+until reservation expiry. This conservative over-count may refuse a join early;
+it does not exceed the capacity remaining after the supplied player count.
+
 ### In-memory implementations (dev, tests, single-node)
 
 ```go

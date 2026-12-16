@@ -1,0 +1,82 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:\\Users\\duycu\\.claude\\plans\\s4-d-gw-singleflight.plan.json",
+  "task": "gw-singleflight",
+  "subtasks": [
+    {
+      "id": "shared-coordinator",
+      "kind": "code",
+      "grade": "heavy",
+      "grade_reason": "Concurrency primitive with Lua atomicity, fencing and TTL semantics that two gateway replicas depend on; a wrong guess is costly to find.",
+      "objective": "Write the design first, then implement the Redis allocation primitives in backend/shared. DESIGN FIRST: add a dated section 'Decision 3d - cross-replica single-flight and slot reservation (2026-12-16)' to backend/gateway/docs/DESIGN.md (after Decision 3c) describing exactly the contract below, the key layout, TTLs, fencing, crash recovery, the known over-count (a reservation and the game server's player_count both count a player until the reservation expires: conservative, never over capacity), and that a nil coordinator (memory backend) keeps today's single-process behaviour. CONTRACT (implement exactly; the gateway subtask codes against it in parallel): in backend/shared/storage/interfaces.go add `type Lease struct { Name string; Token int64 }`, `type SlotRequest struct { GameID, ServerID, UserID string; Capacity, PlayerCount int; TTL time.Duration }`, `type SlotReservation struct { GameID, ServerID, UserID string; ExpiresAt time.Time; Existing bool }`, sentinels `ErrLeaseLost` and `ErrSlotFull` (errors.New, prefix 'storage: '), and `type AllocationCoordinator interface { AcquireLock(ctx, name string, ttl time.Duration) (Lease, bool, error); ExtendLock(ctx, lease Lease, ttl time.Duration) (bool, error); ReleaseLock(ctx, lease Lease) (bool, error); ReserveSlot(ctx, lease Lease, req SlotRequest) (SlotReservation, error); LookupReservation(ctx, gameID, userID string) (SlotReservation, error); ReleaseSlot(ctx, gameID, serverID, userID string) error }`. Semantics: AcquireLock is SET NX PX with value = fencing token from INCR on one counter key (strictly increasing, >0); returns ok=false and no error when another holder has it. ExtendLock/ReleaseLock are compare-token-then-PEXPIRE/DEL in Lua and return false when the lease is no longer held (expired or taken). ReserveSlot is ONE Lua script: (1) the lock key's value must equal lease.Token else ErrLeaseLost (fencing: a replica paused past its TTL cannot write); (2) now = Redis TIME in ms; prune the server's reservation ZSET of members with score <= now; (3) if the player key for (game,user) names a server whose ZSET still holds the user with score > now, return that reservation with Existing=true (idempotent: same allocation, even if a different server was requested) after refreshing its expiry to now+TTL; (4) if playerCount + ZCARD >= capacity return ErrSlotFull; (5) ZADD user with score now+TTL, PEXPIRE the ZSET to at least TTL, SET the player key to serverID PX TTL, return Existing=false. LookupReservation returns the live reservation or storage.ErrNotFound (pruning expired). ReleaseSlot ZREMs the user and deletes the player key only if it names serverID. Keys: add to backend/shared/constants/keys.go `AllocationKeyPrefix = \"alloc:\"` with layout `alloc:lock:{name}`, `alloc:fence`, `alloc:slots:{game}:{server_id}` (ZSET), `alloc:player:{game}:{user_id}`; game is constants.GameOrDefault(gameID). Every key except the single fence counter carries a TTL (ADR-4 noeviction); document the counter as one bounded integer. Implementations: storage.NewMemoryAllocationCoordinator() in backend/shared/storage/memory.go (same semantics, mutex, injectable clock for tests, compile-time interface assertion) and redisstore.NewAllocationCoordinatorWithClient(client redis.UniversalClient) *AllocationCoordinator in a new backend/shared/storage/redisstore/allocation.go (redis.NewScript, wrap errors with %w). Tests (table-driven, miniredis per repo convention, run the same suite against both implementations): lock exclusivity, strictly increasing tokens, release/extend by a stale token returns false, lock TTL expiry lets a second holder in (crash recovery: never released lease expires; use miniredis FastForward / fake clock), ReserveSlot fenced by a lost lease returns ErrLeaseLost and writes nothing, idempotent re-reserve returns Existing=true and does not consume a second slot, capacity never exceeded with N concurrent goroutines each holding their own player lease against capacity C (exactly C succeed), expired reservations free capacity, ReleaseSlot frees capacity. If miniredis does not support TIME inside Lua, pass now from the caller only for miniredis tests and say so in the report. CHANGELOG [Unreleased] entry in backend/shared/CHANGELOG.md and the shared docs (backend/shared/docs/ if present). Run `cd backend/shared && go vet ./... && go test ./... -race` and report exact pass counts. Do not commit.",
+      "paths": [
+        "backend/shared/",
+        "backend/gateway/docs/DESIGN.md"
+      ],
+      "checks": ["cd backend/shared && go vet ./... && go test ./... -race"],
+      "acceptance": [
+        "design section written in backend/gateway/docs/DESIGN.md",
+        "memory and Redis coordinators pass one shared table-driven suite under -race",
+        "lock TTL expiry and fencing (ErrLeaseLost) covered by tests",
+        "concurrent reservations never exceed capacity (test)"
+      ]
+    },
+    {
+      "id": "gateway-wiring",
+      "kind": "code",
+      "grade": "heavy",
+      "grade_reason": "Concurrency in the allocation hot path across replicas (map lock around Agones allocation, per-player lock, fenced reservation); a wrong guess leaks pods or overfills maps.",
+      "deps": ["shared-coordinator"],
+      "objective": "Use storage.AllocationCoordinator (backend/shared/storage/interfaces.go, implemented by the shared-coordinator subtask; read backend/gateway/docs/DESIGN.md Decision 3d first) in the gateway. A nil coordinator MUST keep today's behaviour byte for byte (existing tests unchanged and green). (1) registry: add option `WithCoordinator(storage.AllocationCoordinator)`; in RegistryService.allocateOnce's detached leader work, before allocateAndWait, AcquireLock(\"map:\"+game+\":\"+map, ttl = allocator timeout + allocWaitTimeout + margin). Not acquired: another replica is allocating - count contention, poll FindByGameAndMapID every allocPollInterval up to allocWaitTimeout and return the first live entry for that map (through the same map/game checks findServer applies), else ErrServerStarting (retryable). Acquire error: fail with ErrServerStarting, never allocate unguarded. Release the lease after the wait; a false release (lease lost) is logged and counted. Keep the in-process single-flight in front of it. (2) transfer: add a coordinated assignment path (e.g. an AssignOptions/Coordinator parameter on a new function; keep AssignMapCharacter's signature and nil behaviour) that: LookupReservation(game,user) and reuses that server if it is still registered for the same map (idempotent retry: same server, fresh join token); otherwise FindServerGame, AcquireLock(\"player:\"+game+\":\"+user, short TTL e.g. 5s), ReserveSlot with the server's Capacity/PlayerCount and TTL = slot reservation TTL (default constants.JoinTokenTTL); on contention poll LookupReservation briefly and reuse it, else ErrServerStarting; ErrSlotFull -> registry.ErrNoServerAvailable ('no server available for map', ADR-2: never allocate a second server); release the player lock; if token minting fails after a fresh reservation, ReleaseSlot. Never more than one reservation per player per game. Dungeon path unchanged. (3) server: a Gateway option (e.g. WithAllocationCoordinator) that handleEnterWorld uses for the map path. (4) cmd/gateway/main.go: on --backend=redis construct redisstore.NewAllocationCoordinatorWithClient(client) on the shared pool and pass it to both registry and server; memory backend passes nil; flag --slot-reservation-ttl (default constants.JoinTokenTTL, must be > 0 and <= JoinTokenTTL); add a wiring test in cmd/gateway that fails if the construction is removed (#204 shape) if a similar test pattern exists there. (5) metrics in backend/gateway/metrics: counters for lock contention (label kind=map|player), lease lost (kind), allocation retries/reuse (reason, e.g. reservation_reused|lock_wait), slot reservations (result=ok|existing|full|error), following the file's existing naming, registration and game-label conventions, with metrics tests. (6) Unit tests (table-driven, -race) using storage.NewMemoryAllocationCoordinator and/or miniredis+redisstore: two RegistryService instances sharing one coordinator on a cold map allocate exactly once (counting stub allocator); a crashed leader (lock acquired, never released) is recovered after lock TTL; same player concurrent assignments through two coordinated paths get one reservation and the same server; near-full map with many concurrent players never exceeds capacity; nil coordinator path unchanged. (7) Docs: backend/gateway/docs/API.md (single-flight section: now cross-replica on Redis), README.md/RUNBOOK if present (new flag, metrics, keys), CHANGELOG [Unreleased]. No wire protocol change: shared/messages, wire.proto, join-token claims and the servers:id hash stay untouched. Run `cd backend/gateway && go vet ./... && go build ./cmd/gateway/ && go test ./... -race` and report exact counts. Do not commit.",
+      "paths": [
+        "backend/gateway/registry/",
+        "backend/gateway/transfer/",
+        "backend/gateway/server/",
+        "backend/gateway/cmd/",
+        "backend/gateway/metrics/",
+        "backend/gateway/docs/API.md",
+        "backend/gateway/docs/README.md",
+        "backend/gateway/docs/RUNBOOK.md",
+        "backend/gateway/CHANGELOG.md"
+      ],
+      "checks": ["cd backend/gateway && go vet ./... && go build ./cmd/gateway/ && go test ./... -race"],
+      "acceptance": [
+        "two registry instances on one coordinator allocate once per cold map (test)",
+        "crashed allocation leader recovered after lock TTL (test)",
+        "one reservation per player under concurrent joins (test)",
+        "never over capacity under concurrent joins (test)",
+        "nil coordinator keeps today's behaviour; no wire change"
+      ]
+    },
+    {
+      "id": "integration-two-gateways",
+      "kind": "test",
+      "grade": "standard",
+      "grade_reason": "New tests in one module following the existing miniredis + in-process gateway pattern of duplicate_login_kick_e2e_test.go.",
+      "deps": ["gateway-wiring"],
+      "objective": "Add backend/integration_test/singleflight_e2e_test.go (//go:build integration). Pattern: miniredis.RunT(t) shared by TWO in-process gateway instances (gwserver.New with redisstore session store, redisstore server registry and redisstore.NewAllocationCoordinatorWithClient on the same miniredis, both wired with the registry option and the gateway option added by gateway-wiring), each on its own TCP listener, clients driven over the real gateway TCP protocol (see mock_client.go and duplicate_login_kick_e2e_test.go startGatewayWithKickStream). No game server process is needed: register server entries directly in the Redis registry (transport kcp) and, for the cold-map case, use a counting stub allocator that registers the pod's entry after a short delay. Cases: (a) same player (same JWT user) sends EnterWorld through both gateways concurrently, repeated N times: exactly one slot reservation for that user in Redis and both responses name the same server; (b) many distinct players (e.g. 40) split across both gateways enter a map whose server has capacity C with PlayerCount near full (e.g. C=10, PlayerCount=7): exactly C-7 succeed, the rest get 'no server available for map', and the reservation ZSET never exceeds C - PlayerCount; (c) cold map: concurrent EnterWorld through both gateways triggers exactly one allocator call in total; (d) crash recovery: a lock key left behind by a dead replica (set it directly with a TTL) blocks allocation only until its TTL (miniredis FastForward) and then a join succeeds. Assert counts exactly; run with `go test -tags integration -race -run Singleflight -v -count=1` and also the full integration suite `go test -tags integration -race -timeout 300s -v`; report --- PASS / --- SKIP counts and list every SKIP. Add a backend/integration_test/CHANGELOG.md [Unreleased] entry and, if the suite list lives there, backend/deploy/docs/CICD.md is NOT owned: mention it in the report instead of editing it. Do not commit.",
+      "paths": [
+        "backend/integration_test/"
+      ],
+      "checks": ["cd backend/integration_test && go vet -tags integration ./... && go test -tags integration -race -timeout 300s -v ./..."],
+      "acceptance": [
+        "two gateway instances allocate once per player under concurrent joins",
+        "no map slot over capacity under concurrent joins",
+        "lock TTL crash recovery covered end to end"
+      ]
+    },
+    {
+      "id": "adr-team-docs",
+      "kind": "docs",
+      "grade": "light",
+      "grade_reason": "Doc edit recording a decision already specified in the design section; answer is obvious from the surrounding text.",
+      "deps": ["shared-coordinator"],
+      "objective": "Read backend/gateway/docs/DESIGN.md Decision 3d (written by shared-coordinator) and record the decision in backend/docs/ARCHITECTURE-DECISIONS.md: add a dated 2026-12-16 update under ADR-16 (and the matching follow-up bullets in ADR-17's posture section and the ADR summary table row 17) saying cross-instance single-flight for map allocation and per-player slot reservation are now implemented in the gateway on the Redis backend (keys alloc:*, fenced locks with TTL, conservative over-count), what remains before multi-replica (hostPort exposure question, Redis topology), and that the memory backend stays single-process. In backend/TEAM.md add the new alloc:* Redis key prefix and its owner (gateway, one writer) wherever the Redis key/contract tables live. Do not rewrite unrelated text. Do not commit.",
+      "paths": [
+        "backend/docs/ARCHITECTURE-DECISIONS.md",
+        "backend/TEAM.md"
+      ],
+      "acceptance": ["ADR-16/17 updated with a dated note", "TEAM.md lists the alloc: prefix and its single writer"]
+    }
+  ]
+}
