@@ -1,0 +1,35 @@
+# Public Uptime Kuma status site. Copy into the existing TLS Caddyfile, replace
+# placeholders, validate and reload as in content.Caddyfile. Keep other sites.
+#   <status-host>        DNS name pointing to the VM (ACME needs TCP 80/443).
+#   <host-gateway-ip>    host bridge gateway reachable by the Caddy container;
+#                        use 127.0.0.1 if Caddy runs directly on the host.
+#   <port>               STATUS_PAGE_PORT (default 3005).
+# For containerized Caddy, verify its network gateway with docker network
+# inspect as described in content.Caddyfile, then set STATUS_PAGE_PROXY_BIND
+# to that address and add it to INTERNAL_BIND_ALLOW on shared deployments.
+# The loopback publication remains available for SSH tunnels.
+# Keep this HTTP port closed in the provider firewall/security group.
+#
+# Only public GET/HEAD routes are proxied. The root, dashboard, Socket.IO,
+# metrics and all other APIs return 404. Never publish the Kuma admin/setup UI
+# before initializing its administrator over an SSH tunnel to 127.0.0.1:<port>.
+# Operator access: ssh -L 3005:127.0.0.1:<port> <ssh-target>, then browse
+# http://127.0.0.1:3005. The public URL is /status/<page-slug>.
+#
+# Optional public admin UI: only after configuring authentication/access
+# restrictions, deliberately replace the final respond 404 with
+# reverse_proxy <host-gateway-ip>:<port>. This also enables Socket.IO and
+# write APIs; leave the default below for tunnel-only administration.
+
+<status-host> {
+	@publicStatus {
+		method GET HEAD
+		path /status/* /api/status-page/* /api/badge/* /assets/* /upload/* /icon.svg /favicon.ico
+	}
+	handle @publicStatus {
+		reverse_proxy <host-gateway-ip>:<port>
+	}
+	handle {
+		respond 404
+	}
+}
