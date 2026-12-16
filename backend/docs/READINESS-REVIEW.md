@@ -797,12 +797,18 @@ schedules most of them inside the MVP line.
     statement is written). 33 of 33 runs pass both thresholds, no counted A/B difference at any level, p99
     4.59 ms (4.45-4.60) at 100 players for current develop on the dedicated host against 7.36 ms
     (6.57-7.90) in I1 (`g1ab-20261216-b-p100-r1..r3`, `i1-20261210-p100-r1..r3`); dedicated instance
-    `i-06c39713c4bc8202d` ran 15:52:37Z to 17:25:47Z and is stopped, no runner was paused. **G1 stays
+    `i-06c39713c4bc8202d` ran 15:52:37Z to 17:25:47Z and is stopped; this session paused no runner. The
+    shared VM's runner `cuvara-vm-1` was nevertheless found stopped from 16:34Z (during `a-p025-r3`) and
+    restarted at about 17:25:41Z, both by an actor the record does not identify, with an orphaned job shell
+    left running (record §4.3). **G1 stays
     CONDITIONAL:** other CPU shapes, the multi-container sweep, real combat and the 8.33 ms decision stay open,
     and no failing level was reached, so there is no bracket on the dedicated host. **Caveats of the
-    reading** (record §4.2, §7.2, §7.4, §9): images were built on the shared VM and B came from build cache;
-    five runs sit in one time-localised excursion (+13-16% tick mean, all images alike at 50 players); the
-    co-tenant attribution is by elimination across five simultaneous differences.
+    reading** (record §4.2, §4.3, §4.5, §7.2, §7.4, §9): images were built on the shared VM and B came from
+    build cache; the runner stop above sits on the generator VM and is confounded with level (all 100-player
+    runs ran with it stopped); the driver scripts changed after the pre-registration and `analyze.py` was
+    last written mid-session, none shown to alter a result (§4.5); five runs sit in one time-localised
+    excursion (+13-16% tick mean, all images alike at 50 players); the co-tenant attribution is by
+    elimination across five simultaneous differences.
 14. ~~Measure the #545 fix (graceful and abrupt churn with a 25-player simultaneous release).~~
     **Done 2026-12-15, PASS on all six cells** (control, graceful and abrupt, two repeats each):
     150 of 150 burst players persisted exactly, 0 retries, 0 failed saves, 0 `53300`, peak 5
