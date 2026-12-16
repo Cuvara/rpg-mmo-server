@@ -39,8 +39,10 @@ type userConnKey struct {
 // server. The gateway hop is always TCP; gameplay itself runs client <-> game
 // server over KCP/UDP (transport.Gameplay) and never passes through here.
 type Gateway struct {
-	sessions *session.SessionManager
-	registry *registry.RegistryService
+	sessions              *session.SessionManager
+	registry              *registry.RegistryService
+	allocationCoordinator storage.AllocationCoordinator
+	slotReservationTTL    time.Duration
 	// dungeonIndex and partyMembers are nil on a deployment without dungeons.
 	// Nil is a supported state, not an oversight: see assignDungeon.
 	dungeonIndex storage.DungeonIndex
@@ -118,6 +120,18 @@ type Gateway struct {
 
 // Option customises a Gateway at construction time.
 type Option func(*Gateway)
+
+// WithAllocationCoordinator enables atomic map slot reservations across replicas.
+// Nil preserves the original assignment path. Dungeon assignment is unchanged.
+func WithAllocationCoordinator(c storage.AllocationCoordinator) Option {
+	return func(g *Gateway) { g.allocationCoordinator = c }
+}
+
+// WithSlotReservationTTL sets the pending-join lifetime. Zero uses JoinTokenTTL;
+// coordinated assignment rejects values outside (0, JoinTokenTTL].
+func WithSlotReservationTTL(ttl time.Duration) Option {
+	return func(g *Gateway) { g.slotReservationTTL = ttl }
+}
 
 // WithGames sets the verified games admitted at authentication. The zero value
 // allows only the default game. Configure before serving requests.
@@ -1216,7 +1230,10 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 	if req.PartyID != "" {
 		result, err = g.assignDungeon(ctx, userID, characterID, game, req.PartyID, req.MapID, joinKeys)
 	} else {
-		result, err = transfer.AssignMapCharacter(ctx, userID, characterID, game, req.MapID, g.registry, joinKeys)
+		result, err = transfer.AssignMapCharacterWithOptions(ctx, userID, characterID, game, req.MapID, g.registry, joinKeys, transfer.AssignOptions{
+			Coordinator: g.allocationCoordinator, ReservationTTL: g.slotReservationTTL,
+			Metrics: g.metrics, Logger: g.logger,
+		})
 	}
 	if err != nil {
 		g.metrics.EnterWorldResult(game, false)

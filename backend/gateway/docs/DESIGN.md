@@ -441,6 +441,78 @@ distinguish "a map that does not exist in the game" from "a map whose fleet is
 not deployed yet" — the gateway has no map catalogue, so both surface as
 `map is not available`.
 
+### Decision 3d - cross-replica single-flight and slot reservation (2026-12-16)
+
+The Redis backend coordinates allocation through `storage.AllocationCoordinator`.
+A per-player lease serializes joins for a normalized `(game, user)` across gateway
+replicas; a per-map lease can serialize the existing allocate-and-wait path when
+no live server exists. Lease names belong to the gateway caller and must include
+the game and scope. The coordinator stays behind storage interfaces: a nil
+coordinator (the memory backend's default wiring) keeps today's single-process
+behaviour. `storage.NewMemoryAllocationCoordinator` provides matching semantics
+for explicit in-process use and deterministic tests. There is no wire change.
+
+The contract consists of `AcquireLock`, `ExtendLock`, `ReleaseLock`, `ReserveSlot`,
+`LookupReservation`, and `ReleaseSlot`. `Lease` carries `Name` and a positive
+`int64` fencing `Token`. `SlotRequest` carries `GameID`, `ServerID`, `UserID`,
+`Capacity`, `PlayerCount`, and `TTL`; `SlotReservation` carries the normalized game,
+server, user, absolute `ExpiresAt`, and `Existing`. Callers use `errors.Is` with
+`storage.ErrLeaseLost`, `storage.ErrSlotFull`, and `storage.ErrNotFound`.
+
+All allocation keys use `constants.AllocationKeyPrefix` (`alloc:`):
+
+| Key | Value | Lifetime |
+|---|---|---|
+| `alloc:lock:{name}` | decimal fencing token | caller's positive lease TTL |
+| `alloc:fence` | one monotonically increasing signed 64-bit integer | no expiry |
+| `alloc:slots:{game}:{server_id}` | ZSET of user IDs, score = expiry in Unix milliseconds | at least the latest reservation's TTL; never shorten a live key's TTL |
+| `alloc:player:{game}:{user_id}` | reserved server ID | caller's positive reservation TTL |
+
+`game` is always `constants.GameOrDefault(gameID)`. TTLs are supplied by the
+gateway; the primitives require positive durations and round up to milliseconds.
+Every key except the single fence counter has a TTL, as required by ADR-4's
+`noeviction` deployment. The counter is one bounded integer, not one key per
+request or player; exhaustion fails rather than wrapping. Redis persistence must
+preserve it with the other coordination state. Loss of Redis state loses the
+reservations, so these guarantees apply to a surviving Redis primary, not a wipe
+or asynchronous failover that loses acknowledged writes.
+
+`AcquireLock` atomically obtains a fencing token using `INCR alloc:fence` and
+performs `SET ... NX PX` with that token. A held lock returns `ok=false` without
+an error. Extend and release each compare the stored token before `PEXPIRE` or
+`DEL` in Lua, returning false for an expired or replaced lease. A crashed replica
+cannot hold a lease forever; after its TTL another caller can acquire a larger
+token. A replica paused beyond its TTL cannot extend, release, or reserve using
+the obsolete token. Renewals must complete before expiry; losing a renewal means
+the caller stops work and retries with a new lease.
+
+`ReserveSlot` is one Lua script. It first checks the lease token and returns
+`ErrLeaseLost` without writing if ownership has been lost. It reads Redis `TIME`
+in milliseconds and prunes scores `<= now` from the requested server's ZSET. If
+the player's index names any server whose ZSET still holds that user at a score
+`> now`, it refreshes that reservation and player key to `now + TTL` and returns
+the same allocation with `Existing=true`, even when a different server was
+requested. Otherwise it refuses with `ErrSlotFull` when
+`PlayerCount + ZCARD >= Capacity`; if there is room it adds the user, ensures the
+ZSET's TTL is at least `TTL`, writes the player key with `PX TTL`, and returns
+`Existing=false`. The count and writes are atomic across replicas.
+
+`LookupReservation` atomically returns the live allocation or `ErrNotFound`,
+pruning expired membership without refreshing it. `ReleaseSlot` removes the user
+from the named server's ZSET and deletes the player index only if it still names
+that server, so releasing an old server cannot erase a replacement allocation.
+Reservations expire even if a gateway dies after reserving and before replying;
+a retry before expiry returns the same allocation and consumes no second slot.
+
+The reservation and the game server's reported `player_count` both count a player
+after it connects until the reservation expires. This known over-count is
+conservative: it can temporarily refuse a join but never admits more reservations
+than the reported remaining capacity. The gateway must pass a current,
+non-negative player count and a finite reservation TTL; the C# registry and join
+protocol remain unchanged. Redis scripts span several keys and resolve an
+existing reservation's server dynamically, so this follows the existing registry
+requirement for standalone Redis or a Sentinel-managed primary, not Redis Cluster.
+
 ### Decision 4 — refuse a wait that would starve the heartbeat
 
 A connection is served by one goroutine: the read loop dispatches a frame and

@@ -108,9 +108,17 @@ func AssignMapKeyring(ctx context.Context, userID, mapID string, reg *registry.R
 // account's default character and omits the claim. gameID selects the registry
 // partition and gid claim; joinKeys must belong to that game.
 func AssignMapCharacter(ctx context.Context, userID, characterID, gameID, mapID string, reg *registry.RegistryService, joinKeys jwt.Keyring) (AssignResult, error) {
-	srv, err := reg.FindServerGame(ctx, gameID, mapID)
-	if err != nil {
-		return AssignResult{}, fmt.Errorf("assign map: %w", err)
+	return assignMapServer(ctx, userID, characterID, gameID, mapID, reg, joinKeys, storage.ServerInfo{})
+}
+
+func assignMapServer(ctx context.Context, userID, characterID, gameID, mapID string, reg *registry.RegistryService, joinKeys jwt.Keyring, selected storage.ServerInfo) (AssignResult, error) {
+	srv := selected
+	var err error
+	if srv.ServerID == "" {
+		srv, err = reg.FindServerGame(ctx, gameID, mapID)
+		if err != nil {
+			return AssignResult{}, fmt.Errorf("assign map: %w", err)
+		}
 	}
 	if err := checkGameplayTransport(srv); err != nil {
 		return AssignResult{}, fmt.Errorf("assign map: %w", err)
