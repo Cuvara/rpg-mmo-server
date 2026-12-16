@@ -1,5 +1,9 @@
 # Tenant density: how many Starter tenant stacks one dedicated host carries, idle and loaded (2026-12-17)
 
+**Outcome (2026-12-17): MEASURED in the second session. Loaded: 6 last pass / 7 first fail
+(tick); idle: 9 / 10 (tenant start, Docker address pools). Dedicated instance STOPPED; no runner
+was paused or required restart. Results and limitations are in sections 12-16.**
+
 **Status: PRE-REGISTERED 2026-12-17. Sections 1-3 only; no run has happened.** Sections 1-3 are
 written before the dedicated host is started, before any tenant is provisioned on it and before any
 load runs; the commit that adds them is the proof of order. The results directory is named after
@@ -737,8 +741,23 @@ The analyzer's least-squares footprint (including the valid c0 controls) is:
 | MemAvailable drop per tenant | **214.8 MiB** | **221.4 MiB** | slope over valid runs; c0 memory is sampled while the no-sleep Docker-stats loop runs |
 | `docker stats` six-service sum | 156.3 MiB | 162.9 MiB | median over tenant windows |
 | Outside `docker stats` | 58.5 MiB | 58.5 MiB | slope minus container sum; RSS-by-command records `containerd-shim` and `docker-proxy` growth |
-| Host busy per added tenant | 0.89 points | 5.18 points | c0 CPU baseline is contaminated (section 13), so treat idle slope as descriptive |
+| Host busy per added tenant, registered fit including c0 | 0.89 points | 5.18 points | **Both slopes are instrument-contaminated** by the three c0 CPU controls (section 13); neither is an incremental CPU cost per tenant |
+| Host busy per added tenant, N>=1 refit | **4.01 points** | **10.91 points** | **Post-hoc descriptive** fit excluding all three c0 controls; method and run counts below |
 | Root disk drop per tenant-up | **94 MiB** | same | median of dens-01..dens-09 before/after; dens-10 had no post-start reading |
+
+The **post-hoc descriptive** CPU refit uses only the committed
+`backend/loadtest/results/2026-12-17-density-c854df9/summary.json`, without changing the
+registered analysis or raw results. Select `runs` where `valid` is true, `kind` is `cell`,
+`n >= 1`, and `mode` is respectively `idle` or `loaded`; use `x = n` and
+`y = server_cpu.busy_med`. Fit a free intercept and slope
+`b = sum((x - mean(x)) * (y - mean(y))) / sum((x - mean(x))^2)` over individual runs,
+without rounding or aggregating repeat medians first. This retains **27 idle runs at N=1..9**
+(N=1 r1, r2, r4) and **19 loaded runs at N=1..7**, including the single N=7 tick-stop run.
+It excludes the three c0 controls, invalid N=1 idle r3 and smoke. Slopes are
+**4.0083333333 idle** and **10.9055829228 loaded** percentage points of two vCPU per tenant,
+rounded to 4.01 and 10.91 above. These describe the sampled N>=1 runs; they do not establish
+a clean N=0 baseline, causal CPU cost, tick behaviour, sustained density or a capacity ceiling.
+The registered memory slopes and their c0 uncertainty remain as reported above.
 
 The loaded memory-only projections are **ESTIMATE (linear), not measured**: approximately 12,
 28, 59 and 121 tenants by memory on nominal 4, 8, 16 and 32 GiB hosts, respectively, assuming
@@ -760,6 +779,22 @@ The raw RSS attribution is visible at N=9 (`server/dens-20261217-n09-idle-r3/rss
 from 53,068 KiB to 73,020 KiB relative to c0-r3 after-facts. RSS includes shared pages and cannot
 be added to the MemAvailable slope or read as a decomposition of the 58.5 MiB residual.
 
+### 14.3 Pricing assumption and probe results
+
+The measured loaded maximum **6** is above the hosting plan's unmeasured two-tenant assumption,
+so this run does not contradict that assumption. It supplies no price or cost. The N=2 loaded
+cell has three valid runs (`dens-20261217-n02-p025-r1..r3`); all tenants joined 25 players and
+verified 25 sealed bindings in each loaded run. The missing received-ratio field remains the
+limitation in section 13.
+
+Probe results are elapsed probe times from the generator, including per-connection TLS context
+creation (section 13), not isolated service latency. Across valid runs, all **1,080 idle gateway**,
+**2,700 idle Nakama**, **560 loaded gateway** and **1,400 loaded Nakama** samples succeeded with
+zero failed probes. Medians ranged 16.4–35.8 ms for idle gateway and 58.3–72.9 ms for idle
+Nakama; loaded ranges were 18.4–40.8 ms and 60.3–75.7 ms. The maximum p95s were 40.8 ms idle
+gateway, 84.2 ms idle Nakama, 154.0 ms loaded gateway and 151.3 ms loaded Nakama. They are
+reported as path-probe evidence only.
+
 ### 14.4 Expected versus measured
 
 | Claim / object | Expected in section 3 | Observed, with run evidence |
@@ -776,22 +811,6 @@ be added to the MemAvailable slope or read as a decomposition of the 58.5 MiB re
 | Drift after teardown | memory within 150 MiB, busy within 2 points, steal within 1 point | **NOT_MEASURED**: c0post did not run after teardown failed; no leak/drift claim |
 | Gateway / Nakama median | 2 / 3 ms | much higher elapsed probes (14.3); context construction included, no isolated latency comparison |
 | Two tenants per host | expected to pass both modes | both cells passed the committed analyzer; received-ratio validity remains unavailable |
-
-### 14.3 Pricing assumption and probe results
-
-The measured loaded maximum **6** is above the hosting plan's unmeasured two-tenant assumption,
-so this run does not contradict that assumption. It supplies no price or cost. The N=2 loaded
-cell has three valid runs (`dens-20261217-n02-p025-r1..r3`); all tenants joined 25 players and
-verified 25 sealed bindings in each loaded run. The missing received-ratio field remains the
-limitation in section 13.
-
-Probe results are elapsed probe times from the generator, including per-connection TLS context
-creation (section 13), not isolated service latency. Across valid runs, all **1,080 idle gateway**,
-**2,700 idle Nakama**, **560 loaded gateway** and **1,400 loaded Nakama** samples succeeded with
-zero failed probes. Medians ranged 16.4–35.8 ms for idle gateway and 58.3–72.9 ms for idle
-Nakama; loaded ranges were 18.4–40.8 ms and 60.3–75.7 ms. The maximum p95s were 40.8 ms idle
-gateway, 84.2 ms idle Nakama, 154.0 ms loaded gateway and 151.3 ms loaded Nakama. They are
-reported as path-probe evidence only.
 
 ## 15. Second session: cleanup and run index
 
@@ -861,6 +880,13 @@ untouched; the density hold had been cleared before that task took ownership. No
 paused or resumed, no shared-VM container was restarted, and no session SG rule remains.
 
 ## 16. Second session: checks, deviations and handoff
+
+**Results-directory naming deviation.** The pre-registration specified a directory named after
+the pre-registration commit (`9ba863a90909f0fe0b692f7b147db8de0c80d237`, opening banner).
+The second session instead used `2026-12-17-density-c854df9/`, named after its amended driver
+and session HEAD `c854df93b59f06b3fa4cd5159554831bbf9e7fcf` (section 12), rather than the
+pre-registration SHA. The first session remains in `2026-12-17-density-9ba863a/`; neither
+directory nor its evidence was renamed or rewritten to match the convention.
 
 No committed measurement driver was edited during the session: **8/8 files are byte-identical
 to session HEAD**. The recovery and local result-rendering/verification helpers were added under
