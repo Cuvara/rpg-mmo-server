@@ -17,10 +17,14 @@ Every subtask implements against the API below exactly; deviations go back to th
    - Set = **scoped**: (a) every `GAMES` entry must be in the scope, otherwise the gateway refuses
      to start (fatal, names the setting and the game, never a secret); (b) a request for a game
      outside the scope is refused before the registry is read; (c) candidate servers are filtered:
-     a server is a candidate only if its **raw** `game_id` is non-empty, equals the requested game
-     and is in the scope. An entry with an empty `game_id` (pre-ADR-33 pod) is **denied** in scoped
-     mode (default-deny), and its presence makes the request fail with `ErrOutOfScope` rather than
-     triggering an allocation (allocating next to it would split the map, ADR-2).
+     a server is a candidate only if `constants.GameOrDefault(info.GameID)` equals the requested game
+     and that game is in the scope.
+   - **Unlabeled entries (revised 2026-12-16 after the registry-scope worker's question):** the
+     Redis store normalises an absent `game_id` to the default game when it reads the hash
+     (`redisstore.infoFromFields`), and ADR-33 defines absent as `cuvara`. The scope keeps that
+     meaning instead of changing the shared store: an unlabeled entry belongs to the default game
+     and only to it. It is therefore **denied for every other tenant** (default-deny across
+     scopes) and admitted only when the scope contains `cuvara`. No `backend/shared` change.
 3. **Today's tenant shape is one stack per tenant (own gateway, own Redis).** The scope is defence
    in depth there; it becomes load-bearing for a shared Redis registry or a shared gateway. Both
    readings go in the design doc.
@@ -39,7 +43,8 @@ func (s Scope) IDs() []string                         // copy, nil when unscoped
 func (s Scope) Allows(game string) bool               // unscoped: true for every game
 // Admits reports whether a registry entry may serve requestedGame under this scope.
 // Unscoped: constants.GameOrDefault(info.GameID) == requestedGame (today's rule).
-// Scoped: info.GameID != "" && info.GameID == requestedGame && s.Allows(info.GameID).
+// Scoped: constants.GameOrDefault(info.GameID) == requestedGame && s.Allows(requestedGame).
+// An unlabeled entry is the default game (ADR-33): never admitted for another tenant.
 func (s Scope) Admits(info storage.ServerInfo, requestedGame string) bool
 var ErrInvalidScope = errors.New("invalid tenant scope")
 var ErrOutOfScope  = errors.New("game is outside this gateway's tenant scope")
