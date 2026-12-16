@@ -48,6 +48,7 @@ const (
 )
 
 func main() {
+	tenantScope := flag.String("tenant-scope", os.Getenv(registry.EnvTenantScope), "Comma-separated game ids this gateway may allocate for (overrides GATEWAY_TENANT_SCOPE; empty is unscoped)")
 	addr := flag.String("addr", "", "Listen address (overrides GATEWAY_ADDR)")
 	backend := flag.String("backend", "", "Store backend: memory or redis (default: redis when REDIS_ADDR is set, else memory)")
 	instanceID := flag.String("instance-id", "", "Gateway instance id, used as the event-stream consumer name (default: hostname)")
@@ -83,6 +84,12 @@ func main() {
 		os.Exit(1)
 	}
 	log.Info("configured games", "games", games.IDs())
+	scope, scopeErr := checkTenantScope(*tenantScope, games)
+	if scopeErr != nil {
+		log.Error("invalid tenant scope configuration", "err", scopeErr)
+		os.Exit(1)
+	}
+	log.Info("tenant scope", "configured", scope.Configured(), "games", scope.IDs())
 
 	listenAddr := cfg.GatewayAddr
 	if *addr != "" {
@@ -325,7 +332,7 @@ func main() {
 	// call below, which is the only place this binary builds a RegistryService.
 	var (
 		alloc   registry.Allocator
-		regOpts = []registry.Option{registry.WithCoordinator(allocationCoordinator)}
+		regOpts = []registry.Option{registry.WithCoordinator(allocationCoordinator), registry.WithScope(scope)}
 	)
 	allocMode, err := resolveAllocator(*allocatorMode)
 	if err != nil {

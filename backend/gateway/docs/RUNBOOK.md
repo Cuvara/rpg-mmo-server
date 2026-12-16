@@ -13,6 +13,29 @@ its capacity reservation. A joined player may temporarily be counted twice
 (heartbeat plus pending reservation), so a brief full-map refusal can be a
 conservative result rather than an actual population of capacity.
 
+## Tenant allocation scope
+
+| Environment | Default | Operation |
+|---|---|---|
+| `GATEWAY_TENANT_SCOPE` | Empty (unscoped) | Comma-separated game ids this gateway may allocate for. `--tenant-scope` overrides, including an explicit empty flag. Invalid ids, empty list entries, or any `GAMES` entry outside a configured scope stop startup |
+
+For an ember gateway sharing Redis with other tenants, set `GAMES=ember` and
+`GATEWAY_TENANT_SCOPE=ember`. Keep the existing per-game join secrets and fleet
+settings. A scope does not add games to `GAMES`; an unset `GAMES` still means
+`cuvara` and therefore fails startup with an ember-only scope. Check the startup
+`tenant scope` log (`configured`, `games`) for the effective boundary.
+
+Out-of-scope assignment is terminal and returns the existing
+`no server available for map` message. No registry read or allocation is attempted.
+An unlabeled registry entry means `cuvara` only, so an ember scope cannot admit
+it. A wrongly indexed foreign-game entry is rejected as an inconsistent registry
+index (`ErrFleetMapMismatch`), rather than triggering another allocation. Fix the
+registration/index; do not widen the scope to bypass a deployment error.
+
+One stack per tenant makes this defense in depth; with shared Redis or a shared
+gateway it is a required allocation boundary. Keep all enabled `GAMES` inside
+the scope when rolling out a shared gateway.
+
 ## Keys and recovery
 
 All coordination keys belong to the gateway under `alloc:`:

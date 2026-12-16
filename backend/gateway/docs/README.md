@@ -62,6 +62,7 @@ go run ./cmd/gateway/ --backend=redis --instance-id=gw-1
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--addr` | `GATEWAY_ADDR` (`:8000`) | Listen address; overrides the env value |
+| `--tenant-scope` | `GATEWAY_TENANT_SCOPE` (empty, unscoped) | Comma-separated game ids this gateway may allocate for; flag overrides env, including an explicit empty flag. Invalid scope or any `GAMES` entry outside a configured scope is fatal |
 | `--backend` | auto (see below) | `memory` or `redis` |
 | `--instance-id` | hostname | Consumer name inside the `gateway` event-stream consumer group |
 | `--allocator` | `ALLOCATOR` (`none`) | `none` or `agones` — allocate a GameServer when **no** live server serves a map. A map whose servers are all full is refused, not expanded |
@@ -226,6 +227,7 @@ in-process single-flight. See [API.md](API.md) and [RUNBOOK.md](RUNBOOK.md).
 | Env | Default | Used for |
 |-----|---------|----------|
 | `GATEWAY_ADDR` | `:8000` | Listen address |
+| `GATEWAY_TENANT_SCOPE` | *(empty, unscoped)* | Allocation boundary as comma-separated game ids, validated like `GAMES`; `--tenant-scope` overrides. Every `GAMES` entry must belong to a configured scope or startup fails. An unlabeled server belongs only to `cuvara` (ADR-33) |
 | `JWT_SECRET` | `dev-secret-change-me` | Client auth-token verification (shared with Nakama). Comma-separated list to rotate: `new,old` — first signs, all verify |
 | `JOIN_TOKEN_SECRET` | *(none; **required**)* | Join-token signing for the default game (shared with gameserver-dotnet). Also rotatable. There is no fallback to `JWT_SECRET`: unset (and no `--join-token-secret`) is **fatal** at startup. Any of its keys also being a key of `JWT_SECRET` or of a `JOIN_TOKEN_SECRET_<GAME>` is **fatal** at startup (MG-02) |
 | `GAMES` | *(empty → `cuvara` only)* | Games this gateway admits (ADR-33), comma-separated, mirroring Nakama's `GAMES`. Each entry must be a valid game id (`gameid.ValidGameID`); an invalid or empty entry is **fatal** at startup. A client token whose `gid` (absent = `cuvara`) is not listed is refused at auth with `game not configured`. EnterWorld is routed per (game, map); a listed non-default game also needs `JOIN_TOKEN_SECRET_<GAME>` below, or its EnterWorld is refused with `game not routable` |
