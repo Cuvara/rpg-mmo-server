@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/duycuong/rpg-mmo/shared/storage"
@@ -12,9 +13,10 @@ import (
 
 // Compile-time checks that the Redis implementations satisfy the shared interfaces.
 var (
-	_ storage.SessionStore   = (*SessionStore)(nil)
-	_ storage.ServerRegistry = (*ServerRegistry)(nil)
-	_ storage.EventStream    = (*EventStream)(nil)
+	_ storage.SessionStore          = (*SessionStore)(nil)
+	_ storage.SessionOwnershipStore = (*SessionStore)(nil)
+	_ storage.ServerRegistry        = (*ServerRegistry)(nil)
+	_ storage.EventStream           = (*EventStream)(nil)
 )
 
 // NewRedisClient and the client tuning defaults live in client.go.
@@ -26,6 +28,92 @@ var (
 type SessionStore struct {
 	client redis.UniversalClient
 	owned  bool // true when the client was created by this store
+}
+
+func sessionTTLMillis(ttl time.Duration) (int64, error) {
+	if ttl <= 0 {
+		return 0, fmt.Errorf("storage: session TTL must be positive")
+	}
+	ms := int64((ttl-1)/time.Millisecond + 1)
+	if ms > math.MaxInt64/int64(time.Millisecond) {
+		return 0, fmt.Errorf("storage: session TTL is too large")
+	}
+	return ms, nil
+}
+
+var sessionSwapScript = redis.NewScript(`
+local prev = redis.call('GET', KEYS[1])
+redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+return prev
+`)
+var sessionSetIfOwnerScript = redis.NewScript(`
+if ARGV[2] == '' then return 0 end
+local raw = redis.call('GET', KEYS[1]); if not raw then return 0 end
+local ok, obj = pcall(cjson.decode, raw)
+if not ok or type(obj) ~= 'table' or type(obj.owner_token) ~= 'string' or obj.owner_token ~= ARGV[2] then return 0 end
+redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[3]); return 1
+`)
+var sessionRefreshIfOwnerScript = redis.NewScript(`
+if ARGV[1] == '' then return 0 end
+local raw = redis.call('GET', KEYS[1]); if not raw then return 0 end
+local ok, obj = pcall(cjson.decode, raw)
+if not ok or type(obj) ~= 'table' or type(obj.owner_token) ~= 'string' or obj.owner_token ~= ARGV[1] then return 0 end
+redis.call('PEXPIRE', KEYS[1], ARGV[2]); return 1
+`)
+var sessionDeleteIfOwnerScript = redis.NewScript(`
+if ARGV[1] == '' then return 0 end
+local raw = redis.call('GET', KEYS[1]); if not raw then return 0 end
+local ok, obj = pcall(cjson.decode, raw)
+if not ok or type(obj) ~= 'table' or type(obj.owner_token) ~= 'string' or obj.owner_token ~= ARGV[1] then return 0 end
+redis.call('DEL', KEYS[1]); return 1
+`)
+
+// Swap atomically replaces the session, returning nil when no live value existed.
+func (s *SessionStore) Swap(ctx context.Context, key string, value []byte, ttl time.Duration) ([]byte, error) {
+	ms, err := sessionTTLMillis(ttl)
+	if err != nil {
+		return nil, err
+	}
+	prev, err := sessionSwapScript.Run(ctx, s.client, []string{key}, value, ms).Text()
+	if errors.Is(err, redis.Nil) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("redis swap session %s: %w", key, err)
+	}
+	return []byte(prev), nil
+}
+
+// SetIfOwner atomically replaces the value and TTL while token owns the session.
+func (s *SessionStore) SetIfOwner(ctx context.Context, key, token string, value []byte, ttl time.Duration) (bool, error) {
+	if token == "" {
+		return false, nil
+	}
+	ms, err := sessionTTLMillis(ttl)
+	if err != nil {
+		return false, err
+	}
+	n, err := sessionSetIfOwnerScript.Run(ctx, s.client, []string{key}, value, token, ms).Int()
+	return n == 1, err
+}
+
+// RefreshIfOwner atomically renews the TTL while token owns the session.
+func (s *SessionStore) RefreshIfOwner(ctx context.Context, key, token string, ttl time.Duration) (bool, error) {
+	if token == "" {
+		return false, nil
+	}
+	ms, err := sessionTTLMillis(ttl)
+	if err != nil {
+		return false, err
+	}
+	n, err := sessionRefreshIfOwnerScript.Run(ctx, s.client, []string{key}, token, ms).Int()
+	return n == 1, err
+}
+
+// DeleteIfOwner atomically deletes the session while token owns it.
+func (s *SessionStore) DeleteIfOwner(ctx context.Context, key, token string) (bool, error) {
+	n, err := sessionDeleteIfOwnerScript.Run(ctx, s.client, []string{key}, token).Int()
+	return n == 1, err
 }
 
 // NewRedisSessionStore connects to Redis at addr and returns a SessionStore.

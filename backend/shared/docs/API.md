@@ -186,6 +186,33 @@ type EventStream interface {
 `Subscribe` is non-blocking in every implementation: it registers/starts delivery and
 returns. Durable implementations ACK a message only after `handler` returns.
 
+### Session ownership
+
+`SessionOwnershipStore` is an optional extension implemented by both
+`MemorySessionStore` and `redisstore.SessionStore`. Existing `SessionStore`
+methods keep their behaviour.
+
+```go
+const SessionOwnerField = "owner_token"
+
+type SessionOwnershipStore interface {
+    SessionStore
+    Swap(ctx context.Context, key string, value []byte, ttl time.Duration) ([]byte, error)
+    SetIfOwner(ctx context.Context, key, token string, value []byte, ttl time.Duration) (bool, error)
+    RefreshIfOwner(ctx context.Context, key, token string, ttl time.Duration) (bool, error)
+    DeleteIfOwner(ctx context.Context, key, token string) (bool, error)
+}
+```
+
+`Swap` atomically writes a value and returns the previous unexpired value
+(nil when absent). Conditional operations return `false, nil` for absent or
+expired keys, empty tokens, malformed JSON, non-object JSON, or missing/non-string
+`owner_token` fields. Matching uses the existing value's token; stale owners cannot
+rewrite or delete their successor. Values and returned bytes are copied in memory.
+New write/refresh operations require a positive TTL, rounded up to milliseconds.
+Redis operations each execute one Lua script; JSON decoding uses `pcall` so legacy
+values are safe non-matches. No new key or wire format is introduced.
+
 ### Allocation coordination
 
 ```go
@@ -688,3 +715,4 @@ cd backend/shared/proto && ./generate.sh   # needs protoc + protoc-gen-go
 
 Generated code for **both** languages is committed, so neither CI nor a fresh
 clone needs `protoc`. Run this only when `wire.proto` changes.
+

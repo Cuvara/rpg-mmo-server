@@ -157,6 +157,20 @@ type SessionStore interface {
 	Refresh(ctx context.Context, key string, ttl time.Duration) error
 }
 
+// SessionOwnerField is the JSON field containing a session fencing token.
+const SessionOwnerField = "owner_token"
+
+// SessionOwnershipStore extends SessionStore with atomic ownership operations.
+// Conditional operations never match an empty token, malformed JSON, or a
+// value without a string owner_token field.
+type SessionOwnershipStore interface {
+	SessionStore
+	Swap(ctx context.Context, key string, value []byte, ttl time.Duration) (prev []byte, err error)
+	SetIfOwner(ctx context.Context, key, token string, value []byte, ttl time.Duration) (bool, error)
+	RefreshIfOwner(ctx context.Context, key, token string, ttl time.Duration) (bool, error)
+	DeleteIfOwner(ctx context.Context, key, token string) (bool, error)
+}
+
 // ServerRegistry tracks active game server instances.
 //
 // Implementations backed by an expiring store (Redis) drop a server entry when
