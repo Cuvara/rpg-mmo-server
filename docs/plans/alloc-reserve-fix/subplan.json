@@ -65,6 +65,42 @@
    "acceptance": [
     "real game server updates player_count during a ramp to capacity, every user up to capacity admitted, none above"
    ]
+  },
+  {
+   "id": "fix-1",
+   "kind": "fix",
+   "placement": "shared",
+   "grade": "heavy",
+   "grade_reason": "cross-language Redis key contract rename across Go, C#, tests and normative docs",
+   "deps": [
+    "go-reserve",
+    "cs-publish",
+    "e2e"
+   ],
+   "objective": "Fix round after verify FAIL on 0642bc44. Read the review report C:/Users/duycu/.local/state/rpg-factory/pipeline/s4-d-alloc-reserve-fix/reports/alloc-reserve-fix-verify-ctx_3d761b285869.md and docs/plans/alloc-reserve-fix/DESIGN.md. Run lead decision (approved): (1) Rename the admitted set key from alloc:admitted:{game}:{server_id} to servers:admitted:{game}:{server_id} everywhere (Go redisstore key helper - build it from constants.ServerRegistryKey + \"admitted:\" + GameOrDefault(game) + \":\" + serverID -, publish_admissions.lua comments, the reserve script KEYS[5], C# RedisServerRegistry, all tests, integration test, CHANGELOG entries, DESIGN.md). Game server = single writer, gateway read-only, TTL = registry TTL, alloc: stays gateway-only. (2) Remove the set on deregister: the C# GameDeregisterLua/deregister path and the Go registry Deregister twin (if the Go registry has one used for C#-parity tests) delete servers:admitted:{game}:{id} in the same script as the hash, only when the hash names this game; test it. (3) MINOR register-then-publish window: make (re)registration publish the admitted set atomically with the count (preferred: after RegisterAsync succeeds, the publish script runs before any other publish because the semaphore is held - but the hash count and set must not disagree in a way that undercounts: simplest correct fix is to register with the same snapshot and run the publish script immediately in the same lock, and log a publish failure separately from a registration failure (registration still returns true when the entry exists); document the residual ms window in DESIGN.md if any remains, or eliminate it by passing the admitted users into a combined call). (4) Check that no registry scan or cleanup picks up or breaks on the new key: grep Go and C# for SCAN/KEYS on servers:*, MATCH patterns, servers:map index pruning, servers:id: parsing, stale-server reapers, tooling under backend/ (loadtest, deploy scripts, verify-probe) - and add a Go test in redisstore that creates servers:admitted:* next to live servers and proves FindByMapID/FindByGameAndMapID/any list/scan path ignores it (and a C# test if C# has a scan path). (5) Docs: backend/TEAM.md - add the servers:admitted key as a new cross-language registry key (writer game server, reader gateway reserve script, TTL, contract = byte-equal backend/shared/storage/redisstore/testdata/publish_admissions.lua with the Go embed and C# constant, drift tests on both sides), keep the alloc: bullet gateway-only and mention the reserve script now reads servers:id player_count and servers:admitted; update the capacity rule in backend/shared/docs/API.md (~256, ~274), backend/shared/docs/DESIGN.md (~42), backend/gateway/docs/DESIGN.md (~751, Decision 3d) and any gateway RUNBOOK/DESIGN key table that lists Redis keys; add the key and publish rule to backend/gameserver-dotnet/docs (registry section of README/DESIGN). (6) NIT: add backend/shared/storage/redisstore/testdata/publish_admissions.lua to the paths filter of .github/workflows/ci-dotnet.yml (both push and pull_request if both exist). Run and report counts: cd backend/shared && go vet ./... && go test ./... -race; cd backend/gateway && go vet ./... && go test ./... -race; cd backend/gameserver-dotnet && dotnet build && dotnet test (Passed/Failed/Skipped, skip families); cd backend/integration_test && go vet -tags integration ./... && go test -v -race -timeout 900s -tags integration (count --- PASS, list --- SKIP). Do not commit.",
+   "paths": [
+    "backend/shared/storage/",
+    "backend/shared/CHANGELOG.md",
+    "backend/shared/docs/",
+    "backend/gateway/",
+    "backend/gameserver-dotnet/GameServer/",
+    "backend/gameserver-dotnet/GameServer.Tests/",
+    "backend/gameserver-dotnet/CHANGELOG.md",
+    "backend/gameserver-dotnet/docs/",
+    "backend/integration_test/",
+    "backend/TEAM.md",
+    ".github/workflows/ci-dotnet.yml",
+    "docs/plans/alloc-reserve-fix/"
+   ],
+   "checks": [
+    "go test -race shared+gateway, dotnet test, integration tests with counts"
+   ],
+   "acceptance": [
+    "no game-server write under alloc:",
+    "admitted set removed on deregister",
+    "no scan path breaks on servers:admitted (test)",
+    "docs describe the new rule"
+   ]
   }
  ]
 }

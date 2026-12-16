@@ -7,10 +7,10 @@
 30 s join-token TTL, so every admitted user is counted twice for up to 30 s (50/100 admitted).
 
 ## Contract (both sides implement exactly this)
-New Redis key, single writer = the C# game server (ADR-1 holds: the gateway never writes it,
+New Redis key, single writer = the C# game server, in its own registry namespace (ADR-1 holds: the gateway never writes it,
 the game server never writes alloc:slots / alloc:player / alloc:lock):
 
-    alloc:admitted:<game>:<server_id>   SET of user ids currently in the game server's
+    servers:admitted:<game>:<server_id>   SET of user ids currently in the game server's
                                         connection table (_connections), i.e. exactly the users
                                         counted in servers:id:<server_id> player_count.
                                         <game> = GameOrDefault(game_id) ("cuvara" default).
@@ -20,7 +20,7 @@ The `servers:id:<id>` hash field set and formats are unchanged. The admitted set
 `player_count` are always written together by ONE script (atomic pair):
 
     -- publish_admissions.lua
-    -- KEYS[1] servers:id:{server_id}; KEYS[2] alloc:admitted:{game}:{server_id}
+    -- KEYS[1] servers:id:{server_id}; KEYS[2] servers:admitted:{game}:{server_id}
     -- ARGV[1] default game id; ARGV[2] this server's game id; ARGV[3] ttl ms;
     -- ARGV[4..] admitted user ids (the whole set; player_count = #ARGV - 3).
     if redis.call('EXISTS', KEYS[1]) == 0 then
@@ -57,7 +57,7 @@ Gateway reserve script (new admission rule, replaces `PlayerCount + ZCARD >= cap
     reject (-2) when committed + pending >= capacity
 
 Everything is evaluated in the same Lua call (atomic with the fence check), with KEYS[4] =
-servers:id:<server> and KEYS[5] = alloc:admitted:<game>:<server> for the selected server
+servers:id:<server> and KEYS[5] = servers:admitted:<game>:<server> for the selected server
 (ARGV[2]). The reuse path for a live previous reservation is unchanged. Reservations are no
 longer removed or shortened by admission: the idempotent retry path keeps working.
 
