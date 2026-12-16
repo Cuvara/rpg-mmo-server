@@ -1023,11 +1023,11 @@ services:
     volumes:
       - status-page-data:/app/data
     ports:
-      # Admin access via SSH tunnel; never inherit a wildcard BIND_INTERNAL.
-      - "127.0.0.1:${STATUS_PAGE_PORT:-3005}:3001"
+      # Admin access via SSH tunnel follows the internal bind policy.
+      - "${BIND_INTERNAL:-127.0.0.1}:${STATUS_PAGE_PORT:-3005}:3001"
       # Optional second bind for containerized Caddy, as for content on 9101.
       # Leave unset for host Caddy; never set to a wildcard or public address.
-      - "${STATUS_PAGE_PROXY_BIND:-127.0.0.1}:${STATUS_PAGE_PORT:-3005}:3001"
+      - "${STATUS_PAGE_PROXY_BIND:-${BIND_INTERNAL:-127.0.0.1}}:${STATUS_PAGE_PORT:-3005}:3001"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     logging:
