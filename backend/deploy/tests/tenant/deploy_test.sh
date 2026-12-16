@@ -16,6 +16,15 @@ export TENANT_DEPLOY_POLL=0 TENANT_LOCK_TIMEOUT=0
 export FX=$WORK/fx FX_PROJECT=rpg-t-alpha
 unset TENANT_ENVIRONMENTS_TSV TENANT_ENV_EXAMPLE TENANT_DEPLOY_TIMEOUT TENANT_IMAGE_KEEP TENANT_SMOKE_TIMEOUT TENANT_SMOKE_FLAGS TENANT_SMOKETEST_BIN SMOKE_SEALED SMOKE_ENCODING
 mkdir "$WORK/bin" || exit 1
+source "$HERE/fake-age.sh"
+tenant_test_secrets_setup "$WORK" || exit 1
+SOURCE_DEPLOY=$DEPLOY
+DEPLOY=$WORK/fixture/backend/deploy
+mkdir -p "$DEPLOY/tenant" "$DEPLOY/../smoketest"
+cp "$SOURCE_DEPLOY/tenant/"{tenant.sh,lib.sh,secrets.sh,smoke.sh,deploy-tenant.sh} "$DEPLOY/tenant/" || exit 1
+cp "$SOURCE_DEPLOY/"{.env.example,environments.tsv,internal-ports.sh} "$DEPLOY/" || exit 1
+TENANT=$DEPLOY/tenant/tenant.sh
+DEPLOY_VERB=$DEPLOY/tenant/deploy-tenant.sh
 
 # ---------------------------------------------------------------- shims ---
 # Fixture files (all under $FX, rebuilt by new_case):
@@ -29,7 +38,7 @@ mkdir "$WORK/bin" || exit 1
 #   stop-fail, up-fail, rm-fail   make that command fail
 #   arm-up-fail          the smoketest fails and makes every later `compose up` fail
 #   compose-env.log      one line per compose call that had GAMESERVER_IMAGE in its environment
-#   smoke-secrets.log    credentials received by smoke (fixture only, never command output)
+#   smoke-secrets.log    hashes of credentials received by smoke
 cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 printf 'docker %s\n' "$*" >> "$FX/calls.log"
@@ -89,6 +98,12 @@ case "${1:-}" in
             if [[ -z $sub ]]; then case "$a" in ps|stop|up|exec) sub=$a ;; esac; fi
             prev=$a
         done
+        [[ -n ${JWT_SECRET:-} && -n ${REDIS_PASSWORD:-} ]] || exit 71
+        [[ $(printf '%s' "$JWT_SECRET" | sha256sum | cut -d' ' -f1) == "$(cat "$FX/expected-jwt.hash")" ]] || exit 72
+        for a in "$@"; do [[ $a != *"$JWT_SECRET"* && $a != *"$REDIS_PASSWORD"* ]] || exit 73; done
+        if [[ -n ${TLS_DIR:-} ]]; then
+            [[ $TLS_DIR == "$TENANT_RUNTIME_DIR/alpha/tls" && -s $TLS_DIR/tls.key ]] || exit 74
+        fi
         cfile=$FX/container-$project
         case "$sub" in
             ps) [[ ! -f $cfile ]] || cut -f1 "$cfile" ;;
@@ -129,13 +144,25 @@ cat > "$WORK/bin/go" <<'SHIM'
 #!/usr/bin/env bash
 printf '%s cwd=%s %s\n' "${0##*/}" "$(basename -- "$(pwd)")" "$*" >> "$FX/calls.log"
 printf 'SMOKE_SEALED=%s SMOKE_ENCODING=%s\n' "${SMOKE_SEALED-unset}" "${SMOKE_ENCODING-unset}" >> "$FX/smoke-env.log"
-printf 'JWT_SECRET=%s\nNAKAMA_SERVER_KEY=%s\nTRANSPORT_KEY=%s\n' "${JWT_SECRET-unset}" "${NAKAMA_SERVER_KEY-unset}" "${TRANSPORT_KEY-unset}" >> "$FX/smoke-secrets.log"
+for key in JWT_SECRET NAKAMA_SERVER_KEY TRANSPORT_KEY; do
+    printf '%s=%s\n' "$key" "$(printf '%s' "${!key-unset}" | sha256sum | cut -d' ' -f1)" >> "$FX/smoke-secrets.log"
+done
 [[ ! -e $FX/arm-up-fail ]] || { : > "$FX/up-fail"; exit 1; }
 IFS=$'\t' read -r c ref id state < "$FX/container-$FX_PROJECT" || exit 1
 ! grep -Fxq -- "$id" "$FX/smoke-fail-ids" 2> /dev/null || { echo 'smoketest: scenario failed' >&2; exit 1; }
 exit 0
 SHIM
-chmod +x "$WORK/bin/docker" "$WORK/bin/curl" "$WORK/bin/go" || exit 1
+cat > "$WORK/bin/chown" <<'SHIM'
+#!/usr/bin/env bash
+[[ ${1:-} == 65532:65532 ]]
+SHIM
+cat > "$WORK/bin/sudo" <<'SHIM'
+#!/usr/bin/env bash
+[[ ${1:-} == -n ]] || exit 1
+shift
+exec "$@"
+SHIM
+chmod +x "$WORK/bin/docker" "$WORK/bin/curl" "$WORK/bin/go" "$WORK/bin/chown" "$WORK/bin/sudo" || exit 1
 export PATH=$WORK/bin:$PATH
 
 # -------------------------------------------------------------- fixtures ---
@@ -156,21 +183,31 @@ write_env() { # ID IMAGE-LINE(or empty) PORT-BASE
         printf '# tenant %s\n' "$id"
         printf 'COMPOSE_PROJECT_NAME=rpg-t-%s\n' "$id"
         printf 'GATEWAY_CONTAINER_PORT=%d\nGAMESERVER_METRICS_PORT=%d\nNAKAMA_HTTP_PORT=%d\n' "$base" "$((base+3))" "$((base+8))"
-        printf 'GAMESERVER_MAP_ID=map_01\nREDIS_PASSWORD=s3cret\n'
-        printf 'JWT_SECRET=%s\nNAKAMA_SERVER_KEY=%s\nTRANSPORT_KEY=%s\n' "$TENANT_JWT" "$TENANT_NAKAMA" "$TENANT_TRANSPORT"
+        printf 'GAMESERVER_MAP_ID=map_01\n'
+        printf '# JWT_SECRET: encrypted in state/secrets/%s.env.age\n' "$id"
         [[ -z $image ]] || printf 'GAMESERVER_IMAGE=%s\n' "$image"
         printf 'GRAFANA_PORT=%d\n# trailing comment\n' "$((base+11))"
     } > "$WORK/state/env/$id.env"
+    (
+        source "$DEPLOY/tenant/lib.sh"
+        APPLY=1; tenant_setup "$id"
+        while IFS= read -r key; do TENANT_SECRETS[$key]="fixture-${id}-${key}-561"; done < <(tenant_secret_keys)
+        TENANT_SECRETS[JWT_SECRET]=$TENANT_JWT
+        TENANT_SECRETS[NAKAMA_SERVER_KEY]=$TENANT_NAKAMA
+        TENANT_SECRETS[TRANSPORT_KEY]=$TENANT_TRANSPORT
+        tenant_secrets_write "$(tenant_secrets_path)"
+    ) || return 1
 }
 add_tenant() { # ID PORTS BASE IMAGE
     printf 'tenant-%s\t%s/%s\trpg-t-%s\trpgt-%s\t%s\n' "$1" "$TENANT_DEPLOY_ROOT" "$1" "$1" "$1" "$2" >> "$WORK/state/tenants.tsv"
     write_env "$1" "$4" "$3"
 }
 new_case() {
-    rm -rf -- "$WORK/state" "$FX"
+    rm -rf -- "$WORK/state" "$FX" "$TENANT_RUNTIME_DIR"
     mkdir -p "$WORK/state/env" "$WORK/state/history" "$FX" || return 1
     : > "$FX/images.tsv"
     : > "$CALLS"
+    printf '%s' "$TENANT_JWT" | sha256sum | cut -d' ' -f1 > "$FX/expected-jwt.hash"
     printf '%s\n' "$REG_HEADER" > "$WORK/state/tenants.tsv"
     add_tenant alpha "$PORTS_ALPHA" 20100 "$OLD"
     add_image "$OLD" "$OLD_ID"; add_image "$OLD_ID" "$OLD_ID"
@@ -565,7 +602,7 @@ minimal_path_without() {
     local missing=$1 dir=$WORK/min tool real
     rm -rf -- "$dir" && mkdir -p "$dir" || return 1
     for tool in env bash sh dirname basename rm rmdir mkdir mv cp id realpath readlink awk sed grep cat cut head tail tr sort uniq \
-        mktemp date sleep chmod ls wc timeout find stat touch ln tee xargs hostname ps kill sha256sum expr python3; do
+        mktemp date sleep chmod ls wc timeout find stat touch ln tee xargs hostname ps kill sha256sum expr python3 age age-keygen base64 openssl; do
         real=$(command -v "$tool") || continue
         [[ $real == "$WORK/bin/"* ]] && continue
         printf '#!%s\nexec %q "$@"\n' "$BASH" "$real" > "$dir/$tool" && chmod +x "$dir/$tool" || return 1
@@ -592,7 +629,10 @@ missing_tool_aborts_before_stop() { # go|curl
 
 smoke_secrets_received() {
     local expected
-    expected=$(printf 'JWT_SECRET=%s\nNAKAMA_SERVER_KEY=%s\nTRANSPORT_KEY=%s' "$TENANT_JWT" "$TENANT_NAKAMA" "$TENANT_TRANSPORT")
+    expected=$(printf 'JWT_SECRET=%s\nNAKAMA_SERVER_KEY=%s\nTRANSPORT_KEY=%s' \
+        "$(printf '%s' "$TENANT_JWT" | sha256sum | cut -d' ' -f1)" \
+        "$(printf '%s' "$TENANT_NAKAMA" | sha256sum | cut -d' ' -f1)" \
+        "$(printf '%s' "$TENANT_TRANSPORT" | sha256sum | cut -d' ' -f1)")
     [[ $(cat "$FX/smoke-secrets.log") == "$expected" ]]
 }
 
@@ -601,9 +641,7 @@ smoke_secrets_not_printed() {
     for value in "$TENANT_JWT" "$TENANT_NAKAMA" "$TENANT_TRANSPORT" operator-jwt-561 operator-nakama-561 operator-transport-561; do
         ! grep -Fq -- "$value" "$WORK/stdout" "$WORK/stderr" "$CALLS" || return 1
     done
-    for key in JWT_SECRET NAKAMA_SERVER_KEY TRANSPORT_KEY; do
-        grep -Fq "$key=<redacted>" "$WORK/stdout" || return 1
-    done
+    ! grep -Eq 'JWT_SECRET=|NAKAMA_SERVER_KEY=|TRANSPORT_KEY=' "$CALLS"
 }
 
 tenant_smoke_credentials() { # apply|dry-run|operator|rollback
@@ -624,16 +662,19 @@ tenant_smoke_credentials() { # apply|dry-run|operator|rollback
 
 missing_jwt_aborts_before_stop() { # absent|empty
     new_case || return 1
-    sed '/^JWT_SECRET=/d' "$ENV_ALPHA" > "$WORK/no-jwt"
-    mv "$WORK/no-jwt" "$ENV_ALPHA"
-    if [[ $1 == empty ]]; then printf 'JWT_SECRET=\n' >> "$ENV_ALPHA"; fi
+    (
+        source "$DEPLOY/tenant/lib.sh"
+        APPLY=1; tenant_setup alpha; tenant_secrets_load
+        if [[ $1 == empty ]]; then TENANT_SECRETS[JWT_SECRET]=''; else unset 'TENANT_SECRETS[JWT_SECRET]'; fi
+        tenant_secrets_write "$(tenant_secrets_path)"
+    ) || return 1
     cp "$ENV_ALPHA" "$WORK/env.orig"
     # An operator export cannot hide a missing tenant credential.
     run_exit 1 env JWT_SECRET=operator-jwt-561 bash "$TENANT" deploy alpha --image "$NEW" --apply || return 1
-    grep -Fq 'JWT_SECRET is missing or empty in tenant env file' "$WORK/stderr" || return 1
+    grep -Fq 'JWT_SECRET is missing or empty in tenant secret store' "$WORK/stderr" || return 1
     no_calls && no_lock && cmp -s "$WORK/env.orig" "$ENV_ALPHA" || return 1
     [[ $(container_id) == "$OLD_ID" && $(container_state) == running && $(hist_field 2 5) == aborted ]] || return 1
-    [[ $(hist_field 2 6) == 'preflight: JWT_SECRET is missing or empty in tenant env file' ]] || return 1
+    [[ $(hist_field 2 6) == 'preflight: JWT_SECRET is missing or empty in tenant secret store' ]] || return 1
     ! grep -Fq 'operator-jwt-561' "$WORK/stdout" "$WORK/stderr"
 }
 
@@ -693,14 +734,18 @@ sealed_tenant_dry_run_plan() {
     new_case || return 1
     set_tenant_sealed
     run_exit 0 deploy "$NEW" || return 1
-    grep -Fq 'SMOKE_SEALED=1 SMOKE_ENCODING=proto' "$WORK/stdout" && no_calls
+    grep -Fq 'SMOKE_SEALED=1 SMOKE_ENCODING=proto' "$WORK/stdout" && no_calls && [[ ! -e $FX/smoke-env.log ]]
 }
 
 set_tenant_tls() {
     local dir=${1:-$FX/tls}
-    mkdir -p "$FX/tls" || return 1
+    mkdir -p "$FX/tls" "$TENANT_STATE_DIR/tls/alpha" || return 1
     printf 'dummy public certificate\n' > "$FX/tls/tls.crt"
-    # No private key file is needed by deploy: the smoke client pins only tls.crt.
+    cp "$FX/tls/tls.crt" "$TENANT_STATE_DIR/tls/alpha/tls.crt"
+    (
+        source "$DEPLOY/tenant/lib.sh"; APPLY=1; tenant_setup alpha; tenant_secrets_config
+        printf 'fixture-tls-private-key-561\n' | "${TENANT_AGE_ARGS[@]}" -R "$TEMP_SECRETS_RECIPIENTS" > "$TLS_CERT_DIR/tls.key.age"
+    ) || return 1
     printf 'TLS_DIR=%s\nGATEWAY_TLS_CERT=/etc/gateway/tls/tls.crt\nGATEWAY_TLS_KEY=/private-key-path-never-print\nNAKAMA_TLS_CERT=/nakama/tls/tls.crt\nNAKAMA_TLS_KEY=/another-private-key-path-never-print\n' "$dir" >> "$ENV_ALPHA"
     cp "$ENV_ALPHA" "$WORK/env.orig"
 }
@@ -708,7 +753,7 @@ set_tenant_tls() {
 tls_tenant_smoke_pins() { # absolute|relative
     new_case || return 1
     local dir=$FX/tls cert
-    cert=$(realpath -m -- "$dir/tls.crt")
+    cert=$TENANT_RUNTIME_DIR/alpha/tls/tls.crt
     if [[ $1 == relative ]]; then dir=$(realpath --relative-to="$DEPLOY" -- "$dir"); fi
     set_tenant_tls "$dir" || return 1
     # Exported values must not override the tenant's recorded TLS decision.
@@ -727,7 +772,7 @@ tls_tenant_operator_flags_last() {
     new_case || return 1
     set_tenant_tls || return 1
     TENANT_SMOKE_FLAGS='-nakama-url https://override:7350 -nakama-tls-cert /override.crt -gateway-tls-cert /override.crt' run_exit 0 deploy "$NEW" --apply || return 1
-    grep -Fxq "go cwd=smoketest run ./cmd/smoketest -nakama-url https://localhost:20108 -gateway-addr :20100 -map-id map_01 -nakama-tls-cert $FX/tls/tls.crt -gateway-tls-cert $FX/tls/tls.crt -nakama-url https://override:7350 -nakama-tls-cert /override.crt -gateway-tls-cert /override.crt" "$CALLS"
+    grep -Fxq "go cwd=smoketest run ./cmd/smoketest -nakama-url https://localhost:20108 -gateway-addr :20100 -map-id map_01 -nakama-tls-cert $TENANT_RUNTIME_DIR/alpha/tls/tls.crt -gateway-tls-cert $TENANT_RUNTIME_DIR/alpha/tls/tls.crt -nakama-url https://override:7350 -nakama-tls-cert /override.crt -gateway-tls-cert /override.crt" "$CALLS"
 }
 
 tls_preflight_aborts() { # missing|empty|directory|key-only
@@ -762,6 +807,43 @@ tls_tenant_dry_run_plan() {
 
 dummy_256() { printf 'a%.0s' $(seq 1 256); }
 
+# Assert confidentiality across persistent state, fixture deployment and runtime.
+no_plain_after_deploy() {
+    local mode=$1 key value payload store_before
+    new_case || return 1
+    store_before=$(sha256sum "$TENANT_STATE_DIR/secrets/alpha.env.age")
+    if [[ $mode == failed-rollback ]]; then
+        set_tenant_tls || return 1
+        : > "$FX/arm-up-fail"
+        run_exit 1 deploy "$NEW" --apply || return 1
+        [[ ! -e $TENANT_RUNTIME_DIR/alpha ]] || return 1
+    else run_exit 0 deploy "$NEW" --apply || return 1; fi
+    [[ $(sha256sum "$TENANT_STATE_DIR/secrets/alpha.env.age") == "$store_before" ]] || return 1
+    payload=$(decrypt_store) || return 1
+    while IFS='=' read -r key value; do
+        [[ -n $value ]] || continue
+        ! grep -rFq -- "$value" "$TENANT_STATE_DIR" "$DEPLOY" "$TENANT_RUNTIME_DIR" "$FX" "$WORK/stdout" "$WORK/stderr" 2>/dev/null || return 1
+    done <<< "$payload"
+    printf '%s' "$TENANT_JWT" > "$TENANT_STATE_DIR/planted"
+    grep -rFq -- "$TENANT_JWT" "$TENANT_STATE_DIR" || return 1
+    rm -- "$TENANT_STATE_DIR/planted"
+    ! grep -rFq -- "$TENANT_JWT" "$TENANT_STATE_DIR" "$DEPLOY" 2>/dev/null
+}
+decrypt_store() {
+    local -a age_args
+    read -r -a age_args <<< "$TENANT_AGE_CMD"
+    "${age_args[@]}" -d -i "$TENANT_SECRETS_IDENTITY" < "$TENANT_STATE_DIR/secrets/alpha.env.age"
+}
+legacy_refused() {
+    local mode=$1
+    new_case || return 1
+    printf 'JWT_SECRET=legacy-sensitive-561\n' >> "$ENV_ALPHA"
+    local before
+    before=$(snapshot)
+    if [[ $mode == apply ]]; then run_exit 1 deploy "$NEW" --apply || return 1
+    else run_exit 1 deploy "$NEW" || return 1; fi
+    grep -Fq 'tenant.sh secrets-migrate alpha --apply' "$WORK/stderr" && no_calls && [[ $(snapshot) == "$before" ]] && no_lock
+}
 # ------------------------------------------------------------------- run ---
 cases=0 failures=0
 run_case() {
@@ -775,6 +857,11 @@ run_case() {
         failures=$((failures+1))
     fi
 }
+
+run_case 'encrypted deploy leaves no plaintext values on disk (positive scan control)' no_plain_after_deploy live
+run_case 'failed deploy and rollback clean runtime TLS without plaintext persistent values' no_plain_after_deploy failed-rollback
+run_case 'legacy plaintext apply refuses with migration hint' legacy_refused apply
+run_case 'legacy plaintext dry run refuses with migration hint' legacy_refused dry-run
 
 run_case 'good image goes live: graceful stop, swap, heartbeat, /status, smoketest; env key and history updated' good_image_live
 run_case 'an image missing locally is pulled and goes live' pull_then_live

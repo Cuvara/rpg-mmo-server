@@ -356,7 +356,7 @@ status_tls() {
 no_hardcoded_addresses() {
     # Filter documented loopback/wildcard defaults; inspect scripts, never runtime state.
     ! grep -En 'sg-[0-9a-f]{8,17}|([0-9]{1,3}\.){3}[0-9]{1,3}|[A-Za-z0-9-]+\.(com|net|org|io|invalid|example)([^A-Za-z0-9-]|$)' "$DEPLOY"/tenant/*.sh |
-        grep -vE '127\.0\.0\.1|0\.0\.0\.0|com\.docker\.compose|\.env\.example'
+        grep -vE '127\.0\.0\.1|0\.0\.0\.0|com\.docker\.compose|\.env\.example|age-encryption\.org/v1'
 }
 run_case 'provision allocates three different blocks' provision_three
 for item in 'alpha 20000' 'bravo 20100' 'charlie 20200'; do

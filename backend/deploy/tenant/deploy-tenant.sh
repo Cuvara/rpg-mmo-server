@@ -6,6 +6,9 @@
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
+# Shared health/smoke primitives are also used by tenant rotation.  Keep the
+# deploy-specific presentation and rollback policy in this file.
+source "$(dirname -- "${BASH_SOURCE[0]}")/smoke.sh"
 
 usage() {
     printf 'Usage: %s <tenant-id> --image <ref> [--apply]\n' "${0##*/}" >&2
@@ -49,123 +52,14 @@ SERVICES=("${TENANT_GAMESERVER_SERVICES[@]}")
 SHOW_CMDS=1
 CAPTURED=''
 
-# Print a command the way the other verbs do ("+ " prefix, shell-quoted).
-show() {
-    [[ $SHOW_CMDS == 1 ]] || return 0
-    local arg separator=''
-    printf '+ '
-    for arg in "$@"; do
-        printf '%s' "$separator"
-        case $arg in
-            JWT_SECRET=*|NAKAMA_SERVER_KEY=*|TRANSPORT_KEY=*) printf '%s=<redacted>' "${arg%%=*}" ;;
-            *) printf '%q' "$arg" ;;
-        esac
-        separator=' '
-    done
-    printf '\n'
-}
-# Everything runs from backend/deploy, like the compose --env-file path expects.
-exec_cmd() { (cd -- "$DEPLOY_DIR" && "$@"); }
-run() { show "$@"; exec_cmd "$@"; }
-capture() { show "$@"; CAPTURED=$(exec_cmd "$@"); }
-crun() { tenant_compose_args "$@"; run "${COMPOSE_ARGS[@]}"; }
-ccapture() { tenant_compose_args "$@"; capture "${COMPOSE_ARGS[@]}"; }
-
-env_val() {
-    local value
-    if value=$(tenant_env_get "$ENV_FILE" "$1"); then printf '%s' "$value"; else printf '%s' "${2:-}"; fi
-}
-
 tenant_lock
 require_row
-
-# Values the checks need, read from the env file (never sourced).
-MAP_ID=$(env_val GAMESERVER_MAP_ID map_01)
-GAMESERVER_ID=$(env_val GAMESERVER_ID "gs-dotnet-$MAP_ID")
-METRICS_PORT=$(env_val GAMESERVER_METRICS_PORT "${ROW_PORTS[3]}")
-GATEWAY_PORT=$(env_val GATEWAY_CONTAINER_PORT "${ROW_PORTS[0]}")
-NAKAMA_PORT=$(env_val NAKAMA_HTTP_PORT "${ROW_PORTS[8]}")
-[[ $GAMESERVER_ID =~ ^[A-Za-z0-9._-]+$ ]] || tenant_fail "Unsafe GAMESERVER_ID in env file: $GAMESERVER_ID"
-[[ $MAP_ID =~ ^[A-Za-z0-9._-]+$ ]] || tenant_fail "Unsafe GAMESERVER_MAP_ID in env file: $MAP_ID"
-for port in "$METRICS_PORT" "$GATEWAY_PORT" "$NAKAMA_PORT"; do
-    [[ $port =~ ^[0-9]{1,5}$ ]] || tenant_fail "Malformed port in env file: $port"
-done
-
-# Heartbeat probe: the single quotes keep $REDIS_PASSWORD for the container shell.
-HEARTBEAT_SCRIPT='redis-cli ${REDIS_PASSWORD:+-a "$REDIS_PASSWORD"} --no-auth-warning hget servers:id:'$GAMESERVER_ID' addr'
-STATUS_URL=http://127.0.0.1:$METRICS_PORT/status
-
-# Sealed tenant: GAMESERVER_SEALED=require in the env file means the smoketest must run the
-# sealed handshake over protobuf, exactly as `stack.sh check` derives it. An operator value
-# already exported in this shell wins (SMOKE_SEALED=0 asserts the refusal on purpose).
-# The values differ on purpose: GAMESERVER_SEALED is off|require, SMOKE_SEALED is 0|1.
-SEALED_RAW=$(env_val GAMESERVER_SEALED off)
-SEALED_RAW=${SEALED_RAW%\"}; SEALED_RAW=${SEALED_RAW#\"}; SEALED_RAW=${SEALED_RAW%\'}; SEALED_RAW=${SEALED_RAW#\'}
-# Credentials always come from the tenant file, overriding operator exports (including
-# with an empty value if an optional key is absent): the running tenant uses this file.
-# Keep them unexported here; only the smoketest's `env` invocation receives these values.
-SMOKE_JWT_SECRET=$(env_val JWT_SECRET)
-SMOKE_ENV=(env "JWT_SECRET=$SMOKE_JWT_SECRET" "NAKAMA_SERVER_KEY=$(env_val NAKAMA_SERVER_KEY)" "TRANSPORT_KEY=$(env_val TRANSPORT_KEY)")
-SMOKE_PREFLIGHT_ERROR=''
-if [[ -z $SMOKE_JWT_SECRET ]]; then SMOKE_PREFLIGHT_ERROR='JWT_SECRET is missing or empty in tenant env file'; fi
-SMOKE_COMMAND=(go run ./cmd/smoketest)
-if [[ -n ${TENANT_SMOKETEST_BIN:-} ]]; then
-    # Resolve relative paths before run_smoke changes its working directory.
-    SMOKE_BIN=$(realpath -m -- "$TENANT_SMOKETEST_BIN")
-    SMOKE_COMMAND=("$SMOKE_BIN")
-    if [[ ! -f $SMOKE_BIN || ! -x $SMOKE_BIN ]]; then
-        SMOKE_PREFLIGHT_ERROR=${SMOKE_PREFLIGHT_ERROR:-'TENANT_SMOKETEST_BIN must name an executable file'}
-    fi
-fi
-if [[ $SEALED_RAW == require ]]; then
-    SMOKE_SEALED_VALUE=${SMOKE_SEALED:-1}
-    SMOKE_ENCODING_VALUE=${SMOKE_ENCODING:-proto}
-    if [[ $SMOKE_SEALED_VALUE != 0 && $SMOKE_ENCODING_VALUE != proto ]]; then
-        tenant_fail "tenant $TENANT_ID runs GAMESERVER_SEALED=require: SMOKE_ENCODING=$SMOKE_ENCODING_VALUE cannot seal (only proto can); set SMOKE_ENCODING=proto or SMOKE_SEALED=0"
-    fi
-    SMOKE_ENV+=("SMOKE_SEALED=$SMOKE_SEALED_VALUE" "SMOKE_ENCODING=$SMOKE_ENCODING_VALUE")
-    if [[ $SMOKE_SEALED_VALUE == 0 ]]; then
-        printf 'WARNING: GAMESERVER_SEALED=require and SMOKE_SEALED=0: the smoketest WILL be refused at the join\n' >&2
-    fi
+tenant_secrets_refuse_plain
+if [[ $APPLY == 1 ]]; then
+    tenant_secrets_load
 fi
 
-# TLS flags use the host certificate, never the in-container certificate paths. Resolve
-# relative TLS_DIR against deploy before the smoketest changes its working directory.
-tls_env_val() {
-    local value
-    value=$(env_val "$1")
-    value=${value%\"}; value=${value#\"}; value=${value%\'}; value=${value#\'}
-    printf '%s' "$value"
-}
-NAKAMA_SCHEME=http TLS_HOST_CERT='' TLS_PREFLIGHT_ERROR=''
-SMOKE_TLS_ARGS=()
-NAKAMA_CERT=$(tls_env_val NAKAMA_TLS_CERT)
-GATEWAY_CERT=$(tls_env_val GATEWAY_TLS_CERT)
-if [[ -n $NAKAMA_CERT ]]; then NAKAMA_SCHEME=https; fi
-if [[ -n $NAKAMA_CERT$GATEWAY_CERT$(tls_env_val NAKAMA_TLS_KEY)$(tls_env_val GATEWAY_TLS_KEY) ]]; then
-    TENANT_TLS_DIR=$(tls_env_val TLS_DIR)
-    if [[ -z $TENANT_TLS_DIR ]]; then
-        TLS_PREFLIGHT_ERROR='TLS is configured but TLS_DIR is empty; no host certificate to pin'
-    else
-        [[ $TENANT_TLS_DIR == /* ]] || TENANT_TLS_DIR=$DEPLOY_DIR/$TENANT_TLS_DIR
-        TLS_HOST_CERT=$(realpath -m -- "$TENANT_TLS_DIR/tls.crt")
-        if [[ ! -f $TLS_HOST_CERT || ! -r $TLS_HOST_CERT ]]; then
-            TLS_PREFLIGHT_ERROR='TLS is configured but TLS_DIR/tls.crt is missing or unreadable'
-        fi
-    fi
-    if [[ -n $NAKAMA_CERT ]]; then SMOKE_TLS_ARGS+=(-nakama-tls-cert "$TLS_HOST_CERT"); fi
-    if [[ -n $GATEWAY_CERT ]]; then SMOKE_TLS_ARGS+=(-gateway-tls-cert "$TLS_HOST_CERT"); fi
-fi
-
-smoke_argv() {
-    SMOKE_ARGS=("${SMOKE_COMMAND[@]}" -nakama-url "$NAKAMA_SCHEME://localhost:$NAKAMA_PORT" -gateway-addr ":$GATEWAY_PORT" -map-id "$MAP_ID" "${SMOKE_TLS_ARGS[@]}")
-    local -a extra=()
-    # shellcheck disable=SC2206
-    extra=(${TENANT_SMOKE_FLAGS:-})
-    if ((${#extra[@]} > 0)); then SMOKE_ARGS+=("${extra[@]}"); fi
-    if ((${#SMOKE_ENV[@]} > 0)); then SMOKE_ARGS=("${SMOKE_ENV[@]}" "${SMOKE_ARGS[@]}"); fi
-    if command -v timeout > /dev/null 2>&1; then SMOKE_ARGS=(timeout "$SMOKE_TIMEOUT" "${SMOKE_ARGS[@]}"); fi
-}
+tenant_smoke_init
 
 ENV_PREV_PRESENT=0 ENV_PREV_RAW=''
 if ENV_PREV_RAW=$(tenant_env_get "$ENV_FILE" GAMESERVER_IMAGE); then ENV_PREV_PRESENT=1; fi
@@ -197,6 +91,7 @@ if [[ $APPLY == 0 ]]; then
         printf '# 6. smoketest\n'
         smoke_argv
         show cd ../smoketest
+        if ((${#SMOKE_ENV[@]})); then show "${SMOKE_ENV[@]}"; fi
         show "${SMOKE_ARGS[@]}"
         printf '# 7. on any failure: automatic rollback to the previous image, then the same health checks\n'
         tenant_compose_args stop "${SERVICES[@]}"; show "${COMPOSE_ARGS[@]}"
@@ -234,6 +129,9 @@ if ((${#PREFLIGHT_MISSING[@]} > 0)); then
         printf 'WARNING: cannot write release history %s\n' "$HISTORY_FILE" >&2
     exit 1
 fi
+
+tenant_runtime_tls_prepare
+tenant_smoke_init
 
 FROM_REF=$ENV_IMAGE FROM_ID='' HAD_CONTAINER=0 TO_ID='' FAIL_REASON='' HEALTH_REASON=''
 ROLLBACK_BY_ID=0 ROLLBACK_TARGET=''
@@ -279,6 +177,7 @@ if [[ $HAD_CONTAINER == 0 ]]; then
     FROM_ID=$(image_id "$FROM_REF") || FROM_ID=''
 fi
 if [[ $HAD_CONTAINER == 1 && $TO_ID == "$FROM_ID" ]]; then
+    TENANT_RUNTIME_KEEP=1
     printf 'NO CHANGE: %s already live\n' "$IMAGE"
     exit 0
 fi
@@ -290,67 +189,6 @@ if [[ -n $FROM_ID ]]; then
     if [[ $NOW_ID != "$FROM_ID" ]]; then ROLLBACK_BY_ID=1 ROLLBACK_TARGET=$FROM_ID; fi
 fi
 printf 'From image: %s (%s)\nTo image: %s (%s)\nRollback target: %s\n' "$FROM_REF" "${FROM_ID:-unknown}" "$IMAGE" "$TO_ID" "$ROLLBACK_TARGET"
-
-# Health: per service, container running the expected image, registry heartbeat, /status.
-CHK_A=FAIL CHK_B=FAIL CHK_C=FAIL
-check_service() { # SERVICE EXPECTED_IMAGE_ID (empty = any)
-    local svc=$1 want=$2 cid state img hb
-    CHK_A=FAIL CHK_B=FAIL CHK_C=FAIL
-    if ccapture ps -q "$svc" && [[ -n $CAPTURED ]]; then
-        cid=${CAPTURED%%$'\n'*}
-        cid=${cid%$'\r'}
-        if capture docker inspect --format $'{{.State.Status}}\t{{.Image}}' "$cid" && [[ $CAPTURED == *$'\t'* ]]; then
-            state=${CAPTURED%%$'\t'*}
-            img=${CAPTURED#*$'\t'}
-            img=${img%$'\r'}
-            if [[ $state == running && ( -z $want || $img == "$want" ) ]]; then CHK_A=ok; fi
-        fi
-    fi
-    if ccapture exec -T redis sh -c "$HEARTBEAT_SCRIPT"; then
-        hb=${CAPTURED//[$'\r\n ']/}
-        if [[ -n $hb ]]; then CHK_B=ok; fi
-    fi
-    if command -v curl > /dev/null 2>&1 && capture curl -fsS --max-time 5 "$STATUS_URL"; then CHK_C=ok; fi
-    return 0
-}
-
-# POLL=0 checks each service exactly once (no waiting).
-wait_healthy() { # EXPECTED_IMAGE_ID
-    local want=$1 svc start attempts
-    HEALTH_REASON=''
-    for svc in "${SERVICES[@]}"; do
-        start=$SECONDS attempts=0
-        SHOW_CMDS=1
-        while :; do
-            attempts=$((attempts+1))
-            check_service "$svc" "$want"
-            SHOW_CMDS=0
-            printf 'health %s attempt %d: container=%s heartbeat=%s status=%s\n' "$svc" "$attempts" "$CHK_A" "$CHK_B" "$CHK_C"
-            if [[ $CHK_A == ok && $CHK_B == ok && $CHK_C == ok ]]; then break; fi
-            if ((POLL == 0 || SECONDS - start >= TIMEOUT)); then
-                SHOW_CMDS=1
-                HEALTH_REASON="health: $svc not healthy after ${attempts} check(s) / $((SECONDS - start))s (container=$CHK_A heartbeat=$CHK_B status=$CHK_C)"
-                return 1
-            fi
-            sleep "$POLL"
-        done
-        SHOW_CMDS=1
-    done
-    return 0
-}
-
-run_smoke() {
-    SMOKE_REASON=''
-    local status=0
-    if [[ -z ${TENANT_SMOKETEST_BIN:-} ]] && ! command -v go > /dev/null 2>&1; then SMOKE_REASON='smoketest: go not found'; return 1; fi
-    smoke_argv
-    show cd ../smoketest
-    show "${SMOKE_ARGS[@]}"
-    (cd -- "$DEPLOY_DIR/../smoketest" && "${SMOKE_ARGS[@]}") || status=$?
-    if ((status == 0)); then return 0; fi
-    if ((status == 124)); then SMOKE_REASON="smoketest: timed out after ${SMOKE_TIMEOUT}s"; else SMOKE_REASON="smoketest: failed (exit $status)"; fi
-    return 1
-}
 
 swap_and_verify() {
     tenant_lock_held || { FAIL_REASON='state lock lost before swap'; return 1; }
@@ -445,12 +283,14 @@ tenant_internal_ports config
 tenant_assert_locked
 if ! crun stop "${SERVICES[@]}"; then
     printf 'tenant: graceful stop failed; trying to restore the running state\n' >&2
-    crun up -d --no-deps "${SERVICES[@]}" || printf 'WARNING: could not restart %s after the failed stop\n' "${SERVICES[*]}" >&2
+    if crun up -d --no-deps "${SERVICES[@]}"; then TENANT_RUNTIME_KEEP=1
+    else printf 'WARNING: could not restart %s after the failed stop\n' "${SERVICES[*]}" >&2; fi
     record aborted 'graceful stop failed'
     exit 1
 fi
 
 if swap_and_verify; then
+    TENANT_RUNTIME_KEEP=1
     record live 'healthy and smoke passed'
     prune_images
     printf 'APPLIED: %s live on %s\n' "${SERVICES[*]}" "$IMAGE"
@@ -459,6 +299,7 @@ fi
 
 printf 'tenant: deploy of %s to %s failed (%s); rolling back to %s\n' "$TENANT_ID" "$IMAGE" "$FAIL_REASON" "$ROLLBACK_TARGET" >&2
 if rollback; then
+    TENANT_RUNTIME_KEEP=1
     record rolled-back "$FAIL_REASON"
     printf 'ROLLED BACK: %s serves %s again; deploy failed: %s\n' "${SERVICES[*]}" "$ROLLBACK_TARGET" "$FAIL_REASON" >&2
     exit 1
