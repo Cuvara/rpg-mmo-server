@@ -76,8 +76,9 @@ type logger interface {
 // works the same whether the registry lives in-process (MemoryServerRegistry)
 // or in Redis (redisstore.ServerRegistry, shared by every gateway instance).
 type RegistryService struct {
-	reg       storage.ServerRegistry
-	allocator Allocator
+	reg         storage.ServerRegistry
+	allocator   Allocator
+	coordinator storage.AllocationCoordinator
 
 	// metrics is nil unless WithMetrics was passed; recording is nil-safe.
 	metrics *metrics.Metrics
@@ -128,6 +129,12 @@ type allocationCall struct {
 
 // Option customises a RegistryService at construction time.
 type Option func(*RegistryService)
+
+// WithCoordinator enables cross-replica map allocation single-flight. Nil keeps
+// the original in-process allocation path.
+func WithCoordinator(c storage.AllocationCoordinator) Option {
+	return func(s *RegistryService) { s.coordinator = c }
+}
 
 // WithMetrics attaches the Prometheus metric set so allocator requests are
 // counted (gateway_allocations_total).
@@ -406,6 +413,24 @@ func (s *RegistryService) findServer(ctx context.Context, gameID, mapID string) 
 	if err != nil {
 		return storage.ServerInfo{}, fmt.Errorf("find servers: %w", err)
 	}
+	info, err := s.selectRegisteredServer(servers, gameID, mapID)
+	if len(servers) > 0 || !errors.Is(err, ErrNoServerAvailable) {
+		return info, err
+	}
+	if s.allocator != nil {
+		if until, ok := s.mismatchRemembered(gameID, mapID); ok {
+			return storage.ServerInfo{}, fmt.Errorf(
+				"%w: game %q map %q was allocated a server for another game or map; not allocating again for %s",
+				ErrFleetMapMismatch, gameID, mapID, time.Until(until).Round(time.Second))
+		}
+		return s.allocateOnce(ctx, gameID, mapID)
+	}
+	return storage.ServerInfo{}, fmt.Errorf("%w %s", ErrNoServerAvailable, mapID)
+}
+
+// selectRegisteredServer applies identical game, map and capacity checks to
+// ordinary lookups and cross-replica allocation followers without allocating.
+func (s *RegistryService) selectRegisteredServer(servers []storage.ServerInfo, gameID, mapID string) (storage.ServerInfo, error) {
 
 	// Defence in depth on the registry path. FindByGameAndMapID is keyed by
 	// (game, map_id), so every entry should already serve that game and map; one that does not
@@ -496,17 +521,6 @@ func (s *RegistryService) findServer(ctx context.Context, gameID, mapID string) 
 	// a refusal, not a fallback (ADR-2).
 	if len(servers) > 0 {
 		return storage.ServerInfo{}, fmt.Errorf("%w %s: all %d servers full", ErrNoServerAvailable, mapID, len(servers))
-	}
-
-	if s.allocator != nil {
-		// A map already proven unservable by the configured fleet is refused
-		// before the allocation API is called at all — see rememberMismatch.
-		if until, ok := s.mismatchRemembered(gameID, mapID); ok {
-			return storage.ServerInfo{}, fmt.Errorf(
-				"%w: game %q map %q was allocated a server for another game or map; not allocating again for %s",
-				ErrFleetMapMismatch, gameID, mapID, time.Until(until).Round(time.Second))
-		}
-		return s.allocateOnce(ctx, gameID, mapID)
 	}
 
 	return storage.ServerInfo{}, fmt.Errorf("%w %s", ErrNoServerAvailable, mapID)
@@ -643,7 +657,11 @@ func (s *RegistryService) allocateOnce(ctx context.Context, gameID, mapID string
 	// reach the one caller that stacks every timeout (issue #235).
 	detached := context.WithoutCancel(ctx)
 	go func() {
-		call.info, call.err = s.allocateAndWait(detached, gameID, mapID)
+		if s.coordinator == nil {
+			call.info, call.err = s.allocateAndWait(detached, gameID, mapID)
+		} else {
+			call.info, call.err = s.allocateCoordinated(detached, gameID, mapID)
+		}
 		s.allocMu.Lock()
 		delete(s.allocInFlight, gameMapKey{gameID, mapID})
 		s.allocMu.Unlock()

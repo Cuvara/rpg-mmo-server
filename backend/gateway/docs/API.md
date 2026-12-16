@@ -386,12 +386,42 @@ only `constants.JoinTokenTTL` (30s), minting earlier would burn the client's onl
 token on an address that is not answering. If the entry never appears the client
 gets the retryable `server is starting, retry shortly` and **no** token.
 
-**Allocation is single-flight per `map_id`.** Concurrent `MsgEnterWorld` calls for
-one unserved map produce exactly one allocation; the rest wait for it and share
-its outcome. Without that, the retry this API asks for is an amplifier — each
+**Allocation is single-flight per `(game, map_id)`.** Concurrent `MsgEnterWorld`
+calls share one in-process detached allocation. On the Redis backend a fenced
+`map:{game}:{map_id}` lease also elects one replica to allocate and wait for
+self-registration. Other replicas poll the map index within
+`--allocation-wait-timeout`, applying the same game, map and capacity checks;
+timeout or coordinator failure returns `server is starting, retry shortly`.
+The elected replica rechecks the registry under its lease before allocating.
+The lease TTL is the allocator timeout plus the registration wait plus a 5s
+margin; bounded work and fenced release prevent indefinite ownership after a
+crash. The memory backend leaves the coordinator nil and keeps its original
+in-process behaviour. Without single-flight the retry this API asks for is an amplifier — each
 retry of `server is starting, retry shortly` would allocate another pod, only one
 can ever win the `map_id` registration, and nothing deallocates the losers. A
 failed allocation is never cached, so the next request is free to try again.
+
+**Redis reserves map capacity before token issuance.** A 5s
+`player:{game}:{user_id}` lease serializes assignments across replicas. A retry
+reuses its live reservation when that server still serves the requested game
+and map, even when the server now reports full, refreshes the reservation, and
+mints a fresh token with the existing claim format. Contenders poll briefly
+(at most 2s, bounded by the handler deadline), then refresh the winner's
+reservation under the player lease. There is one live reservation per
+`(game, user_id)`. A stale reservation is removed under that lease before a new
+one is made. An atomic capacity check admits only when reported `player_count`
+plus live pending reservations is below capacity; a full result returns
+`no server available for map` and never asks the allocator for another server.
+Token issuance failure releases a fresh reservation. Existing reservations are
+kept on a failed retry. Dungeon assignment is unchanged.
+
+`--slot-reservation-ttl` defaults to `constants.JoinTokenTTL` (30s); startup
+requires `0 < ttl <= 30s`. The TTL bounds pending capacity after a gateway crash.
+A shorter value releases abandoned slots sooner but also shortens the window
+in which a delayed join is counted as pending; keep the default unless that
+tradeoff is deliberate. A joined player may be counted in both the server's
+heartbeat and the pending reservations until expiry, causing conservative
+temporary refusals. Redis coordination errors fail closed for assignment.
 
 **An exhausted fleet is retryable; every other allocator failure is not.** When
 the allocation API answers `UnAllocated`, `AllocateServer` returns
@@ -546,6 +576,11 @@ start-up. For the two wait knobs a non-positive env value is also ignored; for
 | `(*SessionManager).RefreshSession(ctx, sessionID) error` | `gateway/session` | Re-arms the session TTL; errors when the session is gone |
 | `registry.NewRegistryServiceWithAllocator(reg, alloc)` | `gateway/registry` | Registry that asks an `Allocator` for a new instance when a map has **no** live server |
 | `registry.WithAllocationWait(timeout, interval)` | `gateway/registry` | Bounds the wait for an allocated server's own registry entry |
+| `registry.WithCoordinator(storage.AllocationCoordinator)` | `gateway/registry` | Cross-replica map allocation lease; nil keeps in-process single-flight |
+| `server.WithAllocationCoordinator(storage.AllocationCoordinator)` / `WithSlotReservationTTL(time.Duration)` | `gateway/server` | Coordinated map assignment and pending slot lifetime; nil keeps the legacy path |
+| `transfer.AssignOptions` / `AssignMapCharacterWithOptions(..., opts)` | `gateway/transfer` | Optional `Coordinator`, `ReservationTTL`, `Metrics`, `Logger`; refreshes idempotent reservations before issuing fresh tokens |
+| `transfer.AssignMapCharacterWithCoordinator(..., coordinator, ttl)` | `gateway/transfer` | Convenience form without instrumentation; `AssignMapCharacter` retains its signature and nil behaviour |
+| `(*metrics.Metrics).AllocationLockContention(game, kind)` / `AllocationLeaseLost(game, kind)` / `AllocationRetry(game, reason)` / `SlotReservationResult(game, result)` | `gateway/metrics` | Nil-safe coordination counters with closed label sets; game values follow `SetGames` / `GameLabel` |
 | `registry.ErrKindNotConfigured` | `gateway/registry` | Sentinel: no Fleet configured for the requested (game, kind) — the default state of `KindDungeon`, and of every kind for a game without `ALLOCATOR_FLEET_*_<GAME>`. The message names the game and the setting |
 | `(*RegistryService).FindServerGame(ctx, gameID, mapID)` | `gateway/registry` | Lookup by (game, map) through `storage.ServerRegistry.FindByGameAndMapID`; refuses an entry of another game with `ErrFleetMapMismatch`. `FindServer(ctx, mapID)` is the `cuvara` form |
 | `registry.Allocator.AllocateServer(ctx, gameID, mapID)` / `(*RegistryService).AllocateDungeon(ctx, gameID, contentID)` | `gateway/registry` | Allocation for a game (empty = `cuvara`); `AllocationRequest.Game` likewise |
