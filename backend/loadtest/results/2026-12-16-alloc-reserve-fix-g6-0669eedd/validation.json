@@ -1,0 +1,560 @@
+{
+  "shell_syntax": {
+    "checked": 2,
+    "failures": 0
+  },
+  "python_syntax": {
+    "checked": 5,
+    "failures": 0
+  },
+  "json_parse": {
+    "checked": 60,
+    "failures": 0
+  },
+  "evidence_checks": {
+    "checked": 130,
+    "failures": 0,
+    "checks": [
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z clean/advancing",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z no restart/config mutation",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z generator journal",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z hold before",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z hold after",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z generator identity",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z Prometheus gateway_auth_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z Prometheus gateway_auth_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z Prometheus gateway_auth_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z Prometheus gateway_session_setup_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z Prometheus gateway_session_setup_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z Prometheus gateway_session_setup_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z two gateways",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z admission",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z primary series live",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r1-20261216T114110Z capacity accounting",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z clean/advancing",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z no restart/config mutation",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z generator journal",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z hold before",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z hold after",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z generator identity",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z Prometheus gateway_auth_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z Prometheus gateway_auth_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z Prometheus gateway_auth_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z Prometheus gateway_session_setup_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z Prometheus gateway_session_setup_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z Prometheus gateway_session_setup_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z two gateways",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z admission",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z primary series live",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-2gw-ramp-p100-r2-20261216T114531Z capacity accounting",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z clean/advancing",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z no restart/config mutation",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z generator journal",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z hold before",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z hold after",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z generator identity",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z Prometheus gateway_auth_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z Prometheus gateway_auth_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z Prometheus gateway_auth_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z Prometheus gateway_session_setup_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z Prometheus gateway_session_setup_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z Prometheus gateway_session_setup_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z admission",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z primary series live",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r1-20261216T113543Z capacity accounting",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z clean/advancing",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z no restart/config mutation",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z generator journal",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z hold before",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z hold after",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z generator identity",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z Prometheus gateway_auth_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z Prometheus gateway_auth_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z Prometheus gateway_auth_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z Prometheus gateway_session_setup_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z Prometheus gateway_session_setup_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z Prometheus gateway_session_setup_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z admission",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z primary series live",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-churn-p100-r2-20261216T115405Z capacity accounting",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z clean/advancing",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z no restart/config mutation",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z generator journal",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z hold before",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z hold after",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z generator identity",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z Prometheus gateway_auth_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z Prometheus gateway_auth_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z Prometheus gateway_auth_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z Prometheus gateway_session_setup_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z Prometheus gateway_session_setup_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z Prometheus gateway_session_setup_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z admission",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r2-20261216T112729Z primary series live",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z clean/advancing",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z no restart/config mutation",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z generator journal",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z hold before",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z hold after",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z generator identity",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z Prometheus gateway_auth_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z Prometheus gateway_auth_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z Prometheus gateway_auth_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z Prometheus gateway_session_setup_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z Prometheus gateway_session_setup_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z Prometheus gateway_session_setup_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z admission",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ctl-p5-r3-20261216T115928Z primary series live",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z clean/advancing",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z no restart/config mutation",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z generator journal",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z hold before",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z hold after",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z generator identity",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z Prometheus gateway_auth_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z Prometheus gateway_auth_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z Prometheus gateway_auth_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z Prometheus gateway_session_setup_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z Prometheus gateway_session_setup_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z Prometheus gateway_session_setup_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z admission",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z primary series live",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r2-20261216T113128Z capacity accounting",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z clean/advancing",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z no restart/config mutation",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z generator journal",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z hold before",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z hold after",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z generator identity",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z Prometheus gateway_auth_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z Prometheus gateway_auth_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z Prometheus gateway_auth_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z Prometheus gateway_session_setup_duration_seconds 0.5",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z Prometheus gateway_session_setup_duration_seconds 0.95",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z Prometheus gateway_session_setup_duration_seconds 0.99",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z admission",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z primary series live",
+        "pass_": true
+      },
+      {
+        "check": "ag6f-ramp-p100-r3-20261216T114954Z capacity accounting",
+        "pass_": true
+      },
+      {
+        "check": "cleanup/restore.txt",
+        "pass_": true
+      },
+      {
+        "check": "cleanup/runner-restarted.txt",
+        "pass_": true
+      },
+      {
+        "check": "cleanup/holds-clear.txt",
+        "pass_": true
+      },
+      {
+        "check": "cleanup/security-rule.txt",
+        "pass_": true
+      },
+      {
+        "check": "cleanup/second-gateway.txt",
+        "pass_": true
+      },
+      {
+        "check": "cleanup/generator.txt",
+        "pass_": true
+      },
+      {
+        "check": "cleanup/generator-final-state.json",
+        "pass_": true
+      },
+      {
+        "check": "cleanup/tunnels-matrix.txt",
+        "pass_": true
+      },
+      {
+        "check": "both exact runners restarted",
+        "pass_": true
+      },
+      {
+        "check": "generator stopped",
+        "pass_": true
+      }
+    ]
+  },
+  "sensitive_pattern_findings": [],
+  "prometheus_cross_check": {
+    "exact_quantiles": 47,
+    "proven_float_boundary_cases": [
+      {
+        "run_id": "ag6f-ramp-p100-r3-20261216T114954Z",
+        "metric": "gateway_session_setup_duration_seconds",
+        "quantile": "0.99",
+        "raw_ms": 10.0,
+        "prometheus_ms": 25.000000000000334,
+        "normalized_buckets_checked": 14,
+        "explanation": "Uniform scrape extrapolation plus floating-point rounding at a flat 99% bucket boundary; all bucket proportions match."
+      }
+    ]
+  },
+  "test_suites": {
+    "status": "NOT_RUN",
+    "command": "go test ./...; dotnet test; go test -tags integration -v -race -timeout 900s",
+    "reason": "Dispatch restricts this worker to syntax checks; task verify session owns suites."
+  }
+}

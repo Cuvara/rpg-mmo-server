@@ -1,0 +1,130 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile.gameserver-dotnet
+#1 transferring dockerfile: 6.00kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra
+#2 ...
+
+#3 [internal] load metadata for mcr.microsoft.com/dotnet/sdk:10.0-alpine
+#3 DONE 0.2s
+
+#2 [internal] load metadata for mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra
+#2 DONE 0.2s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [runtime 1/5] FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra@sha256:3cbe25f1191732382e57618b43441c81fe08aee21e5a69efc18e5054c85a2b53
+#5 resolve mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra@sha256:3cbe25f1191732382e57618b43441c81fe08aee21e5a69efc18e5054c85a2b53 0.1s done
+#5 DONE 0.1s
+
+#6 [internal] load build context
+#6 transferring context: 3.29MB 0.1s done
+#6 DONE 0.1s
+
+#7 [rid-probe 1/2] FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e
+#7 resolve mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e 0.1s done
+#7 DONE 0.1s
+
+#8 [rid-probe 2/2] RUN case "amd64" in       amd64) rid=linux-musl-x64 ;;       arm64) rid=linux-musl-arm64 ;;       *) echo "Unsupported TARGETARCH 'amd64'; supported values: amd64, arm64" >&2; exit 1 ;;     esac &&     printf '%s\n' "$rid" > /tmp/dotnet-rid &&     printf 'Selected NativeAOT RID: %s\n' "$rid"
+#8 CACHED
+
+#9 [build 1/8] RUN apk add --no-cache clang build-base zlib-dev
+#9 1.137 ( 1/28) Installing jansson (2.15.0-r0)
+#9 1.140 ( 2/28) Installing binutils (2.45.1-r1)
+#9 1.259 ( 3/28) Installing libmagic (5.47-r2)
+#9 1.311 ( 4/28) Installing file (5.47-r2)
+#9 1.315 ( 5/28) Installing libgcc-static (15.2.0-r5)
+#9 1.348 ( 6/28) Installing libgomp (15.2.0-r5)
+#9 1.355 ( 7/28) Installing gmp (6.3.0-r4)
+#9 1.366 ( 8/28) Installing isl26 (0.26-r2)
+#9 1.400 ( 9/28) Installing mpfr4 (4.2.2-r0)
+#9 1.414 (10/28) Installing mpc1 (1.3.1-r1)
+#9 1.420 (11/28) Installing gcc (15.2.0-r5)
+#9 3.085 (12/28) Installing libstdc++-dev (15.2.0-r5)
+#9 3.251 (13/28) Installing musl-dev (1.2.6-r3)
+#9 3.312 (14/28) Installing g++ (15.2.0-r5)
+#9 3.655 (15/28) Installing make (4.4.1-r4)
+#9 3.661 (16/28) Installing fortify-headers (3.0.1-r2)
+#9 3.664 (17/28) Installing patch (2.8.1-r0)
+#9 3.668 (18/28) Installing build-base (0.5-r4)
+#9 3.668 (19/28) Installing clang22-headers (22.1.3-r2)
+#9 3.728 (20/28) Installing libffi (3.8.3-r0)
+#9 3.731 (21/28) Installing xz-libs (5.8.5-r0)
+#9 3.734 (22/28) Installing libxml2 (2.13.9-r5)
+#9 3.743 (23/28) Installing llvm22-libs (22.1.3-r1)
+#9 5.090 (24/28) Installing clang22-libs (22.1.3-r2)
+#9 5.849 (25/28) Installing llvm22-linker-tools (22.1.3-r1)
+#9 5.854 (26/28) Installing clang22 (22.1.3-r2)
+#9 5.878 (27/28) Installing pkgconf (2.5.1-r0)
+#9 5.881 (28/28) Installing zlib-dev (1.4-r0)
+#9 5.886 Executing busybox-1.37.0-r31.trigger
+#9 5.898 OK: 615.7 MiB in 64 packages
+#9 DONE 8.6s
+
+#10 [build 2/8] WORKDIR /src
+#10 DONE 0.1s
+
+#11 [build 3/8] COPY gameserver-dotnet/Shared.GameLogic/Shared.GameLogic.csproj Shared.GameLogic/
+#11 DONE 0.1s
+
+#12 [build 4/8] COPY gameserver-dotnet/GameServer/GameServer.csproj GameServer/
+#12 DONE 0.1s
+
+#13 [build 5/8] RUN dotnet restore GameServer/GameServer.csproj
+#13 1.642   Determining projects to restore...
+#13 2.683 /src/GameServer/GameServer.csproj : warning NU1510: PackageReference System.Text.Json will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item.
+#13 4.561   Restored /src/Shared.GameLogic/Shared.GameLogic.csproj (in 1.93 sec).
+#13 8.564   Restored /src/GameServer/GameServer.csproj (in 5.92 sec).
+#13 DONE 8.7s
+
+#14 [build 6/8] COPY gameserver-dotnet/Shared.GameLogic/ Shared.GameLogic/
+#14 DONE 0.1s
+
+#15 [build 7/8] COPY gameserver-dotnet/GameServer/ GameServer/
+#15 DONE 0.1s
+
+#16 [build 8/8] RUN dotnet publish GameServer/GameServer.csproj       -c Release       -r "$(cat /tmp/dotnet-rid)"       -o /app
+#16 1.008   Determining projects to restore...
+#16 1.535 /src/GameServer/GameServer.csproj : warning NU1510: PackageReference System.Text.Json will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item.
+#16 1.829   Restored /src/Shared.GameLogic/Shared.GameLogic.csproj (in 354 ms).
+#16 1.900   Restored /src/GameServer/GameServer.csproj (in 424 ms).
+#16 2.071 /src/GameServer/GameServer.csproj : warning NU1510: PackageReference System.Text.Json will not be pruned. This package is automatically available and does not need to be referenced explicitly. Remove the PackageReference item.
+#16 8.465   Shared.GameLogic -> /src/Shared.GameLogic/bin/Release/net10.0/Shared.GameLogic.dll
+#16 115.3 /src/GameServer/World/EcsWorld.cs(2228,31): warning CS0420: 'EcsWorld._queuedStructuralOps': a reference to a volatile field will not be treated as volatile [/src/GameServer/GameServer.csproj]
+#16 115.3 /src/GameServer/World/EcsWorld.cs(2463,28): warning CS0420: 'EcsWorld._queuedStructuralOps': a reference to a volatile field will not be treated as volatile [/src/GameServer/GameServer.csproj]
+#16 115.3 /src/GameServer/Scaffolding/LoadTestSpawner.cs(102,46): warning CA2014: Potential stack overflow. Move the stackalloc out of the loop. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2014) [/src/GameServer/GameServer.csproj]
+#16 115.6   GameServer -> /src/GameServer/bin/Release/net10.0/linux-musl-x64/GameServer.dll
+#16 116.9   Generating native code
+#16 130.1 /root/.nuget/packages/collections.pooled/2.0.0-preview.27/lib/netcoreapp3.0/Collections.Pooled.dll : warning IL3053: Assembly 'Collections.Pooled' produced AOT analysis warnings. [/src/GameServer/GameServer.csproj]
+#16 131.0 /root/.nuget/packages/collections.pooled/2.0.0-preview.27/lib/netcoreapp3.0/Collections.Pooled.dll : warning IL2104: Assembly 'Collections.Pooled' produced trim warnings. For more information see https://aka.ms/il2104 [/src/GameServer/GameServer.csproj]
+#16 210.7   GameServer -> /app/
+#16 DONE 211.2s
+
+#17 [runtime 2/5] RUN addgroup -g 65532 -S nonroot &&     adduser -u 65532 -S nonroot -G nonroot
+#17 CACHED
+
+#18 [runtime 3/5] WORKDIR /app
+#18 CACHED
+
+#19 [runtime 4/5] COPY --from=build /app .
+#19 DONE 0.2s
+
+#20 [runtime 5/5] COPY content/ ./content/
+#20 DONE 0.0s
+
+#21 exporting to image
+#21 exporting layers
+#21 exporting layers 3.5s done
+#21 exporting manifest sha256:dc60d9fde88cbb196dad8cb9751e766d3c33f485c4c2a2dfbdd353bf35396458
+#21 exporting manifest sha256:dc60d9fde88cbb196dad8cb9751e766d3c33f485c4c2a2dfbdd353bf35396458 done
+#21 exporting config sha256:d282937005a081f686807d16b85aa21642eb1d29babb1ed35ba1e3ff6ad27470 done
+#21 exporting attestation manifest sha256:59cab07ebc229d959667a98c6ee7dc86b3931e69edc17387235f674f87ba1ecd 0.0s done
+#21 exporting manifest list sha256:dfef5f144fed74750c96e55daa6732bfe130d88cc63f8fc7d2545a3d5c2be18f done
+#21 naming to docker.io/rpg-mmo/gameserver-dotnet:alloc-reserve-fix done
+#21 unpacking to docker.io/rpg-mmo/gameserver-dotnet:alloc-reserve-fix
+#21 unpacking to docker.io/rpg-mmo/gameserver-dotnet:alloc-reserve-fix 0.5s done
+#21 DONE 4.1s
