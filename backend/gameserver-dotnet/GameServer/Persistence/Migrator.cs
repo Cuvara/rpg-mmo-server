@@ -27,6 +27,18 @@ public sealed class MigrationDriftException : Exception
 /// <param name="AlreadyApplied">Versions that were already recorded and verified.</param>
 public sealed record MigrationResult(IReadOnlyList<int> Applied, IReadOnlyList<int> AlreadyApplied)
 {
+    /// <summary>Versions recorded in the database that this binary does not contain.</summary>
+    public IReadOnlyList<int> UnknownVersions { get; init; } = Array.Empty<int>();
+
+    /// <summary>Highest version recorded in the database after the run.</summary>
+    public int DatabaseMaxVersion { get; init; }
+
+    /// <summary>Highest migration version embedded in this binary.</summary>
+    public int BinaryMaxVersion { get; init; }
+
+    /// <summary>Whether the database contains a migration newer than this binary.</summary>
+    public bool SchemaAhead => UnknownVersions.Count != 0;
+
     /// <summary>True when this run changed nothing.</summary>
     public bool NoOp => Applied.Count == 0;
 }
@@ -120,7 +132,7 @@ public sealed class Migrator
             if (pending.Count == 0)
             {
                 _logger.LogInformation("schema up to date ({Count} migration(s) applied)", applied.Count);
-                return new MigrationResult([], applied.Keys.OrderBy(v => v).ToList());
+                return BuildResult([], applied);
             }
 
             var appliedNow = new List<int>(pending.Count);
@@ -133,7 +145,7 @@ public sealed class Migrator
             _logger.LogInformation("applied {Count} migration(s): {Versions}",
                 appliedNow.Count, string.Join(", ", appliedNow));
 
-            return new MigrationResult(appliedNow, applied.Keys.OrderBy(v => v).ToList());
+            return BuildResult(appliedNow, applied);
         }
         finally
         {
@@ -148,6 +160,19 @@ public sealed class Migrator
                 _logger.LogDebug(ex, "advisory unlock failed (connection closing anyway)");
             }
         }
+    }
+
+    private MigrationResult BuildResult(IReadOnlyList<int> appliedNow,
+        IReadOnlyDictionary<int, (string Name, string Checksum)> history)
+    {
+        var unknown = history.Keys.Where(v => !_scripts.Any(s => s.Version == v)).OrderBy(v => v).ToList();
+        var already = history.Keys.Except(appliedNow).OrderBy(v => v).ToList();
+        return new MigrationResult(appliedNow, already)
+        {
+            UnknownVersions = unknown,
+            DatabaseMaxVersion = history.Keys.Concat(appliedNow).DefaultIfEmpty(0).Max(),
+            BinaryMaxVersion = _scripts.Count == 0 ? 0 : _scripts.Max(s => s.Version)
+        };
     }
 
     /// <summary>Versions currently recorded in <c>schema_migrations</c>, ascending.</summary>
