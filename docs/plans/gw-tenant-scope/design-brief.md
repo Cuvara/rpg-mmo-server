@@ -109,3 +109,12 @@ selector ends in `ErrNoServerAvailable` return `State=UnAllocated` plus that err
   `GAMES` entry outside a configured scope, log `tenant scope` at start, pass `registry.WithScope`.
 - `server`: `clientSafeAssignError` maps `registry.ErrOutOfScope` to the existing
   `msgNoServerAvailable` (terminal, no retry, no new client string).
+
+## As implemented (registry-scope, commit 0f942750)
+
+- The scope never filters candidates. An out-of-scope game is refused with `ErrOutOfScope`
+  before any registry read or allocation. Once the game is in scope, a foreign-game or unlabeled
+  entry returned by a `(game, map)` index is refused loudly with `ErrFleetMapMismatch` (the
+  existing "store index is inconsistent" path), scoped or not, and never triggers an allocation.
+- An allocated (map or dungeon) server that the scope does not admit is refused like the
+  existing game mismatch.
