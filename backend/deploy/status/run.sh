@@ -4,13 +4,24 @@ set +x
 set -euo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 PYTHON_IMAGE='python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64'
-if (( $# < 1 )); then
-    echo 'Usage: bash run.sh INVENTORY [provision.py options]' >&2
-    exit 2
+inventory_args=()
+inventory_mount=()
+if (( $# > 0 )) && [[ "$1" != --* ]]; then
+    inventory=$(realpath -- "$1")
+    shift
+    [[ -f "$inventory" ]] || { echo 'Inventory is not a regular file' >&2; exit 2; }
+    inventory_args=(--inventory /inventory.tsv)
+    inventory_mount=(-v "$inventory:/inventory.tsv:ro")
+else
+    incident=false
+    for option in "$@"; do
+        [[ "$option" != --incident-post && "$option" != --incident-clear ]] || incident=true
+    done
+    if [[ "$incident" != true ]]; then
+        echo 'Usage: bash run.sh INVENTORY [options] | --incident-post/--incident-clear [options]' >&2
+        exit 2
+    fi
 fi
-inventory=$(realpath -- "$1")
-shift
-[[ -f "$inventory" ]] || { echo 'Inventory is not a regular file' >&2; exit 2; }
 # Do not let extra flags bypass the read-only inventory/environment mounts.
 offline=false
 for option in "$@"; do
@@ -40,19 +51,19 @@ if [[ "$offline" != true ]]; then
 fi
 trap 'unset KUMA_PASSWORD' EXIT
 # The password value never appears in docker arguments, only its variable name.
-docker run --rm --network host --read-only --tmpfs /tmp:rw,nosuid,nodev,size=256m \
+docker run --rm --network host --read-only --tmpfs /tmp:rw,exec,nosuid,nodev,size=256m \
     --cap-drop ALL --security-opt no-new-privileges:true \
     -e KUMA_USERNAME -e KUMA_PASSWORD -e PYTHONDONTWRITEBYTECODE=1 \
     -v "$SCRIPT_DIR:/app/status:ro" \
     -v "$SCRIPT_DIR/../environments.tsv:/app/environments.tsv:ro" \
-    -v "$inventory:/inventory.tsv:ro" \
+    "${inventory_mount[@]}" \
     "$PYTHON_IMAGE" sh -ec '
         for option in "$@"; do
             if [ "$option" = --offline ]; then
-                exec python /app/status/provision.py --inventory /inventory.tsv "$@"
+                exec python /app/status/provision.py "$@"
             fi
         done
         python -m venv /tmp/venv
         /tmp/venv/bin/pip --disable-pip-version-check --no-cache-dir install -q -r /app/status/requirements.txt
-        exec /tmp/venv/bin/python /app/status/provision.py --inventory /inventory.tsv "$@"
-    ' status-provisioner "$@"
+        exec /tmp/venv/bin/python /app/status/provision.py "$@"
+    ' status-provisioner "${inventory_args[@]}" "$@"

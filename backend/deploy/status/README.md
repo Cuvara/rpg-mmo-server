@@ -27,12 +27,12 @@ python3 backend/deploy/status/provision.py \
 
 # On the VM, prompts for credentials; only reads current state:
 bash backend/deploy/status/run.sh /root/status-hosts.tsv \
-  --url http://localhost:3001 --dry-run
+  --url http://127.0.0.1:3005 --dry-run
 
 # Apply desired state, using a pre-existing root-owned 0600 password file:
 export KUMA_USERNAME=admin
 export KUMA_PASSWORD_FILE=/root/kuma-admin-password
-bash backend/deploy/status/run.sh /root/status-hosts.tsv --url http://localhost:3001
+bash backend/deploy/status/run.sh /root/status-hosts.tsv --url http://127.0.0.1:3005
 ```
 
 Use Kuma's actual loopback port in `--url` (3001 is Kuma's default; the compose
@@ -69,6 +69,13 @@ It publishes display names while leaving `sendUrl=false` on component entries.
 The page always carries the UDP limitation note. TCP/HTTP checks do not establish
 gameplay health. A changed slug creates another page; it does not delete the old one.
 
+Incident banners can be posted or cleared without an inventory:
+
+```bash
+bash backend/deploy/status/run.sh /root/status-hosts.tsv --incident-post --incident-title "API maintenance" --incident-content "Updates at 15:00 UTC." --incident-style warning
+bash backend/deploy/status/run.sh /root/status-hosts.tsv --incident-clear
+```
+
 The launcher resolves transitive dependencies on each invocation. Only the direct
 client is version-pinned; this is not a fully hashed dependency lock. The PyPI
 1.2.1 source archive SHA-256 is
@@ -83,3 +90,5 @@ Verification commands (the pipeline verification session runs these):
 python3 -m unittest discover -s backend/deploy/tests -p test_status_provisioner.py
 bash backend/deploy/tests/status_provisioner_test.sh
 ```
+
+Optional inventory columns `ignore_tls` and `active` accept `yes`/`no` (defaults `no` and `yes`); `description` is sent to Kuma. `active=no` keeps a component listed while pausing its monitor.

@@ -96,7 +96,7 @@ export KUMA_PASSWORD_FILE=/root/kuma-admin-password
 bash backend/deploy/status/run.sh /root/status-hosts.tsv --url http://localhost:<kuma-loopback-port>
 ```
 
-`--url` is the loopback address where Kuma answers; `run.sh` uses host networking.
+`--url` defaults to `http://127.0.0.1:3005`, matching `STATUS_PAGE_PORT`; override it when needed. `run.sh` uses host networking.
 Exit codes: 0 success, 2 invalid configuration, 1 live failure.
 
 **Idempotence.** Rerun it after any inventory change. Monitors are matched by
@@ -128,9 +128,16 @@ creates a second page and leaves the old one.
 
 A bespoke port is an explicit row (`type` `port`, `target`, `port`) in group `Hosts`.
 
+The optional inventory columns `ignore_tls`, `active`, and `description` accept
+`yes`/`no` for the first two (defaults `no` and `yes`). `ignore_tls=yes` is for a
+liveness-only probe of a known self-signed endpoint, such as manual-stack Nakama.
+`active=no` pauses a monitor while retaining it on the public page; the hosting
+platform control plane is not deployed yet, so its monitor is paused until that
+service exists. `description` is shown on the monitor when supported by Kuma.
+
 ## Incident banner
 
-The provisioner does not manage incidents. Post and clear the banner by hand
+The primary procedure uses the tunnel-only administrator API (public write endpoints intentionally return 404). Post and clear the banner with `--incident-post` and `--incident-clear`; add `--dry-run` to preview without a write. The UI through the tunnel remains an alternative. Post and clear the banner by hand
 through the tunnel (setup step 3), signed in as the administrator:
 
 1. Browse `http://127.0.0.1:3005/manage-status-page`, choose the page `rpg-status`
@@ -190,6 +197,8 @@ the Caddy site block, validate and reload. The volume stays until
 `docker volume rm <project>_status-page-data`.
 
 ## Limitation: the page shares the VM
+
+The VM had about 1.5 GB free before pulling Kuma; the pinned Kuma and Python images left about 300 MB. Check `df -h` before pulling images.
 
 The page runs on the same VM as the stack it watches. A full VM outage, a Docker
 daemon failure or a lost public IP takes the page down with the components. Then

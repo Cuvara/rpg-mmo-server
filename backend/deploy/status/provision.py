@@ -79,6 +79,15 @@ def valid_port(value):
     return port
 
 
+def valid_yes_no(value, field, default=True):
+    value = value.strip().lower() if value is not None else ""
+    if not value:
+        return default
+    if value not in ("yes", "no"):
+        raise ValueError(f"{field} must be yes or no")
+    return value == "yes"
+
+
 def parse_inventory(path):
     """Blank type plus environment denotes a local environment-to-host mapping."""
     rows = read_tsv(path, {"group", "name", "type", "target", "port"})
@@ -89,6 +98,10 @@ def parse_inventory(path):
         if row["group"] not in GROUPS:
             raise ValueError("Unknown inventory group")
         clean_name(row["name"])
+        row["ignore_tls"] = valid_yes_no(row.get("ignore_tls"), "ignore_tls", default=False)
+        row["active"] = valid_yes_no(row.get("active"), "active")
+        if row.get("description"):
+            clean_name(row["description"])
         if row["name"] in names:
             raise ValueError("Duplicate inventory name")
         names.add(row["name"])
@@ -141,9 +154,12 @@ def build_desired(rows, environments, slug="rpg-status", title="RPG service stat
             url_host = f"[{host}]" if ":" in host else host
             expanded.extend([
                 {"group": "Hosts", "name": row["name"] + " gateway", "type": "port",
-                 "target": host, "port": ports["gateway"]},
+                 "target": host, "port": ports["gateway"], "ignore_tls": row["ignore_tls"],
+                 "active": row["active"], "description": row.get("description", "")},
                 {"group": "Hosts", "name": row["name"] + " Nakama", "type": "http",
-                 "target": f"http://{url_host}:{ports['nakama']}/healthcheck"},
+                 "target": f"http://{url_host}:{ports['nakama']}/healthcheck",
+                 "ignore_tls": row["ignore_tls"], "active": row["active"],
+                 "description": row.get("description", "")},
             ])
         else:
             expanded.append(row)
@@ -153,15 +169,18 @@ def build_desired(rows, environments, slug="rpg-status", title="RPG service stat
         if name in monitors:
             raise ValueError("Derived monitor name collides with another component")
         monitor = {"name": name, "type": row["type"], "interval": 60,
-                   "retryInterval": 60, "maxretries": 1, "upsideDown": False}
+                   "retryInterval": 60, "maxretries": 1, "upsideDown": False,
+                   "active": row["active"]}
         if row["type"] == "port":
             monitor.update(hostname=row["target"], port=valid_port(row["port"]))
         else:
-            monitor.update(url=row["target"], method="GET", ignoreTls=False,
+            monitor.update(url=row["target"], method="GET", ignoreTls=row["ignore_tls"],
                            accepted_statuscodes=["200-299"])
             if row["type"] == "keyword":
                 monitor["keyword"] = row["keyword"]
                 monitor["invertKeyword"] = False
+        if row.get("description"):
+            monitor["description"] = row["description"]
         monitors[name] = monitor
         groups[row["group"]].append(name)
     if any(not names for names in groups.values()):
@@ -251,13 +270,25 @@ def reconcile(client, desired, *, dry_run=False, offline=False, prune=False, out
     ids = {monitor["name"]: monitor["id"] for monitor in current["monitors"]}
     for item in writes:
         monitor = desired["monitors"][item["name"]]
+        # Kuma's add/edit handlers do not reconcile running state; use pause/resume.
+        fields = {key: value for key, value in monitor.items() if key != "active"}
         if item["action"] == "create":
-            monitor_id = client.add_monitor(**monitor)["monitorID"]
+            monitor_id = client.add_monitor(**fields)["monitorID"]
             # Tag immediately: interrupted creation must be reviewed before rerun.
             client.add_monitor_tag(tag_id, monitor_id, TAG_VALUE)
             ids[item["name"]] = monitor_id
         else:
-            client.edit_monitor(item["id"], **monitor)
+            monitor_id = item["id"]
+            client.edit_monitor(monitor_id, **fields)
+        previous = next((m for m in current["monitors"] if m["id"] == monitor_id), None)
+        if previous is None:
+            if not monitor["active"]:
+                client.pause_monitor(monitor_id)
+        elif bool(previous.get("active", True)) != monitor["active"]:
+            if monitor["active"]:
+                client.resume_monitor(monitor_id)
+            else:
+                client.pause_monitor(monitor_id)
     page = desired["page"]
     if plan["page"] == "create":
         client.add_status_page(page["slug"], page["title"])
@@ -275,23 +306,72 @@ def reconcile(client, desired, *, dry_run=False, offline=False, prune=False, out
     return plan
 
 
+def plan_incident(slug, *, post=False, clear=False, title=None, content=None, style="info"):
+    """Validate and describe one incident operation without importing the client."""
+    if post == clear:
+        raise ValueError("Choose exactly one incident operation")
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
+        raise ValueError("Invalid status page slug")
+    if style not in ("info", "warning", "danger", "primary", "light", "dark"):
+        raise ValueError("Invalid incident style")
+    if post and (not title or not title.strip() or not content or not content.strip()):
+        raise ValueError("--incident-post requires --incident-title and --incident-content")
+    if clear and (title is not None or content is not None):
+        raise ValueError("Incident title/content require --incident-post")
+    return {"action": "post" if post else "clear", "slug": slug,
+            **({"title": title, "content": content, "style": style} if post else {})}
+
+
+def reconcile_incident(client, plan, *, dry_run=False, output=print):
+    if dry_run:
+        output(f"would {plan['action']} incident on {plan['slug']}")
+        if plan["action"] == "post":
+            output(f"title: {plan['title']}\ncontent: {plan['content']}\nstyle: {plan['style']}")
+        return plan
+    if plan["action"] == "post":
+        client.post_incident(plan["slug"], title=plan["title"], content=plan["content"], style=plan["style"])
+    else:
+        client.unpin_incident(plan["slug"])
+    return plan
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--inventory", type=Path, required=True)
+    parser.add_argument("--inventory", type=Path)
     parser.add_argument("--environments", type=Path, default=Path(__file__).resolve().parents[1] / "environments.tsv")
-    parser.add_argument("--url", default="http://localhost:3001")
+    parser.add_argument("--url", default="http://127.0.0.1:3005")
     parser.add_argument("--slug", default="rpg-status")
     parser.add_argument("--title", default="RPG service status")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--prune", action="store_true")
+    incident_group = parser.add_mutually_exclusive_group()
+    incident_group.add_argument("--incident-post", action="store_true")
+    incident_group.add_argument("--incident-clear", action="store_true")
+    parser.add_argument("--incident-title")
+    parser.add_argument("--incident-content")
+    parser.add_argument("--incident-style", choices=("info", "warning", "danger", "primary", "light", "dark"), default="info")
     args = parser.parse_args(argv)
     try:
+        incident = args.incident_post or args.incident_clear
+        if incident:
+            incident_plan = plan_incident(args.slug, post=args.incident_post, clear=args.incident_clear,
+                                          title=args.incident_title, content=args.incident_content,
+                                          style=args.incident_style)
+            if args.prune:
+                raise ValueError("--prune cannot be used with incident operations")
+        elif args.incident_title is not None or args.incident_content is not None:
+            raise ValueError("Incident title/content require --incident-post")
+        elif args.inventory is None:
+            raise ValueError("--inventory is required")
         if args.offline and not args.dry_run:
             raise ValueError("--offline requires --dry-run")
-        desired = build_desired(parse_inventory(args.inventory), parse_environments(args.environments),
-                                args.slug, args.title)
-        if args.offline:
+        desired = None if incident else build_desired(parse_inventory(args.inventory), parse_environments(args.environments),
+                                                      args.slug, args.title)
+        if args.offline and incident:
+            reconcile_incident(None, incident_plan, dry_run=True)
+            return 0
+        if args.offline and desired is not None:
             reconcile(None, desired, dry_run=True, offline=True, prune=args.prune)
             return 0
         username, password = os.environ.get("KUMA_USERNAME"), os.environ.get("KUMA_PASSWORD")
@@ -306,7 +386,10 @@ def main(argv=None):
         from uptime_kuma_api import UptimeKumaApi
         with UptimeKumaApi(args.url) as client:
             client.login(username, password)
-            reconcile(client, desired, dry_run=args.dry_run, prune=args.prune)
+            if incident:
+                reconcile_incident(client, incident_plan, dry_run=args.dry_run)
+            else:
+                reconcile(client, desired, dry_run=args.dry_run, prune=args.prune)
     except Exception:
         # Third-party exceptions can contain request payloads, URLs or passwords.
         print("Kuma provisioning failed; check connectivity, credentials, version and name/tag conflicts.", file=sys.stderr)
