@@ -307,9 +307,14 @@ studio-hub-db-1
 No shared builder cache pruned: new cache records can be reused by other builds, so exclusive ownership is not proven; full remaining cache inventory is retained.
 ```
 
-Runner vm-2 was already offline at preflight. VM-1 briefly read offline at cleanup;
-the read-only recheck at 17:27:18Z confirmed VM-1 and oracle online/not busy, with both
-local runner services active. No runner was paused or restarted by this session.
+Runner `cuvara-vm-2` was already offline at preflight. Runner `cuvara-vm-1` on the shared VM
+was stopped during `a-p025-r3` (between 16:32:25Z and 16:34:16Z) and read offline through the end
+of the timed phase (20 of 35 non-smoke runs), by an actor the record does not identify; this
+session paused no runner (no `runner-paused.json`). An orphaned job shell stayed alive after the
+worker and listener were gone. A new listener started at about 17:25:41Z, again by an actor not
+identified, and the read-only recheck at about 17:27Z confirmed VM-1 and oracle online and not
+busy, with both local runner services active. Full statement: record
+`docs/measurements/2026-12-16-g1-ab.md` 4.3 and 9.
 
 ## Limits and checks
 

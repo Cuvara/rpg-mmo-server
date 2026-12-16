@@ -800,11 +800,13 @@ schedules most of them inside the MVP line.
     `i-06c39713c4bc8202d` ran 15:52:37Z to 17:25:47Z and is stopped; this session paused no runner. The
     shared VM's runner `cuvara-vm-1` was nevertheless found stopped from 16:34Z (during `a-p025-r3`) and
     restarted at about 17:25:41Z, both by an actor the record does not identify, with an orphaned job shell
-    left running (record §4.3). **G1 stays
+    left running (record §4.3), and the session cleared the shared VM's apt caches (498 MiB, 15:41:20Z,
+    a departure from rule 2.2; record §4.2 deviation 4, §9). **G1 stays
     CONDITIONAL:** other CPU shapes, the multi-container sweep, real combat and the 8.33 ms decision stay open,
     and no failing level was reached, so there is no bracket on the dedicated host. **Caveats of the
-    reading** (record §4.2, §4.3, §4.5, §7.2, §7.4, §9): images were built on the shared VM and B came from
-    build cache; the runner stop above sits on the generator VM and is confounded with level (all 100-player
+    reading** (record §4.2, §4.3, §4.5, §7.2, §7.4, §9): images were built on the shared VM, B came from
+    build cache and the shared VM's apt caches were cleared first (498 MiB; command and approval not
+    recorded; its root volume ends at 95% used, 1.6 GiB free); the runner stop above sits on the generator VM and is confounded with level (all 100-player
     runs ran with it stopped); the driver scripts changed after the pre-registration and `analyze.py` was
     last written mid-session, none shown to alter a result (§4.5); five runs sit in one time-localised
     excursion (+13-16% tick mean, all images alike at 50 players); the co-tenant attribution is by
