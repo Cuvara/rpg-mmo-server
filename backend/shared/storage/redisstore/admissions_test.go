@@ -112,9 +112,9 @@ func TestPublishAdmissions(t *testing.T) {
 
 func TestAllocationAdmittedKey(t *testing.T) {
 	for _, tc := range []struct{ gameID, want string }{
-		{"", "alloc:admitted:cuvara:s"},
-		{constants.DefaultGameID, "alloc:admitted:cuvara:s"},
-		{"ember", "alloc:admitted:ember:s"},
+		{"", "servers:admitted:cuvara:s"},
+		{constants.DefaultGameID, "servers:admitted:cuvara:s"},
+		{"ember", "servers:admitted:ember:s"},
 	} {
 		if got := allocationAdmittedKey(tc.gameID, "s"); got != tc.want {
 			t.Errorf("allocationAdmittedKey(%q) = %q; want %q", tc.gameID, got, tc.want)

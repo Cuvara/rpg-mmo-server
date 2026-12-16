@@ -78,6 +78,40 @@ every reservation counts as pending - the old (double-counting, never over-admit
   as today).
 - Memory registry / no Redis: no-op, as today.
 
+### Atomic (re)registration and cleanup
+
+Redis registration uses `RegisterWithAdmissionsAsync`: one Lua call composes the
+unchanged canonical register script and the canonical publish script using the
+same admitted-user snapshot. It checks game ownership before writing the hash,
+admitted set, TTLs and optional map membership. Both calls run within the existing
+publication semaphore, so no newer notification can overtake registration. There
+is no residual register-then-publish window. A separate post-registration publish
+hook uses the same snapshot; failure is logged as an admissions-publish failure
+and successful registration still returns true.
+
+Ownership-checked deregistration removes the admitted set in the same script as
+the hash, only when the hash belongs to the requested game (legacy empty/absent
+game ids mean `cuvara`). The Go parity helper has the same cleanup rule. Empty or
+expired hashes leave any stale set to its existing TTL rather than deleting a
+different process's state without an ownership check.
+
+### Registry lookup and tooling audit
+
+Go registry lookup (`GetServer`, `FindByMapID`, `FindByGameAndMapID`) reads explicit
+`servers:id:` keys and `servers:map:` indexes; index pruning removes only members
+whose hashes are absent. C# `FindByGameAndMapAsync` likewise reads explicit hashes
+from a map index and has no registry-wide SCAN/KEYS path. Regression tests place
+live and stale `servers:admitted:*` sets beside live server hashes and dead index
+members, proving lookups ignore them and preserve set contents.
+
+The backend audit covers gateway watchers/reapers, loadtest, deploy scripts and
+verify probes. Registry verification and deployment cleanup iterate
+`servers:map:` membership and then read/delete explicit `servers:id:` hashes;
+no broad scan assumes every `servers:*` key is a hash. Redis backup/restore scans
+are type/TTL aware or count key prefixes. Tenant restore's bootstrap-only guard
+still treats admitted-user sets as data, conservatively refusing a non-empty
+target (as it already did for the previous key); no script changes are needed.
+
 ## Safety argument (why no over-admission)
 - Stale snapshot (user X joined after the snapshot): X not in admitted, X's reservation still
   live (join happens within the reservation TTL and the next publish follows the join) -> X

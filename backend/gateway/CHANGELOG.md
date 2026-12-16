@@ -58,6 +58,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   binary as the gateway to prove the process exits on the review configuration.
 
 ### Fixed
+- Document the #612 capacity rule: read the game-server-owned
+  `servers:admitted:{game}:{id}` set and registry count to count each admitted
+  user once, while retaining live reservations for retries and keeping `alloc:`
+  gateway-only. Document conservative fallback when the set is absent.
 - `gateway_redis_up` is sampled immediately at startup and every 15 seconds by
   an in-process Redis probe, as well as by `/readyz`. Compose stacks now report
   healthy Redis and later outages without HTTP readiness traffic (#578). Probe

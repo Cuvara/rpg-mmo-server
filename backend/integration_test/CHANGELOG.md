@@ -6,7 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- `TestAllocationAdmissions_RealGameServer` ramps a self-registering C# server to capacity through one or two Redis-backed gateways, waits for real admission/count publications with live reservations, races excess users for the final slots across gateways, and rejects overflow (#612).
+- `TestAllocationAdmissions_RealGameServer` ramps a self-registering C# server to capacity through one or two Redis-backed gateways, waits for real admission/count publications in the game-server-owned `servers:admitted:` registry namespace with live reservations, races excess users for the final slots across gateways, and rejects overflow (#612).
 - `TestAllocScopeConcurrentCrossGateway` combines a cold-map allocator with tenant scope and 16 concurrent players across two gateways sharing Redis; it checks one allocation, tenant join tokens and reservations, foreign-tenant refusal, the `ServerAllocator` seam, and allocation result counters without a game-server process.
 - `tenant_scope_e2e_test.go` covers two gateways scoped to different tenants sharing one Redis registry and map, rejects cross-tenant requests without redirect addresses or join tokens, verifies per-game join signatures, and checks empty/absent legacy `game_id` entries are denied to another tenant while preserving unscoped default-game routing. No game-server process is required.
 - `TestSingleflightSamePlayer` now re-authenticates fresh sockets each round and races EnterWorld while accepting a duplicate-login kick for the superseded socket; it still requires a successful assignment and one Redis reservation.

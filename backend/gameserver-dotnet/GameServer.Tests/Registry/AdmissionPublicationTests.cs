@@ -15,6 +15,117 @@ public class AdmissionPublicationRedisTests(RedisFixture redis)
     private async Task<ConnectionMultiplexer> ConnectAsync() =>
         await ConnectionMultiplexer.ConnectAsync(RedisServerRegistry.BuildOptions(redis.Addr, null));
 
+    [SkippableTheory]
+    [InlineData(RegistrationScope.MapIndexed, GameId.DefaultGameId)]
+    [InlineData(RegistrationScope.HashOnly, "foo")]
+    public async Task Reregistration_AtomicallyReplacesCountAndAdmittedUsers(
+        RegistrationScope scope, string game)
+    {
+        redis.SkipUnlessAvailable(nameof(Reregistration_AtomicallyReplacesCountAndAdmittedUsers));
+        using var mux = await ConnectAsync();
+        await using var registry = new RedisServerRegistry(mux, TimeSpan.FromSeconds(15), NullLogger.Instance);
+        string id = $"reregister-{Guid.NewGuid():N}";
+        var info = Info(id, game);
+        var db = mux.GetDatabase();
+        string hash = $"servers:id:{id}";
+        string admitted = $"servers:admitted:{game}:{id}";
+        await registry.RegisterWithAdmissionsAsync(info, scope, ["old-a", "old-b", "old-c"], default);
+
+        var writer = Task.Run(async () =>
+        {
+            for (int i = 0; i < 100; i++)
+                await registry.RegisterWithAdmissionsAsync(info, scope,
+                    i % 2 == 0 ? ["new"] : ["old-a", "old-b", "old-c"], default);
+            await registry.RegisterWithAdmissionsAsync(info, scope, ["final"], default);
+        });
+        for (int i = 0; i < 100; i++)
+        {
+            var pair = (RedisResult[])(await db.ScriptEvaluateAsync(
+                "return {redis.call('HGET', KEYS[1], 'player_count'), redis.call('SCARD', KEYS[2])}",
+                [hash, admitted]))!;
+            Assert.Equal((long)pair[0], (long)pair[1]);
+            Assert.Contains((long)pair[0], new long[] { 1, 3 });
+        }
+        await writer;
+        Assert.Equal("1", (await db.HashGetAsync(hash, "player_count")).ToString());
+        Assert.Equal("final", Assert.Single(await db.SetMembersAsync(admitted)).ToString());
+        Assert.Equal(scope == RegistrationScope.MapIndexed,
+            await db.SetContainsAsync(RedisServerRegistry.MapIndexKey(game, info.MapId), id));
+        Assert.InRange((await db.KeyTimeToLiveAsync(admitted))!.Value.TotalSeconds, 5, 15);
+
+        await registry.RegisterWithAdmissionsAsync(info, scope, [], default);
+        Assert.Equal("0", (await db.HashGetAsync(hash, "player_count")).ToString());
+        Assert.False(await db.KeyExistsAsync(admitted));
+    }
+
+    [SkippableTheory]
+    [InlineData(GameId.DefaultGameId, GameId.DefaultGameId, false, false)]
+    [InlineData("foo", "foo", false, false)]
+    [InlineData(GameId.DefaultGameId, "", true, false)]
+    [InlineData("foo", "foo", false, true)]
+    [InlineData("foo", "bar", false, false)]
+    [InlineData(GameId.DefaultGameId, "foo", true, false)]
+    public async Task Deregistration_DeletesAdmissionsOnlyForTheOwningGame(
+        string game, string requestedGame, bool legacy, bool gameBlind)
+    {
+        redis.SkipUnlessAvailable(nameof(Deregistration_DeletesAdmissionsOnlyForTheOwningGame));
+        using var mux = await ConnectAsync();
+        await using var registry = new RedisServerRegistry(mux, TimeSpan.FromSeconds(15), NullLogger.Instance);
+        string id = $"deregister-{Guid.NewGuid():N}";
+        var info = Info(id, game);
+        var db = mux.GetDatabase();
+        string hash = $"servers:id:{id}";
+        string admitted = $"servers:admitted:{game}:{id}";
+        string requestedSet = $"servers:admitted:{GameId.GameOrDefault(requestedGame)}:{id}";
+        await registry.RegisterWithAdmissionsAsync(info, RegistrationScope.MapIndexed, ["present"], default);
+        if (legacy) await db.HashDeleteAsync(hash, "game_id");
+        bool allowed = gameBlind || game == GameId.GameOrDefault(requestedGame);
+        if (!allowed) await db.SetAddAsync(requestedSet, "stale");
+
+        if (gameBlind) await registry.DeregisterAsync(id, info.MapId, default);
+        else await registry.DeregisterAsync(id, requestedGame, info.MapId, default);
+
+        Assert.Equal(!allowed, await db.KeyExistsAsync(hash));
+        Assert.Equal(!allowed, await db.KeyExistsAsync(admitted));
+        Assert.Equal(!allowed, await db.SetContainsAsync(RedisServerRegistry.MapIndexKey(game, info.MapId), id));
+        if (!allowed)
+        {
+            Assert.True(await db.SetContainsAsync(admitted, "present"));
+            Assert.True(await db.SetContainsAsync(requestedSet, "stale"));
+            await Assert.ThrowsAsync<RegistryGameMismatchException>(() =>
+                registry.RegisterWithAdmissionsAsync(info with { GameId = requestedGame },
+                    RegistrationScope.MapIndexed, ["replacement"], default));
+            Assert.True(await db.SetContainsAsync(admitted, "present"));
+            Assert.True(await db.SetContainsAsync(requestedSet, "stale"));
+        }
+    }
+
+    [SkippableFact]
+    public async Task MapLookup_IgnoresAdjacentAdmissionSets()
+    {
+        redis.SkipUnlessAvailable(nameof(MapLookup_IgnoresAdjacentAdmissionSets));
+        using var mux = await ConnectAsync();
+        await using var registry = new RedisServerRegistry(mux, TimeSpan.FromSeconds(15), NullLogger.Instance);
+        string map = $"lookup_{Guid.NewGuid():N}";
+        var db = mux.GetDatabase();
+        foreach (string game in new[] { GameId.DefaultGameId, "foo" })
+        {
+            string id = $"{game}-{map}";
+            await registry.RegisterWithAdmissionsAsync(Info(id, game) with { MapId = map },
+                RegistrationScope.MapIndexed, ["present"], default);
+            await db.SetAddAsync($"servers:admitted:{game}:expired-{map}", "stale");
+            await db.SetAddAsync(RedisServerRegistry.MapIndexKey(game, map), $"expired-{map}");
+        }
+        foreach (string game in new[] { "", GameId.DefaultGameId, "foo" })
+        {
+            string effectiveGame = GameId.GameOrDefault(game);
+            var found = Assert.Single(await registry.FindByGameAndMapAsync(game, map, default));
+            Assert.Equal($"{effectiveGame}-{map}", found.ServerId);
+            Assert.Equal(1, found.PlayerCount);
+            Assert.True(await db.SetContainsAsync($"servers:admitted:{effectiveGame}:{found.ServerId}", "present"));
+        }
+    }
+
     [SkippableFact]
     public async Task Publish_ReplacesTheWholeSetAndCount_AndClearsAnEmptySnapshot()
     {
@@ -23,14 +134,14 @@ public class AdmissionPublicationRedisTests(RedisFixture redis)
         await using var registry = new RedisServerRegistry(mux, TimeSpan.FromSeconds(15), NullLogger.Instance);
         string id = $"admissions-{Guid.NewGuid():N}";
         string hash = $"servers:id:{id}";
-        string admitted = $"alloc:admitted:foo:{id}";
+        string admitted = $"servers:admitted:foo:{id}";
         var db = mux.GetDatabase();
         await registry.RegisterAsync(Info(id, "foo"), RegistrationScope.MapIndexed, default);
 
         Assert.True(await registry.PublishAdmissionsAsync(id, "foo", ["alice", "bob"], default));
         Assert.Equal("2", (await db.HashGetAsync(hash, "player_count")).ToString());
         Assert.Equal(new[] { "alice", "bob" }, (await db.SetMembersAsync(admitted)).Select(v => v.ToString()).Order());
-        Assert.False(await db.KeyExistsAsync($"alloc:admitted:{GameId.DefaultGameId}:{id}"));
+        Assert.False(await db.KeyExistsAsync($"servers:admitted:{GameId.DefaultGameId}:{id}"));
 
         Assert.True(await registry.PublishAdmissionsAsync(id, "foo", ["carol"], default));
         Assert.Equal("1", (await db.HashGetAsync(hash, "player_count")).ToString());
@@ -50,7 +161,7 @@ public class AdmissionPublicationRedisTests(RedisFixture redis)
         await using var registry = new RedisServerRegistry(mux, ttl, NullLogger.Instance);
         string id = $"admissions-{Guid.NewGuid():N}";
         string hash = $"servers:id:{id}";
-        string admitted = $"alloc:admitted:{GameId.DefaultGameId}:{id}";
+        string admitted = $"servers:admitted:{GameId.DefaultGameId}:{id}";
         var db = mux.GetDatabase();
         await registry.RegisterAsync(Info(id), RegistrationScope.MapIndexed, default);
         await registry.PublishAdmissionsAsync(id, "", ["alice"], default);
@@ -73,7 +184,7 @@ public class AdmissionPublicationRedisTests(RedisFixture redis)
         using var mux = await ConnectAsync();
         await using var registry = new RedisServerRegistry(mux, TimeSpan.FromSeconds(15), NullLogger.Instance);
         string id = $"missing-{Guid.NewGuid():N}";
-        string admitted = $"alloc:admitted:{GameId.DefaultGameId}:{id}";
+        string admitted = $"servers:admitted:{GameId.DefaultGameId}:{id}";
         var db = mux.GetDatabase();
         await db.SetAddAsync(admitted, "previous-user");
         await db.KeyExpireAsync(admitted, TimeSpan.FromSeconds(30));
@@ -100,7 +211,7 @@ public class AdmissionPublicationRedisTests(RedisFixture redis)
         await using var registry = new RedisServerRegistry(mux, TimeSpan.FromSeconds(15), NullLogger.Instance);
         string id = $"ownership-{Guid.NewGuid():N}";
         string hash = $"servers:id:{id}";
-        string admitted = $"alloc:admitted:{GameId.GameOrDefault(requestedGame)}:{id}";
+        string admitted = $"servers:admitted:{GameId.GameOrDefault(requestedGame)}:{id}";
         var db = mux.GetDatabase();
         await registry.RegisterAsync(Info(id, storedGame ?? GameId.DefaultGameId), RegistrationScope.HashOnly, default);
         if (storedGame == null) await db.HashDeleteAsync(hash, "game_id");
@@ -146,7 +257,7 @@ public class AdmissionPublicationRedisTests(RedisFixture redis)
             // One atomic read models the gateway's capacity script observing both keys.
             var pair = (RedisResult[])(await db.ScriptEvaluateAsync(
                 "return {redis.call('HGET', KEYS[1], 'player_count'), redis.call('SCARD', KEYS[2])}",
-                [$"servers:id:{id}", $"alloc:admitted:{GameId.DefaultGameId}:{id}"]))!;
+                [$"servers:id:{id}", $"servers:admitted:{GameId.DefaultGameId}:{id}"]))!;
             Assert.Equal((long)pair[0], (long)pair[1]);
             Assert.Contains((long)pair[0], new long[] { 1, 3 });
         }

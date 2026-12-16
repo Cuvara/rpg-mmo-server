@@ -42,7 +42,7 @@ func allocationPlayerKey(gameID, userID string) string {
 }
 
 func allocationAdmittedKey(gameID, serverID string) string {
-	return constants.AllocationKeyPrefix + "admitted:" + constants.GameOrDefault(gameID) + ":" + serverID
+	return constants.ServerRegistryKey + "admitted:" + constants.GameOrDefault(gameID) + ":" + serverID
 }
 
 func allocationTTLMillis(ttl time.Duration) (int64, error) {
@@ -135,6 +135,8 @@ func (c *AllocationCoordinator) ReleaseLock(ctx context.Context, lease storage.L
 	return result == 1, nil
 }
 
+// KEYS[4] is the game-server-owned servers:id:{id} hash and KEYS[5] is its
+// servers:admitted:{game}:{id} set; this gateway script only reads those keys.
 var reserveAllocationSlotScript = redis.NewScript(`
 -- Check fencing before pruning or writing anything.
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then

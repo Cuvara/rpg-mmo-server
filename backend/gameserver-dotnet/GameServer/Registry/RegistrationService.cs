@@ -272,9 +272,24 @@ public sealed class RegistrationService : IAsyncDisposable
         try
         {
             var userIds = _admittedUsers();
-            await _registry.RegisterAsync(BuildInfo(userIds.Count), _options.Scope, ct);
+            await _registry.RegisterWithAdmissionsAsync(BuildInfo(userIds.Count), _options.Scope, userIds, ct);
             Interlocked.Increment(ref _registerCount);
-            await _registry.PublishAdmissionsAsync(_options.ServerId, _options.GameId, userIds, ct);
+            try
+            {
+                // Redis registration already published this atomic pair. Also publish
+                // through the interface for registries with a separate notification hook.
+                if (!await _registry.PublishAdmissionsAsync(_options.ServerId, _options.GameId, userIds, ct))
+                    _logger.LogWarning("Registry admissions publish after registration refused for {ServerId} (game={GameId})",
+                        _options.ServerId, _options.GameId);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                // The entry was registered successfully; a later publish failure must
+                // not report it as unregistered. The next heartbeat retries publication.
+                _logger.LogWarning(ex, "Registry admissions publish after registration failed for {ServerId} (game={GameId})",
+                    _options.ServerId, _options.GameId);
+            }
             return true;
         }
         catch (OperationCanceledException) { throw; }

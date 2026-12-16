@@ -16,6 +16,7 @@ import (
 //	servers:id:{server_id}   HASH  server fields, TTL = ServerHeartbeatTTL
 //	servers:map:{map_id}     SET   server ids on that map (index, no TTL)
 //	servers:map:{game}:{map_id} SET server ids for a non-default game (no TTL)
+//	servers:admitted:{game}:{server_id} SET admitted users, registry TTL (game-server writer)
 //
 // Hash fields: server_id, map_id, addr, transport, capacity, player_count,
 // identity_key, game_id, sgl_id, sgl_version (ten fields). Empty/absent game_id
@@ -162,7 +163,8 @@ func (r *ServerRegistry) Heartbeat(ctx context.Context, serverID string) error {
 	return nil
 }
 
-// Deregister is the game-blind graceful path; it removes the current owner and its index entry.
+// Deregister discovers the current game, then atomically removes only that owner's
+// hash, admitted set and index member. A concurrent change of game is refused.
 func (r *ServerRegistry) Deregister(ctx context.Context, serverID string) error {
 	key := serverKey(serverID)
 	fields, err := r.client.HGetAll(ctx, key).Result()
@@ -170,19 +172,15 @@ func (r *ServerRegistry) Deregister(ctx context.Context, serverID string) error 
 		return fmt.Errorf("redis lookup server %s: %w", serverID, err)
 	}
 
-	pipe := r.client.TxPipeline()
-	pipe.Del(ctx, key)
-	if mapID := fields[fieldMapID]; mapID != "" {
-		pipe.SRem(ctx, MapIndexKey(fields[fieldGameID], mapID), serverID)
+	if len(fields) == 0 {
+		return nil
 	}
-	if _, err := pipe.Exec(ctx); err != nil {
-		return fmt.Errorf("redis deregister server %s: %w", serverID, err)
-	}
-	return nil
+	return r.DeregisterForGame(ctx, fields[fieldGameID], serverID)
 }
 
 // gameDeregisterScript checks the map read before execution, then ownership, before
-// deleting either key. Codes: 1 removed, 0 foreign, -1 absent, -2 retry.
+// deleting the hash, admitted set and map member. Codes: 1 removed, 0 foreign,
+// -1 absent, -2 retry. KEYS[2] is the admitted set; KEYS[3] is the optional map index.
 var gameDeregisterScript = redis.NewScript(`
 if redis.call('EXISTS', KEYS[1]) == 0 then return -1 end
 local map = redis.call('HGET', KEYS[1], 'map_id') or ''
@@ -190,12 +188,13 @@ if map ~= ARGV[3] then return -2 end
 local current = redis.call('HGET', KEYS[1], 'game_id')
 if not current or current == '' then current = ARGV[1] end
 if current ~= ARGV[2] then return 0 end
-redis.call('DEL', KEYS[1])
-if #KEYS > 1 then redis.call('SREM', KEYS[2], ARGV[4]) end
+redis.call('DEL', KEYS[1], KEYS[2])
+if #KEYS > 2 then redis.call('SREM', KEYS[3], ARGV[4]) end
 return 1
 `)
 
-// DeregisterForGame atomically removes the matching owner's hash and index member.
+// DeregisterForGame atomically removes the matching owner's hash, admitted set
+// and index member, preserving every key when the hash names another game.
 func (r *ServerRegistry) DeregisterForGame(ctx context.Context, gameID, serverID string) error {
 	gameID = constants.GameOrDefault(gameID)
 	key := serverKey(serverID)
@@ -205,7 +204,7 @@ func (r *ServerRegistry) DeregisterForGame(ctx context.Context, gameID, serverID
 		if err != nil && err != redis.Nil {
 			return fmt.Errorf("redis lookup server %s map: %w", serverID, err)
 		}
-		keys := []string{key}
+		keys := []string{key, allocationAdmittedKey(gameID, serverID)}
 		if mapID != "" {
 			keys = append(keys, MapIndexKey(gameID, mapID))
 		}

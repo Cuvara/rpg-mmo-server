@@ -219,7 +219,7 @@ func waitAdmissionPublication(t *testing.T, client *redis.Client, users []string
 	t.Helper()
 	ctx := context.Background()
 	key := "servers:id:" + dotnetServerID
-	admittedKey := constants.AllocationKeyPrefix + "admitted:" + constants.DefaultGameID + ":" + dotnetServerID
+	admittedKey := constants.ServerRegistryKey + "admitted:" + constants.DefaultGameID + ":" + dotnetServerID
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		count, err := client.HGet(ctx, key, "player_count").Int()

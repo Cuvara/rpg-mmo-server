@@ -1,5 +1,5 @@
 -- publish_admissions.lua
--- KEYS[1] servers:id:{server_id}; KEYS[2] alloc:admitted:{game}:{server_id}
+-- KEYS[1] servers:id:{server_id}; KEYS[2] servers:admitted:{game}:{server_id}
 -- ARGV[1] default game id; ARGV[2] this server's game id; ARGV[3] ttl ms;
 -- ARGV[4..] admitted user ids (the whole set; player_count = #ARGV - 3).
 if redis.call('EXISTS', KEYS[1]) == 0 then

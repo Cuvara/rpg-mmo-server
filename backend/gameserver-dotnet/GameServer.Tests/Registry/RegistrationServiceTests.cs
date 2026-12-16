@@ -118,7 +118,7 @@ public class RegistrationServiceTests
         // Simulate the wipe: the key and its index are gone, exactly as after a
         // FLUSHALL or a failover onto an empty replica.
         await db.KeyDeleteAsync($"servers:id:{serverId}");
-        await db.KeyDeleteAsync($"alloc:admitted:{GameId.DefaultGameId}:{serverId}");
+        await db.KeyDeleteAsync($"servers:admitted:{GameId.DefaultGameId}:{serverId}");
         await db.KeyDeleteAsync("servers:map:map_heal");
         Assert.False(await db.KeyExistsAsync($"servers:id:{serverId}"));
 
@@ -153,10 +153,10 @@ public class RegistrationServiceTests
             "the map index was not rebuilt, so the gateway still cannot find this server");
         var repaired = System.Diagnostics.Stopwatch.StartNew();
         while (repaired.Elapsed < TimeSpan.FromSeconds(5)
-               && !await db.SetContainsAsync($"alloc:admitted:{GameId.DefaultGameId}:{serverId}", "present-user"))
+               && !await db.SetContainsAsync($"servers:admitted:{GameId.DefaultGameId}:{serverId}", "present-user"))
             await Task.Delay(20);
         Assert.Equal("1", (await db.HashGetAsync($"servers:id:{serverId}", "player_count")).ToString());
-        Assert.True(await db.SetContainsAsync($"alloc:admitted:{GameId.DefaultGameId}:{serverId}", "present-user"));
+        Assert.True(await db.SetContainsAsync($"servers:admitted:{GameId.DefaultGameId}:{serverId}", "present-user"));
 
         cts.Cancel();
     }
@@ -282,7 +282,7 @@ public class RegistrationServiceTests
     private static async Task WaitForAdmissionsAsync(IDatabase db, string serverId, string[] expected)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
-        string key = $"alloc:admitted:{GameId.DefaultGameId}:{serverId}";
+        string key = $"servers:admitted:{GameId.DefaultGameId}:{serverId}";
         while (elapsed.Elapsed < TimeSpan.FromSeconds(5))
         {
             var actual = (await db.SetMembersAsync(key)).Select(value => value.ToString()).Order().ToArray();
@@ -307,7 +307,7 @@ public class RegistrationServiceTests
         {
             await svc.StartAsync(cts.Token);
             var db = mux.GetDatabase();
-            string admittedKey = $"alloc:admitted:{GameId.DefaultGameId}:{serverId}";
+            string admittedKey = $"servers:admitted:{GameId.DefaultGameId}:{serverId}";
             Assert.Equal(2, await db.SetLengthAsync(admittedKey));
             // Model an expired/lost admitted set while the hash survives. An unchanged
             // membership must be republished by the next heartbeat without notification.
@@ -466,9 +466,31 @@ public class RegistrationServiceUnitTests
         Assert.Equal(0, registry.LegacyCalls);
     }
 
+    [Fact]
+    public async Task FailedPostRegistrationPublish_LogsPublicationFailureAndKeepsRegistrationSuccessful()
+    {
+        var registry = new MemoryRegistry { FailCountUpdate = true };
+        var logger = new RecordingLogger();
+        using var cts = new CancellationTokenSource();
+        await using var service = new RegistrationService(registry, Options, () => ["present"],
+            logger, TimeSpan.FromDays(1));
+        try
+        {
+            await service.StartAsync(cts.Token);
+            Assert.Equal(1, service.RegisterCount);
+            Assert.Equal(1, registry.LastInfo!.PlayerCount);
+            var failure = Assert.Single(logger.Entries, e => e.Error != null);
+            Assert.Contains("admissions publish after registration failed", failure.Message);
+            Assert.DoesNotContain(logger.Entries, e => e.Message.StartsWith("Registry registration failed")
+                || e.Message.StartsWith("Initial registry registration failed"));
+        }
+        finally { cts.Cancel(); }
+    }
+
     private sealed class MemoryRegistry : IServerRegistry
     {
         public volatile bool Refuse;
+        public bool FailCountUpdate;
         public ServerInfo? LastInfo;
         public int LegacyCalls;
         public (string ServerId, string GameId, string MapId)? LastDeregister;
@@ -500,6 +522,7 @@ public class RegistrationServiceUnitTests
 
         public Task<bool> UpdatePlayerCountAsync(string serverId, string gameId, int count, CancellationToken ct)
         {
+            if (FailCountUpdate) throw new InvalidOperationException("Publish unavailable");
             CountUpdate.TrySetResult((serverId, gameId, count));
             return Task.FromResult(LastInfo != null);
         }
