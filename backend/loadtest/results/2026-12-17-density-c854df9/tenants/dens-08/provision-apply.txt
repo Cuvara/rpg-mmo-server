@@ -1,0 +1,63 @@
+Tenant: dens-08
+Environment: tenant-dens-08
+Compose project: rpg-t-dens-08
+Name prefix: rpgt-dens-08
+Deploy directory: /opt/rpg-mmo-tenants/dens-08
+Slot: 7
+Ports: gateway:20700 gateway-metrics:20701 gameserver:20702 gameserver-metrics:20703 postgres:20704 postgres-game:20705 redis:20706 nakama-grpc:20707 nakama-http:20708 nakama-console:20709 nakama-metrics:20710 grafana:20711 prometheus:20712 otlp-grpc:20713 otlp-http:20714 loki:20715 minio:20716 minio-console:20717
+Env file: /home/ubuntu/density/src/backend/deploy/tenant/state/env/dens-08.env
+Registry row: tenant-dens-08	/opt/rpg-mmo-tenants/dens-08	rpg-t-dens-08	rpgt-dens-08	20700,20701,20702,20703,20704,20705,20706,20707,20708,20709,20710,20711,20712,20713,20714,20715,20716,20717
+TLS: on (per-tenant self-signed, /home/ubuntu/density/src/backend/deploy/tenant/state/tls/dens-08)
+Sealed: require
+Public endpoint: run tenant.sh endpoint dens-08 --host <public-dns-or-ip> --apply to advertise a reachable address.
+Secrets: generated
+POSTGRES_PASSWORD=<random>
+POSTGRES_GAME_PASSWORD=<random>
+POSTGRES_GAME_APP_PASSWORD=<random>
+REDIS_PASSWORD=<random>
+JWT_SECRET=<random>
+JOIN_TOKEN_SECRET=<random>
+NAKAMA_CONSOLE_PASSWORD=<random>
+NAKAMA_SERVER_KEY=<random>
+NAKAMA_HTTP_KEY=<random>
+GRAFANA_ADMIN_PASSWORD=<random>
+TRANSPORT_KEY=<random>
+MINIO_ROOT_PASSWORD=<random>
+MINIO_ROOT_USER=<random>
+MINIO_UPLOAD_ACCESS_KEY=<random>
+MINIO_UPLOAD_SECRET_KEY=<random>
+Limits: ALERTMANAGER_CPU_LIMIT=0.25 ALERTMANAGER_MEM_LIMIT=128M ALLOY_CPU_LIMIT=0.3 ALLOY_MEM_LIMIT=256M DOCKER_SOCKET_PROXY_CPU_LIMIT=0.25 DOCKER_SOCKET_PROXY_MEM_LIMIT=64M GAMESERVER_CPU_LIMIT=1.0 GAMESERVER_MEM_LIMIT=256M GATEWAY_CPU_LIMIT=0.5 GATEWAY_MEM_LIMIT=128M LGTM_CPU_LIMIT=1.0 LGTM_MEM_LIMIT=2G MINIO_BUCKETS_CPU_LIMIT=0.25 MINIO_BUCKETS_MEM_LIMIT=256M MINIO_CPU_LIMIT=1.0 MINIO_MEM_LIMIT=1G NAKAMA_CPU_LIMIT=1.0 NAKAMA_MEM_LIMIT=1G NODE_EXPORTER_CPU_LIMIT=0.25 NODE_EXPORTER_MEM_LIMIT=64M POSTGRES_EXPORTER_CPU_LIMIT=0.25 POSTGRES_EXPORTER_MEM_LIMIT=64M POSTGRES_GAME_CPU_LIMIT=1.0 POSTGRES_GAME_MEM_LIMIT=512M POSTGRES_GAME_ROLES_CPU_LIMIT=0.25 POSTGRES_GAME_ROLES_MEM_LIMIT=128M POSTGRES_META_CPU_LIMIT=1.0 POSTGRES_META_MEM_LIMIT=512M REDIS_CPU_LIMIT=0.5 REDIS_EXPORTER_CPU_LIMIT=0.25 REDIS_EXPORTER_MEM_LIMIT=64M REDIS_MEM_LIMIT=256M
+isolation preflight: environment='tenant-dens-08'
+    deploy dir      : /opt/rpg-mmo-tenants/dens-08
+    compose project : rpg-t-dens-08
+    name prefix     : rpgt-dens-08
+::warning::environment 'tenant-dens-08' has no row in /home/ubuntu/density/src/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/dens-08/deploy/.env — first deploy into this directory
+    port 20700 (gateway): free
+    port 20701 (gateway-metrics): free
+    port 20702 (gameserver): free
+    port 20703 (gameserver-metrics): free
+    port 20704 (postgres): free
+    port 20705 (postgres-game): free
+    port 20706 (redis): free
+    port 20707 (nakama-grpc): free
+    port 20708 (nakama-http): free
+    port 20709 (nakama-console): free
+    port 20710 (nakama-metrics): free
+    port 20711 (grafana): free
+    port 20712 (prometheus): free
+    port 20713 (otlp-grpc): free
+    port 20714 (otlp-http): free
+    port 20715 (loki): free
+    port 20716 (minio): free
+    port 20717 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+TLS certificate: /home/ubuntu/density/src/backend/deploy/tenant/state/tls/dens-08/tls.crt
+Certificate SHA-256 fingerprint: F8:ED:3E:EC:D0:7A:89:1F:AE:A1:5F:40:55:76:E8:61:CD:8C:9B:AD:E9:F3:CC:97:4B:2A:C6:B4:68:90:68:A1
+APPLIED: tenant state written; containers unchanged
+Run from backend/deploy:
+docker compose -p rpg-t-dens-08 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-08.env --profile realtime up -d
+Watch: tenant is watched once started.

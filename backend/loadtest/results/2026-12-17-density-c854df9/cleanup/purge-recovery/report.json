@@ -1,0 +1,26 @@
+{
+ "started": "2026-12-16T22:52:25Z",
+ "purpose": "cleanup only; no cells or containers started",
+ "restart_requested": "2026-12-16T22:52:26Z",
+ "reachable": "2026-12-16T22:55:23Z",
+ "purge_exit": 0,
+ "image_inventory_matches_original_baseline": true,
+ "purged_ids": [
+  "dens-01",
+  "dens-02",
+  "dens-03",
+  "dens-04",
+  "dens-05",
+  "dens-06",
+  "dens-07",
+  "dens-08",
+  "dens-09",
+  "dens-10"
+ ],
+ "named_volumes_removed": 27,
+ "final_test_inventory_empty": true,
+ "session_directories_absent": true,
+ "stop_requested": "2026-12-16T22:55:44Z",
+ "finished": "2026-12-16T22:56:20Z",
+ "server_state": "stopped"
+}

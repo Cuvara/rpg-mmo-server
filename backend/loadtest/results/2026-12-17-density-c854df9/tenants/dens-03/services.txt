@@ -1,0 +1,7 @@
+gameserver-dotnet running Up 4 seconds
+postgres-game-roles exited Exited (0) 5 seconds ago
+nakama running Up 5 seconds (healthy)
+gateway running Up 5 seconds
+postgres-game running Up 11 seconds (healthy)
+postgres running Up 11 seconds (healthy)
+redis running Up 11 seconds (healthy)

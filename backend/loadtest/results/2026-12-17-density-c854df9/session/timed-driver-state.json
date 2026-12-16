@@ -1,0 +1,6 @@
+{
+ "started": "2026-12-16T20:53:12Z",
+ "phases": [],
+ "outcome": "aborted: RuntimeError: teardown incomplete: read teardown/verify.txt",
+ "cells_ended": "2026-12-16T22:48:56Z"
+}

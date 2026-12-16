@@ -1,0 +1,15 @@
+    PID USER     %CPU   RSS ELAPSED COMMAND
+ 453225 ubuntu    9.6 12288       1 systemd
+    884 root      4.5 130660   4735 dockerd
+ 249205 65532     4.0 99700    3278 GameServer
+ 228098 65532     3.9 83984    4197 GameServer
+ 277823 65532     3.8 92300    2524 GameServer
+ 318071 65532     3.6 97188    1762 GameServer
+ 369929 65532     3.2 91672     992 GameServer
+    638 root      3.2 68932    4736 containerd
+ 433871 65532     0.8 50380     210 GameServer
+ 368787 root      0.4  9380     998 redis-server
+ 248358 root      0.4  9500    3284 redis-server
+ 276918 root      0.4  9556    2530 redis-server
+ 317059 root      0.4  9312    1769 redis-server
+ 227345 root      0.4  9288    4203 redis-server

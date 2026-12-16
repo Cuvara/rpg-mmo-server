@@ -71,7 +71,7 @@ container, 50 players), with 300 enemies, on the one container shape measured**.
 | S3 | TLS | FAIL for tenant stacks, PASS on the cloud test stack | Tenant stacks cannot run gateway or Nakama TLS (#564; `tenant/lib.sh` never adds `docker-compose.tls.yml`). Test stack: TLS and pinning proven (`RUNBOOK-CLOUD-VM.md` §13, A5 reruns) | A pilot tenant's gateway hop is plain TCP and Nakama plain HTTP; the sealed session protects the gameplay hop only. ADR-22 decision 8: the sealed model "does not ship until the gateway hop is also confidential"; ADR-25 §3: a server key delivered over a plaintext gateway hop cannot authenticate the server, so `server_identity_verified=false`. **Launch blocker (condition 2)** | #564 |
 | S4 | Secrets handling | CONDITIONAL | Env file holds every secret in plain text, mode 600; no vault, rotation or encryption at rest (`TENANTS.md` Limitations; ADR 0001 §4). No secret value found in the I1, #544 or DR records | Host compromise reads every tenant's secrets; age identity single-copy (O3) | Project owner (ADR 0001 decision) |
 | S5 | Exposed ports (#560) | FAIL | `docker-compose.yml` publishes Postgres, Redis, Nakama console and metrics on all interfaces; only the provider security group keeps them private; `ufw` does not protect published Docker ports (#560; `RUNBOOK-CLOUD-VM.md` §5) | Every tenant publishes 11 ports on the host (`TENANTS.md` Limitations); no preflight check for non-loopback internal ports | #560 |
-| S6 | Tenant isolation | Condition 9 CLOSED for harness path (r4, 2026-12-15); density OPEN (D3) | run `iso-r4-20261215-r1` (`drills/2026-12-15-isolation-r4.md`): all 24 persistent in-container B latency checks PASS in six phases (Postgres inner p95 max 0.177 ms, Redis 0.133 ms), the 10 exec-probe FAILs remain and the exec-only controls rise with them; 16 cross-tenant probes PASS | r4 note: the stated closing rule is met, so condition 9 can be CLOSED for the harness path (see 6.1); the inner bounds are floor-dominated, B was idle, the CPU-limit arm was not run and the tenant scripts expose no I/O limit. The earlier r3 state (OPEN, live drill FAIL) is in 3.6. | ClickUp J1 (unassigned); owner (D3) |
+| S6 | Tenant isolation | Condition 9 CLOSED for harness path (r4, 2026-12-15); density bracketed on one host shape (2026-12-16 UTC), the tenants-per-host number stays OPEN (D3) | run `iso-r4-20261215-r1` (`drills/2026-12-15-isolation-r4.md`): all 24 persistent in-container B latency checks PASS in six phases (Postgres inner p95 max 0.177 ms, Redis 0.133 ms), the 10 exec-probe FAILs remain and the exec-only controls rise with them; 16 cross-tenant probes PASS. Density, Starter stacks on one dedicated `c7i-flex.large` (2 vCPU / 3 812 MiB): **6 loaded last pass / 7 first fail (tick)** and **9 idle last pass / 10 first fail (Docker address pool at tenant start)**, runs `dens-20261217-n01-p025-r1..r3` ... `n07-p025-r1` and `n01-idle` ... `n09-idle` (`measurements/2026-12-17-tenant-density.md` §14); a bracket on one shape, not a capacity (ADR-7), no isolation verdict | r4 note: the stated closing rule is met, so condition 9 can be CLOSED for the harness path (see 6.1); the inner bounds are floor-dominated, B was idle, the CPU-limit arm was not run and the tenant scripts expose no I/O limit. The earlier r3 state (OPEN, live drill FAIL) is in 3.6. | ClickUp J1 (unassigned); owner (D3) |
 | S7 | Least privilege for customer code (L11) | CONDITIONAL | Container controls set and checked: user 65532, read-only root, `cap_drop ALL`, `no-new-privileges`, pids 256 (`SECURITY.md`); static scan `builder/sgl-scan` (ADR 0002 §3 step 3) | Not a sandbox (ADR 0002 §7); internet egress not blocked; DB login not split (Follow-up 13); CI `sgl-scan` skipped for a missing secret (L12 drill §2 step 1). Not exercised by a default-image pilot | Unassigned (ADR 0002 Follow-ups 13, 14) |
 | O1 | Alerting fires, once per rule | CONDITIONAL (updated 2026-12-14, alerting drill) | All 13 rules fired or covered once on the cloud test VM manual stack (`rpg-mmo-meta`), each with trigger, fire, Discord and resolve times (`deploy/docs/drills/2026-12-14-alerting.md` §2.1). 7 fired at the production threshold, 4 with a lowered threshold (drill override), and 2 (reward path) only as synthetic alerts. Discord accepted 28 of 28 notifications (13 firing, 15 resolved; `alertmanager_notifications_total{integration="discord"}` 52 to 80, 0 failed). `info` routed to `null`, no Discord request | Display in the channel not yet confirmed by the owner (drill §2.3). Reward-path rules and the 5% tick-overrun threshold unproven until a drill under load (#579). `GatewayRedisUnreachable` pages falsely on compose and kept paging for 4 days (#578). `map02` not scraped (#580). CD stack runs no monitoring; tenant stacks run no Prometheus (#567; v0 watch added 2026-12-15, see the note under section 6.1 condition 5) | Project owner (Discord display check); #578; #579; #580; #567; #455 (open, stale text) |
 | O2 | Off-host encrypted backups | CONDITIONAL | Daily timer wrote complete sets since 2026-12-08T16:34Z on the test VM (`DISASTER-RECOVERY.md` "Off-host backups") | Scripts do not know about tenants (`TENANTS.md` Limitations); one age recipient, one identity copy; one bucket, no second copy | ClickUp E10 10.5 (backlog); Project owner (key custody) |
@@ -156,8 +156,16 @@ passes both thresholds with 0 overruns in the window:
   (`i1-20261210-p100-r1..r3`). The A/B removes the code as the cause; the co-tenant share and the
   other bundled differences remain unseparated (TIER-SIZING §5.1; record §7.4). The tail at the upper
   cells is still not stable across hosts and days.
-- Two loaded map-server containers on one host, and tenants per host, are UNKNOWN
-  (TIER-SIZING §3.2). No other VM size or CPU quota was run.
+- Two loaded map-server containers **inside one stack** (the Standard shape) are UNKNOWN
+  (TIER-SIZING §3.2). Tenants per host is **measured for one shape only**: Starter stacks on
+  one dedicated `c7i-flex.large` (2 vCPU / 3 812 MiB) bracket at **6 loaded last pass / 7 first
+  fail (tick)** and **9 idle last pass / 10 first fail (Docker address pool at tenant start)**
+  (`dens-20261217-n01-p025-r1..r3` ... `n06-p025-r1..r3`, stop run `dens-20261217-n07-p025-r1`,
+  `n01-idle` ... `n09-idle`; density record §14; TIER-SIZING §3.3). Limits: received-snapshot
+  ratio unavailable, N=0 CPU control contaminated, no drift run (`c0post` NOT RUN), 60 s
+  synthetic windows, bots that never attack. It is not a capacity (ADR-7). No other VM size or
+  CPU quota was run; the 4/8/16/32 GiB figures in TIER-SIZING §3.3 are linear ESTIMATES, not
+  measured.
 
 **To close:** a multi-container sweep (TIER-SIZING §3.2 runs 2-4), other container CPU shapes, real
 combat load, and a decision on the 8.33 ms threshold (`READINESS-GATES.md` §3, G1 row). The A/B of the
@@ -403,7 +411,7 @@ fix (bind to 127.0.0.1, or `DOCKER-USER` deny rules, plus a preflight check in `
 the provisioner) is not implemented. `TENANTS.md` also says "Public address ... firewall rules ...
 are not handled".
 
-### 3.6 Tenant isolation — OPEN for density, harness closing rule met (r4, 2026-12-15)
+### 3.6 Tenant isolation — density bracketed on one host shape, harness closing rule met (r4, 2026-12-15)
 
 The first live noisy-neighbour run is recorded below, with verdict FAIL. The static check
 of two tenants' configuration and offline-tested harness (`tests/isolation/`) do not by
@@ -411,8 +419,9 @@ themselves prove isolation under load. Known gaps stay open by design of compose
 disk I/O, NIC and conntrack, Docker daemon, host-global read-only binds, memory overcommit, CPU
 quotas that are not reservations. ADR 0001 §2 trigger 5 accepts "pilot-grade isolation" under
 contract. Any follow-up run of `bash tests/isolation/noisy-neighbour.sh --apply --scratch-host-ack`
-is scratch-host only, human-gated (TIER-SIZING §3.2 run 1). Tenants per host is UNKNOWN
-(`TENANTS.md`: the 100 slots are a port-scheme limit, not a capacity).
+is scratch-host only, human-gated (TIER-SIZING §3.2 run 1). Tenants per host was UNKNOWN until the
+density run of 2026-12-16 UTC (see the density paragraph below); the 100 slots remain a
+port-scheme limit, not a capacity (`TENANTS.md`).
 
 **Status 2026-12-15 (live run done, verdict FAIL).** Evidence: `backend/deploy/docs/drills/2026-12-15-isolation-live.md`
 (run `iso-live-20261215-r3`; raw output in `drills/2026-12-15-isolation-live/`). Dedicated VM
@@ -471,6 +480,26 @@ B was idle and each burst was 20 samples; the optional CPU-limit arm was not run
 scripts expose no I/O-limit setting (finding, scripts unchanged). Shared kernel, disk I/O, NIC,
 Docker daemon and memory overcommit gaps remain open. The run sets no tenants-per-host number
 and the thresholds are still uncalibrated.
+
+**Status 2026-12-17, density (record `measurements/2026-12-17-tenant-density.md`).** The first
+session (`2026-12-17-density-9ba863a/`) was BLOCKED at an image precondition and measured nothing.
+The second session (`2026-12-17-density-c854df9/`, session commit `c854df93`, run ids
+`dens-20261217-*`, 2026-12-16 UTC) provisioned Starter stacks (six services, one map-server
+container, sealed, TLS) with the real tenant scripts on one dedicated `c7i-flex.large` (2 vCPU,
+3 812 MiB, no swap) and loaded each with 25 sealed bots from the shared test VM. Loaded: cells
+N=1..6 pass with three valid runs each (`n01-p025-r1..r3` ... `n06-p025-r1..r3`); the first N=7
+run (`n07-p025-r1`) fires the tick rule (per-tenant base-tick p99 up to 35.71 ms against 8.33 ms),
+so **6 last pass / 7 first fail, tick-bound**; minimum memory headroom 49.4% at N=6 and 43.1% at N=7.
+Idle: N=1..9 pass (`n01-idle-r1,r2,r4` ... `n09-idle-r1..r3`; minimum headroom 34.4% at N=9);
+`tenant-up dens-10` failed on Docker's address pools ("all predefined address pools have been
+fully subnetted"), so **9 last pass / 10 first fail, tenant-start-bound, not memory**. Memory per
+added tenant measured 214.8 MiB idle and 221.4 MiB loaded (host MemAvailable slope). Limits: this
+is one host shape, one 60 s synthetic mix with bots that never attack; the received-snapshot ratio
+was unavailable, the N=0 CPU control was contaminated, and `c0post` drift runs did not run; it
+tests no isolation under neighbour stress and is not a capacity (ADR-7). The two-tenants-per-host
+assumption of the hosting plan is not contradicted (two loaded tenants passed three times,
+`n02-p025-r1..r3`), but this run sets no tenants-per-host number: that stays the owner's decision D3.
+Larger host sizes are linear ESTIMATES only (TIER-SIZING §3.3).
 
 ### 3.7 Least privilege for customer code (L11) — CONDITIONAL
 
@@ -677,7 +706,7 @@ tenant's `deprovision` keeps volumes and `down --volumes` deletes data with no b
 
 **Why not a plain go.** Three items the K1 checklist names are FAIL or OPEN today with no
 mitigation in the code: TLS on tenant stacks (S3, #564), exposed ports (S5, #560) and tenant
-isolation (S6, OPEN for density: owner decision D3 sets the tenants-per-host number; condition 9 is closed for the harness path by r4, run `iso-r4-20261215-r1`). Alerting delivery (O1) is now drilled on the test stack (every rule
+isolation (S6, density bracketed on one host shape but the tenants-per-host number is still open: owner decision D3 sets it; condition 9 is closed for the harness path by r4, run `iso-r4-20261215-r1`). Alerting delivery (O1) is now drilled on the test stack (every rule
 once, 28 of 28 notifications accepted by Discord, 2026-12-14), but a tenant has no alerting at
 all (#567). ADR 0001 §5 forbids selling a tenant as backed up before a
 tenant restore is drilled (O2, O3). **Why not a no-go.** The measured cells for Starter and Plus
@@ -752,7 +781,9 @@ schedules most of them inside the MVP line.
 
 9. **Isolation.** Run the live noisy-neighbour harness on a scratch host (ClickUp J1) and record
    it, or the owner fixes the number of pilot tenants per host in writing and accepts ADR 0001
-   trigger 5 (decision D3). No tenants-per-host number exists in any source.
+   trigger 5 (decision D3). No tenants-per-host number is set in any source; the 2026-12-16 UTC
+   density run measured a bracket for one host shape (see the density status below), which is
+   evidence for D3, not the number.
    *Status 2026-12-15:* the live run was done and recorded in
    `backend/deploy/docs/drills/2026-12-15-isolation-live.md` (run `iso-live-20261215-r3`),
    verdict **FAIL**: 80 metric PASS, 10 FAIL (B's Postgres and Redis probe latency past the
@@ -780,6 +811,13 @@ schedules most of them inside the MVP line.
    measured. This is a limit of the evidence, and CLOSED still follows from the stated rule; B was idle, bursts were 20 samples, the optional CPU-limit arm was not
    run, and the tenant scripts expose no I/O limit (finding). Owner decision D3 is unchanged:
    no tenants-per-host number is set by this run.
+   *Status 2026-12-17, density:* the density run (`dens-20261217-*`, record
+   `backend/docs/measurements/2026-12-17-tenant-density.md` §14, summary in 3.6) bracketed Starter
+   stacks on one dedicated `c7i-flex.large` (2 vCPU / 3 812 MiB): **6 loaded last pass / 7 first fail
+   (tick), 9 idle last pass / 10 first fail (Docker address pool)**. It is a bracket for one shape
+   and mix, not a capacity (ADR-7) and not an isolation verdict; it does not change the status of
+   condition 9. The owner's tenants-per-host number (D3) is still not set. The hosting plan's
+   two-tenants-per-host assumption is not contradicted by it (`n02-p025-r1..r3` passed).
 10. **Disclose or close G3 and G5 gaps.** Either run the rendered-client S09 on a quiet host
     (#506, #507) and a Unity-client reconnect cell, or the pilot contract names them as
     unmeasured (decision D5).
@@ -843,7 +881,7 @@ schedules most of them inside the MVP line.
 |---|---|---|---|
 | D1 | Accept CONDITIONAL GO for the concierge pilot, with conditions 1-8 blocking | Yes | This section |
 | D2 | Tiers that launch first: Starter and Plus; Standard not | Starter and Plus | Backlog §5 item 5; TIER-SIZING §4.3; #566 |
-| D3 | Pilot isolation: accept, per contract, a shared kernel on one VM (pilot-grade isolation); set the tenants-per-host number. Tenant TLS (#564) is not part of this decision: it is a launch blocker (condition 2) | Accept per contract; the host count is the owner's number, none is measured | ADR 0001 trigger 5; backlog §5 item 8; S6 |
+| D3 | Pilot isolation: accept, per contract, a shared kernel on one VM (pilot-grade isolation); set the tenants-per-host number. Tenant TLS (#564) is not part of this decision: it is a launch blocker (condition 2) | Accept per contract; the host count is the owner's number. Evidence now exists for one host shape (Starter stacks, dedicated `c7i-flex.large` 2 vCPU / 3 812 MiB: 6 loaded last pass / 7 first fail on tick, 9 idle last pass / 10 first fail on Docker address pool; `dens-20261217-*`, density record §14), not a capacity (ADR-7) | ADR 0001 trigger 5; backlog §5 item 8; S6 |
 | D4 | The 8.33 ms tick threshold (ASSUMPTION) and the smaller G1 margin of Plus | Keep 8.33 ms as the working gate; sign the margin | `READINESS-GATES.md` §3 G1; TIER-SIZING §4.1 |
 | D5 | Residual G3 and G5 risk disclosed to pilot customers | Disclose in the contract | G3, G5 |
 | D6 | `test-cloud` without a required reviewer while pilots share the VM | Keep the hold procedure; revisit when a pilot is live | O5 |

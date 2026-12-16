@@ -76,7 +76,7 @@ condition ([`READINESS-REVIEW.md` §6.1 and §7](../../docs/READINESS-REVIEW.md)
 
 ### 1.1 Host capacity
 
-No tenants-per-host number exists and the limits are provisional ([`TENANTS.md`](TENANTS.md#resource-limits),
+No tenants-per-host number is set (the owner's decision D3). One density bracket exists for Starter stacks on a dedicated `c7i-flex.large` (2 vCPU / 3 812 MiB): 6 loaded last pass / 7 first fail on tick, 9 idle last pass / 10 first fail on the Docker address pool, runs `dens-20261217-*`, `docs/TIER-SIZING.md` 3.3; it is not a capacity, and the limits are provisional ([`TENANTS.md`](TENANTS.md#resource-limits),
 [`TENANT-ISOLATION.md`](TENANT-ISOLATION.md#known-gaps)). The scripts do not check the sum of limits against
 the host. You do:
 

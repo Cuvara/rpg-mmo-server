@@ -1,0 +1,5 @@
+t=2026-12-16T22:09:45.129Z
+MemTotal:        3903676 kB
+MemAvailable:    2189316 kB
+Filesystem     1048576-blocks  Used Available Capacity Mounted on
+/dev/root                6870  4693      2162      69% /

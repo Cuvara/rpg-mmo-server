@@ -1,0 +1,568 @@
+## dens-10 2026-12-16T22:48:23.641Z
+Run from backend/deploy:
+docker compose -p rpg-t-dens-10 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-10.env --profile realtime down
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-10.targets
+ Network rpg-t-dens-10_gameserver-data  Removing
+ Network rpg-t-dens-10_gameserver-edge  Removing
+ Network rpg-t-dens-10_gameserver-data  Removed
+ Network rpg-t-dens-10_gameserver-edge  Removed
+APPLIED: stopped rpg-t-dens-10
+stop exit=0
+Run from backend/deploy:
+docker compose -p rpg-t-dens-10 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-10.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-dens-10 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-10.env --profile realtime down --volumes
+gateway_tcp tcp 20900
+game_udp udp 20902
+nakama_http tcp 20908
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20900 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20902 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20908 --cidr 0.0.0.0/0 
+TLS certificate directory retired to state/retired/dens-10.tls
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-10.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/dens-10.env; containers and named volumes retained; recorded anonymous volume cleanup attempted
+deprovision exit=0
+mkdir: cannot create directory ‘/var/backups/rpg-mmo-tenants’: Permission denied
+tenant: Cannot create backup root for run lock
+purge exit=1
+## dens-09 2026-12-16T22:48:24.197Z
+Run from backend/deploy:
+docker compose -p rpg-t-dens-09 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-09.env --profile realtime down
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-09.targets
+ Container rpgt-dens-09-nakama  Stopping
+ Container rpgt-dens-09-gateway  Stopping
+ Container rpgt-dens-09-gameserver  Stopping
+ Container rpgt-dens-09-gateway  Stopped
+ Container rpgt-dens-09-gateway  Removing
+ Container rpgt-dens-09-gateway  Removed
+ Container rpgt-dens-09-nakama  Stopped
+ Container rpgt-dens-09-nakama  Removing
+ Container rpgt-dens-09-nakama  Removed
+ Container rpgt-dens-09-postgres  Stopping
+ Container rpgt-dens-09-postgres  Stopped
+ Container rpgt-dens-09-postgres  Removing
+ Container rpgt-dens-09-postgres  Removed
+ Container rpgt-dens-09-gameserver  Stopped
+ Container rpgt-dens-09-gameserver  Removing
+ Container rpgt-dens-09-gameserver  Removed
+ Container rpg-t-dens-09-postgres-game-roles-1  Stopping
+ Container rpgt-dens-09-redis  Stopping
+ Container rpg-t-dens-09-postgres-game-roles-1  Stopped
+ Container rpg-t-dens-09-postgres-game-roles-1  Removing
+ Container rpg-t-dens-09-postgres-game-roles-1  Removed
+ Container rpgt-dens-09-postgres-game  Stopping
+ Container rpgt-dens-09-postgres-game  Stopped
+ Container rpgt-dens-09-postgres-game  Removing
+ Container rpgt-dens-09-redis  Stopped
+ Container rpgt-dens-09-redis  Removing
+ Container rpgt-dens-09-postgres-game  Removed
+ Container rpgt-dens-09-redis  Removed
+ Network rpg-t-dens-09_default  Removing
+ Network rpg-t-dens-09_gameserver-edge  Removing
+ Network rpg-t-dens-09_gameserver-data  Removing
+ Network rpg-t-dens-09_default  Removed
+ Network rpg-t-dens-09_gameserver-data  Removed
+ Network rpg-t-dens-09_gameserver-edge  Removed
+Remove recorded anonymous volume: 6134ab2e1c3351bf876d714326a553424a0a63c1e205c805c3d0c5bb79ef072a
+6134ab2e1c3351bf876d714326a553424a0a63c1e205c805c3d0c5bb79ef072a
+APPLIED: stopped rpg-t-dens-09
+stop exit=0
+Run from backend/deploy:
+docker compose -p rpg-t-dens-09 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-09.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-dens-09 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-09.env --profile realtime down --volumes
+gateway_tcp tcp 20800
+game_udp udp 20802
+nakama_http tcp 20808
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20800 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20802 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20808 --cidr 0.0.0.0/0 
+TLS certificate directory retired to state/retired/dens-09.tls
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-09.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/dens-09.env; containers and named volumes retained; recorded anonymous volume cleanup attempted
+deprovision exit=0
+mkdir: cannot create directory ‘/var/backups/rpg-mmo-tenants’: Permission denied
+tenant: Cannot create backup root for run lock
+purge exit=1
+## dens-08 2026-12-16T22:48:27.581Z
+Run from backend/deploy:
+docker compose -p rpg-t-dens-08 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-08.env --profile realtime down
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-08.targets
+ Container rpgt-dens-08-gateway  Stopping
+ Container rpgt-dens-08-gameserver  Stopping
+ Container rpgt-dens-08-nakama  Stopping
+ Container rpgt-dens-08-gateway  Stopped
+ Container rpgt-dens-08-gateway  Removing
+ Container rpgt-dens-08-gateway  Removed
+ Container rpgt-dens-08-nakama  Stopped
+ Container rpgt-dens-08-nakama  Removing
+ Container rpgt-dens-08-nakama  Removed
+ Container rpgt-dens-08-postgres  Stopping
+ Container rpgt-dens-08-postgres  Stopped
+ Container rpgt-dens-08-postgres  Removing
+ Container rpgt-dens-08-postgres  Removed
+ Container rpgt-dens-08-gameserver  Stopped
+ Container rpgt-dens-08-gameserver  Removing
+ Container rpgt-dens-08-gameserver  Removed
+ Container rpgt-dens-08-redis  Stopping
+ Container rpg-t-dens-08-postgres-game-roles-1  Stopping
+ Container rpg-t-dens-08-postgres-game-roles-1  Stopped
+ Container rpg-t-dens-08-postgres-game-roles-1  Removing
+ Container rpg-t-dens-08-postgres-game-roles-1  Removed
+ Container rpgt-dens-08-postgres-game  Stopping
+ Container rpgt-dens-08-postgres-game  Stopped
+ Container rpgt-dens-08-postgres-game  Removing
+ Container rpgt-dens-08-redis  Stopped
+ Container rpgt-dens-08-redis  Removing
+ Container rpgt-dens-08-postgres-game  Removed
+ Container rpgt-dens-08-redis  Removed
+ Network rpg-t-dens-08_default  Removing
+ Network rpg-t-dens-08_gameserver-data  Removing
+ Network rpg-t-dens-08_gameserver-edge  Removing
+ Network rpg-t-dens-08_default  Removed
+ Network rpg-t-dens-08_gameserver-data  Removed
+ Network rpg-t-dens-08_gameserver-edge  Removed
+Remove recorded anonymous volume: d4a270db5de3a7a01c1ab70434c7454ba3fd39d4ea2898633cdbbaaf4d8586e3
+d4a270db5de3a7a01c1ab70434c7454ba3fd39d4ea2898633cdbbaaf4d8586e3
+APPLIED: stopped rpg-t-dens-08
+stop exit=0
+Run from backend/deploy:
+docker compose -p rpg-t-dens-08 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-08.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-dens-08 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-08.env --profile realtime down --volumes
+gateway_tcp tcp 20700
+game_udp udp 20702
+nakama_http tcp 20708
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20700 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20702 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20708 --cidr 0.0.0.0/0 
+TLS certificate directory retired to state/retired/dens-08.tls
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-08.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/dens-08.env; containers and named volumes retained; recorded anonymous volume cleanup attempted
+deprovision exit=0
+mkdir: cannot create directory ‘/var/backups/rpg-mmo-tenants’: Permission denied
+tenant: Cannot create backup root for run lock
+purge exit=1
+## dens-07 2026-12-16T22:48:31.293Z
+Run from backend/deploy:
+docker compose -p rpg-t-dens-07 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-07.env --profile realtime down
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-07.targets
+ Container rpgt-dens-07-gameserver  Stopping
+ Container rpgt-dens-07-gateway  Stopping
+ Container rpgt-dens-07-nakama  Stopping
+ Container rpgt-dens-07-gateway  Stopped
+ Container rpgt-dens-07-gateway  Removing
+ Container rpgt-dens-07-gateway  Removed
+ Container rpgt-dens-07-nakama  Stopped
+ Container rpgt-dens-07-nakama  Removing
+ Container rpgt-dens-07-nakama  Removed
+ Container rpgt-dens-07-postgres  Stopping
+ Container rpgt-dens-07-postgres  Stopped
+ Container rpgt-dens-07-postgres  Removing
+ Container rpgt-dens-07-postgres  Removed
+ Container rpgt-dens-07-gameserver  Stopped
+ Container rpgt-dens-07-gameserver  Removing
+ Container rpgt-dens-07-gameserver  Removed
+ Container rpgt-dens-07-redis  Stopping
+ Container rpg-t-dens-07-postgres-game-roles-1  Stopping
+ Container rpg-t-dens-07-postgres-game-roles-1  Stopped
+ Container rpg-t-dens-07-postgres-game-roles-1  Removing
+ Container rpg-t-dens-07-postgres-game-roles-1  Removed
+ Container rpgt-dens-07-postgres-game  Stopping
+ Container rpgt-dens-07-postgres-game  Stopped
+ Container rpgt-dens-07-postgres-game  Removing
+ Container rpgt-dens-07-postgres-game  Removed
+ Container rpgt-dens-07-redis  Stopped
+ Container rpgt-dens-07-redis  Removing
+ Container rpgt-dens-07-redis  Removed
+ Network rpg-t-dens-07_default  Removing
+ Network rpg-t-dens-07_gameserver-edge  Removing
+ Network rpg-t-dens-07_gameserver-data  Removing
+ Network rpg-t-dens-07_default  Removed
+ Network rpg-t-dens-07_gameserver-data  Removed
+ Network rpg-t-dens-07_gameserver-edge  Removed
+Remove recorded anonymous volume: da8b94515123aae4dea79ef4ad9a5877dd8601d9f28fb14b5a6b2a83287aed89
+da8b94515123aae4dea79ef4ad9a5877dd8601d9f28fb14b5a6b2a83287aed89
+APPLIED: stopped rpg-t-dens-07
+stop exit=0
+Run from backend/deploy:
+docker compose -p rpg-t-dens-07 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-07.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-dens-07 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-07.env --profile realtime down --volumes
+gateway_tcp tcp 20600
+game_udp udp 20602
+nakama_http tcp 20608
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20600 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20602 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20608 --cidr 0.0.0.0/0 
+TLS certificate directory retired to state/retired/dens-07.tls
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-07.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/dens-07.env; containers and named volumes retained; recorded anonymous volume cleanup attempted
+deprovision exit=0
+mkdir: cannot create directory ‘/var/backups/rpg-mmo-tenants’: Permission denied
+tenant: Cannot create backup root for run lock
+purge exit=1
+## dens-06 2026-12-16T22:48:34.790Z
+Run from backend/deploy:
+docker compose -p rpg-t-dens-06 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-06.env --profile realtime down
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-06.targets
+ Container rpgt-dens-06-gateway  Stopping
+ Container rpgt-dens-06-nakama  Stopping
+ Container rpgt-dens-06-gameserver  Stopping
+ Container rpgt-dens-06-gateway  Stopped
+ Container rpgt-dens-06-gateway  Removing
+ Container rpgt-dens-06-gateway  Removed
+ Container rpgt-dens-06-nakama  Stopped
+ Container rpgt-dens-06-nakama  Removing
+ Container rpgt-dens-06-nakama  Removed
+ Container rpgt-dens-06-postgres  Stopping
+ Container rpgt-dens-06-postgres  Stopped
+ Container rpgt-dens-06-postgres  Removing
+ Container rpgt-dens-06-postgres  Removed
+ Container rpgt-dens-06-gameserver  Stopped
+ Container rpgt-dens-06-gameserver  Removing
+ Container rpgt-dens-06-gameserver  Removed
+ Container rpg-t-dens-06-postgres-game-roles-1  Stopping
+ Container rpgt-dens-06-redis  Stopping
+ Container rpg-t-dens-06-postgres-game-roles-1  Stopped
+ Container rpg-t-dens-06-postgres-game-roles-1  Removing
+ Container rpg-t-dens-06-postgres-game-roles-1  Removed
+ Container rpgt-dens-06-postgres-game  Stopping
+ Container rpgt-dens-06-postgres-game  Stopped
+ Container rpgt-dens-06-postgres-game  Removing
+ Container rpgt-dens-06-postgres-game  Removed
+ Container rpgt-dens-06-redis  Stopped
+ Container rpgt-dens-06-redis  Removing
+ Container rpgt-dens-06-redis  Removed
+ Network rpg-t-dens-06_gameserver-data  Removing
+ Network rpg-t-dens-06_default  Removing
+ Network rpg-t-dens-06_gameserver-edge  Removing
+ Network rpg-t-dens-06_gameserver-edge  Removed
+ Network rpg-t-dens-06_default  Removed
+ Network rpg-t-dens-06_gameserver-data  Removed
+Remove recorded anonymous volume: d0ef0f4f165ac9038569b48ce3b3aaf2228ed5368d3acb6dfd162b8c91c4c37d
+d0ef0f4f165ac9038569b48ce3b3aaf2228ed5368d3acb6dfd162b8c91c4c37d
+APPLIED: stopped rpg-t-dens-06
+stop exit=0
+Run from backend/deploy:
+docker compose -p rpg-t-dens-06 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-06.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-dens-06 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-06.env --profile realtime down --volumes
+gateway_tcp tcp 20500
+game_udp udp 20502
+nakama_http tcp 20508
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20500 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20502 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20508 --cidr 0.0.0.0/0 
+TLS certificate directory retired to state/retired/dens-06.tls
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-06.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/dens-06.env; containers and named volumes retained; recorded anonymous volume cleanup attempted
+deprovision exit=0
+mkdir: cannot create directory ‘/var/backups/rpg-mmo-tenants’: Permission denied
+tenant: Cannot create backup root for run lock
+purge exit=1
+## dens-05 2026-12-16T22:48:38.148Z
+Run from backend/deploy:
+docker compose -p rpg-t-dens-05 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-05.env --profile realtime down
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-05.targets
+ Container rpgt-dens-05-gateway  Stopping
+ Container rpgt-dens-05-nakama  Stopping
+ Container rpgt-dens-05-gameserver  Stopping
+ Container rpgt-dens-05-gateway  Stopped
+ Container rpgt-dens-05-gateway  Removing
+ Container rpgt-dens-05-gateway  Removed
+ Container rpgt-dens-05-nakama  Stopped
+ Container rpgt-dens-05-nakama  Removing
+ Container rpgt-dens-05-nakama  Removed
+ Container rpgt-dens-05-postgres  Stopping
+ Container rpgt-dens-05-postgres  Stopped
+ Container rpgt-dens-05-postgres  Removing
+ Container rpgt-dens-05-postgres  Removed
+ Container rpgt-dens-05-gameserver  Stopped
+ Container rpgt-dens-05-gameserver  Removing
+ Container rpgt-dens-05-gameserver  Removed
+ Container rpg-t-dens-05-postgres-game-roles-1  Stopping
+ Container rpgt-dens-05-redis  Stopping
+ Container rpg-t-dens-05-postgres-game-roles-1  Stopped
+ Container rpg-t-dens-05-postgres-game-roles-1  Removing
+ Container rpg-t-dens-05-postgres-game-roles-1  Removed
+ Container rpgt-dens-05-postgres-game  Stopping
+ Container rpgt-dens-05-postgres-game  Stopped
+ Container rpgt-dens-05-postgres-game  Removing
+ Container rpgt-dens-05-redis  Stopped
+ Container rpgt-dens-05-redis  Removing
+ Container rpgt-dens-05-postgres-game  Removed
+ Container rpgt-dens-05-redis  Removed
+ Network rpg-t-dens-05_default  Removing
+ Network rpg-t-dens-05_gameserver-edge  Removing
+ Network rpg-t-dens-05_gameserver-data  Removing
+ Network rpg-t-dens-05_gameserver-data  Removed
+ Network rpg-t-dens-05_gameserver-edge  Removed
+ Network rpg-t-dens-05_default  Removed
+Remove recorded anonymous volume: 8657829e6767e0740f8353e50c2175f8e83ddd603a1486ca8ae4303d82a97239
+8657829e6767e0740f8353e50c2175f8e83ddd603a1486ca8ae4303d82a97239
+APPLIED: stopped rpg-t-dens-05
+stop exit=0
+Run from backend/deploy:
+docker compose -p rpg-t-dens-05 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-05.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-dens-05 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-05.env --profile realtime down --volumes
+gateway_tcp tcp 20400
+game_udp udp 20402
+nakama_http tcp 20408
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20400 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20402 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20408 --cidr 0.0.0.0/0 
+TLS certificate directory retired to state/retired/dens-05.tls
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-05.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/dens-05.env; containers and named volumes retained; recorded anonymous volume cleanup attempted
+deprovision exit=0
+mkdir: cannot create directory ‘/var/backups/rpg-mmo-tenants’: Permission denied
+tenant: Cannot create backup root for run lock
+purge exit=1
+## dens-04 2026-12-16T22:48:41.592Z
+Run from backend/deploy:
+docker compose -p rpg-t-dens-04 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-04.env --profile realtime down
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-04.targets
+ Container rpgt-dens-04-nakama  Stopping
+ Container rpgt-dens-04-gameserver  Stopping
+ Container rpgt-dens-04-gateway  Stopping
+ Container rpgt-dens-04-gateway  Stopped
+ Container rpgt-dens-04-gateway  Removing
+ Container rpgt-dens-04-gateway  Removed
+ Container rpgt-dens-04-nakama  Stopped
+ Container rpgt-dens-04-nakama  Removing
+ Container rpgt-dens-04-nakama  Removed
+ Container rpgt-dens-04-postgres  Stopping
+ Container rpgt-dens-04-postgres  Stopped
+ Container rpgt-dens-04-postgres  Removing
+ Container rpgt-dens-04-postgres  Removed
+ Container rpgt-dens-04-gameserver  Stopped
+ Container rpgt-dens-04-gameserver  Removing
+ Container rpgt-dens-04-gameserver  Removed
+ Container rpgt-dens-04-redis  Stopping
+ Container rpg-t-dens-04-postgres-game-roles-1  Stopping
+ Container rpg-t-dens-04-postgres-game-roles-1  Stopped
+ Container rpg-t-dens-04-postgres-game-roles-1  Removing
+ Container rpg-t-dens-04-postgres-game-roles-1  Removed
+ Container rpgt-dens-04-postgres-game  Stopping
+ Container rpgt-dens-04-postgres-game  Stopped
+ Container rpgt-dens-04-postgres-game  Removing
+ Container rpgt-dens-04-postgres-game  Removed
+ Container rpgt-dens-04-redis  Stopped
+ Container rpgt-dens-04-redis  Removing
+ Container rpgt-dens-04-redis  Removed
+ Network rpg-t-dens-04_gameserver-edge  Removing
+ Network rpg-t-dens-04_default  Removing
+ Network rpg-t-dens-04_gameserver-data  Removing
+ Network rpg-t-dens-04_default  Removed
+ Network rpg-t-dens-04_gameserver-data  Removed
+ Network rpg-t-dens-04_gameserver-edge  Removed
+Remove recorded anonymous volume: 349d06af8d8d5248fcb32e0a1fba4adbe3aede51fefab0b10fa17bc839c31cf2
+349d06af8d8d5248fcb32e0a1fba4adbe3aede51fefab0b10fa17bc839c31cf2
+APPLIED: stopped rpg-t-dens-04
+stop exit=0
+Run from backend/deploy:
+docker compose -p rpg-t-dens-04 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-04.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-dens-04 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-04.env --profile realtime down --volumes
+gateway_tcp tcp 20300
+game_udp udp 20302
+nakama_http tcp 20308
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20300 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20302 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20308 --cidr 0.0.0.0/0 
+TLS certificate directory retired to state/retired/dens-04.tls
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-04.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/dens-04.env; containers and named volumes retained; recorded anonymous volume cleanup attempted
+deprovision exit=0
+mkdir: cannot create directory ‘/var/backups/rpg-mmo-tenants’: Permission denied
+tenant: Cannot create backup root for run lock
+purge exit=1
+## dens-03 2026-12-16T22:48:44.894Z
+Run from backend/deploy:
+docker compose -p rpg-t-dens-03 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-03.env --profile realtime down
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-03.targets
+ Container rpgt-dens-03-gameserver  Stopping
+ Container rpgt-dens-03-gateway  Stopping
+ Container rpgt-dens-03-nakama  Stopping
+ Container rpgt-dens-03-gateway  Stopped
+ Container rpgt-dens-03-gateway  Removing
+ Container rpgt-dens-03-gateway  Removed
+ Container rpgt-dens-03-nakama  Stopped
+ Container rpgt-dens-03-nakama  Removing
+ Container rpgt-dens-03-nakama  Removed
+ Container rpgt-dens-03-postgres  Stopping
+ Container rpgt-dens-03-postgres  Stopped
+ Container rpgt-dens-03-postgres  Removing
+ Container rpgt-dens-03-postgres  Removed
+ Container rpgt-dens-03-gameserver  Stopped
+ Container rpgt-dens-03-gameserver  Removing
+ Container rpgt-dens-03-gameserver  Removed
+ Container rpgt-dens-03-redis  Stopping
+ Container rpg-t-dens-03-postgres-game-roles-1  Stopping
+ Container rpg-t-dens-03-postgres-game-roles-1  Stopped
+ Container rpg-t-dens-03-postgres-game-roles-1  Removing
+ Container rpg-t-dens-03-postgres-game-roles-1  Removed
+ Container rpgt-dens-03-postgres-game  Stopping
+ Container rpgt-dens-03-postgres-game  Stopped
+ Container rpgt-dens-03-postgres-game  Removing
+ Container rpgt-dens-03-postgres-game  Removed
+ Container rpgt-dens-03-redis  Stopped
+ Container rpgt-dens-03-redis  Removing
+ Container rpgt-dens-03-redis  Removed
+ Network rpg-t-dens-03_gameserver-edge  Removing
+ Network rpg-t-dens-03_default  Removing
+ Network rpg-t-dens-03_gameserver-data  Removing
+ Network rpg-t-dens-03_gameserver-data  Removed
+ Network rpg-t-dens-03_gameserver-edge  Removed
+ Network rpg-t-dens-03_default  Removed
+Remove recorded anonymous volume: 20a4b5caa585001c2ce51f435488cc384608c2808f8247c7559ab172dadb28fa
+20a4b5caa585001c2ce51f435488cc384608c2808f8247c7559ab172dadb28fa
+APPLIED: stopped rpg-t-dens-03
+stop exit=0
+Run from backend/deploy:
+docker compose -p rpg-t-dens-03 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-03.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-dens-03 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-03.env --profile realtime down --volumes
+gateway_tcp tcp 20200
+game_udp udp 20202
+nakama_http tcp 20208
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20200 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20202 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20208 --cidr 0.0.0.0/0 
+TLS certificate directory retired to state/retired/dens-03.tls
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-03.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/dens-03.env; containers and named volumes retained; recorded anonymous volume cleanup attempted
+deprovision exit=0
+mkdir: cannot create directory ‘/var/backups/rpg-mmo-tenants’: Permission denied
+tenant: Cannot create backup root for run lock
+purge exit=1
+## dens-02 2026-12-16T22:48:48.168Z
+Run from backend/deploy:
+docker compose -p rpg-t-dens-02 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-02.env --profile realtime down
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-02.targets
+ Container rpgt-dens-02-nakama  Stopping
+ Container rpgt-dens-02-gameserver  Stopping
+ Container rpgt-dens-02-gateway  Stopping
+ Container rpgt-dens-02-gateway  Stopped
+ Container rpgt-dens-02-gateway  Removing
+ Container rpgt-dens-02-gateway  Removed
+ Container rpgt-dens-02-nakama  Stopped
+ Container rpgt-dens-02-nakama  Removing
+ Container rpgt-dens-02-nakama  Removed
+ Container rpgt-dens-02-postgres  Stopping
+ Container rpgt-dens-02-postgres  Stopped
+ Container rpgt-dens-02-postgres  Removing
+ Container rpgt-dens-02-postgres  Removed
+ Container rpgt-dens-02-gameserver  Stopped
+ Container rpgt-dens-02-gameserver  Removing
+ Container rpgt-dens-02-gameserver  Removed
+ Container rpg-t-dens-02-postgres-game-roles-1  Stopping
+ Container rpgt-dens-02-redis  Stopping
+ Container rpg-t-dens-02-postgres-game-roles-1  Stopped
+ Container rpg-t-dens-02-postgres-game-roles-1  Removing
+ Container rpg-t-dens-02-postgres-game-roles-1  Removed
+ Container rpgt-dens-02-postgres-game  Stopping
+ Container rpgt-dens-02-postgres-game  Stopped
+ Container rpgt-dens-02-postgres-game  Removing
+ Container rpgt-dens-02-postgres-game  Removed
+ Container rpgt-dens-02-redis  Stopped
+ Container rpgt-dens-02-redis  Removing
+ Container rpgt-dens-02-redis  Removed
+ Network rpg-t-dens-02_gameserver-edge  Removing
+ Network rpg-t-dens-02_default  Removing
+ Network rpg-t-dens-02_gameserver-data  Removing
+ Network rpg-t-dens-02_gameserver-data  Removed
+ Network rpg-t-dens-02_default  Removed
+ Network rpg-t-dens-02_gameserver-edge  Removed
+Remove recorded anonymous volume: a93d493a1966fbab57ebb1fb1e8e6a3b918a628a8cfac3a2aed75ed1fa8c53a0
+a93d493a1966fbab57ebb1fb1e8e6a3b918a628a8cfac3a2aed75ed1fa8c53a0
+APPLIED: stopped rpg-t-dens-02
+stop exit=0
+Run from backend/deploy:
+docker compose -p rpg-t-dens-02 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-02.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-dens-02 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-02.env --profile realtime down --volumes
+gateway_tcp tcp 20100
+game_udp udp 20102
+nakama_http tcp 20108
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20100 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20102 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20108 --cidr 0.0.0.0/0 
+TLS certificate directory retired to state/retired/dens-02.tls
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-02.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/dens-02.env; containers and named volumes retained; recorded anonymous volume cleanup attempted
+deprovision exit=0
+mkdir: cannot create directory ‘/var/backups/rpg-mmo-tenants’: Permission denied
+tenant: Cannot create backup root for run lock
+purge exit=1
+## dens-01 2026-12-16T22:48:51.394Z
+Run from backend/deploy:
+docker compose -p rpg-t-dens-01 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-01.env --profile realtime down
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-01.targets
+ Container rpgt-dens-01-nakama  Stopping
+ Container rpgt-dens-01-gateway  Stopping
+ Container rpgt-dens-01-gameserver  Stopping
+ Container rpgt-dens-01-gateway  Stopped
+ Container rpgt-dens-01-gateway  Removing
+ Container rpgt-dens-01-gateway  Removed
+ Container rpgt-dens-01-nakama  Stopped
+ Container rpgt-dens-01-nakama  Removing
+ Container rpgt-dens-01-nakama  Removed
+ Container rpgt-dens-01-postgres  Stopping
+ Container rpgt-dens-01-postgres  Stopped
+ Container rpgt-dens-01-postgres  Removing
+ Container rpgt-dens-01-postgres  Removed
+ Container rpgt-dens-01-gameserver  Stopped
+ Container rpgt-dens-01-gameserver  Removing
+ Container rpgt-dens-01-gameserver  Removed
+ Container rpgt-dens-01-redis  Stopping
+ Container rpg-t-dens-01-postgres-game-roles-1  Stopping
+ Container rpg-t-dens-01-postgres-game-roles-1  Stopped
+ Container rpg-t-dens-01-postgres-game-roles-1  Removing
+ Container rpg-t-dens-01-postgres-game-roles-1  Removed
+ Container rpgt-dens-01-postgres-game  Stopping
+ Container rpgt-dens-01-postgres-game  Stopped
+ Container rpgt-dens-01-postgres-game  Removing
+ Container rpgt-dens-01-postgres-game  Removed
+ Container rpgt-dens-01-redis  Stopped
+ Container rpgt-dens-01-redis  Removing
+ Container rpgt-dens-01-redis  Removed
+ Network rpg-t-dens-01_default  Removing
+ Network rpg-t-dens-01_gameserver-data  Removing
+ Network rpg-t-dens-01_gameserver-edge  Removing
+ Network rpg-t-dens-01_gameserver-data  Removed
+ Network rpg-t-dens-01_gameserver-edge  Removed
+ Network rpg-t-dens-01_default  Removed
+Remove recorded anonymous volume: 838629f9199b32bb45fddb04c5ff3326989665512c8d15b03dbd782b33cbd1e2
+838629f9199b32bb45fddb04c5ff3326989665512c8d15b03dbd782b33cbd1e2
+APPLIED: stopped rpg-t-dens-01
+stop exit=0
+Run from backend/deploy:
+docker compose -p rpg-t-dens-01 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-01.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-dens-01 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-01.env --profile realtime down --volumes
+gateway_tcp tcp 20000
+game_udp udp 20002
+nakama_http tcp 20008
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20000 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20002 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20008 --cidr 0.0.0.0/0 
+TLS certificate directory retired to state/retired/dens-01.tls
+Remove watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-01.targets
+APPLIED: removed tenant registry row; env file retired to state/retired/dens-01.env; containers and named volumes retained; recorded anonymous volume cleanup attempted
+deprovision exit=0
+mkdir: cannot create directory ‘/var/backups/rpg-mmo-tenants’: Permission denied
+tenant: Cannot create backup root for run lock
+purge exit=1

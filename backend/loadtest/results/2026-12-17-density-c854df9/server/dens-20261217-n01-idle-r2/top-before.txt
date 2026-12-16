@@ -1,0 +1,15 @@
+    PID USER     %CPU   RSS ELAPSED COMMAND
+    884 root      3.1 97360     796 dockerd
+ 228098 65532     1.4 69904     257 GameServer
+    638 root      0.6 62352     797 containerd
+ 227345 root      0.4  9200     264 redis-server
+      1 root      0.1 13776     802 systemd
+ 227758 root      0.1 66080     258 nakama
+ 227275 root      0.1 12336     264 containerd-shim
+     34 root      0.1     0     802 pr/ttyS0
+ 227274 root      0.1 12264     264 containerd-shim
+ 227272 root      0.1 12100     264 containerd-shim
+     15 root      0.1     0     802 rcu_sched
+ 227800 65532     0.0 18524     258 gateway
+   1131 root      0.0 30848     794 ssm-agent-worke
+ 227701 root      0.0 11932     258 containerd-shim

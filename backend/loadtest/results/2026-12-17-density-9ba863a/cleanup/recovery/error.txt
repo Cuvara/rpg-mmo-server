@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "C:\Workspaces\UnityIndie\test-measure-tenant-density-density\backend\docs\measurements\2026-12-17-tenant-density\cleanup-recovery.py", line 46, in main
+    raise RuntimeError("baseline image tags changed; preserve images and report for recovery")
+RuntimeError: baseline image tags changed; preserve images and report for recovery

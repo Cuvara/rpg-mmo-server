@@ -1,0 +1,36 @@
+loadtest: could not read server rates (no metrics URL); judging against ASSUMED (no metrics URL configured)
+[loadtest] run dens-20261217-n04-p025-r1-dens-04: ramping 25 players at 20.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 1.211s; settling for 5s
+[loadtest] measuring for 1m0s
+
+--- loadtest results (tick budget 66.67ms @ 15Hz critical, snapshot period 66.67ms @ 15Hz world, rates from ASSUMED (no metrics URL configured), encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%  kcp retx  kcp lost  fail  verdict
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+25       25      cluster  0.00ms    0.00ms    0.00ms     0%           0.00     66.7ms    76.4ms    33.8ms   73.6ms   29207     629       0%     0%        0%        0     ok     
+
+  players=25 graceful leaves (whole run, including teardown) 25   send failures 0   ACK timeouts 0   ACK unknown 0
+  session lifecycle players=25 (whole run; milliseconds)
+    arm      phase          count      p50      p95      p99      max
+    initial  gateway_dial      0     0.00     0.00     0.00     0.00
+    initial  auth              0     0.00     0.00     0.00     0.00
+    initial  enter_world       0     0.00     0.00     0.00     0.00
+    initial  join             25     7.42    16.85    42.34    42.34
+    initial  in_world         25    47.96    71.08    73.70    73.70
+    initial  login_total      25    48.04    71.48    73.75    73.75
+    rejoin   gateway_dial      0     0.00     0.00     0.00     0.00
+    rejoin   auth              0     0.00     0.00     0.00     0.00
+    rejoin   enter_world       0     0.00     0.00     0.00     0.00
+    rejoin   join              0     0.00     0.00     0.00     0.00
+    rejoin   in_world          0     0.00     0.00     0.00     0.00
+    rejoin   login_total       0     0.00     0.00     0.00     0.00
+
+HIGHEST PASSING LEVEL: 25 players on one game server
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+25       1/1    0        0.0ms       0.0..0.0ms             0.0..0.0ms             28.5
+
+CEILING: at least 25 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/density/runs/dens-20261217-n04-p025-r1/dens-04/result.json

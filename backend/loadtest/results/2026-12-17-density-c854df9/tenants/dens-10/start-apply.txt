@@ -1,0 +1,38 @@
+Run from backend/deploy:
+docker compose -p rpg-t-dens-10 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-10.env --profile realtime up -d
+isolation preflight: environment='tenant-dens-10'
+    deploy dir      : /opt/rpg-mmo-tenants/dens-10
+    compose project : rpg-t-dens-10
+    name prefix     : rpgt-dens-10
+::warning::environment 'tenant-dens-10' has no row in /home/ubuntu/density/src/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/dens-10/deploy/.env — first deploy into this directory
+    port 20900 (gateway): free
+    port 20901 (gateway-metrics): free
+    port 20902 (gameserver): free
+    port 20903 (gameserver-metrics): free
+    port 20904 (postgres): free
+    port 20905 (postgres-game): free
+    port 20906 (redis): free
+    port 20907 (nakama-grpc): free
+    port 20908 (nakama-http): free
+    port 20909 (nakama-console): free
+    port 20910 (nakama-metrics): free
+    port 20911 (grafana): free
+    port 20912 (prometheus): free
+    port 20913 (otlp-grpc): free
+    port 20914 (otlp-http): free
+    port 20915 (loki): free
+    port 20916 (minio): free
+    port 20917 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+ Network rpg-t-dens-10_gameserver-data  Creating
+ Network rpg-t-dens-10_gameserver-data  Created
+ Network rpg-t-dens-10_gameserver-edge  Creating
+ Network rpg-t-dens-10_gameserver-edge  Created
+ Network rpg-t-dens-10_default  Creating
+ Network rpg-t-dens-10_default  Error
+failed to create network rpg-t-dens-10_default: Error response from daemon: all predefined address pools have been fully subnetted
+tenant: Docker compose start failed
