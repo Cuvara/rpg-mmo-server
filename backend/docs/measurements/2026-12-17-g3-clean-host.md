@@ -91,7 +91,47 @@ stops the order: no S09 starts on a host that failed a preflight or an S01/S04.
 | 3 | S01 traced (`--snapshot-trace`) | harness verdict, run id; the trace files exist and carry rows |
 | 4 | S04 x3 (40 s, v3, combat `min_damaged` 3) | three harness verdicts, three run ids |
 | 5 | S09 `--duration 3600 --snapshot-trace` (v5, `requires_clean_host`: 3 clients, `map_01`, seed 9, cycle 300 s repeated) | harness verdict, run id, trace files, host-guard log |
+| 5b | Trace collection, right after S09 ends and before any other scenario or the teardown (see below) | three non-empty trace files under `<results dir>/trace/`, row counts, server drop counters, a record that the stack is down |
 | 6 | `analyze --delivery` on the S09 run | gap classes, largest receive gap |
+
+**Step 5b, trace collection (fixed now).** The testlab at `e367f27` copies only the snapshot
+trace itself (`fetch_snapshot_trace` in `testlab/lab/stack.py`: `docker cp` of
+`SNAPSHOT_TRACE_PATH`, `/tmp/testlab-snapshot-trace.csv`, to `server/snapshot-trace.csv` in the
+run directory; the native variant in `testlab/lab/native.py` copies the one file the same way).
+It does not copy `<trace>.delivery.csv` or `<trace>.kcp.csv`. The default teardown
+(`_with_stack_teardown` in `testlab/testlab.py`, which calls `stack.down`) removes the scratch
+stack when the command ends, and a later scenario that restarts the game server truncates all
+three files at startup (`SNAPSHOT-DELIVERY-TRACE.md` section 1). Without a step, the two
+siblings that the attribution in 3.4 reads would be lost. So:
+
+1. Run step 5 with `--keep-stack`, so the game server and its files survive the command.
+2. After S09 ends, and before any other scenario, restart or teardown, copy all three files
+   out of the game server container (`docker cp <container>:<path> <dest>`, as in
+   `SNAPSHOT-DELIVERY-TRACE.md` section 1) into
+   `backend/loadtest/results/<date>-g3-<runid>/trace/`:
+   `testlab-snapshot-trace.csv`, `testlab-snapshot-trace.csv.delivery.csv` and
+   `testlab-snapshot-trace.csv.kcp.csv` (the path of the snapshot trace plus the
+   `.delivery.csv` and `.kcp.csv` siblings; the siblings are named from the trace path by
+   `SNAPSHOT-DELIVERY-TRACE.md` section 1). If the server runs native, copy the same three
+   files from the directory of `snapshot-trace.csv` under the testlab native root.
+3. Verify each of the three files is non-empty. Record its byte size and its row count (data
+   rows, header excluded) in the results directory.
+4. Read the drop counters `snapshot_trace_rows_dropped`, `snapshot_delivery_rows_dropped` and
+   `kcp_sample_rows_dropped` from the server `/status` (port `METRICS_ADDR`, default `:9101`;
+   `SNAPSHOT-DELIVERY-TRACE.md` section 1 and `METRICS.md`), and record all three values
+   before teardown. `SNAPSHOT-DELIVERY-TRACE.md` section 2 names `/metrics` series for the KCP
+   retransmit counters (`gameserver_kcp_retransmits_total`), so record those from `/metrics` in
+   the same read; the three trace drop counters are on `/status`, not `/metrics`. A non-zero drop
+   count means the trace has holes: a missing row is then not evidence of a missing snapshot.
+5. Only then tear the stack down (`testlab.py` stack down, or the stack's own `down`), and
+   record in the results directory that it is down (the command and its output).
+
+A missing or empty `trace.csv.delivery.csv` or `trace.csv.kcp.csv` makes the #473 attribution
+**INCONCLUSIVE** for the hop it serves, not a PASS: the delivery file serves the hops from
+`handed_us` through `acked_us`, and the kcp file serves the `srtt_ms`, retransmit and window
+evidence. A missing or empty main trace does the same for the tick, gather and enqueue hops.
+A gap-free soak without these files is a harness PASS only; it does not count as "not
+reproduced on a clean host" in 3.4.
 
 Results path pattern: `backend/loadtest/results/<date>-g3-<runid>/`, one directory per run id
 (`<date>` is the day the run starts). Raw trace files, guard logs and the sampler output of step 5
