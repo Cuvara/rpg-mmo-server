@@ -1,0 +1,212 @@
+[
+ {
+  "CreatedAt": "2026-12-16 15:43:49.676890957 +0000 UTC",
+  "Description": "[build 2/8] WORKDIR /src",
+  "ID": "ssq82uqzbwc1spt6yve90zfy5",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": false,
+  "Parents": [
+   "zvwgkvxheoylozamwzla6aqu1"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "8.192kB",
+  "Type": "regular",
+  "UsageCount": 1
+ },
+ {
+  "CreatedAt": "2026-12-16 15:43:49.737939378 +0000 UTC",
+  "Description": "[build 3/8] COPY gameserver-dotnet/Shared.GameLogic/Shared.GameLogic.csproj Shared.GameLogic/",
+  "ID": "x7tu8nvkzaqs2uw3mswrexfy1",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": false,
+  "Parents": [
+   "ssq82uqzbwc1spt6yve90zfy5"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "16.38kB",
+  "Type": "regular",
+  "UsageCount": 1
+ },
+ {
+  "CreatedAt": "2026-12-16 15:43:49.794980906 +0000 UTC",
+  "Description": "[build 4/8] COPY gameserver-dotnet/GameServer/GameServer.csproj GameServer/",
+  "ID": "fs5z1gdab0y3i1qzie3mdip8i",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": false,
+  "Parents": [
+   "x7tu8nvkzaqs2uw3mswrexfy1"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "20.48kB",
+  "Type": "regular",
+  "UsageCount": 1
+ },
+ {
+  "CreatedAt": "2026-12-16 15:47:13.472332638 +0000 UTC",
+  "Description": "[runtime 5/5] COPY content/ ./content/",
+  "ID": "r6tpo7tedy9m6c24ylscvidxd",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": false,
+  "Parents": [
+   "yqnqwk6lxch6advnmy8jrzy9o"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "74.64kB",
+  "Type": "regular",
+  "UsageCount": 1
+ },
+ {
+  "CreatedAt": "2026-12-16 15:51:16.072667071 +0000 UTC",
+  "Description": "[runtime 5/5] COPY content/ ./content/",
+  "ID": "mzz2lzhne0tjnuuev5cvfl0xc",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": false,
+  "Parents": [
+   "j0te8jrj0jgbz3wamnx5ou3ls"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "74.65kB",
+  "Type": "regular",
+  "UsageCount": 1
+ },
+ {
+  "CreatedAt": "2026-12-16 15:43:58.132712365 +0000 UTC",
+  "Description": "[build 6/8] COPY gameserver-dotnet/Shared.GameLogic/ Shared.GameLogic/",
+  "ID": "ipkyfdl9s8jhazpy6x13v0l2d",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": false,
+  "Parents": [
+   "mtfzd5a9znfu55ycb3n552x6q"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "995.3kB",
+  "Type": "regular",
+  "UsageCount": 1
+ },
+ {
+  "CreatedAt": "2026-12-16 15:47:17.030193179 +0000 UTC",
+  "Description": "[build 6/8] COPY gameserver-dotnet/Shared.GameLogic/ Shared.GameLogic/",
+  "ID": "ha2kn68hsruxev3kswblx1z2v",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": false,
+  "Parents": [
+   "mtfzd5a9znfu55ycb3n552x6q"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "1.036MB",
+  "Type": "regular",
+  "UsageCount": 1
+ },
+ {
+  "CreatedAt": "2026-12-16 15:47:17.074944997 +0000 UTC",
+  "Description": "[build 7/8] COPY gameserver-dotnet/GameServer/ GameServer/",
+  "ID": "ah1zdt2ettob30ubbyizqk8ui",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": false,
+  "Parents": [
+   "ha2kn68hsruxev3kswblx1z2v"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "3.039MB",
+  "Type": "regular",
+  "UsageCount": 1
+ },
+ {
+  "CreatedAt": "2026-12-16 15:43:58.193517157 +0000 UTC",
+  "Description": "[build 7/8] COPY gameserver-dotnet/GameServer/ GameServer/",
+  "ID": "wg92592smd42d8qvvukwp3mrh",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": false,
+  "Parents": [
+   "ipkyfdl9s8jhazpy6x13v0l2d"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "3.039MB",
+  "Type": "regular",
+  "UsageCount": 1
+ },
+ {
+  "CreatedAt": "2026-12-16 15:47:13.448239947 +0000 UTC",
+  "Description": "[runtime 4/5] COPY --from=build /app .",
+  "ID": "yqnqwk6lxch6advnmy8jrzy9o",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": false,
+  "Parents": [
+   "0z6ttxfnw1ivhu41567276csb"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "100.8MB",
+  "Type": "regular",
+  "UsageCount": 1
+ },
+ {
+  "CreatedAt": "2026-12-16 15:43:58.217630041 +0000 UTC",
+  "Description": "mount / from exec /bin/sh -c dotnet publish GameServer/GameServer.csproj       -c Release       -r \"$(cat /tmp/dotnet-rid)\"       -o /app",
+  "ID": "jlae91rbycw7ht3dab6p2y3yc",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": true,
+  "Parents": [
+   "wg92592smd42d8qvvukwp3mrh"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "387.8MB",
+  "Type": "regular",
+  "UsageCount": 1
+ },
+ {
+  "CreatedAt": "2026-12-16 15:47:17.10004321 +0000 UTC",
+  "Description": "mount / from exec /bin/sh -c dotnet publish GameServer/GameServer.csproj       -c Release       -r \"$(cat /tmp/dotnet-rid)\"       -o /app",
+  "ID": "ykh1y6ygy0lygsn6ic2qzalwy",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": true,
+  "Parents": [
+   "ah1zdt2ettob30ubbyizqk8ui"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "387.8MB",
+  "Type": "regular",
+  "UsageCount": 1
+ },
+ {
+  "CreatedAt": "2026-12-16 15:43:58.046075909 +0000 UTC",
+  "Description": "mount / from exec /bin/sh -c dotnet restore GameServer/GameServer.csproj",
+  "ID": "mtfzd5a9znfu55ycb3n552x6q",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": false,
+  "Parents": [
+   "fs5z1gdab0y3i1qzie3mdip8i"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "561.7MB",
+  "Type": "regular",
+  "UsageCount": 2
+ },
+ {
+  "CreatedAt": "2026-12-16 15:43:49.602763238 +0000 UTC",
+  "Description": "mount / from exec /bin/sh -c apk add --no-cache clang build-base zlib-dev",
+  "ID": "zvwgkvxheoylozamwzla6aqu1",
+  "LastUsedAt": "2 hours ago",
+  "Mutable": false,
+  "Parents": [
+   "y55t89ma95dt3tgh4ht99cz6d"
+  ],
+  "Reclaimable": true,
+  "Shared": false,
+  "Size": "588.4MB",
+  "Type": "regular",
+  "UsageCount": 1
+ }
+]

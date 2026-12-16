@@ -1,0 +1,25 @@
+rpg-alertmanager Up 6 days
+rpg-alloy Up 6 days
+rpg-docker-proxy Up 6 days
+rpg-gameserver Up 4 hours
+rpg-gameserver-map02 Up 4 hours
+rpg-gateway Up 4 hours
+rpg-lgtm Up 27 hours (healthy)
+rpg-nakama Up 4 hours (healthy)
+rpg-node-exporter Up 2 days
+rpg-postgres Up 46 hours (healthy)
+rpg-postgres-exporter-game Up 2 days
+rpg-postgres-exporter-meta Up 6 days
+rpg-postgres-game Up 46 hours (healthy)
+rpg-redis Up 46 hours (healthy)
+rpg-redis-exporter Up 6 days
+rpg-tc-gameserver Up 4 hours
+rpg-tc-gateway Up 4 hours
+rpg-tc-nakama Up 2 days (healthy)
+rpg-tc-postgres Up 2 days (healthy)
+rpg-tc-postgres-game Up 2 days (healthy)
+rpg-tc-redis Up 2 days (healthy)
+studio-hub-api-1 Up 7 days (healthy)
+studio-hub-console-1 Up 7 days (healthy)
+studio-hub-db-1 Up 7 days (healthy)
+studio-hub-proxy-1 Up 7 days

@@ -1,0 +1,110 @@
+{
+ "a": {
+  "checked": "2026-12-16T15:57:11Z",
+  "config_digest": "sha256:09135d0c4bdf6b7cd8938fabbb66beb0e723f3935c6ecadc78fd1ab110056565",
+  "source_instance": "i-0e0b34428ab071e3c",
+  "target_instance": "i-06c39713c4bc8202d",
+  "source_manifest": {
+   "Config": "blobs/sha256/09135d0c4bdf6b7cd8938fabbb66beb0e723f3935c6ecadc78fd1ab110056565",
+   "RepoTags": [
+    "rpg-mmo/gameserver-dotnet:g1ab-a"
+   ],
+   "Layers": [
+    "blobs/sha256/881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17",
+    "blobs/sha256/402a5917e9686c63284525497b0257343ab1435abcf7038edcc948893e0b8488",
+    "blobs/sha256/f26b690fb2dff61de4b15501e16d5172a09e04a1c939d364409c84f7128aca18",
+    "blobs/sha256/3906c08604596adf44f49c28539a77d6ba455e6deb0368b1b31390dad3621ef3",
+    "blobs/sha256/227f0e41e2084833f5d7117e7b894ca53f46f9d8c18f973991fcc573780b1cd9",
+    "blobs/sha256/c82c5cebf5ac81ed7c5f8a0055137677987396de123365c15bc074ef18e3540a",
+    "blobs/sha256/d118a398fbc8c6c7336eb80efe2729a5b79d84df118e1afe1dcbff9635c83ac9"
+   ]
+  },
+  "target_manifest": {
+   "Config": "blobs/sha256/09135d0c4bdf6b7cd8938fabbb66beb0e723f3935c6ecadc78fd1ab110056565",
+   "RepoTags": [
+    "g1ab/gameserver:a"
+   ],
+   "Layers": [
+    "blobs/sha256/881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17",
+    "blobs/sha256/402a5917e9686c63284525497b0257343ab1435abcf7038edcc948893e0b8488",
+    "blobs/sha256/f26b690fb2dff61de4b15501e16d5172a09e04a1c939d364409c84f7128aca18",
+    "blobs/sha256/3906c08604596adf44f49c28539a77d6ba455e6deb0368b1b31390dad3621ef3",
+    "blobs/sha256/227f0e41e2084833f5d7117e7b894ca53f46f9d8c18f973991fcc573780b1cd9",
+    "blobs/sha256/c82c5cebf5ac81ed7c5f8a0055137677987396de123365c15bc074ef18e3540a",
+    "blobs/sha256/d118a398fbc8c6c7336eb80efe2729a5b79d84df118e1afe1dcbff9635c83ac9"
+   ]
+  }
+ },
+ "c": {
+  "checked": "2026-12-16T15:57:20Z",
+  "config_digest": "sha256:7d6af7d3bfb517cdc03e5302508e08c5319398ea2853fcc30f3ec20ceb8d448d",
+  "source_instance": "i-0e0b34428ab071e3c",
+  "target_instance": "i-06c39713c4bc8202d",
+  "source_manifest": {
+   "Config": "blobs/sha256/7d6af7d3bfb517cdc03e5302508e08c5319398ea2853fcc30f3ec20ceb8d448d",
+   "RepoTags": [
+    "rpg-mmo/gameserver-dotnet:g1ab-c"
+   ],
+   "Layers": [
+    "blobs/sha256/881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17",
+    "blobs/sha256/402a5917e9686c63284525497b0257343ab1435abcf7038edcc948893e0b8488",
+    "blobs/sha256/f26b690fb2dff61de4b15501e16d5172a09e04a1c939d364409c84f7128aca18",
+    "blobs/sha256/3906c08604596adf44f49c28539a77d6ba455e6deb0368b1b31390dad3621ef3",
+    "blobs/sha256/227f0e41e2084833f5d7117e7b894ca53f46f9d8c18f973991fcc573780b1cd9",
+    "blobs/sha256/4253782818d8486e0bf8780429a25fba9f4d1c494c6fc84e9d49936e3e833f98",
+    "blobs/sha256/7820ba469a8e1f796fc642f1b360baccf528cdc57b15e89a73920d16f88f859f"
+   ]
+  },
+  "target_manifest": {
+   "Config": "blobs/sha256/7d6af7d3bfb517cdc03e5302508e08c5319398ea2853fcc30f3ec20ceb8d448d",
+   "RepoTags": [
+    "g1ab/gameserver:c"
+   ],
+   "Layers": [
+    "blobs/sha256/881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17",
+    "blobs/sha256/402a5917e9686c63284525497b0257343ab1435abcf7038edcc948893e0b8488",
+    "blobs/sha256/f26b690fb2dff61de4b15501e16d5172a09e04a1c939d364409c84f7128aca18",
+    "blobs/sha256/3906c08604596adf44f49c28539a77d6ba455e6deb0368b1b31390dad3621ef3",
+    "blobs/sha256/227f0e41e2084833f5d7117e7b894ca53f46f9d8c18f973991fcc573780b1cd9",
+    "blobs/sha256/4253782818d8486e0bf8780429a25fba9f4d1c494c6fc84e9d49936e3e833f98",
+    "blobs/sha256/7820ba469a8e1f796fc642f1b360baccf528cdc57b15e89a73920d16f88f859f"
+   ]
+  }
+ },
+ "b": {
+  "checked": "2026-12-16T15:57:30Z",
+  "config_digest": "sha256:e86070f97351aa3261ed63b892f34e18a068cc1043d3fdcd88975fb32a9f0d86",
+  "source_instance": "i-0e0b34428ab071e3c",
+  "target_instance": "i-06c39713c4bc8202d",
+  "source_manifest": {
+   "Config": "blobs/sha256/e86070f97351aa3261ed63b892f34e18a068cc1043d3fdcd88975fb32a9f0d86",
+   "RepoTags": [
+    "rpg-mmo/gameserver-dotnet:g1ab-b"
+   ],
+   "Layers": [
+    "blobs/sha256/881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17",
+    "blobs/sha256/402a5917e9686c63284525497b0257343ab1435abcf7038edcc948893e0b8488",
+    "blobs/sha256/f26b690fb2dff61de4b15501e16d5172a09e04a1c939d364409c84f7128aca18",
+    "blobs/sha256/3906c08604596adf44f49c28539a77d6ba455e6deb0368b1b31390dad3621ef3",
+    "blobs/sha256/227f0e41e2084833f5d7117e7b894ca53f46f9d8c18f973991fcc573780b1cd9",
+    "blobs/sha256/81d020da5f616c8b71e8bb72521c5f2a3b935e024b38b0107102e466e20f078e",
+    "blobs/sha256/cc1e295443936f16e3e6484d3d88ba915dd396f80a7357f9ae3710f810ede0da"
+   ]
+  },
+  "target_manifest": {
+   "Config": "blobs/sha256/e86070f97351aa3261ed63b892f34e18a068cc1043d3fdcd88975fb32a9f0d86",
+   "RepoTags": [
+    "g1ab/gameserver:b"
+   ],
+   "Layers": [
+    "blobs/sha256/881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17",
+    "blobs/sha256/402a5917e9686c63284525497b0257343ab1435abcf7038edcc948893e0b8488",
+    "blobs/sha256/f26b690fb2dff61de4b15501e16d5172a09e04a1c939d364409c84f7128aca18",
+    "blobs/sha256/3906c08604596adf44f49c28539a77d6ba455e6deb0368b1b31390dad3621ef3",
+    "blobs/sha256/227f0e41e2084833f5d7117e7b894ca53f46f9d8c18f973991fcc573780b1cd9",
+    "blobs/sha256/81d020da5f616c8b71e8bb72521c5f2a3b935e024b38b0107102e466e20f078e",
+    "blobs/sha256/cc1e295443936f16e3e6484d3d88ba915dd396f80a7357f9ae3710f810ede0da"
+   ]
+  }
+ }
+}

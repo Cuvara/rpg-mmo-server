@@ -1,0 +1,15 @@
+{
+ "server": {
+  "id": "i-06c39713c4bc8202d",
+  "state": "stopped",
+  "type": "c7i-flex.large",
+  "az": "ap-southeast-2b",
+  "private": "172.31.46.50"
+ },
+ "generator": {
+  "id": "i-0e0b34428ab071e3c",
+  "state": "running",
+  "type": "m7i-flex.large",
+  "private": "172.31.45.78"
+ }
+}

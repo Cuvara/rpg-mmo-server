@@ -1,0 +1,4 @@
+2026-12-16T15:43:39Z
+/dev/root        29G   26G  2.9G  90% /
+               total        used        free      shared  buff/cache   available
+Mem:            7776        2749        1657         127        3815        5026
