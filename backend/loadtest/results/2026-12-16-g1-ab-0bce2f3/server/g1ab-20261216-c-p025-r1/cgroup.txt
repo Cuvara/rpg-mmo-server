@@ -1,0 +1,2 @@
+cgroup=/sys/fs/cgroup/system.slice/docker-7856d21710dd60e2370ba824fa152b93ecc6a33a608991152f37248a29c34fde.scope
+100000 100000

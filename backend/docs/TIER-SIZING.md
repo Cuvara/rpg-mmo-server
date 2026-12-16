@@ -1,6 +1,6 @@
 # Tier sizing — draft customer tiers from measured cells only (I5)
 
-**Status: DRAFT, 2026-12-14.** Task I5 of the hosting backlog. This document turns the
+**Status: DRAFT, 2026-12-14 (G1 rows updated 2026-12-17 from the G1 A/B record).** Task I5 of the hosting backlog. This document turns the
 measurements that exist into a draft tier list. It adds no measurement and runs nothing.
 
 **What this document is not.**
@@ -25,6 +25,7 @@ Sources (all in this repository):
 | Short name | Path |
 |---|---|
 | I1 | `backend/docs/measurements/2026-12-10-load-i1.md` (raw: `backend/loadtest/results/2026-12-10-develop-7f3ded9-load-i1/`) |
+| G1 A/B | `backend/docs/measurements/2026-12-16-g1-ab.md` (raw: `backend/loadtest/results/2026-12-16-g1-ab-0bce2f3/`): A/B of three images on a dedicated server host, 2026-12-16 |
 | D1 | `backend/docs/measurements/2026-12-09-load-d1.md` |
 | I2 | `backend/docs/measurements/2026-12-09-bandwidth-i2.md` |
 | I3 | `backend/docs/measurements/2026-12-09-soak-i3.md` |
@@ -148,6 +149,7 @@ Protobuf, `-movement cluster`, 300 enemies inside the AOI, enemy AI on, bots nev
 |---|---|---|---|---|---|
 | **G1** base-tick p99 | `< 8.33 ms` (half of `1/SIM_CRITICAL_HZ`; **ASSUMPTION**, Gates G1 "Source") | **100**: p99 median 7.36 ms (6.57-7.90) | **125**: 9.37 ms (8.88-9.54), 3/3 runs fail | `i1-20261210-p100-r1..r3`, `i1-20261210-p125-r1..r3` (I1 §8). Corroborating single runs: `d1-20261209-r2-p100` 4.72 ms PASS, `d1-20261209-r2-p200` 21.64 ms FAIL | 1 vCPU / 256 MiB, cluster, 300 enemies |
 | **G1** base-tick p99 | `< 16.67 ms` (full `1/SIM_CRITICAL_HZ`) | **125**: 9.37 ms | **150**: 18.38 ms (16.94-19.13), 3/3 runs fail | `i1-20261210-p125-r1..r3`, `i1-20261210-p150-r1..r3` (I1 §8) | same |
+| **G1** on a dedicated server host (G1 A/B) | `< 8.33 ms` and `< 16.67 ms`, zero overruns in the window | the **highest level run** is **100**, not a last pass of a bracket: p99 4.59 ms (4.45-4.60) for current develop, 3/3 pass both thresholds; 25 and 50 players read 0.93 and 2.22 ms (`g1ab-20261216-b-p025-r1..r3`, `b-p050-r1..r3`, `b-p100-r1..r3`) | **not found**: no level above 100 was run, no run failed either threshold (highest p99 of 33 runs 6.33 ms, no CPU limit, `g1ab-20261216-b-nocap-p100-r3`) | G1 A/B §5, §7.3. Images A (pre-hooks), C (hooks merge) and B (develop) read the same within the noise band at every level (`g1ab-20261216-{a,c,b}-p{025,050,100}-r1..r3`, 45 comparisons, 0 counted) | 1 vCPU / 256 MiB, cluster, 300 enemies, in-memory store, server host `c7i-flex.large` with nothing else running, generator on the shared test VM. Not a bracket and not a ceiling (ADR-7) |
 | **G1** sustained overruns | zero sustained at steady state | 25 and 50 read 0 in every window; 100 reads 0-2 per 60 s (isolated: 2, 0, 1) | 125 reads 2-6; 150 reads 14-21; 200 reads 71-83 (sustained) | I1 §8; counter proven live at 100+ (I1 §3.5, §8 "Zero sustained overruns") | same |
 | **G1** at 200 | — | — | **200** fails both thresholds: 24.05 ms (23.98-24.41); CFS throttled in 48.3% of periods (46.1-51.5%); **quota-bound** | `i1-20261210-p200-r1..r3` (I1 §5.2, §7.1) | same |
 | **G2** downstream, declared mix | `< 50 KB/s` per client at 25 players + 300 enemies | **25**: 28.4 KiB/s (28.3-29.2) = **29.0 KB/s**, PASS | not applicable at the declared mix | `i1-20261210-p025-r1..r3` (I1 §8); D1 `d1-20261209-r2-p025` 29.7 KiB/s. Owner decision 2026-12-14 (Gates G2 "Owner decision") | same; the declared mix |
@@ -196,7 +198,7 @@ G4 (client frame time) is a client gate and does not depend on the server contai
 |---|---|---|---|
 | `m7i-flex.large`, 2 vCPU / 7.6 GiB | **1** measured (sections 2 and 3.1). **2 or more simultaneously loaded: UNKNOWN** | **UNKNOWN.** The host already ran two compose projects (`rpg-mmo-meta`, `rpg-tc-*`) plus `studio-hub`, but only one carried load and neither carried players | `i1-20261210-p025-r1..r3` ... `p200`; I1 §2, §5.3 |
 | Any other size (for example 2 vCPU larger RAM, 4, 8, 16 vCPU) | UNKNOWN | UNKNOWN | no run |
-| A dedicated host with no co-tenant stack | UNKNOWN | UNKNOWN | no run |
+| A dedicated host with no co-tenant stack (`c7i-flex.large`, 2 vCPU / 3 812 MiB, 2026-12-16) | **1** measured at 25, 50 and 100 players, plus one no-limit cell at 100. **2 or more simultaneously loaded: UNKNOWN** | **UNKNOWN** (no tenant stack ran) | `g1ab-20261216-b-p025-r1..r3`, `b-p050-r1..r3`, `b-p100-r1..r3`, `b-nocap-p100-r1..r3` (G1 A/B §5); host idle busy 2.0%, `g1ab-20261216-c0-idle-r1`, `-r2` |
 
 **Closing runs, by name:**
 
@@ -210,8 +212,12 @@ G4 (client frame time) is a client gate and does not depend on the server contai
    loaded at once on one host, three runs per N, idle controls at both ends. **No run id exists
    yet.** It would give stacks-per-VM and map-servers-per-VM for the VM size it runs on.
 3. **Dedicated host without co-tenants.** The I1 sweep repeated on a server host that runs
-   nothing else. Gates §3 (G1 row) names it as still needed. It separates host contention from
-   container cost.
+   nothing else. **Done for one container at 25, 50 and 100 players (G1 A/B, 2026-12-16;
+   `g1ab-20261216-*`)**: it read the same as I1 at 25 and 50 players and 2.8 ms (38%) lower at 100
+   (B `b-p100-r1..r3` 4.59 ms against `i1-20261210-p100-r1..r3` 7.36 ms), with five things
+   different at once (G1 A/B §7.3), so host contention is not separated from container cost. It
+   found no failing level, so it is not a bracket; the sweep above 100 players on a dedicated host
+   is not run.
 4. **One run per other VM size** the owner wants to sell, using run 2.
 
 Until runs 1-2 exist, no number in this file says how many stacks or map servers fit on any
@@ -246,8 +252,9 @@ Size to the cells below, not to the first failing level:
    limit does not bind until well past this load.
 5. **Why a factor of 4 and not less.** The brackets bound one container shape, on a shared
    burstable host, with bots that never attack, so real gameplay load is not in any cell (I1
-   §9). The 100-player p99 moved 56% between D1 and I1 with no attribution (section 5.1), which
-   shows that the tail at the upper cells is not stable. A tier that sits at a measured pass
+   §9). The 100-player p99 moved 56% between D1 and I1 (section 5.1; the A/B of 2026-12-16 rules out the
+   engine-hooks change and leaves the co-tenant share unmeasured), which shows that the tail at
+   the upper cells is not stable across hosts and days. A tier that sits at a measured pass
    edge would be sized on a cell the project cannot reproduce. The 8.33 ms gate itself is an
    ASSUMPTION (Gates G1 "Source").
 6. **Why not size to the 16.67 ms budget.** Last pass 125, first fail 150 are 25 players apart,
@@ -296,19 +303,32 @@ For all tiers:
 
 ## 5. Caveats
 
-### 5.1 The 100-player p99 drift, I1 against D1, is not attributed
+### 5.1 The 100-player p99 drift, I1 against D1: the code is ruled out, the co-tenant share is not measured
 
-| Run | p99 at 100 players | Build |
-|---|---|---|
-| `d1-20261209-r2-p100` (single run) | **4.72 ms** | `develop@6b52a5b` |
-| `i1-20261210-p100-r1..r3` (median; range) | **7.36 ms** (6.57-7.90) | `develop@7f3ded9` |
+| Run | p99 at 100 players | Build | Host |
+|---|---|---|---|
+| `d1-20261209-r2-p100` (single run) | **4.72 ms** | `develop@6b52a5b` | shared VM |
+| `i1-20261210-p100-r1..r3` (median; range) | **7.36 ms** (6.57-7.90) | `develop@7f3ded9` | shared VM |
+| `g1ab-20261216-a-p100-r1..r3` (image A, before the engine hooks) | 4.95 ms (4.73-5.54) | `ffc164c8` | dedicated host |
+| `g1ab-20261216-c-p100-r1..r3` (image C, the hooks merge) | 4.75 ms (4.53-4.83) | `eea53a7b` | dedicated host |
+| `g1ab-20261216-b-p100-r1..r3` (image B, develop) | 4.59 ms (4.45-4.60) | `7723aa3f` | dedicated host |
 
-I1 is 56% above D1 (7.36 / 4.72 = 1.56), and all three I1 runs are above D1's. Possible causes:
-the Shared.GameLogic engine-hooks refactor between the builds, host contention (the I1 control
-host was 16.0-17.5% busy), and D1 being one run. This cannot be separated without an A/B of the
-two images in one session (I1 §7.1, §9). Until then it is attributed to "this build on this
-host on this day", not to the code. It is why section 4.1 keeps a factor of 4 below the last
-passing level.
+I1 is 56% above D1 (7.36 / 4.72 = 1.56), and all three I1 runs are above D1's. The A/B of
+2026-12-16 (G1 A/B §7.1, §7.4) separated the candidates this section used to list:
+
+- **The Shared.GameLogic engine-hooks refactor is not the cause.** A, C and B read within the noise
+  band of each other at 25, 50 and 100 players (no counted difference), and C and B, the two
+  builds on either side of I1's `7f3ded9`, both read 4.59-4.75 ms. A regression that appeared and was fixed between C and B would
+  not show (`7f3ded9` was not built).
+- **The pre-registered rule credits the shared host's co-tenants** (B's range sits 1.97 ms below
+  I1's, more than the 1.10 ms band). That is a result of eliminating the code in a bundle of five
+  simultaneous differences (host family, co-tenants, PostgreSQL and Redis path, generator host,
+  build). **The share of the co-tenants is not measured**, and D1, one day earlier on the same
+  shared host, read 4.72 ms, at the dedicated host's level.
+- **D1 being one run** is no longer needed to explain it: A on the dedicated host reads D1's level.
+
+Until the other candidates are separated, the I1 reading stays "this build on this host on this
+day". It is why section 4.1 keeps a factor of 4 below the last passing level.
 
 ### 5.2 Bandwidth beyond the declared mix is an accepted limit
 
@@ -333,8 +353,8 @@ in the window), against 6 gen1 at 100-150 (I1 §7.1).
 
 - **Synthetic bots that never attack.** No death, respawn, projectile or loot load is in any
   cell (D1 §9; I1 §9). Enemies chase and decide attacks, but no player dies.
-- **Shared, burstable host.** Co-tenants were idle background, measured and not controlled
-  (I1 §5.3, §9). Another day can differ; the `load1` drift flag in I1 §5.1 shows how little
+- **Shared, burstable host (I1).** Co-tenants were idle background, measured and not controlled
+  (I1 §5.3, §9). The dedicated host of 2026-12-16 removed them for one container (G1 A/B). Another day can differ; the `load1` drift flag in I1 §5.1 shows how little
   moves a host figure.
 - **One container shape.** Only 1 vCPU / 256 MiB was swept (I1 §3.8). Other CPU quotas are
   UNKNOWN. Closing run: the I1 sweep repeated at another `GAMESERVER_CPU_LIMIT`.
@@ -382,6 +402,7 @@ For a reviewer who wants to grep. Raw results live under `backend/loadtest/resul
 | Record | Run ids used in this file |
 |---|---|
 | I1 (`develop@7f3ded9`) | `i1-20261210-p025-r1..r3`, `i1-20261210-p050-r1..r3`, `i1-20261210-p100-r1..r3`, `i1-20261210-p125-r1..r3`, `i1-20261210-p150-r1..r3`, `i1-20261210-p200-r1..r3`, `i1-20261210-c0-idle-r1`, `i1-20261210-c0-idle-r2` |
+| G1 A/B (`ffc164c8`, `eea53a7b`, `7723aa3f`) | `g1ab-20261216-{a,c,b}-p{025,050,100}-r1..r3`, `g1ab-20261216-b-p100-r4..r6`, `g1ab-20261216-b-nocap-p100-r1..r3`, `g1ab-20261216-c0-idle-r1`, `g1ab-20261216-c0-idle-r2` |
 | D1 (`develop@6b52a5b`) | `d1-20261209-r2-p025`, `d1-20261209-r2-p050`, `d1-20261209-r2-p100`, `d1-20261209-r2-p200`, `d1-20261209-c0-idle` |
 | I2 (bench, not a load run) | `bwi2-<arm>-<movement>-02` (cited only through Gates G2) |
 | I3 | `soak-i3-cloudsoak-20261209T042551Z`, `soak-i3-cloudctrl-20261209T041457Z` |

@@ -1,0 +1,35 @@
+[loadtest] run g1ab-20261216-a-p025-r2: ramping 25 players at 20.0/s (movement=cluster auth=presigned)
+[loadtest] ramp issued in 1.213s; settling for 5s
+[loadtest] measuring for 1m0s
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%    kcp retx  kcp lost  fail  verdict
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+25       25      cluster  0.27ms    0.92ms    0.21ms     0%           60.00    66.7ms    69.2ms    33.8ms   66.9ms   31039     629       100.00%  0%        0%        0     ok     
+
+  players=25 graceful leaves (whole run, including teardown) 25   send failures 0   ACK timeouts 0   ACK unknown 0
+  session lifecycle players=25 (whole run; milliseconds)
+    arm      phase          count      p50      p95      p99      max
+    initial  gateway_dial      0     0.00     0.00     0.00     0.00
+    initial  auth              0     0.00     0.00     0.00     0.00
+    initial  enter_world       0     0.00     0.00     0.00     0.00
+    initial  join             25     0.93     1.81     1.94     1.94
+    initial  in_world         25    35.28    65.35    66.86    66.86
+    initial  login_total      25    35.36    65.42    66.97    66.97
+    rejoin   gateway_dial      0     0.00     0.00     0.00     0.00
+    rejoin   auth              0     0.00     0.00     0.00     0.00
+    rejoin   enter_world       0     0.00     0.00     0.00     0.00
+    rejoin   join              0     0.00     0.00     0.00     0.00
+    rejoin   in_world          0     0.00     0.00     0.00     0.00
+    rejoin   login_total       0     0.00     0.00     0.00     0.00
+
+HIGHEST PASSING LEVEL: 25 players on one game server
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+25       1/1    0        0.9ms       0.9..0.9ms             0.2..0.2ms             30.3
+
+CEILING: at least 25 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/g1-ab/g1ab-20261216-a-p025-r2/result.json

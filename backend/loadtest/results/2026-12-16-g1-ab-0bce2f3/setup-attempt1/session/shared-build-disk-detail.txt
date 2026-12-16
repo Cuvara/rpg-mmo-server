@@ -1,0 +1,6 @@
+2026-12-16T15:39:30Z
+288M	/var/cache/apt
+213M	/var/lib/apt/lists
+114M	/var/log/journal
+109M	/tmp
+2557M

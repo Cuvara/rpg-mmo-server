@@ -1,0 +1,2 @@
+{"players_online":0,"connections":0,"capacity":450,"entities":2,"current_tick":121,"sealed_required":true,"achieved_tick_hz":59.96917566380128,"sim_critical_hz":60,"sim_world_hz":15,"aoi_radius":50,"importance_profile":"legacy"}
+ready players_online=0 connections=0 current_tick 60 -> 121

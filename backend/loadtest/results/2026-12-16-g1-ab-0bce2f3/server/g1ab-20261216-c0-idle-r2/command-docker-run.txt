@@ -1,0 +1,1 @@
+docker run -d --name g1ab-gs --cpus 1 --memory 256m --pids-limit 256 --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m --cap-drop ALL --security-opt no-new-privileges:true --user 65532:65532 -p 9000:9000/udp -p 9101:9101/tcp --env-file /home/ubuntu/g1-ab/server.env g1ab/gameserver:b
