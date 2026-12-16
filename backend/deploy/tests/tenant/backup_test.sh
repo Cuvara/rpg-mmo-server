@@ -37,7 +37,7 @@ container=$1; shift
 case ${1:-} in
     pg_dump)
         if [[ ${LOG_SECRETS:-0} == 1 ]]; then
-            printf '%s\n' 'gamestate game pg-user-marker redis-secret-marker pg-secret-marker pg-game-secret-marker pg-admin-secret-marker aws-id-marker aws-secret-marker aws-token-marker' >&2
+            printf '%s\n' 'gamestate game pg-user-marker redis-secret-marker pg-secret-marker pg-game-secret-marker pg-app-secret-marker aws-id-marker aws-secret-marker aws-token-marker' >&2
             # backup.sh forwards pg_dump diagnostics only on failure.
             exit 1
         fi
@@ -86,14 +86,20 @@ unset OFFSITE_S3_ENDPOINT OFFSITE_AGE_RECIPIENTS_FILE OFFSITE_RETENTION_DAYS OFF
     FAKE_AGE_FAIL FAKE_AGE_PLAINTEXT BACKUP_KEEP
 new_case() {
     rm -rf -- "$FX"
-    mkdir -p "$FX/state/env"
+    mkdir -p "$FX/state/env" "$FX/state/secrets" "$FX/state/tls/alpha" "$FX/state/tls/beta"
+    export TENANT_SECRETS_IDENTITY=$WORK/tenant-identity TENANT_AGE_CMD="bash $HERE/fake-age.sh" TENANT_AGE_KEYGEN_CMD="bash $HERE/fake-age.sh keygen"
+    printf 'AGE-SECRET-KEY-FAKE-OFFLINE-ONLY\n' > "$TENANT_SECRETS_IDENTITY"
+    chmod 600 "$TENANT_SECRETS_IDENTITY"
+    printf 'age1fakeofflineonly\n' > "$WORK/recipients"
     printf 'environment\tdeploy_dir\tcompose_project\tname_prefix\tports\n' > "$FX/state/tenants.tsv"
     local id
     for id in alpha beta; do
         printf 'tenant-%s\t/fixture/%s\trpg-t-%s\tcustom-%s\t21000\n' "$id" "$id" "$id" "$id" >> "$FX/state/tenants.tsv"
         printf '%s\n' POSTGRES_USER=pg-user-marker POSTGRES_DB=pg-db-marker \
             POSTGRES_GAME_USER=pg-user-marker POSTGRES_GAME_DB=pg-db-marker \
-            REDIS_PASSWORD=redis-secret-marker 'IGNORED=$(touch forbidden)' > "$FX/state/env/$id.env"
+            '# REDIS_PASSWORD: encrypted' 'IGNORED=$(touch forbidden)' > "$FX/state/env/$id.env"
+        printf '%s\n' REDIS_PASSWORD=redis-secret-marker POSTGRES_PASSWORD=pg-secret-marker POSTGRES_GAME_PASSWORD=pg-game-secret-marker POSTGRES_GAME_APP_PASSWORD=pg-app-secret-marker | bash "$HERE/fake-age.sh" -R "$WORK/recipients" > "$FX/state/secrets/$id.env.age"
+        printf 'TLS-PRIVATE-marker\n' | bash "$HERE/fake-age.sh" -R "$WORK/recipients" > "$FX/state/tls/$id/tls.key.age"
     done
     unset MISSING_CONTAINER NOTIFY_FAIL FAKE_AWS_FAIL_CP_MATCH FAKE_AGE_FAIL LOG_SECRETS
 }
@@ -109,7 +115,10 @@ two_succeed() {
     [[ $(awk -F '\t' '$3 == "success" && $4 ~ /^[0-9]+T[0-9]+Z$/ {n++} END {print n+0}' "$(manifest)") == 2 ]] || return 1
     local id kind
     for id in alpha beta; do
-        [[ $(find "$FX/s3/bucket/fixture-bucket/tenants/$id" -name '*.age' | wc -l) == 3 ]] || return 1
+        [[ $(find "$FX/s3/bucket/fixture-bucket/tenants/$id" -name '*.age' | wc -l) == 5 ]] || return 1
+        cmp "$FX/state/secrets/$id.env.age" "$FX/backups/$id/secrets/$id.env.age" || return 1
+        cmp "$FX/state/tls/$id/tls.key.age" "$FX/backups/$id/secrets/tls.key.age" || return 1
+        cmp "$FX/state/secrets/$id.env.age" "$(find "$FX/s3/bucket/fixture-bucket/tenants/$id" -name "$id.env.age")" || return 1
         for kind in postgres postgres-game redis; do
             grep -Fq "custom-$id-$kind" "$FX/docker.log" || return 1
         done
@@ -155,6 +164,16 @@ offsite_fails() {
     [[ $STATUS == 1 && $(remote_manifest_count) == 1 && $(wc -l < "$FX/notify.log") == 2 ]] || return 1
     grep -Fq $'alpha\toffsite\tfailed\t' "$(manifest)"
 }
+secret_upload_fails() {
+    new_case; export FAKE_AWS_FAIL_CP_MATCH=/secrets/; run --apply --tenant alpha
+    [[ $STATUS == 1 ]] || return 1
+    grep -Fq $'alpha\tsecrets\tfailed\t' "$(manifest)"
+}
+missing_store() {
+    new_case; rm "$FX/state/secrets/alpha.env.age"; run --apply
+    [[ $STATUS == 1 && $(remote_manifest_count) == 1 ]] || return 1
+    grep -Fq $'alpha\tenv\tfailed\t' "$(manifest)"
+}
 no_secrets() {
     new_case; run --apply
     [[ $STATUS == 0 ]] || return 1
@@ -162,8 +181,9 @@ no_secrets() {
     local -a logs=()
     mapfile -t logs < <(find "$FX/backups" -path '*/logs/*.log' -type f)
     [[ ${#logs[@]} == 2 ]] || return 1
-    for marker in redis-secret-marker aws-id-marker aws-secret-marker aws-token-marker; do
+    for marker in redis-secret-marker pg-secret-marker pg-game-secret-marker pg-app-secret-marker TLS-PRIVATE-marker aws-id-marker aws-secret-marker aws-token-marker; do
         ! grep -Fq "$marker" "$FX/output" "$FX/docker.log" "$FX/age.log" "$FX/s3/calls.log" "$(manifest)" "${logs[@]}" || return 1
+        ! grep -rFq "$marker" "$FX/state" "$FX/backups" "$FX/s3/bucket" || return 1
     done
     # Public connection names remain in diagnostic logs, but not process argv.
     ! grep -Eq 'pg-user-marker|pg-db-marker' "$FX/docker.log" || return 1
@@ -171,9 +191,7 @@ no_secrets() {
 }
 secret_redaction() {
     new_case
-    printf '%s\n' POSTGRES_DB=game POSTGRES_GAME_DB=gamestate \
-        POSTGRES_PASSWORD=pg-secret-marker POSTGRES_GAME_PASSWORD=pg-game-secret-marker \
-        POSTGRES_ADMIN_PASSWORD=pg-admin-secret-marker >> "$FX/state/env/alpha.env"
+    printf '%s\n' POSTGRES_DB=game POSTGRES_GAME_DB=gamestate >> "$FX/state/env/alpha.env"
     export LOG_SECRETS=1
     run --apply --tenant alpha
     [[ $STATUS == 1 ]] || return 1
@@ -181,7 +199,7 @@ secret_redaction() {
     log=$(find "$FX/backups/alpha/logs" -name '*.log' -type f | head -n 1)
     grep -Fq 'gamestate game pg-user-marker' "$log" || return 1
     grep -Fq '[REDACTED]' "$log" || return 1
-    for marker in redis-secret-marker pg-secret-marker pg-game-secret-marker pg-admin-secret-marker \
+    for marker in redis-secret-marker pg-secret-marker pg-game-secret-marker pg-app-secret-marker \
         aws-id-marker aws-secret-marker aws-token-marker; do
         ! grep -Fq "$marker" "$log" || return 1
     done
@@ -275,6 +293,8 @@ check 'repeatable tenant filter selects a tenant only once' filter
 check 'zero tenants exits zero with an explicit message' empty_registry
 check 'unknown selected tenant fails before writes' unknown_filter
 check 'offsite failure alerts once and continues' offsite_fails
+check 'ciphertext upload failure fails the tenant backup' secret_upload_fails
+check 'missing encrypted store fails one tenant and continues' missing_store
 check 'secrets never enter output, argv logs, manifest or tenant logs' no_secrets
 check 'failed tenant log preserves helper error, is private and is linked from result and manifest' failure_log
 check 'only the newest fourteen tenant logs are retained' log_retention

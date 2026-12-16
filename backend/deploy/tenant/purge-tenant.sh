@@ -45,7 +45,8 @@ if [[ -e $REGISTRY ]]; then
     [[ -z $registered ]] || tenant_fail 'Tenant is still registered; deprovision first'
 fi
 [[ ! -e $ENV_FILE && ! -L $ENV_FILE && ! -e $TLS_CERT_DIR && ! -L $TLS_CERT_DIR ]] || tenant_fail 'Active tenant state remains; deprovision first'
-[[ -f $RETIRED_ENV_FILE || -d $RETIRED_TLS_DIR || -f $STATE_DIR/volumes/$TENANT_ID.anonymous || -f $STATE_DIR/purged/$TENANT_ID.json ]] || tenant_fail 'No retired tenant state proves this tenant existed'
+[[ ! -e $(tenant_secrets_path) && ! -L $(tenant_secrets_path) ]] || tenant_fail 'Active tenant secret store remains; deprovision first'
+[[ -f $RETIRED_ENV_FILE || -f $(tenant_secrets_retired_path) || -d $RETIRED_TLS_DIR || -f $STATE_DIR/volumes/$TENANT_ID.anonymous || -f $STATE_DIR/purged/$TENANT_ID.json ]] || tenant_fail 'No retired tenant state proves this tenant existed'
 containers=$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Names}}') || tenant_fail 'Cannot check Docker containers; refusing purge'
 [[ -z $containers ]] || tenant_fail 'Tenant containers still exist (running or stopped); remove them before purge'
 named=$(docker volume ls --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Name}}') || tenant_fail 'Cannot list tenant volumes'

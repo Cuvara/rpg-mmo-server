@@ -59,10 +59,16 @@ new_case() {
         "$TENANT_STATE_DIR/volumes" "$TENANT_STATE_DIR/history" "$TENANT_BACKUP_ROOT/alpha/meta" \
         "$TENANT_BACKUP_ROOT/beta/meta" "$TENANT_BACKUP_ROOT/runs" "$TENANT_WATCH_DIR" "$PURGE_FX/volumes"
     printf 'environment\tdeploy_dir\tcompose_project\tname_prefix\tports\ntenant-beta\t/beta\trpg-t-beta\trpgt-beta\t22000\n' > "$TENANT_STATE_DIR/tenants.tsv"
-    printf 'PASSWORD=alpha-secret-marker\n' > "$TENANT_STATE_DIR/retired/alpha.env"
+    printf '# PASSWORD: encrypted\n' > "$TENANT_STATE_DIR/retired/alpha.env"
+    printf 'age-encryption.org/v1\nY2lwaGVydGV4dA==\n' > "$TENANT_STATE_DIR/retired/alpha.secrets.age"
     printf 'beta-secret-marker\n' > "$TENANT_STATE_DIR/env/beta.env"
-    printf 'TLS-PRIVATE-marker\n' > "$TENANT_STATE_DIR/retired/alpha.tls/tls.key"
+    printf 'age-encryption.org/v1\nY2lwaGVydGV4dA==\n' > "$TENANT_STATE_DIR/retired/alpha.tls/tls.key.age"
     printf 'image-history\n' > "$TENANT_STATE_DIR/history/alpha.tsv"
+    printf 'time\tredis\tREDIS_PASSWORD\trotated\tok\n' > "$TENANT_STATE_DIR/history/alpha.secrets.tsv"
+    export TENANT_RUNTIME_DIR=$PURGE_FX/runtime
+    mkdir -p "$TENANT_RUNTIME_DIR/alpha/tls"
+    chmod 700 "$TENANT_RUNTIME_DIR"
+    printf 'runtime-key\n' > "$TENANT_RUNTIME_DIR/alpha/tls/tls.key"
     printf '%064d\n' 0 | tr 0 a > "$TENANT_STATE_DIR/volumes/alpha.anonymous"
     printf '%064d\n' 0 | tr 0 b > "$TENANT_STATE_DIR/volumes/beta.anonymous"
     printf 'rpg-t-alpha\n' > "$PURGE_FX/volumes/rpg-t-alpha_meta"
@@ -118,7 +124,7 @@ refusal() {
         registered) printf 'tenant-alpha\t/a\trpg-t-alpha\trpgt-alpha\t21000\n' >> "$TENANT_STATE_DIR/tenants.tsv" ;;
         active-env) echo active > "$TENANT_STATE_DIR/env/alpha.env" ;;
         missing-proof|both-proofs|bad-waiver) ;;
-        unknown) rm -rf "$TENANT_STATE_DIR/retired/alpha.env" "$TENANT_STATE_DIR/retired/alpha.tls" "$TENANT_STATE_DIR/volumes/alpha.anonymous" ;;
+        unknown) rm -rf "$TENANT_STATE_DIR/retired/alpha.env" "$TENANT_STATE_DIR/retired/alpha.secrets.age" "$TENANT_STATE_DIR/retired/alpha.tls" "$TENANT_STATE_DIR/volumes/alpha.anonymous" ;;
         other-tenant) sed -i 's/"alpha"/"beta"/' "$PURGE_FX/export/manifest.json" ;;
         tampered) sed -i 's/fixture/changed/' "$PURGE_FX/export/meta.dump" ;;
         missing-file) rm "$PURGE_FX/export/gamestate.sql" ;;
@@ -153,6 +159,8 @@ happy() {
         ! grep -q 'volume rm' "$PURGE_FX/docker.log" || return 1
     else
         [[ ! -e $TENANT_STATE_DIR/retired/alpha.env && ! -e $TENANT_STATE_DIR/retired/alpha.tls &&
+           ! -e $TENANT_STATE_DIR/retired/alpha.secrets.age && ! -e $TENANT_RUNTIME_DIR/alpha &&
+           -f $TENANT_STATE_DIR/history/alpha.secrets.tsv &&
            ! -e $TENANT_STATE_DIR/volumes/alpha.anonymous && ! -e $TENANT_BACKUP_ROOT/alpha &&
            ! -e $TENANT_WATCH_DIR/alpha.targets && ! -e $PURGE_FX/volumes/rpg-t-alpha_meta &&
            ! -e $PURGE_FX/volumes/$(printf '%064d' 0 | tr 0 a) &&
@@ -208,7 +216,9 @@ header_named_tenant() {
     new_case || return 1
     export PURGE_TEST_ID=tenant
     mv "$TENANT_STATE_DIR/retired/alpha.env" "$TENANT_STATE_DIR/retired/tenant.env" || return 1
+    mv "$TENANT_STATE_DIR/retired/alpha.secrets.age" "$TENANT_STATE_DIR/retired/tenant.secrets.age" || return 1
     mv "$TENANT_STATE_DIR/retired/alpha.tls" "$TENANT_STATE_DIR/retired/tenant.tls" || return 1
+    mv "$TENANT_RUNTIME_DIR/alpha" "$TENANT_RUNTIME_DIR/tenant" || return 1
     mv "$TENANT_STATE_DIR/volumes/alpha.anonymous" "$TENANT_STATE_DIR/volumes/tenant.anonymous" || return 1
     mv "$TENANT_BACKUP_ROOT/alpha" "$TENANT_BACKUP_ROOT/tenant" || return 1
     mv "$TENANT_WATCH_DIR/alpha.targets" "$TENANT_WATCH_DIR/tenant.targets" || return 1

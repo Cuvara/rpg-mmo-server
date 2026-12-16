@@ -134,7 +134,15 @@ def plan(args):
     local = [backup / tenant, watch / (tenant + '.targets'),
              state / 'volumes' / (tenant + '.anonymous'),
              state / 'retired' / (tenant + '.tls'),
+             state / 'retired' / (tenant + '.secrets.age'),
              state / 'retired' / (tenant + '.env')]
+    runtime_root = safe_path(Path(os.environ.get('TENANT_RUNTIME_DIR', '/dev/shm/rpg-mmo-tenants')).absolute())
+    require(runtime_root.parent != runtime_root, 'Runtime root cannot be a filesystem root')
+    if runtime_root.exists():
+        info = runtime_root.stat()
+        require(runtime_root.is_dir() and info.st_uid == os.geteuid()
+                and info.st_mode & 0o777 == 0o700, 'Unsafe tenant runtime root')
+    local.append(runtime_root / tenant)
     for path in local:
         safe_path(path)
     # Prevent configured roots from making the backup subtree include the export
@@ -145,6 +153,10 @@ def plan(args):
         protected.append(Path(proof['export_manifest']))
     require(all(p != target and target not in p.parents for p in protected),
             'Backup subtree overlaps protected state or export')
+    runtime_target = runtime_root / tenant
+    require(all(p != runtime_target and runtime_target not in p.parents
+                for p in protected + [backup]),
+            'Runtime subtree overlaps protected state, backup or export')
     record_path = safe_path(state / 'purged' / (tenant + '.json'))
     require(not record_path.exists() or record_path.is_file(), 'Invalid purge record path')
     previous = {}
@@ -158,6 +170,7 @@ def plan(args):
             reprovisioned = any((state / part).exists() for part in (
                 'retired/' + tenant + '.env',
                 'retired/' + tenant + '.tls',
+                'retired/' + tenant + '.secrets.age',
                 'volumes/' + tenant + '.anonymous'))
             require(reprovisioned, 'Tenant has already been purged')
             stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
@@ -191,7 +204,8 @@ def plan(args):
             'off_host_policy': {'deleted': False, 'current_days': 35, 'noncurrent_days': 7,
                                 'source': 'DISASTER-RECOVERY.md Variant B',
                                 'inventory': 'local backup run manifests only; remote inventory not queried'},
-            'release_history': {'path': str(state / 'history' / (tenant + '.tsv')), 'status': 'retained'}}
+            'release_history': {'path': str(state / 'history' / (tenant + '.tsv')), 'status': 'retained'},
+            'rotation_history': {'path': str(state / 'history' / (tenant + '.secrets.tsv')), 'status': 'retained'}}
 
 
 def save(record):
