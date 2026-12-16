@@ -1,5 +1,76 @@
 # Gateway — Design Decisions
 
+## 2026-12-16 — Tenant allocation scope and the GameServerAllocation seam
+
+The scope key is the existing **game id** (ADR-33): a tenant hosts one or more
+games. The request's game comes from the authenticated `gid` claim, never from
+an EnterWorld field. The server's game comes from the existing `game_id` registry
+hash field, written by the C# pod from `GAMESERVER_GAME_ID`. Missing values on
+either side mean `cuvara`. No new claim, registry field, key format or wire
+message is needed; sharing this identity avoids two competing tenant labels.
+
+The allocation boundary comes from gateway configuration:
+`GATEWAY_TENANT_SCOPE` is a comma-separated set validated like `GAMES`, and
+`--tenant-scope` overrides it, including an explicit empty flag. The binary parses
+it with `registry.ParseScope`, logs the effective scope at startup, and passes
+`registry.WithScope` to the registry service. Invalid scope or any `GAMES` entry
+outside a configured scope is fatal before backend construction. `GAMES` remains
+the authentication allow-list; scope does not enable an additional game.
+
+Empty scope is unscoped and preserves the existing one-tenant behavior, including
+the default game's unlabeled entries. With scope configured, a request outside
+it fails with `ErrOutOfScope` before any registry read or allocation; the gateway
+maps that error to the existing terminal `no server available for map` message.
+Candidate admission requires the requested game to be in scope and the server's
+normalized game id to equal that game. A foreign-game entry returned by a game's
+map index is rejected loudly as `ErrFleetMapMismatch` (an inconsistent index),
+without allocating a replacement. Allocated map and dungeon servers receive the
+same ownership check. This preserves the existing fail-closed mismatch path.
+
+**Default-deny across scopes includes unlabeled entries:** Redis normalizes an
+absent `game_id` to `cuvara` under ADR-33, so an unlabeled entry belongs only to
+that default tenant. It is denied for every other tenant, even when erroneously
+returned from that tenant's map index. A scope containing `cuvara` may admit it
+for a `cuvara` request. The scope does not reinterpret legacy registrations or
+change the shared Redis store contract.
+
+Today's one-stack-per-tenant deployment (own gateway and Redis) makes scope
+defense in depth. With a shared Redis registry or a shared gateway it becomes
+a load-bearing allocation boundary; a shared gateway's scope may contain several
+games, but each assignment still requires an exact request/server game match.
+
+`registry.ServerAllocator` provides the backend-neutral method
+`Allocate(context.Context, GameServerAllocation) (GameServerAllocationStatus, error)`.
+`RegistryService` implements it over the existing Redis or memory registry.
+The shape follows Agones `allocation.agones.dev/v1` GameServerAllocation:
+
+| Gateway type/field | Agones mapping and registry behavior |
+|---|---|
+| `GameServerAllocation.Selectors` | `spec.selectors[]`, tried in order; first successful selector wins |
+| `GameServerSelector.MatchLabels` | `spec.selectors[].matchLabels`: required `rpg-mmo/game` and `rpg-mmo/map`, derived from existing game and map ids; other labels are rejected |
+| `GameServerSelector.GameServerState` | `spec.selectors[].gameServerState`: accepts empty, `Ready`, or `Allocated`; Redis uses its existing live/capacity checks, since hashes do not contain Agones lifecycle state |
+| `GameServerAllocation.Scheduling` | `spec.scheduling`; informational for Redis, which retains ADR-2 least-loaded selection with deterministic server-id tie-break |
+| `GameServerAllocationStatus.State` | `status.state`: `Allocated` on success, `UnAllocated` plus `ErrNoServerAvailable` when all selectors miss, `Contention` plus `ErrServerStarting` while registration is pending |
+| `GameServerName`, `Address`, `Ports` | `status.gameServerName`, `status.address`, `status.ports[]`; registry server id and split host/port, with one port named `game` |
+| `GameServerAllocationStatus.Server` | Registry-only, excluded from JSON; carries the pod's identity, transport and capacity metadata required for assignment |
+
+`NewGameServerAllocation(gameID, mapID)` constructs one `Ready` selector.
+The request struct represents Agones's spec fields, not its full Kubernetes
+resource envelope. A later Agones implementation can wrap those fields in a
+GameServerAllocation resource, submit it, translate status back to this type,
+then obtain `Server` metadata from the selected pod's own registration. It must
+preserve scope admission and self-registration validation before returning an
+assignment. Consumers can select that implementation behind the same interface;
+this change does not replace the existing low-level Agones fleet allocator.
+
+The seam delegates to the existing `FindServerGame` path. It retains the 4.1
+single-flight allocator's per-(game, map) coordination, fenced Redis leases,
+bounded self-registration wait, watcher tracking and ADR-2 rule that a full live
+map never causes a second world to be allocated. Scope is checked before that
+path and again on selected registrations; it introduces no parallel allocation
+or session-ownership mechanism. Existing `FindServer`, `FindServerGame` and
+`AllocateDungeon` signatures remain available.
+
 ## 2026-12-16 — Cross-instance duplicate-login kick (ADR-17, ADR-20)
 
 ### Context

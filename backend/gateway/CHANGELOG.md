@@ -6,6 +6,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Tenant allocation scope (`GATEWAY_TENANT_SCOPE` / `--tenant-scope`) using
+  existing game ids, startup validation against `GAMES`, and registry scope
+  enforcement. Unset scope preserves existing behavior; out-of-scope assignment
+  uses the existing terminal client message. Added the `ServerAllocator` seam
+  with GameServerAllocation-shaped selectors and status for a later Agones backend.
 - Fenced cross-instance duplicate-login handling: every login claims an owner
   token, emits a gateway-only supersede event even before EnterWorld, and closes
   only the matching socket. Cleanup, refresh and EnterWorld association writes

@@ -193,6 +193,11 @@ func TestClientSafeAssignError(t *testing.T) {
 			want: msgNotImplemented,
 		},
 		{
+			name: "out of scope stays terminal without disclosing scope",
+			err:  fmt.Errorf("assign map: %w: ember", registry.ErrOutOfScope),
+			want: msgNoServerAvailable,
+		},
+		{
 			name: "redis dial error is masked",
 			err:  errors.New("assign map: find servers: dial tcp 10.0.1.7:6379: connect: connection refused"),
 			want: msgInternalError,

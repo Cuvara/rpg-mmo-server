@@ -1,0 +1,39 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:\\Users\\duycu\\.claude\\plans\\s4-d-gw-tenant-scope.plan.json",
+  "task": "gw-tenant-scope",
+  "subtasks": [
+    {
+      "id": "registry-scope",
+      "kind": "code",
+      "objective": "Implement the tenant Scope and the Agones-shaped ServerAllocator seam in backend/gateway/registry exactly as specified in docs/plans/gw-tenant-scope/design-brief.md (read it first, plus backend/gateway/CLAUDE.md, backend/gateway/registry/registry.go, coordinator.go, agones_allocator.go). New files scope.go and allocation.go; RegistryService gains WithScope and Allocate; FindServerGame, the allocation paths (allocateOnce/allocateAndWait/allocateCoordinated follower path via selectRegisteredServer) and AllocateDungeon apply the scope: out-of-scope game refused with ErrOutOfScope before any registry read or allocation; candidates filtered with Scope.Admits; an unlabeled entry is the default game only (design-brief.md 'Unlabeled entries'); an allocated server that the scope does not admit is refused like the existing game mismatch. Unscoped behaviour must stay identical (all existing registry tests green unchanged). Table-driven unit tests: scope_test.go (ParseScope/NewScope/Allows/Admits incl. unscoped legacy empty game_id, scoped default-deny, cross-tenant deny) and allocation_test.go (selector validation, first-matching-selector order, mapping to State/GameServerName/Address/Ports/Server, UnAllocated and Contention mapping, scoped two-tenant registry never returns the other tenant's server, NewGameServerAllocation labels). Do not touch files outside backend/gateway/registry/. Do not edit CHANGELOG or docs (another subtask owns them). Do not commit.",
+      "paths": ["backend/gateway/registry/"],
+      "checks": ["cd backend/gateway && go vet ./... && go test ./registry/... -race -count=1"],
+      "acceptance": ["allocator interface mirrors GameServerAllocation selectors and response (unit test)", "scoped registry never returns another tenant's server (unit test)", "existing registry tests green unchanged"],
+      "grade": "standard",
+      "grade_reason": "Ordinary feature inside one module following existing patterns, needs new tests and a few connected files."
+    },
+    {
+      "id": "gateway-wiring-docs",
+      "kind": "code",
+      "deps": ["registry-scope"],
+      "objective": "Wire the tenant scope into the gateway binary and document the design, per docs/plans/gw-tenant-scope/design-brief.md (read it first, plus backend/gateway/CLAUDE.md). (1) backend/gateway/cmd/gateway: parse GATEWAY_TENANT_SCOPE env and --tenant-scope flag (flag overrides) with registry.ParseScope; fatal on invalid scope; fatal when a scope is configured and a GAMES entry is outside it (message names the setting and the game, never a secret); log the scope at start; pass registry.WithScope to the RegistryService. Unit test the config check (table-driven) in cmd/gateway. (2) backend/gateway/server: clientSafeAssignError maps registry.ErrOutOfScope to msgNoServerAvailable; add a table case to the existing test of that function. (3) Docs: backend/gateway/docs/DESIGN.md dated 2026-12-16 section 'Tenant allocation scope and the GameServerAllocation seam' (scope key = game id and why no new claim/registry field, where it comes from, unscoped vs scoped, default-deny of unlabeled entries, one-stack-per-tenant = defence in depth vs shared Redis/gateway = load-bearing, the ServerAllocator interface and its mapping to Agones GameServerAllocation selectors/status, how a later Agones backend plugs in behind the same interface, relation to the 4.1 single-flight allocator); README.md/RUNBOOK.md env table entry for GATEWAY_TENANT_SCOPE; API.md only if a client-visible string changes (it must not). backend/docs/ARCHITECTURE-DECISIONS.md: short dated note under ADR-33 that the gateway can be scoped to a tenant set using the existing gid/game_id contract. backend/TEAM.md: only if a cross-module contract line needs the new env (no contract change). (4) backend/gateway/CHANGELOG.md [Unreleased] Added entry covering the registry scope + ServerAllocator seam and the wiring. Do not touch backend/gateway/registry/ or backend/integration_test/. Do not commit.",
+      "paths": ["backend/gateway/cmd/", "backend/gateway/server/", "backend/gateway/docs/", "backend/gateway/CHANGELOG.md", "backend/docs/ARCHITECTURE-DECISIONS.md", "backend/TEAM.md"],
+      "checks": ["cd backend/gateway && go vet ./... && go test ./... -race -count=1 && go build ./cmd/gateway/"],
+      "acceptance": ["gateway refuses to start on invalid scope or GAMES outside scope", "unscoped startup unchanged", "design doc covers scope key, source, default-deny, Agones plug-in"],
+      "grade": "standard",
+      "grade_reason": "Ordinary wiring and docs inside one module following existing patterns."
+    },
+    {
+      "id": "tenant-e2e",
+      "kind": "test",
+      "deps": ["registry-scope"],
+      "objective": "Add backend/integration_test/tenant_scope_e2e_test.go (build tag integration) per docs/plans/gw-tenant-scope/design-brief.md. Reuse the patterns of singleflight_e2e_test.go (miniredis + redisstore registry, two gateways sharing one Redis) and multigame_harness_test.go (per-game tokens via gid, GAMES allow-list, per-game join keyrings). Scenarios: (a) two tenants' servers (game ids e.g. 'tenanta' and 'tenantb', same map id) registered in one Redis; gateway A scoped to tenanta, gateway B scoped to tenantb; a tenanta player on A gets tenanta's server and a tenantb player on B gets tenantb's server; a tenantb token on A is refused (auth refusal or no-server, never tenantb's or tenanta's address) and vice versa; assert no EnterWorldResponse ever carries the other tenant's address. (b) gateway scoped to tenanta (no allocator) where only an unlabeled legacy entry (empty game_id, which ADR-33 and the Redis store treat as the default game) serves the map: a tenanta player's EnterWorld is refused and never carries the legacy entry's address (see design-brief.md 'Unlabeled entries'). (c) unscoped gateway (no scope option) with the same legacy entry: default-game player is assigned it exactly as today. Construct the RegistryService with registry.WithScope directly; do not depend on cmd/gateway. Add a backend/integration_test/CHANGELOG.md [Unreleased] entry and, if the CI doc lists integration tests, a line in backend/deploy/docs/CICD.md is NOT in scope - skip it and mention it in your report. Run: cd backend/integration_test && go vet -tags integration ./... && go test -tags integration -race -count=1 -run 'TestTenantScope' -v ./... and report the --- PASS/--- SKIP counts. Do not touch other paths. Do not commit.",
+      "paths": ["backend/integration_test/"],
+      "checks": ["cd backend/integration_test && go vet -tags integration ./... && go test -tags integration -race -count=1 -run TestTenantScope -v ./..."],
+      "acceptance": ["no cross-tenant allocation with two tenants in one registry (integration test)", "scoped gateway denies unlabeled entries without allocating", "unscoped gateway unchanged"],
+      "grade": "standard",
+      "grade_reason": "New tests that follow existing harness patterns in one module."
+    }
+  ]
+}

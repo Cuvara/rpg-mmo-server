@@ -4354,6 +4354,18 @@ to be flipped together — that no test could see.
 
 ## ADR-33 — One backend stack serves many games: a game id travels with the session, the registry, the metrics and the Nakama data
 
+**2026-12-16 — Gateway tenant allocation scope.** A gateway can restrict allocation
+to a tenant set with `GATEWAY_TENANT_SCOPE` (comma-separated game ids), overridden
+by `--tenant-scope`. It uses the existing authenticated `gid` and registered
+`game_id` contract; no new claim, hash field or wire message is introduced.
+Every configured `GAMES` entry must belong to a configured scope or startup fails.
+Empty scope preserves existing behavior; scoped requests are rejected before
+registry access when outside the set. Unlabeled servers still belong only to
+`cuvara`, so they are denied across all other tenant scopes. This is defense in
+depth for one stack per tenant and a required boundary when Redis or a gateway
+is shared. See gateway DESIGN, "Tenant allocation scope and the GameServerAllocation
+seam", for the backend-neutral allocator and its later Agones mapping.
+
 **Status:** accepted 2026-11-13 (owner decisions: several future games run on shared stacks;
 every recommended answer below is accepted, and the existing game's id is `cuvara`). Extends ADR-31 (a claim
 that Nakama mints after an ownership check and the gateway copies into the join token is
