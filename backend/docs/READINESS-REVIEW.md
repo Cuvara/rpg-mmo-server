@@ -59,7 +59,7 @@ container, 50 players), with 300 enemies, on the one container shape measured**.
 
 | # | Item | Verdict | Evidence | Residual risk | Owner of the open item |
 |---|---|---|---|---|---|
-| G1 | Server tick | CONDITIONAL | Both thresholds pass 3/3 at 25 and 50 players: p99 0.99 ms (0.99-1.48) and 2.42 ms (2.40-2.44), 0 overruns (`i1-20261210-p025-r1..r3`, `p050-r1..r3`; I1 §8) | One container shape (1 vCPU / 256 MiB), shared burstable host, bots never attack; 8.33 ms threshold is an ASSUMPTION; two loaded containers on one host UNKNOWN; 100-player drift vs D1 not attributed | Project owner (threshold decision); unassigned (A/B, dedicated host, multi-container run) |
+| G1 | Server tick | CONDITIONAL (updated 2026-12-17, G1 A/B record) | Both thresholds pass 3/3 at 25 and 50 players: p99 0.99 ms (0.99-1.48) and 2.42 ms (2.40-2.44), 0 overruns (`i1-20261210-p025-r1..r3`, `p050-r1..r3`; I1 §8). **A/B and dedicated host, 2026-12-16:** on a server host with nothing else on it (`i-06c39713c4bc8202d`, idle host busy 2.0% against I1's 16.0-17.5%), 33 of 33 timed runs pass both thresholds and read 0 overruns in the window at 25, 50 and 100 players; current develop reads p99 0.93 / 2.22 / 4.59 ms (`g1ab-20261216-b-p025-r1..r3`, `b-p050-r1..r3`, `b-p100-r1..r3`). The pre-hooks image (`ffc164c8`), the hooks merge (`eea53a7b`) and current develop (`7723aa3f`), interleaved, three runs per level in one session, show **no difference beyond the noise band** at any level (`g1ab-20261216-a-p025-r1..r3`, `c-p025-r1..r3`, `a-p100-r1..r3`, `c-p100-r1..r3` and the rest of the matrix; `docs/measurements/2026-12-16-g1-ab.md` §7.1) | One container shape (1 vCPU / 256 MiB; one no-limit cell at 100 players reads p99 +27%, `g1ab-20261216-b-nocap-p100-r1..r3`), bots never attack; 8.33 ms threshold is an ASSUMPTION; two loaded containers on one host UNKNOWN. The 100-player drift vs D1 is **not the engine-hooks change**; by the record's rule it is credited to the I1 host's co-tenants, with its size and the other four bundled differences (host family, store and event path, generator host, day) unseparated, and D1 on the same shared host read 4.72 ms (record §7.4). Images built on a shared VM, B from cache; one time-localised excursion in five runs (record §4.2, §7.2) | Project owner (threshold decision); unassigned (multi-container run, other CPU shapes) |
 | G2 | Downstream bandwidth | PASS at the committed mix only | 28.4 KiB/s = 29.0 KB/s at 25 players, 38.5 KiB/s = 39.4 KB/s at 50, 300 enemies, `< 50 KB/s` (`i1-20261210-p025`, `p050`, `r1..r3`). Owner decision 2026-12-14 commits only these mixes | 100 players and above fail on the same mix (58.3 KB/s at 100, `i1-20261210-p100`); accepted limit; no lever turned on | Project owner (accepted); ClickUp 86ez0ffwp (position quantization, not scheduled) |
 | G3 | Snapshot delivery gap | OPEN | No server-side gap above 250 ms: bot interval max 85.4 ms (`soak-i3-cloudsoak-20261209T042551Z`), 196.6 ms over the internet (`soak-wan-i3-20261214T095017Z`). Rendered-client S09 not run clean (`20261023T071851Z-S09-i9fl` FAILED) | #473 not reproduced and not closed; Go bots on a shared workstation are not the rendered-client gate | #473 (open, no assignee); #506 (provision a clean-host VPS, "Not started", needs owner cost authorization, no assignee); #507 (clean-host preflight and S01/S04, blocked on #506, no assignee) |
 | G4 | Client frame time | OPEN | No evidence found at `READINESS-GATES.md` G4 beyond "synthetic device benchmark; connected-client mode is instrument-only" | No product frame target, no named reference device; client gate, not server | Project owner (device tier names); A4 OE-02 |
@@ -114,21 +114,54 @@ tick in the first bucket (`<= 0.5 ms`) at 60.00 Hz. The generator was not the bo
 average (I1 §5.1). Earlier D1 (one run per level) agrees at the same levels (`d1-20261209-r2-p025`
 0.95 ms, `d1-20261209-r2-p050` 2.19 ms; `READINESS-GATES.md` G1).
 
+**Update 2026-12-17: A/B of the images and a dedicated server host**
+(`docs/measurements/2026-12-16-g1-ab.md`, results `backend/loadtest/results/2026-12-16-g1-ab-0bce2f3/`;
+condition 13 in 6.1). Pre-registered before the first run. Server on `i-06c39713c4bc8202d`
+(`c7i-flex.large`, nothing else running; instance running 15:52:37Z to 17:25:47Z, then stopped),
+generator on the shared test VM, one container (1 vCPU / 256 MiB), sealed, `cluster` mix, 300 enemies,
+in-memory store, three images built from the same Dockerfile: A `ffc164c8` (before the engine hooks),
+C `eea53a7b` (the hooks merge), B `7723aa3f` (develop). Median (min-max) of three valid runs; every run
+passes both thresholds with 0 overruns in the window:
+
+| Level | Run ids (prefix `g1ab-20261216-`) | A p99 (ms) | C p99 (ms) | B p99 (ms) | I1 p99 (ms) |
+|---|---|---|---|---|---|
+| 25 players | `a-p025`, `c-p025`, `b-p025`, `r1..r3` | 0.93 (0.92-0.94) | 0.95 (0.93-0.96) | 0.93 (0.93-0.94) | 0.99 (0.99-1.48) |
+| 50 players | `a-p050`, `c-p050`, `b-p050`, `r1..r3` | 2.22 (2.20-2.27) | 2.24 (2.16-2.25) | 2.22 (2.19-2.27) | 2.42 (2.40-2.44) |
+| 100 players | `a-p100`, `c-p100`, `b-p100`, `r1..r3` | 4.95 (4.73-5.54) | 4.75 (4.53-4.83) | 4.59 (4.45-4.60) | 7.36 (6.57-7.90) |
+
+- **A/B:** none of 45 comparisons (p99, tick mean, container CPU, downstream, working set; A to C,
+  C to B, A to B; three levels) counts under the record's rule (ranges disjoint and a difference above the
+  band). The 100-player difference A to B (-7.2% p99, -6.6% mean) is below its bands and is partly an
+  order artefact (record §7.2).
+- **Dedicated host:** idle control host busy 2.0% (`g1ab-20261216-c0-idle-r1`, `-r2`; I1: 16.0-17.5%).
+  At 25 and 50 players the readings equal I1's within the bands; at 100 players p99 is 2.8 ms (38%)
+  lower than I1 and the whole I1 range sits above C and B.
+- **Attribution of the 100-player change** (record §7.4, rule 5): not the engine-hooks change and not
+  the later develop changes; the rule credits the co-tenants of the I1 host. Five things differ between
+  I1 and this record at once, D1 ran on the same shared host and read 4.72 ms, so the share of the
+  co-tenants is **not** measured.
+- **No CPU limit** (100 players, `g1ab-20261216-b-nocap-p100-r1..r3` against `b-p100-r4..r6`): p99 +27% and
+  container CPU +6.8 points, the opposite of the pre-registered expectation; the capped container was
+  throttled in 1 of 1 724 periods.
+
 **Why CONDITIONAL and not PASS:**
 
-- The cells bound **one container shape** on a burstable host shared with other stacks, under
-  bots that never attack (I1 §9; TIER-SIZING §5.4). They are not a capacity (ADR-7).
+- The cells bound **one container shape** (1 vCPU / 256 MiB; the one no-limit cell is one level of one
+  shape) under bots that never attack (I1 §9; TIER-SIZING §5.4; record §8). They are not a capacity (ADR-7),
+  and the dedicated host reached no failing level, so it has no bracket of its own.
 - The 8.33 ms threshold is an ASSUMPTION. At 50 players the margin to the last passing level
-  is a factor of 2 (TIER-SIZING §4.1 item 5, §4.2 Plus).
+  is a factor of 2 (TIER-SIZING §4.1 item 5, §4.2 Plus). The highest p99 of the 33 dedicated-host
+  runs is 6.33 ms (`g1ab-20261216-b-nocap-p100-r3`).
 - The 100-player p99 moved from 4.72 ms (`d1-20261209-r2-p100`) to 7.36 ms
-  (`i1-20261210-p100-r1..r3`) with no attribution (I1 §7.1, §9; TIER-SIZING §5.1). The tail at
-  the upper cells is not stable.
+  (`i1-20261210-p100-r1..r3`). The A/B removes the code as the cause; the co-tenant share and the
+  other bundled differences remain unseparated (TIER-SIZING §5.1; record §7.4). The tail at the upper
+  cells is still not stable across hosts and days.
 - Two loaded map-server containers on one host, and tenants per host, are UNKNOWN
   (TIER-SIZING §3.2). No other VM size or CPU quota was run.
 
-**To close:** an A/B of the two images in one session, a dedicated host without co-tenants, a
-multi-container sweep (TIER-SIZING §3.2 runs 2-4), and a decision on the 8.33 ms threshold
-(`READINESS-GATES.md` §3, G1 row).
+**To close:** a multi-container sweep (TIER-SIZING §3.2 runs 2-4), other container CPU shapes, real
+combat load, and a decision on the 8.33 ms threshold (`READINESS-GATES.md` §3, G1 row). The A/B of the
+two images and the dedicated host without co-tenants are done (condition 13, CLOSED).
 
 ### G2. Per-client downstream bandwidth — PASS at the committed mix only
 
@@ -756,8 +789,20 @@ schedules most of them inside the MVP line.
     `docs/measurements/2026-12-16-g6-gateway-leg.md` §7). The shared-service footprint under load is in
     TIER-SIZING §1.4. Still open: Nakama login under load, the limiter-on path with many source
     addresses, a WAN path, the Unity client's login.
-13. G1: A/B of the pre- and post-engine-hooks images, and a run on a dedicated host
-    (`READINESS-GATES.md` §3).
+13. ~~G1: A/B of the pre- and post-engine-hooks images, and a run on a dedicated host
+    (`READINESS-GATES.md` §3).~~ **Done 2026-12-16, CLOSED under the stated rule** (record
+    `docs/measurements/2026-12-16-g1-ab.md` 3.9 and §8: three valid runs each of A and B at 25, 50 and 100
+    players in one session, interleaved, image id and revision label verified in 33 of 33 runs; both idle
+    controls valid and the drift check holds; only `g1ab-gs` ran on the server host; the attribution
+    statement is written). 33 of 33 runs pass both thresholds, no counted A/B difference at any level, p99
+    4.59 ms (4.45-4.60) at 100 players for current develop on the dedicated host against 7.36 ms
+    (6.57-7.90) in I1 (`g1ab-20261216-b-p100-r1..r3`, `i1-20261210-p100-r1..r3`); dedicated instance
+    `i-06c39713c4bc8202d` ran 15:52:37Z to 17:25:47Z and is stopped, no runner was paused. **G1 stays
+    CONDITIONAL:** other CPU shapes, the multi-container sweep, real combat and the 8.33 ms decision stay open,
+    and no failing level was reached, so there is no bracket on the dedicated host. **Caveats of the
+    reading** (record §4.2, §7.2, §7.4, §9): images were built on the shared VM and B came from build cache;
+    five runs sit in one time-localised excursion (+13-16% tick mean, all images alike at 50 players); the
+    co-tenant attribution is by elimination across five simultaneous differences.
 14. ~~Measure the #545 fix (graceful and abrupt churn with a 25-player simultaneous release).~~
     **Done 2026-12-15, PASS on all six cells** (control, graceful and abrupt, two repeats each):
     150 of 150 burst players persisted exactly, 0 retries, 0 failed saves, 0 `53300`, peak 5
@@ -855,7 +900,7 @@ open.
 `docs/measurements/README.md`, `2026-12-09-load-d1.md`, `2026-12-10-load-i1.md`, `2026-12-09-bandwidth-i2.md`
 (through `READINESS-GATES.md` G2), `2026-12-09-soak-i3.md` (through G3), `2026-12-09-churn-i4.md`
 (through G5), `2026-12-14-churn-546.md`, `2026-12-14-graceful-544.md`, `2026-12-14-soak-wan-i3.md`,
-`internet-smoke-a5a6.md`; `backend/deploy/docs/TENANTS.md`, `TENANT-ISOLATION.md`,
+`2026-12-16-g1-ab.md` (G1 A/B and dedicated host), `internet-smoke-a5a6.md`; `backend/deploy/docs/TENANTS.md`, `TENANT-ISOLATION.md`,
 `DISASTER-RECOVERY.md`, `SECURITY.md`, `MONITORING.md` (Alerting), `RUNBOOK-CLOUD-VM.md` (§0, §5,
 §12, §13 headings), `CICD.md` (test-cloud), `REMOTE-SMOKE.md`, `drills/2026-12-09-dr-drill.md`,
 `drills/2026-12-10-release-rollback.md`, `drills/2026-12-10-release-verification.md`,
@@ -869,7 +914,8 @@ open.
 `docs/guides/hosting-game-logic.md`, `docs/guides/backup-restore.md`, `docs/guides/security-review.md` (header).
 
 **Run ids cited:** `i1-20261210-p025`, `p050`, `p100`, `p125`, `p150`, `p200` (`-r1..r3`),
-`i1-20261210-c0-idle-r1`, `-r2`; `d1-20261209-r2-p025`, `-p050`, `-p100`, `-p200`; `bwi2-<arm>-<movement>-02`;
+`i1-20261210-c0-idle-r1`, `-r2`; `g1ab-20261216-{a,c,b}-p{025,050,100}-r1..r3`, `g1ab-20261216-b-p100-r4..r6`,
+`g1ab-20261216-b-nocap-p100-r1..r3`, `g1ab-20261216-c0-idle-r1`, `-r2`; `d1-20261209-r2-p025`, `-p050`, `-p100`, `-p200`; `bwi2-<arm>-<movement>-02`;
 `soak-i3-cloudsoak-20261209T042551Z`, `soak-i3-cloudctrl-20261209T041457Z`; `soak-wan-i3-20261214T095017Z`;
 `churn-i4-*` (via G5); `churn546-c0-ctrl-20261214T065434Z`, `churn546-c1-abrupt-20261214T070730Z`,
 `churn546-c2-graceful-r2-20261214T075502Z`, `churn546-c3-abrupt-long-r2-20261214T080846Z`;
