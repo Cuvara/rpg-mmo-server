@@ -31,6 +31,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   interface (ADR-33 leg 3 widened it) and drops the notes saying it was a concrete method only.
 
 ### Added
+- Add `storage.AllocationCoordinator` with fenced, expiring allocation leases and
+  atomic per-server capacity reservations, plus memory and Redis implementations.
+  Idempotent retries retain and refresh the same allocation; expired leases cannot
+  write, and expired or released reservations free capacity. Shared table-driven
+  tests cover both backends, concurrency, crash recovery, game isolation and
+  conservative capacity accounting; Redis tests cover TTLs and full int64 tokens.
 - Registry hash fields `sgl_id` and `sgl_version` (Shared.GameLogic provenance:
   `SglIdentity.Id` and `SglIdentity.Version` of the writing game server).
   `storage.ServerInfo` gains `SglID` (`json:"sgl_id,omitempty"`) and `SglVersion`
