@@ -148,6 +148,7 @@ host from the delivery path. Server stamps come from `GAMESERVER_SNAPSHOT_TRACE`
 | KCP `srtt_ms`, retransmits, hold, `snd_queue`, `rmt_wnd` | `trace.csv.kcp.csv` (1 Hz per connection), `/metrics` retransmit counters | Mean of the first 15 min against the last 15 min per connection. Rising `srtt_ms` or `rto_ms`, or retransmits with `first_sent_us` on time, point at path or host UDP delay. `snd_queue` above 0 or `rmt_wnd` 0 points at a KCP window stall. |
 | UDP socket buffer errors on the server host and the client host | server host: `netstat -su` (Linux side); client host: `netstat -s -p udp` (Windows). Sampled at the start and at the end of step 5. | A rise in receive-buffer or packet-receive errors over the hour on either host points at the host socket path, not at the network. I3-WAN could not read the server side (`netstat` missing on the VM); this run must install it first. |
 | CPU steal and foreign load | `/proc/stat` steal column on the Linux side; host guard load samples | Steal or foreign load aligned in time with a gap points at the host. A gap with a quiet guard and a quiet steal column does not. |
+| Network-interface drops, errors and queue pressure on both hosts | Linux or WSL side, per interface: `ip -s link` (RX and TX dropped, errors, overrun) and `tc -s qdisc` (backlog, drops), plus `ethtool -S` where the driver exposes it (ENA on EC2 exposes counters such as `bw_in_allowance_exceeded` and `pps_allowance_exceeded`). Windows side: `Get-NetAdapterStatistics` (`ReceivedDiscardedPackets`, `ReceivedPacketErrors`, `OutboundDiscardedPackets`, `OutboundPacketErrors`) for the physical adapter and for the WSL virtual switch adapter. Sampled at the start and at the end of step 5 and every 60 s during it. Artifacts in `backend/loadtest/results/<date>-g3-<runid>/host/`: `nic-linux.txt`, `nic-windows.csv`. | A counter rise in the 60 s bucket of a gap points at that interface and host, for example an ENA allowance counter on the instance or a discard counter on the WSL virtual switch. No rise does not clear the host: these counters do not see kernel socket-queue delay. The 60 s interval is a choice, not a requirement of the tools; a counter delta is localised only to its 60 s bucket, so a gap shorter than the bucket is matched by bucket, not by instant. |
 
 **Decision rule, fixed in advance:**
 
@@ -160,7 +161,10 @@ host from the delivery path. Server stamps come from `GAMESERVER_SNAPSHOT_TRACE`
   `handed_us`, `first_sent_us`, `acked_us`, client receive stamp. File that hop on #473 with the
   run id and the evidence rows. If no stamp separates the hops, file the narrowed location (for
   example "after `first_sent_us`, before the client receive stamp: host UDP path") and name the
-  instrument that is missing.
+  instrument that is missing. A rise of a network-interface counter (drops, errors, overrun,
+  queue backlog, ENA allowance) in the 60 s bucket of a gap points at that interface and host;
+  record it with the gap. No counter rise does not clear the host, because the counters miss
+  kernel socket-queue delay.
 - **Invalid.** A guard event, a failed preflight or a freeze with a host-process cause makes the
   run invalid for both questions, as in 3.3.
 
