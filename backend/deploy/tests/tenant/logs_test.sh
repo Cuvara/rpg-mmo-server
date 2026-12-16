@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# Offline host-adapter contract: Python stdlib and a Docker shim only.
+set -uo pipefail
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+DEPLOY=$(cd -- "$HERE/../.." && pwd)
+WORK=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$WORK"' EXIT
+export FX=$WORK/fx
+mkdir -p "$WORK/bin" "$FX/state/env"
+export TENANT_STATE_DIR=$FX/state
+unset TENANT_ENVIRONMENTS_TSV
+cat > "$WORK/bin/docker" <<'SHIM'
+#!/usr/bin/env bash
+set -eu
+printf '%s\n' "$*" >> "$FX/docker.calls"
+case $1 in
+    ps)
+        [[ " $* " == *' --filter label=com.docker.compose.project=rpg-t-alpha '* ]] || exit 90
+        [[ " $* " == *' --filter label=cuvara.tenant.id=alpha '* ]] || exit 91
+        if [[ ${FOREIGN:-0} == 1 ]]; then printf '%s\n' cccccccccccc; exit; fi
+        if [[ " $* " == *' --filter label=cuvara.tenant.service=gateway '* ]]; then
+            printf '%s\n' bbbbbbbbbbbb
+        else printf '%s\n' aaaaaaaaaaaa bbbbbbbbbbbb; fi ;;
+    inspect)
+        case $2 in
+            aaaaaaaaaaaa) tenant=alpha; project=rpg-t-alpha; service=gameserver ;;
+            bbbbbbbbbbbb) tenant=alpha; project=rpg-t-alpha; service=gateway ;;
+            cccccccccccc)
+                tenant=beta; project=rpg-t-alpha; service=gateway
+                if [[ ${FOREIGN_PROJECT:-0} == 1 ]]; then tenant=alpha; project=rpg-t-beta; fi ;;
+            *) exit 92 ;;
+        esac
+        printf '[{"Config":{"Labels":{"com.docker.compose.project":"%s","cuvara.tenant.id":"%s","cuvara.tenant.service":"%s"}}}]\n' "$project" "$tenant" "$service" ;;
+    logs)
+        [[ $2 == --timestamps && $3 == --since && $5 == --until && $7 == --tail && $8 == "${EXPECTED_TAIL:-1000}" && $# == 9 ]] || exit 93
+        case $9 in
+            aaaaaaaaaaaa)
+                case ${MODE:-normal} in
+                    normal)
+                        printf '2026-12-16T00:00:02.000000002Z later\n'
+                        printf '2026-12-16T00:00:01.000000001Z earlier\n'
+                        printf '2026-12-16T00:00:03Z diagnostic\n' >&2 ;;
+                    secrets)
+                        printf '2026-12-16T00:00:01Z literal=alpha-env-private quoted=quoted-env-private short=abc public=8080 enabled=true\n'
+                        printf '2026-12-16T00:00:02Z Bearer bearer-private\n'
+                        printf '2026-12-16T00:00:03Z Authorization: Basic basic-private\n' >&2
+                        printf '2026-12-16T00:00:04Z eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.signature\n'
+                        printf '2026-12-16T00:00:05Z join_token=join-private join-token join-space-private\n'
+                        printf '2026-12-16T00:00:06Z password=pass-private secret="secret private" token=token-private key=key-private\n'
+                        printf '2026-12-16T00:00:07Z postgres://db-user:db-private@db:5432/game postgresql://user:other-private@db/game\n'
+                        printf '2026-12-16T00:00:08Z {"password":"json-private","joinToken":"json-join-private"}\n' ;;
+                    unicode) printf '2026-12-16T00:00:01Z café🚀\n' ;;
+                    long_records)
+                        python3 - <<'PY'
+for index, line in enumerate([
+        '.' * 16384,
+        '.' * 16385,
+        '.' * 16383 + '\U0001f680',
+        '.' * 16380 + 'alpha-env-private' + ' suffix',
+        '.' * 16370 + 'alpha-env-private'], 1):
+    print(f'2026-12-16T00:00:0{index}Z {line}')
+PY
+                        ;;
+                    failure) printf 'private Docker diagnostic\n' >&2; exit 1 ;;
+                esac ;;
+            bbbbbbbbbbbb)
+                if [[ ${MODE:-normal} == normal ]]; then
+                    printf '2026-12-16T00:00:02.500000000Z gateway-middle\n'
+                fi ;;
+            *) exit 94 ;;
+        esac ;;
+    *) exit 95 ;;
+esac
+SHIM
+chmod +x "$WORK/bin/docker"
+export PATH=$WORK/bin:$PATH
+ports=''
+for port in {21000..21017}; do ports+=${ports:+,}$port; done
+printf 'environment\tdeploy_dir\tcompose_project\tname_prefix\tports\ntenant-alpha\t/fixture/alpha\trpg-t-alpha\trpgt-alpha\t%s\n' "$ports" > "$FX/state/tenants.tsv"
+cat > "$FX/state/env/alpha.env" <<'ENV'
+PASSWORD=alpha-env-private
+QUOTED='quoted-env-private'
+API_KEY=abc
+PORT=8080
+ENABLED=true
+UNSAFE=$(touch /must-not-evaluate-tenant-env)
+ENV
+run() {
+    STATUS=0
+    local previous='' arg
+    export EXPECTED_TAIL=1000
+    for arg in "$@"; do
+        if [[ $previous == --max-lines ]]; then EXPECTED_TAIL=$arg; fi
+        previous=$arg
+    done
+    bash "$DEPLOY/tenant/tenant.sh" logs "$@" > "$FX/stdout" 2> "$FX/stderr" || STATUS=$?
+}
+fetch() {
+    run alpha --since 2026-12-16T00:00:00Z --until 2026-12-16T01:00:00Z "$@"
+}
+check_json() {
+    python3 - "$FX/stdout" "$1" <<'PY'
+import json
+import sys
+with open(sys.argv[1], encoding='utf-8') as source:
+    value = json.load(source)
+assert set(value) == {'tenant', 'since', 'until', 'services', 'lines', 'line_count',
+                      'byte_count', 'truncated', 'redacted_count', 'lines_truncated'}
+assert value['tenant'] == 'alpha'
+assert value['line_count'] == len(value['lines'])
+assert all(set(row) == {'time', 'service', 'stream', 'line'} for row in value['lines'])
+size = sum(len(f'{r["time"]} {r["service"]} {r["line"]}\n'.encode()) for r in value['lines'])
+assert value['byte_count'] == size
+assert eval(sys.argv[2], {'__builtins__': {}, 'len': len, 'all': all}, {'v': value})
+PY
+}
+arguments() {
+    local args
+    for args in missing-since missing-value unknown-service bad-time reversed long zero-lines large-lines large-bytes negative unknown; do
+        case $args in
+            missing-since) run alpha ;;
+            missing-value) fetch --max-lines ;;
+            unknown-service) fetch --service other ;;
+            bad-time) run alpha --since invalid --until 2026-12-16T01:00:00Z ;;
+            reversed) run alpha --since 20 --until 10 ;;
+            long) run alpha --since 0 --until 86401 ;;
+            zero-lines) fetch --max-lines 0 ;;
+            large-lines) fetch --max-lines 5001 ;;
+            large-bytes) fetch --max-bytes 4194305 ;;
+            negative) fetch --max-bytes -1 ;;
+            unknown) fetch --apply ;;
+        esac
+        [[ $STATUS == 2 && ! -s $FX/docker.calls ]] || return 1
+    done
+}
+unknown_tenant() {
+    run beta --since 0 --until 3600
+    [[ $STATUS == 1 && ! -s $FX/docker.calls && ! -s $FX/stdout ]]
+}
+merged() {
+    fetch --json
+    [[ $STATUS == 0 ]] && check_json 'v["line_count"] == 4 and not v["truncated"] and v["lines"][0]["line"] == "earlier" and v["lines"][-1]["stream"] == "stderr" and v["services"] == ["gameserver", "gateway"]'
+}
+service_filter() {
+    fetch --service gateway --json
+    [[ $STATUS == 0 ]] && check_json 'v["services"] == ["gateway"] and v["line_count"] == 1' &&
+        ! grep -q 'logs .*aaaaaaaaaaaa' "$FX/docker.calls"
+}
+foreign_tenant() {
+    export FOREIGN=1
+    fetch --json
+    unset FOREIGN
+    [[ $STATUS == 1 && ! -s $FX/stdout ]] && ! grep -q '^logs ' "$FX/docker.calls"
+}
+foreign_project() {
+    export FOREIGN=1 FOREIGN_PROJECT=1
+    fetch --json
+    unset FOREIGN FOREIGN_PROJECT
+    [[ $STATUS == 1 && ! -s $FX/stdout ]] && ! grep -q '^logs ' "$FX/docker.calls"
+}
+line_cap() {
+    fetch --max-lines 2 --json
+    [[ $STATUS == 0 ]] && check_json 'v["line_count"] == 2 and v["truncated"] and v["lines"][0]["line"] == "gateway-middle" and v["lines"][-1]["line"] == "diagnostic"'
+}
+docker_tail() {
+    fetch --max-lines 7 --json
+    [[ $STATUS == 0 && $(grep -c '^logs .* --tail 7 ' "$FX/docker.calls") == 2 ]] &&
+        check_json 'v["line_count"] == 4 and v["lines_truncated"] == 0'
+}
+record_cap() {
+    export MODE=long_records
+    fetch --json
+    unset MODE
+    [[ $STATUS == 0 ]] || return 1
+    check_json 'v["line_count"] == 5 and v["lines_truncated"] == 3 and v["truncated"] and v["redacted_count"] == 2 and v["lines"][0]["line"] == "." * 16384 and v["lines"][1]["line"] == "." * 16384 + " [TRUNCATED]" and v["lines"][2]["line"] == "." * 16383 + " [TRUNCATED]" and v["lines"][3]["line"] == "." * 16380 + "[RED [TRUNCATED]" and v["lines"][4]["line"] == "." * 16370 + "[REDACTED]"' || return 1
+    ! grep -Eq 'alpha-env-private|alpha-env|private|suffix' "$FX/stdout" "$FX/stderr"
+}
+byte_cap() {
+    fetch --max-bytes 50 --json
+    [[ $STATUS == 0 ]] && check_json 'v["byte_count"] <= 50 and v["line_count"] == 1 and v["truncated"] and v["lines"][0]["line"] == "diagnostic"'
+}
+tiny_cap() {
+    fetch --max-bytes 1 --json
+    [[ $STATUS == 0 ]] && check_json 'v["byte_count"] == 0 and v["line_count"] == 0 and v["truncated"]'
+}
+redaction() {
+    export MODE=secrets
+    fetch --json
+    unset MODE
+    [[ $STATUS == 0 ]] || return 1
+    check_json 'v["redacted_count"] >= 16 and all("[REDACTED]" in row["line"] for row in v["lines"])' || return 1
+    ! grep -Eq 'alpha-env-private|quoted-env-private|abc|bearer-private|basic-private|eyJ|join-private|join-space-private|pass-private|secret private|token-private|key-private|db-private|other-private|json-private|json-join-private' "$FX/stdout" "$FX/stderr" || return 1
+    grep -q 'public=8080 enabled=true' "$FX/stdout"
+}
+unicode_cap() {
+    export MODE=unicode
+    fetch --max-bytes 40 --json
+    unset MODE
+    [[ $STATUS == 0 ]] && check_json 'v["byte_count"] <= 40 and v["truncated"]'
+}
+text_mode() {
+    fetch --max-lines 1
+    [[ $STATUS == 0 && $(wc -l < "$FX/stdout") == 1 ]] &&
+        grep -q '^2026-12-16T00:00:03Z gameserver diagnostic$' "$FX/stdout" &&
+        grep -q '"truncated": true' "$FX/stderr"
+}
+read_failure() {
+    export MODE=failure
+    fetch --json
+    unset MODE
+    [[ $STATUS == 1 && ! -s $FX/stdout ]] && ! grep -q 'private Docker' "$FX/stderr"
+}
+unix_window() {
+    run alpha --since 1797379200 --until 1797465600 --json
+    [[ $STATUS == 0 ]] && check_json 'not v["truncated"]'
+}
+cases=0 failures=0
+for test in arguments unknown_tenant merged service_filter foreign_tenant foreign_project line_cap docker_tail record_cap byte_cap tiny_cap redaction unicode_cap text_mode read_failure unix_window; do
+    : > "$FX/docker.calls"
+    cases=$((cases+1))
+    if "$test"; then printf 'ok %d - %s\n' "$cases" "$test"
+    else printf 'not ok %d - %s\n' "$cases" "$test"; failures=$((failures+1)); fi
+done
+if ((failures == 0 && cases > 0)); then printf 'RESULT=PASS cases=%d\n' "$cases"; exit 0; fi
+printf 'RESULT=FAIL cases=%d failures=%d\n' "$cases" "$failures"
+exit 1

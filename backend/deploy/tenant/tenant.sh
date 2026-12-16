@@ -11,6 +11,7 @@ Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-d
        tenant.sh endpoint <id> (--host <dns-or-ipv4> | --close) [--apply] [--firewall aws-sg]
        tenant.sh list [--json]
        tenant.sh status <id> [--json]
+       tenant.sh logs <id> --since <RFC3339|unix> [--until <RFC3339|unix>] [--service <name>] [--max-lines N] [--max-bytes N] [--json]
        tenant.sh start <id> [--apply] [--build-plugin]
        tenant.sh stop <id> [--apply]
        tenant.sh deploy <id> --image <ref> [--apply]
@@ -204,6 +205,7 @@ case "$VERB" in
     export) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/export-tenant.sh" "$@" ;;
     purge) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/purge-tenant.sh" "$@" ;;
     endpoint) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/endpoint-tenant.sh" "$@" ;;
+    logs) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/logs-tenant.sh" "$@" ;;
     list|status|start|stop|history) ;;
     *) usage ;;
 esac
