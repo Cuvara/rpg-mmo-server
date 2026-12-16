@@ -1,0 +1,16 @@
+ Container rpg-gateway Recreate 
+ Container rpg-gateway Recreated 
+ Container rpg-gateway Starting 
+ Container rpg-gateway Started 
+GATEWAY_CONN_BURST=10
+GATEWAY_CONN_RATE_PER_MIN=0
+config_hash=02f42cb65b12407a4a7d060e2b55510b6ee60ebc57aef4244d9c114c43394798 image=sha256:d0e704f43086c2b2175641cf75213ee53a05a223b8155166edf1e6318389c15f cid=df462b337bf2 started=2026-12-16T08:27:12.872372795Z
+{"time":"2026-12-16T08:27:13.191480452Z","level":"INFO","msg":"starting gateway","addr":":8000","backend":"redis","transport":"tcp","gameplay_transport":"kcp","conn_rate_per_min":0,"msg_rate_per_sec":60,"wire_protocol_version":3,"min_protocol_version":0}
+{"time":"2026-12-16T08:27:13.195562823Z","level":"INFO","msg":"gateway listening","addr":"[::]:8000","transport":"tcp","tls":true,"encrypted":true,"authenticated":true,"cipher":"tls","conn_limit":false,"msg_limit":true}
+nakama      OK (https)
+gateway     OK
+game server OK
+redis       OK
+registry    OK (gs-dotnet-map_01 serves map map_01)
+--- containers other than rpg-gateway, before vs after:
+others-unchanged

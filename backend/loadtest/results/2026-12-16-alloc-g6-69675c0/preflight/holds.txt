@@ -1,0 +1,2 @@
+hold absent: /home/gha-runner/deploy-hold
+hold absent: /var/lib/rpg-deploy-control/deploy-hold

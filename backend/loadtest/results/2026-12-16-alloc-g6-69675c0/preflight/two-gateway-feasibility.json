@@ -1,0 +1,103 @@
+{
+  "same_image_available": "sha256:d0e704f43086c2b2175641cf75213ee53a05a223b8155166edf1e6318389c15f",
+  "network_names": [
+    "rpg-mmo-meta_default"
+  ],
+  "mounts": [
+    {
+      "type": "bind",
+      "destination": "/etc/gateway/tls",
+      "read_only": true
+    }
+  ],
+  "command": [
+    "--addr=:8000",
+    "--backend=redis"
+  ],
+  "entrypoint": [
+    "/usr/local/bin/gateway"
+  ],
+  "ports": [
+    "8000/tcp",
+    "9102/tcp"
+  ],
+  "readonly_rootfs": false,
+  "pids_limit": null,
+  "cpus": 500000000,
+  "memory": 134217728,
+  "tenant_scope_present": false,
+  "ingress": [
+    {
+      "group": "sg-028ae3cac9bf9e296",
+      "rules": [
+        {
+          "protocol": "tcp",
+          "from": 80,
+          "to": 80,
+          "source_kinds": [
+            "ipv4"
+          ]
+        },
+        {
+          "protocol": "udp",
+          "from": 9002,
+          "to": 9002,
+          "source_kinds": [
+            "ipv4"
+          ]
+        },
+        {
+          "protocol": "tcp",
+          "from": 8000,
+          "to": 8000,
+          "source_kinds": [
+            "ipv4"
+          ]
+        },
+        {
+          "protocol": "tcp",
+          "from": 22,
+          "to": 22,
+          "source_kinds": [
+            "ipv4"
+          ]
+        },
+        {
+          "protocol": "tcp",
+          "from": 7350,
+          "to": 7350,
+          "source_kinds": [
+            "ipv4"
+          ]
+        },
+        {
+          "protocol": "udp",
+          "from": 9230,
+          "to": 9230,
+          "source_kinds": [
+            "ipv4"
+          ]
+        },
+        {
+          "protocol": "udp",
+          "from": 9000,
+          "to": 9000,
+          "source_kinds": [
+            "ipv4"
+          ]
+        },
+        {
+          "protocol": "tcp",
+          "from": 443,
+          "to": 443,
+          "source_kinds": [
+            "ipv4"
+          ]
+        }
+      ]
+    }
+  ],
+  "same_vpc": true,
+  "same_az": true,
+  "possible_runtime_replica": true
+}

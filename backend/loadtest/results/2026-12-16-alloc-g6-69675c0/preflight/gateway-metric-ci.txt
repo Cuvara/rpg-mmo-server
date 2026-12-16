@@ -1,0 +1,48 @@
+{"name": "Test gateway / backend/gateway", "databaseId": 153160142603, "conclusion": "success", "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/49719594940/job/153160142603"}
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:37:53.1568853Z ##[group]Run go test ./... -v -race -timeout 60s
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:37:53.1569300Z ^[[36;1mgo test ./... -v -race -timeout 60s^[[0m
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4608827Z === RUN   TestAllocationMetrics
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4609506Z === RUN   TestAllocationMetrics/map_contention
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4610172Z === RUN   TestAllocationMetrics/player_contention
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4610805Z === RUN   TestAllocationMetrics/map_lease_lost
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4611376Z === RUN   TestAllocationMetrics/player_lease_lost
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4611956Z === RUN   TestAllocationMetrics/reuse
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4612454Z === RUN   TestAllocationMetrics/wait
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4612979Z === RUN   TestAllocationMetrics/slot_ok
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4613534Z === RUN   TestAllocationMetrics/slot_existing
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4614073Z === RUN   TestAllocationMetrics/slot_full
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4614588Z === RUN   TestAllocationMetrics/slot_error
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4615142Z --- PASS: TestAllocationMetrics (0.03s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4615820Z     --- PASS: TestAllocationMetrics/map_contention (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4616723Z     --- PASS: TestAllocationMetrics/player_contention (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4617374Z     --- PASS: TestAllocationMetrics/map_lease_lost (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4618089Z     --- PASS: TestAllocationMetrics/player_lease_lost (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4618815Z     --- PASS: TestAllocationMetrics/reuse (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4619465Z     --- PASS: TestAllocationMetrics/wait (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4620158Z     --- PASS: TestAllocationMetrics/slot_ok (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4620877Z     --- PASS: TestAllocationMetrics/slot_existing (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4621603Z     --- PASS: TestAllocationMetrics/slot_full (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4622317Z     --- PASS: TestAllocationMetrics/slot_error (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4622963Z === RUN   TestAllocationMetricsGamesReplaceSeries
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4623960Z === RUN   TestAllocationMetricsGamesReplaceSeries/contention
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4624760Z === RUN   TestAllocationMetricsGamesReplaceSeries/lease_lost
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4625485Z === RUN   TestAllocationMetricsGamesReplaceSeries/retry
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4626172Z === RUN   TestAllocationMetricsGamesReplaceSeries/slots
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4627115Z --- PASS: TestAllocationMetricsGamesReplaceSeries (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4628017Z     --- PASS: TestAllocationMetricsGamesReplaceSeries/contention (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4629050Z     --- PASS: TestAllocationMetricsGamesReplaceSeries/lease_lost (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4630039Z     --- PASS: TestAllocationMetricsGamesReplaceSeries/retry (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4630931Z     --- PASS: TestAllocationMetricsGamesReplaceSeries/slots (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4631564Z === RUN   TestDuplicateLoginMetrics
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4632073Z === RUN   TestDuplicateLoginMetrics/local
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4632635Z === RUN   TestDuplicateLoginMetrics/remote
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4633198Z === RUN   TestDuplicateLoginMetrics/self_check
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4633782Z === RUN   TestDuplicateLoginMetrics/ownership_check
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4634395Z --- PASS: TestDuplicateLoginMetrics (0.01s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4635109Z     --- PASS: TestDuplicateLoginMetrics/local (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4635869Z     --- PASS: TestDuplicateLoginMetrics/remote (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4637285Z     --- PASS: TestDuplicateLoginMetrics/self_check (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4638196Z     --- PASS: TestDuplicateLoginMetrics/ownership_check (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4638825Z === RUN   TestGatewayKickPublishMetrics
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4639413Z --- PASS: TestGatewayKickPublishMetrics (0.00s)
+Test gateway / backend/gateway	UNKNOWN STEP	2026-12-16T04:38:51.4772720Z ok  	github.com/duycuong/rpg-mmo/gateway/metrics	1.160s

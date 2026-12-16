@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `TestAllocScopeConcurrentCrossGateway` combines a cold-map allocator with tenant scope and 16 concurrent players across two gateways sharing Redis; it checks one allocation, tenant join tokens and reservations, foreign-tenant refusal, the `ServerAllocator` seam, and allocation result counters without a game-server process.
 - `tenant_scope_e2e_test.go` covers two gateways scoped to different tenants sharing one Redis registry and map, rejects cross-tenant requests without redirect addresses or join tokens, verifies per-game join signatures, and checks empty/absent legacy `game_id` entries are denied to another tenant while preserving unscoped default-game routing. No game-server process is required.
 - `TestSingleflightSamePlayer` now re-authenticates fresh sockets each round and races EnterWorld while accepting a duplicate-login kick for the superseded socket; it still requires a successful assignment and one Redis reservation.
 - `dup_login_cross_gateway_e2e_test.go` covers two Redis-backed in-process gateways: pre-EnterWorld remote eviction with ordered duplicate-login kick/disconnect frames and TCP EOF, successor ownership and EnterWorld, remote/local kick metrics, 20 simultaneous-login rounds with exactly one live socket, dead-owner recovery (seeded record and stopped owner with session release suppressed), and same-instance eviction. No game-server process is required.
