@@ -516,7 +516,10 @@ def decide(cell_map, extra_stops=None):
                 kinds = sorted({k for k, _ in stops}, key=STOP_ORDER.index)
                 binding, detail = kinds[0], [t for _, t in stops]
             break
-        res[mode] = {"max_n": last_pass, "first_fail_n": first_fail, "binding": binding, "detail": detail,
+        # Zero is an outcome only with a recorded stop. An aborted setup,
+        # invalid-only evidence or an incomplete cell cannot establish a maximum.
+        measured = last_pass > 0 or first_fail is not None
+        res[mode] = {"max_n": last_pass if measured else "NOT_MEASURED", "first_fail_n": first_fail, "binding": binding, "detail": detail,
                      "bracketed": first_fail is not None and first_fail == last_pass + 1}
     return res
 
@@ -731,6 +734,15 @@ def self_test():
         check("run id: control", parse_id(f"{D}-c0post-r1") == {"kind": "control", "n": 0, "mode": "c0post", "k": 1})
         check("run id: smoke", parse_id(f"{D}-smoke-n01")["kind"] == "smoke")
         check("run id: rejects other prefix", parse_id("g1ab-20261216-c0-idle-r1") is None)
+        text, summary = report([])
+        check("empty maxima NOT_MEASURED in JSON", all(d["max_n"] == "NOT_MEASURED" for d in summary["density"].values()))
+        check("empty maxima NOT_MEASURED in Markdown", text.count("max tenants per host **NOT_MEASURED**") == 2)
+        invalid = {("idle", 1): {"pass": False, "runs": [], "stop": []}}
+        check("invalid-only maximum NOT_MEASURED", decide(invalid)["idle"]["max_n"] == "NOT_MEASURED")
+        incomplete = {("loaded", 1): {"pass": False, "runs": [{"valid": True}], "stop": []}}
+        check("incomplete cell maximum NOT_MEASURED", decide(incomplete)["loaded"]["max_n"] == "NOT_MEASURED")
+        stopped = decide({}, {("loaded", 1): [("tenant-start", "start failed")]})
+        check("observed N=1 stop retains zero", stopped["loaded"]["max_n"] == 0 and stopped["loaded"]["bracketed"])
         for k in (1, 2, 3):
             _write_run(root, f"{D}-c0-r{k}", [], "c0", 3260)
             _write_run(root, f"{D}-n01-idle-r{k}", ["dens-01"], "idle", 2990)

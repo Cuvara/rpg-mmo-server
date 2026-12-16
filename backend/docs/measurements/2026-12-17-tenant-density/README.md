@@ -13,6 +13,7 @@ pre-registration commit is listed in the record's results section with its reaso
 | `gen-arm.sh` | shared test VM | per run: one `loadtest` per tenant (25 players, `-join direct`, sealed) or idle sampling; vmstat, runner CPU, container list, chrony |
 | `latency-probe.py` | shared test VM | gateway TCP+TLS handshake (8 per tenant per run) and Nakama `GET /healthcheck` over TLS (20 per tenant per run) |
 | `analyze.py` | workstation | per-run validity and stop rules, cells, density, per-tenant footprint, labelled linear estimates; `--self-test` runs offline |
+| `image-tools.py` | dedicated host | inspect image config digests/revisions, journal imports, restore baseline tags and remove only session imports; `--self-test` runs offline |
 | `dry-run-local.txt` | evidence | the tenant scripts' dry runs on the workstation (record 2.5), no AWS call, no Docker daemon |
 
 Order:
@@ -35,4 +36,13 @@ Offline checks (no host, no network):
 python -m py_compile control.py analyze.py run-session.py host-sampler.py latency-probe.py
 bash -n server-arm.sh && bash -n gen-arm.sh
 python analyze.py --self-test
+python image-tools.py --self-test
 ```
+
+The second-session driver uploads `image-tools.py` before setup and journals every image load,
+pull and retag. Cleanup restores the saved full image IDs, preserves all baseline IDs (including
+dangling images), removes only journaled tags/IDs, and verifies the complete inventory. It never
+prunes images. An empty import ledger is valid; unexpected inventory differences fail cleanup
+and retain the host session directory for investigation, while apt services still resume.
+The current Nakama plugin is a mounted `nakama.so`, identified by SHA256, not a repo-built image;
+any future plugin image must be added to the helper's required-revision image set.

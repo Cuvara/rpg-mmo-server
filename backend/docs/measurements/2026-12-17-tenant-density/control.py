@@ -515,6 +515,7 @@ def ssh_close():
 
 
 def cmd_server_setup(args):
+    put(SERVER, f"{REMOTE}/image-tools.py", (HERE / "image-tools.py").read_bytes())
     put(SERVER, f"{REMOTE}/server-arm.sh", (HERE / "server-arm.sh").read_bytes())
     put(SERVER, f"{REMOTE}/host-sampler.py", (HERE / "host-sampler.py").read_bytes())
     p = ssh(SERVER, f"bash {REMOTE}/server-arm.sh setup", timeout=3600)
@@ -526,19 +527,20 @@ def cmd_server_setup(args):
     loads = {}
     for role, tag in TARGET_TAGS.items():
         with (ARTIFACTS / f"{role}.tar").open("rb") as f:
-            p = sp.run(SSH + [host(SERVER), "docker load"], stdin=f, capture_output=True)
+            p = sp.run(SSH + [host(SERVER), f"python3 {REMOTE}/image-tools.py import {REMOTE} docker load"],
+                       stdin=f, capture_output=True)
         if p.returncode:
             raise RuntimeError("docker load failed: " + mask(p.stderr.decode(errors="replace")[-1000:]))
         ref = read_json("session/artifacts.json", {})[role]["ref"]
         if ref != tag:
-            ssh(SERVER, f"docker tag {ref} {tag}")
+            ssh(SERVER, f"python3 {REMOTE}/image-tools.py import {REMOTE} docker tag {ref} {tag}")
         layers = ssh(SERVER, f"docker image inspect {tag} --format '{{{{json .RootFS.Layers}}}}'").stdout.strip()
         loads[role] = {"loaded": p.stdout.decode().strip(), "tag": tag,
                        "layers_match": hashlib.sha256(layers).hexdigest() == read_json("session/artifacts.json", {})[role]["layers_sha256"]}
         if not loads[role]["layers_match"]:
             raise StopSession(f"{role}: loaded image layers differ from the shared VM's image")
     for img in THIRD_PARTY:
-        ssh(SERVER, f"docker pull -q {img}", timeout=1200)
+        ssh(SERVER, f"python3 {REMOTE}/image-tools.py import {REMOTE} docker pull -q {img}", timeout=1200)
     write("session/image-transfers.json", json.dumps(loads, indent=1) + "\n")
     p = ssh(SERVER, f"bash {REMOTE}/server-arm.sh images-check")
     write("session/images-check.txt", p.stdout)
@@ -745,7 +747,13 @@ def cmd_cleanup(args):
     if srv_state == "running":
         if not (results_dir() / "teardown" / "verify.txt").exists():
             step("teardown", lambda: cmd_teardown(None), out)
-        step("server cleanup", lambda: ssh(SERVER, f"bash {REMOTE}/server-arm.sh cleanup", timeout=900).stdout.decode()[-800:], out)
+        def server_cleanup():
+            p = ssh(SERVER, f"bash {REMOTE}/server-arm.sh cleanup", check=False, timeout=900)
+            write("cleanup/server-cleanup.txt", p.stdout + p.stderr)
+            if p.returncode:
+                raise RuntimeError(f"server cleanup exit {p.returncode}; see cleanup/server-cleanup.txt")
+            return p.stdout.decode()[-800:]
+        step("server cleanup", server_cleanup, out)
     else:
         out.append(f"--   server is {srv_state}: no server-side step")
     step("generator: shred env files, remove session directory",

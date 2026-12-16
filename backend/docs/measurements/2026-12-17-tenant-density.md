@@ -570,3 +570,45 @@ The following remain for the task lead; they were not worked around in a live de
 No commit, stage, stash, branch switch, merge or push was performed by this worker. Updates to
 `TIER-SIZING.md`, `READINESS-REVIEW.md` and `CHANGELOG` belong to the task lead; this subtask edited
 only its assigned measurement record/script directory and results directory.
+
+## 11. Amendment before the second session
+
+Date: **2026-12-17**. This amendment fixes the driver after the first session's setup abort;
+it authorizes no host action or load. **No timed cell has run under the registered rules.**
+Sections **1-3**, including expected values, stop rules, validity and analysis rules, are
+unchanged. Sections **1-10** and the first session's raw results are preserved unchanged.
+
+- `image-tools.py` now reads complete Docker image-inspect JSON, records every image's full
+  image ID/config digest, and treats missing/null/empty `Config.Labels` as absent metadata.
+  A genuinely missing image still fails. Gateway and gameserver still require the revision
+  label because they are repo-built images. The current Nakama image is third-party; its
+  mounted plugin continues to be identified by the recorded `nakama.so` SHA256. A future
+  repo-built plugin image must also be registered as requiring revision metadata.
+  `server-arm.sh images-check` delegates to this helper, avoiding the template error that
+  falsely reported present Postgres/Redis images as missing.
+- `control.py` uploads the helper before setup and wraps each load, pull and retag with an
+  import journal. The journal captures changes even when an import command fails. Setup
+  saves full baseline image IDs once, preserving the baseline across retries. Registered
+  cleanup restores overwritten or missing baseline tags to their saved IDs, removes only
+  journaled added tags and non-baseline imported IDs, and verifies the complete inventory.
+  It has no added-tag grep pipeline and no broad image prune, so an empty added-tag list
+  succeeds and pre-existing dangling images are preserved. These changes incorporate the
+  tag-identity and empty-pipeline lessons from `cleanup-recovery.py` into normal cleanup.
+- Host cleanup resumes and checks apt services even after an image-cleanup failure, retaining
+  the session directory and its inventories/journal on failure. `control.py cleanup` retains
+  full host cleanup stdout/stderr in `cleanup/server-cleanup.txt` and continues its remaining
+  cleanup steps, including runner resume and the dedicated-instance stop.
+- `analyze.py` reports **NOT_MEASURED** in JSON and Markdown maxima when no passing cell or
+  recorded stop establishes a density outcome, including empty, invalid-only and incomplete
+  evidence. A recorded N=1 stop can still establish a zero outcome. The density, validity and
+  stop-rule calculations for measured cells are unchanged; this fixes missing-data reporting.
+- Offline regression cases cover unlabelled third-party images, a genuinely missing image,
+  required repo-image revisions (including a potential plugin image), empty cleanup, exact
+  baseline restoration, import-only removal, failed-import journaling and unmeasured maxima.
+  `README.md` documents the helper and cleanup ownership limits. The implementation worker
+  runs syntax checks only; `analyze.py --self-test` and `image-tools.py --self-test` remain
+  for the separate verify session, as required by the dispatch.
+
+No AWS action, instance start, load, tenant provisioning, runner pause or runner restart was
+performed for this amendment. The stopped-instance and unpaused-runner states in section 9
+remain the last recorded live observations; this amendment makes no fresh infrastructure claim.

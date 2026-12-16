@@ -93,8 +93,12 @@ setup)
   sudo systemctl stop unattended-upgrades || true
   APT="sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 -y"
   mkdir -p "$BASE"
-  docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}' 2>/dev/null | sort > "$BASE/images-before-session.txt" \
-    || sudo docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}' | sort > "$BASE/images-before-session.txt"
+  # Never overwrite a baseline on a setup retry after an import.
+  if [ ! -f "$BASE/images-before-session.txt" ]; then
+    docker image ls --no-trunc --format '{{.Repository}}:{{.Tag}} {{.ID}}' 2>/dev/null | sort > "$BASE/images-before-session.tmp" \
+      || sudo docker image ls --no-trunc --format '{{.Repository}}:{{.Tag}} {{.ID}}' | sort > "$BASE/images-before-session.tmp"
+    mv "$BASE/images-before-session.tmp" "$BASE/images-before-session.txt"
+  fi
   $APT update
   $APT install jq openssl python3 curl
   if ! command -v docker > /dev/null; then $APT install docker.io; fi
@@ -137,9 +141,7 @@ facts)
   ;;
 images-check)
   # The five images the tenant stack resolves (dry-run evidence, record 2.5) must be present.
-  for img in postgres:16.4-alpine redis:7.4-alpine heroiclabs/nakama:3.40.0 rpg-mmo/gateway:dev rpg-mmo/gameserver-dotnet:dev; do
-    docker image inspect "$img" --format "$img id={{.Id}} revision={{index .Config.Labels \"org.opencontainers.image.revision\"}} size={{.Size}}" || { echo "MISSING $img"; exit 4; }
-  done
+  python3 "$BASE/image-tools.py" check || exit 4
   test -s "$DEPLOY/modules/nakama.so" && echo "nakama.so sha256=$(sha256sum "$DEPLOY/modules/nakama.so" | cut -d' ' -f1)" || { echo "MISSING modules/nakama.so"; exit 4; }
   df -Pm /
   ;;
@@ -262,18 +264,20 @@ teardown)
   echo teardown-verified
   ;;
 cleanup)
+  cleanup_status=0
   if [ -f "$BASE/images-before-session.txt" ]; then
-    docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}' | sort > "$BASE/images-at-cleanup.txt"
-    comm -13 <(cut -d' ' -f1 "$BASE/images-before-session.txt" | sort -u) <(cut -d' ' -f1 "$BASE/images-at-cleanup.txt" | sort -u) \
-      | grep -v '<none>' | while read -r img; do docker image rm "$img" > /dev/null && echo "removed $img"; done
+    python3 "$BASE/image-tools.py" cleanup "$BASE" || cleanup_status=$?
   fi
-  docker image prune -f > /dev/null 2>&1 || true
-  sudo systemctl start apt-daily.timer apt-daily-upgrade.timer || true
-  sudo systemctl start unattended-upgrades || true
-  systemctl is-active apt-daily.timer apt-daily-upgrade.timer unattended-upgrades || true
+  # Housekeeping still resumes if image restoration failed; keep its ledger for recovery.
+  sudo systemctl start apt-daily.timer apt-daily-upgrade.timer unattended-upgrades || cleanup_status=1
+  systemctl is-active --quiet apt-daily.timer apt-daily-upgrade.timer unattended-upgrades || cleanup_status=1
   df -Pm /
-  rm -rf "$BASE"
-  test ! -e "$BASE" && echo base-removed
+  if [ "$cleanup_status" = 0 ]; then
+    test "$(readlink -f "$BASE")" = /home/ubuntu/density
+    rm -rf -- "$BASE"
+    test ! -e "$BASE" && echo base-removed
+  fi
+  exit "$cleanup_status"
   ;;
 *)
   echo "usage: server-arm.sh setup | facts <out> | images-check | tenant-up <id> | ports <id> | secrets <id> | run-start <run> <id>... | run-stop <run> | teardown | cleanup" >&2
