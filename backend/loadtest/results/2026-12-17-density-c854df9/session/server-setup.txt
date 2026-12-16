@@ -1,0 +1,26 @@
+Hit:1 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble InRelease
+Hit:2 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-updates InRelease
+Hit:3 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports InRelease
+Get:4 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]
+Get:5 http://security.ubuntu.com/ubuntu noble-security/main amd64 Packages [1314 kB]
+Get:6 http://security.ubuntu.com/ubuntu noble-security/main Translation-en [260 kB]
+Get:7 http://security.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1292 kB]
+Get:8 http://security.ubuntu.com/ubuntu noble-security/universe Translation-en [275 kB]
+Fetched 3267 kB in 5s (628 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+jq is already the newest version (1.7.1-3ubuntu<addr>).
+openssl is already the newest version (3.0.13-0ubuntu3.18).
+python3 is already the newest version (3.12.3-0ubuntu2.1).
+curl is already the newest version (8.5.0-2ubuntu10.16).
+0 upgraded, 0 newly installed, 0 to remove and 35 not upgraded.
+Reading package lists...
+Building dependency tree...
+Reading state information...
+docker-compose-v2 is already the newest version (2.40.3+ds1-0ubuntu1~24.04.1).
+0 upgraded, 0 newly installed, 0 to remove and 35 not upgraded.
+compose-path=ubuntu-docker-compose-v2
+Docker Compose version 2.40.3+ds1-0ubuntu1~24.04.1
+setup-done

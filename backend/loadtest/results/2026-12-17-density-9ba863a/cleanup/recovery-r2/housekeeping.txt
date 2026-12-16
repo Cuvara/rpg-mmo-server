@@ -1,0 +1,10 @@
+t=2026-12-16T20:38:57Z
+apt-daily.timer=active
+apt-daily-upgrade.timer=active
+unattended-upgrades=active
+session-directory-absent
+containers:
+volumes:
+networks:
+Filesystem     1048576-blocks  Used Available Capacity Mounted on
+/dev/root                6870  4014      2840      59% /

@@ -1,0 +1,9 @@
+{
+ "server_state": "stopped",
+ "state_reason": "User initiated (2026-12-16 22:49:12 GMT)",
+ "session_sg_rules_left": [],
+ "hold_ours": false,
+ "holds_present": [],
+ "runners": "2026-12-16T22:49:50Z\ncuvara-vm-1 status=online busy=true\ncuvara-vm-2 status=offline busy=false\noracle-a1-test-cloud status=online busy=false\n",
+ "at": "2026-12-16T22:49:50Z"
+}

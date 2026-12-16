@@ -1,0 +1,69 @@
+rpg-t-dens-07_postgres-data
+rpg-t-dens-07_postgres-game-data
+rpg-t-dens-07_redis-data
+APPLIED
+{
+  "schema": "rpg-mmo.tenant-purge/1",
+  "tenant_id": "dens-07",
+  "time": "2026-12-16T22:55:36Z",
+  "state": "purged",
+  "proof": {
+    "waiver_id": "density-20261217-test-tenant"
+  },
+  "record_path": "/home/ubuntu/density-cleanup-c854df9/src/backend/deploy/tenant/state/purged/dens-07.json",
+  "archive_previous": null,
+  "registry": {
+    "path": "/home/ubuntu/density-cleanup-c854df9/src/backend/deploy/tenant/state/tenants.tsv",
+    "status": "absent"
+  },
+  "named_volumes": [
+    {
+      "name": "rpg-t-dens-07_postgres-data",
+      "status": "removed"
+    },
+    {
+      "name": "rpg-t-dens-07_postgres-game-data",
+      "status": "removed"
+    },
+    {
+      "name": "rpg-t-dens-07_redis-data",
+      "status": "removed"
+    }
+  ],
+  "anonymous_volumes": [],
+  "local_items": [
+    {
+      "path": "/home/ubuntu/density-cleanup-c854df9/backup/dens-07",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/density-cleanup-c854df9/src/backend/deploy/tenant/watch/dens-07.targets",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/density-cleanup-c854df9/src/backend/deploy/tenant/state/volumes/dens-07.anonymous",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/density-cleanup-c854df9/src/backend/deploy/tenant/state/retired/dens-07.tls",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/density-cleanup-c854df9/src/backend/deploy/tenant/state/retired/dens-07.env",
+      "status": "removed"
+    }
+  ],
+  "backup_run_manifests": [],
+  "off_host_sets": [],
+  "off_host_policy": {
+    "deleted": false,
+    "current_days": 35,
+    "noncurrent_days": 7,
+    "source": "DISASTER-RECOVERY.md Variant B",
+    "inventory": "local backup run manifests only; remote inventory not queried"
+  },
+  "release_history": {
+    "path": "/home/ubuntu/density-cleanup-c854df9/src/backend/deploy/tenant/state/history/dens-07.tsv",
+    "status": "retained"
+  }
+}

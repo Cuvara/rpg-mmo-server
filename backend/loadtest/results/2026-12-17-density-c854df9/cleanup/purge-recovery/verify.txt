@@ -1,0 +1,4 @@
+containers:
+volumes:
+networks:
+registry:

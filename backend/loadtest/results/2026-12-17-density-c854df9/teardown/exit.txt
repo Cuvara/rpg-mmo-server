@@ -1,0 +1,13 @@
+2026-12-16T22:48:56Z exit=8
+4607715aa64422caba4c6f06
+rpg-t-dens-07_postgres-game-data com.docker.compose.config-hash=eac0349fa1b36ca99c9df491847760f6b133bd2dfa1e548f9252a35ae7eea84c,com.docker.compose.project=rpg-t-dens-07,com.docker.compose.version=2.40.3,com.docker.compose.volume=postgres-game-data
+rpg-t-dens-07_redis-data com.docker.compose.project=rpg-t-dens-07,com.docker.compose.version=2.40.3,com.docker.compose.volume=redis-data,com.docker.compose.config-hash=62d6629fe9ef429c40187997eb6904a5bd10ffa0366f829db3abffa62821a048
+rpg-t-dens-08_postgres-data com.docker.compose.volume=postgres-data,com.docker.compose.config-hash=b81ebee4106cf840a47a0a82f4ba7d74cfea35e76441cc3380b273816ab980a5,com.docker.compose.project=rpg-t-dens-08,com.docker.compose.version=2.40.3
+rpg-t-dens-08_postgres-game-data com.docker.compose.config-hash=7f1cc8663cd67dd4b542c378df53e4934c8d31792f674d15c0aee2d4ec97f822,com.docker.compose.project=rpg-t-dens-08,com.docker.compose.version=2.40.3,com.docker.compose.volume=postgres-game-data
+rpg-t-dens-08_redis-data com.docker.compose.config-hash=b7afc725378f147b02e708c59f1dfd32333ab753ff5ae4a585ea5f09aeb5a646,com.docker.compose.project=rpg-t-dens-08,com.docker.compose.version=2.40.3,com.docker.compose.volume=redis-data
+rpg-t-dens-09_postgres-data com.docker.compose.volume=postgres-data,com.docker.compose.config-hash=0a3e3c000ad836901c682a5260458481b576c07342f87842b63816e8b45cc981,com.docker.compose.project=rpg-t-dens-09,com.docker.compose.version=2.40.3
+rpg-t-dens-09_postgres-game-data com.docker.compose.project=rpg-t-dens-09,com.docker.compose.version=2.40.3,com.docker.compose.volume=postgres-game-data,com.docker.compose.config-hash=3cb0402738166945142676752360905db4d87ece22f2e8cad507d089d970b0cc
+rpg-t-dens-09_redis-data com.docker.compose.config-hash=47bd6a83552e5d8c7224a70861fa490b45256483bd066bbef5386420b984b868,com.docker.compose.project=rpg-t-dens-09,com.docker.compose.version=2.40.3,com.docker.compose.volume=redis-data
+networks:
+registry:
+TEARDOWN INCOMPLETE (27 lines)

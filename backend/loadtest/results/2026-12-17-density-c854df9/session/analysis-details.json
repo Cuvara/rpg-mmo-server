@@ -1,0 +1,506 @@
+{
+ "counts": {
+  "runs": 51,
+  "valid": 49,
+  "invalid": 2
+ },
+ "cells": {
+  "idle-1": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 1,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n01-idle-r1",
+    "dens-20261217-n01-idle-r2",
+    "dens-20261217-n01-idle-r4"
+   ],
+   "excluded_runs": [
+    "dens-20261217-n01-idle-r3"
+   ],
+   "headroom_min_pct": 80.01688664735495,
+   "available_median_mib": 3059.4765625,
+   "host_busy_median_pct": 5.0,
+   "generator_busy_median_pct": 68.5,
+   "worst_p99_median_ms": 0.495,
+   "worst_p99_max_ms": 0.495,
+   "disk_min_mib": 2677.0
+  },
+  "loaded-1": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n01-p025-r1",
+    "dens-20261217-n01-p025-r2",
+    "dens-20261217-n01-p025-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 79.08064091384634,
+   "available_median_mib": 3029.2109375,
+   "host_busy_median_pct": 10.5,
+   "generator_busy_median_pct": 13.0,
+   "worst_p99_median_ms": 0.9774941995359628,
+   "worst_p99_max_ms": 0.9813559322033897,
+   "disk_min_mib": 2677.0
+  },
+  "idle-2": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n02-idle-r1",
+    "dens-20261217-n02-idle-r2",
+    "dens-20261217-n02-idle-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 74.31251978903987,
+   "available_median_mib": 2850.810546875,
+   "host_busy_median_pct": 9.0,
+   "generator_busy_median_pct": 9.0,
+   "worst_p99_median_ms": 0.495,
+   "worst_p99_max_ms": 0.49513987001977955,
+   "disk_min_mib": 2550.0
+  },
+  "loaded-2": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n02-p025-r1",
+    "dens-20261217-n02-p025-r2",
+    "dens-20261217-n02-p025-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 73.05544824929117,
+   "available_median_mib": 2804.603515625,
+   "host_busy_median_pct": 20.0,
+   "generator_busy_median_pct": 19.0,
+   "worst_p99_median_ms": 1.5099999999999967,
+   "worst_p99_max_ms": 1.5879999999999974,
+   "disk_min_mib": 2549.0
+  },
+  "idle-3": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n03-idle-r1",
+    "dens-20261217-n03-idle-r2",
+    "dens-20261217-n03-idle-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 68.69279110254027,
+   "available_median_mib": 2628.4765625,
+   "host_busy_median_pct": 13.0,
+   "generator_busy_median_pct": 9.5,
+   "worst_p99_median_ms": 0.495,
+   "worst_p99_max_ms": 0.49513987001977955,
+   "disk_min_mib": 2422.0
+  },
+  "loaded-3": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n03-p025-r1",
+    "dens-20261217-n03-p025-r2",
+    "dens-20261217-n03-p025-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 67.00043753631194,
+   "available_median_mib": 2584.599609375,
+   "host_busy_median_pct": 31,
+   "generator_busy_median_pct": 26,
+   "worst_p99_median_ms": 2.150632911392403,
+   "worst_p99_max_ms": 2.259504132231404,
+   "disk_min_mib": 2420.0
+  },
+  "idle-4": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n04-idle-r1",
+    "dens-20261217-n04-idle-r2",
+    "dens-20261217-n04-idle-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 58.20032195294896,
+   "available_median_mib": 2411.390625,
+   "host_busy_median_pct": 16.0,
+   "generator_busy_median_pct": 9.0,
+   "worst_p99_median_ms": 0.49513987001977955,
+   "worst_p99_max_ms": 0.49513987001977955,
+   "disk_min_mib": 2293.0
+  },
+  "loaded-4": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n04-p025-r1",
+    "dens-20261217-n04-p025-r2",
+    "dens-20261217-n04-p025-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 61.04184875998931,
+   "available_median_mib": 2351.123046875,
+   "host_busy_median_pct": 40.0,
+   "generator_busy_median_pct": 33.5,
+   "worst_p99_median_ms": 2.4508582089552253,
+   "worst_p99_max_ms": 2.4733582089552226,
+   "disk_min_mib": 2291.0
+  },
+  "idle-5": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n05-idle-r1",
+    "dens-20261217-n05-idle-r2",
+    "dens-20261217-n05-idle-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 57.31633465482279,
+   "available_median_mib": 2199.1484375,
+   "host_busy_median_pct": 20.0,
+   "generator_busy_median_pct": 10.5,
+   "worst_p99_median_ms": 0.49513987001977955,
+   "worst_p99_max_ms": 0.49527981910684005,
+   "disk_min_mib": 2164.0
+  },
+  "loaded-5": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n05-p025-r1",
+    "dens-20261217-n05-p025-r2",
+    "dens-20261217-n05-p025-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 54.74788378953581,
+   "available_median_mib": 2123.69140625,
+   "host_busy_median_pct": 52.5,
+   "generator_busy_median_pct": 39.5,
+   "worst_p99_median_ms": 3.2999999999999923,
+   "worst_p99_max_ms": 3.477272727272717,
+   "disk_min_mib": 2161.0
+  },
+  "idle-6": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n06-idle-r1",
+    "dens-20261217-n06-idle-r2",
+    "dens-20261217-n06-idle-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 51.09594136398615,
+   "available_median_mib": 1962.12109375,
+   "host_busy_median_pct": 25.0,
+   "generator_busy_median_pct": 11.0,
+   "worst_p99_median_ms": 0.49513987001977955,
+   "worst_p99_max_ms": 0.49541984732824423,
+   "disk_min_mib": 2034.0
+  },
+  "loaded-6": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n06-p025-r1",
+    "dens-20261217-n06-p025-r2",
+    "dens-20261217-n06-p025-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 49.3815572808809,
+   "available_median_mib": 1921.5859375,
+   "host_busy_median_pct": 66.5,
+   "generator_busy_median_pct": 44.5,
+   "worst_p99_median_ms": 4.343137254901957,
+   "worst_p99_max_ms": 4.750862068965528,
+   "disk_min_mib": 2031.0
+  },
+  "idle-7": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n07-idle-r1",
+    "dens-20261217-n07-idle-r2",
+    "dens-20261217-n07-idle-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 45.84396860805046,
+   "available_median_mib": 1769.830078125,
+   "host_busy_median_pct": 28.0,
+   "generator_busy_median_pct": 11.5,
+   "worst_p99_median_ms": 0.49513987001977955,
+   "worst_p99_max_ms": 0.49541984732824423,
+   "disk_min_mib": 1904.0
+  },
+  "loaded-7": {
+   "pass": false,
+   "valid": 1,
+   "excluded": 0,
+   "stop": [
+    [
+     "tick",
+     "dens-01 tick p99 19.95 ms >= 8.33 ms"
+    ],
+    [
+     "tick",
+     "dens-03 tick p99 8.94 ms >= 8.33 ms"
+    ],
+    [
+     "tick",
+     "dens-04 tick p99 25.60 ms >= 8.33 ms"
+    ],
+    [
+     "tick",
+     "dens-05 tick p99 13.80 ms >= 8.33 ms"
+    ],
+    [
+     "tick",
+     "dens-06 tick p99 16.16 ms >= 8.33 ms"
+    ],
+    [
+     "tick",
+     "dens-07 tick p99 35.71 ms >= 8.33 ms"
+    ]
+   ],
+   "runs": [
+    "dens-20261217-n07-p025-r1"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 43.10163036071641,
+   "available_median_mib": 1661.396484375,
+   "host_busy_median_pct": 76.5,
+   "generator_busy_median_pct": 50.0,
+   "worst_p99_median_ms": 35.70833333333326,
+   "worst_p99_max_ms": 35.70833333333326,
+   "disk_min_mib": 1903.0
+  },
+  "idle-8": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n08-idle-r1",
+    "dens-20261217-n08-idle-r2",
+    "dens-20261217-n08-idle-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 39.02731681625217,
+   "available_median_mib": 1510.802734375,
+   "host_busy_median_pct": 32.5,
+   "generator_busy_median_pct": 11.0,
+   "worst_p99_median_ms": 0.49513987001977955,
+   "worst_p99_max_ms": 0.49527989821882956,
+   "disk_min_mib": 1776.0
+  },
+  "idle-9": {
+   "pass": true,
+   "valid": 3,
+   "excluded": 0,
+   "stop": [],
+   "runs": [
+    "dens-20261217-n09-idle-r1",
+    "dens-20261217-n09-idle-r2",
+    "dens-20261217-n09-idle-r3"
+   ],
+   "excluded_runs": [],
+   "headroom_min_pct": 34.38287398851749,
+   "available_median_mib": 1342.189453125,
+   "host_busy_median_pct": 38.0,
+   "generator_busy_median_pct": 11.0,
+   "worst_p99_median_ms": 0.49513990955342,
+   "worst_p99_max_ms": 0.49527981910684005,
+   "disk_min_mib": 1649.0
+  }
+ },
+ "density": {
+  "idle": {
+   "max_n": 9,
+   "first_fail_n": 10,
+   "binding": "tenant-start",
+   "detail": [
+    "dens-10: tenant-up exit 5: ating\n Network rpg-t-dens-10_gameserver-edge  Created\n Network rpg-t-dens-10_default  Creating\n Network rpg-t-dens-10_default  Error\nfailed to create network rpg-t-dens-10_default: Error response from daemon: all predefined address pools have been fully subnetted\ntenant: Docker compose start failed\n"
+   ],
+   "bracketed": true
+  },
+  "loaded": {
+   "max_n": 6,
+   "first_fail_n": 7,
+   "binding": "tick",
+   "detail": [
+    "dens-01 tick p99 19.95 ms >= 8.33 ms",
+    "dens-03 tick p99 8.94 ms >= 8.33 ms",
+    "dens-04 tick p99 25.60 ms >= 8.33 ms",
+    "dens-05 tick p99 13.80 ms >= 8.33 ms",
+    "dens-06 tick p99 16.16 ms >= 8.33 ms",
+    "dens-07 tick p99 35.71 ms >= 8.33 ms"
+   ],
+   "bracketed": true
+  }
+ },
+ "footprint": {
+  "idle": {
+   "mem_per_tenant_mib": 214.83727904040404,
+   "mem_fit": {
+    "slope": -214.83727904040404,
+    "intercept": 3264.537156723485,
+    "points": 30
+   },
+   "busy_points_per_tenant": 0.8858585858585859,
+   "busy_fit": {
+    "slope": 0.8858585858585859,
+    "intercept": 20.53030303030303,
+    "points": 30
+   },
+   "docker_stats_sum_med_mib": 156.32899999999998,
+   "docker_stats_cpu_sum_med_pct": 1.385,
+   "outside_docker_stats_mib": 58.50827904040406
+  },
+  "loaded": {
+   "mem_per_tenant_mib": 221.4144524095696,
+   "mem_fit": {
+    "slope": -221.4144524095696,
+    "intercept": 3244.7628705929487,
+    "points": 22
+   },
+   "busy_points_per_tenant": 5.184981684981685,
+   "busy_fit": {
+    "slope": 5.184981684981685,
+    "intercept": 24.82051282051282,
+    "points": 22
+   },
+   "docker_stats_sum_med_mib": 162.89100000000002,
+   "docker_stats_cpu_sum_med_pct": 10.9375,
+   "outside_docker_stats_mib": 58.523452409569586
+  }
+ },
+ "controls": {
+  "c0": {
+   "runs": [
+    "dens-20261217-c0-r1",
+    "dens-20261217-c0-r2",
+    "dens-20261217-c0-r3"
+   ],
+   "valid_count": 3,
+   "available_median_mib": 3226.677734375,
+   "busy_median_pct": 58.0,
+   "steal_median_pct": 0.0
+  },
+  "c0post": {
+   "runs": [],
+   "valid_count": 0,
+   "available_median_mib": null,
+   "busy_median_pct": null,
+   "steal_median_pct": null
+  }
+ },
+ "memory_only_estimates": [
+  {
+   "nominal_gib": 4,
+   "vcpu": 2,
+   "mem_total_mib_est": 3812,
+   "tenants_by_memory_est": 12,
+   "label": "ESTIMATE (linear)",
+   "tenants_with_monitoring_est": 10
+  },
+  {
+   "nominal_gib": 8,
+   "vcpu": 2,
+   "mem_total_mib_est": 7624,
+   "tenants_by_memory_est": 28,
+   "label": "ESTIMATE (linear)",
+   "tenants_with_monitoring_est": 25
+  },
+  {
+   "nominal_gib": 16,
+   "vcpu": 4,
+   "mem_total_mib_est": 15249,
+   "tenants_by_memory_est": 59,
+   "label": "ESTIMATE (linear)",
+   "tenants_with_monitoring_est": 56
+  },
+  {
+   "nominal_gib": 32,
+   "vcpu": 8,
+   "mem_total_mib_est": 30497,
+   "tenants_by_memory_est": 121,
+   "label": "ESTIMATE (linear)",
+   "tenants_with_monitoring_est": 118
+  }
+ ],
+ "tenant_disk": {
+  "dens-01": {
+   "before_free_mib": 2804.0,
+   "after_free_mib": 2710.0,
+   "drop_mib": 94.0
+  },
+  "dens-02": {
+   "before_free_mib": 2677.0,
+   "after_free_mib": 2583.0,
+   "drop_mib": 94.0
+  },
+  "dens-03": {
+   "before_free_mib": 2549.0,
+   "after_free_mib": 2455.0,
+   "drop_mib": 94.0
+  },
+  "dens-04": {
+   "before_free_mib": 2420.0,
+   "after_free_mib": 2326.0,
+   "drop_mib": 94.0
+  },
+  "dens-05": {
+   "before_free_mib": 2291.0,
+   "after_free_mib": 2197.0,
+   "drop_mib": 94.0
+  },
+  "dens-06": {
+   "before_free_mib": 2162.0,
+   "after_free_mib": 2067.0,
+   "drop_mib": 95.0
+  },
+  "dens-07": {
+   "before_free_mib": 2032.0,
+   "after_free_mib": 1938.0,
+   "drop_mib": 94.0
+  },
+  "dens-08": {
+   "before_free_mib": 1903.0,
+   "after_free_mib": 1809.0,
+   "drop_mib": 94.0
+  },
+  "dens-09": {
+   "before_free_mib": 1776.0,
+   "after_free_mib": 1682.0,
+   "drop_mib": 94.0
+  },
+  "dens-10": {
+   "before_free_mib": 1649.0,
+   "after_free_mib": null,
+   "drop_mib": null
+  }
+ },
+ "tenant_disk_drop_median_mib": 94.0
+}

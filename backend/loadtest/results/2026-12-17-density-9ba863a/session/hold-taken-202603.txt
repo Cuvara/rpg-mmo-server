@@ -1,0 +1,7 @@
+taken 2026-12-16T20:26:03Z
+PRESENT /var/lib/rpg-deploy-control/deploy-hold
+owner=density-worker
+task=tenant-density
+expires=2026-12-16T20:51:01Z
+note=tenant density measurement
+ABSENT /home/gha-runner/deploy-hold

@@ -1,0 +1,329 @@
+# t=2026-12-16T21:07:49.145Z
+rpgt-dens-01-gameserver 1.25% 72MiB / 256MiB
+rpgt-dens-01-gateway 0.05% 20.29MiB / 128MiB
+rpgt-dens-01-nakama 0.04% 65.14MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.61MiB / 512MiB
+rpgt-dens-01-redis 0.47% 13.62MiB / 256MiB
+# t=2026-12-16T21:07:51.245Z
+rpgt-dens-01-gameserver 1.13% 71.79MiB / 256MiB
+rpgt-dens-01-gateway 0.05% 20.78MiB / 128MiB
+rpgt-dens-01-nakama 0.01% 65.14MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.73MiB / 512MiB
+rpgt-dens-01-redis 0.47% 13.86MiB / 256MiB
+# t=2026-12-16T21:07:53.259Z
+rpgt-dens-01-gameserver 1.17% 72.03MiB / 256MiB
+rpgt-dens-01-gateway 0.07% 20.54MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.14MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.61MiB / 512MiB
+rpgt-dens-01-redis 0.47% 13.86MiB / 256MiB
+# t=2026-12-16T21:07:55.274Z
+rpgt-dens-01-gameserver 1.11% 71.87MiB / 256MiB
+rpgt-dens-01-gateway 0.06% 20.79MiB / 128MiB
+rpgt-dens-01-nakama 0.01% 65.14MiB / 1GiB
+rpgt-dens-01-postgres 2.43% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 2.40% 50.8MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.73MiB / 256MiB
+# t=2026-12-16T21:07:57.294Z
+rpgt-dens-01-gameserver 1.12% 72.11MiB / 256MiB
+rpgt-dens-01-gateway 0.05% 20.78MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.14MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.69MiB / 512MiB
+rpgt-dens-01-redis 0.45% 13.86MiB / 256MiB
+# t=2026-12-16T21:07:59.309Z
+rpgt-dens-01-gameserver 1.24% 71.87MiB / 256MiB
+rpgt-dens-01-gateway 0.04% 20.55MiB / 128MiB
+rpgt-dens-01-nakama 0.12% 65.14MiB / 1GiB
+rpgt-dens-01-postgres 0.02% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.10% 50.92MiB / 512MiB
+rpgt-dens-01-redis 2.41% 13.72MiB / 256MiB
+# t=2026-12-16T21:08:01.323Z
+rpgt-dens-01-gameserver 1.07% 72.11MiB / 256MiB
+rpgt-dens-01-gateway 0.05% 20.79MiB / 128MiB
+rpgt-dens-01-nakama 0.26% 65.64MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.61MiB / 512MiB
+rpgt-dens-01-redis 0.47% 13.82MiB / 256MiB
+# t=2026-12-16T21:08:03.337Z
+rpgt-dens-01-gameserver 1.06% 71.88MiB / 256MiB
+rpgt-dens-01-gateway 0.07% 20.55MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.16MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.61MiB / 512MiB
+rpgt-dens-01-redis 0.48% 13.62MiB / 256MiB
+# t=2026-12-16T21:08:05.356Z
+rpgt-dens-01-gameserver 1.14% 71.87MiB / 256MiB
+rpgt-dens-01-gateway 0.05% 20.56MiB / 128MiB
+rpgt-dens-01-nakama 0.27% 65.38MiB / 1GiB
+rpgt-dens-01-postgres 2.61% 46.94MiB / 512MiB
+rpgt-dens-01-postgres-game 2.33% 50.95MiB / 512MiB
+rpgt-dens-01-redis 0.48% 13.37MiB / 256MiB
+# t=2026-12-16T21:08:07.371Z
+rpgt-dens-01-gameserver 1.15% 72.11MiB / 256MiB
+rpgt-dens-01-gateway 0.05% 20.57MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.38MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.61MiB / 512MiB
+rpgt-dens-01-redis 0.48% 13.86MiB / 256MiB
+# t=2026-12-16T21:08:09.385Z
+rpgt-dens-01-gameserver 1.13% 72.12MiB / 256MiB
+rpgt-dens-01-gateway 0.06% 20.81MiB / 128MiB
+rpgt-dens-01-nakama 0.03% 65.4MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.61MiB / 512MiB
+rpgt-dens-01-redis 2.33% 13.43MiB / 256MiB
+# t=2026-12-16T21:08:11.398Z
+rpgt-dens-01-gameserver 1.05% 72.12MiB / 256MiB
+rpgt-dens-01-gateway 0.05% 20.58MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.4MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.61MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.86MiB / 256MiB
+# t=2026-12-16T21:08:13.419Z
+rpgt-dens-01-gameserver 1.09% 71.87MiB / 256MiB
+rpgt-dens-01-gateway 0.27% 20.57MiB / 128MiB
+rpgt-dens-01-nakama 0.03% 65.89MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.61MiB / 512MiB
+rpgt-dens-01-redis 0.45% 13.62MiB / 256MiB
+# t=2026-12-16T21:08:15.433Z
+rpgt-dens-01-gameserver 1.07% 71.86MiB / 256MiB
+rpgt-dens-01-gateway 0.05% 20.6MiB / 128MiB
+rpgt-dens-01-nakama 0.26% 65.7MiB / 1GiB
+rpgt-dens-01-postgres 2.58% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 2.27% 50.94MiB / 512MiB
+rpgt-dens-01-redis 0.47% 13.37MiB / 256MiB
+# t=2026-12-16T21:08:17.447Z
+rpgt-dens-01-gameserver 1.16% 72.12MiB / 256MiB
+rpgt-dens-01-gateway 0.07% 20.85MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.46MiB / 1GiB
+rpgt-dens-01-postgres 0.01% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.61MiB / 512MiB
+rpgt-dens-01-redis 0.47% 13.86MiB / 256MiB
+# t=2026-12-16T21:08:19.462Z
+rpgt-dens-01-gameserver 1.17% 71.91MiB / 256MiB
+rpgt-dens-01-gateway 0.05% 20.85MiB / 128MiB
+rpgt-dens-01-nakama 0.29% 65.71MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.61MiB / 512MiB
+rpgt-dens-01-redis 2.33% 13.71MiB / 256MiB
+# t=2026-12-16T21:08:21.482Z
+rpgt-dens-01-gameserver 1.07% 72.16MiB / 256MiB
+rpgt-dens-01-gateway 0.25% 20.86MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.46MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.8MiB / 512MiB
+rpgt-dens-01-redis 0.45% 13.61MiB / 256MiB
+# t=2026-12-16T21:08:23.496Z
+rpgt-dens-01-gameserver 1.17% 71.94MiB / 256MiB
+rpgt-dens-01-gateway 0.09% 20.64MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.96MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 46.7MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 50.61MiB / 512MiB
+rpgt-dens-01-redis 0.45% 13.86MiB / 256MiB
+# t=2026-12-16T21:08:25.513Z
+rpgt-dens-01-gameserver 1.04% 72.15MiB / 256MiB
+rpgt-dens-01-gateway 0.07% 20.64MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.49MiB / 1GiB
+rpgt-dens-01-postgres 2.33% 47.11MiB / 512MiB
+rpgt-dens-01-postgres-game 2.31% 50.74MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.58MiB / 256MiB
+# t=2026-12-16T21:08:27.533Z
+rpgt-dens-01-gameserver 1.04% 71.9MiB / 256MiB
+rpgt-dens-01-gateway 0.07% 20.89MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.5MiB / 1GiB
+rpgt-dens-01-postgres 0.10% 46.8MiB / 512MiB
+rpgt-dens-01-postgres-game 0.09% 50.96MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.86MiB / 256MiB
+# t=2026-12-16T21:08:29.551Z
+rpgt-dens-01-gameserver 1.42% 71.91MiB / 256MiB
+rpgt-dens-01-gateway 0.06% 20.66MiB / 128MiB
+rpgt-dens-01-nakama 0.51% 66MiB / 1GiB
+rpgt-dens-01-postgres 0.11% 47.3MiB / 512MiB
+rpgt-dens-01-postgres-game 1.48% 44.32MiB / 512MiB
+rpgt-dens-01-redis 2.32% 13.42MiB / 256MiB
+# t=2026-12-16T21:08:31.562Z
+rpgt-dens-01-gameserver 1.13% 71.91MiB / 256MiB
+rpgt-dens-01-gateway 0.05% 20.44MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.5MiB / 1GiB
+rpgt-dens-01-postgres 0.10% 47.06MiB / 512MiB
+rpgt-dens-01-postgres-game 0.07% 44.34MiB / 512MiB
+rpgt-dens-01-redis 0.45% 13.85MiB / 256MiB
+# t=2026-12-16T21:08:33.577Z
+rpgt-dens-01-gameserver 1.08% 71.66MiB / 256MiB
+rpgt-dens-01-gateway 0.06% 20.67MiB / 128MiB
+rpgt-dens-01-nakama 0.25% 65.75MiB / 1GiB
+rpgt-dens-01-postgres 0.07% 47.07MiB / 512MiB
+rpgt-dens-01-postgres-game 0.09% 44.33MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.62MiB / 256MiB
+# t=2026-12-16T21:08:35.595Z
+rpgt-dens-01-gameserver 1.05% 71.66MiB / 256MiB
+rpgt-dens-01-gateway 0.06% 20.68MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.52MiB / 1GiB
+rpgt-dens-01-postgres 2.32% 47.03MiB / 512MiB
+rpgt-dens-01-postgres-game 2.30% 44.49MiB / 512MiB
+rpgt-dens-01-redis 0.48% 13.62MiB / 256MiB
+# t=2026-12-16T21:08:37.609Z
+rpgt-dens-01-gameserver 1.08% 72.14MiB / 256MiB
+rpgt-dens-01-gateway 0.06% 20.67MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.52MiB / 1GiB
+rpgt-dens-01-postgres 0.10% 46.83MiB / 512MiB
+rpgt-dens-01-postgres-game 0.10% 44.85MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.87MiB / 256MiB
+# t=2026-12-16T21:08:39.623Z
+rpgt-dens-01-gameserver 1.11% 71.91MiB / 256MiB
+rpgt-dens-01-gateway 0.23% 20.47MiB / 128MiB
+rpgt-dens-01-nakama 0.03% 65.52MiB / 1GiB
+rpgt-dens-01-postgres 0.08% 47.08MiB / 512MiB
+rpgt-dens-01-postgres-game 0.51% 44.85MiB / 512MiB
+rpgt-dens-01-redis 2.27% 13.46MiB / 256MiB
+# t=2026-12-16T21:08:41.640Z
+rpgt-dens-01-gameserver 1.13% 71.66MiB / 256MiB
+rpgt-dens-01-gateway 0.07% 20.96MiB / 128MiB
+rpgt-dens-01-nakama 0.03% 65.52MiB / 1GiB
+rpgt-dens-01-postgres 0.08% 47.08MiB / 512MiB
+rpgt-dens-01-postgres-game 0.02% 44.8MiB / 512MiB
+rpgt-dens-01-redis 0.47% 13.61MiB / 256MiB
+# t=2026-12-16T21:08:43.654Z
+rpgt-dens-01-gameserver 1.07% 71.91MiB / 256MiB
+rpgt-dens-01-gateway 0.08% 20.96MiB / 128MiB
+rpgt-dens-01-nakama 0.27% 66.02MiB / 1GiB
+rpgt-dens-01-postgres 0.10% 47.08MiB / 512MiB
+rpgt-dens-01-postgres-game 0.02% 44.8MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.87MiB / 256MiB
+# t=2026-12-16T21:08:45.667Z
+rpgt-dens-01-gameserver 1.00% 71.9MiB / 256MiB
+rpgt-dens-01-gateway 0.07% 20.49MiB / 128MiB
+rpgt-dens-01-nakama 0.03% 65.53MiB / 1GiB
+rpgt-dens-01-postgres 2.39% 46.85MiB / 512MiB
+rpgt-dens-01-postgres-game 2.28% 44.87MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.86MiB / 256MiB
+# t=2026-12-16T21:08:47.682Z
+rpgt-dens-01-gameserver 1.06% 72.14MiB / 256MiB
+rpgt-dens-01-gateway 0.25% 20.98MiB / 128MiB
+rpgt-dens-01-nakama 0.28% 66.03MiB / 1GiB
+rpgt-dens-01-postgres 0.09% 47.1MiB / 512MiB
+rpgt-dens-01-postgres-game 0.01% 44.8MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.86MiB / 256MiB
+# t=2026-12-16T21:08:49.698Z
+rpgt-dens-01-gameserver 1.03% 71.91MiB / 256MiB
+rpgt-dens-01-gateway 0.05% 20.77MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.53MiB / 1GiB
+rpgt-dens-01-postgres 0.11% 47.1MiB / 512MiB
+rpgt-dens-01-postgres-game 0.01% 44.8MiB / 512MiB
+rpgt-dens-01-redis 2.33% 13.43MiB / 256MiB
+# t=2026-12-16T21:08:51.712Z
+rpgt-dens-01-gameserver 1.05% 72.15MiB / 256MiB
+rpgt-dens-01-gateway 0.19% 20.34MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.53MiB / 1GiB
+rpgt-dens-01-postgres 0.09% 47.11MiB / 512MiB
+rpgt-dens-01-postgres-game 0.01% 45.01MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.62MiB / 256MiB
+# t=2026-12-16T21:08:53.727Z
+rpgt-dens-01-gameserver 1.04% 71.89MiB / 256MiB
+rpgt-dens-01-gateway 0.07% 20.15MiB / 128MiB
+rpgt-dens-01-nakama 0.05% 65.78MiB / 1GiB
+rpgt-dens-01-postgres 0.10% 47.12MiB / 512MiB
+rpgt-dens-01-postgres-game 0.01% 45.01MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.6MiB / 256MiB
+# t=2026-12-16T21:08:55.749Z
+rpgt-dens-01-gameserver 1.06% 71.9MiB / 256MiB
+rpgt-dens-01-gateway 0.06% 20.21MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.53MiB / 1GiB
+rpgt-dens-01-postgres 2.19% 47.4MiB / 512MiB
+rpgt-dens-01-postgres-game 2.19% 45.14MiB / 512MiB
+rpgt-dens-01-redis 0.45% 13.66MiB / 256MiB
+# t=2026-12-16T21:08:57.767Z
+rpgt-dens-01-gameserver 1.09% 72.14MiB / 256MiB
+rpgt-dens-01-gateway 0.05% 20.46MiB / 128MiB
+rpgt-dens-01-nakama 0.25% 65.54MiB / 1GiB
+rpgt-dens-01-postgres 0.03% 47.32MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 44.8MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.62MiB / 256MiB
+# t=2026-12-16T21:08:59.780Z
+rpgt-dens-01-gameserver 1.25% 71.88MiB / 256MiB
+rpgt-dens-01-gateway 0.07% 20.23MiB / 128MiB
+rpgt-dens-01-nakama 0.10% 65.54MiB / 1GiB
+rpgt-dens-01-postgres 0.03% 47.32MiB / 512MiB
+rpgt-dens-01-postgres-game 0.10% 45.04MiB / 512MiB
+rpgt-dens-01-redis 2.30% 13.54MiB / 256MiB
+# t=2026-12-16T21:09:01.795Z
+rpgt-dens-01-gameserver 1.06% 71.9MiB / 256MiB
+rpgt-dens-01-gateway 0.06% 20.24MiB / 128MiB
+rpgt-dens-01-nakama 0.03% 65.79MiB / 1GiB
+rpgt-dens-01-postgres 0.01% 47.32MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 44.81MiB / 512MiB
+rpgt-dens-01-redis 0.45% 13.86MiB / 256MiB
+# t=2026-12-16T21:09:03.814Z
+rpgt-dens-01-gameserver 1.10% 72.15MiB / 256MiB
+rpgt-dens-01-gateway 0.06% 20.23MiB / 128MiB
+rpgt-dens-01-nakama 0.04% 65.54MiB / 1GiB
+rpgt-dens-01-postgres 0.01% 47.32MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 44.81MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.86MiB / 256MiB
+# t=2026-12-16T21:09:05.829Z
+rpgt-dens-01-gameserver 1.08% 71.9MiB / 256MiB
+rpgt-dens-01-gateway 0.27% 20.36MiB / 128MiB
+rpgt-dens-01-nakama 0.03% 65.54MiB / 1GiB
+rpgt-dens-01-postgres 2.30% 47.49MiB / 512MiB
+rpgt-dens-01-postgres-game 2.18% 45.1MiB / 512MiB
+rpgt-dens-01-redis 0.47% 13.62MiB / 256MiB
+# t=2026-12-16T21:09:07.842Z
+rpgt-dens-01-gameserver 1.08% 71.89MiB / 256MiB
+rpgt-dens-01-gateway 0.07% 20.35MiB / 128MiB
+rpgt-dens-01-nakama 0.24% 65.79MiB / 1GiB
+rpgt-dens-01-postgres 0.02% 47.32MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 44.81MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.84MiB / 256MiB
+# t=2026-12-16T21:09:09.862Z
+rpgt-dens-01-gameserver 1.12% 71.89MiB / 256MiB
+rpgt-dens-01-gateway 0.07% 20.37MiB / 128MiB
+rpgt-dens-01-nakama 0.01% 65.54MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 47.32MiB / 512MiB
+rpgt-dens-01-postgres-game 0.01% 45.06MiB / 512MiB
+rpgt-dens-01-redis 2.29% 13.73MiB / 256MiB
+# t=2026-12-16T21:09:11.874Z
+rpgt-dens-01-gameserver 1.10% 72.14MiB / 256MiB
+rpgt-dens-01-gateway 0.07% 20.36MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.54MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 47.41MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 44.81MiB / 512MiB
+rpgt-dens-01-redis 0.45% 13.86MiB / 256MiB
+# t=2026-12-16T21:09:13.889Z
+rpgt-dens-01-gameserver 1.11% 71.88MiB / 256MiB
+rpgt-dens-01-gateway 0.08% 20.6MiB / 128MiB
+rpgt-dens-01-nakama 0.05% 65.54MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 47.32MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 44.81MiB / 512MiB
+rpgt-dens-01-redis 0.47% 13.86MiB / 256MiB
+# t=2026-12-16T21:09:15.908Z
+rpgt-dens-01-gameserver 1.10% 71.91MiB / 256MiB
+rpgt-dens-01-gateway 0.08% 20.36MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.54MiB / 1GiB
+rpgt-dens-01-postgres 2.26% 47.63MiB / 512MiB
+rpgt-dens-01-postgres-game 2.25% 45.16MiB / 512MiB
+rpgt-dens-01-redis 0.47% 13.37MiB / 256MiB
+# t=2026-12-16T21:09:17.920Z
+rpgt-dens-01-gameserver 1.10% 72.14MiB / 256MiB
+rpgt-dens-01-gateway 0.06% 20.37MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.54MiB / 1GiB
+rpgt-dens-01-postgres 0.01% 47.32MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 44.86MiB / 512MiB
+rpgt-dens-01-redis 0.46% 13.84MiB / 256MiB
+# t=2026-12-16T21:09:19.936Z
+rpgt-dens-01-gameserver 1.11% 72.13MiB / 256MiB
+rpgt-dens-01-gateway 0.06% 20.37MiB / 128MiB
+rpgt-dens-01-nakama 0.02% 65.54MiB / 1GiB
+rpgt-dens-01-postgres 0.00% 47.32MiB / 512MiB
+rpgt-dens-01-postgres-game 0.00% 44.81MiB / 512MiB
+rpgt-dens-01-redis 2.34% 13.67MiB / 256MiB
+# t=2026-12-16T21:09:21.957Z
+-- -- -- / --
+-- -- -- / --
+-- -- -- / --
+-- -- -- / --
+-- -- -- / --
+-- -- -- / --

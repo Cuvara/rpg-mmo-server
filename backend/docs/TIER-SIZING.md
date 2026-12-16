@@ -1,6 +1,6 @@
 # Tier sizing — draft customer tiers from measured cells only (I5)
 
-**Status: DRAFT, 2026-12-14 (G1 rows updated 2026-12-17 from the G1 A/B record).** Task I5 of the hosting backlog. This document turns the
+**Status: DRAFT, 2026-12-14 (G1 rows updated 2026-12-17 from the G1 A/B record; tenant density rows updated 2026-12-17 from the density record).** Task I5 of the hosting backlog. This document turns the
 measurements that exist into a draft tier list. It adds no measurement and runs nothing.
 
 **What this document is not.**
@@ -26,6 +26,7 @@ Sources (all in this repository):
 |---|---|
 | I1 | `backend/docs/measurements/2026-12-10-load-i1.md` (raw: `backend/loadtest/results/2026-12-10-develop-7f3ded9-load-i1/`) |
 | G1 A/B | `backend/docs/measurements/2026-12-16-g1-ab.md` (raw: `backend/loadtest/results/2026-12-16-g1-ab-0bce2f3/`): A/B of three images on a dedicated server host, 2026-12-16 |
+| Density | `backend/docs/measurements/2026-12-17-tenant-density.md` (raw: `backend/loadtest/results/2026-12-17-density-c854df9/`, second session, sections 12-16; the first session `2026-12-17-density-9ba863a/` was BLOCKED before any timed run, sections 4-10): Starter tenant stacks provisioned by the real tenant scripts on a dedicated host, 2026-12-16 UTC |
 | D1 | `backend/docs/measurements/2026-12-09-load-d1.md` |
 | I2 | `backend/docs/measurements/2026-12-09-bandwidth-i2.md` |
 | I3 | `backend/docs/measurements/2026-12-09-soak-i3.md` |
@@ -197,8 +198,9 @@ G4 (client frame time) is a client gate and does not depend on the server contai
 | VM size | Map-server containers loaded at once | Tenant stacks | Evidence |
 |---|---|---|---|
 | `m7i-flex.large`, 2 vCPU / 7.6 GiB | **1** measured (sections 2 and 3.1). **2 or more simultaneously loaded: UNKNOWN** | **UNKNOWN.** The host already ran two compose projects (`rpg-mmo-meta`, `rpg-tc-*`) plus `studio-hub`, but only one carried load and neither carried players | `i1-20261210-p025-r1..r3` ... `p200`; I1 §2, §5.3 |
-| Any other size (for example 2 vCPU larger RAM, 4, 8, 16 vCPU) | UNKNOWN | UNKNOWN | no run |
-| A dedicated host with no co-tenant stack (`c7i-flex.large`, 2 vCPU / 3 812 MiB, 2026-12-16) | **1** measured at 25, 50 and 100 players, plus one no-limit cell at 100. **2 or more simultaneously loaded: UNKNOWN** | **UNKNOWN** (no tenant stack ran) | `g1ab-20261216-b-p025-r1..r3`, `b-p050-r1..r3`, `b-p100-r1..r3`, `b-nocap-p100-r1..r3` (G1 A/B §5); host idle busy 2.0%, `g1ab-20261216-c0-idle-r1`, `-r2` |
+| Any other size (for example 2 vCPU larger RAM, 4, 8, 16 vCPU) | UNKNOWN (measured) | UNKNOWN (measured). A labelled **ESTIMATE (linear), not measured** projection for nominal 4, 8, 16 and 32 GiB hosts is in 3.3; it is arithmetic on the one measured host, not a reading | no run on any other size |
+| A dedicated host with no co-tenant stack (`c7i-flex.large`, 2 vCPU / 3 812 MiB, 2026-12-16) | **1** measured at 25, 50 and 100 players, plus one no-limit cell at 100. **2 or more simultaneously loaded: UNKNOWN** | **UNKNOWN in that record** (no tenant stack ran there); the density run in the next row measured it | `g1ab-20261216-b-p025-r1..r3`, `b-p050-r1..r3`, `b-p100-r1..r3`, `b-nocap-p100-r1..r3` (G1 A/B §5); host idle busy 2.0%, `g1ab-20261216-c0-idle-r1`, `-r2` |
+| Same dedicated host shape (`c7i-flex.large`, 2 vCPU / 3 812 MiB, no swap, 8 GiB root volume), **N Starter tenant stacks at once**, each provisioned by the real tenant scripts (six long-running services, one map-server container each, 25 sealed bots per tenant when loaded) | **6** loaded at once (one container per Starter stack, 25 sealed bots each), first fail at 7 on rule S2 (tick). This is six separate stacks, not the Standard shape (two containers sharing one stack), which stays UNKNOWN | **Loaded: 6 last pass / 7 first fail, binding rule S2 (tick).** **Idle: 9 last pass / 10 first fail, binding rule S7 (tenant start, Docker address-pool exhaustion), not memory.** One host shape, one mix, synthetic bots that never attack; neither number is a capacity (ADR-7). See 3.3 | Loaded `dens-20261217-n01-p025-r1..r3` ... `n06-p025-r1..r3` (3 valid runs each) and the stop run `dens-20261217-n07-p025-r1`; idle `dens-20261217-n01-idle-r1,r2,r4` (r3 INVALID, generator CPU/steal) and `n02-idle-r1..r3` ... `n09-idle-r1..r3`; controls `dens-20261217-c0-r1..r3`; density record §14.1, §14.2 |
 
 **Closing runs, by name:**
 
@@ -209,8 +211,13 @@ G4 (client frame time) is a client gate and does not depend on the server contai
    Its tolerance (20%) and latency floor (10 ms) are an unmeasured proposal until that run
    calibrates them. It measures isolation, not capacity.
 2. **Multi-container per-host sweep.** An I1-style sweep with N map-server containers
-   loaded at once on one host, three runs per N, idle controls at both ends. **No run id exists
-   yet.** It would give stacks-per-VM and map-servers-per-VM for the VM size it runs on.
+   loaded at once on one host, three runs per N, idle controls at both ends. **Done for N Starter
+   tenant stacks of one container each on the dedicated `c7i-flex.large` (3.3; density record
+   §14; `dens-20261217-*`).** Not done: two containers loaded at once inside one stack (the
+   Standard shape; the tenant scripts cannot provision it, issue #566), and any other VM size.
+   Open follow-ups from that record: a Docker address-pool setting so the idle bracket is not
+   cut by the pool, a received-snapshot ratio with remote metrics off, a paced N=0 control and
+   `c0post` drift runs.
 3. **Dedicated host without co-tenants.** The I1 sweep repeated on a server host that runs
    nothing else. **Done for one container at 25, 50 and 100 players (G1 A/B, 2026-12-16;
    `g1ab-20261216-*`)**: it read the same as I1 at 25 and 50 players and 2.8 ms (38%) lower at 100
@@ -220,8 +227,63 @@ G4 (client frame time) is a client gate and does not depend on the server contai
    is not run.
 4. **One run per other VM size** the owner wants to sell, using run 2.
 
-Until runs 1-2 exist, no number in this file says how many stacks or map servers fit on any
-VM.
+Until run 1 and the Standard-shape part of run 2 exist, the only stacks-per-VM readings in this
+file are the 3.3 brackets for Starter stacks on one dedicated host shape; no number here says how
+many stacks or map servers fit on any other VM, and none is a capacity.
+
+### 3.3 Tenant density on the dedicated host (2026-12-16 UTC)
+
+Source: density record `backend/docs/measurements/2026-12-17-tenant-density.md`, second session
+(sections 12-16; raw `backend/loadtest/results/2026-12-17-density-c854df9/`, session commit
+`c854df93b59f06b3fa4cd5159554831bbf9e7fcf`). The first session (`2026-12-17-density-9ba863a/`,
+record sections 4-10) was **BLOCKED** at an image precondition and measured nothing; it supplies
+no number. Run ids use the prefix `dens-20261217-`. The object is the **Starter tier as sold**:
+one tenant stack of six long-running services (configured sum 5.0 CPU, 2 688 MiB, 1.3), one
+map-server container, provisioned by `tenant.sh` with the pilot defaults (sealed, TLS), on the
+dedicated `c7i-flex.large` host (2 vCPU, 3 812.18 MiB, no swap), loaded with 25 sealed bots per
+tenant from the shared test VM.
+
+| Reading | Value | Run ids and record section |
+|---|---|---|
+| Loaded: last pass / first fail | **6 / 7 tenants, rule S2 (tick).** Cells N=1..6 have 3 valid runs each and no stop rule. The first N=7 run fires S2 and ends the loaded series (N=7 r2, r3 and above NOT RUN) | `n01-p025-r1..r3` ... `n06-p025-r1..r3`; stop run `n07-p025-r1` (§14.1, §14.2) |
+| Loaded N=7 stop run | tick p99 per tenant 19.95, 6.44, 8.94, 25.60, 13.80, 16.16, 35.71 ms against 8.33 ms (six of seven above) and 16.67 ms (three of seven above). Host busy median 76.5% of two vCPU, minimum memory headroom 43.1%: the memory rule did not fire. One run; it does not separate scheduling, GC and cgroup throttling | `n07-p025-r1` (§14.1) |
+| Loaded N=6 (last pass) | worst tick p99 (median of repeats) 4.34 ms; minimum memory headroom 49.4%; host busy median 66.5% of two vCPU | `n06-p025-r1..r3` (§14.2, §14.2 CPU paragraph) |
+| Idle: last pass / first fail | **9 / 10 tenants, rule S7 (tenant start).** Cells N=1..9 have 3 valid runs each (N=1 uses r1, r2, r4; r3 INVALID, generator CPU/steal). `tenant-up dens-10` failed in Docker Compose with "all predefined address pools have been fully subnetted"; no N=10 container or run exists | `n01-idle-r1,r2,r4`, `n02-idle-r1..r3` ... `n09-idle-r1..r3` (§14.2) |
+| Idle N=9 (last pass) | minimum memory headroom 34.4%; worst tick p99 (median of repeats) 0.495 ms; minimum free root disk 1 649 MiB | `n09-idle-r1..r3` (§14.2) |
+| Kernel OOM kills / tick overruns | 0 OOM kills in every valid run (no positive control; the host has no swap device, so the swap rule cannot fire). 0 tick overruns in valid idle runs, 266 in valid loaded runs | all valid runs (§14.2, §16) |
+| Binding resource | **Loaded: tick (S2). Idle: Docker network address pool at tenant start (S7).** Memory was **not** the binding resource in either mode: the lowest headroom at a last-pass cell was 34.4% idle and 49.4% loaded, against the 10% rule | §14.1, §14.2 |
+| Memory per added tenant (host MemAvailable slope) | **214.8 MiB idle, 221.4 MiB loaded**; `docker stats` six-service sum 156.3 idle and 162.9 loaded (median over tenant windows); outside `docker stats` 58.5 MiB (arithmetic residual; `containerd-shim` and `docker-proxy` RSS grow, RSS includes shared pages and is not a decomposition) | `c0-r1..r3` plus all valid idle and loaded runs (§14.2). The c0 baseline is sampled while a no-sleep `docker stats` loop runs (§13 item 1), so the slope carries that uncertainty |
+| Host CPU per added tenant, registered fit including c0 | 0.89 points idle, 5.18 points loaded, of two vCPU. **Both slopes are instrument-contaminated**: all three N=0 controls read 58% busy because of the no-sleep Docker CLI loop. Neither is an incremental CPU cost per tenant | §13 item 1, §14.2 |
+| Host CPU per added tenant, N>=1 refit | **4.01 points idle, 10.91 points loaded**, of two vCPU. **Post-hoc descriptive** least-squares slopes of per-run host busy medians, with a fitted intercept; 27 valid idle runs at N=1..9 and 19 valid loaded runs at N=1..7, including the single N=7 stop run. Excludes all three c0 controls, the invalid idle attempt and smoke | Committed `summary.json`; reproducible selection and formula in §14.2. No CPU capacity or tick prediction follows |
+| Root disk per tenant start | 94 MiB median (dens-01..dens-09); WAL and log growth later is separate | §14.2 |
+| Start to ready | about 14-15 s for dens-01..dens-09 | §14.4 |
+| Gateway and Nakama path probes | all samples succeeded: 1 080 idle gateway, 2 700 idle Nakama, 560 loaded gateway, 1 400 loaded Nakama. Medians 16.4-35.8 ms (idle gateway), 58.3-72.9 ms (idle Nakama), 18.4-40.8 ms (loaded gateway), 60.3-75.7 ms (loaded Nakama). **Probe elapsed time, including per-connection TLS context construction; not service latency** | §13 item 3, §14.3 |
+
+**Two tenants per host.** The hosting plan assumes two tenants per host. Two Starter tenants
+loaded at 25 players each passed the committed analyzer three times on this shape
+(`n02-p025-r1..r3`), and the measured loaded maximum is 6, so this run does not contradict the
+assumption. It sets no number: the owner's tenants-per-host number stays decision D3, and it
+supplies no cost or price.
+
+**ESTIMATE (linear), not measured.** Memory-only projection from the measured baseline and the
+221.4 MiB loaded slope, carried to nominal host sizes (§14.2; 3.10 rule 5 of the record): about
+**12, 28, 59 and 121** tenants on 4, 8, 16 and 32 GiB hosts, or about **10, 25, 56 and 118**
+after subtracting the separately measured 524 MiB monitoring allowance (1.4). These figures
+ignore CPU and the Docker address pool, and **memory did not bind in the measured run**: on the
+4 GiB-class host the measured loaded maximum is 6 (tick-bound), so the memory-only 12 must not be
+read as a tenant count. A CPU projection for the same six loaded tenants scales host busy from
+66.5% (two vCPU) to 66.5%, 66.5%, 33.3% and 16.6% for assumed 2, 2, 4 and 8 vCPU; it predicts
+neither tick p99 nor a higher tenant count. No other host shape or tenant shape (Standard, Plus)
+was run. The 12 for a 4 GiB host and the other figures stay estimates until a run on that shape.
+
+**What this does not show (density record §13, §15, §16).** No received-snapshot ratio was
+available (`-gameserver-metrics ''`), so the `> 1.05` validity check did not run meaningfully
+and every loaded result carries that limit. The N=0 CPU control is instrument-contaminated.
+`c0post-r1..r3` (drift after teardown) was NOT RUN because teardown failed at the purge step, so
+no leak or drift claim exists. Also not shown: real combat, uneven tenant mixes, long-lived disk
+and log growth, isolation under neighbour stress, and a Docker address-pool setting other than
+the default (the idle stop at 10 is a property of this host's Docker configuration under the real
+scripts, not of memory). The loaded cell is a 60 s synthetic window per run.
 
 ---
 
@@ -290,7 +352,9 @@ Size to the cells below, not to the first failing level:
 
 For all tiers:
 
-- **VM size: UNKNOWN** (section 3). A tier is not tied to an instance type yet.
+- **VM size: UNKNOWN** (section 3). A tier is not tied to an instance type yet. Starter density
+  is bracketed on one dedicated `c7i-flex.large` (3.3: 6 loaded / 9 idle last pass, not a
+  capacity); no other VM size was run.
 - **Shared services:** one set of gateway, Nakama, two Postgres and Redis per stack, shared by
   the stack's map-server containers (section 1.2). Their idle memory is measured (section 1.4);
   their footprint under player load is UNKNOWN.
@@ -406,6 +470,7 @@ For a reviewer who wants to grep. Raw results live under `backend/loadtest/resul
 | D1 (`develop@6b52a5b`) | `d1-20261209-r2-p025`, `d1-20261209-r2-p050`, `d1-20261209-r2-p100`, `d1-20261209-r2-p200`, `d1-20261209-c0-idle` |
 | I2 (bench, not a load run) | `bwi2-<arm>-<movement>-02` (cited only through Gates G2) |
 | I3 | `soak-i3-cloudsoak-20261209T042551Z`, `soak-i3-cloudctrl-20261209T041457Z` |
+| Tenant density (`c854df93`; second session of `2026-12-17-tenant-density.md`) | `dens-20261217-c0-r1..r3`, `dens-20261217-smoke-n01`, `dens-20261217-n01-idle-r1,r2,r4` (r3 INVALID), `dens-20261217-n02-idle-r1..r3` ... `n09-idle-r1..r3`, `dens-20261217-n01-p025-r1..r3` ... `n06-p025-r1..r3`, `dens-20261217-n07-p025-r1` (stop run). `n10` idle was not run (tenant start failed); `c0post-r1..r3` NOT RUN. The first session (`9ba863a`) issued no run id |
 | I4 | `churn-i4-c0-ctrl-20261209T123944Z`, `churn-i4-c1-abrupt-20261209T125233Z`, `churn-i4-c2-graceful-20261209T130605Z`, `churn-i4-c3-abrupt-long-20261209T131939Z`, `churn-i4-lc1-loss5-abrupt-20261209T141241Z`, `churn-i4-lc2-jitter-abrupt-20261209T142616Z` |
 | #557 idle memory (`07d649c0` against the fix, dev PC) | `m557-20261215-idle-before`, `m557-20261215-idle-noenemies`, `m557-20261215-idle-after`, `m557-20261215-loaded2-base`, `m557-20261215-loaded2-fix`, `m557-20261215-retain-bench` |
 | Rendered-client soak (outside this repo's measurements) | `20261023T071851Z-S09-i9fl` (Gates G3) |

@@ -1450,9 +1450,14 @@ This is a spike. Do not read it as a hosting product.
   backup: run `backup-tenants.sh` first (see [Teardown order](#teardown-order)). The tenant
   list comes from `tenants.tsv` until the control plane store (E1 1.1) exists, and no tenant
   lock is taken during a run.
-- **Tenant capacity per host is not measured.** The 100-slot limit is a port-scheme
-  limit, not a capacity claim. How many tenants one host carries is unknown. See the
-  per-server capacity warning in the module `CLAUDE.md`.
+- **Tenant capacity per host is measured for one host shape only.** The 100-slot limit is a
+  port-scheme limit, not a capacity claim. Starter stacks on a dedicated `c7i-flex.large`
+  (2 vCPU / 3 812 MiB, no swap) bracketed at 6 loaded (25 sealed bots each) last pass / 7 first
+  fail on tick, and 9 idle last pass / 10 first fail because Docker Compose ran out of
+  predefined address pools (`all predefined address pools have been fully subnetted`) under
+  these scripts (runs `dens-20261217-*`, `docs/measurements/2026-12-17-tenant-density.md` §14,
+  `docs/TIER-SIZING.md` 3.3). That is a bracket for one shape and mix, not a capacity, and no
+  other host shape was run. See the per-server capacity warning in the module `CLAUDE.md`.
 - **Firewall: AWS security groups only.** `--firewall aws-sg` is the only apply mode. For any other cloud
   `endpoint` prints the plan (port and protocol per rule) and the operator applies it by hand.
 - **Host firewall not managed.** The cloud rules are the only layer `endpoint` changes. The host's

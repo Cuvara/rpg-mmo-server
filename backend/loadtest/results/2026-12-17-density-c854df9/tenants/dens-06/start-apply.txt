@@ -1,0 +1,84 @@
+Run from backend/deploy:
+docker compose -p rpg-t-dens-06 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-06.env --profile realtime up -d
+isolation preflight: environment='tenant-dens-06'
+    deploy dir      : /opt/rpg-mmo-tenants/dens-06
+    compose project : rpg-t-dens-06
+    name prefix     : rpgt-dens-06
+::warning::environment 'tenant-dens-06' has no row in /home/ubuntu/density/src/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/dens-06/deploy/.env — first deploy into this directory
+    port 20500 (gateway): free
+    port 20501 (gateway-metrics): free
+    port 20502 (gameserver): free
+    port 20503 (gameserver-metrics): free
+    port 20504 (postgres): free
+    port 20505 (postgres-game): free
+    port 20506 (redis): free
+    port 20507 (nakama-grpc): free
+    port 20508 (nakama-http): free
+    port 20509 (nakama-console): free
+    port 20510 (nakama-metrics): free
+    port 20511 (grafana): free
+    port 20512 (prometheus): free
+    port 20513 (otlp-grpc): free
+    port 20514 (otlp-http): free
+    port 20515 (loki): free
+    port 20516 (minio): free
+    port 20517 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+ Network rpg-t-dens-06_gameserver-data  Creating
+ Network rpg-t-dens-06_gameserver-data  Created
+ Network rpg-t-dens-06_default  Creating
+ Network rpg-t-dens-06_default  Created
+ Network rpg-t-dens-06_gameserver-edge  Creating
+ Network rpg-t-dens-06_gameserver-edge  Created
+ Volume rpg-t-dens-06_postgres-data  Creating
+ Volume rpg-t-dens-06_postgres-data  Created
+ Volume rpg-t-dens-06_redis-data  Creating
+ Volume rpg-t-dens-06_redis-data  Created
+ Volume rpg-t-dens-06_postgres-game-data  Creating
+ Volume rpg-t-dens-06_postgres-game-data  Created
+ Container rpgt-dens-06-postgres  Creating
+ Container rpgt-dens-06-redis  Creating
+ Container rpgt-dens-06-postgres-game  Creating
+ Container rpgt-dens-06-postgres-game  Created
+ Container rpg-t-dens-06-postgres-game-roles-1  Creating
+ Container rpgt-dens-06-postgres  Created
+ Container rpgt-dens-06-nakama  Creating
+ Container rpgt-dens-06-redis  Created
+ Container rpgt-dens-06-gateway  Creating
+ Container rpgt-dens-06-nakama  Created
+ Container rpgt-dens-06-gateway  Created
+ Container rpg-t-dens-06-postgres-game-roles-1  Created
+ Container rpgt-dens-06-gameserver  Creating
+ Container rpgt-dens-06-gameserver  Created
+ Container rpgt-dens-06-postgres  Starting
+ Container rpgt-dens-06-postgres-game  Starting
+ Container rpgt-dens-06-redis  Starting
+ Container rpgt-dens-06-postgres  Started
+ Container rpgt-dens-06-postgres  Waiting
+ Container rpgt-dens-06-postgres-game  Started
+ Container rpgt-dens-06-postgres-game  Waiting
+ Container rpgt-dens-06-redis  Started
+ Container rpgt-dens-06-redis  Waiting
+ Container rpgt-dens-06-postgres  Healthy
+ Container rpgt-dens-06-nakama  Starting
+ Container rpgt-dens-06-postgres-game  Healthy
+ Container rpg-t-dens-06-postgres-game-roles-1  Starting
+ Container rpgt-dens-06-redis  Healthy
+ Container rpgt-dens-06-gateway  Starting
+ Container rpgt-dens-06-nakama  Started
+ Container rpgt-dens-06-gateway  Started
+ Container rpg-t-dens-06-postgres-game-roles-1  Started
+ Container rpg-t-dens-06-postgres-game-roles-1  Waiting
+ Container rpgt-dens-06-redis  Waiting
+ Container rpg-t-dens-06-postgres-game-roles-1  Exited
+ Container rpgt-dens-06-redis  Healthy
+ Container rpgt-dens-06-gameserver  Starting
+ Container rpgt-dens-06-gameserver  Started
+Watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-06.targets
+gameserver 20503 /status
+gateway 20501 /metrics
+APPLIED: started rpg-t-dens-06
