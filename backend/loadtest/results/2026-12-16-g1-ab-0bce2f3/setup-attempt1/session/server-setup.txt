@@ -1,0 +1,18 @@
+Hit:1 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble InRelease
+Hit:2 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-updates InRelease
+Hit:3 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports InRelease
+Get:4 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]
+Get:5 http://security.ubuntu.com/ubuntu noble-security/main amd64 Packages [1313 kB]
+Get:6 http://security.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1291 kB]
+Get:7 http://security.ubuntu.com/ubuntu noble-security/universe Translation-en [274 kB]
+Fetched 3004 kB in 3s (859 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+docker.io is already the newest version (29.1.3-0ubuntu3~24.04.2).
+docker-buildx is already the newest version (0.30.1-0ubuntu1~24.04.1).
+jq is already the newest version (1.7.1-3ubuntu<addr>).
+jq set to manually installed.
+0 upgraded, 0 newly installed, 0 to remove and 25 not upgraded.
+setup-done

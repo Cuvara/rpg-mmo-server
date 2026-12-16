@@ -1,0 +1,155 @@
+{
+ "Architecture": "x86_64",
+ "BlockDeviceMappings": [
+  {
+   "DeviceName": "/dev/sda1",
+   "Ebs": {
+    "AttachTime": "2026-12-14T03:32:19+00:00",
+    "DeleteOnTermination": true,
+    "Status": "attached",
+    "VolumeId": "vol-050bd4147c91ad4dc",
+    "EbsCardIndex": 0,
+    "TrimState": "disabled"
+   }
+  }
+ ],
+ "ClientToken": "fe28d4a3-2c87-4ce6-a57e-d77b34b76446",
+ "EbsOptimized": false,
+ "EnaSupport": true,
+ "Hypervisor": "xen",
+ "NetworkInterfaces": [
+  {
+   "Association": {
+    "IpOwnerId": "amazon",
+    "PublicDnsName": "ec2-54-252-201-69.ap-southeast-2.compute.amazonaws.com",
+    "PublicIp": "<addr>"
+   },
+   "Attachment": {
+    "AttachTime": "2026-12-14T03:32:18+00:00",
+    "AttachmentId": "eni-attach-03e3f675dbc4c82e0",
+    "DeleteOnTermination": true,
+    "DeviceIndex": 0,
+    "Status": "attached",
+    "NetworkCardIndex": 0
+   },
+   "Description": "",
+   "Groups": [
+    {
+     "GroupId": "sg-0ba3b602ecdcea981",
+     "GroupName": "rpg-mmo-loadgen-i1-sg"
+    }
+   ],
+   "Ipv6Addresses": [],
+   "MacAddress": "06:ff:c8:75:f8:dd",
+   "NetworkInterfaceId": "eni-0be91240c4fbefb9f",
+   "OwnerId": "808433582842",
+   "PrivateDnsName": "ip-172-31-46-50.ap-southeast-2.compute.internal",
+   "PrivateIpAddress": "172.31.46.50",
+   "PrivateIpAddresses": [
+    {
+     "Association": {
+      "IpOwnerId": "amazon",
+      "PublicDnsName": "ec2-54-252-201-69.ap-southeast-2.compute.amazonaws.com",
+      "PublicIp": "<addr>"
+     },
+     "Primary": true,
+     "PrivateDnsName": "ip-172-31-46-50.ap-southeast-2.compute.internal",
+     "PrivateIpAddress": "172.31.46.50"
+    }
+   ],
+   "SourceDestCheck": true,
+   "Status": "in-use",
+   "SubnetId": "subnet-025a37be6ce3994a6",
+   "VpcId": "vpc-01d79fe0a347ee196",
+   "InterfaceType": "interface",
+   "Operator": {
+    "Managed": false
+   }
+  }
+ ],
+ "RootDeviceName": "/dev/sda1",
+ "RootDeviceType": "ebs",
+ "SecurityGroups": [
+  {
+   "GroupId": "sg-0ba3b602ecdcea981",
+   "GroupName": "rpg-mmo-loadgen-i1-sg"
+  }
+ ],
+ "SourceDestCheck": true,
+ "Tags": [
+  {
+   "Key": "Name",
+   "Value": "rpg-mmo-loadgen-i1"
+  }
+ ],
+ "VirtualizationType": "hvm",
+ "CpuOptions": {
+  "CoreCount": 1,
+  "ThreadsPerCore": 2
+ },
+ "CapacityReservationSpecification": {
+  "CapacityReservationPreference": "open"
+ },
+ "HibernationOptions": {
+  "Configured": false
+ },
+ "MetadataOptions": {
+  "State": "applied",
+  "HttpTokens": "required",
+  "HttpPutResponseHopLimit": 2,
+  "HttpEndpoint": "enabled",
+  "HttpProtocolIpv6": "disabled",
+  "InstanceMetadataTags": "disabled"
+ },
+ "EnclaveOptions": {
+  "Enabled": false
+ },
+ "BootMode": "uefi-preferred",
+ "PlatformDetails": "Linux/UNIX",
+ "UsageOperation": "RunInstances",
+ "UsageOperationUpdateTime": "2026-12-14T03:32:18+00:00",
+ "PrivateDnsNameOptions": {
+  "HostnameType": "ip-name",
+  "EnableResourceNameDnsARecord": false,
+  "EnableResourceNameDnsAAAARecord": false
+ },
+ "MaintenanceOptions": {
+  "AutoRecovery": "default",
+  "RebootMigration": "default"
+ },
+ "CurrentInstanceBootMode": "uefi",
+ "NetworkPerformanceOptions": {
+  "BandwidthWeighting": "default"
+ },
+ "Operator": {
+  "Managed": false,
+  "HiddenByDefault": false
+ },
+ "InstanceId": "i-06c39713c4bc8202d",
+ "ImageId": "ami-02929a2256f3ab695",
+ "State": {
+  "Code": 16,
+  "Name": "running"
+ },
+ "PrivateDnsName": "ip-172-31-46-50.ap-southeast-2.compute.internal",
+ "PublicDnsName": "ec2-54-252-201-69.ap-southeast-2.compute.amazonaws.com",
+ "StateTransitionReason": "",
+ "KeyName": "rpg-test",
+ "AmiLaunchIndex": 0,
+ "ProductCodes": [],
+ "InstanceType": "c7i-flex.large",
+ "LaunchTime": "2026-12-16T15:32:26+00:00",
+ "Placement": {
+  "AvailabilityZoneId": "apse2-az3",
+  "GroupName": "",
+  "Tenancy": "default",
+  "AvailabilityZone": "ap-southeast-2b"
+ },
+ "Monitoring": {
+  "State": "disabled"
+ },
+ "SubnetId": "subnet-025a37be6ce3994a6",
+ "VpcId": "vpc-01d79fe0a347ee196",
+ "PrivateIpAddress": "172.31.46.50",
+ "PublicIpAddress": "<addr>"
+}

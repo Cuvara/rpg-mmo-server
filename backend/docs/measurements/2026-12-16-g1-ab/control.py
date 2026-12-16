@@ -524,46 +524,58 @@ def cmd_setup_env(args):
 
 
 def cmd_build_images(args):
-    df = ssh(SERVER, "df --output=avail -BM / | tail -1").stdout.decode().strip()
+    build_host = GENERATOR  # coordinator-directed deviation: no dedicated-volume resize
+    hold_renew()
+    write("session/build-cd-before.txt", wait_no_cd())
+    df = ssh(build_host, "df --output=avail -BM / | tail -1").stdout.decode().strip()
     avail = int(df.rstrip("M"))
-    write("session/disk-before-build.txt", df + "\n")
-    if avail < 4000:
-        raise RuntimeError(f"only {avail} MiB free on the dedicated host: the builds need about 4 GiB; "
-                           "growing the volume is a decision for the run lead, not for this script")
-    ssh(SERVER, f"mkdir -p {REMOTE}/src")
+    write("session/shared-disk-before-build.txt", df + "\n")
+    if avail < 3000:
+        raise RuntimeError(f"only {avail} MiB free on the shared build host; need about 3 GiB")
+    write("session/build-cache-before.jsonl", ssh(build_host, "docker buildx du --format=json").stdout)
+    write("session/build-runners-before.txt", runners())
+    tags = [f"rpg-mmo/gameserver-dotnet:g1ab-{img}" for img in SHAS]
+    for tag in tags:
+        if ssh(build_host, f"docker image inspect {tag} >/dev/null 2>&1", check=False).returncode == 0:
+            raise RuntimeError(f"refusing to overwrite an existing shared-host tag: {tag}")
+    write("session/build-owned-tags.json", json.dumps(tags, indent=1) + "\n")
+    ssh(build_host, f"mkdir -p {REMOTE}/src")
     for img, sha in SHAS.items():
         arch = sp.Popen(["git", "archive", sha, "backend"], cwd=REPO, stdout=sp.PIPE)
-        cp = sp.run(SSH + [host(SERVER), f"rm -rf {REMOTE}/src/{img} && mkdir -p {REMOTE}/src/{img} && tar -xf - -C {REMOTE}/src/{img}"],
+        cp = sp.run(SSH + [host(build_host), f"rm -rf {REMOTE}/src/{img} && mkdir -p {REMOTE}/src/{img} && tar -xf - -C {REMOTE}/src/{img}"],
                     stdin=arch.stdout, capture_output=True)
         arch.stdout.close()
         if arch.wait() or cp.returncode:
             raise RuntimeError(f"git archive export of {img} failed: " + mask(cp.stderr.decode(errors='replace')))
-        put(SERVER, f"{REMOTE}/src/{img}.sha", sha + "\n", "644")
+        put(build_host, f"{REMOTE}/src/{img}.sha", sha + "\n", "644")
     df_ = git("show", f"{DOCKERFILE_SHA}:backend/deploy/docker/Dockerfile.gameserver-dotnet", text=False).stdout
-    put(SERVER, f"{REMOTE}/Dockerfile.gameserver-dotnet", df_, "644")
+    put(build_host, f"{REMOTE}/Dockerfile.gameserver-dotnet", df_, "644")
     write("session/dockerfile-sha256.txt", hashlib.sha256(df_).hexdigest() + "\n")
-    upload_scripts(SERVER)
-    ssh(SERVER, f"rm -rf {REMOTE}/build; nohup {REMOTE}/build.sh > {REMOTE}/build-driver.log 2>&1 < /dev/null & echo started")
-    log("builds started on the dedicated host (one after the other); polling")
+    put(build_host, f"{REMOTE}/build.sh", (HERE / "build.sh").read_bytes())
+    ssh(build_host, f"test ! -e {REMOTE}/build || exit 75; nohup setsid {REMOTE}/build.sh > {REMOTE}/build-driver.log 2>&1 < /dev/null & echo $! > {REMOTE}/build-driver.pid; echo started")
+    log("builds started on the shared VM under task g1-ab hold (one after the other)")
     t0 = time.monotonic()
-    while ssh(SERVER, f"test -f {REMOTE}/build/BUILD_DONE", check=False).returncode:
-        if ssh(SERVER, f"test -f {REMOTE}/build/BUILD_FAILED", check=False).returncode == 0:
-            tail = ssh(SERVER, f"tail -n 30 {REMOTE}/build-driver.log; ls {REMOTE}/build; for f in {REMOTE}/build/build-*.log; do echo $f; tail -n 15 $f; done", check=False).stdout.decode()
+    while ssh(build_host, f"test -f {REMOTE}/build/BUILD_DONE", check=False).returncode:
+        hold_renew()
+        if ssh(build_host, f"test -f {REMOTE}/build/BUILD_FAILED", check=False).returncode == 0:
+            tail = ssh(build_host, f"tail -n 30 {REMOTE}/build-driver.log; ls {REMOTE}/build; for f in {REMOTE}/build/build-*.log; do echo $f; tail -n 15 $f; done", check=False).stdout.decode()
             write("session/build/build-failed.txt", tail)
             raise RuntimeError("a build failed; tail in session/build/build-failed.txt")
         if time.monotonic() - t0 > 3 * 3600:
             raise RuntimeError("builds took longer than 3 h")
         time.sleep(30)
     collect_build()
+    write("session/build-cache-after.jsonl", ssh(build_host, "docker buildx du --format=json").stdout)
+    write("session/build-runners-after.txt", runners())
 
 
 def collect_build():
     images = {}
     for name in ("preflight.txt", "base-digests.txt", "summary.txt", "image-ls.txt", "disk-after-build.txt"):
-        write("session/build/" + name, ssh(SERVER, f"cat {REMOTE}/build/{name}").stdout)
+        write("session/build/" + name, ssh(GENERATOR, f"cat {REMOTE}/build/{name}").stdout)
     for img, sha in SHAS.items():
-        write(f"session/build/build-{img}.log.tail", ssh(SERVER, f"tail -n 300 {REMOTE}/build/build-{img}.log").stdout)
-        line = ssh(SERVER, f"cat {REMOTE}/build/image-{img}.txt").stdout.decode().strip()
+        write(f"session/build/build-{img}.log", ssh(GENERATOR, f"cat {REMOTE}/build/build-{img}.log").stdout)
+        line = ssh(GENERATOR, f"cat {REMOTE}/build/image-{img}.txt").stdout.decode().strip()
         kv = dict(tok.partition("=")[::2] for tok in line.split())
         images[img] = {"sha": sha, "id": kv["id"], "revision": kv["revision"], "size": kv.get("size")}
         assert kv["revision"] == sha, f"image {img} revision label {kv['revision']} != {sha}"
@@ -571,11 +583,69 @@ def collect_build():
     log("images: " + json.dumps({k: v["id"][:19] for k, v in images.items()}))
 
 
+def cmd_load_images(args):
+    images = read_json("session/images.json", {})
+    transfers = []
+    for img in SHAS:
+        tag = f"rpg-mmo/gameserver-dotnet:g1ab-{img}"
+        started = stamp()
+        source = sp.Popen(SSH + [host(GENERATOR), f"docker save {tag}"], stdout=sp.PIPE, stderr=sp.PIPE)
+        target = sp.run(SSH + [host(SERVER), "docker load"], stdin=source.stdout, capture_output=True)
+        source.stdout.close()
+        source.stdout = None  # communicate() must not start a Windows reader on the closed pipe
+        _, source_err = source.communicate()
+        if source.returncode or target.returncode:
+            raise RuntimeError("image transfer failed: " + mask((source_err + target.stderr).decode(errors="replace")))
+        ssh(SERVER, f"docker tag {tag} g1ab/gameserver:{img}")
+        got = ssh(SERVER, f"docker image inspect g1ab/gameserver:{img} --format '{{{{.Id}}}}'").stdout.decode().strip()
+        assert got == images[img]["id"], f"transferred image {img} digest mismatch"
+        transfers.append(dict(img=img, image_id=got, source=GENERATOR, target=SERVER, start=started, end=stamp()))
+        write("session/image-transfers.json", json.dumps(transfers, indent=1) + "\n")
+        log(f"image {img} loaded; Docker image id identical on both hosts: {got}")
+    df = ssh(SERVER, "df --output=avail -BM / | tail -1").stdout.decode().strip()
+    write("session/dedicated-disk-after-load.txt", df + "\n")
+    if int(df.rstrip("M")) < 1536:
+        raise RuntimeError("dedicated host has less than 1.5 GiB free after image load")
+
+
+def cmd_build_cleanup(args):
+    tags = read_json("session/build-owned-tags.json", [])
+    if not tags:
+        return
+    # Only the session-owned build process group, never an image-name process kill.
+    p = shell(GENERATOR, f'''if test -f {REMOTE}/build-driver.pid; then
+  p=$(cat {REMOTE}/build-driver.pid)
+  if test -r /proc/$p/cmdline && tr '\\0' ' ' < /proc/$p/cmdline | grep -q '{REMOTE}/build.sh'; then
+    kill -TERM -- -"$p" 2>/dev/null || true
+  fi
+fi
+''')
+    out = p.stdout.decode()
+    for img, sha in SHAS.items():
+        tag = f"rpg-mmo/gameserver-dotnet:g1ab-{img}"
+        if tag not in tags:
+            continue
+        p = ssh(GENERATOR, f"docker image inspect {tag} --format '{{{{index .Config.Labels \"org.opencontainers.image.revision\"}}}}'", check=False)
+        if p.returncode:
+            out += f"{tag}: absent\n"
+            continue
+        if p.stdout.decode().strip() != sha:
+            raise RuntimeError(f"refusing to remove {tag}: revision no longer ours")
+        out += ssh(GENERATOR, f"docker image rm {tag}").stdout.decode()
+    write("cleanup/shared-build-tags.txt", stamp() + "\n" + out)
+    write("cleanup/shared-build-cache-left.jsonl", ssh(GENERATOR, "docker buildx du --format=json").stdout)
+    write("cleanup/shared-build-cache-policy.txt", "No shared builder cache pruned: new cache records can be reused by other builds, so exclusive ownership is not proven; full remaining cache inventory is retained.\n")
+
+
 # ------------------------------------------------------------------ one run
 
 def next_k(img, lvl, nocap):
     base = results_dir() / "server"
     ks = [int(m.group(1)) for p in (base.iterdir() if base.exists() else []) if (m := re.match(rf"^{re.escape(PREFIX)}-{img}{'-nocap' if nocap else ''}-p{lvl:03d}-r(\d+)$", p.name))]
+    # Reserve all future planned ids so an immediate INVALID repeat cannot be overwritten.
+    reserved = [x for x in block1() + block2() + headroom(lvl)
+                if x["img"] == img and x["players"] == lvl and (x["cpus"] == "none") == nocap]
+    ks += [int(x["run"].rsplit("-r", 1)[1]) for x in reserved]
     return max(ks, default=0) + 1
 
 
@@ -687,7 +757,7 @@ def execute(spec):
         if spec["role"] == "control":
             base = results_dir() / "server"
             ks = [int(m.group(1)) for p in base.iterdir() if (m := re.match(rf"^{PREFIX}-c0-idle-r(\d+)$", p.name))]
-            repeat = f"{PREFIX}-c0-idle-r{max(ks) + 1}"
+            repeat = f"{PREFIX}-c0-idle-r{max(ks + [2]) + 1}"
         else:
             repeat = rid(spec["img"], spec["players"], next_k(spec["img"], spec["players"], nocap), nocap)
         log(f"{spec['run']} INVALID ({o['invalid_reasons']}); repeating once as {repeat}, out of its rotation slot")
@@ -764,6 +834,7 @@ def cmd_cleanup(args):
     errors = []
     steps = [
         ("server container, env file, apt timers", lambda: write("cleanup/server-cleanup.txt", ssh(SERVER, f"{REMOTE}/server-arm.sh cleanup").stdout)),
+        ("shared build tags and cache inventory", lambda: cmd_build_cleanup([])),
         ("generator env file, binary and run dirs", lambda: write("cleanup/generator-cleanup.txt", shell(GENERATOR, f'''test ! -f {REMOTE}/gen.env || shred -u {REMOTE}/gen.env
 test ! -e {REMOTE}/gen.env && echo gen-env-shredded
 rm -rf {REMOTE}
@@ -771,6 +842,7 @@ test ! -e {REMOTE} && echo remote-dir-removed''').stdout)),
         ("security group rules", lambda: cmd_net_close([])),
         ("deploy hold", lambda: cmd_hold_clear([])),
         ("runners", lambda: cmd_runner_resume([])),
+        ("runner final state", lambda: write("cleanup/runners-final.txt", runners())),
     ]
     for name, fn in steps:
         try:
@@ -841,6 +913,7 @@ COMMANDS = {
     "plan": cmd_plan, "preflight": cmd_preflight, "start_server": cmd_start_server, "server_setup": cmd_server_setup,
     "gen_setup": cmd_gen_setup, "setup_env": cmd_setup_env, "build_images": cmd_build_images, "net_open": cmd_net_open,
     "net_close": cmd_net_close, "hold_take": cmd_hold_take, "hold_clear": cmd_hold_clear, "smoke": cmd_smoke,
+    "load_images": cmd_load_images,
     "control1": cmd_control1, "control2": cmd_control2, "block1": cmd_block1, "gate": cmd_gate, "block2": cmd_block2,
     "headroom": cmd_headroom, "run": cmd_run, "analyze": cmd_analyze, "runner_pause": cmd_runner_pause,
     "runner_resume": cmd_runner_resume, "cleanup": cmd_cleanup, "audit": cmd_audit, "status": cmd_status,

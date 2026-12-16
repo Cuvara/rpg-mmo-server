@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# G1 A/B: build the three game-server images on the dedicated host, one after the other, in one
+# G1 A/B: build the three game-server images on the shared VM, one after the other, in one
 # session, with ONE Dockerfile (develop's, passed with -f) and the same pulled base images.
 #
 # Layout expected on the host (written by control.py build_images):
@@ -14,6 +14,7 @@ trap 'touch "$OUT/BUILD_FAILED"' ERR
 SDK=mcr.microsoft.com/dotnet/sdk:10.0-alpine
 RT=mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra
 D=docker
+TAG=rpg-mmo/gameserver-dotnet:g1ab
 
 { date -u +%FT%TZ; df -h / | tail -1; free -m | sed -n 1,2p; } > "$OUT/preflight.txt"
 
@@ -33,9 +34,9 @@ for img in a c b; do
   $D buildx build --platform linux/amd64 --pull=false --load \
     --build-arg GIT_REVISION="$sha" \
     -f "$BASE/Dockerfile.gameserver-dotnet" \
-    -t "g1ab/gameserver:$img" "$BASE/src/$img/backend" > "$OUT/build-$img.log" 2>&1
+    -t "$TAG-$img" "$BASE/src/$img/backend" > "$OUT/build-$img.log" 2>&1
   t1=$(date +%s)
-  $D image inspect "g1ab/gameserver:$img" \
+  $D image inspect "$TAG-$img" \
     --format 'id={{.Id}} revision={{index .Config.Labels "org.opencontainers.image.revision"}} size={{.Size}} created={{.Created}} arch={{.Architecture}}' > "$OUT/image-$img.txt"
   echo "$img sha=$sha build_seconds=$((t1 - t0)) $(cat "$OUT/image-$img.txt")" >> "$OUT/summary.txt"
   df -h / | tail -1 >> "$OUT/disk-after-build.txt"

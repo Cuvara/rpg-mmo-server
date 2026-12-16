@@ -1,0 +1,2 @@
+mcr.microsoft.com/dotnet/sdk:10.0-alpine sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e mcr.microsoft.com/dotnet/sdk@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e
+mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine-extra sha256:3cbe25f1191732382e57618b43441c81fe08aee21e5a69efc18e5054c85a2b53 mcr.microsoft.com/dotnet/runtime-deps@sha256:3cbe25f1191732382e57618b43441c81fe08aee21e5a69efc18e5054c85a2b53

@@ -1,0 +1,12 @@
+    PID USER     %CPU ELAPSED COMMAND
+  72900 ubuntu    6.4       0 systemd
+  72896 root      0.4       2 sshd
+    881 root      0.2    4877 dockerd
+    642 root      0.2    4878 containerd
+      1 root      0.0    4883 systemd
+    229 root      0.0    4881 systemd-udevd
+   1138 root      0.0    4875 ssm-agent-worke
+    569 message+  0.0    4878 dbus-daemon
+    164 root      0.0    4882 systemd-journal
+     34 root      0.0    4883 pr/ttyS0
+  62118 root      0.0     737 kworker/0:0-cgroup_free

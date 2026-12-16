@@ -158,12 +158,28 @@ def window_hist(samples, w0, w1):
         es = [e for e in edges if e != float("inf") and e <= edge + 1e-12]
         return (total - cum[max(es)]) / total if (total and es) else None
 
+    def quantile(q):
+        if total <= 0:
+            return None
+        want, lower, prior = total * q, 0.0, 0.0
+        for edge in edges:
+            count = cum[edge]
+            if count >= want:
+                if edge == float("inf"):
+                    return lower * 1000
+                return (lower + (edge - lower) * (want - prior) / (count - prior)) * 1000
+            lower, prior = edge, count
+        return None
+
     cnt = first_value(b[1], "gameserver_tick_duration_seconds_count") - first_value(a[1], "gameserver_tick_duration_seconds_count")
     sm = first_value(b[1], "gameserver_tick_duration_seconds_sum") - first_value(a[1], "gameserver_tick_duration_seconds_sum")
     ov = first_value(b[1], "gameserver_tick_overruns_total") - first_value(a[1], "gameserver_tick_overruns_total")
     return {"ticks": total, "highest_bucket_ms": None if highest is None else (highest * 1000 if highest != float("inf") else "+Inf"),
+            "p99_bucket_ms": next((e * 1000 if e != float("inf") else "+Inf"
+                                   for e in edges if total > 0 and cum[e] >= total * 0.99), None),
             "above_10ms": above(0.01), "above_25ms": above(0.025), "above_50ms": above(0.05),
             "mean_ms": sm / cnt * 1000 if cnt else None, "overruns_window": ov,
+            "p50_ms": quantile(0.5), "p99_ms": quantile(0.99),
             "span_s": (b[0] - a[0]).total_seconds()}
 
 
@@ -382,7 +398,17 @@ def load_run(root, rid, images=None, roles=None):
 
     # ---- validity, record 3.5 ----
     why = []
+    if not r and meta and meta["kind"] == "cell":
+        why.append("loadtest result.json missing")
+    required_server = ("status-1hz.ndjson", "metrics-1hz.log", "cpu-stat.log", "docker-stats.log", "server-vmstat.log")
+    required_generator = ("loadgen-vmstat.log", "ci-runner-cpu.log")
+    missing = [f"server/{f}" for f in required_server if not read(s / f).strip()]
+    missing += [f"generator/{f}" for f in required_generator if not read(g / f).strip()]
+    if missing:
+        why.append("sampler files missing/empty: " + ", ".join(missing))
     if r:
+        if r.get("verdict", {}).get("invalid"):
+            why.append("loadtest INVALID: " + r["verdict"].get("reason", "unspecified"))
         if out["joined"] < out["players"] or out["failed"] > 0:
             why.append("join/drop")
         if out["sealed"] < out["players"] or out["binding"] < out["players"]:
@@ -393,14 +419,14 @@ def load_run(root, rid, images=None, roles=None):
             why.append("loadtest restarted_mid_run")
     elif meta and meta["kind"] != "smoke" and out["hist"] is None:
         why.append("no server samples in the window")
-    if out["oomkilled"] or out["restarts"] or out["container_status"] not in (None, "running", "exited"):
+    if out["oomkilled"] or out["restarts"] or out["container_status"] != "running":
         why.append("server restart/OOM")
     if not out["ready"].startswith("ready players_online=0 connections=0"):
         why.append("not clean at start")
     img = (meta or {}).get("img")
     if img and images.get(img):
         want = images[img]
-        if out["container"].get("image") not in (None, want.get("id")) or out["container"].get("revision") not in (None, want.get("sha")):
+        if out["container"].get("image") != want.get("id") or out["container"].get("revision") != want.get("sha"):
             why.append("container image/revision differs from the recorded build")
     if not out["container"]:
         why.append("container facts missing")
@@ -408,7 +434,8 @@ def load_run(root, rid, images=None, roles=None):
         cb = out["container"]
         nocap = bool(meta and meta.get("nocap"))
         if (cb.get("nanocpus") != ("0" if nocap else "1000000000")) or cb.get("memory") != "268435456" \
-                or cb.get("readonly") != "true" or cb.get("user") != "65532:65532":
+                or cb.get("readonly") != "true" or cb.get("user") != "65532:65532" \
+                or cb.get("pids") != "256" or cb.get("capdrop") != "[ALL]":
             why.append("container HostConfig differs from the record")
     gh = out["gen_host"]
     if gh["busy_med"] is None:
@@ -433,6 +460,9 @@ def load_run(root, rid, images=None, roles=None):
         out["tick_count_diff"] = diff
         if diff > 0.05:
             why.append("1 Hz differencing and loadtest differencing disagree on tick count")
+        out["tick_p99_crosscheck_delta_ms"] = out["hist"]["p99_ms"] - out["tick_p99_ms"]
+    if out["hist"] is None or out["container_cpu"] is None or out["status"] is None or out["gen_runner_cpu"] is None:
+        why.append("sampler window incomplete")
     out["invalid_reasons"] = why
     out["valid"] = not why
     if out.get("hist") and r:
@@ -486,8 +516,10 @@ def compare(xs_a, xs_b, band_fn):
     band = band_fn(ma)
     disjoint = max(xs_a) < min(xs_b) or max(xs_b) < min(xs_a)
     d = mb - ma
+    enough = len(xs_a) >= 3 and len(xs_b) >= 3
     return {"med_a": ma, "med_b": mb, "delta": d, "rel": d / ma if ma else None, "band": band,
-            "ranges_disjoint": disjoint, "over_band": abs(d) > band, "counts": disjoint and abs(d) > band,
+            "ranges_disjoint": disjoint, "over_band": abs(d) > band, "enough_repeats": enough,
+            "counts": enough and disjoint and abs(d) > band,
             "range_a": (min(xs_a), max(xs_a)), "range_b": (min(xs_b), max(xs_b)), "n_a": len(xs_a), "n_b": len(xs_b)}
 
 
@@ -526,6 +558,8 @@ GETTERS = [
     ("base-tick p50 (ms)", "tick_p50_ms", 2),
     ("**base-tick p99 (ms)**", "tick_p99_ms", 2),
     ("base-tick mean (ms)", "tick_mean_ms", 3),
+    ("server 1 Hz tick p99 (ms)", "hist.p99_ms", 3),
+    ("1 Hz minus loadtest p99 (ms)", "tick_p99_crosscheck_delta_ms", 3),
     ("ticks above 10 ms (share 0-1)", "hist.above_10ms", 4),
     ("ticks above 25 ms (share 0-1)", "hist.above_25ms", 4),
     ("ticks above 50 ms (share 0-1)", "hist.above_50ms", 4),
@@ -653,7 +687,7 @@ def print_attribution(res):
     print()
     print("### Attribution of the 100-player change (record 3.8 rule 5)")
     ra, rb, rc = (by.get((i, 100)) for i in ("a", "b", "c"))
-    if not ra or not rb:
+    if len(ra or []) < 3 or len(rb or []) < 3:
         print("- The 100-player block did not run or is incomplete: the TIER-SIZING 5.1 question stays OPEN and condition 13 is not CLOSED.")
         return
     ab = compare(getv(ra, "tick_p99_ms"), getv(rb, "tick_p99_ms"), BANDS["tick_p99_ms"])
@@ -665,7 +699,9 @@ def print_attribution(res):
         which = "the hooks step (A->C)" if (ac and ac["counts"]) else ("the later changes (C->B)" if (cb and cb["counts"]) else "neither step alone (both inside the band)")
         print(f"- A->B counted at 100 players ({ab['delta']:+.2f} ms): the code contributes; the larger step is {which}.")
     elif below_i1:
-        print("- A->B not counted, and B's p99 range sits below I1's range by more than the band: the shared host's co-tenants contributed.")
+        print("- A->B not counted, and B's p99 range sits below I1's range by more than the band: "
+              "the preregistered rule 5 selects 'the shared host's co-tenants contributed'. "
+              "The five simultaneous changes in record 2.1/3.10 prevent isolating co-tenant causation or its size.")
     else:
         print("- A->B not counted and B is not below I1's range: the I1 reading is NOT ATTRIBUTED to the code or to the co-tenants; "
               "remaining candidates (untested): the Postgres/Redis store, the generator host, the day.")
@@ -688,7 +724,7 @@ def print_headroom(res):
 
 
 def print_controls(res):
-    ctl = sorted([o for o in res if o.get("kind") == "control"], key=lambda o: o["k"])
+    ctl = sorted([o for o in res if o.get("kind") == "control"], key=lambda o: o["started"])
     print()
     print("### Controls and drift check (record 3.4)")
     for o in ctl:
@@ -696,13 +732,14 @@ def print_controls(res):
         print(f"- {o['run']}: {'valid' if o['valid'] else 'INVALID ' + str(o['invalid_reasons'])}; ticks {fmt(h.get('ticks'), 0)}, top bucket {h.get('highest_bucket_ms')}, "
               f"mean {fmt(h.get('mean_ms'), 4)} ms, hz {fmt((o.get('status') or {}).get('hz_med'))}, ctr CPU {fmt(c.get('cpu_med'), 2)}/{fmt(c.get('cpu_max'), 2)} %, "
               f"host busy med {fmt(sh['busy_med'], 1)} / max {sh['busy_max']}, steal max {sh['st_max']}, load1 max {sh['load1_max']}")
-    if len(ctl) >= 2:
-        a, b = ctl[0], ctl[-1]
+    valid_ctl = [o for o in ctl if o["valid"]]
+    if len(valid_ctl) >= 2:
+        a, b = valid_ctl[0], valid_ctl[-1]
         checks = [("host busy (+-2)", (b["server_host"]["busy_med"] or 0) - (a["server_host"]["busy_med"] or 0), 2),
                   ("container CPU (+-1)", ((b.get("container_cpu") or {}).get("cpu_med") or 0) - ((a.get("container_cpu") or {}).get("cpu_med") or 0), 1),
                   ("steal (+-1)", (b["server_host"]["st_max"] or 0) - (a["server_host"]["st_max"] or 0), 1),
                   ("load1 (+-0.3)", (b["server_host"]["load1_max"] or 0) - (a["server_host"]["load1_max"] or 0), 0.3)]
-        same_bucket = (a.get("hist") or {}).get("highest_bucket_ms") == (b.get("hist") or {}).get("highest_bucket_ms")
+        same_bucket = (a.get("hist") or {}).get("p99_bucket_ms") == (b.get("hist") or {}).get("p99_bucket_ms")
         for name, d, bound in checks:
             print(f"  - r2 - r1 {name}: {d:+.2f} {'within' if abs(d) <= bound else 'OUTSIDE'}")
         print(f"  - tick bucket {'same' if same_bucket else 'DIFFERENT'}")
@@ -714,6 +751,16 @@ def print_position(res):
     print()
     print("### Order effect (tick mean residual against run order, per level)")
     for lvl in sorted({k[1] for k in by}):
+        for arm in ("a", "c", "b"):
+            runs = sorted(by.get((arm, lvl), []), key=lambda o: ts(o["started"]))
+            if len(runs) < 3:
+                continue
+            ys_arm = [o["tick_mean_ms"] for o in runs]
+            slope_arm = st.linear_regression(list(range(len(runs))), ys_arm).slope
+            delta_arm = slope_arm * (len(runs) - 1)
+            band = BANDS["tick_mean_ms"](st.median(ys_arm))
+            print(f"- {arm.upper()}, {lvl} players: {len(runs)} chronological repeats, slope {slope_arm:+.5f} ms per repeat, "
+                  f"session movement {delta_arm:+.4f} ms, band {band:.4f} ms: {'OUTSIDE' if abs(delta_arm) > band else 'within'}")
         pts = []
         for (arm, l), runs in by.items():
             if l != lvl or arm in ("b-nocap", "b-pair"):

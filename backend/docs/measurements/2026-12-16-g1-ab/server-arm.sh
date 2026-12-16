@@ -173,6 +173,8 @@ elif [ "$ACT" = cleanup ]; then
   test ! -e "$ENVF" && echo env-file-shredded
   sudo systemctl start apt-daily.timer apt-daily-upgrade.timer || true
   systemctl is-active apt-daily.timer apt-daily-upgrade.timer || true
+  sudo systemctl start unattended-upgrades
+  systemctl is-active unattended-upgrades
 else
   echo "usage: server-arm.sh setup | facts <out> | start <run_id> <img> <cpus|none> | stop <run_id> | cleanup" >&2; exit 2
 fi

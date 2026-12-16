@@ -1,0 +1,12 @@
+    PID USER     %CPU ELAPSED COMMAND
+  12886 ubuntu    8.1       0 systemd
+    881 root      0.4     896 dockerd
+    642 root      0.4     897 containerd
+      1 root      0.1     902 systemd
+     34 root      0.0     902 pr/ttyS0
+   1138 root      0.0     895 ssm-agent-worke
+    580 root      0.0     897 amazon-ssm-agen
+    229 root      0.0     901 systemd-udevd
+    164 root      0.0     901 systemd-journal
+    569 message+  0.0     897 dbus-daemon
+    582 root      0.0     897 snapd
