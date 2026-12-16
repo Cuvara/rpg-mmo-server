@@ -1,0 +1,11 @@
+cleanup started 2026-12-16T20:30:03Z
+OK   teardown: 
+FAIL server cleanup: remote exit 1: 
+OK   generator: shred env files, remove session directory: removed
+OK   security group rules: 
+OK   ssh rule: no session SSH rule
+OK   hold: 
+OK   runners: 
+OK   stop dedicated host: stopped
+OK   workstation artifacts: removed
+verify {"server_state": "stopped", "state_reason": "User initiated (2026-12-16 20:30:19 GMT)", "session_sg_rules_left": [], "hold_ours": false, "holds_present": [], "runners": "2026-12-16T20:30:57Z\ncuvara-vm-1 status=online busy=true\ncuvara-vm-2 status=offline busy=false\noracle-a1-test-cloud status=online busy=false\n", "at": "2026-12-16T20:30:57Z"}

@@ -1,0 +1,13 @@
+{
+ "started": "2026-12-16T20:32:47Z",
+ "purpose": "cleanup only; no timed cells",
+ "added_tags": [],
+ "changed_baseline_tags": [
+  "rpg-mmo/gameserver-dotnet:dev",
+  "rpg-mmo/gateway:dev"
+ ],
+ "error": "baseline image tags changed; preserve images and report for recovery",
+ "finished": "2026-12-16T20:35:43Z",
+ "server_state": "stopped",
+ "state_reason": "User initiated (2026-12-16 20:35:25 GMT)"
+}

@@ -1,0 +1,40 @@
+{
+ "runs": [],
+ "cells": {},
+ "density": {
+  "idle": {
+   "max_n": 0,
+   "first_fail_n": null,
+   "binding": null,
+   "detail": [],
+   "bracketed": false
+  },
+  "loaded": {
+   "max_n": 0,
+   "first_fail_n": null,
+   "binding": null,
+   "detail": [],
+   "bracketed": false
+  }
+ },
+ "footprint": {
+  "idle": {
+   "mem_per_tenant_mib": null,
+   "mem_fit": null,
+   "busy_points_per_tenant": null,
+   "busy_fit": null,
+   "docker_stats_sum_med_mib": null,
+   "docker_stats_cpu_sum_med_pct": null,
+   "outside_docker_stats_mib": null
+  },
+  "loaded": {
+   "mem_per_tenant_mib": null,
+   "mem_fit": null,
+   "busy_points_per_tenant": null,
+   "busy_fit": null,
+   "docker_stats_sum_med_mib": null,
+   "docker_stats_cpu_sum_med_pct": null,
+   "outside_docker_stats_mib": null
+  }
+ }
+}

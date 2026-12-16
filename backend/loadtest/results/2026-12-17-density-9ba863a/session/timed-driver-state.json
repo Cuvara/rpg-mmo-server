@@ -1,0 +1,6 @@
+{
+ "started": "2026-12-16T20:25:55Z",
+ "phases": [],
+ "outcome": "aborted: RuntimeError: remote exit 4: template parsing error: template: :1:56: executing \"\" at <.Config.Labels>: map has no entry for key \"Labels\"\n\nMISSING postgres:16.4-alpine\n",
+ "cells_ended": "2026-12-16T20:30:03Z"
+}

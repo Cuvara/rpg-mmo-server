@@ -411,3 +411,162 @@ cleared, runners restarted or "no runner paused".
 - **Not an isolation verdict.** Latency of one tenant while another is stressed is J1's question.
 - **Images of the shared dev stack**, not a pinned release image; the build is recorded, not chosen.
 - **Max tick is a bucket bound**; the 8.33 ms limit is an ASSUMPTION.
+
+## 4. Session facts and outcome
+
+**BLOCKED before the first timed run. No density was measured.** The committed image precondition
+check failed on a missing metadata field in the Postgres image. The session stopped at that point,
+as required by 2.5; it did not substitute an image, change the stack, bypass the check or resume the
+sweep. Sections 1-3 and the registered driver scripts remain unchanged.
+
+The pre-registration commit is `9ba863a90909f0fe0b692f7b147db8de0c80d237`, also the session HEAD.
+Evidence is in [`../../loadtest/results/2026-12-17-density-9ba863a/`](../../loadtest/results/2026-12-17-density-9ba863a/).
+The record's date is local (Asia/Bangkok); the timestamps below are UTC on 2026-12-16.
+
+| Event | UTC | Evidence under the results directory |
+|---|---|---|
+| Read-only preflight | 20:25:19-20:25:30 | `session/preflight-*`: dedicated host stopped, shared VM running, both holds absent, no active CD run |
+| Registered driver started | 20:25:55 | `session/timed-driver-state.json` |
+| Shared-VM hold taken / cleared | 20:26:03 / 20:27:00 | `session/hold-taken-202603.txt`, `session/hold-cleared-202700.txt` |
+| Dedicated-host start requested / running / status checks OK | 20:27:02 / 20:27:21 / 20:29:09 | `session/instance-times.json` |
+| Host setup | 20:29:15-20:29:25 | `session/run-log.ndjson`, `session/server-setup.txt` |
+| Precondition failed; cleanup started | 20:30:03 | `session/abort-traceback.txt`, `cleanup/cleanup.txt` |
+| First cleanup stop requested / instance verified stopped | 20:30:17 / 20:30:51 | `session/instance-times.json`, `cleanup/verify.json` |
+
+Generator: built on the workstation from the pre-registration commit, Go 1.27.0, Linux/amd64,
+CGO disabled; exact build details and binary SHA-256 are in `session/generator-build.txt`.
+The shared stack's game-server and gateway images both have revision
+`0cc600286d1d88340589077d4d04967736d3b2b3`. Their saved artifacts and the Nakama plugin are identified
+in `session/artifacts.json`; both transferred layer lists matched (`session/image-transfers.json`).
+No shared-VM service or container was restarted, and this session paused no runner.
+
+## 5. Failed precondition and validity
+
+`server-arm.sh images-check` uses this template for each of the five images:
+
+```
+id={{.Id}} revision={{index .Config.Labels "org.opencontainers.image.revision"}} size={{.Size}}
+```
+
+For `postgres:16.4-alpine`, Docker returned `map has no entry for key "Labels"` while evaluating
+`.Config.Labels`. The script then printed `MISSING postgres:16.4-alpine` and exited 4. The controller
+raised from `cmd_server_setup`, and `run-session.py` recorded an aborted outcome and exited 1 after
+cleanup. The failure is in the precondition instrument; it does not establish that the image is
+absent or that any resource limit was reached. The later cleanup-only inspection records image
+presence separately in `cleanup/recovery-r2/image-presence.json`: all five expected images existed;
+Postgres and Redis both lacked `Config.Labels`. The printed `MISSING` was therefore misleading.
+
+F3's complete image gate and F4's post-image disk gate were not passed. No control, smoke, tenant
+provision command or timed cell was reached. There is no valid run, invalid run, failing density
+cell or measured binding resource. No control drift check or footprint fit is available.
+
+**Empty-analysis caveat:** the unchanged analyzer emitted `max_n: 0` for both modes in `summary.json`
+and "max tenants per host 0" in `analysis.md` despite having an empty run list. Those are its initial
+accumulator values, **not measured density, not a failed N=1, and not a density lower bound**. The
+interpretation in this record and the results README is authoritative: both maxima are NOT_MEASURED.
+
+## 6. Run index and cell results
+
+| Planned run ids (prefix `dens-20261217-`) | Executed | Valid / invalid | Result |
+|---|---:|---|---|
+| `c0-r1..r3` | 0 / 3 | n/a | NOT_RUN: setup image gate failed |
+| `smoke-n01` | 0 / 1 | n/a | NOT_RUN: no tenant provisioned |
+| `n01-idle-r1..r3`, then N=2..20 as the stop rules allow | 0 | n/a | NOT_RUN: setup image gate failed |
+| `n01-p025-r1..r3`, then N=2..20 as the stop rules allow | 0 | n/a | NOT_RUN: setup image gate failed |
+| `c0post-r1..r3` after teardown and quiet gap | 0 / 3 | n/a | NOT_RUN: the timed phase was never entered |
+
+There are **0 executed timed runs, 0 executed smoke runs, 0 measured cells and 0 provisioned test
+tenants**. These are execution counts from the phase log, not zero resource readings. No run id
+was issued to either host, so no per-run server or generator directory exists. Teardown still ran
+and listed zero test containers, volumes, networks and registry rows (`teardown/verify.txt`).
+
+## 7. Expected versus measured; sizing analysis
+
+| Claim / object | Expected in sections 2-3 | Measured | Evidence and validity |
+|---|---|---|---|
+| Maximum idle Starter stacks on this host | 11 (7-16), memory binding | NOT_MEASURED | No N=1 cell or control; setup blocked |
+| Maximum loaded Starter stacks, 25 sealed bots each | 9 (6-14), memory binding | NOT_MEASURED | No loaded cell or control; setup blocked |
+| Binding resource, idle / loaded | Memory; disk runner-up idle, tick runner-up loaded | NOT_MEASURED | Metadata-template failure is an operational blocker, not a density resource bound |
+| Fixed memory / host CPU per tenant | 260 / 300 MiB idle / loaded; slopes from 3.2 | NOT_MEASURED | No samples or distinct N values; no `docker stats` or host fit |
+| Gateway / Nakama path latency | Gateway median 2 ms; Nakama median 3 ms | NOT_MEASURED | No probes executed |
+| Two tenants per host assumption | Expected to pass both modes | UNTESTED | Neither supports nor contradicts the assumption; no measured margin |
+| Nominal 4 GiB host and larger shapes | Linear estimate using measured baseline and loaded slope (3.10 rule 5) | NOT_ESTIMATED | Neither input was measured; no numerical projection is justified |
+
+The host remained the registered `c7i-flex.large`; it was not resized and no volume was changed.
+This session provides no measured tenant count for the 4 GiB class and no evidence about bigger
+tenant shapes. A later 4/8/16/32 GiB projection must be labelled **ESTIMATE (linear), not measured**
+and use a successful session's baseline and loaded slope, including the separately stated monitoring
+allowance. The pre-run expectations above remain predictions, not sizing recommendations.
+
+## 8. Deviations and limitations
+
+- No registered script or section 1-3 was edited, and no setup gate was bypassed. The failed
+  precondition ended the session before the timed phase.
+- The automatic host cleanup returned exit 1. Its evidence is retained in `cleanup/cleanup.txt`;
+  the controller continued the remaining cleanup steps, stopped the instance and ran the analyzer.
+  That first cleanup report alone therefore does not prove all host housekeeping completed.
+- A separate `cleanup-recovery.py` was added after the abort and syntax checked before execution.
+  It performs a cleanup-only restart, captures the saved image inventory and image-presence facts,
+  preserves pre-existing images, resumes apt services, removes the session directory and stops the
+  instance again in `finally`. It executes no control, tenant command or load. Its timestamps and
+  outcomes are retained in `cleanup/recovery/report.json` and `cleanup/recovery-r2/report.json`.
+  Created at 20:32:20 UTC, the first recovery ran 20:32:47-20:35:43. Its inventory guard found the
+  imported images had moved two pre-existing `:dev` tags; it preserved the images and stopped the
+  instance without proceeding. At 20:36:39 the helper was amended to restore the exact saved image
+  IDs and remove only the imported IDs. The second recovery ran 20:36:41-20:39:34 and completed.
+  These are cleanup deviations after the aborted measurement, not additional measurement attempts.
+- Factory's installed plugin reported 1.9.2 while its source reported 1.11.0 (STALE). The executed
+  measurement scripts were the committed repository drivers, not scripts from either plugin copy.
+- All limits in 3.11 remain. With no measured run, no conclusion about density, isolation, tick
+  behaviour, sustained load, per-tenant footprint or gateway/Nakama performance follows.
+
+## 9. Final cleanup state
+
+**Cleanup complete after the disclosed recovery; dedicated instance STOPPED.** Evidence in the
+original cleanup report is retained, including its host-housekeeping failure. Final evidence is
+`cleanup/recovery-r2/report.json`, `cleanup/recovery-r2/housekeeping.txt`, and
+`cleanup/final-verify.json`; the last file comes from fresh read-only EC2, SG and shared-VM checks.
+
+| Item | Final state | Evidence / UTC timestamp |
+|---|---|---|
+| Test tenants | 0 provisioned; none to deprovision or purge. Teardown ran and verified 0 containers, 0 volumes, 0 networks, 0 registry rows | `teardown/verify.txt`, `teardown/exit.txt` (exit 0); repeated container/volume/network check in recovery housekeeping |
+| Dedicated-host images | 2 original `:dev` tags restored to their saved image IDs; 2 imported image IDs removed; complete tag/ID inventory matches the pre-session baseline | `cleanup/recovery-r2/restored-tags.json`, `image-remove-id-*.txt`, `images-before-session.txt`, `images-after-recovery.txt`, `report.json` |
+| Apt services | `apt-daily.timer`, `apt-daily-upgrade.timer`, `unattended-upgrades` all active before final stop | `cleanup/recovery-r2/housekeeping.txt`, 20:38:57 |
+| Dedicated-host session directory | `/home/ubuntu/density` removed; absence checked | Same housekeeping evidence, 20:38:57 |
+| Shared-VM session directory / generator env files | Session directory removed and absence checked again; no tenant env file was ever created | Original cleanup and `cleanup/final-shared-vm.txt` |
+| Temporary SG ingress | No measurement or SSH rule was added: `net_open` was never reached and existing SSH ingress worked. No session rule needed revocation; 0 matching rules remain | `cleanup/final-verify.json`; original cleanup says no open session rule and no session SSH rule |
+| Deploy holds | This session's setup hold cleared at 20:27:00; both hold files absent at final verification | `session/hold-cleared-202700.txt`, `cleanup/final-verify.json` |
+| Runners | **No runner paused by this session; none required restart.** The pre-existing offline `cuvara-vm-2` stayed offline; it was not taken over | `session/preflight-runners.txt`, `cleanup/runner-resume.txt`, `cleanup/final-verify.json` |
+| Workstation saved image artifacts | Removed; absence checked | Original cleanup and `cleanup/final-verify.json` |
+| Dedicated instance | `i-06c39713c4bc8202d` **stopped**, confirmed by `describe-instances` after final stop | `cleanup/recovery-r2/report.json`, 20:39:34; fresh check in `cleanup/final-verify.json` |
+| Shared VM | Still running | `cleanup/final-verify.json` |
+
+The first automatic host cleanup had **0 new tag names** to remove: its before/after inventories
+had the same 11 tag names, although two pointed to different image IDs. Consequently the empty
+`comm ... | grep -v '<none>' | while ...` pipeline returned 1 under `pipefail`, exiting before apt
+service restart and directory removal. The recovery restores tag identities as well as tag names;
+it does not run the registered cleanup's broad image prune. No pre-existing image was removed.
+
+## 10. Checks and follow-ups
+
+No test suite was run: this implementation dispatch permits only syntax checks for edited files;
+the separate verify session owns test execution. The added cleanup helper was syntax checked
+before each execution. Final evidence-format checks, pre-registration preservation and the
+controller's secret/address audit are indexed in the results directory's `session/worker-report.md`.
+The audit must show zero findings before these files are committed by the task lead.
+
+The following remain for the task lead; they were not worked around in a live density run:
+
+1. Make the image precondition handle an absent `Config.Labels` field while still checking image
+   existence and the revision labels of the two first-party images. All five images were present;
+   the missing metadata field stopped this run.
+2. Make the registered cleanup handle an empty added-image list and restore overwritten baseline
+   tags. Keep image removal restricted to session imports; retain the failed cleanup evidence.
+3. Make the analyzer report NOT_MEASURED when no runs exist, rather than displaying a zero maximum.
+4. Run a fresh authorized density session after those fixes and their required verification. This
+   session does not supply the requested N=1.. sweep, 3-repeat cells, footprint, density bracket,
+   binding resource or larger-shape estimate. The two-per-host assumption remains unmeasured.
+
+No commit, stage, stash, branch switch, merge or push was performed by this worker. Updates to
+`TIER-SIZING.md`, `READINESS-REVIEW.md` and `CHANGELOG` belong to the task lead; this subtask edited
+only its assigned measurement record/script directory and results directory.

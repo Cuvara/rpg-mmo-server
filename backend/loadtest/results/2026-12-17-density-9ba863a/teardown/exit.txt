@@ -1,0 +1,6 @@
+2026-12-16T20:30:09Z exit=0
+containers:
+volumes:
+networks:
+registry:
+teardown-verified
