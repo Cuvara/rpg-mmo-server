@@ -121,6 +121,13 @@ uses the existing `sendKickAndClose(cc, duplicate_login)` two-frame sequence. Ki
 reason, `MsgKick` and `MsgDisconnect` frames are unchanged: **no wire change**. Pub/Sub
 is not used (ADR-5); the Streams consumer group stays.
 
+The implementation rechecks the token/jti under the connection identity lock
+before marking an eviction. A per-socket latch counts and queues it once when
+stream redelivery races an ownership check. Token lookup also checks accepted
+connections when overlapping local auth handlers tracked in a different order
+from their claims. A socket already marked for eviction cannot acquire a new
+identity; an in-flight claim on that socket is released conditionally.
+
 ### Decision 5 — fenced cleanup, refresh, update and convergence
 
 - `cleanupSession` calls `ReleaseGameSession(token)`. A superseded socket never deletes

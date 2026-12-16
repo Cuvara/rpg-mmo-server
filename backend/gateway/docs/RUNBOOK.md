@@ -58,3 +58,32 @@ rise in lost leases or slot errors calls for checking Redis latency and paused
 gateway processes. A rising full count with available pods is expected under
 ADR-2: a full map must not be expanded into another copy of the world. Labels
 use configured games (otherwise `other`), never map IDs or player IDs.
+
+## Duplicate-login metrics
+
+| Counter | Labels | Meaning |
+|---|---|---|
+| `gateway_duplicate_login_kicks_total` | `game`, `path=local\|remote\|self_check\|ownership_check` | One per evicted gateway socket; game labels use configured games or `other` |
+| `gateway_gateway_kick_publish_total` | `result=ok\|error` | Gateway supersede publish outcomes; `gateway_kick_publish_total` still counts the separate game-server stream |
+
+On the new gateway, find `duplicate login detected` and `published gateway
+kick` by game and user, with `old_gateway` and `new_gateway`. On the old
+gateway, correlate `kick consumer: closing superseded connection` with
+`duplicate login kick path=remote` and `client evicted reason=duplicate_login`.
+The `conn` field identifies the actual evicted socket. Owner tokens are not
+credentials and are not included in logs or Prometheus labels.
+
+A `self_check` means the newer owner won during auth; `ownership_check` means
+activity, pong refresh or the EnterWorld update found a successor. These paths
+also recover from delayed or unavailable kick delivery. A rising publish
+`error` count calls for checking `publish gateway kick`, Redis connectivity
+and the `events:gateway_kick` stream/`gw:{gateway_id}` consumer groups. A failed
+publish does not refuse the new login; an idle old connection checks ownership
+at most once per minute while store errors continue to fail open.
+
+Session ownership uses the existing session key and sliding one-hour TTL;
+there is no new lock to delete. A new login swaps the record immediately and
+does not wait for a crashed gateway or its TTL. Keep gateway instance IDs
+unique so each running gateway has its own kick consumer group. During a
+rolling deploy an older gateway still uses jti and retains its pre-world
+limitation until it is upgraded.
