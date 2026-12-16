@@ -14,6 +14,9 @@ import (
 const allocationLeaseMargin = 5 * time.Second
 
 func (s *RegistryService) allocateCoordinated(ctx context.Context, gameID, mapID string) (info storage.ServerInfo, err error) {
+	if !s.scope.Allows(gameID) {
+		return storage.ServerInfo{}, fmt.Errorf("%w: %q", ErrOutOfScope, gameID)
+	}
 	wait := s.allocWaitTimeout
 	if wait <= 0 {
 		wait = DefaultAllocationWaitTimeout
@@ -63,6 +66,9 @@ func (s *RegistryService) allocateCoordinated(ctx context.Context, gameID, mapID
 }
 
 func (s *RegistryService) awaitMapRegistration(ctx context.Context, gameID, mapID string, timeout time.Duration) (storage.ServerInfo, error) {
+	if !s.scope.Allows(gameID) {
+		return storage.ServerInfo{}, fmt.Errorf("%w: %q", ErrOutOfScope, gameID)
+	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	interval := s.allocPollInterval
