@@ -76,6 +76,7 @@ type logger interface {
 // works the same whether the registry lives in-process (MemoryServerRegistry)
 // or in Redis (redisstore.ServerRegistry, shared by every gateway instance).
 type RegistryService struct {
+	scope       Scope
 	reg         storage.ServerRegistry
 	allocator   Allocator
 	coordinator storage.AllocationCoordinator
@@ -129,6 +130,9 @@ type allocationCall struct {
 
 // Option customises a RegistryService at construction time.
 type Option func(*RegistryService)
+
+// WithScope restricts assignment and allocation to the configured games.
+func WithScope(scope Scope) Option { return func(s *RegistryService) { s.scope = scope } }
 
 // WithCoordinator enables cross-replica map allocation single-flight. Nil keeps
 // the original in-process allocation path.
@@ -395,6 +399,9 @@ func (s *RegistryService) FindServer(ctx context.Context, mapID string) (storage
 // map. An absent game identifies the default game.
 func (s *RegistryService) FindServerGame(ctx context.Context, gameID, mapID string) (storage.ServerInfo, error) {
 	gameID = constants.GameOrDefault(gameID)
+	if !s.scope.Allows(gameID) {
+		return storage.ServerInfo{}, fmt.Errorf("%w: %q", ErrOutOfScope, gameID)
+	}
 	info, err := s.findServer(ctx, gameID, mapID)
 	if err != nil {
 		return storage.ServerInfo{}, err
@@ -431,6 +438,14 @@ func (s *RegistryService) findServer(ctx context.Context, gameID, mapID string) 
 // selectRegisteredServer applies identical game, map and capacity checks to
 // ordinary lookups and cross-replica allocation followers without allocating.
 func (s *RegistryService) selectRegisteredServer(servers []storage.ServerInfo, gameID, mapID string) (storage.ServerInfo, error) {
+	// Tenant scope (DESIGN.md "Tenant allocation scope"): an out-of-scope game
+	// is refused before any entry is considered. Once the game is in scope,
+	// Scope.Admits reduces to the same-game rule below, which refuses a
+	// foreign-game entry loudly rather than filtering it away: filtering would
+	// turn an inconsistent index into an allocation.
+	if !s.scope.Allows(gameID) {
+		return storage.ServerInfo{}, fmt.Errorf("%w: %q", ErrOutOfScope, gameID)
+	}
 
 	// Defence in depth on the registry path. FindByGameAndMapID is keyed by
 	// (game, map_id), so every entry should already serve that game and map; one that does not
@@ -616,6 +631,9 @@ func (s *RegistryService) rememberMismatch(gameID, mapID string) {
 // deployment rather than a transient fault, and each retry of it costs a
 // GameServer that is never reclaimed.
 func (s *RegistryService) allocateOnce(ctx context.Context, gameID, mapID string) (storage.ServerInfo, error) {
+	if !s.scope.Allows(gameID) {
+		return storage.ServerInfo{}, fmt.Errorf("%w: %q", ErrOutOfScope, gameID)
+	}
 	s.allocMu.Lock()
 	if call, ok := s.allocInFlight[gameMapKey{gameID, mapID}]; ok {
 		s.allocMu.Unlock()
@@ -683,6 +701,9 @@ func (s *RegistryService) allocateOnce(ctx context.Context, gameID, mapID string
 // allocateAndWait requests one new instance for mapID and blocks until that
 // instance has registered itself, or the wait window expires.
 func (s *RegistryService) allocateAndWait(ctx context.Context, gameID, mapID string) (storage.ServerInfo, error) {
+	if !s.scope.Allows(gameID) {
+		return storage.ServerInfo{}, fmt.Errorf("%w: %q", ErrOutOfScope, gameID)
+	}
 	allocated, aerr := s.allocator.AllocateServer(ctx, gameID, mapID)
 	if aerr != nil {
 		s.metrics.AllocationResultGame(gameID, false)
@@ -693,7 +714,7 @@ func (s *RegistryService) allocateAndWait(ctx context.Context, gameID, mapID str
 		s.metrics.AllocationResultGame(gameID, false)
 		return storage.ServerInfo{}, fmt.Errorf("allocated server for map %s: %w", mapID, werr)
 	}
-	if serverGame := constants.GameOrDefault(ready.GameID); serverGame != gameID {
+	if serverGame := constants.GameOrDefault(ready.GameID); !s.scope.Admits(ready, gameID) {
 		s.metrics.AllocationResultGame(gameID, false)
 		s.rememberMismatch(gameID, mapID)
 		if s.log != nil {
@@ -863,6 +884,9 @@ func (s *RegistryService) trackServer(info storage.ServerInfo) {
 // dialable, while the pod's own entry carries the composed address that is.
 func (s *RegistryService) AllocateDungeon(ctx context.Context, gameID, contentID string) (storage.ServerInfo, error) {
 	gameID = constants.GameOrDefault(gameID)
+	if !s.scope.Allows(gameID) {
+		return storage.ServerInfo{}, fmt.Errorf("%w: %q", ErrOutOfScope, gameID)
+	}
 	okResult := false
 	defer func() { s.metrics.AllocationResultGame(gameID, okResult) }()
 	ka, ok := s.allocator.(KindAllocator)
@@ -880,7 +904,7 @@ func (s *RegistryService) AllocateDungeon(ctx context.Context, gameID, contentID
 	if err != nil {
 		return storage.ServerInfo{}, fmt.Errorf("allocate dungeon %q: server %s: %w", contentID, allocated.ServerID, err)
 	}
-	if serverGame := constants.GameOrDefault(info.GameID); serverGame != gameID {
+	if serverGame := constants.GameOrDefault(info.GameID); !s.scope.Admits(info, gameID) {
 		if s.log != nil {
 			s.log.Warn("allocated dungeon server belongs to a different game; refusing the assignment",
 				"requested_game_id", gameID, "server_game_id", serverGame,

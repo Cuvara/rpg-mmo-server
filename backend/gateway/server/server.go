@@ -1457,7 +1457,7 @@ func clientSafeAssignError(err error) string {
 	// retry that is exactly how un-reclaimable pods pile up.
 	case errors.Is(err, registry.ErrNoCapacity):
 		return msgFleetBusy
-	case errors.Is(err, registry.ErrNoServerAvailable):
+	case errors.Is(err, registry.ErrNoServerAvailable), errors.Is(err, registry.ErrOutOfScope):
 		return msgNoServerAvailable
 	// The two party failures are the client's own fault and terminal. They are
 	// checked before the generic cases so a membership refusal is never reported
