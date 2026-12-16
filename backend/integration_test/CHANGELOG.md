@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- `singleflight_e2e_test.go` exercises concurrent joins through two Redis-backed gateways, capacity reservations, allocator single-flight, and lock TTL recovery.
+
 ### Changed
 - **Every game-server connection in the suite is KCP/UDP.** `MockClient` is split by hop:
   `NewGatewayClient` (TCP) and `NewGameClient` / `NewGameClientFor` (KCP via
