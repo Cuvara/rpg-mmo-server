@@ -1,0 +1,4 @@
+2026-12-16T08:31:36.643086+00:00
+cuvara-vm-1 status=online busy=true
+cuvara-vm-2 status=offline busy=false
+oracle-a1-test-cloud status=online busy=false

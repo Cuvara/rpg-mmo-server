@@ -1,0 +1,120 @@
+[
+  {
+    "name": "/rpg-gateway",
+    "image": "sha256:d0e704f43086c2b2175641cf75213ee53a05a223b8155166edf1e6318389c15f",
+    "ref": "rpg-mmo/gateway:dev",
+    "revision": "69675c0059f1311ae04e50f285fca6ae68be643a",
+    "labels": {
+      "com.docker.compose.config-hash": "a857285d174748010d560e53a9f281a82b65a4c97df993932215422ed393b3f8",
+      "com.docker.compose.container-number": "1",
+      "com.docker.compose.depends_on": "redis:service_healthy:false",
+      "com.docker.compose.image": "sha256:47ae2d5de0c6e75c0d58cd4c2732f0dab00114b8c125214bb40ce799840e85e3",
+      "com.docker.compose.oneoff": "False",
+      "com.docker.compose.project": "rpg-mmo-meta",
+      "com.docker.compose.project.config_files": "/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.tls.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.tls.yml",
+      "com.docker.compose.project.environment_file": "/home/ubuntu/rpg-mmo-server/backend/deploy/.env",
+      "com.docker.compose.project.working_dir": "/home/ubuntu/rpg-mmo-server/backend/deploy",
+      "com.docker.compose.replace": "rpg-gateway",
+      "com.docker.compose.service": "gateway",
+      "com.docker.compose.version": "5.8.1",
+      "org.opencontainers.image.revision": "69675c0059f1311ae04e50f285fca6ae68be643a",
+      "org.opencontainers.image.source": "https://github.com/cuvara/rpg-mmo-server",
+      "org.opencontainers.image.title": "rpg-mmo gateway"
+    },
+    "state": {
+      "Status": "running",
+      "StartedAt": "2026-12-16T04:53:30.113191153Z",
+      "OOMKilled": false
+    },
+    "restarts": 0,
+    "cpus": 500000000,
+    "memory": 134217728,
+    "env": {
+      "GATEWAY_CONN_RATE_PER_MIN": "10",
+      "GAMES": "",
+      "ALLOCATOR": "none",
+      "GATEWAY_CONN_BURST": "10"
+    },
+    "tls": true
+  },
+  {
+    "name": "/rpg-gameserver",
+    "image": "sha256:5b6c594e6f1c51de6603a56c3d3aa70bd7c012c12bc8ee73481454e33cd22b1b",
+    "ref": "rpg-mmo/gameserver-dotnet:dev",
+    "revision": "69675c0059f1311ae04e50f285fca6ae68be643a",
+    "labels": {
+      "com.docker.compose.config-hash": "e8f8ffbd2ef7189b692cbc2522fc312705b4888a5177ad4d311a727717f044b8",
+      "com.docker.compose.container-number": "1",
+      "com.docker.compose.depends_on": "postgres-game-roles:service_completed_successfully:false,redis:service_healthy:false",
+      "com.docker.compose.image": "sha256:b10c422bdcc4ab10f470554a1286f611ed379202b18bfedf42dedc6d7a23593a",
+      "com.docker.compose.oneoff": "False",
+      "com.docker.compose.project": "rpg-mmo-meta",
+      "com.docker.compose.project.config_files": "/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.tls.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.tls.yml",
+      "com.docker.compose.project.environment_file": "/home/ubuntu/rpg-mmo-server/backend/deploy/.env",
+      "com.docker.compose.project.working_dir": "/home/ubuntu/rpg-mmo-server/backend/deploy",
+      "com.docker.compose.replace": "rpg-gameserver",
+      "com.docker.compose.service": "gameserver-dotnet",
+      "com.docker.compose.version": "5.8.1",
+      "cuvara.log.game": "cuvara",
+      "cuvara.log.server_id": "gs-dotnet-map_01",
+      "org.opencontainers.image.revision": "69675c0059f1311ae04e50f285fca6ae68be643a",
+      "org.opencontainers.image.source": "https://github.com/cuvara/rpg-mmo-server",
+      "org.opencontainers.image.title": "rpg-mmo gameserver (.NET 10 NativeAOT)"
+    },
+    "state": {
+      "Status": "running",
+      "StartedAt": "2026-12-16T04:53:31.095869227Z",
+      "OOMKilled": false
+    },
+    "restarts": 0,
+    "cpus": 1000000000,
+    "memory": 268435456,
+    "env": {
+      "GAMESERVER_SEALED": "require",
+      "GAMESERVER_DB_MAX_POOL_SIZE": "8",
+      "GAMESERVER_CAPACITY": "",
+      "GAMESERVER_SAVE_CONCURRENCY": "4"
+    },
+    "tls": false
+  },
+  {
+    "name": "/rpg-gameserver-map02",
+    "image": "sha256:5b6c594e6f1c51de6603a56c3d3aa70bd7c012c12bc8ee73481454e33cd22b1b",
+    "ref": "rpg-mmo/gameserver-dotnet:dev",
+    "revision": "69675c0059f1311ae04e50f285fca6ae68be643a",
+    "labels": {
+      "com.docker.compose.config-hash": "3e23ee0b9d67dae04c4130d8d140b18e7c8e0f54dbad1548cd8075000940a761",
+      "com.docker.compose.container-number": "1",
+      "com.docker.compose.depends_on": "postgres-game-roles:service_completed_successfully:false,redis:service_healthy:false",
+      "com.docker.compose.image": "sha256:b10c422bdcc4ab10f470554a1286f611ed379202b18bfedf42dedc6d7a23593a",
+      "com.docker.compose.oneoff": "False",
+      "com.docker.compose.project": "rpg-mmo-meta",
+      "com.docker.compose.project.config_files": "/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.tls.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.tls.yml",
+      "com.docker.compose.project.environment_file": "/home/ubuntu/rpg-mmo-server/backend/deploy/.env",
+      "com.docker.compose.project.working_dir": "/home/ubuntu/rpg-mmo-server/backend/deploy",
+      "com.docker.compose.replace": "rpg-gameserver-map02",
+      "com.docker.compose.service": "gameserver-dotnet-map02",
+      "com.docker.compose.version": "5.8.1",
+      "cuvara.log.game": "cuvara",
+      "cuvara.log.server_id": "gs-dotnet-map_02",
+      "org.opencontainers.image.revision": "69675c0059f1311ae04e50f285fca6ae68be643a",
+      "org.opencontainers.image.source": "https://github.com/cuvara/rpg-mmo-server",
+      "org.opencontainers.image.title": "rpg-mmo gameserver (.NET 10 NativeAOT)"
+    },
+    "state": {
+      "Status": "running",
+      "StartedAt": "2026-12-16T04:53:31.381191352Z",
+      "OOMKilled": false
+    },
+    "restarts": 0,
+    "cpus": 1000000000,
+    "memory": 268435456,
+    "env": {
+      "GAMESERVER_SEALED": "require",
+      "GAMESERVER_DB_MAX_POOL_SIZE": "8",
+      "GAMESERVER_CAPACITY": "",
+      "GAMESERVER_SAVE_CONCURRENCY": "4"
+    },
+    "tls": false
+  }
+]

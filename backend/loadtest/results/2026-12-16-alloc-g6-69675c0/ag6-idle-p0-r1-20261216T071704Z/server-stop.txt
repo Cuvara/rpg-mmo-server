@@ -1,0 +1,17 @@
+window_s=180 eval_unix=1797405579 generator_start=2026-12-16T07:17:09.413543+00:00 generator_end=2026-12-16T07:19:09.413801+00:00 scrape_interval=15s
+gateway_auth_duration_seconds q=0.5 NaN
+gateway_auth_duration_seconds q=0.95 NaN
+gateway_auth_duration_seconds q=0.99 NaN
+gateway_auth_duration_seconds ok_count_increase 0
+gateway_auth_duration_seconds non_ok_count_increase 0
+gateway_auth_duration_seconds ok_le_0.1_increase 0
+gateway_session_setup_duration_seconds q=0.5 NaN
+gateway_session_setup_duration_seconds q=0.95 NaN
+gateway_session_setup_duration_seconds q=0.99 NaN
+gateway_session_setup_duration_seconds ok_count_increase 0
+gateway_session_setup_duration_seconds non_ok_count_increase 0
+gateway_session_setup_duration_seconds ok_le_0.1_increase 0
+gateway_rate_limited_total increase 0
+up_gateway_container 1
+containers-unchanged
+cotenants-unchanged

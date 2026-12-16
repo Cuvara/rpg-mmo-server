@@ -1,0 +1,1 @@
+NOT_AVAILABLE: no existing scrape target for the disposable gateway; its raw histogram deltas are retained.

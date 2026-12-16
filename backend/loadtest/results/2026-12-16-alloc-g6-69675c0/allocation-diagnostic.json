@@ -1,0 +1,47 @@
+[
+  {
+    "run_id": "ag6-2gw-ramp-p100-r1-20261216T083713Z",
+    "timestamp": "2026-12-16T08:37:53.594Z",
+    "slot_members": 50,
+    "active_reservations": 50,
+    "registry_players": 50,
+    "capacity": 100,
+    "slots_ttl_ms": 29128
+  },
+  {
+    "run_id": "ag6-churn-p100-r2-20261216T081532Z",
+    "timestamp": "2026-12-16T08:16:10.012Z",
+    "slot_members": 50,
+    "active_reservations": 50,
+    "registry_players": 50,
+    "capacity": 100,
+    "slots_ttl_ms": 29293
+  },
+  {
+    "run_id": "ag6-churn-p100-r3-20261216T083135Z",
+    "timestamp": "2026-12-16T08:32:15.260Z",
+    "slot_members": 50,
+    "active_reservations": 50,
+    "registry_players": 50,
+    "capacity": 100,
+    "slots_ttl_ms": 29588
+  },
+  {
+    "run_id": "ag6-ramp-p100-r2-20261216T081119Z",
+    "timestamp": "2026-12-16T08:11:56.713Z",
+    "slot_members": 50,
+    "active_reservations": 50,
+    "registry_players": 50,
+    "capacity": 100,
+    "slots_ttl_ms": 29068
+  },
+  {
+    "run_id": "ag6-ramp-p100-r3-20261216T082719Z",
+    "timestamp": "2026-12-16T08:27:56.630Z",
+    "slot_members": 50,
+    "active_reservations": 50,
+    "registry_players": 50,
+    "capacity": 100,
+    "slots_ttl_ms": 29517
+  }
+]
