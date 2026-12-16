@@ -1,0 +1,306 @@
+#!/usr/bin/env bash
+# Tenant secret storage and runtime secret handling.
+# This file is intentionally side-effect free when sourced.
+
+declare -ag TENANT_SECRET_CLASSES=(database redis token nakama client unused tls)
+declare -gA TENANT_SECRETS=()
+TENANT_SECRETS_LOADED=${TENANT_SECRETS_LOADED:-0}
+TENANT_RUNTIME_TLS_DIR=${TENANT_RUNTIME_TLS_DIR:-}
+TENANT_RUNTIME_KEEP=${TENANT_RUNTIME_KEEP:-0}
+TENANT_RUNTIME_CLEANUP_ON_EXIT=${TENANT_RUNTIME_CLEANUP_ON_EXIT:-0}
+declare -ag TENANT_SECRET_TEMP_FILES=()
+
+tenant_secret_class_keys() {
+    case "$1" in
+        database) printf '%s\n' POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD GAME_DB_URL ;;
+        redis) printf '%s\n' REDIS_PASSWORD ;;
+        token) printf '%s\n' JWT_SECRET JOIN_TOKEN_SECRET ;;
+        nakama) printf '%s\n' NAKAMA_CONSOLE_PASSWORD NAKAMA_HTTP_KEY ;;
+        client) printf '%s\n' NAKAMA_SERVER_KEY TRANSPORT_KEY ;;
+        unused) printf '%s\n' GRAFANA_ADMIN_PASSWORD; tenant_secret_keys | grep '^MINIO_' || true ;;
+        tls) : ;;
+        *) return 1 ;;
+    esac
+}
+
+tenant_secret_keys() {
+    local example=${EXAMPLE:-${DEPLOY_DIR:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)}/.env.example}
+    {
+        printf '%s\n' POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD
+        printf '%s\n' REDIS_PASSWORD JWT_SECRET JOIN_TOKEN_SECRET
+        printf '%s\n' NAKAMA_CONSOLE_PASSWORD NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY
+        printf '%s\n' GRAFANA_ADMIN_PASSWORD TRANSPORT_KEY GAME_DB_URL
+        if [[ -r $example ]]; then
+            sed -nE 's/^[[:space:]]*#?[[:space:]]*(MINIO_[A-Z0-9_]*(USER|PASSWORD|ACCESS_KEY|SECRET_KEY|TOKEN|CREDENTIALS?))=.*/\1/p' "$example"
+        fi
+    } | LC_ALL=C sort -u
+}
+
+tenant_secrets_config() {
+    [[ ${TENANT_SECRETS_CONFIGURED:-0} != 1 || ! -f ${TEMP_SECRETS_RECIPIENTS:-} ]] || return 0
+    local identity=${TENANT_SECRETS_IDENTITY:-${HOME:-/root}/.config/rpg-mmo/tenant-secrets/identity}
+    local mode owner uid path deploy state
+    [[ -n $identity && -f $identity && ! -L $identity ]] || tenant_fail "Tenant secrets identity is missing: $identity"
+    [[ -r $identity ]] || tenant_fail "Tenant secrets identity is not readable: $identity"
+    [[ $(stat -c '%F' -- "$identity" 2>/dev/null || printf '') == 'regular file' ]] || tenant_fail 'Tenant secrets identity must be a regular file'
+    uid=$(id -u)
+    owner=$(stat -c '%u' -- "$identity" 2>/dev/null || printf '')
+    mode=$(stat -c '%a' -- "$identity" 2>/dev/null || printf '')
+    [[ $owner == "$uid" ]] || tenant_fail "Tenant secrets identity must be owned by the effective user: $identity"
+    [[ $mode =~ ^[0-7]+$ ]] && (( (8#$mode & 077) == 0 )) || tenant_fail 'Tenant secrets identity must have no group or other permissions'
+    path=$(realpath -m -- "$identity")
+    deploy=$(realpath -m -- "${DEPLOY_DIR:-$(pwd)}")
+    state=$(realpath -m -- "${STATE_DIR:-$deploy/tenant/state}")
+    [[ $path != "$deploy"/* && $path != "$state"/* && $path != "$deploy" && $path != "$state" ]] ||
+        tenant_fail 'Tenant secrets identity must be outside DEPLOY_DIR and STATE_DIR'
+    TENANT_SECRETS_IDENTITY_RESOLVED=$path
+
+    read -r -a TENANT_AGE_ARGS <<< "${TENANT_AGE_CMD:-age}"
+    read -r -a TENANT_AGE_KEYGEN_ARGS <<< "${TENANT_AGE_KEYGEN_CMD:-age-keygen}"
+    ((${#TENANT_AGE_ARGS[@]})) || tenant_fail 'TENANT_AGE_CMD is empty'
+    ((${#TENANT_AGE_KEYGEN_ARGS[@]})) || tenant_fail 'TENANT_AGE_KEYGEN_CMD is empty'
+    command -v "${TENANT_AGE_ARGS[0]}" >/dev/null 2>&1 || tenant_fail "Tenant age command is not on PATH: ${TENANT_AGE_ARGS[0]}"
+    command -v "${TENANT_AGE_KEYGEN_ARGS[0]}" >/dev/null 2>&1 || tenant_fail "Tenant age-keygen command is not on PATH: ${TENANT_AGE_KEYGEN_ARGS[0]}"
+
+    if [[ -n ${TENANT_SECRETS_RECIPIENTS_FILE:-} ]]; then
+        [[ -r $TENANT_SECRETS_RECIPIENTS_FILE ]] || tenant_fail "Cannot read TENANT_SECRETS_RECIPIENTS_FILE"
+    fi
+    if [[ -n ${TEMP_SECRETS_RECIPIENTS:-} && -f $TEMP_SECRETS_RECIPIENTS ]]; then
+        rm -f -- "$TEMP_SECRETS_RECIPIENTS"
+    fi
+    TEMP_SECRETS_RECIPIENTS=$(mktemp "${TMPDIR:-/tmp}/tenant-recipients.XXXXXX") || tenant_fail 'Cannot create temporary recipient file'
+    chmod 600 "$TEMP_SECRETS_RECIPIENTS" || tenant_fail 'Cannot protect temporary recipient file'
+    if ! "${TENANT_AGE_KEYGEN_ARGS[@]}" -y "$identity" > "$TEMP_SECRETS_RECIPIENTS"; then
+        rm -f -- "$TEMP_SECRETS_RECIPIENTS"
+        TEMP_SECRETS_RECIPIENTS=''
+        tenant_fail 'Cannot derive the tenant secrets recipient from the identity'
+    fi
+    if [[ -n ${TENANT_SECRETS_RECIPIENTS_FILE:-} ]]; then
+        awk 'NF && $1 !~ /^#/' "$TENANT_SECRETS_RECIPIENTS_FILE" >> "$TEMP_SECRETS_RECIPIENTS" || tenant_fail 'Cannot read recovery recipients'
+    fi
+    TENANT_SECRETS_CONFIGURED=1
+}
+
+tenant_secrets_path() {
+    local id=${1:-$TENANT_ID}
+    printf '%s/secrets/%s.env.age' "$STATE_DIR" "$id"
+}
+
+tenant_secrets_retired_path() {
+    local id=${1:-$TENANT_ID}
+    printf '%s/retired/%s.secrets.age' "$STATE_DIR" "$id"
+}
+
+tenant_secrets_decrypt_text() {
+    local file=$1
+    tenant_secrets_config
+    [[ -r $file ]] || tenant_fail "Cannot read encrypted tenant secrets: $file"
+    "${TENANT_AGE_ARGS[@]}" -d -i "$TENANT_SECRETS_IDENTITY_RESOLVED" < "$file"
+}
+
+tenant_secrets_load() {
+    local file=${1:-$(tenant_secrets_path)} line key value payload
+    local -A allowed=()
+    tenant_secrets_config
+    [[ -f $file ]] || tenant_fail "Encrypted tenant secrets are missing: $file"
+    payload=$("${TENANT_AGE_ARGS[@]}" -d -i "$TENANT_SECRETS_IDENTITY_RESOLVED" < "$file") || tenant_fail "Cannot decrypt tenant secrets: $file"
+    while IFS= read -r key; do allowed[$key]=1; done < <(tenant_secret_keys)
+    TENANT_SECRETS_LOADED=0
+    TENANT_SECRETS=()
+    while IFS= read -r line; do
+        [[ -z $line ]] && continue
+        [[ $line == *=* ]] || tenant_fail "Malformed decrypted tenant secret record"
+        key=${line%%=*}; value=${line#*=}
+        [[ $key =~ ^[A-Z0-9_]+$ && -v allowed[$key] && ! -v TENANT_SECRETS[$key] ]] || tenant_fail 'Malformed or duplicate decrypted tenant secret key'
+        TENANT_SECRETS[$key]=$value
+    done < <(printf '%s\n' "$payload")
+    [[ ${#TENANT_SECRETS[@]} != 0 ]] || tenant_fail 'Decrypted tenant secret store is empty'
+    TENANT_SECRETS_LOADED=1
+}
+
+tenant_secret_get() {
+    local key=$1
+    [[ ${TENANT_SECRETS_LOADED:-0} == 1 && -v TENANT_SECRETS[$key] ]] || return 1
+    printf '%s' "${TENANT_SECRETS[$key]}"
+}
+
+tenant_secrets_write() {
+    local file=$1 dir tmp payload roundtrip expected
+    tenant_secrets_config
+    dir=$(dirname -- "$file")
+    (umask 077; mkdir -p -- "$dir") || tenant_fail 'Cannot create encrypted secret directory'
+    payload=$(for expected in $(tenant_secret_keys); do
+        [[ -v TENANT_SECRETS[$expected] ]] || continue
+        printf '%s=%s\n' "$expected" "${TENANT_SECRETS[$expected]}"
+    done)
+    [[ -n $payload ]] || tenant_fail 'No tenant secrets to encrypt'
+    tmp=$(mktemp "$dir/.tenant-secrets.XXXXXX") || tenant_fail "Cannot create encrypted tenant secrets temporary file"
+    TENANT_SECRET_TEMP_FILES+=("$tmp")
+    chmod 600 "$tmp" || tenant_fail 'Cannot protect encrypted secret temporary file'
+    if ! printf '%s\n' "$payload" | "${TENANT_AGE_ARGS[@]}" -R "$TEMP_SECRETS_RECIPIENTS" > "$tmp"; then
+        rm -f -- "$tmp"
+        tenant_fail "Cannot encrypt tenant secrets: $file"
+    fi
+    roundtrip=$("${TENANT_AGE_ARGS[@]}" -d -i "$TENANT_SECRETS_IDENTITY_RESOLVED" < "$tmp") || {
+        rm -f -- "$tmp"
+        tenant_fail 'Encrypted tenant secrets failed the decrypt round trip'
+    }
+    [[ $roundtrip == "$payload"$'\n' || $roundtrip == "$payload" ]] || {
+        rm -f -- "$tmp"
+        tenant_fail 'Encrypted tenant secrets failed the round trip comparison'
+    }
+    chmod 600 "$tmp" || tenant_fail 'Cannot protect encrypted secret store'
+    mv -- "$tmp" "$file" || tenant_fail 'Cannot publish encrypted secret store'
+    TENANT_SECRETS_LOADED=1
+}
+
+tenant_secrets_export() {
+    local key
+    [[ ${TENANT_SECRETS_LOADED:-0} == 1 ]] || tenant_fail 'Tenant secrets are not loaded'
+    for key in "${!TENANT_SECRETS[@]}"; do
+        [[ $key =~ ^[A-Z0-9_]+$ ]] || tenant_fail 'Invalid tenant secret key'
+        export "$key=${TENANT_SECRETS[$key]}"
+    done
+}
+
+tenant_env_plain_secrets() {
+    local file=$1 key value line
+    local -A keys=() found=()
+    [[ -r $file ]] || return 0
+    while IFS= read -r key; do keys[$key]=1; done < <(tenant_secret_keys)
+    while IFS= read -r line || [[ -n $line ]]; do
+        line=${line%$'\r'}
+        if [[ $line =~ ^[[:space:]]*([A-Z0-9_]+)=(.*)$ ]]; then
+            key=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
+            if [[ -v keys[$key] && -n $value && ! -v found[$key] ]]; then
+                found[$key]=1
+                printf '%s\n' "$key"
+            fi
+        fi
+    done < "$file"
+}
+
+tenant_tls_key_encrypt() {
+    local plain=$1 out=$2 dir tmp original roundtrip
+    tenant_secrets_config
+    [[ -r $plain || -f $plain ]] || tenant_fail "Cannot read TLS private key: $plain"
+    dir=$(dirname -- "$out")
+    (umask 077; mkdir -p -- "$dir") || tenant_fail 'Cannot create TLS ciphertext directory'
+    tmp=$(mktemp "$dir/.tls-key.XXXXXX") || tenant_fail 'Cannot create TLS ciphertext temporary file'
+    TENANT_SECRET_TEMP_FILES+=("$tmp")
+    chmod 600 "$tmp" || tenant_fail 'Cannot protect TLS ciphertext temporary file'
+    if [[ -r $plain ]]; then
+        original=$(cat -- "$plain") || tenant_fail 'Cannot read TLS private key'
+    else
+        original=$(sudo -n cat -- "$plain") || tenant_fail 'Cannot read TLS private key with sudo -n cat'
+    fi
+    printf '%s\n' "$original" | "${TENANT_AGE_ARGS[@]}" -R "$TEMP_SECRETS_RECIPIENTS" > "$tmp" || tenant_fail 'Cannot encrypt TLS private key'
+    roundtrip=$("${TENANT_AGE_ARGS[@]}" -d -i "$TENANT_SECRETS_IDENTITY_RESOLVED" < "$tmp") || tenant_fail 'Cannot verify encrypted TLS private key'
+    [[ $original == "$roundtrip" ]] || tenant_fail 'Encrypted TLS private key failed round trip comparison'
+    chmod 600 "$tmp" || tenant_fail 'Cannot protect TLS ciphertext'
+    mv -- "$tmp" "$out" || tenant_fail 'Cannot publish TLS ciphertext'
+}
+
+tenant_runtime_root_validate() {
+    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} fs owner mode
+    [[ $root == /* && $root != / && ! -L $root ]] || tenant_fail 'TENANT_RUNTIME_DIR must be an absolute directory without a symlink'
+    if [[ -e $root && ! -d $root ]]; then tenant_fail "TENANT_RUNTIME_DIR is not a directory"; fi
+    if [[ ! -e $root ]]; then (umask 077; mkdir -m 700 -- "$root") || tenant_fail 'Cannot create TENANT_RUNTIME_DIR safely'; fi
+    owner=$(stat -c '%u' -- "$root" 2>/dev/null || printf '')
+    mode=$(stat -c '%a' -- "$root" 2>/dev/null || printf '')
+    [[ $owner == "$(id -u)" ]] || tenant_fail 'TENANT_RUNTIME_DIR must be owned by the effective user'
+    [[ $mode == 700 ]] || tenant_fail 'TENANT_RUNTIME_DIR must have mode 0700'
+    case ${TENANT_RUNTIME_FS_CHECK:-auto} in
+        skip) ;;
+        auto)
+            fs=$(stat -f -c '%T' -- "$root" 2>/dev/null || printf '')
+            [[ $fs == tmpfs || $fs == ramfs ]] || tenant_fail "TENANT_RUNTIME_DIR must be tmpfs or ramfs (found $fs)" ;;
+        *) tenant_fail 'TENANT_RUNTIME_FS_CHECK must be auto or skip' ;;
+    esac
+}
+
+tenant_runtime_tls_prepare() {
+    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} tls_dir key_tmp
+    [[ -n $(tenant_env_get "$ENV_FILE" TLS_DIR || true) ]] || return 0
+    tenant_secrets_config
+    [[ -f $TLS_CERT_DIR/tls.crt && -s $TLS_CERT_DIR/tls.crt ]] || tenant_fail "Tenant TLS certificate is missing"
+    [[ -f $TLS_CERT_DIR/tls.key.age && -s $TLS_CERT_DIR/tls.key.age ]] || tenant_fail "Tenant TLS private key ciphertext is missing"
+    tenant_runtime_root_validate
+    tls_dir=$root/$TENANT_ID/tls
+    [[ ! -L "$root/$TENANT_ID" && ! -L "$tls_dir" ]] || tenant_fail 'Tenant runtime TLS path must not be a symlink'
+    tenant_runtime_tls_remove || tenant_fail 'Cannot clean previous tenant runtime TLS directory'
+    TENANT_RUNTIME_TLS_DIR=$tls_dir
+    TENANT_RUNTIME_CLEANUP_ON_EXIT=1
+    TENANT_RUNTIME_KEEP=0
+    mkdir -p -- "$tls_dir" || tenant_fail 'Cannot create tenant runtime TLS directory'
+    chmod 755 -- "$root/$TENANT_ID" "$tls_dir" || tenant_fail 'Cannot set tenant runtime TLS directory mode'
+    cp -- "$TLS_CERT_DIR/tls.crt" "$tls_dir/tls.crt" || tenant_fail 'Cannot copy tenant runtime TLS certificate'
+    chmod 644 "$tls_dir/tls.crt" || tenant_fail 'Cannot set tenant runtime TLS certificate mode'
+    key_tmp=$tls_dir/.tls.key.$$
+    if ! (umask 077; "${TENANT_AGE_ARGS[@]}" -d -i "$TENANT_SECRETS_IDENTITY_RESOLVED" < "$TLS_CERT_DIR/tls.key.age" > "$key_tmp"); then
+        rm -rf -- "$root/$TENANT_ID"
+        tenant_fail 'Cannot decrypt tenant TLS private key'
+    fi
+    chmod 400 "$key_tmp" || tenant_fail 'Cannot protect tenant runtime TLS key'
+    if [[ $(id -u) == 0 ]]; then chown 65532:65532 "$key_tmp" || tenant_fail 'Cannot set tenant TLS key owner 65532:65532'
+    else sudo -n chown 65532:65532 "$key_tmp" 2>/dev/null || tenant_fail 'Cannot set tenant TLS key owner 65532:65532'; fi
+    mv -- "$key_tmp" "$tls_dir/tls.key" || tenant_fail 'Cannot publish tenant runtime TLS key'
+    TENANT_RUNTIME_TLS_DIR=$tls_dir
+    TENANT_RUNTIME_CLEANUP_ON_EXIT=1
+    TENANT_RUNTIME_KEEP=0
+}
+
+tenant_runtime_tls_remove() {
+    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} path
+    path=${TENANT_RUNTIME_TLS_DIR:-$root/$TENANT_ID/tls}
+    [[ $TENANT_ID =~ ^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$ && $TENANT_ID != *--* && $root == /* && $root != / && ! -L $root ]] || return 1
+    [[ ! -e $root ]] || { [[ $(stat -c '%u:%a' -- "$root") == "$(id -u):700" ]] || return 1; }
+    [[ $path == "$root/$TENANT_ID/tls" && ! -L "$root/$TENANT_ID" && ! -L $path ]] || return 1
+    rm -rf -- "$root/$TENANT_ID" || return 1
+    TENANT_RUNTIME_TLS_DIR=''
+    TENANT_RUNTIME_KEEP=0
+}
+
+tenant_compose_run() {
+    local action=${1:-}
+    local -a args=("$@")
+    case "$action" in
+        up|create|run|restart)
+            [[ ${TENANT_SECRETS_LOADED:-0} == 1 ]] || tenant_fail "Cannot compose $action without loaded tenant secrets"
+            local key
+            while IFS= read -r key; do
+                [[ -n ${TENANT_SECRETS[$key]:-} ]] || tenant_fail "Cannot compose $action: tenant secret missing or empty: $key"
+            done < <(tenant_secret_keys) ;;
+    esac
+    tenant_compose_args "${args[@]}"
+    (
+        if [[ ${TENANT_SECRETS_LOADED:-0} == 1 ]]; then tenant_secrets_export; fi
+        if [[ -n ${TENANT_RUNTIME_TLS_DIR:-} ]]; then export TLS_DIR=$TENANT_RUNTIME_TLS_DIR; fi
+        cd -- "$DEPLOY_DIR"
+        "${COMPOSE_ARGS[@]}"
+    )
+}
+
+tenant_secrets_refuse_plain() {
+    [[ -z $(tenant_env_plain_secrets "$ENV_FILE") && ! -f $TLS_CERT_DIR/tls.key ]] ||
+        tenant_fail "plaintext secrets in $ENV_FILE; run: tenant.sh secrets-migrate $TENANT_ID --apply"
+}
+
+tenant_secret_plain_remove() {
+    local file=$1
+    [[ -e $file ]] || return 0
+    if [[ -O $file ]]; then
+        if command -v shred >/dev/null 2>&1; then shred -f -u -- "$file"; else rm -f -- "$file"; fi
+    else
+        if command -v shred >/dev/null 2>&1; then sudo -n shred -f -u -- "$file"; else sudo -n rm -f -- "$file"; fi
+    fi
+}
+
+tenant_secrets_cleanup() {
+    local file
+    for file in "${TENANT_SECRET_TEMP_FILES[@]}"; do rm -f -- "$file" || true; done
+    [[ -z ${TEMP_SECRETS_RECIPIENTS:-} ]] || rm -f -- "$TEMP_SECRETS_RECIPIENTS"
+    if [[ ${TENANT_RUNTIME_CLEANUP_ON_EXIT:-0} == 1 && ${TENANT_RUNTIME_KEEP:-0} != 1 ]]; then
+        tenant_runtime_tls_remove || true
+    fi
+}

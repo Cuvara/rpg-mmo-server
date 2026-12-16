@@ -4,6 +4,11 @@ set -euo pipefail
 
 tenant_fail() { printf 'tenant: %s\n' "$*" >&2; exit 1; }
 
+# Secret storage is kept in a separate side-effect-free library so every tenant
+# verb shares the same encryption, migration and runtime cleanup rules.
+# shellcheck source=secrets.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/secrets.sh"
+
 # Only these public listeners belong in the cloud ingress policy.
 TENANT_ENDPOINT_INDICES=(0 2 8)
 TENANT_ENDPOINT_PROTOCOLS=(tcp udp tcp)
@@ -241,19 +246,24 @@ tenant_setup() {
     PORT_LABELS=(gateway gateway-metrics gameserver gameserver-metrics postgres postgres-game redis nakama-grpc nakama-http nakama-console nakama-metrics grafana prometheus otlp-grpc otlp-http loki minio minio-console)
     HEADER=$'environment\tdeploy_dir\tcompose_project\tname_prefix\tports'
     TEMP_ENV='' TEMP_REGISTRY='' TEMP_TLS_DIR='' TEMP_WATCH='' LOCKED=0
+    TENANT_CLEANUP_PID=${BASHPID:-$$}
     trap tenant_cleanup EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
 }
 
 tenant_cleanup() {
+    # A Compose/config subshell must never remove its caller's runtime key or
+    # temporary files if Bash propagates an EXIT trap into that subshell.
+    [[ ${BASHPID:-$$} == "${TENANT_CLEANUP_PID:-${BASHPID:-$$}}" ]] || return 0
     [[ -z $TEMP_ENV ]] || rm -f -- "$TEMP_ENV"
     [[ -z $TEMP_REGISTRY ]] || rm -f -- "$TEMP_REGISTRY"
     [[ -z $TEMP_WATCH ]] || rm -f -- "$TEMP_WATCH"
     if [[ -n $TEMP_TLS_DIR ]]; then
-        rm -f -- "$TEMP_TLS_DIR/tls.crt" "$TEMP_TLS_DIR/tls.key"
+        rm -f -- "$TEMP_TLS_DIR/tls.crt" "$TEMP_TLS_DIR/tls.key" "$TEMP_TLS_DIR/tls.key.age"
         rmdir -- "$TEMP_TLS_DIR" 2>/dev/null || true
     fi
+    tenant_secrets_cleanup 2>/dev/null || true
     # Release only a lock this process itself holds: never a lock another
     # process took over, and never from a forked subshell that inherited the trap.
     if [[ $LOCKED == 1 && ${BASHPID:-$$} == "$$" ]] && tenant_lock_held; then
@@ -485,6 +495,10 @@ load_row() {
     IFS=$'\t' read -r ENVIRONMENT TENANT_DIR PROJECT PREFIX PORTS <<< "$row"
     TENANT_ID=${ENVIRONMENT#tenant-}
     ENV_FILE=$STATE_DIR/env/$TENANT_ID.env
+    RETIRED_ENV_FILE=$STATE_DIR/retired/$TENANT_ID.env
+    TLS_CERT_DIR=$STATE_DIR/tls/$TENANT_ID
+    RETIRED_TLS_DIR=$STATE_DIR/retired/$TENANT_ID.tls
+    HISTORY_FILE=$STATE_DIR/history/$TENANT_ID.tsv
     IFS=, read -r -a ROW_PORTS <<< "$PORTS"
     [[ ${#ROW_PORTS[@]} == ${#PORT_LABELS[@]} ]] || tenant_fail 'Malformed tenant port block'
     for port in "${ROW_PORTS[@]}"; do
@@ -614,6 +628,8 @@ tenant_history_live_images() {
 tenant_internal_ports() {
     local mode=$1
     # Keep the caller's prepared action (for example up -d) intact.
-    (tenant_compose_args && cd -- "$DEPLOY_DIR" && source ./internal-ports.sh &&
+    (if [[ ${TENANT_SECRETS_LOADED:-0} == 1 ]]; then tenant_secrets_export; fi
+        if [[ -n ${TENANT_RUNTIME_TLS_DIR:-} ]]; then export TLS_DIR=$TENANT_RUNTIME_TLS_DIR; fi
+        tenant_compose_args && cd -- "$DEPLOY_DIR" && source ./internal-ports.sh &&
         DEPLOY_ENVIRONMENT=$ENVIRONMENT internal_ports_check "$mode" "${COMPOSE_ARGS[@]}")
 }
