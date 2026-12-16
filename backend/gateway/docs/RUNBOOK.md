@@ -9,9 +9,12 @@ Run with `--backend=redis --slot-reservation-ttl=30s`. The reservation TTL must 
 positive and at most the join-token lifetime (30s); invalid values stop startup.
 Keep the default for a pending join to remain counted throughout that lifetime.
 Shorter TTLs reclaim abandoned slots sooner and allow a delayed join to outlive
-its capacity reservation. A joined player may temporarily be counted twice
-(heartbeat plus pending reservation), so a brief full-map refusal can be a
-conservative result rather than an actual population of capacity.
+its capacity reservation. The reserve script reads the larger caller/registry
+player count plus live reservations for users absent from the game server's
+`servers:admitted:{game}:{server_id}` set. The game server publishes this set and
+count atomically on connection changes, (re)registration and every heartbeat.
+When the set is absent (including older game servers), all reservations count as
+pending and a temporary early refusal remains possible.
 
 ## Tenant allocation scope
 
@@ -47,6 +50,17 @@ All coordination keys belong to the gateway under `alloc:`:
 | `alloc:fence` | Monotonic fencing token counter | Preserve with Redis state; never reset independently |
 | `alloc:slots:{game}:{server_id}` | Sorted set of pending players with expiry scores | Expired entries are pruned atomically during reads/reservations; key has TTL |
 | `alloc:player:{game}:{user_id}` | Player's reserved server | Expires with its pending reservation |
+
+The gateway also reads the following game-server-owned registry keys:
+
+| Key | Purpose | Recovery |
+|---|---|---|
+| `servers:id:{server_id}` | HASH with committed `player_count` | Registry TTL, re-registration repairs a missing hash |
+| `servers:admitted:{game}:{server_id}` | SET of user ids counted by that hash | Registry TTL refreshed on publish; empty snapshots and ownership-checked deregistration delete it |
+
+The game server is the sole publisher of the admitted set. Do not edit it to
+clear a full-map refusal: count and membership must describe one snapshot. Check
+the game server's admissions-publish logs and Redis connectivity instead.
 
 A follower waits for self-registration for at most
 `--allocation-wait-timeout` (default 15s). A player-lease contender waits at most

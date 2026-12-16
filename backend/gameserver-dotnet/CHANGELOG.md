@@ -33,6 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Publish admitted user ids and `player_count` atomically so gateway allocation reservations count each admitted user once (#612). Connection changes, (re)registration and every heartbeat publish a serialized connection snapshot and refresh the admitted-set TTL. The set is game-server-owned `servers:admitted:{game}:{id}`; `alloc:` stays gateway-only. Redis registration combines the canonical register and publish scripts in one call, avoiding a count/set mismatch window; later publish failures are logged separately from registration failures. Ownership-checked deregistration removes the set with the hash. Tests cover concurrent re-registration, foreign-game cleanup refusal and adjacent sets in map lookup. C# CI also runs when the shared publish-script fixture changes.
+
 - Normal boot passes its logger to migrations and records a summary warning when an older image runs against a newer schema (#605).
 
 - `RedisEventStreamRedisTests.Publish_TrimsWithMaxLen` no longer fails in full-suite runs with only 108-219 of 300 events XADDed. The 300 events fit the 4096-slot publish queue, so none are displaced by overflow; the drain was only slow under host load and the flat 10 s wait expired first. The test now waits while `Published` keeps increasing (15 s without progress or 60 s overall ends it), stops early when every event is accounted for as published, failed or dropped, and on failure reports the published, failure and drop counts. The `MAXLEN` guard (#202, `Assert.InRange(len, 10, total - 1)`) is unchanged. Test only; no product code changed.

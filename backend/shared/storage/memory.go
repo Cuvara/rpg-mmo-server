@@ -469,6 +469,8 @@ func (m *MemoryDungeonIndex) Release(_ context.Context, partyID string) error {
 // MemoryAllocationCoordinator is a mutex-protected AllocationCoordinator for tests
 // and explicit in-process use. The gateway's default memory wiring can leave its
 // coordinator nil to retain its existing single-process behaviour.
+// No game server publishes admissions into this coordinator, so capacity remains
+// PlayerCount plus all live reservations; Redis admission reconciliation is separate.
 type MemoryAllocationCoordinator struct {
 	mu      sync.Mutex
 	now     func() time.Time

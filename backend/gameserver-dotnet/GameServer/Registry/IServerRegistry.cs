@@ -3,7 +3,7 @@ namespace GameServer.Registry;
 /// <summary>
 /// How far a server publishes itself into the registry.
 ///
-/// <para>The registry has two keys: the <c>servers:id:{server_id}</c> HASH, which is the
+/// <para>The registry has two lookup keys: the <c>servers:id:{server_id}</c> HASH, which is the
 /// source of truth and carries the dialable address, and the <c>servers:map:{map_id}</c>
 /// SET, which is the index <c>FindServer</c> searches. A map server writes both. A
 /// dungeon instance writes only the hash (ADR-26 decision 8): the gateway allocates the
@@ -11,7 +11,8 @@ namespace GameServer.Registry;
 /// so the hash is mandatory — while an entry in the map index would let
 /// <c>FindServer</c> hand one party's instance to an unrelated player, and on a dungeon
 /// fleet (which pins no <c>GAMESERVER_MAP_ID</c>) the index key would be the empty
-/// one.</para>
+/// one. Both scopes also publish the <c>servers:admitted:{game}:{server_id}</c> SET
+/// atomically with the hash's player count; that set is not a map index.</para>
 /// </summary>
 public enum RegistrationScope
 {
@@ -49,6 +50,14 @@ public interface IServerRegistry : IAsyncDisposable
     Task RegisterAsync(ServerInfo info, RegistrationScope scope, CancellationToken ct);
 
     /// <summary>
+    /// Register using one admitted-user snapshot. Redis atomically writes the hash,
+    /// map membership and admitted set; registries without a set write its count.
+    /// </summary>
+    Task RegisterWithAdmissionsAsync(
+        ServerInfo info, RegistrationScope scope, IReadOnlyCollection<string> userIds, CancellationToken ct) =>
+        RegisterAsync(info with { PlayerCount = userIds.Count }, scope, ct);
+
+    /// <summary>
     /// Re-arm the TTL of a live entry.
     /// </summary>
     /// <returns>
@@ -62,10 +71,10 @@ public interface IServerRegistry : IAsyncDisposable
     Task<bool> HeartbeatAsync(string serverId, string gameId, CancellationToken ct) =>
         HeartbeatAsync(serverId, ct);
 
-    /// <summary>Remove the hash and its map-index entry. Used on graceful shutdown.</summary>
+    /// <summary>Remove the hash, admitted set and map-index entry. Used on graceful shutdown.</summary>
     Task DeregisterAsync(string serverId, string mapId, CancellationToken ct);
 
-    /// <summary>Remove only this game's hash and clean up its own map-index entry.</summary>
+    /// <summary>Remove only this game's hash and admitted set; clean up its own map-index entry.</summary>
     Task DeregisterAsync(string serverId, string gameId, string mapId, CancellationToken ct) =>
         DeregisterAsync(serverId, mapId, ct);
 
@@ -82,4 +91,13 @@ public interface IServerRegistry : IAsyncDisposable
     /// <summary>Update only an entry belonging to this game; false means absent or foreign.</summary>
     Task<bool> UpdatePlayerCountAsync(string serverId, string gameId, int count, CancellationToken ct) =>
         UpdatePlayerCountAsync(serverId, count, ct);
+
+    /// <summary>
+    /// Publish the complete admitted-user snapshot with its player count. Redis writes
+    /// both atomically; registries without admission tracking update only the count.
+    /// </summary>
+    /// <returns>False when the entry is absent or belongs to another game.</returns>
+    Task<bool> PublishAdmissionsAsync(
+        string serverId, string gameId, IReadOnlyCollection<string> userIds, CancellationToken ct) =>
+        UpdatePlayerCountAsync(serverId, gameId, userIds.Count, ct);
 }

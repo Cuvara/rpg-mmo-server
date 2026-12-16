@@ -1,0 +1,4 @@
+owner=run-lead-worker
+task=alloc-reserve-fix
+expires=2026-12-16T12:19:53Z
+note=Alloc reservation fix G6 measurement
