@@ -154,7 +154,9 @@ type Metrics struct {
 	// events:kick stream on duplicate login, labelled ok/fail. A fail is a
 	// duplicate login whose OLD game-server connection will NOT be kicked
 	// (the new login proceeds regardless), so it is worth alerting on.
-	KickPublishTotal *prometheus.CounterVec
+	KickPublishTotal         *prometheus.CounterVec
+	DuplicateLoginKicksTotal *prometheus.CounterVec
+	GatewayKickPublishTotal  *prometheus.CounterVec
 }
 
 // Reason label values for gateway_rate_limited_total.
@@ -165,6 +167,13 @@ const (
 	// RateLimitReasonMessage is an inbound frame rejected by the
 	// per-connection message limiter.
 	RateLimitReasonMessage = "message"
+)
+
+const (
+	DuplicateKickLocal          = "local"
+	DuplicateKickRemote         = "remote"
+	DuplicateKickSelfCheck      = "self_check"
+	DuplicateKickOwnershipCheck = "ownership_check"
 )
 
 // Result label values for gateway_session_checks_total.
@@ -273,6 +282,14 @@ func New(reg prometheus.Registerer) *Metrics {
 			Name: "gateway_kick_publish_total",
 			Help: "Duplicate-login supersede events published to events:kick, by result.",
 		}, []string{"result"}),
+		DuplicateLoginKicksTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "gateway_duplicate_login_kicks_total",
+			Help: "Duplicate-login socket evictions by path.",
+		}, []string{"game", "path"}),
+		GatewayKickPublishTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "gateway_gateway_kick_publish_total",
+			Help: "Gateway-to-gateway supersede publishes by result.",
+		}, []string{"result"}),
 	}
 	m.authDurationObservers = make(map[string]prometheus.Observer, 6)
 	for _, label := range []string{LatencyOK, LatencyMalformedRequest, LatencyProtocolVersionMismatch, LatencyInvalidToken, LatencyGameNotConfigured, LatencySessionStore} {
@@ -305,12 +322,16 @@ func New(reg prometheus.Registerer) *Metrics {
 			m.SessionChecksTotal,
 			m.StreamGroupLossTotal,
 			m.KickPublishTotal,
+			m.DuplicateLoginKicksTotal,
+			m.GatewayKickPublishTotal,
 		)
 		// Preserve zero baselines for the non-game counters.
 		m.RateLimitedTotal.WithLabelValues(RateLimitReasonConnection)
 		m.RateLimitedTotal.WithLabelValues(RateLimitReasonMessage)
 		m.KickPublishTotal.WithLabelValues(ResultOK)
 		m.KickPublishTotal.WithLabelValues(ResultFail)
+		m.GatewayKickPublishTotal.WithLabelValues(ResultOK)
+		m.GatewayKickPublishTotal.WithLabelValues("error")
 	}
 	m.SetGames([]string{constants.DefaultGameID})
 	return m
@@ -388,11 +409,17 @@ func (m *Metrics) SetGames(ids []string) {
 				m.SessionChecksTotal.DeleteLabelValues(id, result)
 			}
 			m.coordinationSeries(id, true)
+			for _, path := range []string{DuplicateKickLocal, DuplicateKickRemote, DuplicateKickSelfCheck, DuplicateKickOwnershipCheck} {
+				m.DuplicateLoginKicksTotal.DeleteLabelValues(id, path)
+			}
 		}
 	}
 	m.games = next
 	for id := range next {
 		m.coordinationSeries(id, false)
+		for _, path := range []string{DuplicateKickLocal, DuplicateKickRemote, DuplicateKickSelfCheck, DuplicateKickOwnershipCheck} {
+			m.DuplicateLoginKicksTotal.WithLabelValues(id, path)
+		}
 		for _, cv := range []*prometheus.CounterVec{m.AuthTotal, m.EnterWorldTotal, m.AllocationsTotal} {
 			cv.WithLabelValues(id, ResultOK)
 			cv.WithLabelValues(id, ResultFail)
@@ -431,6 +458,29 @@ func (m *Metrics) KickPublishResult(ok bool) {
 		return
 	}
 	m.KickPublishTotal.WithLabelValues(result(ok)).Inc()
+}
+
+func (m *Metrics) DuplicateLoginKick(game, path string) {
+	if m == nil {
+		return
+	}
+	switch path {
+	case DuplicateKickLocal, DuplicateKickRemote, DuplicateKickSelfCheck, DuplicateKickOwnershipCheck:
+	default:
+		return
+	}
+	m.DuplicateLoginKicksTotal.WithLabelValues(m.GameLabel(game), path).Inc()
+}
+
+func (m *Metrics) GatewayKickPublishResult(ok bool) {
+	if m == nil {
+		return
+	}
+	label := "error"
+	if ok {
+		label = ResultOK
+	}
+	m.GatewayKickPublishTotal.WithLabelValues(label).Inc()
 }
 
 // EnterWorldResult records one map-assignment outcome. game must come from a verified claim only.

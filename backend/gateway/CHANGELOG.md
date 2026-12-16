@@ -6,6 +6,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Fenced cross-instance duplicate-login handling: every login claims an owner
+  token, emits a gateway-only supersede event even before EnterWorld, and closes
+  only the matching socket. Cleanup, refresh and EnterWorld association writes
+  are token-conditional; kick frames and game-server event payloads are
+  unchanged. Added duplicate-login and gateway-kick publish metrics.
 - Redis-backed cross-replica allocation coordination through the shared client:
   fenced map allocation leases, per-player assignment leases, and atomic pending
   slot reservations. Retries reuse the same live allocation with a fresh join

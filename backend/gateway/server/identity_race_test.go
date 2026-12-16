@@ -32,7 +32,7 @@ func TestClientConnIdentityConcurrentAccess(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for i := 0; i < iterations; i++ {
-			cc.SetAuthenticated("user1")
+			cc.setAuthenticatedGameAt("user1", "", "cuvara", time.Time{}, "owner-token")
 			cc.SetInWorld()
 			cc.ClearIdentity()
 		}
@@ -47,6 +47,8 @@ func TestClientConnIdentityConcurrentAccess(t *testing.T) {
 			for i := 0; i < iterations; i++ {
 				_ = cc.UserID()
 				_ = cc.State()
+				_ = cc.SessionToken()
+				_, _, _, _ = cc.identitySession()
 				user, state := cc.Identity()
 				// Identity must never report a half-applied transition: a
 				// connection with no user is never in a post-auth state.

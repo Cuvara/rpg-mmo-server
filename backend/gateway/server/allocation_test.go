@@ -35,7 +35,11 @@ func TestEnterWorldUsesAllocationCoordinator(t *testing.T) {
 				WithAllocationCoordinator(selected), WithSlotReservationTTL(time.Second))
 			for _, user := range []string{"first", "second"} {
 				cc := NewClientConn(nil, log, ratelimit.Bucket{})
-				cc.SetAuthenticated(user)
+				token, _, err := gw.sessions.ClaimGameSession(context.Background(), "cuvara", user)
+				if err != nil {
+					t.Fatal(err)
+				}
+				cc.setAuthenticatedGameAt(user, "", "cuvara", time.Time{}, token)
 				env, err := messages.NewEnvelope(messages.MsgEnterWorld, messages.EnterWorldRequest{MapID: "map"})
 				if err != nil {
 					t.Fatal(err)

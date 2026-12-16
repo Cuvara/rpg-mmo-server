@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Add `SessionOwnershipStore` and `SessionOwnerField` for atomic session replacement
+  and fenced updates, TTL refreshes, and deletes in memory and Redis.
+- Add memory/Redis parity tests for ownership checks, expiry, and concurrent swaps.
+
 ### Fixed
 - Pin the shared JWT golden-vector fixture to LF in root `.gitattributes`, so
   deterministic byte comparisons pass on Windows checkouts with `core.autocrlf`.
@@ -1142,3 +1147,4 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added (earlier)
 - Initial module setup with go.mod (`github.com/duycuong/rpg-mmo/shared`)
 - CLAUDE.md agent instructions for Shared Architect role
+
