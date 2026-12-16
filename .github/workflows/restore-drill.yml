@@ -57,17 +57,36 @@ jobs:
       - name: Offline rehearsal safety tests (fake docker)
         run: bash backend/deploy/db/tests/rehearsal_test.sh
 
+      # redis-cli 7.4 comes from the Docker Official Image redis:7.4 pinned by digest, not from
+      # the packages.redis.io apt repository. Since 2026-12-16 that repository's Release file is
+      # signed by key 1DAFBC586C45B649, which is not the key published at packages.redis.io/gpg,
+      # with no announced rotation, two days after Redis engineer accounts were hijacked and CI
+      # workflows tried to exfiltrate the signing key. The repository is treated as untrusted:
+      # do not add it back and do not import that key. To move the pin, read the index digest
+      # with `docker buildx imagetools inspect redis:7.4` and check REDIS_VERSION is 7.4.x.
       - name: Install PostgreSQL and Redis clients
+        env:
+          REDIS_CLI_IMAGE: redis:7.4@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738 # 7.4.12
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo install -d -m 0755 /usr/share/keyrings
-          curl -fsSL https://packages.redis.io/gpg | sudo gpg --dearmor --yes -o /usr/share/keyrings/redis-archive-keyring.gpg
-          echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] https://packages.redis.io/deb $(. /etc/os-release && echo \"$VERSION_CODENAME\") main" \
-            | sudo tee /etc/apt/sources.list.d/redis.list >/dev/null
-          sudo apt-get update
-          redis_tools_version="$(apt-cache madison redis-tools | awk '$3 ~ /^6:7\.4\./ { print $3; exit }')"
-          test -n "$redis_tools_version"
-          sudo apt-get install --yes postgresql-client-16 "redis-tools=$redis_tools_version"
+          sudo apt-get install --yes postgresql-client-16
+          docker pull --quiet "$REDIS_CLI_IMAGE"
+          # Wrapper on PATH: host network so 127.0.0.1:6379 is the service container, the runner's
+          # uid/gid so `redis-cli --rdb <file>` output is owned by the runner, and RUNNER_TEMP and
+          # the workspace mounted at the same paths so absolute file arguments resolve unchanged.
+          bin_dir="$RUNNER_TEMP/redis-cli-bin"
+          mkdir -p "$bin_dir"
+          cat >"$bin_dir/redis-cli" <<EOF
+          #!/usr/bin/env bash
+          exec docker run --rm -i --network host --user "$(id -u):$(id -g)" \\
+            -e HOME=/tmp -e REDISCLI_HISTFILE=/dev/null \\
+            -v "$RUNNER_TEMP:$RUNNER_TEMP" -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "\$PWD" \\
+            --entrypoint redis-cli "$REDIS_CLI_IMAGE" "\$@"
+          EOF
+          chmod 0755 "$bin_dir/redis-cli"
+          echo "$bin_dir" >>"$GITHUB_PATH"
+          export PATH="$bin_dir:$PATH"
           psql --version
           redis-cli --version
           psql --version | grep -Eq ' 16\.'
