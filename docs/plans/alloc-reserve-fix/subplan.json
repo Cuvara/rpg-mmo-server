@@ -101,6 +101,33 @@
     "no scan path breaks on servers:admitted (test)",
     "docs describe the new rule"
    ]
+  },
+  {
+   "id": "vm-g6",
+   "kind": "test",
+   "placement": "shared",
+   "grade": "heavy",
+   "grade_reason": "timed run on the shared cloud test VM with image swap, deploy hold and restore; wrong steps disturb other lanes",
+   "deps": [
+    "go-reserve",
+    "cs-publish",
+    "e2e",
+    "fix-1"
+   ],
+   "objective": "Re-read G6 at 100 players on the fixed images for issue #612 (gh issue view 612). Load rpg-factory:measure and rpg-factory:server-ops. Read the plan goal VM rules (C:/Users/duycu/.claude/plans/s4-d-alloc-reserve-fix.plan.json, field goal) and follow them exactly: shared VM, read /home/gha-runner/deploy-hold and /var/lib/rpg-deploy-control/deploy-hold first and wait while another task holds either; take /var/lib/rpg-deploy-control/deploy-hold as task=alloc-reserve-fix with a short expiry, renew per cell, clear it after; reuse the existing SSH rule temp-run-lead-2026-12-15 (do not revoke it); any extra temporary rule you add must be revoked; never write the operator IP or secrets to a file, log or commit; never kill processes by image name; never start Docker Desktop; kill only PIDs you started. Method: unchanged #612 method of backend/docs/measurements/2026-12-16-alloc-g6.md sections 2-3 and its evidence scripts under backend/loadtest/results/2026-12-16-alloc-g6-69675c0/ (reuse and adapt them; same flags, durations, generator host rpg-mmo-loadgen-i1 started for the session and stopped after, never terminated). Object: gateway and gameserver-dotnet images built ON THE VM from this branch at the candidate SHA given in your dispatch (export the tree with git archive or fetch the branch; record image ids and revision labels); keep the old develop CD image ids, swap only gateway and both map servers with the same four compose files, and restore them afterwards (compose hash equals plan-time hash, images back to the recorded develop image ids, default limiter 10). Cells (minimum for acceptance): ramp 100, churn 100 (750ms interval) and the two-gateway ramp 100 cell, two repeats each if time allows (r1 mandatory), plus the small-N control bracket; ramp/churn 25 and 50 only if time allows. Before any timed cell, write the plan section (claim, object, expected values: 100/100 joined, 0 initial enter-world failures, slot reservation fail delta 0 at 100, auth p99 within 2x of the PR #606 baseline per cell; decision rules; invalidity) in a new record backend/docs/measurements/2026-12-16-alloc-reserve-fix-g6.md and have the lead commit it (send the lead a message via worker ask/report if needed; otherwise state the plan file mtime and content hash before the first cell in the record). After the runs: fill results (run ids ag6f-<cell>-p<N>-r<n>-<UTC>, joined counts, client initial/rejoin, auth p50/p95/p99 and bucket counts vs PR #606 baseline, allocation/kick counter deltas, footprint, validity), evidence under backend/loadtest/results/2026-12-16-alloc-reserve-fix-g6-<shortsha>/, and update backend/docs/READINESS-GATES.md G6 row and G6 section with the new reading (PASS only if all acceptance cells valid and 100/100). Cleanup evidence section like the alloc-g6 record section 10. Do not edit code outside these paths. Do not commit.",
+   "paths": [
+    "backend/docs/measurements/",
+    "backend/loadtest/",
+    "backend/docs/READINESS-GATES.md"
+   ],
+   "checks": [
+    "run ids, joined counts and auth quantiles per cell; cleanup evidence (hold cleared, images and compose restored, generator stopped)"
+   ],
+   "acceptance": [
+    "100/100 admitted at capacity 100 in the rerun ramp, churn and two-gateway cells with run ids",
+    "G6 100-player reading recorded against the PR #606 baseline",
+    "VM restored and hold cleared"
+   ]
   }
  ]
 }
