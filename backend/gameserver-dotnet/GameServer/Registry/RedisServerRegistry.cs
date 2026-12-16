@@ -15,6 +15,7 @@ namespace GameServer.Registry;
 ///                                  sgl_id, sgl_version (+ TTL)
 ///   servers:map:{map_id}     SET   default-game server ids on that map (no TTL)
 ///   servers:map:{game}:{map_id} SET server ids for another game (no TTL)
+///   alloc:admitted:{game}:{server_id} SET current connection user ids (+ registry TTL)
 ///
 /// Hash fields: server_id, map_id, addr, transport, capacity, player_count,
 /// identity_key, game_id, sgl_id, sgl_version. Mirrors shared/storage/redisstore/registry.go byte for byte.
@@ -25,6 +26,10 @@ namespace GameServer.Registry;
 /// — the gateway reads these hashes directly, with no translation layer.
 /// Missing or empty game_id means the default game. Registration atomically refuses
 /// to overwrite a live server id belonging to another game before changing any keys.
+/// The game server alone writes the admitted set, replacing it together with player_count
+/// in one script on connection changes, registration and every heartbeat. The gateway
+/// reads it to exclude admitted users from pending allocation reservations (#612).
+/// Empty snapshots delete the set; non-empty snapshots refresh its registry TTL.
 ///
 /// Standalone Redis (or a Sentinel-managed primary) only: the registration script
 /// spans two keys in different hash slots, so this layout does not work on Redis
@@ -35,6 +40,7 @@ public sealed class RedisServerRegistry : IServerRegistry
     // Mirrors constants.ServerRegistryKey ("servers:") plus the Go prefixes.
     private const string IdPrefix = "servers:id:";
     private const string MapPrefix = "servers:map:";
+    private const string AdmittedPrefix = "alloc:admitted:";
 
     // Field names as the gateway's infoFromFields() reads them.
     private const string FieldServerId = "server_id";
@@ -126,6 +132,32 @@ if current ~= ARGV[2] then
     return 0
 end
 redis.call('HSET', KEYS[1], 'player_count', ARGV[3])
+return 1
+";
+
+    // Canonical copy: shared/storage/redisstore/testdata/publish_admissions.lua.
+    internal const string PublishAdmissionsLua = @"-- publish_admissions.lua
+-- KEYS[1] servers:id:{server_id}; KEYS[2] alloc:admitted:{game}:{server_id}
+-- ARGV[1] default game id; ARGV[2] this server's game id; ARGV[3] ttl ms;
+-- ARGV[4..] admitted user ids (the whole set; player_count = #ARGV - 3).
+if redis.call('EXISTS', KEYS[1]) == 0 then
+    return 0
+end
+local current = redis.call('HGET', KEYS[1], 'game_id')
+if not current or current == '' then
+    current = ARGV[1]
+end
+if current ~= ARGV[2] then
+    return 0
+end
+redis.call('HSET', KEYS[1], 'player_count', #ARGV - 3)
+redis.call('DEL', KEYS[2])
+for i = 4, #ARGV do
+    redis.call('SADD', KEYS[2], ARGV[i])
+end
+if #ARGV > 3 then
+    redis.call('PEXPIRE', KEYS[2], ARGV[3])
+end
 return 1
 ";
 
@@ -389,6 +421,23 @@ return map or ARGV[3]
         var result = await Db.ScriptEvaluateAsync(GameUpdatePlayerCountLua,
             [ServerKey(serverId)],
             [GameId.DefaultGameId, GameId.GameOrDefault(gameId), count]);
+        return (long)result == 1;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> PublishAdmissionsAsync(
+        string serverId, string gameId, IReadOnlyCollection<string> userIds, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        string effectiveGame = GameId.GameOrDefault(gameId);
+        var args = new RedisValue[userIds.Count + 3];
+        args[0] = GameId.DefaultGameId;
+        args[1] = effectiveGame;
+        args[2] = (long)_ttl.TotalMilliseconds;
+        int index = 3;
+        foreach (string userId in userIds) args[index++] = userId;
+        var result = await Db.ScriptEvaluateAsync(PublishAdmissionsLua,
+            [ServerKey(serverId), $"{AdmittedPrefix}{effectiveGame}:{serverId}"], args);
         return (long)result == 1;
     }
 

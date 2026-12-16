@@ -82,4 +82,13 @@ public interface IServerRegistry : IAsyncDisposable
     /// <summary>Update only an entry belonging to this game; false means absent or foreign.</summary>
     Task<bool> UpdatePlayerCountAsync(string serverId, string gameId, int count, CancellationToken ct) =>
         UpdatePlayerCountAsync(serverId, count, ct);
+
+    /// <summary>
+    /// Publish the complete admitted-user snapshot with its player count. Redis writes
+    /// both atomically; registries without admission tracking update only the count.
+    /// </summary>
+    /// <returns>False when the entry is absent or belongs to another game.</returns>
+    Task<bool> PublishAdmissionsAsync(
+        string serverId, string gameId, IReadOnlyCollection<string> userIds, CancellationToken ct) =>
+        UpdatePlayerCountAsync(serverId, gameId, userIds.Count, ct);
 }
