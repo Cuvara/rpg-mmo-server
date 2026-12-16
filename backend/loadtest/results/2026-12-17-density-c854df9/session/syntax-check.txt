@@ -1,0 +1,7 @@
+﻿RPG_FACTORY_WORKSPACE=C:/Workspaces/UnityIndie
+Command: C:/Users/duycu/AppData/Local/Python/pythoncore-3.14-64/python.exe -m py_compile backend/loadtest/results/2026-12-17-density-c854df9/session/verify-session.py
+Result: 1 file, 0 syntax errors, exit 0.
+Python bytecode cache is outside the checkout under the system temporary directory.
+Test suites: NOT_RUN, implementation dispatch permits syntax checks only.
+Analyze self-test: NOT_RUN; verify session owns analyze.py --self-test.
+Image helper self-test: NOT_RUN; verify session owns image-tools.py --self-test.

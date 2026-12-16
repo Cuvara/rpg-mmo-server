@@ -1,0 +1,21 @@
+rpg-t-dens-01-postgres-game-roles-1 postgres:16.4-alpine Exited (0) 37 minutes ago
+rpg-t-dens-02-postgres-game-roles-1 postgres:16.4-alpine Exited (0) 21 minutes ago
+rpg-t-dens-03-postgres-game-roles-1 postgres:16.4-alpine Exited (0) 9 minutes ago
+rpgt-dens-01-gameserver rpg-mmo/gameserver-dotnet:dev Up 37 minutes
+rpgt-dens-01-gateway rpg-mmo/gateway:dev Up 37 minutes
+rpgt-dens-01-nakama heroiclabs/nakama:3.40.0 Up 37 minutes (healthy)
+rpgt-dens-01-postgres postgres:16.4-alpine Up 37 minutes (healthy)
+rpgt-dens-01-postgres-game postgres:16.4-alpine Up 37 minutes (healthy)
+rpgt-dens-01-redis redis:7.4-alpine Up 37 minutes (healthy)
+rpgt-dens-02-gameserver rpg-mmo/gameserver-dotnet:dev Up 21 minutes
+rpgt-dens-02-gateway rpg-mmo/gateway:dev Up 21 minutes
+rpgt-dens-02-nakama heroiclabs/nakama:3.40.0 Up 21 minutes (healthy)
+rpgt-dens-02-postgres postgres:16.4-alpine Up 21 minutes (healthy)
+rpgt-dens-02-postgres-game postgres:16.4-alpine Up 21 minutes (healthy)
+rpgt-dens-02-redis redis:7.4-alpine Up 21 minutes (healthy)
+rpgt-dens-03-gameserver rpg-mmo/gameserver-dotnet:dev Up 9 minutes
+rpgt-dens-03-gateway rpg-mmo/gateway:dev Up 9 minutes
+rpgt-dens-03-nakama heroiclabs/nakama:3.40.0 Up 9 minutes (healthy)
+rpgt-dens-03-postgres postgres:16.4-alpine Up 9 minutes (healthy)
+rpgt-dens-03-postgres-game postgres:16.4-alpine Up 9 minutes (healthy)
+rpgt-dens-03-redis redis:7.4-alpine Up 9 minutes (healthy)

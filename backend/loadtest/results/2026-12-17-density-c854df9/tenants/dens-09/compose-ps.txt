@@ -1,0 +1,7 @@
+rpgt-dens-09-gameserver rpg-mmo/gameserver-dotnet:dev Up 6 seconds
+rpg-t-dens-09-postgres-game-roles-1 postgres:16.4-alpine Exited (0) 6 seconds ago
+rpgt-dens-09-gateway rpg-mmo/gateway:dev Up 7 seconds
+rpgt-dens-09-nakama heroiclabs/nakama:3.40.0 Up 7 seconds (healthy)
+rpgt-dens-09-postgres-game postgres:16.4-alpine Up 13 seconds (healthy)
+rpgt-dens-09-postgres postgres:16.4-alpine Up 13 seconds (healthy)
+rpgt-dens-09-redis redis:7.4-alpine Up 13 seconds (healthy)

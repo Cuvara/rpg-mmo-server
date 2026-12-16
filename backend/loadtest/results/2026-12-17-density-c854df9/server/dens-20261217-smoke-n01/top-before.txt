@@ -1,0 +1,15 @@
+    PID USER     %CPU   RSS ELAPSED COMMAND
+ 228916 ubuntu    8.1 11796       0 systemd
+    884 root      3.9 95124     562 dockerd
+ 228098 65532     1.3 38872      24 GameServer
+ 227345 root      0.5  9164      30 redis-server
+ 227758 root      0.5 63916      25 nakama
+    638 root      0.4 62168     563 containerd
+ 227800 65532     0.1 16008      25 gateway
+      1 root      0.1 13776     568 systemd
+ 227344 70        0.1 25932      30 postgres
+ 227346 70        0.1 26300      30 postgres
+     34 root      0.1     0     568 pr/ttyS0
+     15 root      0.1     0     568 rcu_sched
+ 228326 70        0.1 17892      23 postgres
+   1131 root      0.1 30912     561 ssm-agent-worke

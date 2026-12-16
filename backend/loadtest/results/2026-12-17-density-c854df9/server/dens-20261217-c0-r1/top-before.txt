@@ -1,0 +1,15 @@
+    PID USER     %CPU   RSS ELAPSED COMMAND
+   2830 ubuntu    8.0 11676       0 systemd
+    884 root      1.0 88712     187 dockerd
+    638 root      0.9 59296     188 containerd
+      1 root      0.4 13776     193 systemd
+     34 root      0.4     0     193 pr/ttyS0
+   1131 root      0.2 32104     185 ssm-agent-worke
+    580 root      0.2 21188     188 amazon-ssm-agen
+    164 root      0.1 15136     191 systemd-journal
+    582 root      0.1 39948     188 snapd
+    228 root      0.0  8484     191 systemd-udevd
+    570 message+  0.0  5760     188 dbus-daemon
+    577 root      0.0 20916     188 networkd-dispat
+    578 polkitd   0.0 10200     188 polkitd
+    584 root      0.0  9116     188 systemd-logind

@@ -1,0 +1,2 @@
+252	/var/lib/docker/volumes
+1	/var/lib/docker/containers

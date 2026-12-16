@@ -612,3 +612,271 @@ unchanged. Sections **1-10** and the first session's raw results are preserved u
 No AWS action, instance start, load, tenant provisioning, runner pause or runner restart was
 performed for this amendment. The stopped-instance and unpaused-runner states in section 9
 remain the last recorded live observations; this amendment makes no fresh infrastructure claim.
+
+## 12. Second session: facts
+
+Session HEAD: **`c854df93b59f06b3fa4cd5159554831bbf9e7fcf`**, which commits the section 11
+amendment and repaired driver. The pre-registration commit remains `9ba863a90909f0fe0b692f7b147db8de0c80d237`.
+Second-session evidence is in
+[`../../loadtest/results/2026-12-17-density-c854df9/`](../../loadtest/results/2026-12-17-density-c854df9/).
+The first session's directory and sections 1-11 are preserved. Dates in this record are local
+(Asia/Bangkok); session timestamps are UTC on 2026-12-16.
+
+The registered `run-session.py` was launched after read-only preflight confirmed the dedicated
+host stopped, the generator running, both deploy holds absent and no active `cd.yml` run.
+The same dedicated `c7i-flex.large` host exposes 3,812.18 MiB RAM, two vCPU and no swap; neither
+its type nor its volume was changed. Its image gate passed all five images, including the
+unlabelled Postgres and Redis images; the post-image disk reading was **2,805 MiB**, above the
+1,536 MiB gate (`session/images-check.txt`, `session/server-facts/host-facts.txt`).
+
+The game-server and gateway images came from the shared dev stack, both at revision
+`0cc600286d1d88340589077d4d04967736d3b2b3`; transferred layer fingerprints matched. The mounted
+Nakama plugin SHA256 is `55d8aea07b979e755ff4335f1a58a5311946d3c1c99941295dd694ee5c719d1f`.
+The generator was built from the original pre-registration commit as registered; its binary
+fingerprint and Go build metadata are in `session/generator-build.txt`.
+
+The shared-VM hold was taken for artifact transfer and generator setup, cleared before the
+dedicated host started, then taken again for the timed phase. Temporary UDP and TCP ingress
+20000-21999 was restricted to **172.31.45.78/32**. Rule IDs, creation time and final revocation
+belong to `session/security-rules.json`. This session did not pause any runner.
+
+## 13. Second session: validity and instrument limitations
+
+The committed analyzer's verdict is retained for each run, including excluded generator-bound
+attempts. A short smoke is tested only for the registered five-player join/seal/binding
+requirement; its 15-second window cannot satisfy the 50-sample measurement criterion and is
+excluded from cell aggregates regardless of its printed analyzer verdict.
+
+Three instrument limitations were identified during the session, without editing the driver:
+
+1. **N=0 CPU control includes a fast Docker CLI loop.** `server-arm.sh run-start` loops over
+   `docker stats --no-stream` with no sleep. With zero containers this returns immediately:
+   `server/dens-20261217-c0-r1/docker-stats.log` starts with timestamps about 14 ms apart, rather
+   than the approximately two-second sampling expected in section 3.6. All three initial
+   controls report median host busy 58%; the first N=1 idle run reports 5%. This makes the
+   registered CPU regression through N=0 an instrument-contaminated fit, not an incremental
+   CPU cost per tenant. The host sampler itself used 0.05 CPU-seconds in 95.0 seconds in c0-r1
+   (`sampler-cpu.txt`); that does not account for the Docker CLI loop's CPU. The control's
+   memory baseline is also sampled while that loop runs; its uncertainty carries into memory
+   slopes and projections. No sampler setting was changed during the session.
+2. **Received-snapshot ratio is unavailable.** The registered `-gameserver-metrics ''` means
+   loadtest has no server-sent snapshot count. Its result omits both
+   `client.snapshots_received_ratio` and `client.snapshots_received_ratio_raw` (zero-valued
+   fields use `omitempty`; `load/result.go`). `analyze.load_run` reads the absent ratio as
+   `None` and its comparison substitutes zero, so the `> 1.05` validity check does not run
+   meaningfully. A driver-valid loaded run therefore proves the recorded join/seal/binding,
+   host and tick checks, but **does not prove the received-ratio criterion**. Missing ratios
+   are never reported as observed zero ratios or as successful delivery-ratio checks. The
+   raw result and analyzer verdict are preserved rather than silently repaired in flight.
+3. **Latency probes include client TLS-context construction.** Both `gateway()` and `nakama()`
+   in `latency-probe.py` start the timer before calling `ctx()`, which calls
+   `ssl.create_default_context()` for every connection. Certificate-store/context setup on the
+   generator is therefore inside the elapsed reading, along with TCP, TLS and (for Nakama)
+   the HTTP response. The results are reported as **probe elapsed time**, not isolated network
+   or server-service latency. No separate context-cost arm exists, so its share of the
+   difference from the 2/3 ms expectations cannot be quantified or subtracted.
+
+## 14. Second session: density results and binding resource
+
+### 14.1 Loaded bracket
+
+**The committed analyzer's loaded bracket is max N=6, first failing N=7, binding rule S2
+(tick).** Every loaded cell N=1..6 has three valid runs and no stop rule. The first N=7
+loaded run, **`dens-20261217-n07-p025-r1`**, is valid under the committed analyzer and fires
+S2. It ends the loaded cell immediately; N=7 loaded repeats r2/r3 and all later loaded cells
+are NOT_RUN by the registered stop rule. The idle series continues separately.
+
+| Tenant in `dens-20261217-n07-p025-r1` | Tick p99 (ms) | Against 8.33 ms / full 16.67 ms |
+|---|---:|---|
+| `dens-01` | 19.95 | above / above |
+| `dens-02` | 6.44 | below / below |
+| `dens-03` | 8.94 | above / below |
+| `dens-04` | 25.60 | above / above |
+| `dens-05` | 13.80 | above / below |
+| `dens-06` | 16.16 | above / below |
+| `dens-07` | 35.71 | above / above |
+
+Host busy median is **76.5%** of two vCPU, generator busy median **50.0%**, and minimum memory
+headroom **43.1%** in that run. The stop is therefore the measured tick rule, not the 10%
+memory rule; the run does not isolate scheduling, GC, cgroup throttling or other causes of
+the tick excursion. The histogram interpolates within wide buckets (3.6), and the result is
+a conservative one-run failure by 3.10, not a repeated stress threshold.
+
+The loaded prediction in 3.2 was **9** (range 6-14), memory binding. The measured bracket
+misses that point prediction and its predicted binding resource: **6 / 7 on tick**. It lies
+at the low end of the predicted range. This is the fixed synthetic 25-player cell per tenant,
+not a players-per-server ceiling, isolation verdict, or a sustained production density.
+Section 13's unavailable received-ratio criterion still qualifies every loaded result.
+
+### 14.2 Idle bracket and footprint
+
+**The committed analyzer's idle bracket is max N=9, first failing N=10, binding rule S7
+(tenant start).** Idle cells N=1..9 each have three valid repeats. N=10 did not enter a
+timed cell: `tenant-up dens-10` completed its dry run and provision, then Docker Compose
+failed to create `rpg-t-dens-10_default` with **“all predefined address pools have been fully
+subnetted”**. No tenant N=10 container or measurement run exists. The stop is therefore a
+Docker network address-pool capacity of the real tenant scripts, not memory, disk, OOM, swap,
+restart or tick. It brackets idle N=9 / N=10 under rule 3.10, but it is not evidence that
+the tenant stack could consume N=10's service memory.
+
+| Mode | Max / first fail | Valid repeats | Minimum headroom at max | Worst tick p99 (median of repeats) | Free disk minimum at max |
+|---|---:|---:|---:|---:|---:|
+| Idle | **9 / 10 (tenant-start)** | 3 at each N=1..9 | 34.4% at N=9 | 0.495 ms | 1,649 MiB |
+| Loaded | **6 / 7 (tick)** | 3 at each N=1..6; one valid stop run at N=7 | 49.4% at N=6 | 4.34 ms at N=6 | 2,031 MiB |
+
+Run IDs for every cell, excluded attempts, per-tenant values and probe samples are in
+`cell-results.md`, `run-index.tsv`, `per-tenant-results.csv` and `session/analysis-details.json`
+under the results directory. Across valid idle runs there were **0 tick overruns and 0 kernel
+OOM kills**; across valid loaded runs there were **266 tick overruns and 0 kernel OOM kills**.
+The first N=7 loaded stop run is retained with its 6 tick stop reasons and 0 OOM kills.
+
+The analyzer's least-squares footprint (including the valid c0 controls) is:
+
+| Quantity | Idle | Loaded | Attribution / limitation |
+|---|---:|---:|---|
+| MemAvailable drop per tenant | **214.8 MiB** | **221.4 MiB** | slope over valid runs; c0 memory is sampled while the no-sleep Docker-stats loop runs |
+| `docker stats` six-service sum | 156.3 MiB | 162.9 MiB | median over tenant windows |
+| Outside `docker stats` | 58.5 MiB | 58.5 MiB | slope minus container sum; RSS-by-command records `containerd-shim` and `docker-proxy` growth |
+| Host busy per added tenant | 0.89 points | 5.18 points | c0 CPU baseline is contaminated (section 13), so treat idle slope as descriptive |
+| Root disk drop per tenant-up | **94 MiB** | same | median of dens-01..dens-09 before/after; dens-10 had no post-start reading |
+
+The loaded memory-only projections are **ESTIMATE (linear), not measured**: approximately 12,
+28, 59 and 121 tenants by memory on nominal 4, 8, 16 and 32 GiB hosts, respectively, assuming
+the measured baseline and 221.4 MiB loaded slope carry over. Subtracting the separately measured
+524 MiB monitoring allowance gives approximately 10, 25, 56 and 118 tenants by memory. These
+figures ignore CPU and Docker network-pool limits; the measured loaded result is tick-bound first.
+
+For rule 3.10's CPU estimate, the **same six loaded tenants** at the last pass read median
+host busy **66.5%** on two vCPU (`dens-20261217-n06-p025-r1..r3`). Pure proportional scaling
+gives 66.5%, 66.5%, 33.3% and 16.6% for the 4/8/16/32 GiB shapes' assumed 2/2/4/8 vCPU.
+These are **ESTIMATE (linear), not measured**, for the same six-tenant workload; they do not
+predict tick p99 or a higher tenant count. On the nominal 4 GiB host itself, the memory-only
+estimate of 12 cannot replace the measured tick-bound loaded maximum of 6. Configuring a
+larger Docker address pool or resizing a host was not part of this session.
+
+The raw RSS attribution is visible at N=9 (`server/dens-20261217-n09-idle-r3/rss-by-comm-before.txt`):
+54 `containerd-shim` processes sum to 651,864 KiB RSS and 126 `docker-proxy` processes to
+582,236 KiB, versus none in c0. `dockerd` rises from 89,864 KiB to 150,144 KiB and `containerd`
+from 53,068 KiB to 73,020 KiB relative to c0-r3 after-facts. RSS includes shared pages and cannot
+be added to the MemAvailable slope or read as a decomposition of the 58.5 MiB residual.
+
+### 14.4 Expected versus measured
+
+| Claim / object | Expected in section 3 | Observed, with run evidence |
+|---|---|---|
+| Idle last pass / first fail | 11 / 12, memory | **9 / 10, tenant-start**; n01..n09 idle r1..r3 (n01 r4 replaces r3); tenant-start-stops.json; point prediction and resource missed |
+| Loaded last pass / first fail | 9 / 10, memory | **6 / 7, tick**; n01..n06 loaded r1..r3, n07 loaded r1; point prediction and resource missed |
+| Host memory drop per tenant | idle 260, loaded 300 MiB | **214.8 / 221.4 MiB**, 30 idle-fit points and 22 loaded-fit points including c0; within predicted ranges but lower point values |
+| Container memory sum per tenant | idle 150, loaded 185 MiB | **156.3 / 162.9 MiB**, median of tenant windows in the same valid runs |
+| Memory outside container stats | idle 110, loaded 115 MiB | **58.5 / 58.5 MiB**, arithmetic residual, within predicted range; RSS is supporting attribution only |
+| Root disk drop at tenant start | 120 MiB | **94 MiB** median for dens-01..09, within the 70-200 MiB prediction; subsequent WAL/log growth is separate |
+| Start-to-ready | 60 s (30-150) | about **14-15 s** for dens-01..09, below the predicted range; dens-10 failed |
+| Initial host memory baseline | 3,250 MiB (3,100-3,400) | **3,226.7 MiB** median over c0-r1..r3, within range |
+| Initial host busy | 2% (1-5) | **58%** each c0; misses expectation because the instrument has no sleep at N=0 |
+| Drift after teardown | memory within 150 MiB, busy within 2 points, steal within 1 point | **NOT_MEASURED**: c0post did not run after teardown failed; no leak/drift claim |
+| Gateway / Nakama median | 2 / 3 ms | much higher elapsed probes (14.3); context construction included, no isolated latency comparison |
+| Two tenants per host | expected to pass both modes | both cells passed the committed analyzer; received-ratio validity remains unavailable |
+
+### 14.3 Pricing assumption and probe results
+
+The measured loaded maximum **6** is above the hosting plan's unmeasured two-tenant assumption,
+so this run does not contradict that assumption. It supplies no price or cost. The N=2 loaded
+cell has three valid runs (`dens-20261217-n02-p025-r1..r3`); all tenants joined 25 players and
+verified 25 sealed bindings in each loaded run. The missing received-ratio field remains the
+limitation in section 13.
+
+Probe results are elapsed probe times from the generator, including per-connection TLS context
+creation (section 13), not isolated service latency. Across valid runs, all **1,080 idle gateway**,
+**2,700 idle Nakama**, **560 loaded gateway** and **1,400 loaded Nakama** samples succeeded with
+zero failed probes. Medians ranged 16.4–35.8 ms for idle gateway and 58.3–72.9 ms for idle
+Nakama; loaded ranges were 18.4–40.8 ms and 60.3–75.7 ms. The maximum p95s were 40.8 ms idle
+gateway, 84.2 ms idle Nakama, 154.0 ms loaded gateway and 151.3 ms loaded Nakama. They are
+reported as path-probe evidence only.
+
+## 15. Second session: cleanup and run index
+
+The timed phase ended at N=10 idle tenant start. The committed driver's first teardown stopped
+and deprovisioned all ten IDs, but its purge step failed before removing volumes because the
+Ubuntu user could not create `/var/backups/rpg-mmo-tenants` for the backup lock. This failure is
+retained in `teardown/teardown.txt`, `teardown/verify.txt` and `cleanup/cleanup.txt`; it did not
+silently become a successful cleanup.
+
+Cleanup-only recovery then restarted the already stopped instance, uploaded the deploy scripts
+from the session commit and reran the **official** purge for `dens-10` through `dens-01` with a
+writable session-owned backup root. It verified ownership labels for all 27 named volumes before
+purging them. Recovery evidence is `cleanup/purge-recovery/report.json` and `verify.txt`:
+all ten purges exited 0, 27 named volumes were removed, the containers/volumes/networks/registry
+inventory is empty, the original image inventory matches byte-for-byte, apt services are active,
+the session directories are absent and the dedicated instance is **STOPPED** at
+`2026-12-16T22:56:20Z` UTC. The shared VM remained running. No runner was paused by this session,
+so none required restart; runner snapshots remain in each run and `cleanup/final-shared-vm.txt`.
+
+The first session's `2026-12-17-density-9ba863a/` directory and the pre-registration sections
+1-11 are unchanged. The run index is:
+
+| Planned group | Executed | Valid / excluded | Result |
+|---|---:|---|---|
+| c0-r1..r3 | 3 | 3 / 0 | valid controls; CPU baseline instrument contaminated as section 13 |
+| smoke-n01 | 1 | join/seal 5/5; excluded from measurements | registered smoke passed; short-window validity exclusion |
+| idle N=1..9 | 28 | 27 / 1 | all cells pass; N=10 tenant-start stop |
+| loaded N=1..6 | 18 | 18 / 0 | all cells pass |
+| loaded N=7 | 1 | valid stop run | tick stop; loaded series ends |
+| idle N=10 | 0 timed runs | n/a | tenant-start failed before run |
+| c0post-r1..r3 | 0 | n/a | NOT_RUN after tenant-start stop and cleanup path |
+
+No conclusion follows about a product capacity ceiling, alternate host sizes beyond the labelled
+linear estimates, long-lived disk/log growth, network address-pool configuration, snapshot
+delivery ratio, real combat, uneven tenant mixes or isolation under neighbour stress.
+
+### 15.1 Cleanup recovery deviation and final state
+
+The automatic driver exited **1** with `aborted: RuntimeError: teardown incomplete`, despite
+having finished both density series. `session/timed-driver-state.json` and the original
+failed teardown are retained. Since the registered cleanup removed its session checkout and
+retired files even after that failure, the recovery could not reuse the old retired envs.
+The new `session/recover-purge.py` / `recover-purge.sh` make **explicit recovery markers**
+for the ten IDs whose original `deprovision exit=0` lines were checked before the restart.
+They do not reconstruct credentials or start containers. Each official purge is dry-run first,
+then applied with the original test-data waiver and a session-owned writable backup root.
+The ten successful purge receipts are retained under `cleanup/purge-recovery/`.
+
+| Action / final state | UTC / evidence under results |
+|---|---|
+| Dedicated host start requested / status OK | 20:54:18 / 20:56:10, session/instance-times.json |
+| Timed phase / N=10 tenant-start stop | 20:57:32 / 22:48:21, session/timed-start.txt and tenant-start-stops.json |
+| Automatic teardown failed (27 named volumes left) | 22:48:56, teardown/exit.txt and verify.txt |
+| Both temporary SG rules revoked, verified absent | 22:49:06, session/security-rules.json (remaining_matching 0) |
+| This session's deploy hold cleared | 22:49:09, session/hold-cleared-224909.txt |
+| First automatic instance stop confirmed | 22:49:44, session/instance-times.json |
+| Cleanup-only restart / reachable | 22:52:26 / 22:55:23, cleanup/purge-recovery/report.json |
+| 10 official purges, 27 named volumes removed; four inventories empty | 22:55:33-22:55:41, cleanup/purge-recovery/output.txt and verify.txt |
+| Original complete image inventory restored and preserved | cleanup/purge-recovery/images-before.txt and images-after.txt equal session/images-before-session.txt |
+| All three apt services active; both session directories removed | cleanup/purge-recovery/output.txt and housekeeping.txt |
+| Final dedicated instance STOPPED | 22:56:20, cleanup/purge-recovery/report.json |
+| No runner paused; none required restart | cleanup/runner-resume.txt, final-verify.json |
+| Fresh read-only verification: stopped, 0 session SG rules, no own hold, no session artifacts, shared VM running | 23:01:10, cleanup/final-verify.json |
+
+The later read-only check found another task's `task=status-page` deploy hold. It was left
+untouched; the density hold had been cleared before that task took ownership. No runner was
+paused or resumed, no shared-VM container was restarted, and no session SG rule remains.
+
+## 16. Second session: checks, deviations and handoff
+
+No committed measurement driver was edited during the session: **8/8 files are byte-identical
+to session HEAD**. The recovery and local result-rendering/verification helpers were added under
+the new results directory and are disclosed above. They were syntax checked, not test suites.
+No commit, stage, stash, branch switch, merge or push was performed.
+
+Final evidence is `session/evidence-checks.json`, `session/syntax-check.txt` and
+`session/worker-report.md`. The format check handles the nine tenant `status.json` captures
+as a command trace followed by a JSON object; it does not rewrite those raw files. No fixture,
+measurement or stopped counter is presented as a successful zero. OOM is reported as no kernel
+kill counted, without a positive control; the host has no swap device. Tick overruns are nonzero
+in the loaded series, so that counter was observed to move in this session.
+
+Remaining work belongs to the task lead and separate verify session: audit these conditional
+density readings, update the allowed sizing/readiness/changelog documents, and run the planned
+tests once. Follow-ups outside this worker's scope are Docker address-pool configuration,
+purge backup-root permissions, preserving retired state on teardown failure, pacing N=0 Docker
+stats, providing a received-snapshot ratio when remote metrics are disabled, and separating TLS
+context construction from latency-probe timing. No rerun was started after the registered stops.

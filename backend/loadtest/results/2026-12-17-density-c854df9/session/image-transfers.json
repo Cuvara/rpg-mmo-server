@@ -1,0 +1,12 @@
+{
+ "gameserver": {
+  "loaded": "Loaded image: rpg-mmo/gameserver-dotnet:dev",
+  "tag": "rpg-mmo/gameserver-dotnet:dev",
+  "layers_match": true
+ },
+ "gateway": {
+  "loaded": "Loaded image: rpg-mmo/gateway:dev",
+  "tag": "rpg-mmo/gateway:dev",
+  "layers_match": true
+ }
+}

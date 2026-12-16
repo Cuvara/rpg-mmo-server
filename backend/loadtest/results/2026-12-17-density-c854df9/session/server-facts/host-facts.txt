@@ -1,0 +1,41 @@
+Linux ip-172-31-46-50 7.0.0-1021-aws #22~24.04.1-Ubuntu SMP PREEMPT Wed Dec  2 14:32:18 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+
+CPU(s):                                  2
+Model name:                              Intel(R) Xeon(R) Platinum 8488C
+Thread(s) per core:                      2
+Core(s) per socket:                      1
+Socket(s):                               1
+Hypervisor vendor:                       KVM
+
+               total        used        free      shared  buff/cache   available
+Mem:            3812         540        2644           2         865        3271
+Swap:              0           0           0
+
+Filesystem     1048576-blocks  Used Available Capacity Mounted on
+/dev/root                6870  4050      2805      60% /
+
+MemTotal:        3903676 kB
+MemFree:         2708320 kB
+MemAvailable:    3350000 kB
+Buffers:           20044 kB
+Cached:           838304 kB
+SwapCached:            0 kB
+Active:           540032 kB
+Inactive:         430960 kB
+Active(anon):     139148 kB
+Inactive(anon):        0 kB
+Active(file):     400884 kB
+Inactive(file):   430960 kB
+Unevictable:       43852 kB
+Mlocked:           27220 kB
+SwapTotal:             0 kB
+SwapFree:              0 kB
+Zswap:                 0 kB
+Zswapped:              0 kB
+Dirty:              4976 kB
+Writeback:             0 kB
+
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.5 LTS (Noble Numbat)"

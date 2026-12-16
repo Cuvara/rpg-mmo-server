@@ -1,0 +1,15 @@
+    PID USER     %CPU   RSS ELAPSED COMMAND
+    884 root      4.0 89864     516 dockerd
+    638 root      0.4 53068     517 containerd
+      1 root      0.1 13776     522 systemd
+     34 root      0.1     0     522 pr/ttyS0
+     15 root      0.1     0     522 rcu_sched
+   1131 root      0.1 30736     514 ssm-agent-worke
+    580 root      0.0 20912     517 amazon-ssm-agen
+    164 root      0.0 15152     520 systemd-journal
+    582 root      0.0 42340     517 snapd
+    106 root      0.0     0     521 kworker/0:2-events
+    228 root      0.0  8484     520 systemd-udevd
+    570 message+  0.0  5764     517 dbus-daemon
+    103 root      0.0     0     521 kworker/1:2-cgroup_free
+     14 root      0.0     0     522 ksoftirqd/0
