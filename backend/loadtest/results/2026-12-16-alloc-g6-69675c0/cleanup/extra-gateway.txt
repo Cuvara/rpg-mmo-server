@@ -1,0 +1,2 @@
+rpg-gateway-ag6
+extra_gateway_absent

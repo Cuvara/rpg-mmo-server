@@ -1,0 +1,4 @@
+owner=alloc-g6-worker
+task=alloc-g6
+expires=2026-12-16T08:01:25Z
+note=G6 after E4 measurement

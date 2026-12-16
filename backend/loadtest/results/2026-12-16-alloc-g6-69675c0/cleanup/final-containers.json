@@ -1,0 +1,31 @@
+[
+  {
+    "name": "/rpg-gateway",
+    "image": "sha256:d0e704f43086c2b2175641cf75213ee53a05a223b8155166edf1e6318389c15f",
+    "started": "2026-12-16T08:41:48.016951645Z",
+    "restarts": 0,
+    "oomkilled": false,
+    "hash": "a857285d174748010d560e53a9f281a82b65a4c97df993932215422ed393b3f8",
+    "limiter": [
+      "GATEWAY_CONN_RATE_PER_MIN=10"
+    ]
+  },
+  {
+    "name": "/rpg-gameserver",
+    "image": "sha256:5b6c594e6f1c51de6603a56c3d3aa70bd7c012c12bc8ee73481454e33cd22b1b",
+    "started": "2026-12-16T04:53:31.095869227Z",
+    "restarts": 0,
+    "oomkilled": false,
+    "hash": "e8f8ffbd2ef7189b692cbc2522fc312705b4888a5177ad4d311a727717f044b8",
+    "limiter": []
+  },
+  {
+    "name": "/rpg-gameserver-map02",
+    "image": "sha256:5b6c594e6f1c51de6603a56c3d3aa70bd7c012c12bc8ee73481454e33cd22b1b",
+    "started": "2026-12-16T04:53:31.381191352Z",
+    "restarts": 0,
+    "oomkilled": false,
+    "hash": "3e23ee0b9d67dae04c4130d8d140b18e7c8e0f54dbad1548cd8075000940a761",
+    "limiter": []
+  }
+]

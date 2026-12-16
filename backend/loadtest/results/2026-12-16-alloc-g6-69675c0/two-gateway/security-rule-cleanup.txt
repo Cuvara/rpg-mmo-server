@@ -1,0 +1,3 @@
+temporary_rule_id=sgr-0e48cb880b772ddd1
+remaining_matching_rules=0
+existing_ssh_rule_unchanged=true

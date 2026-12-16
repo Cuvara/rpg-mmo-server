@@ -1,0 +1,10 @@
+{
+  "name": "/rpg-gateway-ag6",
+  "cid": "49ffff2c9d9ff6a99bba190a0700dac4e9b2753291741a9daa7e07872c66b36d",
+  "image": "sha256:d0e704f43086c2b2175641cf75213ee53a05a223b8155166edf1e6318389c15f",
+  "network": "rpg-mmo-meta_default",
+  "started": "2026-12-16T08:37:02.353982343Z",
+  "limiter": 0,
+  "env_identical": true,
+  "same_redis_network": true
+}

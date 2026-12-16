@@ -1,0 +1,76 @@
+{
+  "shell_syntax": {
+    "checked": 8,
+    "failures": 0,
+    "files": [
+      {
+        "file": "driver.sh",
+        "exit": 0
+      },
+      {
+        "file": "gen-arm.sh",
+        "exit": 0
+      },
+      {
+        "file": "gw-limiter.sh",
+        "exit": 0
+      },
+      {
+        "file": "matrix.sh",
+        "exit": 0
+      },
+      {
+        "file": "prom-requery.sh",
+        "exit": 0
+      },
+      {
+        "file": "server-arm.sh",
+        "exit": 0
+      },
+      {
+        "file": "stats-summary.sh",
+        "exit": 0
+      },
+      {
+        "file": "summarize.sh",
+        "exit": 0
+      }
+    ]
+  },
+  "python_syntax": {
+    "checked": 3,
+    "failures": 0
+  },
+  "json_parse": {
+    "checked": 83,
+    "failures": 0
+  },
+  "runs": 18,
+  "primary_matrix": 12,
+  "primary_valid": 8,
+  "primary_invalid": 4,
+  "primary_auth_ok": 1540.0,
+  "valid_primary_auth_ok": 660.0,
+  "prometheus_quantile_comparisons": 102,
+  "prometheus_mismatches": [],
+  "clean_start_and_advancing_tick": {
+    "checked": 18,
+    "failures": 0
+  },
+  "generator_journal": {
+    "checked": 17,
+    "failures": 0
+  },
+  "hold_snapshots": {
+    "checked": 36,
+    "failures": 0
+  },
+  "docker_stats_container_rows": 451,
+  "redacted_new_evidence_files": 0,
+  "sensitive_pattern_findings": [],
+  "test_suites": {
+    "status": "NOT_RUN",
+    "command": "go test ./... -tags integration -v -race -timeout 300s",
+    "reason": "Dispatch assigns suites to the verify session; this worker runs syntax checks only."
+  }
+}
