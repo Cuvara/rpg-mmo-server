@@ -85,6 +85,9 @@ if [[ $APPLY == 1 ]]; then
     if [[ -e $ENV_FILE ]]; then
         chmod 600 "$ENV_FILE"
         mv -- "$ENV_FILE" "$RETIRED_ENV_FILE"
+        # mv preserves the source mtime.  Retirement age is measured from this
+        # point, so touch after publishing the retired path.
+        touch -- "$RETIRED_ENV_FILE"
     fi
     tenant_watch_unregister
     tenant_anon_volumes_remove "$TENANT_ID" || printf 'WARNING: anonymous volume ledger cleanup failed; continuing tenant retirement.\n' >&2

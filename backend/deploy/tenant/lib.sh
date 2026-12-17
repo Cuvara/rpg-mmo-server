@@ -225,6 +225,7 @@ tenant_setup() {
     REGISTRY=$STATE_DIR/tenants.tsv
     ENV_FILE=$STATE_DIR/env/$TENANT_ID.env
     RETIRED_ENV_FILE=$STATE_DIR/retired/$TENANT_ID.env
+    RETIRED_PRUNED_FILE=$STATE_DIR/retired/$TENANT_ID.env.pruned
     TLS_CERT_DIR=$STATE_DIR/tls/$TENANT_ID
     RETIRED_TLS_DIR=$STATE_DIR/retired/$TENANT_ID.tls
     HISTORY_FILE=$STATE_DIR/history/$TENANT_ID.tsv

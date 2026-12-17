@@ -134,6 +134,7 @@ def plan(args):
     local = [backup / tenant, watch / (tenant + '.targets'),
              state / 'volumes' / (tenant + '.anonymous'),
              state / 'retired' / (tenant + '.tls'),
+             state / 'retired' / (tenant + '.env.pruned'),
              state / 'retired' / (tenant + '.env')]
     for path in local:
         safe_path(path)
