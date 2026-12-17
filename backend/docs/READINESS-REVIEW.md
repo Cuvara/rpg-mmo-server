@@ -83,7 +83,7 @@ container, 50 players), with 300 enemies, on the one container shape measured**.
 | P2 | Sell Plus (1x50) | CONDITIONAL | Owner decision 2026-12-14; G1 and G2 pass at 50 (`i1-20261210-p050-r1..r3`) | G1 margin to the last pass is a factor of 2, not 4 (TIER-SIZING §4.1 item 5); the 8.33 ms gate is an ASSUMPTION | Project owner |
 | P3 | Sell Standard (2x25) | FAIL | Not provisionable (#566); two loaded containers on one host UNKNOWN (TIER-SIZING §3.2 run 2); #557 open | Owner decision 2026-12-14 accepts the risk but says Standard waits for the run and #557 (TIER-SIZING §4.3) | #566, #557 |
 | P4 | Self-service sign-up and billing | FAIL (not built, out of the MVP line) | Backlog §4 "below the line": E6 6.3-6.7, E7 all | Concierge only | Project owner (backlog decision 7) |
-| P5 | Hub deploy of customer logic | FAIL | No server implements builds, releases or rollback (hosting-platform#6); the VM Hub has no hosting integration (StudioHub#15); L12 acceptance NOT MET (`drills/2026-12-14-sgl-e2e-l12.md`) | The L12b re-run does not unblock this (Appendix A item 1) | hosting-platform#6, StudioHub#15 |
+| P5 | Hub deploy of customer logic | FAIL | No server implements builds, releases or rollback (hosting-platform#6); the VM Hub has no hosting integration (StudioHub#15); L12 acceptance NOT MET (`drills/2026-12-14-sgl-e2e-l12.md`) | The L12b re-run (2026-12-17, `deploy/docs/drills/2026-12-17-sgl-e2e-l12b.md`) confirmed the block: the Hub leg is BLOCKED at the gate (no handler or executor path for `createBuild`, `createRelease`, `rollbackRelease` at hosting-platform `7dfd9ea`, `index.ts:460`, `executor.ts:157`). It did not unblock this (Appendix A item 1); P5 stays FAIL. The L12 probe-attribution and phase-timing caveats are closed by L12b | hosting-platform#6, StudioHub#15 |
 | P6 | Integration-hosting | FAIL | "Verified against the module's fake hosting platform only" (`StudioHub/docs/guides/hosting-game-logic.md`) | No real platform to point it at | hosting-platform#6, StudioHub#15 |
 
 ---
@@ -672,7 +672,7 @@ Statements of the K1 brief were checked against the sources. Corrections are in 
 | Standard needs #566 and the co-hosted run | #566 open (not provisionable); TIER-SIZING §4.3 item 1: before the first Standard customer, close the two-container loaded run and #557. **The owner also decided on 2026-12-14 to offer Standard "with the per-container numbers only" until then** | Not for sale at pilot start. It cannot be provisioned |
 | Self-service sign-up cannot be sold | Backlog §4: E6 6.3-6.7 below the line; StudioHub has no public sign-up, no email-sending code, no password reset (backlog §0 finding 2) | Confirmed |
 | Billing cannot be sold | Backlog §4: E7 all below the line; payment provider, legal entity and prices are open owner decisions (backlog §5 items 1-3). Lemon Squeezy shuts down 2027-03-31 (backlog §0 finding 8). **Automated billing only:** a pilot first charge by hand-made invoice still needs a named selling entity (backlog §5 decision 3, blocks E7 and E9) and the E9 9.1-9.3 documents (condition 8) | Confirmed |
-| Hub deploy of customer logic cannot be sold until L12b | **Not correct as stated.** L12b (ClickUp 86ez0fh61) is a re-run to fix probe attribution and phase timestamps, not an unblock. The blockers are hosting-platform#6 (no server implements builds, releases, rollback) and StudioHub#15 (VM Hub has no hosting integration). L12 acceptance is NOT MET | Not for sale; needs those two issues, then L12 repeated through the Hub |
+| Hub deploy of customer logic cannot be sold until L12b | **Not correct as stated.** L12b (ClickUp 86ez0fh61) is a re-run to fix probe attribution and phase timestamps, not an unblock. The blockers are hosting-platform#6 (no server implements builds, releases, rollback) and StudioHub#15 (VM Hub has no hosting integration). L12 acceptance is NOT MET | Not for sale; needs those two issues, then L12 repeated through the Hub. L12b ran on 2026-12-17 and stayed BLOCKED at the Hub gate (`deploy/docs/drills/2026-12-17-sgl-e2e-l12b.md`); only an operator-fallback recapture ran (damage 8 to 16 to 8, both SGL refusals, deploy 7.1 s, rollback 7.6 s) |
 
 **What can be sold, exactly:** one or two operator-provisioned tenant stacks per customer
 (`tenant.sh provision`) on the engine's default game server image, one map-server container each
@@ -924,6 +924,10 @@ open.
 1. **Hub deploy and L12b.** The brief says Hub deploy of customer logic cannot be sold "until
    L12b". The L12 record lists L12b as a probe and timing re-run (`drills/2026-12-14-sgl-e2e-l12.md`
    §9). The blockers are hosting-platform#6 and StudioHub#15 (L12 stays open "until then").
+   L12b ran on 2026-12-17 (`drills/2026-12-17-sgl-e2e-l12b.md` §9): the Hub leg is BLOCKED at the gate
+   (hosting-platform `7dfd9ea`: `http/index.ts:460` answers 501, `runner/tenant/executor.ts:157`
+   refuses build, release and rollback). The operator-fallback recapture passed on the rule change,
+   the rollback and both SGL refusals; target attribution in the probe is still open.
 2. **`TIER-SIZING.md` §5.5 is stale.** It lists #544, #545 and #546 as open issues. All three
    are closed on GitHub (2026-12-14T11:43Z, 09:39Z, 09:19Z) and `READINESS-GATES.md` G5 already
    reflects the re-runs. `TIER-SIZING.md` §2.1 G5 row also still reads "hp/position continuity ... FAIL, harness issue".
