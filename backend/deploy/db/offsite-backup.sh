@@ -309,8 +309,10 @@ check_lifecycle() {
 	# Tag/And filters cannot prove coverage for every object under this prefix.
 	out="$(aws_run s3api get-bucket-lifecycle-configuration --bucket "$S3_BUCKET" --query 'Rules[?Status==`Enabled` && Filter.And==`null` && Filter.Tag==`null`].[ID, Filter.Prefix, Prefix, Expiration.Days, NoncurrentVersionExpiration.NoncurrentDays]' --output text 2>"$err")" || rc=$?
 	if [ "$rc" -ne 0 ]; then
-		line="$(head -n 1 "$err" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | cut -c1-160)"
-		[ -n "$line" ] || line="no lifecycle configuration"
+		# aws prints a blank line before the error; keep the first real line and
+		# reduce "An error occurred (Code) when calling ..." to the code.
+		line="$(grep -m 1 '[^[:space:]]' "$err" | sed -E 's/^[[:space:]]*//; s/[[:space:]]*$//; s/.*An error occurred \(([A-Za-z]+)\).*/\1/' | cut -c1-160 || true)"
+		[ -n "$line" ] || line="aws exit $rc"
 		log "lifecycle: cannot read bucket lifecycle ($line); verify it as an operator"
 		rm -f "$err"
 		return 0

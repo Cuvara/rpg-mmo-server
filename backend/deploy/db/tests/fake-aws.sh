@@ -185,7 +185,7 @@ case "$svc $sub" in
 	matching) printf 'rule1\trpg-mmo/t1/\tNone\t35\t7\n' ;;
 	mismatch) printf 'rule1\trpg-mmo/t1/\tNone\t30\t7\n' ;;
 	nocover) printf 'rule1\tother/\tNone\t35\t7\n' ;;
-	*) echo "An error occurred (AccessDenied) when calling the GetBucketLifecycleConfiguration operation: Access Denied" >&2; exit 254 ;;
+	*) printf '\naws: [ERROR]: An error occurred (AccessDenied) when calling the GetBucketLifecycleConfiguration operation: Access Denied\n' >&2; exit 254 ;;
 	esac
 	;;
 *)

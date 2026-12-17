@@ -469,7 +469,7 @@ for mode in matching mismatch nocover unreadable; do
 		check 'lifecycle matching rule has no mismatch warning' not_contains 'differs from expected' "$WORK/stderr" ;;
 	mismatch) check 'lifecycle mismatch warns' grep -q 'differs from expected' "$WORK/stderr" ;;
 	nocover) check 'lifecycle no-cover warns' grep -q 'no covering enabled rule' "$WORK/stderr" ;;
-	unreadable) check 'lifecycle unreadable is actionable' grep -q 'cannot read bucket lifecycle' "$WORK/stdout" ;;
+	unreadable) check 'lifecycle unreadable names the AWS error code' grep -q 'cannot read bucket lifecycle (AccessDenied)' "$WORK/stdout" ;;
 	esac
 done
 
