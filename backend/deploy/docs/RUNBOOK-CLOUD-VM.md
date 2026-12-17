@@ -910,6 +910,61 @@ Where the space is (2026-12-17, `du -xsh`): `/var/lib/containerd` 8.7 GB (image 
 80% warning needs an owner decision (a larger boot volume, or removing tools or images
 the timer must not touch); see "If the disk alert fires" above.
 
+### Burn-in collector (timer)
+
+`rpg-burn-in-collect.timer` runs `rpg-burn-in-collect` (source `backend/deploy/host/burn-in-collect.sh`)
+at minute 7 of every hour, UTC (`Persistent=true`, up to 60 s random delay). Each run appends **one
+JSON line** to `/var/lib/rpg-burn-in/snapshots.jsonl`: host boot id, uptime and disk and memory
+percentages; for every container (`docker ps -a`) its name, id, compose project, state, `RestartCount`,
+`StartedAt` and `OOMKilled`; the result of the backup, disk-hygiene and tenant-backup service units; a
+Nakama health probe; Prometheus target and alert counts; and the existence of the deploy hold files. It
+writes counts, names and timestamps only: no address, URL, environment value or command line. A probe
+that fails is recorded as an error code and the run still appends its line. Only an unwritable log makes
+the run exit non-zero.
+
+It reads and changes nothing on the stack, and it restarts no container. The evidence directory
+`/var/lib/rpg-burn-in` is root-owned, mode 0750.
+
+The timer exists for one purpose: the seven-day burn-in. The pre-registered record, with the pass rules,
+the definition of a planned restart and the phase-2 procedure, is
+[`../../docs/measurements/2026-12-17-burn-in.md`](../../docs/measurements/2026-12-17-burn-in.md). The
+analysis is `backend/deploy/host/burn-in-analyze.py`.
+
+**Install** (from a checkout on the VM; idempotent; the env file is copied only when absent, so write the
+registration first):
+
+```bash
+sudo install -d -m 0755 /etc/rpg-mmo
+sudo cp backend/deploy/host/burn-in.env.example /etc/rpg-mmo/burn-in.env   # then set BURN_IN_ID
+sudo bash backend/deploy/host/install-burn-in-collect.sh --dry-run          # show what would change
+sudo bash backend/deploy/host/install-burn-in-collect.sh
+```
+
+The installer copies the script to `/usr/local/sbin/rpg-burn-in-collect` and the units to
+`/etc/systemd/system/`, runs `systemctl daemon-reload`, enables the timer and starts the service once, so
+the first snapshot exists at once. The time of that first snapshot is the burn-in START.
+
+**Check:**
+
+```bash
+systemctl list-timers rpg-burn-in-collect.timer
+tail -n1 /var/lib/rpg-burn-in/snapshots.jsonl | python3 -m json.tool
+journalctl -u rpg-burn-in-collect.service -n 5 -o cat
+```
+
+The last line should be less than 1 h old and its `collector.errors` list should be empty. A
+`collector.errors` entry is a short code (for example `docker_inspect` or `prometheus_alerts`), never raw
+output. A line with `"nakama_health":"fail"` is data, not a collector fault.
+
+**Uninstall** (after the burn-in; the log and the env file are kept on purpose):
+
+```bash
+sudo bash backend/deploy/host/install-burn-in-collect.sh --uninstall
+```
+
+It disables the timer, stops the service and removes the units and the script. Delete
+`/var/lib/rpg-burn-in` only after the results of the burn-in are committed.
+
 ## 12. CD to this VM
 
 The `test-cloud` GitHub Environment deploys `develop` to this VM through

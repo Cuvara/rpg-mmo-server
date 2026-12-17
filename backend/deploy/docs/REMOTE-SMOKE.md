@@ -107,6 +107,12 @@ If either is empty, the job prints a notice that names the missing items (names
 only, never values), skips every other step and finishes green. A nightly stays
 green until the owner sets both.
 
+A green run is therefore **not** proof that the stack was tested. The seven-day burn-in
+([`../../docs/measurements/2026-12-17-burn-in.md`](../../docs/measurements/2026-12-17-burn-in.md), rule R1)
+counts the scheduled runs created inside its window and requires seven. A run counts only when the job
+succeeded **and** its smoke step (a step whose name contains "smoke", not "Check configuration") ran and
+succeeded. A run whose smoke step was skipped by the check above does not count.
+
 ## Run it by hand
 
 ```bash
