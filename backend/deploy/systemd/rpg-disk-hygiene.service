@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily disk hygiene for the RPG VM (build cache, unused images, idle runner workspaces, journal)
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/rpg-mmo/disk-hygiene.env
+ExecStart=/usr/local/sbin/rpg-disk-hygiene --apply
+Nice=10
+IOSchedulingClass=idle
