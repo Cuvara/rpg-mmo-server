@@ -1345,7 +1345,7 @@ tls_reuse_pin() {
         tls_key_not_logged "$dir/tls.key"
 }
 tls_retire_restore() {
-    local fingerprint key_sha
+    local fingerprint key_sha retired_at now
     export TENANT_STATE_DIR=$WORK/tls-retire
     reset_docker
     apply_tenant pinned || return 1
@@ -1354,8 +1354,11 @@ tls_retire_restore() {
     expect_exit 0 bash "$DEPROVISION" pinned || return 1
     [[ $(grep -Fc -- '-f docker-compose.yml -f docker-compose.tls.yml --env-file ' "$WORK/stdout") == 2 ]] || return 1
     expect_exit 0 bash "$DEPROVISION" pinned --apply || return 1
+    retired_at=$(stat -c %Y "$TENANT_STATE_DIR/retired/pinned.tls") || return 1
+    now=$(date +%s) || return 1
     [[ ! -e $TENANT_STATE_DIR/tls/pinned && -f $TENANT_STATE_DIR/retired/pinned.tls/tls.key &&
-       $(tls_fingerprint "$TENANT_STATE_DIR/retired/pinned.tls/tls.crt") == "$fingerprint" ]] &&
+       $(tls_fingerprint "$TENANT_STATE_DIR/retired/pinned.tls/tls.crt") == "$fingerprint" &&
+       $retired_at -ge $((now - 10)) && $retired_at -le $now ]] &&
         tls_key_not_logged "$TENANT_STATE_DIR/retired/pinned.tls/tls.key" || return 1
     expect_exit 0 bash "$PROVISION" pinned --reuse-secrets --apply || return 1
     [[ ! -e $TENANT_STATE_DIR/retired/pinned.tls && ! -e $TENANT_STATE_DIR/retired/pinned.env &&

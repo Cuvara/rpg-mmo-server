@@ -1,5 +1,5 @@
 [Unit]
-Description=Prune expired retired RPG tenant environment files
+Description=Prune expired retired RPG tenant environment and TLS state
 Wants=network-online.target
 After=network-online.target docker.service
 OnFailure=rpg-notify-failure@%n.service
