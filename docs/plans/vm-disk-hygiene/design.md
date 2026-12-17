@@ -1,0 +1,138 @@
+# VM disk hygiene - design (task disk-hygiene, plan s6-d-vm-disk-hygiene)
+
+## Incident (2026-12-17)
+
+The cloud test VM root filesystem (29 GB EBS, at the free-tier limit; growing it costs
+money) reached 100% (54 MB free). The run lead freed 2.9 GB with `docker builder prune -f`
+and a journal vacuum. Goal: keep the VM below 80% without manual action, without touching
+running stacks, named volumes, the images of any container, a running CI job's workspace or
+anything held by another task.
+
+## Measured on the VM (read-only, 2026-12-16 23:50 UTC)
+
+| Item | Size | Notes |
+|------|------|-------|
+| `/` | 29 G, 26 G used, 2.9 G free, 90% | inodes 12% |
+| `/var/lib/containerd` | 8.5 G | system dockerd uses the containerd image store (`io.containerd.snapshotter.v1`) |
+| `/var/lib/docker` | 7.3 G | |
+| system `docker system df` | images 87 (19 active) 8.47 GB, 1.33 GB reclaimable; containers 29 (26 running); volumes 38, 842 MB; build cache 48 records 2.02 GB, all reclaimable (`buildx du`) | |
+| `rpg-mmo/gameserver-dotnet`, `rpg-mmo/gateway` tags | about 60 | 40-hex SHA tags from CD (`cd.yml` tags `:<sha>` and `:dev`), `cuvara-<sha>` tags from tenant deploys (`tenant/deploy-tenant.sh` keeps its own history), and task tags (`prev-*`, `drill-prev-*`, `alloc-reserve-fix`, `churn546-*`) |
+| `/home/ghrunner` | 6.3 G | `.local/share/docker` 2.5 G (rootless dockerd, uid 1002, socket `/run/user/1002/docker.sock`: images 3, 676 MB reclaimable; 1 volume 1.4 GB in use), `actions-runner-1` 989 M, `actions-runner-2` 1.1 G, `.cache` 834 M (`ms-playwright` 701 M), `.dotnet` 629 M, `.npm` 215 M, `.nuget` 184 M |
+| runner `_work` | `_tool` 411 M per ghrunner runner, `_temp` empty, repo workspaces 22-180 M, `_diag` 12-51 M | runners: `/home/gha-runner/actions-runner` (`oracle-a1-test-cloud`), `/home/ghrunner/actions-runner-1` (`cuvara-vm-1`, enabled), `/home/ghrunner/actions-runner-2` (`cuvara-vm-2`, unit disabled) |
+| `/home/gha-runner` | 973 M | |
+| journald | 145 M | `SystemMaxUse` unset |
+| Docker / buildx | 29.10.1 / v0.39.1 | `docker builder prune` has `--max-used-space`, `--reserved-space`, `--min-free-space`; `--keep-storage` is the old name |
+
+Existing host units: `ci-runner-gate.timer` (stops idle `cuvara-vm-*` runners while a deploy hold
+exists; checks `pgrep -u ghrunner -x Runner.Worker`), `ci-runner-fence.timer`,
+`rpg-offsite-backup.timer` (03:20 UTC). `rpg-notify-failure@.service` is **not** installed on
+the VM. `/opt/rpg-mmo` does not exist on the VM.
+
+## Script `backend/deploy/host/disk-hygiene.sh`
+
+Bash, `set -euo pipefail`, runs as root from systemd. **Dry run by default**; `--apply`
+performs deletions. `--help`. Configuration by environment (systemd `EnvironmentFile`
+`/etc/rpg-mmo/disk-hygiene.env`, example `backend/deploy/host/disk-hygiene.env.example`):
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `DISK_HYGIENE_HOLD_FILES` | `/var/lib/rpg-deploy-control/deploy-hold /home/gha-runner/deploy-hold` | Deploy hold files (space separated) |
+| `DISK_HYGIENE_BUILD_CACHE_AGE` | `72h` | Build cache records unused for longer are pruned |
+| `DISK_HYGIENE_BUILD_CACHE_MAX` | `1gb` | Then cap the remaining cache at this size (`--max-used-space`) |
+| `DISK_HYGIENE_IMAGE_AGE_DAYS` | `3` | Unused tagged images created longer ago are candidates |
+| `DISK_HYGIENE_IMAGE_KEEP` | `3` | Newest N candidate-eligible SHA tags kept per repository |
+| `DISK_HYGIENE_IMAGE_REPOS` | `rpg-mmo/gameserver-dotnet rpg-mmo/gateway` | Only these repositories have tagged images removed |
+| `DISK_HYGIENE_ROOTLESS_USERS` | `ghrunner` | Users whose rootless dockerd (`/run/user/<uid>/docker.sock`) gets builder prune + dangling image prune only; skipped when the socket is absent |
+| `DISK_HYGIENE_RUNNER_DIRS` | `/home/gha-runner/actions-runner /home/ghrunner/actions-runner-1 /home/ghrunner/actions-runner-2` | Self-hosted runner install dirs; missing ones are skipped |
+| `DISK_HYGIENE_WORKSPACE_AGE_DAYS` | `7` | Runner workspace / `_temp` / `_diag` entries untouched for longer are removed |
+| `DISK_HYGIENE_JOURNAL_MAX` | `200M` | `journalctl --vacuum-size` cap |
+| `DISK_HYGIENE_DOCKER`, `DISK_HYGIENE_JOURNALCTL`, `DISK_HYGIENE_PGREP` | `docker`, `journalctl`, `pgrep` | Command overrides (tests put fakes on `PATH` instead; both must work) |
+
+Order of one run:
+
+1. **Deploy hold.** For each hold file that exists: unreadable, no `expires=`, unparsable
+   `expires=`, or `expires=` in the future -> held. An expired hold is ignored with a counts
+   line `hold_expired=1`. Held -> print `disk-hygiene: skipped, deploy hold present` and the
+   summary with `held=1`, exit 0, change nothing (no Docker, no files, no journal). Parse the
+   file as data (`key=value` lines, `\r` stripped), never `source` it (same rule as
+   `deploy-hold.sh`).
+2. `df` of `/` before (used percent and available bytes, `df -P -B1 /`).
+3. **System build cache:** `docker builder prune -f --filter until=<AGE>` then
+   `docker builder prune -f --max-used-space <MAX>`. Dry run: only `docker buildx du` /
+   `docker system df` read for the count, no prune.
+4. **System dangling images:** `docker image prune -f --filter until=<AGE_DAYS*24>h`
+   (dangling only, never `-a`).
+5. **System tagged images**, only in `DISK_HYGIENE_IMAGE_REPOS`:
+   - Protected image IDs: the `.Image` ID of **every** container in any state
+     (`docker ps -aq` + `docker inspect --format '{{.Image}}'`), compared as full IDs.
+   - Candidate tags: `docker image ls --no-trunc --format '{{.Repository}}\t{{.Tag}}\t{{.ID}}\t{{.CreatedAt}}'`
+     where the tag is exactly 40 lowercase hex (CD SHA tags). Every other tag is left alone:
+     `dev`, `cuvara-*` (tenant deploy history owns those), `prev-*`, `drill-*` and other task
+     tags. They are counted as `images_kept_other_tags`.
+   - Per repository, sort the SHA tags by creation time, keep the newest `IMAGE_KEEP`, and of
+     the rest remove those created more than `IMAGE_AGE_DAYS` ago whose ID is not protected.
+   - Remove with `docker image rm <repo>:<tag>` (no `-f`). A tag that shares its ID with
+     another tag is only untagged by Docker; a failure (for example a container created
+     between the scan and the removal) is counted in `images_rm_failed` and does not abort.
+6. **Rootless daemons:** for each user in `DISK_HYGIENE_ROOTLESS_USERS` whose
+   `/run/user/<uid>/docker.sock` exists, run as that user
+   (`runuser -u <user> -- env XDG_RUNTIME_DIR=/run/user/<uid> DOCKER_HOST=unix:///run/user/<uid>/docker.sock docker ...`):
+   builder prune with the same age filter and cap, and the dangling image prune. Nothing else
+   (no tagged images, never volumes).
+7. **Runner work dirs**, per runner dir that exists:
+   - Busy check: list `pgrep -a -x Runner.Worker` (pid and command line). A worker whose
+     command line starts with `<runner dir>/bin/` makes that runner busy. A worker that cannot
+     be attributed to any configured runner dir makes **every** runner busy (fail closed). A
+     busy runner is skipped (`runners_busy` count).
+   - Idle runner: under `<runner>/_work`, remove top-level entries of `_temp`, top-level
+     repository workspaces (entries not starting with `_`) and files in `<runner>/_diag`
+     whose newest modification anywhere inside is older than `WORKSPACE_AGE_DAYS`
+     (`find <entry> -newermt` / `-mmin` check: stale only when **no** file inside is newer).
+     Never touch `_tool`, `_actions`, `_PipelineMapping`, the runner binaries, `.runner`,
+     `.credentials*` or anything outside `_work` and `_diag`.
+   - Re-check the busy state immediately before each removal; stop for that runner if it
+     became busy.
+   - Never follow symlinks out of the runner dir (`rm -rf --one-file-system` on the entry,
+     entries resolved with `realpath` must stay under the runner dir).
+8. **Journald:** `journalctl --vacuum-size=<MAX>`.
+9. `df` after; print one summary line, counts and bytes only (no image names, no paths, no
+   hostnames, no IPs):
+
+   `disk-hygiene: mode=apply held=0 use_before=90% use_after=84% avail_before=2.9G avail_after=4.5G build_cache_records=48 images_removed=40 images_rm_failed=0 images_kept_in_use=3 images_kept_newest=6 images_kept_other_tags=34 rootless_daemons=1 runners_idle=2 runners_busy=1 runner_entries_removed=3 journal_max=200M`
+
+   In dry run the same keys, with `would_` counts (`mode=dry-run`, `images_would_remove=...`).
+
+Exit codes: 0 success or skipped under hold; 2 usage error; 1 a step failed in a way that
+leaves state unknown (Docker unreachable for the system daemon). A missing rootless socket,
+runner dir or `journalctl` is skipped and counted, not an error.
+
+## Tests `backend/deploy/tests/test_disk_hygiene.py`
+
+Python `unittest` (CI runs `python -m unittest discover -s backend/deploy/tests -p "test_*.py"`
+on ubuntu). Each test builds a temp dir with fake `docker`, `journalctl`, `pgrep`, `runuser`,
+`df` on `PATH` that log every call to a file and answer from fixture files, plus fixture runner
+dirs. Cases at least: dry run calls no mutating command; a valid hold skips everything; an
+expired hold does not; a hold without `expires=` holds; images used by any container (running
+or exited) are never removed; non-SHA tags never removed; newest `KEEP` kept; images younger
+than the age kept; a busy runner's workspace untouched; an unattributed worker blocks all
+runners; stale workspace removed, fresh one kept, `_tool` never touched; a symlink entry
+pointing outside is not followed; rootless prune runs only when the socket exists; summary
+line has no image names or paths; volumes are never pruned (no `volume` and no `system prune`
+call ever).
+
+## Install
+
+`backend/deploy/host/install-disk-hygiene.sh` (root, idempotent): installs the script to
+`/usr/local/sbin/rpg-disk-hygiene` (root:root 0755, copied, not linked to a checkout that CD
+rewrites), units `backend/deploy/systemd/rpg-disk-hygiene.service` and `.timer` to
+`/etc/systemd/system/`, `/etc/rpg-mmo/disk-hygiene.env` from the example **only if absent**,
+then `systemctl daemon-reload` and `systemctl enable --now rpg-disk-hygiene.timer`. Re-running
+it changes nothing when files are identical (`cmp` first, report `unchanged`/`updated`).
+`--dry-run` prints what it would do. `--root <dir>` prefix for tests (then no `systemctl`).
+
+Service: `Type=oneshot`, `ExecStart=/usr/local/sbin/rpg-disk-hygiene --apply`,
+`EnvironmentFile=-/etc/rpg-mmo/disk-hygiene.env`, `Nice=10`, `IOSchedulingClass=idle`,
+`After=docker.service`. No `OnFailure=` (the notify unit is not on this VM; the disk alerts
+are the safety net). Timer: `OnCalendar=*-*-* 20:30:00` UTC (03:30 ICT, owner's night, away
+from `rpg-offsite-backup` 03:20 UTC and tenant backups 04:45 UTC), `RandomizedDelaySec=15m`,
+`Persistent=true`.
