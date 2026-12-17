@@ -90,8 +90,14 @@ OnFailure=rpg-notify-failure@%n.service
 ```
 
 The template's `Environment=RPG_DEPLOY_DIR=/opt/rpg-mmo/deploy` follows the
-checkout convention in [DISASTER-RECOVERY.md](DISASTER-RECOVERY.md). Change that
-line if needed; it invokes the helper through Bash. Reload systemd after unit
+checkout convention in [DISASTER-RECOVERY.md](DISASTER-RECOVERY.md). If the
+checkout is elsewhere, do not edit the shipped line. Run
+`sudo systemctl edit rpg-notify-failure@.service` and add a drop-in with
+`[Service]` and `Environment="RPG_DEPLOY_DIR=<absolute deploy dir>"`, as in
+[PILOT-ONBOARDING.md](PILOT-ONBOARDING.md) step 5.1. The tenant units
+`rpg-tenant-backup.service` and `rpg-tenant-retired-prune.service` use the same
+default and need the same drop-in (see
+[TENANTS.md](TENANTS.md#retired-env-retention)). The helper runs through Bash. Reload systemd after unit
 installation or changes. The notifier does not have its own `OnFailure`, so a
 delivery failure cannot recursively trigger more notifier units. It reports
 failure-state transitions, not successful jobs or jobs that never start.

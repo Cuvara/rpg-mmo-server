@@ -23,6 +23,15 @@ make_file() {
     chmod 600 "$STATE/retired/$id.env"
 }
 
+make_tls_dir() {
+    local id=$1
+    mkdir -p "$STATE/retired/$id.tls"
+    printf 'fixture-certificate\n' > "$STATE/retired/$id.tls/tls.crt"
+    printf 'fixture-private-key\n' > "$STATE/retired/$id.tls/tls.key"
+}
+
+linux_host() { [[ $(uname -s) == Linux ]]; }
+
 run_prune() {
     STATUS=0
     OUTPUT=$(TENANT_RETIRED_NOW=${NOW:-$BASE} bash "$PRUNE" "$@" 2>&1) || STATUS=$?
@@ -64,11 +73,56 @@ apply_writes_tombstone() {
     touch -d "@$((BASE - 31 * 86400))" "$STATE/retired/old.env"
     NOW=$((BASE + 31 * 86400 + 1))
     run_prune --apply
+    if ! linux_host; then
+        printf '    SKIP (needs Linux file modes/symlinks): mode 600 assertion\n'
+    else
+        [[ $(stat -c %a "$STATE/retired/old.env.pruned") == 600 ]] || return 1
+    fi
     [[ $STATUS == 0 && ! -e $STATE/retired/old.env && -f $STATE/retired/old.env.pruned &&
-       $(stat -c %a "$STATE/retired/old.env.pruned") == 600 &&
        $OUTPUT == *'pruned: state/retired/old.env'* &&
        $(cat "$STATE/retired/old.env.pruned") != *fixture-secret* &&
        $(cat "$STATE/retired/old.env.pruned") == *'schema=rpg-mmo.retired-env-pruned/1'* ]]
+}
+
+tls_dry_run_keeps_old_dir() {
+    reset_fixture; make_tls_dir oldtls
+    touch -d "@$((BASE - 31 * 86400))" "$STATE/retired/oldtls.tls"
+    NOW=$((BASE + 31 * 86400 + 1))
+    local before after
+    before=$(snapshot) || return 1
+    run_prune
+    after=$(snapshot) || return 1
+    [[ $STATUS == 0 && -d $STATE/retired/oldtls.tls && $before == "$after" &&
+       $OUTPUT == *'would prune: state/retired/oldtls.tls'* && $OUTPUT == *'retired TLS directories: 1 eligible, 0 pruned, 1 kept'* ]]
+}
+
+tls_apply_removes_old_dir() {
+    reset_fixture; make_tls_dir oldtls
+    touch -d "@$((BASE - 31 * 86400))" "$STATE/retired/oldtls.tls"
+    NOW=$((BASE + 31 * 86400 + 1))
+    run_prune --apply
+    [[ $STATUS == 0 && ! -e $STATE/retired/oldtls.tls &&
+       $OUTPUT == *'pruned: state/retired/oldtls.tls'* && $OUTPUT == *'retired TLS directories: 1 eligible, 1 pruned, 0 kept'* ]]
+}
+
+tls_young_kept() {
+    reset_fixture; make_tls_dir youngtls
+    touch -d "@$((BASE - 29 * 86400))" "$STATE/retired/youngtls.tls"
+    NOW=$BASE
+    run_prune --apply
+    [[ $STATUS == 0 && -d $STATE/retired/youngtls.tls && $OUTPUT == *'too young: restorable until'* ]]
+}
+
+tls_registered_and_active_kept() {
+    reset_fixture; make_tls_dir registeredtls; make_tls_dir activetls
+    printf 'tenant-registeredtls\t/r\trpg-t-registeredtls\trpgt-registeredtls\t20000\n' >> "$STATE/tenants.tsv"
+    mkdir -p "$STATE/tls/activetls"
+    touch -d "@$((BASE - 31 * 86400))" "$STATE/retired/registeredtls.tls" "$STATE/retired/activetls.tls"
+    NOW=$((BASE + 31 * 86400 + 1))
+    run_prune --apply
+    [[ $STATUS == 0 && -d $STATE/retired/registeredtls.tls && -d $STATE/retired/activetls.tls &&
+       $OUTPUT == *'skip (registered): state/retired/registeredtls.tls'* &&
+       $OUTPUT == *'skip (active tenant): state/retired/activetls.tls'* ]]
 }
 
 young_kept() {
@@ -105,9 +159,14 @@ symlink_and_tls_skipped() {
     printf 'private-key\n' > "$STATE/tls/keep/tls.key"
     NOW=$((BASE + 31 * 86400 + 1))
     run_prune --apply
-    [[ $STATUS == 0 && -L $STATE/retired/link.env && -f $STATE/tls/keep/tls.key &&
-       ! -e $STATE/retired/target.env && -f $STATE/retired/target.env.pruned &&
-       $OUTPUT == *'skip (symlink): state/retired/link.env'* ]]
+    [[ $STATUS == 0 && -f $STATE/tls/keep/tls.key && ! -e $STATE/retired/target.env &&
+       -f $STATE/retired/target.env.pruned ]] || return 1
+    if linux_host; then
+        [[ -L $STATE/retired/link.env && $OUTPUT == *'skip (symlink): state/retired/link.env'* ]]
+    else
+        printf '    SKIP (needs Linux file modes/symlinks): symlink assertion\n'
+        return 0
+    fi
 }
 
 idempotent_and_days() {
@@ -130,11 +189,16 @@ tenant_wrapper() {
     reset_fixture
     STATUS=0
     TENANT_RETIRED_NOW=$BASE bash "$TENANT" prune-retired >"$WORK/wrapper.out" 2>&1 || STATUS=$?
-    [[ $STATUS == 0 && -f $WORK/wrapper.out && $(tail -n 1 "$WORK/wrapper.out") == *'retired env files:'* ]]
+    [[ $STATUS == 0 && -f $WORK/wrapper.out && $(tail -n 2 "$WORK/wrapper.out" | head -n 1) == *'retired env files:'* &&
+       $(tail -n 1 "$WORK/wrapper.out") == *'retired TLS directories:'* ]]
 }
 
 check 'dry run writes nothing' dry_run_writes_nothing
 check 'apply prunes old env and writes a mode 600 non-secret tombstone' apply_writes_tombstone
+check 'dry run keeps old TLS directories' tls_dry_run_keeps_old_dir
+check 'apply removes old TLS directories' tls_apply_removes_old_dir
+check 'young TLS directories are kept' tls_young_kept
+check 'registered and active TLS directories are kept' tls_registered_and_active_kept
 check '29-day env is kept with a restorable-until date' young_kept
 check 'old mtime with fresh ctime is kept' fresh_ctime_kept
 check 'registered and active tenants are skipped' registered_and_active_skipped

@@ -137,8 +137,38 @@ service exists. `description` is shown on the monitor when supported by Kuma.
 
 ## Incident banner
 
-The primary procedure uses the tunnel-only administrator API (public write endpoints intentionally return 404). Post and clear the banner with `--incident-post` and `--incident-clear`; add `--dry-run` to preview without a write. The UI through the tunnel remains an alternative. Post and clear the banner by hand
-through the tunnel (setup step 3), signed in as the administrator:
+The primary procedure is the provisioner. It talks to the tunnel-only
+administrator API (public write endpoints intentionally return 404), so run it on
+the VM. `status/run.sh` needs no inventory for an incident operation. It reads
+the administrator credentials like any other run (`KUMA_USERNAME` and
+`KUMA_PASSWORD_FILE`, or a prompt). The page is `rpg-status` unless you pass
+`--slug`; `--url` defaults to `http://127.0.0.1:3005`.
+
+1. Dry run first. It authenticates and prints what it would do, with no write:
+
+   ```bash
+   bash backend/deploy/status/run.sh --incident-post --dry-run \
+     --incident-title "API maintenance" \
+     --incident-content "Updates at 15:00 UTC." --incident-style warning
+   ```
+
+   Add `--offline` to the dry run to plan without any connection or credentials.
+2. Post it: run the same command without `--dry-run`. The banner shows on the
+   public page at once.
+3. Clear it (unpins the banner): `bash backend/deploy/status/run.sh --incident-clear`
+   (add `--dry-run` to preview).
+4. Check from outside: `curl -fsS https://<status-host>/api/status-page/rpg-status`
+   lists the banner under `incident` while it is posted and `null` after it is cleared.
+
+Rules the script enforces (exit code 2 on a violation): choose exactly one of
+`--incident-post` and `--incident-clear`; `--incident-post` needs both
+`--incident-title` and `--incident-content`, and they are rejected with
+`--incident-clear`; `--incident-style` is one of `info` (default), `warning`,
+`danger`, `primary`, `light`, `dark`; `--prune` cannot be combined with an
+incident operation. A live failure prints a generic message and exits 1.
+
+Alternative: use the UI through the tunnel (setup step 3), signed in as the
+administrator:
 
 1. Browse `http://127.0.0.1:3005/manage-status-page`, choose the page `rpg-status`
    and click **Edit Status Page**.
@@ -148,9 +178,6 @@ through the tunnel (setup step 3), signed in as the administrator:
 4. To clear it: open the same edit view, click **Unpin** on the banner, then **Save**.
 5. Check from outside: `curl -fsS https://<status-host>/api/status-page/rpg-status`
    lists the banner under `incident` while it is posted and `null` after it is cleared.
-
-The Kuma client the provisioner uses also exposes `post_incident` and
-`unpin_incident`; this repository does not wrap them. Use the UI.
 
 Write the message for players: what is affected, since when, next update time.
 Do not put IP addresses, hostnames of private hosts or secrets in it; the page is public.
