@@ -148,6 +148,78 @@ class BurnInAnalyzeTests(unittest.TestCase):
         report = self.verdict("R2", "FAIL", 1)
         self.assertEqual([e["kind"] for e in report["events"]], ["disappeared", "reappeared"])
 
+    def test_docker_error_rows_preserve_container_state(self):
+        original = copy.deepcopy(self.rows)
+        for code in ("docker_ps", "docker_inspect"):
+            for partial in (False, True):
+                with self.subTest(code=code, partial=partial):
+                    self.rows = copy.deepcopy(original)
+                    self.rows[10]["collector"]["errors"] = [code]
+                    self.rows[10]["containers"] = [] if not partial else [
+                        dict(self.rows[10]["containers"][0], id="partial", oom_killed=True)]
+                    report = self.verdict("R2", "PASS", 0)
+                    self.assertEqual(report["events"], [])
+                    self.assertEqual(report["information"]["missing_container_rows"], 1)
+                    self.assertEqual(report["information"]["collector_error_count"], 1)
+
+    def test_restart_after_docker_error_uses_last_valid_interval(self):
+        self.rows[10]["containers"] = []
+        self.rows[10]["collector"]["errors"] = ["docker_inspect"]
+        self.change_after(11, "restart_count", 1)
+        report = self.verdict("R2", "FAIL", 1)
+        self.assertEqual([e["kind"] for e in report["events"]], ["restart_policy"])
+        self.assertEqual(report["events"][0]["from"], self.at(9))
+        self.assertEqual(report["events"][0]["to"], self.at(11))
+        self.planned = f"{self.at(9.5)}\t{self.at(10)}\tmaintenance\tdeploy\n"
+        self.verdict("R2", "PASS", 0)
+
+    def test_host_reboot_on_docker_error_row_is_still_detected(self):
+        self.rows[10]["containers"] = []
+        self.rows[10]["collector"]["errors"] = ["docker_ps"]
+        for row in self.rows[10:]:
+            row["host"]["boot_id"] = "boot-b"
+        report = self.verdict("R2", "FAIL", 1)
+        self.assertEqual([e["kind"] for e in report["events"]], ["host_reboot"])
+
+    def test_no_valid_container_snapshot_is_incomplete(self):
+        for row in self.rows:
+            row["containers"] = []
+            row["collector"]["errors"] = ["docker_ps"]
+        report = self.verdict("R2", "INCOMPLETE", 3)
+        self.assertEqual(report["events"], [])
+        self.assertEqual(report["information"]["missing_container_rows"], 169)
+
+    def test_preexisting_oom_is_information_after_initial_docker_error(self):
+        self.change_after(0, "oom_killed", True)
+        self.change_after(0, "finished_at", self.at(-0.5))
+        self.rows[0]["containers"] = []
+        self.rows[0]["collector"]["errors"] = ["docker_inspect"]
+        report = self.verdict("R2", "PASS", 0)
+        self.assertEqual(report["events"], [])
+        self.assertEqual(report["information"]["preexisting_oom_names"], ["nakama"])
+
+    def test_persistent_oom_flag_counts_one_event(self):
+        self.change_after(10, "oom_killed", True)
+        self.change_after(10, "finished_at", self.at(9.5))
+        report = self.verdict("R2", "FAIL", 1)
+        self.assertEqual([e["kind"] for e in report["events"]], ["oom"])
+
+    def test_changed_finish_time_counts_another_oom(self):
+        self.change_after(0, "oom_killed", True)
+        self.change_after(0, "finished_at", self.at(-0.5))
+        self.change_after(10, "finished_at", self.at(9.5))
+        report = self.verdict("R2", "FAIL", 1)
+        self.assertEqual([e["kind"] for e in report["events"]], ["oom"])
+        self.assertEqual(report["events"][0]["to"], self.at(10))
+
+    def test_oom_after_docker_error_uses_last_valid_state(self):
+        self.rows[10]["containers"] = []
+        self.rows[10]["collector"]["errors"] = ["docker_inspect"]
+        self.change_after(11, "oom_killed", True)
+        report = self.verdict("R2", "FAIL", 1)
+        self.assertEqual([e["kind"] for e in report["events"]], ["oom"])
+        self.assertEqual(report["events"][0]["from"], self.at(9))
+
     def test_out_of_scope_restart_is_information(self):
         for index, row in enumerate(self.rows):
             other = copy.deepcopy(row["containers"][0])
@@ -164,6 +236,19 @@ class BurnInAnalyzeTests(unittest.TestCase):
     def test_duplicate_snapshots_do_not_inflate_coverage(self):
         self.rows = self.rows[:10] * 20
         self.verdict("R3", "INCOMPLETE")
+
+    def test_install_sample_and_timer_phase_leave_seven_missed_slots(self):
+        # Install at :00, then timer samples at :07, 1:07, ... 167:07.
+        original = copy.deepcopy(self.rows)
+        self.rows = [original[0]] + [dict(row, ts=self.at(hour + 7 / 60))
+                                          for hour, row in enumerate(original[:168])]
+        report = self.verdict("R3", "PASS", 0)
+        self.assertEqual(report["rules"][2]["evidence"]["hourly_slots"], 168)
+        del self.rows[20:27]
+        report = self.verdict("R3", "PASS", 0)
+        self.assertEqual(report["rules"][2]["evidence"]["hourly_slots"], 161)
+        del self.rows[20]
+        self.verdict("R3", "INCOMPLETE", 3)
 
     def test_six_smokes_completed_window(self):
         self.smokes.pop()

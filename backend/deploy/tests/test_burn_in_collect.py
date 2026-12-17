@@ -16,7 +16,17 @@ echo "$*" >> "$FAKE_DIR/docker.calls"
 [[ -e $FAKE_DIR/docker_fail ]] && exit 1
 case "$1" in
   ps) cat "$FAKE_DIR/ids" ;;
-  inspect) cat "$FAKE_DIR/inspect.json" ;;
+  inspect)
+    cat "$FAKE_DIR/inspect.json"
+    if [[ -e $FAKE_DIR/inspect_partial_once ]]; then
+      rm "$FAKE_DIR/inspect_partial_once"
+      head -n1 "$FAKE_DIR/ids" > "$FAKE_DIR/ids.next"
+      mv "$FAKE_DIR/ids.next" "$FAKE_DIR/ids"
+      echo 'private inspect error https://192.0.2.55' >&2
+      exit 1
+    fi
+    [[ -e $FAKE_DIR/inspect_fail ]] && exit 1
+    exit 0 ;;
 esac
 ''',
     'systemctl': '''#!/usr/bin/env bash
@@ -25,7 +35,11 @@ if [[ $unit == missing.service ]]; then
   echo LoadState=not-found
   exit 1
 fi
-cat "$FAKE_DIR/unit"
+if [[ -e $FAKE_DIR/unit_timezone ]]; then
+  date '+ExecMainExitTimestamp=%a %Y-%m-%d %H:%M:%S %Z' -d '2026-12-17 02:03:04 UTC'
+else
+  cat "$FAKE_DIR/unit"
+fi
 ''',
     'curl': '''#!/usr/bin/env bash
 [[ -e $FAKE_DIR/probe_fail ]] && exit 22
@@ -167,6 +181,31 @@ class CollectorTests(unittest.TestCase):
         s = self.snapshot()
         self.assertEqual(s['containers'], [])
         self.assertIn('docker_ps', s['collector']['errors'])
+
+    def test_partial_inspect_retries_with_fresh_container_list(self):
+        (self.fake / 'ids').write_text('a' * 64 + '\n' + 'b' * 64 + '\n')
+        (self.fake / 'inspect_partial_once').touch()
+        s = self.snapshot()
+        self.assertEqual(len(s['containers']), 1)
+        self.assertEqual(s['containers'][0]['id'], 'a' * 12)
+        self.assertEqual(s['collector']['errors'], [])
+        self.assertEqual((self.fake / 'docker.calls').read_text().splitlines(), [
+            'ps -aq', 'inspect ' + 'a' * 64 + ' ' + 'b' * 64,
+            'ps -aq', 'inspect ' + 'a' * 64])
+        self.assertNotIn('private inspect error', self.log.read_text())
+
+    def test_persistent_inspect_failure_is_marked_after_one_retry(self):
+        (self.fake / 'inspect_fail').touch()
+        s = self.snapshot()
+        self.assertEqual(s['containers'], [])
+        self.assertEqual(s['collector']['errors'], ['docker_inspect'])
+        calls = (self.fake / 'docker.calls').read_text().splitlines()
+        self.assertEqual(sum(c.startswith('inspect ') for c in calls), 2)
+
+    def test_systemd_timestamps_are_utc_on_non_utc_host(self):
+        (self.fake / 'unit_timezone').touch()
+        self.env.update(TZ='Asia/Bangkok', LC_ALL='C')
+        self.assertEqual(self.snapshot()['timers'][0]['last_exit_ts'], '2026-12-17T02:03:04Z')
 
     def test_malformed_probe_data_still_appends(self):
         (self.fake / 'alerts.json').write_text('not json https://192.0.2.55')

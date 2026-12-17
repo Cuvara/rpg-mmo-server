@@ -922,6 +922,13 @@ writes counts, names and timestamps only: no address, URL, environment value or 
 that fails is recorded as an error code and the run still appends its line. Only an unwritable log makes
 the run exit non-zero.
 
+If Docker inspect fails while a short-lived container is removed, the collector re-lists and retries
+once. A persistent `docker_ps` or `docker_inspect` error means the analyzer skips that row's container
+diff and OOM scan and compares the next valid snapshot to the last valid one; host reboot detection
+continues. Existing OOM flags at the first valid snapshot are information; subsequent OOM events are
+counted only on a new flag or changed finish time. Service timestamps are collected with `TZ=UTC` and
+`LC_ALL=C` even if the host uses another timezone or locale.
+
 It reads and changes nothing on the stack, and it restarts no container. The evidence directory
 `/var/lib/rpg-burn-in` is root-owned, mode 0750.
 
@@ -948,7 +955,7 @@ the first snapshot exists at once. The time of that first snapshot is the burn-i
 
 ```bash
 systemctl list-timers rpg-burn-in-collect.timer
-tail -n1 /var/lib/rpg-burn-in/snapshots.jsonl | python3 -m json.tool
+sudo tail -n1 /var/lib/rpg-burn-in/snapshots.jsonl | python3 -m json.tool
 journalctl -u rpg-burn-in-collect.service -n 5 -o cat
 ```
 

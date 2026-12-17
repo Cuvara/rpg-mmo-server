@@ -140,7 +140,8 @@ def analyze(args, now=None):
     rule("R1", "Nightly smoke", verdict,
          {"scheduled_runs": len(scheduled), "required": 7, "failed_or_unexecuted_run_ids": bad})
 
-    events, previous, last_seen = [], None, {}
+    events, previous, previous_containers, last_seen = [], None, None, {}
+    missing_container_rows, preexisting_oom_names = 0, []
 
     def event(kind, name, lo, hi, scoped=True, host=False, oom=False):
         windows = planned + ([] if host else deploy_windows)
@@ -150,13 +151,22 @@ def analyze(args, now=None):
                        "scope": "in" if scoped else "out", "classification": "PLANNED" if is_planned else "UNPLANNED"})
 
     for when, row in rows:
-        current = {c["name"]: c for c in row["containers"]}
         if previous:
             prev_ts, prev_row = previous
             if (row["host"].get("boot_id") and prev_row["host"].get("boot_id")
                     and row["host"]["boot_id"] != prev_row["host"]["boot_id"]):
                 event("host_reboot", "host", prev_ts, when, host=True)
-            old = {c["name"]: c for c in prev_row["containers"]}
+        previous = (when, row)
+        collector_errors = row["collector"].get("errors", [])
+        if isinstance(collector_errors, list) and any(
+            code in collector_errors for code in ("docker_ps", "docker_inspect")
+        ):
+            # Missing/partial Docker data is not evidence of container removal.
+            missing_container_rows += 1
+            continue
+        current = {c["name"]: c for c in row["containers"]}
+        if previous_containers:
+            prev_ts, old = previous_containers
             for name in old.keys() - current.keys():
                 event("disappeared", name, prev_ts, when, old[name]["project"] in projects)
             for name, container in current.items():
@@ -173,13 +183,18 @@ def analyze(args, now=None):
                     elif container["started_at"] != prior["started_at"] and container["restart_count"] == prior["restart_count"]:
                         event("manual_start", name, prev_ts, when, scoped)
         for name, container in current.items():
+            prior = last_seen.get(name)
             if container.get("oom_killed") is True:
-                event("oom", name, previous[0] if previous else when - timedelta(microseconds=1), when,
-                      container["project"] in projects, oom=True)
+                if prior and (prior.get("oom_killed") is not True
+                              or container.get("finished_at") != prior.get("finished_at")):
+                    event("oom", name, previous_containers[0], when,
+                          container["project"] in projects, oom=True)
+                elif previous_containers is None:
+                    preexisting_oom_names.append(safe(name))
         last_seen.update(current)
-        previous = (when, row)
+        previous_containers = (when, current)
     unplanned = [e for e in events if e["scope"] == "in" and e["classification"] == "UNPLANNED"]
-    rule("R2", "Zero unplanned restarts", "FAIL" if unplanned else "PASS" if rows else "INCOMPLETE",
+    rule("R2", "Zero unplanned restarts", "FAIL" if unplanned else "PASS" if previous_containers else "INCOMPLETE",
          {"unplanned_events": len(unplanned), "planned_events": sum(e["scope"] == "in" and e["classification"] == "PLANNED" for e in events)})
 
     expected = math.floor((end - start) / HOUR) + 1
@@ -243,7 +258,9 @@ def analyze(args, now=None):
     return {"overall": overall, "start": iso(start), "end": iso(end), "rules": rules, "events": events,
             "information": {"max_disk_root_pct": max(disk, default=None), "min_mem_avail_pct": min(memory, default=None),
                             "firing_alerts": alerts, "nakama_health_fail_count": health_fail,
-                            "collector_error_count": errors["total"], "deploy_runs": deploy_info}}
+                            "collector_error_count": errors["total"], "deploy_runs": deploy_info,
+                            "missing_container_rows": missing_container_rows,
+                            "preexisting_oom_names": preexisting_oom_names}}
 
 
 def markdown(report):

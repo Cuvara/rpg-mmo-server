@@ -18,9 +18,9 @@ def error(code):
     if code not in errors:
         errors.append(code)
 
-def run(command, *args, missing_unit=False):
+def run(command, *args, missing_unit=False, env=None):
     try:
-        p = subprocess.run([command, *args], capture_output=True, text=True, timeout=20)
+        p = subprocess.run([command, *args], capture_output=True, text=True, timeout=20, env=env)
         if p.returncode == 0 or (missing_unit and 'LoadState=not-found' in p.stdout.splitlines()):
             return p.stdout
     except (OSError, subprocess.SubprocessError, UnicodeError):
@@ -89,18 +89,33 @@ except (KeyError, ValueError, ZeroDivisionError):
 
 containers = []
 docker = os.getenv('BURN_IN_DOCKER_CMD', 'docker')
+
+def inspect_containers(ids):
+    identifiers = ids.split()
+    if not all(re.fullmatch(r'[0-9a-f]{12,64}', i) for i in identifiers):
+        raise ValueError()
+    if not identifiers:
+        return []
+    raw = run(docker, 'inspect', *identifiers)
+    inspected = json.loads(raw) if raw is not None else None
+    if not isinstance(inspected, list):
+        raise ValueError()
+    return inspected
+
 ids = run(docker, 'ps', '-aq')
 if ids is None:
     error('docker_ps')
 elif ids.strip():
     try:
-        identifiers = ids.split()
-        if not all(re.fullmatch(r'[0-9a-f]{12,64}', i) for i in identifiers):
-            raise ValueError()
-        raw = run(docker, 'inspect', *identifiers)
-        inspected = json.loads(raw) if raw is not None else None
-        if not isinstance(inspected, list):
-            raise ValueError()
+        try:
+            inspected = inspect_containers(ids)
+        except (ValueError, TypeError):
+            # A container can vanish between ps and inspect (e.g. --rm jobs).
+            # Re-list once rather than treating partial output as a full map.
+            ids = run(docker, 'ps', '-aq')
+            if ids is None:
+                raise ValueError()
+            inspected = inspect_containers(ids)
         for c in inspected:
             state = c.get('State') or {}
             cid = c.get('Id', '')[:12]
@@ -123,7 +138,8 @@ for unit in os.getenv('BURN_IN_UNITS', 'rpg-offsite-backup.service rpg-disk-hygi
     if name(unit) is None:
         error('unit_invalid')
         continue
-    out = run(os.getenv('BURN_IN_SYSTEMCTL_CMD', 'systemctl'), 'show', '-p', ','.join(properties), unit, missing_unit=True)
+    out = run(os.getenv('BURN_IN_SYSTEMCTL_CMD', 'systemctl'), 'show', '-p', ','.join(properties), unit,
+              missing_unit=True, env=dict(os.environ, TZ='UTC', LC_ALL='C'))
     values = dict(line.split('=', 1) for line in (out or '').splitlines() if '=' in line)
     if out is None:
         error('systemctl_show')
