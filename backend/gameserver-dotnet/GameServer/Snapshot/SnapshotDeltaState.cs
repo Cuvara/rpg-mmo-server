@@ -254,6 +254,27 @@ public sealed class SnapshotDeltaState
     private readonly List<int> _removedKeys = new();
 
     /// <summary>
+    /// Participants removed by the current delta. Events are appended after removals are
+    /// committed, but the receiver still knows these bindings until it applies this message.
+    /// Kept as a reused list so the killing-blow path adds no per-tick allocations.
+    /// </summary>
+    private readonly List<RemovedParticipant> _removedParticipants = new();
+
+    private readonly struct RemovedParticipant
+    {
+        public readonly int Key;
+        public readonly uint Handle;
+        public readonly string Id;
+
+        public RemovedParticipant(int key, uint handle, string id)
+        {
+            Key = key;
+            Handle = handle;
+            Id = id;
+        }
+    }
+
+    /// <summary>
     /// Per-connection key assignment for the legacy <see cref="EntityState"/> entry
     /// points, which carry no world-stable key. Same id string, same key, never
     /// reused — the exact property string keying had. Keys are negative so they can
@@ -1038,8 +1059,10 @@ public sealed class SnapshotDeltaState
 
             uint sourceHandle = 0;
             uint targetHandle = 0;
-            bool sourceKnown = pending.HasSource && IsKnown(pending.SourceKey, out sourceHandle);
-            bool targetKnown = pending.HasTarget && IsKnown(pending.TargetKey, out targetHandle);
+            string? sourceId = null;
+            string? targetId = null;
+            bool sourceKnown = pending.HasSource && IsKnown(pending.SourceKey, out sourceHandle, out sourceId);
+            bool targetKnown = pending.HasTarget && IsKnown(pending.TargetKey, out targetHandle, out targetId);
 
             if (pending.Data.IsPrivate)
             {
@@ -1072,8 +1095,8 @@ public sealed class SnapshotDeltaState
             {
                 // JSON has no handle table, so the ids are the only names available. Same
                 // visibility rule: an unknown participant is omitted, not named.
-                wire.SourceId = sourceKnown ? (pending.Data.SourceId ?? "") : "";
-                wire.TargetId = targetKnown ? (pending.Data.TargetId ?? "") : "";
+                wire.SourceId = sourceKnown ? (sourceId ?? pending.Data.SourceId ?? "") : "";
+                wire.TargetId = targetKnown ? (targetId ?? pending.Data.TargetId ?? "") : "";
             }
 
             msg.Events.Add(wire);
@@ -1084,12 +1107,29 @@ public sealed class SnapshotDeltaState
     /// Whether this connection has been told about <paramref name="key"/>, and its handle
     /// if it is interning.
     /// </summary>
-    private bool IsKnown(int key, out uint handle)
+    private bool IsKnown(int key, out uint handle, out string? id)
     {
         handle = 0;
-        if (!_lastSent.ContainsKey(key)) return false;
-        if (_intern) _handles.TryGetValue(key, out handle);
-        return true;
+        id = null;
+        if (_lastSent.ContainsKey(key))
+        {
+            id = _lastSent[key].Id;
+            if (_intern) _handles.TryGetValue(key, out handle);
+            return true;
+        }
+
+        // Encode removes entities before AppendEvents runs. The receiver applies the
+        // removal and event in message order, so a participant removed in this message
+        // remains valid for the event. Keyframes reset the handle table and are excluded:
+        // they carry no removals and are a separate synchronization boundary.
+        for (int i = 0; i < _removedParticipants.Count; i++)
+        {
+            if (_removedParticipants[i].Key != key) continue;
+            handle = _removedParticipants[i].Handle;
+            id = _removedParticipants[i].Id;
+            return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -1139,6 +1179,7 @@ public sealed class SnapshotDeltaState
         _message.Removed.Clear();
         _message.Events.Clear();
         _eventPoolUsed = 0;
+        _removedParticipants.Clear();
         _statPoolUsed = 0;
         _statusPoolUsed = 0;
         _message.Tick = tick;
@@ -1346,6 +1387,10 @@ public sealed class SnapshotDeltaState
                 if (!_seen.Contains(kv.Key))
                 {
                     msg.Removed.Add(kv.Value.Id);
+                    _removedParticipants.Add(new RemovedParticipant(
+                        kv.Key,
+                        _handles.TryGetValue(kv.Key, out uint handle) ? handle : 0u,
+                        kv.Value.Id));
                     _removedKeys.Add(kv.Key);
                 }
             }
@@ -1757,7 +1802,10 @@ public sealed class SnapshotDeltaState
         for (int r = 0; r < count; r++)
         {
             int key = _pendingRemovals[r];
-            msg.Removed.Add(_lastSent[key].Id);
+            SentView sent = _lastSent[key];
+            uint handle = _handles.TryGetValue(key, out uint existingHandle) ? existingHandle : 0u;
+            msg.Removed.Add(sent.Id);
+            _removedParticipants.Add(new RemovedParticipant(key, handle, sent.Id));
             _lastSent.Remove(key);
             ReleaseV3(key);
             // The handle is NOT returned to the pool: _nextHandle only ever advances
