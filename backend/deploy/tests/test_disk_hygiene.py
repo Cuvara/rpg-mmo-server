@@ -257,7 +257,7 @@ class DiskHygieneTests(unittest.TestCase):
         args = self.docker_args()
         self.assertIn("builder prune -f --filter until=72h", args)
         self.assertIn("builder prune -f --max-used-space 1gb", args)
-        self.assertIn("image prune -f --filter until=72h", args)
+        self.assertIn("image prune -f --filter until=48h", args)
         self.assertTrue([c for c in self.calls() if c[0] == "journalctl" and "--vacuum-size=200M" in c[1]])
         self.assertEqual(kv["images_removed"], "4")
         self.assertEqual(kv["use_before"], "90%")
@@ -361,7 +361,7 @@ class DiskHygieneTests(unittest.TestCase):
 
     def test_non_sha_tags_and_other_repositories_are_never_removed(self):
         self.add_image(REPO_A, "dev", 1, 30)
-        self.add_image(REPO_A, "cuvara-" + sha(2), 2, 30)
+        self.add_image(REPO_A, "cuvara-dev", 2, 30)
         self.add_image(REPO_A, "prev-abc", 3, 30)
         self.add_image(REPO_B, "drill-prev-x", 4, 30)
         self.add_image("other/app", sha(5), 5, 30)
@@ -382,8 +382,8 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(kv["images_kept_newest"], "6")
 
     def test_images_younger_than_the_age_limit_are_kept(self):
-        self.add_image(REPO_A, sha(1), 1, 1)
-        self.add_image(REPO_A, sha(2), 2, 2)
+        self.add_image(REPO_A, sha(1), 1, 0.5)
+        self.add_image(REPO_A, sha(2), 2, 1.5)
         self.add_image(REPO_A, sha(3), 3, 9)
         _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
         self.assertEqual(self.removed_tags(), [f"{REPO_A}:{sha(3)}"])
@@ -418,6 +418,76 @@ class DiskHygieneTests(unittest.TestCase):
                 self.assertNotRegex(args, r"(^| )(-a|--all)( |$)")
         self.assertTrue(self.removed_tags())
 
+    # ---- images grouped by image ID (Revision 1) ---------------------------------------
+    def test_an_id_with_a_bare_sha_and_a_game_sha_tag_is_removed_by_both_tags(self):
+        self.add_image(REPO_A, sha(1), 1, 10)
+        self.add_image(REPO_A, "cuvara-" + sha(1), 1, 10)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        self.assertEqual(sorted(self.removed_tags()),
+                         sorted([f"{REPO_A}:{sha(1)}", f"{REPO_A}:cuvara-{sha(1)}"]))
+        self.assertEqual((kv["images_removed"], kv["images_rm_failed"]), ("1", "0"))
+
+    def test_an_id_that_also_carries_dev_or_a_task_tag_is_kept_whole(self):
+        self.add_image(REPO_A, sha(1), 1, 10)
+        self.add_image(REPO_A, "dev", 1, 10)
+        self.add_image(REPO_A, sha(2), 2, 10)
+        self.add_image(REPO_A, "cuvara-" + sha(2), 2, 10)
+        self.add_image(REPO_A, "prev-x", 2, 10)
+        self.add_image(REPO_B, "cuvara-" + sha(3), 3, 10)
+        self.add_image(REPO_B, "cuvara-dev", 3, 10)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        self.assertEqual(self.removed_tags(), [])
+        self.assertEqual(kv["images_kept_other_tags"], "3")
+
+    def test_keep_newest_counts_image_ids_not_tags(self):
+        for n in range(1, 5):
+            self.add_image(REPO_A, sha(n), n, 10 + n)
+            self.add_image(REPO_A, "cuvara-" + sha(n), n, 10 + n)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "2"}))
+        self.assertEqual(sorted(self.removed_tags()), sorted(
+            [f"{REPO_A}:{sha(3)}", f"{REPO_A}:cuvara-{sha(3)}",
+             f"{REPO_A}:{sha(4)}", f"{REPO_A}:cuvara-{sha(4)}"]))
+        self.assertEqual((kv["images_kept_newest"], kv["images_removed"]), ("2", "2"))
+
+    def test_an_id_used_by_a_container_keeps_all_of_its_tags(self):
+        self.add_image(REPO_A, sha(1), 1, 20)
+        self.add_image(REPO_A, "cuvara-" + sha(1), 1, 20)
+        self.add_container("c1", 1)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        self.assertEqual(self.removed_tags(), [])
+        self.assertEqual(kv["images_kept_in_use"], "1")
+
+    def test_one_failed_tag_removal_counts_the_id_once_as_failed(self):
+        self.add_image(REPO_A, sha(1), 1, 20)
+        self.add_image(REPO_A, "cuvara-" + sha(1), 1, 20)
+        (self.fake / "rm_fail").write_text("", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        self.assertEqual(len(self.removed_tags()), 2)
+        self.assertEqual((kv["images_rm_failed"], kv["images_removed"]), ("1", "0"))
+
+    def test_dry_run_counts_ids_and_removes_nothing(self):
+        self.add_image(REPO_A, sha(1), 1, 20)
+        self.add_image(REPO_A, "cuvara-" + sha(1), 1, 20)
+        _, kv = self.ok(self.run_script(env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        self.assertEqual(kv["images_would_remove"], "1")
+        self.assertEqual(self.mutating(), [])
+
+    def test_image_steps_run_before_the_build_cache_prune(self):
+        self.full_scenario()
+        self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        args = self.docker_args("")
+        first_rm = next(i for i, a in enumerate(args) if a.startswith("image rm "))
+        dangling = next(i for i, a in enumerate(args) if a.startswith("image prune"))
+        builders = [i for i, a in enumerate(args) if a.startswith("builder prune")]
+        self.assertEqual(len(builders), 2)
+        self.assertLess(first_rm, dangling)
+        self.assertLess(dangling, min(builders))
+
+    def test_the_env_example_documents_the_two_day_image_age(self):
+        text = (DEPLOY / "host" / "disk-hygiene.env.example").read_text(encoding="utf-8")
+        self.assertIn("# DISK_HYGIENE_IMAGE_AGE_DAYS=2\n", text)
+        self.assertNotIn("DISK_HYGIENE_IMAGE_AGE_DAYS=3", text)
+
     # ---- rootless daemons -------------------------------------------------------------
     def test_rootless_prune_runs_only_when_the_socket_exists(self):
         env = {"DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"}
@@ -436,8 +506,12 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertTrue(all(c[1].startswith("unix://") and c[1].endswith("/1002/docker.sock") for c in rootless))
         self.assertEqual(sorted(c[2] for c in rootless), sorted([
             "builder prune -f --filter until=72h", "builder prune -f --max-used-space 1gb",
-            "image prune -f --filter until=72h"]))
+            "image prune -f --filter until=48h"]))
         self.assertTrue([c for c in self.calls() if c[0] == "runuser" and c[1].startswith("-u ghrunner -- ")])
+        # Dangling images go before the build cache on the rootless daemon too.
+        order = [c[2].split(" -f")[0] for c in rootless]
+        self.assertEqual(order[0], "image prune")
+        self.assertEqual(order[1:], ["builder prune", "builder prune"])
 
     def test_rootless_dry_run_calls_nothing_on_the_rootless_daemon(self):
         self.full_scenario()

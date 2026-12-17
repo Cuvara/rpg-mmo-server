@@ -5,6 +5,8 @@
 # Dry run by default; --apply performs the deletions. Safety rules, all enforced here:
 #   - skipped while a deploy hold is in force (hold files are parsed as data, never sourced);
 #   - never removes an image that any container (running or not) uses;
+#   - removes tagged images by image ID, only when every tag of the ID in its repository is a
+#     CD tag (bare 40-hex SHA or <game>-<sha>), and only after the newest IMAGE_KEEP IDs;
 #   - never uses an all-images prune, a system-wide prune or any volume command;
 #   - never touches a runner that has a Runner.Worker process (unattributed worker = all busy);
 #   - prints counts and sizes only (no image names, paths, hostnames or addresses).
@@ -38,7 +40,7 @@ done
 HOLD_FILES=${DISK_HYGIENE_HOLD_FILES-/var/lib/rpg-deploy-control/deploy-hold /home/gha-runner/deploy-hold}
 BUILD_CACHE_AGE=${DISK_HYGIENE_BUILD_CACHE_AGE:-72h}
 BUILD_CACHE_MAX=${DISK_HYGIENE_BUILD_CACHE_MAX:-1gb}
-IMAGE_AGE_DAYS=${DISK_HYGIENE_IMAGE_AGE_DAYS:-3}
+IMAGE_AGE_DAYS=${DISK_HYGIENE_IMAGE_AGE_DAYS:-2}
 IMAGE_KEEP=${DISK_HYGIENE_IMAGE_KEEP:-3}
 IMAGE_REPOS=${DISK_HYGIENE_IMAGE_REPOS-rpg-mmo/gameserver-dotnet rpg-mmo/gateway}
 ROOTLESS_USERS=${DISK_HYGIENE_ROOTLESS_USERS-ghrunner}
@@ -179,7 +181,8 @@ fi
 
 fail_step() { step_failures=$((step_failures + 1)); }
 
-# --- 3. system build cache --------------------------------------------------------------
+# Order matters (Revision 1): with the containerd image store the build cache shares its
+# layers with the images, so images go first (3, 4) and the cache is pruned after (5).
 count_cache_records() {
   local out
   out=$("$DOCKER" buildx du 2>/dev/null) || { echo 0; return 0; }
@@ -187,17 +190,11 @@ count_cache_records() {
 }
 build_cache_records=$(count_cache_records)
 
-if is_apply; then
-  "$DOCKER" builder prune -f --filter "until=$BUILD_CACHE_AGE" >/dev/null 2>&1 || fail_step
-  "$DOCKER" builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
-fi
+# --- 3. system tagged images ------------------------------------------------------------
+# CD tags: a bare 40-hex SHA or <game>-<40 hex>. One image ID carries several tags (cd.yml
+# tags :<sha> and :<game>-<sha> on the same ID), so selection is by image ID, not by tag.
+CD_TAG_RE='^([a-z0-9][a-z0-9_.-]*-)?[0-9a-f]{40}$'
 
-# --- 4. system dangling images (never an all-images prune) -------------------------------
-if is_apply; then
-  "$DOCKER" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
-fi
-
-# --- 5. system tagged images ------------------------------------------------------------
 in_list() { # needle, list items...
   local needle=$1 item
   shift
@@ -240,27 +237,48 @@ image_step() {
     return 0
   fi
 
+  # Group every tag of a configured repository by image ID. An ID with any non-CD tag
+  # (dev, cuvara-dev, prev-*, task tags) is kept whole.
+  local key
+  local -A id_tags=() id_epoch=() id_other=() repo_ids=()
   now=$(date -u +%s)
   age_limit=$((IMAGE_AGE_DAYS * 86400))
   while IFS=$'\t' read -r repo tag id created; do
     [[ -n $repo ]] || continue
     in_list "$repo" ${repo_arr[@]+"${repo_arr[@]}"} || continue
-    if [[ ! $tag =~ ^[0-9a-f]{40}$ ]]; then
-      images_kept_other_tags=$((images_kept_other_tags + 1))
-      continue
+    key=$repo$'\t'$id
+    if [[ -z ${id_epoch[$key]+x} ]]; then
+      read -r d t z _ <<<"$created"
+      epoch=$(date -u -d "${d:-} ${t:-} ${z:-}" +%s 2>/dev/null) || epoch=-1
+      id_epoch[$key]=$epoch
+      repo_ids[$repo]+="$id"$'\n'
     fi
-    read -r d t z _ <<<"$created"
-    epoch=$(date -u -d "${d:-} ${t:-} ${z:-}" +%s 2>/dev/null) || epoch=-1
-    cands[$repo]+="$epoch"$'\t'"$tag"$'\t'"$id"$'\n'
+    if [[ $tag =~ $CD_TAG_RE ]]; then
+      id_tags[$key]+="$tag "
+    else
+      id_other[$key]=1
+    fi
   done <<<"$rows"
 
-  local sorted idx epoch2 tag2 id2
+  local sorted idx epoch2 id2 tag2 all_removed
+  local -a tags=()
   for repo in ${repo_arr[@]+"${repo_arr[@]}"}; do
-    [[ -n ${cands[$repo]:-} ]] || continue
-    sorted=$(printf '%s' "${cands[$repo]}" | sort -t$'\t' -k1,1nr)
+    [[ -n ${repo_ids[$repo]:-} ]] || continue
+    cands[$repo]=''
+    while IFS= read -r id2; do
+      [[ -n $id2 ]] || continue
+      key=$repo$'\t'$id2
+      if [[ -n ${id_other[$key]:-} || -z ${id_tags[$key]:-} ]]; then
+        images_kept_other_tags=$((images_kept_other_tags + 1))
+        continue
+      fi
+      cands[$repo]+="${id_epoch[$key]}"$'\t'"$id2"$'\n'
+    done <<<"${repo_ids[$repo]}"
+    [[ -n ${cands[$repo]} ]] || continue
+    sorted=$(printf '%s' "${cands[$repo]}" | sort -t$'\t' -k1,1nr -k2,2)
     idx=0
-    while IFS=$'\t' read -r epoch2 tag2 id2; do
-      [[ -n $tag2 ]] || continue
+    while IFS=$'\t' read -r epoch2 id2; do
+      [[ -n $id2 ]] || continue
       idx=$((idx + 1))
       if ((idx <= IMAGE_KEEP)); then
         images_kept_newest=$((images_kept_newest + 1))
@@ -269,7 +287,12 @@ image_step() {
       elif [[ -n ${protected[$id2]:-} ]]; then
         images_kept_in_use=$((images_kept_in_use + 1))
       elif is_apply; then
-        if "$DOCKER" image rm "$repo:$tag2" >/dev/null 2>&1; then
+        read -r -a tags <<<"${id_tags[$repo$'\t'$id2]}"
+        all_removed=1
+        for tag2 in "${tags[@]}"; do
+          "$DOCKER" image rm "$repo:$tag2" >/dev/null 2>&1 || all_removed=0
+        done
+        if ((all_removed)); then
           images_removed=$((images_removed + 1))
         else
           images_rm_failed=$((images_rm_failed + 1))
@@ -281,6 +304,17 @@ image_step() {
   done
 }
 image_step
+
+# --- 4. system dangling images (never an all-images prune) -------------------------------
+if is_apply; then
+  "$DOCKER" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
+fi
+
+# --- 5. system build cache --------------------------------------------------------------
+if is_apply; then
+  "$DOCKER" builder prune -f --filter "until=$BUILD_CACHE_AGE" >/dev/null 2>&1 || fail_step
+  "$DOCKER" builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
+fi
 
 # --- 6. rootless daemons: build cache and dangling images only ---------------------------
 rootless_docker() { # user uid args...
@@ -295,9 +329,10 @@ for user in ${user_arr[@]+"${user_arr[@]}"}; do
   [[ -e $RUN_USER_DIR/$uid/docker.sock ]] || continue
   rootless_daemons=$((rootless_daemons + 1))
   if is_apply; then
+    # Dangling images first, then the build cache (same order as the system daemon).
+    rootless_docker "$user" "$uid" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
     rootless_docker "$user" "$uid" builder prune -f --filter "until=$BUILD_CACHE_AGE" >/dev/null 2>&1 || fail_step
     rootless_docker "$user" "$uid" builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
-    rootless_docker "$user" "$uid" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
   fi
 done
 
