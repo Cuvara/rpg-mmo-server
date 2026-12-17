@@ -282,19 +282,36 @@ expired_sets() {
 	return 0
 }
 
-all_valid_sets() {
-	local sets sid
-	sets="$(list_sets)" || return 1
-	while IFS= read -r sid; do
-		[ -n "$sid" ] || continue
+# complete_sets -> stdout: SET_IDs under $S3_URI/ that have a manifest.txt,
+# newest first. The manifest is uploaded last, so a set without one is
+# incomplete (a failed upload) and must not take a keep-min slot: otherwise a
+# run of failed uploads could push complete sets out of the protected window.
+complete_sets() {
+	local out err rc=0 key sid
+	err="$(mktemp)"
+	out="$(aws_run s3 ls --recursive "$S3_URI/" 2>"$err")" || rc=$?
+	if [ "$rc" -ne 0 ] && [ -s "$err" ]; then
+		cat "$err" >&2
+		rm -f "$err"
+		return 1
+	fi
+	rm -f "$err"
+	while IFS= read -r key; do
+		# "<date> <time> <size> <key>": the key is the last field (no spaces in our keys).
+		key="${key##* }"
+		[ -z "$S3_PREFIX" ] || [ "${key#"$S3_PREFIX"}" != "$key" ] || continue
+		key="${key#"$S3_PREFIX"}"
+		[ "${key%/manifest.txt}" != "$key" ] || continue
+		sid="${key%/manifest.txt}"
+		[[ "$sid" =~ $STAMP_RE ]] || continue
 		stamp_epoch "$sid" >/dev/null 2>&1 || continue
 		printf '%s\n' "$sid"
-	done <<<"$sets" | LC_ALL=C sort -r
+	done <<<"$out" | LC_ALL=C sort -ru
 }
 
 compute_protected_sets() {
 	local sets
-	sets="$(all_valid_sets)" || return 1
+	sets="$(complete_sets)" || return 1
 	PROTECTED_SETS="$(printf '%s\n%s\n' "$sets" "$SET_ID" | LC_ALL=C sort -ru | awk -v keep="$KEEP_MIN" 'NR <= keep')"
 }
 
@@ -307,7 +324,10 @@ check_lifecycle() {
 	local out err rc=0 line id prefix legacy days noncurrent covered=0
 	err="$(mktemp)"
 	# Tag/And filters cannot prove coverage for every object under this prefix.
-	out="$(aws_run s3api get-bucket-lifecycle-configuration --bucket "$S3_BUCKET" --query 'Rules[?Status==`Enabled` && Filter.And==`null` && Filter.Tag==`null`].[ID, Filter.Prefix, Prefix, Expiration.Days, NoncurrentVersionExpiration.NoncurrentDays]' --output text 2>"$err")" || rc=$?
+	# An empty-string prefix (a whole-bucket rule) is mapped to "None" in the
+	# query: text output joins fields with tabs, and `read` would collapse an
+	# empty field and shift the rest.
+	out="$(aws_run s3api get-bucket-lifecycle-configuration --bucket "$S3_BUCKET" --query 'Rules[?Status==`Enabled` && Filter.And==`null` && Filter.Tag==`null`].[ID, Filter.Prefix || `"None"`, Prefix || `"None"`, Expiration.Days, NoncurrentVersionExpiration.NoncurrentDays]' --output text 2>"$err")" || rc=$?
 	if [ "$rc" -ne 0 ]; then
 		# aws prints a blank line before the error; keep the first real line and
 		# reduce "An error occurred (Code) when calling ..." to the code.
@@ -344,7 +364,7 @@ log "  manifest.txt -> $S3_URI/$SET_ID/manifest.txt (uploaded last)"
 if [ "$APPLY" -ne 1 ]; then
 	if [ "$PRUNE_MODE" = lifecycle ]; then check_lifecycle; fi
 	if expired="$(expired_sets)"; then
-		if ! compute_protected_sets; then
+		if [ "$PRUNE_MODE" != lifecycle ] && ! compute_protected_sets; then
 			warn "could not list $S3_URI/ for the retention plan (check credentials and endpoint)"
 			expired=""
 		fi
@@ -450,8 +470,11 @@ log "set complete: $S3_URI/$SET_ID/ (${#CIPHERTEXTS[@]} file(s) + manifest)"
 # ----------------------------------------------------------------- retention
 expired="$(expired_sets)" ||
 	die "retention: could not list $S3_URI/ (the new set $SET_ID is uploaded and complete; nothing was pruned)"
-compute_protected_sets ||
-	die "retention: could not list $S3_URI/ (the new set $SET_ID is uploaded and complete; nothing was pruned)"
+# Lifecycle mode never deletes, so it needs no keep-min listing.
+if [ "$PRUNE_MODE" != lifecycle ]; then
+	compute_protected_sets ||
+		die "retention: could not list $S3_URI/ (the new set $SET_ID is uploaded and complete; nothing was pruned)"
+fi
 pruned=0
 if [ "$PRUNE_MODE" = lifecycle ]; then
 	log "retention: lifecycle mode; nothing deleted by the script (bucket lifecycle expires sets after $RETENTION_DAYS days)"

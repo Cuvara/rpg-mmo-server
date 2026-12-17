@@ -950,6 +950,17 @@ deprovision_retires() {
     [[ ! -e $TENANT_STATE_DIR/env/$id.env && $(sha256sum < "$TENANT_STATE_DIR/retired/$id.env") == "$sha" ]] &&
         ! grep -q STALE "$TENANT_STATE_DIR/retired/$id.env"
 }
+pruned_tombstone_provision() {
+    # A tombstone left by prune-retired: --reuse-secrets names it and refuses;
+    # a fresh provision (no named volumes left) replaces it.
+    local id=pruned tomb=$TENANT_STATE_DIR/retired/pruned.env.pruned
+    reset_docker
+    mkdir -p "$TENANT_STATE_DIR/retired" &&
+        printf 'schema=rpg-mmo.retired-env-pruned/1\ntenant=%s\n' "$id" > "$tomb" || return 1
+    refused 'retired env file was pruned after 30 days \(tombstone .*pruned\.env\.pruned\).*purge' $id --reuse-secrets --apply || return 1
+    apply_tenant $id || return 1
+    [[ ! -e $tomb && -f $TENANT_STATE_DIR/env/$id.env ]]
+}
 envfile_only_refused() {
     local file=$TENANT_STATE_DIR/env/envonly.env rc
     mkdir -p "$TENANT_STATE_DIR/env" && printf 'POSTGRES_PASSWORD=stored\n' > "$file" || return 1
@@ -1171,6 +1182,7 @@ final_registry_untouched() {
 }
 run_case 're-provision of a registered id refuses with the reuse hint; state untouched' reprovision_registered
 run_case 're-provision refuses when only an env file exists' envfile_only_refused
+run_case 'a pruned-env tombstone refuses --reuse-secrets and a fresh provision replaces it' pruned_tombstone_provision
 run_case 're-provision refuses when only a retired env file exists' retired_only_refused
 run_case 're-provision refuses when only Docker volumes exist, with or without --reuse-secrets' volumes_only_refused
 run_case 'volume check failure: dry run warns, --apply refuses, TENANT_VOLUME_CHECK=skip bypasses' volume_check_unavailable

@@ -98,6 +98,8 @@ if [[ $REUSE_SECRETS == 1 ]]; then
         STORED_ENV=$ENV_FILE
     elif [[ -f $RETIRED_ENV_FILE ]]; then
         STORED_ENV=$RETIRED_ENV_FILE
+    elif [[ -e $RETIRED_PRUNED_FILE ]]; then
+        tenant_fail "Cannot reuse secrets: the retired env file was pruned after 30 days (tombstone $RETIRED_PRUNED_FILE); purge the tenant before provisioning this id again"
     else
         tenant_fail 'Cannot reuse secrets without a stored env file; restore the env file or purge the old volumes manually'
     fi

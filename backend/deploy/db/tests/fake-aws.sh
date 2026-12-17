@@ -27,7 +27,8 @@
 # Failure injection (environment):
 #   FAKE_AWS_FAIL_LS=1            s3 ls prints an error and exits 255
 #   FAKE_AWS_FAIL_LS_ON_CALL=N    fail only the Nth s3 ls call
-#   FAKE_AWS_LIFECYCLE_MODE=matching|mismatch|nocover|unreadable
+#   FAKE_AWS_LIFECYCLE_MODE=matching|mismatch|nocover|emptyprefix|unreadable
+#     (emptyprefix: a whole-bucket rule, printed as the script's query maps "" to None)
 #   FAKE_AWS_FAIL_CP_MATCH=STR    s3 cp whose destination contains STR exits 1
 #   FAKE_AWS_TRUNCATE_MATCH=STR   upload whose destination contains STR is stored
 #                                 one byte short (size mismatch on head-object)
@@ -185,6 +186,7 @@ case "$svc $sub" in
 	matching) printf 'rule1\trpg-mmo/t1/\tNone\t35\t7\n' ;;
 	mismatch) printf 'rule1\trpg-mmo/t1/\tNone\t30\t7\n' ;;
 	nocover) printf 'rule1\tother/\tNone\t35\t7\n' ;;
+	emptyprefix) printf 'rule1\tNone\tNone\t35\t7\n' ;;
 	*) printf '\naws: [ERROR]: An error occurred (AccessDenied) when calling the GetBucketLifecycleConfiguration operation: Access Denied\n' >&2; exit 254 ;;
 	esac
 	;;

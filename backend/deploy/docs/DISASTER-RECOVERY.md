@@ -933,7 +933,7 @@ commented and empty.
 | `OFFSITE_AGE_RECIPIENTS_FILE` | none | Recipients file, one key per line. Use either or both; none at all fails |
 | `OFFSITE_RETENTION_DAYS` | `35` | Script mode: remote sets older than this are deleted. Lifecycle mode: the bucket's expected current-version window, used only for reporting. Integer >= 1 |
 | `OFFSITE_PRUNE_MODE` | `script` | `script`: the script deletes expired sets after a successful upload (Variant A). `lifecycle`: the script never calls `aws s3 rm`; the bucket lifecycle deletes (Variant B). Any other value exits `2` |
-| `OFFSITE_KEEP_MIN` | `7` | Script mode: the newest N valid sets (the set uploaded in this run included) are never deleted, even when older than the window. Integer >= 1, else exit `2` |
+| `OFFSITE_KEEP_MIN` | `7` | Script mode: the newest N complete sets (with `manifest.txt`; the set uploaded in this run included) are never deleted, even when older than the window. Integer >= 1, else exit `2` |
 | `OFFSITE_MAX_AGE_HOURS` | `26` | The newest local dump older than this fails the run instead of shipping a stale set |
 | `OFFSITE_INCLUDE_REDIS` | `1` | `0` skips the Redis RDB |
 | `BACKUP_DIR`, `REDIS_BACKUP_DIR` | as in `backup.sh` / `redis-backup.sh` | Where to find the local dumps |
@@ -1163,9 +1163,11 @@ are not a set id are never touched, and the set uploaded in this run is never
 pruned. A failed upload prunes nothing. The local retention (`BACKUP_KEEP`,
 default 7 per database) is independent.
 
-- **Keep-min.** The newest `OFFSITE_KEEP_MIN` (default 7) valid set ids, counted in
-  lexical order of the stamp and including the set just uploaded, are never deleted, even when
-  older than the window. This protects the last restore points when backups stopped for a
+- **Keep-min.** The newest `OFFSITE_KEEP_MIN` (default 7) complete set ids (a `manifest.txt`
+  present; found with one recursive listing), counted in lexical order of the stamp and including
+  the set just uploaded, are never deleted, even when older than the window. An incomplete set
+  left by a failed upload takes no keep-min slot, so failed runs cannot push the last complete
+  sets out of the protected window; expired incomplete sets are deleted. This protects the last restore points when backups stopped for a
   long time. The dry run prints `retention would keep (newest N): <set>` for each expired set
   it protects and `retention would delete: <uri>/<set>/` for the others.
 - **Lifecycle mode** (`OFFSITE_PRUNE_MODE=lifecycle`): nothing is deleted by the script. Sets

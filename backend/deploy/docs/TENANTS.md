@@ -284,9 +284,11 @@ tenant/tenant.sh prune-retired --days 45        # other window (also env TENANT_
   `pruned_at` and `days`, and no secret. If the tombstone cannot be written, the env file stays.
 - **Lock.** `--apply` takes the tenant state lock, like `deprovision` and `purge`, so it never
   races them or `provision`.
-- **After pruning.** `provision --reuse-secrets` for that id refuses (no env file to reuse; the
-  tombstone is reported as existing state); a plain `provision` creates new secrets and removes the
-  tombstone. A tenant retired less than 30 days ago keeps its env file and restores as before.
+- **After pruning.** `provision --reuse-secrets` for that id refuses and names the tombstone: the
+  secrets that opened the retained named volumes are gone. Deprovision keeps those volumes, so a
+  plain `provision` also refuses ("Docker volumes for rpg-t-<id>") until `purge` removes them;
+  after `purge`, a plain `provision` creates new secrets and removes the tombstone. A tenant retired
+  less than 30 days ago keeps its env file and restores as before.
 
 Install the daily timer on the host (operator step; no session enables it):
 

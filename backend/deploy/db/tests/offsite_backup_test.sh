@@ -423,6 +423,27 @@ check 'keep-min protects newest two expired sets' test "$(grep -c '^s3 rm' "$FAK
 check 'keep-min retains newest expired set plus uploaded set' test -f "$PREFIX_DIR/$(stamp_ago $((4 * 86400)))/manifest.txt"
 check 'keep-min deletes next oldest expired set' test ! -e "$PREFIX_DIR/$(stamp_ago $((5 * 86400)))"
 check 'keep-min takes exactly two listings' test "$(grep -c '^s3 ls' "$FAKE/calls.log")" -eq 2
+check 'keep-min listing is recursive' grep -q '^s3 ls --recursive s3://test-bucket/rpg-mmo/t1/$' "$FAKE/calls.log"
+
+# Incomplete sets (no manifest.txt, left by failed uploads) must not take a
+# keep-min slot, or they would push the newest complete set out of the window.
+reset_env; make_dumps 3600; fresh_bucket
+export OFFSITE_RETENTION_DAYS=1 OFFSITE_KEEP_MIN=2
+COMPLETE_OLD="$(stamp_ago $((5 * 86400)))"
+seed_set "$COMPLETE_OLD"
+INCOMPLETE=()
+for age in 2 3 4; do
+	sid="$(stamp_ago $((age * 86400)))"
+	INCOMPLETE+=("$sid")
+	mkdir -p "$PREFIX_DIR/$sid"
+	echo x >"$PREFIX_DIR/$sid/meta.dump.age"
+done
+run --apply
+check 'keep-min with incomplete sets exits 0' test "$STATUS" -eq 0
+check 'keep-min keeps the newest complete expired set behind incomplete ones' test -f "$PREFIX_DIR/$COMPLETE_OLD/manifest.txt"
+for sid in "${INCOMPLETE[@]}"; do
+	check "keep-min prunes expired incomplete set $sid" test ! -e "$PREFIX_DIR/$sid"
+done
 
 reset_env; make_dumps 3600; fresh_bucket
 export OFFSITE_RETENTION_DAYS=1 OFFSITE_KEEP_MIN=2
@@ -454,8 +475,9 @@ check 'lifecycle apply exits 0' test "$STATUS" -eq 0
 check 'lifecycle apply never calls rm' test "$(grep -c '^s3 rm' "$FAKE/calls.log" 2>/dev/null || true)" -eq 0
 check 'lifecycle apply warns overdue' grep -q 'lifecycle overdue' "$WORK/stderr"
 check 'lifecycle apply reports no script deletion once' test "$(grep -c 'retention: lifecycle mode; nothing deleted by the script' "$WORK/stdout")" -eq 1
+check 'lifecycle apply takes no keep-min listing' test "$(grep -c '^s3 ls --recursive' "$FAKE/calls.log" 2>/dev/null || true)" -eq 0
 
-for mode in matching mismatch nocover unreadable; do
+for mode in matching mismatch nocover emptyprefix unreadable; do
 	reset_env; make_dumps 3600; fresh_bucket
 	export OFFSITE_PRUNE_MODE=lifecycle FAKE_AWS_LIFECYCLE_MODE="$mode"
 	seed_set "$(stamp_ago $((40 * 86400)))"
@@ -469,6 +491,10 @@ for mode in matching mismatch nocover unreadable; do
 		check 'lifecycle matching rule has no mismatch warning' not_contains 'differs from expected' "$WORK/stderr" ;;
 	mismatch) check 'lifecycle mismatch warns' grep -q 'differs from expected' "$WORK/stderr" ;;
 	nocover) check 'lifecycle no-cover warns' grep -q 'no covering enabled rule' "$WORK/stderr" ;;
+	emptyprefix)
+		check 'lifecycle whole-bucket rule covers the prefix' grep -q "rule rule1 covers prefix '':" "$WORK/stdout"
+		check 'lifecycle whole-bucket rule has no no-cover warning' not_contains 'no covering enabled rule' "$WORK/stderr"
+		check 'lifecycle query maps an empty prefix to None' grep -qF 'Filter.Prefix || `"None"`' "$FAKE/calls.log" ;;
 	unreadable) check 'lifecycle unreadable names the AWS error code' grep -q 'cannot read bucket lifecycle (AccessDenied)' "$WORK/stdout" ;;
 	esac
 done
