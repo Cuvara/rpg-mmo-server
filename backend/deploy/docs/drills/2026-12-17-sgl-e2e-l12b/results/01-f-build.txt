@@ -1,0 +1,62 @@
+# F1 l12b-20261217-f-build-r1: local artifacts, VM clones, image builds
+## Local: SGL ids recomputed (sgl-identity.py --print/--check; customer at 8ba9a1de, base = engine Shared.GameLogic at 0cc60028)
+--- custx/Packages/com.rpgmmo.shared-gamelogic
+sgl1-sha256:302db719c11090bfee0a15c54ed224ea1a24c1e7f726527bf2ed7936255e832e
+ok: sgl1-sha256:302db719c11090bfee0a15c54ed224ea1a24c1e7f726527bf2ed7936255e832e
+check rc=0
+--- eng/backend/gameserver-dotnet/Shared.GameLogic
+sgl1-sha256:76940bea4dde2f61688823d5b1fa0333d298b3364f786f425eb87de757f896b5
+ok: sgl1-sha256:76940bea4dde2f61688823d5b1fa0333d298b3364f786f425eb87de757f896b5
+check rc=0
+## Local probe build: backend/smoketest/cmd/l12bprobe (temporary, deleted), GOOS=linux GOARCH=amd64 CGO_ENABLED=0, go1.27.0; source sha256 93a652f4...0fab; go vet exit 0
+## Local smoketest build: backend/smoketest/cmd/smoketest at worktree (identical to 0cc60028 for smoketest/shared), passed to deploy as TENANT_SMOKETEST_BIN
+## VM setup
+7ac0ec1dced037c31c3abfa31ea44f30598b664977438eb417f7c37f68d77a9a  l12bprobe
+0d4805b0156ea7486de84e0b12d054cecd19a316cfc5a6516642f3a69da8ff54  smoketest
+2517a86f2743928c3ff40ecc9b75fc981b738c5fb9b7bcadc98f74973ba46a0d  cust-8ba9a1de.tar
+55a4970eb0c0f41b704e0371a10c4198bd26cd6d22f82a7b510deb89c10203ab  deploy.sh
+195b2f2ea2a183d44bfe2b445891c42df71133d4cad7758beea9f9a6974b8540  probe.sh
+0cc600286d1d88340589077d4d04967736d3b2b3
+0cc600286d1d88340589077d4d04967736d3b2b3
+GameContent vs backend/content diff:
+identical
+        public const string Id = "sgl1-sha256:76940bea4dde2f61688823d5b1fa0333d298b3364f786f425eb87de757f896b5";
+        public const string Id = "sgl1-sha256:302db719c11090bfee0a15c54ed224ea1a24c1e7f726527bf2ed7936255e832e";
+ M backend/gameserver-dotnet/Shared.GameLogic/GoldenVectors/combat.json
+ M backend/gameserver-dotnet/Shared.GameLogic/SglIdentity.cs
+ M backend/gameserver-dotnet/Shared.GameLogic/Systems/CombatLogic.cs
+/dev/root        29G   26G  2.2G  93% /
+## Image builds
+BUILD l12b-base start 2026-12-17T00:14:52.332Z
+BUILD l12b-base end 2026-12-17T00:14:53.199Z rc=0
+sha256:105cccb54145b4be3d5af91c22a191b1acca109d2ee332be1d6807f854787ce1
+IMAGE l12b-base sha256:105cccb54145b4be3d5af91c22a191b1acca109d2ee332be1d6807f854787ce1
+BUILD l12b-cust start 2026-12-17T00:14:53.246Z
+BUILD l12b-cust end 2026-12-17T00:19:10.159Z rc=0
+sha256:2d447e79d3a810850472c0507ac8889b3f82fc222eb63373b28605912773f487
+IMAGE l12b-cust sha256:2d447e79d3a810850472c0507ac8889b3f82fc222eb63373b28605912773f487
+/dev/root        29G   28G  529M  99% /
+## Disk after cust build was 529M free (99%); drill-created build-cache records pruned by id
+PRUNE start 2026-12-17T00:19:38.741Z
+Total:	4.096kB
+Total:	0B
+Total:	12.29kB
+Total:	0B
+Total:	0B
+Total:	0B
+Total:	0B
+Total:	0B
+Total:	0B
+Total:	4.145MB
+Total:	0B
+Total:	388.6MB
+Total:	0B
+Total:	0B
+PRUNE end 2026-12-17T00:19:42.086Z
+Build Cache     61        0         3.28GB    1.158GB
+/dev/root        29G   28G  904M  97% /
+PRUNE2 end 2026-12-17T00:20:15.929Z drill records left=2
+pnkfyn8l7b5cvkowmkuzd737r 74.64kB 2026-12-17 00:19:05.176563277
+wjq3fzs3vytf5haq6v5zvppgs 101MB 2026-12-17 00:19:05.139933487
+Build Cache     53        0         2.126GB   4.162MB
+/dev/root        29G   27G  2.0G  94% /

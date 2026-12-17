@@ -1,0 +1,26 @@
+PROBE l12b-20261217-control-r1 start 2026-12-17T00:22:49.185Z sgl=sgl1-sha256:76940bea4dde2f61688823d5b1fa0333d298b3364f786f425eb87de757f896b5
+[l12bprobe] nakama: TLS pinned to /home/ubuntu/l12b-drill/base/backend/deploy/tenant/state/tls/l12btest/tls.crt
+[l12bprobe] device auth ok, device=killprobe-86f6e7c9a637110a
+[l12bprobe] gateway token ok, user=3b1bb918-5fe3-4229-b0be-d29ad292d83c
+[l12bprobe] enter world ok, server=:20002 transport=kcp
+[l12bprobe] L12B join: sent sgl_id="sgl1-sha256:76940bea4dde2f61688823d5b1fa0333d298b3364f786f425eb87de757f896b5" ok=true error="" server sgl_id="sgl1-sha256:76940bea4dde2f61688823d5b1fa0333d298b3364f786f425eb87de757f896b5"
+[l12bprobe] joined as 3b1bb918-5fe3-4229-b0be-d29ad292d83c (tick rate 60)
+[l12bprobe] sealed session established (binding verified: false)
+[l12bprobe] L12B_SELF_HANDLE 0 -> 1 at tick=941 keyframe=true
+[l12bprobe] target enemy-15 at (3.3,-1.3) hp=16/16, me at (0.5,0.0)
+[l12bprobe] L12B damage event tick=957 keyframe=false source=1/""=>"3b1bb918-5fe3-4229-b0be-d29ad292d83c" target=4/""=>"enemy-15" amount=8 mine=true
+[l12bprobe] L12B damage event tick=965 keyframe=false source=4/""=>"enemy-15" target=1/""=>"3b1bb918-5fe3-4229-b0be-d29ad292d83c" amount=1 mine=false
+[l12bprobe] L12B damage event tick=965 keyframe=false source=5/""=>"enemy-16" target=1/""=>"3b1bb918-5fe3-4229-b0be-d29ad292d83c" amount=1 mine=false
+[l12bprobe] L12B damage event tick=989 keyframe=true source=1/""=>"3b1bb918-5fe3-4229-b0be-d29ad292d83c" target=0/""=>"" amount=8 mine=true
+[l12bprobe] enemy-15 left our view after 9 attacks (last HP seen 8); picking another
+[l12bprobe] target enemy-16 at (1.6,-1.4) hp=16/16, me at (1.4,-0.4)
+[l12bprobe] L12B damage event tick=997 keyframe=false source=5/""=>"enemy-16" target=1/""=>"3b1bb918-5fe3-4229-b0be-d29ad292d83c" amount=1 mine=false
+[l12bprobe] L12B damage event tick=1021 keyframe=false source=1/""=>"3b1bb918-5fe3-4229-b0be-d29ad292d83c" target=5/""=>"enemy-16" amount=8 mine=true
+[l12bprobe] L12B damage event tick=1029 keyframe=false source=3/""=>"enemy-18" target=1/""=>"3b1bb918-5fe3-4229-b0be-d29ad292d83c" amount=1 mine=false
+[l12bprobe] L12B damage event tick=1029 keyframe=false source=5/""=>"enemy-16" target=1/""=>"3b1bb918-5fe3-4229-b0be-d29ad292d83c" amount=1 mine=false
+[l12bprobe] L12B damage event tick=1053 keyframe=false source=1/""=>"3b1bb918-5fe3-4229-b0be-d29ad292d83c" target=0/""=>"" amount=8 mine=true
+L12B_DAMAGE_DEALT [8 8 8 8]
+L12B_TARGETS [enemy-15  enemy-16 ]
+L12B_SELF_HANDLE_CHANGES 1
+L12B_UNRESOLVED_SOURCE 0
+PROBE l12b-20261217-control-r1 rc=0 end 2026-12-17T00:22:51.317Z

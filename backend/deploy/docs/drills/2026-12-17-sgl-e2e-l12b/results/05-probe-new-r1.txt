@@ -1,0 +1,31 @@
+PROBE l12b-20261217-probe-new-r1 start 2026-12-17T00:23:40.240Z sgl=sgl1-sha256:302db719c11090bfee0a15c54ed224ea1a24c1e7f726527bf2ed7936255e832e
+[l12bprobe] nakama: TLS pinned to /home/ubuntu/l12b-drill/base/backend/deploy/tenant/state/tls/l12btest/tls.crt
+[l12bprobe] device auth ok, device=killprobe-fb2346ec611e8758
+[l12bprobe] gateway token ok, user=531b533d-bc18-4b85-b977-43028413d036
+[l12bprobe] enter world ok, server=:20002 transport=kcp
+[l12bprobe] L12B join: sent sgl_id="sgl1-sha256:302db719c11090bfee0a15c54ed224ea1a24c1e7f726527bf2ed7936255e832e" ok=true error="" server sgl_id="sgl1-sha256:302db719c11090bfee0a15c54ed224ea1a24c1e7f726527bf2ed7936255e832e"
+[l12bprobe] joined as 531b533d-bc18-4b85-b977-43028413d036 (tick rate 60)
+[l12bprobe] sealed session established (binding verified: false)
+[l12bprobe] L12B_SELF_HANDLE 0 -> 7 at tick=833 keyframe=true
+[l12bprobe] target enemy-19 at (-4.0,1.7) hp=16/16, me at (-0.7,0.6)
+[l12bprobe] L12B damage event tick=849 keyframe=false source=7/""=>"531b533d-bc18-4b85-b977-43028413d036" target=0/""=>"" amount=16 mine=true
+[l12bprobe] enemy-19 left our view after 1 attacks (last HP seen 16); picking another
+[l12bprobe] target enemy-20 at (3.7,-0.3) hp=16/16, me at (-1.6,0.9)
+[l12bprobe] L12B damage event tick=881 keyframe=false source=7/""=>"531b533d-bc18-4b85-b977-43028413d036" target=0/""=>"" amount=16 mine=true
+[l12bprobe] enemy-20 left our view after 2 attacks (last HP seen 16); picking another
+[l12bprobe] target enemy-21 at (2.5,5.5) hp=16/16, me at (0.6,0.4)
+[l12bprobe] L12B_SELF_HANDLE 7 -> 13 at tick=897 keyframe=true
+[l12bprobe] L12B damage event tick=913 keyframe=false source=13/""=>"531b533d-bc18-4b85-b977-43028413d036" target=0/""=>"" amount=16 mine=true
+[l12bprobe] enemy-21 left our view after 3 attacks (last HP seen 16); picking another
+[l12bprobe] target enemy-22 at (1.8,-4.4) hp=16/16, me at (1.5,2.6)
+[l12bprobe] REWARDED: wallet map[] -> map[gold:20] after 3 attacks (continuing for damage events)
+[l12bprobe] L12B damage event tick=957 keyframe=false source=13/""=>"531b533d-bc18-4b85-b977-43028413d036" target=0/""=>"" amount=16 mine=true
+L12B_DAMAGE_DEALT [16 16 16 16]
+L12B_TARGETS [   ]
+L12B_SELF_HANDLE_CHANGES 2
+L12B_UNRESOLVED_SOURCE 0
+PROBE l12b-20261217-probe-new-r1 rc=0 end 2026-12-17T00:23:42.416Z
+## Server log at customer start
+{"ts":"2026-12-17T00:23:26.395Z","level":"INFO","category":"Program","msg":"SGL identity sgl1-sha256:302db719c11090bfee0a15c54ed224ea1a24c1e7f726527bf2ed7936255e832e version 0.10.0 (tree , tree kind ,
+{"ts":"2026-12-17T00:23:26.398Z","level":"INFO","category":"Program","msg":"Sealed session: REQUIRED (chacha20-poly1305 over authenticated X25519). Clients that cannot seal are refused: a JSON client 
+{"ts":"2026-12-17T00:23:27.452Z","level":"INFO","category":"GameServer.Server.GameServerHost","msg":"Sealed session established for 370293b0-5681-4293-a61c-552d74929161 (cipher=chacha20-poly1305, iden
