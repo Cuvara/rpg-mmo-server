@@ -120,6 +120,41 @@ pointing outside is not followed; rootless prune runs only when the socket exist
 line has no image names or paths; volumes are never pruned (no `volume` and no `system prune`
 call ever).
 
+## Revision 1 (after the first real run, 2026-12-17 00:11 UTC)
+
+The first `--apply` run on the VM removed 11 SHA tags and freed **6 MB** (91% before and
+after). Two causes, both measured on the VM:
+
+1. `cd.yml` (line ~1403) tags every gameserver build `:<game>-<sha>` **and** `:<sha>` (plus
+   `:<game>-dev` / `:dev`) on the **same image ID**. Tags `cuvara-<40 hex>` are CD tags, not
+   tenant tags (the VM has no tenant history files). Removing only `:<sha>` untags; the image
+   stays.
+2. With the containerd image store, the 2.02 GB build cache shares its layers with those
+   images (`docker buildx du`: private 4 MB). Pruning the cache before the images frees
+   nothing.
+
+Changes to the image step (replace the tag-based selection above):
+
+- A **CD tag** is `^([a-z0-9][a-z0-9_.-]*-)?[0-9a-f]{40}$` (bare SHA or `<game>-<sha>`).
+- Group the tags of each configured repository by **image ID**. An ID is a candidate only
+  when **every** tag it carries in that repository is a CD tag. An ID with any other tag
+  (`dev`, `cuvara-dev`, `prev-*`, task tags) is kept whole and counted in
+  `images_kept_other_tags` (count IDs, not tags).
+- Per repository, sort candidate IDs by creation time; keep the newest `IMAGE_KEEP` IDs; of
+  the rest, remove those created more than `IMAGE_AGE_DAYS` ago and not used by any container
+  (protected IDs as before). Removing an ID = `docker image rm <repo>:<tag>` for each of its
+  tags (no `-f`); `images_removed` counts IDs fully removed, `images_rm_failed` counts IDs
+  where any `rm` failed.
+- Default `DISK_HYGIENE_IMAGE_AGE_DAYS` becomes `2` (the VM builds several images a day; at
+  3 days 47 of 64 SHA tags were still "young").
+- **Order:** the tagged-image step and the dangling-image prune run **before** the build cache
+  prune (system and rootless), so cache records freed by image removal are pruned in the same
+  run.
+- Summary keys stay the same; image counts are image IDs, not tags.
+- Tests: an ID tagged `<sha>` and `cuvara-<sha>` is removed by both tags; an ID that also
+  carries `dev` or `prev-x` is kept; keep-newest counts IDs; image steps run before the
+  builder prune (check the fake docker call log order); the env example shows age 2.
+
 ## Install
 
 `backend/deploy/host/install-disk-hygiene.sh` (root, idempotent): installs the script to
