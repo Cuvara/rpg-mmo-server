@@ -931,7 +931,9 @@ commented and empty.
 | `OFFSITE_S3_ENDPOINT` | AWS S3 | Endpoint URL for R2, B2, MinIO |
 | `OFFSITE_AGE_RECIPIENTS` | none | Space- or comma-separated `age1...` public keys |
 | `OFFSITE_AGE_RECIPIENTS_FILE` | none | Recipients file, one key per line. Use either or both; none at all fails |
-| `OFFSITE_RETENTION_DAYS` | `30` | Remote sets older than this are deleted. Integer >= 1 |
+| `OFFSITE_RETENTION_DAYS` | `35` | Script mode: remote sets older than this are deleted. Lifecycle mode: the bucket's expected current-version window, used only for reporting. Integer >= 1 |
+| `OFFSITE_PRUNE_MODE` | `script` | `script`: the script deletes expired sets after a successful upload (Variant A). `lifecycle`: the script never calls `aws s3 rm`; the bucket lifecycle deletes (Variant B). Any other value exits `2` |
+| `OFFSITE_KEEP_MIN` | `7` | Script mode: the newest N valid sets (the set uploaded in this run included) are never deleted, even when older than the window. Integer >= 1, else exit `2` |
 | `OFFSITE_MAX_AGE_HOURS` | `26` | The newest local dump older than this fails the run instead of shipping a stale set |
 | `OFFSITE_INCLUDE_REDIS` | `1` | `0` skips the Redis RDB |
 | `BACKUP_DIR`, `REDIS_BACKUP_DIR` | as in `backup.sh` / `redis-backup.sh` | Where to find the local dumps |
@@ -947,10 +949,12 @@ Use a dedicated bucket, or at least a dedicated prefix per stack, and a key that
 can reach only that prefix. Two supported variants:
 
 - **Variant A (delete-capable key):** **put, get, list and delete on the prefix,
-  nothing else.** Delete is needed because the script prunes old sets. For restore
+  nothing else.** Delete is needed because the script prunes old sets
+  (`OFFSITE_PRUNE_MODE=script`, the default, 35 days, newest 7 sets always kept). For restore
   use a second key that can only **get and list**.
 - **Variant B (no-delete role):** put, get and list only; retention is the bucket
-  lifecycle and `OFFSITE_RETENTION_DAYS=36500` stops script pruning. See
+  lifecycle, and `OFFSITE_PRUNE_MODE=lifecycle` with `OFFSITE_RETENTION_DAYS=35` makes the
+  script report only and never delete. See
   [Variant B](#variant-b-no-delete-role-retention-by-bucket-lifecycle-aws-s3).
 
 The rest of this section describes variant A unless it says otherwise.
@@ -1009,16 +1013,22 @@ days, until the noncurrent lifecycle rule purges it.
 | Lifecycle | Expire current versions after **35 days**; expire noncurrent versions after **7 days**; abort incomplete multipart uploads after **2 days** |
 | Credentials | An EC2 **instance role** on the VM (no stored access key; leave `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` unset) |
 | Role scope | One prefix: `s3:ListBucket` conditioned on the prefix; `s3:PutObject` and `s3:GetObject` on the prefix objects; **no** `s3:DeleteObject` |
-| Script | `OFFSITE_RETENTION_DAYS=36500` |
+| Script | `OFFSITE_PRUNE_MODE=lifecycle` and `OFFSITE_RETENTION_DAYS=35` |
 
-Why `OFFSITE_RETENTION_DAYS=36500`: after a successful upload the script runs
-`aws s3 rm --recursive` on each set older than the retention window (see
+Why `OFFSITE_PRUNE_MODE=lifecycle`: in script mode, after a successful upload the script
+runs `aws s3 rm --recursive` on each set older than the retention window (see
 [Retention](#retention)). The role cannot delete, so that call would fail with
-access denied and the run would exit 1 even though the new set is complete.
-`36500` days (about 100 years, within the accepted range of 1 to 99999) means no
-set is ever old enough, so the script never calls `rm`. Retention is then only
-the bucket lifecycle. Keep the lifecycle current-version window (35 days) at
-least as long as the retention you want to restore from.
+access denied and the run would exit 1 even though the new set is complete. In
+lifecycle mode the script **never** calls `aws s3 rm`; retention is only the bucket
+lifecycle. `OFFSITE_RETENTION_DAYS=35` is then the lifecycle's current-version window
+as the script expects it (see [Lifecycle check](#lifecycle-check-variant-b)). Keep the
+lifecycle window (35 days) at least as long as the retention you want to restore from.
+
+> **Superseded:** earlier revisions of this page set `OFFSITE_RETENTION_DAYS=36500`
+> (about 100 years, so no set was ever old enough to delete). That still works, because
+> the script never finds an expired set, but it is superseded by
+> `OFFSITE_PRUNE_MODE=lifecycle`: `36500` hides a missing or too long lifecycle rule,
+> while lifecycle mode reports it.
 
 The script needs only what the role grants: `aws s3 ls` on the prefix
 (`ListBucket`), `aws s3 cp` uploads (`PutObject`), and `head-object` size checks
@@ -1071,8 +1081,54 @@ If the bucket policy must also be locked down, deny `s3:DeleteObject*` and
 principal that has get and list only, as in variant A.
 
 Limits of this variant: a restore to a point older than 35 days is impossible,
-and the lifecycle, not the script, decides what is kept. The dry run still
-prints a retention plan; with `36500` it lists nothing to delete.
+and the lifecycle, not the script, decides what is kept. In lifecycle mode the dry run
+prints `retention would delete: nothing (lifecycle mode; bucket lifecycle expires sets after 35 days)`.
+
+##### Lifecycle check (Variant B)
+
+In lifecycle mode the script reports on the bucket rule so a missing or wrong rule shows up
+before it costs a restore point:
+
+- **Overdue sets (dry run and `--apply`).** A set whose id is older than
+  `OFFSITE_RETENTION_DAYS` + 2 days is printed as
+  `WARNING: retention: lifecycle overdue: <set>` on stderr. The 2 days cover S3 rounding
+  expiry to the next UTC midnight and running it asynchronously. A warning means the bucket rule
+  is missing, disabled or longer than `OFFSITE_RETENTION_DAYS`. The run does not fail.
+- **Rule check (dry run only, best effort).** The script calls
+  `aws s3api get-bucket-lifecycle-configuration --bucket <bucket>` and prints each enabled
+  rule that covers the configured prefix with its `Expiration.Days` and
+  `NoncurrentVersionExpiration.NoncurrentDays`. It warns when no enabled rule covers the
+  prefix or when `Expiration.Days` differs from `OFFSITE_RETENTION_DAYS`. When the rule is
+  unreadable it prints one `lifecycle: cannot read bucket lifecycle (<reason>); verify it as an operator`
+  line, where `<reason>` is the AWS error code (for example `AccessDenied`) or `aws exit <n>`, and goes on.
+  **The Variant B instance role has no `s3:GetLifecycleConfiguration` by design**, so on a
+  Variant B host this line is the expected output, not a fault; the operator checks the rule from
+  an admin principal (step 3 below). The check never fails the dry run, and rules that filter by tag or `And`
+  are not evaluated.
+
+##### Migrate an existing Variant B host (operator steps)
+
+Not applied by any automated session. The cloud test VM still has `OFFSITE_RETENTION_DAYS=36500`
+until an operator does this:
+
+1. Edit `/etc/rpg-mmo/offsite.env`: replace `OFFSITE_RETENTION_DAYS=36500` with
+   `OFFSITE_RETENTION_DAYS=35` and add `OFFSITE_PRUNE_MODE=lifecycle`.
+2. Dry run with the same environment as the service:
+   `sudo systemd-run --pty --wait -p EnvironmentFile=/etc/rpg-mmo/offsite.env bash -c 'cd /opt/rpg-mmo/deploy && db/offsite-backup.sh'`
+   (or, from a shell that already exports those variables, `db/offsite-backup.sh`). Expect
+   `retention would delete: nothing (lifecycle mode; ...)` and no `lifecycle overdue` warning.
+3. Verify the bucket lifecycle from an admin principal (the instance role cannot read it):
+   `aws s3api get-bucket-lifecycle-configuration --bucket <bucket>`. It must show
+   `Expiration.Days` 35, `NoncurrentVersionExpiration.NoncurrentDays` 7 and
+   `AbortIncompleteMultipartUpload.DaysAfterInitiation` 2 on the prefix.
+   Measured on the cloud test VM bucket on 2026-12-17 (admin principal): one enabled rule
+   `expire-backups` with an empty prefix (the whole bucket), `Expiration.Days` 35,
+   `NoncurrentVersionExpiration.NoncurrentDays` 7 and `AbortIncompleteMultipartUpload.DaysAfterInitiation` 2. It already
+   matches, so no lifecycle change is needed there; only the env file edit in step 1.
+4. Only if the lifecycle is not 35/7/2 (a bucket that does not match): apply the example above with
+   `aws s3api put-bucket-lifecycle-configuration --bucket <bucket> --lifecycle-configuration file://lifecycle.json`.
+   This changes what the bucket deletes and needs run-lead or operator authorization; the
+   instance role has no permission for it, so run it from an operator principal.
 
 ### Dry run and `--apply`
 
@@ -1100,12 +1156,34 @@ by hand before scheduling it.
 
 ### Retention
 
-After a successful upload, remote sets whose `SET_ID` is older than
-`OFFSITE_RETENTION_DAYS` (default 30) are deleted. The age comes from the
+After a successful upload, in `OFFSITE_PRUNE_MODE=script` (default) remote sets whose
+`SET_ID` is older than `OFFSITE_RETENTION_DAYS` (default 35) are deleted. The age comes from the
 `SET_ID` in the prefix name, **not** the object's `LastModified`. Prefixes that
 are not a set id are never touched, and the set uploaded in this run is never
 pruned. A failed upload prunes nothing. The local retention (`BACKUP_KEEP`,
 default 7 per database) is independent.
+
+- **Keep-min.** The newest `OFFSITE_KEEP_MIN` (default 7) valid set ids, counted in
+  lexical order of the stamp and including the set just uploaded, are never deleted, even when
+  older than the window. This protects the last restore points when backups stopped for a
+  long time. The dry run prints `retention would keep (newest N): <set>` for each expired set
+  it protects and `retention would delete: <uri>/<set>/` for the others.
+- **Lifecycle mode** (`OFFSITE_PRUNE_MODE=lifecycle`): nothing is deleted by the script. Sets
+  older than window + 2 days are reported as `lifecycle overdue` warnings; see
+  [Lifecycle check](#lifecycle-check-variant-b).
+- **Real run vs dry run.** Always dry run first (`db/offsite-backup.sh`, no `--apply`): it lists what
+  retention would delete and changes nothing remote.
+
+#### Retention schedule
+
+| Class id | Mechanism | Period |
+|---|---|---|
+| `db_dumps_local` | `BACKUP_KEEP` in `db/backup.sh` | 7 newest per database |
+| `db_dumps_offsite` | Script (Variant A) or bucket lifecycle (Variant B) | 35 days; script mode keeps at least the newest 7 sets |
+| `tenant_backups_offsite` | Bucket lifecycle on the tenant prefix | 35 days current + 7 days noncurrent |
+| `retired_env_files` | `tenant/prune-retired.sh` on `rpg-tenant-retired-prune.timer` | 30 days after deprovision, see [TENANTS.md](TENANTS.md#retired-env-retention) |
+
+Source of the periods: StudioHub `docs/retention.md` (owner decision of 2026-12-17).
 
 ### Restore walkthrough
 
@@ -1398,7 +1476,7 @@ manifest.txt
 
 The tenant prefix is the isolation boundary: a tenant's sets never share a prefix
 with another tenant or with the host-level `rpg-offsite-backup` sets. Retention is
-the existing offsite behaviour (`OFFSITE_RETENTION_DAYS`, or bucket lifecycle on a
+the existing offsite behaviour (`OFFSITE_RETENTION_DAYS`, 35 days by default, or bucket lifecycle on a
 no-delete role, see [Variant B](#variant-b-no-delete-role-retention-by-bucket-lifecycle-aws-s3)). `tenant.sh purge` does not delete off-host sets; see [Tenant purge and backup retention](#tenant-purge-and-backup-retention).
 
 **Configuration** (`/etc/rpg-mmo/tenant-backup.env`, root-only, mode 0600; template
@@ -1410,7 +1488,7 @@ no-delete role, see [Variant B](#variant-b-no-delete-role-retention-by-bucket-li
 | `OFFSITE_AGE_RECIPIENTS` | yes (or file) | Public age recipients, comma separated |
 | `OFFSITE_AGE_RECIPIENTS_FILE` | optional | File of public recipients only |
 | `TENANT_STATE_DIR`, `TENANT_BACKUP_ROOT` | optional | Registry directory, local dump root |
-| `OFFSITE_S3_ENDPOINT`, `OFFSITE_RETENTION_DAYS`, `OFFSITE_MAX_AGE_HOURS`, `BACKUP_KEEP` | optional | Passed to the existing helpers; omit to keep their defaults (do not set empty) |
+| `OFFSITE_S3_ENDPOINT`, `OFFSITE_RETENTION_DAYS`, `OFFSITE_PRUNE_MODE`, `OFFSITE_KEEP_MIN`, `OFFSITE_MAX_AGE_HOURS`, `BACKUP_KEEP` | optional | Passed to the existing helpers; omit to keep their defaults (do not set empty) |
 | `AWS_PROFILE`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | optional | S3 credentials, if the host has no provider |
 | `ALERTMANAGER_URL` | optional | Alertmanager for failure alerts (default `http://127.0.0.1:9093`) |
 
@@ -1566,6 +1644,11 @@ themselves, and it is not customer data. Procedure, contents and the JSON summar
   `current_expiry_eligible_at` and `noncurrent_expiry_eligible_at`, computed from the set id timestamp
   and marked as estimates. Purge does not query the bucket. A set that no local manifest names is not
   listed; check the prefix `<id>/` in the bucket if this matters.
+- **Retired env pruning.** A deprovisioned tenant's retired env file is deleted by
+  `rpg-tenant-retired-prune.timer` 30 days after deprovision, leaving a non-secret tombstone
+  `state/retired/<id>.env.pruned` that `purge` accepts as proof. The pruner never touches volumes,
+  certificate directories, local backups or off-host sets. See
+  [TENANTS.md, Retired env retention](TENANTS.md#retired-env-retention).
 - **A purged tenant stays restorable until its sets expire.** `restore-tenant.sh` reads the registry row and env file, so an operator would first have to provision the id again (new secrets); only
   an operator who holds the age identity can then restore, within that
   window. State this to the customer: deletion of backup copies is complete only after the noncurrent
