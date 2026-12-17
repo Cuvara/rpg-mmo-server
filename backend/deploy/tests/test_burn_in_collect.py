@@ -163,14 +163,33 @@ class CollectorTests(unittest.TestCase):
         self.assertIn('log_unwritable', result.stderr)
 
     def test_names_cannot_leak_urls_or_addresses(self):
+        other = copy.deepcopy(self.inspected[0])
+        other.update(Id='b' * 64, Name='/healthy-container')
+        self.inspected.append(other)
+        (self.fake / 'ids').write_text('a' * 64 + '\n' + 'b' * 64 + '\n')
         self.inspected[0]['Name'] = '/192.0.2.55'
         self.inspected[0]['Config']['Labels']['com.docker.compose.project'] = 'https://private.invalid'
         self.write_inspect()
-        self.snapshot()
+        s = self.snapshot()
+        self.assertEqual([c['name'] for c in s['containers']], ['redacted-' + 'a' * 12, 'healthy-container'])
+        self.assertEqual(s['containers'][0]['restart_count'], 3)
+        self.assertEqual(s['containers'][0]['started_at'], '2026-12-17T01:02:03Z')
+        self.assertEqual(s['collector']['errors'], ['container_name_redacted'])
         text = self.log.read_text()
         self.assertNotIn('://', text)
         self.assertNotRegex(text, r'\d+\.\d+\.\d+\.\d+')
         self.assertNotIn('private-token', text)
+
+    def test_redacted_name_stays_stable_across_snapshots(self):
+        self.inspected[0]['Name'] = '/192.0.2.55'
+        for restart_count in (3, 4):
+            self.inspected[0]['RestartCount'] = restart_count
+            self.write_inspect()
+            result = self.run_collector()
+            self.assertEqual(result.returncode, 0, result.stderr)
+        rows = [json.loads(line) for line in self.log.read_text().splitlines()]
+        self.assertEqual([r['containers'][0]['name'] for r in rows], ['redacted-' + 'a' * 12] * 2)
+        self.assertEqual([r['containers'][0]['restart_count'] for r in rows], [3, 4])
 
     def test_empty_nakama_url_skips_probe(self):
         self.env['BURN_IN_NAKAMA_URL'] = ''

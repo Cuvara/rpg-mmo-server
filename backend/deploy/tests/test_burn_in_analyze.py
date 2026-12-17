@@ -120,6 +120,16 @@ class BurnInAnalyzeTests(unittest.TestCase):
         report = self.verdict("R2", "FAIL", 1)
         self.assertEqual(report["events"][0]["kind"], "manual_start")
 
+    def test_manual_restart_resets_restart_count(self):
+        self.change_after(0, "restart_count", 3)
+        self.change_after(10, "restart_count", 0)
+        self.change_after(10, "started_at", self.at(9.5))
+        report = self.verdict("R2", "FAIL", 1)
+        self.assertEqual([e["kind"] for e in report["events"]], ["manual_start"])
+        self.assertEqual(report["events"][0]["classification"], "UNPLANNED")
+        self.assertEqual(report["events"][0]["from"], self.at(9))
+        self.assertEqual(report["events"][0]["to"], self.at(10))
+
     def test_reboot_unplanned(self):
         for row in self.rows[10:]:
             row["host"]["boot_id"] = "boot-b"
@@ -130,6 +140,21 @@ class BurnInAnalyzeTests(unittest.TestCase):
             row["host"]["boot_id"] = "boot-b"
         self.planned = f"start_iso\tend_iso\tkind\tnote\n{self.at(9)}\t{self.at(10)}\tmaintenance\treboot\n"
         self.verdict("R2", "PASS", 0)
+
+    def test_planned_window_exactly_two_hours_is_allowed(self):
+        self.change_after(10, "restart_count", 1)
+        self.planned = f"{self.at(9)}\t{self.at(11)}\tmaintenance\tdeploy\n"
+        report = self.verdict("R2", "PASS", 0)
+        self.assertEqual(report["information"]["rejected_planned_windows"], [])
+
+    def test_planned_window_over_two_hours_is_reported_and_not_used(self):
+        self.change_after(10, "restart_count", 1)
+        self.planned = f"{self.at(9)}\t{self.at(11.001)}\tmaintenance\tprivate note\n"
+        report = self.verdict("R2", "FAIL", 1)
+        self.assertEqual(report["events"][0]["classification"], "UNPLANNED")
+        self.assertEqual(report["information"]["rejected_planned_windows"], [
+            {"start": self.at(9), "end": self.at(11.001), "reason": "exceeds_2h"}])
+        self.assertNotIn("private note", json.dumps(report))
 
     def test_deploy_cannot_plan_host_reboot(self):
         for row in self.rows[10:]:
@@ -277,6 +302,26 @@ class BurnInAnalyzeTests(unittest.TestCase):
         self.smokes[0]["conclusion"] = "failure"
         self.verdict("R1", "FAIL", 1)
 
+    def test_in_progress_smoke_is_incomplete_after_end(self):
+        for conclusion in ("", None):
+            with self.subTest(conclusion=conclusion):
+                self.smokes[-1].update(conclusion=conclusion, jobs=[])
+                report = self.verdict("R1", "INCOMPLETE", 3)
+                self.assertEqual(report["rules"][0]["evidence"]["in_progress_run_ids"], ["7"])
+                self.assertEqual(report["rules"][0]["evidence"]["failed_or_unexecuted_run_ids"], [])
+        self.smokes[-1].update(conclusion="success", jobs=[
+            {"steps": [{"name": "Run smoketest", "conclusion": "success"}]}])
+        self.verdict("R1", "PASS", 0)
+
+    def test_in_progress_extra_smoke_prevents_pass_with_seven_successes(self):
+        self.smokes.append(dict(self.smokes[-1], databaseId=8, conclusion="", jobs=[]))
+        self.verdict("R1", "INCOMPLETE", 3)
+
+    def test_failed_smoke_still_fails_with_another_in_progress(self):
+        self.smokes[0]["conclusion"] = "failure"
+        self.smokes[-1]["conclusion"] = ""
+        self.verdict("R1", "FAIL", 1)
+
     def test_manual_runs_do_not_count(self):
         self.smokes[-1]["event"] = "workflow_dispatch"
         self.verdict("R1", "FAIL", 1)
@@ -320,6 +365,29 @@ class BurnInAnalyzeTests(unittest.TestCase):
         self.extra_log = 'not json\n{"schema":"wrong"}\nnull\n'
         report = self.verdict("R3", "PASS", 0)
         self.assertEqual(report["rules"][2]["evidence"]["malformed_lines"], 3)
+
+    def test_invalid_container_entries_preserve_snapshot_and_valid_containers(self):
+        original = copy.deepcopy(self.rows)
+        invalid_entries = [None, "invalid", {"name": None},
+                           dict(original[10]["containers"][0], name=None),
+                           dict(original[10]["containers"][0], id=None),
+                           dict(original[10]["containers"][0], restart_count=True),
+                           dict(original[10]["containers"][0], project=[])]
+        for invalid in invalid_entries:
+            with self.subTest(invalid=invalid):
+                self.rows = copy.deepcopy(original)
+                self.change_after(10, "restart_count", 1)
+                self.rows[10]["containers"].append(invalid)
+                self.rows[10]["host"]["disk_root_pct"] = 92
+                self.rows[10]["probes"]["nakama_health"] = False
+                report = self.verdict("R2", "FAIL", 1)
+                self.assertEqual([e["kind"] for e in report["events"]], ["restart_policy"])
+                self.assertEqual(report["events"][0]["to"], self.at(10))
+                self.assertEqual(report["rules"][2]["evidence"]["found"], 169)
+                self.assertEqual(report["rules"][2]["evidence"]["malformed_lines"], 0)
+                self.assertEqual(report["information"]["invalid_container_entries"], 1)
+                self.assertEqual(report["information"]["max_disk_root_pct"], 92)
+                self.assertEqual(report["information"]["nakama_health_fail_count"], 1)
 
     def test_information_and_secret_redaction(self):
         self.rows[10]["collector"]["errors"] = ["secret https://example.invalid/?token=secret"]

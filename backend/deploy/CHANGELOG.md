@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- Burn-in analysis detects starts after Docker resets `RestartCount`, reports and ignores operator windows longer than 2 h, treats unfinished smoke runs as INCOMPLETE, and retains snapshots with invalid individual container entries. The collector replaces rejected names with stable redacted names. The pre-registration requires START outside 08:00-18:00 UTC, waits at least 30 min after END for phase 2, and distinguishes the VM's observed backup timer override from the DR documentation.
 - Burn-in analysis skips failed Docker collections while preserving container history and host reboot checks, reports pre-existing OOM flags as information, and counts subsequent OOM transitions once. The collector retries inspect races once and requests UTC service timestamps on hosts in any timezone. Regression tests cover collection gaps, partial inspect output, OOM transitions, non-UTC hosts and the timer-phase coverage tolerance; the record and runbook also use privileged log reads.
 
 ### Added

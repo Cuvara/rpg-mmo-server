@@ -121,8 +121,13 @@ elif ids.strip():
             cid = c.get('Id', '')[:12]
             if not re.fullmatch(r'[0-9a-f]{12}', cid):
                 raise ValueError()
+            raw_name = c.get('Name')
+            container_name = name(raw_name.lstrip('/') if isinstance(raw_name, str) else None)
+            if container_name is None:
+                container_name = 'redacted-' + cid
+                error('container_name_redacted')
             containers.append({
-                'name': name(c.get('Name', '').lstrip('/')), 'id': cid,
+                'name': container_name, 'id': cid,
                 'project': name(((c.get('Config') or {}).get('Labels') or {}).get('com.docker.compose.project')),
                 'state': name(state.get('Status')), 'health': name((state.get('Health') or {}).get('Status')),
                 'restart_count': integer(c.get('RestartCount')), 'started_at': timestamp(state.get('StartedAt')),

@@ -928,6 +928,10 @@ diff and OOM scan and compares the next valid snapshot to the last valid one; ho
 continues. Existing OOM flags at the first valid snapshot are information; subsequent OOM events are
 counted only on a new flag or changed finish time. Service timestamps are collected with `TZ=UTC` and
 `LC_ALL=C` even if the host uses another timezone or locale.
+Rejected container names become stable `redacted-<12-hex-id>` placeholders with the error code
+`container_name_redacted`. The analyzer counts and skips invalid individual container entries without
+discarding the host, probe or valid-container evidence. A changed `StartedAt` on the same id is a start
+event even if Docker has reset `RestartCount` to zero.
 
 It reads and changes nothing on the stack, and it restarts no container. The evidence directory
 `/var/lib/rpg-burn-in` is root-owned, mode 0750.
@@ -939,6 +943,10 @@ analysis is `backend/deploy/host/burn-in-analyze.py`.
 
 **Install** (from a checkout on the VM; idempotent; the env file is copied only when absent, so write the
 registration first):
+
+Commit the pre-registration before installing. Its START must be strictly before 08:00 UTC or
+strictly after 18:00 UTC; leave margin (before 07:30 or after 18:30) for the immediate first snapshot.
+Check `date -u +%Y-%m-%dT%H:%M:%SZ` before starting the installer.
 
 ```bash
 sudo install -d -m 0755 /etc/rpg-mmo
@@ -962,6 +970,10 @@ journalctl -u rpg-burn-in-collect.service -n 5 -o cat
 The last line should be less than 1 h old and its `collector.errors` list should be empty. A
 `collector.errors` entry is a short code (for example `docker_inspect` or `prometheus_alerts`), never raw
 output. A line with `"nakama_health":"fail"` is data, not a collector fault.
+
+For phase 2, wait at least 30 min after END before fetching workflow evidence. Runs with an empty
+conclusion leave R1 INCOMPLETE; fetch and analyze again after they finish. Operator-declared planned
+windows longer than 2 h are reported and ignored by the analyzer. The full procedure is in the record.
 
 **Uninstall** (after the burn-in; the log and the env file are kept on purpose):
 

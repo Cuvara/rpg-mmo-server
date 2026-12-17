@@ -4,6 +4,7 @@
 Use --json to emit the same report as JSON instead of Markdown. Snapshot times
 are inclusive at both boundaries; expected coverage includes the starting sample.
 Malformed snapshot lines are counted and excluded, never echoed to the output.
+Malformed container entries are counted and excluded without losing the snapshot.
 """
 
 import argparse
@@ -47,7 +48,7 @@ def read_json(path, expected):
 
 
 def snapshots(path, start, end):
-    rows, malformed = {}, 0
+    rows, malformed, invalid_containers = {}, 0, {}
     with Path(path).open(encoding="utf-8-sig") as stream:
         for line in stream:
             try:
@@ -57,27 +58,37 @@ def snapshots(path, start, end):
                 when = timestamp(row["ts"])
                 if not isinstance(row.get("host"), dict):
                     raise ValueError("host")
-                for key in ("containers", "timers"):
-                    if not isinstance(row.get(key), list) or not all(
-                        isinstance(item, dict) for item in row[key]
-                    ):
-                        raise ValueError("array")
+                if not isinstance(row.get("containers"), list) or not isinstance(row.get("timers"), list):
+                    raise ValueError("array")
+                if not all(isinstance(item, dict) for item in row["timers"]):
+                    raise ValueError("timer")
                 if not isinstance(row.get("probes"), dict) or not isinstance(row.get("collector"), dict):
                     raise ValueError("object")
+                valid_containers, invalid = [], 0
                 for container in row["containers"]:
-                    for key in ("name", "id"):
-                        if not isinstance(container.get(key), str):
+                    try:
+                        if not isinstance(container, dict):
                             raise ValueError("container")
-                    for key in ("project", "started_at"):
-                        if container.get(key) is not None and not isinstance(container[key], str):
-                            raise ValueError("container")
-                    if type(container.get("restart_count")) is not int:
-                        raise ValueError("restart count")
+                        for key in ("name", "id"):
+                            if not isinstance(container.get(key), str):
+                                raise ValueError("container")
+                        for key in ("project", "started_at"):
+                            if container.get(key) is not None and not isinstance(container[key], str):
+                                raise ValueError("container")
+                        if type(container.get("restart_count")) is not int:
+                            raise ValueError("restart count")
+                    except ValueError:
+                        invalid += 1
+                        continue
+                    valid_containers.append(dict(container, project=container.get("project"),
+                                                 started_at=container.get("started_at")))
                 if start <= when <= end:
+                    row["containers"] = valid_containers
                     rows[when] = row
+                    invalid_containers[when] = invalid
             except (ValueError, KeyError, TypeError, AttributeError):
                 malformed += 1
-    return sorted(rows.items()), malformed
+    return sorted(rows.items()), malformed, sum(invalid_containers.values())
 
 
 def analyze(args, now=None):
@@ -85,13 +96,13 @@ def analyze(args, now=None):
     if start >= end or args.deploy_grace_min < 0:
         raise ValueError("invalid window or deploy grace")
     now = now or datetime.now(UTC)
-    rows, malformed = snapshots(args.log, start, end)
+    rows, malformed, invalid_containers = snapshots(args.log, start, end)
     smoke = read_json(args.smoke_runs, list)
     deploys = read_json(args.deploy_runs, list)
     projects = set(filter(None, (p.strip() for p in args.projects.split(","))))
     if not projects:
         raise ValueError("at least one project is required")
-    planned = []
+    planned, rejected_planned = [], []
     if args.planned:
         for line in Path(args.planned).read_text(encoding="utf-8-sig").splitlines():
             if not line.strip() or line.startswith("#"):
@@ -104,6 +115,9 @@ def analyze(args, now=None):
             lo, hi = map(timestamp, fields[:2])
             if hi < lo:
                 raise ValueError("reversed planned window")
+            if hi - lo > 2 * HOUR:
+                rejected_planned.append({"start": iso(lo), "end": iso(hi), "reason": "exceeds_2h"})
+                continue
             planned.append((lo, hi))
     deploy_windows, deploy_info = [], []
     for run in deploys:
@@ -120,7 +134,7 @@ def analyze(args, now=None):
     def rule(code, label, verdict, evidence):
         rules.append({"rule": code, "label": label, "verdict": verdict, "evidence": evidence})
 
-    scheduled, bad, seen_runs = [], [], set()
+    scheduled, bad, pending, seen_runs = [], [], [], set()
     for run in smoke:
         if run.get("event") != "schedule" or not start <= timestamp(run["createdAt"]) <= end:
             continue
@@ -129,6 +143,9 @@ def analyze(args, now=None):
             continue
         seen_runs.add(run_id)
         scheduled.append(run)
+        if not run.get("conclusion"):
+            pending.append(safe(run["databaseId"]))
+            continue
         steps = [step for job in run.get("jobs", []) for step in job.get("steps", [])
                  if "smoke" in step.get("name", "").lower()
                  and "check configuration" not in step.get("name", "").lower()]
@@ -136,9 +153,11 @@ def analyze(args, now=None):
             step.get("conclusion") != "success" for step in steps
         ):
             bad.append(safe(run["databaseId"]))
-    verdict = "FAIL" if bad else "PASS" if len(scheduled) >= 7 else "INCOMPLETE" if now < end else "FAIL"
+    verdict = ("FAIL" if bad else "INCOMPLETE" if pending else "PASS" if len(scheduled) >= 7
+               else "INCOMPLETE" if now < end else "FAIL")
     rule("R1", "Nightly smoke", verdict,
-         {"scheduled_runs": len(scheduled), "required": 7, "failed_or_unexecuted_run_ids": bad})
+         {"scheduled_runs": len(scheduled), "required": 7, "failed_or_unexecuted_run_ids": bad,
+          "in_progress_run_ids": pending})
 
     events, previous, previous_containers, last_seen = [], None, None, {}
     missing_container_rows, preexisting_oom_names = 0, []
@@ -180,7 +199,7 @@ def analyze(args, now=None):
                         event("recreate", name, prev_ts, when, scoped)
                     elif container["restart_count"] > prior["restart_count"]:
                         event("restart_policy", name, prev_ts, when, scoped)
-                    elif container["started_at"] != prior["started_at"] and container["restart_count"] == prior["restart_count"]:
+                    elif container["started_at"] != prior["started_at"]:
                         event("manual_start", name, prev_ts, when, scoped)
         for name, container in current.items():
             prior = last_seen.get(name)
@@ -259,6 +278,8 @@ def analyze(args, now=None):
             "information": {"max_disk_root_pct": max(disk, default=None), "min_mem_avail_pct": min(memory, default=None),
                             "firing_alerts": alerts, "nakama_health_fail_count": health_fail,
                             "collector_error_count": errors["total"], "deploy_runs": deploy_info,
+                            "invalid_container_entries": invalid_containers,
+                            "rejected_planned_windows": rejected_planned,
                             "missing_container_rows": missing_container_rows,
                             "preexisting_oom_names": preexisting_oom_names}}
 
