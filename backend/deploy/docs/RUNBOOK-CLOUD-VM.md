@@ -853,14 +853,34 @@ A missing rootless socket, runner directory or `journalctl` is skipped, not an e
 over 80%, find what grew (`docker system df`, `sudo du -xh --max-depth=1 /var /home | sort -h`)
 before deleting anything by hand; never prune volumes without a backup (section 8).
 
-**First run (2026-12-17).** Real run on the VM, under the deploy hold of the task that owns it:
+**First run (2026-12-17).** Two real runs on the VM, each under the deploy hold of the
+task that owns this timer, no runner job active.
+
+- 00:11Z, first script revision: 91% before and after, about 6 MB freed. That revision
+  matched images by tag, so it only untagged 11 commit-SHA tags whose layers other tags
+  still used. The script now groups images by ID and prunes images before build cache.
+- 00:31Z, current script (`--apply`, own hold only):
 
 | | Before | After |
 |-|--------|-------|
-| `df /` use % | TBD-LEAD | TBD-LEAD |
-| `df /` available | TBD-LEAD | TBD-LEAD |
-| `docker system df` images (total / reclaimable) | TBD-LEAD | TBD-LEAD |
-| `docker system df` build cache (size / reclaimable) | TBD-LEAD | TBD-LEAD |
+| `df /` use % | 93% | 92% |
+| `df /` available (bytes) | 2,338,271,232 | 2,413,387,776 (+75 MB) |
+| `docker system df` images (total / reclaimable) | 81, 8.472 GB / 1.357 GB | 48, 8.37 GB / 1.481 GB |
+| `docker system df` build cache (size / reclaimable) | 53, 2.282 GB / 261.8 MB | 52, 2.282 GB / 463.5 MB |
+| Running containers / named volumes | 26 / 38 | 26 (same IDs) / 38 |
+
+Summary line: `images_removed=33 images_kept_newest=6 images_kept_young=15
+images_kept_other_tags=10 runners_idle=3 runners_busy=0 runner_entries_removed=0
+step_failures=0`. The real run freed little because almost nothing was past the age
+limits: the 33 removed image IDs share most layers with the kept ones, all build cache was
+younger than 72 h and shared with images, and no runner workspace was older than 7 days.
+The timer keeps the disk from growing further; it does not get the VM below 80% by itself.
+Where the space is (2026-12-17, `du -xsh`): `/var/lib/containerd` 8.7 GB (image store),
+`/home/ghrunner` 6.3 GB (2.5 GB `~/.local/share` with the rootless Docker data, 0.8 GB
+`~/.cache` including 0.7 GB Playwright browsers, 2.1 GB in two runner directories),
+`/usr` 2.7 GB, `/var/lib/docker` 1.4 GB, `/home/gha-runner` 1.0 GB. Getting under the
+80% warning needs an owner decision (a larger boot volume, or removing tools or images
+the timer must not touch); see "If the disk alert fires" above.
 
 ## 12. CD to this VM
 
