@@ -595,7 +595,11 @@ systemctl show rpg-notify-failure@rpg-tenant-backup.service.service -p Environme
 ```
 
 Confirm both units show the actual deploy directory and their drop-in paths, and that the backup service
-loads `/etc/rpg-mmo/tenant-backup.env`. Do not continue if either path is wrong. Then:
+loads `/etc/rpg-mmo/tenant-backup.env`. Do not continue if either path is wrong. If you also install
+`rpg-tenant-retired-prune.timer` on this host, `rpg-tenant-retired-prune.service` has the same default and
+needs the same drop-in (`sudo systemctl edit rpg-tenant-retired-prune.service`), checked with
+`systemctl show rpg-tenant-retired-prune.service -p Environment -p DropInPaths`; see
+[TENANTS.md](TENANTS.md#retired-env-retention). Then:
 
 ```bash
 sudo systemctl enable --now rpg-tenant-backup.timer
