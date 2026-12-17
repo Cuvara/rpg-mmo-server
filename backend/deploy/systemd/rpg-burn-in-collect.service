@@ -1,0 +1,10 @@
+[Unit]
+Description=Counts-only RPG burn-in evidence snapshot
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rpg-burn-in-collect
+EnvironmentFile=-/etc/rpg-mmo/burn-in.env
+Nice=10
+UMask=0027
