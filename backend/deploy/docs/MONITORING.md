@@ -1148,6 +1148,15 @@ else; each rule's `description` annotation has the longer list.
 | `TenantGatewayDown` | critical | `rpg_tenant_probe_up{service="gateway"} == 0`, one series per `tenant` | 1m | The tenant's gateway metrics listener did not answer the host probe. It does not prove the client TCP listener is up | `tenant.sh status <tenant>`, then `curl` the tenant's loopback gateway metrics port |
 | `TenantWatchStale` | warning | `time() - rpg_tenant_watch_last_run_timestamp_seconds > 120` | 1m | The probe has not written its textfile for two minutes, so the two tenant rules above are blind. Not a tenant incident | `docker compose logs --tail=100 tenant-watch`; is the container running |
 
+**Host disk alert: what to do first.** On the cloud test VM, run the daily cleanup by hand
+before pruning anything yourself: `sudo rpg-disk-hygiene` for a dry run, then
+`sudo systemctl start rpg-disk-hygiene.service` and
+`journalctl -u rpg-disk-hygiene.service -n 5 -o cat` for the summary line. It skips while a
+deploy hold is held and never touches volumes or images that a container uses. How it works,
+its config and the install step: [RUNBOOK-CLOUD-VM.md](RUNBOOK-CLOUD-VM.md), "Disk hygiene
+(timer)". The warning at 80% leaves room for this; the critical rule at 90% means the timer
+did not keep up.
+
 **Host disk and memory** rules read `node-exporter` (job `node`). The disk rules
 watch the root filesystem only (`mountpoint="/"`); a separate data volume mounted
 elsewhere has no rule yet. Memory is the host total, not per container: for one
