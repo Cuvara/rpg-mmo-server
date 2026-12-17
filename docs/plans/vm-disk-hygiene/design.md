@@ -210,3 +210,34 @@ unit is never started; no `.service` with a live attributed listener -> skipped;
 `.service`, no listener -> cleaned without systemctl; dry run never calls `systemctl stop`; a
 failed restart exits 1 and counts; the trap restarts the unit when `rm` is interrupted (fake
 `rm` failure path or a signal is enough to prove the trap); no stale entries -> no stop.
+
+## Revision 3 (verify FAIL at 90611f51, review P1 and P2)
+
+P1: the systemd timer and a manual `rpg-disk-hygiene --apply` shared no lock, so one run could
+clean a runner whose unit the other had stopped, and the other would restart it mid-clean.
+Fix: a single-instance lock in `--apply` mode only. Before any deletion, runner stop or Docker
+call the script checks that `flock` exists, opens `DISK_HYGIENE_LOCK_FILE` (default
+`/run/rpg-disk-hygiene.lock`) on fd 9 and takes `flock -n -E 75 9`. The fd stays open until
+the process exits, so the lock covers the cleanup and the final runner restart in the `EXIT`
+trap. Lock busy: print `disk-hygiene: skipped, another run holds the lock` and exit 0 without
+touching anything (the owner of the lock does the work, so this is not a failure). No `flock`
+binary, an unopenable lock file or any other `flock` error: exit 2 before any change. A dry run
+changes nothing, so it takes no lock and never opens the lock file.
+
+P2: failures of Docker prune, image removal, workspace removal and journald vacuum only
+incremented `step_failures`, and the run still exited 0, so the unit looked healthy. Fix: the
+steps stay best effort (every remaining step still runs and the summary is printed), then the
+script exits 3 when `step_failures` is above 0. An image removal that fails now counts as a
+step failure too. Exit 1 (system Docker daemon unreachable, or a stopped runner unit that did
+not restart) wins over 3, because a runner that stays stopped blocks CI. The unit has no
+`SuccessExitStatus=`, so exit 3 fails the service and shows in `systemctl --failed`; the unit
+file is unchanged. Dry run never exits 3.
+
+Tests: a busy lock (fake `flock` exits 75) exits 0 with the skipped line and only the `flock`
+call in the log; the lock is taken once, with `-n -E 75 9`, before any Docker, `systemctl`,
+`journalctl` or `df` call; a dry run works with a missing `flock` and an unwritable lock path;
+a missing `flock`, an unopenable lock file and a `flock` error other than busy exit 2 with no
+call logged; with real util-linux `flock` (skipped where absent) a held lock makes a run skip
+and the lock is free again after a normal run and after exits 1 and 3; a failing builder prune,
+journal vacuum, workspace removal or image removal still runs the later steps, prints the
+summary and exits 3; a failed runner restart together with a failed prune exits 1.

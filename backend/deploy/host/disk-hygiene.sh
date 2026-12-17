@@ -11,6 +11,8 @@
 #   - never touches a runner that has a Runner.Worker process (unattributed worker = all busy);
 #   - fences job acceptance while a runner is cleaned: stops the runner's systemd unit (listener
 #     only, a running worker survives), re-checks, cleans, restarts it, also on error or signal;
+#   - an --apply run takes a single-instance lock (flock -n on a held fd) before any change and
+#     holds it until exit, so a timer run and a manual run never overlap; a dry run takes none;
 #   - prints counts and sizes only (no image names, paths, hostnames or addresses).
 set -euo pipefail
 
@@ -21,9 +23,10 @@ Usage: rpg-disk-hygiene [--apply | --dry-run] [--help]
 Dry run is the default: the script reads state and prints what it would remove.
 --apply performs the deletions. Configuration is read from DISK_HYGIENE_* environment
 variables (systemd EnvironmentFile /etc/rpg-mmo/disk-hygiene.env); see
-disk-hygiene.env.example. Exit codes: 0 done or skipped under a deploy hold, 1 the system
-Docker daemon is unreachable or a stopped runner unit failed to restart, 2 usage or
-configuration error.
+disk-hygiene.env.example. Exit codes: 0 done, or skipped under a deploy hold or because
+another run holds the lock; 1 the system Docker daemon is unreachable or a stopped runner unit
+failed to restart; 2 usage or configuration error (also: no flock, lock file not openable in
+--apply mode); 3 the run finished but at least one cleanup step failed (see step_failures).
 EOF
 }
 
@@ -57,6 +60,8 @@ SYSTEMCTL=${DISK_HYGIENE_SYSTEMCTL:-systemctl}
 RUNUSER=${DISK_HYGIENE_RUNUSER:-runuser}
 RUN_USER_DIR=${DISK_HYGIENE_RUN_USER_DIR:-/run/user}
 DF_PATH=${DISK_HYGIENE_DF_PATH:-/}
+LOCK_FILE=${DISK_HYGIENE_LOCK_FILE:-/run/rpg-disk-hygiene.lock}
+FLOCK=${DISK_HYGIENE_FLOCK:-flock}
 
 need_match() { # name value regex
   if [[ ! $2 =~ $3 ]]; then
@@ -173,6 +178,37 @@ if ((held)); then
   echo "disk-hygiene: skipped, deploy hold present"
   print_summary
   exit 0
+fi
+
+# --- 1b. single-instance lock (--apply only) ----------------------------------------------
+# A timer run and a manual run must not overlap: one could clean a runner whose fence the other
+# owns and the other would restart it mid-clean. The lock is flock on fd 9, opened once and held
+# until the process exits, so it also covers the final runner restart in the EXIT trap. A dry
+# run changes nothing and takes no lock. Busy lock = exit 0 without touching anything; missing
+# flock or an unopenable lock file = configuration error (2) before any change.
+LOCK_BUSY_RC=75
+take_lock() {
+  if ! command -v "$FLOCK" >/dev/null 2>&1; then
+    echo "disk-hygiene: flock is not available, cannot take the run lock" >&2
+    exit 2
+  fi
+  if ! ( : >>"$LOCK_FILE" ) 2>/dev/null; then
+    echo "disk-hygiene: cannot open the lock file" >&2
+    exit 2
+  fi
+  exec 9>>"$LOCK_FILE" || { echo "disk-hygiene: cannot open the lock file" >&2; exit 2; }
+  local rc=0
+  "$FLOCK" -n -E "$LOCK_BUSY_RC" 9 || rc=$?
+  if ((rc == LOCK_BUSY_RC)); then
+    echo "disk-hygiene: skipped, another run holds the lock"
+    exit 0
+  elif ((rc != 0)); then
+    echo "disk-hygiene: cannot take the run lock" >&2
+    exit 2
+  fi
+}
+if is_apply; then
+  take_lock
 fi
 
 # --- 2. df before -----------------------------------------------------------------------
@@ -302,6 +338,7 @@ image_step() {
           images_removed=$((images_removed + 1))
         else
           images_rm_failed=$((images_rm_failed + 1))
+          fail_step
         fi
       else
         images_removed=$((images_removed + 1))
@@ -310,6 +347,10 @@ image_step() {
   done
 }
 image_step
+# A skipped image step (container or image lookup failed) is a failed cleanup step in --apply.
+if ((images_step_skipped)) && is_apply; then
+  fail_step
+fi
 
 # --- 4. system dangling images (never an all-images prune) -------------------------------
 if is_apply; then
@@ -368,7 +409,8 @@ on_exit() {
   local rc=$?
   trap - EXIT INT TERM
   restart_stopped
-  if ((rc == 0 && runner_restart_failed > 0)); then
+  # A failed runner restart wins over "finished with failed steps" (3).
+  if ((runner_restart_failed > 0 && (rc == 0 || rc == 3))); then
     rc=1
   fi
   exit "$rc"
@@ -598,6 +640,11 @@ use_after=$DF_USE
 avail_after=$DF_AVAIL
 print_summary
 
+# Best-effort steps all ran and the summary is printed; now report how it went. A runner unit
+# that did not restart (1) wins over other failed steps (3) because it blocks CI.
 if ((runner_restart_failed > 0)); then
   exit 1
+fi
+if ((step_failures > 0)); then
+  exit 3
 fi

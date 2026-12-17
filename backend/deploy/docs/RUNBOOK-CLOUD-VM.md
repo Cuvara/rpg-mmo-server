@@ -760,6 +760,10 @@ The timer `rpg-disk-hygiene.timer` runs the script `rpg-disk-hygiene` (source
    repository workspaces and old `_diag` files.
 6. Runs `journalctl --vacuum-size=200M`.
 
+An `--apply` run takes a single-instance lock first (below), so the timer and a manual run
+never overlap. The steps are best effort: a failed step is counted in `step_failures`, the
+remaining steps still run, the summary is printed and the exit code reports it.
+
 **Image selection (Revision 1).** A CD tag is `<40 hex>` or `<game>-<40 hex>`; `cd.yml`
 puts both on the same image ID. The script groups the tags of each configured repository
 by image ID. An ID is a candidate only when every tag it carries is a CD tag. An ID with
@@ -807,6 +811,7 @@ with all lines commented. `DISK_HYGIENE_` keys:
 | `RUNNER_DIRS` | the three runner install dirs | Runners whose workspaces may be cleaned |
 | `WORKSPACE_AGE_DAYS` | `7` | Runner entries untouched for longer are removed |
 | `JOURNAL_MAX` | `200M` | `journalctl --vacuum-size` cap |
+| `LOCK_FILE` | `/run/rpg-disk-hygiene.lock` | Lock file of the single-instance lock (`--apply` only) |
 
 **Install or update** (from a checkout of this repo on the VM; idempotent, re-running with
 identical files reports `unchanged`; the env file is copied only when absent):
@@ -844,10 +849,28 @@ disk-hygiene: mode=apply held=0 use_before=90% use_after=84% avail_before=2.9G a
 
 `held=1` means it skipped. `images_*` count image IDs, not tags. `images_rm_failed` above 0
 means a removal was refused (for example a container was created after the scan); it does
-not abort the run. `runners_busy` above 0 means those runner workspaces were left alone. In
-dry run the counts are `would_` counts (`mode=dry-run`). Exit codes: 0 success or skipped
-under a hold, 2 usage or configuration error, 1 the system Docker daemon is unreachable.
-A missing rootless socket, runner directory or `journalctl` is skipped, not an error.
+not abort the run, but it counts in `step_failures` and the run exits 3. So does `images_step_skipped=1` in `--apply` (container or image lookup failed, no image removed). `runners_busy` above 0 means those runner workspaces were left alone. In
+dry run the counts are `would_` counts (`mode=dry-run`). Exit codes:
+
+| Code | Meaning |
+|------|---------|
+| 0 | Done with no failed step, or skipped under a deploy hold, or skipped because another run holds the lock |
+| 1 | The system Docker daemon is unreachable, or a runner unit the run stopped did not restart (wins over 3) |
+| 2 | Usage or configuration error, including no `flock` binary or an unopenable lock file in `--apply` mode (nothing was changed) |
+| 3 | The run finished but at least one step failed (`step_failures` above 0: a Docker prune, an image or workspace removal, a rootless prune or the journal vacuum) |
+
+A non-zero code fails `rpg-disk-hygiene.service` (the unit has no `SuccessExitStatus=`), so
+`systemctl --failed` and `journalctl -u rpg-disk-hygiene.service` show it. A missing rootless
+socket, runner directory or `journalctl` is skipped, not an error.
+
+**Single-instance lock.** `--apply` opens `DISK_HYGIENE_LOCK_FILE` (default
+`/run/rpg-disk-hygiene.lock`, a tmpfs file, so it is gone after a reboot) and takes
+`flock -n` on it before any deletion or runner stop. It holds the lock until the process
+exits, which includes the final runner restart. If another run holds it, the script prints
+`disk-hygiene: skipped, another run holds the lock` and exits 0 without touching anything;
+the other run is either the timer or a manual run, and it finishes the work. A dry run takes
+no lock. Do not delete the lock file to force a run: the lock lives on the open file, not on
+the path.
 
 **If the disk alert fires.** Run the timer by hand (above) first. If `use_after` is still
 over 80%, find what grew (`docker system df`, `sudo du -xh --max-depth=1 /var /home | sort -h`)

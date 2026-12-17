@@ -6,6 +6,7 @@ import datetime
 import os
 import pathlib
 import re
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -32,11 +33,15 @@ case "$1" in
       ls) cat "$F/images.txt" 2>/dev/null; exit 0 ;;
       rm) [[ -e $F/rm_fail ]] && exit 1; exit 0 ;;
     esac ;;
+  builder) [[ -e $F/builder_fail ]] && exit 1; exit 0 ;;
   buildx) [[ $2 == du ]] && cat "$F/buildx_du.txt" 2>/dev/null; exit 0 ;;
 esac
 exit 0
 ''',
-    "journalctl": '#!/usr/bin/env bash\necho "journalctl|$*" >> "$FAKE_LOG"\nexit 0\n',
+    "journalctl": ('#!/usr/bin/env bash\necho "journalctl|$*" >> "$FAKE_LOG"\n'
+                   '[[ -e $FAKE_DIR/journal_fail ]] && exit 1\nexit 0\n'),
+    "flock": ('#!/usr/bin/env bash\necho "flock|$*" >> "$FAKE_LOG"\n'
+              '[[ -e $FAKE_DIR/lock_busy ]] && exit 75\nexit 0\n'),
     "runuser": '#!/usr/bin/env bash\necho "runuser|$*" >> "$FAKE_LOG"\nshift 3\nexec "$@"\n',
     "id": ('#!/usr/bin/env bash\necho "id|$*" >> "$FAKE_LOG"\n'
            '[[ $2 == ghrunner ]] && { echo 1002; exit 0; }\nexit 1\n'),
@@ -197,6 +202,7 @@ class DiskHygieneTests(unittest.TestCase):
             DISK_HYGIENE_RUNNER_DIRS=" ".join(posix(r) for r in self.runners) if runners else "",
             DISK_HYGIENE_ROOTLESS_USERS="",
             DISK_HYGIENE_RUN_USER_DIR=posix(self.run_user),
+            DISK_HYGIENE_LOCK_FILE=posix(self.root / "disk-hygiene.lock"),
             HOME=posix(self.root),
         )
         environ.update(env or {})
@@ -391,9 +397,21 @@ class DiskHygieneTests(unittest.TestCase):
             self.add_image(REPO_A, sha(n), n, 20 + n)
         self.add_container("c1", 3)
         (self.fake / "inspect_fail").write_text("", encoding="utf-8")
-        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"})
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
         self.assertEqual(self.removed_tags(), [])
-        self.assertEqual(kv["images_step_skipped"], "1")
+        self.assertEqual((kv["images_step_skipped"], kv["step_failures"]), ("1", "1"))
+        self.assertTrue(any(c[0] == "docker" and c[2].startswith("builder prune") for c in self.mutating()),
+                        "remaining steps still run after a skipped image step")
+
+    def test_a_failed_container_lookup_in_dry_run_exits_zero(self):
+        for n in range(1, 4):
+            self.add_image(REPO_A, sha(n), n, 20 + n)
+        self.add_container("c1", 3)
+        (self.fake / "inspect_fail").write_text("", encoding="utf-8")
+        _, kv = self.ok(self.run_script(env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        self.assertEqual((kv["images_step_skipped"], kv["step_failures"]), ("1", "0"))
 
     def test_non_sha_tags_and_other_repositories_are_never_removed(self):
         self.add_image(REPO_A, "dev", 1, 30)
@@ -436,8 +454,10 @@ class DiskHygieneTests(unittest.TestCase):
         self.add_image(REPO_A, sha(2), 2, 31)
         (self.fake / "rm_fail").write_text("", encoding="utf-8")
         proc = self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"})
-        _, kv = self.ok(proc)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
         self.assertEqual((kv["images_rm_failed"], kv["images_removed"]), ("2", "0"))
+        self.assertEqual(kv["step_failures"], "2")
         self.assertTrue([c for c in self.calls() if c[0] == "journalctl"])
 
     def test_image_removal_never_forces_and_no_wide_prune_or_volume_command_ever_runs(self):
@@ -497,9 +517,12 @@ class DiskHygieneTests(unittest.TestCase):
         self.add_image(REPO_A, sha(1), 1, 20)
         self.add_image(REPO_A, "cuvara-" + sha(1), 1, 20)
         (self.fake / "rm_fail").write_text("", encoding="utf-8")
-        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"})
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
         self.assertEqual(len(self.removed_tags()), 2)
-        self.assertEqual((kv["images_rm_failed"], kv["images_removed"]), ("1", "0"))
+        self.assertEqual((kv["images_rm_failed"], kv["images_removed"], kv["step_failures"]),
+                         ("1", "0", "1"))
 
     def test_dry_run_counts_ids_and_removes_nothing(self):
         self.add_image(REPO_A, sha(1), 1, 20)
@@ -790,6 +813,194 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertEqual(self.systemctl_calls().count(f"start {UNIT}"), 1)
         self.assertLess(self.systemctl_calls().index(f"stop {UNIT}"),
                         self.systemctl_calls().index(f"start {UNIT}"))
+
+    # ---- single-instance lock and exit codes (Revision 3) --------------------------------
+    def lock_scenario(self):
+        """Something for every step to do: old images, a stale workspace behind an active unit."""
+        for n in range(1, 4):
+            self.add_image(REPO_A, sha(n), n, 20 + n)
+        runner = self.make_runner("r1", UNIT)
+        return self.stale_workspace(runner)
+
+    def test_a_busy_lock_skips_the_run_and_touches_nothing(self):
+        ws = self.lock_scenario()
+        (self.fake / "lock_busy").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"})
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("disk-hygiene: skipped, another run holds the lock", proc.stdout)
+        self.assertEqual([c[0] for c in self.calls()], ["flock"])
+        self.assertEqual(self.mutating(), [])
+        self.assertEqual(self.systemctl_calls(), [])
+        self.assertTrue(ws.exists())
+
+    def test_the_lock_is_taken_before_any_change_and_the_fd_is_held(self):
+        self.lock_scenario()
+        self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        calls = self.calls()
+        first = [i for i, c in enumerate(calls) if c[0] == "flock"]
+        self.assertEqual(len(first), 1)
+        self.assertEqual(calls[first[0]][1], "-n -E 75 9")
+        for kind in ("docker", "systemctl", "journalctl", "df"):
+            self.assertTrue([i for i, c in enumerate(calls) if c[0] == kind and i < first[0]] == [],
+                            f"{kind} ran before the lock")
+        self.assertTrue((self.root / "disk-hygiene.lock").exists())
+
+    def test_a_dry_run_takes_no_lock_and_never_opens_the_lock_file(self):
+        self.lock_scenario()
+        proc = self.run_script(env={"DISK_HYGIENE_LOCK_FILE": posix(self.root / "no-such-dir" / "x.lock"),
+                                    "DISK_HYGIENE_FLOCK": "no-such-flock-command"})
+        self.ok(proc)
+        self.assertEqual([c for c in self.calls() if c[0] == "flock"], [])
+        self.assertFalse((self.root / "no-such-dir").exists())
+
+    def test_a_missing_flock_is_a_configuration_error_before_any_change(self):
+        self.lock_scenario()
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_FLOCK": "no-such-flock-command"})
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_an_unopenable_lock_file_is_a_configuration_error_before_any_change(self):
+        self.lock_scenario()
+        proc = self.run_script("--apply", env={
+            "DISK_HYGIENE_LOCK_FILE": posix(self.root / "no-such-dir" / "x.lock")})
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_a_lock_failure_other_than_busy_is_a_configuration_error(self):
+        fake = self.bin / "flock"
+        fake.write_text('#!/usr/bin/env bash\nexit 64\n', encoding="utf-8", newline="\n")
+        proc = self.run_script("--apply")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertEqual(self.mutating(), [])
+
+    def test_the_lock_env_key_is_documented_in_the_example(self):
+        text = (DEPLOY / "host" / "disk-hygiene.env.example").read_text(encoding="utf-8")
+        self.assertIn("# DISK_HYGIENE_LOCK_FILE=/run/rpg-disk-hygiene.lock\n", text)
+
+    def test_the_service_unit_lets_exit_three_fail_the_unit(self):
+        text = (DEPLOY / "systemd" / "rpg-disk-hygiene.service").read_text(encoding="utf-8")
+        self.assertNotIn("SuccessExitStatus", text)
+
+    # Real util-linux flock: a held lock is honoured and released on every exit path.
+    def real_flock(self):
+        if os.name == "nt" or not shutil.which("flock"):
+            self.skipTest("util-linux flock is not available")
+        (self.bin / "flock").unlink()
+
+    def hold_lock(self):
+        path = self.root / "disk-hygiene.lock"
+        holder = subprocess.Popen(
+            [BASH, "-c", 'exec 9>>"$1"; flock 9; echo ready; exec sleep 60', "_", posix(path)],
+            stdout=subprocess.PIPE, text=True)
+        self.addCleanup(holder.wait)
+        self.addCleanup(holder.terminate)
+        self.assertEqual(holder.stdout.readline().strip(), "ready")
+        return holder
+
+    def test_a_real_held_lock_makes_a_second_run_skip_and_release_lets_it_run(self):
+        self.real_flock()
+        ws = self.lock_scenario()
+        holder = self.hold_lock()
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"})
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("another run holds the lock", proc.stdout)
+        self.assertEqual(self.calls(), [])
+        self.assertTrue(ws.exists())
+        holder.terminate()
+        holder.wait()
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        self.assertEqual(kv["mode"], "apply")
+        self.assertFalse(ws.exists())
+
+    def test_the_lock_is_released_after_a_normal_run_and_after_failed_runs(self):
+        self.real_flock()
+        self.lock_scenario()
+        self.ok(self.run_script("--apply"))
+        (self.fake / "start_fail").write_text("", encoding="utf-8")
+        self.stale_workspace(self.runners[0], "repo2")
+        proc = self.run_script("--apply")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        (self.fake / "start_fail").unlink()
+        (self.fake / "docker_down").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        (self.fake / "docker_down").unlink()
+        (self.fake / "builder_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply")
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertNotIn("another run holds the lock", proc.stdout)
+        (self.fake / "builder_fail").unlink()
+        proc = self.run_script("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertNotIn("another run holds the lock", proc.stdout)
+
+    # Failed best-effort steps: the rest still runs, the summary prints, the exit code is 3.
+    def assert_partial_failure(self, proc, ws=None):
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        line, kv = self.summary(proc)
+        self.assertRegex(line, SUMMARY)
+        self.assertGreaterEqual(int(kv["step_failures"]), 1)
+        self.assertTrue([c for c in self.calls() if c[0] == "journalctl" and "--vacuum" in c[1]]
+                        or (self.fake / "journal_fail").exists())
+        return kv
+
+    def test_a_failing_builder_prune_still_runs_the_remaining_steps_and_exits_three(self):
+        ws = self.lock_scenario()
+        (self.fake / "builder_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"})
+        kv = self.assert_partial_failure(proc)
+        self.assertEqual(kv["step_failures"], "2")
+        self.assertFalse(ws.exists())
+        self.assertIn(f"start {UNIT}", self.systemctl_calls())
+        self.assertEqual(kv["images_removed"], "3")
+
+    def test_a_failing_journal_vacuum_still_prints_the_summary_and_exits_three(self):
+        ws = self.lock_scenario()
+        (self.fake / "journal_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"})
+        kv = self.assert_partial_failure(proc)
+        self.assertEqual(kv["step_failures"], "1")
+        self.assertFalse(ws.exists())
+        self.assertEqual(kv["images_removed"], "3")
+        self.assertEqual(kv["use_after"], "84%")
+
+    def test_a_failing_workspace_removal_still_runs_the_later_steps_and_exits_three(self):
+        runner = self.make_runner("r1")
+        ws = self.stale_workspace(runner)
+        fake_rm = self.bin / "rm"
+        fake_rm.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8", newline="\n")
+        fake_rm.chmod(fake_rm.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
+        proc = self.run_script("--apply")
+        kv = self.assert_partial_failure(proc)
+        self.assertEqual((kv["step_failures"], kv["runner_entries_removed"]), ("1", "0"))
+        self.assertTrue(ws.exists())
+
+    def test_a_failing_image_removal_exits_three_and_the_rest_still_runs(self):
+        self.lock_scenario()
+        (self.fake / "rm_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"})
+        kv = self.assert_partial_failure(proc)
+        self.assertEqual(kv["images_rm_failed"], "3")
+        self.assertIn("builder prune -f --filter until=72h", self.docker_args())
+        self.assertIn(f"start {UNIT}", self.systemctl_calls())
+
+    def test_a_runner_restart_failure_wins_over_other_failed_steps(self):
+        self.lock_scenario()
+        (self.fake / "start_fail").write_text("", encoding="utf-8")
+        (self.fake / "builder_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"})
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
+        self.assertEqual(kv["runner_restart_failed"], "1")
+        self.assertGreaterEqual(int(kv["step_failures"]), 3)
+
+    def test_a_clean_run_still_exits_zero_and_a_dry_run_never_exits_three(self):
+        self.lock_scenario()
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        self.assertEqual(kv["step_failures"], "0")
+        (self.fake / "rm_fail").write_text("", encoding="utf-8")
+        (self.fake / "builder_fail").write_text("", encoding="utf-8")
+        self.ok(self.run_script())
 
     def test_the_env_example_documents_the_systemctl_override(self):
         text = (DEPLOY / "host" / "disk-hygiene.env.example").read_text(encoding="utf-8")
