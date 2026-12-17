@@ -660,6 +660,14 @@ off the VM (`scp`/`rsync` to the operator machine, or provider object storage).
 The encrypted off-host copy and its restore are in `DISASTER-RECOVERY.md`
 ("Off-host backups"); restoring onto a new VM is §14.
 
+**Off-host retention on this VM is 35 days, enforced by the bucket lifecycle.** The instance
+role cannot delete, so `/etc/rpg-mmo/offsite.env` must hold `OFFSITE_PRUNE_MODE=lifecycle` and
+`OFFSITE_RETENTION_DAYS=35` (the old value `36500` is superseded). The script then never deletes
+and warns `lifecycle overdue` when a set outlives the rule. Migration and the lifecycle check:
+`DISASTER-RECOVERY.md`, "Migrate an existing Variant B host". This VM holds no tenant state, so
+`rpg-tenant-retired-prune.timer` is not needed here; install it only on a host that runs tenants
+(`TENANTS.md`, "Retired env retention").
+
 **Rehearse a restore once, into a scratch database**, never first over live data:
 
 ```bash

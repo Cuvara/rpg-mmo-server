@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily pruning of retired RPG tenant environment files
+
+[Timer]
+OnCalendar=*-*-* 05:30:00 UTC
+RandomizedDelaySec=10m
+Persistent=true
+Unit=rpg-tenant-retired-prune.service
+
+[Install]
+WantedBy=timers.target

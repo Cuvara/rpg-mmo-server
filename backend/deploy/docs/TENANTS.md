@@ -37,7 +37,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 
 | Path | Role |
 |------|------|
-| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export`, `purge` |
+| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export`, `purge`, `prune-retired` |
 | `tenant/export-tenant.sh <id> [--dir <export-root>] [--apply] [--json]` | Plain customer data export (both Postgres databases as custom-format and plain dumps, manifest, checksums); see [Customer data export](#customer-data-export) |
 | `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets] [--tls-host <host>]... [--no-tls] [--no-sealed]` | Allocate ports, build the env file, require sealed transport, create the tenant certificate (TLS is the default), add the registry row, print the up command |
 | `tenant/deprovision-tenant.sh <id> [--apply [--force]] [--firewall aws-sg]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row, retire the env file and the certificate directory and remove the tenant's recorded anonymous volumes (named volumes stay); `--firewall aws-sg` also revokes the three public ingress rules |
@@ -47,11 +47,14 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tenant/backup-tenants.sh [--apply] [--tenant <id>]...` | Back up every registered tenant: meta DB, game-state DB and Redis dumped, age-encrypted and copied off host under a per-tenant prefix, with a failure alert; see [DISASTER-RECOVERY.md, Per-tenant backups](DISASTER-RECOVERY.md#per-tenant-backups) |
 | `tenant/restore-tenant.sh <id> (--set <set-id> \| --latest) --identity <file> [--dir <dir>] [--apply] [--force]` | Restore one tenant's offsite set into its registered containers; dry run by default, refuse existing data without `--force` |
 | `systemd/rpg-tenant-backup.service`, `rpg-tenant-backup.timer`, `rpg-notify-failure@.service`, `tenant-backup.env.example` | Daily schedule for `backup-tenants.sh` and the failure notifier; installed by the operator |
+| `tenant/prune-retired.sh [--apply] [--days N]` | Delete retired env files older than 30 days and leave a tombstone; dry run by default; see [Retired env retention](#retired-env-retention) |
+| `systemd/rpg-tenant-retired-prune.service`, `rpg-tenant-retired-prune.timer` | Daily `prune-retired.sh --apply` at 05:30 UTC (randomized 10 min); installed by the operator, not enabled by any session |
 | `tenant/lib.sh` | Shared helpers (id validation, paths, lock, registry lookup, compose command), sourced by all scripts |
 | `tenant/state/history/<id>.tsv` | Release history of the tenant, mode 600, kept after deprovision (gitignored) |
 | `tenant/state/tenants.tsv` | Tenant registry (gitignored) |
 | `tenant/state/env/<id>.env` | Per-tenant env file, mode 600 (gitignored) |
-| `tenant/state/retired/<id>.env` | Env file of a deprovisioned tenant, mode 600 (gitignored) |
+| `tenant/state/retired/<id>.env` | Env file of a deprovisioned tenant, mode 600 (gitignored). Pruned 30 days after deprovision, see [Retired env retention](#retired-env-retention) |
+| `tenant/state/retired/<id>.env.pruned` | Tombstone left when the retired env file was pruned, mode 600, no secrets (gitignored): `schema`, `tenant_id`, `retired_at`, `pruned_at`, `days` |
 | `tenant/state/tls/<id>/tls.crt`, `tls.key` | Tenant certificate (0644) and private key (0400, owner 65532), see [TLS](#tls) (gitignored) |
 | `tenant/state/retired/<id>.tls/` | Certificate directory of a deprovisioned tenant, kept so `--reuse-secrets` restores the same pin (gitignored) |
 | `tenant/state/volumes/<id>.anonymous` | Ledger of the tenant's anonymous Docker volumes (one 64-hex name per line, mode 600, gitignored); see [Anonymous volumes](#anonymous-volumes) |
@@ -87,6 +90,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `start <id>` | `--apply`, `--build-plugin` | No (`--build-plugin --apply` writes `modules/nakama.so`) | `docker compose up -d` only with `--apply`; `docker build` only with `--build-plugin --apply` | With `--apply` | Tenant not registered; env file unreadable; `modules/nakama.so` missing or empty (see [Nakama plugin](#nakama-plugin)); plugin build failed; preflight failed; compose failed; lock timeout |
 | `stop <id>` | `--apply` | Only with `--apply`: anonymous volume ledger | With `--apply`: `docker ps -a`, `docker inspect` and `docker volume inspect` (record), `docker compose down`, then `docker volume rm` of the recorded anonymous volumes | With `--apply` | Tenant not registered; env file unreadable; the anonymous volumes could not be recorded (containers retained); compose failed; lock timeout |
 | `purge <id>` | `--export-manifest <path>` or `--waiver <id>` (exactly one), `--apply`, `--json` | Only with `--apply`: purge record, then removal of volumes, retired env file and certificate directory, ledger, local backup copies and watch file | `docker ps -a`, `docker volume ls` and `docker volume inspect` (read only); with `--apply` also `docker volume rm` | With `--apply` (and the backup run lock) | See [Purge a tenant](#purge-a-tenant) |
+| `prune-retired` | `--apply`, `--days N` | Only with `--apply`: tombstone `state/retired/<id>.env.pruned`, then removes `state/retired/<id>.env` older than the window | No | With `--apply` | Cannot stat, write the tombstone or remove a file; lock timeout. Exit `2`: bad `--days` or flag |
 | `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; TLS configured but `TLS_DIR/tls.crt` missing, `JWT_SECRET` missing or empty in the env file, `TENANT_SMOKETEST_BIN` not an executable file, or `curl` (and `go` without `TENANT_SMOKETEST_BIN`) not on PATH (all aborted before anything stops); health or smoketest failed (rolled back, or rollback failed); lock timeout |
 | `history <id>` | `--json` | No | No | No | Never for a valid id (no file prints the header only) |
 | `export <id>` | `--dir <export-root>`, `--apply`, `--json` | Only with `--apply`: the export directory (0700, files 0600) under the export root | With `--apply`: `docker inspect` and read-only `docker exec` calls to `pg_dump`, `pg_restore --list`, `pg_restore --no-owner --no-privileges -f -` and `psql` (`SHOW server_version`) in the tenant's two Postgres containers | With `--apply` | Tenant not registered; export directory exists; a Postgres container not running or not healthy; a dump failed or is unreadable; lock timeout |
@@ -247,6 +251,59 @@ The retired file keeps the tenant's secrets on the host so the named volumes sta
 `provision --reuse-secrets`. To remove a tenant for good, use [`purge`](#purge-a-tenant).
 Do not run the printed `down --volumes` command and delete files by hand.
 
+The file's mtime is the retirement time: `deprovision --apply` runs `touch` on the retired env
+file after the move (a move keeps the old mtime), so the 30-day window below starts at deprovision.
+`provision --reuse-secrets` removes an env file from `state/retired/` once its secrets live in the
+active env file, and a fresh `provision --apply` of the same id removes a stale tombstone.
+
+### Retired env retention
+
+A deprovisioned tenant can be restored for 30 days (StudioHub `docs/retention.md`, class
+`retired_env_files`); after that the retired env file, which holds the tenant's secrets, is
+deleted. `tenant.sh prune-retired` does this:
+
+```bash
+tenant/tenant.sh prune-retired                  # dry run (default): lists, changes nothing, takes no lock
+tenant/tenant.sh prune-retired --apply          # tombstone, then delete the expired env files
+tenant/tenant.sh prune-retired --days 45        # other window (also env TENANT_RETIRED_ENV_DAYS); integer >= 1
+```
+
+- **Scope.** Only regular files `state/retired/<id>.env` with a valid tenant id. Symlinks, other
+  file types and invalid ids are skipped and reported, never followed. Certificate directories
+  `<id>.tls/`, volumes, local backups, the registry and off-host sets are never touched.
+- **Age.** `now - max(mtime, ctime)` of the file. ctime only moves forward, so an old file without
+  the deprovision `touch` is never pruned earlier than 30 days after its retirement.
+- **Pruned only when** the age is greater than the window **and** the id has no row in
+  `state/tenants.tsv` **and** no active `state/env/<id>.env` exists. Otherwise the file is
+  skipped with a reason: `registered`, `active env` or `too young: restorable until <UTC date>`.
+- **Output.** One line per file, `would prune|pruned|skip (<reason>): state/retired/<id>.env (retired <UTC>, age <d>d)`,
+  then `retired env files: <n> eligible, <m> pruned, <k> kept`. File contents are never printed. Exit `0`
+  also when nothing is to be pruned or `state/retired` does not exist; `1` failure; `2` usage.
+- **Tombstone.** Before deleting, `--apply` writes `state/retired/<id>.env.pruned` (mode 600,
+  temp file plus move) with `schema=rpg-mmo.retired-env-pruned/1`, `tenant_id`, `retired_at`,
+  `pruned_at` and `days`, and no secret. If the tombstone cannot be written, the env file stays.
+- **Lock.** `--apply` takes the tenant state lock, like `deprovision` and `purge`, so it never
+  races them or `provision`.
+- **After pruning.** `provision --reuse-secrets` for that id refuses and names the tombstone: the
+  secrets that opened the retained named volumes are gone. Deprovision keeps those volumes, so a
+  plain `provision` also refuses ("Docker volumes for rpg-t-<id>") until `purge` removes them;
+  after `purge`, a plain `provision` creates new secrets and removes the tombstone. A tenant retired
+  less than 30 days ago keeps its env file and restores as before.
+
+Install the daily timer on the host (operator step; no session enables it):
+
+```bash
+cd backend/deploy
+sudo install -m 644 systemd/rpg-tenant-retired-prune.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now rpg-tenant-retired-prune.timer
+systemctl list-timers rpg-tenant-retired-prune.timer
+```
+
+The service reads `/etc/rpg-mmo/tenant-backup.env` when present (for `TENANT_STATE_DIR`),
+runs from `RPG_DEPLOY_DIR` (default `/opt/rpg-mmo/deploy`) and notifies through
+`rpg-notify-failure@%n.service` on failure. Run the dry run by hand first.
+
 ### Anonymous volumes
 
 Some images declare a `VOLUME` that the compose file does not name. Docker then creates an
@@ -307,7 +364,7 @@ tenant/tenant.sh purge <id> --waiver <waiver-id> --json   # one JSON object on s
 **Preconditions (all refuse with exit 1 and change nothing).**
 
 - The tenant is deprovisioned: no registry row, no `state/env/<id>.env`, no `state/tls/<id>`.
-- Retired state proves the tenant existed (a retired env file or certificate directory, an
+- Retired state proves the tenant existed (a retired env file or its tombstone `<id>.env.pruned`, a certificate directory, an
   anonymous ledger or an earlier incomplete purge record). An unknown id is refused.
 - No container of project `rpg-t-<id>` exists, running **or stopped**; Docker must answer.
 - Every named volume labelled `com.docker.compose.project=rpg-t-<id>` really belongs to that
@@ -322,7 +379,7 @@ tenant/tenant.sh purge <id> --waiver <waiver-id> --json   # one JSON object on s
 |------|--------|
 | Named volumes | Every volume labelled with project `rpg-t-<id>` (`docker volume rm`) |
 | Anonymous volumes | The ledger's volumes, and the ledger `state/volumes/<id>.anonymous` |
-| Retired state | `state/retired/<id>.env` and `state/retired/<id>.tls/` |
+| Retired state | `state/retired/<id>.env`, its tombstone `state/retired/<id>.env.pruned` and `state/retired/<id>.tls/` |
 | Registry row | Already removed by `deprovision`; the plan reports it as `absent` and purge refuses if it reappears |
 | Local backup copies | `<TENANT_BACKUP_ROOT>/<id>/` (default `/var/backups/rpg-mmo-tenants`) and this tenant's rows in the shared run manifests `<root>/runs/*.tsv`; the header and other tenants' rows stay, including when the tenant id is `tenant` |
 | Watch file | `tenant/watch/<id>.targets` (`TENANT_WATCH_DIR`), if present |
