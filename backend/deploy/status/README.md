@@ -69,12 +69,22 @@ It publishes display names while leaving `sendUrl=false` on component entries.
 The page always carries the UDP limitation note. TCP/HTTP checks do not establish
 gameplay health. A changed slug creates another page; it does not delete the old one.
 
-Incident banners can be posted or cleared without an inventory:
+Incident banners are posted or cleared without an inventory: omit the inventory
+path, because `run.sh` accepts `--incident-post` or `--incident-clear` in its
+place. Credentials are read as for any live run (`KUMA_USERNAME` plus
+`KUMA_PASSWORD_FILE` or a prompt). Preview first with `--dry-run` (add
+`--offline` to avoid any connection):
 
 ```bash
-bash backend/deploy/status/run.sh /root/status-hosts.tsv --incident-post --incident-title "API maintenance" --incident-content "Updates at 15:00 UTC." --incident-style warning
-bash backend/deploy/status/run.sh /root/status-hosts.tsv --incident-clear
+bash backend/deploy/status/run.sh --incident-post --dry-run --incident-title "API maintenance" --incident-content "Updates at 15:00 UTC." --incident-style warning
+bash backend/deploy/status/run.sh --incident-post --incident-title "API maintenance" --incident-content "Updates at 15:00 UTC." --incident-style warning
+bash backend/deploy/status/run.sh --incident-clear
 ```
+
+`--incident-post` requires both title and content; `--incident-style` is one of
+`info` (default), `warning`, `danger`, `primary`, `light`, `dark`. Title and
+content are rejected with `--incident-clear`, and `--prune` cannot be combined
+with an incident operation. The page defaults to `--slug rpg-status`.
 
 The launcher resolves transitive dependencies on each invocation. Only the direct
 client is version-pinned; this is not a fully hashed dependency lock. The PyPI

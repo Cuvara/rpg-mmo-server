@@ -1515,8 +1515,23 @@ sudo install -m 0600 systemd/tenant-backup.env.example /etc/rpg-mmo/tenant-backu
 sudo systemctl daemon-reload && sudo systemctl enable --now rpg-tenant-backup.timer
 ```
 
-Both units default `RPG_DEPLOY_DIR=/opt/rpg-mmo/deploy`; change that line if the
-checkout lives elsewhere. The unit has no `User=`, so it runs as root, which can use Docker and read
+Both units default `RPG_DEPLOY_DIR=/opt/rpg-mmo/deploy`. If the checkout lives
+elsewhere, do not edit the shipped unit line; a `git pull` or reinstall would
+overwrite it. Set a systemd drop-in instead (`sudo systemctl edit rpg-tenant-backup.service`),
+with the absolute deploy directory (`pwd -P`):
+
+```ini
+[Service]
+Environment="RPG_DEPLOY_DIR=<absolute-deploy-directory>"
+```
+
+Keep the variable out of `/etc/rpg-mmo/tenant-backup.env`, because an environment
+file value would override the drop-in. Check it with
+`systemctl show rpg-tenant-backup.service -p Environment`. Procedure with the
+verification step: [PILOT-ONBOARDING.md](PILOT-ONBOARDING.md) step 5.1.
+`rpg-tenant-retired-prune.service` has the same `RPG_DEPLOY_DIR` default and
+needs the same drop-in on a host that runs tenants (see
+[TENANTS.md](TENANTS.md#retired-env-retention)). The unit has no `User=`, so it runs as root, which can use Docker and read
 `tenant/state/env/`; a drop-in can select another user with the same access.
 
 **Failure alert.** One tenant failing does not stop the others. For each failed

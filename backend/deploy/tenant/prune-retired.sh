@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Remove retired tenant env files after the restorability window.
-# Default: read-only plan. A tombstone is written before each env is removed.
+# Remove retired tenant env files and TLS directories after the restorability window.
+# Default: read-only plan. A tombstone is written before each env file is removed.
 set -euo pipefail
 set +x
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
@@ -60,11 +60,9 @@ if [[ $APPLY == 1 ]]; then
     trap tenant_cleanup EXIT
 fi
 
-if [[ ! -e $RETIRED_DIR ]]; then
-    printf 'retired env files: 0 eligible, 0 pruned, 0 kept\n'
-    exit 0
+if [[ -e $RETIRED_DIR || -L $RETIRED_DIR ]]; then
+    [[ -d $RETIRED_DIR && ! -L $RETIRED_DIR ]] || tenant_fail 'Retired state is not a directory'
 fi
-[[ -d $RETIRED_DIR && ! -L $RETIRED_DIR ]] || tenant_fail 'Retired state is not a directory'
 
 retired_at() {
     date -u -d "@$1" '+%Y-%m-%dT%H:%M:%SZ'
@@ -79,6 +77,11 @@ is_registered() {
 is_active() {
     local id=$1
     [[ -e $STATE_DIR/env/$id.env ]]
+}
+
+is_tls_active() {
+    local id=$1
+    [[ -e $STATE_DIR/env/$id.env || -e $STATE_DIR/tls/$id ]]
 }
 
 write_tombstone() {
@@ -97,33 +100,43 @@ write_tombstone() {
     fi
 }
 
-eligible=0
-pruned=0
-kept=0
-would=0
+env_eligible=0 env_pruned=0 env_kept=0 env_would=0
+tls_eligible=0 tls_pruned=0 tls_kept=0 tls_would=0
 shopt -s nullglob
 entries=("$RETIRED_DIR"/*)
 shopt -u nullglob
 for path in "${entries[@]}"; do
     name=${path##*/}
+    relative="state/retired/$name"
+    kind=''
     case "$name" in
-        *.env) id=${name%.env} ;;
+        *.env) id=${name%.env}; kind=env ;;
+        *.tls) id=${name%.tls}; kind=tls ;;
         *) continue ;;
     esac
-    relative="state/retired/$name"
+    if [[ $kind == env ]]; then
+        eligible_var=env_eligible pruned_var=env_pruned kept_var=env_kept would_var=env_would
+    else
+        eligible_var=tls_eligible pruned_var=tls_pruned kept_var=tls_kept would_var=tls_would
+    fi
     if [[ -L $path ]]; then
         printf 'skip (symlink): %s\n' "$relative"
-        kept=$((kept+1))
+        printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
         continue
     fi
-    if [[ ! -f $path ]]; then
+    if [[ $kind == env && ! -f $path ]]; then
         printf 'skip (non-regular file): %s\n' "$relative"
-        kept=$((kept+1))
+        printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
+        continue
+    fi
+    if [[ $kind == tls && ! -d $path ]]; then
+        printf 'skip (non-directory): %s\n' "$relative"
+        printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
         continue
     fi
     if ! valid_tenant_id "$id"; then
         printf 'skip (invalid tenant id): %s\n' "$relative"
-        kept=$((kept+1))
+        printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
         continue
     fi
     mtime=$(stat -c %Y -- "$path") || tenant_fail "Cannot stat $relative"
@@ -138,31 +151,42 @@ for path in "${entries[@]}"; do
     if ((age_seconds <= DAYS * 86400)); then
         until=$(retired_at "$((retirement + DAYS * 86400))")
         printf 'skip (too young: restorable until %s): %s\n' "$until" "$suffix"
-        kept=$((kept+1))
+        printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
         continue
     fi
-    eligible=$((eligible+1))
+    printf -v "$eligible_var" '%d' "$(( ${!eligible_var} + 1 ))"
     if is_registered "$id"; then
         printf 'skip (registered): %s\n' "$suffix"
-        kept=$((kept+1))
+        printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
         continue
     fi
-    if is_active "$id"; then
+    if [[ $kind == env ]] && is_active "$id"; then
         printf 'skip (active env): %s\n' "$suffix"
-        kept=$((kept+1))
+        printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
         continue
     fi
-    if [[ $APPLY == 1 ]]; then
+    if [[ $kind == tls ]] && is_tls_active "$id"; then
+        printf 'skip (active tenant): %s\n' "$suffix"
+        printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
+        continue
+    fi
+    if [[ $kind == env && $APPLY == 1 ]]; then
         write_tombstone "$id" "$retirement" || tenant_fail "Cannot write tombstone for $id"
         rm -- "$path" || tenant_fail "Cannot remove $relative after writing tombstone"
         printf 'pruned: %s\n' "$suffix"
-        pruned=$((pruned+1))
+        printf -v "$pruned_var" '%d' "$(( ${!pruned_var} + 1 ))"
+    elif [[ $APPLY == 1 ]]; then
+        rm -rf -- "$path" || tenant_fail "Cannot remove $relative"
+        printf 'pruned: %s\n' "$suffix"
+        printf -v "$pruned_var" '%d' "$(( ${!pruned_var} + 1 ))"
     else
         printf 'would prune: %s\n' "$suffix"
-        would=$((would+1))
+        printf -v "$would_var" '%d' "$(( ${!would_var} + 1 ))"
     fi
 done
 
-# A dry run removes nothing: files it would prune are still kept.
-kept=$((kept + would))
-printf 'retired env files: %d eligible, %d pruned, %d kept\n' "$eligible" "$pruned" "$kept"
+# A dry run removes nothing: entries it would prune are still kept.
+env_kept=$((env_kept + env_would))
+tls_kept=$((tls_kept + tls_would))
+printf 'retired env files: %d eligible, %d pruned, %d kept\n' "$env_eligible" "$env_pruned" "$env_kept"
+printf 'retired TLS directories: %d eligible, %d pruned, %d kept\n' "$tls_eligible" "$tls_pruned" "$tls_kept"

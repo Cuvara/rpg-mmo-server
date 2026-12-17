@@ -80,6 +80,8 @@ if [[ $APPLY == 1 ]]; then
     mkdir -p -- "$STATE_DIR/retired"
     if [[ -e $TLS_CERT_DIR ]]; then
         mv -- "$TLS_CERT_DIR" "$RETIRED_TLS_DIR"
+        # A move preserves the old directory mtime; start retention at retirement.
+        touch -- "$RETIRED_TLS_DIR"
         printf 'TLS certificate directory retired to state/retired/%s.tls\n' "$TENANT_ID"
     fi
     if [[ -e $ENV_FILE ]]; then
