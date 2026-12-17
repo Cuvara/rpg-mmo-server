@@ -1,103 +1,88 @@
-PENDING: QA PASS; gate READY_FOR_PR; PR creation and CI pending.
+PENDING: https://github.com/Cuvara/rpg-mmo-server/pull/623; develop conflict resolved and Linux QA PASS; CI awaits the follow-up push.
 
-# Run report - s6-d-vm-disk-hygiene / server (integration)
+# Run report - s6-d-vm-disk-hygiene / server (integration follow-up)
 
-The shared cloud VM reached a full root filesystem as Docker build cache, old deployment images and runner work directories accumulated. This change adds daily cleanup with dry-run by default, deploy-hold checks, runner fencing and a single-instance lock, plus disk-alert recovery instructions. The recorded real run preserved all running containers and named volumes while increasing available space by 75 MB; residual usage remains 92% and needs an owner capacity decision.
+The shared VM's root filesystem filled as Docker cache, old deployment images and runner work directories accumulated. Daily cleanup now defaults to dry-run, protects container images and volumes, fences runner job acceptance, and serializes apply runs; disk alerts point to recovery instructions. The recorded real run freed 75 MB while preserving all 26 running-container IDs and 38 named volumes, but usage remains 92% and needs an owner capacity decision.
 
-Candidate SHA: 0d32e4daf43eaaeafb396def6d1db3326d6cb04b (`git rev-parse HEAD` in the QA tree: 0d32e4daf43eaaeafb396def6d1db3326d6cb04b - equal)
-QA agent: codex, configured gpt-6.1-sol high. Implementers: disk-hygiene task workers (Codex and Claude); this fresh integrator made no implementation changes.
-Tree: C:/Workspaces/UnityIndie/int-vm-disk-hygiene; branch chore/deploy/vm-disk-hygiene; clean before and after checks.
+Candidate SHA: a58d41644e55af2bf07b7563204b3ea3c191461b (`git rev-parse HEAD` equals candidate).
+QA agent: codex, same integrator performing the explicitly authorized merge follow-up; this is delta verification, not a new independent reviewer.
+Tree: designated integration checkout, branch chore/deploy/vm-disk-hygiene.
 
 ## Acceptance criteria
 | Task | Criterion | State | Evidence |
 |---|---|---|---|
-| disk-hygiene | Cleanup script with dry run and tests; never touches running containers' images, named volumes or a running job's workspace | PASS | Supported Linux host: 83/83 shell-backed cleanup, installer and unit-file tests passed, 0 failures, 0 skips. Script defaults to dry-run; inspects every container's image; uses unforced tag removal and dangling-only prune; issues no volume command; skips busy/unattributed workers and fences idle runner listeners. See backend/deploy/host/disk-hygiene.sh:37, :262, :331, :350, :552. |
-| disk-hygiene | Systemd timer installed on the VM and one real run recorded with before/after disk use | PASS | Existing task-lead VM evidence (disk-hygiene__lead-report.json) confirms installed/enabled timer and deployed revision 41a01b42. RUNBOOK-CLOUD-VM.md:879 records two actual runs; second run: 93% to 92%, available bytes 2338271232 to 2413387776; 26 running containers with unchanged IDs and 38 volumes before/after. This integrator did not change or rerun the shared VM. |
-| disk-hygiene | Disk alert thresholds and runbook updated | PASS | alerts.yaml:179 and :202 retain warning >80% for 10m and critical >90% for 5m, with cleanup/runbook instructions. MONITORING.md and RUNBOOK-CLOUD-VM.md document policy, installation, manual use, exit codes and incident. Monitoring suite: 21 passed, 1 optional promtool check skipped. |
-| disk-hygiene | No secrets or operator IPs committed | PASS | Reviewed 12 changed files and scanned all 2508 added lines: 0 IPv4 literals, 0 private-key headers, 0 AWS access keys, 0 GitHub tokens, 0 Discord/Slack webhook URLs. Configuration example has no credentials; no .env change. |
+| disk-hygiene | Cleanup script with dry run and tests; running images, named volumes and active workspaces preserved | PASS | 83/83 Linux shell-backed cleanup/installer/unit tests pass, no failures or skips. No hygiene implementation or test files changed in the merge. |
+| disk-hygiene | VM timer installed and real run recorded with disk before/after | PASS | Existing task-lead VM evidence and RUNBOOK-CLOUD-VM section 11 retained: installed timer, 93% to 92%, 75 MB freed, 26 unchanged running-container IDs and 38 named volumes. VM not modified by this follow-up; installed revision still needs post-merge update under a hold. |
+| disk-hygiene | Alert thresholds and runbook updated | PASS | Both disk-hygiene and incoming status-page documentation retained. Monitoring suite: 21 passed, 1 optional promtool skip; warning >80%/10m and critical >90%/5m unchanged. |
+| disk-hygiene | No secrets or operator IPs committed | PASS | Delta resolution removes only the three CHANGELOG conflict markers and retains both entries verbatim. Final report uses portable paths. Prior 2508-line hygiene scan found no IPv4 or credential patterns. |
 
 ## Checks
-Command: `RPG_FACTORY_WORKSPACE=C:/Workspaces/UnityIndie <python> -B C:/Workspaces/UnityIndie/rpg-factory/scripts/run-checks.py --repo server --repo-path C:/Workspaces/UnityIndie/int-vm-disk-hygiene --paths backend/deploy/ docs/plans/vm-disk-hygiene/ --tier fast`.
-No module check was routed for these paths; the runner executed its guard only. Evidence: C:/Users/duycu/.local/state/rpg-factory/evidence/ee8bb0b032b6/runs/server-20261217T075129-14860-4884d7d0.json.
+`run-checks.py --repo server --repo-path <integration-checkout> --paths backend/deploy/ docs/plans/vm-disk-hygiene/ --tier fast` at a58d41644e55af2bf07b7563204b3ea3c191461b:
 
 | Tier | Module | Check | State | Evidence / reason | Time |
 |---|---|---|---|---|---|
-| fast | runner | canonical-checkout-guard | PASS | canonical checkout C:/Workspaces/UnityIndie/rpg-mmo-server unchanged | - |
+| fast | runner | canonical-checkout-guard | PASS | canonical checkout unchanged | - |
 
-Summary: PASS 1.
+Summary: PASS 1. No module checks routed; evidence run server-20261217T080217-42564-fa3dfb16.json.
 
-Additional checks, run directly by this QA agent:
+All shell-backed checks ran on WSL Ubuntu Python 3.12 with RPG_FACTORY_WORKSPACE set to the WSL workspace and PYTHONDONTWRITEBYTECODE=1:
+
 | Tier | Check | State | Evidence |
 |---|---|---|---|
-| fast | Linux shell-backed disk-hygiene and installer tests | PASS | WSL Ubuntu Python 3.12: `python3 -B -m unittest discover -s backend/deploy/tests -p 'test_disk_hygiene*.py' -v`: 83 passed, 0 failed, 0 skipped, 3.698s. |
-| fast | Linux monitoring contracts | PASS | Same host, pattern `test_monitoring*.py`: 22 discovered, 21 passed, 0 failed, 1 skipped, 0.285s. |
-| fast | Linux deploy-hold regression | PASS | Same host, pattern `test_deploy_hold.py`: 15 passed, 0 failed, 0 skipped, 0.287s. |
-| fast | Bash syntax | PASS | `bash -n backend/deploy/host/disk-hygiene.sh backend/deploy/host/install-disk-hygiene.sh`: 2 files, exit 0 on Linux and Git Bash. |
-| fast | Diff whitespace | PASS | `git diff --check origin/develop...HEAD`: exit 0, no findings. |
-| diagnostic | Windows shell-backed disk-hygiene and installer tests | FAIL (known host limitation) | 83 discovered: 73 passed, 7 failed, 3 skipped, 93.928s. Git Bash bypasses executable-command fakes for df/id/rm. Reproduces the limitation documented by the task lead; run-lead decision msg_adf7fdddff96 designates Linux QA as the record. All 83 pass independently on Linux at this candidate. |
-| diagnostic | Windows monitoring contracts | PASS | 22 discovered: 21 passed, 1 skipped, 0.828s. |
-| diagnostic | Windows deploy-hold regression | PASS | 15 passed, 0 failed, 3.480s. |
+| fast | test_disk_hygiene*.py | PASS | 83 passed, 0 failures, 0 skips; 4.346s |
+| fast | test_monitoring*.py | PASS | 22 discovered: 21 passed, 0 failures, 1 skip; 0.322s |
+| fast | test_deploy_hold.py | PASS | 15 passed; 0.210s |
+| fast | test_service_labels.py | PASS | 8 passed; 0.059s |
+| fast | bash -n, cleanup and installer | PASS | 2 files, exit 0 |
+| fast | git diff --check origin/develop HEAD | PASS | topic delta has no whitespace errors |
 
-Every test invocation set RPG_FACTORY_WORKSPACE to the host-appropriate C:/Workspaces/UnityIndie or /mnt/c/Workspaces/UnityIndie. No tests/run-all.sh process was started. All test invocations completed; pipeline status shows no Slots line for this checkout and the slot-directory inspection found no matching checkout.
+Total Linux unit tests: 128 discovered, 127 passed, 0 failures, 1 optional skip. No tests/run-all.sh process started; all launched test commands completed, and pipeline status shows no held Slots for this checkout.
 
 ## Regressions
-- Deploy-hold suite: 15/15 Linux passes; monitoring suite: 21 passes and 1 optional skip. No Unity Editor or Docker Desktop started.
+- Monitoring, deploy-hold and service-label regression suites above: 44 passes and 1 optional skip.
+- An index-wide whitespace check also saw pre-existing trailing spaces in incoming develop drill logs; these are absent from the topic delta and were preserved as upstream evidence.
 
-Failing at base: none claimed; the new Windows harness cases do not exist at base.
-Fixed: none.
+Failing at base: imported upstream log whitespace only; not a test failure.
+Fixed: the CHANGELOG merge conflict; both disk-hygiene and status-page entries retained. RUNBOOK and MONITORING merged automatically and were reviewed to retain both features.
 
 ## Edge and failure cases
-- Default and explicit dry run: no mutation; no flock or systemctl calls.
-- Valid, malformed, hostile and CRLF holds: skip or parse safely; expired holds permit work.
-- Images: used-by-container, young, newest, non-CD and unrelated repositories protected; failed lookups fail closed; no forced image removal or volume prune.
-- Runner jobs: busy/unattributed workers, pgrep errors, workers/listeners appearing after fencing, symlinks, fresh trees and tool caches protected.
-- Runner fences: idle active unit stops before deletion and restarts afterward; inactive units stay inactive; interrupted cleanup restarts the stopped unit; failed restart exits 1.
-- Concurrency: fake and real util-linux flock contention; release after success and failures; missing/unopenable lock configuration exits 2.
-- Partial cleanup failures: remaining steps run, summary prints, exit 3; restart failure takes precedence with exit 1.
-- Installer: fresh install, repeat install, changed script, preserved existing env, missing source, dry-run and unit schedule contract exercised.
+- Busy runners, symlinks, interrupted cleanup/restart, real flock contention and release, failed cleanup steps, malformed holds and image safety all exercised by the 83-case suite.
+- No unresolved merge markers; no unmerged index entries.
 
 ## NOT_RUN
-- Optional promtool integration: `promtool check rules backend/deploy/monitoring/alerts.yaml` - promtool unavailable on both local hosts; YAML and rule contracts passed.
-- PR CI: `gh pr checks <pr> --watch` - no PR exists at QA time; integration delivery must run it after the gate.
-- New real VM cleanup: not repeated; acceptance uses the task's recorded real-run evidence. The installed VM revision is 41a01b42; install the final lock/exit-status revision under a deploy hold after merge.
-- Windows skips: 2 real-util-linux-flock tests (unavailable) and 1 symlink test (Windows privilege); all 3 executed and passed on Linux.
+- `promtool check rules backend/deploy/monitoring/alerts.yaml`: optional tool absent.
+- PR CI runs after push; green is required before completing delivery.
+- Shared VM cleanup not rerun; recorded real-run evidence retained.
 
 ## Findings
-- Known platform limitation, backend/deploy/tests/test_disk_hygiene.py:196: Windows Git Bash bypasses the df/id/rm command fakes. Seven diagnostic failures: test_a_failing_journal_vacuum_still_prints_the_summary_and_exits_three; test_a_failing_workspace_removal_still_runs_the_later_steps_and_exits_three; test_apply_prunes_cache_images_and_journal_with_the_configured_limits; test_dry_run_is_default_and_calls_no_mutating_command; test_rootless_dry_run_calls_nothing_on_the_rootless_daemon; test_rootless_prune_runs_only_when_the_socket_exists; test_the_exit_trap_restarts_the_unit_when_the_removal_is_interrupted. These are harness failures; Linux exercises all cases successfully. No implementation fix was made during read-only QA.
-- Operational limitation, RUNBOOK-CLOUD-VM.md:900: the recorded cleanup leaves usage at 92%; the below-80% goal is not demonstrated and needs an owner capacity decision. The report does not claim the timer alone meets that goal.
-- Deployment follow-up: the VM's installed script predates the final single-instance lock and exit-status fixes; the task lead explicitly requires a post-merge reinstall under a hold.
-- Nonblocking test warning: Linux real-flock test emits ResourceWarning for the holder's unclosed stdout; test and process cleanup finish successfully.
+- VM residual disk usage remains 92%; below-80% target requires an owner capacity decision.
+- VM-installed revision 41a01b42 needs reinstall after merge to include final lock/exit-status fixes.
+- Windows Git Bash command-fake limitation remains; this follow-up uses Linux only.
+- Prior task review is reported stale by the pipeline because incoming develop added CHANGELOG entries. No replacement independent review is claimed; this follow-up's merge and publication were explicitly authorized by the run lead.
 
-## Gate
-Command: `<python> -B C:/Workspaces/UnityIndie/rpg-factory/scripts/factory-pipeline.py gate C:/Users/duycu/.claude/plans/s6-d-vm-disk-hygiene.plan.json`.
-Result: READY_FOR_PR, exit 0; blockers: none.
-
-Commands printed by the gate:
-```
-git -C C:/Workspaces/UnityIndie/rpg-mmo-server push -u origin chore/deploy/vm-disk-hygiene
-gh pr create --base origin/develop --head chore/deploy/vm-disk-hygiene --title 'rpg-mmo-server: cloud test VM disk hygiene - scheduled Docker build-cache and runner work-dir cleanup, disk alert' --body-file '<final report.md>'
-gh pr checks <pr> --watch
-```
-Delivery runs from the designated integration checkout; the GitHub base branch is `develop` (the local `origin/develop` ref).
+## Merge and gate
+- Run-lead follow-up dispatch ctx_ac2b4a129352 explicitly authorizes merging origin/develop into the topic, resolving documentation conflicts, rerunning Linux checks, committing the report, pushing and watching PR CI; no merge of the PR is authorized.
+- Merge commit: a58d41644e55af2bf07b7563204b3ea3c191461b; develop parent: 415215ba07dae8abc57f743c159977449f27c149. Only CHANGELOG conflicted; all feature entries retained. No rebase or force-push.
+- Historical gate: READY_FOR_PR, exit 0, before the original report commit and PR creation. This follow-up does not claim a fresh independent task review or a fresh gate: the pipeline calls the earlier review stale because develop added CHANGELOG entries. Current merge/publication authorization comes from the explicit follow-up dispatch.
 
 ## PR
-- URL: pending creation after the report-only commit and push.
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/623
 - Title: rpg-mmo-server: cloud test VM disk hygiene - scheduled Docker build-cache and runner work-dir cleanup, disk alert
 - Base: develop. Head: chore/deploy/vm-disk-hygiene.
-- No merge, tag or force-push is authorized by this integration task.
+- Original delivery stopped on GitHub CONFLICTING/DIRTY with zero CI checks. The authorized follow-up resolved the conflict locally and reran the checks above before publication.
 
 ## CI
-Command: `gh pr checks <pr> --watch`.
+Command: `gh pr checks 623 --watch`.
 
 | Check | State | Link |
 |---|---|---|
-| PR checks | pending PR creation | pending |
+| PR checks | pending follow-up push | https://github.com/Cuvara/rpg-mmo-server/pull/623/checks |
 
-Final state: pending.
+Final state: pending. No green CI claim is made before checks finish.
 
 ## Cost
-- Sessions: 1 fresh integrator session; exact previous session total not recorded in the lead report (6 worker subtasks and the task lead are documented).
-- Models: this integrator is configured as Codex gpt-6.1-sol high. Task evidence includes Codex gpt-6.1-sol medium implementers, Claude Sonnet install worker, Claude Opus task lead/Linux QA, and Codex gpt-6.1-sol xhigh reviews.
-- Tokens: not recorded per session; no usage estimate supplied.
+- Sessions: original integrator session resumed for one explicitly authorized follow-up; prior exact session total not recorded.
+- Models: configured integrator Codex gpt-6.1-sol high; prior task workers/reviewers described in the original task-lead report.
+- Tokens: not recorded per session.
 
-VERDICT: PASS (integration QA); delivery pending.
+VERDICT: PASS (Linux delta QA); delivery awaits PR CI.
