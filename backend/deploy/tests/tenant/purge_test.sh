@@ -278,6 +278,15 @@ assert json.loads(pathlib.Path(record['record_path']).read_text()) == record
 PY
     [[ $? == 0 ]] && isolated
 }
+tombstone_proof() {
+    new_case || return 1
+    rm -- "$TENANT_STATE_DIR/retired/alpha.env" || return 1
+    printf 'schema=rpg-mmo.retired-env-pruned/1\ntenant_id=alpha\nretired_at=2026-11-01T00:00:00Z\npruned_at=2026-12-02T00:00:00Z\ndays=30\n' > "$TENANT_STATE_DIR/retired/alpha.env.pruned"
+    chmod 600 "$TENANT_STATE_DIR/retired/alpha.env.pruned"
+    run --waiver tombstone-proof --apply --json
+    [[ $STATUS == 0 && ! -e "$TENANT_STATE_DIR/retired/alpha.env.pruned" ]] || return 1
+    grep -q '"state":"purged"' "$WORK/stdout"
+}
 cases=0 failures=0
 check() {
     local label=$1; shift; cases=$((cases+1))
@@ -295,6 +304,7 @@ check 'backup run lock refuses apply without changing state' backup_lock_refusal
 check 'tenant id tenant preserves the run-manifest header and other rows' header_named_tenant
 check 'reprovisioned id archives its prior record on apply and can be purged again' reprovisioned_id
 check 'each volume records removed or absent from its inspect result' volume_results
+check 'purge accepts a retired env tombstone as proof and removes it' tombstone_proof
 if ((failures != 0 || cases == 0)); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"; exit 1
 fi

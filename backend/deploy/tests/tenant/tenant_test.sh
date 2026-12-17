@@ -1498,6 +1498,26 @@ backup_suite() {
 }
 run_case 'per-tenant backups: backup_test.sh passes (offsite, alerts, isolation, credentials, dry run)' backup_suite
 
+prune_retired_suite() {
+    local out
+    out=$(bash "$HERE/prune_retired_test.sh" 2>&1) || {
+        printf '%s\n' "$out" | grep -v ' PASS ' | sed 's/^/    /'
+        return 1
+    }
+    printf '    prune_retired_test.sh: %s\n' "$(printf '%s\n' "$out" | tail -n 1)"
+}
+run_case 'retired env pruning: prune_retired_test.sh passes (dry run, age, tombstone, locking)' prune_retired_suite
+
+offsite_backup_suite() {
+    local out
+    out=$(bash "$DEPLOY/db/tests/offsite_backup_test.sh" 2>&1) || {
+        printf '%s\n' "$out" | grep -v ' PASS ' | sed 's/^/    /'
+        return 1
+    }
+    printf '    offsite_backup_test.sh: %s\n' "$(printf '%s\n' "$out" | tail -n 1)"
+}
+run_case 'offsite DB backup retention suite runs from tenant tests' offsite_backup_suite
+
 restore_suite() {
     local out
     out=$(bash "$HERE/restore_test.sh" 2>&1) || {

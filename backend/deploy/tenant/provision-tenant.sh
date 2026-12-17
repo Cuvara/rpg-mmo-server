@@ -70,6 +70,11 @@ EXISTING=()
 [[ ! -e $RETIRED_ENV_FILE ]] || EXISTING+=("retired env file $RETIRED_ENV_FILE")
 [[ ! -e $TLS_CERT_DIR ]] || EXISTING+=("TLS certificate directory $TLS_CERT_DIR")
 [[ ! -e $RETIRED_TLS_DIR ]] || EXISTING+=("retired TLS certificate directory $RETIRED_TLS_DIR")
+# A tombstone contains no secrets.  It is state for --reuse-secrets refusal,
+# but a fresh provision may safely replace it.
+if [[ $REUSE_SECRETS == 1 && -e $RETIRED_PRUNED_FILE ]]; then
+    EXISTING+=("retired env tombstone $RETIRED_PRUNED_FILE")
+fi
 refuse_existing() {
     local description
     printf -v description '%s; ' "${EXISTING[@]}"
@@ -308,6 +313,7 @@ if [[ $APPLY == 1 ]]; then
         TEMP_REGISTRY=''
     fi
     rm -f -- "$RETIRED_ENV_FILE"
+    rm -f -- "$RETIRED_PRUNED_FILE"
     if [[ $TENANT_TLS == 1 ]]; then
         printf 'TLS certificate: %s/tls.crt\nCertificate SHA-256 fingerprint: %s\n' \
             "$TLS_CERT_DIR" "$(tenant_tls_fingerprint "$TLS_CERT_DIR/tls.crt")"
