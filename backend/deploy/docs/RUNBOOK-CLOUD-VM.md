@@ -443,6 +443,11 @@ started by `stack.sh up` and are not in the table. Monitoring is enabled by hand
 VM and bound to loopback only: §0 "Monitoring baseline" has the command, so none of those
 ports needs a security-group rule.
 
+The opt-in status page (`--profile status`, [STATUS-PAGE.md](STATUS-PAGE.md)) publishes its
+Uptime Kuma admin port as `${BIND_INTERNAL:-127.0.0.1}:${STATUS_PAGE_PORT:-3005}` (TCP,
+container port 3001), plus an optional second bind `STATUS_PAGE_PROXY_BIND` for a containerized
+Caddy. Same rule: no security-group rule for 3005; the public page goes through Caddy on 443.
+
 ### The security group (inbound)
 
 | Port | Proto | Source | Why |
@@ -1801,6 +1806,15 @@ recreate on 2026-12-14 ([drill](drills/2026-12-15-meta-cd-enable.md)). Evidence:
 Rollback: remove the site block (or restore the Caddyfile backup), validate and
 reload as in step 3, and reopen 9101/tcp only if a plain-http client must be served;
 the stock player will refuse that content.
+
+### 9. Status page (Uptime Kuma)
+
+A public up/down page for the control plane, the portal and each host, run on this VM
+with `docker compose --env-file .env --profile status up -d status-page`. It needs a
+Caddy site (`tls/caddy/status.Caddyfile`, added and reloaded as in step 2 and 3 of section 8),
+the loopback port from section 5, and the provisioner in `status/`. It does not probe game UDP,
+and it goes down with the VM it runs on. Setup, provisioning, incident banner, backup and
+rollback: [STATUS-PAGE.md](STATUS-PAGE.md).
 
 ---
 

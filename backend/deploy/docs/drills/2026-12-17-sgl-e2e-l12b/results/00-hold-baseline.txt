@@ -1,0 +1,81 @@
+# l12b-20261217 hold, CD check and SSH rule state (before any VM change)
+## First hold attempt 00:11:31Z: refused, hold held by owner=disk-hygiene-lead task=s6-d-vm-disk-hygiene expires=2026-12-17T00:56:15Z; waited until both hold paths were absent (00:13:48Z)
+## Hold
+HOLD taken 2026-12-17T00:14:03.815Z
+owner=s4-b-l12b-hub
+task=l12b-drill
+expires=2026-12-17T03:14:03Z
+/home/gha-runner/deploy-hold absent
+## CD runs cd.yml at hold time: 3 latest completed (49936538499, 49934795690, 49890640304); org runners cuvara-vm-1 online/not busy, cuvara-vm-2 offline, oracle-a1-test-cloud online/not busy
+## SG sg-028ae3cac9bf9e296 port 22 rules before (operator address not recorded)
+sgr-0ffd803087253cfe7 other owner SSH 2026-12-08 (A4 cleanup)
+sgr-07950d58ac2b509ce other (no description)
+sgr-028d17415c169a76d operator temp-run-lead-2026-12-15 (pre-existing, not created by this drill)
+## Untouched stacks before
+SNAPSHOT 2026-12-17T00:14:10.611Z
+ 00:14:10 up 8 days, 20:14,  2 users,  load average: 1.30, 1.68, 1.51
+Mem:            7776        2237         417          71        5511        5538
+/dev/root        29G   26G  2.5G  92% /
+rpg-alertmanager|5a5f5236a672|Up 6 days|rpg-mmo-meta
+rpg-alloy|72d9764f98c8|Up 6 days|rpg-mmo-meta
+rpg-docker-proxy|80b1cccb5989|Up 6 days|rpg-mmo-meta
+rpg-gameserver-map02|f7b4bf75407a|Up 4 hours|rpg-mmo-meta
+rpg-gameserver|e4a7b1ed515d|Up 4 hours|rpg-mmo-meta
+rpg-gateway|daca59b26aae|Up 4 hours|rpg-mmo-meta
+rpg-lgtm|45e78673128c|Up 34 hours (healthy)|rpg-mmo-meta
+rpg-mmo-meta-postgres-game-roles-1|03cc96324dd8|Exited (0) 4 hours ago|rpg-mmo-meta
+rpg-mmo-test-cloud-postgres-game-roles-1|a28f1d0753da|Exited (0) 4 minutes ago|rpg-mmo-test-cloud
+rpg-nakama|4bd85ff6c69c|Up 11 hours (healthy)|rpg-mmo-meta
+rpg-node-exporter|5b7e82adb286|Up 2 days|rpg-mmo-meta
+rpg-postgres-exporter-game|92ba06ea2e01|Up 2 days|rpg-mmo-meta
+rpg-postgres-exporter-meta|05ad56462cac|Up 6 days|rpg-mmo-meta
+rpg-postgres-game|e0d6da9f69e2|Up 2 days (healthy)|rpg-mmo-meta
+rpg-postgres|09b2e029986b|Up 2 days (healthy)|rpg-mmo-meta
+rpg-redis-exporter|e4c8b2297073|Up 6 days|rpg-mmo-meta
+rpg-redis|f05d4cb42463|Up 2 days (healthy)|rpg-mmo-meta
+rpg-status-page|5218ad42579b|Up About an hour (healthy)|rpg-mmo-meta
+rpg-tc-gameserver|9e671257ef26|Up 4 minutes|rpg-mmo-test-cloud
+rpg-tc-gateway|e4c9bae82435|Up 4 minutes|rpg-mmo-test-cloud
+rpg-tc-nakama|ed9a50be9206|Up 2 days (healthy)|rpg-mmo-test-cloud
+rpg-tc-postgres-game|69e392826899|Up 2 days (healthy)|rpg-mmo-test-cloud
+rpg-tc-postgres|f271ba903843|Up 2 days (healthy)|rpg-mmo-test-cloud
+rpg-tc-redis|45fe30eecba4|Up 2 days (healthy)|rpg-mmo-test-cloud
+studio-hub-api-1|1cf1da44791f|Up 7 days (healthy)|studio-hub
+studio-hub-console-1|81630e9b5df6|Up 7 days (healthy)|studio-hub
+studio-hub-db-1|5b7c629e7860|Up 7 days (healthy)|studio-hub
+studio-hub-migrate-1|e6c8cf4551c5|Exited (0) 7 days ago|studio-hub
+studio-hub-proxy-1|079478825c6f|Up 7 days|studio-hub
+--- started-at
+rpg-alertmanager 2026-12-10T09:28:05.343369455Z restarts=0 sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09
+rpg-alloy 2026-12-10T04:15:15.26339923Z restarts=0 sha256:8c7256f412feb9f5f48f9f6f9394dc97ca887f63dea9304f347970ecc1787669
+rpg-docker-proxy 2026-12-10T04:15:04.398152746Z restarts=0 sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2
+rpg-gameserver 2026-12-16T20:07:55.903233448Z restarts=0 sha256:f54304ee48db20508b96e26176518004eb473b9600cf05222845bc2f61abc879
+rpg-gameserver-map02 2026-12-16T20:07:56.195415905Z restarts=0 sha256:f54304ee48db20508b96e26176518004eb473b9600cf05222845bc2f61abc879
+rpg-gateway 2026-12-16T20:07:55.403696092Z restarts=0 sha256:39d36add0e0c875319ebad452cb6942cf376dd08ba334cbba7786a1194c0668d
+rpg-lgtm 2026-12-15T14:27:06.496978436Z restarts=0 sha256:855bb3d2544e8fbf2559f2889faea245041ad97ca16c3e682b7303fb99dbb553
+rpg-mmo-meta-postgres-game-roles-1 2026-12-16T20:07:55.192287616Z restarts=0 sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c
+rpg-mmo-test-cloud-postgres-game-roles-1 2026-12-17T00:09:14.174463606Z restarts=0 sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c
+rpg-nakama 2026-12-16T13:25:59.708037993Z restarts=0 sha256:92fb184e3271be12fd4d239766afb285322a50aaf769a59433445d59624c78cd
+rpg-node-exporter 2026-12-14T14:48:04.809778009Z restarts=0 sha256:337ff1d356b68d39cef853e8c6345de11ce7556bb34cda8bd205bcf2ed30b565
+rpg-postgres 2026-12-14T18:52:01.024766615Z restarts=0 sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c
+rpg-postgres-exporter-game 2026-12-14T14:49:20.010785496Z restarts=0 sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615
+rpg-postgres-exporter-meta 2026-12-10T04:15:05.410704346Z restarts=0 sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615
+rpg-postgres-game 2026-12-14T18:52:00.855087827Z restarts=0 sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c
+rpg-redis 2026-12-14T18:52:01.196590344Z restarts=0 sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+rpg-redis-exporter 2026-12-10T04:15:04.001139527Z restarts=0 sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
+rpg-status-page 2026-12-16T22:58:46.003913913Z restarts=0 sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18
+rpg-tc-gameserver 2026-12-17T00:09:14.961772226Z restarts=0 sha256:8cc9355bd9bfcc68a23c678431fc6ae2c85889756f66f319732da94a8449c1aa
+rpg-tc-gateway 2026-12-17T00:09:13.872035596Z restarts=0 sha256:fcb33550f5e789d6ca6db5b19a54107d968fbecbe93690ce9e576e8d558f5492
+rpg-tc-nakama 2026-12-14T15:57:30.139493909Z restarts=0 sha256:92fb184e3271be12fd4d239766afb285322a50aaf769a59433445d59624c78cd
+rpg-tc-postgres 2026-12-14T15:57:24.464305442Z restarts=0 sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c
+rpg-tc-postgres-game 2026-12-14T15:57:24.637146779Z restarts=0 sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c
+rpg-tc-redis 2026-12-14T15:57:24.265107453Z restarts=0 sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+studio-hub-api-1 2026-12-09T12:01:35.87865535Z restarts=0 sha256:90ddb04a343569fa70a967287cc8d3ea489c62e1bc9dc1357996b846b9ffa96e
+studio-hub-console-1 2026-12-09T12:01:41.521843464Z restarts=0 sha256:6c29934df3fb46e4b7b0fde06a1c0f880b6e13b5be692bd451e90071f0de267c
+studio-hub-db-1 2026-12-09T12:01:25.610354188Z restarts=0 sha256:6dd3eb276d9d3604e4a48ac4a999a2e267814732d57d7e94c04ba71482333a67
+studio-hub-migrate-1 2026-12-09T12:01:31.229823731Z restarts=0 sha256:90ddb04a343569fa70a967287cc8d3ea489c62e1bc9dc1357996b846b9ffa96e
+studio-hub-proxy-1 2026-12-09T12:01:46.66589666Z restarts=0 sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+--- tenant projects
+--- urls
+https://16-178-84-194.sslip.io/ 200
+https://content.16-178-84-194.sslip.io/status 200

@@ -1,0 +1,46 @@
+DEPLOY l12b-20261217-f-deploy-r1 start 2026-12-17T00:23:21.510Z image=rpg-mmo/gameserver-dotnet:l12b-cust
+2026-12-17T00:23:22.131Z Tenant: l12btest
+2026-12-17T00:23:22.136Z Compose project: rpg-t-l12btest
+2026-12-17T00:23:22.137Z Target image: rpg-mmo/gameserver-dotnet:l12b-cust
+2026-12-17T00:23:22.143Z Current env image: rpg-mmo/gameserver-dotnet:l12b-base
+2026-12-17T00:23:22.147Z Env file: /home/ubuntu/l12b-drill/base/backend/deploy/tenant/state/env/l12btest.env
+2026-12-17T00:23:22.152Z Game server services: gameserver-dotnet
+2026-12-17T00:23:22.156Z Health timeout: 120s, poll: 2s
+2026-12-17T00:23:22.166Z + docker image inspect --format \{\{.Id\}\} rpg-mmo/gameserver-dotnet:l12b-cust
+2026-12-17T00:23:22.360Z + docker compose -p rpg-t-l12btest -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/l12btest.env --profile realtime ps -q gameserver-dotnet
+2026-12-17T00:23:22.607Z + docker inspect --format $'{{.Config.Image}}\t{{.Image}}' 838ac3dcee1f4a4942d1350040688f317d667d63250ac2728ec3304c3cafce43
+2026-12-17T00:23:22.641Z + docker image inspect --format \{\{.Id\}\} rpg-mmo/gameserver-dotnet:l12b-base
+2026-12-17T00:23:22.698Z From image: rpg-mmo/gameserver-dotnet:l12b-base (sha256:105cccb54145b4be3d5af91c22a191b1acca109d2ee332be1d6807f854787ce1)
+2026-12-17T00:23:22.701Z To image: rpg-mmo/gameserver-dotnet:l12b-cust (sha256:2d447e79d3a810850472c0507ac8889b3f82fc222eb63373b28605912773f487)
+2026-12-17T00:23:22.704Z Rollback target: rpg-mmo/gameserver-dotnet:l12b-base
+2026-12-17T00:23:23.281Z + docker compose -p rpg-t-l12btest -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/l12btest.env --profile realtime stop gameserver-dotnet
+2026-12-17T00:23:23.573Z  Container rpgt-l12btest-gameserver Stopping 
+2026-12-17T00:23:25.793Z  Container rpgt-l12btest-gameserver Stopped 
+2026-12-17T00:23:25.797Z Env: GAMESERVER_IMAGE=rpg-mmo/gameserver-dotnet:l12b-cust in /home/ubuntu/l12b-drill/base/backend/deploy/tenant/state/env/l12btest.env
+2026-12-17T00:23:25.845Z + docker compose -p rpg-t-l12btest -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/l12btest.env --profile realtime up -d --no-deps gameserver-dotnet
+2026-12-17T00:23:26.011Z  Container rpgt-l12btest-gameserver Recreate 
+2026-12-17T00:23:26.133Z  Container rpgt-l12btest-gameserver Recreated 
+2026-12-17T00:23:26.135Z  Container rpgt-l12btest-gameserver Starting 
+2026-12-17T00:23:26.387Z  Container rpgt-l12btest-gameserver Started 
+2026-12-17T00:23:26.897Z + docker compose -p rpg-t-l12btest -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/l12btest.env --profile realtime ps -q gameserver-dotnet
+2026-12-17T00:23:27.018Z + docker inspect --format $'{{.State.Status}}\t{{.Image}}' 399c71c4edec8263dfaa57643cd117bd695fca7c75affeae21fc153d54c34e17
+2026-12-17T00:23:27.059Z + docker compose -p rpg-t-l12btest -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/l12btest.env --profile realtime exec -T redis sh -c redis-cli\ \$\{REDIS_PASSWORD:+-a\ \"\$REDIS_PASSWORD\"\}\ --no-auth-warning\ hget\ servers:id:gs-dotnet-map_01\ addr
+2026-12-17T00:23:27.216Z + curl -fsS --max-time 5 http://127.0.0.1:20003/status
+2026-12-17T00:23:27.254Z health gameserver-dotnet attempt 1: container=ok heartbeat=ok status=ok
+2026-12-17T00:23:27.255Z + cd ../smoketest
+2026-12-17T00:23:27.256Z + timeout 120 env JWT_SECRET=<redacted> NAKAMA_SERVER_KEY=<redacted> TRANSPORT_KEY=<redacted> SMOKE_SEALED=1 SMOKE_ENCODING=proto /home/ubuntu/l12b-drill/smoketest -nakama-url https://localhost:20008 -gateway-addr :20000 -map-id map_01 -nakama-tls-cert /home/ubuntu/l12b-drill/base/backend/deploy/tenant/state/tls/l12btest/tls.crt -gateway-tls-cert /home/ubuntu/l12b-drill/base/backend/deploy/tenant/state/tls/l12btest/tls.crt
+2026-12-17T00:23:28.577Z --- smoke test summary ---
+2026-12-17T00:23:28.582Z PASS  nakama_health              30ms  https://localhost:20008/healthcheck
+2026-12-17T00:23:28.585Z PASS  device_auth                11ms  device_id=smoketest-9324326e6f5b1c3f
+2026-12-17T00:23:28.588Z PASS  gateway_token_rpc           3ms  user_id=370293b0-5681-4293-a61c-552d74929161
+2026-12-17T00:23:28.591Z PASS  gateway_auth               18ms  gateway=tcp map=map_01 server=:20002 (kcp)
+2026-12-17T00:23:28.592Z PASS  gameserver_join           1.13s  snapshots=15 (keyframes=1 deltas=14) final_x=5.36 ack_tick=10 sealed=true binding_verified=false identity_key=true identity_checked=true key_hop_authenticated=true server_identity_verified=true
+2026-12-17T00:23:28.594Z PASS  nakama_account              3ms  user=370293b0-5681-4293-a61c-552d74929161 username=bymnqGJkIU devices=1
+2026-12-17T00:23:28.595Z PASS  nakama_profile              5ms  player/profile level=1 display_name=bymnqGJkIU
+2026-12-17T00:23:28.597Z SKIP  gamestate_migrations         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+2026-12-17T00:23:28.599Z SKIP  gamestate_player_row         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+2026-12-17T00:23:28.603Z SKIP  gamestate_reload             0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+2026-12-17T00:23:28.606Z SMOKE=PASS
+2026-12-17T00:23:28.616Z APPLIED: gameserver-dotnet live on rpg-mmo/gameserver-dotnet:l12b-cust
+DEPLOY l12b-20261217-f-deploy-r1 end 2026-12-17T00:23:28.623Z rc=0 duration_ms=7113
+WRAPPER_RC=0

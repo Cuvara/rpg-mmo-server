@@ -1,0 +1,57 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:/Users/duycu/.claude/plans/s4-b-l12b-hub.plan.json",
+  "task": "l12b",
+  "subtasks": [
+    {
+      "id": "plan",
+      "objective": "Pre-register the L12b drill plan as a new record backend/deploy/docs/drills/2026-12-17-sgl-e2e-l12b.md, written BEFORE any run. Read the L12 record backend/deploy/docs/drills/2026-12-14-sgl-e2e-l12.md and its README in 2026-12-14-sgl-e2e-l12/ first, plus hosting-platform docs/architecture.md (customer game logic: connectRepository -> createBuild -> createRelease -> rollbackRelease) and docs/decisions/0002 (sibling checkout C:/Workspaces/UnityIndie/hosting-platform, origin/main @ 7dfd9ea, read-only). Content: (1) objective and target (Hub path: customer commit in Cuvara/sgl-customer-l12-test changes a rule -> build through the Hub/control plane -> release to a test tenant -> fixed probe observes the new rule -> rollback through the Hub -> old rule observed; plus old-SGL-rejected check). (2) Step 0 precondition gate, evaluated before anything touches the VM: the platform must implement createBuild, createRelease and rollbackRelease and the VM Hub must have the hosting integration configured. State the precondition evidence already known at 2026-12-17 as pending evaluation (do NOT write a result yet): hosting-platform origin/main @ 7dfd9ea registers the three routes in server/src/http/operations.ts lines 43, 57, 59 but server/src/http/index.ts has no handler for them (fallback notImplemented, line 460, HTTP 501), and server/src/runner/tenant/executor.ts line 157 fails build/release/rollback operations as unsupported-operation; hosting-platform#6 and StudioHub#15 open. Pass rule: if the precondition fails, every Hub sub-phase is BLOCKED/NOT_RUN and no VM action is taken unless the run lead approves an operator-fallback recapture. (3) Steps with expected values written now: old rule 8 per hit (player attack 10 vs scaffold enemy defense 2), new rule 16 per hit (2*(10-2)); old SGL id refused with sgl_version_mismatch and the server's sgl_id; after rollback 8 again and the customer SGL id refused. Reuse the L12 SGL ids and say they must be recomputed if the engine base moved. (4) Pass rules per step. (5) The probe fix: damage attributed by a stable entity id - after each snapshot is applied, the probe resolves the damage event's interned Source and Target handles to entity ids through a handle table it rebuilds with the same rules as shared/messages/snapshot_state.go (cleared on a keyframe, bound from every entity that carries both id and handle), and counts an event as the player's only when the resolved source id equals the join reply's user_id; the probe logs every rebinding of the player's handle and the resolved target id per event. Artifacts in backend/deploy/docs/drills/2026-12-17-sgl-e2e-l12b/ (written by a parallel subtask; reference them by name: l12bprobe.go.txt, probe.sh, deploy.sh, README.md). (6) Per-sub-phase timestamps to record (UTC, millisecond): Hub - createBuild accepted, build succeeded, createRelease accepted, release live, rollbackRelease accepted, rollback live, each with build id / release id / operation id; operator fallback (only if approved) - image build start/end, deploy phases from deploy.sh's per-line UTC timestamps (image inspect, graceful stop, env swap, up, each health attempt, smoketest start/end, final verdict), probe start/end; run id format l12b-20261217-<step>-r<n>. (7) Safety: deploy hold, temporary SSH rule revoked at end, test tenant purged with tenant/purge-tenant.sh, untouched stacks (rpg-mmo-meta, rpg-*, rpg-tc-*, studio-hub-*) checked before/after. (8) A Results section with placeholders marked PENDING. English, plain prose, no secrets, no operator IP. Do not commit.",
+      "paths": [
+        "backend/deploy/docs/drills/2026-12-17-sgl-e2e-l12b.md"
+      ],
+      "grade": "standard",
+      "grade_reason": "Pre-registered drill plan: needs design of expected values, pass rules and timing points across Hub and operator paths; docs only, one file.",
+      "implementer": "claude"
+    },
+    {
+      "id": "probe",
+      "objective": "Create the fixed drill probe and wrappers under backend/deploy/docs/drills/2026-12-17-sgl-e2e-l12b/ (drill-only, never product). Start from backend/deploy/docs/drills/2026-12-14-sgl-e2e-l12/l12probe.go.txt (do not edit the 2026-12-14 files). Write l12bprobe.go.txt with the attribution fix: today line ~201 matches ev.Source against me.Handle taken from the PREVIOUS snapshot, and source_id is empty on Protobuf. Fix: keep a probe-local handle table map[uint32]string updated right after state.Apply(snap) succeeds, with the same rules as backend/shared/messages/snapshot_state.go (clear on snap.Full; bind every entity in snap.Entities that has Handle != 0 and ID != \"\"; for a delta entity with only a handle, the binding already exists). Then for each damage event resolve source and target: id = ev.SourceID if non-empty else table[ev.Source] (0 or unknown -> \"\"). Count the event as the player's only when the resolved source id == joinResp.UserID. Print per event: tick, keyframe flag, raw handles, resolved source/target ids, amount, mine. Log every change of the player's own handle (L12B_SELF_HANDLE old -> new at tick, keyframe flag) and count them; at the end print L12B_DAMAGE_DEALT [..], L12B_TARGETS [..resolved target ids..], L12B_SELF_HANDLE_CHANGES n, and L12B_UNRESOLVED_SOURCE n (events whose source handle could not be resolved). Also refresh `me` from the state BEFORE processing events. Keep -sgl-id, -hits, the refusal output (L12B_JOIN_REFUSED) and exit code 3. Build-check it: temporarily copy to backend/smoketest/cmd/l12bprobe/main.go, run `go vet ./cmd/l12bprobe` and `GOOS=linux GOARCH=amd64 go build -o NUL ./cmd/l12bprobe` (or an output path in a temp dir) from backend/smoketest, then delete backend/smoketest/cmd/l12bprobe entirely (never leave it; it is outside this subtask's paths). Add a small table-driven attribution self-test as a separate file l12bprobe_attr_test.go.txt only if it can be run the same temporary way (go test) - record the pass count; otherwise skip it. probe.sh and deploy.sh: copy from the 2026-12-14 dir and adapt names; deploy.sh must prefix every output line of `tenant.sh deploy` with a UTC millisecond timestamp (date -u +%Y-%m-%dT%H:%M:%S.%3NZ) and print start/end/duration, so health attempts and smoketest phases get their own timestamps without changing product code; neither prints a key. README.md: what each file is, origin, the fix and why it is attribution-proof (handles are only valid within one keyframe interval; event handles are bound by the surrounding snapshot), sha256 of l12bprobe.go.txt (LF), build/check commands and their results (exit codes, counts). If a real product bug is found in shared/ or smoketest/, stop and report it instead of changing product code. English. Do not commit.",
+      "paths": [
+        "backend/deploy/docs/drills/2026-12-17-sgl-e2e-l12b/"
+      ],
+      "grade": "standard",
+      "grade_reason": "Go probe change following existing snapshot-state rules plus shell wrappers; drill-only, compile-checked, a wrong attribution is caught by its own logging.",
+      "implementer": "codex",
+      "reason": "Go probe code: a second model family avoids a one-model plan and gets a Claude review"
+    },
+    {
+      "id": "run",
+      "implementer": "claude",
+      "deps": [
+        "plan",
+        "probe"
+      ],
+      "objective": "Operator-fallback recapture on the cloud test VM, approved by the run lead (msg_d99073ebeafc: 'operator: yes'). Hub leg stays BLOCKED (do not attempt it). Follow the committed pre-registered plan backend/deploy/docs/drills/2026-12-17-sgl-e2e-l12b.md exactly and the fixed probe in backend/deploy/docs/drills/2026-12-17-sgl-e2e-l12b/. Read how earlier drills took the deploy hold, opened and revoked the temporary SSH /32 rule and checked untouched stacks: backend/deploy/docs/drills/2026-12-14-sgl-e2e-l12.md sections 3 and 7, and 2026-12-16-migration-release.md (hold and SSH sections). Steps: take the hold; add a temporary SSH rule for the operator /32 with a description naming L12b and 2026-12-17; snapshot untouched stacks (rpg-mmo-meta, rpg-*, rpg-tc-*, studio-hub-*: containers, uptimes, the two sslip.io URLs); on the VM build base and customer images exactly as in L12 section 3.2 (customer SGL from Cuvara/sgl-customer-l12-test rule commit 8ba9a1de via git archive tarball, engine base = current develop or the L12 base c65c1820, record which and recompute both SGL ids); build the probe for linux/amd64 locally via a temporary copy under backend/smoketest/cmd/ that is deleted afterwards; provision+start test tenant l12b test id (e.g. l12btest) with GAMESERVER_SEALED=require; run: control probe (base image, base SGL id) expect 8; deploy customer image with the timestamping deploy.sh; probe customer SGL id expect 16; probe base SGL id expect refusal sgl_version_mismatch; rollback deploy to base; probe base expect 8; probe customer expect refusal. Run ids l12b-20261217-<step>-r<n>. Save filtered raw output (no keys, no operator IP, no tokens) under backend/deploy/docs/drills/2026-12-17-sgl-e2e-l12b/results/. Cleanup: stop, deprovision and purge the tenant (tenant/purge-tenant.sh or the L12 commands), remove images, clones, toolchain, probe, tarballs; check untouched stacks unchanged; revoke the SSH rule and confirm; clear the hold. If something blocks, stop, clean up, and report exactly what blocked. Do not edit the record (closeout does), do not change product code (report a real bug instead). Do not commit.",
+      "paths": [
+        "backend/deploy/docs/drills/2026-12-17-sgl-e2e-l12b/results/"
+      ],
+      "grade": "heavy",
+      "grade_reason": "Live action on shared cloud VM: hold, security-group rule, tenant lifecycle and cleanup; a wrong step touches shared infra."
+    },
+    {
+      "id": "closeout",
+      "objective": "After the run lead decision and any run: fill the Results of backend/deploy/docs/drills/2026-12-17-sgl-e2e-l12b.md (Hub leg BLOCKED with the exact missing pieces, file:line at hosting-platform 7dfd9ea; operator recapture results only if it ran), update backend/docs/READINESS-REVIEW.md Track L / P5 lines (row P5, Appendix A item 1, the claims table line about L12b) to cite the L12b record, and add backend/CHANGELOG.md [Unreleased] entries. Do not commit.",
+      "paths": [
+        "backend/deploy/docs/drills/2026-12-17-sgl-e2e-l12b.md",
+        "backend/docs/READINESS-REVIEW.md",
+        "backend/CHANGELOG.md"
+      ],
+      "deps": [
+        "run"
+      ],
+      "grade": "light",
+      "grade_reason": "Doc edits recording a known result in existing rows and the changelog.",
+      "implementer": "claude"
+    }
+  ]
+}

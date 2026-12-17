@@ -144,6 +144,12 @@ eventually disappears from DNS discovery and cannot be detected by this rule;
 This per-target warning also fires for the static map01 container target in a
 host-only dev stack where that container is intentionally absent.
 
+## Public status page
+
+Availability for outside readers (control plane, portal, per-host gateway TCP and
+Nakama HTTP) is a separate Uptime Kuma service, not part of the Prometheus stack
+and not an alert source. It does not probe game UDP. Guide: [STATUS-PAGE.md](STATUS-PAGE.md).
+
 ## Metrics contract
 
 ### Gateway (Go, `backend/gateway/metrics`)
@@ -470,6 +476,7 @@ where the two differ.
 | Monitoring: tenant watch probe (opt-in `tenant-watch` profile) | `tenant-watch` | `tenant-watch` | none |
 | Monitoring: Docker socket proxy | `docker-socket-proxy` | `docker-socket-proxy` | none |
 | Monitoring: the collector | `alloy` | `alloy` | `alloy` |
+| Public status page (Uptime Kuma, opt-in `status` profile, `docs/STATUS-PAGE.md`) | `status-page` | `status-page` | none |
 | MinIO object storage (asset bucket, docs/OBJECT-STORAGE.md) | `minio` | `minio` | `minio` |
 | MinIO bucket bootstrap (one-off, compose only) | `minio-buckets` | `minio-buckets` | none |
 | MinIO bucket bootstrap Job `minio-buckets` (k8s only) | `mc` | none | `mc` |
