@@ -9,6 +9,8 @@
 #     CD tag (bare 40-hex SHA or <game>-<sha>), and only after the newest IMAGE_KEEP IDs;
 #   - never uses an all-images prune, a system-wide prune or any volume command;
 #   - never touches a runner that has a Runner.Worker process (unattributed worker = all busy);
+#   - fences job acceptance while a runner is cleaned: stops the runner's systemd unit (listener
+#     only, a running worker survives), re-checks, cleans, restarts it, also on error or signal;
 #   - prints counts and sizes only (no image names, paths, hostnames or addresses).
 set -euo pipefail
 
@@ -20,7 +22,8 @@ Dry run is the default: the script reads state and prints what it would remove.
 --apply performs the deletions. Configuration is read from DISK_HYGIENE_* environment
 variables (systemd EnvironmentFile /etc/rpg-mmo/disk-hygiene.env); see
 disk-hygiene.env.example. Exit codes: 0 done or skipped under a deploy hold, 1 the system
-Docker daemon is unreachable, 2 usage or configuration error.
+Docker daemon is unreachable or a stopped runner unit failed to restart, 2 usage or
+configuration error.
 EOF
 }
 
@@ -50,6 +53,7 @@ JOURNAL_MAX=${DISK_HYGIENE_JOURNAL_MAX:-200M}
 DOCKER=${DISK_HYGIENE_DOCKER:-docker}
 JOURNALCTL=${DISK_HYGIENE_JOURNALCTL:-journalctl}
 PGREP=${DISK_HYGIENE_PGREP:-pgrep}
+SYSTEMCTL=${DISK_HYGIENE_SYSTEMCTL:-systemctl}
 RUNUSER=${DISK_HYGIENE_RUNUSER:-runuser}
 RUN_USER_DIR=${DISK_HYGIENE_RUN_USER_DIR:-/run/user}
 DF_PATH=${DISK_HYGIENE_DF_PATH:-/}
@@ -89,6 +93,8 @@ runners_idle=0
 runners_busy=0
 runner_entries_removed=0
 runner_entries_skipped=0
+runners_fenced=0
+runner_restart_failed=0
 step_failures=0
 use_before='?'
 use_after='?'
@@ -128,8 +134,8 @@ print_summary() {
   printf ' rootless_daemons=%s runners_idle=%s runners_busy=%s %s=%s runner_entries_skipped=%s' \
     "$rootless_daemons" "$runners_idle" "$runners_busy" "$entries_key" "$runner_entries_removed" \
     "$runner_entries_skipped"
-  printf ' hold_expired=%s step_failures=%s journal_max=%s\n' \
-    "$hold_expired" "$step_failures" "$JOURNAL_MAX"
+  printf ' runners_fenced=%s runner_restart_failed=%s hold_expired=%s step_failures=%s journal_max=%s\n' \
+    "$runners_fenced" "$runner_restart_failed" "$hold_expired" "$step_failures" "$JOURNAL_MAX"
 }
 
 # --- 1. deploy hold ---------------------------------------------------------------------
@@ -337,6 +343,47 @@ for user in ${user_arr[@]+"${user_arr[@]}"}; do
 done
 
 # --- 7. runner work dirs ----------------------------------------------------------------
+# Revision 2: a runner listener can accept a job between the last Runner.Worker check and the
+# removal. So an apply run fences the runner first: it stops the runner's systemd unit (the
+# units run with KillMode=process, so only the listener stops and a running worker survives),
+# re-checks, cleans, and restarts every unit it stopped, also on error or signal.
+SYSTEMCTL_UNITS_STOPPED=()
+UNIT_RE='^actions\.runner\.[A-Za-z0-9._-]+\.service$'
+
+restart_stopped() {
+  local unit
+  local -a pending=(${SYSTEMCTL_UNITS_STOPPED[@]+"${SYSTEMCTL_UNITS_STOPPED[@]}"})
+  SYSTEMCTL_UNITS_STOPPED=()
+  for unit in ${pending[@]+"${pending[@]}"}; do
+    if "$SYSTEMCTL" start "$unit" >/dev/null 2>&1; then
+      runners_fenced=$((runners_fenced + 1))
+    else
+      runner_restart_failed=$((runner_restart_failed + 1))
+      fail_step
+    fi
+  done
+}
+
+on_exit() {
+  local rc=$?
+  trap - EXIT INT TERM
+  restart_stopped
+  if ((rc == 0 && runner_restart_failed > 0)); then
+    rc=1
+  fi
+  exit "$rc"
+}
+
+on_signal() { # exit status
+  trap - EXIT INT TERM
+  restart_stopped
+  exit "$1"
+}
+
+trap on_exit EXIT
+trap 'on_signal 130' INT
+trap 'on_signal 143' TERM
+
 WORKER_RC=0
 WORKER_LINES=''
 load_workers() {
@@ -372,42 +419,61 @@ runner_busy() {
   return 1
 }
 
-# Handle one candidate entry of an idle runner. Returns 3 when the runner became busy.
-consider_entry() { # runner_dir real_runner_dir entry
-  local runner=$1 real=$2 entry=$3 resolved fresh
-  if [[ -L $entry ]]; then
-    runner_entries_skipped=$((runner_entries_skipped + 1))
+# True (0) when a Runner.Listener of runner dir $1 is running, or when pgrep itself fails
+# (fail closed). Listeners of other installs cannot start a job in this runner's _work.
+listener_running() {
+  local target=$1 out rc=0 line cmd
+  out=$("$PGREP" -a -x Runner.Listener 2>/dev/null) || rc=$?
+  if ((rc > 1)); then
     return 0
   fi
-  if ! resolved=$(realpath -e -- "$entry" 2>/dev/null) || [[ $resolved != "$real"/* ]]; then
-    runner_entries_skipped=$((runner_entries_skipped + 1))
-    return 0
-  fi
-  # Stale only when nothing inside, including the entry itself, changed recently.
-  if ! fresh=$(find "$entry" -mmin "-$((WORKSPACE_AGE_DAYS * 1440))" -print -quit 2>/dev/null); then
-    runner_entries_skipped=$((runner_entries_skipped + 1))
-    return 0
-  fi
-  [[ -z $fresh ]] || return 0
-  if runner_busy "$runner"; then
-    return 3
-  fi
-  if is_apply; then
-    if rm -rf --one-file-system -- "$entry" 2>/dev/null; then
-      runner_entries_removed=$((runner_entries_removed + 1))
-    else
-      fail_step
+  [[ -n $out ]] || return 1
+  while IFS= read -r line; do
+    [[ -n $line ]] || continue
+    cmd=${line#* }
+    if [[ $cmd == "${target%/}/bin/"* ]]; then
+      return 0
     fi
-  else
-    runner_entries_removed=$((runner_entries_removed + 1))
+  done <<<"$out"
+  return 1
+}
+
+# Prints the runner's systemd unit name from <runner>/.service, or nothing when the file is
+# missing, a symlink or not a valid runner unit name (the value is never used unvalidated).
+runner_unit() { # real_runner_dir
+  local file=$1/.service unit=''
+  [[ -f $file && ! -L $file ]] || return 0
+  IFS= read -r unit <"$file" || true
+  unit=${unit%$'\r'}
+  if [[ $unit =~ $UNIT_RE ]]; then
+    printf '%s\n' "$unit"
   fi
   return 0
 }
 
-clean_runner() { # runner_dir
-  local runner=$1 real work diag entry rc
+# 0 = stale and safe to remove, 1 = fresh (keep), 2 = unsafe or unreadable (keep, counted).
+# Stale only when nothing inside, including the entry itself, changed recently.
+entry_state() { # real_runner_dir entry
+  local real=$1 entry=$2 resolved fresh
+  if [[ -L $entry ]]; then
+    return 2
+  fi
+  resolved=$(realpath -e -- "$entry" 2>/dev/null) || return 2
+  if [[ $resolved != "$real"/* ]]; then
+    return 2
+  fi
+  fresh=$(find "$entry" -mmin "-$((WORKSPACE_AGE_DAYS * 1440))" -print -quit 2>/dev/null) || return 2
+  if [[ -n $fresh ]]; then
+    return 1
+  fi
+  return 0
+}
+
+STALE_ENTRIES=()
+collect_stale() { # real_runner_dir ; fills STALE_ENTRIES
+  local real=$1 work diag entry st
   local -a entries=()
-  real=$(realpath -e -- "$runner" 2>/dev/null) || return 0
+  STALE_ENTRIES=()
   work=$real/_work
   diag=$real/_diag
   if [[ -d $work/_temp ]]; then
@@ -423,12 +489,90 @@ clean_runner() { # runner_dir
       < <(find "$diag" -mindepth 1 -maxdepth 1 \( -type f -o -type l \) -print0 2>/dev/null)
   fi
   for entry in ${entries[@]+"${entries[@]}"}; do
-    rc=0
-    consider_entry "$runner" "$real" "$entry" || rc=$?
-    if ((rc == 3)); then
-      return 0
+    st=0
+    entry_state "$real" "$entry" || st=$?
+    case $st in
+      0) STALE_ENTRIES+=("$entry") ;;
+      2) runner_entries_skipped=$((runner_entries_skipped + 1)) ;;
+    esac
+  done
+}
+
+# Remove the collected stale entries. Returns 3 when the runner became busy; the entry state
+# is checked again right before each removal.
+remove_stale() { # runner_dir real_runner_dir
+  local runner=$1 real=$2 entry st
+  for entry in ${STALE_ENTRIES[@]+"${STALE_ENTRIES[@]}"}; do
+    st=0
+    entry_state "$real" "$entry" || st=$?
+    if ((st == 2)); then
+      runner_entries_skipped=$((runner_entries_skipped + 1))
+      continue
+    fi
+    if ((st != 0)); then
+      continue
+    fi
+    if runner_busy "$runner"; then
+      return 3
+    fi
+    if is_apply; then
+      if rm -rf --one-file-system -- "$entry" 2>/dev/null; then
+        runner_entries_removed=$((runner_entries_removed + 1))
+      else
+        fail_step
+      fi
+    else
+      runner_entries_removed=$((runner_entries_removed + 1))
     fi
   done
+  return 0
+}
+
+mark_runner_busy() { # a runner counted idle turned out busy or cannot be fenced
+  runners_idle=$((runners_idle - 1))
+  runners_busy=$((runners_busy + 1))
+}
+
+clean_runner() { # runner_dir
+  local runner=$1 real unit rc=0
+  real=$(realpath -e -- "$runner" 2>/dev/null) || return 0
+  collect_stale "$real"
+  if ((${#STALE_ENTRIES[@]} == 0)); then
+    return 0
+  fi
+  if ! is_apply; then
+    remove_stale "$runner" "$real" || true
+    return 0
+  fi
+
+  unit=$(runner_unit "$real")
+  if [[ -z $unit ]]; then
+    # No known unit, so the listener cannot be stopped: a live one means a job could start.
+    if listener_running "$runner"; then
+      mark_runner_busy
+      return 0
+    fi
+  elif "$SYSTEMCTL" is-active -q "$unit" >/dev/null 2>&1; then
+    if runner_busy "$runner"; then
+      mark_runner_busy
+      return 0
+    fi
+    # Record before stopping so the trap restarts the unit whatever happens next.
+    SYSTEMCTL_UNITS_STOPPED+=("$unit")
+    if ! "$SYSTEMCTL" stop "$unit" >/dev/null 2>&1 || runner_busy "$runner" || listener_running "$runner"; then
+      restart_stopped
+      mark_runner_busy
+      return 0
+    fi
+  elif listener_running "$runner"; then
+    # Unit inactive, yet a listener of this runner runs outside it: cannot be fenced.
+    mark_runner_busy
+    return 0
+  fi
+
+  remove_stale "$runner" "$real" || rc=$?
+  restart_stopped
+  return 0
 }
 
 for runner in ${runner_arr[@]+"${runner_arr[@]}"}; do
@@ -453,3 +597,7 @@ read_df
 use_after=$DF_USE
 avail_after=$DF_AVAIL
 print_summary
+
+if ((runner_restart_failed > 0)); then
+  exit 1
+fi

@@ -49,6 +49,16 @@ cat "$f"
     "pgrep": r'''#!/usr/bin/env bash
 echo "pgrep|$*" >> "$FAKE_LOG"
 F="$FAKE_DIR"
+if [[ "$*" == *Runner.Listener* ]]; then
+  if [[ -e $F/pgrep.listener_after_stop && -e $F/systemctl.stopped ]]; then
+    cat "$F/pgrep.listener_after_stop"; exit 0
+  fi
+  if [[ -s $F/pgrep.listener.txt ]]; then cat "$F/pgrep.listener.txt"; exit 0; fi
+  exit 1
+fi
+if [[ -e $F/pgrep.worker_after_stop && -e $F/systemctl.stopped ]]; then
+  cat "$F/pgrep.worker_after_stop"; exit 0
+fi
 n=$(cat "$F/pgrep.count" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$F/pgrep.count"
 if [[ -e $F/pgrep.busy_from ]] && (( n >= $(cat "$F/pgrep.busy_from") )); then
   cat "$F/pgrep.busy.txt"; exit 0
@@ -57,7 +67,24 @@ fi
 if [[ -s $F/pgrep.txt ]]; then cat "$F/pgrep.txt"; exit 0; fi
 exit 1
 ''',
+    "systemctl": r'''#!/usr/bin/env bash
+echo "systemctl|$*" >> "$FAKE_LOG"
+F="$FAKE_DIR"
+unit="${@: -1}"
+watch() {
+  [[ -n ${FAKE_WATCH:-} ]] || return 0
+  if [[ -e $FAKE_WATCH ]]; then echo "$1 exists" >> "$F/watch.log"; else echo "$1 gone" >> "$F/watch.log"; fi
 }
+case "$1" in
+  is-active) [[ -e $F/inactive-$unit ]] && exit 3; exit 0 ;;
+  stop) watch stop; touch "$F/systemctl.stopped"; exit 0 ;;
+  start) watch start; [[ -e $F/start_fail ]] && exit 1; exit 0 ;;
+esac
+exit 0
+''',
+}
+
+UNIT = "actions.runner.Cuvara.cuvara-vm-1.service"
 
 DF = ("Filesystem 1-blocks Used Available Capacity Mounted on\n"
       "/dev/x {total} {used} {avail} {pct}% /\n")
@@ -130,10 +157,12 @@ class DiskHygieneTests(unittest.TestCase):
     def add_container(self, cid, n):
         self.containers.append((cid, image_id(n)))
 
-    def make_runner(self, name):
+    def make_runner(self, name, unit=None):
         runner = self.root / name
         for sub in ("bin", "_work/_tool", "_work/_actions", "_work/_temp", "_diag"):
             (runner / sub).mkdir(parents=True)
+        if unit is not None:
+            (runner / ".service").write_text(unit + "\n", encoding="utf-8", newline="\n")
         self.runners.append(runner)
         return runner
 
@@ -199,6 +228,13 @@ class DiskHygieneTests(unittest.TestCase):
             elif call[0] == "journalctl" and "--vacuum" in call[1]:
                 out.append(call)
         return out
+
+    def systemctl_calls(self):
+        return [c[1] for c in self.calls() if c[0] == "systemctl"]
+
+    def watch_log(self):
+        path = self.fake / "watch.log"
+        return path.read_text(encoding="utf-8").split("\n")[:-1] if path.exists() else []
 
     def removed_tags(self):
         return [a[len("image rm "):] for a in self.docker_args() if a.startswith("image rm ")]
@@ -627,6 +663,137 @@ class DiskHygieneTests(unittest.TestCase):
         self.assertTrue(ws.exists())
         self.ok(self.run_script("--apply", env={"DISK_HYGIENE_WORKSPACE_AGE_DAYS": "2"}))
         self.assertFalse(ws.exists())
+
+    # ---- runner fence (Revision 2) ------------------------------------------------------
+    def stale_workspace(self, runner, name="repo"):
+        ws = self.put(runner / "_work" / name / "f.txt").parent
+        age(ws, 30)
+        return ws
+
+    def listener_line(self, runner, pid=4343):
+        return f"{pid} {posix(runner)}/bin/Runner.Listener run --startuptype service\n"
+
+    def test_an_active_runner_unit_is_stopped_before_the_removal_and_started_after_it(self):
+        runner = self.make_runner("r1", UNIT)
+        ws = self.stale_workspace(runner)
+        _, kv = self.ok(self.run_script("--apply", env={"FAKE_WATCH": posix(ws)}))
+        self.assertEqual(self.systemctl_calls(),
+                         [f"is-active -q {UNIT}", f"stop {UNIT}", f"start {UNIT}"])
+        # The workspace still existed when the unit stopped and was gone when it started.
+        self.assertEqual(self.watch_log(), ["stop exists", "start gone"])
+        self.assertFalse(ws.exists())
+        self.assertEqual((kv["runners_fenced"], kv["runner_restart_failed"], kv["runner_entries_removed"]),
+                         ("1", "0", "1"))
+
+    def test_a_worker_that_appears_after_the_stop_blocks_the_removal_and_the_unit_restarts(self):
+        runner = self.make_runner("r1", UNIT)
+        ws = self.stale_workspace(runner)
+        (self.fake / "pgrep.worker_after_stop").write_text(self.worker_line(runner), encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertTrue(ws.exists())
+        self.assertEqual(self.systemctl_calls(),
+                         [f"is-active -q {UNIT}", f"stop {UNIT}", f"start {UNIT}"])
+        self.assertEqual((kv["runners_busy"], kv["runners_idle"], kv["runner_entries_removed"]),
+                         ("1", "0", "0"))
+
+    def test_a_listener_still_running_after_the_stop_blocks_the_removal(self):
+        runner = self.make_runner("r1", UNIT)
+        ws = self.stale_workspace(runner)
+        (self.fake / "pgrep.listener_after_stop").write_text(self.listener_line(runner), encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertTrue(ws.exists())
+        self.assertIn(f"start {UNIT}", self.systemctl_calls())
+        self.assertEqual(kv["runners_busy"], "1")
+
+    def test_an_inactive_runner_unit_is_never_started(self):
+        runner = self.make_runner("r1", UNIT)
+        ws = self.stale_workspace(runner)
+        (self.fake / f"inactive-{UNIT}").write_text("", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertFalse(ws.exists())
+        self.assertEqual(self.systemctl_calls(), [f"is-active -q {UNIT}"])
+        self.assertEqual(kv["runners_fenced"], "0")
+
+    def test_without_a_unit_a_live_listener_of_the_runner_skips_it(self):
+        runner = self.make_runner("r1")
+        ws = self.stale_workspace(runner)
+        (self.fake / "pgrep.listener.txt").write_text(self.listener_line(runner), encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertTrue(ws.exists())
+        self.assertEqual(self.systemctl_calls(), [])
+        self.assertEqual((kv["runners_busy"], kv["runners_idle"]), ("1", "0"))
+
+    def test_an_invalid_service_file_is_not_used_and_a_live_listener_skips_the_runner(self):
+        runner = self.make_runner("r1", "actions.runner.x.service; touch executed")
+        ws = self.stale_workspace(runner)
+        (self.fake / "pgrep.listener.txt").write_text(self.listener_line(runner), encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertTrue(ws.exists())
+        self.assertEqual(self.systemctl_calls(), [])
+        self.assertFalse((self.root / "executed").exists())
+        self.assertEqual(kv["runners_busy"], "1")
+
+    def test_a_listener_of_another_install_does_not_block_this_runner(self):
+        runner = self.make_runner("r1")
+        ws = self.stale_workspace(runner)
+        (self.fake / "pgrep.listener.txt").write_text(
+            "4343 /opt/other/bin/Runner.Listener run\n", encoding="utf-8")
+        self.ok(self.run_script("--apply"))
+        self.assertFalse(ws.exists())
+
+    def test_without_a_unit_and_without_a_listener_the_runner_is_cleaned_without_systemctl(self):
+        runner = self.make_runner("r1")
+        ws = self.stale_workspace(runner)
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertFalse(ws.exists())
+        self.assertEqual(self.systemctl_calls(), [])
+        self.assertEqual((kv["runner_entries_removed"], kv["runners_fenced"]), ("1", "0"))
+
+    def test_dry_run_never_calls_systemctl(self):
+        runner = self.make_runner("r1", UNIT)
+        ws = self.stale_workspace(runner)
+        _, kv = self.ok(self.run_script())
+        self.assertTrue(ws.exists())
+        self.assertEqual(self.systemctl_calls(), [])
+        self.assertEqual(kv["runner_entries_would_remove"], "1")
+
+    def test_a_runner_without_stale_entries_is_not_stopped(self):
+        runner = self.make_runner("r1", UNIT)
+        fresh = self.put(runner / "_work" / "repo" / "f.txt").parent
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertTrue(fresh.exists())
+        self.assertEqual(self.systemctl_calls(), [])
+        self.assertEqual(kv["runners_fenced"], "0")
+
+    def test_a_failed_restart_is_counted_and_the_script_exits_one(self):
+        runner = self.make_runner("r1", UNIT)
+        ws = self.stale_workspace(runner)
+        (self.fake / "start_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        _, kv = self.summary(proc)
+        self.assertEqual((kv["runner_restart_failed"], kv["runners_fenced"]), ("1", "0"))
+        self.assertGreaterEqual(int(kv["step_failures"]), 1)
+        self.assertFalse(ws.exists())
+        # One attempt only: the exit trap must not retry a unit that already failed.
+        self.assertEqual(self.systemctl_calls().count(f"start {UNIT}"), 1)
+
+    def test_the_exit_trap_restarts_the_unit_when_the_removal_is_interrupted(self):
+        runner = self.make_runner("r1", UNIT)
+        ws = self.stale_workspace(runner)
+        fake_rm = self.bin / "rm"
+        fake_rm.write_text('#!/usr/bin/env bash\nkill -TERM "$PPID"\nexit 1\n', encoding="utf-8", newline="\n")
+        fake_rm.chmod(fake_rm.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
+        proc = self.run_script("--apply")
+        self.assertEqual(proc.returncode, 143, proc.stdout + proc.stderr)
+        self.assertTrue(ws.exists())
+        self.assertEqual(self.systemctl_calls().count(f"start {UNIT}"), 1)
+        self.assertLess(self.systemctl_calls().index(f"stop {UNIT}"),
+                        self.systemctl_calls().index(f"start {UNIT}"))
+
+    def test_the_env_example_documents_the_systemctl_override(self):
+        text = (DEPLOY / "host" / "disk-hygiene.env.example").read_text(encoding="utf-8")
+        self.assertIn("# DISK_HYGIENE_SYSTEMCTL=systemctl\n", text)
 
     # ---- output -----------------------------------------------------------------------
     def test_summary_is_counts_only_with_no_names_paths_or_addresses(self):
