@@ -171,3 +171,42 @@ Service: `Type=oneshot`, `ExecStart=/usr/local/sbin/rpg-disk-hygiene --apply`,
 are the safety net). Timer: `OnCalendar=*-*-* 20:30:00` UTC (03:30 ICT, owner's night, away
 from `rpg-offsite-backup` 03:20 UTC and tenant backups 04:45 UTC), `RandomizedDelaySec=15m`,
 `Persistent=true`.
+
+## Revision 2 (verify FAIL at a08d519b, review P1)
+
+Finding: a runner listener can start a job after the last `Runner.Worker` check and before or
+during `rm`, so the job's workspace could be deleted. Fix: **fence job acceptance** while a
+runner is cleaned, the same way `ci-runner-gate` on the VM pauses runners under a hold.
+
+Measured on the VM: every runner dir has a `.service` file naming its unit
+(`actions.runner.Cuvara.<name>.service`), and the units run with `KillMode=process`, so
+`systemctl stop` on the unit stops only the Listener; a Worker already running keeps running.
+
+Per runner dir, in `--apply` mode, only when at least one entry is stale (dry run never stops
+anything):
+
+1. Read `<runner>/.service`; accept only `^actions\.runner\.[A-Za-z0-9._-]+\.service$`. Unit
+   unknown (no file, invalid content) and a `Runner.Listener` whose command line starts with
+   `<runner>/bin/` is running (`pgrep -a -x Runner.Listener`, attributed like workers) ->
+   skip the runner (`runners_busy`), it cannot be fenced. Unit unknown and no listener -> no
+   one can start a job; clean without stopping.
+2. Unit known and `systemctl is-active -q <unit>`: re-check the runner idle, then
+   `systemctl stop <unit>` and remember to restart it. After the stop, re-check that no
+   `Runner.Worker` belongs to this runner and no attributed `Runner.Listener` is still
+   running; if either, do not clean (count `runners_busy`) and restart the unit.
+3. Clean the stale entries (existing rules: no symlinks, stay under the runner dir).
+4. Restart every unit this run stopped (`systemctl start <unit>`), also on error or signal:
+   an `EXIT`/`INT`/`TERM` trap restarts any unit still recorded as stopped. A unit that was
+   inactive (for example `cuvara-vm-2`, disabled) is never started. Count
+   `runners_fenced` (units stopped and started) and `runner_restart_failed`; a restart failure
+   is a step failure (`step_failures`) and the script exits 1 at the end so systemd marks the
+   run failed.
+5. `systemctl` is `DISK_HYGIENE_SYSTEMCTL` (default `systemctl`); tests fake it on `PATH`.
+
+Tests: an idle runner with an active unit is stopped before the first `rm` and started after
+the last (call-log order); a worker appearing after the stop (fake pgrep switches state when
+`systemctl stop` is called) means nothing is removed and the unit is restarted; an inactive
+unit is never started; no `.service` with a live attributed listener -> skipped; no
+`.service`, no listener -> cleaned without systemctl; dry run never calls `systemctl stop`; a
+failed restart exits 1 and counts; the trap restarts the unit when `rm` is interrupted (fake
+`rm` failure path or a signal is enough to prove the trap); no stale entries -> no stop.
