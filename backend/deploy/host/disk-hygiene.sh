@@ -1,0 +1,420 @@
+#!/usr/bin/env bash
+# Disk hygiene for the single-VM cloud host: prune old build cache, unused SHA-tagged
+# images, stale runner workspaces and oversized journals. Runs as root from systemd.
+#
+# Dry run by default; --apply performs the deletions. Safety rules, all enforced here:
+#   - skipped while a deploy hold is in force (hold files are parsed as data, never sourced);
+#   - never removes an image that any container (running or not) uses;
+#   - never uses an all-images prune, a system-wide prune or any volume command;
+#   - never touches a runner that has a Runner.Worker process (unattributed worker = all busy);
+#   - prints counts and sizes only (no image names, paths, hostnames or addresses).
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: rpg-disk-hygiene [--apply | --dry-run] [--help]
+
+Dry run is the default: the script reads state and prints what it would remove.
+--apply performs the deletions. Configuration is read from DISK_HYGIENE_* environment
+variables (systemd EnvironmentFile /etc/rpg-mmo/disk-hygiene.env); see
+disk-hygiene.env.example. Exit codes: 0 done or skipped under a deploy hold, 1 the system
+Docker daemon is unreachable, 2 usage or configuration error.
+EOF
+}
+
+MODE=dry-run
+while (($#)); do
+  case "$1" in
+    --apply) MODE=apply ;;
+    --dry-run) MODE=dry-run ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "disk-hygiene: unknown argument" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+# --- configuration ----------------------------------------------------------------------
+# List variables use "-" (not ":-") so an explicitly empty value means "none".
+HOLD_FILES=${DISK_HYGIENE_HOLD_FILES-/var/lib/rpg-deploy-control/deploy-hold /home/gha-runner/deploy-hold}
+BUILD_CACHE_AGE=${DISK_HYGIENE_BUILD_CACHE_AGE:-72h}
+BUILD_CACHE_MAX=${DISK_HYGIENE_BUILD_CACHE_MAX:-1gb}
+IMAGE_AGE_DAYS=${DISK_HYGIENE_IMAGE_AGE_DAYS:-3}
+IMAGE_KEEP=${DISK_HYGIENE_IMAGE_KEEP:-3}
+IMAGE_REPOS=${DISK_HYGIENE_IMAGE_REPOS-rpg-mmo/gameserver-dotnet rpg-mmo/gateway}
+ROOTLESS_USERS=${DISK_HYGIENE_ROOTLESS_USERS-ghrunner}
+RUNNER_DIRS=${DISK_HYGIENE_RUNNER_DIRS-/home/gha-runner/actions-runner /home/ghrunner/actions-runner-1 /home/ghrunner/actions-runner-2}
+WORKSPACE_AGE_DAYS=${DISK_HYGIENE_WORKSPACE_AGE_DAYS:-7}
+JOURNAL_MAX=${DISK_HYGIENE_JOURNAL_MAX:-200M}
+DOCKER=${DISK_HYGIENE_DOCKER:-docker}
+JOURNALCTL=${DISK_HYGIENE_JOURNALCTL:-journalctl}
+PGREP=${DISK_HYGIENE_PGREP:-pgrep}
+RUNUSER=${DISK_HYGIENE_RUNUSER:-runuser}
+RUN_USER_DIR=${DISK_HYGIENE_RUN_USER_DIR:-/run/user}
+DF_PATH=${DISK_HYGIENE_DF_PATH:-/}
+
+need_match() { # name value regex
+  if [[ ! $2 =~ $3 ]]; then
+    echo "disk-hygiene: invalid value for $1" >&2
+    exit 2
+  fi
+}
+need_match DISK_HYGIENE_BUILD_CACHE_AGE "$BUILD_CACHE_AGE" '^[0-9]+[smh]$'
+need_match DISK_HYGIENE_BUILD_CACHE_MAX "$BUILD_CACHE_MAX" '^[0-9]+[A-Za-z]{0,3}$'
+need_match DISK_HYGIENE_IMAGE_AGE_DAYS "$IMAGE_AGE_DAYS" '^[0-9]+$'
+need_match DISK_HYGIENE_IMAGE_KEEP "$IMAGE_KEEP" '^[0-9]+$'
+need_match DISK_HYGIENE_WORKSPACE_AGE_DAYS "$WORKSPACE_AGE_DAYS" '^[0-9]+$'
+need_match DISK_HYGIENE_JOURNAL_MAX "$JOURNAL_MAX" '^[0-9]+[KMGT]?$'
+
+read -r -a hold_arr <<<"$HOLD_FILES"
+read -r -a repo_arr <<<"$IMAGE_REPOS"
+read -r -a user_arr <<<"$ROOTLESS_USERS"
+read -r -a runner_arr <<<"$RUNNER_DIRS"
+
+is_apply() { [[ $MODE == apply ]]; }
+
+# --- counters ---------------------------------------------------------------------------
+hold_expired=0
+build_cache_records=0
+images_removed=0
+images_rm_failed=0
+images_kept_in_use=0
+images_kept_newest=0
+images_kept_young=0
+images_kept_other_tags=0
+images_step_skipped=0
+rootless_daemons=0
+runners_idle=0
+runners_busy=0
+runner_entries_removed=0
+runner_entries_skipped=0
+step_failures=0
+use_before='?'
+use_after='?'
+avail_before='?'
+avail_after='?'
+
+# --- helpers ----------------------------------------------------------------------------
+human_bytes() {
+  awk -v b="$1" 'BEGIN { printf "%.1fG", b / 1073741824 }'
+}
+
+read_df() { # sets DF_USE and DF_AVAIL
+  local line used_pct avail_bytes
+  line=$(df -P -B1 "$DF_PATH" 2>/dev/null | awk 'NR == 2 { print $4, $5 }') || line=''
+  read -r avail_bytes used_pct <<<"$line"
+  if [[ -n ${avail_bytes:-} && ${avail_bytes:-} =~ ^[0-9]+$ ]]; then
+    DF_AVAIL=$(human_bytes "$avail_bytes")
+    DF_USE=${used_pct:-?}
+  else
+    DF_AVAIL='?'
+    DF_USE='?'
+  fi
+}
+
+print_summary() {
+  local removed_key=images_removed entries_key=runner_entries_removed
+  if ! is_apply; then
+    removed_key=images_would_remove
+    entries_key=runner_entries_would_remove
+  fi
+  printf 'disk-hygiene: mode=%s held=%s use_before=%s use_after=%s avail_before=%s avail_after=%s' \
+    "$MODE" "$held" "$use_before" "$use_after" "$avail_before" "$avail_after"
+  printf ' build_cache_records=%s %s=%s images_rm_failed=%s images_kept_in_use=%s' \
+    "$build_cache_records" "$removed_key" "$images_removed" "$images_rm_failed" "$images_kept_in_use"
+  printf ' images_kept_newest=%s images_kept_young=%s images_kept_other_tags=%s images_step_skipped=%s' \
+    "$images_kept_newest" "$images_kept_young" "$images_kept_other_tags" "$images_step_skipped"
+  printf ' rootless_daemons=%s runners_idle=%s runners_busy=%s %s=%s runner_entries_skipped=%s' \
+    "$rootless_daemons" "$runners_idle" "$runners_busy" "$entries_key" "$runner_entries_removed" \
+    "$runner_entries_skipped"
+  printf ' hold_expired=%s step_failures=%s journal_max=%s\n' \
+    "$hold_expired" "$step_failures" "$JOURNAL_MAX"
+}
+
+# --- 1. deploy hold ---------------------------------------------------------------------
+# Same rules as deploy-hold.sh: unreadable, no expires=, unparsable expires= or a future
+# expires= hold; an expired hold is ignored. Files are read as key=value data.
+held=0
+check_holds() {
+  local f content line expires now expiry
+  now=$(date -u +%s)
+  for f in ${hold_arr[@]+"${hold_arr[@]}"}; do
+    [[ -e $f ]] || continue
+    if [[ ! -f $f || ! -r $f ]] || ! content=$(cat -- "$f" 2>/dev/null); then
+      held=1
+      continue
+    fi
+    expires=''
+    while IFS= read -r line || [[ -n $line ]]; do
+      line=${line%$'\r'}
+      case "$line" in
+        expires=*) expires=${line#expires=} ;;
+      esac
+    done <<<"$content"
+    if [[ -z $expires ]] || ! expiry=$(date -u -d "$expires" +%s 2>/dev/null); then
+      held=1
+    elif ((expiry > now)); then
+      held=1
+    else
+      hold_expired=$((hold_expired + 1))
+    fi
+  done
+}
+
+check_holds
+if ((held)); then
+  echo "disk-hygiene: skipped, deploy hold present"
+  print_summary
+  exit 0
+fi
+
+# --- 2. df before -----------------------------------------------------------------------
+read_df
+use_before=$DF_USE
+avail_before=$DF_AVAIL
+
+if ! "$DOCKER" info >/dev/null 2>&1; then
+  echo "disk-hygiene: system Docker daemon is unreachable" >&2
+  exit 1
+fi
+
+fail_step() { step_failures=$((step_failures + 1)); }
+
+# --- 3. system build cache --------------------------------------------------------------
+count_cache_records() {
+  local out
+  out=$("$DOCKER" buildx du 2>/dev/null) || { echo 0; return 0; }
+  awk 'NR > 1 && NF >= 3 && $1 !~ /^(Reclaimable|Total|Shared|Private):$/ { n++ } END { print n + 0 }' <<<"$out"
+}
+build_cache_records=$(count_cache_records)
+
+if is_apply; then
+  "$DOCKER" builder prune -f --filter "until=$BUILD_CACHE_AGE" >/dev/null 2>&1 || fail_step
+  "$DOCKER" builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
+fi
+
+# --- 4. system dangling images (never an all-images prune) -------------------------------
+if is_apply; then
+  "$DOCKER" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
+fi
+
+# --- 5. system tagged images ------------------------------------------------------------
+in_list() { # needle, list items...
+  local needle=$1 item
+  shift
+  for item in "$@"; do
+    [[ $item == "$needle" ]] && return 0
+  done
+  return 1
+}
+
+image_step() {
+  local ids inspected rows img repo tag id created d t z epoch now age_limit
+  local -A protected=()
+  local -A cands=()
+  local -a id_arr=()
+
+  if ! ids=$("$DOCKER" ps -aq 2>/dev/null); then
+    images_step_skipped=1
+    return 0
+  fi
+  if [[ -n $ids ]]; then
+    mapfile -t id_arr <<<"$ids"
+    if ! inspected=$("$DOCKER" inspect --format '{{.Image}}' "${id_arr[@]}" 2>/dev/null); then
+      # A container may have vanished between the two calls; retry once, then fail closed.
+      ids=$("$DOCKER" ps -aq 2>/dev/null) || { images_step_skipped=1; return 0; }
+      id_arr=()
+      [[ -z $ids ]] || mapfile -t id_arr <<<"$ids"
+      inspected=''
+      if ((${#id_arr[@]})); then
+        inspected=$("$DOCKER" inspect --format '{{.Image}}' "${id_arr[@]}" 2>/dev/null) \
+          || { images_step_skipped=1; return 0; }
+      fi
+    fi
+    while IFS= read -r img; do
+      [[ -n $img ]] && protected[$img]=1
+    done <<<"$inspected"
+  fi
+
+  if ! rows=$("$DOCKER" image ls --no-trunc --format '{{.Repository}}\t{{.Tag}}\t{{.ID}}\t{{.CreatedAt}}' 2>/dev/null); then
+    images_step_skipped=1
+    return 0
+  fi
+
+  now=$(date -u +%s)
+  age_limit=$((IMAGE_AGE_DAYS * 86400))
+  while IFS=$'\t' read -r repo tag id created; do
+    [[ -n $repo ]] || continue
+    in_list "$repo" ${repo_arr[@]+"${repo_arr[@]}"} || continue
+    if [[ ! $tag =~ ^[0-9a-f]{40}$ ]]; then
+      images_kept_other_tags=$((images_kept_other_tags + 1))
+      continue
+    fi
+    read -r d t z _ <<<"$created"
+    epoch=$(date -u -d "${d:-} ${t:-} ${z:-}" +%s 2>/dev/null) || epoch=-1
+    cands[$repo]+="$epoch"$'\t'"$tag"$'\t'"$id"$'\n'
+  done <<<"$rows"
+
+  local sorted idx epoch2 tag2 id2
+  for repo in ${repo_arr[@]+"${repo_arr[@]}"}; do
+    [[ -n ${cands[$repo]:-} ]] || continue
+    sorted=$(printf '%s' "${cands[$repo]}" | sort -t$'\t' -k1,1nr)
+    idx=0
+    while IFS=$'\t' read -r epoch2 tag2 id2; do
+      [[ -n $tag2 ]] || continue
+      idx=$((idx + 1))
+      if ((idx <= IMAGE_KEEP)); then
+        images_kept_newest=$((images_kept_newest + 1))
+      elif ((epoch2 < 0 || now - epoch2 < age_limit)); then
+        images_kept_young=$((images_kept_young + 1))
+      elif [[ -n ${protected[$id2]:-} ]]; then
+        images_kept_in_use=$((images_kept_in_use + 1))
+      elif is_apply; then
+        if "$DOCKER" image rm "$repo:$tag2" >/dev/null 2>&1; then
+          images_removed=$((images_removed + 1))
+        else
+          images_rm_failed=$((images_rm_failed + 1))
+        fi
+      else
+        images_removed=$((images_removed + 1))
+      fi
+    done <<<"$sorted"
+  done
+}
+image_step
+
+# --- 6. rootless daemons: build cache and dangling images only ---------------------------
+rootless_docker() { # user uid args...
+  local user=$1 uid=$2
+  shift 2
+  "$RUNUSER" -u "$user" -- env "XDG_RUNTIME_DIR=$RUN_USER_DIR/$uid" \
+    "DOCKER_HOST=unix://$RUN_USER_DIR/$uid/docker.sock" "$DOCKER" "$@"
+}
+
+for user in ${user_arr[@]+"${user_arr[@]}"}; do
+  uid=$(id -u "$user" 2>/dev/null) || continue
+  [[ -e $RUN_USER_DIR/$uid/docker.sock ]] || continue
+  rootless_daemons=$((rootless_daemons + 1))
+  if is_apply; then
+    rootless_docker "$user" "$uid" builder prune -f --filter "until=$BUILD_CACHE_AGE" >/dev/null 2>&1 || fail_step
+    rootless_docker "$user" "$uid" builder prune -f --max-used-space "$BUILD_CACHE_MAX" >/dev/null 2>&1 || fail_step
+    rootless_docker "$user" "$uid" image prune -f --filter "until=$((IMAGE_AGE_DAYS * 24))h" >/dev/null 2>&1 || fail_step
+  fi
+done
+
+# --- 7. runner work dirs ----------------------------------------------------------------
+WORKER_RC=0
+WORKER_LINES=''
+load_workers() {
+  WORKER_RC=0
+  WORKER_LINES=$("$PGREP" -a -x Runner.Worker 2>/dev/null) || WORKER_RC=$?
+}
+
+# True (0) when runner dir $1 must be treated as busy. A pgrep error (rc > 1) or a worker
+# whose command line does not start with a configured runner's bin/ makes every runner busy.
+runner_busy() {
+  local target=$1 line cmd d attributed
+  load_workers
+  if ((WORKER_RC > 1)); then
+    return 0
+  fi
+  [[ -n $WORKER_LINES ]] || return 1
+  while IFS= read -r line; do
+    [[ -n $line ]] || continue
+    cmd=${line#* }
+    attributed=0
+    for d in ${runner_arr[@]+"${runner_arr[@]}"}; do
+      if [[ $cmd == "${d%/}/bin/"* ]]; then
+        attributed=1
+        if [[ $d == "$target" ]]; then
+          return 0
+        fi
+      fi
+    done
+    if ((attributed == 0)); then
+      return 0
+    fi
+  done <<<"$WORKER_LINES"
+  return 1
+}
+
+# Handle one candidate entry of an idle runner. Returns 3 when the runner became busy.
+consider_entry() { # runner_dir real_runner_dir entry
+  local runner=$1 real=$2 entry=$3 resolved fresh
+  if [[ -L $entry ]]; then
+    runner_entries_skipped=$((runner_entries_skipped + 1))
+    return 0
+  fi
+  if ! resolved=$(realpath -e -- "$entry" 2>/dev/null) || [[ $resolved != "$real"/* ]]; then
+    runner_entries_skipped=$((runner_entries_skipped + 1))
+    return 0
+  fi
+  # Stale only when nothing inside, including the entry itself, changed recently.
+  if ! fresh=$(find "$entry" -mmin "-$((WORKSPACE_AGE_DAYS * 1440))" -print -quit 2>/dev/null); then
+    runner_entries_skipped=$((runner_entries_skipped + 1))
+    return 0
+  fi
+  [[ -z $fresh ]] || return 0
+  if runner_busy "$runner"; then
+    return 3
+  fi
+  if is_apply; then
+    if rm -rf --one-file-system -- "$entry" 2>/dev/null; then
+      runner_entries_removed=$((runner_entries_removed + 1))
+    else
+      fail_step
+    fi
+  else
+    runner_entries_removed=$((runner_entries_removed + 1))
+  fi
+  return 0
+}
+
+clean_runner() { # runner_dir
+  local runner=$1 real work diag entry rc
+  local -a entries=()
+  real=$(realpath -e -- "$runner" 2>/dev/null) || return 0
+  work=$real/_work
+  diag=$real/_diag
+  if [[ -d $work/_temp ]]; then
+    while IFS= read -r -d '' entry; do entries+=("$entry"); done \
+      < <(find "$work/_temp" -mindepth 1 -maxdepth 1 -print0 2>/dev/null)
+  fi
+  if [[ -d $work ]]; then
+    while IFS= read -r -d '' entry; do entries+=("$entry"); done \
+      < <(find "$work" -mindepth 1 -maxdepth 1 -name '[!_]*' \( -type d -o -type l \) -print0 2>/dev/null)
+  fi
+  if [[ -d $diag ]]; then
+    while IFS= read -r -d '' entry; do entries+=("$entry"); done \
+      < <(find "$diag" -mindepth 1 -maxdepth 1 \( -type f -o -type l \) -print0 2>/dev/null)
+  fi
+  for entry in ${entries[@]+"${entries[@]}"}; do
+    rc=0
+    consider_entry "$runner" "$real" "$entry" || rc=$?
+    if ((rc == 3)); then
+      return 0
+    fi
+  done
+}
+
+for runner in ${runner_arr[@]+"${runner_arr[@]}"}; do
+  [[ -d $runner ]] || continue
+  if runner_busy "$runner"; then
+    runners_busy=$((runners_busy + 1))
+    continue
+  fi
+  runners_idle=$((runners_idle + 1))
+  clean_runner "$runner"
+done
+
+# --- 8. journald ------------------------------------------------------------------------
+if command -v "$JOURNALCTL" >/dev/null 2>&1; then
+  if is_apply; then
+    "$JOURNALCTL" "--vacuum-size=$JOURNAL_MAX" >/dev/null 2>&1 || fail_step
+  fi
+fi
+
+# --- 9. df after and summary ------------------------------------------------------------
+read_df
+use_after=$DF_USE
+avail_after=$DF_AVAIL
+print_summary

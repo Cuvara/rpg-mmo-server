@@ -1,0 +1,580 @@
+"""Offline contract for host/disk-hygiene.sh: the real script runs under bash against fake
+docker, journalctl, pgrep, runuser, id and df commands put first on PATH. Every fake logs its
+calls to one file and answers from fixture files, so the tests assert which commands ran."""
+
+import datetime
+import os
+import pathlib
+import re
+import stat
+import subprocess
+import tempfile
+import unittest
+
+from test_cd_deploy import BASH, DEPLOY, posix
+
+SCRIPT = DEPLOY / "host" / "disk-hygiene.sh"
+
+FAKES = {
+    "docker": r'''#!/usr/bin/env bash
+echo "docker|${DOCKER_HOST:-}|$*" >> "$FAKE_LOG"
+F="$FAKE_DIR"
+case "$1" in
+  info) [[ -e $F/docker_down ]] && exit 1; exit 0 ;;
+  ps) cat "$F/ps.txt" 2>/dev/null; exit 0 ;;
+  inspect)
+    [[ -e $F/inspect_fail ]] && exit 1
+    shift 3
+    for c in "$@"; do awk -v c="$c" '$1 == c { print $2 }' "$F/containers.txt"; done
+    exit 0 ;;
+  image)
+    case "$2" in
+      ls) cat "$F/images.txt" 2>/dev/null; exit 0 ;;
+      rm) [[ -e $F/rm_fail ]] && exit 1; exit 0 ;;
+    esac ;;
+  buildx) [[ $2 == du ]] && cat "$F/buildx_du.txt" 2>/dev/null; exit 0 ;;
+esac
+exit 0
+''',
+    "journalctl": '#!/usr/bin/env bash\necho "journalctl|$*" >> "$FAKE_LOG"\nexit 0\n',
+    "runuser": '#!/usr/bin/env bash\necho "runuser|$*" >> "$FAKE_LOG"\nshift 3\nexec "$@"\n',
+    "id": ('#!/usr/bin/env bash\necho "id|$*" >> "$FAKE_LOG"\n'
+           '[[ $2 == ghrunner ]] && { echo 1002; exit 0; }\nexit 1\n'),
+    "df": r'''#!/usr/bin/env bash
+echo "df|$*" >> "$FAKE_LOG"
+n=$(cat "$FAKE_DIR/df.count" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$FAKE_DIR/df.count"
+f="$FAKE_DIR/df$n.txt"; [[ -e $f ]] || f="$FAKE_DIR/df2.txt"
+cat "$f"
+''',
+    "pgrep": r'''#!/usr/bin/env bash
+echo "pgrep|$*" >> "$FAKE_LOG"
+F="$FAKE_DIR"
+n=$(cat "$F/pgrep.count" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$F/pgrep.count"
+if [[ -e $F/pgrep.busy_from ]] && (( n >= $(cat "$F/pgrep.busy_from") )); then
+  cat "$F/pgrep.busy.txt"; exit 0
+fi
+[[ -e $F/pgrep.rc ]] && exit "$(cat "$F/pgrep.rc")"
+if [[ -s $F/pgrep.txt ]]; then cat "$F/pgrep.txt"; exit 0; fi
+exit 1
+''',
+}
+
+DF = ("Filesystem 1-blocks Used Available Capacity Mounted on\n"
+      "/dev/x {total} {used} {avail} {pct}% /\n")
+SUMMARY = re.compile(r"^disk-hygiene: mode=(apply|dry-run)( [a-z_]+=[^ ]+)+$")
+
+
+def sha(n):
+    return f"{n:040x}"
+
+
+def image_id(n):
+    return f"sha256:{n:064x}"
+
+
+def created(days):
+    when = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)
+    return when.strftime("%Y-%m-%d %H:%M:%S +0000 UTC")
+
+
+def age(path, days):
+    """Backdate a file or a whole tree, directories last so their mtime stays old."""
+    stamp = (datetime.datetime.now().timestamp()) - days * 86400
+    path = pathlib.Path(path)
+    if path.is_dir() and not path.is_symlink():
+        for dirpath, dirnames, filenames in os.walk(path, topdown=False):
+            for name in filenames:
+                os.utime(os.path.join(dirpath, name), (stamp, stamp))
+            os.utime(dirpath, (stamp, stamp))
+    else:
+        os.utime(path, (stamp, stamp))
+
+
+REPO_A = "rpg-mmo/gameserver-dotnet"
+REPO_B = "rpg-mmo/gateway"
+
+
+@unittest.skipUnless(BASH, "bash is not available")
+class DiskHygieneTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = pathlib.Path(self.tmp.name)
+        self.bin = self.root / "bin"
+        self.fake = self.root / "fake"
+        self.run_user = self.root / "runuser-dir"
+        self.log = self.root / "calls.log"
+        for d in (self.bin, self.fake, self.run_user):
+            d.mkdir()
+        for name, body in FAKES.items():
+            path = self.bin / name
+            path.write_text(body, encoding="utf-8", newline="\n")
+            path.chmod(path.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
+        self.hold = self.root / "deploy-hold"
+        self.images = []
+        self.containers = []
+        self.runners = []
+        self.write_df(90, 3221225472, 84, 4831838208)
+
+    # ---- fixtures -------------------------------------------------------------------
+    def write_df(self, pct1, avail1, pct2, avail2):
+        total = 31138512896
+        for n, (pct, avail) in enumerate(((pct1, avail1), (pct2, avail2)), start=1):
+            (self.fake / f"df{n}.txt").write_text(
+                DF.format(total=total, used=total - avail, avail=avail, pct=pct),
+                encoding="utf-8", newline="\n")
+
+    def add_image(self, repo, tag, n, days):
+        self.images.append(f"{repo}\t{tag}\t{image_id(n)}\t{created(days)}")
+
+    def add_container(self, cid, n):
+        self.containers.append((cid, image_id(n)))
+
+    def make_runner(self, name):
+        runner = self.root / name
+        for sub in ("bin", "_work/_tool", "_work/_actions", "_work/_temp", "_diag"):
+            (runner / sub).mkdir(parents=True)
+        self.runners.append(runner)
+        return runner
+
+    def put(self, path, content="x", days=0):
+        path = pathlib.Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        if days:
+            age(path, days)
+        return path
+
+    def flush_fixtures(self):
+        (self.fake / "images.txt").write_text("\n".join(self.images) + ("\n" if self.images else ""),
+                                              encoding="utf-8", newline="\n")
+        (self.fake / "ps.txt").write_text("".join(f"{c}\n" for c, _ in self.containers),
+                                          encoding="utf-8", newline="\n")
+        (self.fake / "containers.txt").write_text("".join(f"{c} {i}\n" for c, i in self.containers),
+                                                  encoding="utf-8", newline="\n")
+        if not (self.fake / "buildx_du.txt").exists():
+            (self.fake / "buildx_du.txt").write_text(
+                "ID RECLAIMABLE SIZE LAST ACCESSED\n"
+                "aaaaaaaaaa true 1.2GB 4 days ago\nbbbbbbbbbb true 300MB 5 days ago\n"
+                "Reclaimable: 1.5GB\nTotal: 1.5GB\n", encoding="utf-8", newline="\n")
+
+    def run_script(self, *args, env=None, runners=True):
+        self.flush_fixtures()
+        environ = {k: v for k, v in os.environ.items() if not k.startswith("DISK_HYGIENE_")}
+        environ["PATH"] = os.pathsep.join([str(self.bin), *self.tool_dirs(), environ.get("PATH", "")])
+        environ.update(
+            FAKE_LOG=posix(self.log), FAKE_DIR=posix(self.fake),
+            DISK_HYGIENE_HOLD_FILES=posix(self.hold),
+            DISK_HYGIENE_RUNNER_DIRS=" ".join(posix(r) for r in self.runners) if runners else "",
+            DISK_HYGIENE_ROOTLESS_USERS="",
+            DISK_HYGIENE_RUN_USER_DIR=posix(self.run_user),
+            HOME=posix(self.root),
+        )
+        environ.update(env or {})
+        return subprocess.run([BASH, posix(SCRIPT), *args], cwd=self.root, env=environ,
+                              capture_output=True, text=True)
+
+    @staticmethod
+    def tool_dirs():
+        """On Windows put Git's POSIX tools ahead of System32 (find.exe, sort.exe there differ)."""
+        if os.name != "nt":
+            return []
+        base = pathlib.Path(BASH).parent
+        return [str(d) for d in (base, base.parent / "usr" / "bin") if (d / "sort.exe").exists()]
+
+    def calls(self):
+        if not self.log.exists():
+            return []
+        return [line.split("|", 2) for line in self.log.read_text(encoding="utf-8").splitlines()]
+
+    def docker_args(self, host=None):
+        return [c[2] for c in self.calls()
+                if c[0] == "docker" and (host is None or c[1] == host)]
+
+    def mutating(self):
+        out = []
+        for call in self.calls():
+            if call[0] == "docker" and re.match(r"(builder prune|image prune|image rm)", call[2]):
+                out.append(call)
+            elif call[0] == "journalctl" and "--vacuum" in call[1]:
+                out.append(call)
+        return out
+
+    def removed_tags(self):
+        return [a[len("image rm "):] for a in self.docker_args() if a.startswith("image rm ")]
+
+    @staticmethod
+    def summary(proc):
+        lines = [ln for ln in proc.stdout.splitlines() if ln.startswith("disk-hygiene: mode=")]
+        assert lines, proc.stdout + proc.stderr
+        return lines[-1], dict(kv.split("=", 1) for kv in lines[-1].split()[1:])
+
+    def ok(self, proc):
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        return self.summary(proc)
+
+    @staticmethod
+    def future():
+        return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)
+                ).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def full_scenario(self):
+        """Old images, a stale runner workspace, a rootless socket: something to delete."""
+        for n in range(1, 6):
+            self.add_image(REPO_A, sha(n), n, 10 + n)
+        runner = self.make_runner("runner1")
+        stale = self.put(runner / "_work" / "repo1" / "a.txt")
+        age(stale.parent, 30)
+        sock = self.run_user / "1002" / "docker.sock"
+        sock.parent.mkdir()
+        sock.write_text("", encoding="utf-8")
+        return runner, stale.parent
+
+    # ---- dry run, mode and arguments --------------------------------------------------
+    def test_dry_run_is_default_and_calls_no_mutating_command(self):
+        _, ws = self.full_scenario()
+        proc = self.run_script(env={"DISK_HYGIENE_ROOTLESS_USERS": "ghrunner", "DISK_HYGIENE_IMAGE_KEEP": "1"})
+        line, kv = self.ok(proc)
+        self.assertEqual(kv["mode"], "dry-run")
+        self.assertEqual(self.mutating(), [])
+        self.assertEqual(kv["images_would_remove"], "4")
+        self.assertEqual(kv["runner_entries_would_remove"], "1")
+        self.assertEqual(kv["rootless_daemons"], "1")
+        self.assertTrue(ws.exists())
+        self.assertEqual(kv["build_cache_records"], "2")
+        self.assertFalse([c for c in self.calls() if c[0] == "runuser"])
+
+    def test_explicit_dry_run_flag_is_the_same(self):
+        self.full_scenario()
+        self.ok(self.run_script("--dry-run"))
+        self.assertEqual(self.mutating(), [])
+
+    def test_apply_prunes_cache_images_and_journal_with_the_configured_limits(self):
+        self.full_scenario()
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "1"})
+        _, kv = self.ok(proc)
+        self.assertEqual(kv["mode"], "apply")
+        args = self.docker_args()
+        self.assertIn("builder prune -f --filter until=72h", args)
+        self.assertIn("builder prune -f --max-used-space 1gb", args)
+        self.assertIn("image prune -f --filter until=72h", args)
+        self.assertTrue([c for c in self.calls() if c[0] == "journalctl" and "--vacuum-size=200M" in c[1]])
+        self.assertEqual(kv["images_removed"], "4")
+        self.assertEqual(kv["use_before"], "90%")
+        self.assertEqual(kv["use_after"], "84%")
+        self.assertEqual(kv["avail_before"], "3.0G")
+        self.assertEqual(kv["avail_after"], "4.5G")
+
+    def test_unknown_argument_is_a_usage_error(self):
+        proc = self.run_script("--bogus")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_help_exits_zero_and_changes_nothing(self):
+        proc = self.run_script("--help")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("Dry run is the default", proc.stdout)
+        self.assertEqual(self.calls(), [])
+
+    def test_invalid_configuration_is_a_usage_error(self):
+        for name, value in (("DISK_HYGIENE_IMAGE_KEEP", "-1"), ("DISK_HYGIENE_IMAGE_AGE_DAYS", "x"),
+                            ("DISK_HYGIENE_BUILD_CACHE_AGE", "--all"), ("DISK_HYGIENE_JOURNAL_MAX", "1;2"),
+                            ("DISK_HYGIENE_WORKSPACE_AGE_DAYS", "1.5")):
+            with self.subTest(name=name):
+                proc = self.run_script("--apply", env={name: value})
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertEqual(self.mutating(), [])
+
+    def test_unreachable_docker_exits_one_and_changes_nothing(self):
+        (self.fake / "docker_down").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertEqual(self.mutating(), [])
+
+    # ---- deploy hold ------------------------------------------------------------------
+    def test_valid_hold_skips_everything(self):
+        _, ws = self.full_scenario()
+        self.hold.write_text(f"owner=measure\ntask=t1\nexpires={self.future()}\n", encoding="utf-8")
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"})
+        line, kv = self.ok(proc)
+        self.assertIn("disk-hygiene: skipped, deploy hold present", proc.stdout)
+        self.assertEqual(kv["held"], "1")
+        self.assertEqual(self.calls(), [])
+        self.assertTrue(ws.exists())
+
+    def test_expired_hold_does_not_hold(self):
+        self.full_scenario()
+        self.hold.write_text("expires=2000-01-01T00:00:00Z\n", encoding="utf-8")
+        proc = self.run_script("--apply")
+        line, kv = self.ok(proc)
+        self.assertEqual(kv["held"], "0")
+        self.assertEqual(kv["hold_expired"], "1")
+        self.assertTrue(self.mutating())
+        self.assertTrue(self.hold.exists())
+
+    def test_hold_without_expires_holds(self):
+        self.full_scenario()
+        self.hold.write_text("owner=measure\ntask=t1\n", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertEqual(kv["held"], "1")
+        self.assertEqual(self.calls(), [])
+
+    def test_hold_with_unparsable_expires_holds_and_is_never_executed(self):
+        self.hold.write_text("expires=$(touch executed)\nowner=`touch executed2`\n", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertEqual(kv["held"], "1")
+        self.assertFalse((self.root / "executed").exists())
+        self.assertFalse((self.root / "executed2").exists())
+
+    def test_hold_with_crlf_line_endings_is_parsed(self):
+        self.hold.write_bytes(f"expires=2000-01-01T00:00:00Z\r\n".encode())
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertEqual(kv["held"], "0")
+
+    def test_any_one_of_several_hold_files_holds(self):
+        second = self.root / "second-hold"
+        second.write_text(f"expires={self.future()}\n", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", env={
+            "DISK_HYGIENE_HOLD_FILES": f"{posix(self.hold)} {posix(second)}"}))
+        self.assertEqual(kv["held"], "1")
+        self.assertEqual(self.calls(), [])
+
+    # ---- images -----------------------------------------------------------------------
+    def test_images_used_by_any_container_are_never_removed(self):
+        for n in range(1, 6):
+            self.add_image(REPO_A, sha(n), n, 10 + n)
+        self.add_container("c-running", 2)
+        self.add_container("c-exited", 3)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "1"}))
+        self.assertEqual(sorted(self.removed_tags()), sorted([f"{REPO_A}:{sha(4)}", f"{REPO_A}:{sha(5)}"]))
+        self.assertEqual((kv["images_kept_in_use"], kv["images_kept_newest"], kv["images_removed"]),
+                         ("2", "1", "2"))
+
+    def test_a_failed_container_lookup_removes_no_image(self):
+        for n in range(1, 4):
+            self.add_image(REPO_A, sha(n), n, 20 + n)
+        self.add_container("c1", 3)
+        (self.fake / "inspect_fail").write_text("", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        self.assertEqual(self.removed_tags(), [])
+        self.assertEqual(kv["images_step_skipped"], "1")
+
+    def test_non_sha_tags_and_other_repositories_are_never_removed(self):
+        self.add_image(REPO_A, "dev", 1, 30)
+        self.add_image(REPO_A, "cuvara-" + sha(2), 2, 30)
+        self.add_image(REPO_A, "prev-abc", 3, 30)
+        self.add_image(REPO_B, "drill-prev-x", 4, 30)
+        self.add_image("other/app", sha(5), 5, 30)
+        self.add_image("<none>", "<none>", 6, 30)
+        self.add_image(REPO_A, sha(0xabc).upper(), 7, 30)
+        self.add_image(REPO_A, sha(8)[:-1], 8, 30)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        self.assertEqual(self.removed_tags(), [])
+        self.assertEqual(kv["images_kept_other_tags"], "6")
+
+    def test_newest_keep_images_are_kept_per_repository(self):
+        for n in range(1, 6):
+            self.add_image(REPO_A, sha(n), n, 10 + n)
+            self.add_image(REPO_B, sha(100 + n), 100 + n, 10 + n)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "3"}))
+        self.assertEqual(sorted(self.removed_tags()), sorted(
+            [f"{REPO_A}:{sha(4)}", f"{REPO_A}:{sha(5)}", f"{REPO_B}:{sha(104)}", f"{REPO_B}:{sha(105)}"]))
+        self.assertEqual(kv["images_kept_newest"], "6")
+
+    def test_images_younger_than_the_age_limit_are_kept(self):
+        self.add_image(REPO_A, sha(1), 1, 1)
+        self.add_image(REPO_A, sha(2), 2, 2)
+        self.add_image(REPO_A, sha(3), 3, 9)
+        _, kv = self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        self.assertEqual(self.removed_tags(), [f"{REPO_A}:{sha(3)}"])
+        self.assertEqual(kv["images_kept_young"], "2")
+
+    def test_an_unparsable_creation_time_keeps_the_image(self):
+        self.images.append(f"{REPO_A}\t{sha(1)}\t{image_id(1)}\tnot a date")
+        self.add_image(REPO_A, sha(2), 2, 30)
+        self.ok(self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        self.assertEqual(self.removed_tags(), [f"{REPO_A}:{sha(2)}"])
+
+    def test_a_failed_image_removal_is_counted_and_does_not_abort(self):
+        self.add_image(REPO_A, sha(1), 1, 30)
+        self.add_image(REPO_A, sha(2), 2, 31)
+        (self.fake / "rm_fail").write_text("", encoding="utf-8")
+        proc = self.run_script("--apply", env={"DISK_HYGIENE_IMAGE_KEEP": "0"})
+        _, kv = self.ok(proc)
+        self.assertEqual((kv["images_rm_failed"], kv["images_removed"]), ("2", "0"))
+        self.assertTrue([c for c in self.calls() if c[0] == "journalctl"])
+
+    def test_image_removal_never_forces_and_no_wide_prune_or_volume_command_ever_runs(self):
+        self.full_scenario()
+        self.ok(self.run_script("--apply", env={
+            "DISK_HYGIENE_ROOTLESS_USERS": "ghrunner", "DISK_HYGIENE_IMAGE_KEEP": "0"}))
+        for call in (c for c in self.calls() if c[0] == "docker"):
+            args = call[2]
+            self.assertNotIn("volume", args)
+            self.assertNotIn("system", args)
+            if args.startswith("image rm"):
+                self.assertNotRegex(args, r"( -f| --force)")
+            if "prune" in args:
+                self.assertNotRegex(args, r"(^| )(-a|--all)( |$)")
+        self.assertTrue(self.removed_tags())
+
+    # ---- rootless daemons -------------------------------------------------------------
+    def test_rootless_prune_runs_only_when_the_socket_exists(self):
+        env = {"DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"}
+        self.add_image(REPO_A, sha(1), 1, 30)
+        self.ok(self.run_script("--apply", env=env))
+        self.assertEqual([c for c in self.calls() if c[0] == "runuser"], [])
+        self.assertEqual([c for c in self.calls() if c[0] == "docker" and c[1]], [])
+
+        self.log.unlink()
+        sock = self.run_user / "1002" / "docker.sock"
+        sock.parent.mkdir()
+        sock.write_text("", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply", env=env))
+        self.assertEqual(kv["rootless_daemons"], "1")
+        rootless = [c for c in self.calls() if c[0] == "docker" and c[1]]
+        self.assertTrue(all(c[1].startswith("unix://") and c[1].endswith("/1002/docker.sock") for c in rootless))
+        self.assertEqual(sorted(c[2] for c in rootless), sorted([
+            "builder prune -f --filter until=72h", "builder prune -f --max-used-space 1gb",
+            "image prune -f --filter until=72h"]))
+        self.assertTrue([c for c in self.calls() if c[0] == "runuser" and c[1].startswith("-u ghrunner -- ")])
+
+    def test_rootless_dry_run_calls_nothing_on_the_rootless_daemon(self):
+        self.full_scenario()
+        _, kv = self.ok(self.run_script(env={"DISK_HYGIENE_ROOTLESS_USERS": "ghrunner"}))
+        self.assertEqual(kv["rootless_daemons"], "1")
+        self.assertEqual([c for c in self.calls() if c[0] in ("runuser",) or (c[0] == "docker" and c[1])], [])
+
+    # ---- runner work dirs -------------------------------------------------------------
+    def worker_line(self, runner, pid=4242):
+        return f"{pid} {posix(runner)}/bin/Runner.Worker spawnclient 3 4\n"
+
+    def test_a_busy_runners_workspace_is_untouched(self):
+        busy = self.make_runner("busy")
+        idle = self.make_runner("idle")
+        busy_ws = self.put(busy / "_work" / "repo" / "f.txt").parent
+        idle_ws = self.put(idle / "_work" / "repo" / "f.txt").parent
+        age(busy_ws, 30)
+        age(idle_ws, 30)
+        (self.fake / "pgrep.txt").write_text(self.worker_line(busy), encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertTrue(busy_ws.exists())
+        self.assertFalse(idle_ws.exists())
+        self.assertEqual((kv["runners_busy"], kv["runners_idle"], kv["runner_entries_removed"]), ("1", "1", "1"))
+
+    def test_a_worker_that_cannot_be_attributed_blocks_every_runner(self):
+        first = self.make_runner("r1")
+        second = self.make_runner("r2")
+        spaces = [self.put(r / "_work" / "repo" / "f.txt").parent for r in (first, second)]
+        for ws in spaces:
+            age(ws, 30)
+        (self.fake / "pgrep.txt").write_text("4242 /opt/other/bin/Runner.Worker spawnclient 3 4\n",
+                                             encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertTrue(all(ws.exists() for ws in spaces))
+        self.assertEqual((kv["runners_busy"], kv["runners_idle"], kv["runner_entries_removed"]), ("2", "0", "0"))
+
+    def test_a_pgrep_error_blocks_every_runner(self):
+        runner = self.make_runner("r1")
+        ws = self.put(runner / "_work" / "repo" / "f.txt").parent
+        age(ws, 30)
+        (self.fake / "pgrep.rc").write_text("2", encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertTrue(ws.exists())
+        self.assertEqual(kv["runners_busy"], "1")
+
+    def test_a_runner_that_turns_busy_before_a_removal_is_left_alone(self):
+        runner = self.make_runner("r1")
+        ws = self.put(runner / "_work" / "repo" / "f.txt").parent
+        age(ws, 30)
+        (self.fake / "pgrep.busy_from").write_text("2", encoding="utf-8")
+        (self.fake / "pgrep.busy.txt").write_text(self.worker_line(runner), encoding="utf-8")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertTrue(ws.exists())
+        self.assertEqual(kv["runner_entries_removed"], "0")
+
+    def test_stale_entries_go_fresh_ones_and_runner_files_stay(self):
+        runner = self.make_runner("r1")
+        work = runner / "_work"
+        stale_ws = self.put(work / "old_repo" / "a" / "f.txt").parents[1]
+        fresh_ws = self.put(work / "new_repo" / "f.txt").parent
+        mixed_ws = self.put(work / "mixed" / "old.txt").parent
+        self.put(mixed_ws / "new.txt")
+        age(mixed_ws / "old.txt", 30)
+        age(stale_ws, 30)
+        stale_tmp = self.put(work / "_temp" / "old_tmp" / "f.txt").parent
+        fresh_tmp = self.put(work / "_temp" / "new_tmp" / "f.txt").parent
+        age(stale_tmp, 30)
+        stale_diag = self.put(runner / "_diag" / "Worker_old.log", days=30)
+        fresh_diag = self.put(runner / "_diag" / "Worker_new.log")
+        keep = [
+            self.put(work / "_tool" / "node" / "bin", days=30),
+            self.put(work / "_actions" / "x" / "action.yml", days=30),
+            self.put(runner / ".runner", days=30),
+            self.put(runner / ".credentials", days=30),
+            self.put(runner / "bin" / "Runner.Listener", days=30),
+        ]
+        for path in (work / "_tool", work / "_actions"):
+            age(path, 30)
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertFalse(stale_ws.exists())
+        self.assertFalse(stale_tmp.exists())
+        self.assertFalse(stale_diag.exists())
+        for path in (fresh_ws, mixed_ws, fresh_tmp, fresh_diag, *keep, work / "_temp", work / "_tool"):
+            self.assertTrue(path.exists(), path)
+        self.assertEqual(kv["runner_entries_removed"], "3")
+
+    def test_a_symlink_entry_pointing_outside_the_runner_is_not_followed(self):
+        runner = self.make_runner("r1")
+        outside = self.root / "outside"
+        victim = self.put(outside / "precious.txt", days=30)
+        age(outside, 30)
+        try:
+            os.symlink(outside, runner / "_work" / "link", target_is_directory=True)
+            os.symlink(outside, runner / "_work" / "_temp" / "link2", target_is_directory=True)
+            os.symlink(victim, runner / "_diag" / "link3")
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"cannot create symlinks here: {exc}")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertTrue(victim.exists())
+        self.assertTrue(outside.exists())
+        self.assertEqual(kv["runner_entries_removed"], "0")
+
+    def test_a_missing_runner_dir_is_skipped(self):
+        self.runners.append(self.root / "does-not-exist")
+        _, kv = self.ok(self.run_script("--apply"))
+        self.assertEqual((kv["runners_idle"], kv["runners_busy"]), ("0", "0"))
+
+    def test_the_workspace_age_limit_is_configurable(self):
+        runner = self.make_runner("r1")
+        ws = self.put(runner / "_work" / "repo" / "f.txt").parent
+        age(ws, 3)
+        self.ok(self.run_script("--apply"))
+        self.assertTrue(ws.exists())
+        self.ok(self.run_script("--apply", env={"DISK_HYGIENE_WORKSPACE_AGE_DAYS": "2"}))
+        self.assertFalse(ws.exists())
+
+    # ---- output -----------------------------------------------------------------------
+    def test_summary_is_counts_only_with_no_names_paths_or_addresses(self):
+        self.full_scenario()
+        self.add_container("c1", 2)
+        proc = self.run_script("--apply", env={
+            "DISK_HYGIENE_ROOTLESS_USERS": "ghrunner", "DISK_HYGIENE_IMAGE_KEEP": "1"})
+        line, _ = self.ok(proc)
+        self.assertRegex(line, SUMMARY)
+        everything = proc.stdout + proc.stderr
+        for secret in ("rpg-mmo", "gameserver", sha(1), "sha256", self.root.name, "/home", "runner1",
+                       "ghrunner"):
+            self.assertNotIn(secret, everything)
+        self.assertNotRegex(everything, r"\d+\.\d+\.\d+\.\d+")
+
+    def test_dry_run_summary_uses_would_keys(self):
+        self.full_scenario()
+        line, kv = self.ok(self.run_script())
+        self.assertRegex(line, SUMMARY)
+        self.assertIn("images_would_remove", kv)
+        self.assertNotIn("images_removed", kv)
+
+
+if __name__ == "__main__":
+    unittest.main()
