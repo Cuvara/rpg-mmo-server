@@ -31,7 +31,7 @@ Branch `test/measure/burn-in-burn-in-start`, HEAD `1ba9809d`. Orca Run `run_a303
 
 ## Times for the run lead
 - START 2026-12-17T02:02:40Z, END 2026-12-24T02:02:40Z.
-- Restore spot-check window 2026-12-19T02:02:40Z .. 2026-12-21T02:02:40Z. HUMAN GATE db-backup-restore: command in the record section 6 (from /home/ubuntu/burn-in-20261217/backend/deploy: `set -a; . /etc/rpg-mmo/offsite.env; set +a; bash host/burn-in-restore-spotcheck.sh --identity <IDENTITY_FILE> --set latest`, run with --dry-run first). The age identity must be brought for the run and removed after.
+- Restore spot-check window 2026-12-19T02:02:40Z .. 2026-12-22T02:02:40Z. HUMAN GATE db-backup-restore: command in the record section 6 (from /home/ubuntu/burn-in-20261217/backend/deploy: `set -a; . /etc/rpg-mmo/offsite.env; set +a; bash host/burn-in-restore-spotcheck.sh --identity <IDENTITY_FILE> --set latest`, run with --dry-run first). The age identity must be brought for the run and removed after.
 - Phase 2 at or after 2026-12-24T02:32:40Z (END + 30 min); procedure in record section 10.
 
 ## Limitations
