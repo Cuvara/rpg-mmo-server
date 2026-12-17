@@ -30,7 +30,9 @@
 #   OFFSITE_AGE_RECIPIENTS      age public keys (age1...), space- or comma-separated
 #   OFFSITE_AGE_RECIPIENTS_FILE age recipients file, one key per line
 #                               (either or both; neither -> refuse)
-#   OFFSITE_RETENTION_DAYS      delete remote sets older than this (default 30)
+#   OFFSITE_RETENTION_DAYS      delete/report remote sets older than this (default 35)
+#   OFFSITE_PRUNE_MODE          script (delete) or lifecycle (report only; default script)
+#   OFFSITE_KEEP_MIN            newest valid sets never deleted in script mode (default 7)
 #   OFFSITE_MAX_AGE_HOURS       refuse a local dump older than this (default 26)
 #   OFFSITE_INCLUDE_REDIS       1 = include the Redis RDB (default), 0 = skip
 #   BACKUP_DIR                  local root (default /var/backups/rpg-mmo)
@@ -56,7 +58,9 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 APPLY=0
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/rpg-mmo}"
 INCLUDE_REDIS="${OFFSITE_INCLUDE_REDIS:-1}"
-RETENTION_DAYS="${OFFSITE_RETENTION_DAYS:-30}"
+RETENTION_DAYS="${OFFSITE_RETENTION_DAYS:-35}"
+PRUNE_MODE="${OFFSITE_PRUNE_MODE:-script}"
+KEEP_MIN="${OFFSITE_KEEP_MIN:-7}"
 MAX_AGE_HOURS="${OFFSITE_MAX_AGE_HOURS:-26}"
 S3_URI="${OFFSITE_S3_URI:-}"
 S3_ENDPOINT="${OFFSITE_S3_ENDPOINT:-}"
@@ -103,6 +107,12 @@ REDIS_BACKUP_DIR="${REDIS_BACKUP_DIR:-$BACKUP_DIR/redis}"
 
 [[ "$RETENTION_DAYS" =~ ^[1-9][0-9]{0,4}$ ]] ||
 	usage_error "OFFSITE_RETENTION_DAYS must be an integer >= 1 (got '$RETENTION_DAYS')"
+case "$PRUNE_MODE" in
+script|lifecycle) ;;
+*) usage_error "OFFSITE_PRUNE_MODE must be script or lifecycle (got '$PRUNE_MODE')" ;;
+esac
+[[ "$KEEP_MIN" =~ ^[1-9][0-9]{0,4}$ ]] ||
+	usage_error "OFFSITE_KEEP_MIN must be an integer >= 1 (got '$KEEP_MIN')"
 [[ "$MAX_AGE_HOURS" =~ ^[1-9][0-9]{0,5}$ ]] ||
 	usage_error "OFFSITE_MAX_AGE_HOURS must be an integer >= 1 (got '$MAX_AGE_HOURS')"
 case "$INCLUDE_REDIS" in
@@ -253,8 +263,9 @@ list_sets() {
 # Age comes from the SET_ID in the prefix name, not LastModified, so a copy
 # or re-upload does not reset a set's age.
 expired_sets() {
-	local sets sid epoch
+	local sets sid epoch window=$RETENTION_DAYS
 	sets="$(list_sets)" || return 1
+	[ "$PRUNE_MODE" != lifecycle ] || window=$((RETENTION_DAYS + 2))
 	while IFS= read -r sid; do
 		[ -n "$sid" ] || continue
 		[ "$sid" != "$SET_ID" ] || continue
@@ -262,27 +273,86 @@ expired_sets() {
 			warn "retention: skipping remote prefix '$sid/' (not a valid UTC stamp)"
 			continue
 		fi
-		if [ $((NOW_EPOCH - epoch)) -gt $((RETENTION_DAYS * 86400)) ]; then
-			printf '%s\n' "$sid"
+		if [ $((NOW_EPOCH - epoch)) -gt $((window * 86400)) ]; then
+			if [ "$PRUNE_MODE" = lifecycle ]; then
+				warn "retention: lifecycle overdue: $sid"
+			else printf '%s\n' "$sid"; fi
 		fi
 	done <<<"$sets"
+	return 0
+}
+
+all_valid_sets() {
+	local sets sid
+	sets="$(list_sets)" || return 1
+	while IFS= read -r sid; do
+		[ -n "$sid" ] || continue
+		stamp_epoch "$sid" >/dev/null 2>&1 || continue
+		printf '%s\n' "$sid"
+	done <<<"$sets" | LC_ALL=C sort -r
+}
+
+compute_protected_sets() {
+	local sets
+	sets="$(all_valid_sets)" || return 1
+	PROTECTED_SETS="$(printf '%s\n%s\n' "$sets" "$SET_ID" | LC_ALL=C sort -ru | awk -v keep="$KEEP_MIN" 'NR <= keep')"
+}
+
+is_protected_set() {
+	local sid="$1"
+	printf '%s\n' "$PROTECTED_SETS" | grep -Fx -- "$sid" >/dev/null
+}
+
+check_lifecycle() {
+	local out err rc=0 line id prefix legacy days noncurrent covered=0
+	err="$(mktemp)"
+	# Tag/And filters cannot prove coverage for every object under this prefix.
+	out="$(aws_run s3api get-bucket-lifecycle-configuration --bucket "$S3_BUCKET" --query 'Rules[?Status==`Enabled` && Filter.And==`null` && Filter.Tag==`null`].[ID, Filter.Prefix, Prefix, Expiration.Days, NoncurrentVersionExpiration.NoncurrentDays]' --output text 2>"$err")" || rc=$?
+	if [ "$rc" -ne 0 ]; then
+		line="$(head -n 1 "$err" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | cut -c1-160)"
+		[ -n "$line" ] || line="no lifecycle configuration"
+		log "lifecycle: cannot read bucket lifecycle ($line); verify it as an operator"
+		rm -f "$err"
+		return 0
+	fi
+	rm -f "$err"
+	log "lifecycle-check: readable"
+	while IFS=$'\t' read -r id prefix legacy days noncurrent; do
+		[ -n "$id" ] && [ "$id" != None ] || continue
+		[ "$prefix" != None ] || prefix="$legacy"
+		[ "$prefix" != None ] || prefix=""
+		[[ "$S3_PREFIX" == "$prefix"* ]] || continue
+		covered=$((covered + 1))
+		log "lifecycle: rule $id covers prefix '$prefix': Expiration.Days=$days NoncurrentVersionExpiration.NoncurrentDays=$noncurrent"
+		[ "$days" = "$RETENTION_DAYS" ] || warn "lifecycle: rule $id Expiration.Days=$days differs from expected $RETENTION_DAYS"
+	done <<<"$out"
+	[ "$covered" -gt 0 ] || warn "lifecycle: no covering enabled rule; verify it as an operator"
 }
 
 # --------------------------------------------------------------------- plan
 log "mode: $([ "$APPLY" -eq 1 ] && echo APPLY || echo 'DRY RUN')"
 log "target: $S3_URI/$SET_ID/$([ -n "$S3_ENDPOINT" ] && echo " (endpoint $S3_ENDPOINT)")"
 log "recipients: $RECIPIENT_COUNT age key(s)"
-log "retention: $RETENTION_DAYS day(s); local dumps must be <= ${MAX_AGE_HOURS}h old"
+log "retention: $RETENTION_DAYS day(s), mode $PRUNE_MODE, keep-min $KEEP_MIN; local dumps must be <= ${MAX_AGE_HOURS}h old"
 for f in "${SOURCES[@]}"; do
 	log "  $(basename "$f") ($(file_size "$f") bytes) -> $S3_URI/$SET_ID/$(basename "$f").age"
 done
 log "  manifest.txt -> $S3_URI/$SET_ID/manifest.txt (uploaded last)"
 
 if [ "$APPLY" -ne 1 ]; then
+	if [ "$PRUNE_MODE" = lifecycle ]; then check_lifecycle; fi
 	if expired="$(expired_sets)"; then
-		if [ -n "$expired" ]; then
+		if ! compute_protected_sets; then
+			warn "could not list $S3_URI/ for the retention plan (check credentials and endpoint)"
+			expired=""
+		fi
+		if [ "$PRUNE_MODE" = lifecycle ]; then
+			:
+		elif [ -n "$expired" ]; then
 			while IFS= read -r sid; do
-				log "  retention would delete: $S3_URI/$sid/"
+				if is_protected_set "$sid"; then
+					log "  retention would keep (newest $KEEP_MIN): $sid"
+				else log "  retention would delete: $S3_URI/$sid/"; fi
 			done <<<"$expired"
 		else
 			log "  retention would delete: nothing"
@@ -290,6 +360,7 @@ if [ "$APPLY" -ne 1 ]; then
 	else
 		warn "could not list $S3_URI/ for the retention plan (check credentials and endpoint)"
 	fi
+	if [ "$PRUNE_MODE" = lifecycle ]; then log "retention would delete: nothing (lifecycle mode; bucket lifecycle expires sets after $RETENTION_DAYS days)"; fi
 	log "DRY RUN: nothing encrypted, uploaded or deleted (re-run with --apply)"
 	exit 0
 fi
@@ -377,15 +448,25 @@ log "set complete: $S3_URI/$SET_ID/ (${#CIPHERTEXTS[@]} file(s) + manifest)"
 # ----------------------------------------------------------------- retention
 expired="$(expired_sets)" ||
 	die "retention: could not list $S3_URI/ (the new set $SET_ID is uploaded and complete; nothing was pruned)"
+compute_protected_sets ||
+	die "retention: could not list $S3_URI/ (the new set $SET_ID is uploaded and complete; nothing was pruned)"
 pruned=0
-if [ -n "$expired" ]; then
-	while IFS= read -r sid; do
-		[[ "$sid" =~ $STAMP_RE ]] && [ "$sid" != "$SET_ID" ] || continue
-		log "retention: deleting $S3_URI/$sid/"
-		aws_run s3 rm --recursive --only-show-errors "$S3_URI/$sid/" ||
-			die "retention: aws s3 rm failed for $sid (the new set $SET_ID is uploaded and complete)"
-		pruned=$((pruned + 1))
-	done <<<"$expired"
+if [ "$PRUNE_MODE" = lifecycle ]; then
+	log "retention: lifecycle mode; nothing deleted by the script (bucket lifecycle expires sets after $RETENTION_DAYS days)"
+else
+	if [ -n "$expired" ]; then
+		while IFS= read -r sid; do
+			[[ "$sid" =~ $STAMP_RE ]] && [ "$sid" != "$SET_ID" ] || continue
+			if is_protected_set "$sid"; then
+				log "retention: keeping newest $KEEP_MIN set $sid"
+				continue
+			fi
+			log "retention: deleting $S3_URI/$sid/"
+			aws_run s3 rm --recursive --only-show-errors "$S3_URI/$sid/" ||
+				die "retention: aws s3 rm failed for $sid (the new set $SET_ID is uploaded and complete)"
+			pruned=$((pruned + 1))
+		done <<<"$expired"
+	fi
+	log "retention: $pruned set(s) older than $RETENTION_DAYS day(s) deleted"
 fi
-log "retention: $pruned set(s) older than $RETENTION_DAYS day(s) deleted"
 log "done: set $SET_ID"
