@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly RPG burn-in evidence at minute 7 UTC
+
+[Timer]
+OnCalendar=*-*-* *:07:00 UTC
+Persistent=true
+RandomizedDelaySec=60
+Unit=rpg-burn-in-collect.service
+
+[Install]
+WantedBy=timers.target
