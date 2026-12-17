@@ -6,4 +6,4 @@ This directory is drill-only and is never product code. `l12bprobe.go.txt` is co
 
 SHA-256 (LF) of `l12bprobe.go.txt`: `93A652F4113D9CF639051B482C54FE0DDE076008449D45AC10B51065A27B0FAB`.
 
-Checks completed: `bash -n probe.sh` exit 0; `bash -n deploy.sh` exit 0; `gofmt -l l12bprobe.go.txt` produced no output (exit 0). The requested temporary `go vet`, Linux build, and optional attribution test are **NOT_RUN** in this implementation session because the task spec permits syntax checks only; the verify session should run them by copying the probe to `backend/smoketest/cmd/l12bprobe/main.go` and deleting that temporary directory afterward.
+Checks completed: `bash -n probe.sh` exit 0; `bash -n deploy.sh` exit 0; `gofmt -l l12bprobe.go.txt` produced no output (exit 0). The temporary `go vet` (exit 0) and the linux/amd64 build (exit 0) were run by the task lead on a temporary copy at `backend/smoketest/cmd/l12bprobe/main.go`, deleted afterward; the VM build is recorded in `results/01-f-build.txt` lines 11-14. The optional attribution self-test was not written (NOT_RUN).
