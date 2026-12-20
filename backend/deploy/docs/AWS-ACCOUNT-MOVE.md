@@ -69,7 +69,8 @@ the new VM, or its `sslip.io` name), `<old-host>` (the old name or address), `<s
 ```bash
 export AWS_PROFILE=<new-profile> AWS_DEFAULT_REGION=<region>
 export ADMIN_CIDR=<admin-cidr> BUDGET_EMAIL=<email>
-export BUDGET_ACTUAL_THRESHOLD1=<n1> BUDGET_ACTUAL_THRESHOLD2=<n2>
+export BUDGET_LIMIT_AMOUNT=<monthly-limit-usd>
+export BUDGET_ACTUAL_THRESHOLD1=<percentage1> BUDGET_ACTUAL_THRESHOLD2=<percentage2>
 bash backend/deploy/aws/scripts/validate.sh
 bash backend/deploy/aws/scripts/deploy-footprint.sh --enable-eip --public-key-file <ssh-public-key-file>          # validation only
 bash backend/deploy/aws/scripts/deploy-footprint.sh --enable-eip --public-key-file <ssh-public-key-file> --apply  # creates the stack
@@ -79,7 +80,30 @@ Record the stack outputs (`InstanceId`, `PublicDnsName`, `BucketName`, `RoleName
 `--enable-eip` so the public address survives stop/start; without it every stop/start changes
 the address and repeats the whole [checklist](#ip-and-url-dependent-items). The script is a
 dry run (validate-template only) until `--apply`, and never prints the admin CIDR, the budget
-email or the public key. Optional flags, each also an environment variable:
+email, budget limit/thresholds or the public key. `BudgetLimitAmount` has no default:
+supply it privately at runtime; all three notifications use PERCENTAGE thresholds
+of that monthly USD limit, matching the old budget.
+
+On first create the script resolves Canonical's Ubuntu 24.04 AMI from SSM and
+passes its image ID as the plain `Ami` parameter. On update it reads the current
+stack's test instance `ImageId` and pins that value, including when updating
+`ADMIN_CIDR`, EIP or loadgen options; it never refreshes SSM on update. A direct
+AMI change replaces the VM: take backups and review the change set before any
+deliberate replacement. Both instances have `UpdateReplacePolicy: Retain` and
+`DeletionPolicy: Retain`; retained VMs/disks need operator cleanup
+only after verified recovery. Other replacement-triggering property changes also
+require that review.
+
+The script passes `aws/bootstrap/user-data.yaml` as `CloudInitSeed`, which becomes
+`TestInstance.UserData`. Wait for `sudo cloud-init status --wait` before bootstrap.
+Changing UserData on an EBS-backed VM can restart it; cloud-init's first-boot
+steps do not rerun on updates. Use bootstrap phases for an existing host instead.
+The template creates a dedicated SSM-trusted `DhmcRole` under `/service-role/`
+and points the account's DHMC setting at it; confirm this account-level change
+with its owner if DHMC already exists. Allow up to 30 minutes for management to
+become available and verify SSM reports the new instance Online.
+
+Optional flags, each also an environment variable:
 
 | Flag | Variable | Stack parameter |
 |---|---|---|
@@ -336,7 +360,7 @@ checked. "Where" names the file or setting; "Update" is the command or UI path.
 | # | Item | Where it lives | Update |
 |---|---|---|---|
 | 1 | Public DNS name or `sslip.io` host of the VM | CloudFormation output `PublicDnsName`; derived `sslip.io` name | Record it as `<new-host>`; it feeds every row below |
-| 2 | Security group self-hairpin rule, UDP 9230 from the VM's own public address | Test security group | `bash aws/scripts/add-self-hairpin.sh --region <region> --instance-id <id> --group-id <sg>` after launch and after every address change; remove the old `/32` rule only in the old account |
+| 2 | Security group self-hairpin rule, UDP 9230 from the VM's own public address | Test security group | `bash aws/scripts/add-self-hairpin.sh --region <region> --instance-id <id> --group-id <sg>` after launch and after every address change; it revokes stale `Purpose=self-hairpin` rules in that group before adding the current `/32`. Inspect and remove any legacy untagged self-hairpin rule separately |
 | 3 | Administrator SSH CIDR | Stack parameter `AdminCidr` | Re-run `deploy-footprint.sh --apply` with the new `ADMIN_CIDR`; the CIDR is never written to disk |
 | 4 | Manual stack addresses: `GAMESERVER_PUBLIC_ADDR`, `GAMESERVER_ADVERTISE_HOST`, `NAKAMA_URL` | `~/rpg-mmo-server/backend/deploy/.env` | `set_env KEY VALUE` (RUNBOOK-CLOUD-VM.md §4), `export STACK_ADVERTISE_HOST=<new-host>`, `./stack.sh up` |
 | 5 | CD stack addresses: `GAMESERVER_PUBLIC_ADDR`, `NAKAMA_URL`, `PROMETHEUS_EXTERNAL_URL` | GitHub Environment `test-cloud` variables; `deploy/.env` is rewritten by every deploy | `gh variable set GAMESERVER_PUBLIC_ADDR --env test-cloud --repo Cuvara/rpg-mmo-server --body <new-host>:9230` (same for the others), then dispatch one deploy |

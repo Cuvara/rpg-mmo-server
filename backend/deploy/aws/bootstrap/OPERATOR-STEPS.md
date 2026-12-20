@@ -4,6 +4,11 @@
 fresh Ubuntu 24.04 VM in a maintenance window, then complete the steps below.
 Values in this list are deliberately entered at run time and never committed.
 
+`deploy-footprint.sh` supplies `bootstrap/user-data.yaml` as the template's
+`CloudInitSeed` parameter and `TestInstance.UserData`. Before running bootstrap,
+wait for `sudo cloud-init status --wait` to finish on the new VM. It installs
+base packages, swap and sysctl settings; bootstrap completes the host setup.
+
 The script may be run from an unpacked public repository archive. Its installed
 checkout is `/home/ubuntu/rpg-mmo-server`; the offsite units deliberately retain
 that captured path. `--phase` can be repeated. Run env rendering **before** the
@@ -30,6 +35,11 @@ template invoked by `OnFailure`, so it has no independent enable operation.
 The retired-prune, tenant-backup and notify-failure units receive a deploy-dir
 drop-in. Local dump retention is built into the backup scripts; offsite expiry
 is the S3 lifecycle policy, and retired tenant state uses its daily prune timer.
+
+The `hp-deploy-tenant-tls` sudoers rule deliberately reproduces the captured
+VM's unrestricted `chown 65532:65532 *` permission. `hp-deploy` already belongs
+to the root-equivalent docker group; review both permissions together when
+hardening the host instead of treating this chown rule as a tenant boundary.
 
 ## Before `--apply`
 
@@ -183,7 +193,11 @@ is the S3 lifecycle policy, and retired tenant state uses its daily prune timer.
     application secrets in logs.
     Start the offsite, retired-prune, hygiene, burn-in and fence/gate timers once
     the stacks are healthy; the burn-in registration/window must be approved
-    before its first snapshot. `rpg-tenant-backup.timer` was absent on the old VM
+    before its first snapshot. The default env render leaves `BURN_IN_ID`,
+    `BURN_IN_START` and `BURN_IN_END` empty so a window need not be chosen during
+    bootstrap. After approval, export those values privately and run
+    `bash backend/deploy/aws/bootstrap/bootstrap.sh --apply --phase env --force --render-env burn-in.env.example=/etc/rpg-mmo/burn-in.env`
+    before starting the burn-in timer. `rpg-tenant-backup.timer` was absent on the old VM
     and remains opt-in: render `tenant-backup.env.example` (the source is the
     new tenant backup bucket/prefix plus public recipients), enable it, then
     start it only after tenant registry/state restore. Recreate the manual
@@ -218,12 +232,14 @@ is the S3 lifecycle policy, and retired tenant state uses its daily prune timer.
 
 ## Rehearsal and remaining host settings
 
-The repository's verification session owns the full rehearsal. From Windows,
-use the existing native WSL daemon (never start Docker Desktop):
+The repository's verification session owns the full rehearsal. From PowerShell
+at the repository root, use the existing native WSL daemon (never start Docker
+Desktop). WSL inherits the current repository directory, so no workstation path
+is embedded in these commands:
 
 ```powershell
-wsl.exe -e bash -lc 'cd /mnt/c/Workspaces/UnityIndie/feat-deploy-aws-account-portability-aws-portability && RPG_FACTORY_WORKSPACE=C:/Workspaces/UnityIndie docker build -f backend/deploy/aws/bootstrap/test/Dockerfile -t rpg-aws-bootstrap-rehearsal .'
-wsl.exe -e bash -lc 'cd /mnt/c/Workspaces/UnityIndie/feat-deploy-aws-account-portability-aws-portability && shellcheck backend/deploy/aws/bootstrap/bootstrap.sh backend/deploy/aws/bootstrap/test/run-dry-run.sh backend/deploy/aws/bootstrap/host/*'
+wsl.exe -e bash -c 'docker build -f backend/deploy/aws/bootstrap/test/Dockerfile -t rpg-aws-bootstrap-rehearsal .'
+wsl.exe -e bash -c 'shellcheck backend/deploy/aws/bootstrap/bootstrap.sh backend/deploy/aws/bootstrap/test/run-dry-run.sh backend/deploy/aws/bootstrap/host/*'
 ```
 
 The Dockerfile runs a complete dry run and real container-safe package, user,

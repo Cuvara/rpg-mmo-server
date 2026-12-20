@@ -2,7 +2,6 @@
 # Run only inside the disposable Ubuntu image; this makes real root file/user
 # changes in that image. The Docker build uses the repository root as context.
 set -euo pipefail
-export RPG_FACTORY_WORKSPACE=${RPG_FACTORY_WORKSPACE:-C:/Workspaces/UnityIndie}
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 [[ -e /.dockerenv && $(id -u) == 0 ]] || {
   echo 'run-dry-run.sh requires a disposable root Docker container' >&2

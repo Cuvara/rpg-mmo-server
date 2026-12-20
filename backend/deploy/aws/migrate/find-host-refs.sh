@@ -64,12 +64,15 @@ locations=(
   /opt/rpg-mmo-test-cloud/deploy/.env
   /home/ubuntu/studio-hub/.env
   /home/ubuntu/studio-hub/Caddyfile
+  /home/ubuntu/studio-hub/compose.yaml
   /home/ubuntu/studio-hub/compose.vm.yaml
   /opt/hosting-platform/control-plane/baseline.json
   /opt/hosting-platform/control-plane/compose.yaml
   /root/status-hosts.tsv
+  /root/status-dedicated-ip
   /home/gha-runner/actions-runner/.env
-  /home/ghrunner/actions-runner/.env
+  /home/ghrunner/actions-runner-1/.env
+  /home/ghrunner/actions-runner-2/.env
 )
 locations+=("${extra[@]}")
 

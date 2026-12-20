@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set +x
 set -euo pipefail
 
 usage() {
@@ -16,10 +17,14 @@ Optional stack parameters (flag, or the environment variable in brackets):
   --key-pair-name NAME    key pair name (template default rpg-test) [KEY_PAIR_NAME]
   --instance-type TYPE    test instance type (template default m7i-flex.large) [INSTANCE_TYPE]
   -h, --help              show this help
-Required environment: BUDGET_EMAIL, BUDGET_ACTUAL_THRESHOLD1, BUDGET_ACTUAL_THRESHOLD2.
+Required environment: BUDGET_EMAIL, BUDGET_LIMIT_AMOUNT (USD),
+BUDGET_ACTUAL_THRESHOLD1, BUDGET_ACTUAL_THRESHOLD2 (percentages of the limit).
 AdminCidr is read from ADMIN_CIDR or prompted and is never written to disk.
-AdminCidr, BudgetEmail and the public key are never printed. The public key file is read,
+AdminCidr, budget values and the public key are never printed. The public key file is read,
 never echoed; a private key is refused.
+On first create, resolves the Canonical Ubuntu AMI from SSM. On update, pins the
+existing test instance ImageId; it never refreshes the AMI from SSM.
+Passes bootstrap/user-data.yaml as TestInstance cloud-init UserData.
 EOF
 }
 apply=false
@@ -54,6 +59,7 @@ if [[ -z "$admin" ]]; then
 fi
 [[ "$admin" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$ ]] || { echo 'AdminCidr must be CIDR' >&2; exit 2; }
 : "${BUDGET_EMAIL:?set BUDGET_EMAIL}"
+: "${BUDGET_LIMIT_AMOUNT:?set BUDGET_LIMIT_AMOUNT}"
 : "${BUDGET_ACTUAL_THRESHOLD1:?set BUDGET_ACTUAL_THRESHOLD1}"
 : "${BUDGET_ACTUAL_THRESHOLD2:?set BUDGET_ACTUAL_THRESHOLD2}"
 [[ $eip == true || $eip == false ]] || { echo 'ENABLE_ELASTIC_IP must be true or false' >&2; exit 2; }
@@ -84,10 +90,10 @@ elif [[ "$aws_cli" == aws.exe ]] && command -v wslpath >/dev/null; then
 fi
 cmd=("$aws_cli" cloudformation deploy --region "$region" --stack-name "$stack" --template-file "$template_path"
   --capabilities CAPABILITY_NAMED_IAM --parameter-overrides
-  "AdminCidr=$admin" "BudgetEmail=$BUDGET_EMAIL"
+  "AdminCidr=$admin" "BudgetEmail=$BUDGET_EMAIL" "BudgetLimitAmount=$BUDGET_LIMIT_AMOUNT"
   "BudgetActualThreshold1=$BUDGET_ACTUAL_THRESHOLD1"
   "BudgetActualThreshold2=$BUDGET_ACTUAL_THRESHOLD2")
-shown='AdminCidr=<redacted> BudgetEmail=<redacted>'
+shown='AdminCidr=<redacted> BudgetEmail=<redacted> BudgetLimitAmount=<redacted>'
 add_param() { # NAME VALUE SHOWN
   cmd+=("$1=$2")
   shown+=" $1=$3"
@@ -105,4 +111,29 @@ if ! $apply; then
   echo 'Dry run complete: validate-template only; no resources changed.'
   exit 0
 fi
+# Only an explicit stack-not-found response permits first-create resolution.
+# Authentication, authorization and transient errors must never select a fresh AMI.
+stack_error=$(mktemp)
+trap 'rm -f -- "$stack_error"' EXIT
+if "$aws_cli" cloudformation describe-stacks --region "$region" --stack-name "$stack" \
+    --query 'Stacks[0].StackId' --output text >/dev/null 2>"$stack_error"; then
+  status=$("$aws_cli" cloudformation describe-stacks --region "$region" --stack-name "$stack" \
+    --query 'Stacks[0].StackStatus' --output text)
+  [[ $status != ROLLBACK_COMPLETE ]] || { echo 'stack is ROLLBACK_COMPLETE from a failed first create; delete it, then rerun' >&2; exit 1; }
+  instance_id=$("$aws_cli" cloudformation describe-stack-resource --region "$region" \
+    --stack-name "$stack" --logical-resource-id TestInstance \
+    --query 'StackResourceDetail.PhysicalResourceId' --output text)
+  [[ $instance_id =~ ^i-[0-9a-f]+$ ]] || { echo 'existing stack has no test instance; refusing an AMI refresh' >&2; exit 1; }
+  ami=$("$aws_cli" ec2 describe-instances --region "$region" --instance-ids "$instance_id" \
+    --query 'Reservations[0].Instances[0].ImageId' --output text)
+elif grep -q '(ValidationError)' "$stack_error" && grep -q 'does not exist' "$stack_error"; then
+  ami=$(MSYS_NO_PATHCONV=1 "$aws_cli" ssm get-parameter --region "$region" \
+    --name /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id \
+    --query 'Parameter.Value' --output text)
+else
+  cat "$stack_error" >&2
+  exit 1
+fi
+[[ $ami =~ ^ami-[0-9a-f]+$ ]] || { echo 'could not obtain a pinned AMI ID; refusing deployment' >&2; exit 1; }
+cmd+=("Ami=$ami" "CloudInitSeed=$(tr -d '\r' <"$root/bootstrap/user-data.yaml")")
 "${cmd[@]}"

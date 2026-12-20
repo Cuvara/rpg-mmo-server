@@ -1,6 +1,5 @@
 FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
-ENV RPG_FACTORY_WORKSPACE=C:/Workspaces/UnityIndie
 # Suppress service starts in an image build. This does not mock file/user setup.
 RUN printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod 0755 /usr/sbin/policy-rc.d
 WORKDIR /repo

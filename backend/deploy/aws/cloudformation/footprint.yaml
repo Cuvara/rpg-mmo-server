@@ -40,13 +40,21 @@ Parameters:
     Description: Email address for budget notifications.
   BudgetActualThreshold1:
     Type: Number
-    Description: First actual cost threshold, supplied by the operator.
+    Description: First actual cost threshold as a PERCENTAGE of BudgetLimitAmount.
   BudgetActualThreshold2:
     Type: Number
-    Description: Second actual and forecast cost threshold, supplied by the operator.
+    Description: Second actual and forecast cost threshold as a PERCENTAGE of BudgetLimitAmount.
+  BudgetLimitAmount:
+    Type: Number
+    NoEcho: true
+    MinValue: 0.01
+    Description: Required monthly cost limit in USD, supplied privately by the operator; no default amount.
   Ami:
-    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
-    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+    Type: AWS::EC2::Image::Id
+    Description: Pinned AMI ID; deploy resolves Canonical SSM only on first create and preserves the running stack image on update. Changing this replaces the VM.
+  CloudInitSeed:
+    Type: String
+    Description: Public cloud-config from bootstrap/user-data.yaml, supplied by deploy-footprint.sh. Never include secrets.
 Conditions:
   HasBucketSuffix: !Not [!Equals [!Ref BucketSuffix, '']]
   ImportKey: !Not [!Equals [!Ref PublicKeyMaterial, '']]
@@ -151,25 +159,32 @@ Resources:
     Properties: {Roles: [!Ref Role], InstanceProfileName: rpg-mmo-offsite-uploader-role}
   TestInstance:
     Type: AWS::EC2::Instance
+    UpdateReplacePolicy: Retain
+    DeletionPolicy: Retain
+    DependsOn: Dhmc
     Properties:
       ImageId: !Ref Ami
       InstanceType: !Ref InstanceType
       SubnetId: !Ref Subnet
       SecurityGroupIds: [!Ref TestSg]
       IamInstanceProfile: !Ref Profile
-      KeyName: !Ref KeyPairName
+      KeyName: !If [ImportKey, !Ref ImportedKey, !Ref KeyPairName]
+      UserData:
+        Fn::Base64: !Ref CloudInitSeed
       MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 2}
       BlockDeviceMappings: [{DeviceName: /dev/sda1, Ebs: {VolumeSize: !Ref RootVolumeGiB, VolumeType: gp3, DeleteOnTermination: true, Encrypted: false}}]
       Tags: [{Key: Name, Value: rpg-test}]
   LoadgenInstance:
     Type: AWS::EC2::Instance
     Condition: MakeLoadgen
+    UpdateReplacePolicy: Retain
+    DeletionPolicy: Retain
     Properties:
       ImageId: !Ref Ami
       InstanceType: !Ref LoadgenInstanceType
       SubnetId: !Ref Subnet
       SecurityGroupIds: [!Ref LoadgenSg]
-      KeyName: !Ref KeyPairName
+      KeyName: !If [ImportKey, !Ref ImportedKey, !Ref KeyPairName]
       MetadataOptions: {HttpTokens: required}
       BlockDeviceMappings: [{DeviceName: /dev/sda1, Ebs: {VolumeSize: 8, VolumeType: gp3, DeleteOnTermination: true, Encrypted: false}}]
       Tags: [{Key: Name, Value: rpg-mmo-loadgen-i1}]
@@ -184,17 +199,29 @@ Resources:
         BudgetName: rpg-mmo-no-spend
         BudgetType: COST
         TimeUnit: MONTHLY
+        BudgetLimit: {Amount: !Ref BudgetLimitAmount, Unit: USD}
         CostTypes: {IncludeCredit: true}
       NotificationsWithSubscribers:
-        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: !Ref BudgetActualThreshold1}
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, ThresholdType: PERCENTAGE, Threshold: !Ref BudgetActualThreshold1}
           Subscribers: [{Address: !Ref BudgetEmail, SubscriptionType: EMAIL}]
-        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: !Ref BudgetActualThreshold2}
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, ThresholdType: PERCENTAGE, Threshold: !Ref BudgetActualThreshold2}
           Subscribers: [{Address: !Ref BudgetEmail, SubscriptionType: EMAIL}]
-        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: !Ref BudgetActualThreshold2}
+        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, ThresholdType: PERCENTAGE, Threshold: !Ref BudgetActualThreshold2}
           Subscribers: [{Address: !Ref BudgetEmail, SubscriptionType: EMAIL}]
+  DhmcRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Path: /service-role/
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: ssm.amazonaws.com}, Action: sts:AssumeRole}]
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedEC2InstanceDefaultPolicy'
   Dhmc:
     Type: AWS::SSM::ServiceSetting
-    Properties: {SettingId: /ssm/managed-instance/default-ec2-instance-management-role, SettingValue: service-role/AWSReservedSSM_DefaultHostManagementRole}
+    Properties:
+      SettingId: /ssm/managed-instance/default-ec2-instance-management-role
+      SettingValue: !Sub 'service-role/${DhmcRole}'
 Outputs:
   InstanceId: {Value: !Ref TestInstance}
   PublicDnsName: {Value: !GetAtt TestInstance.PublicDnsName}
