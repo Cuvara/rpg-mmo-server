@@ -32,8 +32,11 @@ case $1 in
         esac
         printf '[{"Config":{"Labels":{"com.docker.compose.project":"%s","cuvara.tenant.id":"%s","cuvara.tenant.service":"%s"}}}]\n' "$project" "$tenant" "$service" ;;
     logs)
-        [[ $2 == --timestamps && $3 == --since && $5 == --until && $7 == --tail && $8 == "${EXPECTED_TAIL:-1000}" && $# == 9 ]] || exit 93
-        case $9 in
+        [[ $2 == --timestamps && $3 == --since && $5 == --until && $# -ge 7 ]] || exit 93
+        # Real docker applies --tail BEFORE --since/--until (moby getTailFiles).
+        tail=''
+        if [[ $7 == --tail ]]; then tail=$8; fi
+        case ${@: -1} in
             aaaaaaaaaaaa)
                 case ${MODE:-normal} in
                     normal)
@@ -41,7 +44,7 @@ case $1 in
                         printf '2026-12-16T00:00:01.000000001Z earlier\n'
                         printf '2026-12-16T00:00:03Z diagnostic\n' >&2 ;;
                     secrets)
-                        printf '2026-12-16T00:00:01Z literal=alpha-env-private quoted=quoted-env-private short=abc public=8080 enabled=true\n'
+                        printf '2026-12-16T00:00:01Z literal=alpha-env-private quoted=quoted-env-private short=abcd level=info name=nakama public=8080 enabled=true\n'
                         printf '2026-12-16T00:00:02Z Bearer bearer-private\n'
                         printf '2026-12-16T00:00:03Z Authorization: Basic basic-private\n' >&2
                         printf '2026-12-16T00:00:04Z eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.signature\n'
@@ -49,6 +52,21 @@ case $1 in
                         printf '2026-12-16T00:00:06Z password=pass-private secret="secret private" token=token-private key=key-private\n'
                         printf '2026-12-16T00:00:07Z postgres://db-user:db-private@db:5432/game postgresql://user:other-private@db/game\n'
                         printf '2026-12-16T00:00:08Z {"password":"json-private","joinToken":"json-join-private"}\n' ;;
+                    past_window)
+                        python3 - "$4" "$6" "$tail" <<'PY'
+import datetime as dt
+import sys
+since, until, tail = sys.argv[1:4]
+rows = [f'2026-12-16T00:00:{n:02d}Z in-window-{n}' for n in (10, 11, 12)]
+rows += [f'2026-12-16T02:00:{n:02d}Z after-window-{n}' for n in range(5)]
+if tail:
+    rows = rows[-int(tail):]
+parse = lambda text: dt.datetime.fromisoformat(text.replace('Z', '+00:00'))
+for row in rows:
+    if parse(since) <= parse(row.split(' ', 1)[0]) <= parse(until):
+        print(row)
+PY
+                        ;;
                     unicode) printf '2026-12-16T00:00:01Z café🚀\n' ;;
                     long_records)
                         python3 - <<'PY'
@@ -80,19 +98,15 @@ printf 'environment\tdeploy_dir\tcompose_project\tname_prefix\tports\ntenant-alp
 cat > "$FX/state/env/alpha.env" <<'ENV'
 PASSWORD=alpha-env-private
 QUOTED='quoted-env-private'
-API_KEY=abc
+API_KEY=abcd
+LOG_LEVEL=info
+SERVICE_NAME=nakama
 PORT=8080
 ENABLED=true
 UNSAFE=$(touch /must-not-evaluate-tenant-env)
 ENV
 run() {
     STATUS=0
-    local previous='' arg
-    export EXPECTED_TAIL=1000
-    for arg in "$@"; do
-        if [[ $previous == --max-lines ]]; then EXPECTED_TAIL=$arg; fi
-        previous=$arg
-    done
     bash "$DEPLOY/tenant/tenant.sh" logs "$@" > "$FX/stdout" 2> "$FX/stderr" || STATUS=$?
 }
 fetch() {
@@ -162,10 +176,52 @@ line_cap() {
     fetch --max-lines 2 --json
     [[ $STATUS == 0 ]] && check_json 'v["line_count"] == 2 and v["truncated"] and v["lines"][0]["line"] == "gateway-middle" and v["lines"][-1]["line"] == "diagnostic"'
 }
-docker_tail() {
+no_docker_tail() {
     fetch --max-lines 7 --json
-    [[ $STATUS == 0 && $(grep -c '^logs .* --tail 7 ' "$FX/docker.calls") == 2 ]] &&
+    [[ $STATUS == 0 && $(grep -c '^logs ' "$FX/docker.calls") == 2 ]] &&
+        ! grep -q -- '--tail' "$FX/docker.calls" &&
         check_json 'v["line_count"] == 4 and v["lines_truncated"] == 0'
+}
+past_window() {
+    # Newest lines lie after --until: a --tail before the window filter would drop all.
+    export MODE=past_window
+    fetch --max-lines 3 --json
+    unset MODE
+    [[ $STATUS == 0 ]] && check_json 'v["line_count"] == 3 and not v["truncated"] and [r["line"] for r in v["lines"]] == ["in-window-10", "in-window-11", "in-window-12"]'
+}
+timestamp_parser() {
+    # Strict stand-in for Python < 3.11 fromisoformat: only 0/3/6 fraction digits, no 'Z'.
+    python3 - "$DEPLOY/tenant/logs-redact.py" <<'PY'
+import datetime as dt
+import importlib.util
+import re
+import sys
+import types
+spec = importlib.util.spec_from_file_location('logs_redact', sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+
+class Strict(dt.datetime):
+    @classmethod
+    def fromisoformat(cls, text):
+        fraction = re.search(r'\.(\d+)', text)
+        if text.endswith('Z') or (fraction and len(fraction.group(1)) not in (3, 6)):
+            raise ValueError('pre-3.11 fromisoformat')
+        return super().fromisoformat(text)
+
+
+module.dt = types.SimpleNamespace(datetime=Strict, timezone=dt.timezone, timedelta=dt.timedelta)
+utc = dt.timezone.utc
+base = dt.datetime(2026, 12, 16, 0, 0, 1, tzinfo=utc)
+for text, want in (
+        ('2026-12-16T00:00:01.123456789Z', base.replace(microsecond=123456)),
+        ('2026-12-16T00:00:01Z', base),
+        ('2026-12-16T00:00:01.5Z', base.replace(microsecond=500000)),
+        ('2026-12-16T00:00:01.123Z', base.replace(microsecond=123000)),
+        ('2026-12-16T07:00:01.000000001+07:00', base)):
+    assert module.timestamp(text) == want, text
+PY
 }
 record_cap() {
     export MODE=long_records
@@ -190,7 +246,7 @@ redaction() {
     [[ $STATUS == 0 ]] || return 1
     check_json 'v["redacted_count"] >= 16 and all("[REDACTED]" in row["line"] for row in v["lines"])' || return 1
     ! grep -Eq 'alpha-env-private|quoted-env-private|abc|bearer-private|basic-private|eyJ|join-private|join-space-private|pass-private|secret private|token-private|key-private|db-private|other-private|json-private|json-join-private' "$FX/stdout" "$FX/stderr" || return 1
-    grep -q 'public=8080 enabled=true' "$FX/stdout"
+    grep -q 'level=info name=nakama public=8080 enabled=true' "$FX/stdout"
 }
 unicode_cap() {
     export MODE=unicode
@@ -215,7 +271,7 @@ unix_window() {
     [[ $STATUS == 0 ]] && check_json 'not v["truncated"]'
 }
 cases=0 failures=0
-for test in arguments unknown_tenant merged service_filter foreign_tenant foreign_project line_cap docker_tail record_cap byte_cap tiny_cap redaction unicode_cap text_mode read_failure unix_window; do
+for test in arguments unknown_tenant merged service_filter foreign_tenant foreign_project line_cap no_docker_tail past_window timestamp_parser record_cap byte_cap tiny_cap redaction unicode_cap text_mode read_failure unix_window; do
     : > "$FX/docker.calls"
     cases=$((cases+1))
     if "$test"; then printf 'ok %d - %s\n' "$cases" "$test"

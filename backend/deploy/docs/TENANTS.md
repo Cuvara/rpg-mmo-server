@@ -822,7 +822,9 @@ reading Docker itself.
 Caps and limits:
 
 - The window must be positive and at most 24 hours; a larger window is refused.
-- Docker reads at most `--max-lines` records per container. After redaction the newest whole records
+- Docker is read without `--tail`: Docker applies `--tail` before `--since`/`--until`, so a tail
+  would empty any window that ends in the past. Every record of the window is streamed through the
+  helper (memory stays bounded by the caps), and after redaction the newest whole records
   are kept until both caps hold; a record is never cut by the line or byte cap. `byte_count` is the
   UTF-8 size of the kept records as `<time> <service> <line>\n`, without JSON framing.
 - A single record over 16384 UTF-8 bytes is cut after redaction to a valid UTF-8 prefix plus
@@ -852,10 +854,12 @@ dropped; `lines_truncated` counts shortened records the same way. Without `--jso
 
 Every record is redacted before it is capped or printed. Matched text becomes `[REDACTED]`:
 
-- Every value in the tenant env file of at least 4 characters, except booleans (`true`, `false`,
-  `yes`, `no`, `on`, `off`, `null`, `none`) and unsigned integers such as ports. A value of any length
-  is redacted when its key contains `password`, `secret`, `token`, `key` or `dsn`. Env values are read
-  as text and never evaluated.
+- Literal values from the tenant env file: a value of at least 4 characters whose key contains
+  `pass`, `secret`, `key`, `token`, `private`, `credential` or `dsn` (case-insensitive), a value of at
+  least 4 characters that is a URL with credentials (`://user:pass@`), and any other value of at
+  least 16 characters. Short non-secret values (log levels, service names such as `nakama`, ports,
+  booleans) stay readable; a secret-named value shorter than 4 characters is not masked literally.
+  Env values are read as text and never evaluated.
 - `Authorization` header values, `Bearer <token>`, three-part JWTs starting with `eyJ`, and
   credentials in `postgres://` and `postgresql://` URLs.
 - `password`, `secret`, `token`, `key` and `join_token` assignments (`name=value`, `name: value`,

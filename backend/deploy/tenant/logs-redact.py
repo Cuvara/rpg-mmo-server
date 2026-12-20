@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
 """Read-only Docker log adapter; Python stdlib only.
 
-Env literals are never evaluated. Redact every value >= 4 characters except
-booleans (true/false/yes/no/on/off/null/none) and unsigned integers (ports).
-Also redact short values when the env key names a secret/password/token/key/DSN.
+Env literals are never evaluated. Literal env redaction masks (a) values of
+at least 4 characters whose key names a secret (PASS/PASSWORD/PASSWD, SECRET, KEY,
+TOKEN, PRIVATE, CREDENTIAL, DSN), (b) values that are URLs with credentials
+(scheme://user[:pass]@host), and (c) any other value of at least 16 characters.
+Short non-secret values (log levels, host/database/user names, map ids, ports,
+booleans) are kept so logs stay readable. Pattern redaction (Bearer/Authorization,
+JWT, join tokens, key=value secrets, postgres URLs) always applies.
 byte_count is the UTF-8 size of the selected text records, including timestamp,
 service, spaces and newline; JSON framing is excluded. Caps keep newest whole
 records, never partial records. redacted_count counts replacements in all read
 records, including records discarded by caps. Text metadata goes to stderr.
-Docker reads at most max_lines records per container. After redaction, payloads
+Docker is called without --tail: docker applies --tail before --since/--until,
+so a window in the past would lose its lines. Every record in the window is
+streamed and filtered here; a bounded heap keeps only the newest max_lines
+records and max_bytes bytes, so memory stays bounded. After redaction, payloads
 over 16384 UTF-8 bytes keep a valid UTF-8 prefix and append ' [TRUNCATED]'.
 lines_truncated counts shortened records, including records discarded by caps.
 """
@@ -43,9 +50,15 @@ class Parser(argparse.ArgumentParser):
 def timestamp(value):
     if re.fullmatch(r'[0-9]+(?:\.[0-9]+)?', value):
         return dt.datetime.fromtimestamp(float(value), UTC)
-    if not re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)', value):
+    match = re.fullmatch(r'(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)', value)
+    if not match:
         raise ValueError('Invalid timestamp')
-    return dt.datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(UTC)
+    base, fraction, zone = match.groups()
+    # Python < 3.11 fromisoformat accepts only 3 or 6 fraction digits and no 'Z';
+    # Docker emits 9 (RFC3339Nano). Nanosecond ordering is kept by the caller.
+    if fraction:
+        base += '.' + fraction[:6].ljust(6, '0')
+    return dt.datetime.fromisoformat(base + ('+00:00' if zone == 'Z' else zone)).astimezone(UTC)
 
 
 def bounded(value, maximum):
@@ -69,9 +82,9 @@ def env_values(path):
                 value = value[1:-1]
             else:
                 value = re.split(r'\s+#', value, maxsplit=1)[0].rstrip()
-            secret = re.search(r'password|secret|token|key|dsn', key, re.I)
-            trivial = value.lower() in ('true', 'false', 'yes', 'no', 'on', 'off', 'null', 'none') or value.isdecimal()
-            if value and (secret or (len(value) >= 4 and not trivial)):
+            secret = re.search(r'pass|secret|key|token|private|credential|dsn', key, re.I)
+            credentialed_url = re.search(r'://[^/\s]*@', value)
+            if value and ((len(value) >= 4 and (secret or credentialed_url)) or len(value) >= 16):
                 values.add(value)
     return sorted(values, key=lambda value: (-len(value), value))
 
@@ -100,11 +113,11 @@ def docker(*args):
     return result.stdout.decode('utf-8', errors='replace')
 
 
-def records(container, since, until, max_lines):
+def records(container, since, until):
     # Drain both pipes concurrently; no raw logs touch disk and the queue has a
     # fixed bound. Docker errors are suppressed on failure, never echoed raw.
     process = subprocess.Popen(['docker', 'logs', '--timestamps', '--since', since,
-                                '--until', until, '--tail', str(max_lines), container],
+                                '--until', until, container],
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     pending = queue.Queue(maxsize=64)
 
@@ -175,7 +188,7 @@ def main():
                 or service not in SERVICES or (args.service and service != args.service)):
             raise RuntimeError('Container ownership or service label mismatch')
         services.add(service)
-        for stream, raw in records(container, since_arg, until_arg, max_lines):
+        for stream, raw in records(container, since_arg, until_arg):
             time, separator, line = raw.partition(' ')
             try:
                 moment = timestamp(time)
