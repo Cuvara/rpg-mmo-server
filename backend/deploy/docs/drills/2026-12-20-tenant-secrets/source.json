@@ -1,0 +1,7 @@
+{
+  "candidate": "6abffe4ce803da219f4b69964366b5a21f813c90",
+  "legacy": "9aa748ede4a0281167a50104e9774380b9df1e71",
+  "archives_verified": 2,
+  "smoketest_sha256": "a3887d4d16ea6c9aab015c5a0e931efce560458ca58aabf8659462477e453bf2",
+  "smoketest_build": "candidate source; go1.27.0 windows/amd64, GOOS=linux GOARCH=amd64 CGO_ENABLED=0, -mod=readonly -trimpath"
+}

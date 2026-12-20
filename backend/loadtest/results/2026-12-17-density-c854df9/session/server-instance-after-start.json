@@ -1,0 +1,15 @@
+{
+ "InstanceId": "i-06c39713c4bc8202d",
+ "InstanceType": "c7i-flex.large",
+ "LaunchTime": "2026-12-16T20:54:21+00:00",
+ "State": {
+  "Code": 16,
+  "Name": "running"
+ },
+ "Placement": {
+  "AvailabilityZoneId": "apse2-az3",
+  "GroupName": "",
+  "Tenancy": "default",
+  "AvailabilityZone": "ap-southeast-2b"
+ }
+}

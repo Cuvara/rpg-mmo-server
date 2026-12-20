@@ -24,7 +24,7 @@ import (
 //
 // This is the Go mirror of the C# RedisKickConsumer: same stream shape, same
 // consumer-group lifecycle, same ACK-after-handle, same idempotency through
-// the jti guard.
+// the session-token guard (or jti for legacy publishers).
 type KickConsumer struct {
 	stream    storage.EventStream
 	gatewayID string
@@ -42,7 +42,7 @@ type KickConsumer struct {
 
 // ConnectionCloser is the callback the KickConsumer uses to close a user's
 // local gateway connection. The Gateway implements it via FindAndCloseConnection.
-type ConnectionCloser func(game, userID, jti string)
+type ConnectionCloser func(game, userID, jti, sessionToken string)
 
 // NewKickConsumer builds a consumer but does not start it. Call Start to begin
 // consuming.
@@ -136,7 +136,7 @@ func (kc *KickConsumer) dispatch(ev storage.Event) {
 			"game", payload.Game(), "user", payload.UserID, "old_gateway", payload.OldGateway,
 			"new_gateway", payload.NewGateway)
 	}
-	kc.closer(payload.Game(), payload.UserID, payload.JTI)
+	kc.closer(payload.Game(), payload.UserID, payload.JTI, payload.OldSessionToken)
 }
 
 // Consumed returns the total number of events received from the stream.

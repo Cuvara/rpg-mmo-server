@@ -5,7 +5,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Add exclusive `_FILE` secret inputs for `JWT_SECRET`, `JOIN_TOKEN_SECRET`,
+  `TRANSPORT_KEY`, and `REDIS_PASSWORD`. Secret files are read at startup,
+  trim one trailing LF/CRLF, and fail startup when unreadable, empty, or used
+  together with the corresponding environment variable.
+- Add `SessionOwnershipStore` and `SessionOwnerField` for atomic session replacement
+  and fenced updates, TTL refreshes, and deletes in memory and Redis.
+- Add memory/Redis parity tests for ownership checks, expiry, and concurrent swaps.
+
 ### Fixed
+- Count each admitted user once when reserving Redis allocation slots (#612).
+  Atomically use the larger caller/registry player count plus reservations for
+  users absent from the game server's admitted set, preserving fenced retries
+  and conservative capacity checks when that set is absent. Embed the canonical
+  admission-publish script with a Go helper for unit and integration tests.
+  Keep the game-server-owned admitted set under `servers:admitted:{game}:{id}`,
+  outside gateway-only `alloc:`; ownership-checked deregistration removes it
+  atomically with the hash. Cover adjacent sets in lookup and index-pruning tests.
 - Pin the shared JWT golden-vector fixture to LF in root `.gitattributes`, so
   deterministic byte comparisons pass on Windows checkouts with `core.autocrlf`.
 - Correct the `Claims.GameID` comment: issuers populate `gid` for non-default games;
@@ -1142,3 +1159,4 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added (earlier)
 - Initial module setup with go.mod (`github.com/duycuong/rpg-mmo/shared`)
 - CLAUDE.md agent instructions for Shared Architect role
+

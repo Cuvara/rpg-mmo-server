@@ -1,0 +1,6 @@
+[Unit]
+Description=Fence the CI runner user off the host stack ports
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ci-runner-fence

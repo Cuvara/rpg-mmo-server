@@ -1,0 +1,22 @@
+{
+ "rpg-mmo/gameserver-dotnet:dev": {
+  "id": "sha256:f54304ee48db20508b96e26176518004eb473b9600cf05222845bc2f61abc879",
+  "config_has_labels": true
+ },
+ "rpg-mmo/gateway:dev": {
+  "id": "sha256:39d36add0e0c875319ebad452cb6942cf376dd08ba334cbba7786a1194c0668d",
+  "config_has_labels": true
+ },
+ "postgres:16.4-alpine": {
+  "id": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+  "config_has_labels": false
+ },
+ "redis:7.4-alpine": {
+  "id": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+  "config_has_labels": false
+ },
+ "heroiclabs/nakama:3.40.0": {
+  "id": "sha256:92fb184e3271be12fd4d239766afb285322a50aaf769a59433445d59624c78cd",
+  "config_has_labels": true
+ }
+}

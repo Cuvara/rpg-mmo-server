@@ -1,0 +1,73 @@
+[
+  {
+    "class": "database",
+    "changed_keys": [
+      "GAME_DB_URL",
+      "POSTGRES_GAME_APP_PASSWORD",
+      "POSTGRES_GAME_PASSWORD",
+      "POSTGRES_PASSWORD"
+    ],
+    "pin_changed": false,
+    "client_release": false,
+    "external_smoke": "PASS"
+  },
+  {
+    "class": "redis",
+    "changed_keys": [
+      "REDIS_PASSWORD"
+    ],
+    "pin_changed": false,
+    "client_release": false,
+    "external_smoke": "PASS"
+  },
+  {
+    "class": "token",
+    "changed_keys": [
+      "JOIN_TOKEN_SECRET",
+      "JWT_SECRET"
+    ],
+    "pin_changed": false,
+    "client_release": false,
+    "external_smoke": "PASS"
+  },
+  {
+    "class": "nakama",
+    "changed_keys": [
+      "NAKAMA_CONSOLE_PASSWORD",
+      "NAKAMA_HTTP_KEY"
+    ],
+    "pin_changed": false,
+    "client_release": false,
+    "external_smoke": "PASS"
+  },
+  {
+    "class": "client",
+    "changed_keys": [
+      "NAKAMA_SERVER_KEY",
+      "TRANSPORT_KEY"
+    ],
+    "pin_changed": false,
+    "client_release": true,
+    "external_smoke": "PASS"
+  },
+  {
+    "class": "unused",
+    "changed_keys": [
+      "GRAFANA_ADMIN_PASSWORD",
+      "MINIO_ROOT_PASSWORD",
+      "MINIO_ROOT_USER",
+      "MINIO_UPLOAD_ACCESS_KEY",
+      "MINIO_UPLOAD_SECRET_KEY"
+    ],
+    "pin_changed": false,
+    "client_release": false,
+    "external_smoke": "PASS"
+  },
+  {
+    "class": "tls",
+    "changed_keys": [],
+    "pin_changed": true,
+    "client_release": true,
+    "external_smoke": "PASS"
+  }
+]

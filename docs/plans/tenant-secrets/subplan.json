@@ -1,0 +1,92 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:\\Users\\duycu\\.claude\\plans\\s4-e-tenant-secrets.plan.json",
+  "task": "tenant-secrets",
+  "subtasks": [
+    {
+      "id": "core",
+      "kind": "code",
+      "objective": "Implement the core of docs/plans/tenant-secrets/design.md (read it first; it is the contract): new backend/deploy/tenant/secrets.sh library with the exact API listed there (age encrypt/decrypt via stdin/stdout, key placement checks, in-memory TENANT_SECRETS, tenant_compose_run with secrets exported only inside a subshell, runtime TLS dir in tmpfs with squatting and tmpfs checks, cleanup through the existing EXIT trap); source it from lib.sh; provision writes state/secrets/<id>.env.age and a secret-free env file and encrypts tls.key to tls.key.age (no plaintext key published), --reuse-secrets reads the live or retired store; start decrypts and prepares the runtime TLS dir (removed on failure), stop removes it; deprovision retires the store to state/retired/<id>.secrets.age; legacy plaintext tenants are refused by start with the migrate hint; new verb tenant.sh secrets-migrate (<id>|--all) [--apply] (new file tenant/secrets-migrate.sh, dry run by default, idempotent, live and retired env files, TLS key, shred when available) and dispatch lines in tenant.sh for secrets-migrate and rotate (rotate-tenant.sh is written by subtask deploy-rotate; only add the dispatch and usage line). Tests: tests/tenant/fake-age.sh (stdin/stdout fake, use real age when on PATH), new tests/tenant/secrets_test.sh registered in tenant_test.sh (migrate dry run/apply/idempotent/conflict refusal/retired files/TLS key, provision writes no plaintext, start/stop runtime TLS dir lifecycle including failure cleanup via trap, compose env never carries a secret on argv, legacy refusal, key placement refusals), and update existing tenant_test.sh/endpoint_test.sh cases that read secrets from the env file. Leave deploy_test.sh and the backup/export/restore/purge suites to the other subtasks (they may fail until those land; report which). Do not commit.",
+      "paths": [
+        "backend/deploy/tenant/secrets.sh",
+        "backend/deploy/tenant/lib.sh",
+        "backend/deploy/tenant/tenant.sh",
+        "backend/deploy/tenant/provision-tenant.sh",
+        "backend/deploy/tenant/deprovision-tenant.sh",
+        "backend/deploy/tenant/secrets-migrate.sh",
+        "backend/deploy/tests/tenant/tenant_test.sh",
+        "backend/deploy/tests/tenant/secrets_test.sh",
+        "backend/deploy/tests/tenant/fake-age.sh",
+        "backend/deploy/tests/tenant/endpoint_test.sh"
+      ],
+      "checks": ["bash backend/deploy/tests/tenant/secrets_test.sh green", "bash -n on every touched script", "shellcheck -S error when available"],
+      "acceptance": ["after provision --apply no secret value and no plaintext TLS key exists under the state dir", "migrate is dry run by default and a second --apply changes nothing", "start passes secrets to compose only through subshell environment"],
+      "grade": "heavy",
+      "grade_reason": "Security and data migration of every tenant secret; a wrong guess leaks secrets or locks out tenants."
+    },
+    {
+      "id": "deploy-rotate",
+      "kind": "code",
+      "deps": ["core"],
+      "objective": "Following docs/plans/tenant-secrets/design.md and the secrets.sh API from subtask core: (1) deploy-tenant.sh loads the store once, runs every compose call through tenant_compose_run (including rollback), takes smoke credentials from TENANT_SECRETS not from the env file, refuses legacy plaintext tenants with the migrate hint, keeps the runtime TLS dir; (2) extract the health and smoke helpers deploy needs into backend/deploy/tenant/smoke.sh so rotate reuses them; (3) new backend/deploy/tenant/rotate-tenant.sh: tenant.sh rotate <id> <class> [--apply] [--client-release] for every class in the design table (database with ALTER ROLE via docker exec, no secret on any argv; redis; token; nakama; client and tls requiring --client-release; unused store-only), restart of the listed services, health and smoke verification, automatic restore of the old values on failure, rotation log state/history/<id>.secrets.tsv with key names only, dry run decrypts nothing. Tests: update tests/tenant/deploy_test.sh for encrypted tenants (plus: no plaintext secret on disk after deploy, the smoke receives the store values, legacy refusal) and new tests/tenant/rotate_test.sh registered in tenant_test.sh (each class: dry run, apply, store changed only for the class keys, services recreated, smoke receives new values, failure rolls back store and ALTER ROLE, --client-release required, log has no values). Do not commit.",
+      "paths": [
+        "backend/deploy/tenant/deploy-tenant.sh",
+        "backend/deploy/tenant/smoke.sh",
+        "backend/deploy/tenant/rotate-tenant.sh",
+        "backend/deploy/tests/tenant/deploy_test.sh",
+        "backend/deploy/tests/tenant/rotate_test.sh",
+        "backend/deploy/tests/tenant/tenant_test.sh"
+      ],
+      "checks": ["bash backend/deploy/tests/tenant/deploy_test.sh green", "bash backend/deploy/tests/tenant/rotate_test.sh green"],
+      "acceptance": ["no plaintext tenant secret on disk after deploy (test)", "rotate covers every class with rollback on failure"],
+      "grade": "heavy",
+      "grade_reason": "Secret rotation with database role changes and automatic rollback; a wrong guess locks a tenant out of its own database."
+    },
+    {
+      "id": "data-verbs",
+      "kind": "code",
+      "deps": ["core"],
+      "objective": "Following docs/plans/tenant-secrets/design.md and the secrets.sh API from subtask core: backup-tenants.sh reads REDIS_PASSWORD (and redaction values) from the encrypted store (decrypting in memory only) and carries the ciphertext store and tls.key.age into the set (local $ROOT/<id>/secrets/ and uploaded next to the offsite set with the same AWS command the offsite helper uses; ciphertext only); export-tenant.sh keeps working on migrated tenants without decrypting and still excludes secrets; restore-tenant.sh restarts writers through tenant_compose_run with the store loaded; purge-tenant.sh and purge-state.py plan, remove and record state/retired/<id>.secrets.age, the retired TLS dir containing tls.key.age and any runtime dir, keeping the rotation log like release history. Update tests/tenant/backup_test.sh, export_test.sh, restore_test.sh and purge_test.sh fixtures to migrated tenants and add cases: backup uses store values and uploads only ciphertext, export/backup/purge work with encrypted secrets, purge removes the store, no plaintext secret in any output or file. Do not commit.",
+      "paths": [
+        "backend/deploy/tenant/backup-tenants.sh",
+        "backend/deploy/tenant/export-tenant.sh",
+        "backend/deploy/tenant/restore-tenant.sh",
+        "backend/deploy/tenant/purge-tenant.sh",
+        "backend/deploy/tenant/purge-state.py",
+        "backend/deploy/tests/tenant/backup_test.sh",
+        "backend/deploy/tests/tenant/export_test.sh",
+        "backend/deploy/tests/tenant/restore_test.sh",
+        "backend/deploy/tests/tenant/purge_test.sh"
+      ],
+      "checks": ["bash backend/deploy/tests/tenant/backup_test.sh, export_test.sh, restore_test.sh, purge_test.sh green"],
+      "acceptance": ["export, backup and purge still work with encrypted secrets (tests)"],
+      "grade": "standard",
+      "grade_reason": "Adapting existing verbs to an established library API inside one module with new tests."
+    },
+    {
+      "id": "docs",
+      "kind": "docs",
+      "deps": ["deploy-rotate", "data-verbs"],
+      "objective": "Document the shipped behaviour (read the code, not only docs/plans/tenant-secrets/design.md): in backend/deploy/docs/TENANTS.md a design note (threat model: disk theft, backup leak, other host users, with which threat each key placement covers and the residuals: Docker stores container env in /var/lib/docker and docker inspect shows it, docker-group users are root-equivalent, Redis --requirepass on the container command line, freed blocks after migration, identity on the same disk does not stop full-disk theft unless placed on separate storage or loaded into tmpfs at boot; key placement and recovery recipients; what stays plain), the operator commands (key setup with age-keygen, secrets-migrate, rotate per class with its impact, reboot: run tenant.sh start again because the runtime TLS dir is in tmpfs); backend/deploy/docs/DISASTER-RECOVERY.md: tenant secrets in backups as ciphertext and how to recover them with a recovery identity after host loss; backend/deploy/CHANGELOG.md [Unreleased] entry. Do not commit.",
+      "paths": [
+        "backend/deploy/docs/TENANTS.md",
+        "backend/deploy/docs/DISASTER-RECOVERY.md",
+        "backend/deploy/CHANGELOG.md"
+      ],
+      "grade": "standard",
+      "grade_reason": "Security design note and operator docs spanning two documents; needs reading the shipped code."
+    },
+    {
+      "id": "drill",
+      "kind": "test",
+      "deps": ["docs"],
+      "objective": "Live drill on the AWS EC2 test VM used by the earlier tenant drills (see backend/deploy/docs/drills/2026-12-15-tenant-deploy.md for access, archive-based checkout and safety rules; the dispatch authorizes this drill; never touch studio-hub, rpg-mmo-meta, rpg-mmo-test-cloud or the VM's existing checkout). Throwaway tenant: provision it with the base-commit scripts (plaintext secrets), then with this branch: secrets-migrate dry run and apply, second apply is a no-op, start, smoke, deploy, then rotate one secret of each class (database, redis, token, nakama, client --client-release, unused, tls --client-release) with a passing smoke after each, then stop, deprovision, purge. After deploy and after the last rotation, prove no plaintext tenant secret on disk: grep every secret value over the tenant state dir, the drill checkout, /tmp, /var/tmp and the home dir (positive control finds a planted value), and record the documented residual (container config under /var/lib/docker) separately. Record backend/deploy/docs/drills/2026-12-20-tenant-secrets.md plus an evidence directory backend/deploy/docs/drills/2026-12-20-tenant-secrets/ (no secret values in evidence). If a script fails live, stop, report the failure and the exact output to the task lead; do not patch code in this subtask. Do not commit.",
+      "paths": [
+        "backend/deploy/docs/drills/2026-12-20-tenant-secrets.md",
+        "backend/deploy/docs/drills/2026-12-20-tenant-secrets"
+      ],
+      "grade": "heavy",
+      "grade_reason": "Live action on a shared test host with secrets; mistakes affect other stacks or leak secrets."
+    }
+  ]
+}

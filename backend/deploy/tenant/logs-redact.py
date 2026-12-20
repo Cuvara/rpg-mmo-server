@@ -8,6 +8,14 @@ TOKEN, PRIVATE, CREDENTIAL, DSN), (b) values that are URLs with credentials
 Short non-secret values (log levels, host/database/user names, map ids, ports,
 booleans) are kept so logs stay readable. Pattern redaction (Bearer/Authorization,
 JWT, join tokens, key=value secrets, postgres URLs) always applies.
+Since tenant secrets are age encrypted at rest (docs/TENANTS.md, "Secrets at
+rest"), the env file no longer holds them. When tenant.sh logs can decrypt the
+store it passes the plaintext through an inherited pipe whose descriptor number is
+in TENANT_LOGS_SECRETS_FD (never argv, never a file); every value of at least 4
+characters, and the password inside a credentialed URL value, is then masked
+literally. The result reports secret_store: 'applied', 'unavailable' (a store
+exists but could not be read, so only env file and pattern redaction ran) or
+'none' (no encrypted store, a plaintext tenant). The values stay in memory.
 byte_count is the UTF-8 size of the selected text records, including timestamp,
 service, spaces and newline; JSON framing is excluded. Caps keep newest whole
 records, never partial records. redacted_count counts replacements in all read
@@ -24,11 +32,13 @@ import argparse
 import datetime as dt
 import heapq
 import json
+import os
 import queue
 import re
 import subprocess
 import sys
 import threading
+import urllib.parse
 
 SERVICES = ('gameserver', 'gateway', 'nakama', 'redis', 'postgres',
             'postgres-game', 'postgres-game-roles')
@@ -87,6 +97,32 @@ def env_values(path):
             if value and ((len(value) >= 4 and (secret or credentialed_url)) or len(value) >= 16):
                 values.add(value)
     return sorted(values, key=lambda value: (-len(value), value))
+
+
+def store_values(fd):
+    # Read KEY=VALUE records of the decrypted secret store from an inherited pipe.
+    # Every value in the store is a secret by definition, so no key heuristic runs.
+    values = set()
+    try:
+        with os.fdopen(fd, encoding='utf-8', errors='replace') as source:
+            for raw in source:
+                key, separator, value = raw.rstrip('\r\n').partition('=')
+                if not separator or not re.fullmatch(r'[A-Z0-9_]+', key):
+                    continue
+                if len(value) >= 4:
+                    values.add(value)
+                # A connection URL embeds its password; mask that on its own too,
+                # so a log line that prints the password alone is also caught.
+                try:
+                    password = urllib.parse.urlsplit(value).password
+                except ValueError:
+                    password = None
+                if password and len(password) >= 4:
+                    values.add(urllib.parse.unquote(password))
+                    values.add(password)
+    except (OSError, ValueError):
+        return set()
+    return values
 
 
 def redactor(values):
@@ -167,7 +203,17 @@ def main():
     if not dt.timedelta(0) < until - since <= dt.timedelta(hours=24):
         raise Refusal('Log window must be positive and at most 24 hours')
     since_arg, until_arg = since.isoformat(), until.isoformat()
-    redact = redactor(env_values(args.env_file))
+    literals = set(env_values(args.env_file))
+    secret_store = 'none'
+    fd = os.environ.get('TENANT_LOGS_SECRETS_FD', '')
+    if re.fullmatch(r'[3-9]', fd):
+        stored = store_values(int(fd))
+        secret_store = 'applied' if stored else 'unavailable'
+        literals |= stored
+        if not stored:
+            print('tenant logs: encrypted secret store not applied; env file and pattern '
+                  'redaction only', file=sys.stderr)
+    redact = redactor(sorted(literals, key=lambda value: (-len(value), value)))
     filters = ['--filter', 'label=com.docker.compose.project=rpg-t-' + args.tenant,
                '--filter', 'label=cuvara.tenant.id=' + args.tenant]
     if args.service:
@@ -221,7 +267,8 @@ def main():
     result = dict(tenant=args.tenant, since=since_arg, until=until_arg,
                   services=sorted(services), lines=lines, line_count=len(lines),
                   byte_count=total_bytes, truncated=truncated,
-                  redacted_count=redacted_count, lines_truncated=lines_truncated)
+                  redacted_count=redacted_count, lines_truncated=lines_truncated,
+                  secret_store=secret_store)
     if args.json:
         print(json.dumps(result, ensure_ascii=False))
     else:

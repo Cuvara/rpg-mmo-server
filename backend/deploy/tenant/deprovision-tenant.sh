@@ -20,6 +20,7 @@ while (($#)); do
     shift
 done
 tenant_init "${ARGS[@]}"
+if [[ $APPLY == 1 ]]; then tenant_runtime_preflight; fi
 if [[ $FORCE == 1 && $APPLY != 1 ]]; then
     printf 'NOTE: --force has no effect without --apply; this is a dry run.\n' >&2
 fi
@@ -70,6 +71,9 @@ if [[ $APPLY == 1 ]]; then
     if [[ -e $TLS_CERT_DIR && -e $RETIRED_TLS_DIR ]]; then
         tenant_fail "Cannot retire TLS: $RETIRED_TLS_DIR already exists; preserve the correct client pin and repair state first"
     fi
+    if [[ -e $(tenant_secrets_path) && -e $(tenant_secrets_retired_path) ]]; then
+        tenant_fail 'Cannot retire secrets: retired secret store already exists; repair state first'
+    fi
     tenant_firewall revoke execute || tenant_fail 'Firewall revoke failed; tenant state retained; re-run deprovision (idempotent)'
     if [[ $FIREWALL == aws-sg && -f $ENV_FILE ]]; then
         # Do not leave a retired env file claiming that revoked rules are open.
@@ -78,13 +82,23 @@ if [[ $APPLY == 1 ]]; then
     TEMP_REGISTRY=$(mktemp "$STATE_DIR/.registry.XXXXXX")
     awk -F '\t' -v name="$ENVIRONMENT" '$1 != name' "$REGISTRY" > "$TEMP_REGISTRY"
     mkdir -p -- "$STATE_DIR/retired"
+    if [[ -e $(tenant_secrets_path) ]]; then
+        chmod 600 "$(tenant_secrets_path)"
+        mv -- "$(tenant_secrets_path)" "$(tenant_secrets_retired_path)"
+    fi
+    tenant_runtime_tls_remove || tenant_fail 'Cannot remove tenant runtime TLS directory'
     if [[ -e $TLS_CERT_DIR ]]; then
         mv -- "$TLS_CERT_DIR" "$RETIRED_TLS_DIR"
+        # A move preserves the old directory mtime; start retention at retirement.
+        touch -- "$RETIRED_TLS_DIR"
         printf 'TLS certificate directory retired to state/retired/%s.tls\n' "$TENANT_ID"
     fi
     if [[ -e $ENV_FILE ]]; then
         chmod 600 "$ENV_FILE"
         mv -- "$ENV_FILE" "$RETIRED_ENV_FILE"
+        # mv preserves the source mtime.  Retirement age is measured from this
+        # point, so touch after publishing the retired path.
+        touch -- "$RETIRED_ENV_FILE"
     fi
     tenant_watch_unregister
     tenant_anon_volumes_remove "$TENANT_ID" || printf 'WARNING: anonymous volume ledger cleanup failed; continuing tenant retirement.\n' >&2
@@ -95,6 +109,7 @@ else
     tenant_anon_volumes_remove "$TENANT_ID"
     tenant_watch_unregister
     printf 'Env file would be retired to state/retired/%s.env\n' "$TENANT_ID"
+    if [[ -e $(tenant_secrets_path) ]]; then printf 'Encrypted secrets would be retired to state/retired/%s.secrets.age\n' "$TENANT_ID"; fi
     if [[ -e $TLS_CERT_DIR ]]; then printf 'TLS certificate directory would be retired to state/retired/%s.tls\n' "$TENANT_ID"; fi
     printf 'DRY RUN: nothing written (re-run with --apply)\n'
 fi

@@ -1,0 +1,63 @@
+Run from backend/deploy:
+export TENANT_RUNTIME_SECRETS_DIR=/dev/shm/tsecf1220-runtime/tsecf1220/secrets
+docker compose -p rpg-t-tsecf1220 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-secrets.yml --env-file tenant/state/env/tsecf1220.env --profile realtime up -d
+isolation preflight: environment='tenant-tsecf1220'
+    deploy dir      : /home/ubuntu/tsecf-drill-20261220/tenant-roots/tsecf1220
+    compose project : rpg-t-tsecf1220
+    name prefix     : rpgt-tsecf1220
+::warning::environment 'tenant-tsecf1220' has no row in /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /home/ubuntu/tsecf-drill-20261220/tenant-roots/tsecf1220/deploy/.env — first deploy into this directory
+    container rpgt-tsecf1220-postgres: ours (rpg-t-tsecf1220)
+    container rpgt-tsecf1220-postgres-game: ours (rpg-t-tsecf1220)
+    container rpgt-tsecf1220-nakama: ours (rpg-t-tsecf1220)
+    container rpgt-tsecf1220-redis: ours (rpg-t-tsecf1220)
+    container rpgt-tsecf1220-gateway: ours (rpg-t-tsecf1220)
+    container rpgt-tsecf1220-gameserver: ours (rpg-t-tsecf1220)
+    port 20000 (gateway): free
+    port 20001 (gateway-metrics): free
+    port 20002 (gameserver): free
+    port 20003 (gameserver-metrics): free
+    port 20004 (postgres): free
+    port 20005 (postgres-game): free
+    port 20006 (redis): free
+    port 20007 (nakama-grpc): free
+    port 20008 (nakama-http): free
+    port 20009 (nakama-console): free
+    port 20010 (nakama-metrics): free
+    port 20011 (grafana): free
+    port 20012 (prometheus): free
+    port 20013 (otlp-grpc): free
+    port 20014 (otlp-http): free
+    port 20015 (loki): free
+    port 20016 (minio): free
+    port 20017 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+ Container rpgt-tsecf1220-postgres-game Starting 
+ Container rpgt-tsecf1220-postgres Starting 
+ Container rpgt-tsecf1220-redis Starting 
+ Container rpgt-tsecf1220-postgres Started 
+ Container rpgt-tsecf1220-postgres Waiting 
+ Container rpgt-tsecf1220-postgres-game Started 
+ Container rpgt-tsecf1220-postgres-game Waiting 
+ Container rpgt-tsecf1220-redis Started 
+ Container rpgt-tsecf1220-redis Waiting 
+ Container rpgt-tsecf1220-redis Healthy 
+ Container rpgt-tsecf1220-gateway Starting 
+ Container rpgt-tsecf1220-postgres Healthy 
+ Container rpgt-tsecf1220-nakama Starting 
+ Container rpgt-tsecf1220-gateway Started 
+ Container rpgt-tsecf1220-postgres-game Healthy 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Starting 
+ Container rpgt-tsecf1220-nakama Started 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Started 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Waiting 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Exited 
+ Container rpgt-tsecf1220-gameserver Starting 
+ Container rpgt-tsecf1220-gameserver Started 
+Watch target file: /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/watch/tsecf1220.targets
+gameserver 20003 /status
+gateway 20001 /metrics
+APPLIED: started rpg-t-tsecf1220

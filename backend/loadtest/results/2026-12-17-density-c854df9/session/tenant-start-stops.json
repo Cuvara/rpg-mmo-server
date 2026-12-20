@@ -1,0 +1,8 @@
+{
+ "idle-10": [
+  [
+   "tenant-start",
+   "dens-10: tenant-up exit 5: ating\n Network rpg-t-dens-10_gameserver-edge  Created\n Network rpg-t-dens-10_default  Creating\n Network rpg-t-dens-10_default  Error\nfailed to create network rpg-t-dens-10_default: Error response from daemon: all predefined address pools have been fully subnetted\ntenant: Docker compose start failed\n"
+  ]
+ ]
+}

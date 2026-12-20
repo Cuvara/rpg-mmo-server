@@ -1,0 +1,60 @@
+{
+  "status": "ssh_restored_by_run_lead",
+  "observed_date_utc": "2026-12-20",
+  "recorded_at_utc": "2026-12-20T06:04:28Z",
+  "candidate": "6abffe4c",
+  "ssh": {
+    "exit_code": 1,
+    "connect_timeout_seconds": 20,
+    "output": "ssh: connect to host 16.178.84.194 port 22: Connection timed out"
+  },
+  "instance": {
+    "query_exit_code": 0,
+    "id": "i-0e0b34428ab071e3c",
+    "region": "ap-southeast-2",
+    "state": "running",
+    "public_ip": "16.178.84.194",
+    "security_groups": ["sg-028ae3cac9bf9e296"]
+  },
+  "ssh_rules": {
+    "query_exit_code": 0,
+    "inbound_rule_count": 2,
+    "rules": [
+      {"id": "sgr-0ffd803087253cfe7", "description": "owner SSH 2026-12-08 (A4 cleanup)", "port": 22},
+      {"id": "sgr-028d17415c169a76d", "description": "temp-run-lead-2026-12-15", "port": 22}
+    ],
+    "existing_source_cidrs": "omitted; compared in memory against current egress",
+    "current_egress_ipv4": "<operator-ip>",
+    "egress_query_url": "https://checkip.amazonaws.com",
+    "egress_query_exit_code": 0,
+    "matching_rules": 0,
+    "mutations": 0
+  },
+  "ssm_discovery": {
+    "query_exit_code": 0,
+    "instance_count": 1,
+    "ping_status": "Online",
+    "agent_version": "3.3.4793.0",
+    "last_ping_returned": "2026-12-20T13:03:12.893000+07:00",
+    "sessions_started": 0,
+    "remote_commands_sent": 0
+  },
+  "coordination": {
+    "question_id": "msg_e45d371cef5c",
+    "latest_instruction_id": "msg_354f032d08a6",
+    "instruction": "Proceed through restored SSH; never modify security group rules; acquire and clear the measurement deploy hold",
+    "awaiting_answer": false,
+    "restored_shared_rule_id": "sgr-0e975474b7bb3f7f8"
+  },
+  "live_counts": {
+    "tenant_script_invocations": 0,
+    "tenants_provisioned": 0,
+    "migrations": 0,
+    "deployments": 0,
+    "rotations": 0,
+    "smokes": 0,
+    "plaintext_scans": 0,
+    "remote_files_created": 0,
+    "remote_mutations": 0
+  }
+}

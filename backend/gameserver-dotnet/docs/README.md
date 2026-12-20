@@ -145,6 +145,23 @@ set. Flags are **space-separated** (`--addr :9000`).
 | `--redis` | `REDIS_ADDR` | *(unset)* | Registry Redis; unset disables self-registration, the `events:game` publisher, and the duplicate-login kick consumer on `events:kick` (ADR-20). Must be a **standalone Redis or a Sentinel-managed primary, not Redis Cluster**: the registration script spans two keys in different slots (see `docs/API.md`, registry entry). The connection disables `CLUSTER` so a server that merely answers `CLUSTER NODES` (miniredis) is treated as standalone |
 | `--redis-password` | `REDIS_PASSWORD` | *(unset)* | Registry Redis password |
 
+### Redis registry admission snapshots
+
+With `REDIS_ADDR` set, the game server owns
+`servers:admitted:{game}:{server_id}`, a SET of the distinct connection user ids
+counted in `servers:id:{server_id}` `player_count` (#612). The gateway reads it to
+exclude already-counted users from pending reservations; the game server never
+touches gateway-owned `alloc:` keys. Hash fields and join tokens stay unchanged.
+
+Join, leave, kick, transfer and every heartbeat publish the full set and count
+atomically. Publications share a semaphore and take the snapshot inside it.
+Redis (re)registration combines the register and publish scripts in one call,
+so an old admitted set cannot coexist with a new count. Non-empty sets receive
+the registry TTL; an empty snapshot or ownership-checked deregistration deletes
+the set. An absent set keeps the gateway's conservative legacy capacity rule.
+The cross-language publish script and drift tests are described in `docs/API.md`,
+"Server-internal: the registry entry".
+
 ### Enemy combat: the survivability arithmetic
 
 **327 enemies attacking is not a fight, it is an instant delete**, and lowering the

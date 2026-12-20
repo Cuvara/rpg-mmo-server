@@ -193,6 +193,9 @@ groups:
             (`docker system df`, Postgres and Loki volumes, Redis AOF, logs under
             /var/log), then prune or extend the disk before the 90% critical
             rule fires. Both rules fire above 90%; the warning is the early notice.
+            First step: run `sudo rpg-disk-hygiene` (dry run) or start
+            `rpg-disk-hygiene.service` by hand; see the "Disk hygiene (timer)"
+            subsection of backend/deploy/docs/RUNBOOK-CLOUD-VM.md.
 
       # Short `for`: at 90% a growing database or log volume can fill the disk
       # within minutes, and the writers stop with it.
@@ -211,7 +214,9 @@ groups:
             Usage is {{ $value | humanizePercentage }}. Postgres, Redis and Loki
             fail writes when the disk is full. Free space now: prune unused images
             and volumes, rotate or delete logs, and check backup and dump
-            directories on the host.
+            directories on the host. Start with `systemctl start
+            rpg-disk-hygiene.service`; see the "Disk hygiene (timer)" subsection of
+            backend/deploy/docs/RUNBOOK-CLOUD-VM.md.
 
       # MemAvailable already counts reclaimable page cache, so under 10% means
       # real pressure and the OOM killer is the next step. Warning, not

@@ -1,0 +1,1 @@
+cpu_s=0.72 wall_s=81.4 tenants=6

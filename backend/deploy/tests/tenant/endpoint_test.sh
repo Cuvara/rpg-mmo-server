@@ -6,6 +6,9 @@ DEPLOY=$(cd -- "$HERE/../.." && pwd)
 TENANT=$DEPLOY/tenant/tenant.sh
 WORK=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$WORK"' EXIT
+# shellcheck source=fake-age.sh
+source "$HERE/fake-age.sh"
+tenant_test_secrets_setup "$WORK" || exit 1
 unset TENANT_ENVIRONMENTS_TSV TENANT_ENV_EXAMPLE TENANT_AWS_BIN TENANT_FIREWALL_REGION
 unset TENANT_FIREWALL_SG_ID TENANT_FIREWALL_CIDR TENANT_TLS TENANT_VOLUME_CHECK
 export TENANT_STATE_DIR=$WORK/state TENANT_DEPLOY_ROOT=$WORK/deploy
@@ -345,14 +348,15 @@ status_tls() {
     local tls=$WORK/tls
     mkdir "$tls" || return 1
     # Git Bash would rewrite /CN=... into a Windows path; the variable is inert on Linux.
-    MSYS2_ARG_CONV_EXCL=/CN= openssl req -x509 -newkey rsa:2048 -nodes -keyout "$tls/key" -out "$tls/tls.crt" -days 1 -subj /CN=localhost >/dev/null 2>&1 || return 1
+    MSYS2_ARG_CONV_EXCL=/CN= openssl req -x509 -newkey rsa:2048 -nodes -keyout "$WORK/endpoint.key" -out "$tls/tls.crt" -days 1 -subj /CN=localhost >/dev/null 2>&1 || return 1
+    rm -f -- "$WORK/endpoint.key"
     printf 'TLS_DIR=%s\n' "$tls" >> "$TENANT_STATE_DIR/env/alpha.env"
     status_endpoints alpha 20000 "$HOST" https
 }
 no_hardcoded_addresses() {
     # Filter documented loopback/wildcard defaults; inspect scripts, never runtime state.
     ! grep -En 'sg-[0-9a-f]{8,17}|([0-9]{1,3}\.){3}[0-9]{1,3}|[A-Za-z0-9-]+\.(com|net|org|io|invalid|example)([^A-Za-z0-9-]|$)' "$DEPLOY"/tenant/*.sh |
-        grep -vE '127\.0\.0\.1|0\.0\.0\.0|com\.docker\.compose|\.env\.example'
+        grep -vE '127\.0\.0\.1|0\.0\.0\.0|com\.docker\.compose|\.env\.example|age-encryption\.org/v1'
 }
 run_case 'provision allocates three different blocks' provision_three
 for item in 'alpha 20000' 'bravo 20100' 'charlie 20200'; do

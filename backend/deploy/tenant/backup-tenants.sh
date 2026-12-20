@@ -6,6 +6,7 @@ set -euo pipefail
 set +x
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 DEPLOY=$(cd -- "$HERE/.." && pwd)
+DEPLOY_DIR=$DEPLOY
 source "$HERE/lib.sh"
 STATE_DIR=${TENANT_STATE_DIR:-$HERE/state}
 ROOT=${TENANT_BACKUP_ROOT:-/var/backups/rpg-mmo-tenants}
@@ -80,6 +81,12 @@ notify_backup() {
 redact_log() {
     local file=$1 key value line
     local -a secrets=()
+    if [[ ${TENANT_SECRETS_LOADED:-0} == 1 ]]; then
+        for key in "${!TENANT_SECRETS[@]}"; do
+            value=${TENANT_SECRETS[$key]}
+            [[ -z $value ]] || secrets+=("$value")
+        done
+    fi
     if [[ -r $file ]]; then
         local -a password_keys=(REDIS_PASSWORD)
         while IFS= read -r line || [[ -n $line ]]; do
@@ -165,7 +172,7 @@ mkdir -p -- "$ROOT/runs"
 MANIFEST=$(mktemp "$ROOT/runs/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.tsv")
 printf 'tenant\tstep\tresult\toffsite_set_id\tlocal_dumps\tlog_file\n' > "$MANIFEST"
 WORK=$(mktemp -d)
-trap 'rm -rf -- "$WORK"' EXIT
+trap 'rm -rf -- "$WORK"; tenant_secrets_cleanup' EXIT
 TENANT_BACKUP_DOCKER=$(type -P docker || type -P docker.exe || true)
 export TENANT_BACKUP_DOCKER
 export -f docker docker.exe
@@ -186,18 +193,35 @@ for i in "${!IDS[@]}"; do
     : > "$WORK/set-id"
     if (
         set -e
+        # Isolate each load failure so other tenants still back up. Both sides
+        # of the inner pipeline inherit the same in-memory redaction values.
+        trap tenant_secrets_cleanup EXIT
+        export TENANT_ID=$id TENANT_SECRETS_LOADED=0
+        TENANT_SECRETS=()
+        [[ -r $STATE_DIR/env/$id.env ]] || exit 1
+        if [[ -n $(tenant_env_plain_secrets "$STATE_DIR/env/$id.env") || -f $STATE_DIR/tls/$id/tls.key ]]; then
+            tenant_fail "plaintext secrets in $STATE_DIR/env/$id.env; run: tenant.sh secrets-migrate $id --apply"
+        fi
+        tenant_secrets_load "$(tenant_secrets_path "$id")"
+        (
         env_file=$STATE_DIR/env/$id.env
         [[ -r $env_file ]] || exit 1
-        for key in POSTGRES_USER POSTGRES_DB POSTGRES_GAME_USER POSTGRES_GAME_DB REDIS_PASSWORD; do
+        for key in POSTGRES_USER POSTGRES_DB POSTGRES_GAME_USER POSTGRES_GAME_DB; do
             value=$(tenant_env_get "$env_file" "$key") || exit 1
             [[ -n $value ]] || exit 1
             export "$key=$value"
         done
+        REDIS_PASSWORD=$(tenant_secret_get REDIS_PASSWORD) || exit 1
+        [[ -n $REDIS_PASSWORD ]] || exit 1
+        export REDIS_PASSWORD
         export META_CONTAINER=$prefix-postgres GAME_CONTAINER=$prefix-postgres-game REDIS_CONTAINER=$prefix-redis
         # Force compose transport and all three data stores, regardless of the
         # operator's ambient single-stack backup configuration.
         unset BACKUP_KUBE_CONTEXT DB_CONNECTION_MODE REDIS_CONNECTION_MODE
         export BACKUP_DIR=$ROOT/$id REDIS_BACKUP_DIR=$ROOT/$id/redis OFFSITE_INCLUDE_REDIS=1
+        # Optional retention controls are inherited when set by the backup job.
+        [[ -v OFFSITE_PRUNE_MODE ]] && export OFFSITE_PRUNE_MODE
+        [[ -v OFFSITE_KEEP_MIN ]] && export OFFSITE_KEEP_MIN
         printf 'config\n' > "$WORK/step"
         [[ $BASE =~ ^s3://[^/[:space:]]+(/[^[:space:]]*)?$ ]] || exit 1
         export OFFSITE_S3_URI=${BASE%/}/$id
@@ -208,7 +232,29 @@ for i in "${!IDS[@]}"; do
         bash "$DEPLOY/db/redis-backup.sh" --dir "$ROOT/$id/redis" || exit 1
         printf 'offsite\n' > "$WORK/step"
         bash "$DEPLOY/db/offsite-backup.sh" --apply --dir "$ROOT/$id" | record_offsite_set || exit 1
-    ) 2>&1 | redact_log "$STATE_DIR/env/$id.env" > "$log_file"; then
+        printf 'secrets\n' > "$WORK/step"
+        set_id=$(cat "$WORK/set-id")
+        [[ $set_id =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || exit 1
+        mkdir -p -- "$ROOT/$id/secrets" || exit 1
+        # Replace only ciphertext; never persist the decrypted environment.
+        cp -- "$(tenant_secrets_path "$id")" "$ROOT/$id/secrets/$id.env.age" || exit 1
+        rm -f -- "$ROOT/$id/secrets/tls.key.age"
+        if [[ -f $STATE_DIR/tls/$id/tls.key.age ]]; then
+            cp -- "$STATE_DIR/tls/$id/tls.key.age" "$ROOT/$id/secrets/tls.key.age" || exit 1
+        fi
+        read -r -a aws_cmd <<< "${OFFSITE_AWS_CMD:-aws}"
+        endpoint=()
+        [[ -z ${OFFSITE_S3_ENDPOINT:-} ]] || endpoint=(--endpoint-url "$OFFSITE_S3_ENDPOINT")
+        for ciphertext in "$ROOT/$id/secrets/"*.age; do
+            IFS= read -r header < "$ciphertext" || exit 1
+            [[ $header == age-encryption.org/v1 ]] || exit 1
+            chmod 600 -- "$ciphertext" || exit 1
+            "${aws_cmd[@]}" s3 cp --only-show-errors "$ciphertext" \
+                "$OFFSITE_S3_URI/$set_id/secrets/${ciphertext##*/}" "${endpoint[@]}" || exit 1
+        done
+        printf 'offsite\n' > "$WORK/step"
+        ) 2>&1 | redact_log "$STATE_DIR/env/$id.env"
+    ) > "$log_file" 2>&1; then
         # A successful offsite exit includes its committed remote set id.
         set_id=$(cat "$WORK/set-id")
         if [[ $set_id =~ ^[0-9]{8}T[0-9]{6}Z$ ]]; then result=success; fi

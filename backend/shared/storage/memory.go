@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"sync"
@@ -110,6 +111,110 @@ func (s *MemorySessionStore) Refresh(_ context.Context, key string, ttl time.Dur
 	entry.expiresAt = time.Now().Add(ttl)
 	s.sessions[key] = entry
 	return nil
+}
+
+var _ SessionOwnershipStore = (*MemorySessionStore)(nil)
+
+func validOwner(value []byte, token string) bool {
+	if token == "" {
+		return false
+	}
+	var obj map[string]any
+	if json.Unmarshal(value, &obj) != nil {
+		return false
+	}
+	v, ok := obj[SessionOwnerField].(string)
+	return ok && v != "" && v == token
+}
+
+func memorySessionTTL(ttl time.Duration) (time.Duration, error) {
+	if ttl <= 0 {
+		return 0, fmt.Errorf("storage: session TTL must be positive")
+	}
+	ms := int64((ttl-1)/time.Millisecond + 1)
+	if ms > math.MaxInt64/int64(time.Millisecond) {
+		return 0, fmt.Errorf("storage: session TTL is too large")
+	}
+	return time.Duration(ms) * time.Millisecond, nil
+}
+
+// Swap atomically replaces a session and returns its previous value.
+func (s *MemorySessionStore) Swap(_ context.Context, key string, value []byte, ttl time.Duration) ([]byte, error) {
+	ttl, err := memorySessionTTL(ttl)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var prev []byte
+	if e, ok := s.sessions[key]; ok && !time.Now().After(e.expiresAt) {
+		prev = append([]byte{}, e.value...)
+	}
+	s.sessions[key] = sessionEntry{value: append([]byte{}, value...), expiresAt: time.Now().Add(ttl)}
+	return prev, nil
+}
+
+// SetIfOwner atomically replaces the value while token owns the session.
+func (s *MemorySessionStore) SetIfOwner(_ context.Context, key, token string, value []byte, ttl time.Duration) (bool, error) {
+	if token == "" {
+		return false, nil
+	}
+	ttl, err := memorySessionTTL(ttl)
+	if err != nil {
+		return false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok := s.sessions[key]
+	if !ok || time.Now().After(e.expiresAt) {
+		delete(s.sessions, key)
+		return false, nil
+	}
+	if !validOwner(e.value, token) {
+		return false, nil
+	}
+	s.sessions[key] = sessionEntry{value: append([]byte{}, value...), expiresAt: time.Now().Add(ttl)}
+	return true, nil
+}
+
+// RefreshIfOwner atomically renews the TTL while token owns the session.
+func (s *MemorySessionStore) RefreshIfOwner(_ context.Context, key, token string, ttl time.Duration) (bool, error) {
+	if token == "" {
+		return false, nil
+	}
+	ttl, err := memorySessionTTL(ttl)
+	if err != nil {
+		return false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok := s.sessions[key]
+	if !ok || time.Now().After(e.expiresAt) {
+		delete(s.sessions, key)
+		return false, nil
+	}
+	if !validOwner(e.value, token) {
+		return false, nil
+	}
+	e.expiresAt = time.Now().Add(ttl)
+	s.sessions[key] = e
+	return true, nil
+}
+
+// DeleteIfOwner atomically deletes the session while token owns it.
+func (s *MemorySessionStore) DeleteIfOwner(_ context.Context, key, token string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok := s.sessions[key]
+	if !ok || time.Now().After(e.expiresAt) {
+		delete(s.sessions, key)
+		return false, nil
+	}
+	if !validOwner(e.value, token) {
+		return false, nil
+	}
+	delete(s.sessions, key)
+	return true, nil
 }
 
 // --- MemoryServerRegistry ---
@@ -364,6 +469,8 @@ func (m *MemoryDungeonIndex) Release(_ context.Context, partyID string) error {
 // MemoryAllocationCoordinator is a mutex-protected AllocationCoordinator for tests
 // and explicit in-process use. The gateway's default memory wiring can leave its
 // coordinator nil to retain its existing single-process behaviour.
+// No game server publishes admissions into this coordinator, so capacity remains
+// PlayerCount plus all live reservations; Redis admission reconciliation is separate.
 type MemoryAllocationCoordinator struct {
 	mu      sync.Mutex
 	now     func() time.Time

@@ -1,0 +1,272 @@
+# Local dry-run evidence, 2026-12-17 (operator workstation, Git Bash on Windows, docker CLI only, no daemon, no AWS call)
+# git HEAD: 0cc600286d1d88340589077d4d04967736d3b2b3
+# TENANT_STATE_DIR/TENANT_WATCH_DIR/TENANT_DEPLOY_ROOT = a throwaway temp directory (<tmp>), deleted afterwards; TENANT_VOLUME_CHECK=skip (no daemon)
+# Part 1: pure dry run (no --apply): nothing written
+WARNING: Cannot check existing Docker volumes: docker volume ls failed or Docker is unavailable.
+Tenant: dens-t1
+Environment: tenant-dens-t1
+Compose project: rpg-t-dens-t1
+Name prefix: rpgt-dens-t1
+Deploy directory: <tmp>/r0/dens-t1
+Slot: 0
+Ports: gateway:20000 gateway-metrics:20001 gameserver:20002 gameserver-metrics:20003 postgres:20004 postgres-game:20005 redis:20006 nakama-grpc:20007 nakama-http:20008 nakama-console:20009 nakama-metrics:20010 grafana:20011 prometheus:20012 otlp-grpc:20013 otlp-http:20014 loki:20015 minio:20016 minio-console:20017
+Env file: <tmp>/s0/env/dens-t1.env
+Registry row: tenant-dens-t1	<tmp>/r0/dens-t1	rpg-t-dens-t1	rpgt-dens-t1	20000,20001,20002,20003,20004,20005,20006,20007,20008,20009,20010,20011,20012,20013,20014,20015,20016,20017
+TLS: on (per-tenant self-signed, <tmp>/s0/tls/dens-t1)
+Sealed: require
+Public endpoint: run tenant.sh endpoint dens-t1 --host <public-dns-or-ip> --apply to advertise a reachable address.
+Secrets: generated
+POSTGRES_PASSWORD=<random>
+POSTGRES_GAME_PASSWORD=<random>
+POSTGRES_GAME_APP_PASSWORD=<random>
+REDIS_PASSWORD=<random>
+JWT_SECRET=<random>
+JOIN_TOKEN_SECRET=<random>
+NAKAMA_CONSOLE_PASSWORD=<random>
+NAKAMA_SERVER_KEY=<random>
+NAKAMA_HTTP_KEY=<random>
+GRAFANA_ADMIN_PASSWORD=<random>
+TRANSPORT_KEY=<random>
+MINIO_ROOT_PASSWORD=<random>
+MINIO_ROOT_USER=<random>
+MINIO_UPLOAD_ACCESS_KEY=<random>
+MINIO_UPLOAD_SECRET_KEY=<random>
+Limits: ALERTMANAGER_CPU_LIMIT=0.25 ALERTMANAGER_MEM_LIMIT=128M ALLOY_CPU_LIMIT=0.3 ALLOY_MEM_LIMIT=256M DOCKER_SOCKET_PROXY_CPU_LIMIT=0.25 DOCKER_SOCKET_PROXY_MEM_LIMIT=64M GAMESERVER_CPU_LIMIT=1.0 GAMESERVER_MEM_LIMIT=256M GATEWAY_CPU_LIMIT=0.5 GATEWAY_MEM_LIMIT=128M LGTM_CPU_LIMIT=1.0 LGTM_MEM_LIMIT=2G MINIO_BUCKETS_CPU_LIMIT=0.25 MINIO_BUCKETS_MEM_LIMIT=256M MINIO_CPU_LIMIT=1.0 MINIO_MEM_LIMIT=1G NAKAMA_CPU_LIMIT=1.0 NAKAMA_MEM_LIMIT=1G NODE_EXPORTER_CPU_LIMIT=0.25 NODE_EXPORTER_MEM_LIMIT=64M POSTGRES_EXPORTER_CPU_LIMIT=0.25 POSTGRES_EXPORTER_MEM_LIMIT=64M POSTGRES_GAME_CPU_LIMIT=1.0 POSTGRES_GAME_MEM_LIMIT=512M POSTGRES_GAME_ROLES_CPU_LIMIT=0.25 POSTGRES_GAME_ROLES_MEM_LIMIT=128M POSTGRES_META_CPU_LIMIT=1.0 POSTGRES_META_MEM_LIMIT=512M REDIS_CPU_LIMIT=0.5 REDIS_EXPORTER_CPU_LIMIT=0.25 REDIS_EXPORTER_MEM_LIMIT=64M REDIS_MEM_LIMIT=256M
+isolation preflight: environment='tenant-dens-t1'
+    deploy dir      : <tmp>/r0/dens-t1
+    compose project : rpg-t-dens-t1
+    name prefix     : rpgt-dens-t1
+::warning::environment 'tenant-dens-t1' has no row in <repo>/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing <tmp>/r0/dens-t1/deploy/.env — first deploy into this directory
+    port 20000 (gateway): free
+    port 20001 (gateway-metrics): free
+    port 20002 (gameserver): free
+    port 20003 (gameserver-metrics): free
+    port 20004 (postgres): free
+    port 20005 (postgres-game): free
+    port 20006 (redis): free
+    port 20007 (nakama-grpc): free
+    port 20008 (nakama-http): free
+    port 20009 (nakama-console): free
+    port 20010 (nakama-metrics): free
+    port 20011 (grafana): free
+    port 20012 (prometheus): free
+    port 20013 (otlp-grpc): free
+    port 20014 (otlp-http): free
+    port 20015 (loki): free
+    port 20016 (minio): free
+    port 20017 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+Run from backend/deploy:
+docker compose -p rpg-t-dens-t1 -f docker-compose.yml -f docker-compose.tls.yml --env-file <tmp>/s0/env/dens-t1.env --profile realtime up -d
+Watch: tenant is watched once started.
+DRY RUN: nothing written (re-run with --apply)
+### exit=0
+### state dir not created: nothing written
+# Part 2: local-state apply with --no-tls into <tmp> (TLS needs sudo chown 65532 on Linux), then lifecycle dry runs
+### $ tenant.sh provision dens-t1 --apply --no-tls
+WARNING: Nakama plugin is missing or empty: <repo>/backend/deploy/modules/nakama.so
+Build it before starting the tenant (no make required):
+cd <repo>/backend/deploy && DOCKER_BUILDKIT=1 docker build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local\,dest=modules ..
+Or use tenant.sh start dens-t1 --build-plugin --apply.
+Volume check: skipped (TENANT_VOLUME_CHECK=skip)
+Tenant: dens-t1
+Environment: tenant-dens-t1
+Compose project: rpg-t-dens-t1
+Name prefix: rpgt-dens-t1
+Deploy directory: <tmp>/root/dens-t1
+Slot: 0
+Ports: gateway:20000 gateway-metrics:20001 gameserver:20002 gameserver-metrics:20003 postgres:20004 postgres-game:20005 redis:20006 nakama-grpc:20007 nakama-http:20008 nakama-console:20009 nakama-metrics:20010 grafana:20011 prometheus:20012 otlp-grpc:20013 otlp-http:20014 loki:20015 minio:20016 minio-console:20017
+Env file: <tmp>/state/env/dens-t1.env
+Registry row: tenant-dens-t1	<tmp>/root/dens-t1	rpg-t-dens-t1	rpgt-dens-t1	20000,20001,20002,20003,20004,20005,20006,20007,20008,20009,20010,20011,20012,20013,20014,20015,20016,20017
+TLS: off (--no-tls)
+Sealed: require
+Public endpoint: run tenant.sh endpoint dens-t1 --host <public-dns-or-ip> --apply to advertise a reachable address.
+Secrets: generated
+POSTGRES_PASSWORD=<random>
+POSTGRES_GAME_PASSWORD=<random>
+POSTGRES_GAME_APP_PASSWORD=<random>
+REDIS_PASSWORD=<random>
+JWT_SECRET=<random>
+JOIN_TOKEN_SECRET=<random>
+NAKAMA_CONSOLE_PASSWORD=<random>
+NAKAMA_SERVER_KEY=<random>
+NAKAMA_HTTP_KEY=<random>
+GRAFANA_ADMIN_PASSWORD=<random>
+TRANSPORT_KEY=<random>
+MINIO_ROOT_PASSWORD=<random>
+MINIO_ROOT_USER=<random>
+MINIO_UPLOAD_ACCESS_KEY=<random>
+MINIO_UPLOAD_SECRET_KEY=<random>
+Limits: ALERTMANAGER_CPU_LIMIT=0.25 ALERTMANAGER_MEM_LIMIT=128M ALLOY_CPU_LIMIT=0.3 ALLOY_MEM_LIMIT=256M DOCKER_SOCKET_PROXY_CPU_LIMIT=0.25 DOCKER_SOCKET_PROXY_MEM_LIMIT=64M GAMESERVER_CPU_LIMIT=1.0 GAMESERVER_MEM_LIMIT=256M GATEWAY_CPU_LIMIT=0.5 GATEWAY_MEM_LIMIT=128M LGTM_CPU_LIMIT=1.0 LGTM_MEM_LIMIT=2G MINIO_BUCKETS_CPU_LIMIT=0.25 MINIO_BUCKETS_MEM_LIMIT=256M MINIO_CPU_LIMIT=1.0 MINIO_MEM_LIMIT=1G NAKAMA_CPU_LIMIT=1.0 NAKAMA_MEM_LIMIT=1G NODE_EXPORTER_CPU_LIMIT=0.25 NODE_EXPORTER_MEM_LIMIT=64M POSTGRES_EXPORTER_CPU_LIMIT=0.25 POSTGRES_EXPORTER_MEM_LIMIT=64M POSTGRES_GAME_CPU_LIMIT=1.0 POSTGRES_GAME_MEM_LIMIT=512M POSTGRES_GAME_ROLES_CPU_LIMIT=0.25 POSTGRES_GAME_ROLES_MEM_LIMIT=128M POSTGRES_META_CPU_LIMIT=1.0 POSTGRES_META_MEM_LIMIT=512M REDIS_CPU_LIMIT=0.5 REDIS_EXPORTER_CPU_LIMIT=0.25 REDIS_EXPORTER_MEM_LIMIT=64M REDIS_MEM_LIMIT=256M
+isolation preflight: environment='tenant-dens-t1'
+    deploy dir      : <tmp>/root/dens-t1
+    compose project : rpg-t-dens-t1
+    name prefix     : rpgt-dens-t1
+::warning::environment 'tenant-dens-t1' has no row in <repo>/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing <tmp>/root/dens-t1/deploy/.env — first deploy into this directory
+    port 20000 (gateway): free
+    port 20001 (gateway-metrics): free
+    port 20002 (gameserver): free
+    port 20003 (gameserver-metrics): free
+    port 20004 (postgres): free
+    port 20005 (postgres-game): free
+    port 20006 (redis): free
+    port 20007 (nakama-grpc): free
+    port 20008 (nakama-http): free
+    port 20009 (nakama-console): free
+    port 20010 (nakama-metrics): free
+    port 20011 (grafana): free
+    port 20012 (prometheus): free
+    port 20013 (otlp-grpc): free
+    port 20014 (otlp-http): free
+    port 20015 (loki): free
+    port 20016 (minio): free
+    port 20017 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+APPLIED: tenant state written; containers unchanged
+Run from backend/deploy:
+docker compose -p rpg-t-dens-t1 -f docker-compose.yml --env-file <tmp>/state/env/dens-t1.env --profile realtime up -d
+Watch: tenant is watched once started.
+### exit=0
+### $ tenant.sh provision dens-t2 --apply --no-tls
+WARNING: Nakama plugin is missing or empty: <repo>/backend/deploy/modules/nakama.so
+Build it before starting the tenant (no make required):
+cd <repo>/backend/deploy && DOCKER_BUILDKIT=1 docker build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local\,dest=modules ..
+Or use tenant.sh start dens-t2 --build-plugin --apply.
+Volume check: skipped (TENANT_VOLUME_CHECK=skip)
+Tenant: dens-t2
+Environment: tenant-dens-t2
+Compose project: rpg-t-dens-t2
+Name prefix: rpgt-dens-t2
+Deploy directory: <tmp>/root/dens-t2
+Slot: 1
+Ports: gateway:20100 gateway-metrics:20101 gameserver:20102 gameserver-metrics:20103 postgres:20104 postgres-game:20105 redis:20106 nakama-grpc:20107 nakama-http:20108 nakama-console:20109 nakama-metrics:20110 grafana:20111 prometheus:20112 otlp-grpc:20113 otlp-http:20114 loki:20115 minio:20116 minio-console:20117
+Env file: <tmp>/state/env/dens-t2.env
+Registry row: tenant-dens-t2	<tmp>/root/dens-t2	rpg-t-dens-t2	rpgt-dens-t2	20100,20101,20102,20103,20104,20105,20106,20107,20108,20109,20110,20111,20112,20113,20114,20115,20116,20117
+TLS: off (--no-tls)
+Sealed: require
+Public endpoint: run tenant.sh endpoint dens-t2 --host <public-dns-or-ip> --apply to advertise a reachable address.
+Secrets: generated
+POSTGRES_PASSWORD=<random>
+POSTGRES_GAME_PASSWORD=<random>
+POSTGRES_GAME_APP_PASSWORD=<random>
+REDIS_PASSWORD=<random>
+JWT_SECRET=<random>
+JOIN_TOKEN_SECRET=<random>
+NAKAMA_CONSOLE_PASSWORD=<random>
+NAKAMA_SERVER_KEY=<random>
+NAKAMA_HTTP_KEY=<random>
+GRAFANA_ADMIN_PASSWORD=<random>
+TRANSPORT_KEY=<random>
+MINIO_ROOT_PASSWORD=<random>
+MINIO_ROOT_USER=<random>
+MINIO_UPLOAD_ACCESS_KEY=<random>
+MINIO_UPLOAD_SECRET_KEY=<random>
+Limits: ALERTMANAGER_CPU_LIMIT=0.25 ALERTMANAGER_MEM_LIMIT=128M ALLOY_CPU_LIMIT=0.3 ALLOY_MEM_LIMIT=256M DOCKER_SOCKET_PROXY_CPU_LIMIT=0.25 DOCKER_SOCKET_PROXY_MEM_LIMIT=64M GAMESERVER_CPU_LIMIT=1.0 GAMESERVER_MEM_LIMIT=256M GATEWAY_CPU_LIMIT=0.5 GATEWAY_MEM_LIMIT=128M LGTM_CPU_LIMIT=1.0 LGTM_MEM_LIMIT=2G MINIO_BUCKETS_CPU_LIMIT=0.25 MINIO_BUCKETS_MEM_LIMIT=256M MINIO_CPU_LIMIT=1.0 MINIO_MEM_LIMIT=1G NAKAMA_CPU_LIMIT=1.0 NAKAMA_MEM_LIMIT=1G NODE_EXPORTER_CPU_LIMIT=0.25 NODE_EXPORTER_MEM_LIMIT=64M POSTGRES_EXPORTER_CPU_LIMIT=0.25 POSTGRES_EXPORTER_MEM_LIMIT=64M POSTGRES_GAME_CPU_LIMIT=1.0 POSTGRES_GAME_MEM_LIMIT=512M POSTGRES_GAME_ROLES_CPU_LIMIT=0.25 POSTGRES_GAME_ROLES_MEM_LIMIT=128M POSTGRES_META_CPU_LIMIT=1.0 POSTGRES_META_MEM_LIMIT=512M REDIS_CPU_LIMIT=0.5 REDIS_EXPORTER_CPU_LIMIT=0.25 REDIS_EXPORTER_MEM_LIMIT=64M REDIS_MEM_LIMIT=256M
+isolation preflight: environment='tenant-dens-t2'
+    deploy dir      : <tmp>/root/dens-t2
+    compose project : rpg-t-dens-t2
+    name prefix     : rpgt-dens-t2
+::warning::environment 'tenant-dens-t2' has no row in <repo>/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing <tmp>/root/dens-t2/deploy/.env — first deploy into this directory
+    port 20100 (gateway): free
+    port 20101 (gateway-metrics): free
+    port 20102 (gameserver): free
+    port 20103 (gameserver-metrics): free
+    port 20104 (postgres): free
+    port 20105 (postgres-game): free
+    port 20106 (redis): free
+    port 20107 (nakama-grpc): free
+    port 20108 (nakama-http): free
+    port 20109 (nakama-console): free
+    port 20110 (nakama-metrics): free
+    port 20111 (grafana): free
+    port 20112 (prometheus): free
+    port 20113 (otlp-grpc): free
+    port 20114 (otlp-http): free
+    port 20115 (loki): free
+    port 20116 (minio): free
+    port 20117 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+APPLIED: tenant state written; containers unchanged
+Run from backend/deploy:
+docker compose -p rpg-t-dens-t2 -f docker-compose.yml --env-file <tmp>/state/env/dens-t2.env --profile realtime up -d
+Watch: tenant is watched once started.
+### exit=0
+### $ tenant.sh list
+TENANT	PROJECT	PORT_BLOCK	GATEWAY	GAME_UDP	NAKAMA_HTTP
+dens-t1	rpg-t-dens-t1	20000-20017	20000	20002	20008
+dens-t2	rpg-t-dens-t2	20100-20117	20100	20102	20108
+### exit=0
+### $ tenant.sh start dens-t1
+Run from backend/deploy:
+docker compose -p rpg-t-dens-t1 -f docker-compose.yml --env-file <tmp>/state/env/dens-t1.env --profile realtime up -d
+Watch target file: <tmp>/watch/dens-t1.targets
+gameserver 20003 /status
+gateway 20001 /metrics
+DRY RUN: nothing executed (re-run with --apply)
+### exit=0
+### $ tenant.sh start dens-t2
+Run from backend/deploy:
+docker compose -p rpg-t-dens-t2 -f docker-compose.yml --env-file <tmp>/state/env/dens-t2.env --profile realtime up -d
+Watch target file: <tmp>/watch/dens-t2.targets
+gameserver 20103 /status
+gateway 20101 /metrics
+DRY RUN: nothing executed (re-run with --apply)
+### exit=0
+### $ tenant.sh status dens-t1 --json
++ docker compose -p rpg-t-dens-t1 -f docker-compose.yml --env-file <tmp>/state/env/dens-t1.env --profile realtime ps --all --format \{\{.Service\}\}\\t\{\{.State\}\}\\t\{\{.Health\}\}
+failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.
+tenant: Docker compose status failed
+### exit=1
+### $ tenant.sh stop dens-t1
+Run from backend/deploy:
+docker compose -p rpg-t-dens-t1 -f docker-compose.yml --env-file <tmp>/state/env/dens-t1.env --profile realtime down
+Remove watch target file: <tmp>/watch/dens-t1.targets
+DRY RUN: nothing executed (re-run with --apply)
+### exit=0
+### $ tenant.sh deprovision dens-t1
+Run from backend/deploy:
+docker compose -p rpg-t-dens-t1 -f docker-compose.yml --env-file <tmp>/state/env/dens-t1.env --profile realtime down
+WARNING: the following command deletes the tenant databases and other named volumes.
+Run from backend/deploy:
+docker compose -p rpg-t-dens-t1 -f docker-compose.yml --env-file <tmp>/state/env/dens-t1.env --profile realtime down --volumes
+gateway_tcp tcp 20000
+game_udp udp 20002
+nakama_http tcp 20008
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20000 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol udp --port 20002 --cidr 0.0.0.0/0 
++ aws ec2 revoke-security-group-ingress --group-id \<security-group-id\> --protocol tcp --port 20008 --cidr 0.0.0.0/0 
+Remove watch target file: <tmp>/watch/dens-t1.targets
+Env file would be retired to state/retired/dens-t1.env
+DRY RUN: nothing written (re-run with --apply)
+### exit=0
+### $ tenant.sh purge dens-t1 --waiver density-test
+tenant: Tenant is still registered; deprovision first
+### exit=1
+# Part 3: resolved compose for one tenant (--profile realtime): images and limits
+redis:7.4-alpine
+postgres:16.4-alpine
+postgres:16.4-alpine
+rpg-mmo/gameserver-dotnet:dev
+postgres:16.4-alpine
+heroiclabs/nakama:3.40.0
+rpg-mmo/gateway:dev
+service gameserver-dotnet cpus 1 mem_bytes 268435456 restart unless-stopped ports [('0.0.0.0', '20002', 'udp'), ('127.0.0.1', '20003', 'tcp')]
+service gateway cpus 0.5 mem_bytes 134217728 restart unless-stopped ports [('0.0.0.0', '20000', 'tcp'), ('127.0.0.1', '20001', 'tcp')]
+service nakama cpus 1 mem_bytes 1073741824 restart unless-stopped ports [('127.0.0.1', '20007', 'tcp'), ('0.0.0.0', '20008', 'tcp'), ('127.0.0.1', '20009', 'tcp'), ('127.0.0.1', '20010', 'tcp')]
+service postgres cpus 1 mem_bytes 536870912 restart unless-stopped ports [('127.0.0.1', '20004', 'tcp')]
+service postgres-game cpus 1 mem_bytes 536870912 restart unless-stopped ports [('127.0.0.1', '20005', 'tcp')]
+service postgres-game-roles cpus 0.25 mem_bytes 134217728 restart no ports []
+service redis cpus 0.5 mem_bytes 268435456 restart unless-stopped ports [('127.0.0.1', '20006', 'tcp')]
+named volumes ['postgres-data', 'postgres-game-data', 'redis-data']

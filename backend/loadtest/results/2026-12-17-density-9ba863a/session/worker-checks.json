@@ -1,0 +1,38 @@
+{
+ "at": "2026-12-16T20:42:08Z",
+ "record_prefix_identical": true,
+ "record_prefix_sha256_lf": "756194141b571b72114adb101ab61068b65b669f8c5473ee9700bed5c6d41c86",
+ "registered_files_unchanged": [
+  "control.py",
+  "run-session.py",
+  "server-arm.sh",
+  "gen-arm.sh",
+  "analyze.py",
+  "host-sampler.py",
+  "latency-probe.py",
+  "README.md",
+  "dry-run-local.txt"
+ ],
+ "json_files_parsed": 14,
+ "json_paths": [
+  "cleanup\\final-verify.json",
+  "cleanup\\recovery\\report.json",
+  "cleanup\\recovery-r2\\image-presence.json",
+  "cleanup\\recovery-r2\\report.json",
+  "cleanup\\recovery-r2\\restored-tags.json",
+  "cleanup\\verify.json",
+  "session\\artifacts.json",
+  "session\\image-transfers.json",
+  "session\\instance-times.json",
+  "session\\preflight-instances.json",
+  "session\\server-instance-after-start.json",
+  "session\\timed-driver-state.json",
+  "session\\worker-checks.json",
+  "summary.json"
+ ],
+ "phase_log_rows_parsed": 7,
+ "executed_timed_or_tenant_steps": 0,
+ "image_inventory_rows_identical": 11,
+ "test_suites": "NOT_RUN: implementation dispatch forbids suites; separate verify session owns them",
+ "final_format_check_at": "2026-12-16T20:43:33Z"
+}

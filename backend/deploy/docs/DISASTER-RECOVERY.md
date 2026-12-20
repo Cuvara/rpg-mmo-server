@@ -931,7 +931,9 @@ commented and empty.
 | `OFFSITE_S3_ENDPOINT` | AWS S3 | Endpoint URL for R2, B2, MinIO |
 | `OFFSITE_AGE_RECIPIENTS` | none | Space- or comma-separated `age1...` public keys |
 | `OFFSITE_AGE_RECIPIENTS_FILE` | none | Recipients file, one key per line. Use either or both; none at all fails |
-| `OFFSITE_RETENTION_DAYS` | `30` | Remote sets older than this are deleted. Integer >= 1 |
+| `OFFSITE_RETENTION_DAYS` | `35` | Script mode: remote sets older than this are deleted. Lifecycle mode: the bucket's expected current-version window, used only for reporting. Integer >= 1 |
+| `OFFSITE_PRUNE_MODE` | `script` | `script`: the script deletes expired sets after a successful upload (Variant A). `lifecycle`: the script never calls `aws s3 rm`; the bucket lifecycle deletes (Variant B). Any other value exits `2` |
+| `OFFSITE_KEEP_MIN` | `7` | Script mode: the newest N complete sets (with `manifest.txt`; the set uploaded in this run included) are never deleted, even when older than the window. Integer >= 1, else exit `2` |
 | `OFFSITE_MAX_AGE_HOURS` | `26` | The newest local dump older than this fails the run instead of shipping a stale set |
 | `OFFSITE_INCLUDE_REDIS` | `1` | `0` skips the Redis RDB |
 | `BACKUP_DIR`, `REDIS_BACKUP_DIR` | as in `backup.sh` / `redis-backup.sh` | Where to find the local dumps |
@@ -947,10 +949,12 @@ Use a dedicated bucket, or at least a dedicated prefix per stack, and a key that
 can reach only that prefix. Two supported variants:
 
 - **Variant A (delete-capable key):** **put, get, list and delete on the prefix,
-  nothing else.** Delete is needed because the script prunes old sets. For restore
+  nothing else.** Delete is needed because the script prunes old sets
+  (`OFFSITE_PRUNE_MODE=script`, the default, 35 days, newest 7 sets always kept). For restore
   use a second key that can only **get and list**.
 - **Variant B (no-delete role):** put, get and list only; retention is the bucket
-  lifecycle and `OFFSITE_RETENTION_DAYS=36500` stops script pruning. See
+  lifecycle, and `OFFSITE_PRUNE_MODE=lifecycle` with `OFFSITE_RETENTION_DAYS=35` makes the
+  script report only and never delete. See
   [Variant B](#variant-b-no-delete-role-retention-by-bucket-lifecycle-aws-s3).
 
 The rest of this section describes variant A unless it says otherwise.
@@ -1009,16 +1013,22 @@ days, until the noncurrent lifecycle rule purges it.
 | Lifecycle | Expire current versions after **35 days**; expire noncurrent versions after **7 days**; abort incomplete multipart uploads after **2 days** |
 | Credentials | An EC2 **instance role** on the VM (no stored access key; leave `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` unset) |
 | Role scope | One prefix: `s3:ListBucket` conditioned on the prefix; `s3:PutObject` and `s3:GetObject` on the prefix objects; **no** `s3:DeleteObject` |
-| Script | `OFFSITE_RETENTION_DAYS=36500` |
+| Script | `OFFSITE_PRUNE_MODE=lifecycle` and `OFFSITE_RETENTION_DAYS=35` |
 
-Why `OFFSITE_RETENTION_DAYS=36500`: after a successful upload the script runs
-`aws s3 rm --recursive` on each set older than the retention window (see
+Why `OFFSITE_PRUNE_MODE=lifecycle`: in script mode, after a successful upload the script
+runs `aws s3 rm --recursive` on each set older than the retention window (see
 [Retention](#retention)). The role cannot delete, so that call would fail with
-access denied and the run would exit 1 even though the new set is complete.
-`36500` days (about 100 years, within the accepted range of 1 to 99999) means no
-set is ever old enough, so the script never calls `rm`. Retention is then only
-the bucket lifecycle. Keep the lifecycle current-version window (35 days) at
-least as long as the retention you want to restore from.
+access denied and the run would exit 1 even though the new set is complete. In
+lifecycle mode the script **never** calls `aws s3 rm`; retention is only the bucket
+lifecycle. `OFFSITE_RETENTION_DAYS=35` is then the lifecycle's current-version window
+as the script expects it (see [Lifecycle check](#lifecycle-check-variant-b)). Keep the
+lifecycle window (35 days) at least as long as the retention you want to restore from.
+
+> **Superseded:** earlier revisions of this page set `OFFSITE_RETENTION_DAYS=36500`
+> (about 100 years, so no set was ever old enough to delete). That still works, because
+> the script never finds an expired set, but it is superseded by
+> `OFFSITE_PRUNE_MODE=lifecycle`: `36500` hides a missing or too long lifecycle rule,
+> while lifecycle mode reports it.
 
 The script needs only what the role grants: `aws s3 ls` on the prefix
 (`ListBucket`), `aws s3 cp` uploads (`PutObject`), and `head-object` size checks
@@ -1071,8 +1081,54 @@ If the bucket policy must also be locked down, deny `s3:DeleteObject*` and
 principal that has get and list only, as in variant A.
 
 Limits of this variant: a restore to a point older than 35 days is impossible,
-and the lifecycle, not the script, decides what is kept. The dry run still
-prints a retention plan; with `36500` it lists nothing to delete.
+and the lifecycle, not the script, decides what is kept. In lifecycle mode the dry run
+prints `retention would delete: nothing (lifecycle mode; bucket lifecycle expires sets after 35 days)`.
+
+##### Lifecycle check (Variant B)
+
+In lifecycle mode the script reports on the bucket rule so a missing or wrong rule shows up
+before it costs a restore point:
+
+- **Overdue sets (dry run and `--apply`).** A set whose id is older than
+  `OFFSITE_RETENTION_DAYS` + 2 days is printed as
+  `WARNING: retention: lifecycle overdue: <set>` on stderr. The 2 days cover S3 rounding
+  expiry to the next UTC midnight and running it asynchronously. A warning means the bucket rule
+  is missing, disabled or longer than `OFFSITE_RETENTION_DAYS`. The run does not fail.
+- **Rule check (dry run only, best effort).** The script calls
+  `aws s3api get-bucket-lifecycle-configuration --bucket <bucket>` and prints each enabled
+  rule that covers the configured prefix with its `Expiration.Days` and
+  `NoncurrentVersionExpiration.NoncurrentDays`. It warns when no enabled rule covers the
+  prefix or when `Expiration.Days` differs from `OFFSITE_RETENTION_DAYS`. When the rule is
+  unreadable it prints one `lifecycle: cannot read bucket lifecycle (<reason>); verify it as an operator`
+  line, where `<reason>` is the AWS error code (for example `AccessDenied`) or `aws exit <n>`, and goes on.
+  **The Variant B instance role has no `s3:GetLifecycleConfiguration` by design**, so on a
+  Variant B host this line is the expected output, not a fault; the operator checks the rule from
+  an admin principal (step 3 below). The check never fails the dry run, and rules that filter by tag or `And`
+  are not evaluated.
+
+##### Migrate an existing Variant B host (operator steps)
+
+Not applied by any automated session. The cloud test VM still has `OFFSITE_RETENTION_DAYS=36500`
+until an operator does this:
+
+1. Edit `/etc/rpg-mmo/offsite.env`: replace `OFFSITE_RETENTION_DAYS=36500` with
+   `OFFSITE_RETENTION_DAYS=35` and add `OFFSITE_PRUNE_MODE=lifecycle`.
+2. Dry run with the same environment as the service:
+   `sudo systemd-run --pty --wait -p EnvironmentFile=/etc/rpg-mmo/offsite.env bash -c 'cd /opt/rpg-mmo/deploy && db/offsite-backup.sh'`
+   (or, from a shell that already exports those variables, `db/offsite-backup.sh`). Expect
+   `retention would delete: nothing (lifecycle mode; ...)` and no `lifecycle overdue` warning.
+3. Verify the bucket lifecycle from an admin principal (the instance role cannot read it):
+   `aws s3api get-bucket-lifecycle-configuration --bucket <bucket>`. It must show
+   `Expiration.Days` 35, `NoncurrentVersionExpiration.NoncurrentDays` 7 and
+   `AbortIncompleteMultipartUpload.DaysAfterInitiation` 2 on the prefix.
+   Measured on the cloud test VM bucket on 2026-12-17 (admin principal): one enabled rule
+   `expire-backups` with an empty prefix (the whole bucket), `Expiration.Days` 35,
+   `NoncurrentVersionExpiration.NoncurrentDays` 7 and `AbortIncompleteMultipartUpload.DaysAfterInitiation` 2. It already
+   matches, so no lifecycle change is needed there; only the env file edit in step 1.
+4. Only if the lifecycle is not 35/7/2 (a bucket that does not match): apply the example above with
+   `aws s3api put-bucket-lifecycle-configuration --bucket <bucket> --lifecycle-configuration file://lifecycle.json`.
+   This changes what the bucket deletes and needs run-lead or operator authorization; the
+   instance role has no permission for it, so run it from an operator principal.
 
 ### Dry run and `--apply`
 
@@ -1100,12 +1156,36 @@ by hand before scheduling it.
 
 ### Retention
 
-After a successful upload, remote sets whose `SET_ID` is older than
-`OFFSITE_RETENTION_DAYS` (default 30) are deleted. The age comes from the
+After a successful upload, in `OFFSITE_PRUNE_MODE=script` (default) remote sets whose
+`SET_ID` is older than `OFFSITE_RETENTION_DAYS` (default 35) are deleted. The age comes from the
 `SET_ID` in the prefix name, **not** the object's `LastModified`. Prefixes that
 are not a set id are never touched, and the set uploaded in this run is never
 pruned. A failed upload prunes nothing. The local retention (`BACKUP_KEEP`,
 default 7 per database) is independent.
+
+- **Keep-min.** The newest `OFFSITE_KEEP_MIN` (default 7) complete set ids (a `manifest.txt`
+  present; found with one recursive listing), counted in lexical order of the stamp and including
+  the set just uploaded, are never deleted, even when older than the window. An incomplete set
+  left by a failed upload takes no keep-min slot, so failed runs cannot push the last complete
+  sets out of the protected window; expired incomplete sets are deleted. This protects the last restore points when backups stopped for a
+  long time. The dry run prints `retention would keep (newest N): <set>` for each expired set
+  it protects and `retention would delete: <uri>/<set>/` for the others.
+- **Lifecycle mode** (`OFFSITE_PRUNE_MODE=lifecycle`): nothing is deleted by the script. Sets
+  older than window + 2 days are reported as `lifecycle overdue` warnings; see
+  [Lifecycle check](#lifecycle-check-variant-b).
+- **Real run vs dry run.** Always dry run first (`db/offsite-backup.sh`, no `--apply`): it lists what
+  retention would delete and changes nothing remote.
+
+#### Retention schedule
+
+| Class id | Mechanism | Period |
+|---|---|---|
+| `db_dumps_local` | `BACKUP_KEEP` in `db/backup.sh` | 7 newest per database |
+| `db_dumps_offsite` | Script (Variant A) or bucket lifecycle (Variant B) | 35 days; script mode keeps at least the newest 7 sets |
+| `tenant_backups_offsite` | Bucket lifecycle on the tenant prefix | 35 days current + 7 days noncurrent |
+| `retired_env_files` | `tenant/prune-retired.sh` on `rpg-tenant-retired-prune.timer` | 30 days after deprovision, see [TENANTS.md](TENANTS.md#retired-env-retention) |
+
+Source of the periods: StudioHub `docs/retention.md` (owner decision of 2026-12-17).
 
 ### Restore walkthrough
 
@@ -1366,10 +1446,16 @@ once at the start of a run. This is a stopgap until the control plane store
 Redis, from the containers `<name_prefix>-postgres`, `<name_prefix>-postgres-game` and
 `<name_prefix>-redis` (`name_prefix` is a column of the registry row, not the compose
 project name). Connection
-names and the Redis password are read from `tenant/state/env/<id>.env` by key
-name; the env file is never sourced, and credentials reach the helpers through
-child environment variables, not arguments. Local logs are redacted before they
+names are read from `tenant/state/env/<id>.env` by key name and the Redis password is
+decrypted from `tenant/state/secrets/<id>.env.age`; the env file is never sourced, and
+credentials reach the helpers through child environment variables, not arguments. Local logs are redacted before they
 are written (secrets only, see below).
+
+**Upgrade before the next backup timer run.** Run
+`tenant/tenant.sh secrets-migrate --all --apply` after configuring the tenant-secrets identity.
+An unmigrated tenant fails at step `env` and its private log names
+`tenant.sh secrets-migrate <id> --apply`; the run alerts and continues with the other tenants.
+Backups resume for that tenant after migration. The backup never falls back to plaintext env secrets.
 
 **Local layout** (root `TENANT_BACKUP_ROOT`, default `/var/backups/rpg-mmo-tenants`):
 
@@ -1377,6 +1463,8 @@ are written (secrets only, see below).
 <root>/<id>/meta/meta-<stamp>.dump
 <root>/<id>/gamestate/gamestate-<stamp>.dump
 <root>/<id>/redis/redis-<stamp>.rdb
+<root>/<id>/secrets/<id>.env.age         # ciphertext copy of the tenant secret store
+<root>/<id>/secrets/tls.key.age          # ciphertext copy of the TLS key, TLS tenants only
 <root>/<id>/logs/<stamp>.log             # newest 14 kept
 <root>/runs/<stamp>-<rand>.tsv           # run manifest, one row per tenant
 ```
@@ -1394,11 +1482,13 @@ meta-<stamp>.dump.age
 gamestate-<stamp>.dump.age
 redis-<stamp>.rdb.age
 manifest.txt
+secrets/<id>.env.age                     # tenant secret store, ciphertext (see below)
+secrets/tls.key.age                      # TLS private key, ciphertext, TLS tenants only
 ```
 
 The tenant prefix is the isolation boundary: a tenant's sets never share a prefix
 with another tenant or with the host-level `rpg-offsite-backup` sets. Retention is
-the existing offsite behaviour (`OFFSITE_RETENTION_DAYS`, or bucket lifecycle on a
+the existing offsite behaviour (`OFFSITE_RETENTION_DAYS`, 35 days by default, or bucket lifecycle on a
 no-delete role, see [Variant B](#variant-b-no-delete-role-retention-by-bucket-lifecycle-aws-s3)). `tenant.sh purge` does not delete off-host sets; see [Tenant purge and backup retention](#tenant-purge-and-backup-retention).
 
 **Configuration** (`/etc/rpg-mmo/tenant-backup.env`, root-only, mode 0600; template
@@ -1410,12 +1500,15 @@ no-delete role, see [Variant B](#variant-b-no-delete-role-retention-by-bucket-li
 | `OFFSITE_AGE_RECIPIENTS` | yes (or file) | Public age recipients, comma separated |
 | `OFFSITE_AGE_RECIPIENTS_FILE` | optional | File of public recipients only |
 | `TENANT_STATE_DIR`, `TENANT_BACKUP_ROOT` | optional | Registry directory, local dump root |
-| `OFFSITE_S3_ENDPOINT`, `OFFSITE_RETENTION_DAYS`, `OFFSITE_MAX_AGE_HOURS`, `BACKUP_KEEP` | optional | Passed to the existing helpers; omit to keep their defaults (do not set empty) |
+| `OFFSITE_S3_ENDPOINT`, `OFFSITE_RETENTION_DAYS`, `OFFSITE_PRUNE_MODE`, `OFFSITE_KEEP_MIN`, `OFFSITE_MAX_AGE_HOURS`, `BACKUP_KEEP` | optional | Passed to the existing helpers; omit to keep their defaults (do not set empty) |
 | `AWS_PROFILE`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | optional | S3 credentials, if the host has no provider |
 | `ALERTMANAGER_URL` | optional | Alertmanager for failure alerts (default `http://127.0.0.1:9093`) |
 
-The private age identity must never be installed on the host; the file holds public
-recipients only.
+The private age identity of the **dumps** must never be installed on the host; the file holds public
+recipients only. The tenant secrets use a different key pair: the host holds that identity (outside the
+deploy tree) because `backup-tenants.sh` decrypts the Redis password with it, so set
+`TENANT_SECRETS_IDENTITY` (and `TENANT_SECRETS_RECIPIENTS_FILE`) in this file too. See
+[Tenant secrets in backups](#tenant-secrets-in-backups).
 
 **Units** (shipped in `backend/deploy/systemd/`; the **operator installs** them,
 nothing installs them automatically):
@@ -1435,8 +1528,23 @@ sudo install -m 0600 systemd/tenant-backup.env.example /etc/rpg-mmo/tenant-backu
 sudo systemctl daemon-reload && sudo systemctl enable --now rpg-tenant-backup.timer
 ```
 
-Both units default `RPG_DEPLOY_DIR=/opt/rpg-mmo/deploy`; change that line if the
-checkout lives elsewhere. The unit has no `User=`, so it runs as root, which can use Docker and read
+Both units default `RPG_DEPLOY_DIR=/opt/rpg-mmo/deploy`. If the checkout lives
+elsewhere, do not edit the shipped unit line; a `git pull` or reinstall would
+overwrite it. Set a systemd drop-in instead (`sudo systemctl edit rpg-tenant-backup.service`),
+with the absolute deploy directory (`pwd -P`):
+
+```ini
+[Service]
+Environment="RPG_DEPLOY_DIR=<absolute-deploy-directory>"
+```
+
+Keep the variable out of `/etc/rpg-mmo/tenant-backup.env`, because an environment
+file value would override the drop-in. Check it with
+`systemctl show rpg-tenant-backup.service -p Environment`. Procedure with the
+verification step: [PILOT-ONBOARDING.md](PILOT-ONBOARDING.md) step 5.1.
+`rpg-tenant-retired-prune.service` has the same `RPG_DEPLOY_DIR` default and
+needs the same drop-in on a host that runs tenants (see
+[TENANTS.md](TENANTS.md#retired-env-retention)). The unit has no `User=`, so it runs as root, which can use Docker and read
 `tenant/state/env/`; a drop-in can select another user with the same access.
 
 **Failure alert.** One tenant failing does not stop the others. For each failed
@@ -1529,6 +1637,71 @@ three stores (each is dumped separately). `deprovision` and the volume-removal c
 run a backup; see [TENANTS.md, Teardown order](TENANTS.md#teardown-order).
 Tests: `bash tests/tenant/backup_test.sh` (offline, fake docker, age and aws).
 
+#### Tenant secrets in backups
+
+Tenant secrets are encrypted at rest on the host (see [TENANTS.md, Secrets at rest](TENANTS.md#secrets-at-rest)),
+and the backup carries them as **ciphertext only**. After the dumps, `backup-tenants.sh` copies
+`state/secrets/<id>.env.age` and, for a TLS tenant, `state/tls/<id>/tls.key.age` byte for byte into
+`<root>/<id>/secrets/` and uploads both next to the set:
+`<TENANT_OFFSITE_S3_BASE>/<id>/<set-id>/secrets/`. It checks the `age-encryption.org/v1` header of every
+file before it uploads. A missing store fails at step `env`; a failed ciphertext copy fails at step
+`secrets`, with the usual alert. Migrate legacy tenants before the next backup timer run as described
+above. Plaintext is never written. The run needs the tenant-secrets identity, because it decrypts
+`REDIS_PASSWORD` to dump Redis.
+
+The files are encrypted to the host identity **and** to every recipient in `TENANT_SECRETS_RECIPIENTS_FILE`.
+This is a different key from the one that encrypts the dumps (`OFFSITE_AGE_RECIPIENTS`), but the public key
+of the offline offsite identity can be listed in that file so one offline private key opens both. A
+backup copy of the secrets is therefore only as safe as that offline key, and **a host without a recovery
+recipient cannot get its secrets back from a backup once its own identity is gone**. Check once, before you
+need it, that the recovery key opens the newest set:
+
+```bash
+age -d -i /dev/shm/recovery/identity.txt secrets/<id>.env.age | cut -d= -f1    # key names only; never print the values
+```
+
+**What the backup does not hold.** The non-secret env file (ports, public host, image references) and
+`tls.crt` are not in the set. `tls.crt` is public: keep the copy that was handed to the client as the pin. The
+configuration is regenerated by `provision`; `tenant.sh endpoint --host ... --apply` restores the public host.
+
+**Recover the secrets after host loss.** Needed so the new tenant keeps the credentials and the certificate
+pin that shipped inside the clients (`NAKAMA_SERVER_KEY`, `TRANSPORT_KEY`, `tls.crt`). The dumps
+themselves restore into any credentials; without the secrets you provision fresh ones and every client needs a
+release. Not drilled live; the steps follow `provision --reuse-secrets` as implemented.
+
+1. On the new host, build the images and create its identity as in
+   [TENANTS.md, Operator commands](TENANTS.md#operator-commands); keep the recovery private key in
+   tmpfs, mode 0600, and download the two files of the chosen set with the restore role:
+   `aws s3 cp "$TENANT_OFFSITE_S3_BASE/<id>/<set-id>/secrets/<id>.env.age" .` and the same for `tls.key.age`.
+2. Re-encrypt both files to the new host identity and the recovery key. The recovery identity is used only
+   in these pipelines; the plaintext is in the pipe and never in a file:
+
+   ```bash
+   cd backend/deploy; id=acme; set_dir=/dev/shm/recovery/set
+   new_pub=$(age-keygen -y "$TENANT_SECRETS_IDENTITY"); rec_pub=$(age-keygen -y /dev/shm/recovery/identity.txt)
+   mkdir -p -m 700 tenant/state/retired/$id.tls
+   age -d -i /dev/shm/recovery/identity.txt "$set_dir/$id.env.age" | age -r "$new_pub" -r "$rec_pub" > tenant/state/retired/$id.secrets.age
+   age -d -i /dev/shm/recovery/identity.txt "$set_dir/tls.key.age" | age -r "$new_pub" -r "$rec_pub" > tenant/state/retired/$id.tls/tls.key.age
+   cp /path/to/pinned/tls.crt tenant/state/retired/$id.tls/tls.crt
+   printf '# recovered: configuration regenerated by provision\n' > tenant/state/retired/$id.env
+   chmod 600 tenant/state/retired/$id.secrets.age tenant/state/retired/$id.tls/tls.key.age tenant/state/retired/$id.env
+   ```
+
+3. Provision the same id with the stored secrets, start it and restore the data
+   ([TENANTS.md, Restore a tenant](TENANTS.md#restore-a-tenant)):
+   `tenant.sh provision <id> --reuse-secrets --apply`, then `tenant.sh start <id> --apply`, then
+   `restore-tenant.sh`.
+4. Wipe `/dev/shm/recovery` and re-run `tenant.sh endpoint <id> --host <public-host> --apply` if the tenant
+   had a public endpoint.
+
+If the store was encrypted only to the lost host's identity, it cannot be opened: provision with new
+secrets and ship a client release.
+
+**Purge and rotation.** `purge` removes the local `<root>/<id>/secrets/` with the rest of the local backup copies
+and the retired store; the off-host sets, ciphertext included, stay until the bucket lifecycle expires them, and the
+recovery key opens them until then. A rotation does not touch old sets: each holds the values that were current
+when it was taken, so recover the secrets from the newest set.
+
 #### Customer export versus backups
 
 `tenant/tenant.sh export <id> --apply` produces a customer data export. It is not a backup.
@@ -1566,6 +1739,11 @@ themselves, and it is not customer data. Procedure, contents and the JSON summar
   `current_expiry_eligible_at` and `noncurrent_expiry_eligible_at`, computed from the set id timestamp
   and marked as estimates. Purge does not query the bucket. A set that no local manifest names is not
   listed; check the prefix `<id>/` in the bucket if this matters.
+- **Retired env pruning.** A deprovisioned tenant's retired env file is deleted by
+  `rpg-tenant-retired-prune.timer` 30 days after deprovision, leaving a non-secret tombstone
+  `state/retired/<id>.env.pruned` that `purge` accepts as proof. The pruner never touches volumes,
+  certificate directories, local backups or off-host sets. See
+  [TENANTS.md, Retired env retention](TENANTS.md#retired-env-retention).
 - **A purged tenant stays restorable until its sets expire.** `restore-tenant.sh` reads the registry row and env file, so an operator would first have to provision the id again (new secrets); only
   an operator who holds the age identity can then restore, within that
   window. State this to the customer: deletion of backup copies is complete only after the noncurrent

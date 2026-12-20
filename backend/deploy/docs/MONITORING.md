@@ -144,6 +144,12 @@ eventually disappears from DNS discovery and cannot be detected by this rule;
 This per-target warning also fires for the static map01 container target in a
 host-only dev stack where that container is intentionally absent.
 
+## Public status page
+
+Availability for outside readers (control plane, portal, per-host gateway TCP and
+Nakama HTTP) is a separate Uptime Kuma service, not part of the Prometheus stack
+and not an alert source. It does not probe game UDP. Guide: [STATUS-PAGE.md](STATUS-PAGE.md).
+
 ## Metrics contract
 
 ### Gateway (Go, `backend/gateway/metrics`)
@@ -472,6 +478,7 @@ where the two differ.
 | Monitoring: tenant watch probe (opt-in `tenant-watch` profile) | `tenant-watch` | `tenant-watch` | none |
 | Monitoring: Docker socket proxy | `docker-socket-proxy` | `docker-socket-proxy` | none |
 | Monitoring: the collector | `alloy` | `alloy` | `alloy` |
+| Public status page (Uptime Kuma, opt-in `status` profile, `docs/STATUS-PAGE.md`) | `status-page` | `status-page` | none |
 | MinIO object storage (asset bucket, docs/OBJECT-STORAGE.md) | `minio` | `minio` | `minio` |
 | MinIO bucket bootstrap (one-off, compose only) | `minio-buckets` | `minio-buckets` | none |
 | MinIO bucket bootstrap Job `minio-buckets` (k8s only) | `mc` | none | `mc` |
@@ -1142,6 +1149,15 @@ else; each rule's `description` annotation has the longer list.
 | `TenantGameServerDown` | critical | `rpg_tenant_probe_up{service="gameserver"} == 0`, one series per `tenant` | 1m | The tenant's game server `/status` did not answer the host probe. See [Tenant watch](#tenant-watch) | `tenant.sh status <tenant>`, then `curl` the tenant's loopback game server metrics port |
 | `TenantGatewayDown` | critical | `rpg_tenant_probe_up{service="gateway"} == 0`, one series per `tenant` | 1m | The tenant's gateway metrics listener did not answer the host probe. It does not prove the client TCP listener is up | `tenant.sh status <tenant>`, then `curl` the tenant's loopback gateway metrics port |
 | `TenantWatchStale` | warning | `time() - rpg_tenant_watch_last_run_timestamp_seconds > 120` | 1m | The probe has not written its textfile for two minutes, so the two tenant rules above are blind. Not a tenant incident | `docker compose logs --tail=100 tenant-watch`; is the container running |
+
+**Host disk alert: what to do first.** On the cloud test VM, run the daily cleanup by hand
+before pruning anything yourself: `sudo rpg-disk-hygiene` for a dry run, then
+`sudo systemctl start rpg-disk-hygiene.service` and
+`journalctl -u rpg-disk-hygiene.service -n 5 -o cat` for the summary line. It skips while a
+deploy hold is held and never touches volumes or images that a container uses. How it works,
+its config and the install step: [RUNBOOK-CLOUD-VM.md](RUNBOOK-CLOUD-VM.md), "Disk hygiene
+(timer)". The warning at 80% leaves room for this; the critical rule at 90% means the timer
+did not keep up.
 
 **Host disk and memory** rules read `node-exporter` (job `node`). The disk rules
 watch the root filesystem only (`mountpoint="/"`); a separate data volume mounted

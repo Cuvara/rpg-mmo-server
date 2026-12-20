@@ -1,0 +1,32 @@
+{
+  "audit": "audit-after-rotate-nakama",
+  "time": "2026-12-20T09:48:52.683+00:00",
+  "patterns": 50,
+  "positive_control": {
+    "tmp_file_found": true,
+    "docker_shaped_json_found": true,
+    "values_printed": false
+  },
+  "scopes": [
+    {
+      "scope": "docker-config.v2.json",
+      "targets_scanned": 7,
+      "recursive": false,
+      "exit": 1,
+      "matching_files": 0
+    },
+    {
+      "scope": "docker-hostconfig.json",
+      "targets_scanned": 7,
+      "recursive": false,
+      "exit": 1,
+      "matching_files": 0
+    },
+    {
+      "scope": "docker-inspect-output",
+      "targets_scanned": 7,
+      "matching_files": 0
+    }
+  ],
+  "plaintext_matching_files_total": 0
+}

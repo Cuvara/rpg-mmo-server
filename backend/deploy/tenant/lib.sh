@@ -4,6 +4,11 @@ set -euo pipefail
 
 tenant_fail() { printf 'tenant: %s\n' "$*" >&2; exit 1; }
 
+# Secret storage is kept in a separate side-effect-free library so every tenant
+# verb shares the same encryption, migration and runtime cleanup rules.
+# shellcheck source=secrets.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/secrets.sh"
+
 # Only these public listeners belong in the cloud ingress policy.
 TENANT_ENDPOINT_INDICES=(0 2 8)
 TENANT_ENDPOINT_PROTOCOLS=(tcp udp tcp)
@@ -227,6 +232,7 @@ tenant_setup() {
     REGISTRY=$STATE_DIR/tenants.tsv
     ENV_FILE=$STATE_DIR/env/$TENANT_ID.env
     RETIRED_ENV_FILE=$STATE_DIR/retired/$TENANT_ID.env
+    RETIRED_PRUNED_FILE=$STATE_DIR/retired/$TENANT_ID.env.pruned
     TLS_CERT_DIR=$STATE_DIR/tls/$TENANT_ID
     RETIRED_TLS_DIR=$STATE_DIR/retired/$TENANT_ID.tls
     HISTORY_FILE=$STATE_DIR/history/$TENANT_ID.tsv
@@ -243,19 +249,24 @@ tenant_setup() {
     PORT_LABELS=(gateway gateway-metrics gameserver gameserver-metrics postgres postgres-game redis nakama-grpc nakama-http nakama-console nakama-metrics grafana prometheus otlp-grpc otlp-http loki minio minio-console)
     HEADER=$'environment\tdeploy_dir\tcompose_project\tname_prefix\tports'
     TEMP_ENV='' TEMP_REGISTRY='' TEMP_TLS_DIR='' TEMP_WATCH='' LOCKED=0
+    TENANT_CLEANUP_PID=${BASHPID:-$$}
     trap tenant_cleanup EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
 }
 
 tenant_cleanup() {
+    # A Compose/config subshell must never remove its caller's runtime key or
+    # temporary files if Bash propagates an EXIT trap into that subshell.
+    [[ ${BASHPID:-$$} == "${TENANT_CLEANUP_PID:-${BASHPID:-$$}}" ]] || return 0
     [[ -z $TEMP_ENV ]] || rm -f -- "$TEMP_ENV"
     [[ -z $TEMP_REGISTRY ]] || rm -f -- "$TEMP_REGISTRY"
     [[ -z $TEMP_WATCH ]] || rm -f -- "$TEMP_WATCH"
     if [[ -n $TEMP_TLS_DIR ]]; then
-        rm -f -- "$TEMP_TLS_DIR/tls.crt" "$TEMP_TLS_DIR/tls.key"
+        rm -f -- "$TEMP_TLS_DIR/tls.crt" "$TEMP_TLS_DIR/tls.key" "$TEMP_TLS_DIR/tls.key.age"
         rmdir -- "$TEMP_TLS_DIR" 2>/dev/null || true
     fi
+    tenant_secrets_cleanup 2>/dev/null || true
     # Release only a lock this process itself holds: never a lock another
     # process took over, and never from a forked subshell that inherited the trap.
     if [[ $LOCKED == 1 && ${BASHPID:-$$} == "$$" ]] && tenant_lock_held; then
@@ -449,8 +460,12 @@ tenant_compose_args() {
         [[ -z $tls_dir ]] || tls=1
     fi
     COMPOSE_ARGS=(docker compose -p "$PROJECT" -f docker-compose.yml)
-    if [[ $tls == 1 ]]; then COMPOSE_ARGS+=(-f docker-compose.tls.yml); fi
-    COMPOSE_ARGS+=(-f tenant/compose.logs.yml)
+    if [[ $tls == 1 ]]; then
+        COMPOSE_ARGS+=(-f docker-compose.tls.yml -f "$DEPLOY_DIR/tenant/compose.runtime-tls.yml")
+    fi
+    export TENANT_RUNTIME_SECRETS_DIR=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/secrets
+    COMPOSE_ARGS+=(-f "$DEPLOY_DIR/tenant/compose.logs.yml")
+    COMPOSE_ARGS+=(-f "$DEPLOY_DIR/tenant/compose.runtime-secrets.yml")
     COMPOSE_ARGS+=(--env-file "$relative" --profile realtime "$@")
 }
 
@@ -467,6 +482,12 @@ tenant_commands() {
     if [[ $# == 1 ]]; then read -r -a action <<< "$1"; else action=("$@"); fi
     tenant_compose_args "${action[@]}"
     printf 'Run from backend/deploy:\n'
+    # compose.logs.yml requires TENANT_ID; env files written before tenant logs
+    # do not carry it, so the printed commands export it for copy-paste use.
+    printf 'export TENANT_ID=%q\n' "$TENANT_ID"
+    case ${action[0]:-} in
+        up|create|run|restart) printf 'export TENANT_RUNTIME_SECRETS_DIR=%q\n' "$TENANT_RUNTIME_SECRETS_DIR" ;;
+    esac
     printf '%q' "${COMPOSE_ARGS[0]}"
     printf ' %q' "${COMPOSE_ARGS[@]:1}"
     printf '\n'
@@ -477,9 +498,10 @@ tenant_preflight() {
         printf 'Isolation preflight: skipped (TENANT_PREFLIGHT=skip)\n'
         return
     fi
+    (tenant_compose_environment
     DEPLOY_ENVIRONMENT=$ENVIRONMENT RPG_DEPLOY_DIR=$TENANT_DIR \
         COMPOSE_PROJECT_NAME=$PROJECT COMPOSE_NAME_PREFIX=$PREFIX \
-        ISOLATION_PORTS=$ISOLATION_PORTS bash "$DEPLOY_DIR/preflight-isolation.sh" || tenant_fail 'Isolation preflight failed; nothing written or started'
+        ISOLATION_PORTS=$ISOLATION_PORTS bash "$DEPLOY_DIR/preflight-isolation.sh") || tenant_fail 'Isolation preflight failed; nothing written or started'
 }
 
 # Load one registry row into ENVIRONMENT, TENANT_DIR, PROJECT, PREFIX, PORTS, ROW_PORTS.
@@ -488,6 +510,10 @@ load_row() {
     IFS=$'\t' read -r ENVIRONMENT TENANT_DIR PROJECT PREFIX PORTS <<< "$row"
     TENANT_ID=${ENVIRONMENT#tenant-}
     ENV_FILE=$STATE_DIR/env/$TENANT_ID.env
+    RETIRED_ENV_FILE=$STATE_DIR/retired/$TENANT_ID.env
+    TLS_CERT_DIR=$STATE_DIR/tls/$TENANT_ID
+    RETIRED_TLS_DIR=$STATE_DIR/retired/$TENANT_ID.tls
+    HISTORY_FILE=$STATE_DIR/history/$TENANT_ID.tsv
     IFS=, read -r -a ROW_PORTS <<< "$PORTS"
     [[ ${#ROW_PORTS[@]} == ${#PORT_LABELS[@]} ]] || tenant_fail 'Malformed tenant port block'
     for port in "${ROW_PORTS[@]}"; do
@@ -617,6 +643,9 @@ tenant_history_live_images() {
 tenant_internal_ports() {
     local mode=$1
     # Keep the caller's prepared action (for example up -d) intact.
-    (tenant_compose_args && cd -- "$DEPLOY_DIR" && source ./internal-ports.sh &&
+    (tenant_compose_environment
+        if [[ -n ${TENANT_RUNTIME_TLS_DIR:-} ]]; then export TLS_DIR=$TENANT_RUNTIME_TLS_DIR; fi
+        if [[ -n ${TENANT_RUNTIME_SECRETS_DIR:-} ]]; then export TENANT_RUNTIME_SECRETS_DIR; fi
+        tenant_compose_args && cd -- "$DEPLOY_DIR" && source ./internal-ports.sh &&
         DEPLOY_ENVIRONMENT=$ENVIRONMENT internal_ports_check "$mode" "${COMPOSE_ARGS[@]}")
 }

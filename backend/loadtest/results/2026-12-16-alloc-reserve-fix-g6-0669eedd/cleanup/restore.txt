@@ -1,0 +1,20 @@
+/rpg-gateway image=sha256:5483ce94dccb39bd3e7a86bb8ddbe5c54dcdb66369aafb761de5ce6d0ebb381c hash=a857285d174748010d560e53a9f281a82b65a4c97df993932215422ed393b3f8 restored=true
+/rpg-gameserver image=sha256:d03a836627eed056eb2db9e498874bed989d763dee6c73c77f160e5943fccea9 hash=e8f8ffbd2ef7189b692cbc2522fc312705b4888a5177ad4d311a727717f044b8 restored=true
+/rpg-gameserver-map02 image=sha256:d03a836627eed056eb2db9e498874bed989d763dee6c73c77f160e5943fccea9 hash=3e23ee0b9d67dae04c4130d8d140b18e7c8e0f54dbad1548cd8075000940a761 restored=true
+nakama      OK (https)
+gateway     OK
+game server OK
+redis       OK
+registry    OK (gs-dotnet-map_01 serves map map_01)
+ Container rpg-gameserver Recreate 
+ Container rpg-gameserver-map02 Recreate 
+ Container rpg-gateway Recreate 
+ Container rpg-gateway Recreated 
+ Container rpg-gameserver Recreated 
+ Container rpg-gameserver-map02 Recreated 
+ Container rpg-gateway Starting 
+ Container rpg-gameserver Starting 
+ Container rpg-gameserver-map02 Starting 
+ Container rpg-gateway Started 
+ Container rpg-gameserver Started 
+ Container rpg-gameserver-map02 Started 

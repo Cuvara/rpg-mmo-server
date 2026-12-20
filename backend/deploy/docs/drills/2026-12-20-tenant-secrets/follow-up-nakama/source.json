@@ -1,0 +1,6 @@
+{
+  "candidate": "a390a6a4961024ed086d4cc52d0f880d3a42b20b",
+  "source_archive_sha256": "6b7179de390f75974772cff20b71b43c00793c2cbfd17118a0c2de17b7ba3cbe",
+  "smoketest_sha256": "2537cd45a679a3e2443e6715f090e533af0a271c0fb205f8f4b89e62197bf046",
+  "smoketest_build": "Go 1.27.0; GOOS=linux GOARCH=amd64 CGO_ENABLED=0; -mod=readonly -trimpath"
+}

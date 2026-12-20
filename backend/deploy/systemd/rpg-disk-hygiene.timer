@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily RPG VM disk hygiene (20:30 UTC, off-peak)
+
+[Timer]
+OnCalendar=*-*-* 20:30:00 UTC
+RandomizedDelaySec=15m
+Persistent=true
+Unit=rpg-disk-hygiene.service
+
+[Install]
+WantedBy=timers.target

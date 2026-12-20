@@ -1,0 +1,10 @@
+{
+ "InstanceId": "i-06c39713c4bc8202d",
+ "State": {
+  "Code": 80,
+  "Name": "stopped"
+ },
+ "LaunchTime": "2026-12-16T15:52:40+00:00",
+ "StateTransitionReason": "User initiated (2026-12-16 17:25:31 GMT)",
+ "checked": "2026-12-16T17:29:43Z"
+}

@@ -25,12 +25,16 @@ case $1 in
         esac
         exit 0 ;;
     compose)
+        [[ ! -v REDISCLI_AUTH && ! -v REDIS_PASSWORD && ! -v PGPASSWORD ]] || exit 89
         [[ ${COMPOSE_NAME_PREFIX:-} == custom-alpha && ${COMPOSE_PROJECT_NAME:-} == rpg-t-alpha ]] || exit 90
         case " $* " in
             *' stop '*)
                 echo writers-stop >> "$FX/mutations"
                 [[ ${DATA_ON_STOP:-0} != 1 ]] || echo 1 > "$FX/player-rows" ;;
-            *' run '*) [[ ${POSTGRES_GAME_APP_PASSWORD:-} == app-secret-marker ]] || exit 91; echo roles >> "$FX/mutations" ;;
+            *' run '*)
+                [[ ! -v POSTGRES_GAME_APP_PASSWORD && ! -v REDIS_PASSWORD ]] || exit 91
+                [[ $(cat "$TENANT_RUNTIME_SECRETS_DIR/POSTGRES_GAME_APP_PASSWORD") == app-secret-marker ]] || exit 91
+                echo roles >> "$FX/mutations" ;;
             *' up '*)
                 echo writers-start >> "$FX/mutations"
                 [[ ${FAIL_WRITER_RESTART:-0} != 1 ]] || exit 111 ;;
@@ -131,6 +135,17 @@ case $1 in
 esac
 SHIM
 chmod +x "$WORK/bin/docker"
+cat > "$WORK/bin/chown" <<'SHIM'
+#!/usr/bin/env bash
+[[ ${1:-} == 65532:65532 ]]
+SHIM
+cat > "$WORK/bin/sudo" <<'SHIM'
+#!/usr/bin/env bash
+[[ ${1:-} == -n ]] || exit 1
+shift
+exec "$@"
+SHIM
+chmod +x "$WORK/bin/chown" "$WORK/bin/sudo"
 export PATH=$WORK/bin:$PATH
 export TENANT_STATE_DIR=$FX/state TENANT_LOCK_TIMEOUT=0
 export TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants
@@ -149,11 +164,27 @@ new_case() {
     local ports='' port kind src remote=$FX/s3/bucket/fixture-bucket/tenants/alpha/$SET_ID
     for port in {21000..21017}; do ports+=${ports:+,}$port; done
     printf 'tenant-alpha\t/fixture/alpha\trpg-t-alpha\tcustom-alpha\t%s\n' "$ports" >> "$FX/state/tenants.tsv"
-    printf '%s\n' POSTGRES_USER=meta-user-marker POSTGRES_DB=game POSTGRES_PASSWORD=meta-secret-marker \
-        POSTGRES_GAME_USER=game-user-marker POSTGRES_GAME_DB=gamestate POSTGRES_GAME_PASSWORD=game-secret-marker \
-        POSTGRES_GAME_APP_PASSWORD=app-secret-marker REDIS_PASSWORD=redis-secret-marker \
-        'IGNORED=$(touch forbidden-restore)' > "$FX/state/env/alpha.env"
+    # Migrated tenant fixture: secrets live in age ciphertext; env keeps only
+    # connection/config keys and comments.
+    printf '%s\n' POSTGRES_USER=meta-user-marker POSTGRES_DB=game POSTGRES_GAME_USER=game-user-marker POSTGRES_GAME_DB=gamestate '# REDIS_PASSWORD: encrypted' 'IGNORED=$(touch forbidden-restore)' > "$FX/state/env/alpha.env"
+    mkdir -p "$FX/state/secrets"
     printf 'AGE-SECRET-KEY-fixture\n' > "$FX/identity"
+    export TENANT_SECRETS_IDENTITY=$FX/identity TENANT_AGE_CMD="bash $DEPLOY/tests/tenant/fake-age.sh" TENANT_AGE_KEYGEN_CMD="bash $DEPLOY/tests/tenant/fake-age.sh keygen" TENANT_RUNTIME_DIR=$FX/runtime TENANT_RUNTIME_FS_CHECK=skip
+    printf 'age1fakeofflineonly\n' > "$FX/recipients"
+    (
+        source "$DEPLOY/tenant/secrets.sh"
+        while IFS= read -r key; do
+            case $key in
+                POSTGRES_PASSWORD) value=meta-secret-marker ;;
+                POSTGRES_GAME_PASSWORD) value=game-secret-marker ;;
+                POSTGRES_GAME_APP_PASSWORD) value=app-secret-marker ;;
+                REDIS_PASSWORD) value=redis-secret-marker ;;
+                *) value=fixture-secret-marker ;;
+            esac
+            printf '%s=%s\n' "$key" "$value"
+        done < <(tenant_secret_keys)
+    ) | bash "$DEPLOY/tests/tenant/fake-age.sh" -R "$FX/recipients" > "$FX/state/secrets/alpha.env.age"
+    chmod 600 "$FX/identity" "$FX/state/secrets/alpha.env.age"
     printf '0\n' > "$FX/player-rows"; printf '0\n' > "$FX/meta-users"
     # Fresh stack: registry hash, map index and empty subscribed event streams.
     printf '5\n' > "$FX/redis-keys"; printf '0\n' > "$FX/redis-data"
@@ -240,6 +271,9 @@ no_secrets() {
     for marker in meta-user-marker game-user-marker meta-secret-marker game-secret-marker app-secret-marker redis-secret-marker \
         aws-id-marker aws-secret-marker aws-token-marker AGE-SECRET-KEY-fixture; do
         ! grep -Fq "$marker" "$FX/output" "$FX/docker.log" "$FX/age.log" "$FX/s3/calls.log" || return 1
+    done
+    for marker in meta-secret-marker game-secret-marker app-secret-marker redis-secret-marker fixture-secret-marker; do
+        ! grep -rFq "$marker" "$FX/state" || return 1
     done
     [[ ! -e forbidden-restore ]] && grep -Fq -- '-e PGUSER -e PGDATABASE' "$FX/docker.log" && grep -Fq -- '-e REDISCLI_AUTH' "$FX/docker.log"
 }

@@ -1,0 +1,61 @@
+Tenant: dens-04
+Environment: tenant-dens-04
+Compose project: rpg-t-dens-04
+Name prefix: rpgt-dens-04
+Deploy directory: /opt/rpg-mmo-tenants/dens-04
+Slot: 3
+Ports: gateway:20300 gateway-metrics:20301 gameserver:20302 gameserver-metrics:20303 postgres:20304 postgres-game:20305 redis:20306 nakama-grpc:20307 nakama-http:20308 nakama-console:20309 nakama-metrics:20310 grafana:20311 prometheus:20312 otlp-grpc:20313 otlp-http:20314 loki:20315 minio:20316 minio-console:20317
+Env file: /home/ubuntu/density/src/backend/deploy/tenant/state/env/dens-04.env
+Registry row: tenant-dens-04	/opt/rpg-mmo-tenants/dens-04	rpg-t-dens-04	rpgt-dens-04	20300,20301,20302,20303,20304,20305,20306,20307,20308,20309,20310,20311,20312,20313,20314,20315,20316,20317
+TLS: on (per-tenant self-signed, /home/ubuntu/density/src/backend/deploy/tenant/state/tls/dens-04)
+Sealed: require
+Public endpoint: run tenant.sh endpoint dens-04 --host <public-dns-or-ip> --apply to advertise a reachable address.
+Secrets: generated
+POSTGRES_PASSWORD=<random>
+POSTGRES_GAME_PASSWORD=<random>
+POSTGRES_GAME_APP_PASSWORD=<random>
+REDIS_PASSWORD=<random>
+JWT_SECRET=<random>
+JOIN_TOKEN_SECRET=<random>
+NAKAMA_CONSOLE_PASSWORD=<random>
+NAKAMA_SERVER_KEY=<random>
+NAKAMA_HTTP_KEY=<random>
+GRAFANA_ADMIN_PASSWORD=<random>
+TRANSPORT_KEY=<random>
+MINIO_ROOT_PASSWORD=<random>
+MINIO_ROOT_USER=<random>
+MINIO_UPLOAD_ACCESS_KEY=<random>
+MINIO_UPLOAD_SECRET_KEY=<random>
+Limits: ALERTMANAGER_CPU_LIMIT=0.25 ALERTMANAGER_MEM_LIMIT=128M ALLOY_CPU_LIMIT=0.3 ALLOY_MEM_LIMIT=256M DOCKER_SOCKET_PROXY_CPU_LIMIT=0.25 DOCKER_SOCKET_PROXY_MEM_LIMIT=64M GAMESERVER_CPU_LIMIT=1.0 GAMESERVER_MEM_LIMIT=256M GATEWAY_CPU_LIMIT=0.5 GATEWAY_MEM_LIMIT=128M LGTM_CPU_LIMIT=1.0 LGTM_MEM_LIMIT=2G MINIO_BUCKETS_CPU_LIMIT=0.25 MINIO_BUCKETS_MEM_LIMIT=256M MINIO_CPU_LIMIT=1.0 MINIO_MEM_LIMIT=1G NAKAMA_CPU_LIMIT=1.0 NAKAMA_MEM_LIMIT=1G NODE_EXPORTER_CPU_LIMIT=0.25 NODE_EXPORTER_MEM_LIMIT=64M POSTGRES_EXPORTER_CPU_LIMIT=0.25 POSTGRES_EXPORTER_MEM_LIMIT=64M POSTGRES_GAME_CPU_LIMIT=1.0 POSTGRES_GAME_MEM_LIMIT=512M POSTGRES_GAME_ROLES_CPU_LIMIT=0.25 POSTGRES_GAME_ROLES_MEM_LIMIT=128M POSTGRES_META_CPU_LIMIT=1.0 POSTGRES_META_MEM_LIMIT=512M REDIS_CPU_LIMIT=0.5 REDIS_EXPORTER_CPU_LIMIT=0.25 REDIS_EXPORTER_MEM_LIMIT=64M REDIS_MEM_LIMIT=256M
+isolation preflight: environment='tenant-dens-04'
+    deploy dir      : /opt/rpg-mmo-tenants/dens-04
+    compose project : rpg-t-dens-04
+    name prefix     : rpgt-dens-04
+::warning::environment 'tenant-dens-04' has no row in /home/ubuntu/density/src/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/dens-04/deploy/.env — first deploy into this directory
+    port 20300 (gateway): free
+    port 20301 (gateway-metrics): free
+    port 20302 (gameserver): free
+    port 20303 (gameserver-metrics): free
+    port 20304 (postgres): free
+    port 20305 (postgres-game): free
+    port 20306 (redis): free
+    port 20307 (nakama-grpc): free
+    port 20308 (nakama-http): free
+    port 20309 (nakama-console): free
+    port 20310 (nakama-metrics): free
+    port 20311 (grafana): free
+    port 20312 (prometheus): free
+    port 20313 (otlp-grpc): free
+    port 20314 (otlp-http): free
+    port 20315 (loki): free
+    port 20316 (minio): free
+    port 20317 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+Run from backend/deploy:
+docker compose -p rpg-t-dens-04 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-04.env --profile realtime up -d
+Watch: tenant is watched once started.
+DRY RUN: nothing written (re-run with --apply)

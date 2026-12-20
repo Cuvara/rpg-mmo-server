@@ -1,0 +1,23 @@
+	Command being timed: "/home/ubuntu/alloc-g6/loadtest -join gateway -gateway-addr <addr>:8000 -gateway-tls -gateway-ca /home/ubuntu/alloc-g6/tls.crt -sealed -encoding proto -movement cluster -ramp 10 -tick-rate 15 -baseline-entities 300 -map-id map_01 -gateway-metrics http://<addr>:9102/metrics -gameserver-metrics http://<addr>:9101/metrics -run-id ag6-churn-p100-r2-20261216T081532Z -label alloc-g6 ag6-churn-p100-r2-20261216T081532Z -json /home/ubuntu/alloc-g6/ag6-churn-p100-r2-20261216T081532Z/result.json -players 100 -warmup 30s -duration 180s -churn-mode graceful -churn-interval 750ms -churn-offline 5s -churn-hold 30s"
+	User time (seconds): 27.74
+	System time (seconds): 9.16
+	Percent of CPU this job got: 15%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:50.76
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 117944
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 43973
+	Voluntary context switches: 1240460
+	Involuntary context switches: 25141
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 408
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

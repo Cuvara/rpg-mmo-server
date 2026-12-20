@@ -1,0 +1,14 @@
+{
+ "group": "sg-0ba3b602ecdcea981",
+ "rule_ids": [
+  "sgr-0af4cd28139f5560e",
+  "sgr-0f240d4a6c37db512"
+ ],
+ "description": "temp g1-ab 2026-12-16",
+ "source": "172.31.45.78/32",
+ "opened": "2026-12-16T15:56:42Z",
+ "rules_before": 2,
+ "closed": "2026-12-16T17:25:24Z",
+ "rules_after": 2,
+ "remaining_matching": 0
+}

@@ -1,0 +1,5 @@
+group	name	type	port	environment	keyword	target	ignore_tls	active	description
+Control plane	Control plane health	http				https://control.example.com/health	no	no	Hosting control plane (not deployed yet)
+Portal	StudioHub HTTPS	http				https://studio.example.com/	no	yes	StudioHub HTTPS endpoint
+Hosts	Cloud test			test-cloud		203.0.113.10	no	yes	Cloud test host
+Hosts	Dedicated test			dev		198.51.100.10	no	yes	Dedicated test host

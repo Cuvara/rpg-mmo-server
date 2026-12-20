@@ -1,0 +1,21 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:\\Users\\duycu\\.claude\\plans\\s4-e-tenant-secrets.plan.json",
+  "task": "tenant-secrets",
+  "subtasks": [
+    {
+      "id": "watch-fixture",
+      "kind": "code",
+      "objective": "Fix PR 631 CI red in job 'Test deploy contracts offline' (step: python -m unittest discover -s backend/deploy/tests -p 'test_*.py'). All 6 tests in backend/deploy/tests/test_tenant_watch_registration.py fail with 'tenant: Tenant secrets identity is missing: /home/runner/.config/rpg-mmo/tenant-secrets/identity' because the fixture predates encrypted tenant secrets. Give the fixture a throwaway identity and age the same way the shell suites do: in setUp, run a bash snippet that sources backend/deploy/tests/tenant/fake-age.sh and calls tenant_test_secrets_setup \"$work\" ONCE (it creates $work/identity 0600 and picks real age or the fake shim), print the resulting TENANT_AGE_CMD and TENANT_AGE_KEYGEN_CMD, and add TENANT_SECRETS_IDENTITY, TENANT_RUNTIME_DIR, TENANT_RUNTIME_FS_CHECK=skip, TENANT_AGE_CMD, TENANT_AGE_KEYGEN_CMD to the exported variables so every later shell call reuses the same identity. Never weaken or bypass the identity checks in backend/deploy/tenant/secrets.sh; do not edit backend/deploy/tenant/. If start/stop then need more shims (for example sudo or the runtime secrets dir ownership), extend the fixture the way tests/tenant/tenant_test.sh does. Run the whole suite 'python -m unittest discover -s backend/deploy/tests -p \"test_*.py\"' in WSL (Ubuntu, like CI; Git Bash NTFS cannot hold 0600) and report exact counts; also run it with real age absent if possible. Do not commit.",
+      "paths": [
+        "backend/deploy/tests/test_tenant_watch_registration.py"
+      ],
+      "placement": "shared",
+      "grade": "light",
+      "grade_reason": "Test fixture change that copies the existing fake-age pattern from the shell suites.",
+      "checks": [
+        "python -m unittest discover -s backend/deploy/tests -p 'test_*.py' (WSL) green"
+      ]
+    }
+  ]
+}

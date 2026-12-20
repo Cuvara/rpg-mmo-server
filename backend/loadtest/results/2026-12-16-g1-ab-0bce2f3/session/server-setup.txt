@@ -1,0 +1,40 @@
+Get:36 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/main Translation-en [9172 B]
+Get:37 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/main amd64 Components [5760 B]
+Get:38 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/main amd64 c-n-f Metadata [368 B]
+Get:39 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/universe amd64 Packages [31.2 kB]
+Get:40 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/universe Translation-en [18.6 kB]
+Get:41 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/universe amd64 Components [12.6 kB]
+Get:42 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/universe amd64 c-n-f Metadata [1588 B]
+Get:43 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/restricted amd64 Components [212 B]
+Get:44 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/restricted amd64 c-n-f Metadata [116 B]
+Get:45 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/multiverse amd64 Packages [748 B]
+Get:46 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/multiverse Translation-en [340 B]
+Get:47 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/multiverse amd64 Components [212 B]
+Get:48 http://ap-southeast-2.ec2.archive.ubuntu.com/ubuntu noble-backports/multiverse amd64 c-n-f Metadata [116 B]
+Get:49 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]
+Get:50 http://security.ubuntu.com/ubuntu noble-security/main amd64 Packages [1313 kB]
+Get:51 http://security.ubuntu.com/ubuntu noble-security/main Translation-en [260 kB]
+Get:52 http://security.ubuntu.com/ubuntu noble-security/main amd64 Components [55.1 kB]
+Get:53 http://security.ubuntu.com/ubuntu noble-security/main amd64 c-n-f Metadata [11.9 kB]
+Get:54 http://security.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1291 kB]
+Get:55 http://security.ubuntu.com/ubuntu noble-security/universe Translation-en [274 kB]
+Get:56 http://security.ubuntu.com/ubuntu noble-security/universe amd64 Components [76.8 kB]
+Get:57 http://security.ubuntu.com/ubuntu noble-security/universe amd64 c-n-f Metadata [24.2 kB]
+Get:58 http://security.ubuntu.com/ubuntu noble-security/restricted amd64 Packages [1979 kB]
+Get:59 http://security.ubuntu.com/ubuntu noble-security/restricted Translation-en [451 kB]
+Get:60 http://security.ubuntu.com/ubuntu noble-security/restricted amd64 Components [212 B]
+Get:61 http://security.ubuntu.com/ubuntu noble-security/restricted amd64 c-n-f Metadata [444 B]
+Get:62 http://security.ubuntu.com/ubuntu noble-security/multiverse amd64 Packages [54.3 kB]
+Get:63 http://security.ubuntu.com/ubuntu noble-security/multiverse Translation-en [13.5 kB]
+Get:64 http://security.ubuntu.com/ubuntu noble-security/multiverse amd64 Components [208 B]
+Get:65 http://security.ubuntu.com/ubuntu noble-security/multiverse amd64 c-n-f Metadata [468 B]
+Fetched 42.0 MB in 4s (9713 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+docker.io is already the newest version (29.1.3-0ubuntu3~24.04.2).
+docker-buildx is already the newest version (0.30.1-0ubuntu1~24.04.1).
+jq is already the newest version (1.7.1-3ubuntu<addr>).
+0 upgraded, 0 newly installed, 0 to remove and 25 not upgraded.
+setup-done

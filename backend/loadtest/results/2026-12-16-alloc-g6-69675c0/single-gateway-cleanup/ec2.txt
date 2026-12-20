@@ -1,0 +1,2 @@
+generator_state=stopped
+terminated=false

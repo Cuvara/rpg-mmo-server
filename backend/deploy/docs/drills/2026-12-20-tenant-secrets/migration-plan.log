@@ -1,0 +1,4 @@
+tsec1220 (/home/ubuntu/tsec-drill-20261220/candidate/backend/deploy/tenant/state/env/tsec1220.env): encrypt secret keys: GAME_DB_URL GRAFANA_ADMIN_PASSWORD JOIN_TOKEN_SECRET JWT_SECRET MINIO_ROOT_PASSWORD MINIO_ROOT_USER MINIO_UPLOAD_ACCESS_KEY MINIO_UPLOAD_SECRET_KEY NAKAMA_CONSOLE_PASSWORD NAKAMA_HTTP_KEY NAKAMA_SERVER_KEY POSTGRES_GAME_APP_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_PASSWORD REDIS_PASSWORD TRANSPORT_KEY
+Encrypted secret store: /home/ubuntu/tsec-drill-20261220/candidate/backend/deploy/tenant/state/secrets/tsec1220.env.age
+Encrypt TLS private key: /home/ubuntu/tsec-drill-20261220/candidate/backend/deploy/tenant/state/tls/tsec1220/tls.key -> /home/ubuntu/tsec-drill-20261220/candidate/backend/deploy/tenant/state/tls/tsec1220/tls.key.age
+DRY RUN: nothing written (re-run with --apply)

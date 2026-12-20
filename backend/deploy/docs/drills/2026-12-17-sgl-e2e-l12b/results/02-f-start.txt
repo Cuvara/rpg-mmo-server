@@ -1,0 +1,328 @@
+# F2 l12b-20261217-f-start-r1: provision + start l12btest
+PROVISION start 2026-12-17T00:20:29.391Z
+WARNING: Nakama plugin is missing or empty: /home/ubuntu/l12b-drill/base/backend/deploy/modules/nakama.so
+Build it before starting the tenant (no make required):
+cd /home/ubuntu/l12b-drill/base/backend/deploy && DOCKER_BUILDKIT=1 docker build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local\,dest=modules ..
+Or use tenant.sh start l12btest --build-plugin --apply.
+Tenant: l12btest
+Environment: tenant-l12btest
+Compose project: rpg-t-l12btest
+Name prefix: rpgt-l12btest
+Deploy directory: /opt/rpg-mmo-tenants/l12btest
+Slot: 0
+Ports: gateway:20000 gateway-metrics:20001 gameserver:20002 gameserver-metrics:20003 postgres:20004 postgres-game:20005 redis:20006 nakama-grpc:20007 nakama-http:20008 nakama-console:20009 nakama-metrics:20010 grafana:20011 prometheus:20012 otlp-grpc:20013 otlp-http:20014 loki:20015 minio:20016 minio-console:20017
+Env file: /home/ubuntu/l12b-drill/base/backend/deploy/tenant/state/env/l12btest.env
+Registry row: tenant-l12btest	/opt/rpg-mmo-tenants/l12btest	rpg-t-l12btest	rpgt-l12btest	20000,20001,20002,20003,20004,20005,20006,20007,20008,20009,20010,20011,20012,20013,20014,20015,20016,20017
+TLS: on (per-tenant self-signed, /home/ubuntu/l12b-drill/base/backend/deploy/tenant/state/tls/l12btest)
+Sealed: require
+Public endpoint: run tenant.sh endpoint l12btest --host <public-dns-or-ip> --apply to advertise a reachable address.
+Secrets: generated
+POSTGRES_PASSWORD=<random>
+POSTGRES_GAME_PASSWORD=<random>
+POSTGRES_GAME_APP_PASSWORD=<random>
+REDIS_PASSWORD=<random>
+JWT_SECRET=<random>
+JOIN_TOKEN_SECRET=<random>
+NAKAMA_CONSOLE_PASSWORD=<random>
+NAKAMA_SERVER_KEY=<random>
+NAKAMA_HTTP_KEY=<random>
+GRAFANA_ADMIN_PASSWORD=<random>
+TRANSPORT_KEY=<random>
+MINIO_ROOT_PASSWORD=<random>
+MINIO_ROOT_USER=<random>
+MINIO_UPLOAD_ACCESS_KEY=<random>
+MINIO_UPLOAD_SECRET_KEY=<random>
+Limits: ALERTMANAGER_CPU_LIMIT=0.25 ALERTMANAGER_MEM_LIMIT=128M ALLOY_CPU_LIMIT=0.3 ALLOY_MEM_LIMIT=256M DOCKER_SOCKET_PROXY_CPU_LIMIT=0.25 DOCKER_SOCKET_PROXY_MEM_LIMIT=64M GAMESERVER_CPU_LIMIT=1.0 GAMESERVER_MEM_LIMIT=256M GATEWAY_CPU_LIMIT=0.5 GATEWAY_MEM_LIMIT=128M LGTM_CPU_LIMIT=1.0 LGTM_MEM_LIMIT=2G MINIO_BUCKETS_CPU_LIMIT=0.25 MINIO_BUCKETS_MEM_LIMIT=256M MINIO_CPU_LIMIT=1.0 MINIO_MEM_LIMIT=1G NAKAMA_CPU_LIMIT=1.0 NAKAMA_MEM_LIMIT=1G NODE_EXPORTER_CPU_LIMIT=0.25 NODE_EXPORTER_MEM_LIMIT=64M POSTGRES_EXPORTER_CPU_LIMIT=0.25 POSTGRES_EXPORTER_MEM_LIMIT=64M POSTGRES_GAME_CPU_LIMIT=1.0 POSTGRES_GAME_MEM_LIMIT=512M POSTGRES_GAME_ROLES_CPU_LIMIT=0.25 POSTGRES_GAME_ROLES_MEM_LIMIT=128M POSTGRES_META_CPU_LIMIT=1.0 POSTGRES_META_MEM_LIMIT=512M REDIS_CPU_LIMIT=0.5 REDIS_EXPORTER_CPU_LIMIT=0.25 REDIS_EXPORTER_MEM_LIMIT=64M REDIS_MEM_LIMIT=256M
+isolation preflight: environment='tenant-l12btest'
+    deploy dir      : /opt/rpg-mmo-tenants/l12btest
+    compose project : rpg-t-l12btest
+    name prefix     : rpgt-l12btest
+::warning::environment 'tenant-l12btest' has no row in /home/ubuntu/l12b-drill/base/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/l12btest/deploy/.env — first deploy into this directory
+    port 20000 (gateway): free
+    port 20001 (gateway-metrics): free
+    port 20002 (gameserver): free
+    port 20003 (gameserver-metrics): free
+    port 20004 (postgres): free
+    port 20005 (postgres-game): free
+    port 20006 (redis): free
+    port 20007 (nakama-grpc): free
+    port 20008 (nakama-http): free
+    port 20009 (nakama-console): free
+    port 20010 (nakama-metrics): free
+    port 20011 (grafana): free
+    port 20012 (prometheus): free
+    port 20013 (otlp-grpc): free
+    port 20014 (otlp-http): free
+    port 20015 (loki): free
+    port 20016 (minio): free
+    port 20017 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+TLS certificate: /home/ubuntu/l12b-drill/base/backend/deploy/tenant/state/tls/l12btest/tls.crt
+Certificate SHA-256 fingerprint: 19:47:0A:B8:12:93:49:0F:60:00:CA:6C:A6:59:C2:82:20:AC:BA:2D:D4:B7:28:0B:23:4E:62:DD:DF:40:65:EA
+APPLIED: tenant state written; containers unchanged
+Run from backend/deploy:
+docker compose -p rpg-t-l12btest -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/l12btest.env --profile realtime up -d
+Watch: tenant is watched once started.
+rc=0
+PROVISION end 2026-12-17T00:20:31.731Z
+-rw------- 1 ubuntu ubuntu 29816 Dec 17 00:20 tenant/state/env/l12btest.env
+env keys (names only):
+      1 # Authenticated confidentiality is the sealed session (GAMESERVER_SEALED).
+      1 ALERTMANAGER_PORT
+      1 GAMESERVER_CONTAINER_PORT
+      1 GAMESERVER_IMAGE
+      1 GAMESERVER_METRICS_PORT
+      1 GAMESERVER_SEALED
+      1 GATEWAY_CONTAINER_PORT
+      1 GATEWAY_METRICS_PORT
+      1 GRAFANA_PORT
+      1 LOKI_PORT
+      1 MINIO_CONSOLE_PORT
+      1 MINIO_PORT
+      1 NAKAMA_CONSOLE_PORT
+      1 NAKAMA_GRPC_PORT
+      1 NAKAMA_HTTP_PORT
+      1 NAKAMA_METRICS_PORT
+      1 OTLP_GRPC_PORT
+      1 OTLP_HTTP_PORT
+      1 POSTGRES_GAME_PORT
+      1 POSTGRES_PORT
+      1 PROMETHEUS_PORT
+      1 REDIS_PORT
+## TLS and env check (names; non-secret values only)
+GATEWAY_TLS_CERT lines=2 value=/etc/gateway/tls/tls.crt
+GATEWAY_TLS_KEY lines=2 set=yes
+NAKAMA_TLS_CERT lines=1 value=/nakama/tls/tls.crt
+NAKAMA_TLS_KEY lines=1 set=yes
+NAKAMA_TLS_PIN lines=1 value=/nakama/tls/tls.crt
+TLS_DIR lines=1 value=/home/ubuntu/l12b-drill/base/backend/deploy/tenant/state/tls/l12btest
+GAMESERVER_SEALED lines=1 value=require
+GAMESERVER_IMAGE lines=1 value=rpg-mmo/gameserver-dotnet:dev
+NAKAMA_HTTP_PORT lines=1 value=20008
+total 8
+-rw-r--r-- 1 ubuntu ubuntu 1204 Dec 17 00:20 tls.crt
+-r-------- 1  65532  65532 1704 Dec 17 00:20 tls.key
+## probe-tls.sh = probe.sh + TLS flags (diff below), start
+probe-tls.sh syntax ok
+12c12
+< TRANSPORT_KEY="$tk" timeout 150 "$root/l12bprobe" -nakama "${L12B_NAKAMA:-http://127.0.0.1:20008}" -server-key "$key" -gateway "${L12B_GATEWAY:-127.0.0.1:20000}" -map map_01 -budget 120s -hits 4 -sgl-id "$1" 2>&1 | while IFS= read -r line || [[ -n $line ]]; do
+---
+> TRANSPORT_KEY="$tk" timeout 150 "$root/l12bprobe" -nakama "${L12B_NAKAMA:-https://127.0.0.1:20008}" -server-key "$key" -gateway "${L12B_GATEWAY:-127.0.0.1:20000}" -gateway-tls-cert "$root/base/backend/deploy/tenant/state/tls/$tenant/tls.crt" -nakama-tls-cert "$root/base/backend/deploy/tenant/state/tls/$tenant/tls.crt" -map map_01 -budget 120s -hits 4 -sgl-id "$1" 2>&1 | while IFS= read -r line || [[ -n $line ]]; do
+GAMESERVER_IMAGE=rpg-mmo/gameserver-dotnet:l12b-base
+GAMESERVER_SEALED=require
+START start 2026-12-17T00:21:14.088Z
+Plugin build:
+cd /home/ubuntu/l12b-drill/base/backend/deploy && DOCKER_BUILDKIT=1 docker build -f nakama-plugin.Dockerfile --build-arg NAKAMA_VERSION=3.40.0 --target export --output type=local\,dest=modules ..
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from nakama-plugin.Dockerfile
+#1 transferring dockerfile: 2.85kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/heroiclabs/nakama-pluginbuilder:3.40.0
+#2 DONE 2.2s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#4 resolve docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c 0.0s done
+#4 DONE 0.3s
+
+#5 [internal] load build context
+#5 transferring context: 1.87MB 0.1s done
+#5 DONE 0.2s
+
+#4 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#4 sha256:9cf8ae60ec82167425286870c8cd08d0532afdbb38565bcac8508dd3d43f74dd 0B / 97B 0.2s
+#4 sha256:9cf8ae60ec82167425286870c8cd08d0532afdbb38565bcac8508dd3d43f74dd 97B / 97B 0.2s done
+#4 sha256:607a28de4f39cf3bdc54e2c3304cd002adb19241d5af2952217b1411c1ef9681 0B / 11.98MB 0.3s
+#4 sha256:8762a7ccadbe26c9bc347185819cb2ed1ec7b1535b7b38b021175758cf37e2a2 0B / 126B 0.3s
+#4 sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 0B / 67.29MB 0.2s
+#4 sha256:607a28de4f39cf3bdc54e2c3304cd002adb19241d5af2952217b1411c1ef9681 1.05MB / 11.98MB 0.5s
+#4 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 0B / 92.51MB 0.2s
+#4 sha256:607a28de4f39cf3bdc54e2c3304cd002adb19241d5af2952217b1411c1ef9681 11.98MB / 11.98MB 0.6s done
+#4 sha256:8762a7ccadbe26c9bc347185819cb2ed1ec7b1535b7b38b021175758cf37e2a2 126B / 126B 0.6s done
+#4 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 0B / 64.40MB 0.2s
+#4 sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 16.78MB / 67.29MB 0.9s
+#4 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 11.53MB / 92.51MB 0.6s
+#4 sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff 0B / 24.04MB 0.2s
+#4 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 17.83MB / 92.51MB 0.9s
+#4 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 8.39MB / 64.40MB 0.6s
+#4 sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff 3.15MB / 24.04MB 0.5s
+#4 sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 29.36MB / 67.29MB 1.4s
+#4 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 24.12MB / 92.51MB 1.1s
+#4 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 12.58MB / 64.40MB 0.8s
+#4 sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff 8.39MB / 24.04MB 0.6s
+#4 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 18.87MB / 64.40MB 0.9s
+#4 sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff 13.63MB / 24.04MB 0.8s
+#4 sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 36.70MB / 67.29MB 1.5s
+#4 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 35.65MB / 92.51MB 1.4s
+#4 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 27.26MB / 64.40MB 1.1s
+#4 sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff 24.04MB / 24.04MB 1.0s done
+#4 sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 46.14MB / 67.29MB 1.7s
+#4 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 46.14MB / 92.51MB 1.5s
+#4 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 38.80MB / 64.40MB 1.2s
+#4 sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 58.72MB / 67.29MB 1.8s
+#4 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 56.62MB / 92.51MB 1.7s
+#4 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 49.28MB / 64.40MB 1.4s
+#4 sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b 0B / 48.50MB 0.2s
+#4 sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 67.29MB / 67.29MB 2.1s done
+#4 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 69.21MB / 92.51MB 1.8s
+#4 sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b 3.15MB / 48.50MB 0.3s
+#4 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 85.98MB / 92.51MB 2.0s
+#4 sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 64.40MB / 64.40MB 1.6s done
+#4 sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b 20.97MB / 48.50MB 0.5s
+#4 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 92.51MB / 92.51MB 2.1s
+#4 sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b 48.50MB / 48.50MB 0.8s
+#4 sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 92.51MB / 92.51MB 2.8s done
+#4 sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b 48.50MB / 48.50MB 1.4s done
+#4 extracting sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b
+#4 extracting sha256:425befdf76e52426879d2abe42093a00dca59a893e7b4fa2a7679b0180b71d4b 0.9s done
+#4 DONE 4.3s
+
+#4 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#4 extracting sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff
+#4 extracting sha256:f4fd7bf6f6036613e20f62549df75ed694b99118002358bea5a81baf3929d1ff 0.3s done
+#4 DONE 4.6s
+
+#4 [builder 1/7] FROM docker.io/heroiclabs/nakama-pluginbuilder:3.40.0@sha256:0455a119585914341672fc17f3c4195a7a21714ecb85cdf7dacbdc47769aed4c
+#4 extracting sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a
+#4 extracting sha256:791c68bc2063683c3d15907b8ed1b777cf14ca153c6f8e5b12db0868dfa7e38a 1.5s done
+#4 extracting sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4
+#4 extracting sha256:3dc46a619f72018e466dad8e5b208caf5b67ceba18f665848da52d63fb01bcf4 3.2s done
+#4 extracting sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910
+#4 extracting sha256:cea3d467f844b8e6fffc2d7793807a1ec9e3a0582655418c1c17013372a3a910 4.1s done
+#4 extracting sha256:8762a7ccadbe26c9bc347185819cb2ed1ec7b1535b7b38b021175758cf37e2a2
+#4 extracting sha256:8762a7ccadbe26c9bc347185819cb2ed1ec7b1535b7b38b021175758cf37e2a2 0.0s done
+#4 extracting sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1 0.0s done
+#4 extracting sha256:607a28de4f39cf3bdc54e2c3304cd002adb19241d5af2952217b1411c1ef9681
+#4 extracting sha256:607a28de4f39cf3bdc54e2c3304cd002adb19241d5af2952217b1411c1ef9681 0.6s done
+#4 extracting sha256:9cf8ae60ec82167425286870c8cd08d0532afdbb38565bcac8508dd3d43f74dd
+#4 extracting sha256:9cf8ae60ec82167425286870c8cd08d0532afdbb38565bcac8508dd3d43f74dd 0.0s done
+#4 DONE 14.1s
+
+#6 [builder 2/7] WORKDIR /backend
+#6 DONE 3.0s
+
+#7 [builder 3/7] COPY shared/ shared/
+#7 DONE 0.1s
+
+#8 [builder 4/7] COPY nakama/ nakama/
+#8 DONE 0.1s
+
+#9 [builder 5/7] WORKDIR /backend/nakama
+#9 DONE 0.0s
+
+#10 [builder 6/7] RUN go mod download
+#10 DONE 2.2s
+
+#11 [builder 7/7] RUN go build --trimpath --buildmode=plugin -o /out/nakama.so .
+#11 DONE 46.4s
+
+#12 [export 1/1] COPY --from=builder /out/nakama.so /nakama.so
+#12 DONE 0.0s
+
+#13 exporting to client directory
+#13 copying files 19.23MB 0.1s done
+#13 DONE 0.1s
+Run from backend/deploy:
+docker compose -p rpg-t-l12btest -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/l12btest.env --profile realtime up -d
+isolation preflight: environment='tenant-l12btest'
+    deploy dir      : /opt/rpg-mmo-tenants/l12btest
+    compose project : rpg-t-l12btest
+    name prefix     : rpgt-l12btest
+::warning::environment 'tenant-l12btest' has no row in /home/ubuntu/l12b-drill/base/backend/deploy/environments.tsv — only the live checks apply to it
+    static registry: consistent
+    deploy dir: no existing /opt/rpg-mmo-tenants/l12btest/deploy/.env — first deploy into this directory
+    port 20000 (gateway): free
+    port 20001 (gateway-metrics): free
+    port 20002 (gameserver): free
+    port 20003 (gameserver-metrics): free
+    port 20004 (postgres): free
+    port 20005 (postgres-game): free
+    port 20006 (redis): free
+    port 20007 (nakama-grpc): free
+    port 20008 (nakama-http): free
+    port 20009 (nakama-console): free
+    port 20010 (nakama-metrics): free
+    port 20011 (grafana): free
+    port 20012 (prometheus): free
+    port 20013 (otlp-grpc): free
+    port 20014 (otlp-http): free
+    port 20015 (loki): free
+    port 20016 (minio): free
+    port 20017 (minio-console): free
+    game server gameserver-dotnet: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+    game server gameserver-dotnet-map02: hardened (user 65532:65532, read_only, cap_drop ALL, no-new-privileges, pids 256, /tmp only, internal network)
+isolation preflight OK
+ Network rpg-t-l12btest_default Creating 
+ Network rpg-t-l12btest_gameserver-data Creating 
+ Network rpg-t-l12btest_gameserver-edge Creating 
+ Volume rpg-t-l12btest_postgres-data Creating 
+ Volume rpg-t-l12btest_postgres-game-data Creating 
+ Volume rpg-t-l12btest_redis-data Creating 
+ Volume rpg-t-l12btest_postgres-data Created 
+ Volume rpg-t-l12btest_redis-data Created 
+ Volume rpg-t-l12btest_postgres-game-data Created 
+ Network rpg-t-l12btest_default Created 
+ Container rpgt-l12btest-postgres Creating 
+ Network rpg-t-l12btest_gameserver-data Created 
+ Container rpgt-l12btest-postgres-game Creating 
+ Container rpgt-l12btest-redis Creating 
+ Network rpg-t-l12btest_gameserver-edge Created 
+ Container rpgt-l12btest-redis Created 
+ Container rpgt-l12btest-gateway Creating 
+ Container rpgt-l12btest-postgres-game Created 
+ Container rpg-t-l12btest-postgres-game-roles-1 Creating 
+ Container rpgt-l12btest-postgres Created 
+ Container rpgt-l12btest-nakama Creating 
+ Container rpgt-l12btest-gateway Created 
+ Container rpgt-l12btest-nakama Created 
+ Container rpg-t-l12btest-postgres-game-roles-1 Created 
+ Container rpgt-l12btest-gameserver Creating 
+ Container rpgt-l12btest-gameserver Created 
+ Container rpgt-l12btest-postgres Starting 
+ Container rpgt-l12btest-postgres-game Starting 
+ Container rpgt-l12btest-redis Starting 
+ Container rpgt-l12btest-postgres Started 
+ Container rpgt-l12btest-postgres Waiting 
+ Container rpgt-l12btest-postgres-game Started 
+ Container rpgt-l12btest-postgres-game Waiting 
+ Container rpgt-l12btest-redis Started 
+ Container rpgt-l12btest-redis Waiting 
+ Container rpgt-l12btest-postgres Healthy 
+ Container rpgt-l12btest-nakama Starting 
+ Container rpgt-l12btest-redis Healthy 
+ Container rpgt-l12btest-gateway Starting 
+ Container rpgt-l12btest-postgres-game Healthy 
+ Container rpg-t-l12btest-postgres-game-roles-1 Starting 
+ Container rpgt-l12btest-nakama Started 
+ Container rpgt-l12btest-gateway Started 
+ Container rpg-t-l12btest-postgres-game-roles-1 Started 
+ Container rpg-t-l12btest-postgres-game-roles-1 Waiting 
+ Container rpg-t-l12btest-postgres-game-roles-1 Exited 
+ Container rpgt-l12btest-gameserver Starting 
+ Container rpgt-l12btest-gameserver Started 
+Watch target file: /home/ubuntu/l12b-drill/base/backend/deploy/tenant/watch/l12btest.targets
+gameserver 20003 /status
+gateway 20001 /metrics
+APPLIED: started rpg-t-l12btest
+rc=0
+START end 2026-12-17T00:22:34.528Z
+rpgt-l12btest-gameserver Up 9 seconds rpg-mmo/gameserver-dotnet:l12b-base
+rpg-t-l12btest-postgres-game-roles-1 Exited (0) 9 seconds ago postgres:16.4-alpine
+rpgt-l12btest-nakama Up 11 seconds (healthy) heroiclabs/nakama:3.40.0
+rpgt-l12btest-gateway Up 10 seconds rpg-mmo/gateway:dev
+rpgt-l12btest-postgres-game Up 16 seconds (healthy) postgres:16.4-alpine
+rpgt-l12btest-redis Up 16 seconds (healthy) redis:7.4-alpine
+rpgt-l12btest-postgres Up 16 seconds (healthy) postgres:16.4-alpine
+{"ts":"2026-12-17T00:22:33.446Z","level":"INFO","category":"Program","msg":"SGL identity sgl1-sha256:76940bea4dde2f61688823d5b1fa0333d298b3364f786f425eb87de757f896b5 version 0.10.0 (tree , tree kind , build ): joins without sgl_id are admitted and counted, mismatched joins are refused (GAMESERVER_REQUIRE_SGL_ID, GAMESERVER_SGL_MISMATCH)","game":"cuvara","map_id":"map_01","server_id":"gs-dotnet-map_01"}
+{"ts":"2026-12-17T00:22:33.480Z","level":"INFO","category":"Program","msg":"Sealed session: REQUIRED (chacha20-poly1305 over authenticated X25519). Clients that cannot seal are refused: a JSON client is closed after the join reply and no setting fixes it, and a protobuf client that sends no sealed hello is closed at the handshake deadline. A Unity client must set NetworkSettings.RequireSealedSession.","game":"cuvara","map_id":"map_01","server_id":"gs-dotnet-map_01"}
+{"ts":"2026-12-17T00:22:33.483Z","level":"INFO","category":"Program","msg":"Server identity: ed25519 LTeOk7iU8IkkQ3LCkJgUxkKhB1O/6E/7xMsVpUpNcGc= -- generated for THIS POD at startup, never persisted, dies with the process. Published to the registry as identity_key and handed to clients in enter_world_resp. A client can verify the sealed handshake signature with it, but that proves the gameplay peer holds this key -- it is only an identity guarantee once the gateway hop that delivers the key is itself authenticated (ADR-23 TLS, off everywhere today). See ADR-25 decision 6.","game":"cuvara","map_id":"map_01","server_id":"gs-dotnet-map_01"}
+{"ts":"2026-12-17T00:22:33.777Z","level":"INFO","category":"GameServer.Registry.RedisServerRegistry","msg":"Registered gs-dotnet-map_01 in Redis: game=cuvara map=map_01 addr=:20002 transport=kcp capacity=100 ttl=15s scope=MapIndexed identity=LTeOk7iU8IkkQ3LCkJgUxkKhB1O/6E/7xMsVpUpNcGc= sgl=sgl1-sha256:76940bea4dde2f61688823d5b1fa0333d298b3364f786f425eb87de757f896b5 sgl_version=0.10.0","game":"cuvara","map_id":"map_01","server_id":"gs-dotnet-map_01"}

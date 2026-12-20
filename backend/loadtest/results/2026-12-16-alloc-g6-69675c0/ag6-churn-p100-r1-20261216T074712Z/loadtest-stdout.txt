@@ -1,0 +1,58 @@
+[loadtest] run ag6-churn-p100-r1-20261216T074712Z: ramping 100 players at 10.0/s (movement=cluster auth=presigned)
+[loadtest] churn: graceful drop every 750ms fleet-wide, offline 5s, hold window 30s
+[loadtest] ramp issued in 9.948s; settling for 30s
+[loadtest] measuring for 3m0s
+[loadtest] players=100 DEGRADED: INVALID: 50/100 players failed, so this level did not run at 100 players — rerun this level
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%   kcp retx  kcp lost  fail  verdict
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+100      50      cluster  0.33ms    1.71ms    0.31ms     0%           60.00    66.8ms    70.9ms    55.3ms   67.0ms   16691     543       99.96%  0%        0%        50    INVALID
+
+  players=100   INVALID: 50/100 players failed, so this level did not run at 100 players — rerun this level
+  players=100 graceful leaves (whole run, including teardown) 290   send failures 0   ACK timeouts 0   ACK unknown 0
+  session lifecycle players=100 (whole run; milliseconds)
+    arm      phase          count      p50      p95      p99      max
+    initial  gateway_dial    100     2.53     4.78     7.12     9.21
+    initial  auth            100     0.69     1.58     1.88     2.66
+    initial  enter_world     100     1.24     2.29     3.51     3.88
+    initial  join             50     5.63    10.34    11.59    11.59
+    initial  in_world         50    39.70    72.07    75.57    75.57
+    initial  login_total      50    44.49    76.53    81.71    81.71
+    initial failures: map[enter_world:50]
+    rejoin   gateway_dial    240     2.44     4.32     6.18    14.52
+    rejoin   auth            240     0.79     1.92     3.97    10.65
+    rejoin   enter_world     240     1.29     2.32     3.74     5.63
+    rejoin   join            240     1.68     3.00     4.91     8.96
+    rejoin   in_world        240    58.58    60.12    62.27    63.79
+    rejoin   login_total     240    63.51    65.32    67.42    69.15
+    gateway auth result=ok count=340 p50=0.67 p95=4.26 p99=4.89 ms (before ramp through teardown)
+    gateway session_setup result=ok count=290 p50=3.06 p95=4.91 p99=8.64 ms (before ramp through teardown)
+
+HIGHEST PASSING LEVEL: none — every level degraded
+1 level(s) were INVALID and excluded — the sweep above is incomplete, rerun them.
+
+--- churn (run ag6-churn-p100-r1-20261216T074712Z, mode=graceful, drop every 0.75s fleet-wide, offline 5s, hold window 30s) ---
+  drops 240   rejoins attempted 240   succeeded 240   after hold 0   aborted 0   skipped (no idle bot) 0   no baseline 0
+  continuity: pending hold-state judgement (churnjudge)   samples 240   quiesce_timeout 0   self_damaged 6
+  vs_record (informational, not the G5 verdict): 234/240 match   entity 240/240   position 240/240 (tolerance 2.012 units derived, max seen 0.000)   hp 234/240
+  received ratio: verdict 99.96%   raw 100.73% (validity reads raw)   per session 99.96% (119451/119493 over 285 live sessions, 7961.4 session-seconds)   achieved world rate 15.001 Hz (100.01% of the configured 15 Hz; from /status current_tick delta between the window-edge reads / their interval on the harness's monotonic clock / (sim_critical_hz / sim_world_hz))   snapshots_server_remainder -906   per-session ratio: applied (expected = ceil(live seconds x 15 Hz configured), worst session 80.00%, 0 session(s) with fewer than two snapshots included)
+  tick-span diagnostic (not in the verdict): 119451 received / 119451 between first and last received ticks   off-cadence gaps 0   non-increasing ticks 0
+  rejoin latency (ms, p50/p99/max)   drop->join OK 5010.6/5021.3/5032.3   attempt->join OK 7.4/17.4/29.4   drop->first keyframe 5066.6/5069.9/5072.6
+  server /status   non-enemy entities 0 -> 0 (entities 300 -> 300, enemies alive 300 -> 300)   players 0 -> 0   settle 1.3s (returned to baseline: true)
+  server /metrics   entities 300 -> 300   players 0 -> 0   kcp sessions 0 -> 0   gateway conns 0 -> 0
+  vs_record mismatch (informational): lt-ag6-churn-p100-r1-20261216T074712Z-00034: hp_changed: entity lt-ag6-churn-p100-r1-20261216T074712Z-00034 -> lt-ag6-churn-p100-r1-20261216T074712Z-00034, distance 0.000 (tolerance 2.012), hp 67 -> 64
+  vs_record mismatch (informational): lt-ag6-churn-p100-r1-20261216T074712Z-00006: hp_changed: entity lt-ag6-churn-p100-r1-20261216T074712Z-00006 -> lt-ag6-churn-p100-r1-20261216T074712Z-00006, distance 0.000 (tolerance 2.012), hp 63 -> 60
+  vs_record mismatch (informational): lt-ag6-churn-p100-r1-20261216T074712Z-00011: hp_changed: entity lt-ag6-churn-p100-r1-20261216T074712Z-00011 -> lt-ag6-churn-p100-r1-20261216T074712Z-00011, distance 0.000 (tolerance 2.012), hp 17 -> 14
+  vs_record mismatch (informational): lt-ag6-churn-p100-r1-20261216T074712Z-00020: hp_changed: entity lt-ag6-churn-p100-r1-20261216T074712Z-00020 -> lt-ag6-churn-p100-r1-20261216T074712Z-00020, distance 0.000 (tolerance 2.012), hp 63 -> 62
+  vs_record mismatch (informational): lt-ag6-churn-p100-r1-20261216T074712Z-00025: hp_changed: entity lt-ag6-churn-p100-r1-20261216T074712Z-00025 -> lt-ag6-churn-p100-r1-20261216T074712Z-00025, distance 0.000 (tolerance 2.012), hp 26 -> 23
+  CHURN PASS (in process: rejoins, received ratio, return to baseline; continuity: pending hold-state judgement (churnjudge))
+
+--- capacity (0 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+100      0/0    1        0.0ms       0.0..0.0ms             0.0..0.0ms             0.0
+
+CEILING: undetermined — no level produced a usable verdict
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/alloc-g6/ag6-churn-p100-r1-20261216T074712Z/result.json

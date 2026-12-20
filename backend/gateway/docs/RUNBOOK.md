@@ -9,9 +9,35 @@ Run with `--backend=redis --slot-reservation-ttl=30s`. The reservation TTL must 
 positive and at most the join-token lifetime (30s); invalid values stop startup.
 Keep the default for a pending join to remain counted throughout that lifetime.
 Shorter TTLs reclaim abandoned slots sooner and allow a delayed join to outlive
-its capacity reservation. A joined player may temporarily be counted twice
-(heartbeat plus pending reservation), so a brief full-map refusal can be a
-conservative result rather than an actual population of capacity.
+its capacity reservation. The reserve script reads the larger caller/registry
+player count plus live reservations for users absent from the game server's
+`servers:admitted:{game}:{server_id}` set. The game server publishes this set and
+count atomically on connection changes, (re)registration and every heartbeat.
+When the set is absent (including older game servers), all reservations count as
+pending and a temporary early refusal remains possible.
+
+## Tenant allocation scope
+
+| Environment | Default | Operation |
+|---|---|---|
+| `GATEWAY_TENANT_SCOPE` | Empty (unscoped) | Comma-separated game ids this gateway may allocate for. `--tenant-scope` overrides, including an explicit empty flag. Invalid ids, empty list entries, or any `GAMES` entry outside a configured scope stop startup |
+
+For an ember gateway sharing Redis with other tenants, set `GAMES=ember` and
+`GATEWAY_TENANT_SCOPE=ember`. Keep the existing per-game join secrets and fleet
+settings. A scope does not add games to `GAMES`; an unset `GAMES` still means
+`cuvara` and therefore fails startup with an ember-only scope. Check the startup
+`tenant scope` log (`configured`, `games`) for the effective boundary.
+
+Out-of-scope assignment is terminal and returns the existing
+`no server available for map` message. No registry read or allocation is attempted.
+An unlabeled registry entry means `cuvara` only, so an ember scope cannot admit
+it. A wrongly indexed foreign-game entry is rejected as an inconsistent registry
+index (`ErrFleetMapMismatch`), rather than triggering another allocation. Fix the
+registration/index; do not widen the scope to bypass a deployment error.
+
+One stack per tenant makes this defense in depth; with shared Redis or a shared
+gateway it is a required allocation boundary. Keep all enabled `GAMES` inside
+the scope when rolling out a shared gateway.
 
 ## Keys and recovery
 
@@ -24,6 +50,17 @@ All coordination keys belong to the gateway under `alloc:`:
 | `alloc:fence` | Monotonic fencing token counter | Preserve with Redis state; never reset independently |
 | `alloc:slots:{game}:{server_id}` | Sorted set of pending players with expiry scores | Expired entries are pruned atomically during reads/reservations; key has TTL |
 | `alloc:player:{game}:{user_id}` | Player's reserved server | Expires with its pending reservation |
+
+The gateway also reads the following game-server-owned registry keys:
+
+| Key | Purpose | Recovery |
+|---|---|---|
+| `servers:id:{server_id}` | HASH with committed `player_count` | Registry TTL, re-registration repairs a missing hash |
+| `servers:admitted:{game}:{server_id}` | SET of user ids counted by that hash | Registry TTL refreshed on publish; empty snapshots and ownership-checked deregistration delete it |
+
+The game server is the sole publisher of the admitted set. Do not edit it to
+clear a full-map refusal: count and membership must describe one snapshot. Check
+the game server's admissions-publish logs and Redis connectivity instead.
 
 A follower waits for self-registration for at most
 `--allocation-wait-timeout` (default 15s). A player-lease contender waits at most
@@ -58,3 +95,32 @@ rise in lost leases or slot errors calls for checking Redis latency and paused
 gateway processes. A rising full count with available pods is expected under
 ADR-2: a full map must not be expanded into another copy of the world. Labels
 use configured games (otherwise `other`), never map IDs or player IDs.
+
+## Duplicate-login metrics
+
+| Counter | Labels | Meaning |
+|---|---|---|
+| `gateway_duplicate_login_kicks_total` | `game`, `path=local\|remote\|self_check\|ownership_check` | One per evicted gateway socket; game labels use configured games or `other` |
+| `gateway_gateway_kick_publish_total` | `result=ok\|error` | Gateway supersede publish outcomes; `gateway_kick_publish_total` still counts the separate game-server stream |
+
+On the new gateway, find `duplicate login detected` and `published gateway
+kick` by game and user, with `old_gateway` and `new_gateway`. On the old
+gateway, correlate `kick consumer: closing superseded connection` with
+`duplicate login kick path=remote` and `client evicted reason=duplicate_login`.
+The `conn` field identifies the actual evicted socket. Owner tokens are not
+credentials and are not included in logs or Prometheus labels.
+
+A `self_check` means the newer owner won during auth; `ownership_check` means
+activity, pong refresh or the EnterWorld update found a successor. These paths
+also recover from delayed or unavailable kick delivery. A rising publish
+`error` count calls for checking `publish gateway kick`, Redis connectivity
+and the `events:gateway_kick` stream/`gw:{gateway_id}` consumer groups. A failed
+publish does not refuse the new login; an idle old connection checks ownership
+at most once per minute while store errors continue to fail open.
+
+Session ownership uses the existing session key and sliding one-hour TTL;
+there is no new lock to delete. A new login swaps the record immediately and
+does not wait for a crashed gateway or its TTL. Keep gateway instance IDs
+unique so each running gateway has its own kick consumer group. During a
+rolling deploy an older gateway still uses jti and retains its pre-world
+limitation until it is upgraded.

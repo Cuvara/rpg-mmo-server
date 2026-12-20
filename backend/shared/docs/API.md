@@ -186,6 +186,33 @@ type EventStream interface {
 `Subscribe` is non-blocking in every implementation: it registers/starts delivery and
 returns. Durable implementations ACK a message only after `handler` returns.
 
+### Session ownership
+
+`SessionOwnershipStore` is an optional extension implemented by both
+`MemorySessionStore` and `redisstore.SessionStore`. Existing `SessionStore`
+methods keep their behaviour.
+
+```go
+const SessionOwnerField = "owner_token"
+
+type SessionOwnershipStore interface {
+    SessionStore
+    Swap(ctx context.Context, key string, value []byte, ttl time.Duration) ([]byte, error)
+    SetIfOwner(ctx context.Context, key, token string, value []byte, ttl time.Duration) (bool, error)
+    RefreshIfOwner(ctx context.Context, key, token string, ttl time.Duration) (bool, error)
+    DeleteIfOwner(ctx context.Context, key, token string) (bool, error)
+}
+```
+
+`Swap` atomically writes a value and returns the previous unexpired value
+(nil when absent). Conditional operations return `false, nil` for absent or
+expired keys, empty tokens, malformed JSON, non-object JSON, or missing/non-string
+`owner_token` fields. Matching uses the existing value's token; stale owners cannot
+rewrite or delete their successor. Values and returned bytes are copied in memory.
+New write/refresh operations require a positive TTL, rounded up to milliseconds.
+Redis operations each execute one Lua script; JSON decoding uses `pcall` so legacy
+values are safe non-matches. No new key or wire format is introduced.
+
 ### Allocation coordination
 
 ```go
@@ -226,7 +253,10 @@ non-negative. Invalid inputs return an error before writing.
 `ReserveSlot` fences a lost holder with `ErrLeaseLost`, then uses Redis `TIME` and
 one script to prune expired membership, return and refresh the player's existing
 reservation (even on a different requested server), or check
-`PlayerCount + live reservations < Capacity` before creating a reservation.
+`max(PlayerCount, servers:id:{id}.player_count) + pending < Capacity` before
+creating a reservation. `pending` counts live reservations whose users are absent
+from `servers:admitted:{game}:{id}`. An already-admitted requester uses its existing
+committed slot and bypasses the new-user capacity check.
 A full server returns `ErrSlotFull`. Retry refreshes both the reservation score
 and player index to `now + TTL`; a shorter TTL never expires a server ZSET that
 still holds another user's longer reservation. `LookupReservation` prunes and
@@ -243,9 +273,16 @@ These multi-key scripts require standalone Redis or a Sentinel-managed primary.
 The memory implementation exposes the same methods with a mutex and injectable
 clock. A gateway with a nil coordinator retains its existing single-process path.
 
-Reported players and pending reservations can temporarily count the same user
-until reservation expiry. This conservative over-count may refuse a join early;
-it does not exceed the capacity remaining after the supplied player count.
+The game server alone publishes `servers:admitted:{game}:{id}` and `player_count`
+from the same connection snapshot in one Lua call, including on (re)registration.
+The admitted set uses the registry TTL, is refreshed on every heartbeat, and is
+deleted on an empty snapshot or ownership-checked deregistration. Its canonical
+script is `storage/redisstore/testdata/publish_admissions.lua`, embedded in Go and
+matched byte-for-byte by C# drift tests. The gateway only reads this registry set;
+`alloc:` remains gateway-owned. Reservations stay live for idempotent retries.
+An absent set counts all live reservations as pending, preserving the conservative
+legacy behavior for older game servers. The memory coordinator has no admitted-set
+publisher and retains `PlayerCount + live reservations < Capacity`.
 
 ### In-memory implementations (dev, tests, single-node)
 
@@ -688,3 +725,4 @@ cd backend/shared/proto && ./generate.sh   # needs protoc + protoc-gen-go
 
 Generated code for **both** languages is committed, so neither CI nor a fresh
 clone needs `protoc`. Run this only when `wire.proto` changes.
+

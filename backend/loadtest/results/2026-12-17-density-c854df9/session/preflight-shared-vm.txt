@@ -1,0 +1,7 @@
+ABSENT /var/lib/rpg-deploy-control/deploy-hold
+ABSENT /home/gha-runner/deploy-hold
+2026-12-16T20:52:49Z
+/dev/root               28691 27107      1569      95% /
+/rpg-gameserver image=rpg-mmo/gameserver-dotnet:dev id=sha256:f54304ee48db20508b96e26176518004eb473b9600cf05222845bc2f61abc879 revision=0cc600286d1d88340589077d4d04967736d3b2b3 status=running
+/rpg-gateway image=rpg-mmo/gateway:dev id=sha256:39d36add0e0c875319ebad452cb6942cf376dd08ba334cbba7786a1194c0668d revision=0cc600286d1d88340589077d4d04967736d3b2b3 status=running
+/rpg-nakama image=heroiclabs/nakama:3.40.0 id=sha256:92fb184e3271be12fd4d239766afb285322a50aaf769a59433445d59624c78cd revision=d4d92f93f78bbbe62c7fc50a3f85c772ec121a09 status=running

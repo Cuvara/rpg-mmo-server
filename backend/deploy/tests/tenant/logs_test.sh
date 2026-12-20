@@ -3,6 +3,8 @@
 set -uo pipefail
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 DEPLOY=$(cd -- "$HERE/../.." && pwd)
+# shellcheck source=fake-age.sh
+source "$HERE/fake-age.sh"
 WORK=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$WORK"' EXIT
 export FX=$WORK/fx
@@ -52,6 +54,11 @@ case $1 in
                         printf '2026-12-16T00:00:06Z password=pass-private secret="secret private" token=token-private key=key-private\n'
                         printf '2026-12-16T00:00:07Z postgres://db-user:db-private@db:5432/game postgresql://user:other-private@db/game\n'
                         printf '2026-12-16T00:00:08Z {"password":"json-private","joinToken":"json-join-private"}\n' ;;
+                    store_secrets)
+                        printf '2026-12-16T00:00:01Z jwt in log store-jwt-private end\n'
+                        printf '2026-12-16T00:00:02Z db pw db-store-private end\n'
+                        printf '2026-12-16T00:00:03Z url pw alone url-pw-private end\n'
+                        printf '2026-12-16T00:00:04Z level=info name=nakama public=8080 enabled=true\n' ;;
                     past_window)
                         python3 - "$4" "$6" "$tail" <<'PY'
 import datetime as dt
@@ -119,7 +126,8 @@ import sys
 with open(sys.argv[1], encoding='utf-8') as source:
     value = json.load(source)
 assert set(value) == {'tenant', 'since', 'until', 'services', 'lines', 'line_count',
-                      'byte_count', 'truncated', 'redacted_count', 'lines_truncated'}
+                      'byte_count', 'truncated', 'redacted_count', 'lines_truncated',
+                      'secret_store'}
 assert value['tenant'] == 'alpha'
 assert value['line_count'] == len(value['lines'])
 assert all(set(row) == {'time', 'service', 'stream', 'line'} for row in value['lines'])
@@ -270,8 +278,70 @@ unix_window() {
     run alpha --since 1797379200 --until 1797465600 --json
     [[ $STATUS == 0 ]] && check_json 'not v["truncated"]'
 }
+store_fixture() {
+    # Encrypted store as written by secrets.sh; the fixture identity lives outside
+    # the deploy and state directories. Real age is used when installed.
+    local recipients=$WORK/age/recipients keygen
+    mkdir -p "$WORK/age" "$FX/state/secrets" || return 1
+    tenant_test_secrets_setup "$WORK/age" || return 1
+    read -r -a keygen <<< "$TENANT_AGE_KEYGEN_CMD"
+    "${keygen[@]}" -y "$TENANT_SECRETS_IDENTITY" > "$recipients" || return 1
+    local -a age
+    read -r -a age <<< "$TENANT_AGE_CMD"
+    printf 'JWT_SECRET=store-jwt-private\nPOSTGRES_PASSWORD=db-store-private\nGAME_DB_URL=postgres://rpg:url-pw-private@db:5432/game\n' |
+        "${age[@]}" -R "$recipients" > "$FX/state/secrets/alpha.env.age" || return 1
+}
+store_cleanup() {
+    rm -rf -- "$FX/state/secrets" "$WORK/age"
+    unset TENANT_SECRETS_IDENTITY TENANT_AGE_CMD TENANT_AGE_KEYGEN_CMD TENANT_RUNTIME_DIR TENANT_RUNTIME_FS_CHECK
+}
+secret_store_none() {
+    # A tenant without an encrypted store; a descriptor number from the caller is ignored.
+    export TENANT_LOGS_SECRETS_FD=5
+    fetch --json
+    unset TENANT_LOGS_SECRETS_FD
+    [[ $STATUS == 0 ]] && check_json 'v["secret_store"] == "none"' && ! grep -q 'not applied' "$FX/stderr"
+}
+secret_store_applied() {
+    local ok=1
+    store_fixture || { store_cleanup; return 1; }
+    export MODE=store_secrets
+    fetch --json
+    unset MODE
+    if [[ $STATUS == 0 ]] && check_json 'v["secret_store"] == "applied" and v["line_count"] == 4 and v["redacted_count"] == 3 and v["lines"][-1]["line"] == "level=info name=nakama public=8080 enabled=true"' &&
+        ! grep -rqE 'store-jwt-private|db-store-private|url-pw-private' "$FX/stdout" "$FX/stderr" "$FX/docker.calls" &&
+        ! grep -q 'not applied' "$FX/stderr"; then ok=0; fi
+    # Plaintext must not reach any file under the fixture tree (state, work files).
+    if ((ok == 0)) && grep -rqF -e store-jwt-private -e db-store-private -e url-pw-private "$FX/state" "$WORK/age"; then ok=1; fi
+    store_cleanup
+    return "$ok"
+}
+secret_store_unavailable() {
+    # A loose identity is refused: the store is not read, the limit is reported.
+    local ok=1
+    store_fixture || { store_cleanup; return 1; }
+    chmod 644 "$TENANT_SECRETS_IDENTITY"
+    export MODE=store_secrets
+    fetch --json
+    unset MODE
+    if [[ $STATUS == 0 ]] && check_json 'v["secret_store"] == "unavailable" and v["line_count"] == 4' &&
+        grep -q 'tenant logs: encrypted secret store not applied' "$FX/stderr"; then ok=0; fi
+    store_cleanup
+    return "$ok"
+}
+secret_store_wrong_key() {
+    # Decryption failure never aborts the fetch and never prints the age diagnostic.
+    local ok=1
+    store_fixture || { store_cleanup; return 1; }
+    printf 'garbage\n' > "$FX/state/secrets/alpha.env.age"
+    fetch --json
+    if [[ $STATUS == 0 ]] && check_json 'v["secret_store"] == "unavailable"' &&
+        ! grep -qi 'age' "$FX/stderr"; then ok=0; fi
+    store_cleanup
+    return "$ok"
+}
 cases=0 failures=0
-for test in arguments unknown_tenant merged service_filter foreign_tenant foreign_project line_cap no_docker_tail past_window timestamp_parser record_cap byte_cap tiny_cap redaction unicode_cap text_mode read_failure unix_window; do
+for test in arguments unknown_tenant merged service_filter foreign_tenant foreign_project line_cap no_docker_tail past_window timestamp_parser record_cap byte_cap tiny_cap redaction secret_store_none secret_store_applied secret_store_unavailable secret_store_wrong_key unicode_cap text_mode read_failure unix_window; do
     : > "$FX/docker.calls"
     cases=$((cases+1))
     if "$test"; then printf 'ok %d - %s\n' "$cases" "$test"

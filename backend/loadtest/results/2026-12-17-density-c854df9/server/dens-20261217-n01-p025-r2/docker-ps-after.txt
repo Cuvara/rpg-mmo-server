@@ -1,0 +1,7 @@
+rpg-t-dens-01-postgres-game-roles-1 postgres:16.4-alpine Exited (0) 13 minutes ago
+rpgt-dens-01-gameserver rpg-mmo/gameserver-dotnet:dev Up 13 minutes
+rpgt-dens-01-gateway rpg-mmo/gateway:dev Up 13 minutes
+rpgt-dens-01-nakama heroiclabs/nakama:3.40.0 Up 13 minutes (healthy)
+rpgt-dens-01-postgres postgres:16.4-alpine Up 13 minutes (healthy)
+rpgt-dens-01-postgres-game postgres:16.4-alpine Up 13 minutes (healthy)
+rpgt-dens-01-redis redis:7.4-alpine Up 13 minutes (healthy)

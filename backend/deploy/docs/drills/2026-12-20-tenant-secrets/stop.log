@@ -1,0 +1,40 @@
+Run from backend/deploy:
+docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime down
+Remove watch target file: /home/ubuntu/tsec-drill-20261220/candidate/backend/deploy/tenant/watch/tsec1220.targets
+ Container rpgt-tsec1220-gateway Stopping 
+ Container rpgt-tsec1220-gameserver Stopping 
+ Container rpgt-tsec1220-nakama Stopping 
+ Container rpgt-tsec1220-gateway Stopped 
+ Container rpgt-tsec1220-gateway Removing 
+ Container rpgt-tsec1220-gateway Removed 
+ Container rpgt-tsec1220-nakama Stopped 
+ Container rpgt-tsec1220-nakama Removing 
+ Container rpgt-tsec1220-nakama Removed 
+ Container rpgt-tsec1220-postgres Stopping 
+ Container rpgt-tsec1220-postgres Stopped 
+ Container rpgt-tsec1220-postgres Removing 
+ Container rpgt-tsec1220-postgres Removed 
+ Container rpgt-tsec1220-gameserver Stopped 
+ Container rpgt-tsec1220-gameserver Removing 
+ Container rpgt-tsec1220-gameserver Removed 
+ Container rpgt-tsec1220-redis Stopping 
+ Container rpg-t-tsec1220-postgres-game-roles-1 Stopping 
+ Container rpg-t-tsec1220-postgres-game-roles-1 Stopped 
+ Container rpg-t-tsec1220-postgres-game-roles-1 Removing 
+ Container rpg-t-tsec1220-postgres-game-roles-1 Removed 
+ Container rpgt-tsec1220-postgres-game Stopping 
+ Container rpgt-tsec1220-redis Stopped 
+ Container rpgt-tsec1220-redis Removing 
+ Container rpgt-tsec1220-postgres-game Stopped 
+ Container rpgt-tsec1220-postgres-game Removing 
+ Container rpgt-tsec1220-redis Removed 
+ Container rpgt-tsec1220-postgres-game Removed 
+ Network rpg-t-tsec1220_gameserver-data Removing 
+ Network rpg-t-tsec1220_default Removing 
+ Network rpg-t-tsec1220_gameserver-edge Removing 
+ Network rpg-t-tsec1220_gameserver-edge Removed 
+ Network rpg-t-tsec1220_default Removed 
+ Network rpg-t-tsec1220_gameserver-data Removed 
+Remove recorded anonymous volume: 576ba91ff8a677643c1bb4a71fd1bf7bd6e2ee245eea8eb1c9436d6223ad2adb
+576ba91ff8a677643c1bb4a71fd1bf7bd6e2ee245eea8eb1c9436d6223ad2adb
+APPLIED: stopped rpg-t-tsec1220

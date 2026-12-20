@@ -1,0 +1,6 @@
+Run from backend/deploy:
+docker compose -p rpg-t-dens-10 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/dens-10.env --profile realtime up -d
+Watch target file: /home/ubuntu/density/src/backend/deploy/tenant/watch/dens-10.targets
+gameserver 20903 /status
+gateway 20901 /metrics
+DRY RUN: nothing executed (re-run with --apply)

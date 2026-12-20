@@ -1,0 +1,14 @@
+{
+  "resource_counts": {
+    "containers": 0,
+    "volumes": 0,
+    "networks": 0
+  },
+  "other_containers_unchanged": 29,
+  "volumes_retained_by_stop": 3,
+  "identity_removed": true,
+  "runtime_root_removed": true,
+  "purge": "complete",
+  "scoped_image_tags_removed": 3,
+  "build_cache": "retained; no daemon-wide prune"
+}

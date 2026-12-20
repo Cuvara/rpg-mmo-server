@@ -1,0 +1,10 @@
+{
+ "ids": [
+  "sha256:39d36add0e0c875319ebad452cb6942cf376dd08ba334cbba7786a1194c0668d",
+  "sha256:f54304ee48db20508b96e26176518004eb473b9600cf05222845bc2f61abc879"
+ ],
+ "tags": {
+  "rpg-mmo/gameserver-dotnet:dev": "sha256:f54304ee48db20508b96e26176518004eb473b9600cf05222845bc2f61abc879",
+  "rpg-mmo/gateway:dev": "sha256:39d36add0e0c875319ebad452cb6942cf376dd08ba334cbba7786a1194c0668d"
+ }
+}

@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -15,9 +16,10 @@ import (
 // SessionData is the JSON object stored for each active session in the session
 // store. It replaces the plain user_id string that was stored previously.
 type SessionData struct {
-	GatewayID string `json:"gateway_id"`
-	ServerID  string `json:"server_id"`
-	MapID     string `json:"map_id"`
+	GatewayID  string `json:"gateway_id"`
+	OwnerToken string `json:"owner_token,omitempty"`
+	ServerID   string `json:"server_id"`
+	MapID      string `json:"map_id"`
 	// JoinTokenJTI is the jti claim of the join token minted for this session's
 	// most recent map assignment. It is the discriminator the duplicate-login
 	// kick is keyed on: the game server tags each connection with the jti it
@@ -86,6 +88,102 @@ func (m *SessionManager) CreateGameSession(ctx context.Context, game, userID str
 		return "", fmt.Errorf("create session: %w", err)
 	}
 	return key, nil
+}
+
+func newOwnerToken() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("mint owner token: %w", err)
+	}
+	return fmt.Sprintf("%x", b), nil
+}
+
+// ClaimGameSession atomically replaces a user's session and returns the new
+// fencing token and the previous decoded record, if any.
+func (m *SessionManager) ClaimGameSession(ctx context.Context, game, userID string) (string, *SessionData, error) {
+	token, err := newOwnerToken()
+	if err != nil {
+		return "", nil, err
+	}
+	now := time.Now().Unix()
+	value, err := json.Marshal(SessionData{GatewayID: m.gatewayID, OwnerToken: token, CreatedAt: now, LastActivity: now})
+	if err != nil {
+		return "", nil, fmt.Errorf("claim session: marshal: %w", err)
+	}
+	key := GameSessionKey(game, userID)
+	var raw []byte
+	if os, ok := m.store.(storage.SessionOwnershipStore); ok {
+		raw, err = os.Swap(ctx, key, value, constants.SessionTTL)
+	} else {
+		// Legacy stores retain the old read-then-write behaviour. Only the
+		// optional ownership extension provides cross-instance fencing.
+		raw, _ = m.store.Get(ctx, key)
+		err = m.store.Set(ctx, key, value, constants.SessionTTL)
+	}
+	if err != nil {
+		return "", nil, fmt.Errorf("claim session: %w", err)
+	}
+	if raw == nil {
+		return token, nil, nil
+	}
+	var prev SessionData
+	if json.Unmarshal(raw, &prev) != nil {
+		return token, &SessionData{}, nil
+	}
+	return token, &prev, nil
+}
+
+// ReleaseGameSession deletes a record only while token still owns it.
+func (m *SessionManager) ReleaseGameSession(ctx context.Context, game, userID, token string) (bool, error) {
+	key := GameSessionKey(game, userID)
+	if os, ok := m.store.(storage.SessionOwnershipStore); ok {
+		return os.DeleteIfOwner(ctx, key, token)
+	}
+	err := m.store.Delete(ctx, key)
+	return err == nil, err
+}
+
+// RefreshOwnedGameSession renews the current owner's sliding session TTL.
+func (m *SessionManager) RefreshOwnedGameSession(ctx context.Context, game, userID, token string) (bool, error) {
+	key := GameSessionKey(game, userID)
+	if os, ok := m.store.(storage.SessionOwnershipStore); ok {
+		return os.RefreshIfOwner(ctx, key, token, constants.SessionTTL)
+	}
+	err := m.store.Refresh(ctx, key, constants.SessionTTL)
+	return err == nil, err
+}
+
+// UpdateOwnedGameSession fences the read-modify-write at the store boundary.
+func (m *SessionManager) UpdateOwnedGameSession(ctx context.Context, game, userID, token string, mutFn func(*SessionData)) (bool, error) {
+	os, ok := m.store.(storage.SessionOwnershipStore)
+	if !ok {
+		err := m.UpdateGameSession(ctx, game, userID, mutFn)
+		return err == nil, err
+	}
+	if token == "" {
+		return false, nil
+	}
+	key := GameSessionKey(game, userID)
+	raw, err := m.store.Get(ctx, key)
+	if err != nil {
+		return false, err
+	}
+	var sd SessionData
+	if err := json.Unmarshal(raw, &sd); err != nil {
+		return false, err
+	}
+	if sd.OwnerToken != token {
+		return false, nil
+	}
+	mutFn(&sd)
+	// Mutators change association data, never session ownership.
+	sd.OwnerToken = token
+	sd.LastActivity = time.Now().Unix()
+	value, err := json.Marshal(sd)
+	if err != nil {
+		return false, err
+	}
+	return os.SetIfOwner(ctx, key, token, value, constants.SessionTTL)
 }
 
 // GetSession reads and decodes the session data for the given user. Returns

@@ -3,6 +3,8 @@
 set -uo pipefail
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 DEPLOY=$(cd -- "$HERE/../.." && pwd)
+# shellcheck source=fake-age.sh
+source "$HERE/fake-age.sh"
 WORK=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$WORK"' EXIT
 cases=0 failures=0
@@ -123,8 +125,9 @@ compose_contract() (
     tenant_compose_args up -d
     relative=$(realpath -m --relative-to="$DEPLOY_DIR" -- "$ENV_FILE")
     local -a expected=(docker compose -p rpg-t-labels-check -f docker-compose.yml)
-    if [[ $tls == 1 ]]; then expected+=(-f docker-compose.tls.yml); fi
-    expected+=(-f tenant/compose.logs.yml --env-file "$relative" --profile realtime up -d)
+    if [[ $tls == 1 ]]; then expected+=(-f docker-compose.tls.yml -f "$DEPLOY/tenant/compose.runtime-tls.yml"); fi
+    expected+=(-f "$DEPLOY/tenant/compose.logs.yml" -f "$DEPLOY/tenant/compose.runtime-secrets.yml")
+    expected+=(--env-file "$relative" --profile realtime up -d)
     [[ ${#COMPOSE_ARGS[@]} == "${#expected[@]}" ]] || return 1
     local i
     for i in "${!expected[@]}"; do [[ ${COMPOSE_ARGS[i]} == "${expected[i]}" ]] || return 1; done
@@ -142,6 +145,7 @@ esac
 SHIM
     chmod +x "$WORK/bin/docker"
     export PATH=$WORK/bin:$PATH TENANT_STATE_DIR=$WORK/provision
+    mkdir -p "$WORK/age" && tenant_test_secrets_setup "$WORK/age" || return 1
     export TENANT_DEPLOY_ROOT=$WORK/deploy TENANT_WATCH_DIR=$WORK/watch
     export TENANT_ENV_EXAMPLE=$DEPLOY/.env.example
     export TENANT_ENVIRONMENTS_TSV=$DEPLOY/environments.tsv

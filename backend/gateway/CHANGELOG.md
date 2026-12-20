@@ -6,6 +6,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Support file-backed gateway secrets (`JWT_SECRET_FILE`,
+  `JOIN_TOKEN_SECRET_FILE`, `JOIN_TOKEN_SECRET_<GAME>_FILE`,
+  `REDIS_PASSWORD_FILE`, and `NAKAMA_HTTP_KEY_FILE`) for tmpfs delivery.
+  Startup rejects unreadable or empty files and rejects setting a secret and its
+  `_FILE` variable together; secret values are never included in errors.
+- Tenant allocation scope (`GATEWAY_TENANT_SCOPE` / `--tenant-scope`) using
+  existing game ids, startup validation against `GAMES`, and registry scope
+  enforcement. Unset scope preserves existing behavior; out-of-scope assignment
+  uses the existing terminal client message. Added the `ServerAllocator` seam
+  with GameServerAllocation-shaped selectors and status for a later Agones backend.
+- Fenced cross-instance duplicate-login handling: every login claims an owner
+  token, emits a gateway-only supersede event even before EnterWorld, and closes
+  only the matching socket. Cleanup, refresh and EnterWorld association writes
+  are token-conditional; kick frames and game-server event payloads are
+  unchanged. Added duplicate-login and gateway-kick publish metrics.
 - Redis-backed cross-replica allocation coordination through the shared client:
   fenced map allocation leases, per-player assignment leases, and atomic pending
   slot reservations. Retries reuse the same live allocation with a fresh join
@@ -48,6 +63,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   binary as the gateway to prove the process exits on the review configuration.
 
 ### Fixed
+- Document the #612 capacity rule: read the game-server-owned
+  `servers:admitted:{game}:{id}` set and registry count to count each admitted
+  user once, while retaining live reservations for retries and keeping `alloc:`
+  gateway-only. Document conservative fallback when the set is absent.
 - `gateway_redis_up` is sampled immediately at startup and every 15 seconds by
   an in-process Redis probe, as well as by `/readyz`. Compose stacks now report
   healthy Redis and later outages without HTTP readiness traffic (#578). Probe

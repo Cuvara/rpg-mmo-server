@@ -1177,7 +1177,7 @@ public sealed partial class GameServerHost : IAsyncDisposable
             _registration = new RegistrationService(
                 options.ServerRegistry,
                 registration,
-                () => _connections.Count,
+                _connections.SnapshotUserIds,
                 _loggerFactory.CreateLogger<RegistrationService>());
         }
     }

@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "C:\Workspaces\UnityIndie\test-measure-tenant-density-density\backend\docs\measurements\2026-12-17-tenant-density\run-session.py", line 51, in main
+    phase("teardown", c.cmd_teardown)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Workspaces\UnityIndie\test-measure-tenant-density-density\backend\docs\measurements\2026-12-17-tenant-density\run-session.py", line 27, in phase
+    fn(None)
+    ~~^^^^^^
+  File "C:\Workspaces\UnityIndie\test-measure-tenant-density-density\backend\docs\measurements\2026-12-17-tenant-density\control.py", line 723, in cmd_teardown
+    raise RuntimeError("teardown incomplete: read teardown/verify.txt")
+RuntimeError: teardown incomplete: read teardown/verify.txt

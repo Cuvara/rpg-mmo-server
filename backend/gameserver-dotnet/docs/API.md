@@ -187,8 +187,21 @@ check-and-set script are pinned by the shared fixtures in
   extended, and the next heartbeat attempts registration again (which the
   check-and-set refuses while the foreign entry lives).
 - **Deregistration is game-checked too.** On shutdown the server deletes the hash
-  only if it belongs to its own game, and removes its id only from its own game's
-  map index.
+  and `servers:admitted:{game}:{server_id}` together only if the hash belongs to
+  its own game, and removes its id only from its own game's map index.
+- **Admitted users are a cross-language registry SET.** The game server alone
+  publishes `servers:admitted:{game}:{server_id}` with the distinct user ids
+  counted in `player_count`. One Lua call replaces the set and count, assigns
+  the registry TTL to a non-empty set and deletes an empty set. Connection
+  changes and every heartbeat publish a serialized snapshot. Redis registration
+  combines the canonical registration and publication scripts in one call,
+  including for hash-only dungeon instances, so count and set cannot disagree
+  between calls. The canonical
+  `backend/shared/storage/redisstore/testdata/publish_admissions.lua` is embedded
+  by Go and byte-pinned (CRLF normalized) against the C# constant by both suites.
+  The gateway is a read-only consumer: pending reservations exclude admitted
+  users, avoiding the double-count in #612. The `alloc:` prefix stays gateway-only.
+  An absent set preserves the conservative legacy rule. Hash fields are unchanged.
 
 ### `join_token_resp` (6) — `tick_rate` is the client's prediction rate
 
@@ -973,6 +986,12 @@ the death just happened. A death animation, a sound and a kill feed all need the
    snapshot: a wrong entity state is a wrong world, while a missing damage number is a
    missing damage number, and a keyframe costs every observer bandwidth exactly when the
    link is already struggling. Guessing remains forbidden; only the escalation is.
+   A killing blow is the common legal case: the event may name the handle of an entity that
+   is listed in the **same snapshot's `removed`**. That handle stays resolvable, because a
+   removal never unbinds a handle within an interval: resolve the event before you drop the
+   binding, or keep the binding until the message is fully applied. On a **keyframe** such a
+   participant is reported as `0`, because a keyframe carries no `removed` and resets the
+   handle table.
 3. **`0` means "no such participant, or not visible to you."** Render accordingly: a player
    who can see the victim but not the attacker still gets the damage number, with no source.
 4. **Prefer the handle; fall back to `source_id`/`target_id`** when it is zero. Only a JSON

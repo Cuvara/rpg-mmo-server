@@ -1,0 +1,4 @@
+owner=run-lead-worker
+task=alloc-g6
+expires=2026-12-16T08:36:39Z
+note=Alloc G6 after E4 measurement

@@ -1,0 +1,250 @@
+[
+  {
+    "id": "01adb86fcd451b131ff40dd977a2eb0ff58ce23fc06aebdcb99ecf849d50acc5",
+    "name": "/hp-control-plane-control-plane-1",
+    "image": "sha256:2c8167b75279270b85da8a5ff7fa69aae926ce1af4b65f6e13c32a54200aaa9b",
+    "status": "running",
+    "started": "2026-12-20T06:38:37.520694461Z",
+    "restarts": 0
+  },
+  {
+    "id": "00aea6ccd3afa0e095619a97979d8b84581244413f3f13f2754bb77c7d94467b",
+    "name": "/hp-control-plane-db-1",
+    "image": "sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325",
+    "status": "running",
+    "started": "2026-12-20T06:38:31.871306077Z",
+    "restarts": 0
+  },
+  {
+    "id": "5a5f5236a672e90cd35db34354de33da98c24778d62c57914cc9f148217764e2",
+    "name": "/rpg-alertmanager",
+    "image": "sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09",
+    "status": "running",
+    "started": "2026-12-10T09:28:05.343369455Z",
+    "restarts": 0
+  },
+  {
+    "id": "72d9764f98c89fec8123f50768ab3590f8f997e3263b9081cceb671664baa792",
+    "name": "/rpg-alloy",
+    "image": "sha256:8c7256f412feb9f5f48f9f6f9394dc97ca887f63dea9304f347970ecc1787669",
+    "status": "running",
+    "started": "2026-12-10T04:15:15.26339923Z",
+    "restarts": 0
+  },
+  {
+    "id": "80b1cccb5989a8296b26a24ece1e3d8500fd6ea6117f4a353015506cca59f324",
+    "name": "/rpg-docker-proxy",
+    "image": "sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2",
+    "status": "running",
+    "started": "2026-12-10T04:15:04.398152746Z",
+    "restarts": 0
+  },
+  {
+    "id": "e2ac44f1eab122a2ae5046492a0038025183c9d3d134d3464d2bef6c97313782",
+    "name": "/rpg-gameserver",
+    "image": "sha256:515818b92f66fc53eda114581d15b83871dc776430bf09e738d180af3880b206",
+    "status": "running",
+    "started": "2026-12-17T05:50:30.844959216Z",
+    "restarts": 0
+  },
+  {
+    "id": "1d8d7d3bb251b39713e32ccc38dc160d289d2c09f0157dc8ac7717a9fa6f9768",
+    "name": "/rpg-gameserver-map02",
+    "image": "sha256:515818b92f66fc53eda114581d15b83871dc776430bf09e738d180af3880b206",
+    "status": "running",
+    "started": "2026-12-17T05:50:31.395043764Z",
+    "restarts": 0
+  },
+  {
+    "id": "a0ddfdfe56b99a485edc99b7e9f7477cda2518b4d274c337676f49a90f35600a",
+    "name": "/rpg-gateway",
+    "image": "sha256:4cda8ec59fdadd73cfe64cf8bb124d02d78c67a241be2699d688a03d148a1fff",
+    "status": "running",
+    "started": "2026-12-17T05:50:30.325734195Z",
+    "restarts": 0
+  },
+  {
+    "id": "45e78673128c344d2e911d63408b2ef757842846064789d762eb9dfe340ff18e",
+    "name": "/rpg-lgtm",
+    "image": "sha256:855bb3d2544e8fbf2559f2889faea245041ad97ca16c3e682b7303fb99dbb553",
+    "status": "running",
+    "started": "2026-12-15T14:27:06.496978436Z",
+    "restarts": 0
+  },
+  {
+    "id": "03cc96324dd8395cd6f2a9902ca075ec26c5956ea2db6a0cc73f0fa48d02595a",
+    "name": "/rpg-mmo-meta-postgres-game-roles-1",
+    "image": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+    "status": "exited",
+    "started": "2026-12-17T05:50:30.051032394Z",
+    "restarts": 0
+  },
+  {
+    "id": "a28f1d0753da5dbad841ed9c530b61bb91c168e312b98bbda929e9c8fa897a2b",
+    "name": "/rpg-mmo-test-cloud-postgres-game-roles-1",
+    "image": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+    "status": "exited",
+    "started": "2026-12-17T05:49:18.109965517Z",
+    "restarts": 0
+  },
+  {
+    "id": "4bd85ff6c69c365b9de6c9fab241a8c2e7bcefb11f792277bf1f2174955fb7c7",
+    "name": "/rpg-nakama",
+    "image": "sha256:92fb184e3271be12fd4d239766afb285322a50aaf769a59433445d59624c78cd",
+    "status": "running",
+    "started": "2026-12-16T13:25:59.708037993Z",
+    "restarts": 0
+  },
+  {
+    "id": "5b7e82adb28625da15f5311d034062cd3fb167ce6dd6ca8c8b521636a6bcfd53",
+    "name": "/rpg-node-exporter",
+    "image": "sha256:337ff1d356b68d39cef853e8c6345de11ce7556bb34cda8bd205bcf2ed30b565",
+    "status": "running",
+    "started": "2026-12-14T14:48:04.809778009Z",
+    "restarts": 0
+  },
+  {
+    "id": "09b2e029986b6db44ee89a46a0cbd8cf67768aa06064d4983790e8aeb76d7e61",
+    "name": "/rpg-postgres",
+    "image": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+    "status": "running",
+    "started": "2026-12-14T18:52:01.024766615Z",
+    "restarts": 0
+  },
+  {
+    "id": "92ba06ea2e017365f3b1c214cff224cccc6574e1a11539e8c8761a4664758d79",
+    "name": "/rpg-postgres-exporter-game",
+    "image": "sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615",
+    "status": "running",
+    "started": "2026-12-14T14:49:20.010785496Z",
+    "restarts": 0
+  },
+  {
+    "id": "05ad56462cacccbeebef66a8a74199c06470aac33a7cb4120767881394c0758c",
+    "name": "/rpg-postgres-exporter-meta",
+    "image": "sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615",
+    "status": "running",
+    "started": "2026-12-10T04:15:05.410704346Z",
+    "restarts": 0
+  },
+  {
+    "id": "e0d6da9f69e2ef8af9c69bb3005f0c35362a7386d4877cea1f9852084daadb99",
+    "name": "/rpg-postgres-game",
+    "image": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+    "status": "running",
+    "started": "2026-12-14T18:52:00.855087827Z",
+    "restarts": 0
+  },
+  {
+    "id": "f05d4cb42463746355461685bc54c7080cb92a07509870228859277b0b3cc7b0",
+    "name": "/rpg-redis",
+    "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+    "status": "running",
+    "started": "2026-12-14T18:52:01.196590344Z",
+    "restarts": 0
+  },
+  {
+    "id": "e4c8b22970738dc8133f8b01446338fc60c4d2f3fe30fc88dce487d14fbf04da",
+    "name": "/rpg-redis-exporter",
+    "image": "sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad",
+    "status": "running",
+    "started": "2026-12-10T04:15:04.001139527Z",
+    "restarts": 0
+  },
+  {
+    "id": "5218ad42579b0ba3c508a6c98c5b5625941965ee7c96e51b753688aa2c8e375d",
+    "name": "/rpg-status-page",
+    "image": "sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18",
+    "status": "running",
+    "started": "2026-12-16T22:58:46.003913913Z",
+    "restarts": 0
+  },
+  {
+    "id": "31e119907e9d60537a902c443836bb6bcd34633c278e50e3991eceb6ab2d97b3",
+    "name": "/rpg-tc-gameserver",
+    "image": "sha256:fa4e21b6ffb24df4444be2fd8fa7e69b4087d633ad2369ebeff90f9f362ad5ee",
+    "status": "running",
+    "started": "2026-12-17T05:49:18.842618381Z",
+    "restarts": 0
+  },
+  {
+    "id": "e20af2b3d5315c526eb2485e10ded9b2a61d46673f72bb775ad6c0da7b71e6fa",
+    "name": "/rpg-tc-gateway",
+    "image": "sha256:3c631e732a91c52abd26e6de6ce0131a1ae5c5053ce3ab6ab632d361da182dc7",
+    "status": "running",
+    "started": "2026-12-17T05:49:17.805781185Z",
+    "restarts": 0
+  },
+  {
+    "id": "ed9a50be92060dc3159c7f1f254e8f55df6b1d6c826c5c948f2c246755bce231",
+    "name": "/rpg-tc-nakama",
+    "image": "sha256:92fb184e3271be12fd4d239766afb285322a50aaf769a59433445d59624c78cd",
+    "status": "running",
+    "started": "2026-12-14T15:57:30.139493909Z",
+    "restarts": 0
+  },
+  {
+    "id": "f271ba9038433c82e11e96f22daf5b2ed50ff713542a5a480422156e06352e69",
+    "name": "/rpg-tc-postgres",
+    "image": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+    "status": "running",
+    "started": "2026-12-14T15:57:24.464305442Z",
+    "restarts": 0
+  },
+  {
+    "id": "69e3928268995d8e31916ea78a8c79084f3c3dae93db75a0c8f4c8971ee444cf",
+    "name": "/rpg-tc-postgres-game",
+    "image": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+    "status": "running",
+    "started": "2026-12-14T15:57:24.637146779Z",
+    "restarts": 0
+  },
+  {
+    "id": "45fe30eecba47180b7cea2aa15e729c21a145777b9c4c0ce575eb6c6f7b1c819",
+    "name": "/rpg-tc-redis",
+    "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+    "status": "running",
+    "started": "2026-12-14T15:57:24.265107453Z",
+    "restarts": 0
+  },
+  {
+    "id": "1cf1da44791f4820a2ce295c993cdaf81505c2789472000f1788b20c1893440b",
+    "name": "/studio-hub-api-1",
+    "image": "sha256:90ddb04a343569fa70a967287cc8d3ea489c62e1bc9dc1357996b846b9ffa96e",
+    "status": "running",
+    "started": "2026-12-09T12:01:35.87865535Z",
+    "restarts": 0
+  },
+  {
+    "id": "81630e9b5df6e8beeb520e35e7c92d8869c924f8d643ee7c6bf636c61f5f0dcb",
+    "name": "/studio-hub-console-1",
+    "image": "sha256:6c29934df3fb46e4b7b0fde06a1c0f880b6e13b5be692bd451e90071f0de267c",
+    "status": "running",
+    "started": "2026-12-09T12:01:41.521843464Z",
+    "restarts": 0
+  },
+  {
+    "id": "5b7c629e7860cfa8d8dfb8da0e0a3e0155a8daf2bc7e2eeb1f0f47785911adab",
+    "name": "/studio-hub-db-1",
+    "image": "sha256:6dd3eb276d9d3604e4a48ac4a999a2e267814732d57d7e94c04ba71482333a67",
+    "status": "running",
+    "started": "2026-12-09T12:01:25.610354188Z",
+    "restarts": 0
+  },
+  {
+    "id": "e6c8cf4551c50f266e9e2577f8880c8e860999aab0a56fb93b9edd0caca5dfaf",
+    "name": "/studio-hub-migrate-1",
+    "image": "sha256:90ddb04a343569fa70a967287cc8d3ea489c62e1bc9dc1357996b846b9ffa96e",
+    "status": "exited",
+    "started": "2026-12-09T12:01:31.229823731Z",
+    "restarts": 0
+  },
+  {
+    "id": "079478825c6f111a9a671c9239d38d3f12f3fcf6ba235230c83f3bb93255dc07",
+    "name": "/studio-hub-proxy-1",
+    "image": "sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0",
+    "status": "running",
+    "started": "2026-12-09T12:01:46.66589666Z",
+    "restarts": 0
+  }
+]
