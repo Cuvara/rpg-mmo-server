@@ -161,4 +161,69 @@ not started and this record stays PRE-REGISTERED.
 
 ## 9. Results
 
-Not written. Added after the run, with run ids, without editing sections 1-8.
+Written 2026-12-20 after the attempt. Sections 1-8 are not edited. The status line at the top of
+this record still reads PRE-REGISTERED; this section supersedes it. Raw evidence:
+[`loadtest/results/2026-12-20-g3-owc-4cddd50/`](../../loadtest/results/2026-12-20-g3-owc-4cddd50/README.md).
+
+### 9.1 Verdict
+
+**BLOCKED at preflight P3. No S01, S04 or S09 ran; no run id exists.** Preflight P3 failed
+closed on a defect of the guard, not on the host: the testlab's Orca worker inventory
+(rpg-factory `testlab/lab/hostguard.py` `_orca_workers`, at `f74fab1d`) requires every row of
+`orca orchestration worker-list --run <id> --json` to carry `runId == <id>`, and the Orca CLI on
+the workstation (1.4.315) returns worker rows without a `runId` field. The first run with any
+worker (`run_f5c5e1e42c24`, four workers, all `succeeded`/`exited`/`released`) therefore raised
+"worker-list returned a worker outside requested run", and P3 reports "Orca worker-list
+unavailable; complete per-run inventory cannot rule out live supervised workers". Section 3 says a
+P3 FAIL stops the run, and the session note says no guard is worked around, so the run stopped
+and the host was released at 18:33Z.
+
+#473 is neither closed nor reproduced by this record. G3 stays open.
+
+### 9.2 What ran
+
+Revisions: server `rpg-mmo-server` develop `4cddd50b` (fresh clone on the VM; scratch stack,
+`REDIS_PORT 7399`), game server image `sha256:e01599aa...` with revision label `4cddd50b`; testlab
+rpg-factory `f74fab1d` from its git checkout (change e); player CUVARA_TESTLAB Windows build of
+client `f3cf87fc` (not launched). `server_repo` in the testlab configuration names a local shallow
+clone of develop at the same `4cddd50b`, so that the S09 `--expect-server-sha` check would read the
+commit the VM built (testlab `soakinputs.check` reads the local checkout's HEAD).
+
+| Step (section 4) | Time (UTC) | Result |
+|---|---|---|
+| 0a deploy hold | 18:07:39Z | Set at `/var/lib/rpg-deploy-control/deploy-hold` (the `DEPLOY_HOLD_FILE` value), `expires=2026-12-20T21:30:00Z`, read back; the legacy path was absent; no CD run in progress (last `cd.yml` run 15:52Z, completed). No runner worker at any sample. **Deviation:** the 1-min load average never stayed below 1.5 for 5 min (1.20-2.45 from 18:08Z to 18:29Z; the VM's `dockerd` uses 27 % of one core over its lifetime). The run went on at 18:30Z without that condition; a VM-loaded bucket would have been flagged per base record 4.2 |
+| 0b clone, VM samplers | 18:08Z | Clone `4cddd50b`. `netstat` is not installed on the VM; the UDP counters were read from `/proc/net/snmp` instead, and no package was installed |
+| 0c UDP 9300 rule | 18:08:49Z | `sgr-017453966889f0cf6`, owner /32, description `temp-g3-owner-ws`. No other UDP 9300 rule existed |
+| 0d `T stack up --build-server` | 18:09Z-18:10:18Z | Exit 0, health ok. Workstation samplers (CPU 5 s, UDP/NIC 60 s, LAN-gateway ping 1 s) started 18:09:58Z |
+| 1 `T preflight-soak --window-announced "18:30Z 150min" --allow-agent <this worktree>` | 18:30:09Z, 24 samples over 120 s | **FAILED P3**. P1 PASS (0 backends), P2 PASS (AnyDesk mean 0.0 %, max 0.0 %), P4 PASS (build tools 0.0 %, MsMpEng 0.0 %), P5 PASS (host mean 2.84 %, not shared-host), P6 PASS (scratch game server up 1344 s), P7 PASS. P3: the only ACTIVE agent was this task-lead worktree, matched by `--allow-agent` (`allowed: true`); the FAIL came from the worker inventory alone |
+| 2-5b | | Not run |
+| 6 teardown | 18:33:16Z-18:33:39Z | `T stack down` exit 0, 0 `rpgs-*` containers left; rule `sgr-017453966889f0cf6` revoked (`Return: True`, 0 rules with description `temp-g3-owner-ws` left); samplers stopped; VM clone removed; deploy hold cleared, both paths confirmed absent |
+
+**G5 precondition (change c).** `preflight1.json` `paths.ad_trace` names the AnyDesk trace file on
+the workstation (not null), so the G5 failure mode of option A is not expected here. G5 itself is
+evaluated during a run, and no run took place, so this record does not show that G5 stays quiet.
+
+### 9.3 Readings while the host was held (attribution context only)
+
+| Host | Reading |
+|---|---|
+| Workstation | total CPU mean 5.7 %, max 19.5 % (281 samples, 18:09Z-18:33Z); LAN-gateway ping 1406 replies, max 55 ms, 0 timeouts |
+| VM | 29 rows 18:08Z-18:32Z: 1-min load 1.20-2.41, steal 0.01 % of CPU time, foreign containers 7-20 % of one vCPU summed, 0 runner workers |
+
+### 9.4 Follow-ups
+
+1. **rpg-factory testlab, P3 worker inventory.** `hostguard._orca_workers` must accept the
+   worker-list rows that Orca 1.4.x returns (no `runId` in a row; the page's
+   `scope.run`/`scope.source == "flag"` already identifies the run), with a test that uses a
+   recorded 1.4.315 response (`preflight/orca-worker-list-run_f5c5e1e42c24.json`). Until it is
+   fixed, P3 cannot pass on any host where Orca has ever run a worker, so no clean-host soak can
+   start on the owner workstation. The run lead files it in rpg-factory.
+2. Base record 9.5 item 1 (G5 attested no-AnyDesk mode) is unchanged; it does not block option C.
+3. The step 0a load condition (below 1.5 for 5 min) is not reachable on the VM as it is loaded
+   today; a repeat should replace it with the base record 4.2 bucket flags, written before the run.
+4. A repeat of option C needs only the P3 fix: the preparation above took 23 min, and the rest of
+   section 4 is unchanged.
+
+### 9.5 Budget used
+
+0 USD. No instance. Workstation and VM held 18:07Z-18:33Z (26 min) of the announced 150 min window.

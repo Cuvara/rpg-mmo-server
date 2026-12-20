@@ -1,0 +1,169 @@
+{
+  "schema": "rpg.testlab.hostguard.v1",
+  "ok": false,
+  "failed": [
+    "P3"
+  ],
+  "not_applicable": [],
+  "stack_mode": "external",
+  "rows": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "no --backend process and no session event in the last 120 s (residents allowed)",
+      "measured": {
+        "residents": 0,
+        "backends": 0
+      },
+      "host": "client"
+    },
+    {
+      "id": "P2",
+      "status": "PASS",
+      "detail": "AnyDesk mean CPU < 0.5 % and max < 1.0 % (the G3 cap) of host over 24 samples",
+      "measured": {
+        "mean_pct": 0.0,
+        "max_pct": 0.0
+      },
+      "host": "client"
+    },
+    {
+      "id": "P3",
+      "status": "FAIL",
+      "detail": "ACTIVE rpg-mmo-server:test-measure-g3-windows-aws-g3-win-soak (c:/workspaces/unityindie/test-measure-g3-windows-aws-g3-win-soak) originalPath='C:/Workspaces/UnityIndie/test-measure-g3-windows-aws-g3-win-soak' [8d3609ba-bc01-4e98-91a0-372cab25e825::C:/Workspaces/UnityIndie/test-measure-g3-windows-aws-g3-win-soak] agent=claude terminal=live/2 prompt='You have 1 orchestration message. Run `orca orchestration check --terminal term_'; allowed; working agent with live terminal; FAIL: Orca worker-list unavailable; complete per-run inventory cannot rule out live supervised workers (worker-list returned a worker outside requested run run_f5c5e1e42c24) (worktree ps available)",
+      "measured": {
+        "agents": [
+          {
+            "repo": "rpg-mmo-server",
+            "displayName": "test-measure-g3-windows-aws-g3-win-soak",
+            "path": "c:/workspaces/unityindie/test-measure-g3-windows-aws-g3-win-soak",
+            "originalPath": "C:/Workspaces/UnityIndie/test-measure-g3-windows-aws-g3-win-soak",
+            "worktreeId": "8d3609ba-bc01-4e98-91a0-372cab25e825::C:/Workspaces/UnityIndie/test-measure-g3-windows-aws-g3-win-soak",
+            "agentType": "claude",
+            "terminalVerdict": "live",
+            "liveTerminalCount": 2,
+            "prompt": "You have 1 orchestration message. Run `orca orchestration check --terminal term_",
+            "state": "working",
+            "activity": "ACTIVE",
+            "reason": "working agent with live terminal",
+            "allowed": true
+          }
+        ],
+        "allow_list": {
+          "entries": [
+            {
+              "entry": "C:/Workspaces/UnityIndie/test-measure-g3-windows-aws-g3-win-soak",
+              "matched": [
+                {
+                  "repo": "rpg-mmo-server",
+                  "displayName": "test-measure-g3-windows-aws-g3-win-soak",
+                  "path": "c:/workspaces/unityindie/test-measure-g3-windows-aws-g3-win-soak",
+                  "worktreeId": "8d3609ba-bc01-4e98-91a0-372cab25e825::C:/Workspaces/UnityIndie/test-measure-g3-windows-aws-g3-win-soak"
+                }
+              ],
+              "error": null
+            }
+          ],
+          "errors": []
+        },
+        "supervised_workers_available": false,
+        "supervised_worker_count": 0,
+        "run_coverage": [
+          {
+            "run": "run_1b0e6a55829b",
+            "count": 0,
+            "scope_pages": [
+              {
+                "run": "run_1b0e6a55829b",
+                "source": "flag"
+              }
+            ]
+          },
+          {
+            "run": "run_f5c5e1e42c24",
+            "count": 4,
+            "scope_pages": [
+              {
+                "run": "run_f5c5e1e42c24",
+                "source": "flag"
+              }
+            ]
+          }
+        ]
+      },
+      "host": "client"
+    },
+    {
+      "id": "P4",
+      "status": "PASS",
+      "detail": "build tools mean <= 2.0 %, MsMpEng mean < 5.0 % of host",
+      "measured": {
+        "build_mean_pct": 0.0,
+        "av_mean_pct": 0.0
+      },
+      "host": "client"
+    },
+    {
+      "id": "P5",
+      "status": "PASS",
+      "detail": "host CPU mean <= 50.0 %",
+      "measured": {
+        "mean_pct": 2.84,
+        "shared_host": false
+      },
+      "host": "client"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "remote scratch stack running, not restarting, not unhealthy, each up >= 600 s (rpgs-gameserver, rpgs-gateway)",
+      "measured": {
+        "containers": [
+          {
+            "name": "rpgs-gameserver",
+            "found": true,
+            "status": "running",
+            "health": "none",
+            "restart_count": 0,
+            "uptime_s": 1344.0
+          },
+          {
+            "name": "rpgs-gateway",
+            "found": true,
+            "status": "running",
+            "health": "none",
+            "restart_count": 0,
+            "uptime_s": 1346.0
+          }
+        ]
+      },
+      "host": "server"
+    },
+    {
+      "id": "P7",
+      "status": "PASS",
+      "detail": "window announced: 18:30Z 150min",
+      "measured": {
+        "window_min": 90.0
+      },
+      "host": "client"
+    }
+  ],
+  "window_min": 90.0,
+  "sample_s": 120.0,
+  "samples": 24,
+  "anydesk_pids": [],
+  "anydesk_baseline": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0,
+    "samples": 24,
+    "sample_s": 120.0,
+    "g3_threshold_pct": 0.5,
+    "label": "policy, unvalidated"
+  },
+  "paths": {
+    "ad_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\ad.trace",
+    "connection_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\connection_trace.txt"
+  },
+  "checked_epoch": 1797791409.417773
+}
