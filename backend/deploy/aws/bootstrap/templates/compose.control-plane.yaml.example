@@ -1,0 +1,45 @@
+# Adapted from the VM capture; owner supplies the exact approved image at run time.
+name: hp-control-plane
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    env_file: /etc/hosting-platform/postgres.env
+    environment:
+      POSTGRES_USER: hp
+      POSTGRES_DB: hosting_platform
+    volumes: [hp-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U hp -d hosting_platform']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [default]
+    logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
+  control-plane:
+    image: ${HP_CONTROL_PLANE_IMAGE:?Set the approved control-plane image}
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    env_file: /etc/hosting-platform/control-plane.env
+    user: '0:0'
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    extra_hosts: ['host.docker.internal:host-gateway']
+    volumes:
+      - /etc/hosting-platform/build-app.pem:/etc/hosting-platform/build-app.pem:ro
+      - /etc/hosting-platform/ssh:/etc/hosting-platform/ssh:ro
+    ports: ['${HP_CONTROL_PLANE_BIND:?Set a loopback bind}:8180:8080']
+    networks:
+      default: {}
+      hub:
+        aliases: [hosting-platform]
+    logging: {driver: json-file, options: {max-size: 10m, max-file: '3'}}
+volumes:
+  hp-data: {}
+networks:
+  hub:
+    external: true
+    name: hp-hub-internal

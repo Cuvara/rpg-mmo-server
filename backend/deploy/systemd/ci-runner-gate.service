@@ -1,0 +1,6 @@
+[Unit]
+Description=Pause self-hosted CI runners while a deploy hold exists
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ci-runner-gate

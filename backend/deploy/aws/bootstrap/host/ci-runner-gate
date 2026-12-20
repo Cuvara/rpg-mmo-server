@@ -1,0 +1,24 @@
+#!/bin/bash
+# Pause the self-hosted CI runners while a deploy hold exists, so queued jobs wait
+# at GitHub (no job timeout) instead of inside a job. A running job is never killed:
+# the runner is stopped only when no Runner.Worker of ghrunner is running.
+set -u
+STATE=/var/lib/ci-runner-gate
+mkdir -p "$STATE"
+held=0
+[ -e /var/lib/rpg-deploy-control/deploy-hold ] && held=1
+[ -e /home/gha-runner/deploy-hold ] && held=1
+for unit in $(systemctl list-unit-files 'actions.runner.Cuvara.cuvara-vm-*.service' --no-legend | awk '{print $1}'); do
+  name=${unit#actions.runner.Cuvara.}; name=${name%.service}
+  enabled=$(systemctl is-enabled "$unit" 2>/dev/null)
+  if [ "$held" = 1 ]; then
+    if systemctl is-active -q "$unit" && ! pgrep -u ghrunner -x Runner.Worker >/dev/null; then
+      systemctl stop "$unit" && touch "$STATE/$name.paused" && logger -t ci-runner-gate "paused $name (deploy hold)"
+    fi
+  else
+    if [ -e "$STATE/$name.paused" ]; then
+      [ "$enabled" = enabled ] && systemctl start "$unit"
+      rm -f "$STATE/$name.paused"; logger -t ci-runner-gate "resumed $name"
+    fi
+  fi
+done

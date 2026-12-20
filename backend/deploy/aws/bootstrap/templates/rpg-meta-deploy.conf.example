@@ -1,0 +1,5 @@
+# Root-owned configuration for /usr/local/sbin/rpg-meta-deploy.
+META_DEPLOY_DIR=${META_DEPLOY_DIR:-/home/ubuntu/rpg-mmo-server}
+META_BACKUP_DIR=${META_BACKUP_DIR}
+META_STACK_ADVERTISE_HOST=${META_STACK_ADVERTISE_HOST}
+DEPLOY_HOLD_FILE=${DEPLOY_HOLD_FILE:-/var/lib/rpg-deploy-control/deploy-hold}
