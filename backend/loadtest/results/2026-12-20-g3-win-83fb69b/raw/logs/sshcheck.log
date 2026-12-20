@@ -1,0 +1,7 @@
+<vm-hostname>
+rpgs-gameserver
+rpgs-gateway
+rpgs-postgres-game
+rpgs-nakama
+rpgs-redis
+rpgs-postgres

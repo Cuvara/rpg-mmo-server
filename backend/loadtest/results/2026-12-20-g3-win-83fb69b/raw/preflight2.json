@@ -1,0 +1,125 @@
+{
+  "schema": "rpg.testlab.hostguard.v1",
+  "ok": true,
+  "failed": [],
+  "not_applicable": [
+    "P3"
+  ],
+  "stack_mode": "external",
+  "rows": [
+    {
+      "id": "P1",
+      "status": "PASS",
+      "detail": "no --backend process and no session event in the last 120 s (residents allowed)",
+      "measured": {
+        "residents": 0,
+        "backends": 0
+      },
+      "host": "client"
+    },
+    {
+      "id": "P2",
+      "status": "PASS",
+      "detail": "AnyDesk mean CPU < 0.5 % and max < 1.0 % (the G3 cap) of host over 24 samples",
+      "measured": {
+        "mean_pct": 0.0,
+        "max_pct": 0.0
+      },
+      "host": "client"
+    },
+    {
+      "id": "P3",
+      "status": "NOT_APPLICABLE",
+      "detail": "not applicable: the client host is declared unmanaged (no Orca inventory), attested by the operator: AWS Windows client host has no Orca",
+      "measured": {
+        "agents": [],
+        "allow_list": {
+          "entries": [],
+          "errors": [
+            "orca worktree ps unavailable"
+          ]
+        },
+        "supervised_workers_available": false,
+        "supervised_worker_count": 0,
+        "run_coverage": []
+      },
+      "host": "client",
+      "attested": true,
+      "reason": "AWS Windows client host has no Orca",
+      "unavailable_detail": "orca CLI unavailable (set ORCA_CLI_COMMAND or install orca); orca worktree ps unavailable: cannot show that no other agent is working; FAIL: Orca worker-list unavailable; complete per-run inventory cannot rule out live supervised workers (orca CLI unavailable) (worktree ps unavailable)"
+    },
+    {
+      "id": "P4",
+      "status": "PASS",
+      "detail": "build tools mean <= 2.0 %, MsMpEng mean < 5.0 % of host",
+      "measured": {
+        "build_mean_pct": 0.0,
+        "av_mean_pct": 0.727
+      },
+      "host": "client"
+    },
+    {
+      "id": "P5",
+      "status": "PASS",
+      "detail": "host CPU mean <= 50.0 %",
+      "measured": {
+        "mean_pct": 48.42,
+        "shared_host": true
+      },
+      "host": "client",
+      "note": "shared-host: mean above 30.0 %"
+    },
+    {
+      "id": "P6",
+      "status": "PASS",
+      "detail": "remote scratch stack running, not restarting, not unhealthy, each up >= 600 s (rpgs-gameserver, rpgs-gateway)",
+      "measured": {
+        "containers": [
+          {
+            "name": "rpgs-gameserver",
+            "found": true,
+            "status": "running",
+            "health": "none",
+            "restart_count": 0,
+            "uptime_s": 2257.0
+          },
+          {
+            "name": "rpgs-gateway",
+            "found": true,
+            "status": "running",
+            "health": "none",
+            "restart_count": 0,
+            "uptime_s": 2258.0
+          }
+        ]
+      },
+      "host": "server"
+    },
+    {
+      "id": "P7",
+      "status": "PASS",
+      "detail": "window announced: 11:35Z 150min",
+      "measured": {
+        "window_min": 90.0
+      },
+      "host": "client"
+    }
+  ],
+  "window_min": 90.0,
+  "sample_s": 120.0,
+  "samples": 24,
+  "anydesk_pids": [],
+  "anydesk_baseline": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0,
+    "samples": 24,
+    "sample_s": 120.0,
+    "g3_threshold_pct": 0.5,
+    "label": "policy, unvalidated"
+  },
+  "paths": {
+    "ad_trace": null,
+    "connection_trace": null
+  },
+  "checked_epoch": 1797766578.8734064
+}
