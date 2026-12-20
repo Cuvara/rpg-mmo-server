@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 )
@@ -69,30 +70,106 @@ type Config struct {
 }
 
 // Load reads configuration from environment variables with sensible defaults.
+//
+// Secret configuration errors are startup errors. This compatibility wrapper
+// preserves the original no-error API used by non-gateway services; gateway
+// startup uses LoadWithError so it can report the error and exit cleanly.
 func Load() Config {
+	cfg, err := LoadWithError()
+	if err != nil {
+		panic(err)
+	}
+	return cfg
+}
+
+// LoadWithError reads configuration and returns an error for invalid secret
+// file configuration. Secrets may be supplied as VAR or VAR_FILE, but never
+// both. VAR_FILE contents are read only at startup and are never logged.
+func LoadWithError() (Config, error) {
+	jwtSecret, err := secretOrDefault("JWT_SECRET", "dev-secret-change-me")
+	if err != nil {
+		return Config{}, err
+	}
+	joinTokenSecret, err := secretOrDefault("JOIN_TOKEN_SECRET", "")
+	if err != nil {
+		return Config{}, err
+	}
+	transportKey, err := secretOrDefault("TRANSPORT_KEY", "")
+	if err != nil {
+		return Config{}, err
+	}
+	redisPassword, err := secretOrDefault("REDIS_PASSWORD", "")
+	if err != nil {
+		return Config{}, err
+	}
+
 	return Config{
 		GatewayAddr:    envOrDefault("GATEWAY_ADDR", ":8000"),
 		GameServerAddr: envOrDefault("GAMESERVER_ADDR", ":9000"),
 		TickRate:       envOrDefaultInt("TICK_RATE", 10),
 
-		JWTSecret:       envOrDefault("JWT_SECRET", "dev-secret-change-me"),
-		JoinTokenSecret: envOrDefault("JOIN_TOKEN_SECRET", ""),
-		TransportKey:    envOrDefault("TRANSPORT_KEY", ""),
+		JWTSecret:       jwtSecret,
+		JoinTokenSecret: joinTokenSecret,
+		TransportKey:    transportKey,
 		GatewayTLSCert:  envOrDefault("GATEWAY_TLS_CERT", ""),
 		GatewayTLSKey:   envOrDefault("GATEWAY_TLS_KEY", ""),
 
-		MetaDBURL:      envOrDefault("META_DB_URL", "postgres://localhost:5432/rpg_meta?sslmode=disable"),
-		GameStateDBURL: envOrDefault("GAMESTATE_DB_URL", "postgres://localhost:5432/rpg_gamestate?sslmode=disable"),
-		GameDBURL:      envOrDefault("GAME_DB_URL", ""),
-		RedisAddr:      envOrDefault("REDIS_ADDR", "localhost:6379"),
-		RedisPassword:  envOrDefault("REDIS_PASSWORD", ""),
+		MetaDBURL:             envOrDefault("META_DB_URL", "postgres://localhost:5432/rpg_meta?sslmode=disable"),
+		GameStateDBURL:        envOrDefault("GAMESTATE_DB_URL", "postgres://localhost:5432/rpg_gamestate?sslmode=disable"),
+		GameDBURL:             envOrDefault("GAME_DB_URL", ""),
+		RedisAddr:             envOrDefault("REDIS_ADDR", "localhost:6379"),
+		RedisPassword:         redisPassword,
 		GatewayConnRatePerMin: envOrDefaultFloat("GATEWAY_CONN_RATE_PER_MIN", 10),
 		GatewayConnBurst:      envOrDefaultFloat("GATEWAY_CONN_BURST", 10),
 		GatewayMsgRatePerSec:  envOrDefaultFloat("GATEWAY_MSG_RATE_PER_SEC", 60),
 		GatewayMsgBurst:       envOrDefaultFloat("GATEWAY_MSG_BURST", 120),
 
 		LogLevel: envOrDefault("LOG_LEVEL", "info"),
+	}, nil
+}
+
+// LookupSecret resolves a secret from VAR or VAR_FILE. A non-empty VAR_FILE
+// takes precedence only when VAR is unset or empty. Exactly one trailing LF is
+// removed, along with one preceding CR when present; all other bytes are kept.
+// An unreadable or empty file is an error so a deployment cannot start with a
+// silently missing credential. Error messages name variable names and paths,
+// never secret values.
+func LookupSecret(name string) (string, error) {
+	fileName := name + "_FILE"
+	value := os.Getenv(name)
+	path := os.Getenv(fileName)
+	if path == "" {
+		return value, nil
 	}
+	if value != "" {
+		return "", fmt.Errorf("%s and %s are both set; set only one", name, fileName)
+	}
+
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read %s from %s: %w", fileName, path, err)
+	}
+	if len(contents) > 0 && contents[len(contents)-1] == '\n' {
+		contents = contents[:len(contents)-1]
+		if len(contents) > 0 && contents[len(contents)-1] == '\r' {
+			contents = contents[:len(contents)-1]
+		}
+	}
+	if len(contents) == 0 {
+		return "", fmt.Errorf("%s file %s is empty", fileName, path)
+	}
+	return string(contents), nil
+}
+
+func secretOrDefault(name, fallback string) (string, error) {
+	value, err := LookupSecret(name)
+	if err != nil {
+		return "", err
+	}
+	if value == "" {
+		return fallback, nil
+	}
+	return value, nil
 }
 
 func envOrDefault(key, fallback string) string {

@@ -71,7 +71,14 @@ func main() {
 	minProtoVersion := flag.Uint("min-protocol-version", 0, "Lowest wire protocol version a client may advertise on MsgAuth (default 0, which also admits clients advertising nothing). Set to 1 once every client advertises: an unversioned client is then refused with reason \"protocol_version_mismatch\" instead of being admitted on trust. Watch gateway_unversioned_handshakes_total go flat at zero before flipping it -- flipping while it still moves locks out real players")
 	flag.Parse()
 
-	cfg := config.Load()
+	cfg, cfgErr := config.LoadWithError()
+	if cfgErr != nil {
+		// The error names only variable names and file paths, never secret
+		// contents. Logger configuration itself may be invalid, so report this
+		// startup failure directly to stderr before constructing the logger.
+		fmt.Fprintln(os.Stderr, "invalid secret configuration:", cfgErr)
+		os.Exit(1)
+	}
 	log := logger.New(cfg.LogLevel)
 	if err := validateSlotReservationTTL(*slotReservationTTL); err != nil {
 		log.Error("invalid slot reservation TTL", "err", err)
@@ -160,7 +167,11 @@ func main() {
 			continue
 		}
 		envName := "JOIN_TOKEN_SECRET_" + strings.ToUpper(game)
-		secret := os.Getenv(envName)
+		secret, secretErr := config.LookupSecret(envName)
+		if secretErr != nil {
+			log.Error("invalid game join-token secret configuration", "game", game, "setting", envName, "err", secretErr)
+			os.Exit(1)
+		}
 		// Parse exactly as WithGameJoinTokenSecret does, so a setting it would
 		// drop (blank, or separators only such as ",,") warns here instead of
 		// vanishing. The error is not logged: it quotes the setting's value.
@@ -451,7 +462,11 @@ func main() {
 	// consulted once per dungeon entry and never on the login or gameplay path.
 	var partyMembers transfer.PartyMembership
 	if nURL := firstNonEmpty(*nakamaURL, os.Getenv("NAKAMA_URL")); nURL != "" {
-		nKey := os.Getenv("NAKAMA_HTTP_KEY")
+		nKey, nKeyErr := config.LookupSecret("NAKAMA_HTTP_KEY")
+		if nKeyErr != nil {
+			log.Error("invalid Nakama HTTP key configuration", "err", nKeyErr)
+			os.Exit(1)
+		}
 		if nKey == "" {
 			// Refusing here rather than defaulting: Nakama's published default
 			// key reaches the server-only RPCs, and ADR-24 records that every

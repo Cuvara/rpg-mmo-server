@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Add exclusive `_FILE` secret inputs for `JWT_SECRET`, `JOIN_TOKEN_SECRET`,
+  `TRANSPORT_KEY`, and `REDIS_PASSWORD`. Secret files are read at startup,
+  trim one trailing LF/CRLF, and fail startup when unreadable, empty, or used
+  together with the corresponding environment variable.
 - Add `SessionOwnershipStore` and `SessionOwnerField` for atomic session replacement
   and fenced updates, TTL refreshes, and deletes in memory and Redis.
 - Add memory/Redis parity tests for ownership checks, expiry, and concurrent swaps.
