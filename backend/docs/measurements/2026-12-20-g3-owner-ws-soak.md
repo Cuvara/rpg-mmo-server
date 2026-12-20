@@ -211,7 +211,7 @@ evaluated during a run, and no run took place, so this record does not show that
 | Host | Reading |
 |---|---|
 | Workstation | total CPU mean 5.7 %, max 19.5 % (281 samples, 18:09Z-18:33Z); LAN-gateway ping 1406 replies, max 55 ms, 0 timeouts |
-| VM | 29 rows 18:08Z-18:32Z: 1-min load 1.20-2.41, steal 0.01 % of CPU time, foreign containers 7-20 % of one vCPU summed, 0 runner workers |
+| VM | 29 rows 18:08Z-18:32Z: 1-min load 1.20-2.41, steal 0.01 % of CPU time, foreign containers 6.80-35.12 % of one vCPU summed, 0 runner workers |
 
 ### 9.4 Follow-ups
 
@@ -260,7 +260,8 @@ would have been an active agent under P3. Evidence: `attempt2/` in the results d
 
 Readings while held (attribution context only): workstation total CPU mean 3.6 %, max 18.5 %
 (241 samples); LAN-gateway ping 1 202 replies, max 109 ms, 0 timeouts; VM 24 rows, 1-min load
-1.12-2.37, steal 0.01 %, 0 runner workers. `paths.ad_trace` was not null in both preflights.
+1.12-2.37, steal 0.01 %, foreign containers 7.87-38.14 % of one vCPU summed, 0 runner workers.
+`paths.ad_trace` was not null in both preflights.
 
 The preflight JSON files in `attempt2/preflight/` keep every non-SETTLED P3 row and omit the
 SETTLED ones (the count is in `settled_rows_omitted`); the full files were about 3 MB each.

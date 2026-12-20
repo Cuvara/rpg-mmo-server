@@ -641,14 +641,29 @@ vm_rule_revoke() {
 		ids="${ids} ${rid}"
 	done <<<"$rows"
 	if [ -z "$ids" ]; then
-		say "revoke: no inbound UDP rule described ${RULE_DESC} on ${sg}"
+		say "revoke: no matching inbound UDP rule described ${RULE_DESC} on ${sg}"
 		return 0
 	fi
 	# shellcheck disable=SC2086 # ids are sgr-... tokens, split on purpose
 	mut "revoke-security-group-ingress (${ids# })" ec2 revoke-security-group-ingress --group-id "$sg" --security-group-rule-ids $ids || return 1
 	if [ "$DRY_RUN" != 1 ]; then
 		say "revoked:${ids} on ${sg}"
-		if [ "$(state_get vm_sg_id)" = "$sg" ]; then state_set vm_sg_id "" vm_udp_ports ""; fi
+		# A port-filtered revoke can leave other rules owned by this script on the SG.
+		# Keep tracking the SG until a fresh, unfiltered read confirms all are gone.
+		rows=$(aws_ ec2 describe-security-group-rules --filters "Name=group-id,Values=${sg}" \
+			--query 'SecurityGroupRules[?IsEgress==`false` && IpProtocol==`udp` && Description==`'"${RULE_DESC}"'`].[SecurityGroupRuleId,FromPort,ToPort]' \
+			--output text) || {
+			warn "cannot confirm remaining rules on ${sg}; cleanup tracking retained"
+			return 1
+		}
+		if [ -n "$rows" ]; then
+			if [ "$(state_get vm_sg_id)" = "$sg" ]; then
+				state_set vm_udp_ports "$(printf '%s\n' "$rows" | awk '{ printf "%s%s-%s", sep, $2, $3; sep="," }')"
+			fi
+			warn "inbound UDP rules described ${RULE_DESC} remain on ${sg}; cleanup tracking retained; revoke again without --port"
+		elif [ "$(state_get vm_sg_id)" = "$sg" ]; then
+			state_set vm_sg_id "" vm_udp_ports ""
+		fi
 	fi
 }
 
