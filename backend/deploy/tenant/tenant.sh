@@ -6,7 +6,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
     cat >&2 <<'USAGE'
-Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls] [--no-sealed]
+Usage: tenant.sh provision <id> [--tier starter|standard] [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls] [--no-sealed]
        tenant.sh deprovision <id> [--apply] [--force] [--firewall aws-sg]
        tenant.sh endpoint <id> (--host <dns-or-ipv4> | --close) [--apply] [--firewall aws-sg]
        tenant.sh list [--json]
@@ -90,7 +90,7 @@ list_tenants() {
     if [[ $JSON == 1 ]]; then
         printf '{"tenants":['
     else
-        printf 'TENANT\tPROJECT\tPORT_BLOCK\tGATEWAY\tGAME_UDP\tNAKAMA_HTTP\n'
+        printf 'TENANT\tPROJECT\tPORT_BLOCK\tGATEWAY\tGAME_UDP\tNAKAMA_HTTP\tTIER\n'
     fi
     if [[ -f $REGISTRY ]]; then
         while IFS= read -r row || [[ -n $row ]]; do
@@ -99,7 +99,7 @@ list_tenants() {
             [[ $env == tenant-* ]] || continue
             load_row "$row"
             if [[ $JSON == 0 ]]; then
-                printf '%s\t%s\t%s-%s\t%s\t%s\t%s\n' "$TENANT_ID" "$PROJECT" "${ROW_PORTS[0]}" "${ROW_PORTS[17]}" "${ROW_PORTS[0]}" "${ROW_PORTS[2]}" "${ROW_PORTS[8]}"
+                printf '%s\t%s\t%s-%s\t%s\t%s\t%s\t%s\n' "$TENANT_ID" "$PROJECT" "${ROW_PORTS[0]}" "${ROW_PORTS[${#ROW_PORTS[@]}-1]}" "${ROW_PORTS[0]}" "${ROW_PORTS[2]}" "${ROW_PORTS[8]}" "$TENANT_TIER"
                 continue
             fi
             [[ $first == 1 ]] || printf ','
@@ -108,18 +108,25 @@ list_tenants() {
             present=false
             [[ ! -f $ENV_FILE ]] || present=true
             printf '{"tenant_id":'; json_string "$TENANT_ID"
+            printf ',"tier":'; json_string "$TENANT_TIER"
             printf ',"environment":'; json_string "$ENVIRONMENT"
             printf ',"compose_project":'; json_string "$PROJECT"
             printf ',"name_prefix":'; json_string "$PREFIX"
             printf ',"deploy_dir":'; json_string "$TENANT_DIR"
             printf ',"env_file":'; json_string "$relative"
-            printf ',"env_file_present":%s,"port_block":{"start":%d,"end":%d},"ports":{' "$present" "$((10#${ROW_PORTS[0]}))" "$((10#${ROW_PORTS[17]}))"
+            printf ',"env_file_present":%s,"port_block":{"start":%d,"end":%d},"ports":{' "$present" "$((10#${ROW_PORTS[0]}))" "$((10#${ROW_PORTS[${#ROW_PORTS[@]}-1]}))"
             for ((i=0; i<${#PORT_LABELS[@]}; i++)); do
                 ((i == 0)) || printf ','
                 json_string "${PORT_LABELS[i]}"
                 printf ':%d' "$((10#${ROW_PORTS[i]}))"
             done
-            printf '},"endpoints":{"gateway_tcp":%d,"game_udp":%d,"nakama_http":%d}}' "$((10#${ROW_PORTS[0]}))" "$((10#${ROW_PORTS[2]}))" "$((10#${ROW_PORTS[8]}))"
+            printf '},"endpoints":{'
+            for ((i=0; i<${#TENANT_ENDPOINT_INDICES[@]}; i++)); do
+                ((i == 0)) || printf ','
+                json_string "${TENANT_ENDPOINT_LABELS[i]}"
+                printf ':%d' "$((10#${ROW_PORTS[${TENANT_ENDPOINT_INDICES[i]}]}))"
+            done
+            printf '}}'
         done < "$REGISTRY"
     fi
     if [[ $JSON == 1 ]]; then printf ']}\n'; fi
@@ -157,6 +164,7 @@ tenant_status() {
     public_host=$(tenant_env_get "$ENV_FILE" TENANT_PUBLIC_HOST) || true
     if [[ $JSON == 0 ]]; then
         printf 'TENANT %s PROJECT %s\n' "$TENANT_ID" "$PROJECT"
+        printf 'Tier: %s\n' "$TENANT_TIER"
         printf 'TLS: %s\n' "$tls"
         printf 'Watch: %s\n' "$watch"
         if [[ $tls == on ]]; then printf 'Certificate SHA-256 fingerprint: %s\n' "$fingerprint"; fi
@@ -170,6 +178,7 @@ tenant_status() {
         return
     fi
     printf '{"tenant_id":'; json_string "$TENANT_ID"
+    printf ',"tier":'; json_string "$TENANT_TIER"
     printf ',"compose_project":'; json_string "$PROJECT"
     printf ',"state":'; json_string "$summary"
     printf ',"tls":'; json_string "$tls"

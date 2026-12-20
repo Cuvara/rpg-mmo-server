@@ -45,6 +45,9 @@ if [[ $CLOSE == 1 ]]; then
 else
     printf 'TENANT_PUBLIC_HOST=%s\nGAMESERVER_PUBLIC_ADDR=%s:%s\n' "$HOST" "$HOST" "${ROW_PORTS[2]}"
 fi
+if [[ $TENANT_TIER == standard ]]; then
+    printf 'GAMESERVER_MAP02_PUBLIC_ADDR=%s:%s\n' "$HOST" "${ROW_PORTS[18]}"
+fi
 if [[ $APPLY == 1 ]]; then
     tenant_assert_locked
     if [[ $CLOSE == 1 ]]; then
@@ -56,6 +59,9 @@ if [[ $APPLY == 1 ]]; then
         tenant_env_rewrite "$ENV_FILE" TENANT_PUBLIC_HOST set "$HOST" || tenant_fail 'Cannot write public host'
     fi
     tenant_env_rewrite "$ENV_FILE" GAMESERVER_PUBLIC_ADDR set "${HOST}:${ROW_PORTS[2]}" || tenant_fail 'Cannot write game public address'
+    if [[ $TENANT_TIER == standard ]]; then
+        tenant_env_rewrite "$ENV_FILE" GAMESERVER_MAP02_PUBLIC_ADDR set "${HOST}:${ROW_PORTS[18]}" || tenant_fail 'Cannot write map_02 public address'
+    fi
 fi
 printf 'NOTE: restart the game server with tenant.sh stop/start or deploy to advertise the address.\n'
 if [[ $APPLY == 1 && $FIREWALL == aws-sg && $CLOSE == 0 ]]; then
