@@ -1,0 +1,10 @@
+# The additional map server pins the same tenant Nakama certificate.
+services:
+  gameserver-dotnet-map02:
+    volumes:
+      - type: bind
+        source: ${TLS_DIR:?TLS_DIR must name the runtime TLS directory}/tls.crt
+        target: /nakama/tls/tls.crt
+        read_only: true
+        bind:
+          create_host_path: false

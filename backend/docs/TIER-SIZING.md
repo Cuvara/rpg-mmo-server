@@ -214,7 +214,7 @@ G4 (client frame time) is a client gate and does not depend on the server contai
    loaded at once on one host, three runs per N, idle controls at both ends. **Done for N Starter
    tenant stacks of one container each on the dedicated `c7i-flex.large` (3.3; density record
    §14; `dens-20261217-*`).** Not done: two containers loaded at once inside one stack (the
-   Standard shape; the tenant scripts cannot provision it, issue #566), and any other VM size.
+   Standard shape; the tenant scripts can now provision it, issue #566, see 4.2.1, but no loaded run exists), and any other VM size.
    Open follow-ups from that record: a Docker address-pool setting so the idle bracket is not
    cut by the pool, a received-snapshot ratio with remote metrics off, a paced N=0 control and
    `c0post` drift runs.
@@ -331,6 +331,27 @@ Size to the cells below, not to the first failing level:
 | **Starter** | 1 | 25 | 25 | Fully covered: G1 `i1-20261210-p025-r1..r3`, G2 at the declared mix (owner decision), G7 `i1-20261210-p025-r1..r3`. G3 open, G5 partly met (section 2.1) |
 | **Standard** | 2 (`map_01` and `map_02`; ADR-2 gives each map its own container), sharing one set of shared services | 25 | 50 | **Per-container cells only.** Two containers loaded at once on one host is **UNKNOWN** (section 3.2, closing run 2). The second-map container exists in compose (`docker-compose.override.yml:68`) and has been measured **idle** only: 0.7-0.8% CPU (I1 §5.3) and 177.8-182.3 MiB of 256 MiB memory (`i1-20261210-c0-idle-r1`, `i1-20261210-c0-idle-r2`, 1.4). Its 8x idle memory was the #557 idle leak (about 0.10 MiB/min of uptime), now fixed: after the fix both containers idle at the same memory and load 25 players at 45.8-48.2 MiB `docker stats` max on the default enemy mix (`m557-20261215-loaded2-base`, `m557-20261215-loaded2-fix`, `measurements/2026-12-15-map02-memory-557.md`; dev PC, not the I1 VM). **Headroom:** 256 MiB per map container stays. The largest measured working set is 162 MiB at 200 players (I1), and with the leak fixed uptime no longer eats into the margin. Two containers loaded at once on one host stays UNKNOWN (section 3.2 run 2) |
 | **Plus** (owner decision 2026-12-14) | 1 | 50 | 50 | G1 passes both thresholds 3/3 (2.42 ms, `i1-20261210-p050-r1..r3`, margin 3.4x to 8.33 ms), G2 39.4 KB/s (38.5 KiB/s) PASS. The owner widened the committed mix to 50 players + 300 enemies per map server on 2026-12-14 (section 4.3), so this cell is now committed. Margin to the 8.33 ms last pass (100) is a factor of 2, not 4 |
+
+### 4.2.1 Provisioning Standard (issue #566)
+
+The tenant scripts can now provision the Standard shape: one stack with `map_01` and `map_02`, each in its own
+map-server container, sharing one set of gateway, Nakama, two Postgres and Redis.
+
+```bash
+cd backend/deploy
+tenant/tenant.sh provision <id> --tier standard --apply   # 20-port block, both game UDP ports
+tenant/tenant.sh tier <id> --to standard [--apply]        # upgrade an existing Starter tenant (dry run by default)
+```
+
+Operator detail, the port layout (indices 18 and 19), the `gamestate` connection budget (`2 x 8 + 4 = 20 <= 20`,
+issue #565) and the downgrade refusal rules are in `deploy/docs/TENANTS.md`, section "Standard tier: two map
+servers".
+
+**This is provisioning only; it adds no measurement.** The loaded co-hosted run (section 3.2, closing run 2: both
+containers loaded at once on one host, `docker stats` on both) is **still open**, and so is the #557 follow-up
+named in 4.3. Until they run, no capacity, player ceiling or tier CCU is claimed for a Standard tenant; the
+per-container cells in 4.2 are the only readings. The tenant watch probe covers `map_01` only, so a Standard
+tenant's `map_02` server is not alerted on.
 
 ### 4.3 Owner decisions (2026-12-14)
 

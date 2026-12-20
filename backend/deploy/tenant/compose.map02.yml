@@ -1,0 +1,72 @@
+services:
+  gameserver-dotnet-map02:
+    extends:
+      file: docker-compose.yml
+      service: gameserver-dotnet
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-gameserver-map02
+    environment:
+      GAMESERVER_MAP_ID: map_02
+      GAMESERVER_ID: gs-dotnet-map_02
+      GAMESERVER_PUBLIC_ADDR: ${GAMESERVER_MAP02_PUBLIC_ADDR:?Set the map_02 public address}
+      GAMESERVER_BOTS: ${GAMESERVER_BOTS_MAP02:-${GAMESERVER_BOTS:-}}
+      JOIN_TOKEN_SECRET: !reset null
+      REDIS_PASSWORD: !reset null
+      NAKAMA_HTTP_KEY: !reset null
+      TRANSPORT_KEY: !reset null
+      GAME_DB_URL: !reset null
+      TENANT_SECRET_WRAPPER: gameserver-dotnet
+      TENANT_SECRET_DIR: /run/tenant-secrets
+    entrypoint: !override ["/bin/sh", "/run/tenant-secret-entrypoint.sh"]
+    command: !override []
+    labels:
+      cuvara.tenant.id: ${TENANT_ID:?TENANT_ID must name the tenant}
+      cuvara.tenant.stack: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME must name the tenant stack}
+      cuvara.tenant.service: gameserver-map02
+      cuvara.log.game: ${GAMESERVER_GAME_ID:-cuvara}
+      cuvara.log.server_id: gs-dotnet-map_02
+    logging:
+      driver: local
+      options:
+        max-size: "64m"
+        max-file: "8"
+        compress: "true"
+    ports: !override
+      - "${GAMESERVER_MAP02_CONTAINER_PORT:?Set the map_02 UDP port}:9000/udp"
+      - "${BIND_INTERNAL:-127.0.0.1}:${GAMESERVER_MAP02_METRICS_PORT:?Set the map_02 metrics port}:9101"
+    volumes:
+      - type: bind
+        source: ${TENANT_RUNTIME_SECRETS_DIR:?Set the runtime secrets directory}/JOIN_TOKEN_SECRET
+        target: /run/tenant-secrets/JOIN_TOKEN_SECRET
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${TENANT_RUNTIME_SECRETS_DIR:?Set the runtime secrets directory}/REDIS_PASSWORD
+        target: /run/tenant-secrets/REDIS_PASSWORD
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${TENANT_RUNTIME_SECRETS_DIR:?Set the runtime secrets directory}/NAKAMA_HTTP_KEY
+        target: /run/tenant-secrets/NAKAMA_HTTP_KEY
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${TENANT_RUNTIME_SECRETS_DIR:?Set the runtime secrets directory}/TRANSPORT_KEY
+        target: /run/tenant-secrets/TRANSPORT_KEY
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${TENANT_RUNTIME_SECRETS_DIR:?Set the runtime secrets directory}/GAME_DB_URL
+        target: /run/tenant-secrets/GAME_DB_URL
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./tenant/tenant-secret-entrypoint.sh
+        target: /run/tenant-secret-entrypoint.sh
+        read_only: true
+        bind:
+          create_host_path: false
