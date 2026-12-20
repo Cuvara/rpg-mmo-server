@@ -1,0 +1,81 @@
+# Tenant-only labels and bounded, docker-logs-readable local storage.
+# Rates, retention math and host disk budget: docs/plans/logs-host/rotation-math.md.
+# Explicit mappings preserve the base file's cuvara.log.* labels on merge.
+services:
+  postgres:
+    labels:
+      cuvara.tenant.id: ${TENANT_ID:?TENANT_ID must name the tenant}
+      cuvara.tenant.stack: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME must name the tenant stack}
+      cuvara.tenant.service: postgres
+    logging:
+      driver: local
+      options:
+        max-size: "16m"
+        max-file: "8"
+        compress: "true"
+  postgres-game:
+    labels:
+      cuvara.tenant.id: ${TENANT_ID:?TENANT_ID must name the tenant}
+      cuvara.tenant.stack: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME must name the tenant stack}
+      cuvara.tenant.service: postgres-game
+    logging:
+      driver: local
+      options:
+        max-size: "16m"
+        max-file: "8"
+        compress: "true"
+  postgres-game-roles:
+    labels:
+      cuvara.tenant.id: ${TENANT_ID:?TENANT_ID must name the tenant}
+      cuvara.tenant.stack: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME must name the tenant stack}
+      cuvara.tenant.service: postgres-game-roles
+    logging:
+      driver: local
+      options:
+        max-size: "4m"
+        max-file: "2"
+        compress: "true"
+  nakama:
+    labels:
+      cuvara.tenant.id: ${TENANT_ID:?TENANT_ID must name the tenant}
+      cuvara.tenant.stack: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME must name the tenant stack}
+      cuvara.tenant.service: nakama
+    logging:
+      driver: local
+      options:
+        max-size: "128m"
+        max-file: "12"
+        compress: "true"
+  redis:
+    labels:
+      cuvara.tenant.id: ${TENANT_ID:?TENANT_ID must name the tenant}
+      cuvara.tenant.stack: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME must name the tenant stack}
+      cuvara.tenant.service: redis
+    logging:
+      driver: local
+      options:
+        max-size: "8m"
+        max-file: "8"
+        compress: "true"
+  gateway:
+    labels:
+      cuvara.tenant.id: ${TENANT_ID:?TENANT_ID must name the tenant}
+      cuvara.tenant.stack: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME must name the tenant stack}
+      cuvara.tenant.service: gateway
+    logging:
+      driver: local
+      options:
+        max-size: "64m"
+        max-file: "8"
+        compress: "true"
+  gameserver-dotnet:
+    labels:
+      cuvara.tenant.id: ${TENANT_ID:?TENANT_ID must name the tenant}
+      cuvara.tenant.stack: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME must name the tenant stack}
+      cuvara.tenant.service: gameserver
+    logging:
+      driver: local
+      options:
+        max-size: "64m"
+        max-file: "8"
+        compress: "true"

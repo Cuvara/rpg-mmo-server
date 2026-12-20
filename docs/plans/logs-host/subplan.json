@@ -1,0 +1,60 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:\\Users\\duycu\\.claude\\plans\\s4-a-tenant-logs.plan.json",
+  "task": "logs-host",
+  "subtasks": [
+    {
+      "id": "labels",
+      "kind": "code",
+      "grade": "standard",
+      "grade_reason": "Ordinary feature inside one module following existing patterns: a compose overlay, compose-args wiring, provision key and tests.",
+      "objective": "Give every tenant container a tenant label and a bounded log driver, without touching the shared backend/deploy/docker-compose.yml. (1) New overlay backend/deploy/tenant/compose.logs.yml that, for EVERY service a tenant stack can start (default profile + `realtime`: postgres, postgres-game, postgres-game-roles, nakama, redis, gateway, gameserver-dotnet; check docker-compose.yml and docker-compose.tls.yml for the full list), adds labels `cuvara.tenant.id: ${TENANT_ID:?...}`, `cuvara.tenant.stack: ${COMPOSE_PROJECT_NAME:?...}` and `cuvara.tenant.service: <canonical value>` (use the canonical service values of docs/MONITORING.md: gameserver, gateway, nakama, redis, postgres, postgres-game; postgres-game-roles keeps its own name) and a `logging:` block (prefer driver `local`, which `docker logs` reads and which compresses rotated files; pick max-size / max-file per service so at least 24 h fit for a busy stack). Size it from evidence: read how much each service logs (game server and gateway log levels and per-tick/per-connection log lines in the code, Nakama default logger, Postgres/Redis defaults) and write the math (assumed lines/s, bytes/line, 24 h volume, chosen caps, worst-case disk per tenant) to docs/plans/logs-host/rotation-math.md; the docs subtask folds it into TENANTS.md. Keep the existing `cuvara.log.*` labels of the base file intact (labels merge). (2) backend/deploy/tenant/lib.sh: `tenant_compose_args` adds `-f tenant/compose.logs.yml` (as a global option before the subcommand), and `tenant_setup` exports TENANT_ID so compose interpolation works for tenants whose env file predates this change (shell env beats --env-file, values are equal). (3) provision-tenant.sh writes `TENANT_ID=<id>` into the tenant env file so the printed operator commands also work. (4) Update every existing test in backend/deploy/tests/tenant/ that asserts the exact compose command line. (5) New backend/deploy/tests/tenant/labels_test.sh run from tenant_test.sh: every service the tenant stack can start (parsed from docker-compose.yml/docker-compose.tls.yml, base + realtime profile) has the three labels and a logging block with max-size and max-file under the documented caps; the overlay names no service missing from the base file; provision writes TENANT_ID; compose args include the overlay for TLS and non-TLS. The test must run in the CI job `test-deploy-scripts` (ubuntu-latest, bash, no PyYAML installed, no Docker daemon): do not depend on PyYAML or docker. Do not add the logs fetch helper or tenant.sh verb (other subtask). shellcheck clean on changed scripts. Do not commit.",
+      "paths": [
+        "backend/deploy/tenant/compose.logs.yml",
+        "backend/deploy/tenant/lib.sh",
+        "backend/deploy/tenant/provision-tenant.sh",
+        "backend/deploy/tests/tenant/tenant_test.sh",
+        "backend/deploy/tests/tenant/labels_test.sh",
+        "backend/deploy/tests/tenant/deploy_test.sh",
+        "backend/deploy/tests/tenant/restore_test.sh",
+        "backend/deploy/tests/tenant/export_test.sh",
+        "backend/deploy/tests/tenant/purge_test.sh",
+        "backend/deploy/tests/tenant/backup_test.sh",
+        "backend/deploy/tests/tenant/endpoint_test.sh",
+        "docs/plans/logs-host/rotation-math.md"
+      ],
+      "checks": ["bash backend/deploy/tests/tenant/tenant_test.sh green", "shellcheck clean on changed scripts"],
+      "acceptance": ["every tenant container carries cuvara.tenant.id/stack/service (test)", "bounded log driver on every tenant service (test)", "rotation math written"]
+    },
+    {
+      "id": "fetch",
+      "kind": "code",
+      "grade": "standard",
+      "grade_reason": "New read-only helper inside one module with redaction and caps; follows the export/status verb patterns and needs new tests.",
+      "objective": "Add the read-only log fetch helper the control plane calls through its host adapter: `bash tenant/tenant.sh logs <id> --since <RFC3339|unix> [--until <RFC3339|unix>] [--service <name>] [--max-lines N] [--max-bytes N] [--json]`. Implement in new backend/deploy/tenant/logs-tenant.sh (plus a small stdlib-only helper if redaction is easier in Python; follow the existing purge-state.py precedent and the python discovery used elsewhere) and add the `logs` verb + usage line in backend/deploy/tenant/tenant.sh. Rules: read only (never compose up/stop, never writes state, no lock needed unless existing read verbs take one); the tenant must be registered (reuse load_row/require_row); find containers with BOTH filters `label=com.docker.compose.project=rpg-t-<id>` and `label=cuvara.tenant.id=<id>` (labels come from the other subtask's overlay: cuvara.tenant.id, cuvara.tenant.stack, cuvara.tenant.service with canonical values gameserver, gateway, nakama, redis, postgres, postgres-game, postgres-game-roles); --service filters on cuvara.tenant.service and rejects unknown values; read with `docker logs --timestamps --since --until`; window must have since < until and at most 24 h (refuse more, exit 2); defaults and hard maximums for --max-lines (e.g. default 1000, max 5000) and --max-bytes (e.g. default 1 MiB, max 4 MiB), refusing values above the max; output merged across containers sorted by timestamp, newest lines kept when capped, and report truncated=true plus counts; redact BEFORE output: every value of the tenant env file (at least every non-trivial value: secrets, passwords, keys, DSNs; skip short/boolean/port-like values so logs stay readable, document the rule), `Bearer <token>`, `Authorization:` headers, JWT-shaped strings (three base64url segments starting eyJ), join tokens, `password=`/`secret=`/`token=`/`key=` style key-values, and postgres URLs with credentials; replace with `[REDACTED]`. --json emits one object {tenant, since, until, services, lines:[{time, service, stream, line}], line_count, byte_count, truncated, redacted_count}; text mode prints `<time> <service> <line>`. Never print env-file values in errors. New backend/deploy/tests/tenant/logs_test.sh (offline, docker shim like tenant_test.sh, runs in CI job test-deploy-scripts on ubuntu without PyYAML or Docker): argument validation, unknown tenant refusal, cross-tenant isolation (another tenant's containers never read), service filter, 24 h cap, line cap, byte cap, truncation flag, every redaction class including env values, JSON shape parse. Do not edit lib.sh, tenant_test.sh or compose files (other subtask); the lead registers logs_test.sh in tenant_test.sh. shellcheck clean. Do not commit.",
+      "paths": [
+        "backend/deploy/tenant/logs-tenant.sh",
+        "backend/deploy/tenant/logs-redact.py",
+        "backend/deploy/tenant/tenant.sh",
+        "backend/deploy/tests/tenant/logs_test.sh"
+      ],
+      "checks": ["bash backend/deploy/tests/tenant/logs_test.sh green", "shellcheck clean on changed scripts"],
+      "acceptance": ["log fetch helper caps lines/bytes and redacts secret-looking values (test)", "cross-tenant read impossible (test)"]
+    },
+    {
+      "id": "docs",
+      "kind": "docs",
+      "deps": ["labels", "fetch"],
+      "grade": "light",
+      "grade_reason": "Doc and changelog edit describing already-implemented behaviour.",
+      "objective": "Document per-tenant logs v0. In backend/deploy/docs/TENANTS.md add a section 'Logs and retention': labels on every tenant container (cuvara.tenant.id/stack/service), the log driver and caps per service, the 24 h sizing math (from docs/plans/logs-host/rotation-math.md), what happens to existing tenants (labels and driver apply on the next recreate: tenant.sh start --apply or deploy), the `tenant.sh logs` verb with flags, caps, exit codes, JSON shape, redaction rules and their limits (redaction is pattern-based, not a guarantee), that the control plane calls it through its host adapter, and that logs are host-local (rotation, not time, bounds retention; no off-host copy). Add it to the Files/Verbs lists of TENANTS.md. Add one cross-reference line in backend/deploy/docs/MONITORING.md (tenant stacks are not shipped to the platform Loki; see TENANTS.md). Add a CHANGELOG.md [Unreleased] Added entry in the existing style. Read the implemented code (tenant/compose.logs.yml, tenant/logs-tenant.sh, tenant/tenant.sh, tests) and describe only what exists. Do not commit.",
+      "paths": [
+        "backend/deploy/docs/TENANTS.md",
+        "backend/deploy/docs/MONITORING.md",
+        "backend/deploy/CHANGELOG.md"
+      ],
+      "checks": ["docs describe implemented flags and caps exactly"],
+      "acceptance": ["rotation sized for 24 h documented"]
+    }
+  ]
+}

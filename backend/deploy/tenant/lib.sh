@@ -219,6 +219,8 @@ tenant_setup() {
         exit 2
     fi
     case "$TENANT_ID" in dev|staging|production|local|scratch) printf 'Reserved tenant id: %s\n' "$TENANT_ID" >&2; exit 2 ;; esac
+    # Legacy tenant env files have no TENANT_ID; compose still needs the identity.
+    export TENANT_ID
     DEPLOY_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
     STATE_DIR=$(realpath -m -- "${TENANT_STATE_DIR:-$DEPLOY_DIR/tenant/state}")
     WATCH_DIR=${TENANT_WATCH_DIR:-$DEPLOY_DIR/tenant/watch}
@@ -448,6 +450,7 @@ tenant_compose_args() {
     fi
     COMPOSE_ARGS=(docker compose -p "$PROJECT" -f docker-compose.yml)
     if [[ $tls == 1 ]]; then COMPOSE_ARGS+=(-f docker-compose.tls.yml); fi
+    COMPOSE_ARGS+=(-f tenant/compose.logs.yml)
     COMPOSE_ARGS+=(--env-file "$relative" --profile realtime "$@")
 }
 
