@@ -1,0 +1,38 @@
+Tenant: tsec1220
+Secret class: tls
+Keys: tls.crt tls.key.age
+Recreate services: nakama gateway gameserver-dotnet
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime up -d --no-deps --force-recreate nakama gateway gameserver-dotnet
+ Container rpgt-tsec1220-gateway Recreate 
+ Container rpgt-tsec1220-nakama Recreate 
+ Container rpgt-tsec1220-gameserver Recreate 
+ Container rpgt-tsec1220-gateway Recreated 
+ Container rpgt-tsec1220-nakama Recreated 
+ Container rpgt-tsec1220-gameserver Recreated 
+ Container rpgt-tsec1220-nakama Starting 
+ Container rpgt-tsec1220-gameserver Starting 
+ Container rpgt-tsec1220-gateway Starting 
+ Container rpgt-tsec1220-nakama Started 
+ Container rpgt-tsec1220-gameserver Started 
+ Container rpgt-tsec1220-gateway Started 
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime ps -q gameserver-dotnet
++ docker inspect --format $'{{.State.Status}}\t{{.Image}}' fe82097b2576a72ed0ef50dce2c3d5f800fe08a8ba5bae3ad588055c0cdb8326
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime exec -T redis sh -c redis-cli\ \$\{REDIS_PASSWORD:+-a\ \"\$REDIS_PASSWORD\"\}\ --no-auth-warning\ hget\ servers:id:gs-dotnet-map_01\ addr
++ curl -fsS --max-time 5 http://127.0.0.1:20003/status
+health gameserver-dotnet attempt 1: container=ok heartbeat=ok status=ok
++ cd ../smoketest
++ SMOKE_SEALED=1 SMOKE_ENCODING=proto
++ timeout 120 /home/ubuntu/tsec-drill-20261220/smoketest -nakama-url https://localhost:20008 -gateway-addr :20000 -map-id map_01 -nakama-tls-cert /dev/shm/tsec1220-runtime/tsec1220/tls/tls.crt -gateway-tls-cert /dev/shm/tsec1220-runtime/tsec1220/tls/tls.crt
+--- smoke test summary ---
+PASS  nakama_health              10ms  https://localhost:20008/healthcheck
+PASS  device_auth                11ms  device_id=smoketest-fc4589a9acb74ddb
+PASS  gateway_token_rpc           2ms  user_id=7d4b2593-93ef-490f-a8e9-590018a6c8e2
+PASS  gateway_auth               10ms  gateway=tcp map=map_01 server=:20002 (kcp)
+PASS  gameserver_join           1.12s  snapshots=15 (keyframes=1 deltas=14) final_x=5.53 ack_tick=10 sealed=true binding_verified=false identity_key=true identity_checked=true key_hop_authenticated=true server_identity_verified=true
+PASS  nakama_account              4ms  user=7d4b2593-93ef-490f-a8e9-590018a6c8e2 username=HZMozqLEHJ devices=1
+PASS  nakama_profile              2ms  player/profile level=1 display_name=HZMozqLEHJ
+SKIP  gamestate_migrations         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_player_row         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_reload             0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SMOKE=PASS
+APPLIED: rotated tls for tenant tsec1220

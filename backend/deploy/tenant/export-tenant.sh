@@ -125,6 +125,14 @@ ERROR_LOG=$(mktemp "$OUT_DIR/.stderr.XXXXXX") || tenant_fail 'Cannot create priv
 redact_log() {
     local key secret line
     local -a secrets=()
+    # Export never decrypts a migrated tenant. Container diagnostics can contain
+    # credentials, so retain only a fixed diagnostic rather than unknown values.
+    if [[ -f $(tenant_secrets_path) ]]; then
+        while IFS= read -r line || [[ -n $line ]]; do
+            printf '[tenant-export] database diagnostic withheld (encrypted tenant)\n'
+        done
+        return 0
+    fi
     while IFS= read -r line || [[ -n $line ]]; do
         if [[ $line =~ ^[[:space:]]*([A-Z0-9_]+)= ]]; then
             key=${BASH_REMATCH[1]}
@@ -141,8 +149,15 @@ redact_log() {
     done
 }
 pg_command() {
-    if "$@" 2> "$ERROR_LOG"; then return 0; fi
-    tail -n 5 -- "$ERROR_LOG" | redact_log >&2
+    local status=0 diagnostic_fd diagnostic_pid
+    # Sanitize before writing diagnostics to disk, including failure paths.
+    exec {diagnostic_fd}> >(redact_log > "$ERROR_LOG")
+    diagnostic_pid=$!
+    "$@" 2>&$diagnostic_fd || status=$?
+    exec {diagnostic_fd}>&-
+    wait "$diagnostic_pid" || return 1
+    ((status != 0)) || return 0
+    tail -n 5 -- "$ERROR_LOG" >&2
     return 1
 }
 

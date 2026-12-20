@@ -6,6 +6,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Support file-backed gateway secrets (`JWT_SECRET_FILE`,
+  `JOIN_TOKEN_SECRET_FILE`, `JOIN_TOKEN_SECRET_<GAME>_FILE`,
+  `REDIS_PASSWORD_FILE`, and `NAKAMA_HTTP_KEY_FILE`) for tmpfs delivery.
+  Startup rejects unreadable or empty files and rejects setting a secret and its
+  `_FILE` variable together; secret values are never included in errors.
 - Tenant allocation scope (`GATEWAY_TENANT_SCOPE` / `--tenant-scope`) using
   existing game ids, startup validation against `GAMES`, and registry scope
   enforcement. Unset scope preserves existing behavior; out-of-scope assignment

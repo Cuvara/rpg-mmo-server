@@ -1,0 +1,6 @@
+{
+  "phase": "lifecycle",
+  "status": "STOPPED",
+  "time": "2026-12-20T09:46:37.133+00:00",
+  "reason": "[Errno 13] Permission denied: '/var/lib/docker/containers/2e14d95b420d33d6ee75a66079fc78fa8988777d16ac9df45c0a44526bae82ed/config.v2.json'"
+}

@@ -1,0 +1,44 @@
+{
+  "time": "2026-12-20T09:50:12.419+00:00",
+  "containers_stopped": 6,
+  "runtime_dir_removed": true,
+  "plain_start_results": [
+    {
+      "service": "gameserver-dotnet",
+      "start_exit": 1,
+      "running_after": false,
+      "error_line": "Error response from daemon: invalid mount config for type \"bind\": bind source path does not exist: /dev/shm/tsecf1220-runtime/tsecf1220/tls/tls.crt"
+    },
+    {
+      "service": "nakama",
+      "start_exit": 1,
+      "running_after": false,
+      "error_line": "Error response from daemon: invalid mount config for type \"bind\": bind source path does not exist: /dev/shm/tsecf1220-runtime/tsecf1220/tls"
+    },
+    {
+      "service": "gateway",
+      "start_exit": 1,
+      "running_after": false,
+      "error_line": "Error response from daemon: invalid mount config for type \"bind\": bind source path does not exist: /dev/shm/tsecf1220-runtime/tsecf1220/tls"
+    },
+    {
+      "service": "postgres-game",
+      "start_exit": 1,
+      "running_after": false,
+      "error_line": "Error response from daemon: invalid mount config for type \"bind\": bind source path does not exist: /dev/shm/tsecf1220-runtime/tsecf1220/secrets/POSTGRES_GAME_PASSWORD"
+    },
+    {
+      "service": "postgres",
+      "start_exit": 1,
+      "running_after": false,
+      "error_line": "Error response from daemon: invalid mount config for type \"bind\": bind source path does not exist: /dev/shm/tsecf1220-runtime/tsecf1220/secrets/POSTGRES_PASSWORD"
+    },
+    {
+      "service": "redis",
+      "start_exit": 1,
+      "running_after": false,
+      "error_line": "Error response from daemon: invalid mount config for type \"bind\": bind source path does not exist: /dev/shm/tsecf1220-runtime/tsecf1220/secrets/REDIS_PASSWORD"
+    }
+  ],
+  "runtime_dir_recreated_by_docker": false
+}

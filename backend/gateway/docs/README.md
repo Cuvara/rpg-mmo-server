@@ -232,6 +232,7 @@ in-process single-flight. See [API.md](API.md) and [RUNBOOK.md](RUNBOOK.md).
 | `JOIN_TOKEN_SECRET` | *(none; **required**)* | Join-token signing for the default game (shared with gameserver-dotnet). Also rotatable. There is no fallback to `JWT_SECRET`: unset (and no `--join-token-secret`) is **fatal** at startup. Any of its keys also being a key of `JWT_SECRET` or of a `JOIN_TOKEN_SECRET_<GAME>` is **fatal** at startup (MG-02) |
 | `GAMES` | *(empty → `cuvara` only)* | Games this gateway admits (ADR-33), comma-separated, mirroring Nakama's `GAMES`. Each entry must be a valid game id (`gameid.ValidGameID`); an invalid or empty entry is **fatal** at startup. A client token whose `gid` (absent = `cuvara`) is not listed is refused at auth with `game not configured`. EnterWorld is routed per (game, map); a listed non-default game also needs `JOIN_TOKEN_SECRET_<GAME>` below, or its EnterWorld is refused with `game not routable` |
 | `JOIN_TOKEN_SECRET_<GAME>` | *(none)* | Join-token signing for non-default game `<game>` (`<GAME>` = id upper-cased), comma-separated to rotate. No fallback to `JOIN_TOKEN_SECRET` or `JWT_SECRET`; unset = that game is not routable (startup warning naming the setting). Give the same value to that game's servers. **The gateway refuses to start** (exit 1) when any of its keys, rotation entries included, is also a key of `JWT_SECRET` or of another game's join secret (`cuvara`'s included). Keys are compared one by one after the same split and trim as the keyring parser, so `JWT_SECRET=auth-new,auth-old` next to `JOIN_TOKEN_SECRET_EMBER=join-ember, auth-old` is refused. The error names the games and settings, never a key. Why fatal: that game's servers hold the secret, so a shared auth key lets a compromised pod mint auth tokens for any user and game, and a shared join key lets it mint the other game's join tokens (MG-02). A missing or unparseable setting still only warns and leaves that game unroutable |
+| `JWT_SECRET_FILE`, `JOIN_TOKEN_SECRET_FILE`, `JOIN_TOKEN_SECRET_<GAME>_FILE` | *(unset)* | File-backed forms of the corresponding secrets. The gateway reads the file at startup, strips exactly one trailing LF (and its preceding CR), and refuses an unreadable or empty file. Setting both a secret variable and its `_FILE` form is fatal; errors contain variable names and the file path, never secret contents |
 | `ALLOCATOR_FLEET_MAP_<GAME>` / `ALLOCATOR_FLEET_DUNGEON_<GAME>` | *(none)* | Agones fleets for non-default game `<game>` (ADR-33 D7); `cuvara` keeps `ALLOCATOR_FLEET_MAP` / `ALLOCATOR_FLEET_DUNGEON`. Unset = that kind fails with `ErrKindNotConfigured` naming the game and setting. Only with `--allocator=agones` |
 | `ALLOCATOR_NAMESPACE_<GAME>` | `<ALLOCATOR_NAMESPACE>-<game>` | Namespace holding that game's fleets (ADR-33 D7). Allocated GameServer names must start with `<game>-` |
 | `GATEWAY_TLS_CERT` / `GATEWAY_TLS_KEY` | *(empty)* | TLS on the gateway listener (ADR-23). Both empty = plaintext. Setting one is fatal |
@@ -244,6 +245,11 @@ in-process single-flight. See [API.md](API.md) and [RUNBOOK.md](RUNBOOK.md).
 | `REDIS_PASSWORD` | — | Redis auth |
 | `GATEWAY_BACKEND` | — | `memory` \| `redis` |
 | `LOG_LEVEL` | `info` | slog level |
+
+Secret values also accept these file-backed forms: `REDIS_PASSWORD_FILE`,
+`NAKAMA_HTTP_KEY_FILE`, and `TRANSPORT_KEY_FILE`. They use the same rules as
+the `*_FILE` rows above: read at startup, strip exactly one trailing LF (and a
+preceding CR), reject unreadable or empty files, and reject setting both forms.
 
 See `shared/config` for the full list.
 

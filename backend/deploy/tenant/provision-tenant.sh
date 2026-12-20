@@ -45,18 +45,12 @@ mapfile -t LIMIT_KEYS < <(printf '%s\n' "${!LIMITS[@]}" | LC_ALL=C sort)
 for key in "${LIMIT_KEYS[@]}"; do
     [[ -n ${LIMITS[$key]} ]] || tenant_fail "Empty resource limit: $key"
 done
-# Check non-root ownership permission outside state, using an empty probe file:
-# without sudo, do not create even a state directory or lock. The actual pair
-# is generated on the state filesystem later, so publishing never copies a key
-# across filesystems (which would also lose its uid for a non-root caller).
-if [[ $APPLY == 1 && $TENANT_TLS == 1 && $REUSE_SECRETS == 0 && $(id -u) != 0 ]]; then
-    TEMP_TLS_DIR=$(mktemp -d "${TMPDIR:-/tmp}/tenant-tls.XXXXXX")
-    : > "$TEMP_TLS_DIR/tls.key"
-    sudo -n chown 65532:65532 "$TEMP_TLS_DIR/tls.key" ||
-        tenant_fail 'Cannot prepare tenant TLS; allow sudo -n chown 65532:65532, or --no-tls for local tests only; nothing published'
-    rm -f -- "$TEMP_TLS_DIR/tls.key"
-    rmdir -- "$TEMP_TLS_DIR"
-    TEMP_TLS_DIR=''
+if [[ $APPLY == 1 ]]; then tenant_secrets_config; fi
+# Runtime secret files (and the TLS key, when TLS is on) are chowned to 65532
+# with sudo -n at start and deploy, so a non-root operator needs it with or
+# without TLS. Refuse before any state is written.
+if [[ $APPLY == 1 && $(id -u) != 0 ]]; then
+    sudo -n true 2>/dev/null || tenant_fail 'Cannot set tenant runtime secret owner at start: sudo -n true failed; nothing published'
 fi
 tenant_lock
 declare -A RESERVED=() VALUES=() SEEN_SECRETS=() DEFAULT_SECRETS=() STORED_VALUES=()
@@ -70,6 +64,8 @@ EXISTING=()
 [[ ! -e $RETIRED_ENV_FILE ]] || EXISTING+=("retired env file $RETIRED_ENV_FILE")
 [[ ! -e $TLS_CERT_DIR ]] || EXISTING+=("TLS certificate directory $TLS_CERT_DIR")
 [[ ! -e $RETIRED_TLS_DIR ]] || EXISTING+=("retired TLS certificate directory $RETIRED_TLS_DIR")
+[[ ! -e $(tenant_secrets_path) ]] || EXISTING+=("encrypted live secrets $(tenant_secrets_path)")
+[[ ! -e $(tenant_secrets_retired_path) ]] || EXISTING+=("encrypted retired secrets $(tenant_secrets_retired_path)")
 # A tombstone contains no secrets.  It is state for --reuse-secrets refusal,
 # but a fresh provision may safely replace it.
 if [[ $REUSE_SECRETS == 1 && -e $RETIRED_PRUNED_FILE ]]; then
@@ -92,6 +88,7 @@ else
 fi
 if [[ ${#EXISTING[@]} != 0 && $REUSE_SECRETS == 0 ]]; then refuse_existing; fi
 STORED_ENV=''
+STORED_SECRETS=''
 if [[ $REUSE_SECRETS == 1 ]]; then
     [[ ${#EXISTING[@]} != 0 ]] || tenant_fail 'There is nothing to reuse for this tenant'
     if [[ -f $ENV_FILE ]]; then
@@ -104,6 +101,12 @@ if [[ $REUSE_SECRETS == 1 ]]; then
         tenant_fail 'Cannot reuse secrets without a stored env file; restore the env file or purge the old volumes manually'
     fi
     [[ -r $STORED_ENV ]] || tenant_fail 'Cannot read stored tenant env file'
+    [[ -z $(tenant_env_plain_secrets "$STORED_ENV") ]] ||
+        tenant_fail "plaintext secrets in $STORED_ENV; run: tenant.sh secrets-migrate $TENANT_ID --apply"
+    if [[ -f $(tenant_secrets_path) ]]; then STORED_SECRETS=$(tenant_secrets_path)
+    elif [[ -f $(tenant_secrets_retired_path) ]]; then STORED_SECRETS=$(tenant_secrets_retired_path)
+    else tenant_fail 'Cannot reuse secrets without an encrypted tenant secret store; run tenant.sh secrets-migrate first'; fi
+    if [[ $APPLY == 1 ]]; then tenant_secrets_load "$STORED_SECRETS"; fi
     # Never source an env file as shell code. The last active assignment wins.
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
@@ -178,11 +181,7 @@ elif [[ $REUSE_SECRETS == 1 && -v STORED_VALUES[GAMESERVER_SEALED] ]]; then
     # Re-provisioning must keep the operator's stored transport policy.
     VALUES[GAMESERVER_SEALED]=${STORED_VALUES[GAMESERVER_SEALED]}
 fi
-SECRET_KEYS=(POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD REDIS_PASSWORD JWT_SECRET JOIN_TOKEN_SECRET NAKAMA_CONSOLE_PASSWORD NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY GRAFANA_ADMIN_PASSWORD TRANSPORT_KEY)
-# Discover MinIO credentials even when commented out; ports/bucket are not credentials.
-while IFS= read -r key; do
-    [[ -z $key ]] || SECRET_KEYS+=("$key")
-done < <(sed -nE 's/^[[:space:]]*#?[[:space:]]*(MINIO_[A-Z0-9_]*(USER|PASSWORD|ACCESS_KEY|SECRET_KEY|TOKEN|CREDENTIALS?))=.*/\1/p' "$EXAMPLE" | sort -u)
+mapfile -t SECRET_KEYS < <(tenant_secret_keys | grep -v '^GAME_DB_URL$')
 for key in "${SECRET_KEYS[@]}"; do SEEN_SECRETS[$key]=1; done
 # Record all template defaults, then forbid reusing any of them for any key.
 while IFS= read -r line || [[ -n $line ]]; do
@@ -194,16 +193,17 @@ while IFS= read -r line || [[ -n $line ]]; do
 done < "$EXAMPLE"
 SEEN_SECRETS=()
 for key in "${SECRET_KEYS[@]}"; do
-    if [[ $REUSE_SECRETS == 1 ]]; then
-        [[ -n ${STORED_VALUES[$key]:-} ]] || tenant_fail "Stored env file has a missing or empty secret: $key"
-        VALUES[$key]=${STORED_VALUES[$key]}
+    if [[ $REUSE_SECRETS == 1 && $APPLY == 1 ]]; then
+        [[ -n ${TENANT_SECRETS[$key]:-} ]] || tenant_fail "Stored secret store has a missing or empty secret: $key"
+    elif [[ $REUSE_SECRETS == 1 ]]; then
+        TENANT_SECRETS[$key]='<reused>'
     elif [[ $APPLY == 1 ]]; then
         value=$(openssl rand -hex 32) || tenant_fail 'openssl random generation failed'
         [[ $value =~ ^[0-9a-f]{64}$ && -z ${DEFAULT_SECRETS[$value]:-} && -z ${SEEN_SECRETS[$value]:-} ]] || tenant_fail 'Random secret failed validation'
         SEEN_SECRETS[$value]=1
-        VALUES[$key]=$value
+        TENANT_SECRETS[$key]=$value
     else
-        VALUES[$key]='<random>'
+        TENANT_SECRETS[$key]='<random>'
     fi
 done
 # Reuse is deliberately unable to rotate or silently repair a missing pair:
@@ -213,8 +213,8 @@ if [[ $TENANT_TLS == 1 ]]; then
     if [[ $REUSE_SECRETS == 1 ]]; then
         if [[ -d $TLS_CERT_DIR ]]; then STORED_TLS_DIR=$TLS_CERT_DIR; else STORED_TLS_DIR=$RETIRED_TLS_DIR; fi
         [[ -f $STORED_TLS_DIR/tls.crt && -r $STORED_TLS_DIR/tls.crt && -s $STORED_TLS_DIR/tls.crt &&
-           -f $STORED_TLS_DIR/tls.key && -s $STORED_TLS_DIR/tls.key ]] ||
-            tenant_fail 'Cannot reuse TLS: stored tls.crt and tls.key pair is missing; restore the original pair (or --no-tls for local tests only)'
+           -f $STORED_TLS_DIR/tls.key.age && -s $STORED_TLS_DIR/tls.key.age && ! -e $STORED_TLS_DIR/tls.key ]] ||
+            tenant_fail 'Cannot reuse TLS: stored tls.crt and tls.key.age pair is missing; run secrets-migrate for legacy keys or restore the original pair (or --no-tls for local tests only)'
         tenant_tls_fingerprint "$STORED_TLS_DIR/tls.crt" >/dev/null || tenant_fail 'Cannot read stored TLS certificate'
     fi
     VALUES[TLS_DIR]=$TLS_CERT_DIR
@@ -226,7 +226,7 @@ if [[ $TENANT_TLS == 1 ]]; then
     VALUES[NAKAMA_TLS_PIN]=/nakama/tls/tls.crt
 fi
 # Retain compose interpolation for template-controlled user and database names.
-VALUES[GAME_DB_URL]='postgres://${POSTGRES_GAME_APP_USER:-gamestate}:'${VALUES[POSTGRES_GAME_APP_PASSWORD]}"@localhost:$((base+5))/"'${POSTGRES_GAME_DB:-gamestate}?sslmode=disable'
+TENANT_SECRETS[GAME_DB_URL]='postgres://${POSTGRES_GAME_APP_USER:-gamestate}:'${TENANT_SECRETS[POSTGRES_GAME_APP_PASSWORD]}"@localhost:$((base+5))/"'${POSTGRES_GAME_DB:-gamestate}?sslmode=disable'
 REGISTERED=0
 [[ -z $ROW ]] || REGISTERED=1
 ROW=$(printf '%s\t%s\t%s\t%s\t%s' "$ENVIRONMENT" "$TENANT_DIR" "$PROJECT" "$PREFIX" "$PORTS")
@@ -251,7 +251,7 @@ for key in TENANT_FIREWALL_APPLIED TENANT_FIREWALL_APPLIED_CIDR TENANT_FIREWALL_
     if [[ -v VALUES[$key] ]]; then printf '%s=<reused>\n' "$key"; fi
 done
 if [[ $REUSE_SECRETS == 1 ]]; then
-    printf 'Secrets: reused from %s\n' "$(realpath -m --relative-to="$DEPLOY_DIR" -- "$STORED_ENV")"
+    printf 'Secrets: reused from %s\n' "$(realpath -m --relative-to="$DEPLOY_DIR" -- "$STORED_SECRETS")"
     SECRET_PLACEHOLDER='<reused>'
 else
     printf 'Secrets: generated\n'
@@ -264,11 +264,13 @@ printf '\n'
 tenant_preflight
 if [[ $APPLY == 1 ]]; then
     if [[ $TENANT_TLS == 1 && $REUSE_SECRETS == 0 ]]; then
-        mkdir -p -- "$STATE_DIR/tls"
-        TEMP_TLS_DIR=$(mktemp -d "$STATE_DIR/tls/.tenant-tls.XXXXXX")
-        TLS_OUT_DIR=$TEMP_TLS_DIR TLS_OWNER=65532:65532 TLS_FORCE=0 TLS_REQUIRE_OWNER=1 \
+        tenant_runtime_root_validate
+        TEMP_TLS_DIR=$(mktemp -d "${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/.tenant-tls.XXXXXX")
+        TLS_OUT_DIR=$TEMP_TLS_DIR TLS_OWNER="$(id -u):$(id -g)" TLS_FORCE=0 TLS_REQUIRE_OWNER=0 \
             bash "$DEPLOY_DIR/tls/make-self-signed.sh" localhost "${TLS_HOSTS[@]}" >/dev/null ||
             tenant_fail 'Cannot prepare tenant TLS; nothing published'
+        tenant_tls_key_encrypt "$TEMP_TLS_DIR/tls.key" "$TEMP_TLS_DIR/tls.key.age"
+        tenant_secret_plain_remove "$TEMP_TLS_DIR/tls.key"
     fi
     mkdir -p -- "$STATE_DIR/env"
     TEMP_ENV=$(mktemp "$STATE_DIR/env/.tenant.XXXXXX")
@@ -277,6 +279,11 @@ if [[ $APPLY == 1 ]]; then
         line=${line%$'\r'}
         if [[ $line =~ ^[[:space:]]*#?[[:space:]]*([A-Z0-9_]+)= ]]; then
             key=${BASH_REMATCH[1]}
+            if [[ -v TENANT_SECRETS[$key] ]]; then
+                printf '# %s: encrypted in state/secrets/%s.env.age\n' "$key" "$TENANT_ID"
+                WRITTEN[$key]=1
+                continue
+            fi
             if [[ -v VALUES[$key] ]]; then
                 # A repeated limit default must produce only one effective key.
                 if [[ -v LIMITS[$key] && -n ${WRITTEN[$key]:-} ]]; then continue; fi
@@ -287,6 +294,9 @@ if [[ $APPLY == 1 ]]; then
         fi
         printf '%s\n' "$line"
     done < "$EXAMPLE" > "$TEMP_ENV"
+    for key in "${!TENANT_SECRETS[@]}"; do
+        [[ -n ${WRITTEN[$key]:-} ]] || printf '# %s: encrypted in state/secrets/%s.env.age\n' "$key" "$TENANT_ID" >> "$TEMP_ENV"
+    done
     for key in "${!VALUES[@]}"; do
         [[ -n ${WRITTEN[$key]:-} ]] || printf '%s=%s\n' "$key" "${VALUES[$key]}" >> "$TEMP_ENV"
     done
@@ -299,6 +309,10 @@ if [[ $APPLY == 1 ]]; then
         printf '%s\n' "$ROW" >> "$TEMP_REGISTRY"
     fi
     tenant_assert_locked
+    # Until the env is published, a new store is an unpublished candidate.
+    # EXIT must remove it if publishing the TLS pair or env fails.
+    if [[ ! -e $(tenant_secrets_path) ]]; then TENANT_PROVISION_NEW_STORE=$(tenant_secrets_path); fi
+    tenant_secrets_write "$(tenant_secrets_path)"
     if [[ $TENANT_TLS == 1 && ! -d $TLS_CERT_DIR ]]; then
         mkdir -p -- "$STATE_DIR/tls"
         if [[ $REUSE_SECRETS == 1 ]]; then
@@ -315,6 +329,7 @@ if [[ $APPLY == 1 ]]; then
         TEMP_REGISTRY=''
     fi
     rm -f -- "$RETIRED_ENV_FILE"
+    rm -f -- "$(tenant_secrets_retired_path)"
     rm -f -- "$RETIRED_PRUNED_FILE"
     if [[ $TENANT_TLS == 1 ]]; then
         printf 'TLS certificate: %s/tls.crt\nCertificate SHA-256 fingerprint: %s\n' \

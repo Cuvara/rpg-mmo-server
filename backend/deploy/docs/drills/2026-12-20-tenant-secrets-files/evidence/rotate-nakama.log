@@ -1,0 +1,34 @@
+Tenant: tsecf1220
+Secret class: nakama
+Keys: NAKAMA_CONSOLE_PASSWORD NAKAMA_HTTP_KEY
+Recreate services: nakama gameserver-dotnet
++ docker compose -p rpg-t-tsecf1220 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-secrets.yml --env-file tenant/state/env/tsecf1220.env --profile realtime up -d --no-deps --force-recreate nakama gameserver-dotnet
+ Container rpgt-tsecf1220-gameserver Recreate 
+ Container rpgt-tsecf1220-nakama Recreate 
+ Container rpgt-tsecf1220-nakama Recreated 
+ Container rpgt-tsecf1220-gameserver Recreated 
+ Container rpgt-tsecf1220-nakama Starting 
+ Container rpgt-tsecf1220-gameserver Starting 
+ Container rpgt-tsecf1220-nakama Started 
+ Container rpgt-tsecf1220-gameserver Started 
++ docker compose -p rpg-t-tsecf1220 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-secrets.yml --env-file tenant/state/env/tsecf1220.env --profile realtime ps -q gameserver-dotnet
++ docker inspect --format $'{{.State.Status}}\t{{.Image}}' b4ca67779f5540886039036540735cd8da23884d1c52f41f862ed748fd8306af
++ docker compose -p rpg-t-tsecf1220 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-secrets.yml --env-file tenant/state/env/tsecf1220.env --profile realtime exec -T redis sh -c REDISCLI_AUTH=\$\(cat\ /run/tenant-secrets/REDIS_PASSWORD\)\ redis-cli\ --no-auth-warning\ hget\ servers:id:gs-dotnet-map_01\ addr
++ curl -fsS --max-time 5 http://127.0.0.1:20003/status
+health gameserver-dotnet attempt 1: container=ok heartbeat=ok status=ok
++ cd ../smoketest
++ SMOKE_SEALED=1 SMOKE_ENCODING=proto
++ timeout 120 /home/ubuntu/tsecf-drill-20261220/smoketest -nakama-url https://localhost:20008 -gateway-addr :20000 -map-id map_01 -nakama-tls-cert /dev/shm/tsecf1220-runtime/tsecf1220/tls/tls.crt -gateway-tls-cert /dev/shm/tsecf1220-runtime/tsecf1220/tls/tls.crt
+--- smoke test summary ---
+PASS  nakama_health              20ms  https://localhost:20008/healthcheck
+PASS  device_auth                15ms  device_id=smoketest-e142eeba00f652ee
+PASS  gateway_token_rpc           1ms  user_id=1addacd8-2086-453a-999b-b4bc25edad25
+PASS  gateway_auth                6ms  gateway=tcp map=map_01 server=:20002 (kcp)
+PASS  gameserver_join          1.119s  snapshots=15 (keyframes=1 deltas=14) final_x=5.45 ack_tick=10 sealed=true binding_verified=false identity_key=true identity_checked=true key_hop_authenticated=true server_identity_verified=true
+PASS  nakama_account              3ms  user=1addacd8-2086-453a-999b-b4bc25edad25 username=TLunuIsEYy devices=1
+PASS  nakama_profile              2ms  player/profile level=1 display_name=TLunuIsEYy
+SKIP  gamestate_migrations         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_player_row         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_reload             0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SMOKE=PASS
+APPLIED: rotated nakama for tenant tsecf1220

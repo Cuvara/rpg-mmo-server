@@ -23,6 +23,12 @@ make_file() {
     chmod 600 "$STATE/retired/$id.env"
 }
 
+make_secret_store() {
+    local id=$1
+    printf 'age-encryption.org/v1\nfixture-ciphertext-%s\n' "$id" > "$STATE/retired/$id.secrets.age"
+    chmod 600 "$STATE/retired/$id.secrets.age"
+}
+
 make_tls_dir() {
     local id=$1
     mkdir -p "$STATE/retired/$id.tls"
@@ -82,6 +88,55 @@ apply_writes_tombstone() {
        $OUTPUT == *'pruned: state/retired/old.env'* &&
        $(cat "$STATE/retired/old.env.pruned") != *fixture-secret* &&
        $(cat "$STATE/retired/old.env.pruned") == *'schema=rpg-mmo.retired-env-pruned/1'* ]]
+}
+
+secret_store_pruned_with_env() {
+    reset_fixture; make_file oldsecret; make_secret_store oldsecret
+    touch -d "@$((BASE - 31 * 86400))" "$STATE/retired/oldsecret.env"
+    touch -d "@$((BASE - 1 * 86400))" "$STATE/retired/oldsecret.secrets.age"
+    NOW=$((BASE + 31 * 86400 + 1))
+    run_prune --apply
+    [[ $STATUS == 0 && ! -e $STATE/retired/oldsecret.env && ! -e $STATE/retired/oldsecret.secrets.age &&
+       -f $STATE/retired/oldsecret.env.pruned &&
+       $(cat "$STATE/retired/oldsecret.env.pruned") == *'secrets_store_pruned=1'* &&
+       $OUTPUT == *'pruned: state/retired/oldsecret.secrets.age'* ]]
+}
+
+secret_store_alone_pruned_by_own_age() {
+    reset_fixture; make_secret_store orphansecret
+    touch -d "@$((BASE - 31 * 86400))" "$STATE/retired/orphansecret.secrets.age"
+    NOW=$((BASE + 31 * 86400 + 1))
+    run_prune --apply
+    [[ $STATUS == 0 && ! -e $STATE/retired/orphansecret.secrets.age &&
+       $OUTPUT == *'pruned: state/retired/orphansecret.secrets.age'* ]]
+}
+
+secret_store_younger_kept() {
+    reset_fixture; make_secret_store youngsecret
+    touch -d "@$((BASE - 29 * 86400))" "$STATE/retired/youngsecret.secrets.age"
+    NOW=$BASE
+    run_prune --apply
+    [[ $STATUS == 0 && -f $STATE/retired/youngsecret.secrets.age &&
+       $OUTPUT == *'too young: restorable until'* ]]
+}
+
+secret_store_dry_run_kept_and_listed() {
+    reset_fixture; make_secret_store drysecret
+    touch -d "@$((BASE - 31 * 86400))" "$STATE/retired/drysecret.secrets.age"
+    NOW=$((BASE + 31 * 86400 + 1))
+    run_prune
+    [[ $STATUS == 0 && -f $STATE/retired/drysecret.secrets.age &&
+       $OUTPUT == *'would prune: state/retired/drysecret.secrets.age'* ]]
+}
+
+secret_store_registry_active_skipped() {
+    reset_fixture; make_secret_store registeredsecret
+    printf 'tenant-registeredsecret\t/r\trpg-t-registeredsecret\trpgt-registeredsecret\t20000\n' >> "$STATE/tenants.tsv"
+    touch -d "@$((BASE - 31 * 86400))" "$STATE/retired/registeredsecret.secrets.age"
+    NOW=$((BASE + 31 * 86400 + 1))
+    run_prune --apply
+    [[ $STATUS == 0 && -f $STATE/retired/registeredsecret.secrets.age &&
+       $OUTPUT == *'skip (registered): state/retired/registeredsecret.secrets.age'* ]]
 }
 
 tls_dry_run_keeps_old_dir() {
@@ -195,6 +250,11 @@ tenant_wrapper() {
 
 check 'dry run writes nothing' dry_run_writes_nothing
 check 'apply prunes old env and writes a mode 600 non-secret tombstone' apply_writes_tombstone
+check 'apply prunes the encrypted store with its retired env' secret_store_pruned_with_env
+check 'an encrypted store without an env uses its own age' secret_store_alone_pruned_by_own_age
+check 'a young encrypted store is kept' secret_store_younger_kept
+check 'dry run keeps and lists an encrypted store' secret_store_dry_run_kept_and_listed
+check 'registered encrypted store is skipped' secret_store_registry_active_skipped
 check 'dry run keeps old TLS directories' tls_dry_run_keeps_old_dir
 check 'apply removes old TLS directories' tls_apply_removes_old_dir
 check 'young TLS directories are kept' tls_young_kept

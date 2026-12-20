@@ -1,0 +1,40 @@
+Tenant: tsec1220
+Secret class: redis
+Keys: REDIS_PASSWORD
+Recreate services: redis gateway gameserver-dotnet
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime up -d --no-deps --force-recreate redis gateway gameserver-dotnet
+ Container rpgt-tsec1220-redis Recreate 
+ Container rpgt-tsec1220-redis Recreated 
+ Container rpgt-tsec1220-gameserver Recreate 
+ Container rpgt-tsec1220-gateway Recreate 
+ Container rpgt-tsec1220-gateway Recreated 
+ Container rpgt-tsec1220-gameserver Recreated 
+ Container rpgt-tsec1220-redis Starting 
+ Container rpgt-tsec1220-redis Started 
+ Container rpgt-tsec1220-redis Waiting 
+ Container rpgt-tsec1220-redis Healthy 
+ Container rpgt-tsec1220-gateway Starting 
+ Container rpgt-tsec1220-gameserver Starting 
+ Container rpgt-tsec1220-gateway Started 
+ Container rpgt-tsec1220-gameserver Started 
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime ps -q gameserver-dotnet
++ docker inspect --format $'{{.State.Status}}\t{{.Image}}' becea7722157e56ae665c1f3cde19cbb30ff6c736e5d2039bd1b184c1f4d601c
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime exec -T redis sh -c redis-cli\ \$\{REDIS_PASSWORD:+-a\ \"\$REDIS_PASSWORD\"\}\ --no-auth-warning\ hget\ servers:id:gs-dotnet-map_01\ addr
++ curl -fsS --max-time 5 http://127.0.0.1:20003/status
+health gameserver-dotnet attempt 1: container=ok heartbeat=ok status=ok
++ cd ../smoketest
++ SMOKE_SEALED=1 SMOKE_ENCODING=proto
++ timeout 120 /home/ubuntu/tsec-drill-20261220/smoketest -nakama-url https://localhost:20008 -gateway-addr :20000 -map-id map_01 -nakama-tls-cert /dev/shm/tsec1220-runtime/tsec1220/tls/tls.crt -gateway-tls-cert /dev/shm/tsec1220-runtime/tsec1220/tls/tls.crt
+--- smoke test summary ---
+PASS  nakama_health               4ms  https://localhost:20008/healthcheck
+PASS  device_auth                 6ms  device_id=smoketest-005b1921be536afe
+PASS  gateway_token_rpc           1ms  user_id=fbca8d03-609e-4603-889b-4721b007e792
+PASS  gateway_auth                7ms  gateway=tcp map=map_01 server=:20002 (kcp)
+PASS  gameserver_join          1.116s  snapshots=15 (keyframes=1 deltas=14) final_x=5.28 ack_tick=10 sealed=true binding_verified=false identity_key=true identity_checked=true key_hop_authenticated=true server_identity_verified=true
+PASS  nakama_account              3ms  user=fbca8d03-609e-4603-889b-4721b007e792 username=iLFDkTUtVL devices=1
+PASS  nakama_profile              2ms  player/profile level=1 display_name=iLFDkTUtVL
+SKIP  gamestate_migrations         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_player_row         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_reload             0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SMOKE=PASS
+APPLIED: rotated redis for tenant tsec1220

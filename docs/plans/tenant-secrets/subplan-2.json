@@ -1,0 +1,103 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:\\Users\\duycu\\.claude\\plans\\s4-e-tenant-secrets.plan.json",
+  "task": "tenant-secrets",
+  "subtasks": [
+    {
+      "id": "prune-secrets",
+      "kind": "code",
+      "objective": "Close the merge gap between develop's retired-env pruning and encrypted tenant secrets. backend/deploy/tenant/prune-retired.sh prunes state/retired/<id>.env and state/retired/<id>.tls after N days (default 30) but never state/retired/<id>.secrets.age (path from tenant_secrets_retired_path in tenant/secrets.sh), so the retired ciphertext store outlives its env file forever. Prune <id>.secrets.age together with <id>.env: same age source (the env file mtime, which deprovision touches at retirement; if only the .secrets.age exists, use its own mtime), same skip rules (registry row still present, invalid id, symlink, non-regular file), same dry-run/--apply split and lock; the tombstone <id>.env.pruned records that the encrypted store was removed too. provision --reuse-secrets must still refuse after a prune with the existing tombstone message. Tests in backend/deploy/tests/tenant/prune_retired_test.sh: store pruned with env, store alone pruned by own age, store younger than window kept, dry run keeps it and lists it, registry-active tenant skipped. Run them via tenant_test.sh in WSL (Git Bash NTFS cannot hold 0600). Docs: TENANTS.md retired env retention section names the store; one CHANGELOG line under Unreleased.",
+      "paths": [
+        "backend/deploy/tenant/prune-retired.sh",
+        "backend/deploy/tests/tenant/prune_retired_test.sh",
+        "backend/deploy/docs/TENANTS.md",
+        "backend/deploy/CHANGELOG.md"
+      ],
+      "placement": "shared",
+      "grade": "standard",
+      "grade_reason": "One script plus its tests, follows the existing prune pattern, but deletes secret state so needs care.",
+      "checks": [
+        "bash backend/deploy/tests/tenant/tenant_test.sh (WSL) green",
+        "shellcheck -S error backend/deploy/tenant/*.sh backend/deploy/tests/tenant/*.sh clean"
+      ]
+    },
+    {
+      "id": "gateway-file",
+      "kind": "code",
+      "objective": "Owner decision 2026-12-20: tenant secrets reach containers as files on tmpfs, never as env vars. The gateway image is distroless (no shell), so the Go binary must read secrets from files. Add a generic *_FILE rule in backend/shared/config/config.go (one helper used by every env lookup that config.go and backend/gateway/cmd/gateway/main.go do for a secret): if VAR_FILE is set and non-empty, read that file, strip exactly one trailing \\n (and a preceding \\r), use the content as VAR; if both VAR and VAR_FILE are set non-empty, fail startup with an error naming both variables (never the value); an unreadable or empty file is a startup error naming the path. Cover at least JWT_SECRET, JOIN_TOKEN_SECRET, every JOIN_TOKEN_SECRET_<GAME> the gateway reads (main.go:163), REDIS_PASSWORD, NAKAMA_HTTP_KEY. Never log a value. Table-driven Go tests next to the code for each variable: file only, env only, both set (error), missing file, empty file, trailing newline/CRLF trimmed. Run go vet ./... and go test ./... -race in backend/shared and backend/gateway. CHANGELOG entries in backend/shared/CHANGELOG.md and backend/gateway/CHANGELOG.md; document the *_FILE variables in backend/gateway/docs/ (the env/config reference). Non-tenant stacks must keep working unchanged (env vars still accepted).",
+      "paths": [
+        "backend/shared/config/",
+        "backend/gateway/cmd/gateway/",
+        "backend/shared/CHANGELOG.md",
+        "backend/gateway/CHANGELOG.md",
+        "backend/gateway/docs/"
+      ],
+      "placement": "shared",
+      "grade": "standard",
+      "grade_reason": "Small config helper with tests across two Go modules; follows existing env lookup code.",
+      "checks": [
+        "cd backend/shared && go vet ./... && go test ./... -race",
+        "cd backend/gateway && go vet ./... && go test ./... -race"
+      ]
+    },
+    {
+      "id": "secret-files",
+      "kind": "code",
+      "deps": [
+        "prune-secrets",
+        "gateway-file"
+      ],
+      "objective": "Owner decision 2026-12-20, criterion: no plaintext tenant secret on disk anywhere, including /var/lib/docker/containers/*/config.v2.json (container Env and Args). Today tenant_compose_run (backend/deploy/tenant/secrets.sh) exports the decrypted secrets into the compose environment, so docker-compose.yml interpolates them into service environment: and command/entrypoint args (nakama --database.address user:pass@..., --console.password, --socket.server_key, --runtime.http_key, session keys; postgres-game-roles PGPASSWORD; redis --requirepass; gateway; gameserver-dotnet GAME_DB_URL, REDIS_PASSWORD, NAKAMA_HTTP_KEY, TRANSPORT_KEY, JOIN_TOKEN_SECRET; redis-exporter; any other tenant-profile service). Change it, for tenant stacks only (docker-compose.yml itself and non-tenant stacks unchanged; it is not an owned path): (1) at deploy/start/rotate decrypt the store into a per-tenant secrets dir on the existing tmpfs runtime root (next to the runtime TLS dir: $TENANT_RUNTIME_DIR/<id>/secrets, dir 0700/0500, one file per key mode 0400, owned so each container user can read only what it needs; same squatting, tmpfs, symlink and preserve rules as the runtime TLS dir; removed by stop/deprovision and by the EXIT trap on failure unless a live stack mounts it). (2) New overlay backend/deploy/tenant/compose.runtime-secrets.yml, loaded by tenant_compose_run for every tenant compose call (like compose.runtime-tls.yml, long-syntax bind, read_only, create_host_path: false) that bind-mounts that dir read-only into each service that needs secrets and replaces each secret environment entry and secret-bearing command with file-based ones (use the !reset/!override compose tags; POSTGRES_PASSWORD_FILE for postgres images; *_FILE for the gateway, which backend/shared/config now supports via subtask gateway-file; for shell images (nakama, redis, postgres-game-roles, gameserver-dotnet on alpine, redis-exporter or its --redis.password-file) a small POSIX sh entrypoint wrapper under backend/deploy/tenant/ that reads the files and execs the original binary with the same args, so values exist only in process memory; wrappers never use set -x and never print a value; healthchecks too must not carry secrets in config). (3) tenant_compose_run must no longer export secret values into the compose process environment for up/run (compose still needs non-secret interpolation; for ps/down no secrets at all). (4) rotate <id> <class> rewrites the files on tmpfs and recreates the affected services (existing rotation flow and verification stay). Tests in backend/deploy/tests/tenant/: render the merged config with docker compose config when Docker exists (and a fake-docker argument check otherwise, labelled NOT_AVAILABLE in the case name) and assert that no secret value appears in any service environment, command, entrypoint or healthcheck; secrets dir mode/owner/cleanup on success and failure; rotation rewrites files; stop/deprovision/purge remove the dir; export/backup/purge suites still pass. Update TENANTS.md (design note: residual config.v2.json closed, how secrets reach each service) and backend/deploy/CHANGELOG.md. Also fix the two accepted minors if cheap: rotate-tenant.sh rollback must not remove the runtime dir or recreate services when the forward path never reached compose up; secrets.sh runtime TLS prepare publishes the key before the cert. Run tenant_test.sh in WSL and shellcheck -S error.",
+      "paths": [
+        "backend/deploy/tenant/",
+        "backend/deploy/tests/tenant/",
+        "backend/deploy/docs/TENANTS.md",
+        "backend/deploy/CHANGELOG.md"
+      ],
+      "placement": "shared",
+      "grade": "heavy",
+      "grade_reason": "Security-critical secret delivery change across every tenant service, compose merge semantics and runtime cleanup; a wrong guess leaks secrets or takes tenants down.",
+      "checks": [
+        "bash backend/deploy/tests/tenant/tenant_test.sh (WSL) green",
+        "shellcheck -S error backend/deploy/tenant/*.sh backend/deploy/tests/tenant/*.sh clean"
+      ]
+    },
+    {
+      "id": "drill-2",
+      "kind": "code",
+      "deps": [
+        "review-fixes"
+      ],
+      "objective": "Live re-drill on the test VM (read backend/deploy/docs/drills/2026-12-20-tenant-secrets.md for host, method and evidence format; reuse its scripts). Build the gateway and gameserver images from this branch on the VM. Throwaway tenant: provision, deploy, then prove no secret value on disk: for every tenant container, scan /var/lib/docker/containers/<id>/config.v2.json and hostconfig.json, docker inspect output, the compose project files, state/ and the deploy dir for every secret value; print only match counts per scope plus a positive control (a value planted in a tmp file is found), never values. Rotate one secret of each class (database, redis, token, nakama, client, unused, tls) with external smoke PASS after each and repeat the config.v2.json scan after the rotations. Also exercise start after stop, and a host reboot (or docker restart) with start --apply recovery, then the scan again. Purge the tenant and confirm no runtime dir remains. Record a new drill file backend/deploy/docs/drills/2026-12-20-tenant-secrets-files.md (or append a dated section to the existing drill doc) with run ids, branch SHA, per-step results and counts. Update TENANTS.md drill references and one CHANGELOG line. Never commit or print a secret, never touch .env.",
+      "paths": [
+        "backend/deploy/docs/drills/",
+        "backend/deploy/docs/TENANTS.md",
+        "backend/deploy/CHANGELOG.md"
+      ],
+      "placement": "shared",
+      "grade": "standard",
+      "grade_reason": "Follows the existing drill pattern on the same VM; evidence only.",
+      "checks": [
+        "drill doc records 0 matches in config.v2.json for all tenant containers with positive control",
+        "7 rotations with external smoke PASS"
+      ]
+    },
+    {
+      "id": "review-fixes",
+      "kind": "code",
+      "deps": [
+        "secret-files"
+      ],
+      "objective": "Fix verify findings at ac74e99 (report C:\\Users\\duycu\\.local\\state\\rpg-factory\\pipeline\\s4-e-tenant-secrets\\tenant-secrets__review-ac74e99ef9a2.md): (1) backend/deploy/tenant/provision-tenant.sh:50 runs the `sudo -n true` preflight only with TLS on, but tenant_runtime_secrets_prepare (secrets.sh) always needs `sudo -n chown 65532:65532` for a non-root operator; run the preflight whenever the caller is not root, with a test in backend/deploy/tests/tenant/ for a --no-tls non-root provision without sudo refusing before any state is written. (2) backend/deploy/docs/TENANTS.md:1426 drill claim: say the 2026-12-20 drill covered the pre-file-delivery implementation and that the file-delivery re-drill is recorded in drills/ (drill-2 will add the link). Run full tenant_test.sh in WSL and shellcheck -S error; report exact counts. Do not touch backend/deploy/docs/drills/.",
+      "paths": [
+        "backend/deploy/tenant/provision-tenant.sh",
+        "backend/deploy/tests/tenant/",
+        "backend/deploy/docs/TENANTS.md",
+        "backend/deploy/CHANGELOG.md"
+      ],
+      "placement": "shared",
+      "grade": "light",
+      "grade_reason": "One preflight condition, one test, one doc sentence."
+    }
+  ]
+}

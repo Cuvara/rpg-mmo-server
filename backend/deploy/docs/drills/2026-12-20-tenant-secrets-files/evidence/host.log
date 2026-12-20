@@ -1,0 +1,13 @@
+Sun Dec 20 09:32:28 UTC 2026
+x86_64
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        48G   39G  8.8G  82% /
+tmpfs           3.8G     0  3.8G   0% /dev/shm
+               total        used        free      shared  buff/cache   available
+Mem:            7776        4326         191         101        3677        3449
+Swap:           4095         823        3272
+Docker Compose version v5.8.1
+/usr/local/bin/age
+/usr/local/bin/age-keygen
+/usr/bin/shred
+/usr/bin/python3

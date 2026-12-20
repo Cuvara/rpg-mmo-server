@@ -21,7 +21,10 @@ match the hosting-platform API operations (see
   (see [Anonymous volumes](#anonymous-volumes)) and after `down` it removes them.
 - `purge` is the only verb that deletes a tenant's data volumes. Without `--apply` it
   is a read-only plan. See [Purge a tenant](#purge-a-tenant).
-- `deploy --apply` is the only other verb that stops and starts containers: it
+- `secrets-migrate` runs no Docker. `rotate --apply` recreates the containers of one secret class and, for
+  `database`, runs `psql` in the two PostgreSQL containers; without `--apply` it prints its plan only. See
+  [Secrets at rest](#secrets-at-rest).
+- `deploy --apply` also stops and starts containers: it
   swaps the game server image of one tenant and touches no other service. Without
   `--apply` it only prints its plan and makes no Docker, curl or Go call.
   `history` reads one file and never calls Docker.
@@ -37,7 +40,10 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 
 | Path | Role |
 |------|------|
-| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export`, `purge`, `prune-retired` |
+| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export`, `purge`, `prune-retired`, `secrets-migrate`, `rotate` |
+| `tenant/secrets.sh` | Library sourced by `lib.sh`: age encryption of the secret store and the TLS key, the in-memory secret array, the tmpfs runtime TLS directory and `tenant_compose_run`; sourcing runs nothing. See [Secrets at rest](#secrets-at-rest) |
+| `tenant/secrets-migrate.sh (<id> \| --all) [--apply]` | Encrypts the secrets of existing live and retired plaintext tenants; idempotent, dry run by default |
+| `tenant/rotate-tenant.sh <id> <class> [--apply] [--client-release]` | Transactional rotation of one secret class with restart, health check, smoketest and rollback; dry run by default |
 | `tenant/export-tenant.sh <id> [--dir <export-root>] [--apply] [--json]` | Plain customer data export (both Postgres databases as custom-format and plain dumps, manifest, checksums); see [Customer data export](#customer-data-export) |
 | `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets] [--tls-host <host>]... [--no-tls] [--no-sealed]` | Allocate ports, build the env file, require sealed transport, create the tenant certificate (TLS is the default), add the registry row, print the up command |
 | `tenant/deprovision-tenant.sh <id> [--apply [--force]] [--firewall aws-sg]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row, retire the env file and the certificate directory and remove the tenant's recorded anonymous volumes (named volumes stay); `--firewall aws-sg` also revokes the three public ingress rules |
@@ -47,16 +53,22 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tenant/backup-tenants.sh [--apply] [--tenant <id>]...` | Back up every registered tenant: meta DB, game-state DB and Redis dumped, age-encrypted and copied off host under a per-tenant prefix, with a failure alert; see [DISASTER-RECOVERY.md, Per-tenant backups](DISASTER-RECOVERY.md#per-tenant-backups) |
 | `tenant/restore-tenant.sh <id> (--set <set-id> \| --latest) --identity <file> [--dir <dir>] [--apply] [--force]` | Restore one tenant's offsite set into its registered containers; dry run by default, refuse existing data without `--force` |
 | `systemd/rpg-tenant-backup.service`, `rpg-tenant-backup.timer`, `rpg-notify-failure@.service`, `tenant-backup.env.example` | Daily schedule for `backup-tenants.sh` and the failure notifier; installed by the operator |
-| `tenant/prune-retired.sh [--apply] [--days N]` | Delete retired env files and TLS directories older than 30 days; leaves an env tombstone; dry run by default; see [Retired env retention](#retired-env-retention) |
+| `tenant/prune-retired.sh [--apply] [--days N]` | Delete retired env files, encrypted secret stores and TLS directories older than 30 days; leaves an env tombstone; dry run by default; see [Retired env retention](#retired-env-retention) |
 | `systemd/rpg-tenant-retired-prune.service`, `rpg-tenant-retired-prune.timer` | Daily `prune-retired.sh --apply` at 05:30 UTC (randomized 10 min); installed by the operator, not enabled by any session |
 | `tenant/lib.sh` | Shared helpers (id validation, paths, lock, registry lookup, compose command), sourced by all scripts |
 | `tenant/state/history/<id>.tsv` | Release history of the tenant, mode 600, kept after deprovision (gitignored) |
 | `tenant/state/tenants.tsv` | Tenant registry (gitignored) |
-| `tenant/state/env/<id>.env` | Per-tenant env file, mode 600 (gitignored) |
+| `tenant/state/env/<id>.env` | Per-tenant env file, mode 600, **non-secret configuration only** after migration: each secret key is a `# KEY: encrypted in state/secrets/<id>.env.age` comment (gitignored) |
+| `tenant/state/secrets/<id>.env.age` | age ciphertext of every tenant secret as `KEY=value` lines, mode 600 (gitignored); see [Secrets at rest](#secrets-at-rest) |
 | `tenant/state/retired/<id>.env` | Env file of a deprovisioned tenant, mode 600 (gitignored). Pruned 30 days after deprovision, see [Retired env retention](#retired-env-retention) |
 | `tenant/state/retired/<id>.env.pruned` | Tombstone left when the retired env file was pruned, mode 600, no secrets (gitignored): `schema`, `tenant_id`, `retired_at`, `pruned_at`, `days` |
-| `tenant/state/tls/<id>/tls.crt`, `tls.key` | Tenant certificate (0644) and private key (0400, owner 65532), see [TLS](#tls) (gitignored) |
-| `tenant/state/retired/<id>.tls/` | Certificate directory of a deprovisioned tenant, kept for 30 days so `--reuse-secrets` restores the same pin, then pruned with the env file (gitignored) |
+| `tenant/state/retired/<id>.secrets.age` | Secret store of a deprovisioned tenant, mode 600 (gitignored) |
+| `tenant/state/history/<id>.secrets.tsv` | Rotation log, mode 600: `time class keys result reason`, key names only, never values; kept after purge |
+| `tenant/state/tls/<id>/tls.crt`, `tls.key.age` | Tenant certificate (0644) and age ciphertext of its private key (0600); no plaintext `tls.key` on disk, see [TLS](#tls) (gitignored) |
+| `$TENANT_RUNTIME_DIR/<id>/tls/` | Runtime TLS directory in tmpfs (default `/dev/shm/rpg-mmo-tenants`): `tls.crt` and the decrypted `tls.key` (0400, owner 65532) while the tenant runs; mounted into nakama and gateway as `TLS_DIR` |
+| `$TENANT_RUNTIME_DIR/<id>/secrets/` | Operator-owned 0700 tmpfs directory; one 0400 file per secret, owned by uid 65532. Each service receives only its required files through read-only binds with `create_host_path: false` |
+| `tenant/compose.runtime-secrets.yml`, `tenant/tenant-secret-entrypoint.sh` | Tenant-only file mounts and startup loaders; Compose >= 2.24.4 is required for `!reset` and `!override` |
+| `tenant/state/retired/<id>.tls/` | Certificate directory of a deprovisioned tenant (`tls.crt`, `tls.key.age`), kept so `--reuse-secrets` restores the same pin (gitignored) |
 | `tenant/state/volumes/<id>.anonymous` | Ledger of the tenant's anonymous Docker volumes (one 64-hex name per line, mode 600, gitignored); see [Anonymous volumes](#anonymous-volumes) |
 | `tenant/state/purged/<id>.json` | Latest purge record of a tenant (mode 600 file in a 0700 directory, gitignored, no secrets); a later lifecycle archives it as `<id>.<UTC>.json`; see [Purge a tenant](#purge-a-tenant) |
 | `tenant/watch/<id>.targets` | Watch target file of a started tenant: one `<service> <port> <path>` line per service, mode 0644, no secret (gitignored). See [Decision](#decision-how-a-tenant-is-watched) |
@@ -68,6 +80,9 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tests/tenant/restore_test.sh` | Offline restore contracts using the existing offsite, PostgreSQL and Redis helpers with fake docker, age and aws |
 | `tests/tenant/deploy_test.sh` | Bash tests for `deploy` and `history`; `tenant_test.sh` runs it as one case |
 | `tests/tenant/export_test.sh` | Offline export contracts (fake docker): dry run writes nothing, `--apply` manifest and checksums, no secrets or other tenants, failure exits non-zero; `tenant_test.sh` runs it as one case |
+| `tests/tenant/secrets_test.sh` | Offline contracts for encrypted tenants: migration (dry run, idempotence, conflicts), deploy-time decryption and cleanup, runtime directory rules, and that no secret value remains in state, the deploy tree or the runtime directory; `tenant_test.sh` runs it as one case |
+| `tests/tenant/rotate_test.sh` | Offline contracts for `rotate`: every class, dry run, `--client-release`, rollback and the rotation log; `tenant_test.sh` runs it as one case |
+| `tests/tenant/fake-age.sh` | Stdin/stdout stand-in for `age` and `age-keygen` used by the tenant suites when real `age` is not on PATH |
 | `tests/tenant/purge_test.sh` | Offline purge contracts (fake docker): 18 refusal modes, export and waiver happy paths, dry run, failed-removal retry, backup-lock refusal, tenant id `tenant`, reused ids and per-volume statuses, each checking that another tenant and the main stack stay untouched; `tenant_test.sh` runs it as one case |
 
 `tenant/state/` is listed in `backend/deploy/.gitignore`. Nothing under it is committed.
@@ -91,12 +106,14 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `stop <id>` | `--apply` | Only with `--apply`: anonymous volume ledger | With `--apply`: `docker ps -a`, `docker inspect` and `docker volume inspect` (record), `docker compose down`, then `docker volume rm` of the recorded anonymous volumes | With `--apply` | Tenant not registered; env file unreadable; the anonymous volumes could not be recorded (containers retained); compose failed; lock timeout |
 | `purge <id>` | `--export-manifest <path>` or `--waiver <id>` (exactly one), `--apply`, `--json` | Only with `--apply`: purge record, then removal of volumes, retired env file and certificate directory, ledger, local backup copies and watch file | `docker ps -a`, `docker volume ls` and `docker volume inspect` (read only); with `--apply` also `docker volume rm` | With `--apply` (and the backup run lock) | See [Purge a tenant](#purge-a-tenant) |
 | `prune-retired` | `--apply`, `--days N` | Only with `--apply`: tombstone `state/retired/<id>.env.pruned`, then removes expired `state/retired/<id>.env` files and `<id>.tls` directories | No | With `--apply` | Cannot stat, write the tombstone or remove a retired entry; lock timeout. Exit `2`: bad `--days` or flag |
-| `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; TLS configured but `TLS_DIR/tls.crt` missing, `JWT_SECRET` missing or empty in the env file, `TENANT_SMOKETEST_BIN` not an executable file, or `curl` (and `go` without `TENANT_SMOKETEST_BIN`) not on PATH (all aborted before anything stops); health or smoketest failed (rolled back, or rollback failed); lock timeout |
+| `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; TLS configured but `TLS_DIR/tls.crt` missing, `JWT_SECRET` missing or empty in the decrypted secret store, plaintext secrets still in the env file (`secrets-migrate` first), no usable age identity, `TENANT_SMOKETEST_BIN` not an executable file, or `curl` (and `go` without `TENANT_SMOKETEST_BIN`) not on PATH (all aborted before anything stops); health or smoketest failed (rolled back, or rollback failed); lock timeout |
 | `history <id>` | `--json` | No | No | No | Never for a valid id (no file prints the header only) |
+| `secrets-migrate <id>` or `--all` | `--apply` | Only with `--apply`: `state/secrets/<id>.env.age` (or the retired store), the env file without secret values, `tls.key.age`; plaintext `tls.key` removed | No | Always (also for the dry run) | No tenant env file; conflicting duplicate or encrypted-versus-plaintext values; no valid age identity or recipient with `--apply`; round trip failed; lock timeout. See [Operator commands](#operator-commands) |
+| `rotate <id> <class>` | `--apply`, `--client-release` | Only with `--apply`: the secret store (or `tls.crt` and `tls.key.age`), rotation log | With `--apply`: `docker exec` of `psql` (class `database`), compose `up -d --no-deps --force-recreate` of the class's services, health and smoketest calls | Always | Class not one of the seven, plaintext secrets still present, store missing or incomplete, preflight failed; any step failed (rolled back, or rollback failed); lock timeout. Exit `2` for `client` and `tls` without `--client-release`. See [Rotate a secret class](#rotate-a-secret-class) |
 | `export <id>` | `--dir <export-root>`, `--apply`, `--json` | Only with `--apply`: the export directory (0700, files 0600) under the export root | With `--apply`: `docker inspect` and read-only `docker exec` calls to `pg_dump`, `pg_restore --list`, `pg_restore --no-owner --no-privileges -f -` and `psql` (`SHOW server_version`) in the tenant's two Postgres containers | With `--apply` | Tenant not registered; export directory exists; a Postgres container not running or not healthy; a dump failed or is unreadable; lock timeout |
 
 `--json` is accepted only by `list`, `status`, `history`, `export` and `purge`; `--apply` only by `start`, `stop`
-(and `provision`/`deprovision`/`deploy`/`endpoint`/`export`/`purge` through their scripts); `--dir` only by `export`; `--export-manifest` and `--waiver` only by `purge`; `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`. Any other combination, an unknown
+(and `provision`/`deprovision`/`deploy`/`endpoint`/`export`/`purge`/`secrets-migrate`/`rotate` through their scripts); `--dir` only by `export`; `--export-manifest` and `--waiver` only by `purge`; `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`. Any other combination, an unknown
 verb or a missing id exits `2` with usage on stderr.
 
 Provision requires sealed gameplay transport by default (`GAMESERVER_SEALED=require`), independently
@@ -205,8 +222,11 @@ never regenerated silently.
 
 `--reuse-secrets` is the explicit opt-in:
 
-- Stored secrets come from the live env file, else the retired env file. Every key in the
-  secret list (see [Env file and secrets](#env-file-and-secrets)) is copied verbatim.
+- Stored secrets come from the encrypted store `state/secrets/<id>.env.age`, else
+  `state/retired/<id>.secrets.age`; the env file (live, else retired) supplies the non-secret configuration.
+  Every key in the secret list (see [Env file and secrets](#env-file-and-secrets)) is copied verbatim into a
+  new store, so `--apply` needs a valid age identity. A tenant whose stored env file still has plaintext
+  secrets is refused: run `secrets-migrate` first.
 - With the flag but no existing state, it refuses ("nothing to reuse").
 - With the flag but only volumes and no stored env file, it refuses; restore the env file
   or [purge](#purge-a-tenant) the tenant. It never generates.
@@ -228,8 +248,8 @@ never regenerated silently.
   An explicit `--no-sealed` overrides the stored value with `off` for local tests only.
 - Output says `Secrets: reused from <relative path>` (otherwise `Secrets: generated`). Secret
   values are never printed; both modes print `<reused>` or `<random>`.
-- With TLS on, the stored `tls.crt` and `tls.key` (live directory, else the retired one) are reused byte for byte; see [TLS](#tls).
-- Under `--apply`, a retired env file is removed once its secrets live in the env file.
+- With TLS on, the stored `tls.crt` and `tls.key.age` (live directory, else the retired one) are reused byte for byte; see [TLS](#tls). A plaintext `tls.key` there is refused (`secrets-migrate` first).
+- Under `--apply`, a retired env file and a retired secret store are removed once the live ones are written.
 
 All checks run inside the lock under `--apply`. The volume check needs Docker: in a dry
 run a missing Docker or a failed `docker volume ls` prints a `WARNING` and continues;
@@ -259,36 +279,43 @@ active env file, and a fresh `provision --apply` of the same id removes a stale 
 
 ### Retired env retention
 
-A deprovisioned tenant's env file and TLS certificate directory are retained for 30 days (StudioHub
-`docs/retention.md`, class `retired_env_files`); after that, the env file, which holds the tenant's
-secrets, and its retired certificate directory are deleted. `tenant.sh prune-retired` does this:
+A deprovisioned tenant's env file, encrypted secret store and TLS certificate directory are retained for
+30 days (StudioHub `docs/retention.md`, class `retired_env_files`); after that, the env file, its
+`state/retired/<id>.secrets.age` ciphertext, and its retired certificate directory are deleted.
+`tenant.sh prune-retired` does this:
 
 ```bash
 tenant/tenant.sh prune-retired                  # dry run (default): lists, changes nothing, takes no lock
-tenant/tenant.sh prune-retired --apply          # tombstone env files, then delete expired env files and TLS dirs
+tenant/tenant.sh prune-retired --apply          # tombstone env files, then delete expired env files, stores and TLS dirs
 tenant/tenant.sh prune-retired --days 45        # other window (also env TENANT_RETIRED_ENV_DAYS); integer >= 1
 ```
 
-- **Scope.** Regular files `state/retired/<id>.env` and real directories `state/retired/<id>.tls/`
-  with a valid tenant id. Symlinks, other file types and invalid ids are skipped and reported, never
+- **Scope.** Regular files `state/retired/<id>.env`, `state/retired/<id>.secrets.age` and real
+  directories `state/retired/<id>.tls/` with a valid tenant id. An env file and its encrypted store
+  are one retention unit. Symlinks, other file types and invalid ids are skipped and reported, never
   followed. Volumes, local backups, the registry and off-host sets are never touched.
-- **Age.** For each file or directory, `now - max(mtime, ctime)`. ctime only moves forward, so an old
-  entry without the deprovision `touch` is never pruned earlier than 30 days after its retirement.
+- **Age.** An env and its store use the env file's `now - max(mtime, ctime)` age; deprovision touches
+  that env file at retirement. A store with no env uses its own `now - max(mtime, ctime)` age. ctime
+  only moves forward, so an old entry without the deprovision `touch` is never pruned earlier than 30
+  days after its retirement.
 - **Pruned only when** the age is greater than the window, the id has no row in `state/tenants.tsv`,
   and no active env file exists; TLS directories also require no active `state/tls/<id>` directory.
   Otherwise the entry is skipped with a reason: `registered`, `active env`, `active tenant` or
   `too young: restorable until <UTC date>`.
-- **Output.** One line per entry, `would prune|pruned|skip (<reason>): state/retired/<id>.env|<id>.tls
-  (retired <UTC>, age <d>d)`, followed by separate `retired env files: ...` and `retired TLS
-  directories: ...` summary lines. File contents and key material are never printed. Exit `0`
+- **Output.** One line per entry, `would prune|pruned|skip (<reason>): state/retired/<id>.env|<id>.secrets.age|<id>.tls
+  (retired <UTC>, age <d>d)`. A paired store is listed with its env file. The output is followed by
+  `retired encrypted secret stores: ...`, `retired env files: ...` and `retired TLS directories: ...`
+  summary lines. File contents and key material are never printed. Exit `0`
   also when nothing is to be pruned or `state/retired` does not exist; `1` failure; `2` usage.
 - **Tombstone.** Before deleting, `--apply` writes `state/retired/<id>.env.pruned` (mode 600,
   temp file plus move) with `schema=rpg-mmo.retired-env-pruned/1`, `tenant_id`, `retired_at`,
-  `pruned_at` and `days`, and no secret. If the tombstone cannot be written, the env file stays.
+  `pruned_at`, `days` and `secrets_store_pruned=1|0`, and no secret. If the tombstone cannot be
+  written, the env file and its encrypted store stay.
 - **Lock.** `--apply` takes the tenant state lock, like `deprovision` and `purge`, so it never
   races them or `provision`.
 - **After pruning.** `provision --reuse-secrets` for that id refuses and names the env tombstone: the
-  secrets that opened the retained named volumes are gone. TLS and env entries are evaluated
+  secrets that opened the retained named volumes are gone. The encrypted store is pruned with the env
+  file, so TLS and env entries are evaluated
   independently, so if the certificate directory is pruned while its env file remains, secret reuse
   cannot restore the original pin; `provision --reuse-secrets` refuses the incomplete TLS pair.
   Purge proof still comes from the env tombstone after the env file is pruned. Deprovision keeps those volumes, so a
@@ -405,12 +432,13 @@ tenant/tenant.sh purge <id> --waiver <waiver-id> --json   # one JSON object on s
 |------|--------|
 | Named volumes | Every volume labelled with project `rpg-t-<id>` (`docker volume rm`) |
 | Anonymous volumes | The ledger's volumes, and the ledger `state/volumes/<id>.anonymous` |
-| Retired state | `state/retired/<id>.env`, its tombstone `state/retired/<id>.env.pruned` and `state/retired/<id>.tls/` |
+| Retired state | `state/retired/<id>.env`, its tombstone `state/retired/<id>.env.pruned`, `state/retired/<id>.secrets.age` and `state/retired/<id>.tls/` (with `tls.key.age`) |
+| Runtime directory | `$TENANT_RUNTIME_DIR/<id>` (the tmpfs TLS key), if present |
 | Registry row | Already removed by `deprovision`; the plan reports it as `absent` and purge refuses if it reappears |
 | Local backup copies | `<TENANT_BACKUP_ROOT>/<id>/` (default `/var/backups/rpg-mmo-tenants`) and this tenant's rows in the shared run manifests `<root>/runs/*.tsv`; the header and other tenants' rows stay, including when the tenant id is `tenant` |
 | Watch file | `tenant/watch/<id>.targets` (`TENANT_WATCH_DIR`), if present |
 
-**What it keeps.** Release history `state/history/<id>.tsv`: it holds image references and never env contents, so it carries no secret and is retained as the tenant's deploy trail.
+**What it keeps.** Release history `state/history/<id>.tsv`: it holds image references and never env contents, so it carries no secret and is retained as the tenant's deploy trail. The rotation log `state/history/<id>.secrets.tsv` is retained for the same reason: key names and results only, no values. Off-host sets also carry the encrypted secret store (`secrets/<id>.env.age`, `secrets/tls.key.age`); like the dumps they stay until the bucket lifecycle expires them, and the recovery key still opens them until then.
 **Off-host backup sets are not deleted**: the backup role has no delete permission (see
 [DISASTER-RECOVERY.md, Variant B](DISASTER-RECOVERY.md#variant-b-no-delete-role-retention-by-bucket-lifecycle-aws-s3)).
 They expire by the bucket lifecycle (current versions after 35 days, noncurrent versions 7 days
@@ -866,15 +894,17 @@ Every command is printed with a `+ ` prefix before it runs. The lock is taken fi
 
 ### Smoketest credentials
 
-The smoketest signs and validates tokens with the tenant's own secrets, so `deploy` reads them from
-`tenant/state/env/<id>.env` and passes `JWT_SECRET`, `NAKAMA_SERVER_KEY` and `TRANSPORT_KEY` to the smoketest
-process only (through `env`, never exported in the deploy shell). The operator does **not** export them. Before
+The smoketest signs and validates tokens with the tenant's own secrets, so `deploy` decrypts them
+from the tenant's secret store (`tenant/state/secrets/<id>.env.age`, see [Secrets at rest](#secrets-at-rest))
+into memory and passes `JWT_SECRET`, `NAKAMA_SERVER_KEY` and `TRANSPORT_KEY` to the smoketest
+process only (through the smoketest's own environment, never on its command line and never exported in the
+deploy shell). The operator does **not** export them. Before
 #561 the smoketest got none, failed to authenticate and every deploy rolled back.
 
-- **Precedence:** the env file always wins. A `JWT_SECRET`, `NAKAMA_SERVER_KEY` or `TRANSPORT_KEY` exported in the
-  operator's shell is ignored, because the running tenant uses the file. A key absent from the file reaches the
-  smoketest as an empty value, not as the operator's value.
-- **Required:** `JWT_SECRET`. If it is missing or empty, the dry run prints a `preflight` line on stderr and
+- **Precedence:** the store always wins. A `JWT_SECRET`, `NAKAMA_SERVER_KEY` or `TRANSPORT_KEY` exported in the
+  operator's shell is ignored, because the running tenant uses the store. A key absent from the store reaches the
+  smoketest as an empty value, not as the operator's value. `deploy` never reads these three from the env file.
+- **Required:** `JWT_SECRET`. A dry run decrypts nothing and does not check it. If it is missing or empty in the store,
   `--apply` exits `1` with result `aborted` before any container stops. `NAKAMA_SERVER_KEY` and `TRANSPORT_KEY` are
   optional for this check.
 - **Redaction:** the `+ ` command echo prints each of the three as `NAME=<redacted>`, in the dry-run plan and under
@@ -1135,11 +1165,17 @@ appends the key when absent.
   `REDIS_PASSWORD`, `JWT_SECRET`, `JOIN_TOKEN_SECRET`, `NAKAMA_CONSOLE_PASSWORD`,
   `NAKAMA_SERVER_KEY`, `NAKAMA_HTTP_KEY`, `GRAFANA_ADMIN_PASSWORD`, `TRANSPORT_KEY`,
   and every MinIO credential key that `.env.example` names, commented or not.
+  The values are written to the age-encrypted store `state/secrets/<id>.env.age` together with
+  `GAME_DB_URL`; the env file keeps only a `# KEY: encrypted in state/secrets/<id>.env.age` comment per key.
+  `provision --apply` therefore needs a valid age identity; a dry run does not. See
+  [Secrets at rest](#secrets-at-rest).
 
 - **TLS (default on):** `TLS_DIR` (absolute path of the tenant certificate directory),
   `GATEWAY_TLS_CERT`, `GATEWAY_TLS_KEY`, `NAKAMA_TLS_CERT`, `NAKAMA_TLS_KEY`, `NAKAMA_URL=https://nakama:7350` and
   `NAKAMA_TLS_PIN`. The `*_TLS_*` and `NAKAMA_TLS_PIN` values are the fixed in-container paths from
-  `docker-compose.tls.yml`. None is a secret; the key stays in `TLS_DIR/tls.key`, never in the env file.
+  `docker-compose.tls.yml`. None is a secret; the key is never in the env file: it is
+  `TLS_DIR/tls.key.age` on disk and a decrypted `tls.key` only in the tmpfs runtime directory, which compose
+  receives as `TLS_DIR` at `start`, `deploy` and `rotate`.
   With `--no-tls` these keys keep their template values (empty).
 
 After generation the script checks that no secret key still holds a value found in
@@ -1147,6 +1183,299 @@ After generation the script checks that no secret key still holds a value found 
 values are never printed: a dry run shows the key names with `<random>`, or
 `<reused>` with `--reuse-secrets` (see [Re-provisioning rule](#re-provisioning-rule),
 which copies the stored values instead of generating).
+
+## Secrets at rest
+
+Every tenant secret is encrypted at rest with [age](https://age-encryption.org). The
+plaintext exists only in process memory and in protected tmpfs files
+while the tenant runs. This section is the design note and the operator procedure. The
+implementation is `tenant/secrets.sh`; the implementation contract is
+`docs/plans/tenant-secrets/design.md` at the repository root, including file delivery.
+
+### Design note
+
+**What was wrong.** `tenant/state/env/<id>.env` (mode 600) held the configuration and every
+secret in plain text, and `tenant/state/tls/<id>/tls.key` was a plaintext private key. Anything
+that copied the state directory (a disk image, a snapshot, a tarball of the deploy tree) copied
+every credential of the tenant.
+
+**What is encrypted, what stays plain.**
+
+| Item | Form on disk now |
+|------|------------------|
+| `POSTGRES_PASSWORD`, `POSTGRES_GAME_PASSWORD`, `POSTGRES_GAME_APP_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET`, `JOIN_TOKEN_SECRET`, `NAKAMA_CONSOLE_PASSWORD`, `NAKAMA_SERVER_KEY`, `NAKAMA_HTTP_KEY`, `GRAFANA_ADMIN_PASSWORD`, `TRANSPORT_KEY`, the `MINIO_*` credentials named by `.env.example`, and `GAME_DB_URL` (it embeds the game app password) | One age ciphertext, `state/secrets/<id>.env.age`, `KEY=value` lines. The env file keeps a `# KEY: encrypted in state/secrets/<id>.env.age` comment in place of each line |
+| TLS private key | `state/tls/<id>/tls.key.age`; decrypted only into the tmpfs runtime directory |
+| Ports, compose project and name prefix, `GAMESERVER_SEALED`, `GAMESERVER_PUBLIC_ADDR`, `TENANT_PUBLIC_HOST`, image references, `TLS_DIR` and the in-container TLS paths, database and user names, `tls.crt` (the public pin), the release history and the rotation log | Plain. None is a credential. The rotation log holds key names, never values |
+
+**Threat model.** Three threats, and which key placement covers which.
+
+| Threat | What the attacker has | Covered by | Not covered |
+|--------|-----------------------|------------|-------------|
+| Disk theft (stolen or discarded drive, cloud snapshot, image of the volume) | The disk contents while the tenant is down or after the fact | The state directory holds ciphertext and non-secret config only; the runtime TLS key lives in tmpfs and is gone at power-off. **The age identity must not be on the stolen disk**: put it on separate storage, or load it into tmpfs at boot (`TENANT_SECRETS_IDENTITY=/dev/shm/...`) | An identity at the default `$HOME/.config/rpg-mmo/tenant-secrets/identity` on the same disk opens the ciphertext of anyone who steals the whole disk. Identity placement is what decides this threat |
+| Backup or archive leak (offsite bucket, local backup root, tarball of `backend/deploy`, customer export) | A copy of files the tools write elsewhere | `backup-tenants.sh` copies **ciphertext only** into the set (`secrets/<id>.env.age`, `secrets/tls.key.age`); the identity must lie outside `DEPLOY_DIR` and `STATE_DIR`, so an archive of either never carries it; `export` never includes secrets; the rotation log has names only | A backup or archive taken **before** migration still holds plaintext. A recovery recipient's private key opens every backup that was encrypted to it |
+| Other users on the host (an unprivileged login, a compromised unrelated service) | Read access as another non-root uid | Ciphertext and identity permissions are checked; the runtime root and secrets directory are operator-owned 0700, and secret files are 0400. Each container sees only the files it needs. Compose receives paths and non-secret configuration | Root, the Docker socket, and process memory or argv exposed through an unrestricted host `/proc` |
+
+**Residuals.** These are limits of the design, not defects to be fixed by the operator.
+
+- **Old container metadata requires recreation.** The tenant overlay closes the
+  `config.v2.json` residual: it removes secret environment entries, commands and entrypoints from
+  the merged configuration. Docker records file paths and wrapper names only. Run
+  `tenant.sh start <id> --apply` once on upgrade to recreate every service with this overlay;
+  `deploy` alone recreates only the game server and cannot remove other legacy containers' metadata.
+  Previously recorded values can remain in old disk snapshots or freed blocks; rotate them after upgrading.
+- **The `docker` group is root.** A user who can talk to the Docker socket can read any container's
+  environment, mount the host filesystem and read the runtime key. Do not add tenants' operators or
+  other services to that group.
+- **Nakama and Redis still receive secrets as process argv.** Their wrappers read files after
+  container creation and exec the original binary with its required arguments. Other host users
+  can read those values with `ps` or `/proc/<pid>/cmdline` unless host process visibility is restricted.
+  The tenant delivery path does not write these later argv values to disk or Docker's container configuration.
+  The game server and role provisioner receive their values in the process environment after startup.
+  Host `/proc` can expose those values too. Mount `/proc` with
+  `hidepid=2` on a shared host. Redis health and heartbeat probes use `REDISCLI_AUTH` read from a file.
+- **Freed blocks after migration.** `secrets-migrate` destroys the plaintext env file and
+  `tls.key` with `shred -f -u` (or `rm -f` when `shred` is not installed). On a journaling,
+  copy-on-write or SSD filesystem, or under a snapshot, the old bytes can survive in freed blocks, in the
+  journal or in the snapshot. Older backups of the state directory keep them as well. If that matters,
+  treat the pre-migration values as exposed and rotate every class after migrating (the `client` and `tls`
+  classes need a client release).
+- **Identity on the same disk** does not stop theft of the whole disk (see the table). It stops a copy of
+  the state directory or of a backup only.
+- **Runtime files are plaintext in tmpfs.** While the tenant runs, root and each consuming container
+  can read its mounted 0400 files. tmpfs pages can be swapped out: use encrypted swap, or no swap,
+  on a tenant host, and keep core dumps and process-memory captures off persistent storage.
+- **Database rotation and statement logging.** `rotate <id> database` sets the new password with
+  `ALTER ROLE ... PASSWORD`. The password reaches `psql` through its environment (`\getenv`), so it
+  is on no command line, but `ALTER ROLE` is a DDL statement: if PostgreSQL `log_statement` is `ddl` or
+  `all`, the server log records the password. The tenant compose stacks do not enable statement logging by
+  default. Do not enable it during a rotation.
+- **Database rotation preserves existing data containers.** `ALTER ROLE` changes the login;
+  PostgreSQL receives only `POSTGRES_PASSWORD_FILE` in Docker's configuration. Its initial file bind
+  can retain the previous tmpfs inode until recreation; this does not reset passwords in an existing DB.
+- **Export withholds diagnostics for encrypted tenants.** `export` never decrypts the store, so it cannot
+  redact container diagnostics by value. For a tenant with `state/secrets/<id>.env.age` it replaces every
+  diagnostic line of a failing `pg_dump` or `pg_restore` with `[tenant-export] database diagnostic withheld (encrypted tenant)`
+  (`redact_log` in `export-tenant.sh`). To debug a failed export, run the Postgres tools by hand.
+
+**Key placement and recovery recipients.**
+
+- `TENANT_SECRETS_IDENTITY` is the age private key file. Default
+  `$HOME/.config/rpg-mmo/tenant-secrets/identity`. It must be a regular file (not a symlink) owned by the
+  effective user, readable, with no group or other permission bits, and **outside** `DEPLOY_DIR`
+  and `STATE_DIR`. Otherwise every command that needs it exits `1`.
+- Every write encrypts to the identity's own public key (`age-keygen -y`) **plus** each line of
+  `TENANT_SECRETS_RECIPIENTS_FILE` when set. Put the public key of an offline recovery identity there: the
+  backup carries the ciphertext and the recovery private key opens it after the host is lost (see
+  [DISASTER-RECOVERY.md](DISASTER-RECOVERY.md#tenant-secrets-in-backups)). The public key of the
+  offsite backup identity can serve as that recipient, so one offline key opens both.
+- A recipient added later reaches only ciphertext written afterwards. `rotate <id> unused --apply`
+  rewrites the whole store with the current recipients and restarts nothing; `tls.key.age` is re-encrypted
+  only by `rotate <id> tls`.
+- The identity that opens the tenant secrets is **a different key from the offsite backup identity**.
+  The offsite private key never touches the host; the tenant-secrets identity must be readable by the
+  user that runs `tenant.sh`, and by the backup timer, because both decrypt.
+
+**Where secrets are decrypted.** Only commands that create or recreate containers, or need a value:
+`start`, `deploy` (including its rollback), `rotate`, `restore-tenant.sh` (the writer restart),
+`backup-tenants.sh` (`REDIS_PASSWORD`), the smoketest (`JWT_SECRET`, `NAKAMA_SERVER_KEY`,
+`TRANSPORT_KEY`) and `provision --reuse-secrets --apply`. `status`, `stop`, `list`, `history`, `export`,
+`endpoint`, `deprovision` and `purge` never decrypt, so they work without the identity. Decrypted values
+go into a shell array, then into `$TENANT_RUNTIME_DIR/<id>/secrets` before creation. Every tenant
+Compose call loads `compose.runtime-secrets.yml` and removes inherited secret exports from its
+environment; `ps` and `down` do not decrypt or prepare files. Creation requires a loaded, complete store.
+No decrypted value is sent to Compose interpolation, including for configuration and port checks.
+
+| Service | How it receives secrets after Docker has recorded its configuration |
+|---------|-------------------------------------------------------------------|
+| PostgreSQL meta and game | Native `POSTGRES_PASSWORD_FILE` points to the appropriate mounted file |
+| Nakama | POSIX startup wrapper reads database, session, console, server and HTTP keys, exports the plugin's JWT value in memory, and execs Nakama with the original arguments |
+| Redis | Wrapper reads its password and execs Redis; probes read the same file using `REDISCLI_AUTH` |
+| Gateway | Native `JWT_SECRET_FILE`, `JOIN_TOKEN_SECRET_FILE`, `REDIS_PASSWORD_FILE`; its distroless binary reads them at startup |
+| Game server | Wrapper loads `GAME_DB_URL`, Redis, HTTP, transport and join secrets into process memory; the runtime DSN targets `postgres-game:5432` |
+| Role provisioner | Wrapper loads `PGPASSWORD` and `GAMESTATE_ROLE_PASSWORD`, then executes the existing provisioning script |
+| Optional exporters | PostgreSQL exporters use `DATA_SOURCE_PASS_FILE`; the shell-less Redis exporter uses its native JSON password file |
+| Optional storage/monitoring | MinIO uses native root credential files; its bootstrap wrapper keeps `mc` credentials under a container tmpfs; LGTM's wrapper reads the Grafana admin password |
+
+Only each service's required files are mounted, rather than the whole secret directory. Runtime files
+are published by rename, so rotation rewrites them without invalidating existing file mounts, then
+force-recreates the affected services. A failure before forward recreation never triggers rollback
+recreation; a failed rollback preparation never removes mounted runtime files or recreates against them.
+
+`tenant/tenant-secret-entrypoint.sh` duplicates the Nakama and Redis startup commands from
+`docker-compose.yml`; keep their flags **and values** in sync whenever either command changes.
+The `secrets_test.sh` case `Nakama and Redis runtime startup flags match shared Compose (with drift controls)`
+compares both flag lists using `assert_secret_wrapper_commands.py` and proves that a changed flag in
+either shared command is rejected. Flag values still need review when updating these commands.
+
+`start --apply` runs isolation preflight before decrypting or creating either runtime mount directory.
+A start plan prints the non-secret `TENANT_RUNTIME_SECRETS_DIR` export needed by its Compose command;
+a stop plan prints only the down command and performs no secret preparation.
+
+**Legacy tenants.** A tenant whose env file still has an active secret value, or whose
+`state/tls/<id>/tls.key` still exists, is refused by `start`, `deploy` and `rotate` with
+`tenant: plaintext secrets in <env file>; run: tenant.sh secrets-migrate <id> --apply`. Read-only verbs keep
+working.
+
+`backup-tenants.sh` also refuses a legacy tenant, records its failure at step `env`, and logs
+`tenant.sh secrets-migrate <id> --apply`; other tenants still back up. On an upgrade, **migrate every
+tenant before the next backup timer run** so the upgrade does not interrupt scheduled backups.
+
+### Operator commands
+
+Variables (all optional; `TENANT_AGE_CMD` and `TENANT_AGE_KEYGEN_CMD` are split on whitespace like
+`OFFSITE_AGE_CMD`):
+
+| Variable | Default |
+|----------|---------|
+| `TENANT_SECRETS_IDENTITY` | `$HOME/.config/rpg-mmo/tenant-secrets/identity` |
+| `TENANT_SECRETS_RECIPIENTS_FILE` | unset; file of extra public recipients (recovery keys), `#` comments allowed |
+| `TENANT_AGE_CMD`, `TENANT_AGE_KEYGEN_CMD` | `age`, `age-keygen` |
+| `TENANT_RUNTIME_DIR` | `/dev/shm/rpg-mmo-tenants`; the root must be tmpfs or ramfs, owned by the effective user, mode 0700 (created that way when absent) |
+| `TENANT_RUNTIME_FS_CHECK` | `auto`; `skip` disables the tmpfs check, for offline tests only |
+
+**1. Create the key (once per host).**
+
+```bash
+install -d -m 700 "$HOME/.config/rpg-mmo/tenant-secrets"
+age-keygen -o "$HOME/.config/rpg-mmo/tenant-secrets/identity"     # prints the public key
+chmod 600 "$HOME/.config/rpg-mmo/tenant-secrets/identity"
+
+# Recovery recipient: generate the key pair OFFLINE, copy only the public line to the host.
+age-keygen -o recovery-identity.txt                                # on the offline machine
+printf '%s\n' 'age1...public-key-of-the-recovery-identity' > /etc/rpg-mmo/tenant-secrets-recipients
+export TENANT_SECRETS_RECIPIENTS_FILE=/etc/rpg-mmo/tenant-secrets-recipients
+```
+
+For the disk-theft threat, keep the identity off the tenant disk: a separate mounted volume, or copy it
+into tmpfs at boot and point `TENANT_SECRETS_IDENTITY` at the copy (still outside the deploy tree). Set
+the same variables in `/etc/rpg-mmo/tenant-backup.env` for the backup timer.
+
+**2. Migrate existing tenants.** Idempotent; a dry run by default that prints, per tenant, the key
+names and files that would move and never a value.
+
+Run this upgrade step before the next backup timer run. Backups require the encrypted store and
+refuse unmigrated tenants with the migration command in that tenant's log.
+
+```bash
+cd backend/deploy
+tenant/tenant.sh secrets-migrate acme               # dry run
+tenant/tenant.sh secrets-migrate acme --apply
+tenant/tenant.sh secrets-migrate --all --apply      # every live and retired tenant
+tenant/tenant.sh start acme --apply                 # running TLS tenant: move it to the tmpfs key
+```
+
+It takes the state lock (a dry run too). Under `--apply`, for each live and retired env file it writes the encrypted store,
+decrypts it again and compares, only then rewrites the env file without the secret values, then encrypts
+`tls.key` to `tls.key.age` and removes the plaintext. A tenant that is already migrated prints
+`already migrated` and nothing changes. When a store already exists it must agree with the plaintext on
+every key both hold, else that tenant is refused for manual repair; so are duplicate keys with different
+values. The complete secret-free env file is renamed into place before the old plaintext inode is
+destroyed through a temporary hard link. An interruption leaves either the original or the new env
+file at its original path, with the non-secret configuration intact. A retry is safe.
+Migration does not touch containers: a running TLS tenant
+keeps its old bind mount of the state TLS directory, which no longer holds `tls.key`, so a restart of nakama
+or gateway fails until you run `tenant.sh start <id> --apply`, which recreates them on the tmpfs key.
+
+**3. Rotate a secret class.** See [Rotate a secret class](#rotate-a-secret-class).
+
+**4. After a reboot, run `tenant.sh start <id> --apply` again.** The runtime directory is in tmpfs and
+is empty after a reboot. The tenant-owned `tenant/compose.runtime-tls.yml` overlay replaces the TLS
+binds by container target with long syntax and `bind.create_host_path: false`. Docker's automatic
+restart cannot start Nakama, gateway or the game server while their bind sources are missing; the
+operator sees stopped containers and a `bind source path does not exist` error when trying to start
+them directly. Docker does not create the missing root or tenant directories.
+
+Load the identity first if it lives in tmpfs, then run from `backend/deploy`:
+
+```bash
+tenant/tenant.sh start acme --apply
+```
+
+This recreates the tmpfs secrets and TLS pair and starts the containers. Existing containers must have been recreated
+with the new overlay before reboot (run `tenant.sh start <id> --apply` once when upgrading).
+Tenants provisioned with `--no-tls` still need the runtime secret files.
+
+**Recovery from older Docker-created paths.** Older short binds may already have created a
+root-owned runtime root, tenant subtree, or directory named `tls.crt`. `start`, `stop` and
+`deprovision --apply` refuse such ownership before locking or changing containers, watch files,
+firewall rules, encrypted stores or registry state. The error prints these exact remediation commands
+with the tenant's project and configured runtime path substituted (example for `acme`):
+
+```bash
+docker ps -aq --filter label=com.docker.compose.project=rpg-t-acme | xargs -r docker stop
+sudo rm -rf -- /dev/shm/rpg-mmo-tenants/acme
+# Only if the root is empty of other tenants; rmdir refuses a nonempty root:
+sudo rmdir -- /dev/shm/rpg-mmo-tenants
+tenant/tenant.sh start acme --apply
+```
+
+Stop only that tenant's containers before removing its subtree. If a root owned by another user still
+contains other tenants, leave it and their files intact: coordinate their stop and recovery before
+removing the now-empty root, then start each tenant as the designated operator. Never recursively
+remove the shared runtime root to repair one tenant. For retirement, retry `stop` or `deprovision`
+after the ownership problem is repaired.
+
+**Runtime directory lifetime.** `start`, `deploy` and `rotate` create `$TENANT_RUNTIME_DIR/<id>/tls/`
+(`tls.crt` mode 0644, `tls.key` mode 0400 owned by 65532, via `sudo -n chown` unless run as root). It is
+removed by an exit trap when an initial `start` fails, and by `stop`, `deprovision` and `purge`.
+An existing valid runtime pair is reused without replacing its directory inode. Deploy prepares it
+only after image verification, immediately before its first compose call, and preserves it on any
+later failure, including failed rollback, because containers may still mount it. Successful commands
+leave it in place while the tenant runs.
+
+The 2026-12-20 live drill ([the tenant secrets drill](drills/2026-12-20-tenant-secrets.md)) covered
+migration and all seven rotation classes on the pre-file-delivery implementation, where secrets
+reached containers through the environment (all seven `config.v2.json` files held secrets). The
+re-drill of the file-delivery implementation at `803659a5` is
+[drills/2026-12-20-tenant-secrets-files.md](drills/2026-12-20-tenant-secrets-files.md): 11 audits found
+0 files holding a tenant secret in Docker `config.v2.json` and `hostconfig.json`, `docker inspect`
+output, the state and deploy directories, the Compose files and the host temp directories, after
+deploy, after each of the seven rotations, after stop/start and after a simulated reboot; every
+rotation class passed its smoke (17 smokes, 119 passed, 0 failed, 51 skipped for the missing
+`GAME_DB_URL`); a plain `docker start` after the runtime directory vanished failed closed and
+`start --apply` recovered. The reboot was simulated (the shared Docker daemon and the VM were not
+restarted), so a real reboot is not drilled.
+
+### Rotate a secret class
+
+```bash
+tenant/tenant.sh rotate <id> <class>                           # dry run: plan only, nothing decrypted or written
+tenant/tenant.sh rotate <id> <class> --apply
+tenant/tenant.sh rotate <id> client --client-release --apply   # client and tls need the flag
+```
+
+| Class | Keys | Impact |
+|-------|------|--------|
+| `database` | `POSTGRES_PASSWORD`, `POSTGRES_GAME_PASSWORD`, `POSTGRES_GAME_APP_PASSWORD`, `GAME_DB_URL` | `ALTER ROLE` in `<prefix>-postgres` and `<prefix>-postgres-game` first; recreates `nakama`, `postgres-game-roles`, `gameserver-dotnet`. Connected players drop and reconnect |
+| `redis` | `REDIS_PASSWORD` | Recreates `redis`, `gateway`, `gameserver-dotnet`. Redis data stays (AOF); connected players drop |
+| `token` | `JWT_SECRET`, `JOIN_TOKEN_SECRET` | Recreates `nakama`, `gateway`, `gameserver-dotnet`. Every session and join token issued before is invalid; players log in again |
+| `nakama` | `NAKAMA_CONSOLE_PASSWORD`, `NAKAMA_HTTP_KEY` | Recreates `nakama` and `gameserver-dotnet` (the game server calls Nakama with `NAKAMA_HTTP_KEY`; connected players drop and reconnect). Anyone who uses the console or the HTTP key must take the new value from the store |
+| `client` | `NAKAMA_SERVER_KEY`, `TRANSPORT_KEY` | Recreates `nakama`, `gameserver-dotnet`. **Needs `--client-release`**: these values ship inside the client, so every installed client fails to connect until it is updated |
+| `unused` | `GRAFANA_ADMIN_PASSWORD`, `MINIO_*` | Store only; no restart, no verification. The tenant stack runs neither Grafana nor MinIO. Also the way to re-encrypt the store to new recipients |
+| `tls` | `tls.crt`, `tls.key.age` | New self-signed pair with the **same SANs** as the current certificate; recreates `nakama`, `gateway`, `gameserver-dotnet`. **Needs `--client-release`**: every client pins the certificate bytes, so each client must ship the new `tls.crt` |
+
+`client` and `tls` without `--client-release` exit `2` and change nothing. Values are
+`openssl rand -hex 32`, distinct from every value already in the store and from the defaults in
+`.env.example`. A dry run exits before it decrypts anything.
+
+Flow under `--apply`: take the lock; refuse a legacy tenant; load the store and require every secret to
+be non-empty (for every class except `unused`) and the smoketest prerequisites (`curl`, `go` or
+`TENANT_SMOKETEST_BIN`); generate the new values; for `database` run `ALTER ROLE` for the three roles; write
+the new store (encrypt, decrypt, compare, atomic move); prepare the runtime TLS directory; recreate the
+class's services with `up -d --no-deps --force-recreate`; wait for health (container running, registry
+heartbeat, `/status`, the same checks as `deploy`); run the smoketest with the new values; append
+`rotated` to `state/history/<id>.secrets.tsv`.
+
+**Failure.** Any failing step restores the previous store (or the previous `tls.crt` and `tls.key.age`) and
+alters the database roles back, recreates the services, repeats the health and smoketest checks and logs
+`rolled-back` with the reason; the command exits `1`. If the recovery itself fails it logs `failed-rollback` and
+keeps the ciphertext recovery copies (`state/secrets/.rotation.*`, or `state/tls/<id>/.rotation.*`) for manual
+repair. `INT` and `TERM` take the same path. Check the log with
+`cat tenant/state/history/<id>.secrets.tsv` (columns `time class keys result reason`).
+
+**Verify a rotation.** The command's own smoketest is the verification; a result of `APPLIED: rotated <class>`
+means health and smoketest passed with the new values. Run `tenant.sh status <id>` afterwards. For `client` and `tls`,
+hand the clients the new values before they connect (see [Handing the pin to a client](#handing-the-pin-to-a-client)).
 
 ## TLS
 
@@ -1166,8 +1495,9 @@ Reasons:
 - The gateway hop stays end to end. A TCP front proxy would terminate TLS outside the tenant, and the proxy
   would hold every tenant's key.
 
-Trade-off: a self-signed pin has no rotation path. Replacing the certificate breaks every client that pins
-the old bytes, so rotation is manual and needs a coordinated client update.
+Trade-off: replacing a self-signed pin breaks every client that pins the old bytes. `tenant.sh rotate <id> tls
+--client-release --apply` makes the replacement a single transactional step (see
+[Rotate a secret class](#rotate-a-secret-class)), but it still needs a coordinated client update.
 
 ### Provisioning
 
@@ -1180,11 +1510,14 @@ or addresses remote clients use with `--tls-host <ip-or-dns>` (repeatable; it ne
 | Path | Mode | Notes |
 |------|------|-------|
 | `tenant/state/tls/<id>/tls.crt` | 0644 | public certificate; this is the pin |
-| `tenant/state/tls/<id>/tls.key` | 0400, owner `65532:65532` | the gateway and Nakama run as 65532 and must read it |
+| `tenant/state/tls/<id>/tls.key.age` | 0600 | age ciphertext of the private key; the only form of the key on the state disk |
+| `$TENANT_RUNTIME_DIR/<id>/tls/tls.key` | 0400, owner `65532:65532` | decrypted key in tmpfs while the tenant runs; the gateway and Nakama run as 65532 and must read it. Removed by `stop`, `deprovision`, `purge` and by any failing `start`, `deploy` or `rotate` |
 
-The key is root-or-`65532` readable only. A non-root operator needs `sudo -n chown 65532:65532`; without it
+The runtime key is root-or-`65532` readable only. A non-root operator needs `sudo -n chown 65532:65532`; without it
 `provision` refuses before it creates any state and names `--no-tls` as the local-test alternative. Nothing
-under `state/` is committed, and the scripts never print or log key bytes.
+under `state/` is committed, and the scripts never print or log key bytes. `provision` generates the pair in a
+temporary directory under the runtime root, encrypts the key and removes the plaintext before it publishes the
+certificate directory, so a plaintext `tls.key` never lands in `state/`.
 
 `provision --apply` prints the certificate path and its SHA-256 fingerprint once (public data); `status`
 shows the fingerprint again. The env file records `TLS_DIR` and the fixed in-container paths, see
@@ -1193,10 +1526,12 @@ executed compose command for the tenant, see [Printed commands](#printed-command
 
 ### Reuse and deprovision
 
-- `deprovision --apply` moves `state/tls/<id>` to `state/retired/<id>.tls`, beside the retired env file.
-  Nothing is deleted.
-- `provision --reuse-secrets` restores that directory and keeps the certificate and key bytes, so pinned
-  clients keep working. It never rotates and never regenerates a missing or empty pair: it refuses and asks
+- `deprovision --apply` moves `state/tls/<id>` to `state/retired/<id>.tls` and the secret store to
+  `state/retired/<id>.secrets.age`, beside the retired env file, and removes the runtime directory.
+  Nothing else is deleted; both stay ciphertext.
+- `provision --reuse-secrets` restores that directory and the retired store, and keeps the certificate and
+  key bytes (`tls.crt`, `tls.key.age`), so pinned clients keep working. It refuses a legacy plaintext
+  tenant: run `secrets-migrate` first. It never rotates and never regenerates a missing or empty pair: it refuses and asks
   for the original pair, or for `--no-tls` in a local test.
 - A certificate directory alone, live or retired, counts as existing state.
 - Reusing the secrets of a tenant that had no TLS refuses, because no stored pair exists; use `--no-tls` for
@@ -1206,8 +1541,8 @@ executed compose command for the tenant, see [Printed commands](#printed-command
 
 `deploy` reads `NAKAMA_TLS_CERT`, `GATEWAY_TLS_CERT` and `TLS_DIR` from the env file. For a TLS tenant it runs
 the smoketest against `https://localhost:<NAKAMA_HTTP_PORT>` and adds `-nakama-tls-cert` and
-`-gateway-tls-cert`, both with the host path `TLS_DIR/tls.crt` (not the in-container path; a relative
-`TLS_DIR` is resolved against `backend/deploy`). If TLS is configured but the certificate file is missing,
+`-gateway-tls-cert`, both with the host path `tls.crt` of the runtime TLS directory (not the in-container path;
+the runtime directory is absolute, and a relative `TLS_DIR` is resolved against `backend/deploy`). If TLS is configured but the certificate file is missing,
 the dry run warns and `--apply` exits `1` with result `aborted` before any container stops.
 
 ### Handing the pin to a client
@@ -1259,26 +1594,34 @@ these; `start --apply` and `stop --apply` run the `up -d` and `down` forms. The
 `down --volumes` form is only ever printed.
 
 ```bash
+# File paths only; start prepares these files. Prefer tenant.sh for lifecycle actions.
+export TENANT_RUNTIME_SECRETS_DIR=/dev/shm/rpg-mmo-tenants/\<id\>/secrets
+
 # up
 docker compose -p rpg-t-<id> -f docker-compose.yml -f docker-compose.tls.yml \
+  -f tenant/compose.runtime-tls.yml -f tenant/compose.runtime-secrets.yml \
   --env-file tenant/state/env/<id>.env --profile realtime up -d
 
 # down (keeps volumes)
 docker compose -p rpg-t-<id> -f docker-compose.yml -f docker-compose.tls.yml \
+  -f tenant/compose.runtime-tls.yml -f tenant/compose.runtime-secrets.yml \
   --env-file tenant/state/env/<id>.env --profile realtime down
 
 # down and delete volumes (DELETES THE TENANT DATABASES)
 docker compose -p rpg-t-<id> -f docker-compose.yml -f docker-compose.tls.yml \
+  -f tenant/compose.runtime-tls.yml -f tenant/compose.runtime-secrets.yml \
   --env-file tenant/state/env/<id>.env --profile realtime down --volumes
 ```
 
-`-f docker-compose.tls.yml` is present for a TLS tenant and absent for a `--no-tls` tenant. The env file
+The TLS overlays are present for a TLS tenant and absent for a `--no-tls` tenant.
+The runtime secrets overlay is always present. `TLS_DIR` must name the prepared tmpfs TLS directory
+when creating containers; the facade sets it automatically. The env file
 decides for every verb (`TLS_DIR` set means TLS); only a provision dry run uses its own planned choice
 because no env file exists yet.
 
 Two choices to keep:
 
-- **Only `docker-compose.yml` and, for TLS, `docker-compose.tls.yml`.** `docker compose` merges `docker-compose.override.yml`
+- **The shared base plus tenant runtime overlays only.** `docker compose` merges `docker-compose.override.yml`
   automatically, but only when no `-f` is given. Passing `-f docker-compose.yml`
   excludes it. The override publishes the default stack's fixed ports (8000, 9000,
   9002, 9101, 9103), which would collide with `dev` and with other tenants.
@@ -1338,6 +1681,7 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_WATCH_DIR` | `<deploy>/tenant/watch`; directory of the `<id>.targets` files. `tenant.sh` writes it and the platform `tenant-watch` service mounts it, so both must use the same path |
 | `TENANT_IMAGE_KEEP` | `3` live images kept per tenant (`deploy`); integer `>= 1` |
 | `TENANT_OFFSITE_S3_BASE` | required for backup/restore; `s3://bucket/prefix`; restore appends `/<id>` and replaces ambient `OFFSITE_S3_URI` |
+| `TENANT_SECRETS_IDENTITY`, `TENANT_SECRETS_RECIPIENTS_FILE`, `TENANT_AGE_CMD`, `TENANT_AGE_KEYGEN_CMD`, `TENANT_RUNTIME_DIR`, `TENANT_RUNTIME_FS_CHECK` | age identity and recovery recipients, age commands and the tmpfs runtime root; defaults and rules in [Operator commands](#operator-commands) |
 
 The tests set these to run in a temp dir. An invalid value of a `deploy` variable exits `1` before any Docker call.
 
@@ -1473,9 +1817,9 @@ This is a spike. Do not read it as a hosting product.
 
 - **Plain HTTP `/status` probe.** `deploy` health-checks `http://127.0.0.1:<GAMESERVER_METRICS_PORT>/status`.
   The metrics port is not covered by tenant TLS.
-- **Certificate rotation is manual.** There is no rotate verb and no expiry reminder. The generated
-  certificate expires after `TLS_DAYS` (365 by default); replacing it breaks every pinned client until each
-  gets the new file.
+- **Certificate rotation needs a client release.** `rotate <id> tls --client-release` replaces the pair
+  transactionally, but there is no expiry reminder. The generated certificate expires after `TLS_DAYS` (365 by
+  default); replacing it breaks every pinned client until each gets the new file.
 - **SANs are fixed at creation.** A client that dials a name or address not given with `--tls-host` fails
   the pin check; the certificate cannot be extended in place.
 - **Existing tenants stay plaintext.** A tenant provisioned before TLS became the default has no `TLS_DIR` and
@@ -1521,8 +1865,11 @@ This is a spike. Do not read it as a hosting product.
   it and alerts when it is down; see [the decision](#decision-how-a-tenant-is-watched).
   The probe is liveness only: there are no per-tenant dashboards, metrics history or
   logs.
-- **Secrets at rest on the host.** The env file holds every secret in plain text,
-  mode 600, on the host disk. There is no vault, rotation or encryption at rest.
+- **Secrets at rest on the host.** The state directory holds age ciphertext, but the secrets are still
+  plaintext in protected tmpfs files and in service process memory or argv. Tenant Docker configuration
+  contains file paths and wrapper names only after every legacy container is recreated; an identity kept on the same disk does not
+  stop theft of the whole disk. There is no vault and no scheduled rotation. The full list is in
+  [Secrets at rest](#secrets-at-rest). Tenants that were not yet migrated are refused by `start`, `deploy` and `rotate`.
 - **Backups exist, restore is not drilled.** `tenant/backup-tenants.sh` backs up each
   registered tenant's meta DB, game-state DB and Redis, encrypted, off host, with a manifest
   and a failure alert ([DISASTER-RECOVERY.md](DISASTER-RECOVERY.md#per-tenant-backups)).
