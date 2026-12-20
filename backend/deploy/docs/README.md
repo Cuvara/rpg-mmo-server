@@ -75,6 +75,10 @@ Docs:
   Loki: socket-proxy decision, label contract, 7-day retention, LogQL; and on k8s
   the Alloy DaemonSet, how it reaches Loki and the residual risk, its RBAC, labels
   and log knobs), Grafana Cloud / k3s paths.
+- `STATUS-PAGE.md` — operator guide for the public Uptime Kuma status page (compose
+  profile `status`, Caddy site, `status/` provisioner): what is probed (not game UDP),
+  incident banner, maintenance, adding a host, backup/upgrade/rollback, the
+  shared-VM limitation and the DNS switch.
 - `ONCALL.md` — who is paged (the owner), routing and escalation limits, alert sources
   and which are still unwired, and the `monitoring/notify.sh` helper that posts a test
   or failure alert to the existing Alertmanager/Discord path.

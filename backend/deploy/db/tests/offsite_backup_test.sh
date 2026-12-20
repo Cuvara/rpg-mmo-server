@@ -48,8 +48,12 @@ reset_env() {
 	export OFFSITE_S3_URI="s3://test-bucket/rpg-mmo/t1"
 	export OFFSITE_AGE_RECIPIENTS="$RECIPIENT"
 	export BACKUP_DIR="$BK"
+	# Keep legacy retention assertions focused on age; dedicated cases below
+	# exercise the default keep-min protection.
+	export OFFSITE_KEEP_MIN=1
+	unset OFFSITE_PRUNE_MODE
 	unset OFFSITE_S3_ENDPOINT OFFSITE_AGE_RECIPIENTS_FILE OFFSITE_RETENTION_DAYS OFFSITE_MAX_AGE_HOURS \
-		OFFSITE_INCLUDE_REDIS REDIS_BACKUP_DIR FAKE_AGE_FAIL FAKE_AGE_PLAINTEXT FAKE_AWS_FAIL_LS \
+		OFFSITE_INCLUDE_REDIS REDIS_BACKUP_DIR FAKE_AGE_FAIL FAKE_AGE_PLAINTEXT FAKE_AWS_FAIL_LS FAKE_AWS_FAIL_LS_ON_CALL FAKE_AWS_LIFECYCLE_MODE \
 		FAKE_AWS_FAIL_CP_MATCH FAKE_AWS_TRUNCATE_MATCH FAKE_AWS_CORRUPT_MATCH FAKE_AWS_FAIL_HEAD FAKE_AWS_FAIL_RM
 }
 
@@ -176,16 +180,16 @@ echo keep >"$PREFIX_DIR/20200101T000000Z.txt"
 run --apply
 check 'apply with retention exits 0' test "$STATUS" -eq 0
 check 'retention deletes the 40-day-old set' test ! -e "$PREFIX_DIR/$OLD1"
-check 'retention deletes the 31-day-old set' test ! -e "$PREFIX_DIR/$OLD2"
+check 'retention keeps the 31-day-old set under 35-day default' test -f "$PREFIX_DIR/$OLD2/manifest.txt"
 check 'retention keeps the 29-day-old set' test -f "$PREFIX_DIR/$KEEP1/manifest.txt"
 check 'retention keeps the 2-day-old set' test -f "$PREFIX_DIR/$KEEP2/manifest.txt"
 check 'retention ignores a non-matching prefix' test -f "$PREFIX_DIR/manual-keep/x"
 check 'retention ignores a lookalike prefix' test -f "$PREFIX_DIR/20200101T000000Z-copy/x"
 check 'retention skips a prefix with an invalid date' test -f "$PREFIX_DIR/20201301T000000Z/x"
 check 'retention ignores plain objects at the prefix root' test -f "$PREFIX_DIR/20200101T000000Z.txt"
-check 'retention issued exactly 2 deletes' test "$(grep -c '^s3 rm' "$FAKE/calls.log")" -eq 2
+check 'retention issued exactly 1 delete' test "$(grep -c '^s3 rm' "$FAKE/calls.log")" -eq 1
 check 'retention deletes are recursive on the set prefix' grep -q "^s3 rm --recursive --only-show-errors s3://test-bucket/rpg-mmo/t1/$OLD1/$" "$FAKE/calls.log"
-check 'retention reports the count' grep -q 'retention: 2 set(s) older than 30 day(s) deleted' "$WORK/stdout"
+check 'retention reports the count' grep -q 'retention: 1 set(s) older than 35 day(s) deleted' "$WORK/stdout"
 
 reset_env; make_dumps 3600; fresh_bucket
 export OFFSITE_RETENTION_DAYS=1
@@ -402,6 +406,98 @@ check '--dir without a value exits 2' test "$STATUS" -eq 2
 run --help
 check '--help exits 0' test "$STATUS" -eq 0
 check '--help documents --apply' grep -q -- '--apply' "$WORK/stdout"
+
+# ======================================================== keep-min / lifecycle
+reset_env; make_dumps 3600; fresh_bucket
+unset OFFSITE_KEEP_MIN
+run
+check 'default retention is 35 days' grep -q 'retention: 35 day(s)' "$WORK/stdout"
+check 'default keep-min is seven' grep -q 'keep-min 7' "$WORK/stdout"
+
+reset_env; make_dumps 3600; fresh_bucket
+export OFFSITE_RETENTION_DAYS=1 OFFSITE_KEEP_MIN=2
+for age in 4 5 6 7 8; do seed_set "$(stamp_ago $((age * 86400)))"; done
+run --apply
+check 'keep-min apply exits 0' test "$STATUS" -eq 0
+check 'keep-min protects newest two expired sets' test "$(grep -c '^s3 rm' "$FAKE/calls.log")" -eq 4
+check 'keep-min retains newest expired set plus uploaded set' test -f "$PREFIX_DIR/$(stamp_ago $((4 * 86400)))/manifest.txt"
+check 'keep-min deletes next oldest expired set' test ! -e "$PREFIX_DIR/$(stamp_ago $((5 * 86400)))"
+check 'keep-min takes exactly two listings' test "$(grep -c '^s3 ls' "$FAKE/calls.log")" -eq 2
+check 'keep-min listing is recursive' grep -q '^s3 ls --recursive s3://test-bucket/rpg-mmo/t1/$' "$FAKE/calls.log"
+
+# Incomplete sets (no manifest.txt, left by failed uploads) must not take a
+# keep-min slot, or they would push the newest complete set out of the window.
+reset_env; make_dumps 3600; fresh_bucket
+export OFFSITE_RETENTION_DAYS=1 OFFSITE_KEEP_MIN=2
+COMPLETE_OLD="$(stamp_ago $((5 * 86400)))"
+seed_set "$COMPLETE_OLD"
+INCOMPLETE=()
+for age in 2 3 4; do
+	sid="$(stamp_ago $((age * 86400)))"
+	INCOMPLETE+=("$sid")
+	mkdir -p "$PREFIX_DIR/$sid"
+	echo x >"$PREFIX_DIR/$sid/meta.dump.age"
+done
+run --apply
+check 'keep-min with incomplete sets exits 0' test "$STATUS" -eq 0
+check 'keep-min keeps the newest complete expired set behind incomplete ones' test -f "$PREFIX_DIR/$COMPLETE_OLD/manifest.txt"
+for sid in "${INCOMPLETE[@]}"; do
+	check "keep-min prunes expired incomplete set $sid" test ! -e "$PREFIX_DIR/$sid"
+done
+
+reset_env; make_dumps 3600; fresh_bucket
+export OFFSITE_RETENTION_DAYS=1 OFFSITE_KEEP_MIN=2
+seed_set "$(stamp_ago $((4 * 86400)))"
+run
+check 'dry run identifies protected expired set' grep -q 'retention would keep (newest 2)' "$WORK/stdout"
+check 'protected dry run never calls cp or rm' no_aws_writes
+
+reset_env; make_dumps 3600; fresh_bucket
+seed_set "$(stamp_ago $((40 * 86400)))"
+export FAKE_AWS_FAIL_LS_ON_CALL=2
+run --apply
+check 'keep-min listing failure exits 1' test "$STATUS" -eq 1
+check 'keep-min listing failure prunes nothing' test "$(grep -c '^s3 rm' "$FAKE/calls.log" 2>/dev/null || true)" -eq 0
+check 'keep-min listing failure says nothing was pruned' grep -q 'nothing was pruned' "$WORK/stderr"
+
+for bad in 0 -1 abc 1.5 000001 100000; do
+	reset_env; make_dumps 3600; fresh_bucket; export OFFSITE_KEEP_MIN="$bad"; run
+	check "OFFSITE_KEEP_MIN='$bad' exits 2" test "$STATUS" -eq 2
+done
+reset_env; make_dumps 3600; fresh_bucket; export OFFSITE_PRUNE_MODE=bogus; run
+check 'invalid OFFSITE_PRUNE_MODE exits 2' test "$STATUS" -eq 2
+
+reset_env; make_dumps 3600; fresh_bucket
+export OFFSITE_PRUNE_MODE=lifecycle OFFSITE_RETENTION_DAYS=1 FAKE_AWS_LIFECYCLE_MODE=unreadable
+seed_set "$(stamp_ago $((4 * 86400)))"
+run --apply
+check 'lifecycle apply exits 0' test "$STATUS" -eq 0
+check 'lifecycle apply never calls rm' test "$(grep -c '^s3 rm' "$FAKE/calls.log" 2>/dev/null || true)" -eq 0
+check 'lifecycle apply warns overdue' grep -q 'lifecycle overdue' "$WORK/stderr"
+check 'lifecycle apply reports no script deletion once' test "$(grep -c 'retention: lifecycle mode; nothing deleted by the script' "$WORK/stdout")" -eq 1
+check 'lifecycle apply takes no keep-min listing' test "$(grep -c '^s3 ls --recursive' "$FAKE/calls.log" 2>/dev/null || true)" -eq 0
+
+for mode in matching mismatch nocover emptyprefix unreadable; do
+	reset_env; make_dumps 3600; fresh_bucket
+	export OFFSITE_PRUNE_MODE=lifecycle FAKE_AWS_LIFECYCLE_MODE="$mode"
+	seed_set "$(stamp_ago $((40 * 86400)))"
+	run
+	check "lifecycle dry run ($mode) exits 0" test "$STATUS" -eq 0
+	check "lifecycle dry run ($mode) never writes" no_aws_writes
+	check "lifecycle dry run ($mode) reports no deletion exactly once" test "$(grep -c 'retention would delete: nothing' "$WORK/stdout")" -eq 1
+	case "$mode" in
+	matching)
+		check 'lifecycle matching rule is reported' grep -q 'Expiration.Days=35 NoncurrentVersionExpiration.NoncurrentDays=7' "$WORK/stdout"
+		check 'lifecycle matching rule has no mismatch warning' not_contains 'differs from expected' "$WORK/stderr" ;;
+	mismatch) check 'lifecycle mismatch warns' grep -q 'differs from expected' "$WORK/stderr" ;;
+	nocover) check 'lifecycle no-cover warns' grep -q 'no covering enabled rule' "$WORK/stderr" ;;
+	emptyprefix)
+		check 'lifecycle whole-bucket rule covers the prefix' grep -q "rule rule1 covers prefix '':" "$WORK/stdout"
+		check 'lifecycle whole-bucket rule has no no-cover warning' not_contains 'no covering enabled rule' "$WORK/stderr"
+		check 'lifecycle query maps an empty prefix to None' grep -qF 'Filter.Prefix || `"None"`' "$FAKE/calls.log" ;;
+	unreadable) check 'lifecycle unreadable names the AWS error code' grep -q 'cannot read bucket lifecycle (AccessDenied)' "$WORK/stdout" ;;
+	esac
+done
 
 # ============================================================== credentials
 check 'no AWS secret key value was ever printed' not_contains "$SECRET_MARKER" "$ALL_OUT"

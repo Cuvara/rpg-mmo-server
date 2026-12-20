@@ -59,19 +59,19 @@ container, 50 players), with 300 enemies, on the one container shape measured**.
 
 | # | Item | Verdict | Evidence | Residual risk | Owner of the open item |
 |---|---|---|---|---|---|
-| G1 | Server tick | CONDITIONAL | Both thresholds pass 3/3 at 25 and 50 players: p99 0.99 ms (0.99-1.48) and 2.42 ms (2.40-2.44), 0 overruns (`i1-20261210-p025-r1..r3`, `p050-r1..r3`; I1 §8) | One container shape (1 vCPU / 256 MiB), shared burstable host, bots never attack; 8.33 ms threshold is an ASSUMPTION; two loaded containers on one host UNKNOWN; 100-player drift vs D1 not attributed | Project owner (threshold decision); unassigned (A/B, dedicated host, multi-container run) |
+| G1 | Server tick | CONDITIONAL (updated 2026-12-17, G1 A/B record) | Both thresholds pass 3/3 at 25 and 50 players: p99 0.99 ms (0.99-1.48) and 2.42 ms (2.40-2.44), 0 overruns (`i1-20261210-p025-r1..r3`, `p050-r1..r3`; I1 §8). **A/B and dedicated host, 2026-12-16:** on a server host with nothing else on it (`i-06c39713c4bc8202d`, idle host busy 2.0% against I1's 16.0-17.5%), 33 of 33 timed runs pass both thresholds and read 0 overruns in the window at 25, 50 and 100 players; current develop reads p99 0.93 / 2.22 / 4.59 ms (`g1ab-20261216-b-p025-r1..r3`, `b-p050-r1..r3`, `b-p100-r1..r3`). The pre-hooks image (`ffc164c8`), the hooks merge (`eea53a7b`) and current develop (`7723aa3f`), interleaved, three runs per level in one session, show **no difference beyond the noise band** at any level (`g1ab-20261216-a-p025-r1..r3`, `c-p025-r1..r3`, `a-p100-r1..r3`, `c-p100-r1..r3` and the rest of the matrix; `docs/measurements/2026-12-16-g1-ab.md` §7.1) | One container shape (1 vCPU / 256 MiB; one no-limit cell at 100 players reads p99 +27%, `g1ab-20261216-b-nocap-p100-r1..r3`), bots never attack; 8.33 ms threshold is an ASSUMPTION; two loaded containers on one host UNKNOWN. The 100-player drift vs D1 is **not the engine-hooks change**; by the record's rule it is credited to the I1 host's co-tenants, with its size and the other four bundled differences (host family, store and event path, generator host, day) unseparated, and D1 on the same shared host read 4.72 ms (record §7.4). Images built on a shared VM, B from cache; one time-localised excursion in five runs (record §4.2, §7.2) | Project owner (threshold decision); unassigned (multi-container run, other CPU shapes) |
 | G2 | Downstream bandwidth | PASS at the committed mix only | 28.4 KiB/s = 29.0 KB/s at 25 players, 38.5 KiB/s = 39.4 KB/s at 50, 300 enemies, `< 50 KB/s` (`i1-20261210-p025`, `p050`, `r1..r3`). Owner decision 2026-12-14 commits only these mixes | 100 players and above fail on the same mix (58.3 KB/s at 100, `i1-20261210-p100`); accepted limit; no lever turned on | Project owner (accepted); ClickUp 86ez0ffwp (position quantization, not scheduled) |
-| G3 | Snapshot delivery gap | OPEN | No server-side gap above 250 ms: bot interval max 85.4 ms (`soak-i3-cloudsoak-20261209T042551Z`), 196.6 ms over the internet (`soak-wan-i3-20261214T095017Z`). Rendered-client S09 not run clean (`20261023T071851Z-S09-i9fl` FAILED) | #473 not reproduced and not closed; Go bots on a shared workstation are not the rendered-client gate | #473 (open, no assignee); #506 (provision a clean-host VPS, "Not started", needs owner cost authorization, no assignee); #507 (clean-host preflight and S01/S04, blocked on #506, no assignee) |
+| G3 | Snapshot delivery gap | OPEN | No server-side gap above 250 ms: bot interval max 85.4 ms (`soak-i3-cloudsoak-20261209T042551Z`), 196.6 ms over the internet (`soak-wan-i3-20261214T095017Z`). Rendered-client S09 not run clean (`20261023T071851Z-S09-i9fl` FAILED). Clean-host attempt 2026-12-17 BLOCKED, no run (`docs/measurements/2026-12-17-g3-clean-host.md`) | #473 not reproduced and not closed; Go bots on a shared workstation are not the rendered-client gate. Clean-host S09 not run: the testlab needs Windows + WSL, the dedicated instance is Linux, 2 vCPU / 4 GiB, no GPU, and was not started | #473 (open, no assignee); #506 (provision a clean-host VPS, "Not started", needs owner cost authorization, no assignee); #507 (clean-host preflight and S01/S04, blocked on #506, no assignee) |
 | G4 | Client frame time | OPEN | No evidence found at `READINESS-GATES.md` G4 beyond "synthetic device benchmark; connected-client mode is instrument-only" | No product frame target, no named reference device; client gate, not server | Project owner (device tier names); A4 OE-02 |
 | G5 | Reconnect inside the hold | CONDITIONAL | Hold claim PASS on the Go-bot matrix: 169/169, 167/167, 165/165 clean rejoins, 200/200 each (`churn546-c1-abrupt-20261214T070730Z`, `churn546-c2-graceful-r2-20261214T075502Z`, `churn546-c3-abrupt-long-r2-20261214T080846Z`); graceful path 200/200 released (`churn544-c2-graceful-20261214T105959Z`); #545 fix PASS on 6 of 6 cells, 25-player simultaneous release, 150/150 burst players persisted exactly, 0 retries, 0 failed saves, 0 `53300`, peak 5 `gamestate` connections against the limit of 20 (`churn545-c0-r1-20261215T180049Z`, `churn545-c1-r1-20261215T181419Z`, `churn545-c2-r1-20261215T182805Z`, `churn545-c0-r2-20261215T184226Z`, `churn545-c1-r2-20261215T185555Z`, `churn545-c2-r2-20261215T190944Z`; `docs/measurements/2026-12-15-churn545-fix.md` §5, §7); same record: 1 of 200 held entity frozen at hp 0 came back respawned (`churn545-c2-r1-20261215T182805Z`, §6.2) | Unity client reconnect policy, downlink loss, WAN, dungeon holds, map transfer not covered; #545 retry path not exercised (no save failed), bursts above 25 and more than two map servers not measured | Unassigned (Unity-client and downlink cells; no task found) |
-| G6 | Session lifecycle latency | PASS (auth gate, on the AWS test stack) | `docs/measurements/2026-12-16-g6-gateway-leg.md`, 2026-12-15, develop `882c8a51`, TLS on, pre-signed tokens: gateway auth p99 3.67-4.91 ms in all twelve valid cells (login ramp and churn at 25, 50, 100 players, two repeats), 1 539 of 1 539 `ok` observations at or under 10 ms, 0 non-`ok`; run ids `g6-ramp-p{25,50,100}-r{1,2}-*`, `g6-churn-p{25,50,100}-r{1,2}-*` | Not covered: Nakama login (`-auth nakama`), limiter-on path with many source addresses (the default limiter refused 15 of 25 logins from one address), WAN path, Unity client login, more than 100 players; enter-world and join have no target | None for the auth gate. Open readings are listed in `READINESS-GATES.md` G6 |
+| G6 | Session lifecycle latency | PASS (auth gate, on the AWS test stack) at the PR #606 baseline; NOT DECIDED after E4 (#612 open) | Post-E4 re-reading `docs/measurements/2026-12-16-alloc-g6.md`, develop `69675c00`: eight valid 25/50-player cells pass, server auth p99 0.99-4.92 ms, 660 of 660 `ok` observations at or under 5 ms; every 100-player attempt admitted 50 of 100, so those cells are INVALID ([#612](https://github.com/Cuvara/rpg-mmo-server/issues/612)); run ids `ag6-{ramp,churn}-p{25,50,100}-r{1,2}-*`. Baseline: `docs/measurements/2026-12-16-g6-gateway-leg.md`, 2026-12-15, develop `882c8a51`, TLS on, pre-signed tokens: gateway auth p99 3.67-4.91 ms in all twelve valid cells (login ramp and churn at 25, 50, 100 players, two repeats), 1 539 of 1 539 `ok` observations at or under 10 ms, 0 non-`ok`; run ids `g6-ramp-p{25,50,100}-r{1,2}-*`, `g6-churn-p{25,50,100}-r{1,2}-*` | Not covered: Nakama login (`-auth nakama`), limiter-on path with many source addresses (the default limiter refused 15 of 25 logins from one address), WAN path, Unity client login, more than 100 players; enter-world and join have no target | None for the auth gate. Open readings are listed in `READINESS-GATES.md` G6 |
 | G7 | Memory per pod | PASS for `map_01` | Working set 76 MiB at 25 players, 84 at 50, 162 at 200, against 256 MiB, never OOM-killed (`i1-20261210-p025`..`p200`, TIER-SIZING §1.4) | Second map server idles at 178-182 MiB of 256 MiB (#557), unexplained; gateway, Nakama, Postgres, Redis never measured under load | #557 |
 | S1 | Secure defaults | CONDITIONAL | Provisioner generates fresh random secrets and refuses template defaults (`tenant/provision-tenant.sh` secret list and default check); runtime hardening in compose (`SECURITY.md`) | Compose default `GAMESERVER_SEALED=off`; `.env.example` ships `NAKAMA_CONSOLE_PASSWORD=password`; hardening measured on Docker Desktop, not a Linux VPS | #564 (TLS); unassigned (sealed default) |
 | S2 | Sealed gameplay transport | CONDITIONAL | Sealed `require` verified on the test stack: A5, A6 reruns (`20261210T075635Z-A5-tls`), nightly smoke, load and churn runs; L12 tenant ran `require` with `sealed=true` | Off by default; a tenant is sealed only if the operator sets it in its env file | Unassigned (make `require` the tenant default; no task found) |
 | S3 | TLS | FAIL for tenant stacks, PASS on the cloud test stack | Tenant stacks cannot run gateway or Nakama TLS (#564; `tenant/lib.sh` never adds `docker-compose.tls.yml`). Test stack: TLS and pinning proven (`RUNBOOK-CLOUD-VM.md` §13, A5 reruns) | A pilot tenant's gateway hop is plain TCP and Nakama plain HTTP; the sealed session protects the gameplay hop only. ADR-22 decision 8: the sealed model "does not ship until the gateway hop is also confidential"; ADR-25 §3: a server key delivered over a plaintext gateway hop cannot authenticate the server, so `server_identity_verified=false`. **Launch blocker (condition 2)** | #564 |
 | S4 | Secrets handling | CONDITIONAL | Env file holds every secret in plain text, mode 600; no vault, rotation or encryption at rest (`TENANTS.md` Limitations; ADR 0001 §4). No secret value found in the I1, #544 or DR records | Host compromise reads every tenant's secrets; age identity single-copy (O3) | Project owner (ADR 0001 decision) |
 | S5 | Exposed ports (#560) | FAIL | `docker-compose.yml` publishes Postgres, Redis, Nakama console and metrics on all interfaces; only the provider security group keeps them private; `ufw` does not protect published Docker ports (#560; `RUNBOOK-CLOUD-VM.md` §5) | Every tenant publishes 11 ports on the host (`TENANTS.md` Limitations); no preflight check for non-loopback internal ports | #560 |
-| S6 | Tenant isolation | Condition 9 CLOSED for harness path (r4, 2026-12-15); density OPEN (D3) | run `iso-r4-20261215-r1` (`drills/2026-12-15-isolation-r4.md`): all 24 persistent in-container B latency checks PASS in six phases (Postgres inner p95 max 0.177 ms, Redis 0.133 ms), the 10 exec-probe FAILs remain and the exec-only controls rise with them; 16 cross-tenant probes PASS | r4 note: the stated closing rule is met, so condition 9 can be CLOSED for the harness path (see 6.1); the inner bounds are floor-dominated, B was idle, the CPU-limit arm was not run and the tenant scripts expose no I/O limit. The earlier r3 state (OPEN, live drill FAIL) is in 3.6. | ClickUp J1 (unassigned); owner (D3) |
+| S6 | Tenant isolation | Condition 9 CLOSED for harness path (r4, 2026-12-15); density bracketed on one host shape (2026-12-16 UTC), the tenants-per-host number stays OPEN (D3) | run `iso-r4-20261215-r1` (`drills/2026-12-15-isolation-r4.md`): all 24 persistent in-container B latency checks PASS in six phases (Postgres inner p95 max 0.177 ms, Redis 0.133 ms), the 10 exec-probe FAILs remain and the exec-only controls rise with them; 16 cross-tenant probes PASS. Density, Starter stacks on one dedicated `c7i-flex.large` (2 vCPU / 3 812 MiB): **6 loaded last pass / 7 first fail (tick)** and **9 idle last pass / 10 first fail (Docker address pool at tenant start)**, runs `dens-20261217-n01-p025-r1..r3` ... `n07-p025-r1` and `n01-idle` ... `n09-idle` (`measurements/2026-12-17-tenant-density.md` §14); a bracket on one shape, not a capacity (ADR-7), no isolation verdict | r4 note: the stated closing rule is met, so condition 9 can be CLOSED for the harness path (see 6.1); the inner bounds are floor-dominated, B was idle, the CPU-limit arm was not run and the tenant scripts expose no I/O limit. The earlier r3 state (OPEN, live drill FAIL) is in 3.6. | ClickUp J1 (unassigned); owner (D3) |
 | S7 | Least privilege for customer code (L11) | CONDITIONAL | Container controls set and checked: user 65532, read-only root, `cap_drop ALL`, `no-new-privileges`, pids 256 (`SECURITY.md`); static scan `builder/sgl-scan` (ADR 0002 §3 step 3) | Not a sandbox (ADR 0002 §7); internet egress not blocked; DB login not split (Follow-up 13); CI `sgl-scan` skipped for a missing secret (L12 drill §2 step 1). Not exercised by a default-image pilot | Unassigned (ADR 0002 Follow-ups 13, 14) |
 | O1 | Alerting fires, once per rule | CONDITIONAL (updated 2026-12-14, alerting drill) | All 13 rules fired or covered once on the cloud test VM manual stack (`rpg-mmo-meta`), each with trigger, fire, Discord and resolve times (`deploy/docs/drills/2026-12-14-alerting.md` §2.1). 7 fired at the production threshold, 4 with a lowered threshold (drill override), and 2 (reward path) only as synthetic alerts. Discord accepted 28 of 28 notifications (13 firing, 15 resolved; `alertmanager_notifications_total{integration="discord"}` 52 to 80, 0 failed). `info` routed to `null`, no Discord request | Display in the channel not yet confirmed by the owner (drill §2.3). Reward-path rules and the 5% tick-overrun threshold unproven until a drill under load (#579). `GatewayRedisUnreachable` pages falsely on compose and kept paging for 4 days (#578). `map02` not scraped (#580). CD stack runs no monitoring; tenant stacks run no Prometheus (#567; v0 watch added 2026-12-15, see the note under section 6.1 condition 5) | Project owner (Discord display check); #578; #579; #580; #567; #455 (open, stale text) |
 | O2 | Off-host encrypted backups | CONDITIONAL | Daily timer wrote complete sets since 2026-12-08T16:34Z on the test VM (`DISASTER-RECOVERY.md` "Off-host backups") | Scripts do not know about tenants (`TENANTS.md` Limitations); one age recipient, one identity copy; one bucket, no second copy | ClickUp E10 10.5 (backlog); Project owner (key custody) |
@@ -83,7 +83,7 @@ container, 50 players), with 300 enemies, on the one container shape measured**.
 | P2 | Sell Plus (1x50) | CONDITIONAL | Owner decision 2026-12-14; G1 and G2 pass at 50 (`i1-20261210-p050-r1..r3`) | G1 margin to the last pass is a factor of 2, not 4 (TIER-SIZING §4.1 item 5); the 8.33 ms gate is an ASSUMPTION | Project owner |
 | P3 | Sell Standard (2x25) | FAIL | Not provisionable (#566); two loaded containers on one host UNKNOWN (TIER-SIZING §3.2 run 2); #557 open | Owner decision 2026-12-14 accepts the risk but says Standard waits for the run and #557 (TIER-SIZING §4.3) | #566, #557 |
 | P4 | Self-service sign-up and billing | FAIL (not built, out of the MVP line) | Backlog §4 "below the line": E6 6.3-6.7, E7 all | Concierge only | Project owner (backlog decision 7) |
-| P5 | Hub deploy of customer logic | FAIL | No server implements builds, releases or rollback (hosting-platform#6); the VM Hub has no hosting integration (StudioHub#15); L12 acceptance NOT MET (`drills/2026-12-14-sgl-e2e-l12.md`) | The L12b re-run does not unblock this (Appendix A item 1) | hosting-platform#6, StudioHub#15 |
+| P5 | Hub deploy of customer logic | FAIL | No server implements builds, releases or rollback (hosting-platform#6); the VM Hub has no hosting integration (StudioHub#15); L12 acceptance NOT MET (`drills/2026-12-14-sgl-e2e-l12.md`) | The L12b re-run (2026-12-17, `deploy/docs/drills/2026-12-17-sgl-e2e-l12b.md`) confirmed the block: the Hub leg is BLOCKED at the gate (no handler or executor path for `createBuild`, `createRelease`, `rollbackRelease` at hosting-platform `7dfd9ea`, `index.ts:460`, `executor.ts:157`). It did not unblock this (Appendix A item 1); P5 stays FAIL. The L12 probe-attribution and phase-timing caveats are closed by L12b | hosting-platform#6, StudioHub#15 |
 | P6 | Integration-hosting | FAIL | "Verified against the module's fake hosting platform only" (`StudioHub/docs/guides/hosting-game-logic.md`) | No real platform to point it at | hosting-platform#6, StudioHub#15 |
 
 ---
@@ -114,21 +114,62 @@ tick in the first bucket (`<= 0.5 ms`) at 60.00 Hz. The generator was not the bo
 average (I1 §5.1). Earlier D1 (one run per level) agrees at the same levels (`d1-20261209-r2-p025`
 0.95 ms, `d1-20261209-r2-p050` 2.19 ms; `READINESS-GATES.md` G1).
 
+**Update 2026-12-17: A/B of the images and a dedicated server host**
+(`docs/measurements/2026-12-16-g1-ab.md`, results `backend/loadtest/results/2026-12-16-g1-ab-0bce2f3/`;
+condition 13 in 6.1). Pre-registered before the first run. Server on `i-06c39713c4bc8202d`
+(`c7i-flex.large`, nothing else running; instance running 15:52:37Z to 17:25:47Z, then stopped),
+generator on the shared test VM, one container (1 vCPU / 256 MiB), sealed, `cluster` mix, 300 enemies,
+in-memory store, three images built from the same Dockerfile: A `ffc164c8` (before the engine hooks),
+C `eea53a7b` (the hooks merge), B `7723aa3f` (develop). Median (min-max) of three valid runs; every run
+passes both thresholds with 0 overruns in the window:
+
+| Level | Run ids (prefix `g1ab-20261216-`) | A p99 (ms) | C p99 (ms) | B p99 (ms) | I1 p99 (ms) |
+|---|---|---|---|---|---|
+| 25 players | `a-p025`, `c-p025`, `b-p025`, `r1..r3` | 0.93 (0.92-0.94) | 0.95 (0.93-0.96) | 0.93 (0.93-0.94) | 0.99 (0.99-1.48) |
+| 50 players | `a-p050`, `c-p050`, `b-p050`, `r1..r3` | 2.22 (2.20-2.27) | 2.24 (2.16-2.25) | 2.22 (2.19-2.27) | 2.42 (2.40-2.44) |
+| 100 players | `a-p100`, `c-p100`, `b-p100`, `r1..r3` | 4.95 (4.73-5.54) | 4.75 (4.53-4.83) | 4.59 (4.45-4.60) | 7.36 (6.57-7.90) |
+
+- **A/B:** none of 45 comparisons (p99, tick mean, container CPU, downstream, working set; A to C,
+  C to B, A to B; three levels) counts under the record's rule (ranges disjoint and a difference above the
+  band). The 100-player difference A to B (-7.2% p99, -6.6% mean) is below its bands and is partly an
+  order artefact (record §7.2).
+- **Dedicated host:** idle control host busy 2.0% (`g1ab-20261216-c0-idle-r1`, `-r2`; I1: 16.0-17.5%).
+  At 25 and 50 players the readings equal I1's within the bands; at 100 players p99 is 2.8 ms (38%)
+  lower than I1 and the whole I1 range sits above C and B.
+- **Attribution of the 100-player change** (record §7.4, rule 5): not the engine-hooks change and not
+  the later develop changes; the rule credits the co-tenants of the I1 host. Five things differ between
+  I1 and this record at once, D1 ran on the same shared host and read 4.72 ms, so the share of the
+  co-tenants is **not** measured.
+- **No CPU limit** (100 players, `g1ab-20261216-b-nocap-p100-r1..r3` against `b-p100-r4..r6`): p99 +27% and
+  container CPU +6.8 points, the opposite of the pre-registered expectation; the capped container was
+  throttled in 1 of 1 724 periods.
+
 **Why CONDITIONAL and not PASS:**
 
-- The cells bound **one container shape** on a burstable host shared with other stacks, under
-  bots that never attack (I1 §9; TIER-SIZING §5.4). They are not a capacity (ADR-7).
+- The cells bound **one container shape** (1 vCPU / 256 MiB; the one no-limit cell is one level of one
+  shape) under bots that never attack (I1 §9; TIER-SIZING §5.4; record §8). They are not a capacity (ADR-7),
+  and the dedicated host reached no failing level, so it has no bracket of its own.
 - The 8.33 ms threshold is an ASSUMPTION. At 50 players the margin to the last passing level
-  is a factor of 2 (TIER-SIZING §4.1 item 5, §4.2 Plus).
+  is a factor of 2 (TIER-SIZING §4.1 item 5, §4.2 Plus). The highest p99 of the 33 dedicated-host
+  runs is 6.33 ms (`g1ab-20261216-b-nocap-p100-r3`).
 - The 100-player p99 moved from 4.72 ms (`d1-20261209-r2-p100`) to 7.36 ms
-  (`i1-20261210-p100-r1..r3`) with no attribution (I1 §7.1, §9; TIER-SIZING §5.1). The tail at
-  the upper cells is not stable.
-- Two loaded map-server containers on one host, and tenants per host, are UNKNOWN
-  (TIER-SIZING §3.2). No other VM size or CPU quota was run.
+  (`i1-20261210-p100-r1..r3`). The A/B removes the code as the cause; the co-tenant share and the
+  other bundled differences remain unseparated (TIER-SIZING §5.1; record §7.4). The tail at the upper
+  cells is still not stable across hosts and days.
+- Two loaded map-server containers **inside one stack** (the Standard shape) are UNKNOWN
+  (TIER-SIZING §3.2). Tenants per host is **measured for one shape only**: Starter stacks on
+  one dedicated `c7i-flex.large` (2 vCPU / 3 812 MiB) bracket at **6 loaded last pass / 7 first
+  fail (tick)** and **9 idle last pass / 10 first fail (Docker address pool at tenant start)**
+  (`dens-20261217-n01-p025-r1..r3` ... `n06-p025-r1..r3`, stop run `dens-20261217-n07-p025-r1`,
+  `n01-idle` ... `n09-idle`; density record §14; TIER-SIZING §3.3). Limits: received-snapshot
+  ratio unavailable, N=0 CPU control contaminated, no drift run (`c0post` NOT RUN), 60 s
+  synthetic windows, bots that never attack. It is not a capacity (ADR-7). No other VM size or
+  CPU quota was run; the 4/8/16/32 GiB figures in TIER-SIZING §3.3 are linear ESTIMATES, not
+  measured.
 
-**To close:** an A/B of the two images in one session, a dedicated host without co-tenants, a
-multi-container sweep (TIER-SIZING §3.2 runs 2-4), and a decision on the 8.33 ms threshold
-(`READINESS-GATES.md` §3, G1 row).
+**To close:** a multi-container sweep (TIER-SIZING §3.2 runs 2-4), other container CPU shapes, real
+combat load, and a decision on the 8.33 ms threshold (`READINESS-GATES.md` §3, G1 row). The A/B of the
+two images and the dedicated host without co-tenants are done (condition 13, CLOSED).
 
 ### G2. Per-client downstream bandwidth — PASS at the committed mix only
 
@@ -177,6 +218,12 @@ clean-host S09 run that G3 asks for is tracked by #506 (provision a dedicated VP
 needs the owner's cost authorization) and #507 (verify clean-host readiness and the soak preflight
 gates on that VPS; blocked on #506). Both are open and have no assignee.
 
+**Clean-host attempt (2026-12-17): BLOCKED, no run.** The testlab runs only on a Windows host
+with WSL (rendered players are Windows processes; P1-P7 are Windows checks). The dedicated EC2
+instance is Linux, 2 vCPU / 4 GiB, no GPU, and was not started. No preflight, S01, S04 or S09
+ran and no run id exists. The record `docs/measurements/2026-12-17-g3-clean-host.md` holds the
+costed options and the soak plan pre-registered before any run. The verdict stays OPEN.
+
 ### G4. Client frame time — OPEN
 
 No evidence found at `READINESS-GATES.md` G4: the gate (p95 `<= 16.7 ms`, p99 `<= 33.3 ms` on the
@@ -217,10 +264,24 @@ re-run (#546 closed).
   (60 s), map transfer (`READINESS-GATES.md` G5 "Gap"; graceful-544 §8).
 - One valid run per cell, Go bots, shared 2-vCPU host; no spread is claimed.
 
-### G6. Session lifecycle latency — PASS (auth gate, on the AWS test stack)
+### G6. Session lifecycle latency — PASS (auth gate, PR #606 baseline); NOT DECIDED after E4
 
 **Gate:** gateway auth p99 `< 100 ms` (ADR-7 acceptance table), `gateway_auth_duration_seconds{result="ok"}`.
 Enter-world and join latency have no target and are reported, not judged.
+
+**Post-E4 re-reading (2026-12-16, `docs/measurements/2026-12-16-alloc-g6.md`):** develop `69675c00`
+(PR #608, #609, #611), same method as the baseline below. The baseline PASS stays; this reading sits
+next to it. Eight valid 25/50-player cells pass both bounds (p99 below 100 ms and within 2x of the
+PR #606 same-cell baseline): auth p99 0.99-4.92 ms, 660 of 660 `ok` observations at or under 5 ms, 0
+non-`ok`. Every 100-player attempt admitted only 50 of 100 (50 `no_assignment`, slot reservation full
++50), so the six 100-player cells are INVALID and the level is not read. **Open blocker:
+[#612](https://github.com/Cuvara/rpg-mmo-server/issues/612).** Allocation requests, lock contention,
+lease lost and retries +0 in every cell. The two-gateway cell `ag6-2gw-ramp-p100-r1-20261216T083713Z`
+is INVALID (50 of 100 initial joins, CI runner work on the host); server auth p99 4.75 ms at each
+gateway. E4 integration tests in CI: run `49719594940`, job `153160875782`, 10 of 10 PASS, 0 SKIP
+(<https://github.com/Cuvara/rpg-mmo-server/actions/runs/49719594940/job/153160875782>).
+
+**Baseline reading (PR #606):**
 
 **Reading (2026-12-15, `docs/measurements/2026-12-16-g6-gateway-leg.md`):** the first run through the
 gateway. Develop `882c8a51`, TLS on the gateway hop, Go bots with pre-signed JWTs, generator on its own
@@ -350,7 +411,7 @@ fix (bind to 127.0.0.1, or `DOCKER-USER` deny rules, plus a preflight check in `
 the provisioner) is not implemented. `TENANTS.md` also says "Public address ... firewall rules ...
 are not handled".
 
-### 3.6 Tenant isolation — OPEN for density, harness closing rule met (r4, 2026-12-15)
+### 3.6 Tenant isolation — density bracketed on one host shape, harness closing rule met (r4, 2026-12-15)
 
 The first live noisy-neighbour run is recorded below, with verdict FAIL. The static check
 of two tenants' configuration and offline-tested harness (`tests/isolation/`) do not by
@@ -358,8 +419,9 @@ themselves prove isolation under load. Known gaps stay open by design of compose
 disk I/O, NIC and conntrack, Docker daemon, host-global read-only binds, memory overcommit, CPU
 quotas that are not reservations. ADR 0001 §2 trigger 5 accepts "pilot-grade isolation" under
 contract. Any follow-up run of `bash tests/isolation/noisy-neighbour.sh --apply --scratch-host-ack`
-is scratch-host only, human-gated (TIER-SIZING §3.2 run 1). Tenants per host is UNKNOWN
-(`TENANTS.md`: the 100 slots are a port-scheme limit, not a capacity).
+is scratch-host only, human-gated (TIER-SIZING §3.2 run 1). Tenants per host was UNKNOWN until the
+density run of 2026-12-16 UTC (see the density paragraph below); the 100 slots remain a
+port-scheme limit, not a capacity (`TENANTS.md`).
 
 **Status 2026-12-15 (live run done, verdict FAIL).** Evidence: `backend/deploy/docs/drills/2026-12-15-isolation-live.md`
 (run `iso-live-20261215-r3`; raw output in `drills/2026-12-15-isolation-live/`). Dedicated VM
@@ -418,6 +480,26 @@ B was idle and each burst was 20 samples; the optional CPU-limit arm was not run
 scripts expose no I/O-limit setting (finding, scripts unchanged). Shared kernel, disk I/O, NIC,
 Docker daemon and memory overcommit gaps remain open. The run sets no tenants-per-host number
 and the thresholds are still uncalibrated.
+
+**Status 2026-12-17, density (record `measurements/2026-12-17-tenant-density.md`).** The first
+session (`2026-12-17-density-9ba863a/`) was BLOCKED at an image precondition and measured nothing.
+The second session (`2026-12-17-density-c854df9/`, session commit `c854df93`, run ids
+`dens-20261217-*`, 2026-12-16 UTC) provisioned Starter stacks (six services, one map-server
+container, sealed, TLS) with the real tenant scripts on one dedicated `c7i-flex.large` (2 vCPU,
+3 812 MiB, no swap) and loaded each with 25 sealed bots from the shared test VM. Loaded: cells
+N=1..6 pass with three valid runs each (`n01-p025-r1..r3` ... `n06-p025-r1..r3`); the first N=7
+run (`n07-p025-r1`) fires the tick rule (per-tenant base-tick p99 up to 35.71 ms against 8.33 ms),
+so **6 last pass / 7 first fail, tick-bound**; minimum memory headroom 49.4% at N=6 and 43.1% at N=7.
+Idle: N=1..9 pass (`n01-idle-r1,r2,r4` ... `n09-idle-r1..r3`; minimum headroom 34.4% at N=9);
+`tenant-up dens-10` failed on Docker's address pools ("all predefined address pools have been
+fully subnetted"), so **9 last pass / 10 first fail, tenant-start-bound, not memory**. Memory per
+added tenant measured 214.8 MiB idle and 221.4 MiB loaded (host MemAvailable slope). Limits: this
+is one host shape, one 60 s synthetic mix with bots that never attack; the received-snapshot ratio
+was unavailable, the N=0 CPU control was contaminated, and `c0post` drift runs did not run; it
+tests no isolation under neighbour stress and is not a capacity (ADR-7). The two-tenants-per-host
+assumption of the hosting plan is not contradicted (two loaded tenants passed three times,
+`n02-p025-r1..r3`), but this run sets no tenants-per-host number: that stays the owner's decision D3.
+Larger host sizes are linear ESTIMATES only (TIER-SIZING §3.3).
 
 ### 3.7 Least privilege for customer code (L11) — CONDITIONAL
 
@@ -590,7 +672,7 @@ Statements of the K1 brief were checked against the sources. Corrections are in 
 | Standard needs #566 and the co-hosted run | #566 open (not provisionable); TIER-SIZING §4.3 item 1: before the first Standard customer, close the two-container loaded run and #557. **The owner also decided on 2026-12-14 to offer Standard "with the per-container numbers only" until then** | Not for sale at pilot start. It cannot be provisioned |
 | Self-service sign-up cannot be sold | Backlog §4: E6 6.3-6.7 below the line; StudioHub has no public sign-up, no email-sending code, no password reset (backlog §0 finding 2) | Confirmed |
 | Billing cannot be sold | Backlog §4: E7 all below the line; payment provider, legal entity and prices are open owner decisions (backlog §5 items 1-3). Lemon Squeezy shuts down 2027-03-31 (backlog §0 finding 8). **Automated billing only:** a pilot first charge by hand-made invoice still needs a named selling entity (backlog §5 decision 3, blocks E7 and E9) and the E9 9.1-9.3 documents (condition 8) | Confirmed |
-| Hub deploy of customer logic cannot be sold until L12b | **Not correct as stated.** L12b (ClickUp 86ez0fh61) is a re-run to fix probe attribution and phase timestamps, not an unblock. The blockers are hosting-platform#6 (no server implements builds, releases, rollback) and StudioHub#15 (VM Hub has no hosting integration). L12 acceptance is NOT MET | Not for sale; needs those two issues, then L12 repeated through the Hub |
+| Hub deploy of customer logic cannot be sold until L12b | **Not correct as stated.** L12b (ClickUp 86ez0fh61) is a re-run to fix probe attribution and phase timestamps, not an unblock. The blockers are hosting-platform#6 (no server implements builds, releases, rollback) and StudioHub#15 (VM Hub has no hosting integration). L12 acceptance is NOT MET | Not for sale; needs those two issues, then L12 repeated through the Hub. L12b ran on 2026-12-17 and stayed BLOCKED at the Hub gate (`deploy/docs/drills/2026-12-17-sgl-e2e-l12b.md`); only an operator-fallback recapture ran (damage 8 to 16 to 8, both SGL refusals, deploy 7.1 s, rollback 7.6 s) |
 
 **What can be sold, exactly:** one or two operator-provisioned tenant stacks per customer
 (`tenant.sh provision`) on the engine's default game server image, one map-server container each
@@ -624,7 +706,7 @@ tenant's `deprovision` keeps volumes and `down --volumes` deletes data with no b
 
 **Why not a plain go.** Three items the K1 checklist names are FAIL or OPEN today with no
 mitigation in the code: TLS on tenant stacks (S3, #564), exposed ports (S5, #560) and tenant
-isolation (S6, OPEN for density: owner decision D3 sets the tenants-per-host number; condition 9 is closed for the harness path by r4, run `iso-r4-20261215-r1`). Alerting delivery (O1) is now drilled on the test stack (every rule
+isolation (S6, density bracketed on one host shape but the tenants-per-host number is still open: owner decision D3 sets it; condition 9 is closed for the harness path by r4, run `iso-r4-20261215-r1`). Alerting delivery (O1) is now drilled on the test stack (every rule
 once, 28 of 28 notifications accepted by Discord, 2026-12-14), but a tenant has no alerting at
 all (#567). ADR 0001 §5 forbids selling a tenant as backed up before a
 tenant restore is drilled (O2, O3). **Why not a no-go.** The measured cells for Starter and Plus
@@ -699,7 +781,9 @@ schedules most of them inside the MVP line.
 
 9. **Isolation.** Run the live noisy-neighbour harness on a scratch host (ClickUp J1) and record
    it, or the owner fixes the number of pilot tenants per host in writing and accepts ADR 0001
-   trigger 5 (decision D3). No tenants-per-host number exists in any source.
+   trigger 5 (decision D3). No tenants-per-host number is set in any source; the 2026-12-16 UTC
+   density run measured a bracket for one host shape (see the density status below), which is
+   evidence for D3, not the number.
    *Status 2026-12-15:* the live run was done and recorded in
    `backend/deploy/docs/drills/2026-12-15-isolation-live.md` (run `iso-live-20261215-r3`),
    verdict **FAIL**: 80 metric PASS, 10 FAIL (B's Postgres and Redis probe latency past the
@@ -727,6 +811,13 @@ schedules most of them inside the MVP line.
    measured. This is a limit of the evidence, and CLOSED still follows from the stated rule; B was idle, bursts were 20 samples, the optional CPU-limit arm was not
    run, and the tenant scripts expose no I/O limit (finding). Owner decision D3 is unchanged:
    no tenants-per-host number is set by this run.
+   *Status 2026-12-17, density:* the density run (`dens-20261217-*`, record
+   `backend/docs/measurements/2026-12-17-tenant-density.md` §14, summary in 3.6) bracketed Starter
+   stacks on one dedicated `c7i-flex.large` (2 vCPU / 3 812 MiB): **6 loaded last pass / 7 first fail
+   (tick), 9 idle last pass / 10 first fail (Docker address pool)**. It is a bracket for one shape
+   and mix, not a capacity (ADR-7) and not an isolation verdict; it does not change the status of
+   condition 9. The owner's tenants-per-host number (D3) is still not set. The hosting plan's
+   two-tenants-per-host assumption is not contradicted by it (`n02-p025-r1..r3` passed).
 10. **Disclose or close G3 and G5 gaps.** Either run the rendered-client S09 on a quiet host
     (#506, #507) and a Unity-client reconnect cell, or the pilot contract names them as
     unmeasured (decision D5).
@@ -742,8 +833,28 @@ schedules most of them inside the MVP line.
     `docs/measurements/2026-12-16-g6-gateway-leg.md` §7). The shared-service footprint under load is in
     TIER-SIZING §1.4. Still open: Nakama login under load, the limiter-on path with many source
     addresses, a WAN path, the Unity client's login.
-13. G1: A/B of the pre- and post-engine-hooks images, and a run on a dedicated host
-    (`READINESS-GATES.md` §3).
+13. ~~G1: A/B of the pre- and post-engine-hooks images, and a run on a dedicated host
+    (`READINESS-GATES.md` §3).~~ **Done 2026-12-16, CLOSED under the stated rule** (record
+    `docs/measurements/2026-12-16-g1-ab.md` 3.9 and §8: three valid runs each of A and B at 25, 50 and 100
+    players in one session, interleaved, image id and revision label verified in 33 of 33 runs; both idle
+    controls valid and the drift check holds; only `g1ab-gs` ran on the server host; the attribution
+    statement is written). 33 of 33 runs pass both thresholds, no counted A/B difference at any level, p99
+    4.59 ms (4.45-4.60) at 100 players for current develop on the dedicated host against 7.36 ms
+    (6.57-7.90) in I1 (`g1ab-20261216-b-p100-r1..r3`, `i1-20261210-p100-r1..r3`); dedicated instance
+    `i-06c39713c4bc8202d` ran 15:52:37Z to 17:25:47Z and is stopped; this session paused no runner. The
+    shared VM's runner `cuvara-vm-1` was nevertheless found stopped from 16:34Z (during `a-p025-r3`) and
+    restarted at about 17:25:41Z, both by an actor the record does not identify, with an orphaned job shell
+    left running (record §4.3), and the session cleared the shared VM's apt caches (498 MiB, 15:41:20Z,
+    a departure from rule 2.2; record §4.2 deviation 4, §9). **G1 stays
+    CONDITIONAL:** other CPU shapes, the multi-container sweep, real combat and the 8.33 ms decision stay open,
+    and no failing level was reached, so there is no bracket on the dedicated host. **Caveats of the
+    reading** (record §4.2, §4.3, §4.5, §7.2, §7.4, §9): images were built on the shared VM, B came from
+    build cache and the shared VM's apt caches were cleared first (498 MiB; command and approval not
+    recorded; its root volume ends at 95% used, 1.6 GiB free); the runner stop above sits on the generator VM and is confounded with level (all 100-player
+    runs ran with it stopped); the driver scripts changed after the pre-registration and `analyze.py` was
+    last written mid-session, none shown to alter a result (§4.5); five runs sit in one time-localised
+    excursion (+13-16% tick mean, all images alike at 50 players); the co-tenant attribution is by
+    elimination across five simultaneous differences.
 14. ~~Measure the #545 fix (graceful and abrupt churn with a 25-player simultaneous release).~~
     **Done 2026-12-15, PASS on all six cells** (control, graceful and abrupt, two repeats each):
     150 of 150 burst players persisted exactly, 0 retries, 0 failed saves, 0 `53300`, peak 5
@@ -770,7 +881,7 @@ schedules most of them inside the MVP line.
 |---|---|---|---|
 | D1 | Accept CONDITIONAL GO for the concierge pilot, with conditions 1-8 blocking | Yes | This section |
 | D2 | Tiers that launch first: Starter and Plus; Standard not | Starter and Plus | Backlog §5 item 5; TIER-SIZING §4.3; #566 |
-| D3 | Pilot isolation: accept, per contract, a shared kernel on one VM (pilot-grade isolation); set the tenants-per-host number. Tenant TLS (#564) is not part of this decision: it is a launch blocker (condition 2) | Accept per contract; the host count is the owner's number, none is measured | ADR 0001 trigger 5; backlog §5 item 8; S6 |
+| D3 | Pilot isolation: accept, per contract, a shared kernel on one VM (pilot-grade isolation); set the tenants-per-host number. Tenant TLS (#564) is not part of this decision: it is a launch blocker (condition 2) | Accept per contract; the host count is the owner's number. Evidence now exists for one host shape (Starter stacks, dedicated `c7i-flex.large` 2 vCPU / 3 812 MiB: 6 loaded last pass / 7 first fail on tick, 9 idle last pass / 10 first fail on Docker address pool; `dens-20261217-*`, density record §14), not a capacity (ADR-7) | ADR 0001 trigger 5; backlog §5 item 8; S6 |
 | D4 | The 8.33 ms tick threshold (ASSUMPTION) and the smaller G1 margin of Plus | Keep 8.33 ms as the working gate; sign the margin | `READINESS-GATES.md` §3 G1; TIER-SIZING §4.1 |
 | D5 | Residual G3 and G5 risk disclosed to pilot customers | Disclose in the contract | G3, G5 |
 | D6 | `test-cloud` without a required reviewer while pilots share the VM | Keep the hold procedure; revisit when a pilot is live | O5 |
@@ -813,6 +924,10 @@ open.
 1. **Hub deploy and L12b.** The brief says Hub deploy of customer logic cannot be sold "until
    L12b". The L12 record lists L12b as a probe and timing re-run (`drills/2026-12-14-sgl-e2e-l12.md`
    §9). The blockers are hosting-platform#6 and StudioHub#15 (L12 stays open "until then").
+   L12b ran on 2026-12-17 (`drills/2026-12-17-sgl-e2e-l12b.md` §9): the Hub leg is BLOCKED at the gate
+   (hosting-platform `7dfd9ea`: `http/index.ts:460` answers 501, `runner/tenant/executor.ts:157`
+   refuses build, release and rollback). The operator-fallback recapture passed on the rule change,
+   the rollback and both SGL refusals; target attribution in the probe is still open.
 2. **`TIER-SIZING.md` §5.5 is stale.** It lists #544, #545 and #546 as open issues. All three
    are closed on GitHub (2026-12-14T11:43Z, 09:39Z, 09:19Z) and `READINESS-GATES.md` G5 already
    reflects the re-runs. `TIER-SIZING.md` §2.1 G5 row also still reads "hp/position continuity ... FAIL, harness issue".
@@ -841,7 +956,7 @@ open.
 `docs/measurements/README.md`, `2026-12-09-load-d1.md`, `2026-12-10-load-i1.md`, `2026-12-09-bandwidth-i2.md`
 (through `READINESS-GATES.md` G2), `2026-12-09-soak-i3.md` (through G3), `2026-12-09-churn-i4.md`
 (through G5), `2026-12-14-churn-546.md`, `2026-12-14-graceful-544.md`, `2026-12-14-soak-wan-i3.md`,
-`internet-smoke-a5a6.md`; `backend/deploy/docs/TENANTS.md`, `TENANT-ISOLATION.md`,
+`2026-12-16-g1-ab.md` (G1 A/B and dedicated host), `internet-smoke-a5a6.md`; `backend/deploy/docs/TENANTS.md`, `TENANT-ISOLATION.md`,
 `DISASTER-RECOVERY.md`, `SECURITY.md`, `MONITORING.md` (Alerting), `RUNBOOK-CLOUD-VM.md` (§0, §5,
 §12, §13 headings), `CICD.md` (test-cloud), `REMOTE-SMOKE.md`, `drills/2026-12-09-dr-drill.md`,
 `drills/2026-12-10-release-rollback.md`, `drills/2026-12-10-release-verification.md`,
@@ -855,7 +970,8 @@ open.
 `docs/guides/hosting-game-logic.md`, `docs/guides/backup-restore.md`, `docs/guides/security-review.md` (header).
 
 **Run ids cited:** `i1-20261210-p025`, `p050`, `p100`, `p125`, `p150`, `p200` (`-r1..r3`),
-`i1-20261210-c0-idle-r1`, `-r2`; `d1-20261209-r2-p025`, `-p050`, `-p100`, `-p200`; `bwi2-<arm>-<movement>-02`;
+`i1-20261210-c0-idle-r1`, `-r2`; `g1ab-20261216-{a,c,b}-p{025,050,100}-r1..r3`, `g1ab-20261216-b-p100-r4..r6`,
+`g1ab-20261216-b-nocap-p100-r1..r3`, `g1ab-20261216-c0-idle-r1`, `-r2`; `d1-20261209-r2-p025`, `-p050`, `-p100`, `-p200`; `bwi2-<arm>-<movement>-02`;
 `soak-i3-cloudsoak-20261209T042551Z`, `soak-i3-cloudctrl-20261209T041457Z`; `soak-wan-i3-20261214T095017Z`;
 `churn-i4-*` (via G5); `churn546-c0-ctrl-20261214T065434Z`, `churn546-c1-abrupt-20261214T070730Z`,
 `churn546-c2-graceful-r2-20261214T075502Z`, `churn546-c3-abrupt-long-r2-20261214T080846Z`;

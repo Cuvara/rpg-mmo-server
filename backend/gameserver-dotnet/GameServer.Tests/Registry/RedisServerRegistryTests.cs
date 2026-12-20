@@ -482,7 +482,7 @@ public class RedisServerRegistryTests
         await using var service = new RegistrationService(reg, new RegistrationOptions
         {
             ServerId = serverId, MapId = "map_01", GameId = "foo", PublicAddr = "localhost:9200",
-        }, () => 3, NullLogger.Instance, TimeSpan.FromDays(1));
+        }, () => ["a", "b", "c"], NullLogger.Instance, TimeSpan.FromDays(1));
         try
         {
             await service.StartAsync(cts.Token);
@@ -518,11 +518,11 @@ public class RedisServerRegistryTests
         await using var service = new RegistrationService(reg, new RegistrationOptions
         {
             ServerId = serverId, MapId = mapId, GameId = "foo", PublicAddr = "localhost:9200",
-        }, () => 99, NullLogger.Instance, TimeSpan.FromDays(1));
+        }, () => Enumerable.Range(0, 99).Select(id => $"user-{id}").ToArray(), NullLogger.Instance, TimeSpan.FromDays(1));
         try
         {
             await service.StartAsync(cts.Token);
-            await service.PublishPlayerCountIfChangedAsync(default);
+            await service.PublishAdmissionsAsync(default);
             await service.DeregisterAsync();
             Assert.Equal(0, service.RegisterCount);
             Assert.Equal(1, service.RefusalCount);

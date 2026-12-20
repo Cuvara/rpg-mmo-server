@@ -1,0 +1,11 @@
+PROBE l12b-20261217-probe-old-sgl-r1 start 2026-12-17T00:23:44.588Z sgl=sgl1-sha256:76940bea4dde2f61688823d5b1fa0333d298b3364f786f425eb87de757f896b5
+[l12bprobe] nakama: TLS pinned to /home/ubuntu/l12b-drill/base/backend/deploy/tenant/state/tls/l12btest/tls.crt
+[l12bprobe] device auth ok, device=killprobe-dc9d095d37a215aa
+[l12bprobe] gateway token ok, user=e8ba311a-f9fa-421a-bfae-9845142625c4
+[l12bprobe] enter world ok, server=:20002 transport=kcp
+[l12bprobe] L12B join: sent sgl_id="sgl1-sha256:76940bea4dde2f61688823d5b1fa0333d298b3364f786f425eb87de757f896b5" ok=false error="sgl_version_mismatch" server sgl_id="sgl1-sha256:302db719c11090bfee0a15c54ed224ea1a24c1e7f726527bf2ed7936255e832e"
+L12B_JOIN_REFUSED error=sgl_version_mismatch server_sgl_id=sgl1-sha256:302db719c11090bfee0a15c54ed224ea1a24c1e7f726527bf2ed7936255e832e
+PROBE l12b-20261217-probe-old-sgl-r1 rc=3 end 2026-12-17T00:23:44.610Z
+## Server log
+{"ts":"2026-12-17T00:23:26.398Z","level":"INFO","category":"Program","msg":"Sealed session: REQUIRED (chacha20-poly1305 over authenticated X25519). Clients that cannot seal are refused: a JSON client is closed after the join reply and no setting fixes it, and a protobuf client that sends no sealed hello is closed at the handshake deadline. A Unity client must set NetworkSettings.RequireSealedSession.","game":"cuvara","map_id":"map_01","server_id":"gs-dotnet-map_01"}
+{"ts":"2026-12-17T00:23:44.608Z","level":"WARN","category":"GameServer.Server.GameServerHost","msg":"Handshake from <addr> refused: client runs SGL sgl1-sha256:76940bea4dde2f61688823d5b1fa0333d298b3364f786f425eb87de757f896b5, this server runs sgl1-sha256:302db719c11090bfee0a15c54ed224ea1a24c1e7f726527bf2ed7936255e832e","game":"cuvara","map_id":"map_01","server_id":"gs-dotnet-map_01"}

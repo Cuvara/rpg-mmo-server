@@ -1,0 +1,85 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:\\Users\\duycu\\.claude\\plans\\s4-d-gw-dup-kick.plan.json",
+  "task": "gw-dup-kick",
+  "subtasks": [
+    {
+      "id": "docs-design",
+      "kind": "docs",
+      "objective": "Docs before code. Read docs/plans/gw-dup-kick/design.md (the task design brief) and the code it cites. (a) backend/gateway/docs/DESIGN.md: add a dated (2026-12-16) decision section 'Cross-instance duplicate-login kick' that describes the CURRENT same-instance and cross-instance behaviour and its five gaps (design.md sections 1-2, with file:line references verified against the code), then the design (sections 3.1-3.7): owner_token fencing token in the session record, SessionOwnershipStore primitives, handleAuth claim/post-claim verify, kick event old_session_token, fenced cleanup/refresh/update, metrics, one-replica behaviour, crash behaviour. Follow the style of the existing Decision 3d (single-flight) section. (b) backend/docs/ARCHITECTURE-DECISIONS.md: add an 'Update 2026-12-16' to ADR-17 (posture section item and Follow-up M item and the summary table row 17) saying the gateway-to-gateway duplicate-login kick is now fenced and race-safe (session owner_token, atomic swap, token-matched kick, convergence on refresh), with no wire change and no new Redis key; ADR-20 row unchanged except a note that the events:kick payload is unchanged. (c) backend/TEAM.md: in the cross-module contracts, record the session record JSON field owner_token (written only by the gateway) and the events:gateway_kick payload field old_session_token (gateway to gateway only). Do not edit code, CHANGELOGs or other docs.",
+      "paths": [
+        "backend/gateway/docs/DESIGN.md",
+        "backend/docs/ARCHITECTURE-DECISIONS.md",
+        "backend/TEAM.md"
+      ],
+      "grade": "light",
+      "grade_reason": "Doc edit from a complete design brief; the answer is in design.md and the cited code.",
+      "acceptance": [
+        "DESIGN.md has the dated section with current behaviour, gaps and design",
+        "ADR-17 has the 2026-12-16 update; TEAM.md lists both new fields"
+      ]
+    },
+    {
+      "id": "shared-ownership",
+      "kind": "code",
+      "objective": "Implement design.md section 3.2 in backend/shared/storage: the SessionOwnerField constant and SessionOwnershipStore interface in interfaces.go; MemorySessionStore implementation (memory.go); redisstore.SessionStore implementation (redisstore/session.go: Swap via SET ... GET or Lua, SetIfOwner/RefreshIfOwner/DeleteIfOwner as Lua scripts with cjson.decode inside pcall, millisecond TTLs rounded up like redisstore/allocation.go); compile-time assertions; table-driven unit tests run against BOTH implementations (miniredis for Redis) covering the list in design.md 3.2 including a concurrent Swap test. Do not change the existing SessionStore interface or any existing method. Update backend/shared/CHANGELOG.md [Unreleased] and backend/shared/docs/ (the storage/API doc that lists the store interfaces). Run from backend/shared: go vet ./... and go test ./... -race; report the exact pass counts of the new tests.",
+      "paths": [
+        "backend/shared/"
+      ],
+      "grade": "standard",
+      "grade_reason": "Bounded additive storage primitives in one module following the allocation.go Lua pattern, with new tests.",
+      "checks": [
+        "cd backend/shared && go vet ./... && go test ./... -race"
+      ],
+      "acceptance": [
+        "both stores satisfy SessionOwnershipStore (compile-time assertion)",
+        "conditional ops never match an empty token, absent key or non-JSON value",
+        "concurrent Swap test passes under -race"
+      ]
+    },
+    {
+      "id": "gateway-kick",
+      "kind": "code",
+      "deps": [
+        "docs-design",
+        "shared-ownership"
+      ],
+      "objective": "Implement design.md sections 3.3-3.7 in backend/gateway, on top of the shared SessionOwnershipStore already in the tree: SessionData.OwnerToken and the four SessionManager methods (session/manager.go, with fallbacks for stores without the interface); ClientConn sessionToken (server/connection.go); handleAuth claim, local/remote kick decisions, always-published gateway_superseded with old_session_token (events:kick payload unchanged), post-claim verify (server/server.go, server/kick.go); ConnectionCloser with the token and token-first matching in FindAndCloseConnection with the legacy jti fallback (server/kick_consumer.go, server.go, cmd/gateway/main.go wiring); fenced cleanupSession, checkSession, refreshSessionOnPong and EnterWorld update (no EnterWorldResp for a superseded socket); metrics gateway_duplicate_login_kicks_total{game,path} and gateway_gateway_kick_publish_total{result} (metrics/metrics.go). Kick reason and frames unchanged; no wire change; no Pub/Sub. Unit tests per design.md section 4 'gateway unit', table-driven where it fits, next to the source; keep every existing test green (update tests whose fakes or expectations encode the old unfenced behaviour only when the design requires it, and say which). Update backend/gateway/CHANGELOG.md [Unreleased], backend/gateway/docs/API.md (kick semantics, no frame change) and backend/gateway/docs/RUNBOOK.md (new metrics, how to read a cross-instance kick in logs); docs/DESIGN.md only to correct anything the implementation had to change. Run from backend/gateway: go vet ./..., go build ./cmd/gateway/, go test ./... -race; report exact counts.",
+      "paths": [
+        "backend/gateway/"
+      ],
+      "grade": "heavy",
+      "grade_reason": "Concurrency and race semantics across gateway replicas in the auth path; a wrong guess is costly to find.",
+      "checks": [
+        "cd backend/gateway && go vet ./... && go build ./cmd/gateway/ && go test ./... -race"
+      ],
+      "acceptance": [
+        "gateway_superseded is published without a jti and closes only the token-matched socket",
+        "a superseded socket never deletes or rewrites the successor's record",
+        "post-claim verify evicts the loser of a race",
+        "same-instance kick unchanged"
+      ]
+    },
+    {
+      "id": "integration-e2e",
+      "kind": "test",
+      "deps": [
+        "gateway-kick"
+      ],
+      "objective": "Add backend/integration_test/dup_login_cross_gateway_e2e_test.go (//go:build integration) per design.md section 4 'integration' items 1-4: two in-process gateways sharing one miniredis client (reuse or mirror the harness in singleflight_e2e_test.go and the kick helpers in duplicate_login_kick_e2e_test.go, wiring a redisstore EventStream for both events:kick and events:gateway_kick plus a KickConsumer per gateway like cmd/gateway/main.go), no game server process. Tests: cross-instance kick (A gets MsgKick then MsgDisconnect with reason duplicate_login and closes, record owned by B, B can EnterWorld against a registered server, path=remote metric on A is 1); race (>= 20 rounds of simultaneous logins, exactly one live socket per round, record owner equals the live one); owner crash (seeded dead-owner record, and A stopped without graceful per-socket cleanup: login on B succeeds within a bounded time and EnterWorld works); same-instance kick still works. Bounded timeouts, no sleeps as synchronisation where a read deadline works. Update backend/integration_test/CHANGELOG.md [Unreleased] and the integration test list in backend/deploy/docs/CICD.md is NOT in scope (owned elsewhere) - mention the new tests in the CHANGELOG only. Run from backend/integration_test: go vet -tags integration ./... and go test -v -race -timeout 300s -tags integration -run 'CrossGateway|DupLogin' ./..., then the full suite; count --- PASS and list every --- SKIP.",
+      "paths": [
+        "backend/integration_test/"
+      ],
+      "grade": "standard",
+      "grade_reason": "New tests that copy the existing two-gateway harness pattern, with race assertions.",
+      "checks": [
+        "cd backend/integration_test && go vet -tags integration ./... && go test -v -race -timeout 300s -tags integration ./..."
+      ],
+      "acceptance": [
+        "second login on another gateway kicks the first session",
+        "simultaneous logins end with exactly one live session",
+        "crashed owner does not block a new login"
+      ]
+    }
+  ]
+}

@@ -496,7 +496,7 @@ public class AgonesAddressRegistrationTests
     {
         var registry = new RecordingRegistry(new SequenceClock());
         await using var service = new RegistrationService(
-            registry, NewRegistrationOptions(ConfiguredAddr), () => 0,
+            registry, NewRegistrationOptions(ConfiguredAddr), () => [],
             NullLogger<RegistrationService>.Instance, TimeSpan.FromMinutes(5));
 
         using var cts = new CancellationTokenSource();
@@ -512,7 +512,7 @@ public class AgonesAddressRegistrationTests
     {
         var registry = new RecordingRegistry(new SequenceClock());
         var service = new RegistrationService(
-            registry, NewRegistrationOptions(ConfiguredAddr), () => 0,
+            registry, NewRegistrationOptions(ConfiguredAddr), () => [],
             NullLogger<RegistrationService>.Instance, TimeSpan.FromMinutes(5));
 
         Assert.Throws<ArgumentException>(() => service.OverridePublicAddr(""));

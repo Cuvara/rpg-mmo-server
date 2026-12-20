@@ -15,6 +15,7 @@ namespace GameServer.Registry;
 ///                                  sgl_id, sgl_version (+ TTL)
 ///   servers:map:{map_id}     SET   default-game server ids on that map (no TTL)
 ///   servers:map:{game}:{map_id} SET server ids for another game (no TTL)
+///   servers:admitted:{game}:{server_id} SET current connection user ids (+ registry TTL)
 ///
 /// Hash fields: server_id, map_id, addr, transport, capacity, player_count,
 /// identity_key, game_id, sgl_id, sgl_version. Mirrors shared/storage/redisstore/registry.go byte for byte.
@@ -25,6 +26,10 @@ namespace GameServer.Registry;
 /// — the gateway reads these hashes directly, with no translation layer.
 /// Missing or empty game_id means the default game. Registration atomically refuses
 /// to overwrite a live server id belonging to another game before changing any keys.
+/// The game server alone writes the admitted set, replacing it together with player_count
+/// in one script on connection changes, registration and every heartbeat. The gateway
+/// reads it to exclude admitted users from pending allocation reservations (#612).
+/// Empty snapshots delete the set; non-empty snapshots refresh its registry TTL.
 ///
 /// Standalone Redis (or a Sentinel-managed primary) only: the registration script
 /// spans two keys in different hash slots, so this layout does not work on Redis
@@ -35,6 +40,7 @@ public sealed class RedisServerRegistry : IServerRegistry
     // Mirrors constants.ServerRegistryKey ("servers:") plus the Go prefixes.
     private const string IdPrefix = "servers:id:";
     private const string MapPrefix = "servers:map:";
+    private const string AdmittedPrefix = "servers:admitted:";
 
     // Field names as the gateway's infoFromFields() reads them.
     private const string FieldServerId = "server_id";
@@ -129,6 +135,46 @@ redis.call('HSET', KEYS[1], 'player_count', ARGV[3])
 return 1
 ";
 
+    // Canonical copy: shared/storage/redisstore/testdata/publish_admissions.lua.
+    internal const string PublishAdmissionsLua = @"-- publish_admissions.lua
+-- KEYS[1] servers:id:{server_id}; KEYS[2] servers:admitted:{game}:{server_id}
+-- ARGV[1] default game id; ARGV[2] this server's game id; ARGV[3] ttl ms;
+-- ARGV[4..] admitted user ids (the whole set; player_count = #ARGV - 3).
+if redis.call('EXISTS', KEYS[1]) == 0 then
+    return 0
+end
+local current = redis.call('HGET', KEYS[1], 'game_id')
+if not current or current == '' then
+    current = ARGV[1]
+end
+if current ~= ARGV[2] then
+    return 0
+end
+redis.call('HSET', KEYS[1], 'player_count', #ARGV - 3)
+redis.call('DEL', KEYS[2])
+for i = 4, #ARGV do
+    redis.call('SADD', KEYS[2], ARGV[i])
+end
+if #ARGV > 3 then
+    redis.call('PEXPIRE', KEYS[2], ARGV[3])
+end
+return 1
+";
+
+    // Reuse both canonical scripts in one Redis call. KEYS: hash, admitted set,
+    // optional map index. ARGV: register arguments, then the admitted user ids.
+    // The wrapper preserves the shared register.lua contract and removes the
+    // re-registration window where a new count could coexist with an old set.
+    private const string RegisterWithAdmissionsLua =
+        "local function register(KEYS, ARGV)\n" + RegisterLua + "end\n" +
+        "local function publish(KEYS, ARGV)\n" + PublishAdmissionsLua + "end\n" +
+        "local registerKeys = { KEYS[1] }\n" +
+        "if #KEYS > 2 then registerKeys[2] = KEYS[3] end\n" +
+        "if register(registerKeys, ARGV) == 0 then return 0 end\n" +
+        "local admissions = { ARGV[1], ARGV[10], ARGV[2] }\n" +
+        "for i = 13, #ARGV do admissions[#admissions + 1] = ARGV[i] end\n" +
+        "return publish({ KEYS[1], KEYS[2] }, admissions)\n";
+
     private const string GameDeregisterLua = @"
 if redis.call('EXISTS', KEYS[1]) == 0 then
     return nil
@@ -141,7 +187,7 @@ if current ~= ARGV[2] then
     return false
 end
 local map = redis.call('HGET', KEYS[1], 'map_id')
-redis.call('DEL', KEYS[1])
+redis.call('DEL', KEYS[1], KEYS[2])
 return map or ARGV[3]
 ";
 
@@ -242,14 +288,29 @@ return map or ARGV[3]
     private IDatabase Db => _mux.GetDatabase();
 
     /// <inheritdoc />
-    public async Task RegisterAsync(ServerInfo info, RegistrationScope scope, CancellationToken ct)
+    public Task RegisterAsync(ServerInfo info, RegistrationScope scope, CancellationToken ct) =>
+        RegisterCoreAsync(info, scope, null, ct);
+
+    /// <inheritdoc />
+    public Task RegisterWithAdmissionsAsync(
+        ServerInfo info, RegistrationScope scope, IReadOnlyCollection<string> userIds, CancellationToken ct) =>
+        RegisterCoreAsync(info with { PlayerCount = userIds.Count }, scope, userIds, ct);
+
+    private async Task RegisterCoreAsync(
+        ServerInfo info, RegistrationScope scope, IReadOnlyCollection<string>? userIds, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         string gameId = GameId.GameOrDefault(info.GameId);
-        RedisKey[] keys = scope == RegistrationScope.MapIndexed
-            ? [ServerKey(info.ServerId), MapIndexKey(gameId, info.MapId)]
-            : [ServerKey(info.ServerId)];
-        var result = await Db.ScriptEvaluateAsync(RegisterLua, keys, BuildRegisterArgs(info, _ttl));
+        var keys = new List<RedisKey> { ServerKey(info.ServerId) };
+        var args = new List<RedisValue>(BuildRegisterArgs(info, _ttl));
+        if (userIds != null)
+        {
+            keys.Add($"{AdmittedPrefix}{gameId}:{info.ServerId}");
+            foreach (string userId in userIds) args.Add(userId);
+        }
+        if (scope == RegistrationScope.MapIndexed) keys.Add(MapIndexKey(gameId, info.MapId));
+        var result = await Db.ScriptEvaluateAsync(
+            userIds == null ? RegisterLua : RegisterWithAdmissionsLua, keys.ToArray(), args.ToArray());
         if ((long)result == 0)
             throw new RegistryGameMismatchException(info.ServerId, gameId);
 
@@ -294,17 +355,7 @@ return map or ARGV[3]
         string effectiveMap = stored[0].HasValue ? stored[0].ToString() : mapId;
         string gameId = GameId.GameOrDefault(stored[1].ToString());
 
-        var batch = db.CreateBatch();
-        var del = batch.KeyDeleteAsync(key);
-        Task<bool>? srem = string.IsNullOrEmpty(effectiveMap)
-            ? null
-            : batch.SetRemoveAsync(MapIndexKey(gameId, effectiveMap), serverId);
-        batch.Execute();
-
-        await del;
-        if (srem != null) await srem;
-
-        _logger.LogInformation("Deregistered {ServerId} from Redis (game={GameId}, map={MapId})", serverId, gameId, effectiveMap);
+        await DeregisterAsync(serverId, gameId, effectiveMap, ct);
     }
 
     /// <inheritdoc />
@@ -314,7 +365,8 @@ return map or ARGV[3]
         string effectiveGame = GameId.GameOrDefault(gameId);
         var db = Db;
         string? storedMap = (string?)await db.ScriptEvaluateAsync(GameDeregisterLua,
-            [ServerKey(serverId)], [GameId.DefaultGameId, effectiveGame, mapId]);
+            [ServerKey(serverId), $"{AdmittedPrefix}{effectiveGame}:{serverId}"],
+            [GameId.DefaultGameId, effectiveGame, mapId]);
         // A string (including an empty one) means the hash was deleted; a null
         // result means absent or foreign. Never remove a foreign game's index.
         string effectiveMap = storedMap ?? mapId;
@@ -389,6 +441,23 @@ return map or ARGV[3]
         var result = await Db.ScriptEvaluateAsync(GameUpdatePlayerCountLua,
             [ServerKey(serverId)],
             [GameId.DefaultGameId, GameId.GameOrDefault(gameId), count]);
+        return (long)result == 1;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> PublishAdmissionsAsync(
+        string serverId, string gameId, IReadOnlyCollection<string> userIds, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        string effectiveGame = GameId.GameOrDefault(gameId);
+        var args = new RedisValue[userIds.Count + 3];
+        args[0] = GameId.DefaultGameId;
+        args[1] = effectiveGame;
+        args[2] = (long)_ttl.TotalMilliseconds;
+        int index = 3;
+        foreach (string userId in userIds) args[index++] = userId;
+        var result = await Db.ScriptEvaluateAsync(PublishAdmissionsLua,
+            [ServerKey(serverId), $"{AdmittedPrefix}{effectiveGame}:{serverId}"], args);
         return (long)result == 1;
     }
 

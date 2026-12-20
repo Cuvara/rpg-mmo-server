@@ -1,0 +1,44 @@
+2026-12-16T17:27:17Z
+actions.runner.Cuvara.cuvara-vm-1.service          loaded active running GitHub Actions Runner (Cuvara.cuvara-vm-1)
+actions.runner.Cuvara.oracle-a1-test-cloud.service loaded active running GitHub Actions Runner (Cuvara.oracle-a1-test-cloud)
+USER         PID     ELAPSED %CPU COMMAND
+gha-run+  922870    05:20:37  0.0 runsvc.sh
+gha-run+  922882    05:20:37  0.0 MainThread
+gha-run+  922893    05:20:37  0.0 Runner.Listener
+ghrunner 1690300  1-03:30:39  0.0 systemd
+ghrunner 1690302  1-03:30:39  0.0 (sd-pam)
+ghrunner 1691125  1-03:30:23  0.2 rootlesskit
+ghrunner 1691132  1-03:30:23  0.1 exe
+ghrunner 1691184  1-03:30:23  0.1 dockerd
+ghrunner 1691206  1-03:30:23  0.0 containerd
+ghrunner 1750312  1-03:07:13  0.0 dbus-daemon
+ghrunner 1761322       01:36  0.0 runsvc.sh
+ghrunner 1761328       01:36  0.0 MainThread
+ghrunner 1761336       01:36  1.2 Runner.Listener
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        29G   27G  1.6G  95% /
+rpg-gateway
+rpg-gameserver
+rpg-gameserver-map02
+rpg-tc-gateway
+rpg-tc-gameserver
+rpg-lgtm
+rpg-nakama
+rpg-postgres-game
+rpg-postgres
+rpg-redis
+rpg-tc-nakama
+rpg-tc-postgres-game
+rpg-tc-postgres
+rpg-tc-redis
+rpg-alertmanager
+rpg-alloy
+rpg-docker-proxy
+rpg-postgres-exporter-meta
+rpg-postgres-exporter-game
+rpg-redis-exporter
+rpg-node-exporter
+studio-hub-proxy-1
+studio-hub-console-1
+studio-hub-api-1
+studio-hub-db-1

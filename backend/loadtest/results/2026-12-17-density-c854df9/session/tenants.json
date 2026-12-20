@@ -1,0 +1,56 @@
+{
+ "dens-01": {
+  "gateway_tcp": 20000,
+  "game_udp": 20002,
+  "gameserver_metrics": 20003,
+  "nakama_http": 20008
+ },
+ "dens-02": {
+  "gateway_tcp": 20100,
+  "game_udp": 20102,
+  "gameserver_metrics": 20103,
+  "nakama_http": 20108
+ },
+ "dens-03": {
+  "gateway_tcp": 20200,
+  "game_udp": 20202,
+  "gameserver_metrics": 20203,
+  "nakama_http": 20208
+ },
+ "dens-04": {
+  "gateway_tcp": 20300,
+  "game_udp": 20302,
+  "gameserver_metrics": 20303,
+  "nakama_http": 20308
+ },
+ "dens-05": {
+  "gateway_tcp": 20400,
+  "game_udp": 20402,
+  "gameserver_metrics": 20403,
+  "nakama_http": 20408
+ },
+ "dens-06": {
+  "gateway_tcp": 20500,
+  "game_udp": 20502,
+  "gameserver_metrics": 20503,
+  "nakama_http": 20508
+ },
+ "dens-07": {
+  "gateway_tcp": 20600,
+  "game_udp": 20602,
+  "gameserver_metrics": 20603,
+  "nakama_http": 20608
+ },
+ "dens-08": {
+  "gateway_tcp": 20700,
+  "game_udp": 20702,
+  "gameserver_metrics": 20703,
+  "nakama_http": 20708
+ },
+ "dens-09": {
+  "gateway_tcp": 20800,
+  "game_udp": 20802,
+  "gameserver_metrics": 20803,
+  "nakama_http": 20808
+ }
+}

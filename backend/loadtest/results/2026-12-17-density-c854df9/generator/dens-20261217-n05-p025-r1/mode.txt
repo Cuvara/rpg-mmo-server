@@ -1,0 +1,1 @@
+players=25 seconds=60 tenants=dens-01 dens-02 dens-03 dens-04 dens-05

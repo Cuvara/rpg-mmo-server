@@ -1,0 +1,133 @@
+{
+ "schema": "rpg-factory.pipeline-subplan/1",
+ "plan": "C:\\Users\\duycu\\.claude\\plans\\s4-d-alloc-reserve-fix.plan.json",
+ "task": "alloc-reserve-fix",
+ "subtasks": [
+  {
+   "id": "go-reserve",
+   "kind": "code",
+   "placement": "shared",
+   "grade": "heavy",
+   "grade_reason": "concurrency-critical Redis Lua admission rule plus a new cross-language Redis key contract",
+   "objective": "Read docs/plans/alloc-reserve-fix/DESIGN.md first and implement exactly that contract (do not invent another). Issue #612 (gh issue view 612) is the defect. Load rpg-factory:server-services and rpg-factory:go-backend. In backend/shared/storage/redisstore: (1) create testdata/publish_admissions.lua with the canonical script text from DESIGN.md (LF line endings); (2) add allocationAdmittedKey(gameID, serverID) = constants.AllocationKeyPrefix+\"admitted:\"+GameOrDefault(game)+\":\"+serverID and an exported helper on the registry or coordinator (e.g. func (r *ServerRegistry) PublishAdmissions(ctx, serverID, gameID string, userIDs []string) (bool, error)) that runs the embedded script (go:embed the testdata file) - it is the Go twin used by tests and the integration test, not by the gateway; (3) change reserveAllocationSlotScript per DESIGN.md (KEYS[4] serverKey(server), KEYS[5] admitted set; committed=max(ARGV,HGET); admitted requester skips the capacity check; pending = live reservations not in admitted) and update the ReserveSlot / interfaces.go doc comments (backend/shared/storage/interfaces.go SlotRequest/ReserveSlot comments) to the new rule. MemoryAllocationCoordinator stays as is (no game server writes into it) - say so in its comment. Unit tests (table-driven, miniredis or the existing redis test harness used by allocation_test.go - check what it uses): admitted user with live reservation counted once (capacity 2: 1 admitted+reserved, 1 new reserve ok, third rejected); ramp to capacity where after each reserve the test publishes admissions including that user -> exactly capacity reservations admitted, capacity+1 rejected; near-full (capacity-1 committed, one pending -> reject; pending expired -> ok); expired reservations not counted; departed user (reserved, not admitted, still live) counted pending; admitted requester re-reserve at full capacity succeeds and does not add pending; hash player_count higher than ARGV wins, ARGV higher than hash wins; absent admitted set = old rule (backward compat); concurrent cross-gateway reserve: N goroutines on two AllocationCoordinator instances (two clients, same Redis) racing for distinct users against capacity C with C committed-0 -> exactly C succeed (each under its own player lease from AcquireLock); publish script game mismatch / missing hash returns false and writes nothing; publish with empty list deletes the set; script file equals the embedded string. Add backend/shared/CHANGELOG.md [Unreleased] Fixed entry (#612). Run: cd backend/shared && go vet ./... && go test ./... -race (report counts); cd backend/gateway && go build ./... && go test ./... -race (gateway uses ReserveSlot; fix any gateway test that assumed the old rule only if the assumption is wrong, and report it). Do not edit backend/gameserver-dotnet, backend/integration_test or docs/measurements. Do not commit.",
+   "paths": [
+    "backend/shared/storage/",
+    "backend/shared/CHANGELOG.md",
+    "backend/gateway/"
+   ],
+   "checks": [
+    "go vet + go test ./... -race in backend/shared and backend/gateway with pass counts"
+   ],
+   "acceptance": [
+    "each admitted user consumes exactly one slot (unit tests)",
+    "no admission above capacity under concurrent cross-gateway reserve (test)"
+   ]
+  },
+  {
+   "id": "cs-publish",
+   "kind": "code",
+   "placement": "shared",
+   "grade": "heavy",
+   "grade_reason": "cross-language Redis contract and concurrency on the game server join path",
+   "deps": [
+    "go-reserve"
+   ],
+   "objective": "Read docs/plans/alloc-reserve-fix/DESIGN.md first and implement exactly that contract (do not invent another). Issue #612 (gh issue view 612) is the defect. Load rpg-factory:server-realtime and rpg-factory:dotnet-gameserver. In backend/gameserver-dotnet/GameServer: add to IServerRegistry a PublishAdmissionsAsync(serverId, gameId, IReadOnlyCollection<string> userIds, ct) (default interface implementation for the memory registry: update player_count = count, as UpdatePlayerCountAsync does), implement it in RedisServerRegistry with a const string equal to backend/shared/storage/redisstore/testdata/publish_admissions.lua (KEYS servers:id:<id>, alloc:admitted:<GameOrDefault(game)>:<id>; ARGV default game, game, ttl ms = registry Ttl, user ids). RegistrationService: take a Func<IReadOnlyCollection<string>> (or similar) snapshot of the admitted user ids instead of / in addition to Func<int> playerCount (GameServer.cs:1177 passes () => _connections.Count today; pass the user ids of _connections - check the Connections type for an allocation-light way to enumerate ids; this runs off the tick loop). Serialise publishes with a SemaphoreSlim, take the snapshot inside it; publish on every NotifyPlayerCountChanged (fire-and-forget as today), after each successful (re)registration, and unconditionally on each heartbeat. Keep /status and metrics unchanged unless a counter is genuinely needed (then docs/METRICS.md). Tests in GameServer.Tests (use RedisFixture with [SkippableFact] and SkipUnlessAvailable; never soft-skip): the C# Lua constant equals the Go testdata file (normalise CRLF; find the repo root like other cross-language tests do, e.g. the register.lua verbatim test); publish writes player_count and the set atomically, replaces the set wholesale, refreshes TTL, refuses a foreign game / missing hash; RegistrationService publishes the set after join/leave and on heartbeat; concurrent NotifyPlayerCountChanged calls end with the latest snapshot. Add backend/gameserver-dotnet/CHANGELOG.md [Unreleased] Fixed entry (#612) (module docs/ are outside the owned paths: document the alloc:admitted key in XML doc comments on RedisServerRegistry; do not edit backend/gameserver-dotnet/docs/). Run: cd backend/gameserver-dotnet && dotnet build && dotnet test (report Passed/Failed/Skipped and name the skip families). Do not edit Go code, integration_test or measurements. Do not commit.",
+   "paths": [
+    "backend/gameserver-dotnet/GameServer/",
+    "backend/gameserver-dotnet/GameServer.Tests/",
+    "backend/gameserver-dotnet/CHANGELOG.md"
+   ],
+   "checks": [
+    "dotnet build; dotnet test with Passed/Failed/Skipped counts and skip families"
+   ],
+   "acceptance": [
+    "game server publishes player_count and alloc:admitted atomically; C# script equals the Go testdata file"
+   ]
+  },
+  {
+   "id": "e2e",
+   "kind": "test",
+   "placement": "shared",
+   "grade": "standard",
+   "grade_reason": "new integration test following the existing alloc_scope_e2e / dotnet interop harness patterns",
+   "deps": [
+    "go-reserve",
+    "cs-publish"
+   ],
+   "objective": "Read docs/plans/alloc-reserve-fix/DESIGN.md first and implement exactly that contract (do not invent another). Issue #612 (gh issue view 612) is the defect. Load rpg-factory:server-services and rpg-factory:go-backend. In backend/integration_test add an e2e test (build tag integration) using the existing harness patterns (read alloc_scope_e2e_test.go, dup_login_cross_gateway_e2e_test.go, selfreg_flow_test.go, dotnet_interop_test.go): Redis-backed gateway(s) with the allocation coordinator + a REAL C# game server self-registering in Redis with a small capacity (e.g. GAMESERVER_CAPACITY / registry capacity 8 - check how capacity reaches the registry) ; ramp capacity users one by one through gateway enter-world AND the game-server join (join token), waiting until the game server has published player_count for each join, so the real player_count overlaps the live reservations; assert every user up to capacity is admitted (each gets a token and joins), user capacity+1 gets no server available, and the registry player_count never exceeds capacity; repeat the ramp split across two gateway instances (cross-gateway) concurrently. Also prove the test can fail: run it once against the old rule mentally or by asserting the pre-fix behaviour would reject at capacity/2 (describe in the report; optionally a subtest that simulates the old count). Add backend/integration_test/CHANGELOG.md [Unreleased] entry. Run: cd backend/integration_test && go vet -tags integration ./... && go test -v -race -timeout 600s -tags integration -run '<new test and the existing alloc/singleflight/dup-login tests>' then the full suite; count --- PASS and list every --- SKIP (a skipped dotnet test is NOT_RUN, not a pass). Do not edit shared, gateway or gameserver code (report needed changes instead). Do not commit.",
+   "paths": [
+    "backend/integration_test/"
+   ],
+   "checks": [
+    "integration tests green (tag integration) with --- PASS counts and zero dotnet skips"
+   ],
+   "acceptance": [
+    "real game server updates player_count during a ramp to capacity, every user up to capacity admitted, none above"
+   ]
+  },
+  {
+   "id": "fix-1",
+   "kind": "fix",
+   "placement": "shared",
+   "grade": "heavy",
+   "grade_reason": "cross-language Redis key contract rename across Go, C#, tests and normative docs",
+   "deps": [
+    "go-reserve",
+    "cs-publish",
+    "e2e"
+   ],
+   "objective": "Fix round after verify FAIL on 0642bc44. Read the review report C:/Users/duycu/.local/state/rpg-factory/pipeline/s4-d-alloc-reserve-fix/reports/alloc-reserve-fix-verify-ctx_3d761b285869.md and docs/plans/alloc-reserve-fix/DESIGN.md. Run lead decision (approved): (1) Rename the admitted set key from alloc:admitted:{game}:{server_id} to servers:admitted:{game}:{server_id} everywhere (Go redisstore key helper - build it from constants.ServerRegistryKey + \"admitted:\" + GameOrDefault(game) + \":\" + serverID -, publish_admissions.lua comments, the reserve script KEYS[5], C# RedisServerRegistry, all tests, integration test, CHANGELOG entries, DESIGN.md). Game server = single writer, gateway read-only, TTL = registry TTL, alloc: stays gateway-only. (2) Remove the set on deregister: the C# GameDeregisterLua/deregister path and the Go registry Deregister twin (if the Go registry has one used for C#-parity tests) delete servers:admitted:{game}:{id} in the same script as the hash, only when the hash names this game; test it. (3) MINOR register-then-publish window: make (re)registration publish the admitted set atomically with the count (preferred: after RegisterAsync succeeds, the publish script runs before any other publish because the semaphore is held - but the hash count and set must not disagree in a way that undercounts: simplest correct fix is to register with the same snapshot and run the publish script immediately in the same lock, and log a publish failure separately from a registration failure (registration still returns true when the entry exists); document the residual ms window in DESIGN.md if any remains, or eliminate it by passing the admitted users into a combined call). (4) Check that no registry scan or cleanup picks up or breaks on the new key: grep Go and C# for SCAN/KEYS on servers:*, MATCH patterns, servers:map index pruning, servers:id: parsing, stale-server reapers, tooling under backend/ (loadtest, deploy scripts, verify-probe) - and add a Go test in redisstore that creates servers:admitted:* next to live servers and proves FindByMapID/FindByGameAndMapID/any list/scan path ignores it (and a C# test if C# has a scan path). (5) Docs: backend/TEAM.md - add the servers:admitted key as a new cross-language registry key (writer game server, reader gateway reserve script, TTL, contract = byte-equal backend/shared/storage/redisstore/testdata/publish_admissions.lua with the Go embed and C# constant, drift tests on both sides), keep the alloc: bullet gateway-only and mention the reserve script now reads servers:id player_count and servers:admitted; update the capacity rule in backend/shared/docs/API.md (~256, ~274), backend/shared/docs/DESIGN.md (~42), backend/gateway/docs/DESIGN.md (~751, Decision 3d) and any gateway RUNBOOK/DESIGN key table that lists Redis keys; add the key and publish rule to backend/gameserver-dotnet/docs (registry section of README/DESIGN). (6) NIT: add backend/shared/storage/redisstore/testdata/publish_admissions.lua to the paths filter of .github/workflows/ci-dotnet.yml (both push and pull_request if both exist). Run and report counts: cd backend/shared && go vet ./... && go test ./... -race; cd backend/gateway && go vet ./... && go test ./... -race; cd backend/gameserver-dotnet && dotnet build && dotnet test (Passed/Failed/Skipped, skip families); cd backend/integration_test && go vet -tags integration ./... && go test -v -race -timeout 900s -tags integration (count --- PASS, list --- SKIP). Do not commit.",
+   "paths": [
+    "backend/shared/storage/",
+    "backend/shared/CHANGELOG.md",
+    "backend/shared/docs/",
+    "backend/gateway/",
+    "backend/gameserver-dotnet/GameServer/",
+    "backend/gameserver-dotnet/GameServer.Tests/",
+    "backend/gameserver-dotnet/CHANGELOG.md",
+    "backend/gameserver-dotnet/docs/",
+    "backend/integration_test/",
+    "backend/TEAM.md",
+    ".github/workflows/ci-dotnet.yml",
+    "docs/plans/alloc-reserve-fix/"
+   ],
+   "checks": [
+    "go test -race shared+gateway, dotnet test, integration tests with counts"
+   ],
+   "acceptance": [
+    "no game-server write under alloc:",
+    "admitted set removed on deregister",
+    "no scan path breaks on servers:admitted (test)",
+    "docs describe the new rule"
+   ]
+  },
+  {
+   "id": "vm-g6",
+   "kind": "test",
+   "placement": "shared",
+   "grade": "heavy",
+   "grade_reason": "timed run on the shared cloud test VM with image swap, deploy hold and restore; wrong steps disturb other lanes",
+   "deps": [
+    "go-reserve",
+    "cs-publish",
+    "e2e",
+    "fix-1"
+   ],
+   "objective": "Re-read G6 at 100 players on the fixed images for issue #612 (gh issue view 612). Load rpg-factory:measure and rpg-factory:server-ops. Read the plan goal VM rules (C:/Users/duycu/.claude/plans/s4-d-alloc-reserve-fix.plan.json, field goal) and follow them exactly: shared VM, read /home/gha-runner/deploy-hold and /var/lib/rpg-deploy-control/deploy-hold first and wait while another task holds either; take /var/lib/rpg-deploy-control/deploy-hold as task=alloc-reserve-fix with a short expiry, renew per cell, clear it after; reuse the existing SSH rule temp-run-lead-2026-12-15 (do not revoke it); any extra temporary rule you add must be revoked; never write the operator IP or secrets to a file, log or commit; never kill processes by image name; never start Docker Desktop; kill only PIDs you started. Method: unchanged #612 method of backend/docs/measurements/2026-12-16-alloc-g6.md sections 2-3 and its evidence scripts under backend/loadtest/results/2026-12-16-alloc-g6-69675c0/ (reuse and adapt them; same flags, durations, generator host rpg-mmo-loadgen-i1 started for the session and stopped after, never terminated). Object: gateway and gameserver-dotnet images built ON THE VM from this branch at the candidate SHA given in your dispatch (export the tree with git archive or fetch the branch; record image ids and revision labels); keep the old develop CD image ids, swap only gateway and both map servers with the same four compose files, and restore them afterwards (compose hash equals plan-time hash, images back to the recorded develop image ids, default limiter 10). Cells (minimum for acceptance): ramp 100, churn 100 (750ms interval) and the two-gateway ramp 100 cell, two repeats each if time allows (r1 mandatory), plus the small-N control bracket; ramp/churn 25 and 50 only if time allows. Before any timed cell, write the plan section (claim, object, expected values: 100/100 joined, 0 initial enter-world failures, slot reservation fail delta 0 at 100, auth p99 within 2x of the PR #606 baseline per cell; decision rules; invalidity) in a new record backend/docs/measurements/2026-12-16-alloc-reserve-fix-g6.md and have the lead commit it (send the lead a message via worker ask/report if needed; otherwise state the plan file mtime and content hash before the first cell in the record). After the runs: fill results (run ids ag6f-<cell>-p<N>-r<n>-<UTC>, joined counts, client initial/rejoin, auth p50/p95/p99 and bucket counts vs PR #606 baseline, allocation/kick counter deltas, footprint, validity), evidence under backend/loadtest/results/2026-12-16-alloc-reserve-fix-g6-<shortsha>/, and update backend/docs/READINESS-GATES.md G6 row and G6 section with the new reading (PASS only if all acceptance cells valid and 100/100). Cleanup evidence section like the alloc-g6 record section 10. Do not edit code outside these paths. Do not commit.",
+   "paths": [
+    "backend/docs/measurements/",
+    "backend/loadtest/",
+    "backend/docs/READINESS-GATES.md"
+   ],
+   "checks": [
+    "run ids, joined counts and auth quantiles per cell; cleanup evidence (hold cleared, images and compose restored, generator stopped)"
+   ],
+   "acceptance": [
+    "100/100 admitted at capacity 100 in the rerun ramp, churn and two-gateway cells with run ids",
+    "G6 100-player reading recorded against the PR #606 baseline",
+    "VM restored and hold cleared"
+   ]
+  }
+ ]
+}

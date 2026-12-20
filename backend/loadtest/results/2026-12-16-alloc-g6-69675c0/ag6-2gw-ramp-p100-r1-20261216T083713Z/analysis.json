@@ -1,0 +1,684 @@
+{
+  "run_id": "ag6-2gw-ramp-p100-r1-20261216T083713Z",
+  "shape": "2gw-ramp",
+  "players": 100,
+  "repeat": 1,
+  "complete": true,
+  "auth": {
+    "count": 100.0,
+    "buckets": {
+      "0.25": 100.0,
+      "20": 100.0,
+      "2.5": 100.0,
+      "0.005": 100.0,
+      "1": 100.0,
+      "0.05": 100.0,
+      "0.001": 84.0,
+      "0.025": 100.0,
+      "0.1": 100.0,
+      "10": 100.0,
+      "5": 100.0,
+      "0.5": 100.0,
+      "+Inf": 100.0,
+      "0.01": 100.0
+    },
+    "above_5ms": 0.0,
+    "above_10ms": 0.0,
+    "above_100ms": 0.0,
+    "p50_ms": 0.5952380952380953,
+    "p95_ms": 3.75,
+    "p99_ms": 4.75,
+    "non_ok": {
+      "gateway_auth_duration_seconds_count{result=\"malformed_request\"}": 0.0,
+      "gateway_auth_duration_seconds_count{result=\"protocol_version_mismatch\"}": 0.0,
+      "gateway_auth_duration_seconds_count{result=\"session_store\"}": 0.0,
+      "gateway_auth_duration_seconds_count{result=\"game_not_configured\"}": 0.0,
+      "gateway_auth_duration_seconds_count{result=\"invalid_token\"}": 0.0
+    }
+  },
+  "session_setup": {
+    "count": 50.0,
+    "buckets": {
+      "2.5": 50.0,
+      "0.1": 50.0,
+      "0.25": 50.0,
+      "5": 50.0,
+      "0.5": 50.0,
+      "20": 50.0,
+      "0.05": 50.0,
+      "0.025": 50.0,
+      "0.005": 45.0,
+      "0.001": 0.0,
+      "1": 50.0,
+      "+Inf": 50.0,
+      "0.01": 50.0,
+      "10": 50.0
+    },
+    "above_5ms": 5.0,
+    "above_10ms": 0.0,
+    "above_100ms": 0.0,
+    "p50_ms": 3.2222222222222223,
+    "p95_ms": 7.5,
+    "p99_ms": 9.5,
+    "non_ok": {
+      "gateway_session_setup_duration_seconds_count{result=\"no_assignment\"}": 50.0,
+      "gateway_session_setup_duration_seconds_count{result=\"game_not_routable\"}": 0.0,
+      "gateway_session_setup_duration_seconds_count{result=\"character_mismatch\"}": 0.0,
+      "gateway_session_setup_duration_seconds_count{result=\"not_authenticated\"}": 0.0,
+      "gateway_session_setup_duration_seconds_count{result=\"invalid_map_id\"}": 0.0,
+      "gateway_session_setup_duration_seconds_count{result=\"malformed_request\"}": 0.0
+    }
+  },
+  "counters": {
+    "gateway_enter_world_total{game=\"cuvara\",result=\"ok\"}": 50.0,
+    "gateway_slot_reservations_total{game=\"cuvara\",result=\"existing\"}": 0.0,
+    "gateway_auth_total{game=\"cuvara\",result=\"ok\"}": 100.0,
+    "gateway_allocation_lock_contention_total{game=\"cuvara\",kind=\"map\"}": 0.0,
+    "gateway_rate_limited_total{reason=\"message\"}": 0.0,
+    "gateway_allocation_lock_contention_total{game=\"cuvara\",kind=\"player\"}": 0.0,
+    "gateway_allocations_total{game=\"cuvara\",result=\"ok\"}": 0.0,
+    "gateway_slot_reservations_total{game=\"cuvara\",result=\"ok\"}": 50.0,
+    "gateway_kick_publish_total{result=\"ok\"}": 0.0,
+    "gateway_rate_limited_total{reason=\"connection\"}": 0.0,
+    "gateway_enter_world_total{game=\"cuvara\",result=\"fail\"}": 50.0,
+    "gateway_gateway_kick_publish_total{result=\"error\"}": 0.0,
+    "gateway_allocation_lease_lost_total{game=\"cuvara\",kind=\"player\"}": 0.0,
+    "gateway_allocation_retries_total{game=\"cuvara\",reason=\"lock_wait\"}": 0.0,
+    "gateway_slot_reservations_total{game=\"cuvara\",result=\"error\"}": 0.0,
+    "gateway_allocations_total{game=\"cuvara\",result=\"fail\"}": 0.0,
+    "gateway_kick_publish_total{result=\"fail\"}": 0.0,
+    "gateway_allocation_lease_lost_total{game=\"cuvara\",kind=\"map\"}": 0.0,
+    "gateway_duplicate_login_kicks_total{game=\"cuvara\",path=\"ownership_check\"}": 0.0,
+    "gateway_duplicate_login_kicks_total{game=\"cuvara\",path=\"self_check\"}": 0.0,
+    "gateway_duplicate_login_kicks_total{game=\"cuvara\",path=\"local\"}": 0.0,
+    "gateway_duplicate_login_kicks_total{game=\"cuvara\",path=\"remote\"}": 0.0,
+    "gateway_auth_total{game=\"cuvara\",result=\"fail\"}": 0.0,
+    "gateway_gateway_kick_publish_total{result=\"ok\"}": 0.0,
+    "gateway_slot_reservations_total{game=\"cuvara\",result=\"full\"}": 50.0,
+    "gateway_allocation_retries_total{game=\"cuvara\",reason=\"reservation_reused\"}": 0.0
+  },
+  "missing_counters": [],
+  "generator_cpu": {
+    "samples": 163,
+    "median_busy_pct": 8.0,
+    "max_busy_pct": 14.0
+  },
+  "host_cpu": {
+    "samples": 236,
+    "median_busy_pct": 70.0,
+    "max_busy_pct": 90.0
+  },
+  "baseline_p99_ms": 4.56,
+  "regression_bound_ms": 9.12,
+  "regression": false,
+  "invalid_reasons": [
+    "CI runner performed sustained real work on measured host",
+    "INVALID: 50/100 players failed, so this level did not run at 100 players \u00e2\u20ac\u201d rerun this level"
+  ],
+  "valid": false,
+  "client": {
+    "graceful_leaves": 50,
+    "disconnect_send_failures": 0,
+    "disconnect_ack_timeouts": 0,
+    "disconnect_ack_unknown": 0,
+    "players_requested": 100,
+    "players_joined": 50,
+    "players_failed": 50,
+    "failures_by_phase": {
+      "gateway": 50
+    },
+    "sample_errors": [
+      "gateway: enter world rejected: no server available for map",
+      "gateway: enter world rejected: no server available for map",
+      "gateway: enter world rejected: no server available for map",
+      "gateway: enter world rejected: no server available for map",
+      "gateway: enter world rejected: no server available for map"
+    ],
+    "snapshot_interval": {
+      "count": 91750,
+      "mean_ms": 66.67,
+      "p50_ms": 66.7,
+      "p95_ms": 70.85,
+      "p99_ms": 75.69,
+      "max_ms": 97.18
+    },
+    "ack_latency": {
+      "count": 91733,
+      "mean_ms": 39.78,
+      "p50_ms": 36.11,
+      "p95_ms": 68.59,
+      "p99_ms": 74.84,
+      "max_ms": 105.7
+    },
+    "join_latency": {
+      "count": 50,
+      "mean_ms": 9,
+      "p50_ms": 8.06,
+      "p95_ms": 15.59,
+      "p99_ms": 19.39,
+      "max_ms": 19.39
+    },
+    "session_lifecycle": {
+      "initial": {
+        "gateway_dial": {
+          "count": 100,
+          "mean_ms": 4.1,
+          "p50_ms": 3.5,
+          "p95_ms": 6.98,
+          "p99_ms": 10.26,
+          "max_ms": 11.03
+        },
+        "auth": {
+          "count": 100,
+          "mean_ms": 37.2,
+          "p50_ms": 41.85,
+          "p95_ms": 43.29,
+          "p99_ms": 44.21,
+          "max_ms": 46.17
+        },
+        "enter_world": {
+          "count": 100,
+          "mean_ms": 1.81,
+          "p50_ms": 1.35,
+          "p95_ms": 4.02,
+          "p99_ms": 5.48,
+          "max_ms": 6.29
+        },
+        "join": {
+          "count": 50,
+          "mean_ms": 7.91,
+          "p50_ms": 7.03,
+          "p95_ms": 14.39,
+          "p99_ms": 18.43,
+          "max_ms": 18.43
+        },
+        "in_world": {
+          "count": 50,
+          "mean_ms": 43.91,
+          "p50_ms": 40.79,
+          "p95_ms": 75.76,
+          "p99_ms": 78.11,
+          "max_ms": 78.11
+        },
+        "login_total": {
+          "count": 50,
+          "mean_ms": 88.03,
+          "p50_ms": 89.06,
+          "p95_ms": 125.57,
+          "p99_ms": 132.61,
+          "max_ms": 132.61
+        },
+        "failures_by_phase": {
+          "enter_world": 50
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "in_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "login_total": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        }
+      }
+    },
+    "sealed_players": 50,
+    "sealed_binding_verified": 50,
+    "snapshots_total": 91750,
+    "keyframes_total": 2959,
+    "deltas_total": 88791,
+    "inputs_total": 91781,
+    "heartbeats_total": 773,
+    "gateway_heartbeats_total": 774,
+    "rx_bytes_per_sec_per_player": 17671.68,
+    "tx_bytes_per_sec_per_player": 629.96,
+    "rx_bytes_per_sec_total": 883584.2,
+    "tx_bytes_per_sec_total": 31498.07,
+    "snapshots_received_ratio": 1.0105,
+    "snapshots_received_ratio_raw": 1.0105,
+    "kcp": {
+      "out_segs": 247126,
+      "in_segs": 247126,
+      "out_pkts": 247126,
+      "in_pkts": 247126,
+      "out_bytes": 9815730,
+      "in_bytes": 114091530,
+      "retrans_segs": 0,
+      "fast_retrans_segs": 0,
+      "early_retrans_segs": 0,
+      "lost_segs": 0,
+      "repeat_segs": 0,
+      "in_errs": 0,
+      "in_csum_errors": 0,
+      "kcp_in_errors": 0,
+      "retrans_ratio": 0,
+      "loss_ratio": 0,
+      "snd_queue": 0,
+      "snd_buffer": 0,
+      "rcv_queue": 0
+    }
+  },
+  "churn": null,
+  "loadtest_verdict": {
+    "tick_budget_ok": true,
+    "snapshot_cadence_ok": true,
+    "no_errors": false,
+    "no_frame_loss": true,
+    "invalid": true,
+    "degraded": true,
+    "reason": "INVALID: 50/100 players failed, so this level did not run at 100 players \u00e2\u20ac\u201d rerun this level"
+  },
+  "docker_stats": [
+    {
+      "container": "rpg-alertmanager",
+      "samples": "31",
+      "cpu_median_pct": "0.00",
+      "cpu_max_pct": "0.87",
+      "mem_median_mib": "16.3",
+      "mem_max_mib": "16.3",
+      "mem_limit_mib": "128"
+    },
+    {
+      "container": "rpg-alloy",
+      "samples": "31",
+      "cpu_median_pct": "0.19",
+      "cpu_max_pct": "3.66",
+      "mem_median_mib": "80.0",
+      "mem_max_mib": "80.3",
+      "mem_limit_mib": "256"
+    },
+    {
+      "container": "rpg-docker-proxy",
+      "samples": "31",
+      "cpu_median_pct": "0.01",
+      "cpu_max_pct": "0.38",
+      "mem_median_mib": "3.1",
+      "mem_max_mib": "3.1",
+      "mem_limit_mib": "64"
+    },
+    {
+      "container": "rpg-gameserver",
+      "samples": "31",
+      "cpu_median_pct": "16.25",
+      "cpu_max_pct": "33.05",
+      "mem_median_mib": "78.6",
+      "mem_max_mib": "100.2",
+      "mem_limit_mib": "256"
+    },
+    {
+      "container": "rpg-gameserver-map02",
+      "samples": "31",
+      "cpu_median_pct": "0.85",
+      "cpu_max_pct": "1.03",
+      "mem_median_mib": "40.4",
+      "mem_max_mib": "40.7",
+      "mem_limit_mib": "256"
+    },
+    {
+      "container": "rpg-gateway",
+      "samples": "31",
+      "cpu_median_pct": "0.21",
+      "cpu_max_pct": "2.15",
+      "mem_median_mib": "15.1",
+      "mem_max_mib": "15.3",
+      "mem_limit_mib": "128"
+    },
+    {
+      "container": "rpg-gateway-ag6",
+      "samples": "31",
+      "cpu_median_pct": "0.18",
+      "cpu_max_pct": "1.82",
+      "mem_median_mib": "7.8",
+      "mem_max_mib": "8.1",
+      "mem_limit_mib": "128"
+    },
+    {
+      "container": "rpg-lgtm",
+      "samples": "31",
+      "cpu_median_pct": "1.85",
+      "cpu_max_pct": "6.90",
+      "mem_median_mib": "434.4",
+      "mem_max_mib": "458.0",
+      "mem_limit_mib": "2048"
+    },
+    {
+      "container": "rpg-nakama",
+      "samples": "31",
+      "cpu_median_pct": "0.01",
+      "cpu_max_pct": "6.39",
+      "mem_median_mib": "23.2",
+      "mem_max_mib": "26.5",
+      "mem_limit_mib": "1024"
+    },
+    {
+      "container": "rpg-node-exporter",
+      "samples": "31",
+      "cpu_median_pct": "0.00",
+      "cpu_max_pct": "3.73",
+      "mem_median_mib": "14.3",
+      "mem_max_mib": "15.2",
+      "mem_limit_mib": "64"
+    },
+    {
+      "container": "rpg-postgres",
+      "samples": "31",
+      "cpu_median_pct": "0.00",
+      "cpu_max_pct": "9.44",
+      "mem_median_mib": "16.6",
+      "mem_max_mib": "16.6",
+      "mem_limit_mib": "512"
+    },
+    {
+      "container": "rpg-postgres-exporter-game",
+      "samples": "31",
+      "cpu_median_pct": "0.00",
+      "cpu_max_pct": "1.84",
+      "mem_median_mib": "11.0",
+      "mem_max_mib": "11.9",
+      "mem_limit_mib": "64"
+    },
+    {
+      "container": "rpg-postgres-exporter-meta",
+      "samples": "31",
+      "cpu_median_pct": "0.00",
+      "cpu_max_pct": "1.74",
+      "mem_median_mib": "12.2",
+      "mem_max_mib": "12.9",
+      "mem_limit_mib": "64"
+    },
+    {
+      "container": "rpg-postgres-game",
+      "samples": "31",
+      "cpu_median_pct": "0.01",
+      "cpu_max_pct": "5.78",
+      "mem_median_mib": "26.9",
+      "mem_max_mib": "32.2",
+      "mem_limit_mib": "512"
+    },
+    {
+      "container": "rpg-redis",
+      "samples": "31",
+      "cpu_median_pct": "4.59",
+      "cpu_max_pct": "9.91",
+      "mem_median_mib": "10.2",
+      "mem_max_mib": "13.8",
+      "mem_limit_mib": "256"
+    },
+    {
+      "container": "rpg-redis-exporter",
+      "samples": "31",
+      "cpu_median_pct": "0.00",
+      "cpu_max_pct": "2.52",
+      "mem_median_mib": "14.0",
+      "mem_max_mib": "14.5",
+      "mem_limit_mib": "64"
+    },
+    {
+      "container": "rpg-tc-gameserver",
+      "samples": "31",
+      "cpu_median_pct": "0.87",
+      "cpu_max_pct": "1.05",
+      "mem_median_mib": "34.6",
+      "mem_max_mib": "34.9",
+      "mem_limit_mib": "256"
+    },
+    {
+      "container": "rpg-tc-gateway",
+      "samples": "31",
+      "cpu_median_pct": "0.08",
+      "cpu_max_pct": "0.14",
+      "mem_median_mib": "5.2",
+      "mem_max_mib": "5.5",
+      "mem_limit_mib": "128"
+    },
+    {
+      "container": "rpg-tc-nakama",
+      "samples": "31",
+      "cpu_median_pct": "0.02",
+      "cpu_max_pct": "6.26",
+      "mem_median_mib": "26.7",
+      "mem_max_mib": "26.8",
+      "mem_limit_mib": "1024"
+    },
+    {
+      "container": "rpg-tc-postgres",
+      "samples": "31",
+      "cpu_median_pct": "0.00",
+      "cpu_max_pct": "5.14",
+      "mem_median_mib": "19.1",
+      "mem_max_mib": "22.4",
+      "mem_limit_mib": "512"
+    },
+    {
+      "container": "rpg-tc-postgres-game",
+      "samples": "31",
+      "cpu_median_pct": "0.00",
+      "cpu_max_pct": "5.33",
+      "mem_median_mib": "16.8",
+      "mem_max_mib": "21.0",
+      "mem_limit_mib": "512"
+    },
+    {
+      "container": "rpg-tc-redis",
+      "samples": "31",
+      "cpu_median_pct": "0.55",
+      "cpu_max_pct": "5.54",
+      "mem_median_mib": "4.9",
+      "mem_max_mib": "5.4",
+      "mem_limit_mib": "256"
+    },
+    {
+      "container": "studio-hub-api-1",
+      "samples": "31",
+      "cpu_median_pct": "0.04",
+      "cpu_max_pct": "0.14",
+      "mem_median_mib": "89.6",
+      "mem_max_mib": "89.9",
+      "mem_limit_mib": "768"
+    },
+    {
+      "container": "studio-hub-console-1",
+      "samples": "31",
+      "cpu_median_pct": "0.00",
+      "cpu_max_pct": "3.61",
+      "mem_median_mib": "1.8",
+      "mem_max_mib": "1.8",
+      "mem_limit_mib": "64"
+    },
+    {
+      "container": "studio-hub-db-1",
+      "samples": "31",
+      "cpu_median_pct": "0.01",
+      "cpu_max_pct": "3.68",
+      "mem_median_mib": "7.8",
+      "mem_max_mib": "7.8",
+      "mem_limit_mib": "256"
+    },
+    {
+      "container": "studio-hub-proxy-1",
+      "samples": "31",
+      "cpu_median_pct": "0.00",
+      "cpu_max_pct": "0.34",
+      "mem_median_mib": "16.4",
+      "mem_max_mib": "16.4",
+      "mem_limit_mib": "128"
+    }
+  ],
+  "gateways": [
+    {
+      "auth": {
+        "count": 50.0,
+        "buckets": {
+          "0.001": 42.0,
+          "0.005": 50.0,
+          "0.01": 50.0,
+          "0.025": 50.0,
+          "0.05": 50.0,
+          "0.1": 50.0,
+          "0.25": 50.0,
+          "0.5": 50.0,
+          "1": 50.0,
+          "2.5": 50.0,
+          "5": 50.0,
+          "10": 50.0,
+          "20": 50.0,
+          "+Inf": 50.0
+        },
+        "above_5ms": 0.0,
+        "above_10ms": 0.0,
+        "above_100ms": 0.0,
+        "p50_ms": 0.5952380952380953,
+        "p95_ms": 3.75,
+        "p99_ms": 4.75,
+        "non_ok": {
+          "gateway_auth_duration_seconds_count{result=\"game_not_configured\"}": 0.0,
+          "gateway_auth_duration_seconds_count{result=\"invalid_token\"}": 0.0,
+          "gateway_auth_duration_seconds_count{result=\"malformed_request\"}": 0.0,
+          "gateway_auth_duration_seconds_count{result=\"protocol_version_mismatch\"}": 0.0,
+          "gateway_auth_duration_seconds_count{result=\"session_store\"}": 0.0
+        }
+      },
+      "session_setup": {
+        "count": 25.0,
+        "buckets": {
+          "0.001": 0.0,
+          "0.005": 24.0,
+          "0.01": 25.0,
+          "0.025": 25.0,
+          "0.05": 25.0,
+          "0.1": 25.0,
+          "0.25": 25.0,
+          "0.5": 25.0,
+          "1": 25.0,
+          "2.5": 25.0,
+          "5": 25.0,
+          "10": 25.0,
+          "20": 25.0,
+          "+Inf": 25.0
+        },
+        "above_5ms": 1.0,
+        "above_10ms": 0.0,
+        "above_100ms": 0.0,
+        "p50_ms": 3.0833333333333335,
+        "p95_ms": 4.958333333333334,
+        "p99_ms": 8.75,
+        "non_ok": {
+          "gateway_session_setup_duration_seconds_count{result=\"character_mismatch\"}": 0.0,
+          "gateway_session_setup_duration_seconds_count{result=\"game_not_routable\"}": 0.0,
+          "gateway_session_setup_duration_seconds_count{result=\"invalid_map_id\"}": 0.0,
+          "gateway_session_setup_duration_seconds_count{result=\"malformed_request\"}": 0.0,
+          "gateway_session_setup_duration_seconds_count{result=\"no_assignment\"}": 25.0,
+          "gateway_session_setup_duration_seconds_count{result=\"not_authenticated\"}": 0.0
+        }
+      }
+    },
+    {
+      "auth": {
+        "count": 50.0,
+        "buckets": {
+          "0.001": 42.0,
+          "0.005": 50.0,
+          "0.01": 50.0,
+          "0.025": 50.0,
+          "0.05": 50.0,
+          "0.1": 50.0,
+          "0.25": 50.0,
+          "0.5": 50.0,
+          "1": 50.0,
+          "2.5": 50.0,
+          "5": 50.0,
+          "10": 50.0,
+          "20": 50.0,
+          "+Inf": 50.0
+        },
+        "above_5ms": 0.0,
+        "above_10ms": 0.0,
+        "above_100ms": 0.0,
+        "p50_ms": 0.5952380952380953,
+        "p95_ms": 3.75,
+        "p99_ms": 4.75,
+        "non_ok": {
+          "gateway_auth_duration_seconds_count{result=\"game_not_configured\"}": 0.0,
+          "gateway_auth_duration_seconds_count{result=\"invalid_token\"}": 0.0,
+          "gateway_auth_duration_seconds_count{result=\"malformed_request\"}": 0.0,
+          "gateway_auth_duration_seconds_count{result=\"protocol_version_mismatch\"}": 0.0,
+          "gateway_auth_duration_seconds_count{result=\"session_store\"}": 0.0
+        }
+      },
+      "session_setup": {
+        "count": 25.0,
+        "buckets": {
+          "0.001": 0.0,
+          "0.005": 21.0,
+          "0.01": 25.0,
+          "0.025": 25.0,
+          "0.05": 25.0,
+          "0.1": 25.0,
+          "0.25": 25.0,
+          "0.5": 25.0,
+          "1": 25.0,
+          "2.5": 25.0,
+          "5": 25.0,
+          "10": 25.0,
+          "20": 25.0,
+          "+Inf": 25.0
+        },
+        "above_5ms": 4.0,
+        "above_10ms": 0.0,
+        "above_100ms": 0.0,
+        "p50_ms": 3.3809523809523814,
+        "p95_ms": 8.4375,
+        "p99_ms": 9.6875,
+        "non_ok": {
+          "gateway_session_setup_duration_seconds_count{result=\"character_mismatch\"}": 0.0,
+          "gateway_session_setup_duration_seconds_count{result=\"game_not_routable\"}": 0.0,
+          "gateway_session_setup_duration_seconds_count{result=\"invalid_map_id\"}": 0.0,
+          "gateway_session_setup_duration_seconds_count{result=\"malformed_request\"}": 0.0,
+          "gateway_session_setup_duration_seconds_count{result=\"no_assignment\"}": 25.0,
+          "gateway_session_setup_duration_seconds_count{result=\"not_authenticated\"}": 0.0
+        }
+      }
+    }
+  ]
+}

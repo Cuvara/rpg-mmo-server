@@ -1,0 +1,49 @@
+[loadtest] run ag6f-churn-p100-r1-20261216T113543Z: ramping 100 players at 10.0/s (movement=cluster auth=presigned)
+[loadtest] churn: graceful drop every 750ms fleet-wide, offline 5s, hold window 30s
+[loadtest] ramp issued in 9.941s; settling for 30s
+[loadtest] measuring for 3m0s
+
+--- loadtest results (tick budget 16.67ms @ 60Hz critical, snapshot period 66.67ms @ 15Hz world, rates from server /status, encoding=proto) ---
+players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%   kcp retx  kcp lost  fail  verdict
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+100      100     cluster  0.34ms    4.92ms    0.65ms     0.06%        60.04    66.7ms    77.3ms    51.7ms   73.1ms   23469     586       99.98%  0%        0%        0     ok     
+
+  players=100 graceful leaves (whole run, including teardown) 339   send failures 0   ACK timeouts 0   ACK unknown 0
+  session lifecycle players=100 (whole run; milliseconds)
+    arm      phase          count      p50      p95      p99      max
+    initial  gateway_dial    100     2.60     7.64     9.96    10.21
+    initial  auth            100     0.69     2.24     3.72    12.61
+    initial  enter_world     100     1.47     3.58     4.14     7.63
+    initial  join            100     5.60    19.32    22.15    25.15
+    initial  in_world        100    42.18    73.12    88.58   102.57
+    initial  login_total     100    47.12    79.28    99.25   107.51
+    rejoin   gateway_dial    239     2.53     6.93     9.31    11.41
+    rejoin   auth            239     0.90     2.49     3.86     8.61
+    rejoin   enter_world     239     1.46     3.00     4.08     6.56
+    rejoin   join            239     1.69     5.62    16.89    18.51
+    rejoin   in_world        239    57.66    63.34    68.05    80.23
+    rejoin   login_total     239    64.13    69.67    72.41    92.69
+    gateway auth result=ok count=339 p50=0.71 p95=4.36 p99=4.90 ms (before ramp through teardown)
+    gateway session_setup result=ok count=339 p50=3.11 p95=5.02 p99=9.25 ms (before ramp through teardown)
+
+HIGHEST PASSING LEVEL: 100 players on one game server
+
+--- churn (run ag6f-churn-p100-r1-20261216T113543Z, mode=graceful, drop every 0.75s fleet-wide, offline 5s, hold window 30s) ---
+  drops 239   rejoins attempted 239   succeeded 239   after hold 0   aborted 0   skipped (no idle bot) 0   no baseline 0
+  continuity: pending hold-state judgement (churnjudge)   samples 239   quiesce_timeout 0   self_damaged 0
+  vs_record (informational, not the G5 verdict): 239/239 match   entity 239/239   position 239/239 (tolerance 2.012 units derived, max seen 0.000)   hp 239/239
+  received ratio: verdict 99.98%   raw 100.82% (validity reads raw)   per session 99.98% (257432/257496 over 335 live sessions, 17159.5 session-seconds)   achieved world rate 15.003 Hz (100.02% of the configured 15 Hz; from /status current_tick delta between the window-edge reads / their interval on the harness's monotonic clock / (sim_critical_hz / sim_world_hz))   snapshots_server_remainder -2163   per-session ratio: applied (expected = ceil(live seconds x 15 Hz configured), worst session 94.74%, 0 session(s) with fewer than two snapshots included)
+  tick-span diagnostic (not in the verdict): 257432 received / 257432 between first and last received ticks   off-cadence gaps 0   non-increasing ticks 0
+  rejoin latency (ms, p50/p99/max)   drop->join OK 5010.9/5030.6/5034.4   attempt->join OK 7.9/26.3/31.8   drop->first keyframe 5066.7/5075.6/5095.2
+  server /status   non-enemy entities 0 -> 0 (entities 40 -> 300, enemies alive 40 -> 300)   players 0 -> 0   settle 1.3s (returned to baseline: true)
+  server /metrics   entities 40 -> 300   players 0 -> 0   kcp sessions 0 -> 0   gateway conns 0 -> 0
+  CHURN PASS (in process: rejoins, received ratio, return to baseline; continuity: pending hold-state judgement (churnjudge))
+
+--- capacity (1 valid run(s) per level) ---
+players  pass   invalid  p99 median  tick p99 min..max      tick mean min..max     KB/s/client
+100      1/1    0        4.9ms       4.9..4.9ms             0.6..0.6ms             22.9
+
+CEILING: at least 100 — no level swept failed consistently, sweep higher
+  ⚠ One run per level: this ceiling is NOT reproducible. Use -repeat 3 or more.
+
+[loadtest] JSON written to /home/ubuntu/alloc-reserve-fix-g6/ag6f-churn-p100-r1-20261216T113543Z/result.json

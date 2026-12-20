@@ -35,6 +35,7 @@ EXPECTED_COMPOSE = {
     "postgres": ["postgres"],
     "postgres-game": ["postgres-game"],
     "lgtm": ["lgtm"],
+    "status-page": ["status-page"],
     "docker-socket-proxy": ["docker-socket-proxy"],
     "alloy": ["alloy"],
 }

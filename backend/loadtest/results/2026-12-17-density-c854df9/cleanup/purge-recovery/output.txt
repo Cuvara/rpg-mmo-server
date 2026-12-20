@@ -1,0 +1,26 @@
+started=2026-12-16T22:55:33Z
+## dens-10 recovery marker from original teardown deprovision exit=0
+dens-10 purge exit=0
+## dens-09 recovery marker from original teardown deprovision exit=0
+dens-09 purge exit=0
+## dens-08 recovery marker from original teardown deprovision exit=0
+dens-08 purge exit=0
+## dens-07 recovery marker from original teardown deprovision exit=0
+dens-07 purge exit=0
+## dens-06 recovery marker from original teardown deprovision exit=0
+dens-06 purge exit=0
+## dens-05 recovery marker from original teardown deprovision exit=0
+dens-05 purge exit=0
+## dens-04 recovery marker from original teardown deprovision exit=0
+dens-04 purge exit=0
+## dens-03 recovery marker from original teardown deprovision exit=0
+dens-03 purge exit=0
+## dens-02 recovery marker from original teardown deprovision exit=0
+dens-02 purge exit=0
+## dens-01 recovery marker from original teardown deprovision exit=0
+dens-01 purge exit=0
+apt-daily.timer=active
+apt-daily-upgrade.timer=active
+unattended-upgrades=active
+finished=2026-12-16T22:55:41Z
+cleanup-only-purge-complete

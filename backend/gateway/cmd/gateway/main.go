@@ -48,6 +48,7 @@ const (
 )
 
 func main() {
+	tenantScope := flag.String("tenant-scope", os.Getenv(registry.EnvTenantScope), "Comma-separated game ids this gateway may allocate for (overrides GATEWAY_TENANT_SCOPE; empty is unscoped)")
 	addr := flag.String("addr", "", "Listen address (overrides GATEWAY_ADDR)")
 	backend := flag.String("backend", "", "Store backend: memory or redis (default: redis when REDIS_ADDR is set, else memory)")
 	instanceID := flag.String("instance-id", "", "Gateway instance id, used as the event-stream consumer name (default: hostname)")
@@ -60,6 +61,7 @@ func main() {
 	allocWaitTimeout := flag.Duration("allocation-wait-timeout", 0, "How long to wait for a freshly allocated game server to register itself before failing the join as retryable (overrides ALLOCATION_WAIT_TIMEOUT; default 15s). The wait blocks the client connection's read loop, which is also what records its MsgPong, so a value above 20s (pongTimeout-pingInterval) would let the heartbeat disconnect the client mid-allocation; the gateway refuses to start above it")
 	allocPollInterval := flag.Duration("allocation-poll-interval", 0, "How often to re-check the registry while waiting for an allocated game server (overrides ALLOCATION_POLL_INTERVAL; default 250ms)")
 	allocMismatchTTL := flag.Duration("allocation-mismatch-ttl", 0, "How long to refuse further allocations for a map after an allocated server turned out to serve a different map (overrides ALLOCATION_MISMATCH_TTL; default 60s, negative disables). Agones cannot un-allocate, so without this a client retrying an unservable map drains the fleet one GameServer per attempt")
+	slotReservationTTL := flag.Duration("slot-reservation-ttl", constants.JoinTokenTTL, "Pending map slot reservation lifetime on Redis (must be positive and no greater than the 30s join-token lifetime)")
 	allocKubeconfig := flag.String("allocator-kubeconfig", "", "Kubeconfig path for the allocator (default: in-cluster config, then $KUBECONFIG, then ~/.kube/config)")
 	tlsCert := flag.String("tls-cert", "", "PEM certificate making the gateway terminate TLS itself (overrides GATEWAY_TLS_CERT). Requires --tls-key. Unset = plaintext, which is the default. Covers the client<->gateway hop only: the client<->Nakama meta hop mints the auth token and is separate (ADR-23)")
 	tlsKey := flag.String("tls-key", "", "PEM private key for --tls-cert (overrides GATEWAY_TLS_KEY). Setting exactly one of the two is a startup error, not a fallback to plaintext")
@@ -71,6 +73,10 @@ func main() {
 
 	cfg := config.Load()
 	log := logger.New(cfg.LogLevel)
+	if err := validateSlotReservationTTL(*slotReservationTTL); err != nil {
+		log.Error("invalid slot reservation TTL", "err", err)
+		os.Exit(1)
+	}
 
 	games, gamesErr := session.ParseGames(os.Getenv(session.EnvGames))
 	if gamesErr != nil {
@@ -78,6 +84,12 @@ func main() {
 		os.Exit(1)
 	}
 	log.Info("configured games", "games", games.IDs())
+	scope, scopeErr := checkTenantScope(*tenantScope, games)
+	if scopeErr != nil {
+		log.Error("invalid tenant scope configuration", "err", scopeErr)
+		os.Exit(1)
+	}
+	log.Info("tenant scope", "configured", scope.Configured(), "games", scope.IDs())
 
 	listenAddr := cfg.GatewayAddr
 	if *addr != "" {
@@ -218,11 +230,12 @@ func main() {
 	rootCtx, stopRoot := context.WithCancel(context.Background())
 	defer stopRoot()
 	var (
-		redisProbeDone <-chan struct{}
-		sessionStore   storage.SessionStore
-		serverRegistry storage.ServerRegistry
-		eventStream    storage.EventStream
-		closers        []func() error
+		redisProbeDone        <-chan struct{}
+		sessionStore          storage.SessionStore
+		serverRegistry        storage.ServerRegistry
+		eventStream           storage.EventStream
+		allocationCoordinator storage.AllocationCoordinator
+		closers               []func() error
 		// redisStream is non-nil only on the Redis backend; it exposes the
 		// consumer-group recovery counter that feeds
 		// gateway_stream_group_loss_total.
@@ -249,6 +262,7 @@ func main() {
 		client := redisstore.NewRedisClient(cfg.RedisAddr, cfg.RedisPassword)
 		sess := redisstore.NewSessionStoreWithClient(client)
 		reg := redisstore.NewServerRegistryWithClient(client, 0)
+		allocationCoordinator = redisstore.NewAllocationCoordinatorWithClient(client)
 		stream := redisstore.NewEventStreamWithClient(client, "gateway", consumer)
 		stream.SetLogger(log)
 		sessionStore, serverRegistry, eventStream = sess, reg, stream
@@ -318,7 +332,7 @@ func main() {
 	// call below, which is the only place this binary builds a RegistryService.
 	var (
 		alloc   registry.Allocator
-		regOpts []registry.Option
+		regOpts = []registry.Option{registry.WithCoordinator(allocationCoordinator), registry.WithScope(scope)}
 	)
 	allocMode, err := resolveAllocator(*allocatorMode)
 	if err != nil {
@@ -426,7 +440,9 @@ func main() {
 	// on the memory backend MemoryEventStream dispatches by stream name.
 	kickConsumer := server.NewKickConsumer(
 		eventStream, gatewayID,
-		func(game, userID, jti string) { gw.FindAndCloseConnection(game, userID, jti) },
+		func(game, userID, jti, sessionToken string) {
+			gw.FindAndCloseConnection(game, userID, jti, sessionToken)
+		},
 		log,
 	)
 
@@ -459,6 +475,8 @@ func main() {
 	}
 
 	gwOptions := []server.Option{
+		server.WithAllocationCoordinator(allocationCoordinator),
+		server.WithSlotReservationTTL(*slotReservationTTL),
 		server.WithEventRelay(relay),
 		server.WithMetrics(met),
 		server.WithGames(games),
@@ -522,6 +540,13 @@ func main() {
 		log.Error("gateway exited with error", "err", err)
 		os.Exit(1)
 	}
+}
+
+func validateSlotReservationTTL(ttl time.Duration) error {
+	if ttl <= 0 || ttl > constants.JoinTokenTTL {
+		return fmt.Errorf("--slot-reservation-ttl must be > 0 and <= %s", constants.JoinTokenTTL)
+	}
+	return nil
 }
 
 // resolveMetricsAddr picks the metrics listen address from the --metrics-addr

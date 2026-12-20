@@ -135,6 +135,7 @@ def plan(args):
              state / 'volumes' / (tenant + '.anonymous'),
              state / 'retired' / (tenant + '.tls'),
              state / 'retired' / (tenant + '.secrets.age'),
+             state / 'retired' / (tenant + '.env.pruned'),
              state / 'retired' / (tenant + '.env')]
     runtime_root = safe_path(Path(os.environ.get('TENANT_RUNTIME_DIR', '/dev/shm/rpg-mmo-tenants')).absolute())
     require(runtime_root.parent != runtime_root, 'Runtime root cannot be a filesystem root')

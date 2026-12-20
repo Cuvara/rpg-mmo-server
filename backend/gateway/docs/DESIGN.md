@@ -1,5 +1,248 @@
 # Gateway — Design Decisions
 
+## 2026-12-16 — Tenant allocation scope and the GameServerAllocation seam
+
+The scope key is the existing **game id** (ADR-33): a tenant hosts one or more
+games. The request's game comes from the authenticated `gid` claim, never from
+an EnterWorld field. The server's game comes from the existing `game_id` registry
+hash field, written by the C# pod from `GAMESERVER_GAME_ID`. Missing values on
+either side mean `cuvara`. No new claim, registry field, key format or wire
+message is needed; sharing this identity avoids two competing tenant labels.
+
+The allocation boundary comes from gateway configuration:
+`GATEWAY_TENANT_SCOPE` is a comma-separated set validated like `GAMES`, and
+`--tenant-scope` overrides it, including an explicit empty flag. The binary parses
+it with `registry.ParseScope`, logs the effective scope at startup, and passes
+`registry.WithScope` to the registry service. Invalid scope or any `GAMES` entry
+outside a configured scope is fatal before backend construction. `GAMES` remains
+the authentication allow-list; scope does not enable an additional game.
+
+Empty scope is unscoped and preserves the existing one-tenant behavior, including
+the default game's unlabeled entries. With scope configured, a request outside
+it fails with `ErrOutOfScope` before any registry read or allocation; the gateway
+maps that error to the existing terminal `no server available for map` message.
+Candidate admission requires the requested game to be in scope and the server's
+normalized game id to equal that game. A foreign-game entry returned by a game's
+map index is rejected loudly as `ErrFleetMapMismatch` (an inconsistent index),
+without allocating a replacement. Allocated map and dungeon servers receive the
+same ownership check. This preserves the existing fail-closed mismatch path.
+
+**Default-deny across scopes includes unlabeled entries:** Redis normalizes an
+absent `game_id` to `cuvara` under ADR-33, so an unlabeled entry belongs only to
+that default tenant. It is denied for every other tenant, even when erroneously
+returned from that tenant's map index. A scope containing `cuvara` may admit it
+for a `cuvara` request. The scope does not reinterpret legacy registrations or
+change the shared Redis store contract.
+
+Today's one-stack-per-tenant deployment (own gateway and Redis) makes scope
+defense in depth. With a shared Redis registry or a shared gateway it becomes
+a load-bearing allocation boundary; a shared gateway's scope may contain several
+games, but each assignment still requires an exact request/server game match.
+
+`registry.ServerAllocator` provides the backend-neutral method
+`Allocate(context.Context, GameServerAllocation) (GameServerAllocationStatus, error)`.
+`RegistryService` implements it over the existing Redis or memory registry.
+The shape follows Agones `allocation.agones.dev/v1` GameServerAllocation:
+
+| Gateway type/field | Agones mapping and registry behavior |
+|---|---|
+| `GameServerAllocation.Selectors` | `spec.selectors[]`, tried in order; first successful selector wins |
+| `GameServerSelector.MatchLabels` | `spec.selectors[].matchLabels`: required `rpg-mmo/game` and `rpg-mmo/map`, derived from existing game and map ids; other labels are rejected |
+| `GameServerSelector.GameServerState` | `spec.selectors[].gameServerState`: accepts empty, `Ready`, or `Allocated`; Redis uses its existing live/capacity checks, since hashes do not contain Agones lifecycle state |
+| `GameServerAllocation.Scheduling` | `spec.scheduling`; informational for Redis, which retains ADR-2 least-loaded selection with deterministic server-id tie-break |
+| `GameServerAllocationStatus.State` | `status.state`: `Allocated` on success, `UnAllocated` plus `ErrNoServerAvailable` when all selectors miss, `Contention` plus `ErrServerStarting` while registration is pending |
+| `GameServerName`, `Address`, `Ports` | `status.gameServerName`, `status.address`, `status.ports[]`; registry server id and split host/port, with one port named `game` |
+| `GameServerAllocationStatus.Server` | Registry-only, excluded from JSON; carries the pod's identity, transport and capacity metadata required for assignment |
+
+`NewGameServerAllocation(gameID, mapID)` constructs one `Ready` selector.
+The request struct represents Agones's spec fields, not its full Kubernetes
+resource envelope. A later Agones implementation can wrap those fields in a
+GameServerAllocation resource, submit it, translate status back to this type,
+then obtain `Server` metadata from the selected pod's own registration. It must
+preserve scope admission and self-registration validation before returning an
+assignment. Consumers can select that implementation behind the same interface;
+this change does not replace the existing low-level Agones fleet allocator.
+
+The seam delegates to the existing `FindServerGame` path. It retains the 4.1
+single-flight allocator's per-(game, map) coordination, fenced Redis leases,
+bounded self-registration wait, watcher tracking and ADR-2 rule that a full live
+map never causes a second world to be allocated. Scope is checked before that
+path and again on selected registrations; it introduces no parallel allocation
+or session-ownership mechanism. Existing `FindServer`, `FindServerGame` and
+`AllocateDungeon` signatures remain available.
+
+## 2026-12-16 — Cross-instance duplicate-login kick (ADR-17, ADR-20)
+
+### Context
+
+**Current behaviour (before this change).** `handleAuth` reads the existing session
+record `session:{game?}:{user}` with `GetGameSession` (`server/server.go:940`), kicks and
+publishes, then writes a fresh record with `CreateGameSession` (`server/server.go:980`),
+a plain `SET` with `SessionTTL` (`session/manager.go:73`). Read and write are two
+separate store operations, so the last writer wins.
+
+- **Same gateway.** When `existing.GatewayID` equals the own id, `kickLocalUser`
+  (`server/server.go:1058`) sends `MsgKick` then `MsgDisconnect` (both
+  `reason=duplicate_login`, `sendKickAndClose`, `server/server.go:1087`) to the old
+  socket, clears its identity and untracks it. Re-auth on the same socket is not a
+  duplicate.
+- **Game server half (ADR-20).** `publishSupersede` (`server/kick.go:28`) publishes
+  `session_superseded` on `events:kick` when the old record has `server_id` and
+  `join_token_jti`.
+- **Gateway to gateway (ADR-17, 2026-09-04).** When the old record names another
+  gateway, `publishSupersede` also calls `publishGatewayKick` (`server/kick.go:62`),
+  which publishes `gateway_superseded` on `events:gateway_kick` with the same payload.
+  Every gateway's `KickConsumer` (consumer group `gw:{gateway_id}`,
+  `server/kick_consumer.go:110`) acts when `old_gateway` is itself and calls
+  `FindAndCloseConnection(game, user, jti)` (`server/server.go:647`), which evicts the
+  socket only when its `JoinTokenJTI` equals the event jti.
+
+**Gaps.** Five problems remain, and this decision closes all of them:
+
+1. **No kick before EnterWorld.** `publishSupersede` returns early without `server_id`
+   or `join_token_jti` (`server/kick.go:29`), and `FindAndCloseConnection` refuses an
+   empty jti (`server/server.go:652`). A user authenticated on gateway A but not yet in
+   a world is never kicked when they log in on gateway B.
+2. **Login race.** A and B both read "no session", both `SET`. Both sockets stay live
+   and nobody is kicked.
+3. **Successor clobbering.** The superseded socket on A later runs `cleanupSession`
+   (`server/server.go:706`), which does a plain `DEL` and removes B's record.
+   EnterWorld's `UpdateGameSession` (`server/server.go:1270`) and the refresh paths
+   (`checkSession`, `server/server.go:849`; `refreshSessionOnPong`,
+   `server/server.go:803`) read-modify-write or extend a record that B now owns.
+4. **A lost signal never converges.** If the `gateway_superseded` event is lost (stream
+   down, consumer not started, event processed before the socket was tracked), A's
+   socket stays live for its whole life.
+5. **No cross-instance kick metrics.** Only `gateway_kick_publish_total` exists, and it
+   counts the game-server half (`events:kick`).
+
+### Decision 1 — the session record carries a fencing token
+
+The session record stays the one key it is today: no new Redis key, ADR-4 unchanged.
+`session.SessionData` gains `owner_token` (`json:"owner_token,omitempty"`): a random
+128-bit hex token minted per successful `MsgAuth`. The record's `gateway_id` names the
+owner instance; `owner_token` is the fencing token. After login, every write or delete
+a gateway does to the record is conditional on `owner_token` equal to the token its
+socket holds. A superseded owner can no longer touch the successor's record. The TTL
+stays `constants.SessionTTL`, sliding.
+
+### Decision 2 — `SessionOwnershipStore` primitives (`shared/storage`)
+
+A new optional interface next to `SessionStore` adds four operations. Each conditional
+operation compares its token with the stored value's `owner_token`. An empty token, an
+absent key, and a value that is not a JSON object with a string `owner_token` never
+match. A non-match is `(false, nil)`, never an error.
+
+| Operation | Effect |
+|---|---|
+| `Swap(key, value, ttl)` | Writes `value` and returns the previous value atomically (`nil` when absent) |
+| `SetIfOwner(key, token, value, ttl)` | Replaces value and TTL only while `owner_token == token` |
+| `RefreshIfOwner(key, token, ttl)` | Extends TTL only while `owner_token == token` |
+| `DeleteIfOwner(key, token)` | Deletes the key only while `owner_token == token` |
+
+`MemorySessionStore` implements them under its mutex. `redisstore.SessionStore`
+implements `Swap` with `SET ... GET` (or a Lua script) and the three conditional
+operations with one Lua script each, using `cjson.decode` inside `pcall`. TTLs are in
+milliseconds, rounded up, as in `redisstore/allocation.go`. A store that does not
+implement the interface (test fakes) makes the manager fall back to today's
+`Get` + `Set`, `Delete` and `Refresh` calls.
+
+### Decision 3 — login claims, then verifies (`handleAuth`)
+
+`SessionManager` gains `ClaimGameSession`, `ReleaseGameSession`,
+`RefreshOwnedGameSession` and `UpdateOwnedGameSession`; the old methods stay.
+`ClientConn` holds the token (`SessionToken()`), set with the identity and cleared by
+`ClearIdentityGame`. The order in `handleAuth` is:
+
+1. `ClaimGameSession` mints the token and `Swap`s the new record in. It returns the
+   previous record. This replaces the `GetGameSession` + `CreateGameSession` pair. Redis
+   serialises two concurrent `Swap`s, so exactly one login sees the other as `prev`.
+   A store error stays `session creation failed`.
+2. If `prev` exists and its `owner_token` is not this socket's own token (same-socket
+   re-auth is not a duplicate):
+   - **Own gateway:** kick the local socket whose `SessionToken()` equals
+     `prev.OwnerToken`. For a legacy `prev` with an empty token, keep today's rule:
+     any other tracked socket of the user.
+   - **Another gateway:** publish `gateway_superseded` on `events:gateway_kick`
+     **always**, no longer gated on `server_id` or `join_token_jti`. The payload gains
+     `old_session_token = prev.OwnerToken`.
+   - **Game server half unchanged:** `session_superseded` on `events:kick` when `prev`
+     has `server_id` and `join_token_jti`. The gateway payload is built separately so
+     the `events:kick` payload keeps its shape for the C# consumer.
+3. Set identity and token on the connection, then `trackUser`.
+4. **Post-claim verify.** Read the record once more. If it exists and its `owner_token`
+   is not this login's token, a newer login won while this one was being tracked. Evict
+   with `sendKickAndClose(cc, duplicate_login)`, clear identity, and send no
+   `AuthResp OK`. This closes the window where the other gateway's kick event arrives
+   before `trackUser`. A store error here fails open.
+5. Send `AuthResp OK` as today.
+
+Two simultaneous logins on two gateways end with exactly one live socket: Redis orders
+the two `Swap`s, and the later login kicks the earlier one by event or by the earlier
+login's own post-claim verify.
+
+### Decision 4 — the kick event names the session, not the join token
+
+`SessionSupersededEvent` gains `OldSessionToken` (`json:"old_session_token,omitempty"`),
+used on `events:gateway_kick` only. `ConnectionCloser` takes the token as a fourth
+argument. `FindAndCloseConnection` matches on `cc.SessionToken()` when the token is
+present, so a stale event for an older login is a no-op. When the token is empty (an
+event from an older gateway during a rolling deploy) it keeps the jti rule. Eviction
+uses the existing `sendKickAndClose(cc, duplicate_login)` two-frame sequence. Kick
+reason, `MsgKick` and `MsgDisconnect` frames are unchanged: **no wire change**. Pub/Sub
+is not used (ADR-5); the Streams consumer group stays.
+
+The implementation rechecks the token/jti under the connection identity lock
+before marking an eviction. A per-socket latch counts and queues it once when
+stream redelivery races an ownership check. Token lookup also checks accepted
+connections when overlapping local auth handlers tracked in a different order
+from their claims. A socket already marked for eviction cannot acquire a new
+identity; an in-flight claim on that socket is released conditionally.
+
+### Decision 5 — fenced cleanup, refresh, update and convergence
+
+- `cleanupSession` calls `ReleaseGameSession(token)`. A superseded socket never deletes
+  the successor's record.
+- `checkSession` reads the record on every non-heartbeat frame. Absent keeps today's
+  "session expired". A different `owner_token` (when the socket holds a token) means
+  superseded: evict with `duplicate_login`, metric path `ownership_check`. Otherwise it
+  calls `RefreshOwnedGameSession`. Store errors fail open, as today.
+- `refreshSessionOnPong` calls `RefreshOwnedGameSession`. On `owned=false` it reads the
+  record and evicts when another owner holds it. This bounds a lost kick signal to
+  `sessionRefreshInterval` (1 minute) for an idle socket, so signal loss converges.
+- EnterWorld's session update calls `UpdateOwnedGameSession`. `owned=false` means the
+  socket was superseded while the assignment ran: evict with `duplicate_login` and do
+  not send `EnterWorldResp`. The client never receives the join token, so no game server
+  connection starts for a superseded login.
+
+### Decision 6 — metrics
+
+- `gateway_duplicate_login_kicks_total{game, path}`: one per evicted socket. `path` is
+  `local` (same gateway, in `handleAuth`), `remote` (closed by the kick consumer),
+  `self_check` (post-claim verify) or `ownership_check` (`checkSession`, pong refresh or
+  EnterWorld update found another owner).
+- `gateway_gateway_kick_publish_total{result}`: `ok` or `error` for `events:gateway_kick`
+  publishes. `gateway_kick_publish_total` keeps counting `events:kick`.
+- The `game` label goes through the existing `GameLabel` cardinality guard.
+
+### Consequences
+
+- **One replica.** Every `prev` is local, so login behaves as today: local kick, same
+  reason, same frames. The visible differences are fixes only: a superseded socket no
+  longer deletes the successor's record. The memory backend implements the same
+  interface.
+- **Crashed owner.** Login never asks the old owner anything: it `Swap`s the record.
+  A dead gateway cannot block a new login. The kick event for the dead owner goes
+  unread, which is harmless, and its stale record expires by TTL if no login replaces
+  it.
+- **Rolling deploy.** A new gateway publishes `old_session_token`; an old gateway
+  ignores the unknown field and uses the jti rule. A legacy record without `owner_token`
+  never matches a conditional operation, so only a new login can replace it.
+- **No new Redis key and no wire change.** `wire.proto` and the protocol version stay.
+  The `events:kick` payload for game servers is unchanged.
+- **Out of scope.** Game server duplicate handling (C#), the hostPort exposure question
+  and Redis topology (ADR-17) stay open.
+
 ## 2026-11-13 — EnterWorld is routed per (game, map) (ADR-33 leg 3, routing)
 
 ### Context
@@ -440,6 +683,97 @@ env var baked into the fleet spec. That is `backend/gameserver-dotnet/` plus
 distinguish "a map that does not exist in the game" from "a map whose fleet is
 not deployed yet" — the gateway has no map catalogue, so both surface as
 `map is not available`.
+
+### Decision 3d - cross-replica single-flight and slot reservation (2026-12-16)
+
+The Redis backend coordinates allocation through `storage.AllocationCoordinator`.
+A per-player lease serializes joins for a normalized `(game, user)` across gateway
+replicas; a per-map lease can serialize the existing allocate-and-wait path when
+no live server exists. Lease names belong to the gateway caller and must include
+the game and scope. The coordinator stays behind storage interfaces: a nil
+coordinator (the memory backend's default wiring) keeps today's single-process
+behaviour. `storage.NewMemoryAllocationCoordinator` provides matching semantics
+for explicit in-process use and deterministic tests. There is no wire change.
+
+The contract consists of `AcquireLock`, `ExtendLock`, `ReleaseLock`, `ReserveSlot`,
+`LookupReservation`, and `ReleaseSlot`. `Lease` carries `Name` and a positive
+`int64` fencing `Token`. `SlotRequest` carries `GameID`, `ServerID`, `UserID`,
+`Capacity`, `PlayerCount`, and `TTL`; `SlotReservation` carries the normalized game,
+server, user, absolute `ExpiresAt`, and `Existing`. Callers use `errors.Is` with
+`storage.ErrLeaseLost`, `storage.ErrSlotFull`, and `storage.ErrNotFound`.
+
+All allocation keys use `constants.AllocationKeyPrefix` (`alloc:`):
+
+| Key | Value | Lifetime |
+|---|---|---|
+| `alloc:lock:{name}` | decimal fencing token | caller's positive lease TTL |
+| `alloc:fence` | one monotonically increasing signed 64-bit integer | no expiry |
+| `alloc:slots:{game}:{server_id}` | ZSET of user IDs, score = expiry in Unix milliseconds | at least the latest reservation's TTL; never shorten a live key's TTL |
+| `alloc:player:{game}:{user_id}` | reserved server ID | caller's positive reservation TTL |
+
+The reserve script also reads game-server-owned registry keys:
+
+| Key | Value | Lifetime |
+|---|---|---|
+| `servers:id:{server_id}` | HASH including committed `player_count` | registry heartbeat TTL |
+| `servers:admitted:{game}:{server_id}` | SET of users counted in that committed count | registry TTL, refreshed on publish; empty snapshots delete it |
+
+The game server alone publishes the admitted set. The gateway reads it to reconcile
+reservations; the `alloc:` prefix remains gateway-only (TEAM.md, ADR-1).
+
+`game` is always `constants.GameOrDefault(gameID)`. TTLs are supplied by the
+gateway; the primitives require positive durations and round up to milliseconds.
+Every key except the single fence counter has a TTL, as required by ADR-4's
+`noeviction` deployment. The counter is one bounded integer, not one key per
+request or player; exhaustion fails rather than wrapping. Redis persistence must
+preserve it with the other coordination state. Loss of Redis state loses the
+reservations, so these guarantees apply to a surviving Redis primary, not a wipe
+or asynchronous failover that loses acknowledged writes.
+
+`AcquireLock` atomically obtains a fencing token using `INCR alloc:fence` and
+performs `SET ... NX PX` with that token. A held lock returns `ok=false` without
+an error. Extend and release each compare the stored token before `PEXPIRE` or
+`DEL` in Lua, returning false for an expired or replaced lease. A crashed replica
+cannot hold a lease forever; after its TTL another caller can acquire a larger
+token. A replica paused beyond its TTL cannot extend, release, or reserve using
+the obsolete token. Renewals must complete before expiry; losing a renewal means
+the caller stops work and retries with a new lease.
+
+`ReserveSlot` is one Lua script. It first checks the lease token and returns
+`ErrLeaseLost` without writing if ownership has been lost. It reads Redis `TIME`
+in milliseconds and prunes scores `<= now` from the requested server's ZSET. If
+the player's index names any server whose ZSET still holds that user at a score
+`> now`, it refreshes that reservation and player key to `now + TTL` and returns
+the same allocation with `Existing=true`, even when a different server was
+requested. Otherwise it refuses with `ErrSlotFull` when
+`max(PlayerCount, servers:id:{id}.player_count) + pending >= Capacity`, where
+`pending` is the live ZSET membership absent from `servers:admitted:{game}:{id}`.
+An already-admitted requester uses its committed slot without a new-user capacity
+check. If there is room it adds the user, ensures the
+ZSET's TTL is at least `TTL`, writes the player key with `PX TTL`, and returns
+`Existing=false`. The count and writes are atomic across replicas.
+
+`LookupReservation` atomically returns the live allocation or `ErrNotFound`,
+pruning expired membership without refreshing it. `ReleaseSlot` removes the user
+from the named server's ZSET and deletes the player index only if it still names
+that server, so releasing an old server cannot erase a replacement allocation.
+Reservations expire even if a gateway dies after reserving and before replying;
+a retry before expiry returns the same allocation and consumes no second slot.
+
+The game server atomically publishes its connection snapshot as the admitted set
+and `player_count` on joins, leaves, every heartbeat and (re)registration. Redis
+registration runs the canonical register and publish scripts in one call, avoiding
+a new count paired with an old set. A user transitions from one pending slot to
+one committed slot without deleting its retry reservation. The canonical publish
+script is `shared/storage/redisstore/testdata/publish_admissions.lua`, embedded in
+Go and byte-pinned against the C# constant by tests. Ownership-checked deregistration
+removes the hash and admitted set together. An absent set retains the conservative
+legacy over-count for older game servers; the memory coordinator retains that
+rule because no game server publishes admissions into it. The gateway must pass
+a non-negative player count and a finite reservation TTL; hash fields and the join
+protocol stay unchanged. Redis scripts span several keys and resolve an
+existing reservation's server dynamically, so this follows the existing registry
+requirement for standalone Redis or a Sentinel-managed primary, not Redis Cluster.
 
 ### Decision 4 — refuse a wait that would starve the heartbeat
 

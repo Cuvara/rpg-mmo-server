@@ -16,6 +16,8 @@ type SessionSupersededEvent struct {
 	JTI        string `json:"jti"`
 	OldGateway string `json:"old_gateway,omitempty"`
 	NewGateway string `json:"new_gateway,omitempty"`
+	// OldSessionToken fences gateway kicks only; absent on events:kick.
+	OldSessionToken string `json:"old_session_token,omitempty"`
 	// GameID is the ADR-33 game identity; absent means constants.DefaultGameID.
 	// Publishers always include it, even for the default game.
 	GameID string `json:"game_id,omitempty"`
@@ -26,6 +28,22 @@ func (e SessionSupersededEvent) Game() string { return constants.GameOrDefault(e
 const kickPublishTimeout = 2 * time.Second
 
 func (g *Gateway) publishSupersede(game, userID string, existing session.SessionData) {
+	// Gateway eviction must work before EnterWorld and independently of a
+	// game-server publish failure. Keep the game-server payload unchanged.
+	if existing.GatewayID != "" && existing.GatewayID != g.sessions.GatewayID() {
+		payload, err := json.Marshal(SessionSupersededEvent{
+			GameID: constants.GameOrDefault(game), UserID: userID,
+			ServerID: existing.ServerID, JTI: existing.JoinTokenJTI,
+			OldGateway: existing.GatewayID, NewGateway: g.sessions.GatewayID(),
+			OldSessionToken: existing.OwnerToken,
+		})
+		if err != nil {
+			g.metrics.GatewayKickPublishResult(false)
+			g.logger.Error("marshal gateway kick", "user", userID, "err", err)
+		} else {
+			g.publishGatewayKick(userID, existing.GatewayID, payload)
+		}
+	}
 	if existing.ServerID == "" || existing.JoinTokenJTI == "" {
 		return
 	}
@@ -54,13 +72,12 @@ func (g *Gateway) publishSupersede(game, userID string, existing session.Session
 	g.metrics.KickPublishResult(true)
 	g.logger.Info("published session supersede", "user", userID, "server", existing.ServerID,
 		"old_gateway", existing.GatewayID, "new_gateway", g.sessions.GatewayID())
-	if existing.GatewayID != "" && existing.GatewayID != g.sessions.GatewayID() {
-		g.publishGatewayKick(userID, existing.GatewayID, payload)
-	}
 }
 
 func (g *Gateway) publishGatewayKick(userID, oldGateway string, payload []byte) {
 	if g.kickStream == nil {
+		g.metrics.GatewayKickPublishResult(false)
+		g.logger.Warn("no gateway kick stream configured", "user", userID, "old_gateway", oldGateway)
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), kickPublishTimeout)
@@ -68,9 +85,11 @@ func (g *Gateway) publishGatewayKick(userID, oldGateway string, payload []byte) 
 	if err := g.kickStream.Publish(ctx, constants.GatewayKickStream, storage.Event{
 		Type: constants.EventGatewaySuperseded, Payload: payload,
 	}); err != nil {
+		g.metrics.GatewayKickPublishResult(false)
 		g.logger.Error("publish gateway kick", "user", userID, "old_gateway", oldGateway, "err", err)
 		return
 	}
+	g.metrics.GatewayKickPublishResult(true)
 	g.logger.Info("published gateway kick", "user", userID, "old_gateway", oldGateway,
 		"new_gateway", g.sessions.GatewayID())
 }

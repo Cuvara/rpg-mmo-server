@@ -16,6 +16,7 @@ Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-d
        tenant.sh deploy <id> --image <ref> [--apply]
        tenant.sh export <id> [--dir <export-root>] [--apply] [--json]
        tenant.sh purge <id> (--export-manifest <path> | --waiver <id>) [--apply] [--json]
+       tenant.sh prune-retired [--apply] [--days N]
        tenant.sh history <id> [--json]
        tenant.sh secrets-migrate (<id> | --all) [--apply]
        tenant.sh rotate <id> <class> [--apply] [--client-release]
@@ -205,6 +206,7 @@ case "$VERB" in
     deploy) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/deploy-tenant.sh" "$@" ;;
     export) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/export-tenant.sh" "$@" ;;
     purge) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/purge-tenant.sh" "$@" ;;
+    prune-retired) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/prune-retired.sh" "$@" ;;
     endpoint) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/endpoint-tenant.sh" "$@" ;;
     secrets-migrate) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/secrets-migrate.sh" "$@" ;;
     rotate) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/rotate-tenant.sh" "$@" ;;

@@ -51,7 +51,7 @@ public class RegistrationServiceTests
         string serverId = $"gs-start-{Guid.NewGuid():N}"[..16];
 
         await using var svc = new RegistrationService(
-            reg, Opts(serverId, "map_start", ttl), () => 0, NullLogger.Instance);
+            reg, Opts(serverId, "map_start", ttl), () => [], NullLogger.Instance);
         using var cts = new CancellationTokenSource();
         await svc.StartAsync(cts.Token);
 
@@ -86,7 +86,7 @@ public class RegistrationServiceTests
         string serverId = $"gs-alive-{Guid.NewGuid():N}"[..16];
 
         await using var svc = new RegistrationService(
-            reg, Opts(serverId, "map_alive", ttl), () => 0, NullLogger.Instance);
+            reg, Opts(serverId, "map_alive", ttl), () => [], NullLogger.Instance);
         using var cts = new CancellationTokenSource();
         await svc.StartAsync(cts.Token);
 
@@ -110,7 +110,7 @@ public class RegistrationServiceTests
         var db = mux.GetDatabase();
 
         await using var svc = new RegistrationService(
-            reg, Opts(serverId, "map_heal", ttl), () => 0, NullLogger.Instance);
+            reg, Opts(serverId, "map_heal", ttl), () => ["present-user"], NullLogger.Instance);
         using var cts = new CancellationTokenSource();
         await svc.StartAsync(cts.Token);
         Assert.True(await db.KeyExistsAsync($"servers:id:{serverId}"));
@@ -118,6 +118,7 @@ public class RegistrationServiceTests
         // Simulate the wipe: the key and its index are gone, exactly as after a
         // FLUSHALL or a failover onto an empty replica.
         await db.KeyDeleteAsync($"servers:id:{serverId}");
+        await db.KeyDeleteAsync($"servers:admitted:{GameId.DefaultGameId}:{serverId}");
         await db.KeyDeleteAsync("servers:map:map_heal");
         Assert.False(await db.KeyExistsAsync($"servers:id:{serverId}"));
 
@@ -150,6 +151,12 @@ public class RegistrationServiceTests
             (await db.HashGetAsync($"servers:id:{serverId}", "sgl_id")).ToString());
         Assert.True(await db.SetContainsAsync("servers:map:map_heal", serverId),
             "the map index was not rebuilt, so the gateway still cannot find this server");
+        var repaired = System.Diagnostics.Stopwatch.StartNew();
+        while (repaired.Elapsed < TimeSpan.FromSeconds(5)
+               && !await db.SetContainsAsync($"servers:admitted:{GameId.DefaultGameId}:{serverId}", "present-user"))
+            await Task.Delay(20);
+        Assert.Equal("1", (await db.HashGetAsync($"servers:id:{serverId}", "player_count")).ToString());
+        Assert.True(await db.SetContainsAsync($"servers:admitted:{GameId.DefaultGameId}:{serverId}", "present-user"));
 
         cts.Cancel();
     }
@@ -182,7 +189,7 @@ public class RegistrationServiceTests
         string serverId = $"gs-outage-{Guid.NewGuid():N}"[..16];
 
         await using var svc = new RegistrationService(
-            reg, Opts(serverId, "map_outage", ttl), () => 0, NullLogger.Instance);
+            reg, Opts(serverId, "map_outage", ttl), () => [], NullLogger.Instance);
         using var cts = new CancellationTokenSource();
         await svc.StartAsync(cts.Token);
         Assert.True(await mux.GetDatabase().KeyExistsAsync($"servers:id:{serverId}"));
@@ -222,21 +229,28 @@ public class RegistrationServiceTests
         string serverId = $"gs-count-{Guid.NewGuid():N}"[..16];
         var db = mux.GetDatabase();
 
-        int players = 0;
+        IReadOnlyCollection<string> players = [];
         await using var svc = new RegistrationService(
-            reg, Opts(serverId, "map_count", ttl), () => players, NullLogger.Instance);
+            reg, Opts(serverId, "map_count", ttl), () => Volatile.Read(ref players), NullLogger.Instance);
         using var cts = new CancellationTokenSource();
         await svc.StartAsync(cts.Token);
 
         Assert.Equal("0", (await db.HashGetAsync($"servers:id:{serverId}", "player_count")).ToString());
 
-        players = 3;
-        await svc.PublishPlayerCountIfChangedAsync(default);
+        Volatile.Write(ref players, ["alice", "bob", "carol"]);
+        svc.NotifyPlayerCountChanged();
+        await WaitForAdmissionsAsync(db, serverId, ["alice", "bob", "carol"]);
         Assert.Equal("3", (await db.HashGetAsync($"servers:id:{serverId}", "player_count")).ToString());
 
-        players = 1;
-        await svc.PublishPlayerCountIfChangedAsync(default);
+        Volatile.Write(ref players, ["carol"]);
+        svc.NotifyPlayerCountChanged();
+        await WaitForAdmissionsAsync(db, serverId, ["carol"]);
         Assert.Equal("1", (await db.HashGetAsync($"servers:id:{serverId}", "player_count")).ToString());
+
+        // An equal count can hide a leave followed by a join; membership still changes.
+        Volatile.Write(ref players, ["dave"]);
+        svc.NotifyPlayerCountChanged();
+        await WaitForAdmissionsAsync(db, serverId, ["dave"]);
 
         cts.Cancel();
     }
@@ -251,7 +265,7 @@ public class RegistrationServiceTests
         var db = mux.GetDatabase();
 
         await using var svc = new RegistrationService(
-            reg, Opts(serverId, "map_stop", ttl), () => 0, NullLogger.Instance);
+            reg, Opts(serverId, "map_stop", ttl), () => [], NullLogger.Instance);
         using var cts = new CancellationTokenSource();
         await svc.StartAsync(cts.Token);
         Assert.True(await db.KeyExistsAsync($"servers:id:{serverId}"));
@@ -263,6 +277,46 @@ public class RegistrationServiceTests
         Assert.False(await db.KeyExistsAsync($"servers:id:{serverId}"));
 
         cts.Cancel();
+    }
+
+    private static async Task WaitForAdmissionsAsync(IDatabase db, string serverId, string[] expected)
+    {
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        string key = $"servers:admitted:{GameId.DefaultGameId}:{serverId}";
+        while (elapsed.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            var actual = (await db.SetMembersAsync(key)).Select(value => value.ToString()).Order().ToArray();
+            if (actual.SequenceEqual(expected.Order())) return;
+            await Task.Delay(20);
+        }
+        Assert.Equal(expected.Order(), (await db.SetMembersAsync(key)).Select(value => value.ToString()).Order());
+    }
+
+    [SkippableFact]
+    public async Task Heartbeat_RepublishesAdmissionsEvenWhenMembershipAndCountAreUnchanged()
+    {
+        _redis.SkipUnlessAvailable(nameof(Heartbeat_RepublishesAdmissionsEvenWhenMembershipAndCountAreUnchanged));
+        var ttl = TimeSpan.FromSeconds(10);
+        var (reg, mux) = await ConnectAsync(ttl);
+        using var connection = mux;
+        using var cts = new CancellationTokenSource();
+        string serverId = $"gs-admissions-{Guid.NewGuid():N}";
+        await using var svc = new RegistrationService(reg, Opts(serverId, "map_admissions", ttl),
+            () => ["alice", "bob"], NullLogger.Instance, TimeSpan.FromMilliseconds(50));
+        try
+        {
+            await svc.StartAsync(cts.Token);
+            var db = mux.GetDatabase();
+            string admittedKey = $"servers:admitted:{GameId.DefaultGameId}:{serverId}";
+            Assert.Equal(2, await db.SetLengthAsync(admittedKey));
+            // Model an expired/lost admitted set while the hash survives. An unchanged
+            // membership must be republished by the next heartbeat without notification.
+            await db.KeyDeleteAsync(admittedKey);
+            await WaitForAdmissionsAsync(db, serverId, ["alice", "bob"]);
+            Assert.Equal("2", (await db.HashGetAsync($"servers:id:{serverId}", "player_count")).ToString());
+            Assert.InRange((await db.KeyTimeToLiveAsync(admittedKey))!.Value.TotalSeconds, 5, 10);
+        }
+        finally { cts.Cancel(); }
     }
 }
 
@@ -283,7 +337,8 @@ public class RegistrationServiceUnitTests
         var registry = new MemoryRegistry();
         var options = gameId == null ? Options : Options with { GameId = gameId };
         using var cts = new CancellationTokenSource();
-        await using var service = new RegistrationService(registry, options, () => 7,
+        await using var service = new RegistrationService(registry, options,
+            () => ["a", "b", "c", "d", "e", "f", "g"],
             NullLogger.Instance, TimeSpan.FromDays(1));
         try
         {
@@ -302,7 +357,7 @@ public class RegistrationServiceUnitTests
     {
         var registry = new MemoryRegistry();
         using var cts = new CancellationTokenSource();
-        await using var service = new RegistrationService(registry, Options, () => 0,
+        await using var service = new RegistrationService(registry, Options, () => [],
             NullLogger.Instance, TimeSpan.FromDays(1));
         try
         {
@@ -321,7 +376,7 @@ public class RegistrationServiceUnitTests
         using var cts = new CancellationTokenSource();
         await using var service = new RegistrationService(registry,
             Options with { SglId = "sgl1-sha256:" + new string('a', 64), SglVersion = "9.9.9" },
-            () => 0, NullLogger.Instance, TimeSpan.FromDays(1));
+            () => [], NullLogger.Instance, TimeSpan.FromDays(1));
         try
         {
             await service.StartAsync(cts.Token);
@@ -338,7 +393,7 @@ public class RegistrationServiceUnitTests
         var logger = new RecordingLogger();
         using var cts = new CancellationTokenSource();
         await using var service = new RegistrationService(registry, Options with { GameId = "foo" },
-            () => 0, logger, TimeSpan.FromDays(1));
+            () => [], logger, TimeSpan.FromDays(1));
         try
         {
             await service.StartAsync(cts.Token);
@@ -358,14 +413,13 @@ public class RegistrationServiceUnitTests
     public async Task HeartbeatAndCountPublish_UseOnlyGameAwareOverloads()
     {
         var registry = new MemoryRegistry();
-        int players = 0;
+        IReadOnlyCollection<string> players = ["a", "b", "c"];
         using var cts = new CancellationTokenSource();
         await using var service = new RegistrationService(registry, Options with { GameId = "foo" },
             () => Volatile.Read(ref players), NullLogger.Instance, TimeSpan.FromMilliseconds(10));
         try
         {
             await service.StartAsync(cts.Token);
-            Volatile.Write(ref players, 3);
             var heartbeat = await registry.Heartbeat.Task.WaitAsync(TimeSpan.FromSeconds(5));
             var update = await registry.CountUpdate.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal(("foo-server", "foo"), heartbeat);
@@ -381,7 +435,7 @@ public class RegistrationServiceUnitTests
         var registry = new MemoryRegistry { Refuse = true };
         using var cts = new CancellationTokenSource();
         await using var service = new RegistrationService(registry, Options with { GameId = "foo" },
-            () => 0, NullLogger.Instance, TimeSpan.FromMilliseconds(10));
+            () => [], NullLogger.Instance, TimeSpan.FromMilliseconds(10));
         try
         {
             await service.StartAsync(cts.Token);
@@ -404,7 +458,7 @@ public class RegistrationServiceUnitTests
     {
         var registry = new MemoryRegistry();
         var options = gameId == null ? Options : Options with { GameId = gameId };
-        await using var service = new RegistrationService(registry, options, () => 0, NullLogger.Instance);
+        await using var service = new RegistrationService(registry, options, () => [], NullLogger.Instance);
 
         await service.DeregisterAsync();
 
@@ -412,9 +466,31 @@ public class RegistrationServiceUnitTests
         Assert.Equal(0, registry.LegacyCalls);
     }
 
+    [Fact]
+    public async Task FailedPostRegistrationPublish_LogsPublicationFailureAndKeepsRegistrationSuccessful()
+    {
+        var registry = new MemoryRegistry { FailCountUpdate = true };
+        var logger = new RecordingLogger();
+        using var cts = new CancellationTokenSource();
+        await using var service = new RegistrationService(registry, Options, () => ["present"],
+            logger, TimeSpan.FromDays(1));
+        try
+        {
+            await service.StartAsync(cts.Token);
+            Assert.Equal(1, service.RegisterCount);
+            Assert.Equal(1, registry.LastInfo!.PlayerCount);
+            var failure = Assert.Single(logger.Entries, e => e.Error != null);
+            Assert.Contains("admissions publish after registration failed", failure.Message);
+            Assert.DoesNotContain(logger.Entries, e => e.Message.StartsWith("Registry registration failed")
+                || e.Message.StartsWith("Initial registry registration failed"));
+        }
+        finally { cts.Cancel(); }
+    }
+
     private sealed class MemoryRegistry : IServerRegistry
     {
         public volatile bool Refuse;
+        public bool FailCountUpdate;
         public ServerInfo? LastInfo;
         public int LegacyCalls;
         public (string ServerId, string GameId, string MapId)? LastDeregister;
@@ -446,6 +522,7 @@ public class RegistrationServiceUnitTests
 
         public Task<bool> UpdatePlayerCountAsync(string serverId, string gameId, int count, CancellationToken ct)
         {
+            if (FailCountUpdate) throw new InvalidOperationException("Publish unavailable");
             CountUpdate.TrySetResult((serverId, gameId, count));
             return Task.FromResult(LastInfo != null);
         }

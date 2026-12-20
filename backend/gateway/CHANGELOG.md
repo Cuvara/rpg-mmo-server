@@ -5,6 +5,31 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Tenant allocation scope (`GATEWAY_TENANT_SCOPE` / `--tenant-scope`) using
+  existing game ids, startup validation against `GAMES`, and registry scope
+  enforcement. Unset scope preserves existing behavior; out-of-scope assignment
+  uses the existing terminal client message. Added the `ServerAllocator` seam
+  with GameServerAllocation-shaped selectors and status for a later Agones backend.
+- Fenced cross-instance duplicate-login handling: every login claims an owner
+  token, emits a gateway-only supersede event even before EnterWorld, and closes
+  only the matching socket. Cleanup, refresh and EnterWorld association writes
+  are token-conditional; kick frames and game-server event payloads are
+  unchanged. Added duplicate-login and gateway-kick publish metrics.
+- Redis-backed cross-replica allocation coordination through the shared client:
+  fenced map allocation leases, per-player assignment leases, and atomic pending
+  slot reservations. Retries reuse the same live allocation with a fresh join
+  token; capacity exhaustion never allocates a second map server. Memory wiring
+  leaves the coordinator nil and retains the existing assignment path.
+- `--slot-reservation-ttl` (default 30s, positive and no greater than join-token
+  lifetime), closed-label contention/lease-loss/retry/slot counters, and an
+  allocation recovery runbook. Wire messages, token claims and server hashes
+  are unchanged; dungeon assignment is unchanged.
+- Regression coverage for two registry replicas, crashed map-lease expiry,
+  concurrent same-player joins, near-full capacity, cleanup, nil compatibility,
+  game/map validation, metrics and production Redis wiring. Tests are authored
+  for the task's dedicated verify session.
+
 ### Security
 - **The gateway refuses to start when a key is shared across keyrings (MG-02 of
   `backend/docs/MULTI-GAME-CROSS-REVIEW.md`).** Every keyring is split with the same
@@ -33,6 +58,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   binary as the gateway to prove the process exits on the review configuration.
 
 ### Fixed
+- Document the #612 capacity rule: read the game-server-owned
+  `servers:admitted:{game}:{id}` set and registry count to count each admitted
+  user once, while retaining live reservations for retries and keeping `alloc:`
+  gateway-only. Document conservative fallback when the set is absent.
 - `gateway_redis_up` is sampled immediately at startup and every 15 seconds by
   an in-process Redis probe, as well as by `/readyz`. Compose stacks now report
   healthy Redis and later outages without HTTP readiness traffic (#578). Probe

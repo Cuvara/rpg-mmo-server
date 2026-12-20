@@ -57,7 +57,9 @@ never written into this file or into the repo; each is generated on the VM.
 - Give the VM a **static public IPv4** (an Elastic/reserved IP). The address is baked
   into what the game server tells clients (§6), so a changing IP breaks every client.
 - Disk: Docker images, build cache, two PostgreSQL volumes, Redis AOF and backups all
-  live on the root disk. Do not size it at the provider minimum.
+  live on the root disk. Do not size it at the provider minimum. A 29 GB root disk
+  reached 100% on 2026-12-17; the daily `rpg-disk-hygiene` timer now keeps it down
+  (see [Disk hygiene (timer)](#disk-hygiene-timer) in section 11).
 
 ### Monitoring baseline (measured 2026-12-10, A7)
 
@@ -441,6 +443,11 @@ started by `stack.sh up` and are not in the table. Monitoring is enabled by hand
 VM and bound to loopback only: §0 "Monitoring baseline" has the command, so none of those
 ports needs a security-group rule.
 
+The opt-in status page (`--profile status`, [STATUS-PAGE.md](STATUS-PAGE.md)) publishes its
+Uptime Kuma admin port as `${BIND_INTERNAL:-127.0.0.1}:${STATUS_PAGE_PORT:-3005}` (TCP,
+container port 3001), plus an optional second bind `STATUS_PAGE_PROXY_BIND` for a containerized
+Caddy. Same rule: no security-group rule for 3005; the public page goes through Caddy on 443.
+
 ### The security group (inbound)
 
 | Port | Proto | Source | Why |
@@ -653,6 +660,14 @@ off the VM (`scp`/`rsync` to the operator machine, or provider object storage).
 The encrypted off-host copy and its restore are in `DISASTER-RECOVERY.md`
 ("Off-host backups"); restoring onto a new VM is §14.
 
+**Off-host retention on this VM is 35 days, enforced by the bucket lifecycle.** The instance
+role cannot delete, so `/etc/rpg-mmo/offsite.env` must hold `OFFSITE_PRUNE_MODE=lifecycle` and
+`OFFSITE_RETENTION_DAYS=35` (the old value `36500` is superseded). The script then never deletes
+and warns `lifecycle overdue` when a set outlives the rule. Migration and the lifecycle check:
+`DISASTER-RECOVERY.md`, "Migrate an existing Variant B host". This VM holds no tenant state, so
+`rpg-tenant-retired-prune.timer` is not needed here; install it only on a host that runs tenants
+(`TENANTS.md`, "Retired env retention").
+
 **Rehearse a restore once, into a scratch database**, never first over live data:
 
 ```bash
@@ -699,7 +714,11 @@ disposable. To retire the VM: run `down --wipe`, delete the deploy key in GitHub
 (Settings → Deploy keys), remove `~/.ssh/rpg_deploy*`, then delete the VM, its static
 IP and its security group at the provider. Docker images and build cache stay on the
 disk until the VM goes; `docker system prune -a` reclaims them and, without
-`--volumes`, leaves volumes alone.
+`--volumes`, leaves volumes alone. On a VM that stays up, do not run
+`docker system prune -a` by hand: it removes every image no container uses at that
+moment, including images you may still need to roll back to. Use the daily
+`rpg-disk-hygiene` timer or run it by hand, see
+[Disk hygiene (timer)](#disk-hygiene-timer) in section 11.
 
 ## 11. Troubleshooting (this stack only)
 
@@ -716,6 +735,262 @@ disk until the VM goes; `docker system prune -a` reclaims them and, without
 
 For gameplay-network failures beyond this list: `../../docs/NETWORKING.md`
 (troubleshooting table).
+
+### Disk hygiene (timer)
+
+**Incident, 2026-12-17.** The root filesystem of the cloud test VM (29 GB, at the
+free-tier limit; growing it costs money) reached 100% with 54 MB free. The run lead freed
+2.9 GB with `docker builder prune -f` and a journal vacuum. Measured consumers before the
+fix (2026-12-16, 90% used, 2.9 GB free):
+
+| Consumer | Size |
+|----------|------|
+| `/var/lib/containerd` (image store of the system dockerd) | 8.5 GB |
+| `/var/lib/docker` | 7.3 GB |
+| System images: 87, 19 in use | 8.47 GB, 1.33 GB reclaimable |
+| System build cache: 48 records | 2.02 GB, all reclaimable |
+| System volumes: 38 | 842 MB |
+| `/home/ghrunner` (runners, rootless dockerd, caches) | 6.3 GB |
+| `/home/gha-runner` | 973 MB |
+| journald | 145 MB, no size cap |
+| Tagged images `rpg-mmo/gameserver-dotnet` and `rpg-mmo/gateway` | about 60 tags, mostly CD SHA tags |
+
+The timer `rpg-disk-hygiene.timer` runs the script `rpg-disk-hygiene` (source
+`backend/deploy/host/disk-hygiene.sh`) daily to keep the VM below 80%. Design:
+`docs/plans/vm-disk-hygiene/design.md`.
+
+**What it does**, in this order, as root:
+
+1. Skips the whole run while a deploy hold is valid (see below).
+2. Removes images created by CD that no container uses (Revision 1 rules below), then
+   prunes dangling images.
+3. Prunes the build cache: records unused for 72 h, then a cap of 1 GB. This runs after
+   the image step because the containerd image store shares layers between images and
+   cache, so cache freed by an image removal is pruned in the same run.
+4. Does the same cache and dangling-image prune on the rootless Docker daemon of
+   `ghrunner`, when its socket exists.
+5. For each idle self-hosted runner: removes stale entries under `_work/_temp`, stale
+   repository workspaces and old `_diag` files.
+6. Runs `journalctl --vacuum-size=200M`.
+
+An `--apply` run takes a single-instance lock first (below), so the timer and a manual run
+never overlap. The steps are best effort: a failed step is counted in `step_failures`, the
+remaining steps still run, the summary is printed and the exit code reports it.
+
+**Image selection (Revision 1).** A CD tag is `<40 hex>` or `<game>-<40 hex>`; `cd.yml`
+puts both on the same image ID. The script groups the tags of each configured repository
+by image ID. An ID is a candidate only when every tag it carries is a CD tag. An ID with
+any other tag (`dev`, `<game>-dev`, `prev-*`, `drill-*`, task tags) is kept whole. Of the
+candidates it keeps the newest 3 IDs per repository, and removes the others created more
+than 2 days ago and not used by any container, by `docker image rm <repo>:<tag>` for each
+tag (no `-f`).
+
+**What it never does:**
+
+- It never removes or prunes a volume, and never runs `docker system prune`.
+- It never removes an image that any container uses, in any state (running or exited).
+- It never removes an image that carries a non-CD tag, and only touches the repositories
+  in `DISK_HYGIENE_IMAGE_REPOS`.
+- It never deletes in the workspace of a runner that has a running job
+  (`Runner.Worker`). A worker it cannot attribute to a configured runner makes every
+  runner busy, so nothing is deleted.
+- It never touches runner `_tool`, `_actions`, runner binaries or credentials, and never
+  follows a symlink out of the runner directory.
+- It does nothing while a deploy hold is held (no Docker call, no file change, no journal
+  vacuum). It prints `disk-hygiene: skipped, deploy hold present` and exits 0. An expired
+  hold is ignored. A hold file with no `expires=` counts as held.
+
+**Schedule.** `OnCalendar=*-*-* 20:30:00 UTC` (03:30 in the owner's timezone) with
+`RandomizedDelaySec=15m`, so a run starts between 20:30 and 20:45 UTC, away from
+`rpg-offsite-backup` (03:20 UTC) and the tenant backups (04:45 UTC). `Persistent=true`:
+a run missed while the VM was off starts at boot. The service is `Type=oneshot` with
+`Nice=10` and idle I/O priority. It has no `OnFailure=`: `rpg-notify-failure@` is not
+installed on this VM, so the disk alerts (`HostRootFilesystemUsageHigh` at 80%,
+`HostRootFilesystemUsageCritical` at 90%) are the safety net.
+
+**Configuration.** `/etc/rpg-mmo/disk-hygiene.env` (root, 0644, no secrets), read through
+`EnvironmentFile`. Every key is optional; the shipped file is `host/disk-hygiene.env.example`
+with all lines commented. `DISK_HYGIENE_` keys:
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `HOLD_FILES` | `/var/lib/rpg-deploy-control/deploy-hold /home/gha-runner/deploy-hold` | Hold files; empty value disables the check |
+| `BUILD_CACHE_AGE` | `72h` | Cache records unused for longer are pruned |
+| `BUILD_CACHE_MAX` | `1gb` | Cap for the remaining cache |
+| `IMAGE_AGE_DAYS` | `2` | Candidate images must be older than this |
+| `IMAGE_KEEP` | `3` | Newest candidate IDs kept per repository |
+| `IMAGE_REPOS` | `rpg-mmo/gameserver-dotnet rpg-mmo/gateway` | Repositories whose CD images may be removed |
+| `ROOTLESS_USERS` | `ghrunner` | Users whose rootless dockerd gets cache and dangling prune only |
+| `RUNNER_DIRS` | the three runner install dirs | Runners whose workspaces may be cleaned |
+| `WORKSPACE_AGE_DAYS` | `7` | Runner entries untouched for longer are removed |
+| `JOURNAL_MAX` | `200M` | `journalctl --vacuum-size` cap |
+| `LOCK_FILE` | `/run/rpg-disk-hygiene.lock` | Lock file of the single-instance lock (`--apply` only) |
+
+**Install or update** (from a checkout of this repo on the VM; idempotent, re-running with
+identical files reports `unchanged`; the env file is copied only when absent):
+
+```bash
+sudo bash backend/deploy/host/install-disk-hygiene.sh --dry-run   # show what would change
+sudo bash backend/deploy/host/install-disk-hygiene.sh
+systemctl list-timers rpg-disk-hygiene.timer
+```
+
+It copies the script to `/usr/local/sbin/rpg-disk-hygiene` (a copy, not a link into the
+checkout that CD rewrites), the units to `/etc/systemd/system/`, then runs
+`systemctl daemon-reload` and `systemctl enable --now rpg-disk-hygiene.timer`. After a CD
+change to the script, run the install command again to update the installed copy.
+
+**Run by hand.**
+
+```bash
+sudo rpg-disk-hygiene                              # dry run (default): changes nothing
+sudo systemctl start rpg-disk-hygiene.service      # real run, same as the timer
+journalctl -u rpg-disk-hygiene.service -n 5 -o cat # read the summary line
+```
+
+A real run is also `sudo rpg-disk-hygiene --apply`. Under a hold, the run skips. If the
+hold is yours and you have confirmed that nothing else is measuring, run once with
+`sudo env DISK_HYGIENE_HOLD_FILES= rpg-disk-hygiene --apply` (an empty value disables the
+hold check for that one run only; do not put it in the env file). Never do this under
+another task's hold.
+
+**Read the summary.** One line, counts and sizes only, no image names or paths:
+
+```
+disk-hygiene: mode=apply held=0 use_before=90% use_after=84% avail_before=2.9G avail_after=4.5G build_cache_records=48 images_removed=40 images_rm_failed=0 images_kept_in_use=3 images_kept_newest=6 images_kept_other_tags=34 rootless_daemons=1 runners_idle=2 runners_busy=1 runner_entries_removed=3 journal_max=200M
+```
+
+`held=1` means it skipped. `images_*` count image IDs, not tags. `images_rm_failed` above 0
+means a removal was refused (for example a container was created after the scan); it does
+not abort the run, but it counts in `step_failures` and the run exits 3. So does `images_step_skipped=1` in `--apply` (container or image lookup failed, no image removed). `runners_busy` above 0 means those runner workspaces were left alone. In
+dry run the counts are `would_` counts (`mode=dry-run`). Exit codes:
+
+| Code | Meaning |
+|------|---------|
+| 0 | Done with no failed step, or skipped under a deploy hold, or skipped because another run holds the lock |
+| 1 | The system Docker daemon is unreachable, or a runner unit the run stopped did not restart (wins over 3) |
+| 2 | Usage or configuration error, including no `flock` binary or an unopenable lock file in `--apply` mode (nothing was changed) |
+| 3 | The run finished but at least one step failed (`step_failures` above 0: a Docker prune, an image or workspace removal, a rootless prune or the journal vacuum) |
+
+A non-zero code fails `rpg-disk-hygiene.service` (the unit has no `SuccessExitStatus=`), so
+`systemctl --failed` and `journalctl -u rpg-disk-hygiene.service` show it. A missing rootless
+socket, runner directory or `journalctl` is skipped, not an error.
+
+**Single-instance lock.** `--apply` opens `DISK_HYGIENE_LOCK_FILE` (default
+`/run/rpg-disk-hygiene.lock`, a tmpfs file, so it is gone after a reboot) and takes
+`flock -n` on it before any deletion or runner stop. It holds the lock until the process
+exits, which includes the final runner restart. If another run holds it, the script prints
+`disk-hygiene: skipped, another run holds the lock` and exits 0 without touching anything;
+the other run is either the timer or a manual run, and it finishes the work. A dry run takes
+no lock. Do not delete the lock file to force a run: the lock lives on the open file, not on
+the path.
+
+**If the disk alert fires.** Run the timer by hand (above) first. If `use_after` is still
+over 80%, find what grew (`docker system df`, `sudo du -xh --max-depth=1 /var /home | sort -h`)
+before deleting anything by hand; never prune volumes without a backup (section 8).
+
+**First run (2026-12-17).** Two real runs on the VM, each under the deploy hold of the
+task that owns this timer, no runner job active.
+
+- 00:11Z, first script revision: 91% before and after, about 6 MB freed. That revision
+  matched images by tag, so it only untagged 11 commit-SHA tags whose layers other tags
+  still used. The script now groups images by ID and prunes images before build cache.
+- 00:31Z, current script (`--apply`, own hold only):
+
+| | Before | After |
+|-|--------|-------|
+| `df /` use % | 93% | 92% |
+| `df /` available (bytes) | 2,338,271,232 | 2,413,387,776 (+75 MB) |
+| `docker system df` images (total / reclaimable) | 81, 8.472 GB / 1.357 GB | 48, 8.37 GB / 1.481 GB |
+| `docker system df` build cache (size / reclaimable) | 53, 2.282 GB / 261.8 MB | 52, 2.282 GB / 463.5 MB |
+| Running containers / named volumes | 26 / 38 | 26 (same IDs) / 38 |
+
+Summary line: `images_removed=33 images_kept_newest=6 images_kept_young=15
+images_kept_other_tags=10 runners_idle=3 runners_busy=0 runner_entries_removed=0
+step_failures=0`. The real run freed little because almost nothing was past the age
+limits: the 33 removed image IDs share most layers with the kept ones, all build cache was
+younger than 72 h and shared with images, and no runner workspace was older than 7 days.
+The timer keeps the disk from growing further; it does not get the VM below 80% by itself.
+Where the space is (2026-12-17, `du -xsh`): `/var/lib/containerd` 8.7 GB (image store),
+`/home/ghrunner` 6.3 GB (2.5 GB `~/.local/share` with the rootless Docker data, 0.8 GB
+`~/.cache` including 0.7 GB Playwright browsers, 2.1 GB in two runner directories),
+`/usr` 2.7 GB, `/var/lib/docker` 1.4 GB, `/home/gha-runner` 1.0 GB. Getting under the
+80% warning needs an owner decision (a larger boot volume, or removing tools or images
+the timer must not touch); see "If the disk alert fires" above.
+
+### Burn-in collector (timer)
+
+`rpg-burn-in-collect.timer` runs `rpg-burn-in-collect` (source `backend/deploy/host/burn-in-collect.sh`)
+at minute 7 of every hour, UTC (`Persistent=true`, up to 60 s random delay). Each run appends **one
+JSON line** to `/var/lib/rpg-burn-in/snapshots.jsonl`: host boot id, uptime and disk and memory
+percentages; for every container (`docker ps -a`) its name, id, compose project, state, `RestartCount`,
+`StartedAt` and `OOMKilled`; the result of the backup, disk-hygiene and tenant-backup service units; a
+Nakama health probe; Prometheus target and alert counts; and the existence of the deploy hold files. It
+writes counts, names and timestamps only: no address, URL, environment value or command line. A probe
+that fails is recorded as an error code and the run still appends its line. Only an unwritable log makes
+the run exit non-zero.
+
+If Docker inspect fails while a short-lived container is removed, the collector re-lists and retries
+once. A persistent `docker_ps` or `docker_inspect` error means the analyzer skips that row's container
+diff and OOM scan and compares the next valid snapshot to the last valid one; host reboot detection
+continues. Existing OOM flags at the first valid snapshot are information; subsequent OOM events are
+counted only on a new flag or changed finish time. Service timestamps are collected with `TZ=UTC` and
+`LC_ALL=C` even if the host uses another timezone or locale.
+Rejected container names become stable `redacted-<12-hex-id>` placeholders with the error code
+`container_name_redacted`. The analyzer counts and skips invalid individual container entries without
+discarding the host, probe or valid-container evidence. A changed `StartedAt` on the same id is a start
+event even if Docker has reset `RestartCount` to zero.
+
+It reads and changes nothing on the stack, and it restarts no container. The evidence directory
+`/var/lib/rpg-burn-in` is root-owned, mode 0750.
+
+The timer exists for one purpose: the seven-day burn-in. The pre-registered record, with the pass rules,
+the definition of a planned restart and the phase-2 procedure, is
+[`../../docs/measurements/2026-12-17-burn-in.md`](../../docs/measurements/2026-12-17-burn-in.md). The
+analysis is `backend/deploy/host/burn-in-analyze.py`.
+
+**Install** (from a checkout on the VM; idempotent; the env file is copied only when absent, so write the
+registration first):
+
+Commit the pre-registration before installing. Its START must be strictly before 08:00 UTC or
+strictly after 18:00 UTC; leave margin (before 07:30 or after 18:30) for the immediate first snapshot.
+Check `date -u +%Y-%m-%dT%H:%M:%SZ` before starting the installer.
+
+```bash
+sudo install -d -m 0755 /etc/rpg-mmo
+sudo cp backend/deploy/host/burn-in.env.example /etc/rpg-mmo/burn-in.env   # then set BURN_IN_ID
+sudo bash backend/deploy/host/install-burn-in-collect.sh --dry-run          # show what would change
+sudo bash backend/deploy/host/install-burn-in-collect.sh
+```
+
+The installer copies the script to `/usr/local/sbin/rpg-burn-in-collect` and the units to
+`/etc/systemd/system/`, runs `systemctl daemon-reload`, enables the timer and starts the service once, so
+the first snapshot exists at once. The time of that first snapshot is the burn-in START.
+
+**Check:**
+
+```bash
+systemctl list-timers rpg-burn-in-collect.timer
+sudo tail -n1 /var/lib/rpg-burn-in/snapshots.jsonl | python3 -m json.tool
+journalctl -u rpg-burn-in-collect.service -n 5 -o cat
+```
+
+The last line should be less than 1 h old and its `collector.errors` list should be empty. A
+`collector.errors` entry is a short code (for example `docker_inspect` or `prometheus_alerts`), never raw
+output. A line with `"nakama_health":"fail"` is data, not a collector fault.
+
+For phase 2, wait at least 30 min after END before fetching workflow evidence. Runs with an empty
+conclusion leave R1 INCOMPLETE; fetch and analyze again after they finish. Operator-declared planned
+windows longer than 2 h are reported and ignored by the analyzer. The full procedure is in the record.
+
+**Uninstall** (after the burn-in; the log and the env file are kept on purpose):
+
+```bash
+sudo bash backend/deploy/host/install-burn-in-collect.sh --uninstall
+```
+
+It disables the timer, stops the service and removes the units and the script. Delete
+`/var/lib/rpg-burn-in` only after the results of the burn-in are committed.
 
 ## 12. CD to this VM
 
@@ -1613,6 +1888,15 @@ recreate on 2026-12-14 ([drill](drills/2026-12-15-meta-cd-enable.md)). Evidence:
 Rollback: remove the site block (or restore the Caddyfile backup), validate and
 reload as in step 3, and reopen 9101/tcp only if a plain-http client must be served;
 the stock player will refuse that content.
+
+### 9. Status page (Uptime Kuma)
+
+A public up/down page for the control plane, the portal and each host, run on this VM
+with `docker compose --env-file .env --profile status up -d status-page`. It needs a
+Caddy site (`tls/caddy/status.Caddyfile`, added and reloaded as in step 2 and 3 of section 8),
+the loopback port from section 5, and the provisioner in `status/`. It does not probe game UDP,
+and it goes down with the VM it runs on. Setup, provisioning, incident banner, backup and
+rollback: [STATUS-PAGE.md](STATUS-PAGE.md).
 
 ---
 

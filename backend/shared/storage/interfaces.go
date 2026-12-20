@@ -14,6 +14,12 @@ var ErrNotFound = errors.New("not found")
 // Callers can test for it with errors.Is.
 var ErrGameMismatch = errors.New("server id registered to another game")
 
+// ErrLeaseLost is returned when a reservation's lease has expired or been replaced.
+var ErrLeaseLost = errors.New("storage: lease lost")
+
+// ErrSlotFull is returned when the reported players and reservations fill a server.
+var ErrSlotFull = errors.New("storage: slot full")
+
 // Compile-time checks that every implementation satisfies its interface.
 var (
 	_ PlayerStore    = (*MemoryPlayerStore)(nil)
@@ -23,6 +29,30 @@ var (
 )
 
 // --- Data types ---
+
+// Lease identifies one lock acquisition; Token fences out an expired holder.
+type Lease struct {
+	Name  string
+	Token int64
+}
+
+// SlotRequest describes a pending join and the server's reported capacity usage.
+// TTL must be positive; PlayerCount must be non-negative.
+// Redis uses the larger of PlayerCount and the registry's current player_count,
+// counting only live reservations absent from the game server's admitted set as
+// pending. Without an admitted set, every live reservation remains pending.
+type SlotRequest struct {
+	GameID, ServerID, UserID string
+	Capacity, PlayerCount    int
+	TTL                      time.Duration
+}
+
+// SlotReservation is a pending join. Existing marks an idempotent lookup or retry.
+type SlotReservation struct {
+	GameID, ServerID, UserID string
+	ExpiresAt                time.Time
+	Existing                 bool
+}
 
 // PlayerState holds persistent player data.
 type PlayerState struct {
@@ -95,6 +125,27 @@ type Event struct {
 
 // --- Interfaces ---
 
+// AllocationCoordinator serializes allocation and atomically reserves server slots.
+// Lock names are caller-defined and must include the game and allocation scope.
+// All TTLs are positive and rounded up to milliseconds. Empty games use the default.
+type AllocationCoordinator interface {
+	// AcquireLock returns ok=false without error while another holder owns name.
+	AcquireLock(ctx context.Context, name string, ttl time.Duration) (Lease, bool, error)
+	// ExtendLock and ReleaseLock return false when the token no longer owns the lock.
+	ExtendLock(ctx context.Context, lease Lease, ttl time.Duration) (bool, error)
+	ReleaseLock(ctx context.Context, lease Lease) (bool, error)
+	// ReserveSlot requires a live lease, returns the same live allocation on retry,
+	// and lets already-admitted Redis users retain their slot. New Redis admissions
+	// require max(PlayerCount, registry player_count) plus live reservations for
+	// users absent from the admitted set to be below Capacity. Memory has no game
+	// server admissions publisher and uses PlayerCount plus all live reservations.
+	ReserveSlot(ctx context.Context, lease Lease, req SlotRequest) (SlotReservation, error)
+	// LookupReservation returns a live reservation without refreshing it, or ErrNotFound.
+	LookupReservation(ctx context.Context, gameID, userID string) (SlotReservation, error)
+	// ReleaseSlot preserves a player index that now names a different server.
+	ReleaseSlot(ctx context.Context, gameID, serverID, userID string) error
+}
+
 // PlayerStore persists player game state.
 type PlayerStore interface {
 	SavePlayer(ctx context.Context, state *PlayerState) error
@@ -110,6 +161,20 @@ type SessionStore interface {
 	// Refresh extends the TTL of an existing key without rewriting its value.
 	// Returns an error if the key is missing or already expired.
 	Refresh(ctx context.Context, key string, ttl time.Duration) error
+}
+
+// SessionOwnerField is the JSON field containing a session fencing token.
+const SessionOwnerField = "owner_token"
+
+// SessionOwnershipStore extends SessionStore with atomic ownership operations.
+// Conditional operations never match an empty token, malformed JSON, or a
+// value without a string owner_token field.
+type SessionOwnershipStore interface {
+	SessionStore
+	Swap(ctx context.Context, key string, value []byte, ttl time.Duration) (prev []byte, err error)
+	SetIfOwner(ctx context.Context, key, token string, value []byte, ttl time.Duration) (bool, error)
+	RefreshIfOwner(ctx context.Context, key, token string, ttl time.Duration) (bool, error)
+	DeleteIfOwner(ctx context.Context, key, token string) (bool, error)
 }
 
 // ServerRegistry tracks active game server instances.

@@ -1,0 +1,6 @@
+dedicated host state: stopped (User initiated (2026-12-16 15:37:00 GMT))
+deploy hold: absent
+temporary SG rules: None remaining matching None
+paused runners: none paused, resumed n/a
+generator VM left running (shared, not ours to stop): running
+errors: none

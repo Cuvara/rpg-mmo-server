@@ -1,0 +1,16 @@
+Traceback (most recent call last):
+  File "C:\Workspaces\UnityIndie\test-measure-tenant-density-density\backend\docs\measurements\2026-12-17-tenant-density\run-session.py", line 43, in main
+    phase("server_setup", c.cmd_server_setup)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Workspaces\UnityIndie\test-measure-tenant-density-density\backend\docs\measurements\2026-12-17-tenant-density\run-session.py", line 27, in phase
+    fn(None)
+    ~~^^^^^^
+  File "C:\Workspaces\UnityIndie\test-measure-tenant-density-density\backend\docs\measurements\2026-12-17-tenant-density\control.py", line 543, in cmd_server_setup
+    p = ssh(SERVER, f"bash {REMOTE}/server-arm.sh images-check")
+  File "C:\Workspaces\UnityIndie\test-measure-tenant-density-density\backend\docs\measurements\2026-12-17-tenant-density\control.py", line 207, in ssh
+    raise RuntimeError(f"remote exit {p.returncode}: " + mask(p.stderr.decode(errors="replace")[-3000:] +
+                                                          p.stdout.decode(errors="replace")[-2000:]))
+RuntimeError: remote exit 4: template parsing error: template: :1:56: executing "" at <.Config.Labels>: map has no entry for key "Labels"
+
+MISSING postgres:16.4-alpine
+

@@ -63,6 +63,11 @@ EXISTING=()
 [[ ! -e $RETIRED_TLS_DIR ]] || EXISTING+=("retired TLS certificate directory $RETIRED_TLS_DIR")
 [[ ! -e $(tenant_secrets_path) ]] || EXISTING+=("encrypted live secrets $(tenant_secrets_path)")
 [[ ! -e $(tenant_secrets_retired_path) ]] || EXISTING+=("encrypted retired secrets $(tenant_secrets_retired_path)")
+# A tombstone contains no secrets.  It is state for --reuse-secrets refusal,
+# but a fresh provision may safely replace it.
+if [[ $REUSE_SECRETS == 1 && -e $RETIRED_PRUNED_FILE ]]; then
+    EXISTING+=("retired env tombstone $RETIRED_PRUNED_FILE")
+fi
 refuse_existing() {
     local description
     printf -v description '%s; ' "${EXISTING[@]}"
@@ -87,6 +92,8 @@ if [[ $REUSE_SECRETS == 1 ]]; then
         STORED_ENV=$ENV_FILE
     elif [[ -f $RETIRED_ENV_FILE ]]; then
         STORED_ENV=$RETIRED_ENV_FILE
+    elif [[ -e $RETIRED_PRUNED_FILE ]]; then
+        tenant_fail "Cannot reuse secrets: the retired env file was pruned after 30 days (tombstone $RETIRED_PRUNED_FILE); purge the tenant before provisioning this id again"
     else
         tenant_fail 'Cannot reuse secrets without a stored env file; restore the env file or purge the old volumes manually'
     fi
@@ -320,6 +327,7 @@ if [[ $APPLY == 1 ]]; then
     fi
     rm -f -- "$RETIRED_ENV_FILE"
     rm -f -- "$(tenant_secrets_retired_path)"
+    rm -f -- "$RETIRED_PRUNED_FILE"
     if [[ $TENANT_TLS == 1 ]]; then
         printf 'TLS certificate: %s/tls.crt\nCertificate SHA-256 fingerprint: %s\n' \
             "$TLS_CERT_DIR" "$(tenant_tls_fingerprint "$TLS_CERT_DIR/tls.crt")"

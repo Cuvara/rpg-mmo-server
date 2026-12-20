@@ -1,0 +1,15 @@
+    PID USER     %CPU   RSS ELAPSED COMMAND
+ 228098 65532     2.8 93132    1356 GameServer
+    884 root      2.6 106692   1895 dockerd
+    638 root      1.3 64076    1896 containerd
+ 249205 65532     0.9 60384     437 GameServer
+ 227345 root      0.4  9256    1363 redis-server
+ 248358 root      0.4  9412     444 redis-server
+ 227274 root      0.1 12300    1363 containerd-shim
+ 227275 root      0.1 12472    1363 containerd-shim
+ 227272 root      0.1 12340    1363 containerd-shim
+ 248281 root      0.1 12268     444 containerd-shim
+ 248306 root      0.1 12312     444 containerd-shim
+ 248337 root      0.1 12280     444 containerd-shim
+ 227758 root      0.1 66996    1357 nakama
+ 248806 root      0.0 67064     438 nakama

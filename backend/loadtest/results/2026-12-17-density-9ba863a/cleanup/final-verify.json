@@ -1,0 +1,17 @@
+{
+ "at": "2026-12-16T20:40:45Z",
+ "server_id": "i-06c39713c4bc8202d",
+ "server_state": "stopped",
+ "state_reason": "User initiated (2026-12-16 20:39:00 GMT)",
+ "generator_state": "running",
+ "session_sg_rules_left": [],
+ "session_sg_rule_count": 0,
+ "hold_ours": false,
+ "holds_present": [],
+ "generator_session_directory_absent": true,
+ "workstation_artifacts_absent": true,
+ "paused_runner_units": [],
+ "runners": "2026-12-16T20:40:46Z\ncuvara-vm-1 status=online busy=true\ncuvara-vm-2 status=offline busy=false\noracle-a1-test-cloud status=online busy=false\n",
+ "host_housekeeping_finished": "2026-12-16T20:38:57Z",
+ "image_inventory_matches_baseline": true
+}

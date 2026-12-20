@@ -40,7 +40,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 
 | Path | Role |
 |------|------|
-| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export`, `purge`, `secrets-migrate`, `rotate` |
+| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export`, `purge`, `prune-retired`, `secrets-migrate`, `rotate` |
 | `tenant/secrets.sh` | Library sourced by `lib.sh`: age encryption of the secret store and the TLS key, the in-memory secret array, the tmpfs runtime TLS directory and `tenant_compose_run`; sourcing runs nothing. See [Secrets at rest](#secrets-at-rest) |
 | `tenant/secrets-migrate.sh (<id> \| --all) [--apply]` | Encrypts the secrets of existing live and retired plaintext tenants; idempotent, dry run by default |
 | `tenant/rotate-tenant.sh <id> <class> [--apply] [--client-release]` | Transactional rotation of one secret class with restart, health check, smoketest and rollback; dry run by default |
@@ -53,12 +53,15 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tenant/backup-tenants.sh [--apply] [--tenant <id>]...` | Back up every registered tenant: meta DB, game-state DB and Redis dumped, age-encrypted and copied off host under a per-tenant prefix, with a failure alert; see [DISASTER-RECOVERY.md, Per-tenant backups](DISASTER-RECOVERY.md#per-tenant-backups) |
 | `tenant/restore-tenant.sh <id> (--set <set-id> \| --latest) --identity <file> [--dir <dir>] [--apply] [--force]` | Restore one tenant's offsite set into its registered containers; dry run by default, refuse existing data without `--force` |
 | `systemd/rpg-tenant-backup.service`, `rpg-tenant-backup.timer`, `rpg-notify-failure@.service`, `tenant-backup.env.example` | Daily schedule for `backup-tenants.sh` and the failure notifier; installed by the operator |
+| `tenant/prune-retired.sh [--apply] [--days N]` | Delete retired env files and TLS directories older than 30 days; leaves an env tombstone; dry run by default; see [Retired env retention](#retired-env-retention) |
+| `systemd/rpg-tenant-retired-prune.service`, `rpg-tenant-retired-prune.timer` | Daily `prune-retired.sh --apply` at 05:30 UTC (randomized 10 min); installed by the operator, not enabled by any session |
 | `tenant/lib.sh` | Shared helpers (id validation, paths, lock, registry lookup, compose command), sourced by all scripts |
 | `tenant/state/history/<id>.tsv` | Release history of the tenant, mode 600, kept after deprovision (gitignored) |
 | `tenant/state/tenants.tsv` | Tenant registry (gitignored) |
 | `tenant/state/env/<id>.env` | Per-tenant env file, mode 600, **non-secret configuration only** after migration: each secret key is a `# KEY: encrypted in state/secrets/<id>.env.age` comment (gitignored) |
 | `tenant/state/secrets/<id>.env.age` | age ciphertext of every tenant secret as `KEY=value` lines, mode 600 (gitignored); see [Secrets at rest](#secrets-at-rest) |
-| `tenant/state/retired/<id>.env` | Env file of a deprovisioned tenant, mode 600 (gitignored) |
+| `tenant/state/retired/<id>.env` | Env file of a deprovisioned tenant, mode 600 (gitignored). Pruned 30 days after deprovision, see [Retired env retention](#retired-env-retention) |
+| `tenant/state/retired/<id>.env.pruned` | Tombstone left when the retired env file was pruned, mode 600, no secrets (gitignored): `schema`, `tenant_id`, `retired_at`, `pruned_at`, `days` |
 | `tenant/state/retired/<id>.secrets.age` | Secret store of a deprovisioned tenant, mode 600 (gitignored) |
 | `tenant/state/history/<id>.secrets.tsv` | Rotation log, mode 600: `time class keys result reason`, key names only, never values; kept after purge |
 | `tenant/state/tls/<id>/tls.crt`, `tls.key.age` | Tenant certificate (0644) and age ciphertext of its private key (0600); no plaintext `tls.key` on disk, see [TLS](#tls) (gitignored) |
@@ -100,6 +103,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `start <id>` | `--apply`, `--build-plugin` | No (`--build-plugin --apply` writes `modules/nakama.so`) | `docker compose up -d` only with `--apply`; `docker build` only with `--build-plugin --apply` | With `--apply` | Tenant not registered; env file unreadable; `modules/nakama.so` missing or empty (see [Nakama plugin](#nakama-plugin)); plugin build failed; preflight failed; compose failed; lock timeout |
 | `stop <id>` | `--apply` | Only with `--apply`: anonymous volume ledger | With `--apply`: `docker ps -a`, `docker inspect` and `docker volume inspect` (record), `docker compose down`, then `docker volume rm` of the recorded anonymous volumes | With `--apply` | Tenant not registered; env file unreadable; the anonymous volumes could not be recorded (containers retained); compose failed; lock timeout |
 | `purge <id>` | `--export-manifest <path>` or `--waiver <id>` (exactly one), `--apply`, `--json` | Only with `--apply`: purge record, then removal of volumes, retired env file and certificate directory, ledger, local backup copies and watch file | `docker ps -a`, `docker volume ls` and `docker volume inspect` (read only); with `--apply` also `docker volume rm` | With `--apply` (and the backup run lock) | See [Purge a tenant](#purge-a-tenant) |
+| `prune-retired` | `--apply`, `--days N` | Only with `--apply`: tombstone `state/retired/<id>.env.pruned`, then removes expired `state/retired/<id>.env` files and `<id>.tls` directories | No | With `--apply` | Cannot stat, write the tombstone or remove a retired entry; lock timeout. Exit `2`: bad `--days` or flag |
 | `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; TLS configured but `TLS_DIR/tls.crt` missing, `JWT_SECRET` missing or empty in the decrypted secret store, plaintext secrets still in the env file (`secrets-migrate` first), no usable age identity, `TENANT_SMOKETEST_BIN` not an executable file, or `curl` (and `go` without `TENANT_SMOKETEST_BIN`) not on PATH (all aborted before anything stops); health or smoketest failed (rolled back, or rollback failed); lock timeout |
 | `history <id>` | `--json` | No | No | No | Never for a valid id (no file prints the header only) |
 | `secrets-migrate <id>` or `--all` | `--apply` | Only with `--apply`: `state/secrets/<id>.env.age` (or the retired store), the env file without secret values, `tls.key.age`; plaintext `tls.key` removed | No | Always (also for the dry run) | No tenant env file; conflicting duplicate or encrypted-versus-plaintext values; no valid age identity or recipient with `--apply`; round trip failed; lock timeout. See [Operator commands](#operator-commands) |
@@ -265,6 +269,85 @@ The retired file keeps the tenant's secrets on the host so the named volumes sta
 `provision --reuse-secrets`. To remove a tenant for good, use [`purge`](#purge-a-tenant).
 Do not run the printed `down --volumes` command and delete files by hand.
 
+The env file and certificate directory mtime are their retirement times: `deprovision --apply` runs
+`touch` on each retired entry after the move (a move keeps the old mtime), so the 30-day window below
+starts at deprovision.
+`provision --reuse-secrets` removes an env file from `state/retired/` once its secrets live in the
+active env file, and a fresh `provision --apply` of the same id removes a stale tombstone.
+
+### Retired env retention
+
+A deprovisioned tenant's env file and TLS certificate directory are retained for 30 days (StudioHub
+`docs/retention.md`, class `retired_env_files`); after that, the env file, which holds the tenant's
+secrets, and its retired certificate directory are deleted. `tenant.sh prune-retired` does this:
+
+```bash
+tenant/tenant.sh prune-retired                  # dry run (default): lists, changes nothing, takes no lock
+tenant/tenant.sh prune-retired --apply          # tombstone env files, then delete expired env files and TLS dirs
+tenant/tenant.sh prune-retired --days 45        # other window (also env TENANT_RETIRED_ENV_DAYS); integer >= 1
+```
+
+- **Scope.** Regular files `state/retired/<id>.env` and real directories `state/retired/<id>.tls/`
+  with a valid tenant id. Symlinks, other file types and invalid ids are skipped and reported, never
+  followed. Volumes, local backups, the registry and off-host sets are never touched.
+- **Age.** For each file or directory, `now - max(mtime, ctime)`. ctime only moves forward, so an old
+  entry without the deprovision `touch` is never pruned earlier than 30 days after its retirement.
+- **Pruned only when** the age is greater than the window, the id has no row in `state/tenants.tsv`,
+  and no active env file exists; TLS directories also require no active `state/tls/<id>` directory.
+  Otherwise the entry is skipped with a reason: `registered`, `active env`, `active tenant` or
+  `too young: restorable until <UTC date>`.
+- **Output.** One line per entry, `would prune|pruned|skip (<reason>): state/retired/<id>.env|<id>.tls
+  (retired <UTC>, age <d>d)`, followed by separate `retired env files: ...` and `retired TLS
+  directories: ...` summary lines. File contents and key material are never printed. Exit `0`
+  also when nothing is to be pruned or `state/retired` does not exist; `1` failure; `2` usage.
+- **Tombstone.** Before deleting, `--apply` writes `state/retired/<id>.env.pruned` (mode 600,
+  temp file plus move) with `schema=rpg-mmo.retired-env-pruned/1`, `tenant_id`, `retired_at`,
+  `pruned_at` and `days`, and no secret. If the tombstone cannot be written, the env file stays.
+- **Lock.** `--apply` takes the tenant state lock, like `deprovision` and `purge`, so it never
+  races them or `provision`.
+- **After pruning.** `provision --reuse-secrets` for that id refuses and names the env tombstone: the
+  secrets that opened the retained named volumes are gone. TLS and env entries are evaluated
+  independently, so if the certificate directory is pruned while its env file remains, secret reuse
+  cannot restore the original pin; `provision --reuse-secrets` refuses the incomplete TLS pair.
+  Purge proof still comes from the env tombstone after the env file is pruned. Deprovision keeps those volumes, so a
+  plain `provision` also refuses ("Docker volumes for rpg-t-<id>") until `purge` removes them;
+  after `purge`, a plain `provision` creates new secrets and removes the tombstone. A tenant retired
+  less than 30 days ago keeps its env file and restores as before.
+
+Install the daily timer on the host (operator step; no session enables it):
+
+```bash
+cd backend/deploy
+sudo install -m 644 systemd/rpg-tenant-retired-prune.{service,timer} /etc/systemd/system/
+pwd -P # run from backend/deploy; copy this absolute path for the drop-in
+sudo systemctl edit rpg-tenant-retired-prune.service
+```
+
+In the editor, add this drop-in (replace the placeholder with the `pwd -P` output;
+preserve any existing overrides):
+
+```ini
+[Service]
+Environment="RPG_DEPLOY_DIR=<absolute deploy dir from pwd -P>"
+```
+
+Keep `RPG_DEPLOY_DIR` out of `/etc/rpg-mmo/tenant-backup.env`. Reload and inspect the effective
+configuration before enabling the timer:
+
+```bash
+sudo systemctl daemon-reload
+systemctl show rpg-tenant-retired-prune.service -p Environment -p DropInPaths
+sudo systemctl enable --now rpg-tenant-retired-prune.timer
+systemctl list-timers rpg-tenant-retired-prune.timer
+```
+
+Run these commands from the actual `backend/deploy` checkout and set the drop-in value to the
+`pwd -P` output. Confirm `systemctl show` reports the intended `RPG_DEPLOY_DIR` and a drop-in path
+before enabling the timer. Keep `RPG_DEPLOY_DIR` out of `/etc/rpg-mmo/tenant-backup.env`, where an
+environment-file value could override the drop-in. The service reads that file when present (for
+`TENANT_STATE_DIR`), runs from `RPG_DEPLOY_DIR` (default `/opt/rpg-mmo/deploy`) and notifies through
+`rpg-notify-failure@%n.service` on failure. Run the dry run by hand first.
+
 ### Anonymous volumes
 
 Some images declare a `VOLUME` that the compose file does not name. Docker then creates an
@@ -325,7 +408,7 @@ tenant/tenant.sh purge <id> --waiver <waiver-id> --json   # one JSON object on s
 **Preconditions (all refuse with exit 1 and change nothing).**
 
 - The tenant is deprovisioned: no registry row, no `state/env/<id>.env`, no `state/tls/<id>`.
-- Retired state proves the tenant existed (a retired env file or certificate directory, an
+- Retired state proves the tenant existed (a retired env file or its tombstone `<id>.env.pruned`, a certificate directory, an
   anonymous ledger or an earlier incomplete purge record). An unknown id is refused.
 - No container of project `rpg-t-<id>` exists, running **or stopped**; Docker must answer.
 - Every named volume labelled `com.docker.compose.project=rpg-t-<id>` really belongs to that
@@ -340,7 +423,7 @@ tenant/tenant.sh purge <id> --waiver <waiver-id> --json   # one JSON object on s
 |------|--------|
 | Named volumes | Every volume labelled with project `rpg-t-<id>` (`docker volume rm`) |
 | Anonymous volumes | The ledger's volumes, and the ledger `state/volumes/<id>.anonymous` |
-| Retired state | `state/retired/<id>.env`, `state/retired/<id>.secrets.age` and `state/retired/<id>.tls/` (with `tls.key.age`) |
+| Retired state | `state/retired/<id>.env`, its tombstone `state/retired/<id>.env.pruned`, `state/retired/<id>.secrets.age` and `state/retired/<id>.tls/` (with `tls.key.age`) |
 | Runtime directory | `$TENANT_RUNTIME_DIR/<id>` (the tmpfs TLS key), if present |
 | Registry row | Already removed by `deprovision`; the plan reports it as `absent` and purge refuses if it reappears |
 | Local backup copies | `<TENANT_BACKUP_ROOT>/<id>/` (default `/var/backups/rpg-mmo-tenants`) and this tenant's rows in the shared run manifests `<root>/runs/*.tsv`; the header and other tenants' rows stay, including when the tenant id is `tenant` |
@@ -1744,9 +1827,14 @@ This is a spike. Do not read it as a hosting product.
   backup: run `backup-tenants.sh` first (see [Teardown order](#teardown-order)). The tenant
   list comes from `tenants.tsv` until the control plane store (E1 1.1) exists, and no tenant
   lock is taken during a run.
-- **Tenant capacity per host is not measured.** The 100-slot limit is a port-scheme
-  limit, not a capacity claim. How many tenants one host carries is unknown. See the
-  per-server capacity warning in the module `CLAUDE.md`.
+- **Tenant capacity per host is measured for one host shape only.** The 100-slot limit is a
+  port-scheme limit, not a capacity claim. Starter stacks on a dedicated `c7i-flex.large`
+  (2 vCPU / 3 812 MiB, no swap) bracketed at 6 loaded (25 sealed bots each) last pass / 7 first
+  fail on tick, and 9 idle last pass / 10 first fail because Docker Compose ran out of
+  predefined address pools (`all predefined address pools have been fully subnetted`) under
+  these scripts (runs `dens-20261217-*`, `docs/measurements/2026-12-17-tenant-density.md` §14,
+  `docs/TIER-SIZING.md` 3.3). That is a bracket for one shape and mix, not a capacity, and no
+  other host shape was run. See the per-server capacity warning in the module `CLAUDE.md`.
 - **Firewall: AWS security groups only.** `--firewall aws-sg` is the only apply mode. For any other cloud
   `endpoint` prints the plan (port and protocol per rule) and the operator applies it by hand.
 - **Host firewall not managed.** The cloud rules are the only layer `endpoint` changes. The host's

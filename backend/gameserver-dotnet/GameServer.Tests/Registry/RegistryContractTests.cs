@@ -62,6 +62,25 @@ public class RegistryContractTests
     }
 
     [Fact]
+    public void PublishAdmissionsLua_MatchesTheCanonicalGoScriptExactly()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory != null)
+        {
+            string candidate = Path.Combine(directory.FullName, "backend", "shared", "storage",
+                "redisstore", "testdata", "publish_admissions.lua");
+            if (File.Exists(candidate))
+            {
+                Assert.Equal(File.ReadAllText(candidate).Replace("\r\n", "\n"),
+                    RedisServerRegistry.PublishAdmissionsLua.Replace("\r\n", "\n"));
+                return;
+            }
+            directory = directory.Parent;
+        }
+        throw new FileNotFoundException($"Canonical admission script not found above {AppContext.BaseDirectory}");
+    }
+
+    [Fact]
     public void ServerInfo_ExistingPositionalConstructorsDefaultToTheSharedGame()
     {
         var withoutIdentity = new ServerInfo("gs-1", "map_01", "localhost:9200", "kcp", 100, 0);

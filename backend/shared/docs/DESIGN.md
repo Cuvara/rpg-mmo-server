@@ -2,6 +2,70 @@
 
 Dated, append-only log of decisions that other modules inherit.
 
+## 2026-12-16 - Fenced allocation leases and expiring capacity reservations
+
+`storage.AllocationCoordinator` adds coordination without changing sessions, the
+server registry hash fields, or wire messages. Redis implements it using `redis.NewScript`;
+the memory implementation serializes the same operations under a mutex and
+exposes `SetClock` for deterministic expiry tests. The gateway can leave its
+coordinator nil for the existing single-process memory path. The gateway's
+`docs/DESIGN.md`, Decision 3d, records the allocation-side contract.
+
+`constants.AllocationKeyPrefix` is `alloc:`. The key layout is
+`alloc:lock:{name}` (token string, lease TTL), `alloc:fence` (one permanent bounded
+int64 counter), `alloc:slots:{game}:{server_id}` (ZSET of users scored by expiry in
+Unix milliseconds, reservation TTL or longer), and
+`alloc:player:{game}:{user_id}` (server ID, reservation TTL). Empty games normalize
+using `constants.GameOrDefault`. All allocation keys except the one counter
+expire, keeping abandoned per-request state bounded under ADR-4's `noeviction`
+policy. Durations must be positive and round up to milliseconds; negative
+reported player counts are rejected.
+
+Acquire performs `INCR` and `SET NX PX` atomically so successful leases receive
+globally increasing positive tokens, even under racing replicas. The script
+reads the counter back as a string to preserve int64 precision beyond Lua's
+exact-number range, and counter exhaustion fails rather than wrapping. Extend
+and release compare the stored token in Lua before `PEXPIRE` or `DEL`. A crash
+leaves a lease only until its TTL, and an expired holder cannot change a new
+holder's lock or reserve capacity with its old token.
+
+One reservation script first checks fencing, then obtains Redis `TIME`, prunes
+expired members (`score <= now`), and refreshes the player's live reservation
+when one exists. The existing server wins even when a retry requested a
+different server. A new reservation requires
+`max(PlayerCount, servers:id:{id}.player_count) + pending < Capacity`, where
+`pending` counts live reservations absent from `servers:admitted:{game}:{id}`.
+An already-admitted requester keeps its committed slot without another capacity
+check. The check, membership, index, and TTL writes
+are atomic. Refresh and creation never shorten another user's ZSET lifetime.
+Lookup atomically prunes and validates both the player index and membership
+without extending expiry. Release removes membership and deletes the player
+index only if it still names the server being released.
+
+The game server owns the registry set `servers:admitted:{game}:{server_id}` and
+atomically replaces it with `player_count` from one connection snapshot. It uses
+the registry TTL and refreshes on every heartbeat; an empty snapshot or an
+ownership-checked deregistration deletes it. Redis (re)registration combines the
+canonical register and publish scripts in one call, so no new count can coexist
+with an old set. The publish script is embedded from
+`storage/redisstore/testdata/publish_admissions.lua` and pinned against the C#
+constant by drift tests. The gateway reads this set and never publishes it;
+`alloc:` remains gateway-only. Each admitted user consumes one committed slot,
+while an unpublished or departed user with a live reservation consumes a pending
+slot. An absent set preserves the conservative legacy over-count; the memory
+coordinator retains that rule because it has no admission publisher. Reservation
+TTL releases abandoned joins, and retrying a live allocation spends no second
+slot. Guarantees depend on Redis retaining acknowledged coordination state: a
+wipe or asynchronous failover with lost writes is outside this contract.
+
+The scripts span multiple keys and dynamically resolve an existing reservation's
+server, matching the registry's standalone/Sentinel requirement; Redis Cluster
+is unsupported. The shared table-driven suite exercises both implementations,
+including concurrent near-full placement, lease expiry, stale-token fencing,
+idempotency, and reservation expiry/release. Miniredis supports `TIME` in Lua;
+tests call both `FastForward` (key TTLs) and `SetTime` (the Redis clock), without
+passing caller time into production scripts.
+
 ## 2026-08-04 — JWT header validation
 
 **Decision**: `jwt.Verify` decodes the header segment and requires `alg == "HS256"` and

@@ -1,0 +1,45 @@
+{
+ "Volumes": [
+  {
+   "AvailabilityZoneId": "apse2-az3",
+   "Iops": 3000,
+   "Tags": [
+    {
+     "Key": "Name",
+     "Value": "rpg-mmo-loadgen-i1"
+    }
+   ],
+   "VolumeType": "gp3",
+   "MultiAttachEnabled": false,
+   "Throughput": 125,
+   "Operator": {
+    "Managed": false,
+    "HiddenByDefault": false
+   },
+   "VolumeArn": "arn:aws:ec2:ap-southeast-2:808433582842:volume/vol-050bd4147c91ad4dc",
+   "OwnerId": "808433582842",
+   "TrimOnAttach": "disabled",
+   "VolumeId": "vol-050bd4147c91ad4dc",
+   "Size": 8,
+   "SnapshotId": "snap-0f81da92dabedf2b0",
+   "AvailabilityZone": "ap-southeast-2b",
+   "State": "in-use",
+   "CreateTime": "2026-12-14T03:32:19.132000+00:00",
+   "Attachments": [
+    {
+     "DeleteOnTermination": true,
+     "EbsCardIndex": 0,
+     "AvailabilityZone": "ap-southeast-2b",
+     "AvailabilityZoneId": "apse2-az3",
+     "TrimState": "disabled",
+     "VolumeId": "vol-050bd4147c91ad4dc",
+     "InstanceId": "i-06c39713c4bc8202d",
+     "Device": "/dev/sda1",
+     "State": "attached",
+     "AttachTime": "2026-12-14T03:32:19+00:00"
+    }
+   ],
+   "Encrypted": false
+  }
+ ]
+}

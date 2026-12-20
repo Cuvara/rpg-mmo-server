@@ -1000,6 +1000,42 @@ services:
       retries: 12
       start_period: 30s
 
+  # Public availability page, opt-in independently of the monitoring stack.
+  # Docker's compose service label gives Alloy the canonical status-page value.
+  status-page:
+    deploy:
+      resources:
+        limits:
+          cpus: "${STATUS_PAGE_CPU_LIMIT:-0.5}"
+          memory: "${STATUS_PAGE_MEM_LIMIT:-384M}"
+          pids: 128
+    profiles: ["status"]
+    # louislam/uptime-kuma:1.23.16 multi-arch index (docker buildx imagetools inspect).
+    # sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18
+    image: louislam/uptime-kuma:1.23.16@sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-status-page
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    # Keep the image's entrypoint: it owns /app/data then drops to PUID/PGID.
+    # Its chown/setpriv setup needs the image's default capabilities.
+    volumes:
+      - status-page-data:/app/data
+    ports:
+      # Admin access via SSH tunnel follows the internal bind policy.
+      - "${BIND_INTERNAL:-127.0.0.1}:${STATUS_PAGE_PORT:-3005}:3001"
+      # Optional second bind for containerized Caddy, as for content on 9101.
+      # Leave unset for host Caddy; never set to a wildcard or public address.
+      - "${STATUS_PAGE_PROXY_BIND:-${BIND_INTERNAL:-127.0.0.1}}:${STATUS_PAGE_PORT:-3005}:3001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   # Alertmanager has no authentication. Keep its UI/API on loopback unless an
   # authenticated reverse proxy or an equivalent access boundary protects it.
   alertmanager:
@@ -1311,5 +1347,6 @@ volumes:
   minio-data:
   lgtm-data:
   alertmanager-data:
+  status-page-data:
   alloy-data:
   tenant-watch-textfile:

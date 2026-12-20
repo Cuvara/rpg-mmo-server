@@ -39,8 +39,10 @@ type userConnKey struct {
 // server. The gateway hop is always TCP; gameplay itself runs client <-> game
 // server over KCP/UDP (transport.Gameplay) and never passes through here.
 type Gateway struct {
-	sessions *session.SessionManager
-	registry *registry.RegistryService
+	sessions              *session.SessionManager
+	registry              *registry.RegistryService
+	allocationCoordinator storage.AllocationCoordinator
+	slotReservationTTL    time.Duration
 	// dungeonIndex and partyMembers are nil on a deployment without dungeons.
 	// Nil is a supported state, not an oversight: see assignDungeon.
 	dungeonIndex storage.DungeonIndex
@@ -118,6 +120,18 @@ type Gateway struct {
 
 // Option customises a Gateway at construction time.
 type Option func(*Gateway)
+
+// WithAllocationCoordinator enables atomic map slot reservations across replicas.
+// Nil preserves the original assignment path. Dungeon assignment is unchanged.
+func WithAllocationCoordinator(c storage.AllocationCoordinator) Option {
+	return func(g *Gateway) { g.allocationCoordinator = c }
+}
+
+// WithSlotReservationTTL sets the pending-join lifetime. Zero uses JoinTokenTTL;
+// coordinated assignment rejects values outside (0, JoinTokenTTL].
+func WithSlotReservationTTL(ttl time.Duration) Option {
+	return func(g *Gateway) { g.slotReservationTTL = ttl }
+}
 
 // WithGames sets the verified games admitted at authentication. The zero value
 // allows only the default game. Configure before serving requests.
@@ -627,21 +641,45 @@ func (g *Gateway) findUserConn(game, userID string) *ClientConn {
 	return g.userConns[userConnKey{constants.GameOrDefault(game), userID}]
 }
 
-// FindAndCloseConnection evicts the connection matching the game's account and
-// last join-token jti. The jti guard makes a late gateway_kick a no-op once the
-// user's newer login on this gateway has entered a world.
-func (g *Gateway) FindAndCloseConnection(game, userID, jti string) {
-	cc := g.findUserConn(game, userID)
+// findOwnedConn also covers overlapping local auth handlers whose tracking
+// updates arrived in a different order from their atomic store claims.
+func (g *Gateway) findOwnedConn(game, userID, token string) *ClientConn {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	game = constants.GameOrDefault(game)
+	matches := func(cc *ClientConn) bool {
+		if cc == nil {
+			return false
+		}
+		user, _, gid, ownedToken := cc.identitySession()
+		return user == userID && gid == game && (token == "" || ownedToken == token)
+	}
+	if cc := g.userConns[userConnKey{game, userID}]; matches(cc) {
+		return cc
+	}
+	if token != "" {
+		for cc := range g.conns {
+			if matches(cc) {
+				return cc
+			}
+		}
+	}
+	return nil
+}
+
+// FindAndCloseConnection matches the login token first, falling back to the
+// last join-token jti only for events from a legacy gateway.
+func (g *Gateway) FindAndCloseConnection(game, userID, jti, sessionToken string) {
+	cc := g.findOwnedConn(game, userID, sessionToken)
 	if cc == nil {
 		return
 	}
-	if jti == "" || cc.JoinTokenJTI() != jti {
+	if (sessionToken != "" && cc.SessionToken() != sessionToken) ||
+		(sessionToken == "" && (jti == "" || cc.JoinTokenJTI() != jti)) {
 		g.logger.Debug("stale kick", "game", constants.GameOrDefault(game), "user", userID, "conn", cc.ID())
 		return
 	}
-	g.sendKickAndClose(cc, KickReasonDuplicateLogin)
-	oldGame, oldUser := cc.ClearIdentityGame()
-	g.untrackUser(oldGame, oldUser, cc)
+	g.evictMatchedDuplicate(cc, metrics.DuplicateKickRemote, sessionToken, jti, true)
 }
 
 // authTimeout is how long an unauthenticated connection may idle before the
@@ -690,18 +728,21 @@ func (g *Gateway) handleConn(cc *ClientConn) {
 // there was a session worth reporting — ClearIdentity is atomic, so exactly one
 // caller can ever see a non-empty result for a given session.
 func (g *Gateway) cleanupSession(cc *ClientConn) string {
-	game, userID := cc.ClearIdentityGame()
+	game, userID, token := cc.clearSessionIdentity()
 	if userID == "" {
 		return ""
 	}
 	g.untrackUser(game, userID, cc)
-	if err := g.sessions.DestroySession(context.Background(), session.GameSessionKey(game, userID)); err != nil {
+	if _, err := g.sessions.ReleaseGameSession(context.Background(), game, userID, token); err != nil {
 		g.logger.Warn("destroy session", "conn", cc.ID(), "user", userID, "err", err)
 	}
 	return userID
 }
 
 func (g *Gateway) handleMessage(cc *ClientConn, env messages.Envelope) {
+	if cc.duplicateEvicted.Load() {
+		return
+	}
 	// Per-connection flood control.
 	if cc.limited {
 		return
@@ -770,32 +811,50 @@ func (g *Gateway) handleMessage(cc *ClientConn, env messages.Envelope) {
 // for over SessionTTL (1h) had the session expire under a live connection and
 // the next map transfer fail with "session expired".
 //
+// A lost kick signal converges here: a live successor evicts this socket.
 // It is deliberately cheap and quiet:
-//   - it never sends anything and never closes the connection — a pong must
-//     stay side-effect-free from the client's point of view;
 //   - store writes are bounded to one per sessionRefreshInterval per
 //     connection, so a 10s heartbeat does not EXPIRE-spam the store;
 //   - store errors fail open, like checkSession: the refresh is skipped, the
 //     connection lives on, and a session actually gone is detected (and
 //     reported) by checkSession on the next real frame.
 func (g *Gateway) refreshSessionOnPong(cc *ClientConn) {
-	userID, state := cc.Identity()
+	userID, state, game, token := cc.identitySession()
 	if state == StateConnected || userID == "" {
 		return // unauthenticated: no session to keep alive
 	}
 	if !cc.shouldRefreshSession(time.Now()) {
 		return
 	}
-	if err := g.sessions.RefreshSession(context.Background(), session.GameSessionKey(cc.Game(), userID)); err != nil {
-		g.logger.Warn("refresh session on pong", "conn", cc.ID(), "user", userID, "err", err)
+	ctx := context.Background()
+	owned, err := g.sessions.RefreshOwnedGameSession(ctx, game, userID, token)
+	if err != nil {
+		return
 	}
+	if !owned {
+		g.evictIfSuperseded(ctx, cc, game, userID, token)
+	}
+}
+
+// evictIfSuperseded distinguishes a successor from an expired or unreadable
+// record, preserving fail-open handling of store failures.
+func (g *Gateway) evictIfSuperseded(ctx context.Context, cc *ClientConn, game, userID, token string) bool {
+	if token == "" {
+		return false
+	}
+	sd, err := g.sessions.GetGameSession(ctx, game, userID)
+	if err == nil && sd.OwnerToken != token {
+		g.evictDuplicate(cc, metrics.DuplicateKickOwnershipCheck)
+		return true
+	}
+	return false
 }
 
 // checkSession validates that the connection still owns a live session in the
 // store and refreshes its TTL (activity heartbeat). Returns false — after
 // replying with the appropriate error — when the session is gone.
 func (g *Gateway) checkSession(cc *ClientConn, msgType messages.MsgType) bool {
-	connUser, connState, game := cc.IdentityGame()
+	connUser, connState, game, token := cc.identitySession()
 	if connState == StateConnected || connUser == "" {
 		if msgType == messages.MsgEnterWorld {
 			g.metrics.EnterWorldResult("", false)
@@ -807,8 +866,7 @@ func (g *Gateway) checkSession(cc *ClientConn, msgType messages.MsgType) bool {
 	}
 
 	ctx := context.Background()
-	key := session.GameSessionKey(game, connUser)
-	_, err := g.sessions.ValidateSession(ctx, key)
+	sd, err := g.sessions.GetGameSession(ctx, game, connUser)
 
 	if err != nil && !errors.Is(err, storage.ErrNotFound) {
 		g.metrics.SessionCheckResult(game, metrics.SessionCheckStoreError)
@@ -829,11 +887,18 @@ func (g *Gateway) checkSession(cc *ClientConn, msgType messages.MsgType) bool {
 		}
 		return false
 	}
+	if token != "" && sd.OwnerToken != token {
+		g.evictDuplicate(cc, metrics.DuplicateKickOwnershipCheck)
+		return false
+	}
 	g.metrics.SessionCheckResult(game, metrics.SessionCheckOK)
 
 	// Sliding TTL: any client activity keeps the session alive.
-	if err := g.sessions.RefreshSession(ctx, key); err != nil {
+	owned, err := g.sessions.RefreshOwnedGameSession(ctx, game, connUser, token)
+	if err != nil {
 		g.logger.Warn("refresh session", "conn", cc.ID(), "user", connUser, "err", err)
+	} else if !owned && g.evictIfSuperseded(ctx, cc, game, connUser, token) {
+		return false
 	}
 	return true
 }
@@ -922,48 +987,8 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 
 	ctx := context.Background()
 
-	// --- Duplicate login detection ---
-	existing, getErr := g.sessions.GetGameSession(ctx, game, userID)
-	if getErr == nil {
-		gwID := g.sessions.GatewayID()
-
-		// Re-auth on the same socket is not a duplicate: nothing to kick,
-		// locally or remotely.
-		sameConn := g.findUserConn(game, userID) == cc
-
-		// Same gateway: kick the old gateway socket (MsgKick + MsgDisconnect,
-		// reason duplicate_login). A gateway socket owned by a DIFFERENT
-		// replica cannot be reached from here and is still left alone (the
-		// remaining ADR-17 item; harmless at one replica).
-		if existing.GatewayID == gwID {
-			if old := g.findUserConn(game, userID); old != nil && old != cc {
-				g.kickLocalUser(game, userID)
-			}
-		}
-
-		// The GAME-SERVER half of the eviction, which the local kick above
-		// cannot do: the client talks to the game server directly (ADR-3), so
-		// closing the gateway socket leaves the old gameplay connection alive.
-		// Publish a supersede event on the events:kick stream (Streams with
-		// consumer-group ACK per ADR-5 — the shape #211 said a rebuild must
-		// take, and deliberately NOT the Pub/Sub shape #211 deleted). The
-		// event names the old session's join-token jti, so the game server
-		// kicks exactly that connection and never the newer login's — newest
-		// login wins even when the event is delivered late. Published for
-		// sessions owned by ANY gateway instance: the stream, unlike the
-		// socket, is reachable regardless of which replica owns the session.
-		if !sameConn {
-			g.publishSupersede(game, userID, existing)
-		}
-
-		g.logger.Info("duplicate login detected",
-			"conn", cc.ID(),
-			"game", game, "user", userID,
-			"old_gateway", existing.GatewayID,
-			"new_gateway", gwID)
-	}
-
-	_, err = g.sessions.CreateGameSession(ctx, game, userID)
+	oldToken := cc.SessionToken()
+	token, existing, err := g.sessions.ClaimGameSession(ctx, game, userID)
 	if err != nil {
 		latencyResult = metrics.LatencySessionStore
 		g.metrics.AuthResult(game, false)
@@ -971,7 +996,19 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 		g.sendAuthError(cc, "session creation failed")
 		return
 	}
-	g.metrics.AuthResult(game, true)
+	if existing != nil && (existing.OwnerToken != oldToken || oldToken == "" && g.findUserConn(game, userID) != cc) {
+		if existing.CreatedAt == 0 && existing.GatewayID == "" && existing.OwnerToken == "" {
+			g.logger.Warn("previous session record has no ownership metadata", "game", game, "user", userID)
+		}
+		if existing.GatewayID == g.sessions.GatewayID() {
+			if old := g.findOwnedConn(game, userID, existing.OwnerToken); old != nil && old != cc {
+				g.evictMatchedDuplicate(old, metrics.DuplicateKickLocal, existing.OwnerToken, "", existing.OwnerToken != "")
+			}
+		}
+		g.publishSupersede(game, userID, *existing)
+		g.logger.Info("duplicate login detected", "conn", cc.ID(), "game", game, "user", userID,
+			"old_gateway", existing.GatewayID, "new_gateway", g.sessions.GatewayID())
+	}
 
 	// A socket may re-authenticate into another game or account. Retire its
 	// previous tracking key before replacing the latched identity, otherwise a
@@ -982,8 +1019,32 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 			g.untrackUser(previousGame, previousUser, cc)
 		}
 	}
-	cc.setAuthenticatedGameAt(userID, characterID, game, start)
+	cc.setAuthenticatedGameAt(userID, characterID, game, start, token)
+	if cc.duplicateEvicted.Load() {
+		// A kick may have won against the socket's previous identity while
+		// this claim was in flight. Do not leave an owner without a socket.
+		if _, releaseErr := g.sessions.ReleaseGameSession(ctx, game, userID, token); releaseErr != nil {
+			g.logger.Warn("release aborted session claim", "conn", cc.ID(), "user", userID, "err", releaseErr)
+		}
+		return
+	}
 	g.trackUser(game, userID, cc)
+
+	// A kick can arrive before trackUser. Re-read after tracking so the loser
+	// of simultaneous claims still evicts itself if that event found no socket.
+	current, verifyErr := g.sessions.GetGameSession(ctx, game, userID)
+	if verifyErr == nil && current.OwnerToken != token {
+		g.metrics.AuthResult(game, false)
+		g.evictDuplicate(cc, metrics.DuplicateKickSelfCheck)
+		return
+	}
+	if verifyErr != nil {
+		g.logger.Warn("verify session ownership, failing open", "conn", cc.ID(), "user", userID, "err", verifyErr)
+	}
+	if cc.duplicateEvicted.Load() {
+		return
+	}
+	g.metrics.AuthResult(game, true)
 
 	// Once per session: MsgAuth is sent once per connection, and a client that
 	// re-authenticates on a live socket is the duplicate-login case above, which
@@ -1046,11 +1107,28 @@ func (g *Gateway) kickLocalUser(game, userID string) {
 	if old == nil {
 		return
 	}
-	g.sendKickAndClose(old, KickReasonDuplicateLogin)
-	// ClearIdentity so cleanupSession in handleConn's defer doesn't destroy the
-	// session we're about to overwrite.
-	oldGame, oldUser := old.ClearIdentityGame()
-	g.untrackUser(oldGame, oldUser, old)
+	g.evictDuplicate(old, metrics.DuplicateKickLocal)
+}
+
+// evictDuplicate accounts for a socket once even if a kick races a self-check.
+func (g *Gateway) evictDuplicate(cc *ClientConn, path string) {
+	g.evictMatchedDuplicate(cc, path, "", "", false)
+}
+
+func (g *Gateway) evictMatchedDuplicate(cc *ClientConn, path, token, jti string, match bool) {
+	cc.mu.Lock()
+	if cc.userID == "" || (match && ((token != "" && cc.sessionToken != token) ||
+		(token == "" && (jti == "" || cc.joinTokenJTI != jti)))) || !cc.duplicateEvicted.CompareAndSwap(false, true) {
+		cc.mu.Unlock()
+		return
+	}
+	user, game := cc.userID, constants.GameOrDefault(cc.game)
+	cc.mu.Unlock()
+	g.metrics.DuplicateLoginKick(game, path)
+	g.logger.Info("duplicate login kick", "conn", cc.ID(), "game", game, "user", user, "path", path)
+	g.sendKickAndClose(cc, KickReasonDuplicateLogin)
+	oldGame, oldUser := cc.ClearIdentityGame()
+	g.untrackUser(oldGame, oldUser, cc)
 }
 
 // sendKickAndClose evicts a connection with two frames — MsgKick then
@@ -1141,7 +1219,7 @@ func (g *Gateway) sendAuthRefusalAndClose(cc *ClientConn, reason string) {
 // to the next hop.
 func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 	start := time.Now()
-	userID, state, game := cc.IdentityGame()
+	userID, state, game, token := cc.identitySession()
 	if state != StateAuthenticated && state != StateInWorld {
 		g.metrics.EnterWorldResult("", false)
 		g.logger.Warn("enter world failed",
@@ -1216,7 +1294,13 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 	if req.PartyID != "" {
 		result, err = g.assignDungeon(ctx, userID, characterID, game, req.PartyID, req.MapID, joinKeys)
 	} else {
-		result, err = transfer.AssignMapCharacter(ctx, userID, characterID, game, req.MapID, g.registry, joinKeys)
+		result, err = transfer.AssignMapCharacterWithOptions(ctx, userID, characterID, game, req.MapID, g.registry, joinKeys, transfer.AssignOptions{
+			Coordinator: g.allocationCoordinator, ReservationTTL: g.slotReservationTTL,
+			Metrics: g.metrics, Logger: g.logger,
+		})
+	}
+	if cc.duplicateEvicted.Load() {
+		return
 	}
 	if err != nil {
 		g.metrics.EnterWorldResult(game, false)
@@ -1227,30 +1311,10 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 		g.sendEnterWorldError(cc, clientSafeAssignError(err), metrics.LatencyNoAssignment)
 		return
 	}
-	g.metrics.EnterWorldResult(game, true)
-
-	cc.SetInWorld()
-
-	// Once per session: this is the map-assignment handshake, not a per-tick
-	// path — gameplay frames never reach this process at all (ADR-3). It is
-	// also the only record anywhere of which server a client was sent to, so
-	// it carries the server id and address the client is about to dial.
-	g.logger.Info("enter world assigned",
-		"conn", cc.ID(), "user", userID, "game", game, "map", req.MapID, "party", req.PartyID,
-		"server", result.ServerID, "server_addr", result.ServerAddr,
-		"transport", result.Transport,
-		// Whether this assignment carried a server identity key (ADR-25), not
-		// the key itself: a public key in every enter-world line is noise, but
-		// its ABSENCE is the whole explanation for a client that refuses to
-		// seal, and that must be findable in the gateway's own log.
-		"server_key", len(result.ServerPublicKey) > 0,
-		"dur_ms", time.Since(start).Milliseconds())
-
 	// Update session with server and map association (task 2c). On its own
 	// context, not the budget one: an assignment that resolved near the
 	// deadline must still record where the client went.
-	cc.SetJoinTokenJTI(result.JTI)
-	if uerr := g.sessions.UpdateGameSession(context.Background(), game, userID, func(sd *session.SessionData) {
+	owned, uerr := g.sessions.UpdateOwnedGameSession(context.Background(), game, userID, token, func(sd *session.SessionData) {
 		sd.ServerID = result.ServerID
 		sd.MapID = req.MapID
 		// The jti of the token minted above. This is what a later duplicate
@@ -1259,10 +1323,27 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 		// on every assignment — a map transfer re-enters this path, so the
 		// session always names the CURRENT game-server connection's jti.
 		sd.JoinTokenJTI = result.JTI
-	}); uerr != nil {
+	})
+	if uerr != nil {
 		g.logger.Warn("update session server association",
 			"user", userID, "server", result.ServerID, "map", req.MapID, "err", uerr)
 	}
+	if uerr == nil && !owned {
+		g.evictDuplicate(cc, metrics.DuplicateKickOwnershipCheck)
+		return
+	}
+	if cc.duplicateEvicted.Load() {
+		return
+	}
+	g.metrics.EnterWorldResult(game, true)
+	cc.SetInWorld()
+	cc.SetJoinTokenJTI(result.JTI)
+	// Report only assignments whose session association was not superseded.
+	g.logger.Info("enter world assigned",
+		"conn", cc.ID(), "user", userID, "game", game, "map", req.MapID, "party", req.PartyID,
+		"server", result.ServerID, "server_addr", result.ServerAddr,
+		"transport", result.Transport, "server_key", len(result.ServerPublicKey) > 0,
+		"dur_ms", time.Since(start).Milliseconds())
 
 	resp, err := cc.Reply(messages.MsgEnterWorldResp, messages.EnterWorldResponse{
 		ServerAddr: result.ServerAddr,
@@ -1376,7 +1457,7 @@ func clientSafeAssignError(err error) string {
 	// retry that is exactly how un-reclaimable pods pile up.
 	case errors.Is(err, registry.ErrNoCapacity):
 		return msgFleetBusy
-	case errors.Is(err, registry.ErrNoServerAvailable):
+	case errors.Is(err, registry.ErrNoServerAvailable), errors.Is(err, registry.ErrOutOfScope):
 		return msgNoServerAvailable
 	// The two party failures are the client's own fault and terminal. They are
 	// checked before the generic cases so a membership refusal is never reported

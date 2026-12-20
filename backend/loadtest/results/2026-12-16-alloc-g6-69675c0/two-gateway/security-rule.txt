@@ -1,0 +1,4 @@
+temporary_rule_id=sgr-0e48cb880b772ddd1
+port=18000
+source=generator_public_32
+existing_ssh_rule_unchanged=true

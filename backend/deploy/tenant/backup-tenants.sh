@@ -219,6 +219,9 @@ for i in "${!IDS[@]}"; do
         # operator's ambient single-stack backup configuration.
         unset BACKUP_KUBE_CONTEXT DB_CONNECTION_MODE REDIS_CONNECTION_MODE
         export BACKUP_DIR=$ROOT/$id REDIS_BACKUP_DIR=$ROOT/$id/redis OFFSITE_INCLUDE_REDIS=1
+        # Optional retention controls are inherited when set by the backup job.
+        [[ -v OFFSITE_PRUNE_MODE ]] && export OFFSITE_PRUNE_MODE
+        [[ -v OFFSITE_KEEP_MIN ]] && export OFFSITE_KEEP_MIN
         printf 'config\n' > "$WORK/step"
         [[ $BASE =~ ^s3://[^/[:space:]]+(/[^[:space:]]*)?$ ]] || exit 1
         export OFFSITE_S3_URI=${BASE%/}/$id

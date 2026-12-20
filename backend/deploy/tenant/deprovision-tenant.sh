@@ -89,11 +89,16 @@ if [[ $APPLY == 1 ]]; then
     tenant_runtime_tls_remove || tenant_fail 'Cannot remove tenant runtime TLS directory'
     if [[ -e $TLS_CERT_DIR ]]; then
         mv -- "$TLS_CERT_DIR" "$RETIRED_TLS_DIR"
+        # A move preserves the old directory mtime; start retention at retirement.
+        touch -- "$RETIRED_TLS_DIR"
         printf 'TLS certificate directory retired to state/retired/%s.tls\n' "$TENANT_ID"
     fi
     if [[ -e $ENV_FILE ]]; then
         chmod 600 "$ENV_FILE"
         mv -- "$ENV_FILE" "$RETIRED_ENV_FILE"
+        # mv preserves the source mtime.  Retirement age is measured from this
+        # point, so touch after publishing the retired path.
+        touch -- "$RETIRED_ENV_FILE"
     fi
     tenant_watch_unregister
     tenant_anon_volumes_remove "$TENANT_ID" || printf 'WARNING: anonymous volume ledger cleanup failed; continuing tenant retirement.\n' >&2

@@ -328,9 +328,9 @@ func TestGatewayKickUsesLastAssignmentJTI(t *testing.T) {
 	if newJTI == "" || oldJTI == newJTI {
 		t.Fatal("second assignment did not replace the connection's token jti")
 	}
-	r.gw.FindAndCloseConnection("foo", "u1", oldJTI)
+	r.gw.FindAndCloseConnection("foo", "u1", oldJTI, "")
 	assertGatewayAlive(t, fooConn)
-	r.gw.FindAndCloseConnection("foo", "u1", newJTI)
+	r.gw.FindAndCloseConnection("foo", "u1", newJTI, "")
 	assertGatewayKick(t, fooConn)
 	assertGatewayAlive(t, defaultConn)
 	if r.gw.findUserConn("foo", "u1") != nil || r.gw.findUserConn(constants.DefaultGameID, "u1") == nil {
@@ -342,7 +342,7 @@ func TestKickConsumerPassesGameUserAndJTI(t *testing.T) {
 	for _, game := range []string{"", constants.DefaultGameID, "foo"} {
 		t.Run(constants.GameOrDefault(game), func(t *testing.T) {
 			var got [3]string
-			consumer := NewKickConsumer(nil, "gw", func(game, user, jti string) {
+			consumer := NewKickConsumer(nil, "gw", func(game, user, jti, sessionToken string) {
 				got = [3]string{game, user, jti}
 			}, logger.New("error"))
 			consumer.dispatch(makeGatewayKickEvent(t, SessionSupersededEvent{

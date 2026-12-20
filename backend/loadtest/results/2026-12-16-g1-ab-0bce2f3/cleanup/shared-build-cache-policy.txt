@@ -1,0 +1,1 @@
+No shared builder cache pruned: new cache records can be reused by other builds, so exclusive ownership is not proven; full remaining cache inventory is retained.

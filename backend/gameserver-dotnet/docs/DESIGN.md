@@ -556,6 +556,32 @@ All validation is server-authoritative:
   resumes with full state. Otherwise the entity is removed and the session is
   invalidated.
 
+## Registry admission publication (#612)
+
+The game server alone publishes `servers:admitted:{game}:{server_id}`: a SET of
+distinct user ids in its connection table, exactly those counted in the registry
+hash's `player_count`. The gateway reserve script only reads the set and count,
+then adds live reservations for users absent from the set. A user therefore
+consumes one pending slot before publication and one committed slot afterwards;
+its reservation remains live for idempotent retries. `alloc:` stays gateway-only.
+
+`RegistrationService` serializes publications with a semaphore and snapshots
+inside it. Join, leave, kick, transfer and every heartbeat publish the complete
+snapshot using one Lua script. Redis (re)registration composes the existing
+canonical registration and admission scripts in a single call, writing the
+hash, admitted set, TTLs and optional map membership atomically. There is no
+register-then-publish window. A later publication failure is logged separately
+and does not turn successful registration into a reported failure.
+
+The admitted set has the registry TTL, refreshed even for unchanged snapshots.
+Empty snapshots delete it. Deregistration checks the hash's game ownership and
+deletes the hash and set together. A foreign game's keys remain unchanged.
+The publish contract is
+`backend/shared/storage/redisstore/testdata/publish_admissions.lua`, embedded by
+Go and byte-equal to `RedisServerRegistry.PublishAdmissionsLua` after CRLF
+normalization, with drift tests on both sides. Hash fields and join tokens stay
+unchanged; game servers without a set retain conservative legacy admission.
+
 ## Dungeon mode
 
 `--mode=dungeon` selects an **instanced** server: one live world per party, not one per
@@ -564,9 +590,11 @@ implementing ADR-26, and all of them gated in exactly one place each.
 
 ### It does not appear in the map index (decision 8)
 
-The registry holds two keys. `servers:id:{server_id}` is a HASH and the source of truth:
+The registry's lookup keys are `servers:id:{server_id}`, a HASH and the source of truth:
 it carries the dialable composed address and the heartbeat TTL. `servers:map:{map_id}` is
-a SET, and it is the index the gateway's `FindServer` searches.
+a SET, and it is the index the gateway's `FindServer` searches. Both map and dungeon
+servers also publish `servers:admitted:{game}:{server_id}` as described above; it
+does not participate in map lookup.
 
 A dungeon pod writes the **hash** — the gateway allocates the pod, learns its name, and
 then waits for exactly that hash to appear so it can read the address — and never joins

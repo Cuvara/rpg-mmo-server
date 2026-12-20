@@ -1,0 +1,85 @@
+[
+  {
+    "name": "/rpg-gateway",
+    "id": "b16630f040838195c0a04e0310615431f2b12b14c885bc0a1f6f7301930bf743",
+    "image": "sha256:5483ce94dccb39bd3e7a86bb8ddbe5c54dcdb66369aafb761de5ce6d0ebb381c",
+    "tag": "rpg-mmo/gateway:dev",
+    "revision": "5d610e835cc63cca1985eaf0c00d4621852ba5a5",
+    "hash": "a857285d174748010d560e53a9f281a82b65a4c97df993932215422ed393b3f8",
+    "compose_files": "/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.tls.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.tls.yml",
+    "state": {
+      "Status": "running",
+      "Running": true,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 538499,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-12-16T09:46:35.208087714Z",
+      "FinishedAt": "0001-01-01T00:00:00Z"
+    },
+    "restarts": 0,
+    "env": {
+      "ALLOCATOR": "none",
+      "GAMES": "",
+      "GATEWAY_CONN_BURST": "10",
+      "GATEWAY_CONN_RATE_PER_MIN": "10"
+    }
+  },
+  {
+    "name": "/rpg-gameserver",
+    "id": "076ceb67ad37ba0b7592acd072215c730f0a57868debe657c5d1280ba5351ae8",
+    "image": "sha256:d03a836627eed056eb2db9e498874bed989d763dee6c73c77f160e5943fccea9",
+    "tag": "rpg-mmo/gameserver-dotnet:dev",
+    "revision": "5d610e835cc63cca1985eaf0c00d4621852ba5a5",
+    "hash": "e8f8ffbd2ef7189b692cbc2522fc312705b4888a5177ad4d311a727717f044b8",
+    "compose_files": "/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.tls.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.tls.yml",
+    "state": {
+      "Status": "running",
+      "Running": true,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 538672,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-12-16T09:46:35.711508736Z",
+      "FinishedAt": "0001-01-01T00:00:00Z"
+    },
+    "restarts": 0,
+    "env": {
+      "GAMESERVER_CAPACITY": "",
+      "GAMESERVER_GAME_ID": ""
+    }
+  },
+  {
+    "name": "/rpg-gameserver-map02",
+    "id": "7fb88761c67185c9b323cd537b5cae5f7175021a9394786249fe55925703cb2c",
+    "image": "sha256:d03a836627eed056eb2db9e498874bed989d763dee6c73c77f160e5943fccea9",
+    "tag": "rpg-mmo/gameserver-dotnet:dev",
+    "revision": "5d610e835cc63cca1985eaf0c00d4621852ba5a5",
+    "hash": "3e23ee0b9d67dae04c4130d8d140b18e7c8e0f54dbad1548cd8075000940a761",
+    "compose_files": "/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.tls.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.tls.yml",
+    "state": {
+      "Status": "running",
+      "Running": true,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 538834,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-12-16T09:46:35.981437952Z",
+      "FinishedAt": "0001-01-01T00:00:00Z"
+    },
+    "restarts": 0,
+    "env": {
+      "GAMESERVER_CAPACITY": "",
+      "GAMESERVER_GAME_ID": ""
+    }
+  }
+]

@@ -1,0 +1,6 @@
+2026-12-16T23:04:07Z
+session-directory-absent
+ABSENT /var/lib/rpg-deploy-control/deploy-hold
+ABSENT /home/gha-runner/deploy-hold
+actions.runner.Cuvara.cuvara-vm-1.service          loaded active running GitHub Actions Runner (Cuvara.cuvara-vm-1)
+actions.runner.Cuvara.oracle-a1-test-cloud.service loaded active running GitHub Actions Runner (Cuvara.oracle-a1-test-cloud)

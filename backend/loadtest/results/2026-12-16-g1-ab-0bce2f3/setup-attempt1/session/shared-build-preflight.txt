@@ -1,0 +1,10 @@
+2026-12-16T15:39:08Z
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        29G   26G  2.5G  92% /
+2558M
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          78        18        6.654GB   226.1MB (3%)
+Containers      28        25        5.689MB   2.236MB (39%)
+Local Volumes   37        15        822.1MB   77.18MB (9%)
+Build Cache     70        0         3.491GB   2.578GB
+github.com/docker/buildx v0.39.1 334b63fe2bb0f0e89a8fd067704a0d113f57ec25

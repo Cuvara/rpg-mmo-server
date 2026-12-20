@@ -1,0 +1,18 @@
+{
+ "group": "sg-0ba3b602ecdcea981",
+ "rule_ids": [
+  "sgr-08c42951ccb1475a4",
+  "sgr-0ff035041686570de"
+ ],
+ "description": "temp density 2026-12-17",
+ "source": "172.31.45.78/32",
+ "ports": [
+  20000,
+  21999
+ ],
+ "opened": "2026-12-16T20:57:30Z",
+ "rules_before": 2,
+ "closed": "2026-12-16T22:49:06Z",
+ "rules_after": 2,
+ "remaining_matching": 0
+}
