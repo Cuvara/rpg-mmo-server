@@ -21,7 +21,7 @@ tenant_test_secrets_setup "$WORK" || exit 1
 SOURCE_DEPLOY=$DEPLOY
 DEPLOY=$WORK/fixture/backend/deploy
 mkdir -p "$DEPLOY/tenant" "$DEPLOY/../smoketest"
-cp "$SOURCE_DEPLOY/tenant/"{tenant.sh,lib.sh,secrets.sh,smoke.sh,deploy-tenant.sh,compose.runtime-tls.yml,compose.runtime-secrets.yml,tenant-secret-entrypoint.sh} "$DEPLOY/tenant/" || exit 1
+cp "$SOURCE_DEPLOY/tenant/"{tenant.sh,lib.sh,secrets.sh,smoke.sh,deploy-tenant.sh,compose.runtime-tls.yml,compose.runtime-secrets.yml,compose.logs.yml,tenant-secret-entrypoint.sh} "$DEPLOY/tenant/" || exit 1
 cp "$SOURCE_DEPLOY/"{.env.example,environments.tsv,internal-ports.sh} "$DEPLOY/" || exit 1
 TENANT=$DEPLOY/tenant/tenant.sh
 DEPLOY_VERB=$DEPLOY/tenant/deploy-tenant.sh
