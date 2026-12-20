@@ -1,0 +1,2188 @@
+{
+ "schema": "rpg.testlab.hostguard.v1",
+ "ok": false,
+ "failed": [
+  "P3"
+ ],
+ "not_applicable": [],
+ "stack_mode": "external",
+ "rows": [
+  {
+   "id": "P1",
+   "status": "PASS",
+   "detail": "no --backend process and no session event in the last 120 s (residents allowed)",
+   "measured": {
+    "residents": 0,
+    "backends": 0
+   },
+   "host": "client"
+  },
+  {
+   "id": "P2",
+   "status": "PASS",
+   "detail": "AnyDesk mean CPU < 0.5 % and max < 1.0 % (the G3 cap) of host over 24 samples",
+   "measured": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "host": "client"
+  },
+  {
+   "id": "P3",
+   "status": "FAIL",
+   "detail": "ACTIVE rpg-mmo-server:test-measure-g3-windows-aws-g3-win-soak (c:/workspaces/unityindie/test-measure-g3-windows-aws-g3-win-soak) originalPath='C:/Workspaces/UnityIndie/test-measure-g3-windows-aws-g3-win-soak' [8d3609ba-bc01-4e98-91a0-372cab25e825::C:/Workspaces/UnityIndie/test-measure-g3-windows-aws-g3-win-soak] agent=claude terminal=live/2 prompt='You have 1 orchestration message. Run `orca orchestration check --run run_1b0e6a'; allowed; working agent with live terminal; ACTIVE unityindie:feat-server-export-op-export-op (c:/workspaces/unityindie/feat-server-export-op-export-op) originalPath='C:/Workspaces/UnityIndie/feat-server-export-op-export-op' [fc174576-7a97-40cf-890d-949ee554b564::C:/Workspaces/UnityIndie/feat-server-export-op-export-op] agent=codex terminal=unverifiable/None prompt=''; dispatch=ctx_6ab23fb5c218; supervisedWorkers=ctx_6ab23fb5c218:ready/dispatched run=run_07a8fbbc6e78 terminal=active liveness=unverifiable; worker state missing, unknown, or not settled; fail closed; ACTIVE unityindie:docs-measure-load-g1-i1-i1-load (c:/workspaces/unityindie/docs-measure-load-g1-i1-i1-load) originalPath='C:/Workspaces/UnityIndie/docs-measure-load-g1-i1-i1-load' [8d3609ba-bc01-4e98-91a0-372cab25e825::C:/Workspaces/UnityIndie/docs-measure-load-g1-i1-i1-load] agent=unknown terminal=exited/0 prompt=''; dispatch=ctx_2d19a821c86e; dispatches=ctx_6c999116c8f9; supervisedWorkers=ctx_2d19a821c86e:succeeded/completed run=run_50e2259307e5 terminal=released liveness=exited,ctx_6c999116c8f9:stop_unknown/dispatched run=run_50e2259307e5 terminal=active liveness=unverifiable; working agent with live supervised worker; ACTIVE-UNVERIFIED rpg-factory:plugin-subagent-rules-explorer-agent (c:/users/<user>/orca/workspaces/rpg-factory/plugin-subagent-rules-explorer-agent) originalPath='C:/Users/<user>/orca/workspaces/rpg-factory/plugin-subagent-rules-explorer-agent' [bbb6300a-d010-4d68-bcd0-054130e1819f::C:/Users/<user>/orca/workspaces/rpg-factory/plugin-subagent-rules-explorer-agent] agent=unknown terminal=unverifiable/None prompt=''; dispatch=ctx_ca5ee1046662; supervisedWorkers=ctx_ca5ee1046662:abandoned/failed run=run_d3d8b3ac7e34 terminal=retained liveness=unverifiable; missing, malformed, or unsafe liveness verdict; fail closed; ACTIVE-UNVERIFIED rpg-factory:plugin-flow-4-qa-fast (c:/users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast) originalPath='C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast' [bbb6300a-d010-4d68-bcd0-054130e1819f::C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast] agent=unknown terminal=unverifiable/None prompt=''; dispatch=ctx_7aa327ee88e4; supervisedWorkers=ctx_7aa327ee88e4:abandoned/failed run=run_8a70886cb6e0 terminal=retained liveness=unverifiable; missing, malformed, or unsafe liveness verdict; fail closed; ACTIVE-UNVERIFIED rpg-factory:plugin-flow-4-qa-fast (c:/users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast) originalPath='C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast' [bbb6300a-d010-4d68-bcd0-054130e1819f::C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast] agent=unknown terminal=unverifiable/None prompt=''; dispatch=ctx_fee2d4c85e9b; supervisedWorkers=ctx_fee2d4c85e9b:abandoned/failed run=run_8a70886cb6e0 terminal=retained liveness=unverifiable; missing, malformed, or unsafe liveness verdict; fail closed; ACTIVE-UNVERIFIED rpg-factory:plugin-flow-4-qa-fast (c:/users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast) originalPath='C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast' [bbb6300a-d010-4d68-bcd0-054130e1819f::C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast] agent=unknown terminal=unverifiable/None prompt=''; dispatch=ctx_b29b7d7cfc81; supervisedWorkers=ctx_b29b7d7cfc81:abandoned/failed run=run_8a70886cb6e0 terminal=retained liveness=unverifiable; missing, malformed, or unsafe liveness verdict; fail closed; ACTIVE-UNVERIFIED rpg-factory:plugin-flow-4-qa-fast (c:/users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast) originalPath='C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast' [bbb6300a-d010-4d68-bcd0-054130e1819f::C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast] agent=unknown terminal=unverifiable/None prompt=''; dispatch=ctx_ebd4f46f1456; supervisedWorkers=ctx_ebd4f46f1456:abandoned/failed run=run_8a70886cb6e0 terminal=retained liveness=unverifiable; missing, malformed, or unsafe liveness verdict; fail closed; ACTIVE-UNVERIFIED rpg-factory:plugin-flow-flaky-wall-clock-tests (c:/users/<user>/orca/workspaces/rpg-factory/plugin-flow-flaky-wall-clock-tests) originalPath='C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-flaky-wall-clock-tests' [bbb6300a-d010-4d68-bcd0-054130e1819f::C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-flaky-wall-clock-tests] agent=unknown terminal=unverifiable/None prompt=''; dispatch=ctx_44d0d53da531; supervisedWorkers=ctx_44d0d53da531:abandoned/failed run=run_6dd4329beba5 terminal=retained liveness=unverifiable; missing, malformed, or unsafe liveness verdict; fail closed; ACTIVE-UNVERIFIED web-game-factory:level-critic-risk (//wsl.localhost/ubuntu/home/<user>ong/orca/workspaces/web-game-factory/level-critic-risk) originalPath='\\\\\\\\wsl.localhost\\\\Ubuntu\\\\home\\\\<user>ong\\\\orca\\\\workspaces\\\\web-game-factory\\\\level-critic-risk' [10d9fac2-8190-4dc8-9111-e4b029d2e1c9::\\\\wsl.localhost\\Ubuntu\\home\\<user>ong\\orca\\workspaces\\web-game-factory\\level-critic-risk] agent=unknown terminal=unverifiable/None prompt=''; dispatch=ctx_4bb9d8f87b6f; supervisedWorkers=ctx_4bb9d8f87b6f:abandoned/failed run=run_edcde6bd5b0b terminal=retained liveness=unverifiable; missing, malformed, or unsafe liveness verdict; fail closed; ACTIVE-UNVERIFIED web-game-factory:playability-sample-validity (//wsl.localhost/ubuntu/home/<user>ong/orca/workspaces/web-game-factory/playability-sample-validity) originalPath='\\\\\\\\wsl.localhost\\\\Ubuntu\\\\home\\\\<user>ong\\\\orca\\\\workspaces\\\\web-game-factory\\\\playability-sample-validity' [10d9fac2-8190-4dc8-9111-e4b029d2e1c9::\\\\wsl.localhost\\Ubuntu\\home\\<user>ong\\orca\\workspaces\\web-game-factory\\playability-sample-validity] agent=unknown terminal=unverifiable/None prompt=''; dispatch=ctx_86de82929911; supervisedWorkers=ctx_86de82929911:abandoned/failed run=run_edcde6bd5b0b terminal=retained liveness=unverifiable; missing, malformed, or unsafe liveness verdict; fail closed; ACTIVE-UNVERIFIED web-game-factory:delegation-lifecycle (//wsl.localhost/ubuntu/home/<user>ong/orca/workspaces/web-game-factory/delegation-lifecycle) originalPath='\\\\\\\\wsl.localhost\\\\Ubuntu\\\\home\\\\<user>ong\\\\orca\\\\workspaces\\\\web-game-factory\\\\delegation-lifecycle' [10d9fac2-8190-4dc8-9111-e4b029d2e1c9::\\\\wsl.localhost\\Ubuntu\\home\\<user>ong\\orca\\workspaces\\web-game-factory\\delegation-lifecycle] agent=unknown terminal=unverifiable/None prompt=''; dispatch=ctx_2ec02566aaf4; supervisedWorkers=ctx_2ec02566aaf4:abandoned/failed run=run_edcde6bd5b0b terminal=retained liveness=unverifiable; missing, malformed, or unsafe liveness verdict; fail closed; SETTLED counts=abandoned/failed/released:18,failed/failed/missing:4,failed/failed/released:59,failed/failed/retained:11,stopped/failed/released:145,succeeded/completed/missing:57,succeeded/completed/release_unknown:2,succeeded/completed/released:1576,succeeded/completed/retained:127",
+   "measured": {
+    "agents": [
+     {
+      "repo": "rpg-mmo-server",
+      "displayName": "test-measure-g3-windows-aws-g3-win-soak",
+      "path": "c:/workspaces/unityindie/test-measure-g3-windows-aws-g3-win-soak",
+      "originalPath": "C:/Workspaces/UnityIndie/test-measure-g3-windows-aws-g3-win-soak",
+      "worktreeId": "8d3609ba-bc01-4e98-91a0-372cab25e825::C:/Workspaces/UnityIndie/test-measure-g3-windows-aws-g3-win-soak",
+      "agentType": "claude",
+      "terminalVerdict": "live",
+      "liveTerminalCount": 2,
+      "prompt": "You have 1 orchestration message. Run `orca orchestration check --run run_1b0e6a",
+      "state": "working",
+      "activity": "ACTIVE",
+      "reason": "working agent with live terminal",
+      "allowed": true
+     },
+     {
+      "repo": "unityindie",
+      "displayName": "feat-server-export-op-export-op",
+      "path": "c:/workspaces/unityindie/feat-server-export-op-export-op",
+      "worktreeId": "fc174576-7a97-40cf-890d-949ee554b564::C:/Workspaces/UnityIndie/feat-server-export-op-export-op",
+      "originalPath": "C:/Workspaces/UnityIndie/feat-server-export-op-export-op",
+      "agentType": "codex",
+      "terminalVerdict": "unverifiable",
+      "liveTerminalCount": null,
+      "livenessVerdict": "unverifiable",
+      "prompt": "",
+      "state": "ready",
+      "activity": "ACTIVE",
+      "reason": "worker state missing, unknown, or not settled; fail closed",
+      "allowed": false,
+      "allowEntry": null,
+      "dispatchId": "ctx_6ab23fb5c218",
+      "taskId": "task_ef20995400c4",
+      "ownerRunId": "run_07a8fbbc6e78",
+      "supervisedWorkers": [
+       {
+        "dispatchId": "ctx_6ab23fb5c218",
+        "taskId": "task_ef20995400c4",
+        "ownerRunId": "run_07a8fbbc6e78",
+        "livenessVerdict": "unverifiable",
+        "workerState": "ready",
+        "dispatchStatus": "dispatched",
+        "terminalState": "active",
+        "retainedReason": null
+       }
+      ],
+      "workerState": "ready",
+      "dispatchStatus": "dispatched",
+      "terminalState": "active",
+      "retainedReason": null
+     },
+     {
+      "repo": "unityindie",
+      "displayName": "docs-measure-load-g1-i1-i1-load",
+      "path": "c:/workspaces/unityindie/docs-measure-load-g1-i1-i1-load",
+      "worktreeId": "8d3609ba-bc01-4e98-91a0-372cab25e825::C:/Workspaces/UnityIndie/docs-measure-load-g1-i1-i1-load",
+      "originalPath": "C:/Workspaces/UnityIndie/docs-measure-load-g1-i1-i1-load",
+      "agentType": null,
+      "terminalVerdict": "exited",
+      "liveTerminalCount": 0,
+      "livenessVerdict": "exited",
+      "prompt": "",
+      "state": "succeeded",
+      "activity": "ACTIVE",
+      "reason": "working agent with live supervised worker",
+      "allowed": false,
+      "allowEntry": null,
+      "dispatchId": "ctx_2d19a821c86e",
+      "taskId": "task_8296dae2d035",
+      "ownerRunId": "run_50e2259307e5",
+      "supervisedWorkers": [
+       {
+        "dispatchId": "ctx_2d19a821c86e",
+        "taskId": "task_8296dae2d035",
+        "ownerRunId": "run_50e2259307e5",
+        "livenessVerdict": "exited",
+        "workerState": "succeeded",
+        "dispatchStatus": "completed",
+        "terminalState": "released",
+        "retainedReason": null
+       },
+       {
+        "dispatchId": "ctx_6c999116c8f9",
+        "taskId": "task_cc653a3713df",
+        "ownerRunId": "run_50e2259307e5",
+        "livenessVerdict": "unverifiable",
+        "workerState": "stop_unknown",
+        "dispatchStatus": "dispatched",
+        "terminalState": "active",
+        "retainedReason": null
+       }
+      ],
+      "workerState": "succeeded",
+      "dispatchStatus": "completed",
+      "terminalState": "released",
+      "retainedReason": null,
+      "dispatchIds": [
+       "ctx_6c999116c8f9"
+      ],
+      "taskIds": [
+       "task_cc653a3713df"
+      ]
+     },
+     {
+      "repo": "rpg-factory",
+      "displayName": "plugin-subagent-rules-explorer-agent",
+      "path": "c:/users/<user>/orca/workspaces/rpg-factory/plugin-subagent-rules-explorer-agent",
+      "worktreeId": "bbb6300a-d010-4d68-bcd0-054130e1819f::C:/Users/<user>/orca/workspaces/rpg-factory/plugin-subagent-rules-explorer-agent",
+      "originalPath": "C:/Users/<user>/orca/workspaces/rpg-factory/plugin-subagent-rules-explorer-agent",
+      "agentType": null,
+      "terminalVerdict": "unverifiable",
+      "liveTerminalCount": null,
+      "livenessVerdict": "unverifiable",
+      "prompt": "",
+      "state": "abandoned",
+      "activity": "ACTIVE-UNVERIFIED",
+      "reason": "missing, malformed, or unsafe liveness verdict; fail closed",
+      "allowed": false,
+      "allowEntry": null,
+      "dispatchId": "ctx_ca5ee1046662",
+      "taskId": "task_1d3482790161",
+      "ownerRunId": "run_d3d8b3ac7e34",
+      "supervisedWorkers": [
+       {
+        "dispatchId": "ctx_ca5ee1046662",
+        "taskId": "task_1d3482790161",
+        "ownerRunId": "run_d3d8b3ac7e34",
+        "livenessVerdict": "unverifiable",
+        "workerState": "abandoned",
+        "dispatchStatus": "failed",
+        "terminalState": "retained",
+        "retainedReason": "user_takeover"
+       }
+      ],
+      "workerState": "abandoned",
+      "dispatchStatus": "failed",
+      "terminalState": "retained",
+      "retainedReason": "user_takeover"
+     },
+     {
+      "repo": "rpg-factory",
+      "displayName": "plugin-flow-4-qa-fast",
+      "path": "c:/users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast",
+      "worktreeId": "bbb6300a-d010-4d68-bcd0-054130e1819f::C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast",
+      "originalPath": "C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast",
+      "agentType": null,
+      "terminalVerdict": "unverifiable",
+      "liveTerminalCount": null,
+      "livenessVerdict": "unverifiable",
+      "prompt": "",
+      "state": "abandoned",
+      "activity": "ACTIVE-UNVERIFIED",
+      "reason": "missing, malformed, or unsafe liveness verdict; fail closed",
+      "allowed": false,
+      "allowEntry": null,
+      "dispatchId": "ctx_7aa327ee88e4",
+      "taskId": "task_22ac76041d75",
+      "ownerRunId": "run_8a70886cb6e0",
+      "supervisedWorkers": [
+       {
+        "dispatchId": "ctx_7aa327ee88e4",
+        "taskId": "task_22ac76041d75",
+        "ownerRunId": "run_8a70886cb6e0",
+        "livenessVerdict": "unverifiable",
+        "workerState": "abandoned",
+        "dispatchStatus": "failed",
+        "terminalState": "retained",
+        "retainedReason": "user_takeover"
+       }
+      ],
+      "workerState": "abandoned",
+      "dispatchStatus": "failed",
+      "terminalState": "retained",
+      "retainedReason": "user_takeover"
+     },
+     {
+      "repo": "rpg-factory",
+      "displayName": "plugin-flow-4-qa-fast",
+      "path": "c:/users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast",
+      "worktreeId": "bbb6300a-d010-4d68-bcd0-054130e1819f::C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast",
+      "originalPath": "C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast",
+      "agentType": null,
+      "terminalVerdict": "unverifiable",
+      "liveTerminalCount": null,
+      "livenessVerdict": "unverifiable",
+      "prompt": "",
+      "state": "abandoned",
+      "activity": "ACTIVE-UNVERIFIED",
+      "reason": "missing, malformed, or unsafe liveness verdict; fail closed",
+      "allowed": false,
+      "allowEntry": null,
+      "dispatchId": "ctx_fee2d4c85e9b",
+      "taskId": "task_6aebe328bec1",
+      "ownerRunId": "run_8a70886cb6e0",
+      "supervisedWorkers": [
+       {
+        "dispatchId": "ctx_fee2d4c85e9b",
+        "taskId": "task_6aebe328bec1",
+        "ownerRunId": "run_8a70886cb6e0",
+        "livenessVerdict": "unverifiable",
+        "workerState": "abandoned",
+        "dispatchStatus": "failed",
+        "terminalState": "retained",
+        "retainedReason": "user_takeover"
+       }
+      ],
+      "workerState": "abandoned",
+      "dispatchStatus": "failed",
+      "terminalState": "retained",
+      "retainedReason": "user_takeover"
+     },
+     {
+      "repo": "rpg-factory",
+      "displayName": "plugin-flow-4-qa-fast",
+      "path": "c:/users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast",
+      "worktreeId": "bbb6300a-d010-4d68-bcd0-054130e1819f::C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast",
+      "originalPath": "C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast",
+      "agentType": null,
+      "terminalVerdict": "unverifiable",
+      "liveTerminalCount": null,
+      "livenessVerdict": "unverifiable",
+      "prompt": "",
+      "state": "abandoned",
+      "activity": "ACTIVE-UNVERIFIED",
+      "reason": "missing, malformed, or unsafe liveness verdict; fail closed",
+      "allowed": false,
+      "allowEntry": null,
+      "dispatchId": "ctx_b29b7d7cfc81",
+      "taskId": "task_67243b0b1ffd",
+      "ownerRunId": "run_8a70886cb6e0",
+      "supervisedWorkers": [
+       {
+        "dispatchId": "ctx_b29b7d7cfc81",
+        "taskId": "task_67243b0b1ffd",
+        "ownerRunId": "run_8a70886cb6e0",
+        "livenessVerdict": "unverifiable",
+        "workerState": "abandoned",
+        "dispatchStatus": "failed",
+        "terminalState": "retained",
+        "retainedReason": "user_takeover"
+       }
+      ],
+      "workerState": "abandoned",
+      "dispatchStatus": "failed",
+      "terminalState": "retained",
+      "retainedReason": "user_takeover"
+     },
+     {
+      "repo": "rpg-factory",
+      "displayName": "plugin-flow-4-qa-fast",
+      "path": "c:/users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast",
+      "worktreeId": "bbb6300a-d010-4d68-bcd0-054130e1819f::C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast",
+      "originalPath": "C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-4-qa-fast",
+      "agentType": null,
+      "terminalVerdict": "unverifiable",
+      "liveTerminalCount": null,
+      "livenessVerdict": "unverifiable",
+      "prompt": "",
+      "state": "abandoned",
+      "activity": "ACTIVE-UNVERIFIED",
+      "reason": "missing, malformed, or unsafe liveness verdict; fail closed",
+      "allowed": false,
+      "allowEntry": null,
+      "dispatchId": "ctx_ebd4f46f1456",
+      "taskId": "task_0caeeae4ffef",
+      "ownerRunId": "run_8a70886cb6e0",
+      "supervisedWorkers": [
+       {
+        "dispatchId": "ctx_ebd4f46f1456",
+        "taskId": "task_0caeeae4ffef",
+        "ownerRunId": "run_8a70886cb6e0",
+        "livenessVerdict": "unverifiable",
+        "workerState": "abandoned",
+        "dispatchStatus": "failed",
+        "terminalState": "retained",
+        "retainedReason": "user_takeover"
+       }
+      ],
+      "workerState": "abandoned",
+      "dispatchStatus": "failed",
+      "terminalState": "retained",
+      "retainedReason": "user_takeover"
+     },
+     {
+      "repo": "rpg-factory",
+      "displayName": "plugin-flow-flaky-wall-clock-tests",
+      "path": "c:/users/<user>/orca/workspaces/rpg-factory/plugin-flow-flaky-wall-clock-tests",
+      "worktreeId": "bbb6300a-d010-4d68-bcd0-054130e1819f::C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-flaky-wall-clock-tests",
+      "originalPath": "C:/Users/<user>/orca/workspaces/rpg-factory/plugin-flow-flaky-wall-clock-tests",
+      "agentType": null,
+      "terminalVerdict": "unverifiable",
+      "liveTerminalCount": null,
+      "livenessVerdict": "unverifiable",
+      "prompt": "",
+      "state": "abandoned",
+      "activity": "ACTIVE-UNVERIFIED",
+      "reason": "missing, malformed, or unsafe liveness verdict; fail closed",
+      "allowed": false,
+      "allowEntry": null,
+      "dispatchId": "ctx_44d0d53da531",
+      "taskId": "task_28bc893d9fbd",
+      "ownerRunId": "run_6dd4329beba5",
+      "supervisedWorkers": [
+       {
+        "dispatchId": "ctx_44d0d53da531",
+        "taskId": "task_28bc893d9fbd",
+        "ownerRunId": "run_6dd4329beba5",
+        "livenessVerdict": "unverifiable",
+        "workerState": "abandoned",
+        "dispatchStatus": "failed",
+        "terminalState": "retained",
+        "retainedReason": "user_takeover"
+       }
+      ],
+      "workerState": "abandoned",
+      "dispatchStatus": "failed",
+      "terminalState": "retained",
+      "retainedReason": "user_takeover"
+     },
+     {
+      "repo": "web-game-factory",
+      "displayName": "level-critic-risk",
+      "path": "//wsl.localhost/ubuntu/home/<user>ong/orca/workspaces/web-game-factory/level-critic-risk",
+      "worktreeId": "10d9fac2-8190-4dc8-9111-e4b029d2e1c9::\\\\wsl.localhost\\Ubuntu\\home\\<user>ong\\orca\\workspaces\\web-game-factory\\level-critic-risk",
+      "originalPath": "\\\\wsl.localhost\\Ubuntu\\home\\<user>ong\\orca\\workspaces\\web-game-factory\\level-critic-risk",
+      "agentType": null,
+      "terminalVerdict": "unverifiable",
+      "liveTerminalCount": null,
+      "livenessVerdict": "unverifiable",
+      "prompt": "",
+      "state": "abandoned",
+      "activity": "ACTIVE-UNVERIFIED",
+      "reason": "missing, malformed, or unsafe liveness verdict; fail closed",
+      "allowed": false,
+      "allowEntry": null,
+      "dispatchId": "ctx_4bb9d8f87b6f",
+      "taskId": "task_f7506471c115",
+      "ownerRunId": "run_edcde6bd5b0b",
+      "supervisedWorkers": [
+       {
+        "dispatchId": "ctx_4bb9d8f87b6f",
+        "taskId": "task_f7506471c115",
+        "ownerRunId": "run_edcde6bd5b0b",
+        "livenessVerdict": "unverifiable",
+        "workerState": "abandoned",
+        "dispatchStatus": "failed",
+        "terminalState": "retained",
+        "retainedReason": "user_takeover"
+       }
+      ],
+      "workerState": "abandoned",
+      "dispatchStatus": "failed",
+      "terminalState": "retained",
+      "retainedReason": "user_takeover"
+     },
+     {
+      "repo": "web-game-factory",
+      "displayName": "playability-sample-validity",
+      "path": "//wsl.localhost/ubuntu/home/<user>ong/orca/workspaces/web-game-factory/playability-sample-validity",
+      "worktreeId": "10d9fac2-8190-4dc8-9111-e4b029d2e1c9::\\\\wsl.localhost\\Ubuntu\\home\\<user>ong\\orca\\workspaces\\web-game-factory\\playability-sample-validity",
+      "originalPath": "\\\\wsl.localhost\\Ubuntu\\home\\<user>ong\\orca\\workspaces\\web-game-factory\\playability-sample-validity",
+      "agentType": null,
+      "terminalVerdict": "unverifiable",
+      "liveTerminalCount": null,
+      "livenessVerdict": "unverifiable",
+      "prompt": "",
+      "state": "abandoned",
+      "activity": "ACTIVE-UNVERIFIED",
+      "reason": "missing, malformed, or unsafe liveness verdict; fail closed",
+      "allowed": false,
+      "allowEntry": null,
+      "dispatchId": "ctx_86de82929911",
+      "taskId": "task_35dc9b38b4a0",
+      "ownerRunId": "run_edcde6bd5b0b",
+      "supervisedWorkers": [
+       {
+        "dispatchId": "ctx_86de82929911",
+        "taskId": "task_35dc9b38b4a0",
+        "ownerRunId": "run_edcde6bd5b0b",
+        "livenessVerdict": "unverifiable",
+        "workerState": "abandoned",
+        "dispatchStatus": "failed",
+        "terminalState": "retained",
+        "retainedReason": "user_takeover"
+       }
+      ],
+      "workerState": "abandoned",
+      "dispatchStatus": "failed",
+      "terminalState": "retained",
+      "retainedReason": "user_takeover"
+     },
+     {
+      "repo": "web-game-factory",
+      "displayName": "delegation-lifecycle",
+      "path": "//wsl.localhost/ubuntu/home/<user>ong/orca/workspaces/web-game-factory/delegation-lifecycle",
+      "worktreeId": "10d9fac2-8190-4dc8-9111-e4b029d2e1c9::\\\\wsl.localhost\\Ubuntu\\home\\<user>ong\\orca\\workspaces\\web-game-factory\\delegation-lifecycle",
+      "originalPath": "\\\\wsl.localhost\\Ubuntu\\home\\<user>ong\\orca\\workspaces\\web-game-factory\\delegation-lifecycle",
+      "agentType": null,
+      "terminalVerdict": "unverifiable",
+      "liveTerminalCount": null,
+      "livenessVerdict": "unverifiable",
+      "prompt": "",
+      "state": "abandoned",
+      "activity": "ACTIVE-UNVERIFIED",
+      "reason": "missing, malformed, or unsafe liveness verdict; fail closed",
+      "allowed": false,
+      "allowEntry": null,
+      "dispatchId": "ctx_2ec02566aaf4",
+      "taskId": "task_c6fd09b54986",
+      "ownerRunId": "run_edcde6bd5b0b",
+      "supervisedWorkers": [
+       {
+        "dispatchId": "ctx_2ec02566aaf4",
+        "taskId": "task_c6fd09b54986",
+        "ownerRunId": "run_edcde6bd5b0b",
+        "livenessVerdict": "unverifiable",
+        "workerState": "abandoned",
+        "dispatchStatus": "failed",
+        "terminalState": "retained",
+        "retainedReason": "user_takeover"
+       }
+      ],
+      "workerState": "abandoned",
+      "dispatchStatus": "failed",
+      "terminalState": "retained",
+      "retainedReason": "user_takeover"
+     }
+    ],
+    "allow_list": {
+     "entries": [
+      {
+       "entry": "C:/Workspaces/UnityIndie/test-measure-g3-windows-aws-g3-win-soak",
+       "matched": [
+        {
+         "repo": "rpg-mmo-server",
+         "displayName": "test-measure-g3-windows-aws-g3-win-soak",
+         "path": "c:/workspaces/unityindie/test-measure-g3-windows-aws-g3-win-soak",
+         "worktreeId": "8d3609ba-bc01-4e98-91a0-372cab25e825::C:/Workspaces/UnityIndie/test-measure-g3-windows-aws-g3-win-soak"
+        }
+       ],
+       "error": null
+      }
+     ],
+     "errors": []
+    },
+    "supervised_workers_available": true,
+    "supervised_worker_count": 2011,
+    "run_coverage": [
+     {
+      "run": "run_1b0e6a55829b",
+      "count": 1,
+      "scope_pages": [
+       {
+        "run": "run_1b0e6a55829b",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_f5c5e1e42c24",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_f5c5e1e42c24",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_4e413638513e",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_4e413638513e",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_050c77b81246",
+      "count": 19,
+      "scope_pages": [
+       {
+        "run": "run_050c77b81246",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_482aa3b6720f",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_482aa3b6720f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2da44c4ff3a3",
+      "count": 13,
+      "scope_pages": [
+       {
+        "run": "run_2da44c4ff3a3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_f31a58d3955f",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_f31a58d3955f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_034cd55c3984",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_034cd55c3984",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_be32973bd6c1",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_be32973bd6c1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2009b109b056",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_2009b109b056",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_90c9129f4e88",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_90c9129f4e88",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d37ad0cdd7a3",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_d37ad0cdd7a3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_213baaea4134",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_213baaea4134",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b34b39ed8db1",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_b34b39ed8db1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_fb031fccd312",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_fb031fccd312",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_cafbdee99a45",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_cafbdee99a45",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_efff490a6176",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_efff490a6176",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ced7854f0e67",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_ced7854f0e67",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c7e7ffee9d6a",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_c7e7ffee9d6a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_1c64c0b1838c",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_1c64c0b1838c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6e035ce51b3c",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_6e035ce51b3c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2fe92db35aa7",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_2fe92db35aa7",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_335aeba77b66",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_335aeba77b66",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d2b8a047cf31",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_d2b8a047cf31",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_59ce4ceb00c2",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_59ce4ceb00c2",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_f2fbfb3db011",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_f2fbfb3db011",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6df6448b167c",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_6df6448b167c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_f019bfa8f072",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_f019bfa8f072",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e4a82d4c1830",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_e4a82d4c1830",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_958d38d4779f",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_958d38d4779f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_916ab8dbdda0",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_916ab8dbdda0",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c0dfa8fa37df",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_c0dfa8fa37df",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_928dcef0a854",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_928dcef0a854",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_07a8fbbc6e78",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_07a8fbbc6e78",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e887deebb90e",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_e887deebb90e",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_28012e3ea4d6",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_28012e3ea4d6",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ff58d9d3fb8a",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_ff58d9d3fb8a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_0ba43f092ee6",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_0ba43f092ee6",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ae8f7752d6c1",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_ae8f7752d6c1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_089cb0e71a8e",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_089cb0e71a8e",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_7d794175cddd",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_7d794175cddd",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_02b859e2a6b8",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_02b859e2a6b8",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_cab138cdc7a6",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_cab138cdc7a6",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_8451b897fe67",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_8451b897fe67",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_caf2cdd4350b",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_caf2cdd4350b",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_a745d0474de1",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_a745d0474de1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_48f047dd14b2",
+      "count": 14,
+      "scope_pages": [
+       {
+        "run": "run_48f047dd14b2",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c58fa9c5718b",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_c58fa9c5718b",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ab01484790b7",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_ab01484790b7",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_403763c42319",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_403763c42319",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_606723b0c48d",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_606723b0c48d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_1a8ccc12b412",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_1a8ccc12b412",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_a9f299ac9980",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_a9f299ac9980",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_3cc0835e911d",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_3cc0835e911d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_842c5dd45ce3",
+      "count": 13,
+      "scope_pages": [
+       {
+        "run": "run_842c5dd45ce3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_0ddd04fe60ba",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_0ddd04fe60ba",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_f62f2580229c",
+      "count": 14,
+      "scope_pages": [
+       {
+        "run": "run_f62f2580229c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6b4016c3172a",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_6b4016c3172a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_680787272746",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_680787272746",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_5f7d0f882578",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_5f7d0f882578",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_67440c0e988a",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_67440c0e988a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_9aa800129cb0",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_9aa800129cb0",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6df9095921b0",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_6df9095921b0",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c01277aa686f",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_c01277aa686f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_380dd177ce84",
+      "count": 13,
+      "scope_pages": [
+       {
+        "run": "run_380dd177ce84",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_4c95d4000c08",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_4c95d4000c08",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2fb2ccb871bd",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_2fb2ccb871bd",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_50e2259307e5",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_50e2259307e5",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_3772dee43edd",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_3772dee43edd",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c479b28d1349",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_c479b28d1349",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_194e51d5eab3",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_194e51d5eab3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_8dcdf14ba0f3",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_8dcdf14ba0f3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_5f2be02a02bc",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_5f2be02a02bc",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e89fc03183c4",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_e89fc03183c4",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_09ca2ad9babf",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_09ca2ad9babf",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_4980b840a014",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_4980b840a014",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d4333e184105",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_d4333e184105",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ef06c8f3b43b",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_ef06c8f3b43b",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d595dc392052",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_d595dc392052",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_9e8e18bb91fa",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_9e8e18bb91fa",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b8d664685006",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_b8d664685006",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ec129b9011dc",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_ec129b9011dc",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_99e66cc55ae9",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_99e66cc55ae9",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_9c3cd5574bf8",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_9c3cd5574bf8",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_52896759a905",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_52896759a905",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_212a54b82612",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_212a54b82612",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_712aa9871132",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_712aa9871132",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c8f4f9076ba4",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_c8f4f9076ba4",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b40e0ffb7737",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_b40e0ffb7737",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2a173575654a",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_2a173575654a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_fa2c0a0d4433",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_fa2c0a0d4433",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_0e6af5fc4cc9",
+      "count": 104,
+      "scope_pages": [
+       {
+        "run": "run_0e6af5fc4cc9",
+        "source": "flag"
+       },
+       {
+        "run": "run_0e6af5fc4cc9",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b5e0457fa07a",
+      "count": 25,
+      "scope_pages": [
+       {
+        "run": "run_b5e0457fa07a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_561d0c22f74c",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_561d0c22f74c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b6c37d3a2676",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_b6c37d3a2676",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_9bffc019a809",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_9bffc019a809",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b9f6ca767084",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_b9f6ca767084",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e7c4a315a381",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_e7c4a315a381",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_272b524abb0e",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_272b524abb0e",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_1f20f5f92806",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_1f20f5f92806",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_5b493464d294",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_5b493464d294",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_37fd9c8fc9c3",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_37fd9c8fc9c3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_1af33bff3a45",
+      "count": 22,
+      "scope_pages": [
+       {
+        "run": "run_1af33bff3a45",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_44141d6632a5",
+      "count": 13,
+      "scope_pages": [
+       {
+        "run": "run_44141d6632a5",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_7b90db51f364",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_7b90db51f364",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_3b64602d0ec3",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_3b64602d0ec3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_a070a8181d93",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_a070a8181d93",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_bfbdbbeac584",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_bfbdbbeac584",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_064afa57f8df",
+      "count": 15,
+      "scope_pages": [
+       {
+        "run": "run_064afa57f8df",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_0b0276c7d8d7",
+      "count": 24,
+      "scope_pages": [
+       {
+        "run": "run_0b0276c7d8d7",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_96c80dd698d5",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_96c80dd698d5",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c78a5e3035ef",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_c78a5e3035ef",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d2d3ef1edecc",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_d2d3ef1edecc",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_7ead2cea487e",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_7ead2cea487e",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_548655c3dab2",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_548655c3dab2",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2792c58eb754",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_2792c58eb754",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_8bb9eb05a832",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_8bb9eb05a832",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_dfeaffdf392c",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_dfeaffdf392c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_cdc66a37215d",
+      "count": 16,
+      "scope_pages": [
+       {
+        "run": "run_cdc66a37215d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_211da4e2dded",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_211da4e2dded",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e920e028857f",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_e920e028857f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_1f92695f3b58",
+      "count": 21,
+      "scope_pages": [
+       {
+        "run": "run_1f92695f3b58",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_f43fe1d3764a",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_f43fe1d3764a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ebc37f7ef1e6",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_ebc37f7ef1e6",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_103336b9ad95",
+      "count": 1,
+      "scope_pages": [
+       {
+        "run": "run_103336b9ad95",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6c66dc7ec851",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_6c66dc7ec851",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_756600224c37",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_756600224c37",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e5207aa7fa74",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_e5207aa7fa74",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6c67d97c294f",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_6c67d97c294f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_4880b5cf7ea1",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_4880b5cf7ea1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_7b1c8f8cd69d",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_7b1c8f8cd69d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_149c4936db8f",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_149c4936db8f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d3d8b3ac7e34",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_d3d8b3ac7e34",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_09cab671100d",
+      "count": 20,
+      "scope_pages": [
+       {
+        "run": "run_09cab671100d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_8a70886cb6e0",
+      "count": 29,
+      "scope_pages": [
+       {
+        "run": "run_8a70886cb6e0",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_a313439a8092",
+      "count": 14,
+      "scope_pages": [
+       {
+        "run": "run_a313439a8092",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_f916f77b7147",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_f916f77b7147",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_8f88d3998225",
+      "count": 121,
+      "scope_pages": [
+       {
+        "run": "run_8f88d3998225",
+        "source": "flag"
+       },
+       {
+        "run": "run_8f88d3998225",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ef29a68df3b2",
+      "count": 31,
+      "scope_pages": [
+       {
+        "run": "run_ef29a68df3b2",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ae80448f68ed",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_ae80448f68ed",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_3a5c134e5fb4",
+      "count": 21,
+      "scope_pages": [
+       {
+        "run": "run_3a5c134e5fb4",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2613ca11ecb8",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_2613ca11ecb8",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_fa030f3802f0",
+      "count": 31,
+      "scope_pages": [
+       {
+        "run": "run_fa030f3802f0",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_7ba4806e4762",
+      "count": 17,
+      "scope_pages": [
+       {
+        "run": "run_7ba4806e4762",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_31b3b00831ab",
+      "count": 32,
+      "scope_pages": [
+       {
+        "run": "run_31b3b00831ab",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6aec0a139e45",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_6aec0a139e45",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d3ee21563b1f",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_d3ee21563b1f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d3a9acc6cc31",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_d3a9acc6cc31",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_85071e934548",
+      "count": 15,
+      "scope_pages": [
+       {
+        "run": "run_85071e934548",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6dd4329beba5",
+      "count": 17,
+      "scope_pages": [
+       {
+        "run": "run_6dd4329beba5",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_eab58a41efeb",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_eab58a41efeb",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e06fd4fcc4b3",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_e06fd4fcc4b3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_12586cc3a96c",
+      "count": 20,
+      "scope_pages": [
+       {
+        "run": "run_12586cc3a96c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_51db1a063c2d",
+      "count": 41,
+      "scope_pages": [
+       {
+        "run": "run_51db1a063c2d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_293127b20e10",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_293127b20e10",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_da5923859b3f",
+      "count": 45,
+      "scope_pages": [
+       {
+        "run": "run_da5923859b3f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_a5d208c44909",
+      "count": 192,
+      "scope_pages": [
+       {
+        "run": "run_a5d208c44909",
+        "source": "flag"
+       },
+       {
+        "run": "run_a5d208c44909",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_61ea527817b1",
+      "count": 107,
+      "scope_pages": [
+       {
+        "run": "run_61ea527817b1",
+        "source": "flag"
+       },
+       {
+        "run": "run_61ea527817b1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_edcde6bd5b0b",
+      "count": 18,
+      "scope_pages": [
+       {
+        "run": "run_edcde6bd5b0b",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_4ec8e243f875",
+      "count": 64,
+      "scope_pages": [
+       {
+        "run": "run_4ec8e243f875",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_legacy_local",
+      "count": 0,
+      "scope_pages": [
+       {
+        "run": "run_legacy_local",
+        "source": "flag"
+       }
+      ]
+     }
+    ],
+    "settled_rows_omitted": 1999
+   },
+   "host": "client"
+  },
+  {
+   "id": "P4",
+   "status": "PASS",
+   "detail": "build tools mean <= 2.0 %, MsMpEng mean < 5.0 % of host",
+   "measured": {
+    "build_mean_pct": 0.0,
+    "av_mean_pct": 0.0
+   },
+   "host": "client"
+  },
+  {
+   "id": "P5",
+   "status": "PASS",
+   "detail": "host CPU mean <= 50.0 %",
+   "measured": {
+    "mean_pct": 2.36,
+    "shared_host": false
+   },
+   "host": "client"
+  },
+  {
+   "id": "P6",
+   "status": "PASS",
+   "detail": "remote scratch stack running, not restarting, not unhealthy, each up >= 600 s (rpgs-gameserver, rpgs-gateway)",
+   "measured": {
+    "containers": [
+     {
+      "name": "rpgs-gameserver",
+      "found": true,
+      "status": "running",
+      "health": "none",
+      "restart_count": 0,
+      "uptime_s": 851.0
+     },
+     {
+      "name": "rpgs-gateway",
+      "found": true,
+      "status": "running",
+      "health": "none",
+      "restart_count": 0,
+      "uptime_s": 853.0
+     }
+    ]
+   },
+   "host": "server"
+  },
+  {
+   "id": "P7",
+   "status": "PASS",
+   "detail": "window announced: 18:30Z 195min",
+   "measured": {
+    "window_min": 90.0
+   },
+   "host": "client"
+  }
+ ],
+ "window_min": 90.0,
+ "sample_s": 120.0,
+ "samples": 24,
+ "anydesk_pids": [],
+ "anydesk_baseline": {
+  "mean_pct": 0.0,
+  "max_pct": 0.0,
+  "samples": 24,
+  "sample_s": 120.0,
+  "g3_threshold_pct": 0.5,
+  "label": "policy, unvalidated"
+ },
+ "paths": {
+  "ad_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\ad.trace",
+  "connection_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\connection_trace.txt"
+ },
+ "checked_epoch": 1797792608.1484828
+}

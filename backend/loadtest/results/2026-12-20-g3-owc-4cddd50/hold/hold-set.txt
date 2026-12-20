@@ -1,0 +1,8 @@
+drwxr-s--- 2 gha-runner ubuntu 4096 Dec 20 15:39 /var/lib/rpg-deploy-control
+== readback 2026-12-20T18:07:39Z
+owner=g3-win-soak task lead (option C)
+task=s6-h-g3-windows-aws/g3-win-soak
+expires=2026-12-20T21:30:00Z
+note=G3 rendered-client S09 soak, owner workstation, window 18:30Z 150min
+-rw-r----- 1 gha-runner ubuntu 179 Dec 20 18:07 /var/lib/rpg-deploy-control/deploy-hold
+[{"createdAt":"2026-12-20T15:52:34Z","headBranch":"develop","status":"completed"},{"createdAt":"2026-12-20T14:35:57Z","headBranch":"develop","status":"completed"},{"createdAt":"2026-12-20T11:13:49Z","headBranch":"develop","status":"completed"}]

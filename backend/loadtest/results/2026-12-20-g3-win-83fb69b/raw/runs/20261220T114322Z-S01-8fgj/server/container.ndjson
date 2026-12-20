@@ -1,0 +1,9 @@
+{"cpu_pct": 0.88, "mem": "15.76MiB / 256MiB", "mem_bytes": 16525557, "mono": 1364.3294771, "st": null}
+{"cpu_pct": 1.04, "mem": "16.91MiB / 256MiB", "mem_bytes": 17731420, "mono": 1370.7141372, "st": null}
+{"cpu_pct": 1.0, "mem": "17.87MiB / 256MiB", "mem_bytes": 18738053, "mono": 1380.2626241, "st": null}
+{"cpu_pct": 0.93, "mem": "18.8MiB / 256MiB", "mem_bytes": 19713228, "mono": 1388.7221033, "st": null}
+{"cpu_pct": 1.45, "mem": "20.23MiB / 256MiB", "mem_bytes": 21212692, "mono": 1397.8606908, "st": null}
+{"cpu_pct": 1.54, "mem": "22.59MiB / 256MiB", "mem_bytes": 23687331, "mono": 1406.4248324, "st": null}
+{"cpu_pct": 1.95, "mem": "25.96MiB / 256MiB", "mem_bytes": 27221032, "mono": 1415.5140848, "st": 0.494830100000172}
+{"cpu_pct": 1.66, "mem": "29.81MiB / 256MiB", "mem_bytes": 31258050, "mono": 1423.9301961, "st": 8.910941400000183}
+{"cpu_pct": 2.1, "mem": "37.24MiB / 256MiB", "mem_bytes": 39048970, "mono": 1432.2191772, "st": 17.199922500000184}

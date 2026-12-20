@@ -1,0 +1,1618 @@
+{
+  "schema": "rpg.testlab.result.v1",
+  "run_id": "20261220T113919Z-S01-5mwi",
+  "analysis": {
+    "run_id": "20261220T113919Z-S01-5mwi",
+    "run_dir": "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi",
+    "run_dir_name": "20261220T113919Z-S01-5mwi",
+    "analyzed_utc": "20261220T114150Z",
+    "factory_sha": null,
+    "provenance": "INCONCLUSIVE"
+  },
+  "scenario": {
+    "id": "S01",
+    "version": 2,
+    "title": "Bootstrap and readiness: three real clients join one world"
+  },
+  "outcome": "INVALID",
+  "qualifications": [
+    {
+      "kind": "invalid",
+      "id": "G5",
+      "text": "guard G5 fired (guard blind: more than 3 consecutive intervals without a sample): AnyDesk log identity unavailable at 2026-12-20T11:40:40.376Z; AnyDesk log identity unavailable at 2026-12-20T11:40:45.438Z; AnyDesk log identity unavailable at 2026-12-20T11:40:50.522Z; AnyDesk log identity unavailable at 2026-12-20T11:40:55.921Z; AnyDesk log identity unavailable at 2026-12-20T11:41"
+    },
+    {
+      "kind": "host",
+      "text": "37 host-wide stall(s) (frames >= 250 ms in two or more player processes at once): timing checks they explain are INCONCLUSIVE; rerun on a quiet host for representative timing"
+    }
+  ],
+  "exit_code": 2,
+  "harness_error": null,
+  "repos": {
+    "factory": {
+      "path": "C:\\g3\\ws\\rpg-factory",
+      "head": null,
+      "dirty": false
+    },
+    "server": {
+      "path": "/home/ubuntu/g3-win-soak/rpg-mmo-server",
+      "host": "server",
+      "head": "83fb69bf0935b70b202329b5e403265df13d648d",
+      "branch": "HEAD",
+      "dirty": true
+    },
+    "client": {
+      "path": "C:\\g3\\ws\\IndieRPGMMOAdventure",
+      "head": null,
+      "branch": null,
+      "dirty": false
+    }
+  },
+  "player": {
+    "exe": "C:\\g3\\player\\StandaloneWindows64\\IndieRPGMMOAdventure.exe",
+    "exists": true,
+    "testlab_assembly": true,
+    "testlab_dll": {
+      "sha256": "f834274c8e0837aa",
+      "mtime": 1797779992.0
+    },
+    "di_dll": {
+      "sha256": "9bfcf7988488e089",
+      "mtime": 1797779990.0
+    },
+    "build": {
+      "client_head": "f3cf87fc330933625cb127ed2461e3b2417186ef",
+      "client_dirty": true,
+      "project": "C:\\Workspaces\\UnityIndie\\.wt-client-g3win",
+      "built_utc": "20261220T082200Z",
+      "defines": [
+        "CUVARA_TESTLAB"
+      ],
+      "embedded_packages": [
+        {
+          "name": "com.gdk.3rd",
+          "version": "0.0.1",
+          "cs_sha256": "cf5d890073ae6c7b",
+          "git": true
+        },
+        {
+          "name": "com.gdk.core",
+          "version": "0.0.3",
+          "cs_sha256": "f8dffabc1f747263",
+          "git": true
+        }
+      ],
+      "netcode": {
+        "embedded": false,
+        "version": "https://github.com/Cuvara/Netcode.git#v0.53.0",
+        "sha": "07b50e313b7b9f5855176bfa7f2b0e73ba014e74",
+        "dirty": false,
+        "source": "Packages/packages-lock.json (manifest pin)"
+      },
+      "note": "validate step PASS in build-client-20261220T074448Z-validate.log (process hung on exit, killed); player step run by g3win/build_player.py"
+    }
+  },
+  "stack": {
+    "env": {
+      "GAMESERVER_DEBUG_ENTITIES": "on",
+      "GATEWAY_CONN_RATE_PER_MIN": "0",
+      "JWT_SECRET": "<lab secret>",
+      "JOIN_TOKEN_SECRET": "<lab secret>",
+      "GAMESERVER_PUBLIC_ADDR": "<stack public host>:9300",
+      "GAMESERVER_MAP_ID": "map_01",
+      "GAMESERVER_ID": "gs-dotnet-map_01",
+      "GAMESERVER_ENEMY_SEED": "1",
+      "REDIS_PORT": 7399
+    },
+    "env_hash": "28072a3e39143e6e",
+    "actions": [
+      "stack.sh --scratch up --no-build exit=0 in 5.2s (settings changed)"
+    ],
+    "server_repo": "/home/ubuntu/g3-win-soak/rpg-mmo-server",
+    "server_runtime": "docker",
+    "stack_host": {
+      "mode": "external",
+      "server_host": "server host (external, over SSH)",
+      "client_host": "this PC"
+    },
+    "stack_ports": {
+      "REDIS_PORT": 7399
+    },
+    "health": {
+      "ok": true,
+      "status_ok": true,
+      "nakama": 200,
+      "gateway_port_open": true,
+      "host": "server"
+    }
+  },
+  "stack_host": {
+    "mode": "external",
+    "server_host": "server host (external, over SSH)",
+    "client_host": "this PC"
+  },
+  "attribution": {
+    "mode": "external",
+    "host_guard": "client",
+    "host_load": "client",
+    "players": "client",
+    "host_preflight": {
+      "P1-P5, P7": "client",
+      "P6": "server"
+    },
+    "server_stats": "server",
+    "server_status": "server",
+    "server_metrics": "server",
+    "redis": "server",
+    "snapshot_trace": "server",
+    "stack_containers": "server"
+  },
+  "server_runtime": {
+    "runtime": "docker",
+    "build_kind": null,
+    "dotnet_sdk": null,
+    "dotnet_runtime": null,
+    "exe_sha256": null,
+    "source_sha": null,
+    "image_id": "sha256:1a9a58abb27039318efd833b87157d20175d8a4c1cc1f84f7612af6b008b8328"
+  },
+  "probe_counts": {
+    "entities": 282,
+    "entities_failed": 0,
+    "status": 97,
+    "status_failed": 0,
+    "stats": 13
+  },
+  "counts": {
+    "PASS": 11,
+    "FAIL": 0,
+    "INCONCLUSIVE": 2,
+    "INVALID": 1,
+    "INFO": 1
+  },
+  "assertions": [
+    {
+      "id": "in_world",
+      "check": "clients_in_world",
+      "title": "every client reached IN WORLD",
+      "status": "PASS",
+      "measured": 3,
+      "threshold": 3,
+      "source": "client events.ndjson 'in_world' / net_state InWorld (NetworkClientState.InWorld)",
+      "sampling": "per client",
+      "rationale": "every launched client must complete auth, gateway redirect and KCP join",
+      "detail": {
+        "missing": []
+      },
+      "artifacts": [
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-0\\events.ndjson",
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-1\\events.ndjson",
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-2\\events.ndjson"
+      ]
+    },
+    {
+      "id": "spawn_overlap",
+      "check": "spawn_overlap",
+      "title": "no player starts on top of another (#469)",
+      "status": "PASS",
+      "measured": {
+        "spawns": 6,
+        "judged": 6,
+        "unjudged": 0,
+        "overlapping": 0,
+        "min_nearest": 1.899
+      },
+      "threshold": {
+        "min_distance": 0.5,
+        "max_overlapping": 0
+      },
+      "source": "server /debug/entities: first appearance or respawn (dead -> alive, or HP from below half to full) of each player, distance to every other live player in the same sample",
+      "sampling": "40 server samples",
+      "rationale": "every new or respawned player used to start on the same point (rpg-mmo-server#469); GAMESERVER_SPAWN_SCATTER spreads them. A placement with no other live player in the world cannot land on one: it is counted as unjudged, and PASS speaks for the judged placements (at least min_judged of them)",
+      "detail": {
+        "overlapping": [],
+        "spawns": [
+          {
+            "st": -2.66,
+            "id": "4e0af6ef-767a-4911-98c5-53fc99309021",
+            "x": 0.104,
+            "y": -1.181,
+            "nearest_player": 1.899
+          },
+          {
+            "st": -2.66,
+            "id": "654d0dc5-f637-45e6-ace5-0340f4976062",
+            "x": 0.854,
+            "y": 1.113,
+            "nearest_player": 2.414
+          },
+          {
+            "st": -2.66,
+            "id": "34ec4bda-6741-4334-8090-42ccf2884527",
+            "x": -1.567,
+            "y": -0.277,
+            "nearest_player": 1.899
+          },
+          {
+            "st": 7.68,
+            "id": "4e0af6ef-767a-4911-98c5-53fc99309021",
+            "x": 1.484,
+            "y": -0.944,
+            "nearest_player": 3.123
+          },
+          {
+            "st": 7.68,
+            "id": "654d0dc5-f637-45e6-ace5-0340f4976062",
+            "x": -0.496,
+            "y": 1.847,
+            "nearest_player": 2.378
+          },
+          {
+            "st": 13.34,
+            "id": "34ec4bda-6741-4334-8090-42ccf2884527",
+            "x": -0.947,
+            "y": -1.823,
+            "nearest_player": 2.585
+          }
+        ]
+      },
+      "artifacts": [
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\server\\entities.ndjson"
+      ]
+    },
+    {
+      "id": "identities",
+      "check": "distinct_user_ids",
+      "title": "three distinct Nakama users",
+      "status": "PASS",
+      "measured": 3,
+      "threshold": 3,
+      "source": "client summary.json user_id (Nakama)",
+      "sampling": "per client",
+      "rationale": "a shared identity makes logins evict each other",
+      "detail": {
+        "user_ids": [
+          "4e0af6ef-767a-4911-98c5-53fc99309021",
+          "654d0dc5-f637-45e6-ace5-0340f4976062",
+          "34ec4bda-6741-4334-8090-42ccf2884527"
+        ]
+      },
+      "artifacts": []
+    },
+    {
+      "id": "one_server",
+      "check": "same_game_server",
+      "title": "all clients assigned the same game server",
+      "status": "PASS",
+      "measured": [
+        "<stack host>:9300"
+      ],
+      "threshold": "1 address",
+      "source": "player.log 'assigned to' (GatewayClient)",
+      "sampling": "per client",
+      "rationale": "ADR-2: one live server per map; clients on different servers never see each other",
+      "detail": {
+        "by_client": {
+          "0": "<stack host>:9300",
+          "1": "<stack host>:9300",
+          "2": "<stack host>:9300"
+        }
+      },
+      "artifacts": []
+    },
+    {
+      "id": "players_online",
+      "check": "players_online",
+      "title": "server reports every client online",
+      "status": "PASS",
+      "measured": 3,
+      "threshold": 3,
+      "source": "gameserver /status players_online",
+      "sampling": "1 Hz, 12 samples, max",
+      "rationale": "every client must be a live player on the server",
+      "detail": {},
+      "artifacts": [
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\server\\status.ndjson"
+      ]
+    },
+    {
+      "id": "redis",
+      "check": "redis",
+      "title": "one session per user, one server per map",
+      "status": "PASS",
+      "measured": {
+        "session_keys": 3,
+        "map_members": 1
+      },
+      "threshold": {
+        "session_keys": 3,
+        "map_members": 1
+      },
+      "source": "redis SCAN session:* and SMEMBERS servers:map:<map> (taken while clients were in world)",
+      "sampling": "once, mid-run",
+      "rationale": "gateway holds one session per user; ADR-2 one server per map",
+      "detail": {
+        "session_keys": 3,
+        "map_members": [
+          "gs-dotnet-map_01"
+        ],
+        "taken_mono": 1229.9994109
+      },
+      "artifacts": [
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\redis.json"
+      ]
+    },
+    {
+      "id": "completed",
+      "check": "clients_completed",
+      "title": "every client ran the scenario to the end",
+      "status": "PASS",
+      "measured": 3,
+      "threshold": 3,
+      "source": "client summary.json outcome",
+      "sampling": "per client",
+      "rationale": "a client that crashed, aborted or errored did not run the scenario",
+      "detail": {
+        "not_completed": {}
+      },
+      "artifacts": [
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-0\\summary.json",
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-1\\summary.json",
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-2\\summary.json"
+      ]
+    },
+    {
+      "id": "logs_clean",
+      "check": "client_log_clean",
+      "title": "no exception in any player log",
+      "status": "PASS",
+      "measured": 0,
+      "threshold": 0,
+      "source": "player.log",
+      "sampling": "whole log",
+      "rationale": "exceptions in the player are defects even when the scenario completes",
+      "detail": {
+        "lines": {}
+      },
+      "artifacts": [
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-0",
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-1",
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-2"
+      ]
+    },
+    {
+      "id": "snapshots",
+      "check": "snapshot_cadence",
+      "title": "snapshots arrive at the world rate",
+      "status": "INCONCLUSIVE",
+      "measured": {
+        "0": {
+          "rate_hz": 15.33,
+          "max_gap_ms": 1211.7,
+          "ok": "host stall",
+          "gaps_in_host_stall": 21
+        },
+        "1": {
+          "rate_hz": 14.53,
+          "max_gap_ms": 2266.4,
+          "ok": "host stall",
+          "gaps_in_host_stall": 11
+        },
+        "2": {
+          "rate_hz": 14.33,
+          "max_gap_ms": 2297.7,
+          "ok": "host stall",
+          "gaps_in_host_stall": 11
+        }
+      },
+      "threshold": {
+        "rate_hz": 15.0,
+        "rate_tolerance": 0.2,
+        "max_gap_ms": 250
+      },
+      "source": "client snapshots.ndjson receive times (NetworkClient.SnapshotReceived, monotonic)",
+      "sampling": "every snapshot",
+      "rationale": "snapshots ship at SIM_WORLD_HZ; a long gap is a visible freeze followed by a catch-up jump",
+      "detail": {},
+      "artifacts": [
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-0\\snapshots.ndjson",
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-1\\snapshots.ndjson",
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-2\\snapshots.ndjson"
+      ]
+    },
+    {
+      "id": "kcp",
+      "check": "kcp_health",
+      "title": "no dropped datagrams or closed sessions",
+      "status": "PASS",
+      "measured": {
+        "dropped": 0.0,
+        "sessions_closed": 0.0,
+        "sessions_rejected": 0.0
+      },
+      "threshold": {
+        "dropped": 0,
+        "sessions_closed": 0,
+        "rejected": 0
+      },
+      "source": "/metrics gameserver_kcp_* counters, delta scenario start -> scenario end (clients still in world)",
+      "sampling": "2 scrapes",
+      "rationale": "drops and closed sessions inside the scenario window are lost gameplay traffic or disconnects; teardown after the window is excluded (metrics-after.txt)",
+      "detail": {
+        "by_reason": {}
+      },
+      "artifacts": [
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\server"
+      ]
+    },
+    {
+      "id": "tick",
+      "check": "server_tick",
+      "title": "server holds its tick rate",
+      "status": "PASS",
+      "measured": {
+        "min_achieved_hz": 59.99,
+        "tick_p99_ms_bucket_upper": 0.5,
+        "overruns_delta": null
+      },
+      "threshold": {
+        "min_rate": 58.8,
+        "p99_ms": 16.67
+      },
+      "source": "/status achieved_tick_hz; /metrics gameserver_tick_duration_seconds histogram delta",
+      "sampling": "status 1 Hz; histogram start->end of run",
+      "rationale": "tick budget = 1/SIM_CRITICAL_HZ; the load generator shares this host, so tick numbers are lower bounds of unknown tightness (ADR-7)",
+      "detail": {},
+      "artifacts": [
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\server\\status.ndjson",
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\server\\metrics-start.txt",
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\server\\metrics-end.txt"
+      ]
+    },
+    {
+      "id": "snapshot_order",
+      "check": "snapshot_order",
+      "title": "received world ticks never go backwards or repeat within a session",
+      "status": "PASS",
+      "measured": {
+        "backward": 0,
+        "duplicates": 0
+      },
+      "threshold": {
+        "max_backward": 0,
+        "max_duplicates": 0
+      },
+      "source": "client snapshots.ndjson (tick, main-thread t) and C2 delivery.csv (world_tick, applied_us); sessions from events.ndjson net_state InWorld",
+      "sampling": "every received snapshot",
+      "rationale": "the server's world tick only grows within one connection; a tick received out of order or twice is applied out of order or twice (stale state, interpolation running backwards)",
+      "detail": {
+        "per_client": {
+          "0": {
+            "snapshots.ndjson": {
+              "rows": 937,
+              "sessions": 2,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            },
+            "delivery.csv": {
+              "rows": 937,
+              "sessions": 2,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            }
+          },
+          "1": {
+            "snapshots.ndjson": {
+              "rows": 359,
+              "sessions": 2,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            },
+            "delivery.csv": {
+              "rows": 359,
+              "sessions": 2,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            }
+          },
+          "2": {
+            "snapshots.ndjson": {
+              "rows": 274,
+              "sessions": 2,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            },
+            "delivery.csv": {
+              "rows": 274,
+              "sessions": 2,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            }
+          }
+        }
+      },
+      "artifacts": [
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-0\\snapshots.ndjson",
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-1\\snapshots.ndjson",
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\client-2\\snapshots.ndjson"
+      ]
+    },
+    {
+      "id": "provenance",
+      "check": "provenance",
+      "title": "run provenance (commits, image, player, scenario, evidence hashes)",
+      "status": "INCONCLUSIVE",
+      "measured": {
+        "run_id": "20261220T113919Z-S01-5mwi",
+        "factory": null,
+        "server": "83fb69bf0935b70b202329b5e403265df13d648d",
+        "server_image": "sha256:1a9a58abb27039318efd833b87157d20175d8a4c1cc1f84f7612af6b008b8328",
+        "server_image_revision": "83fb69bf0935b70b202329b5e403265df13d648d",
+        "client": "f3cf87fc330933625cb127ed2461e3b2417186ef",
+        "netcode": "07b50e313b7b9f5855176bfa7f2b0e73ba014e74",
+        "player_exe": "9806abde4a406ed6",
+        "scenario": "S01",
+        "scenario_version": 2,
+        "evidence_files": 52
+      },
+      "threshold": "complete and matching the run directory",
+      "source": "run.json provenance vs the files in the run directory",
+      "sampling": "whole run",
+      "rationale": "evidence is only evidence for what it was recorded against; an analysis of a run whose provenance is missing or does not match cannot vouch for any commit",
+      "detail": {
+        "problems": [
+          "provenance.factory.sha missing (the harness and checks that produced the evidence)"
+        ]
+      },
+      "artifacts": [
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\run.json"
+      ]
+    },
+    {
+      "id": "host_quiet",
+      "check": "host_quiet",
+      "title": "host-wide stalls (environment)",
+      "status": "INFO",
+      "measured": {
+        "host_stalls": 37,
+        "host_stalls_info_30ms": 5,
+        "single_process_freezes_1s": 0,
+        "clients_with_frames": 3,
+        "load_start": {
+          "cpu_load_pct": 5.0,
+          "free_mem_mb": 5025
+        },
+        "load_end": {
+          "cpu_load_pct": 7.0,
+          "free_mem_mb": 5009
+        }
+      },
+      "threshold": null,
+      "source": "client frames.csv, frames >= 250 ms ending within 250 ms in >= 2 processes (graded count); INFO tiers: >= 30 ms within 50 ms in >= 2 processes, single-process >= 1 s",
+      "sampling": "every frame",
+      "rationale": "a stall shared by separate processes is the host, not the game; checks it explains are INCONCLUSIVE, and the run should be repeated on a quiet host",
+      "detail": {
+        "stalls": [
+          [
+            -0.95,
+            0.12,
+            [
+              1,
+              2
+            ]
+          ],
+          [
+            -0.8,
+            0.15,
+            [
+              1,
+              2
+            ]
+          ],
+          [
+            0.43,
+            0.99,
+            [
+              0,
+              1,
+              2
+            ]
+          ],
+          [
+            0.13,
+            1.16,
+            [
+              0,
+              1,
+              2
+            ]
+          ],
+          [
+            0.1,
+            1.2,
+            [
+              0,
+              1,
+              2
+            ]
+          ],
+          [
+            1.52,
+            2.13,
+            [
+              0,
+              1,
+              2
+            ]
+          ],
+          [
+            1.15,
+            2.16,
+            [
+              0,
+              1,
+              2
+            ]
+          ],
+          [
+            1.2,
+            2.26,
+            [
+              0,
+              1,
+              2
+            ]
+          ],
+          [
+            3.41,
+            4.51,
+            [
+              0,
+              2
+            ]
+          ],
+          [
+            2.26,
+            4.56,
+            [
+              0,
+              2
+            ]
+          ],
+          [
+            4.2,
+            6.46,
+            [
+              0,
+              1
+            ]
+          ],
+          [
+            5.81,
+            6.51,
+            [
+              0,
+              1
+            ]
+          ],
+          [
+            6.51,
+            7.09,
+            [
+              0,
+              2
+            ]
+          ],
+          [
+            6.18,
+            7.22,
+            [
+              0,
+              2
+            ]
+          ],
+          [
+            6.56,
+            7.58,
+            [
+              0,
+              1
+            ]
+          ],
+          [
+            7.09,
+            7.72,
+            [
+              0,
+              1
+            ]
+          ],
+          [
+            7.32,
+            8.15,
+            [
+              0,
+              2
+            ]
+          ],
+          [
+            7.72,
+            8.3,
+            [
+              0,
+              2
+            ]
+          ],
+          [
+            7.58,
+            8.76,
+            [
+              0,
+              1
+            ]
+          ],
+          [
+            8.3,
+            8.88,
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        "info_stalls_30ms": {
+          "rule": ">= 30 ms frames ending within 50 ms in >= 2 client processes; INFO",
+          "largest": [
+            {
+              "start_st": 2.261,
+              "end_st": 4.572,
+              "clients": [
+                0,
+                2
+              ],
+              "frames": 3,
+              "max_ms": 2299.8
+            },
+            {
+              "start_st": 4.203,
+              "end_st": 6.507,
+              "clients": [
+                0,
+                1
+              ],
+              "frames": 2,
+              "max_ms": 2255.6
+            },
+            {
+              "start_st": 0.105,
+              "end_st": 1.205,
+              "clients": [
+                1,
+                2
+              ],
+              "frames": 2,
+              "max_ms": 1099.8
+            },
+            {
+              "start_st": -0.953,
+              "end_st": 0.154,
+              "clients": [
+                1,
+                2
+              ],
+              "frames": 2,
+              "max_ms": 1073.9
+            },
+            {
+              "start_st": 1.153,
+              "end_st": 2.162,
+              "clients": [
+                0,
+                1
+              ],
+              "frames": 2,
+              "max_ms": 1009.4
+            }
+          ]
+        },
+        "single_process_freezes": {
+          "rule": "one client frame >= 1000 ms outside a graded host-wide stall; INFO, never PRODUCT",
+          "events": []
+        },
+        "long_single_frames": [
+          {
+            "client": 2,
+            "st": 0.12,
+            "dt_ms": 1073.9,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 1,
+            "st": 1.16,
+            "dt_ms": 1035.2,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 2,
+            "st": 1.2,
+            "dt_ms": 1099.8,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 1,
+            "st": 2.16,
+            "dt_ms": 1009.4,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 2,
+            "st": 2.26,
+            "dt_ms": 1057.6,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 0,
+            "st": 3.35,
+            "dt_ms": 1212.2,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 1,
+            "st": 4.11,
+            "dt_ms": 1948.3,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 0,
+            "st": 4.51,
+            "dt_ms": 1101.9,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 2,
+            "st": 4.56,
+            "dt_ms": 2299.8,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 2,
+            "st": 6.17,
+            "dt_ms": 1379.8,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 1,
+            "st": 6.46,
+            "dt_ms": 2255.6,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 2,
+            "st": 7.22,
+            "dt_ms": 1045.1,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 1,
+            "st": 7.58,
+            "dt_ms": 1020.0,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 1,
+            "st": 8.76,
+            "dt_ms": 1173.2,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 2,
+            "st": 9.15,
+            "dt_ms": 1101.1,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 2,
+            "st": 10.28,
+            "dt_ms": 1135.6,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 1,
+            "st": 10.79,
+            "dt_ms": 1100.9,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 1,
+            "st": 11.9,
+            "dt_ms": 1098.7,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 2,
+            "st": 12.48,
+            "dt_ms": 1204.2,
+            "nearest_guard_event": null
+          },
+          {
+            "client": 0,
+            "st": 14.71,
+            "dt_ms": 1158.4,
+            "nearest_guard_event": null
+          }
+        ]
+      },
+      "artifacts": []
+    },
+    {
+      "id": "host_guard",
+      "check": "host_guard",
+      "title": "host guard (AnyDesk session, foreign load, guard blind, clock-rate step)",
+      "status": "INVALID",
+      "measured": {
+        "fired": [
+          "G5"
+        ]
+      },
+      "threshold": "no guard fires inside the window",
+      "source": "host/guard.ndjson + host/anydesk-events.ndjson and server/status.ndjson current_tick / _mono (lab/hostguard.py)",
+      "sampling": "13 samples in window",
+      "rationale": "a contaminated window cannot show that the game, not the host, caused or avoided a freeze; policy limits in testlab/docs/THRESHOLDS.md",
+      "detail": {
+        "fired": [
+          {
+            "id": "G5",
+            "rule": "guard blind: more than 3 consecutive intervals without a sample",
+            "count": 13,
+            "evidence": [
+              "AnyDesk log identity unavailable at 2026-12-20T11:40:40.376Z",
+              "AnyDesk log identity unavailable at 2026-12-20T11:40:45.438Z",
+              "AnyDesk log identity unavailable at 2026-12-20T11:40:50.522Z",
+              "AnyDesk log identity unavailable at 2026-12-20T11:40:55.921Z",
+              "AnyDesk log identity unavailable at 2026-12-20T11:41:00.964Z",
+              "AnyDesk log identity unavailable at 2026-12-20T11:41:06.010Z",
+              "AnyDesk log identity unavailable at 2026-12-20T11:41:11.096Z",
+              "AnyDesk log identity unavailable at 2026-12-20T11:41:16.139Z",
+              "AnyDesk log identity unavailable at 2026-12-20T11:41:21.213Z",
+              "AnyDesk log identity unavailable at 2026-12-20T11:41:26.220Z",
+              "AnyDesk log identity unavailable at 2026-12-20T11:41:31.222Z",
+              "AnyDesk log identity unavailable at 2026-12-20T11:41:36.230Z"
+            ]
+          }
+        ],
+        "window_utc": [
+          "2026-12-20T11:40:37.055Z",
+          "2026-12-20T11:41:42.055Z"
+        ],
+        "stats": {
+          "samples": 29,
+          "samples_in_window": 13,
+          "anydesk_cpu_pct": {
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "g3": {
+            "threshold_pct": 0.5,
+            "baseline": null,
+            "label": "policy, unvalidated"
+          },
+          "host_cpu_pct": {
+            "mean": 78.54,
+            "max": 100.0
+          },
+          "guard_own_cpu_pct": {
+            "mean": 0.2322,
+            "max": 1.9948
+          },
+          "new_processes_per_interval_max": 0
+        },
+        "clock_rate": {
+          "source": "server/status.ndjson current_tick / harness _mono",
+          "valid_intervals": 11,
+          "excluded_intervals": 0,
+          "median_ticks_per_harness_s": 60.149,
+          "max_window_deviation_pct": 5.95,
+          "rate_deviation_limit_pct": 5.0,
+          "sustained_limit_s": 2.0,
+          "achieved_tick_min_ratio": 0.98,
+          "stall_exclusion_pad_s": 3.0,
+          "stall_deviation_pct": 35.0
+        },
+        "guard_cost": {
+          "schema": "rpg.testlab.hostguard.v1",
+          "interval_s": 5.0,
+          "samples": 29,
+          "events": 29,
+          "errors": [],
+          "paths": {
+            "ad_trace": null,
+            "connection_trace": null
+          },
+          "baseline_pids": [],
+          "sampler_cpu_pct_of_host": {
+            "mean": 0.2322,
+            "max": 1.9948
+          },
+          "python_threads_cpu_pct_of_host": 0.022,
+          "note": "the sampler's CPU is its own process; the WMI provider that answers the AnyDesk command-line query runs in a system process and is not included",
+          "ad_trace_excerpt": {
+            "written": false,
+            "why": "no ad.trace found"
+          }
+        },
+        "preflight_failed": null,
+        "preflight_not_applicable": null,
+        "anydesk_outgoing_sessions": {
+          "sessions": [],
+          "count_events": 0,
+          "active_s_in_window": 0.0,
+          "active_fraction_of_window": 0.0,
+          "source": "host/anydesk-events.ndjson",
+          "note": "no `Session count` line found: viewer session ends are unknown"
+        }
+      },
+      "artifacts": [
+        "C:\\g3\\runs\\runs\\20261220T113919Z-S01-5mwi\\host\\guard.ndjson"
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "index": 0,
+      "user_id": "4e0af6ef-767a-4911-98c5-53fc99309021",
+      "outcome": "completed",
+      "frames": {
+        "count": 25,
+        "mean_ms": 594.0597577393055,
+        "p50_ms": 590.2352929115295,
+        "p95_ms": 1212.2126817703247,
+        "p99_ms": 1212.2126817703247,
+        "max_ms": 1212.2126817703247,
+        "long_frames": 25,
+        "long_frame_ms": 33.4,
+        "percentile_bucket_ms": 0.1
+      },
+      "net": {
+        "snapshots": 937,
+        "keyframes": 31,
+        "max_snapshot_gap_ms": 1211.7482000000023,
+        "rtt_ms": 683,
+        "state_changes": 4,
+        "final_state": "InWorld"
+      },
+      "render": {
+        "jumps": 1,
+        "local_jumps": 0,
+        "max_step": 1.66536725,
+        "max_step_speed": 21.9561462,
+        "threshold": {
+          "max_speed": 6,
+          "factor": 3,
+          "slack": 0.25
+        }
+      },
+      "prediction": {
+        "present": true,
+        "snaps": 3,
+        "smoothed": 0,
+        "reconciles": 142,
+        "max_correction": 1.96377122,
+        "tick_hz": 60
+      },
+      "input": {
+        "moves_read": 140,
+        "casts_planned": 0,
+        "jumps_planned": 0,
+        "casts_read": 0
+      },
+      "screenshots": [
+        "client-0\\shots\\c0-000151-t2.0.png",
+        "client-0\\shots\\c0-000154-anomaly1.png",
+        "client-0\\shots\\c0-000170-t13.0.png"
+      ]
+    },
+    {
+      "index": 1,
+      "user_id": "654d0dc5-f637-45e6-ace5-0340f4976062",
+      "outcome": "completed",
+      "frames": {
+        "count": 14,
+        "mean_ms": 1044.203603906291,
+        "p50_ms": 2255.645513534546,
+        "p95_ms": 2255.645513534546,
+        "p99_ms": 2255.645513534546,
+        "max_ms": 2255.645513534546,
+        "long_frames": 14,
+        "long_frame_ms": 33.4,
+        "percentile_bucket_ms": 0.1
+      },
+      "net": {
+        "snapshots": 359,
+        "keyframes": 13,
+        "max_snapshot_gap_ms": 2266.4450000000043,
+        "rtt_ms": 1886,
+        "state_changes": 4,
+        "final_state": "InWorld"
+      },
+      "render": {
+        "jumps": 1,
+        "local_jumps": 0,
+        "max_step": 2.55323076,
+        "max_step_speed": 22.29328,
+        "threshold": {
+          "max_speed": 6,
+          "factor": 3,
+          "slack": 0.25
+        }
+      },
+      "prediction": {
+        "present": true,
+        "snaps": 1,
+        "smoothed": 0,
+        "reconciles": 24,
+        "max_correction": 1.5362848,
+        "tick_hz": 60
+      },
+      "input": {
+        "moves_read": 26,
+        "casts_planned": 0,
+        "jumps_planned": 0,
+        "casts_read": 0
+      },
+      "screenshots": [
+        "client-1\\shots\\c1-000111-t2.0.png",
+        "client-1\\shots\\c1-000114-anomaly1.png",
+        "client-1\\shots\\c1-000122-t13.0.png"
+      ]
+    },
+    {
+      "index": 2,
+      "user_id": "34ec4bda-6741-4334-8090-42ccf2884527",
+      "outcome": "completed",
+      "frames": {
+        "count": 13,
+        "mean_ms": 1109.3227943548789,
+        "p50_ms": 2299.7987270355225,
+        "p95_ms": 2299.7987270355225,
+        "p99_ms": 2299.7987270355225,
+        "max_ms": 2299.7987270355225,
+        "long_frames": 13,
+        "long_frame_ms": 33.4,
+        "percentile_bucket_ms": 0.1
+      },
+      "net": {
+        "snapshots": 274,
+        "keyframes": 10,
+        "max_snapshot_gap_ms": 2297.7414000000067,
+        "rtt_ms": 1924,
+        "state_changes": 4,
+        "final_state": "InWorld"
+      },
+      "render": {
+        "jumps": 0,
+        "local_jumps": 0,
+        "max_step": 2.71756959,
+        "max_step_speed": 9.92256451,
+        "threshold": {
+          "max_speed": 6,
+          "factor": 3,
+          "slack": 0.25
+        }
+      },
+      "prediction": {
+        "present": true,
+        "snaps": 0,
+        "smoothed": 0,
+        "reconciles": 17,
+        "max_correction": 0,
+        "tick_hz": 60
+      },
+      "input": {
+        "moves_read": 18,
+        "casts_planned": 0,
+        "jumps_planned": 0,
+        "casts_read": 0
+      },
+      "screenshots": [
+        "client-2\\shots\\c2-000105-t2.0.png",
+        "client-2\\shots\\c2-000115-t13.0.png"
+      ]
+    }
+  ],
+  "frame_gc": {
+    "0": {
+      "frames_with_alloc": 0,
+      "gc_alloc_b": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "gc_collections": 3,
+      "stall_frames": [
+        {
+          "st": 0.46,
+          "dt_ms": 501.8,
+          "gc_alloc_b": null,
+          "main_ms": 501.824,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 0.99,
+          "dt_ms": 559.3,
+          "gc_alloc_b": null,
+          "main_ms": 559.349,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 1.51,
+          "dt_ms": 522.9,
+          "gc_alloc_b": null,
+          "main_ms": 522.889,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 2.13,
+          "dt_ms": 617.5,
+          "gc_alloc_b": null,
+          "main_ms": 617.478,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 3.35,
+          "dt_ms": 1212.2,
+          "gc_alloc_b": null,
+          "main_ms": 1212.181,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 4.51,
+          "dt_ms": 1101.9,
+          "gc_alloc_b": null,
+          "main_ms": 1101.844,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 5.18,
+          "dt_ms": 607.4,
+          "gc_alloc_b": null,
+          "main_ms": 607.357,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 5.81,
+          "dt_ms": 627.5,
+          "gc_alloc_b": null,
+          "main_ms": 627.542,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 6.51,
+          "dt_ms": 700.0,
+          "gc_alloc_b": null,
+          "main_ms": 699.932,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 7.09,
+          "dt_ms": 583.1,
+          "gc_alloc_b": null,
+          "main_ms": 583.071,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 7.72,
+          "dt_ms": 628.4,
+          "gc_alloc_b": null,
+          "main_ms": 628.371,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 8.3,
+          "dt_ms": 580.0,
+          "gc_alloc_b": null,
+          "main_ms": 580.002,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 8.88,
+          "dt_ms": 581.4,
+          "gc_alloc_b": null,
+          "main_ms": 581.384,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 9.52,
+          "dt_ms": 644.8,
+          "gc_alloc_b": null,
+          "main_ms": 644.874,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 10.12,
+          "dt_ms": 590.2,
+          "gc_alloc_b": null,
+          "main_ms": 590.198,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 10.71,
+          "dt_ms": 593.9,
+          "gc_alloc_b": null,
+          "main_ms": 593.882,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 11.23,
+          "dt_ms": 518.6,
+          "gc_alloc_b": null,
+          "main_ms": 518.618,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 11.75,
+          "dt_ms": 526.6,
+          "gc_alloc_b": null,
+          "main_ms": 526.641,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 12.32,
+          "dt_ms": 565.4,
+          "gc_alloc_b": null,
+          "main_ms": 565.348,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 12.95,
+          "dt_ms": 630.0,
+          "gc_alloc_b": null,
+          "main_ms": 630.033,
+          "gc_collections": 0,
+          "gc_known": true
+        }
+      ],
+      "stalls_with_gc": 6
+    },
+    "1": {
+      "frames_with_alloc": 0,
+      "gc_alloc_b": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "gc_collections": 3,
+      "stall_frames": [
+        {
+          "st": 0.15,
+          "dt_ms": 953.7,
+          "gc_alloc_b": null,
+          "main_ms": 953.15,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 1.16,
+          "dt_ms": 1035.2,
+          "gc_alloc_b": null,
+          "main_ms": 1035.251,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 2.16,
+          "dt_ms": 1009.4,
+          "gc_alloc_b": null,
+          "main_ms": 1009.371,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 4.11,
+          "dt_ms": 1948.3,
+          "gc_alloc_b": null,
+          "main_ms": 1948.238,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 6.46,
+          "dt_ms": 2255.6,
+          "gc_alloc_b": null,
+          "main_ms": 2255.622,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 7.58,
+          "dt_ms": 1020.0,
+          "gc_alloc_b": null,
+          "main_ms": 1020.039,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 8.76,
+          "dt_ms": 1173.2,
+          "gc_alloc_b": null,
+          "main_ms": 1173.223,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 9.69,
+          "dt_ms": 936.8,
+          "gc_alloc_b": null,
+          "main_ms": 936.743,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 10.79,
+          "dt_ms": 1100.9,
+          "gc_alloc_b": null,
+          "main_ms": 1100.886,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 11.9,
+          "dt_ms": 1098.7,
+          "gc_alloc_b": null,
+          "main_ms": 1098.712,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 12.79,
+          "dt_ms": 897.7,
+          "gc_alloc_b": null,
+          "main_ms": 897.729,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 13.78,
+          "dt_ms": 987.9,
+          "gc_alloc_b": null,
+          "main_ms": 987.923,
+          "gc_collections": 0,
+          "gc_known": true
+        }
+      ],
+      "stalls_with_gc": 5
+    },
+    "2": {
+      "frames_with_alloc": 0,
+      "gc_alloc_b": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "gc_collections": 3,
+      "stall_frames": [
+        {
+          "st": 0.12,
+          "dt_ms": 1073.9,
+          "gc_alloc_b": null,
+          "main_ms": 1073.881,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 1.2,
+          "dt_ms": 1099.8,
+          "gc_alloc_b": null,
+          "main_ms": 1099.824,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 2.26,
+          "dt_ms": 1057.6,
+          "gc_alloc_b": null,
+          "main_ms": 1057.606,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 4.56,
+          "dt_ms": 2299.8,
+          "gc_alloc_b": null,
+          "main_ms": 2299.772,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 6.17,
+          "dt_ms": 1379.8,
+          "gc_alloc_b": null,
+          "main_ms": 1379.769,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 7.22,
+          "dt_ms": 1045.1,
+          "gc_alloc_b": null,
+          "main_ms": 1045.074,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 8.15,
+          "dt_ms": 827.6,
+          "gc_alloc_b": null,
+          "main_ms": 927.495,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 9.15,
+          "dt_ms": 1101.1,
+          "gc_alloc_b": null,
+          "main_ms": 1001.206,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 10.28,
+          "dt_ms": 1135.6,
+          "gc_alloc_b": null,
+          "main_ms": 1135.529,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 11.42,
+          "dt_ms": 996.2,
+          "gc_alloc_b": null,
+          "main_ms": 996.141,
+          "gc_collections": 0,
+          "gc_known": true
+        },
+        {
+          "st": 12.48,
+          "dt_ms": 1204.2,
+          "gc_alloc_b": null,
+          "main_ms": 1204.243,
+          "gc_collections": 1,
+          "gc_known": true
+        },
+        {
+          "st": 13.45,
+          "dt_ms": 965.5,
+          "gc_alloc_b": null,
+          "main_ms": 965.436,
+          "gc_collections": 1,
+          "gc_known": true
+        }
+      ],
+      "stalls_with_gc": 6
+    }
+  }
+}

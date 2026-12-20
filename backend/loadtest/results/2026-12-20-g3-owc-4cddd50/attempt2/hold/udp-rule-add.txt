@@ -1,0 +1,2 @@
+sgr-05d605c97a988a24c	udp	9300	temp-g3-owner-ws
+2026-12-20T18:38:41Z

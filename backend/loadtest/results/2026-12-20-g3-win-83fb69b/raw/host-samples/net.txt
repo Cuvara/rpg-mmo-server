@@ -1,0 +1,456 @@
+== 2026-12-20T11:30:35.509Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 56
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 60
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 1745
+SentUnicastPackets       : 1699
+
+
+
+== 2026-12-20T11:31:39.172Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 59
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 63
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 3231
+SentUnicastPackets       : 1877
+
+
+
+== 2026-12-20T11:32:40.448Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 64
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 68
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 3315
+SentUnicastPackets       : 1959
+
+
+
+== 2026-12-20T11:33:48.847Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 70
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 74
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 3542
+SentUnicastPackets       : 2181
+
+
+
+== 2026-12-20T11:34:49.181Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 70
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 74
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 3672
+SentUnicastPackets       : 2316
+
+
+
+== 2026-12-20T11:35:49.360Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 70
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 74
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 3747
+SentUnicastPackets       : 2417
+
+
+
+== 2026-12-20T11:36:52.752Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 70
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 74
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 3852
+SentUnicastPackets       : 2522
+
+
+
+== 2026-12-20T11:37:54.466Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 70
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 74
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 3914
+SentUnicastPackets       : 2587
+
+
+
+== 2026-12-20T11:38:54.761Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 72
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 76
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 4085
+SentUnicastPackets       : 2827
+
+
+
+== 2026-12-20T11:39:55.081Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 73
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 77
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 5311
+SentUnicastPackets       : 4172
+
+
+
+== 2026-12-20T11:40:57.069Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 868
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 867
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 7811
+SentUnicastPackets       : 7168
+
+
+
+== 2026-12-20T11:41:59.133Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 2698
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 2595
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 10898
+SentUnicastPackets       : 9862
+
+
+
+== 2026-12-20T11:42:59.369Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 2702
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 2599
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 11017
+SentUnicastPackets       : 10273
+
+
+
+== 2026-12-20T11:44:00.039Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 2703
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 2600
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 12403
+SentUnicastPackets       : 12030
+
+
+
+== 2026-12-20T11:45:01.607Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 3926
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 3792
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 15518
+SentUnicastPackets       : 15044
+
+
+
+== 2026-12-20T11:46:01.849Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 3927
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 3793
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 15644
+SentUnicastPackets       : 15201
+
+
+
+== 2026-12-20T11:47:02.201Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 3927
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 3793
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 16379
+SentUnicastPackets       : 15904
+
+
+
+== 2026-12-20T11:48:02.643Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 4510
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 4372
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 18324
+SentUnicastPackets       : 17992
+
+
+
+== 2026-12-20T11:49:03.182Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 4511
+  No Ports              = 2
+  Receive Errors        = 0
+  Datagrams Sent        = 4373
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Ethernet 2
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 18468
+SentUnicastPackets       : 18153
+
+
+
