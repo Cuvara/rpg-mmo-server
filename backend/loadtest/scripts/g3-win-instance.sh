@@ -290,7 +290,11 @@ try {
     for (\$i = 1; \$i -le 5; \$i++) {
         try {
             \$cap = Get-WindowsCapability -Online | Where-Object { \$_.Name -like 'OpenSSH.Server*' } | Select-Object -First 1
-            if (-not \$cap) { throw 'no OpenSSH.Server capability row (Features on Demand not listed yet)' }
+            if (-not \$cap) {
+                # Windows Server 2025 ships sshd preinstalled; older images list it as a capability.
+                if (Get-Service -Name sshd -ErrorAction SilentlyContinue) { break }
+                throw 'no OpenSSH.Server capability row and no sshd service'
+            }
             if (\$cap.State -ne 'Installed') { Add-WindowsCapability -Online -Name \$cap.Name | Out-Null }
             break
         } catch {
@@ -300,8 +304,11 @@ try {
     }
     Set-Service -Name sshd -StartupType Automatic
     Start-Service sshd
-    if (-not (Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue)) {
-        New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 | Out-Null
+    # Windows Server 2025 ships this rule already, but disabled: enable it for every profile either way.
+    if (Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue) {
+        Set-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -Enabled True -Profile Any -Action Allow
+    } else {
+        New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Profile Any -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 | Out-Null
     }
     New-ItemProperty -Path 'HKLM:\\SOFTWARE\\OpenSSH' -Name DefaultShell -Value 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe' -PropertyType String -Force | Out-Null
     # Administrators authorise through this file, not through ~\\.ssh\\authorized_keys.
