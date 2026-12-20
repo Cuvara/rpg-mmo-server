@@ -13,7 +13,7 @@ export TENANT_AGE_CMD="bash $WORK/age-wrapper.sh"
 DEPLOY=$WORK/fixture/backend/deploy
 TENANT=$DEPLOY/tenant/tenant.sh
 mkdir -p "$WORK/bin" "$DEPLOY/tenant" "$DEPLOY/tls" "$DEPLOY/../smoketest" || exit 1
-cp "$SOURCE_DEPLOY/tenant/"{lib.sh,secrets.sh,tenant.sh,provision-tenant.sh,rotate-tenant.sh,smoke.sh,compose.runtime-tls.yml,compose.runtime-secrets.yml,tenant-secret-entrypoint.sh} "$DEPLOY/tenant/" || exit 1
+cp "$SOURCE_DEPLOY/tenant/"{lib.sh,secrets.sh,tenant.sh,provision-tenant.sh,rotate-tenant.sh,smoke.sh,compose.runtime-tls.yml,compose.runtime-secrets.yml,compose.logs.yml,tenant-secret-entrypoint.sh} "$DEPLOY/tenant/" || exit 1
 cp "$SOURCE_DEPLOY/"{.env.example,environments.tsv,internal-ports.sh} "$DEPLOY/" || exit 1
 cp "$SOURCE_DEPLOY/tls/make-self-signed.sh" "$DEPLOY/tls/" || exit 1
 export TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip TENANT_PLUGIN_CHECK=skip TENANT_LOCK_TIMEOUT=0 TENANT_DEPLOY_POLL=0

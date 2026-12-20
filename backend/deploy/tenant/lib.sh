@@ -224,6 +224,8 @@ tenant_setup() {
         exit 2
     fi
     case "$TENANT_ID" in dev|staging|production|local|scratch) printf 'Reserved tenant id: %s\n' "$TENANT_ID" >&2; exit 2 ;; esac
+    # Legacy tenant env files have no TENANT_ID; compose still needs the identity.
+    export TENANT_ID
     DEPLOY_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
     STATE_DIR=$(realpath -m -- "${TENANT_STATE_DIR:-$DEPLOY_DIR/tenant/state}")
     WATCH_DIR=${TENANT_WATCH_DIR:-$DEPLOY_DIR/tenant/watch}
@@ -462,6 +464,7 @@ tenant_compose_args() {
         COMPOSE_ARGS+=(-f docker-compose.tls.yml -f "$DEPLOY_DIR/tenant/compose.runtime-tls.yml")
     fi
     export TENANT_RUNTIME_SECRETS_DIR=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/secrets
+    COMPOSE_ARGS+=(-f "$DEPLOY_DIR/tenant/compose.logs.yml")
     COMPOSE_ARGS+=(-f "$DEPLOY_DIR/tenant/compose.runtime-secrets.yml")
     COMPOSE_ARGS+=(--env-file "$relative" --profile realtime "$@")
 }
@@ -479,6 +482,9 @@ tenant_commands() {
     if [[ $# == 1 ]]; then read -r -a action <<< "$1"; else action=("$@"); fi
     tenant_compose_args "${action[@]}"
     printf 'Run from backend/deploy:\n'
+    # compose.logs.yml requires TENANT_ID; env files written before tenant logs
+    # do not carry it, so the printed commands export it for copy-paste use.
+    printf 'export TENANT_ID=%q\n' "$TENANT_ID"
     case ${action[0]:-} in
         up|create|run|restart) printf 'export TENANT_RUNTIME_SECRETS_DIR=%q\n' "$TENANT_RUNTIME_SECRETS_DIR" ;;
     esac

@@ -314,6 +314,8 @@ they are not vendored. Once the matching exporter exists, import in Grafana via
 
 ## Logs — container stdout to Loki
 
+Tenant stacks are not shipped to this Loki: their logs stay on the host in a bounded `local` Docker log store and are read with `tenant.sh logs`; see [TENANTS.md](TENANTS.md), "Logs and retention".
+
 The `monitoring` profile also ships the container logs of the compose stack to
 the Loki bundled in `lgtm`, where Grafana's Loki datasource (provisioned by the
 image) reads them. This section says how a line gets there, what was decided and

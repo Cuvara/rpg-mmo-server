@@ -13,7 +13,7 @@ mkdir -p "$WORK/bin" "$WORK/deploy/tenant" "$WORK/deploy/tls" || exit 1
 cp "$DEPLOY/tenant/"{lib.sh,secrets.sh,tenant.sh,provision-tenant.sh,deprovision-tenant.sh,secrets-migrate.sh} "$WORK/deploy/tenant/" || exit 1
 cp "$DEPLOY/"{.env.example,environments.tsv,Makefile,internal-ports.sh,docker-compose.yml,docker-compose.tls.yml} "$WORK/deploy/" || exit 1
 cp "$DEPLOY/tls/make-self-signed.sh" "$WORK/deploy/tls/" || exit 1
-cp "$DEPLOY/tenant/"{compose.runtime-tls.yml,compose.runtime-secrets.yml,tenant-secret-entrypoint.sh} "$WORK/deploy/tenant/" || exit 1
+cp "$DEPLOY/tenant/"{compose.runtime-tls.yml,compose.runtime-secrets.yml,compose.logs.yml,tenant-secret-entrypoint.sh} "$WORK/deploy/tenant/" || exit 1
 SECRETS_REAL_DOCKER=''
 # The aggregate tenant suite contributes a Docker shim to PATH. Select a CLI
 # that actually reports a Compose version, rather than mistaking that shim's
