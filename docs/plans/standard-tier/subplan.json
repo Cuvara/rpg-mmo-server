@@ -1,0 +1,88 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:\\Users\\duycu\\.claude\\plans\\s7-q2-standard-tier.plan.json",
+  "task": "standard-tier",
+  "subtasks": [
+    {
+      "id": "core",
+      "kind": "code",
+      "objective": "Implement the tier model, the map02 compose overlays, tier-aware provisioning with port allocation and DB connection budgets, and tier awareness in the other tenant verbs, exactly as docs/plans/standard-tier/design.md sections 'Tiers', 'lib.sh contract', 'Compose overlays' and 'Provision' state. Read design.md first, then backend/deploy/tenant/lib.sh, provision-tenant.sh, tenant.sh, endpoint-tenant.sh, deploy-tenant.sh, smoke.sh, restore-tenant.sh, rotate-tenant.sh, compose.runtime-secrets.yml, compose.logs.yml, compose.runtime-tls.yml, backend/deploy/docker-compose.yml (gameserver-dotnet service) and backend/deploy/tests/tenant/tenant_test.sh. A draft backend/deploy/tenant/compose.map02.yml exists (extends only); complete it. Starter tenants must stay byte-identical (row, env file, compose args, printed output except the new Tier and budget lines). Add backend/deploy/tests/tenant/tier_provision_test.sh (cases in design.md 'Tests') and a run_case line for it in tenant_test.sh. Update the environments.tsv header comment with the tier rule; do not change any row. Do not touch docs, CHANGELOG or the tier verb. Do not commit.",
+      "paths": [
+        "backend/deploy/tenant/lib.sh",
+        "backend/deploy/tenant/provision-tenant.sh",
+        "backend/deploy/tenant/tenant.sh",
+        "backend/deploy/tenant/endpoint-tenant.sh",
+        "backend/deploy/tenant/deploy-tenant.sh",
+        "backend/deploy/tenant/smoke.sh",
+        "backend/deploy/tenant/restore-tenant.sh",
+        "backend/deploy/tenant/rotate-tenant.sh",
+        "backend/deploy/tenant/compose.map02.yml",
+        "backend/deploy/tenant/compose.map02-tls.yml",
+        "backend/deploy/tests/tenant/tier_provision_test.sh",
+        "backend/deploy/tests/tenant/tenant_test.sh",
+        "backend/deploy/tests/tenant/endpoint_test.sh",
+        "backend/deploy/tests/test_tenant_watch_registration.py",
+        "backend/deploy/environments.tsv"
+      ],
+      "checks": [
+        "bash backend/deploy/tests/tenant/tenant_test.sh green (report pass/fail counts)",
+        "bash backend/deploy/tests/tenant/tier_provision_test.sh green",
+        "shellcheck -S error on every changed .sh file clean"
+      ],
+      "acceptance": [
+        "a standard tenant provisions with map_01 and map_02 and 20 ports; two tenants of mixed tiers have no overlapping port",
+        "starter provisioning output, env file and registry row unchanged apart from TENANT_TIER and the Tier/budget lines",
+        "provision refuses a tier whose servers x pool + reserved exceeds the gamestate role limit 20, before writing state",
+        "rendered compose for a standard tenant has gameserver-dotnet-map02 with GAMESERVER_MAP_ID map_02, its own GAMESERVER_ID, public addr, UDP and metrics ports, and the runtime-secret wrapper"
+      ],
+      "grade": "standard",
+      "grade_reason": "Ordinary feature inside one module (deploy/tenant) following existing patterns, with some design and new tests across a few connected files."
+    },
+    {
+      "id": "tier-change",
+      "kind": "code",
+      "deps": ["core"],
+      "objective": "Implement the tier change verb `tenant.sh tier <id> --to standard|starter [--apply]` in a new backend/deploy/tenant/tier-tenant.sh as docs/plans/standard-tier/design.md section 'Tier change verb' states: upgrade with dry run by default, downgrade refused while map_02 has players (/status players_online) or state (player_states / characters rows with map_id map_02) or when either cannot be proven. Reuse lib.sh helpers from subtask core (tenant_tier_apply, tenant_fixed_reserved_ports, tenant_db_budget_check, tenant_env_rewrite, lock helpers). Wire the verb and its usage line into tenant.sh. Add backend/deploy/tests/tenant/tier_upgrade_test.sh (cases in design.md 'Tests', using the docker shim pattern of tenant_test.sh) and a run_case line for it in tenant_test.sh. Do not touch docs or CHANGELOG. Do not commit.",
+      "paths": [
+        "backend/deploy/tenant/tier-tenant.sh",
+        "backend/deploy/tenant/tenant.sh",
+        "backend/deploy/tenant/lib.sh",
+        "backend/deploy/tests/tenant/tier_upgrade_test.sh",
+        "backend/deploy/tests/tenant/tenant_test.sh"
+      ],
+      "checks": [
+        "bash backend/deploy/tests/tenant/tier_upgrade_test.sh green",
+        "bash backend/deploy/tests/tenant/tenant_test.sh green (report pass/fail counts)",
+        "shellcheck -S error on every changed .sh file clean"
+      ],
+      "acceptance": [
+        "upgrade starter to standard dry run prints the plan and writes nothing (test)",
+        "upgrade --apply writes registry row (20 ports) and env keys atomically; second run reports already standard",
+        "downgrade refused with players online, with map_02 rows, and when postgres-game cannot be queried; allowed when both are empty"
+      ],
+      "grade": "heavy",
+      "grade_reason": "Risky state migration of an existing tenant's registry and env, with a data-loss guard on downgrade; a wrong guess is costly to find."
+    },
+    {
+      "id": "docs",
+      "kind": "docs",
+      "deps": ["core"],
+      "objective": "Document the Standard tier: backend/deploy/docs/TENANTS.md (tiers, provision --tier standard, port block layout with indices 18/19, connection budget rule against the gamestate role limit 20 and #565, the tier verb with dry run and the downgrade refusal rules, watch covers map_01 only) and backend/docs/TIER-SIZING.md (how to provision Standard; state plainly that the loaded co-hosted run, section 3.2 run 2, and #557 are still open, so no capacity figure is claimed). Add a backend/deploy/CHANGELOG.md [Unreleased] entry. Base every statement on docs/plans/standard-tier/design.md and the core code in backend/deploy/tenant/ as it is in the worktree; for the tier verb use design.md (the code lands in parallel). Never quote a player ceiling or tier CCU as measured. Do not commit.",
+      "paths": [
+        "backend/deploy/docs/TENANTS.md",
+        "backend/docs/TIER-SIZING.md",
+        "backend/deploy/CHANGELOG.md"
+      ],
+      "checks": [
+        "every command and flag named in the docs exists in backend/deploy/tenant/ or design.md"
+      ],
+      "acceptance": [
+        "TENANTS.md explains provisioning a Standard tenant and the upgrade path with dry run",
+        "TIER-SIZING.md says how to provision Standard and that the loaded co-hosted run is still open",
+        "CHANGELOG [Unreleased] entry exists"
+      ],
+      "grade": "light",
+      "grade_reason": "Doc edit; the answer is given by the design contract and the code."
+    }
+  ]
+}
