@@ -42,7 +42,7 @@ case "$CLASS" in
     database) SERVICES=(nakama postgres-game-roles gameserver-dotnet) ;;
     redis) SERVICES=(redis gateway gameserver-dotnet) ;;
     token) SERVICES=(nakama gateway gameserver-dotnet) ;;
-    nakama) SERVICES=(nakama) ;;
+    nakama) SERVICES=(nakama gameserver-dotnet) ;;  # GameServer calls Nakama with NAKAMA_HTTP_KEY
     client) SERVICES=(nakama gameserver-dotnet) ;;
     tls) SERVICES=(nakama gateway gameserver-dotnet); KEYS=(tls.crt tls.key.age)
          [[ -n $(env_val TLS_DIR) && -s $TLS_CERT_DIR/tls.crt && -s $TLS_CERT_DIR/tls.key.age ]] || tenant_fail 'TLS rotation requires an existing encrypted TLS pair' ;;

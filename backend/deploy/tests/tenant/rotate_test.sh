@@ -147,7 +147,7 @@ expected_services() {
         database) printf 'nakama postgres-game-roles gameserver-dotnet' ;;
         redis) printf 'redis gateway gameserver-dotnet' ;;
         token|tls) printf 'nakama gateway gameserver-dotnet' ;;
-        nakama) printf nakama ;;
+        nakama) printf 'nakama gameserver-dotnet' ;;
         client) printf 'nakama gameserver-dotnet' ;;
     esac
 }
