@@ -102,7 +102,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 
 | Verb | Flags | Writes state | Runs Docker | Takes lock | Exit `1` when |
 |------|-------|--------------|-------------|------------|---------------|
-| `provision <id>` | `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls`, `--no-sealed` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; no `sudo -n chown` for the key without `--no-tls`; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
+| `provision <id>` | `--tier starter\|standard` (default `starter`), `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls`, `--no-sealed` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; no `sudo -n chown` for the key without `--no-tls`; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
 | `deprovision <id>` | `--apply`, `--force`, `--firewall aws-sg` | Only with `--apply`: removes row, retires env file and certificate directory, removes the tenant's recorded anonymous volumes and their ledger | `docker ps -a` (read only) with `--apply` unless `--force`; `docker volume inspect` and `docker volume rm` of recorded anonymous volumes only | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; firewall revoke failure with `--firewall aws-sg`; lock timeout |
 | `endpoint <id>` | `--host <public-dns-or-ip>` or `--close`, `--apply`, `--firewall aws-sg` | Only with `--apply`: `TENANT_PUBLIC_HOST` and `GAMESERVER_PUBLIC_ADDR` in the env file | No (`aws ec2 *-security-group-ingress` only with `--apply --firewall aws-sg`) | With `--apply` | Tenant not registered; invalid host, group id, CIDR or region; `--firewall aws-sg --apply` without `TENANT_FIREWALL_SG_ID` or without the AWS CLI; an AWS error other than duplicate/not-found (env changes stay); lock timeout |
 | `list` | `--json` | No | No | No | Malformed registry row |
@@ -113,6 +113,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `prune-retired` | `--apply`, `--days N` | Only with `--apply`: tombstone `state/retired/<id>.env.pruned`, then removes expired `state/retired/<id>.env` files and `<id>.tls` directories | No | With `--apply` | Cannot stat, write the tombstone or remove a retired entry; lock timeout. Exit `2`: bad `--days` or flag |
 | `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; TLS configured but `TLS_DIR/tls.crt` missing, `JWT_SECRET` missing or empty in the decrypted secret store, plaintext secrets still in the env file (`secrets-migrate` first), no usable age identity, `TENANT_SMOKETEST_BIN` not an executable file, or `curl` (and `go` without `TENANT_SMOKETEST_BIN`) not on PATH (all aborted before anything stops); health or smoketest failed (rolled back, or rollback failed); lock timeout |
 | `history <id>` | `--json` | No | No | No | Never for a valid id (no file prints the header only) |
+| `tier <id> --to standard\|starter` | `--apply` | Only with `--apply`: `TENANT_TIER` and the `GAMESERVER_MAP02_*` keys in the env file, and the registry row. It never starts a container on an upgrade | Downgrade only: read-only `/status` probe and `psql` through `docker compose exec -T`; with `--apply` it also stops and removes the `map_02` container | With `--apply` | Tenant not registered; tier mismatch between row and env file; a port of the new block is reserved; the connection budget fails; downgrade refused (see [Standard tier](#standard-tier-two-map-servers)); lock timeout |
 | `secrets-migrate <id>` or `--all` | `--apply` | Only with `--apply`: `state/secrets/<id>.env.age` (or the retired store), the env file without secret values, `tls.key.age`; plaintext `tls.key` removed | No | Always (also for the dry run) | No tenant env file; conflicting duplicate or encrypted-versus-plaintext values; no valid age identity or recipient with `--apply`; round trip failed; lock timeout. See [Operator commands](#operator-commands) |
 | `rotate <id> <class>` | `--apply`, `--client-release` | Only with `--apply`: the secret store (or `tls.crt` and `tls.key.age`), rotation log | With `--apply`: `docker exec` of `psql` (class `database`), compose `up -d --no-deps --force-recreate` of the class's services, health and smoketest calls | Always | Class not one of the seven, plaintext secrets still present, store missing or incomplete, preflight failed; any step failed (rolled back, or rollback failed); lock timeout. Exit `2` for `client` and `tls` without `--client-release`. See [Rotate a secret class](#rotate-a-secret-class) |
 | `export <id>` | `--dir <export-root>`, `--apply`, `--json` | Only with `--apply`: the export directory (0700, files 0600) under the export root | With `--apply`: `docker inspect` and read-only `docker exec` calls to `pg_dump`, `pg_restore --list`, `pg_restore --no-owner --no-privileges -f -` and `psql` (`SHOW server_version`) in the tenant's two Postgres containers | With `--apply` | Tenant not registered; export directory exists; a Postgres container not running or not healthy; a dump failed or is unreadable; lock timeout |
@@ -1295,7 +1296,8 @@ derived environment, project, prefix or deploy dir equals a value already in
 
 ## Port block scheme
 
-Each tenant owns a block of 18 consecutive host ports. Slot `n` (0 to 99) has base
+Each tenant owns a block of consecutive host ports: 18 for the `starter` tier, 20 for the `standard`
+tier (see [Standard tier](#standard-tier-two-map-servers)). Slot `n` (0 to 99) has base
 `20000 + 100*n`, and port `i` is `base + i`. The whole range stays below 32768, the
 usual Linux ephemeral-range start; a host with a customized ephemeral range needs
 a separate check.
@@ -1314,12 +1316,21 @@ Fixed order, same as the `environments.tsv` `ports` column:
 | 7 | nakama-grpc | `NAKAMA_GRPC_PORT` | 16 | minio | `MINIO_PORT` |
 | 8 | nakama-http | `NAKAMA_HTTP_PORT` | 17 | minio-console | `MINIO_CONSOLE_PORT` |
 
-Only indices 0 (gateway, TCP), 2 (gameserver, UDP) and 8 (nakama-http, TCP) are public; see
+A `standard` block appends two more ports. Indices 0 to 17 keep their meaning in both tiers.
+
+| i | Port | Env var |
+|---|------|---------|
+| 18 | gameserver-map02 (UDP) | `GAMESERVER_MAP02_CONTAINER_PORT` |
+| 19 | gameserver-map02-metrics | `GAMESERVER_MAP02_METRICS_PORT` |
+
+Only indices 0 (gateway, TCP), 2 (gameserver, UDP) and 8 (nakama-http, TCP) are public, plus index 18
+(`map_02` game UDP) in a `standard` tenant; see
 [Public endpoint and firewall](#public-endpoint-and-firewall). Every other port of the block is
 internal and must stay closed in the cloud firewall.
 
-The allocator picks the **lowest** slot whose 18 ports are all outside the reserved
-set. It is first-fit, so a deprovisioned slot is reused. If no slot is free it exits 1.
+The allocator picks the **lowest** slot whose ports (18 or 20) are all outside the reserved
+set. A slot is 100 ports wide, so `base+18` and `base+19` lie inside the tenant's own slot.
+The extra ports are still checked against the reserved set before use. It is first-fit, so a deprovisioned slot is reused. If no slot is free it exits 1.
 
 Reserved set:
 
@@ -1328,6 +1339,113 @@ Reserved set:
 - the `stack.sh --scratch` ports: 6432 6433 7379 8349 8350 8351 9500 9000 9300 9502 9501 4100
 - the `docker-compose.override.yml` host ports: 8000 9000 9002 9101 9103
 - the k3d range 7000 to 7100
+
+## Standard tier: two map servers
+
+Issue #566. A tenant has one of two tiers. This section says how to provision and change a tier. It
+claims no capacity: how many players or stacks a host carries is not measured for this shape (see
+[TIER-SIZING.md](../../docs/TIER-SIZING.md), sections 3.2 and 4).
+
+| Tier | Map servers | Compose services | Port block |
+|------|-------------|------------------|------------|
+| `starter` (default) | `map_01` | `gameserver-dotnet` | 18 ports, `base+0..17` |
+| `standard` | `map_01`, `map_02` | `gameserver-dotnet`, `gameserver-dotnet-map02` | 20 ports, `base+0..19` |
+
+A tenant with no tier anywhere is `starter`. Existing tenants do not change: same row, same 18 ports,
+same env file, same compose files.
+
+### Provision a Standard tenant
+
+```bash
+cd backend/deploy
+tenant/tenant.sh provision acme --tier standard                # dry run: prints Tier, ports and the budget line
+tenant/tenant.sh provision acme --tier standard --apply
+tenant/tenant.sh endpoint acme --host <public-dns-or-ip> --apply   # sets both public addresses
+tenant/tenant.sh start acme --apply
+```
+
+Provision prints `Tier: standard` and the connection budget line. It writes `TENANT_TIER=standard`,
+`GAMESERVER_DB_MAX_POOL_SIZE`, `GAMESERVER_SAVE_CONCURRENCY`, `GAMESERVER_MAP02_CONTAINER_PORT`,
+`GAMESERVER_MAP02_METRICS_PORT` and `GAMESERVER_MAP02_PUBLIC_ADDR` (`:<base+18>`, or
+`<host>:<base+18>` when a stored public host is reused). `endpoint` sets and unsets
+`GAMESERVER_MAP02_PUBLIC_ADDR` together with `GAMESERVER_PUBLIC_ADDR`, and its firewall plan includes the
+`map_02` UDP port (index 18).
+
+The tier is recorded in two places that must agree. The registry row (`state/tenants.tsv`, same five columns)
+carries it as the length of the `ports` column: 18 is `starter`, 20 is `standard`, any other length is a
+malformed row. The env file carries `TENANT_TIER=starter|standard`; a legacy env file without the key means
+`starter`. When they disagree every verb fails with `Tenant tier mismatch: ...`. `environments.tsv` follows the
+same rule; all its rows stay at 18 ports.
+
+`provision --reuse-secrets` keeps the stored tier. A `--tier` that differs from it is refused with
+`Tier change: use tenant.sh tier <id> --to <tier>`.
+
+`list` and `status` show the tier (`--json` has `"tier"`); `list` prints the last port of the block as the block end.
+
+### Gateway and registry
+
+Each game server registers itself in Redis with its map id and `GAMESERVER_PUBLIC_ADDR`. The `map_02` service
+(`tenant/compose.map02.yml`, plus `compose.map02-tls.yml` with TLS) sets `GAMESERVER_MAP_ID=map_02`,
+`GAMESERVER_ID=gs-dotnet-map_02` and `GAMESERVER_PUBLIC_ADDR=${GAMESERVER_MAP02_PUBLIC_ADDR}`, so the gateway
+assigns `map_02` from that registry. No gateway setting changes. `smoke` and `deploy` cover both services of
+the tenant's tier.
+
+### Connection budget (gamestate role, #565)
+
+The `gamestate` role of a tenant stack has `CONNECTION LIMIT 20` (`db/provision-default-role.sh`). Each map
+server holds a pool of up to `GAMESERVER_DB_MAX_POOL_SIZE` connections. The rule, checked by provision and by
+`tenant.sh tier`:
+
+```text
+servers x pool + reserved <= 20      (reserved = 4: operator psql, backup, restore, migration)
+pool >= 1 and 1 <= GAMESERVER_SAVE_CONCURRENCY <= pool
+```
+
+With the template defaults (pool 8, save concurrency 4): `starter` is `1 x 8 + 4 = 12 <= 20`, `standard` is
+`2 x 8 + 4 = 20 <= 20`. A standard tenant therefore has no spare connection: a pool of 9 fails
+(`2 x 9 + 4 = 22`). A failed budget refuses before any state is written. The reserved figure is a conservative
+allowance, not a measurement.
+
+### Change the tier: `tenant.sh tier`
+
+```bash
+tenant/tenant.sh tier acme --to standard            # dry run (default): plan only, writes nothing
+tenant/tenant.sh tier acme --to standard --apply
+tenant/tenant.sh tier acme --to starter             # dry run: checks the refusal rules
+```
+
+Upgrade, `starter` to `standard`:
+
+1. It needs a `starter` row and env file. A tenant that is already `standard` prints `Already standard` and exits 0.
+2. It checks `base+18` and `base+19` against every reserved port, as provision does.
+3. It runs the connection budget for two servers with the pool and concurrency of the env file.
+4. The dry run prints the plan: the new row, the env keys to set, the firewall rule for the new UDP port
+   (`authorize-security-group-ingress ... --protocol udp --port <base+18>`) and the command that starts only the
+   new service (`up -d --no-deps gameserver-dotnet-map02`).
+5. `--apply` takes the state lock and writes the env keys and the registry row atomically (temp file and `mv`).
+   It never starts a container: it prints `APPLIED: tier standard written; containers unchanged`. The operator
+   opens the firewall port, runs `endpoint` if the public host is set, then starts the new service.
+
+Downgrade, `standard` to `starter`, is refused unless both checks prove `map_02` empty:
+
+- **Players.** If `gameserver-dotnet-map02` is running, `/status` on `127.0.0.1:<GAMESERVER_MAP02_METRICS_PORT>`
+  must answer with `players_online` 0. Running and unreachable is a refusal.
+- **State.** `postgres-game` must be running, and `player_states` and `characters` must have 0 rows with
+  `map_id = 'map_02'` (`psql` through `docker compose exec -T`). A failed query is a refusal.
+
+A refusal starts with `Downgrade refused:`, names the reason, exits 1 and writes nothing. When both checks pass,
+`--apply` stops and removes the `map_02` container, rewrites the env file (`TENANT_TIER=starter`, the three
+`GAMESERVER_MAP02_*` keys unset) and the row (18 ports), and prints the firewall command that revokes the old
+UDP port. The dry run does the same checks and writes nothing.
+
+### Watch and other limits of the Standard tier
+
+- **Watch covers `map_01` only.** `start --apply` writes one `gameserver` target (the `map_01` metrics port) and
+  `tenant-watch` emits one series per `(tenant, service)`; a second `gameserver` line would duplicate a series.
+  A dead `map_02` server pages nobody. Following up needs a change in `monitoring/tenant-watch.sh`, which this
+  work did not make.
+- **Capacity is not measured.** Two map servers loaded at once on one host is still open (TIER-SIZING.md, 3.2
+  closing run 2). Do not quote a player ceiling or a tier CCU for a Standard tenant.
 
 ## Registry: `tenants.tsv`
 
@@ -2029,8 +2147,8 @@ This is a spike. Do not read it as a hosting product.
   releases the lock and never leaves the env file half written (atomic `mv`), but the tenant
   can be left stopped or on the new image. Run `status`, then `deploy` again with the previous
   image.
-- **Single game server service.** `deploy` swaps `gameserver-dotnet` only.
-  `gameserver-dotnet-map02` is not part of a tenant stack, and there is no per-map image.
+- **One image for every map.** `deploy` swaps the game server services of the tenant's tier: `gameserver-dotnet`
+  for `starter`, plus `gameserver-dotnet-map02` for `standard`. There is no per-map image.
 - **Players are disconnected.** The swap stops the game server before starting the new one, so
   connected players drop during the swap and reconnect. There is no rolling or blue-green swap.
 - **Smoketest runs on the host.** By default it needs `go` and the `backend/smoketest` sources on the
@@ -2054,9 +2172,9 @@ This is a spike. Do not read it as a hosting product.
 - **Per-tenant stack and unused ports.** The printed command enables only
   `--profile realtime`. Per `docker-compose.yml`, a tenant therefore starts
   `postgres`, `postgres-game`, `postgres-game-roles`, `nakama`, `redis`, `gateway`
-  and `gameserver-dotnet`. Grafana (`lgtm`), Prometheus, Loki, Alertmanager, the
+  and `gameserver-dotnet` (a `standard` tenant adds `gameserver-dotnet-map02`). Grafana (`lgtm`), Prometheus, Loki, Alertmanager, the
   exporters and Alloy sit in the `monitoring` profile, and MinIO in the `storage`
-  profile; none runs inside the tenant stack. Every tenant reserves 18 ports, of which 11 are published:
+  profile; none runs inside the tenant stack. Every `starter` tenant reserves 18 ports (a `standard` tenant 20, two more of them published), of which 11 are published:
   postgres (1), postgres-game (1), nakama (4), redis (1), gateway (2) and
   gameserver-dotnet (2). The 7 unused ports are still allocated and written to
   the env file as `GRAFANA_PORT`, `PROMETHEUS_PORT`, `OTLP_GRPC_PORT`,

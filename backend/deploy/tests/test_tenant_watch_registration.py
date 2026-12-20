@@ -122,8 +122,19 @@ chmod +x "$TENANT_WATCH_TEST_WORK/bin/chown" "$TENANT_WATCH_TEST_WORK/bin/sudo"
         return self.shell("bash " + shlex.quote(self.deploy + "/tenant/tenant.sh")
                           + " " + shlex.join(args))
 
-    def provision(self):
-        self.tenant("provision", "acme", "--no-tls", "--apply")
+    def provision(self, tier=None):
+        args = ("--tier", tier) if tier else ()
+        self.tenant("provision", "acme", "--no-tls", "--apply", *args)
+
+    def test_standard_watches_map01_once(self):
+        self.provision("standard")
+        self.tenant("start", "acme", "--apply")
+        self.shell(r'''
+test "$(wc -l < "$TENANT_WATCH_DIR/acme.targets")" = 2
+test "$(grep -c '^gameserver ' "$TENANT_WATCH_DIR/acme.targets")" = 1
+grep -Fxq 'gameserver 20003 /status' "$TENANT_WATCH_DIR/acme.targets"
+grep -q 'compose.map02.yml' "$TENANT_WATCH_TEST_WORK/docker.log"
+''')
 
     def test_provision_does_not_register(self):
         self.provision()

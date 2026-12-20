@@ -40,12 +40,12 @@ tenant_secrets_refuse_plain
 mapfile -t KEYS < <(tenant_secret_class_keys "$CLASS")
 SERVICES=()
 case "$CLASS" in
-    database) SERVICES=(nakama postgres-game-roles gameserver-dotnet) ;;
-    redis) SERVICES=(redis gateway gameserver-dotnet) ;;
-    token) SERVICES=(nakama gateway gameserver-dotnet) ;;
-    nakama) SERVICES=(nakama gameserver-dotnet) ;;  # GameServer calls Nakama with NAKAMA_HTTP_KEY
-    client) SERVICES=(nakama gameserver-dotnet) ;;
-    tls) SERVICES=(nakama gateway gameserver-dotnet); KEYS=(tls.crt tls.key.age)
+    database) SERVICES=(nakama postgres-game-roles "${TENANT_GAMESERVER_SERVICES[@]}") ;;
+    redis) SERVICES=(redis gateway "${TENANT_GAMESERVER_SERVICES[@]}") ;;
+    token) SERVICES=(nakama gateway "${TENANT_GAMESERVER_SERVICES[@]}") ;;
+    nakama) SERVICES=(nakama "${TENANT_GAMESERVER_SERVICES[@]}") ;;  # GameServer calls Nakama with NAKAMA_HTTP_KEY
+    client) SERVICES=(nakama "${TENANT_GAMESERVER_SERVICES[@]}") ;;
+    tls) SERVICES=(nakama gateway "${TENANT_GAMESERVER_SERVICES[@]}"); KEYS=(tls.crt tls.key.age)
          [[ -n $(env_val TLS_DIR) && -s $TLS_CERT_DIR/tls.crt && -s $TLS_CERT_DIR/tls.key.age ]] || tenant_fail 'TLS rotation requires an existing encrypted TLS pair' ;;
 esac
 printf 'Tenant: %s\nSecret class: %s\nKeys: %s\nRecreate services: %s\n' "$TENANT_ID" "$CLASS" "${KEYS[*]}" "${SERVICES[*]:-none}"

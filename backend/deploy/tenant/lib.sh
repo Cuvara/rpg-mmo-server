@@ -196,9 +196,46 @@ tenant_plugin_build() {
     (cd -- "$DEPLOY_DIR" && DOCKER_BUILDKIT=1 "${PLUGIN_BUILD_ARGS[@]}") || tenant_fail 'Nakama plugin build failed; no containers started'
 }
 
-# Game server services of a tenant stack. The tenant stack excludes
-# docker-compose.override.yml, so gameserver-dotnet-map02 never runs.
+# Tier selection is explicit: the development override is never loaded.
 TENANT_GAMESERVER_SERVICES=(gameserver-dotnet)
+TENANT_GAMESTATE_CONNECTION_LIMIT=20
+TENANT_GAMESTATE_RESERVED_CONNECTIONS=4
+
+tenant_tier_apply() {
+    local tier=$1
+    case "$tier" in starter|standard) ;; *) tenant_fail "Unknown tenant tier: $tier" ;; esac
+    TENANT_TIER=$tier
+    PORT_KEYS=(GATEWAY_CONTAINER_PORT GATEWAY_METRICS_PORT GAMESERVER_CONTAINER_PORT GAMESERVER_METRICS_PORT POSTGRES_PORT POSTGRES_GAME_PORT REDIS_PORT NAKAMA_GRPC_PORT NAKAMA_HTTP_PORT NAKAMA_CONSOLE_PORT NAKAMA_METRICS_PORT GRAFANA_PORT PROMETHEUS_PORT OTLP_GRPC_PORT OTLP_HTTP_PORT LOKI_PORT MINIO_PORT MINIO_CONSOLE_PORT)
+    PORT_LABELS=(gateway gateway-metrics gameserver gameserver-metrics postgres postgres-game redis nakama-grpc nakama-http nakama-console nakama-metrics grafana prometheus otlp-grpc otlp-http loki minio minio-console)
+    TENANT_GAMESERVER_SERVICES=(gameserver-dotnet)
+    TENANT_MAP_IDS=(map_01)
+    TENANT_ENDPOINT_INDICES=(0 2 8)
+    TENANT_ENDPOINT_PROTOCOLS=(tcp udp tcp)
+    TENANT_ENDPOINT_LABELS=(gateway_tcp game_udp nakama_http)
+    if [[ $tier == standard ]]; then
+        PORT_KEYS+=(GAMESERVER_MAP02_CONTAINER_PORT GAMESERVER_MAP02_METRICS_PORT)
+        PORT_LABELS+=(gameserver-map02 gameserver-map02-metrics)
+        TENANT_GAMESERVER_SERVICES+=(gameserver-dotnet-map02)
+        TENANT_MAP_IDS+=(map_02)
+        TENANT_ENDPOINT_INDICES+=(18)
+        TENANT_ENDPOINT_PROTOCOLS+=(udp)
+        TENANT_ENDPOINT_LABELS+=(game_udp_map02)
+    fi
+}
+
+tenant_fixed_reserved_ports() {
+    printf '%s\n' 6432 6433 7379 8349 8350 8351 9500 9000 9300 9502 9501 4100 8000 9002 9101 9103 {7000..7100}
+}
+
+# Backup/restore use POSTGRES_GAME_USER (admin); startup migrations share the
+# game server pool. Keep four connections of conservative operator headroom.
+tenant_db_budget_check() {
+    local servers=$1 pool=$2 concurrency=$3
+    [[ $servers =~ ^[1-9][0-9]?$ && $pool =~ ^[1-9][0-9]?$ && $concurrency =~ ^[1-9][0-9]?$ ]] ||
+        tenant_fail 'Invalid gamestate connection budget: servers, pool and concurrency must be positive integers'
+    (( concurrency <= pool && servers * pool + TENANT_GAMESTATE_RESERVED_CONNECTIONS <= TENANT_GAMESTATE_CONNECTION_LIMIT )) ||
+        tenant_fail "Gamestate connection budget exceeded or invalid save concurrency: $servers x $pool + $TENANT_GAMESTATE_RESERVED_CONNECTIONS reserved must be <= $TENANT_GAMESTATE_CONNECTION_LIMIT; concurrency $concurrency must be <= pool"
+}
 TENANT_DEFAULT_GAMESERVER_IMAGE=rpg-mmo/gameserver-dotnet:dev
 TENANT_HISTORY_HEADER=$'time\ttenant\tfrom_image\tto_image\tresult\treason'
 tenant_init() {
@@ -245,8 +282,7 @@ tenant_setup() {
     [[ $TENANT_DIR != *$'\t'* && $TENANT_DIR != *$'\n'* ]] || tenant_fail 'Deploy root cannot contain tabs or newlines'
     [[ -r $ENVIRONMENTS ]] || tenant_fail "Cannot read environment registry: $ENVIRONMENTS"
     case ${TENANT_PREFLIGHT:-auto} in auto|skip) ;; *) tenant_fail 'TENANT_PREFLIGHT must be auto or skip' ;; esac
-    PORT_KEYS=(GATEWAY_CONTAINER_PORT GATEWAY_METRICS_PORT GAMESERVER_CONTAINER_PORT GAMESERVER_METRICS_PORT POSTGRES_PORT POSTGRES_GAME_PORT REDIS_PORT NAKAMA_GRPC_PORT NAKAMA_HTTP_PORT NAKAMA_CONSOLE_PORT NAKAMA_METRICS_PORT GRAFANA_PORT PROMETHEUS_PORT OTLP_GRPC_PORT OTLP_HTTP_PORT LOKI_PORT MINIO_PORT MINIO_CONSOLE_PORT)
-    PORT_LABELS=(gateway gateway-metrics gameserver gameserver-metrics postgres postgres-game redis nakama-grpc nakama-http nakama-console nakama-metrics grafana prometheus otlp-grpc otlp-http loki minio minio-console)
+    tenant_tier_apply starter
     HEADER=$'environment\tdeploy_dir\tcompose_project\tname_prefix\tports'
     TEMP_ENV='' TEMP_REGISTRY='' TEMP_TLS_DIR='' TEMP_WATCH='' LOCKED=0
     TENANT_CLEANUP_PID=${BASHPID:-$$}
@@ -466,6 +502,10 @@ tenant_compose_args() {
     export TENANT_RUNTIME_SECRETS_DIR=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/secrets
     COMPOSE_ARGS+=(-f "$DEPLOY_DIR/tenant/compose.logs.yml")
     COMPOSE_ARGS+=(-f "$DEPLOY_DIR/tenant/compose.runtime-secrets.yml")
+    if [[ $TENANT_TIER == standard ]]; then
+        COMPOSE_ARGS+=(-f "$DEPLOY_DIR/tenant/compose.map02.yml")
+        if [[ $tls == 1 ]]; then COMPOSE_ARGS+=(-f "$DEPLOY_DIR/tenant/compose.map02-tls.yml"); fi
+    fi
     COMPOSE_ARGS+=(--env-file "$relative" --profile realtime "$@")
 }
 
@@ -506,7 +546,7 @@ tenant_preflight() {
 
 # Load one registry row into ENVIRONMENT, TENANT_DIR, PROJECT, PREFIX, PORTS, ROW_PORTS.
 load_row() {
-    local row=$1 port
+    local row=$1 port stored_tier
     IFS=$'\t' read -r ENVIRONMENT TENANT_DIR PROJECT PREFIX PORTS <<< "$row"
     TENANT_ID=${ENVIRONMENT#tenant-}
     ENV_FILE=$STATE_DIR/env/$TENANT_ID.env
@@ -515,7 +555,15 @@ load_row() {
     RETIRED_TLS_DIR=$STATE_DIR/retired/$TENANT_ID.tls
     HISTORY_FILE=$STATE_DIR/history/$TENANT_ID.tsv
     IFS=, read -r -a ROW_PORTS <<< "$PORTS"
-    [[ ${#ROW_PORTS[@]} == ${#PORT_LABELS[@]} ]] || tenant_fail 'Malformed tenant port block'
+    case ${#ROW_PORTS[@]} in
+        18) tenant_tier_apply starter ;;
+        20) tenant_tier_apply standard ;;
+        *) tenant_fail 'Malformed tenant port block' ;;
+    esac
+    if [[ -f $ENV_FILE ]]; then
+        stored_tier=$(tenant_env_get "$ENV_FILE" TENANT_TIER) || stored_tier=starter
+        [[ $stored_tier == "$TENANT_TIER" ]] || tenant_fail "Tenant tier mismatch: registry $TENANT_TIER, env $stored_tier"
+    fi
     for port in "${ROW_PORTS[@]}"; do
         [[ $port =~ ^[0-9]{1,5}$ ]] || tenant_fail 'Malformed tenant port block'
         ((10#$port > 0 && 10#$port <= 65535)) || tenant_fail 'Malformed tenant port block'

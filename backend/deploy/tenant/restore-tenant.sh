@@ -46,7 +46,7 @@ if [[ $APPLY == 0 ]]; then
     if [[ $FORCE == 1 ]]; then printf 'overwrite permitted (--force).\n'; else printf 'refuse existing data (use --force to replace it).\n'; fi
     printf '3. Download/verify/decrypt via: bash %q --set %q --identity %q --dir %q (without --yes).\n' \
         "$DEPLOY_DIR/db/offsite-restore.sh" "$SET_ARG" "$IDENTITY" "${OUT_DIR:-<new-private-temp-dir>}"
-    printf '4. Require meta, gamestate and Redis files; stop this tenant\047s nakama, gateway and gameserver-dotnet; recheck data.\n'
+    printf '4. Require meta, gamestate and Redis files; stop this tenant\047s nakama, gateway and %s; recheck data.\n' "${TENANT_GAMESERVER_SERVICES[*]}"
     printf '5. bash db/restore.sh --file <verified-meta-dump> --db meta --yes (META_CONTAINER=%s).\n' "$META_CONTAINER"
     printf '6. bash db/restore.sh --file <verified-gamestate-dump> --db gamestate --yes (GAME_CONTAINER=%s).\n' "$GAME_CONTAINER"
     printf '7. bash db/redis-restore.sh --file <verified-redis-rdb> --mode live --yes (REDIS_CONTAINER=%s).\n' "$REDIS_CONTAINER"

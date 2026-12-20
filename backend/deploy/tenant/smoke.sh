@@ -122,6 +122,11 @@ smoke_argv() {
 CHK_A=FAIL CHK_B=FAIL CHK_C=FAIL
 check_service() { # SERVICE EXPECTED_IMAGE_ID (empty = any)
     local svc=$1 want=$2 cid state img hb
+    local HEARTBEAT_SCRIPT=$HEARTBEAT_SCRIPT STATUS_URL=$STATUS_URL
+    if [[ $svc == gameserver-dotnet-map02 ]]; then
+        HEARTBEAT_SCRIPT='REDISCLI_AUTH=$(cat /run/tenant-secrets/REDIS_PASSWORD) redis-cli --no-auth-warning hget servers:id:gs-dotnet-map_02 addr'
+        STATUS_URL=http://127.0.0.1:${ROW_PORTS[19]}/status
+    fi
     CHK_A=FAIL CHK_B=FAIL CHK_C=FAIL
     if ccapture ps -q "$svc" && [[ -n $CAPTURED ]]; then
         cid=${CAPTURED%%$'\n'*}

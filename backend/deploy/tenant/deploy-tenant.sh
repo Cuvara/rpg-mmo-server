@@ -48,12 +48,12 @@ SMOKE_TIMEOUT=${TENANT_SMOKE_TIMEOUT:-120}
 [[ $SMOKE_TIMEOUT =~ ^[0-9]+$ && $((10#$SMOKE_TIMEOUT)) -ge 1 ]] || tenant_fail 'TENANT_SMOKE_TIMEOUT must be an integer >= 1'
 TIMEOUT=$((10#$TIMEOUT)) POLL=$((10#$POLL)) KEEP=$((10#$KEEP)) SMOKE_TIMEOUT=$((10#$SMOKE_TIMEOUT))
 
-SERVICES=("${TENANT_GAMESERVER_SERVICES[@]}")
 SHOW_CMDS=1
 CAPTURED=''
 
 tenant_lock
 require_row
+SERVICES=("${TENANT_GAMESERVER_SERVICES[@]}")
 tenant_secrets_refuse_plain
 if [[ $APPLY == 1 ]]; then
     tenant_secrets_load

@@ -1,4 +1,6 @@
 # Reserved stack identities, one row per GitHub Environment.
+# Tier is encoded by the ports column: 18 ports = starter, 20 = standard.
+# No tier column is added; existing rows keep their ports and starter behavior.
 #
 # WHY THIS FILE EXISTS
 # dev, staging and production are stacks on ONE host (test-cloud is a separate

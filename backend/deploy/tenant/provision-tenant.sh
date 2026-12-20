@@ -4,16 +4,18 @@ set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 REUSE_SECRETS=0
+REQUESTED_TIER=''
 TENANT_TLS=1
 NO_SEALED=0
 TLS_HOSTS=()
 ARGS=()
 usage() {
-    printf 'Usage: provision-tenant.sh <tenant-id> [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls] [--no-sealed]\nTLS is on and sealed transport is required by default; --no-tls and --no-sealed are for local tests only.\n' >&2
+    printf 'Usage: provision-tenant.sh <tenant-id> [--tier starter|standard] [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls] [--no-sealed]\nTLS is on and sealed transport is required by default; --no-tls and --no-sealed are for local tests only.\n' >&2
     exit 2
 }
 while (( $# )); do
     case "$1" in
+        --tier) (( $# >= 2 )) || usage; REQUESTED_TIER=$2; [[ -n $REQUESTED_TIER ]] || usage; shift ;;
         --reuse-secrets) REUSE_SECRETS=1 ;;
         --no-tls) TENANT_TLS=0 ;;
         --no-sealed) NO_SEALED=1 ;;
@@ -27,8 +29,10 @@ while (( $# )); do
     esac
     shift
 done
+if [[ -n $REQUESTED_TIER ]]; then tenant_tier_apply "$REQUESTED_TIER"; fi
 [[ $TENANT_TLS == 1 || ${#TLS_HOSTS[@]} == 0 ]] || usage
 tenant_init "${ARGS[@]}"
+tenant_tier_apply "${REQUESTED_TIER:-starter}"
 if [[ $APPLY == 1 ]]; then tenant_plugin_check warn; fi
 [[ -r $EXAMPLE ]] || tenant_fail "Cannot read env template: $EXAMPLE"
 case ${TENANT_VOLUME_CHECK:-auto} in auto|skip) ;; *) tenant_fail 'TENANT_VOLUME_CHECK must be auto or skip' ;; esac
@@ -45,6 +49,28 @@ mapfile -t LIMIT_KEYS < <(printf '%s\n' "${!LIMITS[@]}" | LC_ALL=C sort)
 for key in "${LIMIT_KEYS[@]}"; do
     [[ -n ${LIMITS[$key]} ]] || tenant_fail "Empty resource limit: $key"
 done
+# Resolve the effective tier and budget before a lock can create state. Reuse
+# preserves the stored pool settings as well as the tier, including retirement.
+BUDGET_ENV=$EXAMPLE
+if [[ $REUSE_SECRETS == 1 ]]; then
+    if [[ -f $ENV_FILE ]]; then BUDGET_ENV=$ENV_FILE
+    elif [[ -f $RETIRED_ENV_FILE ]]; then BUDGET_ENV=$RETIRED_ENV_FILE; fi
+    if [[ $BUDGET_ENV != "$EXAMPLE" ]]; then
+        STORED_TIER=$(tenant_env_get "$BUDGET_ENV" TENANT_TIER) || STORED_TIER=starter
+        if [[ -n $REQUESTED_TIER && $REQUESTED_TIER != "$STORED_TIER" ]]; then
+            tenant_fail "Tier change: use tenant.sh tier $TENANT_ID --to $REQUESTED_TIER"
+        fi
+        tenant_tier_apply "$STORED_TIER"
+    fi
+fi
+if REGISTERED_ROW=$(tenant_row "$TENANT_ID"); then
+    EFFECTIVE_TIER=$TENANT_TIER
+    (load_row "$REGISTERED_ROW"
+        [[ $TENANT_TIER == "$EFFECTIVE_TIER" ]] || tenant_fail "Tenant tier mismatch: registry $TENANT_TIER, requested $EFFECTIVE_TIER")
+fi
+DB_POOL=$(tenant_env_get "$BUDGET_ENV" GAMESERVER_DB_MAX_POOL_SIZE) || DB_POOL=8
+SAVE_CONCURRENCY=$(tenant_env_get "$BUDGET_ENV" GAMESERVER_SAVE_CONCURRENCY) || SAVE_CONCURRENCY=4
+tenant_db_budget_check "${#TENANT_GAMESERVER_SERVICES[@]}" "$DB_POOL" "$SAVE_CONCURRENCY"
 if [[ $APPLY == 1 ]]; then tenant_secrets_config; fi
 # Runtime secret files (and the TLS key, when TLS is on) are chowned to 65532
 # with sudo -n at start and deploy, so a non-root operator needs it with or
@@ -54,6 +80,9 @@ if [[ $APPLY == 1 && $(id -u) != 0 ]]; then
 fi
 tenant_lock
 declare -A RESERVED=() VALUES=() SEEN_SECRETS=() DEFAULT_SECRETS=() STORED_VALUES=()
+VALUES[TENANT_TIER]=$TENANT_TIER
+VALUES[GAMESERVER_DB_MAX_POOL_SIZE]=$DB_POOL
+VALUES[GAMESERVER_SAVE_CONCURRENCY]=$SAVE_CONCURRENCY
 for key in "${LIMIT_KEYS[@]}"; do VALUES[$key]=${LIMITS[$key]}; done
 tenant_read_registry "$ENVIRONMENTS"
 tenant_read_registry "$REGISTRY" 1
@@ -115,7 +144,7 @@ if [[ $REUSE_SECRETS == 1 ]]; then
         fi
     done < "$STORED_ENV"
 fi
-for port in 6432 6433 7379 8349 8350 8351 9500 9000 9300 9502 9501 4100 8000 9002 9101 9103 {7000..7100}; do RESERVED[$port]=1; done
+while IFS= read -r port; do RESERVED[$port]=1; done < <(tenant_fixed_reserved_ports)
 # A stored block must follow the allocator's scheme and be free in its entirety.
 tenant_block_free() {
     local first port i=0
@@ -142,14 +171,14 @@ fi
 if [[ $base == -1 ]]; then
     for ((n=0; n<100; n++)); do
         candidate_ports=()
-        for ((i=0; i<18; i++)); do candidate_ports+=("$((20000+100*n+i))"); done
+        for ((i=0; i<${#PORT_KEYS[@]}; i++)); do candidate_ports+=("$((20000+100*n+i))"); done
         if tenant_block_free "${candidate_ports[@]}"; then base=$((20000+100*n)); break; fi
     done
 fi
 [[ $base != -1 ]] || tenant_fail 'No free tenant port block'
 SLOT=$(((base-20000)/100))
 PORTS='' ISOLATION_PORTS=''
-for ((i=0; i<18; i++)); do
+for ((i=0; i<${#PORT_KEYS[@]}; i++)); do
     port=$((base+i))
     VALUES[${PORT_KEYS[$i]}]=$port
     PORTS+=${PORTS:+,}$port
@@ -160,6 +189,7 @@ VALUES[TENANT_ID]=$TENANT_ID
 VALUES[COMPOSE_NAME_PREFIX]=$PREFIX
 VALUES[DEPLOY_ENVIRONMENT]=$ENVIRONMENT
 VALUES[GAMESERVER_PUBLIC_ADDR]=:$((base+2))
+if [[ $TENANT_TIER == standard ]]; then VALUES[GAMESERVER_MAP02_PUBLIC_ADDR]=:$((base+18)); fi
 if [[ $REUSE_SECRETS == 1 ]]; then
     # Endpoint and firewall state belongs to the tenant identity, so preserve
     # it when rebuilding the env file from either live or retired state.
@@ -169,6 +199,7 @@ if [[ $REUSE_SECRETS == 1 ]]; then
             tenant_public_host_valid "${VALUES[TENANT_PUBLIC_HOST]}" ||
                 tenant_fail 'Stored env file has an invalid TENANT_PUBLIC_HOST'
             VALUES[GAMESERVER_PUBLIC_ADDR]=${VALUES[TENANT_PUBLIC_HOST]}:$((base+2))
+            if [[ $TENANT_TIER == standard ]]; then VALUES[GAMESERVER_MAP02_PUBLIC_ADDR]=${VALUES[TENANT_PUBLIC_HOST]}:$((base+18)); fi
         fi
     fi
     for key in TENANT_FIREWALL_APPLIED TENANT_FIREWALL_APPLIED_CIDR TENANT_FIREWALL_APPLIED_SG_ID TENANT_FIREWALL_APPLIED_REGION; do
@@ -232,6 +263,7 @@ REGISTERED=0
 [[ -z $ROW ]] || REGISTERED=1
 ROW=$(printf '%s\t%s\t%s\t%s\t%s' "$ENVIRONMENT" "$TENANT_DIR" "$PROJECT" "$PREFIX" "$PORTS")
 printf 'Tenant: %s\nEnvironment: %s\nCompose project: %s\nName prefix: %s\nDeploy directory: %s\nSlot: %s\nPorts: %s\nEnv file: %s\nRegistry row: %s\n' "$TENANT_ID" "$ENVIRONMENT" "$PROJECT" "$PREFIX" "$TENANT_DIR" "$SLOT" "$ISOLATION_PORTS" "$ENV_FILE" "$ROW"
+printf 'Tier: %s\nDB connection budget: %s x %s + %s reserved = %s <= %s (gamestate role)\n' "$TENANT_TIER" "${#TENANT_GAMESERVER_SERVICES[@]}" "$DB_POOL" "$TENANT_GAMESTATE_RESERVED_CONNECTIONS" "$((${#TENANT_GAMESERVER_SERVICES[@]} * DB_POOL + TENANT_GAMESTATE_RESERVED_CONNECTIONS))" "$TENANT_GAMESTATE_CONNECTION_LIMIT"
 if [[ $TENANT_TLS == 1 ]]; then
     printf 'TLS: on (per-tenant self-signed, %s)\n' "$TLS_CERT_DIR"
 else
