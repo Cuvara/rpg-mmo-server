@@ -1,4 +1,4 @@
-PENDING: PR not opened yet, CI not run
+BLOCKED: https://github.com/Cuvara/rpg-mmo-server/pull/631 is CONFLICTING with develop (backend/deploy/CHANGELOG.md, after PR #630 merged as 83fb69bf); GitHub reports no CI checks, so CI did not run
 
 # Run report - s4-e-tenant-secrets / server (integration)
 
@@ -66,7 +66,7 @@ Command: `factory-pipeline.py gate s4-e-tenant-secrets.plan.json`   Result: READ
 - Commands the gate printed: `git push -u origin feat/deploy/tenant-secrets`; `gh pr create --base origin/develop --head feat/deploy/tenant-secrets --title 'rpg-mmo-server deploy: tenant secrets encrypted at rest, decrypted only at deploy, rotation drilled (Sprint 6 S1)' --body-file <report>` (run with `--base develop`); `gh pr checks <pr> --watch`
 
 ## PR
-- URL: pending
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/631
 - Title: rpg-mmo-server deploy: tenant secrets encrypted at rest, decrypted only at deploy, rotation drilled (Sprint 6 S1)
 - Base: develop   Head: feat/deploy/tenant-secrets
 
@@ -74,13 +74,13 @@ Command: `factory-pipeline.py gate s4-e-tenant-secrets.plan.json`   Result: READ
 Command: `gh pr checks <pr> --watch`
 | Check | State | Link |
 |---|---|---|
-| pending | - | - |
+| (none) | not run | `gh pr checks 631`: "no checks reported on the 'feat/deploy/tenant-secrets' branch" |
 
-Final state: pending
+Final state: not run - the PR is `mergeable: CONFLICTING`, `mergeStateStatus: DIRTY`. develop moved from b53e2b53 to 83fb69bf (PR #630, feat/deploy/aws-account-portability) after QA; `git merge-tree HEAD origin/develop` reports one conflict, `CONFLICT (content): Merge conflict in backend/deploy/CHANGELOG.md`. Next step for the run lead: merge origin/develop into feat/deploy/tenant-secrets, resolve the CHANGELOG entries (keep both sides), then re-run integration QA on the new SHA and CI.
 
 ## Cost
 - Sessions: 16 (task lead, 10 subtask implementer sessions, 4 verify/review sessions, integrator)
 - Models: implementers codex gpt-6.1-sol (core, deploy-rotate, drill, secret-files xhigh; gateway-file, prune-secrets high; data-verbs medium), claude-sonnet-5-5 high (docs, drill-2, review-fixes); reviews claude-opus-5-5 high; integrator and integration QA claude-opus-5-5 medium
 - Tokens: not recorded
 
-VERDICT: PASS
+VERDICT: BLOCKED
