@@ -1,0 +1,202 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Portable rpg-mmo test footprint. Parameters contain all account-specific values.
+Parameters:
+  AdminCidr:
+    Type: String
+    Description: Administrator SSH CIDR, supplied at deploy time.
+    AllowedPattern: '^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$'
+  BucketSuffix:
+    Type: String
+    Default: ''
+    AllowedPattern: '^[a-z0-9-]*$'
+    Description: Optional bucket suffix; defaults to the deploying account ID.
+  KeyPairName:
+    Type: String
+    Default: rpg-test
+  PublicKeyMaterial:
+    Type: String
+    Default: ''
+    NoEcho: true
+  InstanceType:
+    Type: String
+    Default: m7i-flex.large
+  RootVolumeGiB:
+    Type: Number
+    Default: 50
+    MinValue: 8
+  LoadgenEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  LoadgenInstanceType:
+    Type: String
+    Default: c7i-flex.large
+  EnableElasticIp:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  BudgetEmail:
+    Type: String
+    Description: Email address for budget notifications.
+  BudgetActualThreshold1:
+    Type: Number
+    Description: First actual cost threshold, supplied by the operator.
+  BudgetActualThreshold2:
+    Type: Number
+    Description: Second actual and forecast cost threshold, supplied by the operator.
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+Conditions:
+  HasBucketSuffix: !Not [!Equals [!Ref BucketSuffix, '']]
+  ImportKey: !Not [!Equals [!Ref PublicKeyMaterial, '']]
+  MakeLoadgen: !Equals [!Ref LoadgenEnabled, 'true']
+  MakeEip: !Equals [!Ref EnableElasticIp, 'true']
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.42.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: rpg-portable-vpc}]
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.42.1.0/24
+      MapPublicIpOnLaunch: true
+      Tags: [{Key: Name, Value: rpg-public-subnet}]
+  Igw:
+    Type: AWS::EC2::InternetGateway
+  AttachIgw:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref Igw
+  RouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: AttachIgw
+    Properties:
+      RouteTableId: !Ref RouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Igw
+  RouteAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref Subnet, RouteTableId: !Ref RouteTable}
+  TestSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: rpg-mmo test stack ingress
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref AdminCidr, Description: administrator SSH}
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: ACME HTTP and redirect}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS}
+        - {IpProtocol: tcp, FromPort: 8000, ToPort: 8000, CidrIp: 0.0.0.0/0, Description: gateway}
+        - {IpProtocol: tcp, FromPort: 7350, ToPort: 7350, CidrIp: 0.0.0.0/0, Description: Nakama}
+        - {IpProtocol: udp, FromPort: 9000, ToPort: 9000, CidrIp: 0.0.0.0/0, Description: gameserver map}
+        - {IpProtocol: udp, FromPort: 9002, ToPort: 9002, CidrIp: 0.0.0.0/0, Description: gameserver map02}
+      SecurityGroupEgress: [{IpProtocol: '-1', CidrIp: 0.0.0.0/0}]
+  LoadgenSg:
+    Type: AWS::EC2::SecurityGroup
+    Condition: MakeLoadgen
+    Properties:
+      GroupDescription: load generator SSH
+      VpcId: !Ref Vpc
+      SecurityGroupIngress: [{IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref AdminCidr}]
+      SecurityGroupEgress: [{IpProtocol: '-1', CidrIp: 0.0.0.0/0}]
+  ImportedKey:
+    Type: AWS::EC2::KeyPair
+    Condition: ImportKey
+    Properties: {KeyName: !Ref KeyPairName, PublicKeyMaterial: !Ref PublicKeyMaterial}
+  Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !If [HasBucketSuffix, !Sub 'rpg-mmo-offsite-${BucketSuffix}', !Sub 'rpg-mmo-offsite-${AWS::AccountId}']
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+            BucketKeyEnabled: false
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules: [{Id: expire-backups, Status: Enabled, ExpirationInDays: 35, NoncurrentVersionExpiration: {NoncurrentDays: 7}, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 2}}]
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: rpg-mmo-offsite-uploader-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: offsite-upload-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Bucket.Arn
+                Condition: {StringLike: {s3:prefix: ['rpg-mmo/test-cloud/', 'rpg-mmo/test-cloud/*']}}
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub '${Bucket.Arn}/rpg-mmo/test-cloud/*'
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref Role], InstanceProfileName: rpg-mmo-offsite-uploader-role}
+  TestInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref Ami
+      InstanceType: !Ref InstanceType
+      SubnetId: !Ref Subnet
+      SecurityGroupIds: [!Ref TestSg]
+      IamInstanceProfile: !Ref Profile
+      KeyName: !Ref KeyPairName
+      MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 2}
+      BlockDeviceMappings: [{DeviceName: /dev/sda1, Ebs: {VolumeSize: !Ref RootVolumeGiB, VolumeType: gp3, DeleteOnTermination: true, Encrypted: false}}]
+      Tags: [{Key: Name, Value: rpg-test}]
+  LoadgenInstance:
+    Type: AWS::EC2::Instance
+    Condition: MakeLoadgen
+    Properties:
+      ImageId: !Ref Ami
+      InstanceType: !Ref LoadgenInstanceType
+      SubnetId: !Ref Subnet
+      SecurityGroupIds: [!Ref LoadgenSg]
+      KeyName: !Ref KeyPairName
+      MetadataOptions: {HttpTokens: required}
+      BlockDeviceMappings: [{DeviceName: /dev/sda1, Ebs: {VolumeSize: 8, VolumeType: gp3, DeleteOnTermination: true, Encrypted: false}}]
+      Tags: [{Key: Name, Value: rpg-mmo-loadgen-i1}]
+  Eip:
+    Type: AWS::EC2::EIP
+    Condition: MakeEip
+    Properties: {Domain: vpc, InstanceId: !Ref TestInstance}
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: rpg-mmo-no-spend
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        CostTypes: {IncludeCredit: true}
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: !Ref BudgetActualThreshold1}
+          Subscribers: [{Address: !Ref BudgetEmail, SubscriptionType: EMAIL}]
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: !Ref BudgetActualThreshold2}
+          Subscribers: [{Address: !Ref BudgetEmail, SubscriptionType: EMAIL}]
+        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: !Ref BudgetActualThreshold2}
+          Subscribers: [{Address: !Ref BudgetEmail, SubscriptionType: EMAIL}]
+  Dhmc:
+    Type: AWS::SSM::ServiceSetting
+    Properties: {SettingId: /ssm/managed-instance/default-ec2-instance-management-role, SettingValue: service-role/AWSReservedSSM_DefaultHostManagementRole}
+Outputs:
+  InstanceId: {Value: !Ref TestInstance}
+  PublicDnsName: {Value: !GetAtt TestInstance.PublicDnsName}
+  BucketName: {Value: !Ref Bucket}
+  RoleName: {Value: !Ref Role}
