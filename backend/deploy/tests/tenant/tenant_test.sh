@@ -1808,6 +1808,7 @@ run_case 'mixed ledger atomically prunes absent ids while retaining in-use ids' 
 
 run_case 'tenant log labels, bounded rotation and compose overlay' bash "$HERE/labels_test.sh"
 run_case 'tenant tiers: provisioning, port blocks, connection budgets and compose' bash "$HERE/tier_provision_test.sh"
+run_case 'tenant tier changes: dry run, upgrade and guarded downgrade' bash "$HERE/tier_upgrade_test.sh"
 run_case 'tenant logs fetch: logs_test.sh passes (arguments, isolation, caps, redaction, JSON)' bash "$HERE/logs_test.sh"
 
 if (( failures != 0 || cases == 0 )); then

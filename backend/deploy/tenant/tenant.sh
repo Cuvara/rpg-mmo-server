@@ -9,6 +9,7 @@ usage() {
 Usage: tenant.sh provision <id> [--tier starter|standard] [--apply] [--reuse-secrets] [--tls-host <ip-or-dns>]... [--no-tls] [--no-sealed]
        tenant.sh deprovision <id> [--apply] [--force] [--firewall aws-sg]
        tenant.sh endpoint <id> (--host <dns-or-ipv4> | --close) [--apply] [--firewall aws-sg]
+       tenant.sh tier <id> --to standard|starter [--apply]
        tenant.sh list [--json]
        tenant.sh status <id> [--json]
        tenant.sh logs <id> --since <RFC3339|unix> [--until <RFC3339|unix>] [--service <name>] [--max-lines N] [--max-bytes N] [--json]
@@ -218,6 +219,7 @@ case "$VERB" in
     purge) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/purge-tenant.sh" "$@" ;;
     prune-retired) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/prune-retired.sh" "$@" ;;
     endpoint) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/endpoint-tenant.sh" "$@" ;;
+    tier) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/tier-tenant.sh" "$@" ;;
     logs) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/logs-tenant.sh" "$@" ;;
     secrets-migrate) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/secrets-migrate.sh" "$@" ;;
     rotate) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/rotate-tenant.sh" "$@" ;;
