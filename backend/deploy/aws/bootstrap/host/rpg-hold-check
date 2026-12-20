@@ -1,0 +1,4 @@
+#!/bin/bash
+# Exit 0 when a measurement deploy hold exists. Read-only; used by the CI runner hook.
+for f in /var/lib/rpg-deploy-control/deploy-hold /home/gha-runner/deploy-hold; do [ -e "$f" ] && exit 0; done
+exit 1
