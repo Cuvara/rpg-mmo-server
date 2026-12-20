@@ -36,6 +36,16 @@ Docs:
   VM sizing note (no capacity claim), Docker install, deploy key and clone, `.env` with
   every secret generated, firewall / security-group ports, `stack.sh up` / `health` /
   `check`, Unity client launch flags, backups, upgrade and teardown.
+- `AWS-ACCOUNT-MOVE.md` — moving the cloud test VM and its data to a new AWS account:
+  data in scope, final offsite backup in the old account, bucket-to-bucket copy of the
+  encrypted objects (via the operator PC or a temporary cross-account bucket policy; nothing
+  decrypted on the way), restore with the existing scripts, the StudioHub (libSQL) and
+  control-plane (PostgreSQL) databases, the R8 restore spot-check, the checklist of every
+  IP- and URL-dependent item (certificate pins, Paddle, GitHub App, runners, status monitors,
+  client builds), the GitHub secret and variable names, the downtime estimate and the
+  rollback. The infrastructure side is [`../aws/README.md`](../aws/README.md) (inventory,
+  CloudFormation template, host bootstrap, `migrate/` scripts). The short step list with
+  time budgets is [`../../docs/operations/move-to-new-aws-account.md`](../../docs/operations/move-to-new-aws-account.md).
 - `PILOT-ONBOARDING.md` — the operator procedure for one concierge pilot customer, in
   order: pre-checks, StudioHub org and owner account with the first password, tenant
   provisioning with `tenant.sh` (TLS on, `GAMESERVER_SEALED=require`, public endpoint and

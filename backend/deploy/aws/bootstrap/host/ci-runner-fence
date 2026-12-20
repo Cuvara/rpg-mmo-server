@@ -1,0 +1,14 @@
+#!/bin/bash
+# Keep the CI runner user (ghrunner) away from the ports the host stack publishes
+# (docker-proxy of the root Docker daemon), so CI tests cannot reach the real
+# Loki, Prometheus, Redis, PostgreSQL or game services on this VM.
+set -e
+UID_CI=$(id -u ghrunner)
+PORTS=$(ss -Hltnp | awk "/docker-proxy/ {n=split(\$4,a,\":\"); print a[n]}" | sort -un)
+for ipt in iptables ip6tables; do
+  $ipt -N CI_FENCE 2>/dev/null || true
+  $ipt -F CI_FENCE
+  for p in $PORTS; do $ipt -A CI_FENCE -p tcp --dport "$p" -j REJECT; done
+  $ipt -C OUTPUT -m owner --uid-owner "$UID_CI" -m addrtype --dst-type LOCAL -j CI_FENCE 2>/dev/null || \
+    $ipt -I OUTPUT 1 -m owner --uid-owner "$UID_CI" -m addrtype --dst-type LOCAL -j CI_FENCE
+done

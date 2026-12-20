@@ -1,0 +1,36 @@
+# Caddy substitutes these names from the proxy service's runtime environment.
+{$STUDIO_PUBLIC_HOST} {
+  @api path /api/* /mcp /healthz
+  handle @api {
+    reverse_proxy api:4100
+  }
+  handle {
+    reverse_proxy console:8080
+  }
+}
+
+{$RPG_CONTENT_PUBLIC_HOST} {
+  @content {
+    method GET HEAD
+    path /content /status
+  }
+  handle @content {
+    reverse_proxy {$STUDIO_HOST_GATEWAY}:9101
+  }
+  handle {
+    respond 404
+  }
+}
+
+{$RPG_STATUS_PUBLIC_HOST} {
+  @publicStatus {
+    method GET HEAD
+    path /status/* /api/status-page/* /api/badge/* /assets/* /upload/* /icon.svg /favicon.ico
+  }
+  handle @publicStatus {
+    reverse_proxy {$STUDIO_HOST_GATEWAY}:3005
+  }
+  handle {
+    respond 404
+  }
+}
