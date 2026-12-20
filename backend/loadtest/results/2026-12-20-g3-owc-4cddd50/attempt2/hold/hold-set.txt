@@ -1,0 +1,9 @@
+== readback 2026-12-20T18:38:13Z
+owner=g3-win-soak task lead (option C retry)
+task=s6-h-g3-windows-aws/g3-win-soak
+expires=2026-12-20T22:15:00Z
+note=G3 option C retry with testlab 4844d012, hard stop 21:45Z
+0
+1.86 1.74 1.77 2/1453 2572759
+4cddd50b8278b3c26ef2ab1c3f4bfa461259dbb8
+[{"createdAt":"2026-12-20T15:52:34Z","status":"completed"},{"createdAt":"2026-12-20T14:35:57Z","status":"completed"}]

@@ -1,0 +1,233 @@
+{
+  "schema": "rpg.testlab.failure-summary.v1",
+  "rules_version": 1,
+  "derived_only": true,
+  "note": "derived from results.json and the run evidence; it never changes the verdict or a check result",
+  "run_id": "20261220T113919Z-S01-5mwi",
+  "scenario": "S01",
+  "verdict": "INVALID",
+  "exit_code": 2,
+  "scenario_start_utc": "2026-12-20T11:41:07.055Z",
+  "earliest_event": {
+    "scenario_s": 0.103,
+    "wall_utc": "2026-12-20T11:41:07.158Z",
+    "client": 2,
+    "what": "snapshot gap 1095.6 ms after tick 5765 (limit 250 ms)",
+    "check": "snapshots"
+  },
+  "failures": [
+    {
+      "id": "snapshots",
+      "check": "snapshot_cadence",
+      "status": "INCONCLUSIVE",
+      "informational_breach": false,
+      "measured": {
+        "0": {
+          "rate_hz": 15.33,
+          "max_gap_ms": 1211.7,
+          "ok": "host stall",
+          "gaps_in_host_stall": 21
+        },
+        "1": {
+          "rate_hz": 14.53,
+          "max_gap_ms": 2266.4,
+          "ok": "host stall",
+          "gaps_in_host_stall": 11
+        },
+        "2": {
+          "rate_hz": 14.33,
+          "max_gap_ms": 2297.7,
+          "ok": "host stall",
+          "gaps_in_host_stall": 11
+        }
+      },
+      "threshold": {
+        "rate_hz": 15.0,
+        "rate_tolerance": 0.2,
+        "max_gap_ms": 250
+      },
+      "earliest_event": {
+        "scenario_s": 0.103,
+        "wall_utc": "2026-12-20T11:41:07.158Z",
+        "client": 2,
+        "what": "snapshot gap 1095.6 ms after tick 5765 (limit 250 ms)"
+      },
+      "event_candidates": 3,
+      "evidence": [
+        {
+          "file": "client-2/snapshots.ndjson",
+          "line": 58,
+          "find": null,
+          "client": 2,
+          "note": "snapshot gap 1095.6 ms after tick 5765 (limit 250 ms)"
+        },
+        {
+          "file": "client-1/snapshots.ndjson",
+          "line": 140,
+          "find": null,
+          "client": 1,
+          "note": "snapshot gap 1013.5 ms after tick 5773 (limit 250 ms)"
+        },
+        {
+          "file": "client-0/snapshots.ndjson",
+          "line": 715,
+          "find": null,
+          "client": 0,
+          "note": "snapshot gap 555.3 ms after tick 5821 (limit 250 ms)"
+        }
+      ],
+      "suspected_layer": "environment",
+      "layer_rule": "L3",
+      "alternative_layer": "server",
+      "confidence": "high",
+      "guard_events_within_10s": [
+        {
+          "source": "anydesk-events.ndjson",
+          "kind": "log_blind",
+          "ts": "2026-12-20T11:41:06.010Z",
+          "offset_s": -1.15
+        },
+        {
+          "source": "anydesk-events.ndjson",
+          "kind": "log_blind",
+          "ts": "2026-12-20T11:41:11.096Z",
+          "offset_s": 3.94
+        },
+        {
+          "source": "anydesk-events.ndjson",
+          "kind": "log_blind",
+          "ts": "2026-12-20T11:41:00.964Z",
+          "offset_s": -6.19
+        },
+        {
+          "source": "anydesk-events.ndjson",
+          "kind": "log_blind",
+          "ts": "2026-12-20T11:41:16.139Z",
+          "offset_s": 8.98
+        }
+      ],
+      "in_host_stall_window": true,
+      "next_action": "Rerun on a quiet host (no remote-desktop session, no foreign build or antivirus load); the evidence of this run is not a verdict on the candidate.",
+      "notes": [
+        "stall frame coincided with gen0 GC: client 0 frame of 501.8 ms at scenario 0.46 s saw 1 collection(s) (3 such frames in all)"
+      ]
+    },
+    {
+      "id": "provenance",
+      "check": "provenance",
+      "status": "INCONCLUSIVE",
+      "informational_breach": false,
+      "measured": {
+        "run_id": "20261220T113919Z-S01-5mwi",
+        "factory": null,
+        "server": "83fb69bf0935b70b202329b5e403265df13d648d",
+        "server_image": "sha256:1a9a58abb27039318efd833b87157d20175d8a4c1cc1f84f7612af6b008b8328",
+        "server_image_revision": "83fb69bf0935b70b202329b5e403265df13d648d",
+        "client": "f3cf87fc330933625cb127ed2461e3b2417186ef",
+        "netcode": "07b50e313b7b9f5855176bfa7f2b0e73ba014e74",
+        "player_exe": "9806abde4a406ed6",
+        "scenario": "S01",
+        "scenario_version": 2,
+        "evidence_files": 52
+      },
+      "threshold": "complete and matching the run directory",
+      "earliest_event": null,
+      "event_candidates": 0,
+      "evidence": [
+        {
+          "file": "run.json",
+          "line": null,
+          "find": null,
+          "client": null,
+          "note": "artifact named by the check"
+        }
+      ],
+      "suspected_layer": "harness",
+      "layer_rule": "L2",
+      "alternative_layer": "harness",
+      "confidence": "low",
+      "guard_events_within_10s": [],
+      "in_host_stall_window": false,
+      "next_action": "Fix the provenance gap named in the check detail (commit, image, player build) and rerun; the evidence cannot grade a candidate."
+    },
+    {
+      "id": "host_guard",
+      "check": "host_guard",
+      "status": "INVALID",
+      "informational_breach": false,
+      "measured": {
+        "fired": [
+          "G5"
+        ]
+      },
+      "threshold": "no guard fires inside the window",
+      "earliest_event": {
+        "scenario_s": 4.041,
+        "wall_utc": "2026-12-20T11:41:11.096Z",
+        "client": null,
+        "what": "guard G5 first evidence 2026-12-20T11:41:11.096Z (13 event(s)): guard blind: more than 3 consecutive intervals without a sample"
+      },
+      "event_candidates": 1,
+      "evidence": [
+        {
+          "file": "host/anydesk-events.ndjson",
+          "line": 22,
+          "find": {
+            "ts": "2026-12-20T11:41:11.096Z"
+          },
+          "client": null,
+          "note": "guard G5 first evidence 2026-12-20T11:41:11.096Z (13 event(s)): guard blind: more than 3 consecutive intervals without a sample"
+        },
+        {
+          "file": "host/guard.ndjson",
+          "line": null,
+          "find": null,
+          "client": null,
+          "note": "artifact named by the check"
+        }
+      ],
+      "suspected_layer": "environment",
+      "layer_rule": "L1",
+      "alternative_layer": null,
+      "confidence": "high",
+      "guard_events_within_10s": [
+        {
+          "source": "anydesk-events.ndjson",
+          "kind": "log_blind",
+          "ts": "2026-12-20T11:41:11.096Z",
+          "offset_s": 0.0
+        },
+        {
+          "source": "anydesk-events.ndjson",
+          "kind": "log_blind",
+          "ts": "2026-12-20T11:41:16.139Z",
+          "offset_s": 5.04
+        },
+        {
+          "source": "anydesk-events.ndjson",
+          "kind": "log_blind",
+          "ts": "2026-12-20T11:41:06.010Z",
+          "offset_s": -5.09
+        }
+      ],
+      "in_host_stall_window": true,
+      "next_action": "Rerun on a quiet host (no remote-desktop session, no foreign build or antivirus load); the evidence of this run is not a verdict on the candidate."
+    }
+  ],
+  "rules": {
+    "layers": {
+      "L1": "the check is INVALID or is host_guard / host_quiet: environment",
+      "L2": "the run has a harness error, the check raised or is unknown, or it is a harness check (provenance, clients_*, ...): harness",
+      "L3": "a host guard event or a host-wide stall lies within +-10 s of the earliest event: environment (the default layer is kept as `alternative_layer`)",
+      "L4": "the default layer of the check (LAYER_BY_CHECK)",
+      "L5": "the check is not in the table: unknown"
+    },
+    "confidence": {
+      "high": "the layer comes from direct evidence (L1 INVALID/host check, L2 harness error, L3 a guard event within +-10 s) and the earliest event is located",
+      "medium": "the earliest event is located and a host guard recorded the run with no guard event within +-10 s, but the layer is the default prior of the check (L4)",
+      "low": "the earliest event is not located, or no guard evidence exists, or the layer is unknown, or the run is INVALID and the failure is not near a guard event"
+    },
+    "guard_window_s": 10.0,
+    "doc": "testlab/docs/FAILURE-SUMMARY.md"
+  }
+}

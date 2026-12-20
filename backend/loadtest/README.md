@@ -791,6 +791,73 @@ only a few KB/s and its server GC may not collect for the whole run (one gen0 co
 would free. Retained memory needs a forced collection: `GameServer.Tests/Bench/IdleEnemyRetentionBench.cs`
 (`BENCH_IDLE_RETENTION=1`) measures it in process. Record: `backend/docs/measurements/2026-12-15-map02-memory-557.md`.
 
+## G3 Windows client host
+
+`scripts/g3-win-instance.sh` creates, inspects and destroys the one temporary Windows instance that
+runs the rendered Unity client for the G3 soak (run family R1). Run it from Git Bash on the owner's
+Windows PC with AWS CLI v2 and working credentials; the region is fixed to `ap-southeast-2`.
+
+```bash
+cd backend/loadtest
+bash scripts/g3-win-instance.sh plan                 # read-only: AMI, subnet, guards, cost; creates nothing
+bash scripts/g3-win-instance.sh up --dry-run         # every mutating EC2 call with --dry-run (permission check)
+bash scripts/g3-win-instance.sh up --wait-ssh        # create, then wait until SSH answers
+bash scripts/g3-win-instance.sh status --show-ip     # state, instance-hours so far, optional public IP
+ssh -i ~/.ssh/rpg-g3-win-soak.pem Administrator@<public-ip>
+bash scripts/g3-win-instance.sh vm-udp-rule add --sg-id sg-<test VM> --port 7777-7787
+bash scripts/g3-win-instance.sh vm-udp-rule revoke --sg-id sg-<test VM>
+bash scripts/g3-win-instance.sh down                 # terminate, delete SG, key pair, pem, volume; then verify
+bash scripts/g3-win-instance.sh verify-down          # PASS/FAIL table, instance-hours and cost
+```
+
+**What `up` creates, and only this:** one on-demand `m7i-flex.large` from the latest Windows Server
+English Full Base AMI (public SSM parameter `/aws/service/ami-windows-latest/...`; `--os 2022` picks
+2022, and 2025 falls back to 2022 if its parameter is unreadable), a gp3 root volume (default and
+maximum 50 GiB, `DeleteOnTermination`), a new security group `rpg-g3-win-soak-sg`, a new key pair
+`rpg-g3-win-soak`, IMDSv2 required. The instance and its volume carry `Name=rpg-g3-win-soak` and
+`Purpose=R1`. It runs in the default VPC, in a default public subnet of an AZ that offers the type.
+No Elastic IP, no second instance, no purchase. `up` refuses to run while any instance with that
+`Name` tag is not terminated, or while the security group, key pair or pem of an earlier run still
+exists (run `down` first).
+
+**Access.** The security group allows TCP 22 (3389 only with `--rdp`, 5985 only with `--winrm`) from the caller's
+current public IP `/32` and nothing else. The IP is looked up at run time (`checkip.amazonaws.com`)
+and held in a shell variable: it is never printed, logged or written to the state file, and IPv4
+addresses in AWS error text are masked. If you switch network (or turn a VPN or WARP on or off) after
+`up`, the rule no longer matches: run `down` and `up` again, or edit the rule yourself. The private
+key is written only to `~/.ssh/rpg-g3-win-soak.pem` (mode 600) and is never printed. User data
+(PowerShell) installs and starts the OpenSSH Server capability, opens its firewall rule, makes
+PowerShell the default shell and writes the key pair's public key to
+`C:\ProgramData\ssh\administrators_authorized_keys` with the ACL OpenSSH requires. Allow 5 to 15
+minutes after `up` for first boot and that install; `up --wait-ssh` polls for it (30 min limit) and
+`C:\ProgramData\g3-userdata.log` on the instance holds the user-data transcript.
+
+**State and cost.** `~/.local/state/rpg-g3-win-soak/state.json` (outside the repo; override the
+directory with `G3_STATE_DIR`) records the instance, security group, key name, volume, launch time and
+the down time, never an IP. `status` and `verify-down` compute instance-hours from the instance's
+launch time to now, or to the termination time (the instance's state transition reason, else the
+recorded down time), and price them at `0.2071` USD/h (`G3_RATE_USD_PER_H` overrides).
+
+**Teardown.** `down` revokes the recorded VM rule, terminates the instance and waits for
+`instance-terminated`, deletes the security group (retrying until the network interface is gone), the
+key pair and the local pem, makes sure no volume tagged `Name=rpg-g3-win-soak` and `Purpose=R1`
+remains (an `available` one is deleted), then runs `verify-down`. `verify-down` exits non-zero if
+anything of the run is left. Run it again after any failure; `down` is safe to repeat.
+
+**Reaching the test VM.** `vm-udp-rule add --sg-id <VM security group> --port N[-M]` opens one
+inbound UDP range (at most 256 ports) on the VM's security group for the client instance's public IP
+`/32`, with the description `temp-g3-win-soak`, so the client can reach the game server's KCP port.
+`revoke` removes only inbound UDP rules whose description is exactly `temp-g3-win-soak`; the existing
+rule described `temp-run-lead-2026-12-15` and every other rule are never matched. The rule is
+recorded in the state file so `down` revokes it and `verify-down` checks that it is gone.
+
+`--dry-run` adds `--dry-run` to the mutating EC2 calls of `up`, `down` and `vm-udp-rule`. A call
+that needs a resource a dry run cannot create (the security group, the key pair) is reported as
+"not validated"; a missing IAM permission is reported as DENIED and fails. The script is
+`set -euo pipefail`; `bash -n` is clean. Git Bash path rewriting is switched off inside it
+(`MSYS_NO_PATHCONV`, `MSYS2_ARG_CONV_EXCL`), so `/aws/service/...` and `/dev/sda1` reach the CLI
+unchanged.
+
 ## Tests
 
 ```bash

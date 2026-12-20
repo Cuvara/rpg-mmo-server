@@ -1,0 +1,8 @@
+P1 PASS [client]: no --backend process and no session event in the last 120 s (residents allowed)
+P2 PASS [client]: AnyDesk mean CPU < 0.5 % and max < 1.0 % (the G3 cap) of host over 24 samples
+P3 NOT_APPLICABLE [client]: not applicable: the client host is declared unmanaged (no Orca inventory), attested by the operator: AWS Windows client host has no Orca
+P4 PASS [client]: build tools mean <= 2.0 %, MsMpEng mean < 5.0 % of host
+P5 PASS [client]: host CPU mean <= 50.0 % [shared-host: mean above 30.0 %]
+P6 PASS [server]: remote scratch stack running, not restarting, not unhealthy, each up >= 600 s (rpgs-gameserver, rpgs-gateway)
+P7 PASS [client]: window announced: 11:35Z 150min
+preflight-soak: OK; not applicable: P3 (24 samples over 120 s)

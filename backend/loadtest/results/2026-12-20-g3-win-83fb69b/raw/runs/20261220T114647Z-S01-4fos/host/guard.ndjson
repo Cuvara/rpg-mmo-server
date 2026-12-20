@@ -1,0 +1,12 @@
+{"ts":"2026-12-20T11:46:52.9524972Z","epoch":1797767212.952,"ad":[],"ad_cpu":0,"groups":{"build":0,"av":0,"agents":0,"node":0},"newproc":5,"cpu":64.23,"dpc":0,"intr":0,"own_cpu":65.7548,"mono":1561.509083,"first":true}
+{"ts":"2026-12-20T11:46:57.9694894Z","epoch":1797767217.969,"ad":[],"ad_cpu":0,"groups":{"build":0,"av":3.27,"agents":0,"node":0},"newproc":0,"cpu":13.43,"dpc":0.16,"intr":0.95,"own_cpu":1.1122,"mono":1566.4087048}
+{"ts":"2026-12-20T11:47:02.9714087Z","epoch":1797767222.971,"ad":[],"ad_cpu":0,"groups":{"build":0,"av":3.28,"agents":0,"node":0},"newproc":0,"cpu":27.47,"dpc":0.31,"intr":0.78,"own_cpu":0,"mono":1571.4068172}
+{"ts":"2026-12-20T11:47:07.9730028Z","epoch":1797767227.973,"ad":[],"ad_cpu":0,"groups":{"build":0,"av":2.031,"agents":0,"node":0},"newproc":0,"cpu":71.74,"dpc":0.46,"intr":0.46,"own_cpu":0.1543,"mono":1576.4693148}
+{"ts":"2026-12-20T11:47:12.9821435Z","epoch":1797767232.982,"ad":[],"ad_cpu":0,"groups":{"build":0,"av":1.092,"agents":0,"node":0},"newproc":0,"cpu":98.74,"dpc":0.63,"intr":0.47,"own_cpu":0,"mono":1581.432159}
+{"ts":"2026-12-20T11:47:17.9887131Z","epoch":1797767237.988,"ad":[],"ad_cpu":0,"groups":{"build":0,"av":2.497,"agents":0,"node":0},"newproc":0,"cpu":98.45,"dpc":0.93,"intr":0.62,"own_cpu":0,"mono":1586.4838381}
+{"ts":"2026-12-20T11:47:23.0008467Z","epoch":1797767243,"ad":[],"ad_cpu":0,"groups":{"build":0,"av":0.312,"agents":0,"node":0},"newproc":0,"cpu":99.21,"dpc":0.63,"intr":0.63,"own_cpu":0.1576,"mono":1591.4402239}
+{"ts":"2026-12-20T11:47:28.0129161Z","epoch":1797767248.012,"ad":[],"ad_cpu":0,"groups":{"build":0,"av":2.806,"agents":0,"node":0},"newproc":0,"cpu":54.59,"dpc":0,"intr":0.31,"own_cpu":0,"mono":1596.4472708}
+{"ts":"2026-12-20T11:47:33.0202998Z","epoch":1797767253.02,"ad":[],"ad_cpu":0,"groups":{"build":0,"av":1.872,"agents":0,"node":0},"newproc":0,"cpu":6.7,"dpc":0,"intr":0.47,"own_cpu":0.156,"mono":1601.4547026}
+{"ts":"2026-12-20T11:47:38.0213544Z","epoch":1797767258.021,"ad":[],"ad_cpu":0,"groups":{"build":0,"av":0.312,"agents":0,"node":0},"newproc":0,"cpu":0.8,"dpc":0,"intr":0,"own_cpu":0.1562,"mono":1606.455778}
+{"ts":"2026-12-20T11:47:43.0323126Z","epoch":1797767263.032,"ad":[],"ad_cpu":0,"groups":{"build":0,"av":0.156,"agents":0,"node":0},"newproc":0,"cpu":1.78,"dpc":0.16,"intr":0.31,"own_cpu":0,"mono":1611.4669205}
+{"ts":"2026-12-20T11:47:48.0414565Z","epoch":1797767268.041,"ad":[],"ad_cpu":0,"groups":{"build":0,"av":0.312,"agents":0,"node":0},"newproc":0,"cpu":2.68,"dpc":0,"intr":0,"own_cpu":0.156,"mono":1616.476206}

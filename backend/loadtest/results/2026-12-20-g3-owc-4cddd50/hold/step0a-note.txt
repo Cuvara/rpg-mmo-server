@@ -1,0 +1,1 @@
+0a deviation note 2026-12-20T18:30:31Z: 1-min load 1.20-2.45 from 18:08Z to 18:29Z, never below 1.5 for 5 min; runner_workers 0; dockerd lifetime CPU 27% of one core (297579 s / 1088559 s); proceeded at 18:30Z
