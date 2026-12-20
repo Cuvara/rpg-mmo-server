@@ -201,14 +201,49 @@ tenant_tls_key_encrypt() {
     mv -- "$tmp" "$out" || tenant_fail 'Cannot publish TLS ciphertext'
 }
 
-tenant_runtime_root_validate() {
-    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} fs owner mode
+tenant_runtime_ownership_refuse() {
+    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}
+    printf 'tenant: TENANT_RUNTIME_DIR contains a path not owned by the effective user: %s\n' "$1" >&2
+    printf 'Remediation: docker ps -aq --filter label=com.docker.compose.project=%q | xargs -r docker stop; sudo rm -rf -- %q\n' "$PROJECT" "$root/$TENANT_ID" >&2
+    printf 'If the runtime root is empty of other tenants, remove it with: sudo rmdir -- %q\n' "$root" >&2
+    exit 1
+}
+
+# Read-only guard: callers run this BEFORE locking, watch/volume updates,
+# firewall revocation or retirement. A TLS key owned by its container uid is
+# expected; every directory (including Docker-created leftovers) must be ours.
+tenant_runtime_preflight() {
+    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} path owner uid mode
     [[ $root == /* && $root != / && ! -L $root ]] || tenant_fail 'TENANT_RUNTIME_DIR must be an absolute directory without a symlink'
+    [[ $(realpath -m -- "$root") == "$root" ]] || tenant_fail 'TENANT_RUNTIME_DIR must be a canonical path without symlinks'
     if [[ -e $root && ! -d $root ]]; then tenant_fail "TENANT_RUNTIME_DIR is not a directory"; fi
+    uid=$(id -u)
+    for path in "$root" "$root/$TENANT_ID" "$root/$TENANT_ID/tls"; do
+        [[ ! -L $path ]] || tenant_fail 'Tenant runtime TLS path must not be a symlink'
+        [[ -e $path ]] || continue
+        owner=$(stat -c '%u' -- "$path" 2>/dev/null || printf '')
+        [[ $owner == "$uid" ]] || tenant_runtime_ownership_refuse "$path"
+        [[ -d $path ]] || tenant_fail "Tenant runtime TLS path is not a directory: $path"
+    done
+    if [[ -d $root/$TENANT_ID ]]; then
+        while IFS= read -r -d '' path; do
+            [[ ! -L $path ]] || tenant_fail 'Tenant runtime TLS path must not be a symlink'
+            owner=$(stat -c '%u' -- "$path" 2>/dev/null || printf '')
+            [[ $owner != "$uid" ]] || continue
+            if [[ $path == "$root/$TENANT_ID/tls/tls.key" && -f $path && $owner == 65532 ]]; then
+                mode=$(stat -c '%a' -- "$path" 2>/dev/null || printf '')
+                [[ $mode != 400 ]] || continue
+            fi
+            tenant_runtime_ownership_refuse "$path"
+        done < <(find "$root/$TENANT_ID" -mindepth 1 -print0)
+    fi
+}
+
+tenant_runtime_root_validate() {
+    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} fs mode
+    tenant_runtime_preflight
     if [[ ! -e $root ]]; then (umask 077; mkdir -m 700 -- "$root") || tenant_fail 'Cannot create TENANT_RUNTIME_DIR safely'; fi
-    owner=$(stat -c '%u' -- "$root" 2>/dev/null || printf '')
     mode=$(stat -c '%a' -- "$root" 2>/dev/null || printf '')
-    [[ $owner == "$(id -u)" ]] || tenant_fail 'TENANT_RUNTIME_DIR must be owned by the effective user'
     [[ $mode == 700 ]] || tenant_fail 'TENANT_RUNTIME_DIR must have mode 0700'
     case ${TENANT_RUNTIME_FS_CHECK:-auto} in
         skip) ;;
@@ -228,17 +263,24 @@ tenant_runtime_tls_prepare() {
     tenant_runtime_root_validate
     tls_dir=$root/$TENANT_ID/tls
     [[ ! -L "$root/$TENANT_ID" && ! -L "$tls_dir" ]] || tenant_fail 'Tenant runtime TLS path must not be a symlink'
-    tenant_runtime_tls_remove || tenant_fail 'Cannot clean previous tenant runtime TLS directory'
     TENANT_RUNTIME_TLS_DIR=$tls_dir
     TENANT_RUNTIME_CLEANUP_ON_EXIT=1
     TENANT_RUNTIME_KEEP=0
+    # An existing directory may be mounted by any tenant container, including
+    # during a failed rollback. Never unlink it, even when refreshing the pair.
+    if [[ -d $tls_dir || ${1:-} == preserve ]]; then TENANT_RUNTIME_KEEP=1; fi
+    if [[ -s $tls_dir/tls.key && -f $tls_dir/tls.key && -f $tls_dir/tls.crt &&
+          $(stat -c '%a' -- "$tls_dir/tls.key") == 400 ]] && cmp -s -- "$TLS_CERT_DIR/tls.crt" "$tls_dir/tls.crt"; then
+        return 0
+    fi
     mkdir -p -- "$tls_dir" || tenant_fail 'Cannot create tenant runtime TLS directory'
     chmod 755 -- "$root/$TENANT_ID" "$tls_dir" || tenant_fail 'Cannot set tenant runtime TLS directory mode'
     cp -- "$TLS_CERT_DIR/tls.crt" "$tls_dir/tls.crt" || tenant_fail 'Cannot copy tenant runtime TLS certificate'
     chmod 644 "$tls_dir/tls.crt" || tenant_fail 'Cannot set tenant runtime TLS certificate mode'
     key_tmp=$tls_dir/.tls.key.$$
+    TENANT_SECRET_TEMP_FILES+=("$key_tmp")
     if ! (umask 077; "${TENANT_AGE_ARGS[@]}" -d -i "$TENANT_SECRETS_IDENTITY_RESOLVED" < "$TLS_CERT_DIR/tls.key.age" > "$key_tmp"); then
-        rm -rf -- "$root/$TENANT_ID"
+        rm -f -- "$key_tmp"
         tenant_fail 'Cannot decrypt tenant TLS private key'
     fi
     chmod 400 "$key_tmp" || tenant_fail 'Cannot protect tenant runtime TLS key'
@@ -247,7 +289,6 @@ tenant_runtime_tls_prepare() {
     mv -- "$key_tmp" "$tls_dir/tls.key" || tenant_fail 'Cannot publish tenant runtime TLS key'
     TENANT_RUNTIME_TLS_DIR=$tls_dir
     TENANT_RUNTIME_CLEANUP_ON_EXIT=1
-    TENANT_RUNTIME_KEEP=0
 }
 
 tenant_runtime_tls_remove() {
@@ -298,6 +339,15 @@ tenant_secret_plain_remove() {
 
 tenant_secrets_cleanup() {
     local file
+    # A hard link retains the old env inode across the atomic rename. Before
+    # rename, only unlink the extra name; afterwards destroy its secret bytes.
+    if [[ -n ${TEMP_MIGRATE_OLD:-} && -e $TEMP_MIGRATE_OLD ]]; then
+        if [[ $TEMP_MIGRATE_OLD -ef ${TEMP_MIGRATE_ENV:-} ]]; then rm -f -- "$TEMP_MIGRATE_OLD"
+        else tenant_secret_plain_remove "$TEMP_MIGRATE_OLD"; fi
+    fi
+    if [[ -n ${TENANT_PROVISION_NEW_STORE:-} && ! -e $ENV_FILE ]]; then
+        rm -f -- "$TENANT_PROVISION_NEW_STORE"
+    fi
     for file in "${TENANT_SECRET_TEMP_FILES[@]}"; do rm -f -- "$file" || true; done
     [[ -z ${TEMP_SECRETS_RECIPIENTS:-} ]] || rm -f -- "$TEMP_SECRETS_RECIPIENTS"
     if [[ ${TENANT_RUNTIME_CLEANUP_ON_EXIT:-0} == 1 && ${TENANT_RUNTIME_KEEP:-0} != 1 ]]; then

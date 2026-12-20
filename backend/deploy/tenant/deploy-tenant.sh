@@ -130,9 +130,6 @@ if ((${#PREFLIGHT_MISSING[@]} > 0)); then
     exit 1
 fi
 
-tenant_runtime_tls_prepare
-tenant_smoke_init
-
 FROM_REF=$ENV_IMAGE FROM_ID='' HAD_CONTAINER=0 TO_ID='' FAIL_REASON='' HEALTH_REASON=''
 ROLLBACK_BY_ID=0 ROLLBACK_TARGET=''
 
@@ -163,6 +160,10 @@ fi
 TO_ID=${TO_ID%$'\r'}
 
 # Step 3: the image the tenant runs now.
+# From this first compose call onwards, containers may mount the runtime pair.
+# Keep it through every abort/rollback, and reuse its directory inode.
+tenant_runtime_tls_prepare preserve
+tenant_smoke_init
 if ccapture ps -q "${SERVICES[0]}" && [[ -n $CAPTURED ]]; then
     CONTAINER=${CAPTURED%%$'\n'*}
     CONTAINER=${CONTAINER%$'\r'}

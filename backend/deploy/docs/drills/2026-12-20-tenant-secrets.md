@@ -13,9 +13,10 @@ until its next recreate. The successful smoke does not cover that consumer.
 See [Consumer restart gap](#consumer-restart-gap) before treating this drill as
 complete verification of rotation behavior.
 
-The filename retains the December 16 path assigned by the dispatch. Orca's
-restart and the subsequent access block delayed execution until December 20;
-all live timestamps below are UTC on December 20.
+The record and evidence directory are dated December 20 to match the live
+execution timestamps (UTC). They were renamed from the dispatch's December 16
+path during review fixes; evidence path labels were updated, and the original
+artifact hashes still describe the bytes captured before that rename.
 
 ## Scope and source
 
@@ -47,7 +48,7 @@ against SHA-256 before extraction:
 The candidate's game server was built twice with labels
 `drill.tenant-secrets=base|new`, producing distinct image IDs for an actual
 deployment swap. Its gateway was built with a drill tag too. All three image
-revision labels equal the candidate SHA; [images.json](2026-12-16-tenant-secrets/images.json)
+revision labels equal the candidate SHA; [images.json](2026-12-20-tenant-secrets/images.json)
 records the full IDs. The two game server images have the same source and
 different drill labels; this is a deployment-mechanics check, not a gameplay
 upgrade. The tags were `rpg-mmo/gameserver-dotnet:tsec1220-base`,
@@ -57,7 +58,7 @@ The VM had no Go on PATH. A smoketest was built locally from the candidate's
 unchanged tracked `backend/smoketest` and `backend/shared` sources, using
 Go 1.27.0, `GOOS=linux GOARCH=amd64 CGO_ENABLED=0`, `-mod=readonly -trimpath`.
 Its SHA-256 is `a3887d4d16ea6c9aab015c5a0e931efce560458ca58aabf8659462477e453bf2`.
-[Build information](2026-12-16-tenant-secrets/smoketest-build-info.txt) records
+[Build information](2026-12-20-tenant-secrets/smoketest-build-info.txt) records
 the revision and `vcs.modified=true` because the untracked drill artifacts were
 present. `git diff --exit-code -- backend/shared backend/smoketest` exited 0.
 Go 1.26 parity was not checked in this worker. No Go installation was added to
@@ -66,7 +67,7 @@ the VM.
 ## Access and measurement hold
 
 The initial SSH attempt timed out before remote execution; its exact output
-is in [ssh-access.log](2026-12-16-tenant-secrets/ssh-access.log).
+is in [ssh-access.log](2026-12-20-tenant-secrets/ssh-access.log).
 Read-only AWS discovery showed the instance running, but no SSH source rule
 matching `<operator-ip>`. The run lead restored access through the shared rule
 `temp-run-lead-2026-12-15` (`sgr-0e975474b7bb3f7f8`). This worker added, changed
@@ -87,22 +88,22 @@ note=ctx_4bf17b205c2f
 ```
 
 Set: **06:12:20.035 UTC**. Clear: **06:30:32.240 UTC**, after purge; absence
-confirmed. [hold-set.json](2026-12-16-tenant-secrets/hold-set.json),
-[hold-readback.json](2026-12-16-tenant-secrets/hold-readback.json) and
-[hold-clear.json](2026-12-16-tenant-secrets/hold-clear.json) record these steps.
+confirmed. [hold-set.json](2026-12-20-tenant-secrets/hold-set.json),
+[hold-readback.json](2026-12-20-tenant-secrets/hold-readback.json) and
+[hold-clear.json](2026-12-20-tenant-secrets/hold-clear.json) record these steps.
 No renewal was needed: the hold never approached the 20-minute renewal margin.
 The five recent CD runs were all complete when checked after hold acquisition;
 the latest was successful run `49985332207` at `b53e2b534aa43db96c437ce0e9fbc42228eae48f`.
 
 The host had a 48 GB root filesystem, approximately 21 GB free before builds,
 and `/dev/shm` was tmpfs. Disk remained above 20 GB free during the first build.
-[host.log](2026-12-16-tenant-secrets/host.log) records the setup observations;
+[host.log](2026-12-20-tenant-secrets/host.log) records the setup observations;
 the task lead's earlier December 16 disk figures were not used as current data.
 
 ## Results and timings
 
 The executed commands, timestamps, durations, return codes and output-match
-counts are in [phases.jsonl](2026-12-16-tenant-secrets/phases.jsonl), with a log
+counts are in [phases.jsonl](2026-12-20-tenant-secrets/phases.jsonl), with a log
 for every recorded command. There are **31 command records, 0 unexpected
 command exits and 0 raw-output secret matches**. The separate failed audit
 helper attempt is preserved and explained below; it is not hidden in that
@@ -124,7 +125,7 @@ command count.
 | Deprovision | Exit 0; encrypted store and TLS pair retired | 0.205 |
 | Purge | Exit 0; retired ciphertext and retained tenant volumes removed | 0.775 |
 
-[migration.json](2026-12-16-tenant-secrets/migration.json) confirms the two
+[migration.json](2026-12-20-tenant-secrets/migration.json) confirms the two
 ciphertext files were mode 0600 and that no active secret assignment remained
 in the config file. Non-secret image settings in the throwaway env file were
 pointed at the drill's base and gateway tags before migration.
@@ -143,9 +144,9 @@ changed; TLS changed its certificate pin and retained the env-store values.
 | unused | 5 | 0.238 | None by design; no service restart | 7/0/3 |
 | tls, `--client-release` | New certificate and encrypted private key | 7.642 | 7/0/3 | 7/0/3 |
 
-[rotations.json](2026-12-16-tenant-secrets/rotations.json) lists changed key
+[rotations.json](2026-12-20-tenant-secrets/rotations.json) lists changed key
 names and pin-change booleans. The retained
-[rotation history](2026-12-16-tenant-secrets/tsec1220.secrets.tsv) contains seven
+[rotation history](2026-12-20-tenant-secrets/tsec1220.secrets.tsv) contains seven
 `rotated / verified` rows, 06:28:46 through 06:29:46 UTC, and no secret values.
 
 The 15 smokes comprise initial smoke, deploy's smoke, the six verifying
@@ -182,8 +183,8 @@ removed it before the full scan. Recursive, binary-capable `sudo grep -r -a -F
 | After deploy, before rotations | 41 | 5, all exit 1 with empty stderr | 0 | Exit 0, 1 file |
 | After the last rotation and smoke | 82, including historical values | 5, all exit 1 with empty stderr | 0 | Exit 0, 1 file |
 
-Evidence: [audit-after-deploy.json](2026-12-16-tenant-secrets/audit-after-deploy.json)
-and [audit-after-rotations.json](2026-12-16-tenant-secrets/audit-after-rotations.json).
+Evidence: [audit-after-deploy.json](2026-12-20-tenant-secrets/audit-after-deploy.json)
+and [audit-after-rotations.json](2026-12-20-tenant-secrets/audit-after-rotations.json).
 The overlapping scopes are deliberate. These are file-content checks, not
 proofs about freed blocks, snapshots, swap or every filesystem on the host.
 
@@ -211,10 +212,10 @@ the diagnostic captured this exact error without any secret value:
 grep: /var/lib/docker/containers/7c78e45d0b27/config.v2.json: No such file or directory
 ```
 
-The original [run-failed.py](2026-12-16-tenant-secrets/run-failed.py),
-[status-lifecycle.json](2026-12-16-tenant-secrets/status-lifecycle.json),
-[assertion-diagnostic.json](2026-12-16-tenant-secrets/assertion-diagnostic.json)
-and [proposed correction](2026-12-16-tenant-secrets/harness-correction.patch)
+The original [run-failed.py](2026-12-20-tenant-secrets/run-failed.py),
+[status-lifecycle.json](2026-12-20-tenant-secrets/status-lifecycle.json),
+[assertion-diagnostic.json](2026-12-20-tenant-secrets/assertion-diagnostic.json)
+and [proposed correction](2026-12-20-tenant-secrets/harness-correction.patch)
 are retained. The diagnostic verified the real full-ID files contained the
 documented residual, while reproducing the short-ID lookup errors. Its
 additional control ran entirely in tmpfs and was removed.
@@ -222,11 +223,11 @@ additional control ran entirely in tmpfs and was removed.
 The worker stopped and asked the coordinator. In message `msg_44e8a5f2b374`,
 the coordinator approved adding **`--no-trunc` to the drill helper only** and
 clarified that the stop rule applies to product `tenant/*.sh` failures. No
-product script failed or was changed. The corrected [run.py](2026-12-16-tenant-secrets/run.py)
+product script failed or was changed. The corrected [run.py](2026-12-20-tenant-secrets/run.py)
 resumed at `finish_after_deploy`, reloading the encrypted audit history. It
 repeated the post-deploy audit and then completed the rotations and cleanup;
 successful provisioning, migration, start and deploy were not repeated.
-[status-resume.json](2026-12-16-tenant-secrets/status-resume.json) records the
+[status-resume.json](2026-12-20-tenant-secrets/status-resume.json) records the
 completed resume.
 
 ## Cleanup and isolation
@@ -234,26 +235,26 @@ completed resume.
 Stop removed the runtime tenant directory and retained three data volumes.
 Deprovision retired the encrypted store and TLS directory; purge used the
 explicit disposable-data waiver `disposable-tenant-secrets-drill-20261220`.
-The [purge record](2026-12-16-tenant-secrets/tsec1220.json) and
-[cleanup.json](2026-12-16-tenant-secrets/cleanup.json) record their removal.
+The [purge record](2026-12-20-tenant-secrets/tsec1220.json) and
+[cleanup.json](2026-12-20-tenant-secrets/cleanup.json) record their removal.
 There were zero remaining tenant containers, volumes and networks. The three
 drill image tags were removed. BuildKit cache was retained; no daemon-wide
 prune was run.
 
 The identity and encrypted audit history were deleted after purge. The runtime
 root was removed. All 29 pre-existing containers matched the
-[before](2026-12-16-tenant-secrets/before.json) and
-[after](2026-12-16-tenant-secrets/after.json) snapshots exactly on ID, name,
+[before](2026-12-20-tenant-secrets/before.json) and
+[after](2026-12-20-tenant-secrets/after.json) snapshots exactly on ID, name,
 image ID, state, start time and restart count.
 
 After hold clearance, sanitized evidence was archived and copied locally.
 Both sides agreed on archive SHA-256
 `d83a5fa1b8785560e3d27d63ead888f4dcd7e09c7620092511ec3cc4f3d7db9a`.
-The scoped [finalizer](2026-12-16-tenant-secrets/finalize.py), run through sudo,
+The scoped [finalizer](2026-12-20-tenant-secrets/finalize.py), run through sudo,
 rechecked the zero tenant resource counts, absence of tmpfs artifacts and the
 29-container baseline before deleting only this drill's resolved directory
 and evidence archive. At **06:31:15.691 UTC**,
-[final-cleanup.json](2026-12-16-tenant-secrets/final-cleanup.json) confirmed both
+[final-cleanup.json](2026-12-20-tenant-secrets/final-cleanup.json) confirmed both
 paths absent and all 29 baseline containers unchanged. No tenant secret value
 or private age identity was copied into the evidence directory.
 
@@ -298,7 +299,7 @@ checks and requested live drill only. Backup/export correctness, recovery
 recipients, failure-injection cleanup, rotation rollback and persistence
 recovery are not established by this live run.
 
-Changed paths are this report and its `2026-12-16-tenant-secrets/` evidence
+Changed paths are this report and its `2026-12-20-tenant-secrets/` evidence
 directory only. No branch switch, stage, stash, commit, merge or push was
 performed. The task lead owns the changelog, product follow-up, verification
 and commits. The stale rpg-factory install advisory was present; this worker
@@ -318,17 +319,17 @@ After `tenant.sh rotate tsecn1220 nakama --apply`, the store and the running
 Both differed from their pre-rotation hashes, and the running container ID
 changed. This verifies the consumer restart fix raised in the first drill.
 
-The evidence is separate in [follow-up-nakama/](2026-12-16-tenant-secrets/follow-up-nakama/).
+The evidence is separate in [follow-up-nakama/](2026-12-20-tenant-secrets/follow-up-nakama/).
 The first run's 62 evidence files remain byte-for-byte unchanged; the original
 17,391 bytes of this report are preserved, with this section appended.
-[original-files-check.json](2026-12-16-tenant-secrets/follow-up-nakama/original-files-check.json)
+[original-files-check.json](2026-12-20-tenant-secrets/follow-up-nakama/original-files-check.json)
 records the comparison against a hash manifest captured before this follow-up.
 
 ### Wait and deploy hold
 
 The read-only wait began at **06:39:13 UTC**. At the next scheduled check,
 **06:44:22 UTC**, both shared and legacy hold paths were absent. The wait was
-**309 seconds**; [wait.json](2026-12-16-tenant-secrets/follow-up-nakama/wait.json)
+**309 seconds**; [wait.json](2026-12-20-tenant-secrets/follow-up-nakama/wait.json)
 records times only. No tenant action or VM drill file creation occurred during
 the wait, and no existing hold was overwritten or removed.
 
@@ -338,9 +339,9 @@ exclusively at **06:44:48.556 UTC**, owner `tenant-secrets-drill`, task
 `s4-e-tenant-secrets/tenant-secrets`, expiry **07:44:48 UTC**, mode 0640,
 dispatch note `ctx_0b894f97307a`. It was cleared after purge at
 **06:46:35.733 UTC**, with absence confirmed. See
-[hold-set.json](2026-12-16-tenant-secrets/follow-up-nakama/hold-set.json),
-[hold-readback.json](2026-12-16-tenant-secrets/follow-up-nakama/hold-readback.json)
-and [hold-clear.json](2026-12-16-tenant-secrets/follow-up-nakama/hold-clear.json).
+[hold-set.json](2026-12-20-tenant-secrets/follow-up-nakama/hold-set.json),
+[hold-readback.json](2026-12-20-tenant-secrets/follow-up-nakama/hold-readback.json)
+and [hold-clear.json](2026-12-20-tenant-secrets/follow-up-nakama/hold-clear.json).
 SSH used the run lead's existing access; this worker made zero security-group
 changes. The operator address is absent from the follow-up files.
 
@@ -351,8 +352,8 @@ The candidate was transferred as a `git archive` with SHA-256
 before extraction. The smoke binary was built locally from this HEAD using
 Go 1.27.0, `GOOS=linux GOARCH=amd64 CGO_ENABLED=0`, `-mod=readonly -trimpath`;
 its SHA-256 was `2537cd45a679a3e2443e6715f090e533af0a271c0fb205f8f4b89e62197bf046`.
-[source.json](2026-12-16-tenant-secrets/follow-up-nakama/source.json) and
-[smoketest-build-info.txt](2026-12-16-tenant-secrets/follow-up-nakama/smoketest-build-info.txt)
+[source.json](2026-12-20-tenant-secrets/follow-up-nakama/source.json) and
+[smoketest-build-info.txt](2026-12-20-tenant-secrets/follow-up-nakama/smoketest-build-info.txt)
 record provenance. No Go toolchain was installed on the VM.
 
 Three dedicated image tags were built from the fix commit:
@@ -360,7 +361,7 @@ Three dedicated image tags were built from the fix commit:
 `rpg-mmo/gameserver-dotnet:tsecn1220-new`, `rpg-mmo/gateway:tsecn1220`.
 The two game-server images differ by drill label, forcing a real deploy swap.
 All revision labels equal the fix SHA; IDs are in
-[images.json](2026-12-16-tenant-secrets/follow-up-nakama/images.json).
+[images.json](2026-12-20-tenant-secrets/follow-up-nakama/images.json).
 
 | Tenant command / check | Result | Seconds |
 |---|---|---:|
@@ -375,7 +376,7 @@ All revision labels equal the fix SHA; IDs are in
 | `purge tsecn1220 --waiver nakama-fix-throwaway-20261220 --apply --json` | Exit 0 | 0.516 |
 
 The 15 timestamped records in
-[phases.jsonl](2026-12-16-tenant-secrets/follow-up-nakama/phases.jsonl) include
+[phases.jsonl](2026-12-20-tenant-secrets/follow-up-nakama/phases.jsonl) include
 host discovery, three builds, identity creation, these tenant commands, two
 explicit smokes and image removal. All **15 commands exited 0**, with **0
 raw-output secret matches**. The four smoke summaries (deploy, explicit
@@ -399,7 +400,7 @@ and comparison booleans were written; no raw key value was printed or saved.
 
 The game-server container changed from ID prefix `a615e12e37a5` to
 `d04d51de1169`; full IDs and all four hash comparisons are in
-[http-key-comparison.json](2026-12-16-tenant-secrets/follow-up-nakama/http-key-comparison.json).
+[http-key-comparison.json](2026-12-20-tenant-secrets/follow-up-nakama/http-key-comparison.json).
 Both snapshots selected a running container via the exact tenant project and
 `gameserver-dotnet` service labels. This proves the requested environment-key
 propagation; no reward transaction or catalog-authentication RPC was invoked
@@ -420,8 +421,8 @@ Sanitized evidence was copied locally with matching archive SHA-256
 `f7547ca76722e03d5388d3b2e3e7f566d1df130aa830237af499571928a1db22`.
 At **06:47:07.402 UTC**, the scoped finalizer rechecked the baseline and zero
 tenant counts, then removed only this follow-up's VM directory and evidence
-archive. [cleanup.json](2026-12-16-tenant-secrets/follow-up-nakama/cleanup.json),
-[final-cleanup.json](2026-12-16-tenant-secrets/follow-up-nakama/final-cleanup.json)
+archive. [cleanup.json](2026-12-20-tenant-secrets/follow-up-nakama/cleanup.json),
+[final-cleanup.json](2026-12-20-tenant-secrets/follow-up-nakama/final-cleanup.json)
 and the retained purge record provide the cleanup evidence.
 
 With `RPG_FACTORY_WORKSPACE=C:/Workspaces/UnityIndie`, Python syntax checks

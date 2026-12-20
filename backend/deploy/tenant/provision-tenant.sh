@@ -46,6 +46,9 @@ for key in "${LIMIT_KEYS[@]}"; do
     [[ -n ${LIMITS[$key]} ]] || tenant_fail "Empty resource limit: $key"
 done
 if [[ $APPLY == 1 ]]; then tenant_secrets_config; fi
+if [[ $APPLY == 1 && $TENANT_TLS == 1 && $(id -u) != 0 ]]; then
+    sudo -n true 2>/dev/null || tenant_fail 'Cannot set tenant TLS key owner at start: sudo -n true failed; nothing published'
+fi
 tenant_lock
 declare -A RESERVED=() VALUES=() SEEN_SECRETS=() DEFAULT_SECRETS=() STORED_VALUES=()
 for key in "${LIMIT_KEYS[@]}"; do VALUES[$key]=${LIMITS[$key]}; done
@@ -296,6 +299,9 @@ if [[ $APPLY == 1 ]]; then
         printf '%s\n' "$ROW" >> "$TEMP_REGISTRY"
     fi
     tenant_assert_locked
+    # Until the env is published, a new store is an unpublished candidate.
+    # EXIT must remove it if publishing the TLS pair or env fails.
+    if [[ ! -e $(tenant_secrets_path) ]]; then TENANT_PROVISION_NEW_STORE=$(tenant_secrets_path); fi
     tenant_secrets_write "$(tenant_secrets_path)"
     if [[ $TENANT_TLS == 1 && ! -d $TLS_CERT_DIR ]]; then
         mkdir -p -- "$STATE_DIR/tls"

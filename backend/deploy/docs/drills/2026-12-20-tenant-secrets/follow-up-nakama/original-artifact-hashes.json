@@ -2,255 +2,255 @@
   "captured_before_followup": true,
   "files": [
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets.md",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets.md",
       "sha256": "148d6992291b303b54cc7b80ba09d5c4c7bba93f0c2bbc996013767e633fd408"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/access-check.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/access-check.json",
       "sha256": "affe7799c78eaa114312df130724aa76918b4de13b7df30ea60601f7e3991556"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/after.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/after.json",
       "sha256": "9157c5880d78d191a5d106558156fa775c2f1a65dad071b433dbf5ac13f53581"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/age-identity.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/age-identity.log",
       "sha256": "d4f8b95d74eb67689edf37bd69179c2882dbb5ce60729a5bb70771d9152d5a1b"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/assertion-diagnostic.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/assertion-diagnostic.json",
       "sha256": "b6516d9bcce3bafc7e33745abd82b42baec1f952d9aa9e09a1871180c27d8419"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/audit-after-deploy.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/audit-after-deploy.json",
       "sha256": "37bf2210177dc49a0a2b1bbd66710f469e9ee1f95bd6b026baedc0a9fa5f38b5"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/audit-after-rotations.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/audit-after-rotations.json",
       "sha256": "43e8a3f7e267efefdef8d71d2455b639c21ae8e1a56483f5e41e2020c9ba318c"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/before.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/before.json",
       "sha256": "9157c5880d78d191a5d106558156fa775c2f1a65dad071b433dbf5ac13f53581"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/build-base.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/build-base.log",
       "sha256": "fef71a83ec6920747a440f4bcf3fec7d5959dd84b07714696449630b4e9b3c95"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/build-gateway.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/build-gateway.log",
       "sha256": "38331d8903d1a8c10c373922d6749504260cada432ff10bc93ab803a54b5b4ff"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/build-new.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/build-new.log",
       "sha256": "5cba1ff604ab3daed43046c1d5014726ca606d49f62e585293da8c63f762dae9"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/cleanup.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/cleanup.json",
       "sha256": "d7d26b643f37071bd528d65f235a55c01d1cf500b6412fb923dc3c2c01ed4533"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/deploy.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/deploy.log",
       "sha256": "90f5533ae71d4e05bcb7e1622450f0f4d2e859c88ad22e4e3cb745b031803b86"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/deprovision.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/deprovision.log",
       "sha256": "d44f52ee120f441974cb4a8636db643e0d9e2e6c87ec2c39713d615915108d14"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/diagnose.py",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/diagnose.py",
       "sha256": "e6b26b4fec9beaf3abc237c8a8cb685a69a9037f83b54e5d1f81ce02638d1ca6"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/final-cleanup.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/final-cleanup.json",
       "sha256": "81836fee4b2e46e180b496e9bd0cdaa18fcd6289742c9fd839bb501d7b5c4488"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/finalize.py",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/finalize.py",
       "sha256": "898d0317a5d538356a41ba667972091d625fd7d4b21d90a7a42cbd4c0d9a3ed1"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/harness-correction.patch",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/harness-correction.patch",
       "sha256": "64bae72cb606fd634ec68c7e8e704306e0afacbffa5b067f674a7d8a613db79a"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/hold-clear.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/hold-clear.json",
       "sha256": "d293e831b7b7415b68754b2caadde803272279b47f909207d903fe071adc1ebb"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/hold-readback.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/hold-readback.json",
       "sha256": "4b6881944ecfc23cd9091cb9d7bcdf754c27668a8df2e7a37b055a188c10a72d"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/hold-set.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/hold-set.json",
       "sha256": "499b6be6351609d674d09d1101471f46715902d38f1c5cd7eea72b491cc2a238"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/hold.py",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/hold.py",
       "sha256": "396ece6fb866e989f3ffb77fcb5c2a7aa8bdeeca69d28586195c08cdfde2336d"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/host.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/host.log",
       "sha256": "8777eeee3fa7202358d08be4876d1b4a07dba178eaa2dfd928018f71e0dfa8ec"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/images.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/images.json",
       "sha256": "abe3400b8b7038508c66de2cd32203d6557534586cda198c4478d93e5876652c"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/initial-smoke.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/initial-smoke.log",
       "sha256": "b87774f13b8bc53272124a78cf916b2b77330bd3ed68fff2349937af19be17a5"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/legacy-provision.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/legacy-provision.log",
       "sha256": "7873d1042670bdafcf63bddd30a5744fe4e8bf3032fca1dc34113e34ff1d0814"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/migration-apply.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/migration-apply.log",
       "sha256": "f6472f406bb143c3a0ba4e02cc67c369646fe9fa7c144739aa92b92d57e53114"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/migration-plan.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/migration-plan.log",
       "sha256": "098af17d6411f3e31bc371f9d06500149a41eda3f207e0c911847c0a60543d82"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/migration-repeat.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/migration-repeat.log",
       "sha256": "76849f218a95f4e90cae94fca0fc84cfb4ef27e2ac55394ffa2f9b277e90353b"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/migration.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/migration.json",
       "sha256": "9145e3abafc501744465351cf87d4ea0a4a45b010555071901027b832342fdfa"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/phases.jsonl",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/phases.jsonl",
       "sha256": "ef6a144ccec9a8f161daee52bbdc35158b594812ef217ff7faa23b2461848607"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/purge.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/purge.log",
       "sha256": "f826fd666b011c5030c50e79fb4d0aefbbe3f8a52f32b590eeed4f65507a8c22"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/remove-images.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/remove-images.log",
       "sha256": "466f6970f37924fb1f36975fb17d9a316fd8b4bd9fab93944ec2a400f9b14d97"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/rotate-client.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/rotate-client.log",
       "sha256": "ca1c7fa7e28df4621a7d5712c9a5d9ef8f9e64b8d4b6750e1f052debf28038c2"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/rotate-database.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/rotate-database.log",
       "sha256": "5fe13a77eadf24f2793f1dccc8f9e4439ec92675816b73663867c151f1561eab"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/rotate-nakama.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/rotate-nakama.log",
       "sha256": "c931f6fd315372e442630b2c8653b6fdb72c05ee4723b626df65b83234fa7997"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/rotate-redis.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/rotate-redis.log",
       "sha256": "baf7be0efaf3b135905950b5f1950bd174a035e212c1d23e185fbed1851c2e02"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/rotate-tls.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/rotate-tls.log",
       "sha256": "5c18676498ddb0f548993953e12152df51a6a84bca3831a5dad506d7f9e0b8a7"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/rotate-token.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/rotate-token.log",
       "sha256": "7b527873f522ded5d84700ca085d150a4eb89015c87642fb4e96d55c2776cc10"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/rotate-unused.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/rotate-unused.log",
       "sha256": "5812af06ad2f60539f3ac6acef1cc67ef10de3cb66030202941d658be4b85b01"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/rotations.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/rotations.json",
       "sha256": "c2701a0db85f77fa5dd17ae37753b73b8205a4e33eb999262e6a7e8f849d81ab"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/run-failed.py",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/run-failed.py",
       "sha256": "bf26640bb4fcdd0f07c06cd15f3ffc2ca2d7f4882bb12d953a0c2a85a2c37c8c"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/run.py",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/run.py",
       "sha256": "828a66785bc7f10136a508645ae9c4a9a3e78a26bdfbfb5f73fcc121b3f28913"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/smoke-after-client.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/smoke-after-client.log",
       "sha256": "47ef7c31bf9220a427df3513aa57bd5ddba7623fc3a4da8946b8bdc9254d14cc"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/smoke-after-database.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/smoke-after-database.log",
       "sha256": "f28fb7b410b3f041255173fea0ddd62047304f35bef2ea239a8127f208f210e2"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/smoke-after-nakama.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/smoke-after-nakama.log",
       "sha256": "ea832ef9a4e4f6478d4a4a5f13b965453624ea20855f8508debddf5794b6ea27"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/smoke-after-redis.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/smoke-after-redis.log",
       "sha256": "bcb06ff35bc71e7258b4171e8037634fb5b5d6faad70d73dda6330561b004b04"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/smoke-after-tls.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/smoke-after-tls.log",
       "sha256": "863a72b7c3af8216527526e536750b0a7badbb24630f43974a9fba19e55072d9"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/smoke-after-token.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/smoke-after-token.log",
       "sha256": "cc28b2c0f0932217ad866f42c54bbeb4f2afe16947f0a6a13ab5a7cfc71cd733"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/smoke-after-unused.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/smoke-after-unused.log",
       "sha256": "6b0d638cf39cf05625fd008b2dcff2e607900ef99d08a35457c1c4615856b255"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/smoketest-build-info.txt",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/smoketest-build-info.txt",
       "sha256": "8aaaef54e718b0b0afe3cbe346a9b1a8bafc48cc779487c162959a9435fec632"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/source.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/source.json",
       "sha256": "e8f31d727e87d87be691dd76bc19969137eac7de63c4ea692a4655d82a596181"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/ssh-access-plan.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/ssh-access-plan.json",
       "sha256": "5648de41b860130589e756c019140ce6b704d6c95ac3e7ef05d0c0b3fb8200ab"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/ssh-access.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/ssh-access.log",
       "sha256": "02ba1333a52376e2e685a6892ecf9a4d26b00881526b70c4e59f61281c55fe1d"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/start.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/start.log",
       "sha256": "1b83790a8ef90a0c33cb3fc39bb23d6c176656e45fdd596b4a2fddeaa1e77ac4"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/status-final.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/status-final.log",
       "sha256": "13d5dec1939c066b828b49f2742f0ea7ef57fa95303665af50ada9471cc79a78"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/status-lifecycle.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/status-lifecycle.json",
       "sha256": "1a6f45685ce71f236aabd67e6dc0bfbeba2f32de5d944cb3d8532e7f11bfad30"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/status-prepare.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/status-prepare.json",
       "sha256": "058ae12b335cb4bb9d92a2fa187d996fd5b51a1f60c3f32413cf0d2bbfe05a56"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/status-resume.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/status-resume.json",
       "sha256": "d09911ec0df1b4f353be4b89bf551e5768d2ef07a88ff14995c79146e67adad9"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/stop.log",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/stop.log",
       "sha256": "e2556dafe36a4a612fe3e4145778cd42270dda117f32f5529526b8232822e428"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/tsec1220.json",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/tsec1220.json",
       "sha256": "a5754fa34988a3dfdf5d5666655f1f661899465b1b7c7d7630a78c8b652b75fc"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/tsec1220.secrets.tsv",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/tsec1220.secrets.tsv",
       "sha256": "bf5e87d14d2451a96fd6d20ba29600a0765fd2193cc8d75b1544b31a146c508f"
     },
     {
-      "path": "backend/deploy/docs/drills/2026-12-16-tenant-secrets/tsec1220.tsv",
+      "path": "backend/deploy/docs/drills/2026-12-20-tenant-secrets/tsec1220.tsv",
       "sha256": "d841efbf30be33133a264f5c303547c0ea8d50682b5a57e0ceec1d68e16b2882"
     }
   ]

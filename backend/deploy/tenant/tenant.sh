@@ -240,6 +240,7 @@ if [[ $VERB == status ]]; then
     exit 0
 fi
 # Serialize the row lookup and command execution with provisioning/deprovisioning.
+if [[ $APPLY == 1 ]]; then tenant_runtime_preflight; fi
 tenant_lock
 require_row
 if [[ $VERB == start ]]; then

@@ -1197,6 +1197,10 @@ temporary file; the single plaintext file is the runtime TLS key.
 `tenant: plaintext secrets in <env file>; run: tenant.sh secrets-migrate <id> --apply`. Read-only verbs keep
 working.
 
+`backup-tenants.sh` also refuses a legacy tenant, records its failure at step `env`, and logs
+`tenant.sh secrets-migrate <id> --apply`; other tenants still back up. On an upgrade, **migrate every
+tenant before the next backup timer run** so the upgrade does not interrupt scheduled backups.
+
 ### Operator commands
 
 Variables (all optional; `TENANT_AGE_CMD` and `TENANT_AGE_KEYGEN_CMD` are split on whitespace like
@@ -1230,6 +1234,9 @@ the same variables in `/etc/rpg-mmo/tenant-backup.env` for the backup timer.
 **2. Migrate existing tenants.** Idempotent; a dry run by default that prints, per tenant, the key
 names and files that would move and never a value.
 
+Run this upgrade step before the next backup timer run. Backups require the encrypted store and
+refuse unmigrated tenants with the migration command in that tenant's log.
+
 ```bash
 cd backend/deploy
 tenant/tenant.sh secrets-migrate acme               # dry run
@@ -1243,21 +1250,63 @@ decrypts it again and compares, only then rewrites the env file without the secr
 `tls.key` to `tls.key.age` and removes the plaintext. A tenant that is already migrated prints
 `already migrated` and nothing changes. When a store already exists it must agree with the plaintext on
 every key both hold, else that tenant is refused for manual repair; so are duplicate keys with different
-values. A retry after an interruption is safe. Migration does not touch containers: a running TLS tenant
+values. The complete secret-free env file is renamed into place before the old plaintext inode is
+destroyed through a temporary hard link. An interruption leaves either the original or the new env
+file at its original path, with the non-secret configuration intact. A retry is safe.
+Migration does not touch containers: a running TLS tenant
 keeps its old bind mount of the state TLS directory, which no longer holds `tls.key`, so a restart of nakama
 or gateway fails until you run `tenant.sh start <id> --apply`, which recreates them on the tmpfs key.
 
 **3. Rotate a secret class.** See [Rotate a secret class](#rotate-a-secret-class).
 
 **4. After a reboot, run `tenant.sh start <id> --apply` again.** The runtime TLS directory is in tmpfs and
-is empty after a reboot. Docker restarts the containers (`restart: unless-stopped`), but nakama and gateway
-find no `tls.key` in their mount. `start` decrypts the key into the runtime directory again and runs `up -d`.
-If the identity lives in tmpfs, load it first. Tenants provisioned with `--no-tls` have no runtime directory.
+is empty after a reboot. The tenant-owned `tenant/compose.runtime-tls.yml` overlay replaces the TLS
+binds by container target with long syntax and `bind.create_host_path: false`. Docker's automatic
+restart cannot start Nakama, gateway or the game server while their bind sources are missing; the
+operator sees stopped containers and a `bind source path does not exist` error when trying to start
+them directly. Docker does not create the missing root or tenant directories.
+
+Load the identity first if it lives in tmpfs, then run from `backend/deploy`:
+
+```bash
+tenant/tenant.sh start acme --apply
+```
+
+This recreates the tmpfs pair and starts the containers. Existing containers must have been recreated
+with the new overlay before reboot (run `tenant.sh start <id> --apply` once when upgrading).
+Tenants provisioned with `--no-tls` have no runtime directory.
+
+**Recovery from older Docker-created paths.** Older short binds may already have created a
+root-owned runtime root, tenant subtree, or directory named `tls.crt`. `start`, `stop` and
+`deprovision --apply` refuse such ownership before locking or changing containers, watch files,
+firewall rules, encrypted stores or registry state. The error prints these exact remediation commands
+with the tenant's project and configured runtime path substituted (example for `acme`):
+
+```bash
+docker ps -aq --filter label=com.docker.compose.project=rpg-t-acme | xargs -r docker stop
+sudo rm -rf -- /dev/shm/rpg-mmo-tenants/acme
+# Only if the root is empty of other tenants; rmdir refuses a nonempty root:
+sudo rmdir -- /dev/shm/rpg-mmo-tenants
+tenant/tenant.sh start acme --apply
+```
+
+Stop only that tenant's containers before removing its subtree. If a root owned by another user still
+contains other tenants, leave it and their files intact: coordinate their stop and recovery before
+removing the now-empty root, then start each tenant as the designated operator. Never recursively
+remove the shared runtime root to repair one tenant. For retirement, retry `stop` or `deprovision`
+after the ownership problem is repaired.
 
 **Runtime directory lifetime.** `start`, `deploy` and `rotate` create `$TENANT_RUNTIME_DIR/<id>/tls/`
 (`tls.crt` mode 0644, `tls.key` mode 0400 owned by 65532, via `sudo -n chown` unless run as root). It is
-removed by an exit trap when the command fails, and by `stop`, `deprovision` and `purge`. A successful `start`,
-`deploy` or `rotate` leaves it in place because the running containers mount it.
+removed by an exit trap when an initial `start` fails, and by `stop`, `deprovision` and `purge`.
+An existing valid runtime pair is reused without replacing its directory inode. Deploy prepares it
+only after image verification, immediately before its first compose call, and preserves it on any
+later failure, including failed rollback, because containers may still mount it. Successful commands
+leave it in place while the tenant runs.
+
+Live migration and all seven rotation classes were drilled on 2026-12-20; see
+[the tenant secrets drill](drills/2026-12-20-tenant-secrets.md). Reboot recovery and the failure paths
+above have offline regression coverage; that original live drill did not exercise these fixes.
 
 ### Rotate a secret class
 

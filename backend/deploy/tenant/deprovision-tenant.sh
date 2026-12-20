@@ -20,6 +20,7 @@ while (($#)); do
     shift
 done
 tenant_init "${ARGS[@]}"
+if [[ $APPLY == 1 ]]; then tenant_runtime_preflight; fi
 if [[ $FORCE == 1 && $APPLY != 1 ]]; then
     printf 'NOTE: --force has no effect without --apply; this is a dry run.\n' >&2
 fi

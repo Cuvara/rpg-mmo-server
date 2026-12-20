@@ -21,7 +21,7 @@ tenant_test_secrets_setup "$WORK" || exit 1
 SOURCE_DEPLOY=$DEPLOY
 DEPLOY=$WORK/fixture/backend/deploy
 mkdir -p "$DEPLOY/tenant" "$DEPLOY/../smoketest"
-cp "$SOURCE_DEPLOY/tenant/"{tenant.sh,lib.sh,secrets.sh,smoke.sh,deploy-tenant.sh} "$DEPLOY/tenant/" || exit 1
+cp "$SOURCE_DEPLOY/tenant/"{tenant.sh,lib.sh,secrets.sh,smoke.sh,deploy-tenant.sh,compose.runtime-tls.yml} "$DEPLOY/tenant/" || exit 1
 cp "$SOURCE_DEPLOY/"{.env.example,environments.tsv,internal-ports.sh} "$DEPLOY/" || exit 1
 TENANT=$DEPLOY/tenant/tenant.sh
 DEPLOY_VERB=$DEPLOY/tenant/deploy-tenant.sh
@@ -816,7 +816,7 @@ no_plain_after_deploy() {
         set_tenant_tls || return 1
         : > "$FX/arm-up-fail"
         run_exit 1 deploy "$NEW" --apply || return 1
-        [[ ! -e $TENANT_RUNTIME_DIR/alpha ]] || return 1
+        [[ -s $TENANT_RUNTIME_DIR/alpha/tls/tls.key ]] || return 1
     else run_exit 0 deploy "$NEW" --apply || return 1; fi
     [[ $(sha256sum "$TENANT_STATE_DIR/secrets/alpha.env.age") == "$store_before" ]] || return 1
     payload=$(decrypt_store) || return 1
@@ -833,6 +833,27 @@ decrypt_store() {
     local -a age_args
     read -r -a age_args <<< "$TENANT_AGE_CMD"
     "${age_args[@]}" -d -i "$TENANT_SECRETS_IDENTITY" < "$TENANT_STATE_DIR/secrets/alpha.env.age"
+}
+live_tls_survives_deploy() {
+    local mode=$1 dir inode key_before
+    new_case || return 1
+    set_tenant_tls || return 1
+    (
+        source "$DEPLOY/tenant/lib.sh"; APPLY=1; tenant_setup alpha
+        tenant_runtime_tls_prepare; TENANT_RUNTIME_KEEP=1
+    ) || return 1
+    dir=$TENANT_RUNTIME_DIR/alpha/tls
+    inode=$(stat -c %i "$dir")
+    key_before=$(sha256sum "$dir/tls.key")
+    case "$mode" in
+        pull-failure) run_exit 1 deploy registry.example/game:missing --apply || return 1 ;;
+        failed-rollback) : > "$FX/arm-up-fail"; run_exit 1 deploy "$NEW" --apply || return 1 ;;
+        live) run_exit 0 deploy "$NEW" --apply || return 1 ;;
+    esac
+    [[ $(stat -c %i "$dir") == "$inode" && $(sha256sum "$dir/tls.key") == "$key_before" ]] || return 1
+    if [[ $mode == pull-failure ]]; then
+        [[ $(container_id) == "$OLD_ID" && $(container_state) == running ]] && ! grep -Fq 'compose ' "$CALLS"
+    fi
 }
 legacy_refused() {
     local mode=$1
@@ -859,7 +880,10 @@ run_case() {
 }
 
 run_case 'encrypted deploy leaves no plaintext values on disk (positive scan control)' no_plain_after_deploy live
-run_case 'failed deploy and rollback clean runtime TLS without plaintext persistent values' no_plain_after_deploy failed-rollback
+run_case 'failed deploy and rollback retain runtime TLS without plaintext persistent values' no_plain_after_deploy failed-rollback
+run_case 'image pull failure preserves a running tenant TLS key and directory inode' live_tls_survives_deploy pull-failure
+run_case 'failed rollback preserves a mounted TLS key and directory inode' live_tls_survives_deploy failed-rollback
+run_case 'successful deploy reuses the mounted TLS key and directory inode' live_tls_survives_deploy live
 run_case 'legacy plaintext apply refuses with migration hint' legacy_refused apply
 run_case 'legacy plaintext dry run refuses with migration hint' legacy_refused dry-run
 

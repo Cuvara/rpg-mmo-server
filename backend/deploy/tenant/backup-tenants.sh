@@ -199,6 +199,9 @@ for i in "${!IDS[@]}"; do
         export TENANT_ID=$id TENANT_SECRETS_LOADED=0
         TENANT_SECRETS=()
         [[ -r $STATE_DIR/env/$id.env ]] || exit 1
+        if [[ -n $(tenant_env_plain_secrets "$STATE_DIR/env/$id.env") || -f $STATE_DIR/tls/$id/tls.key ]]; then
+            tenant_fail "plaintext secrets in $STATE_DIR/env/$id.env; run: tenant.sh secrets-migrate $id --apply"
+        fi
         tenant_secrets_load "$(tenant_secrets_path "$id")"
         (
         env_file=$STATE_DIR/env/$id.env

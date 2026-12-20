@@ -1371,6 +1371,12 @@ decrypted from `tenant/state/secrets/<id>.env.age`; the env file is never source
 credentials reach the helpers through child environment variables, not arguments. Local logs are redacted before they
 are written (secrets only, see below).
 
+**Upgrade before the next backup timer run.** Run
+`tenant/tenant.sh secrets-migrate --all --apply` after configuring the tenant-secrets identity.
+An unmigrated tenant fails at step `env` and its private log names
+`tenant.sh secrets-migrate <id> --apply`; the run alerts and continues with the other tenants.
+Backups resume for that tenant after migration. The backup never falls back to plaintext env secrets.
+
 **Local layout** (root `TENANT_BACKUP_ROOT`, default `/var/backups/rpg-mmo-tenants`):
 
 ```
@@ -1543,8 +1549,9 @@ and the backup carries them as **ciphertext only**. After the dumps, `backup-ten
 `state/secrets/<id>.env.age` and, for a TLS tenant, `state/tls/<id>/tls.key.age` byte for byte into
 `<root>/<id>/secrets/` and uploads both next to the set:
 `<TENANT_OFFSITE_S3_BASE>/<id>/<set-id>/secrets/`. It checks the `age-encryption.org/v1` header of every
-file before it uploads, and a missing store or a failed copy fails that tenant's run at step `secrets`, with
-the usual alert. Plaintext is never written. The run needs the tenant-secrets identity, because it decrypts
+file before it uploads. A missing store fails at step `env`; a failed ciphertext copy fails at step
+`secrets`, with the usual alert. Migrate legacy tenants before the next backup timer run as described
+above. Plaintext is never written. The run needs the tenant-secrets identity, because it decrypts
 `REDIS_PASSWORD` to dump Redis.
 
 The files are encrypted to the host identity **and** to every recipient in `TENANT_SECRETS_RECIPIENTS_FILE`.

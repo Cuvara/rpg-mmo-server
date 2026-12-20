@@ -174,6 +174,17 @@ missing_store() {
     [[ $STATUS == 1 && $(remote_manifest_count) == 1 ]] || return 1
     grep -Fq $'alpha\tenv\tfailed\t' "$(manifest)"
 }
+legacy_tenant() {
+    new_case
+    rm "$FX/state/secrets/alpha.env.age"
+    printf 'REDIS_PASSWORD=legacy-secret-marker\n' >> "$FX/state/env/alpha.env"
+    run --apply
+    [[ $STATUS == 1 && $(remote_manifest_count) == 1 ]] || return 1
+    grep -Fq $'alpha\tenv\tfailed\t' "$(manifest)" &&
+        grep -Fq 'tenant.sh secrets-migrate alpha --apply' "$FX/backups/$(awk -F '\t' '$1 == "alpha" {print $6}' "$(manifest)")" &&
+        ! grep -rFq legacy-secret-marker "$FX/backups" &&
+        ! grep -Fq custom-alpha "$FX/docker.log"
+}
 no_secrets() {
     new_case; run --apply
     [[ $STATUS == 0 ]] || return 1
@@ -295,6 +306,7 @@ check 'unknown selected tenant fails before writes' unknown_filter
 check 'offsite failure alerts once and continues' offsite_fails
 check 'ciphertext upload failure fails the tenant backup' secret_upload_fails
 check 'missing encrypted store fails one tenant and continues' missing_store
+check 'legacy tenant fails with its migration command while other tenants back up' legacy_tenant
 check 'secrets never enter output, argv logs, manifest or tenant logs' no_secrets
 check 'failed tenant log preserves helper error, is private and is linked from result and manifest' failure_log
 check 'only the newest fourteen tenant logs are retained' log_retention

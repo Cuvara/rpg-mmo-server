@@ -13,6 +13,17 @@ mkdir -p "$WORK/bin" "$WORK/deploy/tenant" "$WORK/deploy/tls" || exit 1
 cp "$DEPLOY/tenant/"{lib.sh,secrets.sh,tenant.sh,provision-tenant.sh,deprovision-tenant.sh,secrets-migrate.sh} "$WORK/deploy/tenant/" || exit 1
 cp "$DEPLOY/"{.env.example,environments.tsv,Makefile,internal-ports.sh} "$WORK/deploy/" || exit 1
 cp "$DEPLOY/tls/make-self-signed.sh" "$WORK/deploy/tls/" || exit 1
+cp "$DEPLOY/tenant/compose.runtime-tls.yml" "$WORK/deploy/tenant/" || exit 1
+SECRETS_REAL_DOCKER=''
+# The aggregate tenant suite contributes a Docker shim to PATH. Select a CLI
+# that actually reports a Compose version, rather than mistaking that shim's
+# successful no-op for a real config renderer.
+while IFS= read -r candidate; do
+    if [[ $("$candidate" compose version --short 2>/dev/null) =~ ^v?[0-9]+\.[0-9]+ ]]; then
+        SECRETS_REAL_DOCKER=$candidate
+        break
+    fi
+done < <(type -ap docker)
 TENANT=$WORK/deploy/tenant/tenant.sh
 export TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip TENANT_PLUGIN_CHECK=skip TENANT_LOCK_TIMEOUT=0
 unset TENANT_ENV_EXAMPLE TENANT_ENVIRONMENTS_TSV TENANT_TLS
@@ -62,9 +73,30 @@ if [[ ${SECRETS_FX_FOREIGN_IDENTITY:-0} == 1 && ${2:-} == %u && ${!#} == "$TENAN
     printf '%s\n' "$(( $(id -u) + 1 ))"
 elif [[ ${SECRETS_FX_FOREIGN_RUNTIME:-0} == 1 && ${2:-} == %u && ${!#} == "$TENANT_RUNTIME_DIR" ]]; then
     printf '%s\n' "$(( $(id -u) + 1 ))"
+elif [[ -n ${SECRETS_FX_FOREIGN_PATH:-} && ${2:-} == %u && ${!#} == "$SECRETS_FX_FOREIGN_PATH" ]]; then
+    printf '%s\n' "$(( $(id -u) + 1 ))"
 elif [[ ${SECRETS_FX_NOT_TMPFS:-0} == 1 && ${1:-} == -f && ${3:-} == %T ]]; then
     printf 'ext2/ext3\n'
 else exec "$SECRETS_REAL_STAT" "$@"; fi
+SHIM
+export SECRETS_REAL_MV SECRETS_REAL_MKDIR
+SECRETS_REAL_MV=$(command -v mv)
+SECRETS_REAL_MKDIR=$(command -v mkdir)
+cat > "$WORK/bin/mv" <<'SHIM'
+#!/usr/bin/env bash
+if [[ ${SECRETS_FX_PUBLISH_FAIL:-0} == 1 && ${!#} == "$TENANT_STATE_DIR/tls/sample" ]]; then exit 81; fi
+if [[ -n ${SECRETS_FX_MIGRATE_INTERRUPT:-} && " $* " == *'/.tenant-migrate.'* ]]; then
+    [[ $SECRETS_FX_MIGRATE_INTERRUPT != before ]] || exit 82
+    "$SECRETS_REAL_MV" "$@" || exit $?
+    kill -TERM "$PPID"
+    exit 143
+fi
+exec "$SECRETS_REAL_MV" "$@"
+SHIM
+cat > "$WORK/bin/mkdir" <<'SHIM'
+#!/usr/bin/env bash
+if [[ -n ${SECRETS_FX_MUTATION_LOG:-} ]]; then printf '%s\n' "$*" >> "$SECRETS_FX_MUTATION_LOG"; fi
+exec "$SECRETS_REAL_MKDIR" "$@"
 SHIM
 chmod +x "$WORK/bin/"* || exit 1
 export PATH=$WORK/bin:$PATH
@@ -76,6 +108,7 @@ run_case() {
     if (
         export TENANT_STATE_DIR=$WORK/case-$cases/state TENANT_RUNTIME_DIR=$WORK/case-$cases/runtime
         export TENANT_DEPLOY_ROOT=$WORK/case-$cases/tenants SECRETS_FX_LOG=$WORK/case-$cases/docker.log
+        export TENANT_WATCH_DIR=$WORK/case-$cases/watch
         mkdir -p "$WORK/case-$cases"
         "$@"
     ); then printf '%02d PASS %s\n' "$cases" "$label"
@@ -284,6 +317,96 @@ retire_store() {
     expect_exit 0 bash "$TENANT" provision sample --reuse-secrets --apply && [[ ! -e $TENANT_STATE_DIR/retired/sample.secrets.age ]]
 }
 
+interrupted_migrate() {
+    local phase=$1 value expected=143
+    value=$(openssl rand -hex 32)
+    legacy "$TENANT_STATE_DIR/env/sample.env" "$value"
+    [[ $phase != before ]] || expected=82
+    SECRETS_FX_MIGRATE_INTERRUPT=$phase expect_exit "$expected" bash "$TENANT" secrets-migrate sample --apply || return 1
+    grep -Fxq GATEWAY_CONTAINER_PORT=20000 "$TENANT_STATE_DIR/env/sample.env" || return 1
+    [[ -s $TENANT_STATE_DIR/secrets/sample.env.age &&
+       -z $(find "$TENANT_STATE_DIR" -name '.tenant-migrate*') && ! -e $TENANT_STATE_DIR/.lock ]] || return 1
+    if [[ $phase == before ]]; then grep -Fq "JWT_SECRET=$value" "$TENANT_STATE_DIR/env/sample.env" || return 1
+    else no_plain_value "$value" || return 1; fi
+    expect_exit 0 bash "$TENANT" secrets-migrate sample --apply && no_plain_value "$value"
+}
+
+provision_publication_failure() {
+    SECRETS_FX_PUBLISH_FAIL=1 expect_exit 81 bash "$TENANT" provision sample --apply || return 1
+    [[ ! -e $TENANT_STATE_DIR/secrets/sample.env.age && ! -e $TENANT_STATE_DIR/env/sample.env &&
+       ! -e $TENANT_STATE_DIR/tls/sample && ! -e $TENANT_STATE_DIR/tenants.tsv && ! -e $TENANT_STATE_DIR/.lock ]] || return 1
+    expect_exit 0 bash "$TENANT" provision sample --apply
+}
+
+foreign_runtime_refuses_before_mutation() {
+    local verb=$1 location=$2 before runtime_before watch_before path
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    path=$TENANT_RUNTIME_DIR
+    case "$location" in
+        tenant) path+=/sample ;;
+        tls) path+=/sample/tls ;;
+        certificate-directory)
+            path+=/sample/tls/tls.crt
+            rm -f -- "$path"; mkdir "$path" ;;
+    esac
+    mkdir -p "$TENANT_RUNTIME_DIR/other"
+    printf 'another tenant\n' > "$TENANT_RUNTIME_DIR/other/keep"
+    before=$(snapshot)
+    runtime_before=$(find "$TENANT_RUNTIME_DIR" -printf '%p %y %i\n' | LC_ALL=C sort)
+    watch_before=$(sha256sum "$TENANT_WATCH_DIR/sample.targets")
+    : > "$SECRETS_FX_LOG"
+    export SECRETS_FX_MUTATION_LOG=$WORK/case-$cases/mutations.log
+    SECRETS_FX_FOREIGN_PATH=$path expect_exit 1 bash "$TENANT" "$verb" sample --apply || return 1
+    [[ $(snapshot) == "$before" && ! -s $SECRETS_FX_LOG && ! -e $SECRETS_FX_MUTATION_LOG &&
+       $(find "$TENANT_RUNTIME_DIR" -printf '%p %y %i\n' | LC_ALL=C sort) == "$runtime_before" &&
+       $(sha256sum "$TENANT_WATCH_DIR/sample.targets") == "$watch_before" && ! -e $TENANT_STATE_DIR/.lock ]] || return 1
+    grep -Fxq "Remediation: docker ps -aq --filter label=com.docker.compose.project=rpg-t-sample | xargs -r docker stop; sudo rm -rf -- $TENANT_RUNTIME_DIR/sample" "$WORK/stderr" &&
+        grep -Fxq "If the runtime root is empty of other tenants, remove it with: sudo rmdir -- $TENANT_RUNTIME_DIR" "$WORK/stderr"
+}
+
+runtime_mount_override() {
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    library tenant_compose_args up -d > "$WORK/args" || return 1
+    # Inspect the actual generated array, including overlay order and TLS gating.
+    (
+        source "$WORK/deploy/tenant/lib.sh"; tenant_setup sample
+        tenant_compose_args up -d
+        [[ ${COMPOSE_ARGS[7]} == docker-compose.tls.yml && ${COMPOSE_ARGS[9]} == "$WORK/deploy/tenant/compose.runtime-tls.yml" ]]
+    ) || return 1
+    expect_exit 0 bash "$TENANT" provision plain --no-tls --apply || return 1
+    (
+        source "$WORK/deploy/tenant/lib.sh"; tenant_setup plain
+        tenant_compose_args up -d
+        [[ " ${COMPOSE_ARGS[*]} " != *compose.runtime-tls.yml* && " ${COMPOSE_ARGS[*]} " != *docker-compose.tls.yml* ]]
+    ) || return 1
+    if [[ -z $SECRETS_REAL_DOCKER ]] || ! "$SECRETS_REAL_DOCKER" compose version >/dev/null 2>&1; then
+        printf '    NOT_AVAILABLE: Docker Compose; verified generated overlay arguments instead\n'
+        return 0
+    fi
+    cat > "$WORK/base.yml" <<'YAML'
+services:
+  nakama:
+    image: fixture
+  gateway:
+    image: fixture
+  gameserver-dotnet:
+    image: fixture
+YAML
+    TLS_DIR=$TENANT_RUNTIME_DIR/sample/tls "$SECRETS_REAL_DOCKER" compose -f "$WORK/base.yml" \
+        -f "$DEPLOY/docker-compose.tls.yml" -f "$WORK/deploy/tenant/compose.runtime-tls.yml" config --format json > "$WORK/merged.json" || return 1
+    python3 - "$WORK/merged.json" <<'PY'
+import json, sys
+services = json.load(open(sys.argv[1]))['services']
+for service, target in [('nakama', '/nakama/tls'), ('gateway', '/etc/gateway/tls'), ('gameserver-dotnet', '/nakama/tls/tls.crt')]:
+    mounts = services[service]['volumes']
+    assert len(mounts) == 1, (service, mounts)
+    mount = mounts[0]
+    assert mount['target'] == target and mount['type'] == 'bind'
+    assert mount['read_only'] and mount['bind']['create_host_path'] is False
+PY
+}
+
 run_case 'migration defaults to a value-free dry run without writes or a key' dry_migrate
 run_case 'apply migration encrypts, scrubs, round trips, and is byte-idempotent' apply_migrate
 run_case 'migration refuses an overlapping encrypted/plaintext conflict atomically' conflicting_store
@@ -302,5 +425,14 @@ run_case 'compose exports secrets only inside its subshell' subshell_environment
 for kind in missing permissions deploy state owner; do run_case "identity refuses $kind" identity_refusal "$kind"; done
 for kind in mode symlink filesystem owner; do run_case "runtime root refuses $kind" runtime_refusal "$kind"; done
 run_case 'retirement moves ciphertext, removes runtime keys, and reuse reads retired secrets' retire_store
+run_case 'failed env rename preserves the old config and migration can retry' interrupted_migrate before
+run_case 'TERM after env rename preserves the new config and scrubs the old inode' interrupted_migrate after
+run_case 'failed TLS publication removes an unpublished encrypted store and permits retry' provision_publication_failure
+run_case 'TLS override merges by target with create_host_path false and is omitted without TLS' runtime_mount_override
+for verb in start stop deprovision; do
+    for location in root tenant tls certificate-directory; do
+        run_case "$verb refuses foreign runtime $location before any mutation" foreign_runtime_refuses_before_mutation "$verb" "$location"
+    done
+done
 if (( failures )); then printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"; exit 1; fi
 printf 'RESULT=PASS (%d cases, 0 failures)\n' "$cases"

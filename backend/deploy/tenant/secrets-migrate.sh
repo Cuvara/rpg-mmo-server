@@ -83,11 +83,16 @@ migrate_env() {
                 printf '# %s: encrypted in %s\n' "${BASH_REMATCH[1]}" "$marker"
             else printf '%s\n' "$line"; fi
         done < "$file" > "$tmp"
-        # Replace the inode only after destroying its previous plaintext bytes.
-        # TEMP_ENV already carries the complete secret-free replacement.
-        tenant_secret_plain_remove "$file"
+        # Retain the old inode under a private hard link, atomically publish the
+        # complete config, THEN destroy the plaintext. EXIT handles interruption
+        # on either side of rename without ever destroying the only env file.
+        TEMP_MIGRATE_ENV=$file
+        TEMP_MIGRATE_OLD=$(mktemp "$(dirname -- "$file")/.tenant-migrate-old.XXXXXX")
+        ln -f -- "$file" "$TEMP_MIGRATE_OLD"
         mv -- "$tmp" "$file"
         TEMP_ENV=''
+        tenant_secret_plain_remove "$TEMP_MIGRATE_OLD"
+        TEMP_MIGRATE_OLD=''
     fi
     if [[ $tls_pending == 1 ]]; then
         tenant_tls_key_encrypt "$tls/tls.key" "$tls/tls.key.age"

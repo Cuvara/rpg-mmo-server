@@ -457,7 +457,9 @@ tenant_compose_args() {
         [[ -z $tls_dir ]] || tls=1
     fi
     COMPOSE_ARGS=(docker compose -p "$PROJECT" -f docker-compose.yml)
-    if [[ $tls == 1 ]]; then COMPOSE_ARGS+=(-f docker-compose.tls.yml); fi
+    if [[ $tls == 1 ]]; then
+        COMPOSE_ARGS+=(-f docker-compose.tls.yml -f "$DEPLOY_DIR/tenant/compose.runtime-tls.yml")
+    fi
     COMPOSE_ARGS+=(--env-file "$relative" --profile realtime "$@")
 }
 
