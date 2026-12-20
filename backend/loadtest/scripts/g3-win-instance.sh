@@ -3,8 +3,8 @@
 # destroyed from Git Bash on the owner's Windows PC with AWS CLI v2.
 #
 # Usage:
-#   scripts/g3-win-instance.sh plan        [--os 2025|2022] [--disk-gib N] [--winrm]
-#   scripts/g3-win-instance.sh up          [--os 2025|2022] [--disk-gib N] [--winrm] [--wait-ssh] [--dry-run]
+#   scripts/g3-win-instance.sh plan        [--os 2025|2022] [--disk-gib N] [--rdp] [--winrm]
+#   scripts/g3-win-instance.sh up          [--os 2025|2022] [--disk-gib N] [--rdp] [--winrm] [--wait-ssh] [--dry-run]
 #   scripts/g3-win-instance.sh status      [--show-ip]
 #   scripts/g3-win-instance.sh down        [--dry-run]
 #   scripts/g3-win-instance.sh verify-down
@@ -12,7 +12,7 @@
 #
 # What `up` creates (and nothing else): ONE on-demand m7i-flex.large from the latest Windows
 # Server English Full Base AMI (public SSM parameter), a gp3 root volume of at most 50 GiB
-# (DeleteOnTermination), a new security group rpg-g3-win-soak-sg (TCP 22 and 3389, and 5985 only
+# (DeleteOnTermination), a new security group rpg-g3-win-soak-sg (TCP 22; 3389 only with --rdp and 5985 only
 # with --winrm, each from the caller's current public IP /32 only) and a new key pair
 # rpg-g3-win-soak whose private key lives only in ~/.ssh/rpg-g3-win-soak.pem. User data installs
 # the OpenSSH Server and authorises that key for Administrator, so
@@ -54,6 +54,7 @@ STATE_KEYS=(region instance_type ami_id instance_id volume_id sg_id key_name lau
 OS_VERSION="2025"
 DISK_GIB=50
 WITH_WINRM=0
+WITH_RDP=0
 WAIT_SSH=0
 SHOW_IP=0
 DRY_RUN=0
@@ -289,6 +290,7 @@ try {
     for (\$i = 1; \$i -le 5; \$i++) {
         try {
             \$cap = Get-WindowsCapability -Online | Where-Object { \$_.Name -like 'OpenSSH.Server*' } | Select-Object -First 1
+            if (-not \$cap) { throw 'no OpenSSH.Server capability row (Features on Demand not listed yet)' }
             if (\$cap.State -ne 'Installed') { Add-WindowsCapability -Online -Name \$cap.Name | Out-Null }
             break
         } catch {
@@ -333,7 +335,7 @@ cmd_plan() {
 	say "  AMI              : ${AMI_ID} (Windows Server ${OS_USED} English Full Base: ${AMI_NAME})"
 	say "  root volume      : ${ROOT_DEV}, gp3, ${DISK_GIB} GiB, DeleteOnTermination=true, tags as above"
 	say "  network          : default VPC ${VPC_ID}, default subnet ${SUBNET_ID} (${AZ}), auto-assigned public IP"
-	say "  security group   : new ${SG_NAME}, inbound TCP 22 and 3389$([ "$WITH_WINRM" = 1 ] && printf ' and 5985') from <caller public IP>/32 only"
+	say "  security group   : new ${SG_NAME}, inbound TCP 22$([ "$WITH_RDP" = 1 ] && printf ' and 3389')$([ "$WITH_WINRM" = 1 ] && printf ' and 5985') from <caller public IP>/32 only"
 	say "                     (caller IP looked up at run time, not shown)"
 	say "  key pair         : new ${KEY_NAME}, private key -> ${PEM} (chmod 600, never printed)"
 	say "  user data        : install + start OpenSSH Server, firewall rule, PowerShell default shell,"
@@ -421,8 +423,11 @@ cmd_up() {
 		NEW_SG=$sg_id
 	fi
 
-	perms=("IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=${MY_IP}/32,Description=g3-win-soak-ssh}]"
-		"IpProtocol=tcp,FromPort=3389,ToPort=3389,IpRanges=[{CidrIp=${MY_IP}/32,Description=g3-win-soak-rdp}]")
+	# RDP stays closed by default: a remote-desktop session is a session for preflight P1.
+	perms=("IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=${MY_IP}/32,Description=g3-win-soak-ssh}]")
+	if [ "$WITH_RDP" = 1 ]; then
+		perms+=("IpProtocol=tcp,FromPort=3389,ToPort=3389,IpRanges=[{CidrIp=${MY_IP}/32,Description=g3-win-soak-rdp}]")
+	fi
 	if [ "$WITH_WINRM" = 1 ]; then
 		perms+=("IpProtocol=tcp,FromPort=5985,ToPort=5985,IpRanges=[{CidrIp=${MY_IP}/32,Description=g3-win-soak-winrm}]")
 	fi
@@ -870,6 +875,7 @@ main() {
 		--dry-run) DRY_RUN=1 ;;
 		--show-ip) SHOW_IP=1 ;;
 		--winrm) WITH_WINRM=1 ;;
+		--rdp) WITH_RDP=1 ;;
 		--wait-ssh) WAIT_SSH=1 ;;
 		--os)
 			OS_VERSION=${2:-}

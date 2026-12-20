@@ -820,7 +820,7 @@ No Elastic IP, no second instance, no purchase. `up` refuses to run while any in
 `Name` tag is not terminated, or while the security group, key pair or pem of an earlier run still
 exists (run `down` first).
 
-**Access.** The security group allows TCP 22 and 3389 (5985 only with `--winrm`) from the caller's
+**Access.** The security group allows TCP 22 (3389 only with `--rdp`, 5985 only with `--winrm`) from the caller's
 current public IP `/32` and nothing else. The IP is looked up at run time (`checkip.amazonaws.com`)
 and held in a shell variable: it is never printed, logged or written to the state file, and IPv4
 addresses in AWS error text are masked. If you switch network (or turn a VPN or WARP on or off) after
