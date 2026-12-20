@@ -1,0 +1,164 @@
+# G3 rendered-client soak from the owner workstation against the shared cloud test VM: pre-registration amendment (2026-12-20, option C)
+
+**Status: PRE-REGISTERED, not run.** Written before any data of this topology exists. The run
+needs the run lead's go (section 8). Results are added in section 9 after the run, without editing
+sections 1-8.
+
+This record amends
+[`2026-12-20-g3-win-soak.md`](2026-12-20-g3-win-soak.md) (the "base record"). Option A of the base
+record, a temporary Windows AWS client host, ended BLOCKED (base record section 9): the host
+without a GPU was client-host-bound under WARP, and host guard G5 invalidated every run on a host
+without an AnyDesk trace file. The owner chose option C: the **owner workstation** (Windows, with
+a GPU) runs the harness and the three rendered players, and the server stack stays on the shared
+cloud test VM in the testlab's external-stack mode, as in option A.
+
+Everything in the base record sections 4 to 7 applies unless this record changes it. The pass
+rules (base record 6.2, from 2026-12-17 section 3.3) and the attribution table and decision rule
+(base record 6.4, from 2026-12-17 section 3.4) are **not changed**.
+
+## 1. Claim under test
+
+Unchanged from the base record section 1: does a valid one-hour rendered-client S09 v5 pass, and
+does #473 (snapshot delivery gaps up to 1.2 s) reproduce, with the per-hop trace to attribute any
+gap.
+
+## 2. What changes against the base record
+
+| # | Base record (option A) | This record (option C) |
+|---|---|---|
+| a | Client host: temporary AWS `m7i-flex.large`, 2 vCPU, no GPU, WARP | Client host: the owner workstation, Windows, hardware GPU. Soak #11 (`20261028T201636Z-S09-nwdv`) passed on this workstation, then with a native loopback server |
+| b | Client to VM path: inside one AWS region | **Public internet, Vietnam to Sydney.** I3-WAN measured about 141 ms RTT on this path, a bot snapshot interval max of 196.6 ms, and LAN-gateway ping spikes of 33-67 ms correlated with 4 of 5 ACK-side stalls (`2026-12-14-soak-wan-i3.md`) |
+| c | P2: AnyDesk not installed; G5 fired on every poll (no trace file) | AnyDesk is **installed and stopped** on the workstation, and its `ad.trace` file exists. G5 should then read a log identity. This is confirmed in the preflight and the first S01 (section 3), and **not worked around** if it is wrong |
+| d | P3: no Orca on the instance, NOT_APPLICABLE attested | **Orca is present**, so P3 is **measured**. The only allowed agent is the task-lead worktree that drives the run (`--allow-agent`); every other agent on the workstation must be idle (section 3) |
+| e | Harness shipped as a `git archive` (provenance INCONCLUSIVE) | Harness run from the rpg-factory **git checkout** at `f74fab1d` or later; `provenance.factory.sha` must resolve |
+| f | Temporary VM security-group rule with the instance's security group as source | A temporary inbound **UDP 9300** rule on the VM security group for the owner's current public IPv4 /32, description `temp-g3-owner-ws`, revoked after the run. KCP cannot go through an SSH forward. The gateway and Nakama hops go through the SSH local forwards (`stack_forward gateway,nakama`) |
+| g | Budget: instance-hours | 0 USD. No instance. The cost is the owner's time: a quiet window of about 2.5 h |
+
+### 2.1 Expected values that change
+
+Base record 6.3 applies, with these changes for path (b):
+
+| Quantity | Expected | Note |
+|---|---|---|
+| Snapshot max gap per client | **about 200 ms**; a value at or below 196.6 ms (the I3-WAN bot maximum on the same path) is the expected reading. A gap above 250 ms fails `snapshots` and is attributed before any conclusion | The 84 ms loopback values of `nwdv` do not apply to a WAN path. The gate value stays 250 ms; this record does not move it |
+| Server `srtt_ms` level | about 140 ms; last 15 min within +10 ms of the first 15 min | I3-WAN read 138.8 ms first and 144.1 ms last 15 min, with two connections stepping +30 to +50 ms. A step on one connection with flat others points at the path |
+| Client frame time | p95 well below 33.4 ms (hardware GPU) | Not graded in S09. A frame of 250 ms or more in two or more processes is a host stall (row `host_stalls`) |
+| Client-host-bound rule (base record 5.4) | not expected to trigger | Still applies as written |
+| Server tick, KCP drops, memory, rate | as base record 6.3 | Unchanged |
+
+### 2.2 Added attribution signal
+
+**LAN-gateway ping**, 1 s cadence, from the workstation to its default gateway for the whole timed
+window, written to `host/lan-ping.txt`. I3-WAN showed it is the signal most correlated with
+shared stalls on this path. A gap above 250 ms whose 1 s bucket holds a LAN-gateway ping spike,
+with on-time server stamps (`handed_us`, `first_sent_us`) and a flat `srtt_ms` elsewhere, is read
+as **path (local network)**, not server. This adds a row to base record 6.4 and changes no other
+row.
+
+The client-host CPU sampler of the base record 5.2 (5 s) and the UDP/NIC counters of 4.5
+(Windows `netstat -s -p udp` and `Get-NetAdapterStatistics`, 60 s) also run on the workstation.
+The VM samplers of 4.2 and 4.5 run on the VM.
+
+## 3. Preflight P1-P7 on the workstation
+
+Rows quoted from rpg-factory `testlab/lab/thresholds.py` at `f74fab1d` (base record 6.1 quotes the
+same rows at `e367f27`). **No check is edited, skipped or relaxed to pass** (#507).
+
+| Check | Rule | How it applies here |
+|---|---|---|
+| P1 no backend session | no `--backend` process and no session event in the last 120 s | The owner closes interactive agent sessions before the window |
+| P2 AnyDesk residents idle | mean CPU < 0.5 % and max < 1.0 % of host over 120 s | AnyDesk stopped: an empty resident set is expected |
+| P3 no ACTIVE agent | a `working` agent with a live terminal blocks; unavailable worker list fails closed; `--allow-agent` matches one worktree | **Measured.** `--allow-agent` names only this task's worktree (it drives the run and sleeps in a wait between steps). The run lead and every other session must not be `working`. A P3 FAIL stops the run |
+| P4 build tools and Defender | build tools mean <= 2.0 %, `MsMpEng` mean < 5.0 % | No Unity, `dotnet`, `go` or compiler activity on the workstation during the window. Option A failed P4 once right after setup; a FAIL here is re-run once after 5 min, and a second FAIL stops the run |
+| P5 host CPU | mean <= 50.0 %; above 30.0 % flags shared-host | Expected well below 30 % |
+| P6 stack warm (external) | the remote scratch stack's game server and gateway containers running, healthy and up >= 600 s | The stack is brought up at least 10 min before the preflight |
+| P7 window announced | the owner names the window (`--window-announced "HH:MMZ 150min"`) | The owner announces a window of at least 150 min |
+
+**G5 check (change c).** The preflight and the first S01 must show `host/guard-summary.json`
+`paths.ad_trace` not null and no G5 event. If G5 fires, the run stops BLOCKED, the evidence is
+kept, and the rpg-factory follow-up (base record 9.5, item 1) is the fix. No AnyDesk log is created,
+copied or touched to make G5 pass.
+
+**Preflight acceptance:** P1-P7 all PASS (P3 measured, not NOT_APPLICABLE).
+
+## 4. Run order and exact commands
+
+The harness runs from the rpg-factory checkout on the workstation in Git Bash. The configuration
+file is the option A one, `stack_mode external`, `stack_forward gateway,nakama`,
+`stack_ports {"REDIS_PORT": 7399}`, with the workstation's player and Unity paths. Environment:
+`TESTLAB_STACK_SSH=<user>@<vm>`, `TESTLAB_STACK_SSH_KEY=<key>`,
+`TESTLAB_STACK_REMOTE_DIR=<fresh clone on the VM>`, `MSYS2_ENV_CONV_EXCL=TESTLAB_STACK_REMOTE_DIR`.
+Values are not written to this record. `T` below stands for
+`python testlab/testlab.py --config <testlab.config.json>`.
+
+| Step | Command or action | Time |
+|---|---|---|
+| 0a | Take the VM deploy hold (base record 4.1). Wait until the VM's GitHub runner has no `Runner.Worker` and the 1-min load average stays below 1.5 for 5 min | 5-20 min |
+| 0b | Fresh clone of `rpg-mmo-server` develop on the VM in its own directory; record its SHA as `<server-sha>`. Start the VM samplers (4.2, 4.5) | 3 min |
+| 0c | Add the temporary UDP 9300 rule for the owner /32: `aws ec2 authorize-security-group-ingress --group-id <vm-sg> --ip-permissions 'IpProtocol=udp,FromPort=9300,ToPort=9300,IpRanges=[{CidrIp=<owner-ip>/32,Description=temp-g3-owner-ws}]'`, the address read from `https://checkip.amazonaws.com` into a shell variable and never printed. `g3-win-instance.sh vm-udp-rule` is not used: it takes the client **instance's** address and matches only its own description | 1 min |
+| 0d | `T stack up --build-server` (the scratch stack on the VM), then wait at least 600 s for P6. Start the workstation samplers (CPU 5 s, UDP/NIC 60 s, LAN-gateway ping 1 s) | 15 min |
+| 1 | `T preflight-soak --window-announced "<HH:MMZ> 150min" --allow-agent <this worktree> --out <results>/preflight/preflight.json` | 2 min |
+| 2 | `T run S01 --keep-stack` (untraced), then `T run S01 --snapshot-trace --keep-stack` | 6 min |
+| 3 | `T run S04 --keep-stack` three times | 8 min |
+| 4 | `T run S09 --duration 3600 --snapshot-trace --keep-stack --require-clean-host --allow-agent <this worktree> --expect-player-sha f3cf87f --expect-server-sha <server-sha>` | 65 min |
+| 5b | Copy the three `GAMESERVER_SNAPSHOT_TRACE` files from the VM game server container (base record 4.3), then `T analyze <S09 run dir> --delivery` | 10 min |
+| 6 | `T stack down`; revoke the UDP rule (`aws ec2 revoke-security-group-ingress --group-id <vm-sg> --security-group-rule-ids <id>`, the id found by its description `temp-g3-owner-ws`; no other rule is touched); stop the samplers; remove the VM clone; clear the deploy hold | 5 min |
+
+Every run carries `--keep-stack`. Without it the harness stops the scratch stack after each run
+(`testlab.py` `_with_stack_teardown`), the next run starts it again, and the S09 clean-host
+preflight would then fail P6 (up < 600 s). The stack is stopped once, in step 6.
+
+**Duration:** about 2 h of timed work plus 5-20 min waiting for the VM runner, so a **150 min
+window**. S01 and S04 must PASS before S09 starts; a FAIL or INVALID there stops the order and is
+reported with its run id.
+
+The player is the CUVARA_TESTLAB Windows build of client `f3cf87fc` already on the workstation.
+Its `testlab-build.json` records `client_dirty: true` (Unity reserialized assets in the build
+worktree; no source edit). The report shows it as "+ uncommitted changes". This record accepts it
+and states it; the build worktree is kept until the run ends.
+
+## 5. Owner preconditions and do-not list for the window
+
+Before the window:
+
+- Announce the window start (UTC) and length (at least 150 min).
+- Keep AnyDesk stopped; do not delete or move its `ad.trace` file.
+- Close other Claude, Codex and Orca agent sessions, or leave them idle (P3). The run lead stays
+  idle except for messages.
+- Plug in power; disable sleep and screen lock for the window; no Windows Update restart pending.
+
+During the window, do **not**:
+
+- start AnyDesk, RDP or any remote-desktop tool, or a screen share;
+- build anything (Unity, `dotnet`, `go`), run a game, a video call, a browser with video, or a
+  large download or upload (path (b) shares the home uplink);
+- touch, move, minimise or resize the three player windows, or lock the screen;
+- restart the router or change networks (the UDP rule is bound to the current public IP).
+
+## 6. Evidence and results path
+
+As base record section 7: `backend/loadtest/results/<date>-g3-<runid>/`, with `preflight/`,
+`trace/`, `host/` (adding `lan-ping.txt`), `hold/` and the harness run directories. Scrubbed
+before commit: every non-loopback IPv4 address (the VM address, the owner's public address, the
+LAN gateway), hostnames, MAC addresses, key paths and user names. No account id or secret.
+
+## 7. What changes for #473 and G3
+
+- A valid PASS (base record 6.2) with no unexplained gap above 250 ms and flat `srtt_ms` is the
+  rendered-client S09 that G3 asks for, on a host that passed P1-P7. It is evidence that #473 does
+  not reproduce on this path; closing #473 and G3 stays an owner decision (base record section 10).
+- It is not a "separate clean host" in the sense of #506: it is the owner workstation in an
+  announced window. The G3 status text says so.
+- A gap above 250 ms is attributed with base record 6.4 plus section 2.2 here before anything is
+  written about the server.
+
+## 8. Go conditions
+
+The run does not start until all of these hold: the run lead gives the go for the window; the owner
+has announced the window and confirmed section 5; the VM deploy hold can be taken; the UDP 9300
+/32 rule is authorised as a temporary shared-infrastructure change. If one is missing, the run is
+not started and this record stays PRE-REGISTERED.
+
+## 9. Results
+
+Not written. Added after the run, with run ids, without editing sections 1-8.
