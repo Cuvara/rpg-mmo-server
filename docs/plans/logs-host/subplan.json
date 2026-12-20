@@ -23,8 +23,15 @@
         "backend/deploy/tests/tenant/endpoint_test.sh",
         "docs/plans/logs-host/rotation-math.md"
       ],
-      "checks": ["bash backend/deploy/tests/tenant/tenant_test.sh green", "shellcheck clean on changed scripts"],
-      "acceptance": ["every tenant container carries cuvara.tenant.id/stack/service (test)", "bounded log driver on every tenant service (test)", "rotation math written"]
+      "checks": [
+        "bash backend/deploy/tests/tenant/tenant_test.sh green",
+        "shellcheck clean on changed scripts"
+      ],
+      "acceptance": [
+        "every tenant container carries cuvara.tenant.id/stack/service (test)",
+        "bounded log driver on every tenant service (test)",
+        "rotation math written"
+      ]
     },
     {
       "id": "fetch",
@@ -38,13 +45,22 @@
         "backend/deploy/tenant/tenant.sh",
         "backend/deploy/tests/tenant/logs_test.sh"
       ],
-      "checks": ["bash backend/deploy/tests/tenant/logs_test.sh green", "shellcheck clean on changed scripts"],
-      "acceptance": ["log fetch helper caps lines/bytes and redacts secret-looking values (test)", "cross-tenant read impossible (test)"]
+      "checks": [
+        "bash backend/deploy/tests/tenant/logs_test.sh green",
+        "shellcheck clean on changed scripts"
+      ],
+      "acceptance": [
+        "log fetch helper caps lines/bytes and redacts secret-looking values (test)",
+        "cross-tenant read impossible (test)"
+      ]
     },
     {
       "id": "docs",
       "kind": "docs",
-      "deps": ["labels", "fetch"],
+      "deps": [
+        "labels",
+        "fetch"
+      ],
       "grade": "light",
       "grade_reason": "Doc and changelog edit describing already-implemented behaviour.",
       "objective": "Document per-tenant logs v0. In backend/deploy/docs/TENANTS.md add a section 'Logs and retention': labels on every tenant container (cuvara.tenant.id/stack/service), the log driver and caps per service, the 24 h sizing math (from docs/plans/logs-host/rotation-math.md), what happens to existing tenants (labels and driver apply on the next recreate: tenant.sh start --apply or deploy), the `tenant.sh logs` verb with flags, caps, exit codes, JSON shape, redaction rules and their limits (redaction is pattern-based, not a guarantee), that the control plane calls it through its host adapter, and that logs are host-local (rotation, not time, bounds retention; no off-host copy). Add it to the Files/Verbs lists of TENANTS.md. Add one cross-reference line in backend/deploy/docs/MONITORING.md (tenant stacks are not shipped to the platform Loki; see TENANTS.md). Add a CHANGELOG.md [Unreleased] Added entry in the existing style. Read the implemented code (tenant/compose.logs.yml, tenant/logs-tenant.sh, tenant/tenant.sh, tests) and describe only what exists. Do not commit.",
@@ -53,8 +69,38 @@
         "backend/deploy/docs/MONITORING.md",
         "backend/deploy/CHANGELOG.md"
       ],
-      "checks": ["docs describe implemented flags and caps exactly"],
-      "acceptance": ["rotation sized for 24 h documented"]
+      "checks": [
+        "docs describe implemented flags and caps exactly"
+      ],
+      "acceptance": [
+        "rotation sized for 24 h documented"
+      ]
+    },
+    {
+      "id": "merge-develop",
+      "kind": "code",
+      "deps": [
+        "labels",
+        "fetch",
+        "docs"
+      ],
+      "grade": "standard",
+      "grade_reason": "Merge of a conflicting feature (age-encrypted tenant secrets, PR #631) into five tenant files, keeping both features; needs some design for redaction under the new secrets flow.",
+      "objective": "Merge feat/logs/tenant-logs-v0 (= origin/develop a183ad54, which carries PR #631 tenant secrets: age-encrypted tenant secrets delivered as tmpfs files, not container env) into this branch with `git merge --no-ff feat/logs/tenant-logs-v0` (never rebase). Resolve conflicts in backend/deploy/CHANGELOG.md, docs/TENANTS.md, tenant/lib.sh, tenant/tenant.sh, tests/tenant/tenant_test.sh keeping BOTH features. Then make tenant logs work with the encrypted secrets flow: logs-redact.py today redacts literal values from the tenant env file; after #631 secrets may no longer be in that env file. Read how #631 stores and delivers secrets (tenant/lib.sh, provision, the encrypted store) and make redaction cover the tenant's secret values without writing them to disk, printing them or requiring the operator age identity if the logs verb cannot get it safely; if secrets cannot be read safely by a read-only verb, keep pattern redaction plus env-file values and document the limit precisely in TENANTS.md. Also check compose.logs.yml still covers every tenant service and that TENANT_ID export/env-file key still fits #631's env-file handling. Fix the low doc nit: the TENANTS.md logs example with --since and no --until must use a window <= 24 h. Run (WSL Ubuntu) bash backend/deploy/tests/tenant/tenant_test.sh and shellcheck -S warning on changed scripts; report exact counts. Leave the merge result uncommitted? NO: this subtask runs in the shared worktree; finish the merge resolution and leave everything staged but do NOT run git commit; the lead commits the merge.",
+      "paths": [
+        "backend/deploy/tenant/",
+        "backend/deploy/tests/tenant/",
+        "backend/deploy/docs/TENANTS.md",
+        "backend/deploy/CHANGELOG.md"
+      ],
+      "checks": [
+        "tenant_test.sh green",
+        "shellcheck clean on changed scripts"
+      ],
+      "acceptance": [
+        "both features kept",
+        "redaction covers tenant secrets under the #631 flow or the limit is documented"
+      ]
     }
   ]
 }
