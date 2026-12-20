@@ -89,7 +89,7 @@ elif [[ "$aws_cli" == aws.exe ]] && command -v wslpath >/dev/null; then
   template_path=$(wslpath -w "$template")
 fi
 cmd=("$aws_cli" cloudformation deploy --region "$region" --stack-name "$stack" --template-file "$template_path"
-  --capabilities CAPABILITY_NAMED_IAM --parameter-overrides
+  --capabilities CAPABILITY_NAMED_IAM --no-fail-on-empty-changeset --parameter-overrides
   "AdminCidr=$admin" "BudgetEmail=$BUDGET_EMAIL" "BudgetLimitAmount=$BUDGET_LIMIT_AMOUNT"
   "BudgetActualThreshold1=$BUDGET_ACTUAL_THRESHOLD1"
   "BudgetActualThreshold2=$BUDGET_ACTUAL_THRESHOLD2")

@@ -160,7 +160,7 @@ Resources:
   TestInstance:
     Type: AWS::EC2::Instance
     UpdateReplacePolicy: Retain
-    DeletionPolicy: Retain
+    DeletionPolicy: RetainExceptOnCreate
     DependsOn: Dhmc
     Properties:
       ImageId: !Ref Ami
@@ -178,7 +178,7 @@ Resources:
     Type: AWS::EC2::Instance
     Condition: MakeLoadgen
     UpdateReplacePolicy: Retain
-    DeletionPolicy: Retain
+    DeletionPolicy: RetainExceptOnCreate
     Properties:
       ImageId: !Ref Ami
       InstanceType: !Ref LoadgenInstanceType

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Run only inside the disposable Ubuntu image; this makes real root file/user
 # changes in that image. The Docker build uses the repository root as context.
+# BuildKit RUN steps have no /.dockerenv, so the Dockerfile sets an explicit marker.
 set -euo pipefail
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-[[ -e /.dockerenv && $(id -u) == 0 ]] || {
-  echo 'run-dry-run.sh requires a disposable root Docker container' >&2
+[[ ${RPG_BOOTSTRAP_REHEARSAL:-} == 1 && $(id -u) == 0 ]] || {
+  echo 'run-dry-run.sh requires RPG_BOOTSTRAP_REHEARSAL=1 and root in a disposable container' >&2
   exit 1
 }
 bash "$HERE/bootstrap.sh" --dry-run

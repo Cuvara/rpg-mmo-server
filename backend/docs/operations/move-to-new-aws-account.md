@@ -16,7 +16,7 @@ this move. If every step ran at the top of its estimate the total would be about
 
 | # | Step | Command or link | Budget |
 |---|---|---|---|
-| 1 | **HUMAN: owner confirms** the new account, the allowed region, Free-plan eligibility of `m7i-flex.large`, the budget email and the two budget thresholds, the admin CIDR, and where the age identity and the EC2 key live | [Prerequisites](../../deploy/docs/AWS-ACCOUNT-MOVE.md#prerequisites) | 5 min |
+| 1 | **HUMAN: owner confirms** the new account, the allowed region, Free-plan eligibility of `m7i-flex.large`, the budget email, the monthly budget limit (`BUDGET_LIMIT_AMOUNT`) and the two budget thresholds, the admin CIDR, and where the age identity and the EC2 key live | [Prerequisites](../../deploy/docs/AWS-ACCOUNT-MOVE.md#prerequisites) | 5 min |
 | 2 | Deploy the footprint (VPC, security groups, instance, role, bucket, budget). Use `--enable-eip` unless the owner declines | `bash backend/deploy/aws/scripts/validate.sh`, then `bash backend/deploy/aws/scripts/deploy-footprint.sh --enable-eip --public-key-file <pub-key-file> --apply` ([step 1](../../deploy/docs/AWS-ACCOUNT-MOVE.md#step-1-deploy-the-footprint-in-the-new-account)) | 8 min |
 | 3 | Add the UDP 9230 self-hairpin rule | `bash backend/deploy/aws/scripts/add-self-hairpin.sh --region <region> --instance-id <id> --group-id <sg>` | 2 min |
 | 4 | Bootstrap the host: packages, Docker, users, checkout, files, sudoers, systemd units. **HUMAN: GitHub admin** supplies the short-lived runner registration token only for the runner phase, which is run **after** step 12 | [`OPERATOR-STEPS.md`](../../deploy/aws/bootstrap/OPERATOR-STEPS.md), `bash backend/deploy/aws/bootstrap/bootstrap.sh --apply --phase ...` | 20 min |

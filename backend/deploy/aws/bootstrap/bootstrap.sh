@@ -129,6 +129,18 @@ phase_packages() {
   age_version=${RPG_AGE_VERSION:-1.4.0}
   [[ $go_version =~ ^1\.26\.[0-9]+$ ]] || die 'Go must stay on the 1.26 line'
   [[ $age_version =~ ^1\.([3-9]|[1-9][0-9]+)\.[0-9]+$ ]] || die 'age must be a release >= 1.3'
+  # Pinned sha256 of the upstream release tarballs for the default version (from the
+  # GitHub release asset digests). Another version needs RPG_AGE_SHA256 for this arch.
+  local age_digest=${RPG_AGE_SHA256:-}
+  if [[ -z $age_digest && $age_version == 1.4.0 ]]; then
+    case $(uname -m) in
+      aarch64|arm64) age_digest=2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436 ;;
+      *) age_digest=63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd ;;
+    esac
+  fi
+  if ((APPLY)); then
+    [[ $age_digest =~ ^[0-9a-f]{64}$ ]] || die "no pinned sha256 for age $age_version; set RPG_AGE_SHA256 to the release tarball digest"
+  fi
   if ((APPLY)); then
     case $(uname -m) in
       x86_64) arch=amd64; go_arch=amd64; age_arch=amd64; aws_arch=x86_64 ;;
@@ -156,6 +168,7 @@ phase_packages() {
     ln -sfn /usr/local/go/bin/gofmt /usr/local/bin/gofmt
     if [[ ! -x /usr/local/bin/age ]] || [[ $(/usr/local/bin/age --version) != "v${age_version}" ]]; then
       curl -fsSL "https://github.com/FiloSottile/age/releases/download/v${age_version}/age-v${age_version}-linux-${age_arch}.tar.gz" -o "$TEMP_DIR/age.tgz"
+      printf '%s  %s\n' "$age_digest" "$TEMP_DIR/age.tgz" | sha256sum -c - >/dev/null
       tar -C "$TEMP_DIR" -xzf "$TEMP_DIR/age.tgz"
       install -m 0755 "$TEMP_DIR/age/age" "$TEMP_DIR/age/age-keygen" /usr/local/bin/
     fi
