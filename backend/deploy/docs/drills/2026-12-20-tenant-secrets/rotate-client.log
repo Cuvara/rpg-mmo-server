@@ -1,0 +1,34 @@
+Tenant: tsec1220
+Secret class: client
+Keys: NAKAMA_SERVER_KEY TRANSPORT_KEY
+Recreate services: nakama gameserver-dotnet
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime up -d --no-deps --force-recreate nakama gameserver-dotnet
+ Container rpgt-tsec1220-nakama Recreate 
+ Container rpgt-tsec1220-gameserver Recreate 
+ Container rpgt-tsec1220-nakama Recreated 
+ Container rpgt-tsec1220-gameserver Recreated 
+ Container rpgt-tsec1220-nakama Starting 
+ Container rpgt-tsec1220-gameserver Starting 
+ Container rpgt-tsec1220-nakama Started 
+ Container rpgt-tsec1220-gameserver Started 
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime ps -q gameserver-dotnet
++ docker inspect --format $'{{.State.Status}}\t{{.Image}}' b849052994fd1e720a423f4699c494b16d31528b60360ccbece1452148245791
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime exec -T redis sh -c redis-cli\ \$\{REDIS_PASSWORD:+-a\ \"\$REDIS_PASSWORD\"\}\ --no-auth-warning\ hget\ servers:id:gs-dotnet-map_01\ addr
++ curl -fsS --max-time 5 http://127.0.0.1:20003/status
+health gameserver-dotnet attempt 1: container=ok heartbeat=ok status=ok
++ cd ../smoketest
++ SMOKE_SEALED=1 SMOKE_ENCODING=proto
++ timeout 120 /home/ubuntu/tsec-drill-20261220/smoketest -nakama-url https://localhost:20008 -gateway-addr :20000 -map-id map_01 -nakama-tls-cert /dev/shm/tsec1220-runtime/tsec1220/tls/tls.crt -gateway-tls-cert /dev/shm/tsec1220-runtime/tsec1220/tls/tls.crt
+--- smoke test summary ---
+PASS  nakama_health              12ms  https://localhost:20008/healthcheck
+PASS  device_auth                12ms  device_id=smoketest-3425bf5b417fd529
+PASS  gateway_token_rpc           1ms  user_id=19be80de-4679-460d-a035-e867b43f913c
+PASS  gateway_auth                7ms  gateway=tcp map=map_01 server=:20002 (kcp)
+PASS  gameserver_join          1.117s  snapshots=15 (keyframes=2 deltas=13) final_x=5.45 ack_tick=10 sealed=true binding_verified=false identity_key=true identity_checked=true key_hop_authenticated=true server_identity_verified=true
+PASS  nakama_account              6ms  user=19be80de-4679-460d-a035-e867b43f913c username=DwBiBVbxHi devices=1
+PASS  nakama_profile              4ms  player/profile level=1 display_name=DwBiBVbxHi
+SKIP  gamestate_migrations         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_player_row         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_reload             0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SMOKE=PASS
+APPLIED: rotated client for tenant tsec1220

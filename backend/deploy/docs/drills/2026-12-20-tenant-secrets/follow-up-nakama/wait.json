@@ -1,0 +1,6 @@
+{
+  "wait_started_utc": "2026-12-20T06:39:13Z",
+  "read_only_check_times_utc": ["2026-12-20T06:39:13Z", "2026-12-20T06:44:22Z"],
+  "both_hold_paths_absent_utc": "2026-12-20T06:44:22Z",
+  "wait_seconds": 309
+}

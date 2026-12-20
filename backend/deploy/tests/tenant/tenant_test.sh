@@ -10,6 +10,9 @@ TENANT=$DEPLOY/tenant/tenant.sh
 DEPLOY_P=$(cd -- "$DEPLOY" && pwd -P)
 WORK=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$WORK"' EXIT
+# shellcheck source=fake-age.sh
+source "$HERE/fake-age.sh"
+tenant_test_secrets_setup "$WORK" || exit 1
 export TENANT_STATE_DIR=$WORK/state TENANT_PREFLIGHT=skip
 export TENANT_WATCH_DIR=$WORK/watch
 # Legacy lifecycle cases stub Docker and do not need a host-built plugin.
@@ -103,9 +106,10 @@ chmod +x "$WORK/bin/docker" || exit 1
 # Ownership is an offline contract: never chown fixture keys away from the test
 # operator (snapshots must remain readable). Record the exact owner request and
 # exercise both root and non-root paths, without using the host's sudo policy.
-export TENANT_TEST_REAL_ID TENANT_TEST_REAL_CHMOD
+export TENANT_TEST_REAL_ID TENANT_TEST_REAL_CHMOD TENANT_TEST_REAL_STAT
 TENANT_TEST_REAL_ID=$(command -v id)
 TENANT_TEST_REAL_CHMOD=$(command -v chmod)
+TENANT_TEST_REAL_STAT=$(command -v stat)
 export TENANT_TEST_UID=0
 cat > "$WORK/bin/id" <<'SHIM'
 #!/usr/bin/env bash
@@ -128,7 +132,19 @@ cat > "$WORK/bin/chmod" <<'SHIM'
 printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/chmod.log"
 exec "$TENANT_TEST_REAL_CHMOD" "$@"
 SHIM
-chmod +x "$WORK/bin/id" "$WORK/bin/chown" "$WORK/bin/sudo" "$WORK/bin/chmod" || exit 1
+cat > "$WORK/bin/stat" <<'SHIM'
+#!/usr/bin/env bash
+# Match the effective-user simulation for fixture identity/runtime ownership.
+path=${!#}
+if [[ $path == "$TENANT_SECRETS_IDENTITY" || $path == "$TENANT_RUNTIME_DIR" || $path == "$TENANT_RUNTIME_DIR/"* ]]; then
+    case "${2:-}" in
+        %u) printf '%s\n' "$TENANT_TEST_UID"; exit 0 ;;
+        %u:%a) printf '%s:%s\n' "$TENANT_TEST_UID" "$("$TENANT_TEST_REAL_STAT" -c %a -- "$path")"; exit 0 ;;
+    esac
+fi
+exec "$TENANT_TEST_REAL_STAT" "$@"
+SHIM
+chmod +x "$WORK/bin/id" "$WORK/bin/chown" "$WORK/bin/sudo" "$WORK/bin/chmod" "$WORK/bin/stat" || exit 1
 export PATH=$WORK/bin:$PATH
 cp "$DEPLOY/.env.example" "$TENANT_ENV_EXAMPLE" || exit 1
 cp "$DEPLOY/environments.tsv" "$TENANT_ENVIRONMENTS_TSV" || exit 1
@@ -159,6 +175,13 @@ expect_exit() {
     if [[ $expected == 2 ]]; then [[ -s $WORK/stderr ]]; fi
 }
 env_value() {
+    local key
+    while IFS= read -r key; do
+        if [[ $key == "$2" ]]; then
+            decrypted_value "$TENANT_STATE_DIR/secrets/$1.env.age" "$2"
+            return
+        fi
+    done < <(secret_keys; printf '%s\n' GAME_DB_URL)
     # The template also has commented examples of some keys. Read the effective
     # final assignment, as Compose does, without sourcing interpolation as code.
     awk -v key="$2=" 'index($0, key) == 1 {value=substr($0, length(key)+1); sub(/\r$/, "", value)} END {print value}' \
@@ -454,7 +477,25 @@ for s in doc["services"]:
 PY
 log_lines() { if [[ -f $TENANT_DOCKER_LOG ]]; then wc -l < "$TENANT_DOCKER_LOG" | tr -d ' '; else echo 0; fi; }
 file_value() {
+    local key path=$1 id
+    while IFS= read -r key; do
+        if [[ $key == "$2" && ( $path == "$TENANT_STATE_DIR/env/"*.env || $path == "$TENANT_STATE_DIR/retired/"*.env ) ]]; then
+            id=${path##*/}; id=${id%.env}
+            if [[ $path == "$TENANT_STATE_DIR/retired/"* ]]; then path=$TENANT_STATE_DIR/retired/$id.secrets.age
+            else path=$TENANT_STATE_DIR/secrets/$id.env.age; fi
+            decrypted_value "$path" "$2"
+            return
+        fi
+    done < <(secret_keys; printf '%s\n' GAME_DB_URL)
     awk -v key="$2=" 'index($0, key) == 1 {value=substr($0, length(key)+1); sub(/\r$/, "", value)} END {print value}' "$1"
+}
+decrypt_fixture() {
+    local -a age_args=()
+    read -r -a age_args <<< "$TENANT_AGE_CMD"
+    "${age_args[@]}" -d -i "$TENANT_SECRETS_IDENTITY" < "$1"
+}
+decrypted_value() {
+    decrypt_fixture "$1" | awk -v key="$2=" 'index($0,key)==1 {print substr($0,length(key)+1)}'
 }
 secret_keys() {
     printf '%s\n' POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD REDIS_PASSWORD JWT_SECRET JOIN_TOKEN_SECRET NAKAMA_CONSOLE_PASSWORD NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY GRAFANA_ADMIN_PASSWORD TRANSPORT_KEY
@@ -475,7 +516,8 @@ no_leak() {
     done <<< "$1"
 }
 tls_key_not_logged() {
-    local line
+    local line file=$1
+    [[ -f $file ]] || file=$file.age
     # Check every encoded private-key line, not just a PEM header. The shim
     # leaves the key owned by this operator so this test can read its fixture.
     while IFS= read -r line; do
@@ -484,7 +526,7 @@ tls_key_not_logged() {
             printf '    private key appeared in captured output\n'
             return 1
         fi
-    done < "$1"
+    done < <(if [[ $file == *.age ]]; then decrypt_fixture "$file"; else cat -- "$file"; fi)
     ! grep -Eq -- '-----BEGIN .*PRIVATE KEY-----|-----END .*PRIVATE KEY-----' "$WORK/stdout" "$WORK/stderr"
 }
 # Provision must exit 1, change nothing, hold no lock, and match $1 on stderr.
@@ -553,7 +595,7 @@ status_check() {
     rel=$(realpath -m --relative-to="$DEPLOY_P" -- "$TENANT_STATE_DIR/env/$id.env")
     fingerprint=$(openssl x509 -in "$TENANT_STATE_DIR/tls/$id/tls.crt" -noout -fingerprint -sha256)
     fingerprint=${fingerprint#*=}
-    expected_cmd="compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml --env-file $rel --profile realtime ps --all --format "'{{.Service}}\t{{.State}}\t{{.Health}}'
+    expected_cmd="compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file $rel --profile realtime ps --all --format "'{{.Service}}\t{{.State}}\t{{.Health}}'
     before=$(snapshot)
     lines_before=$(log_lines)
     expect_exit 0 bash "$TENANT" status "$id" || return 1
@@ -565,7 +607,7 @@ status_check() {
         grep -Fxq "Certificate SHA-256 fingerprint: $fingerprint" "$WORK/stdout" || return 1
     [[ $(sed -n 3p "$WORK/stdout") == "Watch: $watch" ]] || return 1
     tail -n +9 "$WORK/stdout" | cmp -s - "$WORK/compose-ps.out" || return 1
-    grep -q "^+ docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml --env-file .* --profile realtime ps --all --format " "$WORK/stderr" || return 1
+    grep -Fq "+ docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file " "$WORK/stderr" || return 1
     # JSON form: the echoed command stays on stderr, stdout is a single document.
     expect_exit 0 bash "$TENANT" status "$id" --json || return 1
     grep -q '^+ docker compose ' "$WORK/stderr" && ! grep -q '^+ ' "$WORK/stdout" || return 1
@@ -597,14 +639,14 @@ status_watched() {
     rm -f "$TENANT_WATCH_DIR/alpha.targets"
     return "$result"
 }
-printed_command() { awk '/^Run from backend\/deploy:$/ {getline; print; exit}' "$WORK/stdout"; }
+printed_command() { awk '/^Run from backend\/deploy:$/ {planned=1; next} planned && /^docker compose / {print; exit}' "$WORK/stdout"; }
 
 # Copy only public scripts/configuration, never the host plugin or private env.
 plugin_fixture() {
     local mode=$1
     PLUGIN_DEPLOY=$WORK/plugin-$mode
     mkdir -p "$PLUGIN_DEPLOY/tenant" "$PLUGIN_DEPLOY/modules" || return 1
-    cp "$DEPLOY/tenant/tenant.sh" "$DEPLOY/tenant/lib.sh" "$DEPLOY/tenant/provision-tenant.sh" "$PLUGIN_DEPLOY/tenant/" || return 1
+    cp "$DEPLOY/tenant/tenant.sh" "$DEPLOY/tenant/lib.sh" "$DEPLOY/tenant/secrets.sh" "$DEPLOY/tenant/provision-tenant.sh" "$PLUGIN_DEPLOY/tenant/" || return 1
     cp "$DEPLOY/Makefile" "$DEPLOY/internal-ports.sh" "$PLUGIN_DEPLOY/" || return 1
     export TENANT_PLUGIN_CHECK=auto
     reset_docker
@@ -683,7 +725,12 @@ lifecycle_dry() {
     (( rc == 0 )) || return 1
     [[ $(snapshot) == "$before" && $(log_lines) == "$lines_before" ]] || return 1
     printed=$(printed_command)
-    [[ $printed == "docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml --env-file "*" --profile realtime $suffix" ]] || {
+    if [[ $verb == start ]]; then
+        grep -Fxq "export TENANT_RUNTIME_SECRETS_DIR=$TENANT_RUNTIME_DIR/$id/secrets" "$WORK/stdout" || return 1
+    else
+        ! grep -q '^export TENANT_RUNTIME_SECRETS_DIR=' "$WORK/stdout" || return 1
+    fi
+    [[ $printed == "docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file "*" --profile realtime $suffix" ]] || {
         printf '    printed: %s\n' "$printed"; return 1; }
     grep -Fxq 'DRY RUN: nothing executed (re-run with --apply)' "$WORK/stdout" || return 1
     ! grep -q '^APPLIED' "$WORK/stdout" || return 1
@@ -696,9 +743,14 @@ lifecycle_apply() {
     lines_before=$(log_lines)
     expect_exit 0 bash "$TENANT" "$verb" "$id" --apply || return 1
     printed=$(printed_command)
+    if [[ $verb == start ]]; then
+        grep -Fxq "export TENANT_RUNTIME_SECRETS_DIR=$TENANT_RUNTIME_DIR/$id/secrets" "$WORK/stdout" || return 1
+    else
+        ! grep -q '^export TENANT_RUNTIME_SECRETS_DIR=' "$WORK/stdout" || return 1
+    fi
     eval "words=($printed)"
     expected="${words[*]:1}"
-    [[ ${words[0]} == docker && $expected == "compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml --env-file "*" --profile realtime "* ]] || return 1
+    [[ ${words[0]} == docker && $expected == "compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file "*" --profile realtime "* ]] || return 1
     last_noncheck=$(awk '!/ config --environment( |$)| config --format json( |$)| ps --all --quiet( |$)|^ps -a --filter label=com.docker.compose.project=|(^| )inspect( |$)/ {last=$0} END {print last}' "$TENANT_DOCKER_LOG")
     [[ $(log_lines) -ge $((lines_before+1)) && $last_noncheck == "$expected" ]] || {
         printf '    last non-check docker call: %s (wanted: %s)\n' "$last_noncheck" "$expected"; return 1; }
@@ -719,11 +771,29 @@ lifecycle_apply() {
     fi
 }
 start_preflight_blocks() {
-    local root=$TENANT_DEPLOY_ROOT/ops lines_before printed
+    local root=$TENANT_DEPLOY_ROOT/ops lines_before printed runtime=$WORK/preflight-blocked-runtime guard=$WORK/preflight-guard
     reset_docker
     mkdir -p "$root/deploy" && printf 'DEPLOY_ENVIRONMENT=other\n' > "$root/deploy/.env" || return 1
+    mkdir -p "$guard" || return 1
+    export TENANT_PREFLIGHT_REAL_MKDIR TENANT_PREFLIGHT_REAL_MKTEMP TENANT_PREFLIGHT_RUNTIME_LOG=$WORK/preflight-runtime-writes.log
+    TENANT_PREFLIGHT_REAL_MKDIR=$(command -v mkdir)
+    TENANT_PREFLIGHT_REAL_MKTEMP=$(command -v mktemp)
+    cat > "$guard/mkdir" <<'SHIM'
+#!/usr/bin/env bash
+for arg in "$@"; do
+    if [[ $arg == "$TENANT_RUNTIME_DIR" || $arg == "$TENANT_RUNTIME_DIR/"* ]]; then
+        printf '%s\n' "$arg" >> "$TENANT_PREFLIGHT_RUNTIME_LOG"
+    fi
+done
+case ${0##*/} in
+    mkdir) exec "$TENANT_PREFLIGHT_REAL_MKDIR" "$@" ;;
+    mktemp) exec "$TENANT_PREFLIGHT_REAL_MKTEMP" "$@" ;;
+esac
+SHIM
+    cp "$guard/mkdir" "$guard/mktemp" && chmod +x "$guard/mkdir" "$guard/mktemp" || return 1
+    [[ ! -e $runtime && ! -e $TENANT_PREFLIGHT_RUNTIME_LOG ]] || return 1
     lines_before=$(log_lines)
-    TENANT_PREFLIGHT=auto expect_exit 1 bash "$TENANT" start ops --apply
+    TENANT_PREFLIGHT=auto TENANT_RUNTIME_DIR=$runtime PATH=$guard:$PATH expect_exit 1 bash "$TENANT" start ops --apply
     local rc=$?
     rm -rf -- "$root"
     (( rc == 0 )) || return 1
@@ -732,6 +802,8 @@ start_preflight_blocks() {
         ! grep -q '^APPLIED' "$WORK/stdout" || return 1
     printed=$(printed_command)
     [[ $printed == *" --profile realtime up -d" ]] || return 1
+    # Detect transient creation too: cleanup must not hide an early secret write.
+    [[ ! -e $runtime && ! -s $TENANT_PREFLIGHT_RUNTIME_LOG ]] || return 1
     # The preflight may query docker, but the stack must never be brought up.
     ! tail -n +"$((lines_before+1))" "$TENANT_DOCKER_LOG" | grep -q ' up -d$'
 }
@@ -849,12 +921,12 @@ reuse_registered() {
     snap_before=$(snapshot)
     expect_exit 0 bash "$PROVISION" alpha --reuse-secrets || return 1
     [[ $(snapshot) == "$snap_before" ]] || return 1
-    grep -Eq '^Secrets: reused from .*alpha\.env$' "$WORK/stdout" &&
+    grep -Eq '^Secrets: reused from .*secrets/alpha\.env.age$' "$WORK/stdout" &&
         grep -Fxq 'POSTGRES_PASSWORD=<reused>' "$WORK/stdout" &&
         ! grep -q '<random>' "$WORK/stdout" &&
         grep -q '^DRY RUN: nothing written' "$WORK/stdout" && no_leak "$before_secrets" || return 1
     expect_exit 0 bash "$PROVISION" alpha --reuse-secrets --apply || return 1
-    grep -Eq '^Secrets: reused from .*alpha\.env$' "$WORK/stdout" &&
+    grep -Eq '^Secrets: reused from .*secrets/alpha\.env.age$' "$WORK/stdout" &&
         grep -q '^APPLIED: tenant state written' "$WORK/stdout" && no_leak "$before_secrets" || return 1
     [[ $(secrets_of "$TENANT_STATE_DIR/env/alpha.env") == "$before_secrets" &&
        $(sha256sum < "$TENANT_STATE_DIR/tenants.tsv") == "$reg_before" &&
@@ -873,7 +945,7 @@ reuse_keeps_free_block() {
     expect_exit 0 bash "$DEPROVISION" $id --apply || return 1
     [[ ! -e $TENANT_STATE_DIR/env/$id.env && -f $TENANT_STATE_DIR/retired/$id.env && -z $(ports_for $id) ]] || return 1
     expect_exit 0 bash "$PROVISION" $id --reuse-secrets --apply || return 1
-    grep -Eq '^Secrets: reused from .*retired/keep\.env$' "$WORK/stdout" && no_leak "$secrets_before" || return 1
+    grep -Eq '^Secrets: reused from .*retired/keep\.secrets.age$' "$WORK/stdout" && no_leak "$secrets_before" || return 1
     [[ $(ports_for $id) == "$ports_before" && $(registry_rows $id) == 1 &&
        $(secrets_of "$TENANT_STATE_DIR/env/$id.env") == "$secrets_before" &&
        -f $TENANT_STATE_DIR/env/$id.env && ! -e $TENANT_STATE_DIR/retired/$id.env ]] || return 1
@@ -906,13 +978,18 @@ reuse_moves_taken_block() {
     registry_ports_unique
 }
 reuse_incomplete_secrets() {
-    local retired=$TENANT_STATE_DIR/retired/partial.env
+    local retired=$TENANT_STATE_DIR/retired/partial.env store=$TENANT_STATE_DIR/retired/partial.secrets.age payload
+    local -a age_args=() keygen_args=()
     make_retired partial || return 1
-    cp -- "$retired" "$WORK/partial.good" || return 1
-    grep -v '^JWT_SECRET=' "$WORK/partial.good" > "$retired"
+    payload=$(decrypt_fixture "$store") || return 1
+    read -r -a age_args <<< "$TENANT_AGE_CMD"
+    read -r -a keygen_args <<< "$TENANT_AGE_KEYGEN_CMD"
+    "${keygen_args[@]}" -y "$TENANT_SECRETS_IDENTITY" > "$WORK/partial.recipients" || return 1
+    printf '%s\n' "$payload" | grep -v '^JWT_SECRET=' | "${age_args[@]}" -R "$WORK/partial.recipients" > "$store" || return 1
     refused 'missing or empty secret: JWT_SECRET' partial --reuse-secrets --apply || return 1
-    refused 'missing or empty secret: JWT_SECRET' partial --reuse-secrets || return 1
-    sed 's/^JWT_SECRET=.*/JWT_SECRET=/' "$WORK/partial.good" > "$retired"
+    # Dry runs intentionally do not decrypt, so validation is apply-only.
+    expect_exit 0 bash "$PROVISION" partial --reuse-secrets || return 1
+    printf '%s\n' "$payload" | sed 's/^JWT_SECRET=.*/JWT_SECRET=/' | "${age_args[@]}" -R "$WORK/partial.recipients" > "$store" || return 1
     refused 'missing or empty secret: JWT_SECRET' partial --reuse-secrets --apply || return 1
     # A refusal must leave the retired file in place for a later, complete retry.
     [[ -f $retired && ! -e $TENANT_STATE_DIR/env/partial.env && -z $(ports_for partial) ]]
@@ -966,7 +1043,7 @@ envfile_only_refused() {
     mkdir -p "$TENANT_STATE_DIR/env" && printf 'POSTGRES_PASSWORD=stored\n' > "$file" || return 1
     refused 'existing state \(live env file .*envonly\.env\)' envonly --apply &&
         refused 'existing state \(live env file .*envonly\.env\).*--reuse-secrets' envonly &&
-        refused 'missing or empty secret: POSTGRES_GAME_PASSWORD' envonly --reuse-secrets --apply
+        refused 'plaintext secrets.*secrets-migrate' envonly --reuse-secrets --apply
     rc=$?
     rm -f -- "$file"
     return $rc
@@ -1249,13 +1326,14 @@ tls_fingerprint() {
 tls_modes() {
     local dir=$1 env_file=$2 key_mode env_mode
     [[ $(stat -c %a "$dir") == 755 && $(stat -c %a "$dir/tls.crt") == 644 ]] || return 1
-    key_mode=$(stat -c %a "$dir/tls.key") env_mode=$(stat -c %a "$env_file")
+    [[ ! -e $dir/tls.key && -f $dir/tls.key.age ]] || return 1
+    key_mode=$(stat -c %a "$dir/tls.key.age") env_mode=$(stat -c %a "$env_file")
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*)
             # NTFS reports a read-only file as 444 and a writable file as 644;
             # check chmod's requested Unix modes too. WSL/Linux remain strict.
-            [[ ( $key_mode == 444 || $key_mode == 400 ) && ( $env_mode == 644 || $env_mode == 600 ) ]] ;;
-        *) [[ $key_mode == 400 && $env_mode == 600 ]] ;;
+            [[ ( $key_mode == 644 || $key_mode == 600 ) && ( $env_mode == 644 || $env_mode == 600 ) ]] ;;
+        *) [[ $key_mode == 600 && $env_mode == 600 ]] ;;
     esac || return 1
     grep -Eq '^0400 .*/\.tls\.key\.[0-9]+$' "$WORK/chmod.log" &&
         grep -Eq '^600 .*/env/\.tenant\.[^/]+$' "$WORK/chmod.log"
@@ -1266,7 +1344,7 @@ tls_dry_plan() {
     if [[ $mode == on ]]; then
         TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 expect_exit 0 bash "$PROVISION" preview || return 1
         grep -Fxq "TLS: on (per-tenant self-signed, $(realpath -m "$TENANT_STATE_DIR/tls/preview"))" "$WORK/stdout" &&
-            grep -Fq -- '-f docker-compose.yml -f docker-compose.tls.yml --env-file ' "$WORK/stdout" || return 1
+            grep -Fq -- "-f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file " "$WORK/stdout" || return 1
     else
         expect_exit 0 bash "$TENANT" provision preview --no-tls || return 1
         grep -Fxq 'TLS: off (--no-tls)' "$WORK/stdout" &&
@@ -1280,7 +1358,7 @@ tls_default_contract() {
     export TENANT_STATE_DIR=$WORK/tls-default
     apply_tenant secure || return 1
     dir=$(realpath -m "$TENANT_STATE_DIR/tls/secure")
-    [[ $(env_value secure TLS_DIR) == "$dir" && -f $dir/tls.crt && -f $dir/tls.key ]] || return 1
+    [[ $(env_value secure TLS_DIR) == "$dir" && -f $dir/tls.crt && -f $dir/tls.key.age && ! -e $dir/tls.key ]] || return 1
     for key in GATEWAY_TLS_CERT GATEWAY_TLS_KEY NAKAMA_TLS_CERT NAKAMA_TLS_KEY NAKAMA_URL NAKAMA_TLS_PIN; do
         case "$key" in
             GATEWAY_TLS_CERT) value=/etc/gateway/tls/tls.crt ;;
@@ -1292,12 +1370,12 @@ tls_default_contract() {
         [[ $(env_value secure "$key") == "$value" ]] || return 1
     done
     tls_modes "$dir" "$TENANT_STATE_DIR/env/secure.env" || return 1
-    grep -Eq '^65532:65532 .*/\.tls\.key\.[0-9]+$' "$WORK/chown.log" || return 1
+    # Provision encrypts the private key in tmpfs; uid 65532 is set at start.
     [[ $(env_value secure GAMESERVER_SEALED) == require ]] || return 1
     fingerprint=$(tls_fingerprint "$dir/tls.crt") || return 1
     [[ $(grep -Fc "TLS certificate: $dir/tls.crt" "$WORK/stdout") == 1 &&
        $(grep -Fc "Certificate SHA-256 fingerprint: $fingerprint" "$WORK/stdout") == 1 ]] &&
-        grep -Fq -- '-f docker-compose.yml -f docker-compose.tls.yml --env-file ' "$WORK/stdout" &&
+        grep -Fq -- "-f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file " "$WORK/stdout" &&
         ! grep -Fq 'docker-compose.override' "$WORK/stdout" && tls_key_not_logged "$dir/tls.key"
 }
 tls_public_hosts() {
@@ -1336,12 +1414,12 @@ tls_reuse_pin() {
     export TENANT_STATE_DIR=$WORK/tls-reuse
     apply_tenant pinned || return 1
     dir=$TENANT_STATE_DIR/tls/pinned
-    fingerprint=$(tls_fingerprint "$dir/tls.crt") key_sha=$(sha256sum < "$dir/tls.key")
+    fingerprint=$(tls_fingerprint "$dir/tls.crt") key_sha=$(decrypt_fixture "$dir/tls.key.age" | sha256sum)
     before=$(snapshot)
     expect_exit 0 bash "$PROVISION" pinned --reuse-secrets || return 1
     [[ $(snapshot) == "$before" ]] && tls_key_not_logged "$dir/tls.key" || return 1
     expect_exit 0 bash "$PROVISION" pinned --reuse-secrets --apply --tls-host ignored.example.org || return 1
-    [[ $(tls_fingerprint "$dir/tls.crt") == "$fingerprint" && $(sha256sum < "$dir/tls.key") == "$key_sha" ]] &&
+    [[ $(tls_fingerprint "$dir/tls.crt") == "$fingerprint" && $(decrypt_fixture "$dir/tls.key.age" | sha256sum) == "$key_sha" ]] &&
         tls_key_not_logged "$dir/tls.key"
 }
 tls_retire_restore() {
@@ -1350,20 +1428,20 @@ tls_retire_restore() {
     reset_docker
     apply_tenant pinned || return 1
     fingerprint=$(tls_fingerprint "$TENANT_STATE_DIR/tls/pinned/tls.crt")
-    key_sha=$(sha256sum < "$TENANT_STATE_DIR/tls/pinned/tls.key")
+    key_sha=$(decrypt_fixture "$TENANT_STATE_DIR/tls/pinned/tls.key.age" | sha256sum)
     expect_exit 0 bash "$DEPROVISION" pinned || return 1
-    [[ $(grep -Fc -- '-f docker-compose.yml -f docker-compose.tls.yml --env-file ' "$WORK/stdout") == 2 ]] || return 1
+    [[ $(grep -Fc -- "-f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file " "$WORK/stdout") == 2 ]] || return 1
     expect_exit 0 bash "$DEPROVISION" pinned --apply || return 1
     retired_at=$(stat -c %Y "$TENANT_STATE_DIR/retired/pinned.tls") || return 1
     now=$(date +%s) || return 1
-    [[ ! -e $TENANT_STATE_DIR/tls/pinned && -f $TENANT_STATE_DIR/retired/pinned.tls/tls.key &&
+    [[ ! -e $TENANT_STATE_DIR/tls/pinned && -f $TENANT_STATE_DIR/retired/pinned.tls/tls.key.age &&
        $(tls_fingerprint "$TENANT_STATE_DIR/retired/pinned.tls/tls.crt") == "$fingerprint" &&
        $retired_at -ge $((now - 10)) && $retired_at -le $now ]] &&
         tls_key_not_logged "$TENANT_STATE_DIR/retired/pinned.tls/tls.key" || return 1
     expect_exit 0 bash "$PROVISION" pinned --reuse-secrets --apply || return 1
     [[ ! -e $TENANT_STATE_DIR/retired/pinned.tls && ! -e $TENANT_STATE_DIR/retired/pinned.env &&
        $(tls_fingerprint "$TENANT_STATE_DIR/tls/pinned/tls.crt") == "$fingerprint" &&
-       $(sha256sum < "$TENANT_STATE_DIR/tls/pinned/tls.key") == "$key_sha" ]] &&
+       $(decrypt_fixture "$TENANT_STATE_DIR/tls/pinned/tls.key.age" | sha256sum) == "$key_sha" ]] &&
         tls_key_not_logged "$TENANT_STATE_DIR/tls/pinned/tls.key"
 }
 tls_missing_pair() {
@@ -1371,11 +1449,10 @@ tls_missing_pair() {
     export TENANT_STATE_DIR=$WORK/tls-missing-$missing
     apply_tenant pinned || return 1
     if [[ $missing == empty-key ]]; then
-        chmod 600 "$TENANT_STATE_DIR/tls/pinned/tls.key"
-        : > "$TENANT_STATE_DIR/tls/pinned/tls.key"
-        chmod 400 "$TENANT_STATE_DIR/tls/pinned/tls.key"
+        : > "$TENANT_STATE_DIR/tls/pinned/tls.key.age"
     else
-        rm -f -- "$TENANT_STATE_DIR/tls/pinned/tls.$missing"
+        if [[ $missing == key ]]; then rm -f -- "$TENANT_STATE_DIR/tls/pinned/tls.key.age"
+        else rm -f -- "$TENANT_STATE_DIR/tls/pinned/tls.$missing"; fi
     fi
     refused 'Cannot reuse TLS:.*pair is missing' pinned --reuse-secrets --apply &&
         refused 'Cannot reuse TLS:.*pair is missing' pinned --reuse-secrets
@@ -1394,16 +1471,27 @@ tls_orphan_state() {
 tls_nonroot_refuses() {
     export TENANT_STATE_DIR=$WORK/tls-no-sudo
     TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 expect_exit 1 bash "$PROVISION" secure --apply || return 1
-    [[ ! -e $TENANT_STATE_DIR ]] && grep -Fq 'sudo -n chown 65532:65532' "$WORK/stderr" &&
-        grep -Fq -- '--no-tls for local tests only' "$WORK/stderr" || return 1
-    TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 expect_exit 0 bash "$PROVISION" plain --no-tls --apply || return 1
-    [[ -f $TENANT_STATE_DIR/env/plain.env && ! -e $TENANT_STATE_DIR/tls ]]
+    [[ ! -e $TENANT_RUNTIME_DIR/secure && ! -e $TENANT_STATE_DIR/secrets/secure.env.age &&
+       ! -e $TENANT_STATE_DIR/env/secure.env && ! -e $TENANT_STATE_DIR/tls/secure ]] &&
+        grep -Fq 'sudo -n true failed; nothing published' "$WORK/stderr" || return 1
+    # --no-tls still needs sudo -n chown for the runtime secret files: refuse
+    # before any state is written, with the same message.
+    TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 expect_exit 1 bash "$PROVISION" plain --no-tls --apply || return 1
+    grep -Fq 'sudo -n true failed; nothing published' "$WORK/stderr" &&
+        [[ ! -e $TENANT_RUNTIME_DIR/plain && ! -e $TENANT_STATE_DIR/secrets/plain.env.age &&
+           ! -e $TENANT_STATE_DIR/env/plain.env && ! -e $TENANT_STATE_DIR/tls/plain &&
+           ! -e $TENANT_STATE_DIR/tls/secure ]] || return 1
+    # Root needs no sudo: --no-tls provisions without TLS state.
+    TENANT_TEST_UID=0 TENANT_TEST_SUDO_DENY=1 expect_exit 0 bash "$PROVISION" plain --no-tls --apply || return 1
+    [[ -f $TENANT_STATE_DIR/env/plain.env && ! -e $TENANT_STATE_DIR/tls/plain &&
+       ! -e $TENANT_STATE_DIR/tls/secure ]]
 }
 tls_nonroot_sudo() {
     export TENANT_STATE_DIR=$WORK/tls-sudo
     TENANT_TEST_UID=1000 expect_exit 0 bash "$PROVISION" secure --apply || return 1
+    TENANT_TEST_UID=1000 expect_exit 0 bash "$TENANT" start secure --apply || return 1
     grep -Eq '^-n chown 65532:65532 .*/\.tls\.key\.[0-9]+$' "$WORK/sudo.log" &&
-        [[ -f $TENANT_STATE_DIR/tls/secure/tls.key ]] && tls_key_not_logged "$TENANT_STATE_DIR/tls/secure/tls.key"
+        [[ ! -e $TENANT_STATE_DIR/tls/secure/tls.key && -f $TENANT_RUNTIME_DIR/secure/tls/tls.key ]] && tls_key_not_logged "$TENANT_STATE_DIR/tls/secure/tls.key"
 }
 tls_generator_owner_failure() {
     local dir=$WORK/tls-generator-failure
@@ -1482,8 +1570,8 @@ run_case 'TLS reuse refuses a missing certificate in dry run and apply without c
 run_case 'TLS reuse refuses an empty key in dry run and apply without changing state' tls_missing_pair empty-key
 run_case 'a live certificate directory alone is existing state' tls_orphan_state live
 run_case 'a retired certificate directory alone is existing state' tls_orphan_state retired
-run_case 'non-root without sudo refuses before creating state; explicit local opt-out works' tls_nonroot_refuses
-run_case 'non-root provisioning uses sudo -n chown and never logs the key' tls_nonroot_sudo
+run_case 'non-root without sudo refuses TLS provision before publishing any state' tls_nonroot_refuses
+run_case 'non-root start uses sudo -n chown and never logs the key' tls_nonroot_sudo
 run_case 'the certificate generator refuses required ownership before publishing either file' tls_generator_owner_failure
 for args in '--tls-host' '--tls-host --apply' '--no-tls --tls-host example.org'; do
     # shellcheck disable=SC2086
@@ -1502,6 +1590,8 @@ deploy_suite() {
 }
 run_case 'deploy and history verbs: deploy_test.sh passes (good, rollback, dry run, lock, retention, history, usage)' deploy_suite
 run_case 'public endpoint and firewall contracts: endpoint_test.sh passes' env -u TENANT_STATE_DIR -u TENANT_ENVIRONMENTS_TSV -u TENANT_ENV_EXAMPLE bash "$HERE/endpoint_test.sh"
+run_case 'encrypted tenant storage and runtime contracts: secrets_test.sh passes' env -u TENANT_STATE_DIR -u TENANT_ENVIRONMENTS_TSV -u TENANT_ENV_EXAMPLE bash "$HERE/secrets_test.sh"
+run_case 'secret class rotation and rollback contracts: rotate_test.sh passes' env -u TENANT_STATE_DIR -u TENANT_ENVIRONMENTS_TSV -u TENANT_ENV_EXAMPLE bash "$HERE/rotate_test.sh"
 
 backup_suite() {
     local out

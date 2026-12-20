@@ -1,0 +1,5 @@
+--- run.py (executed)
++++ run.py (proposed; not applied)
+@@
+-        ids = must(['docker', 'ps', '-aq', '--filter', 'label=com.docker.compose.project=' + PROJECT]).decode().split()
++        ids = must(['docker', 'ps', '-aq', '--no-trunc', '--filter', 'label=com.docker.compose.project=' + PROJECT]).decode().split()

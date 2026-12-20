@@ -1,0 +1,28 @@
+# Compose merges volumes by container target. Replace the shared TLS overlay's
+# short binds so Docker refuses a missing tmpfs source after reboot instead of
+# creating root-owned directories. Load after docker-compose.tls.yml for tenants.
+services:
+  nakama:
+    volumes:
+      - type: bind
+        source: ${TLS_DIR:?TLS_DIR must name the runtime TLS directory}
+        target: /nakama/tls
+        read_only: true
+        bind:
+          create_host_path: false
+  gateway:
+    volumes:
+      - type: bind
+        source: ${TLS_DIR:?TLS_DIR must name the runtime TLS directory}
+        target: /etc/gateway/tls
+        read_only: true
+        bind:
+          create_host_path: false
+  gameserver-dotnet:
+    volumes:
+      - type: bind
+        source: ${TLS_DIR:?TLS_DIR must name the runtime TLS directory}/tls.crt
+        target: /nakama/tls/tls.crt
+        read_only: true
+        bind:
+          create_host_path: false

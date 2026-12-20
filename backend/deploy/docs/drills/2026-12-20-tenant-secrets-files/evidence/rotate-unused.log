@@ -1,0 +1,5 @@
+Tenant: tsecf1220
+Secret class: unused
+Keys: GRAFANA_ADMIN_PASSWORD MINIO_ROOT_PASSWORD MINIO_ROOT_USER MINIO_UPLOAD_ACCESS_KEY MINIO_UPLOAD_SECRET_KEY
+Recreate services: none
+APPLIED: rotated unused for tenant tsecf1220

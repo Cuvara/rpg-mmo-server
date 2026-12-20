@@ -1,0 +1,12 @@
+--- smoke test summary ---
+PASS  nakama_health               3ms  https://localhost:20008/healthcheck
+PASS  device_auth                 5ms  device_id=smoketest-ede766354a641bad
+PASS  gateway_token_rpc           1ms  user_id=ecbbc617-cf1d-4597-93c7-bc066a908a2a
+PASS  gateway_auth                4ms  gateway=tcp map=map_01 server=:20002 (kcp)
+PASS  gameserver_join          1.113s  snapshots=15 (keyframes=2 deltas=13) final_x=4.32 ack_tick=10 sealed=true binding_verified=false identity_key=true identity_checked=true key_hop_authenticated=true server_identity_verified=true
+PASS  nakama_account              2ms  user=ecbbc617-cf1d-4597-93c7-bc066a908a2a username=WoEhRepKsR devices=1
+PASS  nakama_profile              2ms  player/profile level=1 display_name=WoEhRepKsR
+SKIP  gamestate_migrations         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_player_row         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_reload             0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SMOKE=PASS

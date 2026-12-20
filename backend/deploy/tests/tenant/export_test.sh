@@ -126,10 +126,12 @@ new_case() {
     for id in alpha beta; do
         printf 'tenant-%s\t/fixture/%s\trpg-t-%s\tcustom-%s\t%s\n' "$id" "$id" "$id" "$id" "$ports" >> "$FX/state/tenants.tsv"
         printf 'POSTGRES_USER=%s-meta-user\nPOSTGRES_DB=%s-meta-db\nPOSTGRES_GAME_USER=%s-game-user\nPOSTGRES_GAME_DB=%s-game-db\n' "$id" "$id" "$id" "$id" > "$FX/state/env/$id.env"
-        for key in "${SECRET_KEYS[@]}"; do printf '%s=%s-%s-secret\n' "$key" "$id" "$key" >> "$FX/state/env/$id.env"; done
+        for key in "${SECRET_KEYS[@]}"; do printf '# %s: encrypted in state/secrets/%s.env.age\n' "$key" "$id" >> "$FX/state/env/$id.env"; done
+        mkdir -p "$FX/state/secrets"
+        printf 'age-encryption.org/v1\nY2lwaGVydGV4dA==\n' > "$FX/state/secrets/$id.env.age"
         printf 'IGNORED=$(touch "%s/env-was-sourced")\n' "$FX" >> "$FX/state/env/$id.env"
     done
-    printf 'TLS-PRIVATE-KEY-marker\n' > "$FX/state/tls/alpha/tls.key"
+    printf 'age-encryption.org/v1\nY2lwaGVydGV4dA==\n' > "$FX/state/tls/alpha/tls.key.age"
     printf 'AGE-SECRET-KEY-marker\n' > "$FX/identity"
     export SOPS_AGE_KEY_FILE=$FX/identity
     unset FAIL_DUMP FAIL_RESTORE_LIST FAIL_RENDER FAIL_VERSION UNHEALTHY_CONTAINER EMPTY_RESTORE_LIST
@@ -296,8 +298,7 @@ failure_cleanup() {
 }
 dump_diagnostic() {
     failure_cleanup dump-meta || return 1
-    grep -Fxq 'pg_dump: fixture database read failed' "$FX/stderr" || return 1
-    [[ $(grep -c '^credential=\[REDACTED\]$' "$FX/stderr") == 3 ]]
+    grep -Fxq '[tenant-export] database diagnostic withheld (encrypted tenant)' "$FX/stderr"
 }
 unknown_tenant() {
     new_case; run unknown --apply

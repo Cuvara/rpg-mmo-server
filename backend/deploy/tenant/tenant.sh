@@ -18,6 +18,8 @@ Usage: tenant.sh provision <id> [--apply] [--reuse-secrets] [--tls-host <ip-or-d
        tenant.sh purge <id> (--export-manifest <path> | --waiver <id>) [--apply] [--json]
        tenant.sh prune-retired [--apply] [--days N]
        tenant.sh history <id> [--json]
+       tenant.sh secrets-migrate (<id> | --all) [--apply]
+       tenant.sh rotate <id> <class> [--apply] [--client-release]
 TLS is on and sealed transport is required by default; --no-tls and --no-sealed are for local tests only.
 USAGE
     exit 2
@@ -129,7 +131,7 @@ tenant_status() {
     local -a services=() states=() healths=()
     tenant_compose_args ps --all --format '{{.Service}}\t{{.State}}\t{{.Health}}'
     { printf '+ '; printf '%q' "${COMPOSE_ARGS[0]}"; printf ' %q' "${COMPOSE_ARGS[@]:1}"; printf '\n'; } >&2
-    output=$(cd -- "$DEPLOY_DIR" && "${COMPOSE_ARGS[@]}") || tenant_fail 'Docker compose status failed'
+    output=$(tenant_compose_run ps --all --format '{{.Service}}\t{{.State}}\t{{.Health}}') || tenant_fail 'Docker compose status failed'
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
         [[ -n $line ]] || continue
@@ -206,6 +208,8 @@ case "$VERB" in
     purge) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/purge-tenant.sh" "$@" ;;
     prune-retired) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/prune-retired.sh" "$@" ;;
     endpoint) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/endpoint-tenant.sh" "$@" ;;
+    secrets-migrate) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/secrets-migrate.sh" "$@" ;;
+    rotate) exec bash "$(dirname -- "${BASH_SOURCE[0]}")/rotate-tenant.sh" "$@" ;;
     list|status|start|stop|history) ;;
     *) usage ;;
 esac
@@ -238,9 +242,11 @@ if [[ $VERB == status ]]; then
     exit 0
 fi
 # Serialize the row lookup and command execution with provisioning/deprovisioning.
+if [[ $APPLY == 1 ]]; then tenant_runtime_preflight; fi
 tenant_lock
 require_row
 if [[ $VERB == start ]]; then
+    tenant_secrets_refuse_plain
     if [[ $BUILD_PLUGIN == 1 ]]; then tenant_plugin_build; fi
     if [[ $APPLY == 1 ]]; then tenant_plugin_check || tenant_fail 'Nakama plugin required; no containers started'; fi
 fi
@@ -257,12 +263,20 @@ if [[ $VERB == start ]]; then
         ISOLATION_PORTS+=${ISOLATION_PORTS:+ }${PORT_LABELS[i]}:${ROW_PORTS[i]}
     done
     tenant_preflight
+    tenant_secrets_load
+    tenant_runtime_secrets_prepare
+    tenant_runtime_tls_prepare
     tenant_internal_ports config
 fi
 tenant_anon_volumes_record "$TENANT_ID" "$PROJECT" || tenant_fail 'Cannot record tenant anonymous volumes; containers retained'
 if [[ $VERB == stop ]]; then tenant_watch_unregister; fi
-(cd -- "$DEPLOY_DIR" && "${COMPOSE_ARGS[@]}") || tenant_fail "Docker compose $VERB failed"
+if [[ $VERB == start ]]; then
+    tenant_compose_run up -d || tenant_fail "Docker compose $VERB failed"
+else
+    tenant_compose_run down || tenant_fail "Docker compose $VERB failed"
+fi
 if [[ $VERB == stop ]]; then
+    tenant_runtime_tls_remove || tenant_fail 'Cannot remove tenant runtime TLS directory'
     tenant_anon_volumes_remove "$TENANT_ID" || printf 'WARNING: anonymous volume ledger cleanup failed; tenant containers already stopped.\n' >&2
 fi
 if [[ $VERB == start ]]; then
@@ -272,4 +286,5 @@ if [[ $VERB == start ]]; then
     fi
 fi
 if [[ $VERB == start ]]; then tenant_internal_ports live; fi
+if [[ $VERB == start ]]; then TENANT_RUNTIME_KEEP=1; fi
 if [[ $VERB == start ]]; then printf 'APPLIED: started %s\n' "$PROJECT"; else printf 'APPLIED: stopped %s\n' "$PROJECT"; fi

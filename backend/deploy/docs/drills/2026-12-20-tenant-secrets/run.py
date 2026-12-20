@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+"""One-tenant live drill. Never emits a secret or operates another compose project."""
+import datetime as dt
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import ssl
+import subprocess as sp
+import sys
+import tarfile
+import time
+import urllib.request
+
+ROOT = Path('/home/ubuntu/tsec-drill-20261220')
+REPO = ROOT / 'candidate'
+DEPLOY = REPO / 'backend/deploy'
+LEGACY = ROOT / 'legacy/backend/deploy'
+STATE = DEPLOY / 'tenant/state'
+TENANT = 'tsec1220'
+PROJECT = 'rpg-t-' + TENANT
+CONFIG = STATE / 'env' / (TENANT + '.env')
+STORE = STATE / 'secrets' / (TENANT + '.env.age')
+TLS = STATE / 'tls' / TENANT
+LOGS = ROOT / 'evidence'
+IDENTITY = Path('/dev/shm/tsec1220-identity')
+RUNTIME = Path('/dev/shm/tsec1220-runtime')
+AUDIT = Path('/dev/shm/tsec1220-audit')
+HOLD = Path('/var/lib/rpg-deploy-control/deploy-hold')
+SHA = '6abffe4ce803da219f4b69964366b5a21f813c90'
+BASE_SHA = '9aa748ede4a0281167a50104e9774380b9df1e71'
+IMAGES = {
+    'base': 'rpg-mmo/gameserver-dotnet:tsec1220-base',
+    'new': 'rpg-mmo/gameserver-dotnet:tsec1220-new',
+    'gateway': 'rpg-mmo/gateway:tsec1220',
+}
+CLASSES = {
+    'database': ['POSTGRES_PASSWORD', 'POSTGRES_GAME_PASSWORD', 'POSTGRES_GAME_APP_PASSWORD', 'GAME_DB_URL'],
+    'redis': ['REDIS_PASSWORD'], 'token': ['JWT_SECRET', 'JOIN_TOKEN_SECRET'],
+    'nakama': ['NAKAMA_CONSOLE_PASSWORD', 'NAKAMA_HTTP_KEY'],
+    'client': ['NAKAMA_SERVER_KEY', 'TRANSPORT_KEY'],
+    'unused': ['GRAFANA_ADMIN_PASSWORD', 'MINIO_ROOT_USER', 'MINIO_ROOT_PASSWORD',
+               'MINIO_UPLOAD_ACCESS_KEY', 'MINIO_UPLOAD_SECRET_KEY'],
+    'tls': [],
+}
+KNOWN = {}
+
+
+def now():
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec='milliseconds')
+
+
+def raw(args, **kwargs):
+    return sp.run([str(a) for a in args], stdout=sp.PIPE, stderr=sp.PIPE, **kwargs)
+
+
+def must(args, **kwargs):
+    result = raw(args, **kwargs)
+    if result.returncode:
+        raise RuntimeError('Private-data operation failed: ' + str(args[0]))
+    return result.stdout
+
+
+def config():
+    result = {}
+    if CONFIG.exists():
+        for line in CONFIG.read_text().splitlines():
+            if '=' in line and not line.lstrip().startswith('#'):
+                key, value = line.split('=', 1)
+                result[key] = value.strip().strip('\"\'')
+    return result
+
+
+def current():
+    if STORE.exists():
+        payload = must(['age', '-d', '-i', IDENTITY], input=STORE.read_bytes()).decode()
+        return dict(line.split('=', 1) for line in payload.splitlines() if '=' in line)
+    values = config()
+    names = {key for keys in CLASSES.values() for key in keys}
+    return {k: v for k, v in values.items() if k in names}
+
+
+def collect():
+    for key, value in current().items():
+        if len(value) >= 8:
+            KNOWN[value] = key
+    key = b''
+    if (TLS / 'tls.key.age').exists():
+        key = must(['age', '-d', '-i', IDENTITY], input=(TLS / 'tls.key.age').read_bytes())
+    elif (TLS / 'tls.key').exists():
+        key = must(['sudo', '-n', 'cat', TLS / 'tls.key'])
+    for line in key.decode().splitlines():
+        if len(line) >= 32 and not line.startswith('-----'):
+            KNOWN[line] = 'TLS_PRIVATE_KEY_LINE'
+    if KNOWN and IDENTITY.exists():
+        public = must(['age-keygen', '-y', IDENTITY]).decode().strip()
+        encrypted = must(['age', '-r', public], input=json.dumps(KNOWN).encode())
+        (ROOT / 'audit-values.age').write_bytes(encrypted)
+        (ROOT / 'audit-values.age').chmod(0o600)
+
+
+def redact(text):
+    hits = set()
+    for value in sorted(KNOWN, key=len, reverse=True):
+        if value in text:
+            hits.add(KNOWN[value])
+            text = text.replace(value, '<redacted:' + KNOWN[value] + '>')
+    return text, sorted(hits)
+
+
+def write_json(name, value):
+    text, hits = redact(json.dumps(value, indent=2) + '\n')
+    assert not hits, 'Refusing secret-bearing JSON evidence'
+    (LOGS / name).write_text(text)
+
+
+def run(name, args, cwd=DEPLOY, env=None, expected=0):
+    started, clock = now(), time.monotonic()
+    print('BEGIN', name, started, flush=True)
+    result = sp.run([str(a) for a in args], cwd=cwd, env=env, stdout=sp.PIPE,
+                    stderr=sp.STDOUT, text=True, errors='replace')
+    if CONFIG.exists():
+        collect()
+    output, hits = redact(result.stdout)
+    (LOGS / (name + '.log')).write_text(output)
+    record = {'phase': name, 'started': started, 'ended': now(),
+              'seconds': round(time.monotonic() - clock, 3), 'exit': result.returncode,
+              'expected': expected, 'argv': list(map(str, args)), 'secret_output_matches': hits}
+    if 'SMOKE=' in output:
+        record['smoke'] = {label.lower(): len(re.findall('^' + label + r'\s', output, re.M))
+                           for label in ('PASS', 'FAIL', 'SKIP')}
+    with (LOGS / 'phases.jsonl').open('a') as stream:
+        stream.write(json.dumps(record) + '\n')
+    print('END', name, 'exit=' + str(result.returncode), 'seconds=' + str(record['seconds']), flush=True)
+    if 'smoke' in record:
+        print('SMOKE_COUNTS', name, json.dumps(record['smoke']), flush=True)
+    if result.returncode != expected or hits:
+        print(output, flush=True)
+        raise RuntimeError('STOP: ' + name + ' failed; product code must not be patched')
+    return output
+
+
+def environment():
+    env = os.environ.copy()
+    for key in list(env):
+        if re.search(r'PASSWORD|SECRET|TOKEN|^TRANSPORT_KEY$|^NAKAMA_.*KEY$|^GAME_DB_URL$', key):
+            env.pop(key)
+    for key in ('GAMESERVER_IMAGE', 'GATEWAY_IMAGE', 'TENANT_PREFLIGHT', 'TENANT_PLUGIN_CHECK',
+                'TENANT_RUNTIME_FS_CHECK', 'COMPOSE_PROJECT_NAME', 'COMPOSE_NAME_PREFIX'):
+        env.pop(key, None)
+    env.update(TENANT_STATE_DIR=str(STATE), TENANT_DEPLOY_ROOT=str(ROOT / 'tenant-roots'),
+               TENANT_BACKUP_ROOT=str(ROOT / 'backups'), TENANT_SECRETS_IDENTITY=str(IDENTITY),
+               TENANT_RUNTIME_DIR=str(RUNTIME), TENANT_SMOKETEST_BIN=str(ROOT / 'smoketest'),
+               TENANT_DEPLOY_TIMEOUT='120', TENANT_DEPLOY_POLL='2', TENANT_SMOKE_TIMEOUT='120',
+               RPG_FACTORY_WORKSPACE=str(ROOT))
+    return env
+
+
+def tenant(name, *args, legacy=False):
+    deploy = LEGACY if legacy else DEPLOY
+    return run(name, ['bash', deploy / 'tenant/tenant.sh', *args], cwd=deploy, env=environment())
+
+
+def check_hold():
+    values = dict(line.split('=', 1) for line in HOLD.read_text().splitlines())
+    assert values['owner'] == 'tenant-secrets-drill'
+    assert values['task'] == 's4-e-tenant-secrets/tenant-secrets'
+    assert values['note'] == 'ctx_4bf17b205c2f'
+    expiry = dt.datetime.fromisoformat(values['expires'].replace('Z', '+00:00'))
+    assert expiry > dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=10)
+    return values
+
+
+def snapshot(name):
+    ids = must(['docker', 'ps', '-aq']).decode().split()
+    rows = []
+    if ids:
+        for obj in json.loads(must(['docker', 'inspect', *ids])):
+            if obj['Config']['Labels'].get('com.docker.compose.project') == PROJECT:
+                continue
+            rows.append({'id': obj['Id'], 'name': obj['Name'], 'image': obj['Image'],
+                         'status': obj['State']['Status'], 'started': obj['State']['StartedAt'],
+                         'restarts': obj['RestartCount']})
+    rows.sort(key=lambda item: item['name'])
+    write_json(name + '.json', rows)
+    return rows
+
+
+def state_hashes():
+    result = {}
+    for path in STATE.rglob('*'):
+        if path.is_file():
+            result[str(path.relative_to(STATE))] = must(['sudo', '-n', 'sha256sum', path]).decode().split()[0]
+    return result
+
+
+def prepare():
+    check_hold()
+    assert not REPO.exists() and not LEGACY.exists()
+    for filename, digest, target in (
+        ('tenantsecrets-candidate.tar.gz', '0fe29cfd2fb81bc4eccba6e294e3fa2b6d123b2fe7c9e8ee2894d4d2260deebe', REPO),
+        ('tenantsecrets-base.tar.gz', '2a057d88bc4537c8ee1ca63efb2be58a976fa65cb074f9736021eb7c350cc561', ROOT / 'legacy')):
+        archive = ROOT / filename
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest
+        target.mkdir(mode=0o700)
+        with tarfile.open(archive) as stream:
+            stream.extractall(target, filter='data')
+    assert not STATE.exists() and not IDENTITY.exists() and not RUNTIME.exists() and not AUDIT.exists()
+    for image in IMAGES.values():
+        assert raw(['docker', 'image', 'inspect', image]).returncode != 0
+    assert not must(['docker', 'ps', '-aq', '--filter', 'label=com.docker.compose.project=' + PROJECT]).strip()
+    snapshot('before')
+    run('host', ['bash', '-c', 'date -u; uname -m; df -h / /dev/shm; free -m; swapon --show; docker compose version; command -v age age-keygen shred python3; command -v go || true'])
+    write_json('hold-readback.json', check_hold())
+    write_json('source.json', {'candidate': SHA, 'legacy': BASE_SHA,
+               'archives_verified': 2, 'smoketest_sha256': hashlib.sha256((ROOT / 'smoketest').read_bytes()).hexdigest(),
+               'smoketest_build': 'candidate source; go1.27.0 windows/amd64, GOOS=linux GOARCH=amd64 CGO_ENABLED=0, -mod=readonly -trimpath'})
+    (ROOT / 'smoketest').chmod(0o700)
+    for label in ('base', 'new', 'gateway'):
+        check_hold()
+        dockerfile = 'deploy/docker/Dockerfile.' + ('gateway' if label == 'gateway' else 'gameserver-dotnet')
+        run('build-' + label, ['docker', 'build', '-f', dockerfile, '--build-arg', 'GIT_REVISION=' + SHA,
+                              '--label', 'drill.tenant-secrets=' + label, '-t', IMAGES[label], '.'], cwd=REPO / 'backend')
+    images = []
+    for label, tag in IMAGES.items():
+        obj = json.loads(must(['docker', 'image', 'inspect', tag]))[0]
+        images.append({'tag': tag, 'id': obj['Id'], 'revision': obj['Config']['Labels']['org.opencontainers.image.revision']})
+    assert images[0]['id'] != images[1]['id']
+    write_json('images.json', images)
+
+
+def rewrite(key, value):
+    lines = CONFIG.read_text().splitlines()
+    matches = [i for i, line in enumerate(lines) if line.startswith(key + '=')]
+    assert len(matches) <= 1
+    if matches:
+        lines[matches[0]] = key + '=' + value
+    else:
+        lines.append(key + '=' + value)
+    CONFIG.write_text('\n'.join(lines) + '\n')
+
+
+def wait_ready():
+    values = config()
+    context = ssl.create_default_context(cafile=str(TLS / 'tls.crt'))
+    targets = [('http://127.0.0.1:' + values['GAMESERVER_METRICS_PORT'] + '/status', None),
+               ('https://localhost:' + values['NAKAMA_HTTP_PORT'] + '/healthcheck', context)]
+    deadline = time.monotonic() + 120
+    for url, ctx in targets:
+        while True:
+            try:
+                with urllib.request.urlopen(url, context=ctx, timeout=3) as response:
+                    assert response.status == 200
+                break
+            except Exception:
+                if time.monotonic() > deadline:
+                    raise RuntimeError('Readiness timeout: ' + url)
+                time.sleep(2)
+
+
+def smoke(name):
+    values, secrets = config(), current()
+    env = environment()
+    env.update({key: secrets[key] for key in ('JWT_SECRET', 'NAKAMA_SERVER_KEY', 'TRANSPORT_KEY')})
+    env.update(SMOKE_SEALED='1', SMOKE_ENCODING='proto')
+    output = run(name, [ROOT / 'smoketest', '-nakama-url', 'https://localhost:' + values['NAKAMA_HTTP_PORT'],
+                 '-gateway-addr', ':' + values['GATEWAY_CONTAINER_PORT'], '-map-id', values['GAMESERVER_MAP_ID'],
+                 '-nakama-tls-cert', TLS / 'tls.crt', '-gateway-tls-cert', TLS / 'tls.crt'], env=env,
+                 cwd=REPO / 'backend/smoketest')
+    assert 'SMOKE=PASS' in output and 'sealed=true' in output and 'gateway_token_rpc' in output
+
+
+def audit(name):
+    collect()
+    AUDIT.mkdir(mode=0o700)
+    patterns = AUDIT / 'patterns'
+    patterns.write_text('\n'.join(KNOWN) + '\n')
+    patterns.chmod(0o600)
+    planted = ROOT / '.positive-control'
+    grep = ['sudo', '-n', 'grep', '-r', '-a', '-F', '-l', '--devices=skip', '-f', str(patterns), '--']
+    result = {'patterns': len(KNOWN), 'scopes': [], 'positive_control': {}, 'docker_residual': []}
+    try:
+        planted.write_text(next(iter(KNOWN)) + '\n')
+        planted.chmod(0o600)
+        control = raw([*grep, planted])
+        assert control.returncode == 0 and control.stdout.decode().strip() == str(planted)
+        result['positive_control'] = {'exit': 0, 'matching_files': 1, 'removed_before_scan': True}
+        must(['shred', '-f', '-u', planted])
+        for scope in (STATE, REPO, Path('/tmp'), Path('/var/tmp'), Path('/home/ubuntu')):
+            scan = raw([*grep, scope])
+            paths = scan.stdout.decode().splitlines()
+            result['scopes'].append({'path': str(scope), 'exit': scan.returncode,
+                                     'matching_files': paths, 'stderr': scan.stderr.decode()})
+            assert scan.returncode == 1 and not paths and not scan.stderr, 'Plaintext scan failed: ' + str(scope)
+        data_root = must(['docker', 'info', '--format', '{{.DockerRootDir}}']).decode().strip()
+        ids = must(['docker', 'ps', '-aq', '--no-trunc', '--filter', 'label=com.docker.compose.project=' + PROJECT]).decode().split()
+        for cid in ids:
+            path = Path(data_root) / 'containers' / cid / 'config.v2.json'
+            found = raw(['sudo', '-n', 'grep', '-a', '-F', '-q', '-f', patterns, '--', path])
+            assert found.returncode in (0, 1)
+            result['docker_residual'].append({'container_id': cid, 'path': str(path),
+                                              'contains_a_tenant_secret': found.returncode == 0})
+        assert any(row['contains_a_tenant_secret'] for row in result['docker_residual'])
+        key = RUNTIME / TENANT / 'tls/tls.key'
+        info = key.stat()
+        result['runtime_tls'] = {'path': str(key), 'mode': oct(info.st_mode & 0o777), 'uid': info.st_uid,
+                                 'filesystem': must(['stat', '-f', '-c', '%T', key]).decode().strip()}
+        assert result['runtime_tls']['mode'] == '0o400' and info.st_uid == 65532
+        assert result['runtime_tls']['filesystem'] == 'tmpfs'
+        write_json(name + '.json', result)
+        print('AUDIT', name, 'patterns=' + str(len(KNOWN)), 'scopes=5 matches=0 control=1', flush=True)
+    finally:
+        if planted.exists():
+            must(['shred', '-f', '-u', planted])
+        patterns.unlink(missing_ok=True)
+        AUDIT.rmdir()
+
+
+def lifecycle():
+    check_hold()
+    run('age-identity', ['age-keygen', '-o', IDENTITY], cwd=ROOT)
+    IDENTITY.chmod(0o600)
+    tenant('legacy-provision', 'provision', TENANT, '--apply', legacy=True)
+    assert len(current()) >= 12 and (TLS / 'tls.key').exists() and not STORE.exists()
+    collect()
+    rewrite('GAMESERVER_IMAGE', IMAGES['base'])
+    rewrite('GATEWAY_IMAGE', IMAGES['gateway'])
+    before = state_hashes()
+    output = tenant('migration-plan', 'secrets-migrate', TENANT)
+    assert 'DRY RUN' in output and state_hashes() == before
+    tenant('migration-apply', 'secrets-migrate', TENANT, '--apply')
+    assert STORE.exists() and (TLS / 'tls.key.age').exists() and not (TLS / 'tls.key').exists()
+    assert not set(current()).intersection(config())
+    before = state_hashes()
+    output = tenant('migration-repeat', 'secrets-migrate', TENANT, '--apply')
+    assert 'already migrated' in output and state_hashes() == before
+    write_json('migration.json', {'legacy_plaintext_secret_keys': len(current()), 'dry_run_unchanged': True,
+               'repeat_apply_unchanged': True, 'plaintext_tls_key_removed': True,
+               'secret_store_mode': oct(STORE.stat().st_mode & 0o777),
+               'tls_ciphertext_mode': oct((TLS / 'tls.key.age').stat().st_mode & 0o777)})
+    tenant('start', 'start', TENANT, '--build-plugin', '--apply')
+    wait_ready()
+    smoke('initial-smoke')
+    output = tenant('deploy', 'deploy', TENANT, '--image', IMAGES['new'], '--apply')
+    assert 'APPLIED: gameserver-dotnet live' in output and 'SMOKE=PASS' in output
+    finish_after_deploy()
+
+
+def finish_after_deploy():
+    audit('audit-after-deploy')
+    rotations = []
+    for secret_class, expected in CLASSES.items():
+        check_hold()
+        before = current()
+        pin_before = hashlib.sha256((TLS / 'tls.crt').read_bytes()).hexdigest()
+        args = ['rotate', TENANT, secret_class, '--apply']
+        if secret_class in ('client', 'tls'):
+            args.append('--client-release')
+        output = tenant('rotate-' + secret_class, *args)
+        assert 'APPLIED: rotated ' + secret_class in output
+        after = current()
+        changed = sorted(key for key in after if before.get(key) != after[key])
+        assert changed == sorted(expected), 'Unexpected changed key names: ' + secret_class
+        pin_changed = pin_before != hashlib.sha256((TLS / 'tls.crt').read_bytes()).hexdigest()
+        assert pin_changed == (secret_class == 'tls')
+        smoke('smoke-after-' + secret_class)
+        rotations.append({'class': secret_class, 'changed_keys': changed, 'pin_changed': pin_changed,
+                          'client_release': secret_class in ('client', 'tls'), 'external_smoke': 'PASS'})
+        write_json('rotations.json', rotations)
+    audit('audit-after-rotations')
+    tenant('status-final', 'status', TENANT, '--json')
+    tenant('stop', 'stop', TENANT, '--apply')
+    assert not (RUNTIME / TENANT).exists()
+    retained = must(['docker', 'volume', 'ls', '-q', '--filter', 'label=com.docker.compose.project=' + PROJECT]).decode().split()
+    assert len(retained) == 3
+    tenant('deprovision', 'deprovision', TENANT, '--apply')
+    assert (STATE / 'retired' / (TENANT + '.secrets.age')).exists()
+    assert (STATE / 'retired' / (TENANT + '.tls/tls.key.age')).exists()
+    tenant('purge', 'purge', TENANT, '--waiver', 'disposable-tenant-secrets-drill-20261220', '--apply', '--json')
+    assert not (STATE / 'retired' / (TENANT + '.secrets.age')).exists()
+    assert not (STATE / 'retired' / (TENANT + '.tls')).exists()
+    for path in (STATE / 'history' / (TENANT + '.tsv'), STATE / 'history' / (TENANT + '.secrets.tsv'),
+                 STATE / 'purged' / (TENANT + '.json')):
+        shutil.copyfile(path, LOGS / path.name)
+    IDENTITY.unlink()
+    (ROOT / 'audit-values.age').unlink()
+    RUNTIME.rmdir()
+    run('remove-images', ['docker', 'image', 'rm', *IMAGES.values()])
+    counts = {}
+    for name, args in (('containers', ['ps', '-aq']), ('volumes', ['volume', 'ls', '-q']),
+                       ('networks', ['network', 'ls', '-q'])):
+        counts[name] = len(must(['docker', *args, '--filter', 'label=com.docker.compose.project=' + PROJECT]).decode().split())
+    assert not any(counts.values())
+    before = json.loads((LOGS / 'before.json').read_text())
+    after = snapshot('after')
+    assert before == after, 'Other stack baseline changed'
+    write_json('cleanup.json', {'resource_counts': counts, 'other_containers_unchanged': len(before),
+               'volumes_retained_by_stop': len(retained), 'identity_removed': not IDENTITY.exists(),
+               'runtime_root_removed': not RUNTIME.exists(), 'purge': 'complete',
+               'scoped_image_tags_removed': 3, 'build_cache': 'retained; no daemon-wide prune'})
+
+
+def main():
+    assert Path.home() == Path('/home/ubuntu') and ROOT.resolve() == ROOT
+    os.umask(0o077)
+    LOGS.mkdir(mode=0o700, exist_ok=True)
+    phase = sys.argv[1]
+    try:
+        if phase == 'prepare':
+            prepare()
+        elif phase == 'lifecycle':
+            lifecycle()
+        elif phase == 'resume':
+            check_hold()
+            payload = must(['age', '-d', '-i', IDENTITY], input=(ROOT / 'audit-values.age').read_bytes())
+            KNOWN.update(json.loads(payload))
+            finish_after_deploy()
+        else:
+            raise ValueError('Unknown phase')
+        write_json('status-' + phase + '.json', {'phase': phase, 'status': 'PASS', 'time': now()})
+    except Exception as error:
+        message, _ = redact(str(error))
+        write_json('status-' + phase + '.json', {'phase': phase, 'status': 'STOPPED', 'time': now(), 'reason': message})
+        print(message, flush=True)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

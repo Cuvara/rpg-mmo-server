@@ -39,7 +39,26 @@ class TenantWatchRegistrationTests(unittest.TestCase):
                 + 'else cd -- "$native" && pwd -P; fi\n'
             ).strip()
         self.deploy = deploy
+        # Tenant secrets are age-encrypted at rest, so every tenant.sh call needs
+        # an identity. Create ONE throwaway identity and age command pair here
+        # (real age when installed, else the offline shim) and export it to every
+        # later shell call, exactly as the shell suites do. The identity checks
+        # in tenant/secrets.sh stay fully active.
+        age_setup = self.bash(
+            "set -eu\n"
+            + "source " + shlex.quote(deploy + "/tests/tenant/fake-age.sh") + "\n"
+            + "tenant_test_secrets_setup " + shlex.quote(self.work) + "\n"
+            + 'printf "TENANT_AGE_CMD=%s\\n" "$TENANT_AGE_CMD"\n'
+            + 'printf "TENANT_AGE_KEYGEN_CMD=%s\\n" "$TENANT_AGE_KEYGEN_CMD"\n'
+        )
+        age = dict(line.split("=", 1) for line in age_setup.splitlines() if line.startswith("TENANT_AGE_"))
+        self.assertEqual(set(age), {"TENANT_AGE_CMD", "TENANT_AGE_KEYGEN_CMD"}, age_setup)
         variables = dict(
+            TENANT_SECRETS_IDENTITY=self.work + "/identity",
+            TENANT_RUNTIME_DIR=self.work + "/runtime",
+            TENANT_RUNTIME_FS_CHECK="skip",
+            TENANT_AGE_CMD=age["TENANT_AGE_CMD"],
+            TENANT_AGE_KEYGEN_CMD=age["TENANT_AGE_KEYGEN_CMD"],
             TENANT_STATE_DIR=self.work + "/state",
             TENANT_WATCH_DIR=self.work + "/watch",
             TENANT_DEPLOY_ROOT=self.work + "/deploy",
@@ -76,6 +95,21 @@ case "${1:-}" in
 esac
 SHIM
 chmod +x "$TENANT_WATCH_TEST_WORK/bin/docker"
+# Runtime secret files are chowned to 65532 at start. A non-root operator needs
+# `sudo -n` for that, and the offline fixture must not depend on the host's sudo
+# policy: record nothing, change no owner, and let sudo run its command as is
+# (same approach as tests/tenant/tenant_test.sh).
+cat > "$TENANT_WATCH_TEST_WORK/bin/chown" <<'SHIM'
+#!/usr/bin/env bash
+exit 0
+SHIM
+cat > "$TENANT_WATCH_TEST_WORK/bin/sudo" <<'SHIM'
+#!/usr/bin/env bash
+[[ ${1:-} == -n ]] || exit 1
+shift
+exec "$@"
+SHIM
+chmod +x "$TENANT_WATCH_TEST_WORK/bin/chown" "$TENANT_WATCH_TEST_WORK/bin/sudo"
 ''')
 
     def shell(self, script):

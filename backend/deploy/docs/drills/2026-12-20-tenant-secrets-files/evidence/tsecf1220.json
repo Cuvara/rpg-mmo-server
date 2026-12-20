@@ -1,0 +1,81 @@
+{
+  "schema": "rpg-mmo.tenant-purge/1",
+  "tenant_id": "tsecf1220",
+  "time": "2026-12-20T09:50:40Z",
+  "state": "purged",
+  "proof": {
+    "waiver_id": "disposable-tenant-secrets-files-drill-20261220"
+  },
+  "record_path": "/home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/state/purged/tsecf1220.json",
+  "archive_previous": null,
+  "registry": {
+    "path": "/home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/state/tenants.tsv",
+    "status": "absent"
+  },
+  "named_volumes": [
+    {
+      "name": "rpg-t-tsecf1220_postgres-data",
+      "status": "removed"
+    },
+    {
+      "name": "rpg-t-tsecf1220_postgres-game-data",
+      "status": "removed"
+    },
+    {
+      "name": "rpg-t-tsecf1220_redis-data",
+      "status": "removed"
+    }
+  ],
+  "anonymous_volumes": [],
+  "local_items": [
+    {
+      "path": "/home/ubuntu/tsecf-drill-20261220/backups/tsecf1220",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/watch/tsecf1220.targets",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/state/volumes/tsecf1220.anonymous",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/state/retired/tsecf1220.tls",
+      "status": "removed"
+    },
+    {
+      "path": "/home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/state/retired/tsecf1220.secrets.age",
+      "status": "removed"
+    },
+    {
+      "path": "/home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/state/retired/tsecf1220.env.pruned",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/state/retired/tsecf1220.env",
+      "status": "removed"
+    },
+    {
+      "path": "/dev/shm/tsecf1220-runtime/tsecf1220",
+      "status": "absent"
+    }
+  ],
+  "backup_run_manifests": [],
+  "off_host_sets": [],
+  "off_host_policy": {
+    "deleted": false,
+    "current_days": 35,
+    "noncurrent_days": 7,
+    "source": "DISASTER-RECOVERY.md Variant B",
+    "inventory": "local backup run manifests only; remote inventory not queried"
+  },
+  "release_history": {
+    "path": "/home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/state/history/tsecf1220.tsv",
+    "status": "retained"
+  },
+  "rotation_history": {
+    "path": "/home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/state/history/tsecf1220.secrets.tsv",
+    "status": "retained"
+  }
+}

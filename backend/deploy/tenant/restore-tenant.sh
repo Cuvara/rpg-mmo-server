@@ -64,6 +64,7 @@ restore_cleanup() {
             printf '[tenant-restore] Restore refused after writer stop: tenant has data; nothing was restored.\n' >&2
             if compose_run up -d --no-deps nakama gateway "${TENANT_GAMESERVER_SERVICES[@]}"; then
                 WRITERS_STOPPED=0
+                TENANT_RUNTIME_KEEP=1
                 printf '[tenant-restore] Tenant writers restarted after refusal.\n' >&2
             else
                 printf '[tenant-restore] Writer restart failed; restart with: TENANT_STATE_DIR=%q bash %q start %q --apply\n' \
@@ -91,13 +92,16 @@ TENANT_RESTORE_DOCKER=$(type -P docker || type -P docker.exe || true)
 export TENANT_RESTORE_DOCKER
 
 # Read only explicit keys, never source an env file or put credentials in argv.
-for key in POSTGRES_USER POSTGRES_DB POSTGRES_GAME_USER POSTGRES_GAME_DB REDIS_PASSWORD; do
+tenant_secrets_refuse_plain
+tenant_secrets_load
+REDIS_PASSWORD=$(tenant_secret_get REDIS_PASSWORD) || tenant_fail 'Missing tenant Redis password'
+export REDIS_PASSWORD
+for key in POSTGRES_USER POSTGRES_DB POSTGRES_GAME_USER POSTGRES_GAME_DB; do
     value=$(tenant_env_get "$ENV_FILE" "$key") || tenant_fail "Missing tenant connection key: $key"
     [[ -n $value ]] || tenant_fail "Empty tenant connection key: $key"
     export "$key=$value"
 done
-for key in POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD POSTGRES_GAME_APP_USER \
-    JWT_SECRET JOIN_TOKEN_SECRET NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY NAKAMA_CONSOLE_PASSWORD GRAFANA_ADMIN_PASSWORD TRANSPORT_KEY; do
+for key in POSTGRES_GAME_APP_USER; do
     if value=$(tenant_env_get "$ENV_FILE" "$key"); then export "$key=$value"; else unset "$key"; fi
 done
 unset value
@@ -137,9 +141,8 @@ export -f docker docker.exe
 redact_log() {
     local key secret line
     local -a secrets=()
-    for key in POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD REDIS_PASSWORD \
-        JWT_SECRET JOIN_TOKEN_SECRET NAKAMA_SERVER_KEY NAKAMA_HTTP_KEY NAKAMA_CONSOLE_PASSWORD GRAFANA_ADMIN_PASSWORD TRANSPORT_KEY; do
-        secret=$(tenant_env_get "$ENV_FILE" "$key") || true
+    for key in "${!TENANT_SECRETS[@]}"; do
+        secret=${TENANT_SECRETS[$key]}
         [[ -z $secret ]] || secrets+=("$secret")
     done
     for key in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do
@@ -210,8 +213,7 @@ guard_empty() {
     fi
 }
 compose_run() {
-    tenant_compose_args "$@"
-    (cd -- "$DEPLOY_DIR" && "${COMPOSE_ARGS[@]}") 2>&1 | redact_log
+    tenant_compose_run "$@" 2>&1 | redact_log
 }
 
 healthy_stores
@@ -249,6 +251,18 @@ done < "$OUT_DIR/manifest.txt"
     $GAME_SRC =~ ^gamestate-[0-9]{8}T[0-9]{6}Z\.dump$ && $REDIS_SRC =~ ^redis-[0-9]{8}T[0-9]{6}Z\.rdb$ ]] || tenant_fail 'A complete tenant set must contain meta, gamestate and Redis'
 for src in "$META_SRC" "$GAME_SRC" "$REDIS_SRC"; do [[ -s $OUT_DIR/$src ]] || tenant_fail 'Verified tenant set is missing a plaintext store'; done
 tenant_assert_locked
+tenant_runtime_secrets_prepare
+if [[ -n $(tenant_env_get "$ENV_FILE" TLS_DIR || true) ]]; then
+    tenant_runtime_root_validate
+    runtime_tls=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/tls
+    if [[ -f $runtime_tls/tls.key && -f $runtime_tls/tls.crt ]]; then
+        # Existing container bind mounts must keep their directory inode.
+        [[ ! -L ${runtime_tls%/tls} && ! -L $runtime_tls && ! -L $runtime_tls/tls.key && ! -L $runtime_tls/tls.crt ]] || tenant_fail 'Unsafe runtime TLS path'
+        TENANT_RUNTIME_TLS_DIR=$runtime_tls
+    else
+        tenant_runtime_tls_prepare
+    fi
+fi
 WRITERS_STOPPED=1
 compose_run stop gateway "${TENANT_GAMESERVER_SERVICES[@]}" nakama
 healthy_stores
@@ -264,6 +278,7 @@ read_counts
 compose_run run --rm --no-deps postgres-game-roles
 compose_run up -d --no-deps nakama gateway "${TENANT_GAMESERVER_SERVICES[@]}"
 WRITERS_STOPPED=0
+TENANT_RUNTIME_KEEP=1
 printf '[tenant-restore] After Redis restore: verify servers:id:* re-register within ~5s with TTL 1..15; map indexes have no TTL. Clients re-authenticate. See DISASTER-RECOVERY.md, After any Redis restore.\n'
 printf '[tenant-restore] Run tenant status and smoke next; remove any --dir work directory and temporary age identity after verification. This completion line does not mean smoke PASS.\n'
 printf 'RESTORE_COMPLETE tenant=%s set=%s elapsed_seconds=%s\n' "$TENANT_ID" "$RESOLVED_SET" "$((SECONDS-STARTED))"

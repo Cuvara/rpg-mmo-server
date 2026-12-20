@@ -1,0 +1,6 @@
+Observed on 2026-12-20, before 06:04:28 UTC.
+SSH command prefix: ssh -i C:/Users/duycu/.ssh/oracle_a1 -o BatchMode=yes -o ConnectTimeout=20 ubuntu@16.178.84.194
+Requested remote command was read-only: date, disk/tmpfs space, tool discovery, container names and drill/smoketest path discovery.
+Exit code: 1
+Exact output:
+ssh: connect to host 16.178.84.194 port 22: Connection timed out

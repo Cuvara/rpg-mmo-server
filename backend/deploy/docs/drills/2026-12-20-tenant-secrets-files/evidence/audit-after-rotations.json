@@ -1,0 +1,92 @@
+{
+  "audit": "audit-after-rotations",
+  "time": "2026-12-20T09:49:17.451+00:00",
+  "patterns": 82,
+  "positive_control": {
+    "tmp_file_found": true,
+    "docker_shaped_json_found": true,
+    "values_printed": false
+  },
+  "scopes": [
+    {
+      "scope": "docker-config.v2.json",
+      "targets_scanned": 7,
+      "recursive": false,
+      "exit": 1,
+      "matching_files": 0
+    },
+    {
+      "scope": "docker-hostconfig.json",
+      "targets_scanned": 7,
+      "recursive": false,
+      "exit": 1,
+      "matching_files": 0
+    },
+    {
+      "scope": "tenant-state-dir",
+      "targets_scanned": 1,
+      "recursive": true,
+      "exit": 1,
+      "matching_files": 0
+    },
+    {
+      "scope": "deploy-dir",
+      "targets_scanned": 1,
+      "recursive": true,
+      "exit": 1,
+      "matching_files": 0
+    },
+    {
+      "scope": "compose-project-files",
+      "targets_scanned": 7,
+      "recursive": false,
+      "exit": 1,
+      "matching_files": 0
+    },
+    {
+      "scope": "tenant-deploy-root",
+      "targets_scanned": 0,
+      "recursive": true,
+      "matching_files": 0,
+      "exit": 1,
+      "note": "absent"
+    },
+    {
+      "scope": "tmp",
+      "targets_scanned": 1,
+      "recursive": true,
+      "exit": 1,
+      "matching_files": 0
+    },
+    {
+      "scope": "var-tmp",
+      "targets_scanned": 1,
+      "recursive": true,
+      "exit": 1,
+      "matching_files": 0
+    },
+    {
+      "scope": "home-ubuntu",
+      "targets_scanned": 1,
+      "recursive": true,
+      "exit": 1,
+      "matching_files": 0
+    },
+    {
+      "scope": "docker-inspect-output",
+      "targets_scanned": 7,
+      "matching_files": 0
+    }
+  ],
+  "runtime_tmpfs": {
+    "filesystem": "tmpfs",
+    "secret_files": 17,
+    "modes": [
+      "0o400"
+    ],
+    "owner_uids": [
+      65532
+    ]
+  },
+  "plaintext_matching_files_total": 0
+}

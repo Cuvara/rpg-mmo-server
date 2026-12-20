@@ -1,0 +1,1 @@
+{"action": "clear", "time": "2026-12-20T06:46:35.733228+00:00", "path": "/var/lib/rpg-deploy-control/deploy-hold", "owner": "tenant-secrets-drill", "task": "s4-e-tenant-secrets/tenant-secrets", "absent": true}

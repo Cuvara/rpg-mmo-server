@@ -1446,10 +1446,16 @@ once at the start of a run. This is a stopgap until the control plane store
 Redis, from the containers `<name_prefix>-postgres`, `<name_prefix>-postgres-game` and
 `<name_prefix>-redis` (`name_prefix` is a column of the registry row, not the compose
 project name). Connection
-names and the Redis password are read from `tenant/state/env/<id>.env` by key
-name; the env file is never sourced, and credentials reach the helpers through
-child environment variables, not arguments. Local logs are redacted before they
+names are read from `tenant/state/env/<id>.env` by key name and the Redis password is
+decrypted from `tenant/state/secrets/<id>.env.age`; the env file is never sourced, and
+credentials reach the helpers through child environment variables, not arguments. Local logs are redacted before they
 are written (secrets only, see below).
+
+**Upgrade before the next backup timer run.** Run
+`tenant/tenant.sh secrets-migrate --all --apply` after configuring the tenant-secrets identity.
+An unmigrated tenant fails at step `env` and its private log names
+`tenant.sh secrets-migrate <id> --apply`; the run alerts and continues with the other tenants.
+Backups resume for that tenant after migration. The backup never falls back to plaintext env secrets.
 
 **Local layout** (root `TENANT_BACKUP_ROOT`, default `/var/backups/rpg-mmo-tenants`):
 
@@ -1457,6 +1463,8 @@ are written (secrets only, see below).
 <root>/<id>/meta/meta-<stamp>.dump
 <root>/<id>/gamestate/gamestate-<stamp>.dump
 <root>/<id>/redis/redis-<stamp>.rdb
+<root>/<id>/secrets/<id>.env.age         # ciphertext copy of the tenant secret store
+<root>/<id>/secrets/tls.key.age          # ciphertext copy of the TLS key, TLS tenants only
 <root>/<id>/logs/<stamp>.log             # newest 14 kept
 <root>/runs/<stamp>-<rand>.tsv           # run manifest, one row per tenant
 ```
@@ -1474,6 +1482,8 @@ meta-<stamp>.dump.age
 gamestate-<stamp>.dump.age
 redis-<stamp>.rdb.age
 manifest.txt
+secrets/<id>.env.age                     # tenant secret store, ciphertext (see below)
+secrets/tls.key.age                      # TLS private key, ciphertext, TLS tenants only
 ```
 
 The tenant prefix is the isolation boundary: a tenant's sets never share a prefix
@@ -1494,8 +1504,11 @@ no-delete role, see [Variant B](#variant-b-no-delete-role-retention-by-bucket-li
 | `AWS_PROFILE`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | optional | S3 credentials, if the host has no provider |
 | `ALERTMANAGER_URL` | optional | Alertmanager for failure alerts (default `http://127.0.0.1:9093`) |
 
-The private age identity must never be installed on the host; the file holds public
-recipients only.
+The private age identity of the **dumps** must never be installed on the host; the file holds public
+recipients only. The tenant secrets use a different key pair: the host holds that identity (outside the
+deploy tree) because `backup-tenants.sh` decrypts the Redis password with it, so set
+`TENANT_SECRETS_IDENTITY` (and `TENANT_SECRETS_RECIPIENTS_FILE`) in this file too. See
+[Tenant secrets in backups](#tenant-secrets-in-backups).
 
 **Units** (shipped in `backend/deploy/systemd/`; the **operator installs** them,
 nothing installs them automatically):
@@ -1623,6 +1636,71 @@ the affected backup (and pages). Backups are not application-consistent across t
 three stores (each is dumped separately). `deprovision` and the volume-removal command do not
 run a backup; see [TENANTS.md, Teardown order](TENANTS.md#teardown-order).
 Tests: `bash tests/tenant/backup_test.sh` (offline, fake docker, age and aws).
+
+#### Tenant secrets in backups
+
+Tenant secrets are encrypted at rest on the host (see [TENANTS.md, Secrets at rest](TENANTS.md#secrets-at-rest)),
+and the backup carries them as **ciphertext only**. After the dumps, `backup-tenants.sh` copies
+`state/secrets/<id>.env.age` and, for a TLS tenant, `state/tls/<id>/tls.key.age` byte for byte into
+`<root>/<id>/secrets/` and uploads both next to the set:
+`<TENANT_OFFSITE_S3_BASE>/<id>/<set-id>/secrets/`. It checks the `age-encryption.org/v1` header of every
+file before it uploads. A missing store fails at step `env`; a failed ciphertext copy fails at step
+`secrets`, with the usual alert. Migrate legacy tenants before the next backup timer run as described
+above. Plaintext is never written. The run needs the tenant-secrets identity, because it decrypts
+`REDIS_PASSWORD` to dump Redis.
+
+The files are encrypted to the host identity **and** to every recipient in `TENANT_SECRETS_RECIPIENTS_FILE`.
+This is a different key from the one that encrypts the dumps (`OFFSITE_AGE_RECIPIENTS`), but the public key
+of the offline offsite identity can be listed in that file so one offline private key opens both. A
+backup copy of the secrets is therefore only as safe as that offline key, and **a host without a recovery
+recipient cannot get its secrets back from a backup once its own identity is gone**. Check once, before you
+need it, that the recovery key opens the newest set:
+
+```bash
+age -d -i /dev/shm/recovery/identity.txt secrets/<id>.env.age | cut -d= -f1    # key names only; never print the values
+```
+
+**What the backup does not hold.** The non-secret env file (ports, public host, image references) and
+`tls.crt` are not in the set. `tls.crt` is public: keep the copy that was handed to the client as the pin. The
+configuration is regenerated by `provision`; `tenant.sh endpoint --host ... --apply` restores the public host.
+
+**Recover the secrets after host loss.** Needed so the new tenant keeps the credentials and the certificate
+pin that shipped inside the clients (`NAKAMA_SERVER_KEY`, `TRANSPORT_KEY`, `tls.crt`). The dumps
+themselves restore into any credentials; without the secrets you provision fresh ones and every client needs a
+release. Not drilled live; the steps follow `provision --reuse-secrets` as implemented.
+
+1. On the new host, build the images and create its identity as in
+   [TENANTS.md, Operator commands](TENANTS.md#operator-commands); keep the recovery private key in
+   tmpfs, mode 0600, and download the two files of the chosen set with the restore role:
+   `aws s3 cp "$TENANT_OFFSITE_S3_BASE/<id>/<set-id>/secrets/<id>.env.age" .` and the same for `tls.key.age`.
+2. Re-encrypt both files to the new host identity and the recovery key. The recovery identity is used only
+   in these pipelines; the plaintext is in the pipe and never in a file:
+
+   ```bash
+   cd backend/deploy; id=acme; set_dir=/dev/shm/recovery/set
+   new_pub=$(age-keygen -y "$TENANT_SECRETS_IDENTITY"); rec_pub=$(age-keygen -y /dev/shm/recovery/identity.txt)
+   mkdir -p -m 700 tenant/state/retired/$id.tls
+   age -d -i /dev/shm/recovery/identity.txt "$set_dir/$id.env.age" | age -r "$new_pub" -r "$rec_pub" > tenant/state/retired/$id.secrets.age
+   age -d -i /dev/shm/recovery/identity.txt "$set_dir/tls.key.age" | age -r "$new_pub" -r "$rec_pub" > tenant/state/retired/$id.tls/tls.key.age
+   cp /path/to/pinned/tls.crt tenant/state/retired/$id.tls/tls.crt
+   printf '# recovered: configuration regenerated by provision\n' > tenant/state/retired/$id.env
+   chmod 600 tenant/state/retired/$id.secrets.age tenant/state/retired/$id.tls/tls.key.age tenant/state/retired/$id.env
+   ```
+
+3. Provision the same id with the stored secrets, start it and restore the data
+   ([TENANTS.md, Restore a tenant](TENANTS.md#restore-a-tenant)):
+   `tenant.sh provision <id> --reuse-secrets --apply`, then `tenant.sh start <id> --apply`, then
+   `restore-tenant.sh`.
+4. Wipe `/dev/shm/recovery` and re-run `tenant.sh endpoint <id> --host <public-host> --apply` if the tenant
+   had a public endpoint.
+
+If the store was encrypted only to the lost host's identity, it cannot be opened: provision with new
+secrets and ship a client release.
+
+**Purge and rotation.** `purge` removes the local `<root>/<id>/secrets/` with the rest of the local backup copies
+and the retired store; the off-host sets, ciphertext included, stay until the bucket lifecycle expires them, and the
+recovery key opens them until then. A rotation does not touch old sets: each holds the values that were current
+when it was taken, so recover the secrets from the newest set.
 
 #### Customer export versus backups
 

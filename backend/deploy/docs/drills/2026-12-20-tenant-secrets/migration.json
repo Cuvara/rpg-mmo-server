@@ -1,0 +1,8 @@
+{
+  "legacy_plaintext_secret_keys": 16,
+  "dry_run_unchanged": true,
+  "repeat_apply_unchanged": true,
+  "plaintext_tls_key_removed": true,
+  "secret_store_mode": "0o600",
+  "tls_ciphertext_mode": "0o600"
+}
