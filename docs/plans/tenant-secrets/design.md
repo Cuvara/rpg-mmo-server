@@ -5,6 +5,10 @@ contract every subtask session implements against. Paths are relative to
 `backend/deploy/`. Read it fully before editing; do not change the interfaces below
 without the task lead.
 
+Delivery revision, 2026-12-20: tenant values must also stay out of Docker's persisted
+container `Env` and `Args`; the file delivery below replaces the original Compose
+environment approach. The shared Compose files and non-tenant stacks stay unchanged.
+
 ## Today (base `dc79eee8`)
 
 - `tenant/state/env/<id>.env` (0600) holds non-secret config **and** every secret:
@@ -33,6 +37,7 @@ without the task lead.
 | `state/retired/<id>.tls/` | retired TLS dir (now with `tls.key.age`) | as is |
 | `state/history/<id>.secrets.tsv` | rotation log: `time class keys result reason` (key NAMES only, never values) | 0600 |
 | runtime `$TENANT_RUNTIME_DIR/<id>/tls/` | decrypted `tls.key` (0400, owner 65532 via `sudo -n chown` as today) + copy of `tls.crt`; exists only while the tenant runs | dir 0755 under a 0700 root |
+| runtime `$TENANT_RUNTIME_DIR/<id>/secrets/` | one file per secret, plus a derived JSON password file for the shell-less Redis exporter; the runtime game DSN targets `postgres-game:5432` | operator-owned dir 0700; files 0400, owner 65532 |
 
 `TENANT_RUNTIME_DIR` default `/dev/shm/rpg-mmo-tenants`. The root must be owned by
 the effective user with mode 0700 (create it so; refuse otherwise: squatting guard)
@@ -54,13 +59,54 @@ offline tests only (same style as `TENANT_PREFLIGHT=skip`).
   writing **stdout** (redirected to a temp file in the target dir). Decrypt:
   `age -d -i <identity>` stdin -> stdout. Never pass `/dev/stdin` or `-o` (Windows age.exe).
 
-## Decryption at deploy (secrets never touch disk)
+## File delivery at deploy (no plaintext on persistent storage)
 
-Secret values are decrypted into a bash associative array in memory and handed to
-compose **as process environment of a subshell** (`export` inside `( ... )`), never on
-a command line (no `env KEY=v`, which shows in `ps`). Compose's shell environment
-beats `--env-file`, so the plain env file supplies config and the subshell supplies
-secrets. With TLS, the subshell also exports `TLS_DIR=<runtime tls dir>`.
+Secret values are decrypted into a Bash associative array in memory, then written
+to protected files under `$TENANT_RUNTIME_DIR/<id>/secrets` on tmpfs. Runtime files
+are published by rename, so existing container file mounts keep their previous
+inodes until recreation. Do not put this root on persistent storage; use encrypted
+swap or no swap and keep core dumps and memory captures off persistent storage.
+
+Every tenant Compose call loads `tenant/compose.runtime-secrets.yml`, after the
+shared base and optional TLS overlays. The tenant overlay uses `!reset` to remove
+secret environment entries and `!override` to replace secret-bearing startup
+commands. It requires Compose >= 2.24.4. It mounts only each service's required
+files, read-only, with long-syntax binds and `create_host_path: false`; no container
+can traverse the host's private secrets directory. The existing TLS overlay uses
+the same missing-source guard. A reboot loses the tmpfs files, and `start --apply`
+prepares them again before starting containers.
+
+Compose receives non-secret settings and file paths only. `tenant_compose_environment`
+removes inherited secret exports and helper aliases before invoking Compose or
+configuration checks; it never exports the decrypted array. `TLS_DIR` selects the
+prepared tmpfs TLS directory, and `TENANT_RUNTIME_SECRETS_DIR` selects the secret
+files. `ps` and `down` resolve paths without decrypting, creating directories or
+reading secret files. A printed start plan includes the non-secret path export;
+a printed stop plan needs no such setup line.
+
+| Service | File delivery |
+|---|---|
+| PostgreSQL meta/game | Native `POSTGRES_PASSWORD_FILE` |
+| Gateway | Native `JWT_SECRET_FILE`, `JOIN_TOKEN_SECRET_FILE`, `REDIS_PASSWORD_FILE`; the distroless binary reads these at startup |
+| Nakama | POSIX wrapper reads the database, JWT, console, server and HTTP keys, exports the plugin JWT in memory, and execs Nakama with the original arguments |
+| Redis | Wrapper reads the password and execs Redis; health and heartbeat probes read it into `REDISCLI_AUTH` |
+| Game server and role provisioner | Wrapper reads their mounted keys into the process environment after container creation and execs the original binary or script |
+| Optional exporters | Native PostgreSQL password-file variables and the Redis exporter's JSON password file |
+| Optional MinIO/LGTM | Native MinIO root credential files; bootstrap wrapper keeps `mc` configuration on container tmpfs; LGTM wrapper reads the Grafana admin password |
+
+Docker records only the initial wrapper/path configuration, closing the old
+`config.v2.json` residual. On upgrade, run `tenant.sh start <id> --apply` once to
+recreate every legacy container; a game-server-only deploy cannot clean another
+service's old metadata. Old snapshots and freed blocks can still hold prior values.
+
+Nakama and Redis still receive secrets in process argv after the wrapper execs
+them. Other host users can see those values through `ps` or `/proc/<pid>/cmdline`
+without process-visibility restrictions such as `hidepid=2`; they are not written
+to disk by the tenant delivery path. Root and the Docker socket can read runtime
+files or process memory. The wrapper duplicates the Nakama/Redis startup commands
+in the shared Compose file: keep flags and values in sync. The
+`Nakama and Redis runtime startup flags match shared Compose (with drift controls)`
+case in `secrets_test.sh` rejects changed flag lists; values still need review.
 
 Only commands that create or recreate containers, or need a value, decrypt:
 start, deploy (including rollback), rotate, restore (writer restart), backup
@@ -69,8 +115,9 @@ provision `--reuse-secrets`. `status`, `stop`, `list`, `history`, `export`,
 `endpoint`, `deprovision`, `purge` never decrypt (export/backup redaction uses the
 values only if already loaded; export does not need them).
 
-Guard: `tenant_compose_run` refuses `up`, `create`, `run` and `restart` when the
-secrets are not loaded (compose would otherwise fall back to the `:-localdev` defaults).
+Guard: `tenant_compose_run` refuses `up`, `create`, `run` and `restart` when a
+complete, non-empty store is not loaded. `start` runs isolation preflight before
+decryption or runtime directory creation.
 
 Legacy (unmigrated) tenant: an env file with an active secret key line with a
 non-empty value. start/deploy/rotate refuse with
@@ -90,17 +137,24 @@ tenant_secrets_load [file]              # decrypt into global assoc TENANT_SECRE
 tenant_secret_get KEY                   # print value from TENANT_SECRETS; return 1 if absent
 tenant_secrets_write FILE               # encrypt TENANT_SECRETS atomically (temp in same dir, 0600, mv),
                                         # then decrypt again and compare (round trip) before mv
-tenant_secrets_export                   # export every TENANT_SECRETS key (call only inside a subshell)
+tenant_compose_environment              # remove inherited secret exports/aliases before Compose (inside a subshell)
 tenant_env_plain_secrets FILE           # print secret keys that still have a non-empty active value
 tenant_tls_key_encrypt PLAIN OUT        # encrypt a key file (reads via sudo -n cat when not readable)
 tenant_runtime_tls_prepare              # decrypt state tls.key.age into the runtime dir; sets TENANT_RUNTIME_TLS_DIR
-tenant_runtime_tls_remove               # remove the runtime dir of this tenant (idempotent)
-tenant_compose_run ACTION...            # tenant_compose_args + subshell with secrets/TLS_DIR exported, cd DEPLOY_DIR
+tenant_runtime_secrets_prepare          # atomically publish protected tmpfs files; sets TENANT_RUNTIME_SECRETS_DIR/READY
+tenant_runtime_secrets_remove           # remove this tenant's runtime secret files (idempotent)
+tenant_runtime_tls_remove               # remove the tenant runtime subtree, including secrets and TLS (idempotent)
+tenant_compose_run ACTION...            # tenant_compose_args + secret-free subshell with runtime paths, cd DEPLOY_DIR
 ```
 
 Every temp file/dir the library creates is registered for `tenant_cleanup` (the
-existing EXIT trap), so failure paths remove it. Plaintext never goes to a temp file
-on disk; the only plaintext file is the runtime TLS key in tmpfs.
+existing EXIT trap), so failure paths remove it. Plaintext files live only on
+tmpfs; published secret files are 0400 and the secret directory is 0700. Existing
+runtime directories retain their inodes and are preserved when they may be mounted;
+cleanup also preserves files if a partially started stack still mounts them or
+Docker cannot prove their absence. Stop, deprovision and purge remove the runtime
+subtree. TLS preparation publishes the key before the certificate, so an interrupted
+refresh cannot make the certificate-only reuse check accept a new cert with an old key.
 
 ## Secret classes and rotation (`tenant.sh rotate <id> <class> [--apply] [--client-release]`)
 
@@ -109,19 +163,24 @@ on disk; the only plaintext file is the runtime TLS key in tmpfs.
 | `database` | `POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD GAME_DB_URL` | `ALTER ROLE ... PASSWORD` via `docker exec` local socket in `<prefix>-postgres` / `<prefix>-postgres-game` (no password on any argv: pass via `-e` env + `psql` variable / stdin) | nakama, postgres-game-roles, gameserver-dotnet |
 | `redis` | `REDIS_PASSWORD` | none | redis, gateway, gameserver-dotnet |
 | `token` | `JWT_SECRET JOIN_TOKEN_SECRET` | none (sessions/join tokens issued before are invalid) | nakama, gateway, gameserver-dotnet |
-| `nakama` | `NAKAMA_CONSOLE_PASSWORD NAKAMA_HTTP_KEY` | none | nakama |
+| `nakama` | `NAKAMA_CONSOLE_PASSWORD NAKAMA_HTTP_KEY` | none | nakama, gameserver-dotnet |
 | `client` | `NAKAMA_SERVER_KEY TRANSPORT_KEY` | requires `--client-release` (clients must ship the new values) | nakama, gameserver-dotnet |
 | `unused` | `GRAFANA_ADMIN_PASSWORD` + `MINIO_*` | store only, no restart | none |
 | `tls` | `tls.crt` + `tls.key.age` (same SANs as the current cert) | requires `--client-release` (pin changes); new pair via `tls/make-self-signed.sh` | nakama, gateway, gameserver-dotnet |
 
 Flow (apply): lock; refuse legacy plaintext; load secrets; generate new values
 (`openssl rand -hex 32`, same validation as provision); for `database` ALTER ROLE
-first; write the new store (old store kept as in-memory copy); recreate services via
-`tenant_compose_run up -d --no-deps <services>` (`--force-recreate` where config is
-unchanged by compose's view, e.g. TLS file content); wait for health (same checks as
+first; write the new store (retain the old ciphertext for rollback); rewrite the
+runtime secret files and prepare TLS; recreate services via
+`tenant_compose_run up -d --no-deps --force-recreate <services>` (file contents do
+not change Compose's configuration hash); wait for health (same checks as
 deploy: container running, registry heartbeat, `/status`); run the smoketest with the
 new values; append `rotated` to the rotation log. Any failure: restore the old store
-(and ALTER ROLE back), recreate again, health, append `rolled-back`; exit 1. Dry run
+(and ALTER ROLE back), restore runtime files, recreate again only if the forward
+path reached Compose up, health, append `rolled-back`; exit 1. If rollback runtime
+preparation fails, keep the mounted directory and skip recreation. The `unused`
+class refreshes an existing runtime secret directory but has no active consumers
+to recreate. Dry run
 prints the plan, decrypts nothing, writes nothing.
 
 ## Migration (`tenant.sh secrets-migrate (<id> | --all) [--apply]`)
@@ -141,8 +200,10 @@ and files would move, never values. Takes the state lock.
   without them; TLS pair generated then key encrypted (`tls.key.age`) and the plaintext
   removed before publishing. `--reuse-secrets` reads the live or retired store.
   Requires a valid key config only with `--apply`; dry run unchanged.
-- start: refuse legacy; load secrets; `tenant_runtime_tls_prepare`; `tenant_compose_run up -d`;
-  on failure remove the runtime TLS dir. stop: `down` then `tenant_runtime_tls_remove`.
+- start: refuse legacy; run isolation preflight; load secrets; prepare runtime
+  secrets and TLS; `tenant_compose_run up -d`; cleanup removes new unmounted files
+  on failure and retains mounted files. stop: `down` then remove the runtime subtree,
+  without decrypting or preparing files.
 - deploy: load secrets once; all compose calls through `tenant_compose_run`; smoke gets
   values from `TENANT_SECRETS`, never from the env file.
 - deprovision: retire the store to `state/retired/<id>.secrets.age`; remove runtime dir.
@@ -159,6 +220,15 @@ and files would move, never values. Takes the state lock.
 
 Use real `age`/`age-keygen` when on PATH, else `tests/tenant/fake-age.sh` (stdin/stdout
 fake, base64 body, `age-encryption.org/v1` header). Every suite asserts that no
-secret value appears in any file under the state dir, the deploy fixture tree or the
-runtime dir after the operation (except the runtime TLS key while "running"), with a
-positive control that the same grep finds a planted value.
+secret value appears in any persistent state or deployment fixture file after the
+operation, with a positive control that the same grep
+finds a planted value. Runtime plaintext is expected only under the test tmpfs
+root; offline fixtures use the explicit filesystem-check override. Render the
+merged configuration with real Docker Compose when available and assert that no
+secret appears in service environment, command, entrypoint or healthcheck fields;
+otherwise label the case `NOT_AVAILABLE` and check overlay arguments and a
+secret-free Compose environment. Cover secret directory/file permissions and
+ownership requests, replacement preserving mounted old inodes, cleanup, unsafe
+paths, rotation, stop/deprovision/purge, and a preflight failure with no transient
+runtime directory or file creation. The startup-command flag comparison has
+deliberate drift controls for both Nakama and Redis.

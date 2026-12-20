@@ -595,7 +595,7 @@ status_check() {
     rel=$(realpath -m --relative-to="$DEPLOY_P" -- "$TENANT_STATE_DIR/env/$id.env")
     fingerprint=$(openssl x509 -in "$TENANT_STATE_DIR/tls/$id/tls.crt" -noout -fingerprint -sha256)
     fingerprint=${fingerprint#*=}
-    expected_cmd="compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml --env-file $rel --profile realtime ps --all --format "'{{.Service}}\t{{.State}}\t{{.Health}}'
+    expected_cmd="compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file $rel --profile realtime ps --all --format "'{{.Service}}\t{{.State}}\t{{.Health}}'
     before=$(snapshot)
     lines_before=$(log_lines)
     expect_exit 0 bash "$TENANT" status "$id" || return 1
@@ -607,7 +607,7 @@ status_check() {
         grep -Fxq "Certificate SHA-256 fingerprint: $fingerprint" "$WORK/stdout" || return 1
     [[ $(sed -n 3p "$WORK/stdout") == "Watch: $watch" ]] || return 1
     tail -n +9 "$WORK/stdout" | cmp -s - "$WORK/compose-ps.out" || return 1
-    grep -Fq "+ docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml --env-file " "$WORK/stderr" || return 1
+    grep -Fq "+ docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file " "$WORK/stderr" || return 1
     # JSON form: the echoed command stays on stderr, stdout is a single document.
     expect_exit 0 bash "$TENANT" status "$id" --json || return 1
     grep -q '^+ docker compose ' "$WORK/stderr" && ! grep -q '^+ ' "$WORK/stdout" || return 1
@@ -639,7 +639,7 @@ status_watched() {
     rm -f "$TENANT_WATCH_DIR/alpha.targets"
     return "$result"
 }
-printed_command() { awk '/^Run from backend\/deploy:$/ {getline; print; exit}' "$WORK/stdout"; }
+printed_command() { awk '/^Run from backend\/deploy:$/ {planned=1; next} planned && /^docker compose / {print; exit}' "$WORK/stdout"; }
 
 # Copy only public scripts/configuration, never the host plugin or private env.
 plugin_fixture() {
@@ -725,7 +725,12 @@ lifecycle_dry() {
     (( rc == 0 )) || return 1
     [[ $(snapshot) == "$before" && $(log_lines) == "$lines_before" ]] || return 1
     printed=$(printed_command)
-    [[ $printed == "docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml --env-file "*" --profile realtime $suffix" ]] || {
+    if [[ $verb == start ]]; then
+        grep -Fxq "export TENANT_RUNTIME_SECRETS_DIR=$TENANT_RUNTIME_DIR/$id/secrets" "$WORK/stdout" || return 1
+    else
+        ! grep -q '^export TENANT_RUNTIME_SECRETS_DIR=' "$WORK/stdout" || return 1
+    fi
+    [[ $printed == "docker compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file "*" --profile realtime $suffix" ]] || {
         printf '    printed: %s\n' "$printed"; return 1; }
     grep -Fxq 'DRY RUN: nothing executed (re-run with --apply)' "$WORK/stdout" || return 1
     ! grep -q '^APPLIED' "$WORK/stdout" || return 1
@@ -738,9 +743,14 @@ lifecycle_apply() {
     lines_before=$(log_lines)
     expect_exit 0 bash "$TENANT" "$verb" "$id" --apply || return 1
     printed=$(printed_command)
+    if [[ $verb == start ]]; then
+        grep -Fxq "export TENANT_RUNTIME_SECRETS_DIR=$TENANT_RUNTIME_DIR/$id/secrets" "$WORK/stdout" || return 1
+    else
+        ! grep -q '^export TENANT_RUNTIME_SECRETS_DIR=' "$WORK/stdout" || return 1
+    fi
     eval "words=($printed)"
     expected="${words[*]:1}"
-    [[ ${words[0]} == docker && $expected == "compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml --env-file "*" --profile realtime "* ]] || return 1
+    [[ ${words[0]} == docker && $expected == "compose -p rpg-t-$id -f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file "*" --profile realtime "* ]] || return 1
     last_noncheck=$(awk '!/ config --environment( |$)| config --format json( |$)| ps --all --quiet( |$)|^ps -a --filter label=com.docker.compose.project=|(^| )inspect( |$)/ {last=$0} END {print last}' "$TENANT_DOCKER_LOG")
     [[ $(log_lines) -ge $((lines_before+1)) && $last_noncheck == "$expected" ]] || {
         printf '    last non-check docker call: %s (wanted: %s)\n' "$last_noncheck" "$expected"; return 1; }
@@ -761,11 +771,29 @@ lifecycle_apply() {
     fi
 }
 start_preflight_blocks() {
-    local root=$TENANT_DEPLOY_ROOT/ops lines_before printed
+    local root=$TENANT_DEPLOY_ROOT/ops lines_before printed runtime=$WORK/preflight-blocked-runtime guard=$WORK/preflight-guard
     reset_docker
     mkdir -p "$root/deploy" && printf 'DEPLOY_ENVIRONMENT=other\n' > "$root/deploy/.env" || return 1
+    mkdir -p "$guard" || return 1
+    export TENANT_PREFLIGHT_REAL_MKDIR TENANT_PREFLIGHT_REAL_MKTEMP TENANT_PREFLIGHT_RUNTIME_LOG=$WORK/preflight-runtime-writes.log
+    TENANT_PREFLIGHT_REAL_MKDIR=$(command -v mkdir)
+    TENANT_PREFLIGHT_REAL_MKTEMP=$(command -v mktemp)
+    cat > "$guard/mkdir" <<'SHIM'
+#!/usr/bin/env bash
+for arg in "$@"; do
+    if [[ $arg == "$TENANT_RUNTIME_DIR" || $arg == "$TENANT_RUNTIME_DIR/"* ]]; then
+        printf '%s\n' "$arg" >> "$TENANT_PREFLIGHT_RUNTIME_LOG"
+    fi
+done
+case ${0##*/} in
+    mkdir) exec "$TENANT_PREFLIGHT_REAL_MKDIR" "$@" ;;
+    mktemp) exec "$TENANT_PREFLIGHT_REAL_MKTEMP" "$@" ;;
+esac
+SHIM
+    cp "$guard/mkdir" "$guard/mktemp" && chmod +x "$guard/mkdir" "$guard/mktemp" || return 1
+    [[ ! -e $runtime && ! -e $TENANT_PREFLIGHT_RUNTIME_LOG ]] || return 1
     lines_before=$(log_lines)
-    TENANT_PREFLIGHT=auto expect_exit 1 bash "$TENANT" start ops --apply
+    TENANT_PREFLIGHT=auto TENANT_RUNTIME_DIR=$runtime PATH=$guard:$PATH expect_exit 1 bash "$TENANT" start ops --apply
     local rc=$?
     rm -rf -- "$root"
     (( rc == 0 )) || return 1
@@ -774,6 +802,8 @@ start_preflight_blocks() {
         ! grep -q '^APPLIED' "$WORK/stdout" || return 1
     printed=$(printed_command)
     [[ $printed == *" --profile realtime up -d" ]] || return 1
+    # Detect transient creation too: cleanup must not hide an early secret write.
+    [[ ! -e $runtime && ! -s $TENANT_PREFLIGHT_RUNTIME_LOG ]] || return 1
     # The preflight may query docker, but the stack must never be brought up.
     ! tail -n +"$((lines_before+1))" "$TENANT_DOCKER_LOG" | grep -q ' up -d$'
 }
@@ -1314,7 +1344,7 @@ tls_dry_plan() {
     if [[ $mode == on ]]; then
         TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 expect_exit 0 bash "$PROVISION" preview || return 1
         grep -Fxq "TLS: on (per-tenant self-signed, $(realpath -m "$TENANT_STATE_DIR/tls/preview"))" "$WORK/stdout" &&
-            grep -Fq -- "-f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml --env-file " "$WORK/stdout" || return 1
+            grep -Fq -- "-f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file " "$WORK/stdout" || return 1
     else
         expect_exit 0 bash "$TENANT" provision preview --no-tls || return 1
         grep -Fxq 'TLS: off (--no-tls)' "$WORK/stdout" &&
@@ -1345,7 +1375,7 @@ tls_default_contract() {
     fingerprint=$(tls_fingerprint "$dir/tls.crt") || return 1
     [[ $(grep -Fc "TLS certificate: $dir/tls.crt" "$WORK/stdout") == 1 &&
        $(grep -Fc "Certificate SHA-256 fingerprint: $fingerprint" "$WORK/stdout") == 1 ]] &&
-        grep -Fq -- "-f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml --env-file " "$WORK/stdout" &&
+        grep -Fq -- "-f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file " "$WORK/stdout" &&
         ! grep -Fq 'docker-compose.override' "$WORK/stdout" && tls_key_not_logged "$dir/tls.key"
 }
 tls_public_hosts() {
@@ -1400,7 +1430,7 @@ tls_retire_restore() {
     fingerprint=$(tls_fingerprint "$TENANT_STATE_DIR/tls/pinned/tls.crt")
     key_sha=$(decrypt_fixture "$TENANT_STATE_DIR/tls/pinned/tls.key.age" | sha256sum)
     expect_exit 0 bash "$DEPROVISION" pinned || return 1
-    [[ $(grep -Fc -- "-f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml --env-file " "$WORK/stdout") == 2 ]] || return 1
+    [[ $(grep -Fc -- "-f docker-compose.yml -f docker-compose.tls.yml -f $DEPLOY/tenant/compose.runtime-tls.yml -f $DEPLOY/tenant/compose.runtime-secrets.yml --env-file " "$WORK/stdout") == 2 ]] || return 1
     expect_exit 0 bash "$DEPROVISION" pinned --apply || return 1
     retired_at=$(stat -c %Y "$TENANT_STATE_DIR/retired/pinned.tls") || return 1
     now=$(date +%s) || return 1

@@ -13,7 +13,7 @@ export TENANT_AGE_CMD="bash $WORK/age-wrapper.sh"
 DEPLOY=$WORK/fixture/backend/deploy
 TENANT=$DEPLOY/tenant/tenant.sh
 mkdir -p "$WORK/bin" "$DEPLOY/tenant" "$DEPLOY/tls" "$DEPLOY/../smoketest" || exit 1
-cp "$SOURCE_DEPLOY/tenant/"{lib.sh,secrets.sh,tenant.sh,provision-tenant.sh,rotate-tenant.sh,smoke.sh} "$DEPLOY/tenant/" || exit 1
+cp "$SOURCE_DEPLOY/tenant/"{lib.sh,secrets.sh,tenant.sh,provision-tenant.sh,rotate-tenant.sh,smoke.sh,compose.runtime-tls.yml,compose.runtime-secrets.yml,tenant-secret-entrypoint.sh} "$DEPLOY/tenant/" || exit 1
 cp "$SOURCE_DEPLOY/"{.env.example,environments.tsv,internal-ports.sh} "$DEPLOY/" || exit 1
 cp "$SOURCE_DEPLOY/tls/make-self-signed.sh" "$DEPLOY/tls/" || exit 1
 export TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip TENANT_PLUGIN_CHECK=skip TENANT_LOCK_TIMEOUT=0 TENANT_DEPLOY_POLL=0
@@ -54,10 +54,11 @@ case ${1:-} in
             *' ps -q '*) printf 'cid-%s\n' "${!#}" ;;
             *' exec -T redis '*) printf '10.0.0.1:9000\n' ;;
             *' up -d '*)
-                [[ -n ${JWT_SECRET:-} && -n ${REDIS_PASSWORD:-} ]] || exit 76
-                for arg in "$@"; do [[ $arg != *"$JWT_SECRET"* && $arg != *"$REDIS_PASSWORD"* ]] || exit 77; done
+                [[ ! -v JWT_SECRET && ! -v REDIS_PASSWORD ]] || exit 76
                 for key in JWT_SECRET NAKAMA_SERVER_KEY TRANSPORT_KEY REDIS_PASSWORD; do
-                    printf '%s=%s\n' "$key" "$(hash "${!key}")" >> "$ROTATE_FX/compose.hashes"
+                    value=$(cat "$TENANT_RUNTIME_SECRETS_DIR/$key") || exit 77
+                    for arg in "$@"; do [[ $arg != *"$value"* ]] || exit 77; done
+                    printf '%s=%s\n' "$key" "$(hash "$value")" >> "$ROTATE_FX/compose.hashes"
                 done
                 if [[ -n ${TLS_DIR:-} ]]; then
                     [[ $TLS_DIR == "$TENANT_RUNTIME_DIR/sample/tls" && -s $TLS_DIR/tls.key && $(stat -c %a "$TLS_DIR/tls.key") == 400 ]] || exit 78
@@ -83,7 +84,8 @@ if [[ -e $ROTATE_FX/fail-smoke-once ]]; then rm -- "$ROTATE_FX/fail-smoke-once";
 SHIM
 cat > "$WORK/bin/chown" <<'SHIM'
 #!/usr/bin/env bash
-[[ ${1:-} == 65532:65532 || ${1:-} == "$(id -u):$(id -g)" ]]
+[[ ${1:-} == 65532:65532 || ${1:-} == "$(id -u):$(id -g)" ]] || exit 1
+if [[ -e $ROTATE_FX/fail-tls-chown && ${!#} == */tls/.tls.key.* ]]; then exit 80; fi
 SHIM
 cat > "$WORK/bin/sudo" <<'SHIM'
 #!/usr/bin/env bash
@@ -155,7 +157,7 @@ no_plain() {
     local payload=$1 key value
     while IFS='=' read -r key value; do
         [[ -n $value ]] || continue
-        ! grep -rFq -- "$value" "$TENANT_STATE_DIR" "$DEPLOY" "$TENANT_RUNTIME_DIR" "$ROTATE_FX" 2>/dev/null || return 1
+        ! grep -rFq --exclude-dir=runtime -- "$value" "$TENANT_STATE_DIR" "$DEPLOY" "$ROTATE_FX" 2>/dev/null || return 1
     done <<< "$payload"
     local planted=$TENANT_STATE_DIR/positive-control
     printf '%s' "${PREVIOUS[JWT_SECRET]}" > "$planted"
@@ -227,9 +229,11 @@ failure_rolls_back() {
     grep -Fq $'\trolled-back\t' "$TENANT_STATE_DIR/history/sample.secrets.tsv" || return 1
     if [[ $class != unused ]]; then
         local recreations=2
-        [[ $mode != alter ]] || recreations=1
+        [[ $mode != alter ]] || recreations=0
         [[ $(grep -c ' up -d --no-deps --force-recreate ' "$ROTATE_FX/calls.log") == "$recreations" ]] || return 1
-        [[ $(tail -n 3 "$ROTATE_FX/smoke.hashes") == "$(printf 'JWT_SECRET=%s\nNAKAMA_SERVER_KEY=%s\nTRANSPORT_KEY=%s' "$(hash "${PREVIOUS[JWT_SECRET]}")" "$(hash "${PREVIOUS[NAKAMA_SERVER_KEY]}")" "$(hash "${PREVIOUS[TRANSPORT_KEY]}")")" ]] || return 1
+        if [[ $mode != alter ]]; then
+            [[ $(tail -n 3 "$ROTATE_FX/smoke.hashes") == "$(printf 'JWT_SECRET=%s\nNAKAMA_SERVER_KEY=%s\nTRANSPORT_KEY=%s' "$(hash "${PREVIOUS[JWT_SECRET]}")" "$(hash "${PREVIOUS[NAKAMA_SERVER_KEY]}")" "$(hash "${PREVIOUS[TRANSPORT_KEY]}")")" ]] || return 1
+        fi
     fi
     if [[ $class == database ]]; then
         [[ $(cat "$ROTATE_FX/db-nakama.hash") == "$(hash "${PREVIOUS[POSTGRES_PASSWORD]}")" &&
@@ -256,6 +260,26 @@ legacy_refused() {
     expect_exit 1 rotate token --apply || return 1
     grep -Fq 'tenant.sh secrets-migrate sample --apply' "$ROTATE_FX/stderr" && [[ ! -s $ROTATE_FX/calls.log ]]
 }
+prepare_failure_keeps_running_stack() {
+    prepare tls || return 1
+    (
+        source "$DEPLOY/tenant/lib.sh"; APPLY=1; tenant_setup sample
+        tenant_secrets_load; tenant_runtime_secrets_prepare; tenant_runtime_tls_prepare
+        TENANT_RUNTIME_KEEP=1
+    ) || return 1
+    local inode key_before cert_before
+    inode=$(stat -c %i "$TENANT_RUNTIME_DIR/sample")
+    key_before=$(sha256sum "$TENANT_RUNTIME_DIR/sample/tls/tls.key")
+    cert_before=$(sha256sum "$TENANT_RUNTIME_DIR/sample/tls/tls.crt")
+    touch "$ROTATE_FX/fail-tls-chown"
+    expect_exit 1 rotate tls --apply || return 1
+    [[ $(stat -c %i "$TENANT_RUNTIME_DIR/sample") == "$inode" &&
+       $(sha256sum "$TENANT_RUNTIME_DIR/sample/tls/tls.key") == "$key_before" &&
+       $(sha256sum "$TENANT_RUNTIME_DIR/sample/tls/tls.crt") == "$cert_before" &&
+       $(decrypt "$TENANT_STATE_DIR/secrets/sample.env.age") == "$BEFORE" ]] || return 1
+    ! grep -Fq ' up -d ' "$ROTATE_FX/calls.log" && grep -Fq $'\trolled-back\t' "$TENANT_STATE_DIR/history/sample.secrets.tsv"
+}
+run_case 'TLS prepare failure before compose preserves the running stack and never recreates it' prepare_failure_keeps_running_stack
 for class in database redis token nakama client unused tls; do
     run_case "$class dry run needs no identity, decrypts nothing and changes nothing" dry_run "$class"
     run_case "$class apply changes only its keys, verifies new credentials and logs names only" apply_class "$class"

@@ -21,8 +21,7 @@ exec_cmd() { (cd -- "$DEPLOY_DIR" && "$@"); }
 run() { show "$@"; exec_cmd "$@"; }
 capture() { show "$@"; CAPTURED=$(exec_cmd "$@"); }
 # Compose must always run through tenant_compose_run: that is where the
-# decrypted values are exported in a short-lived child environment and where
-# TLS_DIR is changed to the runtime (tmpfs) directory.
+# secret values are excluded from Compose and runtime tmpfs paths are selected.
 crun() { tenant_compose_args "$@"; show "${COMPOSE_ARGS[@]}"; tenant_compose_run "$@"; }
 ccapture() { tenant_compose_args "$@"; show "${COMPOSE_ARGS[@]}"; CAPTURED=$(tenant_compose_run "$@"); }
 
@@ -44,8 +43,9 @@ tenant_smoke_init() {
         [[ $port =~ ^[0-9]{1,5}$ ]] || tenant_fail "Malformed port in env file: $port"
     done
 
-    # Heartbeat probe: the single quotes keep $REDIS_PASSWORD for the container shell.
-    HEARTBEAT_SCRIPT='redis-cli ${REDIS_PASSWORD:+-a "$REDIS_PASSWORD"} --no-auth-warning hget servers:id:'$GAMESERVER_ID' addr'
+    # The Redis process loads its credential after container creation, so exec
+    # probes read the mounted file too; Docker receives no credential argument.
+    HEARTBEAT_SCRIPT='REDISCLI_AUTH=$(cat /run/tenant-secrets/REDIS_PASSWORD) redis-cli --no-auth-warning hget servers:id:'$GAMESERVER_ID' addr'
     STATUS_URL=http://127.0.0.1:$METRICS_PORT/status
 
     # Sealed tenant: GAMESERVER_SEALED=require in the env file means the smoketest must run the

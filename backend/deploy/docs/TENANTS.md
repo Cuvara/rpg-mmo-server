@@ -66,6 +66,8 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tenant/state/history/<id>.secrets.tsv` | Rotation log, mode 600: `time class keys result reason`, key names only, never values; kept after purge |
 | `tenant/state/tls/<id>/tls.crt`, `tls.key.age` | Tenant certificate (0644) and age ciphertext of its private key (0600); no plaintext `tls.key` on disk, see [TLS](#tls) (gitignored) |
 | `$TENANT_RUNTIME_DIR/<id>/tls/` | Runtime TLS directory in tmpfs (default `/dev/shm/rpg-mmo-tenants`): `tls.crt` and the decrypted `tls.key` (0400, owner 65532) while the tenant runs; mounted into nakama and gateway as `TLS_DIR` |
+| `$TENANT_RUNTIME_DIR/<id>/secrets/` | Operator-owned 0700 tmpfs directory; one 0400 file per secret, owned by uid 65532. Each service receives only its required files through read-only binds with `create_host_path: false` |
+| `tenant/compose.runtime-secrets.yml`, `tenant/tenant-secret-entrypoint.sh` | Tenant-only file mounts and startup loaders; Compose >= 2.24.4 is required for `!reset` and `!override` |
 | `tenant/state/retired/<id>.tls/` | Certificate directory of a deprovisioned tenant (`tls.crt`, `tls.key.age`), kept so `--reuse-secrets` restores the same pin (gitignored) |
 | `tenant/state/volumes/<id>.anonymous` | Ledger of the tenant's anonymous Docker volumes (one 64-hex name per line, mode 600, gitignored); see [Anonymous volumes](#anonymous-volumes) |
 | `tenant/state/purged/<id>.json` | Latest purge record of a tenant (mode 600 file in a 0700 directory, gitignored, no secrets); a later lifecycle archives it as `<id>.<UTC>.json`; see [Purge a tenant](#purge-a-tenant) |
@@ -1185,10 +1187,10 @@ which copies the stored values instead of generating).
 ## Secrets at rest
 
 Every tenant secret is encrypted at rest with [age](https://age-encryption.org). The
-plaintext exists only in process memory and, for the TLS private key, in a tmpfs file
+plaintext exists only in process memory and in protected tmpfs files
 while the tenant runs. This section is the design note and the operator procedure. The
-implementation is `tenant/secrets.sh`; the contract it was built against is
-`docs/plans/tenant-secrets/design.md` at the repository root.
+implementation is `tenant/secrets.sh`; the implementation contract is
+`docs/plans/tenant-secrets/design.md` at the repository root, including file delivery.
 
 ### Design note
 
@@ -1211,24 +1213,26 @@ every credential of the tenant.
 |--------|-----------------------|------------|-------------|
 | Disk theft (stolen or discarded drive, cloud snapshot, image of the volume) | The disk contents while the tenant is down or after the fact | The state directory holds ciphertext and non-secret config only; the runtime TLS key lives in tmpfs and is gone at power-off. **The age identity must not be on the stolen disk**: put it on separate storage, or load it into tmpfs at boot (`TENANT_SECRETS_IDENTITY=/dev/shm/...`) | An identity at the default `$HOME/.config/rpg-mmo/tenant-secrets/identity` on the same disk opens the ciphertext of anyone who steals the whole disk. Identity placement is what decides this threat |
 | Backup or archive leak (offsite bucket, local backup root, tarball of `backend/deploy`, customer export) | A copy of files the tools write elsewhere | `backup-tenants.sh` copies **ciphertext only** into the set (`secrets/<id>.env.age`, `secrets/tls.key.age`); the identity must lie outside `DEPLOY_DIR` and `STATE_DIR`, so an archive of either never carries it; `export` never includes secrets; the rotation log has names only | A backup or archive taken **before** migration still holds plaintext. A recovery recipient's private key opens every backup that was encrypted to it |
-| Other users on the host (an unprivileged login, a compromised unrelated service) | Read access as another non-root uid | Secret files are mode 600 owned by the operator; the identity is refused unless it is a regular file owned by the effective user with no group or other bits; the runtime root is refused unless it is owned by the effective user at mode 0700; decrypted values reach compose only as the environment of one subshell, never on a command line | The residuals below, in particular Redis |
+| Other users on the host (an unprivileged login, a compromised unrelated service) | Read access as another non-root uid | Ciphertext and identity permissions are checked; the runtime root and secrets directory are operator-owned 0700, and secret files are 0400. Each container sees only the files it needs. Compose receives paths and non-secret configuration | Root, the Docker socket, and process memory or argv exposed through an unrestricted host `/proc` |
 
 **Residuals.** These are limits of the design, not defects to be fixed by the operator.
 
-- **Docker keeps container environment on disk.** Compose passes the decrypted values into the
-  containers' environment. Docker stores that in `/var/lib/docker/containers/<id>/config.v2.json`
-  and `docker inspect` prints it. Whoever reads `/var/lib/docker` (root, or a disk image of the
-  Docker data root) sees every secret passed to a container. Encryption of the state directory does
-  not change this: a stolen disk that carries `/var/lib/docker` carries the secrets of every tenant that
-  was created on it. Keep Docker's data root on the same protection as the identity, or accept this.
+- **Old container metadata requires recreation.** The tenant overlay closes the
+  `config.v2.json` residual: it removes secret environment entries, commands and entrypoints from
+  the merged configuration. Docker records file paths and wrapper names only. Run
+  `tenant.sh start <id> --apply` once on upgrade to recreate every service with this overlay;
+  `deploy` alone recreates only the game server and cannot remove other legacy containers' metadata.
+  Previously recorded values can remain in old disk snapshots or freed blocks; rotate them after upgrading.
 - **The `docker` group is root.** A user who can talk to the Docker socket can read any container's
   environment, mount the host filesystem and read the runtime key. Do not add tenants' operators or
   other services to that group.
-- **Redis `--requirepass` is on a process command line.** The compose command expands
-  `REDIS_PASSWORD` inside the container, so `redis-server` runs with `--requirepass <value>` and its health
-  check runs `redis-cli -a <value>`. Container processes show in the host's process table: any host user
-  can read the value from `ps` or `/proc/<pid>/cmdline` unless `/proc` is mounted with `hidepid=2`. `docker inspect`
-  shows only the unexpanded template. Mount `/proc` with `hidepid=2` on a shared host.
+- **Nakama and Redis still receive secrets as process argv.** Their wrappers read files after
+  container creation and exec the original binary with its required arguments. Other host users
+  can read those values with `ps` or `/proc/<pid>/cmdline` unless host process visibility is restricted.
+  The tenant delivery path does not write these later argv values to disk or Docker's container configuration.
+  The game server and role provisioner receive their values in the process environment after startup.
+  Host `/proc` can expose those values too. Mount `/proc` with
+  `hidepid=2` on a shared host. Redis health and heartbeat probes use `REDISCLI_AUTH` read from a file.
 - **Freed blocks after migration.** `secrets-migrate` destroys the plaintext env file and
   `tls.key` with `shred -f -u` (or `rm -f` when `shred` is not installed). On a journaling,
   copy-on-write or SSD filesystem, or under a snapshot, the old bytes can survive in freed blocks, in the
@@ -1237,17 +1241,17 @@ every credential of the tenant.
   classes need a client release).
 - **Identity on the same disk** does not stop theft of the whole disk (see the table). It stops a copy of
   the state directory or of a backup only.
-- **The runtime TLS key is plaintext in tmpfs.** While the tenant runs, the 0400 file is readable by
-  root and uid 65532. tmpfs pages can be swapped out: use encrypted swap, or no swap, on a tenant host.
+- **Runtime files are plaintext in tmpfs.** While the tenant runs, root and each consuming container
+  can read its mounted 0400 files. tmpfs pages can be swapped out: use encrypted swap, or no swap,
+  on a tenant host, and keep core dumps and process-memory captures off persistent storage.
 - **Database rotation and statement logging.** `rotate <id> database` sets the new password with
   `ALTER ROLE ... PASSWORD`. The password reaches `psql` through its environment (`\getenv`), so it
   is on no command line, but `ALTER ROLE` is a DDL statement: if PostgreSQL `log_statement` is `ddl` or
   `all`, the server log records the password. The tenant compose stacks do not enable statement logging by
   default. Do not enable it during a rotation.
-- **The database containers keep the old password in their configuration.** Rotation recreates `nakama`,
-  `postgres-game-roles` and `gameserver-dotnet`, not the two PostgreSQL containers. Their stored
-  `POSTGRES_PASSWORD` is no longer a valid login (the role was altered), but it stays in the container
-  configuration until the next recreate.
+- **Database rotation preserves existing data containers.** `ALTER ROLE` changes the login;
+  PostgreSQL receives only `POSTGRES_PASSWORD_FILE` in Docker's configuration. Its initial file bind
+  can retain the previous tmpfs inode until recreation; this does not reset passwords in an existing DB.
 - **Export withholds diagnostics for encrypted tenants.** `export` never decrypts the store, so it cannot
   redact container diagnostics by value. For a tenant with `state/secrets/<id>.env.age` it replaces every
   diagnostic line of a failing `pg_dump` or `pg_restore` with `[tenant-export] database diagnostic withheld (encrypted tenant)`
@@ -1276,11 +1280,36 @@ every credential of the tenant.
 `backup-tenants.sh` (`REDIS_PASSWORD`), the smoketest (`JWT_SECRET`, `NAKAMA_SERVER_KEY`,
 `TRANSPORT_KEY`) and `provision --reuse-secrets --apply`. `status`, `stop`, `list`, `history`, `export`,
 `endpoint`, `deprovision` and `purge` never decrypt, so they work without the identity. Decrypted values
-go into a shell array and are exported only in the subshell that runs `docker compose` (compose's shell
-environment beats `--env-file`, so the env file supplies configuration and the subshell supplies
-secrets). Compose refuses `up`, `create`, `run` and `restart` when the values are not loaded; it would
-otherwise fall back to the `localdev` defaults of `docker-compose.yml`. Nothing decrypted is written to a
-temporary file; the single plaintext file is the runtime TLS key.
+go into a shell array, then into `$TENANT_RUNTIME_DIR/<id>/secrets` before creation. Every tenant
+Compose call loads `compose.runtime-secrets.yml` and removes inherited secret exports from its
+environment; `ps` and `down` do not decrypt or prepare files. Creation requires a loaded, complete store.
+No decrypted value is sent to Compose interpolation, including for configuration and port checks.
+
+| Service | How it receives secrets after Docker has recorded its configuration |
+|---------|-------------------------------------------------------------------|
+| PostgreSQL meta and game | Native `POSTGRES_PASSWORD_FILE` points to the appropriate mounted file |
+| Nakama | POSIX startup wrapper reads database, session, console, server and HTTP keys, exports the plugin's JWT value in memory, and execs Nakama with the original arguments |
+| Redis | Wrapper reads its password and execs Redis; probes read the same file using `REDISCLI_AUTH` |
+| Gateway | Native `JWT_SECRET_FILE`, `JOIN_TOKEN_SECRET_FILE`, `REDIS_PASSWORD_FILE`; its distroless binary reads them at startup |
+| Game server | Wrapper loads `GAME_DB_URL`, Redis, HTTP, transport and join secrets into process memory; the runtime DSN targets `postgres-game:5432` |
+| Role provisioner | Wrapper loads `PGPASSWORD` and `GAMESTATE_ROLE_PASSWORD`, then executes the existing provisioning script |
+| Optional exporters | PostgreSQL exporters use `DATA_SOURCE_PASS_FILE`; the shell-less Redis exporter uses its native JSON password file |
+| Optional storage/monitoring | MinIO uses native root credential files; its bootstrap wrapper keeps `mc` credentials under a container tmpfs; LGTM's wrapper reads the Grafana admin password |
+
+Only each service's required files are mounted, rather than the whole secret directory. Runtime files
+are published by rename, so rotation rewrites them without invalidating existing file mounts, then
+force-recreates the affected services. A failure before forward recreation never triggers rollback
+recreation; a failed rollback preparation never removes mounted runtime files or recreates against them.
+
+`tenant/tenant-secret-entrypoint.sh` duplicates the Nakama and Redis startup commands from
+`docker-compose.yml`; keep their flags **and values** in sync whenever either command changes.
+The `secrets_test.sh` case `Nakama and Redis runtime startup flags match shared Compose (with drift controls)`
+compares both flag lists using `assert_secret_wrapper_commands.py` and proves that a changed flag in
+either shared command is rejected. Flag values still need review when updating these commands.
+
+`start --apply` runs isolation preflight before decrypting or creating either runtime mount directory.
+A start plan prints the non-secret `TENANT_RUNTIME_SECRETS_DIR` export needed by its Compose command;
+a stop plan prints only the down command and performs no secret preparation.
 
 **Legacy tenants.** A tenant whose env file still has an active secret value, or whose
 `state/tls/<id>/tls.key` still exists, is refused by `start`, `deploy` and `rotate` with
@@ -1349,7 +1378,7 @@ or gateway fails until you run `tenant.sh start <id> --apply`, which recreates t
 
 **3. Rotate a secret class.** See [Rotate a secret class](#rotate-a-secret-class).
 
-**4. After a reboot, run `tenant.sh start <id> --apply` again.** The runtime TLS directory is in tmpfs and
+**4. After a reboot, run `tenant.sh start <id> --apply` again.** The runtime directory is in tmpfs and
 is empty after a reboot. The tenant-owned `tenant/compose.runtime-tls.yml` overlay replaces the TLS
 binds by container target with long syntax and `bind.create_host_path: false`. Docker's automatic
 restart cannot start Nakama, gateway or the game server while their bind sources are missing; the
@@ -1362,9 +1391,9 @@ Load the identity first if it lives in tmpfs, then run from `backend/deploy`:
 tenant/tenant.sh start acme --apply
 ```
 
-This recreates the tmpfs pair and starts the containers. Existing containers must have been recreated
+This recreates the tmpfs secrets and TLS pair and starts the containers. Existing containers must have been recreated
 with the new overlay before reboot (run `tenant.sh start <id> --apply` once when upgrading).
-Tenants provisioned with `--no-tls` have no runtime directory.
+Tenants provisioned with `--no-tls` still need the runtime secret files.
 
 **Recovery from older Docker-created paths.** Older short binds may already have created a
 root-owned runtime root, tenant subtree, or directory named `tls.crt`. `start`, `stop` and
@@ -1556,26 +1585,34 @@ these; `start --apply` and `stop --apply` run the `up -d` and `down` forms. The
 `down --volumes` form is only ever printed.
 
 ```bash
+# File paths only; start prepares these files. Prefer tenant.sh for lifecycle actions.
+export TENANT_RUNTIME_SECRETS_DIR=/dev/shm/rpg-mmo-tenants/\<id\>/secrets
+
 # up
 docker compose -p rpg-t-<id> -f docker-compose.yml -f docker-compose.tls.yml \
+  -f tenant/compose.runtime-tls.yml -f tenant/compose.runtime-secrets.yml \
   --env-file tenant/state/env/<id>.env --profile realtime up -d
 
 # down (keeps volumes)
 docker compose -p rpg-t-<id> -f docker-compose.yml -f docker-compose.tls.yml \
+  -f tenant/compose.runtime-tls.yml -f tenant/compose.runtime-secrets.yml \
   --env-file tenant/state/env/<id>.env --profile realtime down
 
 # down and delete volumes (DELETES THE TENANT DATABASES)
 docker compose -p rpg-t-<id> -f docker-compose.yml -f docker-compose.tls.yml \
+  -f tenant/compose.runtime-tls.yml -f tenant/compose.runtime-secrets.yml \
   --env-file tenant/state/env/<id>.env --profile realtime down --volumes
 ```
 
-`-f docker-compose.tls.yml` is present for a TLS tenant and absent for a `--no-tls` tenant. The env file
+The TLS overlays are present for a TLS tenant and absent for a `--no-tls` tenant.
+The runtime secrets overlay is always present. `TLS_DIR` must name the prepared tmpfs TLS directory
+when creating containers; the facade sets it automatically. The env file
 decides for every verb (`TLS_DIR` set means TLS); only a provision dry run uses its own planned choice
 because no env file exists yet.
 
 Two choices to keep:
 
-- **Only `docker-compose.yml` and, for TLS, `docker-compose.tls.yml`.** `docker compose` merges `docker-compose.override.yml`
+- **The shared base plus tenant runtime overlays only.** `docker compose` merges `docker-compose.override.yml`
   automatically, but only when no `-f` is given. Passing `-f docker-compose.yml`
   excludes it. The override publishes the default stack's fixed ports (8000, 9000,
   9002, 9101, 9103), which would collide with `dev` and with other tenants.
@@ -1820,8 +1857,8 @@ This is a spike. Do not read it as a hosting product.
   The probe is liveness only: there are no per-tenant dashboards, metrics history or
   logs.
 - **Secrets at rest on the host.** The state directory holds age ciphertext, but the secrets are still
-  plaintext in Docker's container configuration (`/var/lib/docker`, `docker inspect`), in the Redis process
-  command line and, for the TLS key, in tmpfs while the tenant runs; an identity kept on the same disk does not
+  plaintext in protected tmpfs files and in service process memory or argv. Tenant Docker configuration
+  contains file paths and wrapper names only after every legacy container is recreated; an identity kept on the same disk does not
   stop theft of the whole disk. There is no vault and no scheduled rotation. The full list is in
   [Secrets at rest](#secrets-at-rest). Tenants that were not yet migrated are refused by `start`, `deploy` and `rotate`.
 - **Backups exist, restore is not drilled.** `tenant/backup-tenants.sh` backs up each

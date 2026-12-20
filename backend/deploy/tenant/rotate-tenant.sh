@@ -33,6 +33,7 @@ TIMEOUT=${TENANT_DEPLOY_TIMEOUT:-120} POLL=${TENANT_DEPLOY_POLL:-2} SMOKE_TIMEOU
 [[ $SMOKE_TIMEOUT =~ ^[0-9]+$ && $((10#$SMOKE_TIMEOUT)) -ge 1 ]] || tenant_fail 'TENANT_SMOKE_TIMEOUT must be an integer >= 1'
 TIMEOUT=$((10#$TIMEOUT)) POLL=$((10#$POLL)) SMOKE_TIMEOUT=$((10#$SMOKE_TIMEOUT))
 SHOW_CMDS=1 CAPTURED=''
+if [[ $APPLY == 1 ]]; then tenant_runtime_preflight; fi
 tenant_lock
 require_row
 tenant_secrets_refuse_plain
@@ -75,7 +76,7 @@ if [[ $CLASS != unused ]]; then
     tenant_internal_ports config
 fi
 
-ROTATION_ACTIVE=0 ROTATION_REASON='rotation interrupted' DB_TOUCHED=0
+ROTATION_ACTIVE=0 ROTATION_REASON='rotation interrupted' DB_TOUCHED=0 FORWARD_COMPOSE_UP=0 RUNTIME_TOUCHED=0
 OLD_STORE='' OLD_TLS='' ROTATION_PID=${BASHPID:-$$}
 rotation_log() {
     local file=$STATE_DIR/history/$TENANT_ID.secrets.tsv result=$1 reason=$2
@@ -114,6 +115,7 @@ restore_rotation() {
     local failed=0
     TENANT_SECRETS=()
     for key in "${!OLD_SECRETS[@]}"; do TENANT_SECRETS[$key]=${OLD_SECRETS[$key]}; done
+    TENANT_RUNTIME_SECRETS_READY=0
     if [[ -n $OLD_STORE ]]; then
         if mv -- "$OLD_STORE" "$STORE"; then OLD_STORE=''; else failed=1; fi
     fi
@@ -122,16 +124,22 @@ restore_rotation() {
         cp -- "$OLD_TLS/tls.key.age" "$TLS_CERT_DIR/tls.key.age" || failed=1
     fi
     if [[ $DB_TOUCHED == 1 ]]; then database_apply || failed=1; fi
-    if ((${#SERVICES[@]})); then
-        if ! (tenant_runtime_tls_prepare); then
-            tenant_runtime_tls_remove || true
-            failed=1
+    if [[ $RUNTIME_TOUCHED == 1 ]]; then
+        if ! (tenant_runtime_secrets_prepare; tenant_runtime_tls_prepare); then
+            # Running containers can still use the old bind mounts. Never
+            # remove their directory or recreate against incomplete files.
+            TENANT_RUNTIME_KEEP=1
+            return 1
         else
             # Preparation ran in a child to contain tenant_fail; resolve the
             # same runtime path here for Compose and the smoke certificate.
             if [[ -n $(env_val TLS_DIR) ]]; then TENANT_RUNTIME_TLS_DIR=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/tls; fi
+            TENANT_RUNTIME_SECRETS_DIR=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/secrets
+            TENANT_RUNTIME_SECRETS_READY=1
             TENANT_RUNTIME_KEEP=1
         fi
+    fi
+    if [[ $FORWARD_COMPOSE_UP == 1 ]]; then
         tenant_smoke_init
         crun up -d --no-deps --force-recreate "${SERVICES[@]}" || failed=1
         verify_rotation || failed=1
@@ -225,12 +233,20 @@ else
     tenant_secrets_write "$STORE"
 fi
 if ((${#SERVICES[@]})); then
-    ROTATION_REASON='cannot prepare runtime TLS'
+    ROTATION_REASON='cannot prepare runtime secrets or TLS'
+    RUNTIME_TOUCHED=1
+    tenant_runtime_secrets_prepare
     tenant_runtime_tls_prepare
     tenant_smoke_init
+    FORWARD_COMPOSE_UP=1
     crun up -d --no-deps --force-recreate "${SERVICES[@]}" || abort_rotation 'compose recreation failed'
     verify_rotation || abort_rotation 'health or smoke verification failed'
     TENANT_RUNTIME_KEEP=1
+elif [[ -d ${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/secrets ]]; then
+    # Inactive monitoring/storage credentials still have runtime files when a
+    # tenant is up, even though this class has no live consumers to restart.
+    RUNTIME_TOUCHED=1
+    tenant_runtime_secrets_prepare
 fi
 rotation_log rotated 'verified' || abort_rotation 'cannot write rotation history'
 ROTATION_ACTIVE=0

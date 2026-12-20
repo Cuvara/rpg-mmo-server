@@ -251,6 +251,7 @@ done < "$OUT_DIR/manifest.txt"
     $GAME_SRC =~ ^gamestate-[0-9]{8}T[0-9]{6}Z\.dump$ && $REDIS_SRC =~ ^redis-[0-9]{8}T[0-9]{6}Z\.rdb$ ]] || tenant_fail 'A complete tenant set must contain meta, gamestate and Redis'
 for src in "$META_SRC" "$GAME_SRC" "$REDIS_SRC"; do [[ -s $OUT_DIR/$src ]] || tenant_fail 'Verified tenant set is missing a plaintext store'; done
 tenant_assert_locked
+tenant_runtime_secrets_prepare
 if [[ -n $(tenant_env_get "$ENV_FILE" TLS_DIR || true) ]]; then
     tenant_runtime_root_validate
     runtime_tls=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}/$TENANT_ID/tls

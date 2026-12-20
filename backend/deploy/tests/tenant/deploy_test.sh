@@ -21,7 +21,7 @@ tenant_test_secrets_setup "$WORK" || exit 1
 SOURCE_DEPLOY=$DEPLOY
 DEPLOY=$WORK/fixture/backend/deploy
 mkdir -p "$DEPLOY/tenant" "$DEPLOY/../smoketest"
-cp "$SOURCE_DEPLOY/tenant/"{tenant.sh,lib.sh,secrets.sh,smoke.sh,deploy-tenant.sh,compose.runtime-tls.yml} "$DEPLOY/tenant/" || exit 1
+cp "$SOURCE_DEPLOY/tenant/"{tenant.sh,lib.sh,secrets.sh,smoke.sh,deploy-tenant.sh,compose.runtime-tls.yml,compose.runtime-secrets.yml,tenant-secret-entrypoint.sh} "$DEPLOY/tenant/" || exit 1
 cp "$SOURCE_DEPLOY/"{.env.example,environments.tsv,internal-ports.sh} "$DEPLOY/" || exit 1
 TENANT=$DEPLOY/tenant/tenant.sh
 DEPLOY_VERB=$DEPLOY/tenant/deploy-tenant.sh
@@ -98,9 +98,11 @@ case "${1:-}" in
             if [[ -z $sub ]]; then case "$a" in ps|stop|up|exec) sub=$a ;; esac; fi
             prev=$a
         done
-        [[ -n ${JWT_SECRET:-} && -n ${REDIS_PASSWORD:-} ]] || exit 71
-        [[ $(printf '%s' "$JWT_SECRET" | sha256sum | cut -d' ' -f1) == "$(cat "$FX/expected-jwt.hash")" ]] || exit 72
-        for a in "$@"; do [[ $a != *"$JWT_SECRET"* && $a != *"$REDIS_PASSWORD"* ]] || exit 73; done
+        [[ ! -v JWT_SECRET && ! -v REDIS_PASSWORD ]] || exit 71
+        [[ -s $TENANT_RUNTIME_SECRETS_DIR/JWT_SECRET ]] || exit 72
+        value=$(cat "$TENANT_RUNTIME_SECRETS_DIR/JWT_SECRET")
+        [[ $(printf '%s' "$value" | sha256sum | cut -d' ' -f1) == "$(cat "$FX/expected-jwt.hash")" ]] || exit 72
+        for a in "$@"; do [[ $a != *"$value"* ]] || exit 73; done
         if [[ -n ${TLS_DIR:-} ]]; then
             [[ $TLS_DIR == "$TENANT_RUNTIME_DIR/alpha/tls" && -s $TLS_DIR/tls.key ]] || exit 74
         fi
@@ -607,7 +609,7 @@ minimal_path_without() {
         [[ $real == "$WORK/bin/"* ]] && continue
         printf '#!%s\nexec %q "$@"\n' "$BASH" "$real" > "$dir/$tool" && chmod +x "$dir/$tool" || return 1
     done
-    for tool in docker curl go; do
+    for tool in docker curl go chown sudo; do
         [[ $tool != "$missing" ]] || continue
         printf '#!%s\nexec %q "$@"\n' "$BASH" "$WORK/bin/$tool" > "$dir/$tool" && chmod +x "$dir/$tool" || return 1
     done
@@ -822,7 +824,7 @@ no_plain_after_deploy() {
     payload=$(decrypt_store) || return 1
     while IFS='=' read -r key value; do
         [[ -n $value ]] || continue
-        ! grep -rFq -- "$value" "$TENANT_STATE_DIR" "$DEPLOY" "$TENANT_RUNTIME_DIR" "$FX" "$WORK/stdout" "$WORK/stderr" 2>/dev/null || return 1
+        ! grep -rFq -- "$value" "$TENANT_STATE_DIR" "$DEPLOY" "$FX" "$WORK/stdout" "$WORK/stderr" 2>/dev/null || return 1
     done <<< "$payload"
     printf '%s' "$TENANT_JWT" > "$TENANT_STATE_DIR/planted"
     grep -rFq -- "$TENANT_JWT" "$TENANT_STATE_DIR" || return 1

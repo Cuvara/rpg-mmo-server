@@ -131,7 +131,7 @@ tenant_status() {
     local -a services=() states=() healths=()
     tenant_compose_args ps --all --format '{{.Service}}\t{{.State}}\t{{.Health}}'
     { printf '+ '; printf '%q' "${COMPOSE_ARGS[0]}"; printf ' %q' "${COMPOSE_ARGS[@]:1}"; printf '\n'; } >&2
-    output=$(cd -- "$DEPLOY_DIR" && "${COMPOSE_ARGS[@]}") || tenant_fail 'Docker compose status failed'
+    output=$(tenant_compose_run ps --all --format '{{.Service}}\t{{.State}}\t{{.Health}}') || tenant_fail 'Docker compose status failed'
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line%$'\r'}
         [[ -n $line ]] || continue
@@ -258,13 +258,14 @@ if [[ $APPLY == 0 ]]; then
     exit 0
 fi
 if [[ $VERB == start ]]; then
-    tenant_secrets_load
-    tenant_runtime_tls_prepare
     ISOLATION_PORTS=''
     for ((i=0; i<${#PORT_LABELS[@]}; i++)); do
         ISOLATION_PORTS+=${ISOLATION_PORTS:+ }${PORT_LABELS[i]}:${ROW_PORTS[i]}
     done
     tenant_preflight
+    tenant_secrets_load
+    tenant_runtime_secrets_prepare
+    tenant_runtime_tls_prepare
     tenant_internal_ports config
 fi
 tenant_anon_volumes_record "$TENANT_ID" "$PROJECT" || tenant_fail 'Cannot record tenant anonymous volumes; containers retained'

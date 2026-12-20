@@ -11,9 +11,9 @@ tenant_test_secrets_setup "$WORK" || exit 1
 export SECRETS_FX_WORK=$WORK
 mkdir -p "$WORK/bin" "$WORK/deploy/tenant" "$WORK/deploy/tls" || exit 1
 cp "$DEPLOY/tenant/"{lib.sh,secrets.sh,tenant.sh,provision-tenant.sh,deprovision-tenant.sh,secrets-migrate.sh} "$WORK/deploy/tenant/" || exit 1
-cp "$DEPLOY/"{.env.example,environments.tsv,Makefile,internal-ports.sh} "$WORK/deploy/" || exit 1
+cp "$DEPLOY/"{.env.example,environments.tsv,Makefile,internal-ports.sh,docker-compose.yml,docker-compose.tls.yml} "$WORK/deploy/" || exit 1
 cp "$DEPLOY/tls/make-self-signed.sh" "$WORK/deploy/tls/" || exit 1
-cp "$DEPLOY/tenant/compose.runtime-tls.yml" "$WORK/deploy/tenant/" || exit 1
+cp "$DEPLOY/tenant/"{compose.runtime-tls.yml,compose.runtime-secrets.yml,tenant-secret-entrypoint.sh} "$WORK/deploy/tenant/" || exit 1
 SECRETS_REAL_DOCKER=''
 # The aggregate tenant suite contributes a Docker shim to PATH. Select a CLI
 # that actually reports a Compose version, rather than mistaking that shim's
@@ -34,6 +34,7 @@ case ${1:-} in
     volume|ps) exit 0 ;;
     inspect) echo '[{"Config":{"Labels":{"com.docker.compose.service":"postgres"}},"HostConfig":{"PortBindings":{}},"NetworkSettings":{"Ports":{}}}]' ;;
     compose)
+        [[ ! -v JWT_SECRET && ! -v REDIS_PASSWORD && ! -v POSTGRES_PASSWORD ]] || exit 70
         case " $* " in
             *' config --environment '*) echo BIND_INTERNAL=127.0.0.1; exit 0 ;;
             *' config --format json '*) echo '{"services":{"postgres":{"ports":[{"target":5432,"host_ip":"127.0.0.1"}]}}}'; exit 0 ;;
@@ -42,9 +43,11 @@ case ${1:-} in
         printf '%s\n' "$*" >> "$SECRETS_FX_LOG"
         case " $* " in
             *' up '*|*' create '*|*' run '*|*' restart '*)
-                [[ -n ${JWT_SECRET:-} && -n ${REDIS_PASSWORD:-} ]] || exit 71
-                [[ -z ${SECRETS_EXPECTED_JWT:-} || $JWT_SECRET == "$SECRETS_EXPECTED_JWT" ]] || exit 72
-                for arg in "$@"; do [[ $arg != *"$JWT_SECRET"* && $arg != *"$REDIS_PASSWORD"* ]] || exit 73; done
+                [[ ! -v JWT_SECRET && ! -v REDIS_PASSWORD ]] || exit 71
+                [[ -n ${TENANT_RUNTIME_SECRETS_DIR:-} && -s $TENANT_RUNTIME_SECRETS_DIR/JWT_SECRET ]] || exit 72
+                value=$(cat "$TENANT_RUNTIME_SECRETS_DIR/JWT_SECRET")
+                [[ -z ${SECRETS_EXPECTED_JWT:-} || $value == "$SECRETS_EXPECTED_JWT" ]] || exit 72
+                for arg in "$@"; do [[ $arg != *"$value"* ]] || exit 73; done
                 if [[ -n ${TLS_DIR:-} ]]; then
                     [[ $TLS_DIR == "$TENANT_RUNTIME_DIR/"*/tls && -s $TLS_DIR/tls.key ]] || exit 74
                 fi
@@ -57,6 +60,7 @@ cat > "$WORK/bin/chown" <<'SHIM'
 #!/usr/bin/env bash
 # Leave fixture keys readable to the test operator; verify the owner request.
 [[ ${1:-} == 65532:65532 || ${1:-} == "$(id -u):$(id -g)" ]] || exit 1
+printf '%s\n' "$*" >> "$SECRETS_FX_WORK/chown.log"
 [[ ${SECRETS_FX_CHOWN_FAIL:-0} != 1 ]]
 SHIM
 cat > "$WORK/bin/sudo" <<'SHIM'
@@ -85,6 +89,7 @@ SECRETS_REAL_MKDIR=$(command -v mkdir)
 cat > "$WORK/bin/mv" <<'SHIM'
 #!/usr/bin/env bash
 if [[ ${SECRETS_FX_PUBLISH_FAIL:-0} == 1 && ${!#} == "$TENANT_STATE_DIR/tls/sample" ]]; then exit 81; fi
+if [[ ${SECRETS_FX_TLS_KEY_FAIL:-0} == 1 && ${!#} == "$TENANT_RUNTIME_DIR/sample/tls/tls.key" ]]; then exit 81; fi
 if [[ -n ${SECRETS_FX_MIGRATE_INTERRUPT:-} && " $* " == *'/.tenant-migrate.'* ]]; then
     [[ $SECRETS_FX_MIGRATE_INTERRUPT != before ]] || exit 82
     "$SECRETS_REAL_MV" "$@" || exit $?
@@ -147,7 +152,7 @@ legacy() {
 }
 no_plain_value() {
     local value=$1
-    ! grep -rFq -- "$value" "$TENANT_STATE_DIR" "$WORK/deploy" "${TENANT_RUNTIME_DIR:-/nonexistent}" "$WORK/stdout" "$WORK/stderr" 2>/dev/null
+    ! grep -rFq -- "$value" "$TENANT_STATE_DIR" "$WORK/deploy" "$WORK/stdout" "$WORK/stderr" 2>/dev/null
 }
 scan_positive_control() {
     local value=$1 planted=$TENANT_STATE_DIR/planted
@@ -245,6 +250,10 @@ runtime_lifecycle() {
     SECRETS_EXPECTED_JWT=$value expect_exit 0 bash "$TENANT" start sample --apply || return 1
     [[ -s $TENANT_RUNTIME_DIR/sample/tls/tls.key ]] &&
         [[ $(stat -c %a "$TENANT_RUNTIME_DIR/sample/tls/tls.key") == 400 ]] &&
+        [[ $(stat -c %a "$TENANT_RUNTIME_DIR/sample/secrets") == 700 &&
+           $(stat -c %a "$TENANT_RUNTIME_DIR/sample/secrets/JWT_SECRET") == 400 &&
+           $(cat "$TENANT_RUNTIME_DIR/sample/secrets/JWT_SECRET") == "$value" ]] &&
+        grep -Fq "65532:65532 -- $TENANT_RUNTIME_DIR/sample/secrets/.JWT_SECRET." "$WORK/chown.log" &&
         no_plain_value "$value" && grep -Fq ' up -d' "$SECRETS_FX_LOG" || return 1
     expect_exit 0 bash "$TENANT" stop sample --apply && [[ ! -e $TENANT_RUNTIME_DIR/sample ]]
 }
@@ -274,10 +283,91 @@ subshell_environment() {
         source "$WORK/deploy/tenant/lib.sh"
         tenant_setup sample
         tenant_secrets_load
-        unset JWT_SECRET REDIS_PASSWORD
+        export JWT_SECRET=operator-value REDIS_PASSWORD=operator-value POSTGRES_PASSWORD=operator-value
         tenant_compose_run up -d
-        [[ ! -v JWT_SECRET && ! -v REDIS_PASSWORD ]]
+        [[ $JWT_SECRET == operator-value && $REDIS_PASSWORD == operator-value ]]
     ) > "$WORK/stdout" 2> "$WORK/stderr"
+}
+
+runtime_secret_refresh() {
+    expect_exit 0 bash "$TENANT" provision sample --no-tls --apply || return 1
+    (
+        source "$WORK/deploy/tenant/lib.sh"; APPLY=1; tenant_setup sample
+        tenant_secrets_load; tenant_runtime_secrets_prepare
+        first=$(stat -c %i "$TENANT_RUNTIME_SECRETS_DIR/JWT_SECRET")
+        dir_inode=$(stat -c %i "$TENANT_RUNTIME_SECRETS_DIR")
+        # Open the old inode to model an existing container's file bind.
+        exec 9< "$TENANT_RUNTIME_SECRETS_DIR/JWT_SECRET"
+        old=${TENANT_SECRETS[JWT_SECRET]}
+        TENANT_SECRETS[JWT_SECRET]=rotated-runtime-fixture
+        tenant_runtime_secrets_prepare
+        [[ $(cat "$TENANT_RUNTIME_SECRETS_DIR/JWT_SECRET") == rotated-runtime-fixture &&
+           $(stat -c %i "$TENANT_RUNTIME_SECRETS_DIR/JWT_SECRET") != "$first" &&
+           $(stat -c %i "$TENANT_RUNTIME_SECRETS_DIR") == "$dir_inode" && $(cat <&9) == "$old" ]]
+    )
+}
+
+tls_key_published_before_certificate() {
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    (
+        source "$WORK/deploy/tenant/lib.sh"; APPLY=1; tenant_setup sample
+        tenant_runtime_tls_prepare; TENANT_RUNTIME_KEEP=1
+    ) || return 1
+    local before
+    before=$(sha256sum "$TENANT_RUNTIME_DIR/sample/tls/tls.crt")
+    printf 'replacement public certificate\n' > "$TENANT_STATE_DIR/tls/sample/tls.crt"
+    SECRETS_FX_TLS_KEY_FAIL=1 expect_exit 1 library tenant_runtime_tls_prepare || return 1
+    [[ $(sha256sum "$TENANT_RUNTIME_DIR/sample/tls/tls.crt") == "$before" ]] || return 1
+    library tenant_runtime_tls_prepare && cmp -s "$TENANT_STATE_DIR/tls/sample/tls.crt" "$TENANT_RUNTIME_DIR/sample/tls/tls.crt"
+}
+
+runtime_secret_unsafe() {
+    local kind=$1 before
+    expect_exit 0 bash "$TENANT" provision sample --no-tls --apply || return 1
+    mkdir -p "$TENANT_RUNTIME_DIR/sample/secrets"
+    chmod 700 "$TENANT_RUNTIME_DIR/sample/secrets"
+    printf 'untouched\n' > "$WORK/outside-$cases"
+    case $kind in
+        symlink) ln -s "$WORK/outside-$cases" "$TENANT_RUNTIME_DIR/sample/secrets/JWT_SECRET" ;;
+        directory) mkdir "$TENANT_RUNTIME_DIR/sample/secrets/JWT_SECRET" ;;
+        mode) chmod 755 "$TENANT_RUNTIME_DIR/sample/secrets" ;;
+        owner) export SECRETS_FX_FOREIGN_PATH=$TENANT_RUNTIME_DIR/sample/secrets ;;
+    esac
+    before=$(snapshot)
+    expect_exit 1 bash "$TENANT" start sample --apply && [[ $(snapshot) == "$before" && ! -e $SECRETS_FX_LOG ]] &&
+        grep -Fxq untouched "$WORK/outside-$cases"
+}
+
+runtime_secrets_render() {
+    local tls=${1:-on}
+    if [[ $tls == on ]]; then expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    else expect_exit 0 bash "$TENANT" provision sample --no-tls --apply || return 1; fi
+    (
+        source "$WORK/deploy/tenant/lib.sh"; APPLY=1; tenant_setup sample
+        tenant_secrets_load; tenant_runtime_secrets_prepare; tenant_runtime_tls_prepare
+        if [[ -n $SECRETS_REAL_DOCKER ]]; then
+            docker() { "$SECRETS_REAL_DOCKER" "$@"; }
+            tenant_compose_run --profile '*' config --format json > "$WORK/merged-secrets.json" || exit 1
+            TENANT_AUDIT_SECRETS=$(decrypt "$(tenant_secrets_path)")
+            export TENANT_AUDIT_SECRETS TENANT_RUNTIME_SECRETS_DIR
+            python3 "$HERE/assert_runtime_secrets.py" "$WORK/merged-secrets.json"
+        else
+            tenant_compose_run up -d || exit 1
+            grep -Fq -- "-f $WORK/deploy/tenant/compose.runtime-secrets.yml" "$SECRETS_FX_LOG"
+        fi
+    )
+}
+
+runtime_commands_match_shared_compose() {
+    local service before after
+    python3 "$HERE/assert_secret_wrapper_commands.py" "$DEPLOY/docker-compose.yml" "$DEPLOY/tenant/tenant-secret-entrypoint.sh" || return 1
+    for service in nakama redis; do
+        if [[ $service == nakama ]]; then before=--session.token_expiry_sec; else before=--maxmemory; fi
+        after=--tenant-drift-positive-control
+        sed "s/$before /$after /" "$DEPLOY/docker-compose.yml" > "$WORK/drift-base.yml" || return 1
+        expect_exit 1 python3 "$HERE/assert_secret_wrapper_commands.py" "$WORK/drift-base.yml" "$DEPLOY/tenant/tenant-secret-entrypoint.sh" || return 1
+        grep -Fq "$service startup flags drifted" "$WORK/stderr" || return 1
+    done
 }
 identity_refusal() {
     local kind=$1 path before
@@ -416,19 +506,33 @@ run_case 'migration encrypts and removes a live TLS private key' migrate_tls
 run_case 'migration encrypts and removes a retired TLS private key' migrate_tls 1
 run_case 'migration refuses conflicting duplicate assignments' duplicate_conflict
 run_case 'provision persists ciphertext and no plaintext secret or TLS key' provision_encrypted
-run_case 'start supplies secrets in environment, uses runtime TLS, and stop cleans it' runtime_lifecycle
+run_case 'start supplies only tmpfs secret files, uses runtime TLS, and stop cleans both' runtime_lifecycle
 run_case 'failed compose start removes runtime plaintext through EXIT cleanup' failure_cleanup compose
 run_case 'failed TLS ownership removes partial runtime plaintext through EXIT cleanup' failure_cleanup ownership
 run_case 'start refuses a legacy plaintext env with the exact migration hint' legacy_start_refusal
 run_case 'compose refuses container creation before secrets are loaded' compose_guard
-run_case 'compose exports secrets only inside its subshell' subshell_environment
+run_case 'compose receives file paths without exporting secret values' subshell_environment
 for kind in missing permissions deploy state owner; do run_case "identity refuses $kind" identity_refusal "$kind"; done
 for kind in mode symlink filesystem owner; do run_case "runtime root refuses $kind" runtime_refusal "$kind"; done
 run_case 'retirement moves ciphertext, removes runtime keys, and reuse reads retired secrets' retire_store
 run_case 'failed env rename preserves the old config and migration can retry' interrupted_migrate before
 run_case 'TERM after env rename preserves the new config and scrubs the old inode' interrupted_migrate after
 run_case 'failed TLS publication removes an unpublished encrypted store and permits retry' provision_publication_failure
-run_case 'TLS override merges by target with create_host_path false and is omitted without TLS' runtime_mount_override
+merge_label='TLS override merges by target with create_host_path false and is omitted without TLS'
+secret_label='merged tenant config contains 0 secret values and restricts each service to its keys'
+if [[ -z $SECRETS_REAL_DOCKER ]]; then
+    merge_label='TLS overlay arguments (NOT_AVAILABLE: Docker Compose merge)'
+    secret_label='secret overlay arguments and secret-free environment (NOT_AVAILABLE: Docker Compose merge)'
+fi
+run_case "$merge_label" runtime_mount_override
+run_case "$secret_label, with TLS" runtime_secrets_render on
+run_case "$secret_label, without TLS" runtime_secrets_render off
+run_case 'Nakama and Redis runtime startup flags match shared Compose (with drift controls)' runtime_commands_match_shared_compose
+run_case 'runtime refresh publishes new files while preserving mounted old inodes' runtime_secret_refresh
+run_case 'failed runtime key publication keeps the old certificate and the next prepare retries' tls_key_published_before_certificate
+for kind in symlink directory mode owner; do
+    run_case "runtime secrets refuses $kind before mutation" runtime_secret_unsafe "$kind"
+done
 for verb in start stop deprovision; do
     for location in root tenant tls certificate-directory; do
         run_case "$verb refuses foreign runtime $location before any mutation" foreign_runtime_refuses_before_mutation "$verb" "$location"

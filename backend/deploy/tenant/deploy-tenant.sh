@@ -163,6 +163,7 @@ TO_ID=${TO_ID%$'\r'}
 # From this first compose call onwards, containers may mount the runtime pair.
 # Keep it through every abort/rollback, and reuse its directory inode.
 tenant_runtime_tls_prepare preserve
+tenant_runtime_secrets_prepare
 tenant_smoke_init
 if ccapture ps -q "${SERVICES[0]}" && [[ -n $CAPTURED ]]; then
     CONTAINER=${CAPTURED%%$'\n'*}

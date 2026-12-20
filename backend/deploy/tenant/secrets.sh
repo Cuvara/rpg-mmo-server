@@ -6,6 +6,7 @@ declare -ag TENANT_SECRET_CLASSES=(database redis token nakama client unused tls
 declare -gA TENANT_SECRETS=()
 TENANT_SECRETS_LOADED=${TENANT_SECRETS_LOADED:-0}
 TENANT_RUNTIME_TLS_DIR=${TENANT_RUNTIME_TLS_DIR:-}
+TENANT_RUNTIME_SECRETS_DIR=${TENANT_RUNTIME_SECRETS_DIR:-}
 TENANT_RUNTIME_KEEP=${TENANT_RUNTIME_KEEP:-0}
 TENANT_RUNTIME_CLEANUP_ON_EXIT=${TENANT_RUNTIME_CLEANUP_ON_EXIT:-0}
 declare -ag TENANT_SECRET_TEMP_FILES=()
@@ -106,6 +107,7 @@ tenant_secrets_load() {
     payload=$("${TENANT_AGE_ARGS[@]}" -d -i "$TENANT_SECRETS_IDENTITY_RESOLVED" < "$file") || tenant_fail "Cannot decrypt tenant secrets: $file"
     while IFS= read -r key; do allowed[$key]=1; done < <(tenant_secret_keys)
     TENANT_SECRETS_LOADED=0
+    TENANT_RUNTIME_SECRETS_READY=0
     TENANT_SECRETS=()
     while IFS= read -r line; do
         [[ -z $line ]] && continue
@@ -116,6 +118,7 @@ tenant_secrets_load() {
     done < <(printf '%s\n' "$payload")
     [[ ${#TENANT_SECRETS[@]} != 0 ]] || tenant_fail 'Decrypted tenant secret store is empty'
     TENANT_SECRETS_LOADED=1
+    TENANT_RUNTIME_SECRETS_READY=0
 }
 
 tenant_secret_get() {
@@ -152,15 +155,16 @@ tenant_secrets_write() {
     chmod 600 "$tmp" || tenant_fail 'Cannot protect encrypted secret store'
     mv -- "$tmp" "$file" || tenant_fail 'Cannot publish encrypted secret store'
     TENANT_SECRETS_LOADED=1
+    TENANT_RUNTIME_SECRETS_READY=0
 }
 
-tenant_secrets_export() {
+# Inherited operator exports must never reach Compose interpolation either.
+# File paths and non-secret settings are provided by the tenant-only overlay.
+tenant_compose_environment() {
     local key
-    [[ ${TENANT_SECRETS_LOADED:-0} == 1 ]] || tenant_fail 'Tenant secrets are not loaded'
-    for key in "${!TENANT_SECRETS[@]}"; do
-        [[ $key =~ ^[A-Z0-9_]+$ ]] || tenant_fail 'Invalid tenant secret key'
-        export "$key=${TENANT_SECRETS[$key]}"
-    done
+    while IFS= read -r key; do unset "$key"; done < <(tenant_secret_keys)
+    unset PGPASSWORD GAMESTATE_ROLE_PASSWORD DATA_SOURCE_PASS GF_SECURITY_ADMIN_PASSWORD
+    unset REDISCLI_AUTH TENANT_ROTATION_PASSWORD SMOKE_JWT_SECRET
 }
 
 tenant_env_plain_secrets() {
@@ -218,21 +222,32 @@ tenant_runtime_preflight() {
     [[ $(realpath -m -- "$root") == "$root" ]] || tenant_fail 'TENANT_RUNTIME_DIR must be a canonical path without symlinks'
     if [[ -e $root && ! -d $root ]]; then tenant_fail "TENANT_RUNTIME_DIR is not a directory"; fi
     uid=$(id -u)
-    for path in "$root" "$root/$TENANT_ID" "$root/$TENANT_ID/tls"; do
+    for path in "$root" "$root/$TENANT_ID" "$root/$TENANT_ID/tls" "$root/$TENANT_ID/secrets"; do
         [[ ! -L $path ]] || tenant_fail 'Tenant runtime TLS path must not be a symlink'
         [[ -e $path ]] || continue
         owner=$(stat -c '%u' -- "$path" 2>/dev/null || printf '')
         [[ $owner == "$uid" ]] || tenant_runtime_ownership_refuse "$path"
         [[ -d $path ]] || tenant_fail "Tenant runtime TLS path is not a directory: $path"
+        if [[ $path == "$root/$TENANT_ID/secrets" ]]; then
+            [[ $(stat -c '%a' -- "$path") == 700 ]] || tenant_fail 'Tenant runtime secrets directory must have mode 0700'
+        fi
     done
     if [[ -d $root/$TENANT_ID ]]; then
         while IFS= read -r -d '' path; do
             [[ ! -L $path ]] || tenant_fail 'Tenant runtime TLS path must not be a symlink'
+            if [[ $path == "$root/$TENANT_ID/secrets/"* ]]; then
+                [[ -f $path && $(stat -c '%a' -- "$path") == 400 ]] || tenant_fail 'Tenant runtime secret entries must be regular files with mode 0400'
+            fi
             owner=$(stat -c '%u' -- "$path" 2>/dev/null || printf '')
             [[ $owner != "$uid" ]] || continue
             if [[ $path == "$root/$TENANT_ID/tls/tls.key" && -f $path && $owner == 65532 ]]; then
                 mode=$(stat -c '%a' -- "$path" 2>/dev/null || printf '')
                 [[ $mode != 400 ]] || continue
+            fi
+            if [[ $path == "$root/$TENANT_ID/secrets/"* && -f $path && $owner == 65532 ]]; then
+                mode=$(stat -c '%a' -- "$path" 2>/dev/null || printf '')
+                [[ $mode == 400 ]] || tenant_fail 'Tenant runtime secret file must have mode 0400'
+                continue
             fi
             tenant_runtime_ownership_refuse "$path"
         done < <(find "$root/$TENANT_ID" -mindepth 1 -print0)
@@ -255,7 +270,7 @@ tenant_runtime_root_validate() {
 }
 
 tenant_runtime_tls_prepare() {
-    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} tls_dir key_tmp
+    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} tls_dir key_tmp keep=${TENANT_RUNTIME_KEEP:-0}
     [[ -n $(tenant_env_get "$ENV_FILE" TLS_DIR || true) ]] || return 0
     tenant_secrets_config
     [[ -f $TLS_CERT_DIR/tls.crt && -s $TLS_CERT_DIR/tls.crt ]] || tenant_fail "Tenant TLS certificate is missing"
@@ -265,7 +280,7 @@ tenant_runtime_tls_prepare() {
     [[ ! -L "$root/$TENANT_ID" && ! -L "$tls_dir" ]] || tenant_fail 'Tenant runtime TLS path must not be a symlink'
     TENANT_RUNTIME_TLS_DIR=$tls_dir
     TENANT_RUNTIME_CLEANUP_ON_EXIT=1
-    TENANT_RUNTIME_KEEP=0
+    TENANT_RUNTIME_KEEP=$keep
     # An existing directory may be mounted by any tenant container, including
     # during a failed rollback. Never unlink it, even when refreshing the pair.
     if [[ -d $tls_dir || ${1:-} == preserve ]]; then TENANT_RUNTIME_KEEP=1; fi
@@ -275,8 +290,6 @@ tenant_runtime_tls_prepare() {
     fi
     mkdir -p -- "$tls_dir" || tenant_fail 'Cannot create tenant runtime TLS directory'
     chmod 755 -- "$root/$TENANT_ID" "$tls_dir" || tenant_fail 'Cannot set tenant runtime TLS directory mode'
-    cp -- "$TLS_CERT_DIR/tls.crt" "$tls_dir/tls.crt" || tenant_fail 'Cannot copy tenant runtime TLS certificate'
-    chmod 644 "$tls_dir/tls.crt" || tenant_fail 'Cannot set tenant runtime TLS certificate mode'
     key_tmp=$tls_dir/.tls.key.$$
     TENANT_SECRET_TEMP_FILES+=("$key_tmp")
     if ! (umask 077; "${TENANT_AGE_ARGS[@]}" -d -i "$TENANT_SECRETS_IDENTITY_RESOLVED" < "$TLS_CERT_DIR/tls.key.age" > "$key_tmp"); then
@@ -287,8 +300,77 @@ tenant_runtime_tls_prepare() {
     if [[ $(id -u) == 0 ]]; then chown 65532:65532 "$key_tmp" || tenant_fail 'Cannot set tenant TLS key owner 65532:65532'
     else sudo -n chown 65532:65532 "$key_tmp" 2>/dev/null || tenant_fail 'Cannot set tenant TLS key owner 65532:65532'; fi
     mv -- "$key_tmp" "$tls_dir/tls.key" || tenant_fail 'Cannot publish tenant runtime TLS key'
+    # Publish the certificate last. An interruption before this rename leaves a
+    # certificate mismatch, forcing the next prepare to refresh both files.
+    cp -- "$TLS_CERT_DIR/tls.crt" "$tls_dir/tls.crt" || tenant_fail 'Cannot copy tenant runtime TLS certificate'
+    chmod 644 "$tls_dir/tls.crt" || tenant_fail 'Cannot set tenant runtime TLS certificate mode'
     TENANT_RUNTIME_TLS_DIR=$tls_dir
     TENANT_RUNTIME_CLEANUP_ON_EXIT=1
+}
+
+tenant_runtime_secrets_prepare() {
+    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} dir key tmp file value app_user game_db existed=0
+    [[ ${TENANT_SECRETS_LOADED:-0} == 1 ]] || tenant_fail 'Tenant secrets must be loaded before runtime preparation'
+    tenant_runtime_root_validate
+    dir=$root/$TENANT_ID/secrets
+    [[ ! -L "$root/$TENANT_ID" && ! -L $dir ]] || tenant_fail 'Tenant runtime secrets path must not be a symlink'
+    if [[ -e $dir && ! -d $dir ]]; then tenant_fail 'Tenant runtime secrets path is not a directory'; fi
+    if [[ -d $dir ]]; then existed=1; fi
+    TENANT_RUNTIME_SECRETS_DIR=$dir
+    TENANT_RUNTIME_CLEANUP_ON_EXIT=1
+    if [[ $existed == 1 ]]; then TENANT_RUNTIME_KEEP=1; fi
+    if [[ ! -e $dir ]]; then
+        (umask 077; mkdir -p -m 755 -- "$root/$TENANT_ID"; mkdir -m 700 -- "$dir") || tenant_fail 'Cannot create tenant runtime secrets directory safely'
+    fi
+    [[ $(stat -c '%u:%a' -- "$dir") == "$(id -u):700" ]] || tenant_fail 'Tenant runtime secrets directory must be owned by the effective user at mode 0700'
+    while IFS= read -r key; do
+        if [[ $key == REDIS_EXPORTER_PASSWORDS ]]; then
+            value=${TENANT_SECRETS[REDIS_PASSWORD]:-}
+            value=${value//\\/\\\\}; value=${value//\"/\\\"}
+            value=${value//$'\t'/\\t}; value=${value//$'\r'/\\r}
+            value='{"redis://redis:6379":"'$value'"}'
+        elif [[ $key == GAME_DB_URL ]]; then
+            # The stored DSN is the host helper's template. Containers use the
+            # internal game DB, exactly as the shared Compose stack does.
+            app_user=$(tenant_env_get "$ENV_FILE" POSTGRES_GAME_APP_USER || true)
+            game_db=$(tenant_env_get "$ENV_FILE" POSTGRES_GAME_DB || true)
+            value="postgres://${app_user:-gamestate}:${TENANT_SECRETS[POSTGRES_GAME_APP_PASSWORD]:-}@postgres-game:5432/${game_db:-gamestate}?sslmode=disable"
+        else
+            [[ -v TENANT_SECRETS[$key] ]] || continue
+            value=${TENANT_SECRETS[$key]}
+        fi
+        file=$dir/$key
+        [[ $key =~ ^[A-Z0-9_]+$ && $file == "$dir/"* ]] || tenant_fail 'Invalid tenant runtime secret key'
+        tmp=$(mktemp "$dir/.${key}.XXXXXX") || tenant_fail "Cannot create runtime secret temporary file: $key"
+        TENANT_SECRET_TEMP_FILES+=("$tmp")
+        if ! printf '%s' "$value" > "$tmp"; then rm -f -- "$tmp"; tenant_fail "Cannot write runtime secret: $key"; fi
+        chmod 400 -- "$tmp" || tenant_fail "Cannot protect runtime secret: $key"
+        if [[ $(id -u) == 0 ]]; then
+            chown 65532:65532 -- "$tmp" || tenant_fail "Cannot set runtime secret owner: $key"
+        else
+            sudo -n chown 65532:65532 -- "$tmp" 2>/dev/null || tenant_fail "Cannot set runtime secret owner: $key"
+        fi
+        mv -- "$tmp" "$file" || tenant_fail "Cannot publish runtime secret: $key"
+    done < <(tenant_secret_keys; printf '%s\n' REDIS_EXPORTER_PASSWORDS)
+    # Remove stale files after publishing the new set. Never follow symlinks.
+    while IFS= read -r -d '' file; do
+        [[ -f $file && ! -L $file ]] || tenant_fail 'Tenant runtime secret path contains an unsafe entry'
+        key=${file##*/}
+        [[ $key == REDIS_EXPORTER_PASSWORDS || -v TENANT_SECRETS[$key] ]] || rm -f -- "$file" || tenant_fail "Cannot remove stale runtime secret: $key"
+    done < <(find "$dir" -mindepth 1 -maxdepth 1 -print0)
+    TENANT_RUNTIME_SECRETS_READY=1
+}
+
+tenant_runtime_secrets_remove() {
+    local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} path
+    path=${TENANT_RUNTIME_SECRETS_DIR:-$root/$TENANT_ID/secrets}
+    [[ $TENANT_ID =~ ^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$ && $TENANT_ID != *--* && $root == /* && $root != / && ! -L $root ]] || return 1
+    [[ ! -e $root ]] || { [[ $(stat -c '%u:%a' -- "$root") == "$(id -u):700" ]] || return 1; }
+    [[ $path == "$root/$TENANT_ID/secrets" && ! -L "$root/$TENANT_ID" && ! -L $path ]] || return 1
+    [[ ! -e $path ]] || rm -rf -- "$path" || return 1
+    rmdir -- "$root/$TENANT_ID" 2>/dev/null || true
+    TENANT_RUNTIME_SECRETS_DIR=''
+    TENANT_RUNTIME_SECRETS_READY=0
 }
 
 tenant_runtime_tls_remove() {
@@ -299,11 +381,13 @@ tenant_runtime_tls_remove() {
     [[ $path == "$root/$TENANT_ID/tls" && ! -L "$root/$TENANT_ID" && ! -L $path ]] || return 1
     rm -rf -- "$root/$TENANT_ID" || return 1
     TENANT_RUNTIME_TLS_DIR=''
+    TENANT_RUNTIME_SECRETS_DIR=''
+    TENANT_RUNTIME_SECRETS_READY=0
     TENANT_RUNTIME_KEEP=0
 }
 
 tenant_compose_run() {
-    local action=${1:-}
+    local action=${1:-} status=0
     local -a args=("$@")
     case "$action" in
         up|create|run|restart)
@@ -313,13 +397,21 @@ tenant_compose_run() {
                 [[ -n ${TENANT_SECRETS[$key]:-} ]] || tenant_fail "Cannot compose $action: tenant secret missing or empty: $key"
             done < <(tenant_secret_keys) ;;
     esac
+    if [[ $action == up || $action == create || $action == run || $action == restart ]]; then
+        if [[ ${TENANT_RUNTIME_SECRETS_READY:-0} != 1 ]]; then tenant_runtime_secrets_prepare; fi
+    fi
     tenant_compose_args "${args[@]}"
     (
-        if [[ ${TENANT_SECRETS_LOADED:-0} == 1 ]]; then tenant_secrets_export; fi
+        tenant_compose_environment
         if [[ -n ${TENANT_RUNTIME_TLS_DIR:-} ]]; then export TLS_DIR=$TENANT_RUNTIME_TLS_DIR; fi
+        if [[ -n ${TENANT_RUNTIME_SECRETS_DIR:-} ]]; then export TENANT_RUNTIME_SECRETS_DIR; fi
         cd -- "$DEPLOY_DIR"
         "${COMPOSE_ARGS[@]}"
-    )
+    ) || status=$?
+    if [[ $status == 0 ]]; then
+        case "$action" in up|create|run|restart) TENANT_RUNTIME_KEEP=1 ;; esac
+    fi
+    return "$status"
 }
 
 tenant_secrets_refuse_plain() {
@@ -351,6 +443,25 @@ tenant_secrets_cleanup() {
     for file in "${TENANT_SECRET_TEMP_FILES[@]}"; do rm -f -- "$file" || true; done
     [[ -z ${TEMP_SECRETS_RECIPIENTS:-} ]] || rm -f -- "$TEMP_SECRETS_RECIPIENTS"
     if [[ ${TENANT_RUNTIME_CLEANUP_ON_EXIT:-0} == 1 && ${TENANT_RUNTIME_KEEP:-0} != 1 ]]; then
+        # Compose may fail after starting part of the stack. Retain mounted
+        # files whenever a project container still references this subtree.
+        local containers container sources root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}
+        if ! containers=$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.ID}}' 2>/dev/null); then
+            TENANT_RUNTIME_KEEP=1
+        else
+            while IFS= read -r container; do
+                [[ -n $container ]] || continue
+                if ! sources=$(docker inspect --format '{{range .Mounts}}{{println .Source}}{{end}}' "$container" 2>/dev/null); then
+                    TENANT_RUNTIME_KEEP=1; break
+                fi
+                while IFS= read -r file; do
+                    if [[ $file == "$root/$TENANT_ID" || $file == "$root/$TENANT_ID/"* ]]; then TENANT_RUNTIME_KEEP=1; break; fi
+                done <<< "$sources"
+            done <<< "$containers"
+        fi
+    fi
+    if [[ ${TENANT_RUNTIME_CLEANUP_ON_EXIT:-0} == 1 && ${TENANT_RUNTIME_KEEP:-0} != 1 ]]; then
+        tenant_runtime_secrets_remove || true
         tenant_runtime_tls_remove || true
     fi
 }

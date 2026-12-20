@@ -25,12 +25,16 @@ case $1 in
         esac
         exit 0 ;;
     compose)
+        [[ ! -v REDISCLI_AUTH && ! -v REDIS_PASSWORD && ! -v PGPASSWORD ]] || exit 89
         [[ ${COMPOSE_NAME_PREFIX:-} == custom-alpha && ${COMPOSE_PROJECT_NAME:-} == rpg-t-alpha ]] || exit 90
         case " $* " in
             *' stop '*)
                 echo writers-stop >> "$FX/mutations"
                 [[ ${DATA_ON_STOP:-0} != 1 ]] || echo 1 > "$FX/player-rows" ;;
-            *' run '*) [[ ${POSTGRES_GAME_APP_PASSWORD:-} == app-secret-marker ]] || exit 91; echo roles >> "$FX/mutations" ;;
+            *' run '*)
+                [[ ! -v POSTGRES_GAME_APP_PASSWORD && ! -v REDIS_PASSWORD ]] || exit 91
+                [[ $(cat "$TENANT_RUNTIME_SECRETS_DIR/POSTGRES_GAME_APP_PASSWORD") == app-secret-marker ]] || exit 91
+                echo roles >> "$FX/mutations" ;;
             *' up '*)
                 echo writers-start >> "$FX/mutations"
                 [[ ${FAIL_WRITER_RESTART:-0} != 1 ]] || exit 111 ;;
@@ -131,6 +135,17 @@ case $1 in
 esac
 SHIM
 chmod +x "$WORK/bin/docker"
+cat > "$WORK/bin/chown" <<'SHIM'
+#!/usr/bin/env bash
+[[ ${1:-} == 65532:65532 ]]
+SHIM
+cat > "$WORK/bin/sudo" <<'SHIM'
+#!/usr/bin/env bash
+[[ ${1:-} == -n ]] || exit 1
+shift
+exec "$@"
+SHIM
+chmod +x "$WORK/bin/chown" "$WORK/bin/sudo"
 export PATH=$WORK/bin:$PATH
 export TENANT_STATE_DIR=$FX/state TENANT_LOCK_TIMEOUT=0
 export TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants
