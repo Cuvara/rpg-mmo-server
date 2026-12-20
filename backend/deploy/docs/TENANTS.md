@@ -1423,9 +1423,12 @@ only after image verification, immediately before its first compose call, and pr
 later failure, including failed rollback, because containers may still mount it. Successful commands
 leave it in place while the tenant runs.
 
-Live migration and all seven rotation classes were drilled on 2026-12-20; see
-[the tenant secrets drill](drills/2026-12-20-tenant-secrets.md). Reboot recovery and the failure paths
-above have offline regression coverage; that original live drill did not exercise these fixes.
+The 2026-12-20 live drill ([the tenant secrets drill](drills/2026-12-20-tenant-secrets.md)) covered
+migration and all seven rotation classes on the pre-file-delivery implementation, where secrets
+reached containers through the environment. The re-drill of the current file-delivery implementation
+is recorded in `drills/` (a dated `tenant-secrets` file; it supersedes the 2026-12-20 run for
+file-delivery claims). Reboot recovery and the failure paths above have offline regression coverage;
+the original live drill did not exercise these fixes.
 
 ### Rotate a secret class
 

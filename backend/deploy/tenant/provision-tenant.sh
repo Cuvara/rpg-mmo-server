@@ -46,8 +46,11 @@ for key in "${LIMIT_KEYS[@]}"; do
     [[ -n ${LIMITS[$key]} ]] || tenant_fail "Empty resource limit: $key"
 done
 if [[ $APPLY == 1 ]]; then tenant_secrets_config; fi
-if [[ $APPLY == 1 && $TENANT_TLS == 1 && $(id -u) != 0 ]]; then
-    sudo -n true 2>/dev/null || tenant_fail 'Cannot set tenant TLS key owner at start: sudo -n true failed; nothing published'
+# Runtime secret files (and the TLS key, when TLS is on) are chowned to 65532
+# with sudo -n at start and deploy, so a non-root operator needs it with or
+# without TLS. Refuse before any state is written.
+if [[ $APPLY == 1 && $(id -u) != 0 ]]; then
+    sudo -n true 2>/dev/null || tenant_fail 'Cannot set tenant runtime secret owner at start: sudo -n true failed; nothing published'
 fi
 tenant_lock
 declare -A RESERVED=() VALUES=() SEEN_SECRETS=() DEFAULT_SECRETS=() STORED_VALUES=()

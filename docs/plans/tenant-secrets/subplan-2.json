@@ -66,7 +66,7 @@
       "id": "drill-2",
       "kind": "code",
       "deps": [
-        "secret-files"
+        "review-fixes"
       ],
       "objective": "Live re-drill on the test VM (read backend/deploy/docs/drills/2026-12-20-tenant-secrets.md for host, method and evidence format; reuse its scripts). Build the gateway and gameserver images from this branch on the VM. Throwaway tenant: provision, deploy, then prove no secret value on disk: for every tenant container, scan /var/lib/docker/containers/<id>/config.v2.json and hostconfig.json, docker inspect output, the compose project files, state/ and the deploy dir for every secret value; print only match counts per scope plus a positive control (a value planted in a tmp file is found), never values. Rotate one secret of each class (database, redis, token, nakama, client, unused, tls) with external smoke PASS after each and repeat the config.v2.json scan after the rotations. Also exercise start after stop, and a host reboot (or docker restart) with start --apply recovery, then the scan again. Purge the tenant and confirm no runtime dir remains. Record a new drill file backend/deploy/docs/drills/2026-12-20-tenant-secrets-files.md (or append a dated section to the existing drill doc) with run ids, branch SHA, per-step results and counts. Update TENANTS.md drill references and one CHANGELOG line. Never commit or print a secret, never touch .env.",
       "paths": [
@@ -81,6 +81,23 @@
         "drill doc records 0 matches in config.v2.json for all tenant containers with positive control",
         "7 rotations with external smoke PASS"
       ]
+    },
+    {
+      "id": "review-fixes",
+      "kind": "code",
+      "deps": [
+        "secret-files"
+      ],
+      "objective": "Fix verify findings at ac74e99 (report C:\\Users\\duycu\\.local\\state\\rpg-factory\\pipeline\\s4-e-tenant-secrets\\tenant-secrets__review-ac74e99ef9a2.md): (1) backend/deploy/tenant/provision-tenant.sh:50 runs the `sudo -n true` preflight only with TLS on, but tenant_runtime_secrets_prepare (secrets.sh) always needs `sudo -n chown 65532:65532` for a non-root operator; run the preflight whenever the caller is not root, with a test in backend/deploy/tests/tenant/ for a --no-tls non-root provision without sudo refusing before any state is written. (2) backend/deploy/docs/TENANTS.md:1426 drill claim: say the 2026-12-20 drill covered the pre-file-delivery implementation and that the file-delivery re-drill is recorded in drills/ (drill-2 will add the link). Run full tenant_test.sh in WSL and shellcheck -S error; report exact counts. Do not touch backend/deploy/docs/drills/.",
+      "paths": [
+        "backend/deploy/tenant/provision-tenant.sh",
+        "backend/deploy/tests/tenant/",
+        "backend/deploy/docs/TENANTS.md",
+        "backend/deploy/CHANGELOG.md"
+      ],
+      "placement": "shared",
+      "grade": "light",
+      "grade_reason": "One preflight condition, one test, one doc sentence."
     }
   ]
 }

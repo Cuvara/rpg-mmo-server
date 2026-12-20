@@ -1474,8 +1474,15 @@ tls_nonroot_refuses() {
     [[ ! -e $TENANT_RUNTIME_DIR/secure && ! -e $TENANT_STATE_DIR/secrets/secure.env.age &&
        ! -e $TENANT_STATE_DIR/env/secure.env && ! -e $TENANT_STATE_DIR/tls/secure ]] &&
         grep -Fq 'sudo -n true failed; nothing published' "$WORK/stderr" || return 1
-    TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 expect_exit 0 bash "$PROVISION" plain --no-tls --apply || return 1
-    # The local opt-out needs no sudo and creates no TLS state.
+    # --no-tls still needs sudo -n chown for the runtime secret files: refuse
+    # before any state is written, with the same message.
+    TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 expect_exit 1 bash "$PROVISION" plain --no-tls --apply || return 1
+    grep -Fq 'sudo -n true failed; nothing published' "$WORK/stderr" &&
+        [[ ! -e $TENANT_RUNTIME_DIR/plain && ! -e $TENANT_STATE_DIR/secrets/plain.env.age &&
+           ! -e $TENANT_STATE_DIR/env/plain.env && ! -e $TENANT_STATE_DIR/tls/plain &&
+           ! -e $TENANT_STATE_DIR/tls/secure ]] || return 1
+    # Root needs no sudo: --no-tls provisions without TLS state.
+    TENANT_TEST_UID=0 TENANT_TEST_SUDO_DENY=1 expect_exit 0 bash "$PROVISION" plain --no-tls --apply || return 1
     [[ -f $TENANT_STATE_DIR/env/plain.env && ! -e $TENANT_STATE_DIR/tls/plain &&
        ! -e $TENANT_STATE_DIR/tls/secure ]]
 }
