@@ -1,0 +1,73 @@
+{
+  "docker": [
+    {
+      "name": "/rpgt-tsec1220-gameserver",
+      "file_read_exit": 0,
+      "inspect_value_matches": 5,
+      "disk_value_matches": 5,
+      "grep_exit": 2,
+      "grep_stderr": "grep: /var/lib/docker/containers/7c78e45d0b27/config.v2.json: No such file or directory\n"
+    },
+    {
+      "name": "/rpg-t-tsec1220-postgres-game-roles-1",
+      "file_read_exit": 0,
+      "inspect_value_matches": 2,
+      "disk_value_matches": 2,
+      "grep_exit": 2,
+      "grep_stderr": "grep: /var/lib/docker/containers/db89a971afa1/config.v2.json: No such file or directory\n"
+    },
+    {
+      "name": "/rpgt-tsec1220-gateway",
+      "file_read_exit": 0,
+      "inspect_value_matches": 3,
+      "disk_value_matches": 3,
+      "grep_exit": 2,
+      "grep_stderr": "grep: /var/lib/docker/containers/ddcbd69172b1/config.v2.json: No such file or directory\n"
+    },
+    {
+      "name": "/rpgt-tsec1220-nakama",
+      "file_read_exit": 0,
+      "inspect_value_matches": 1,
+      "disk_value_matches": 5,
+      "grep_exit": 2,
+      "grep_stderr": "grep: /var/lib/docker/containers/fb1900b1a66c/config.v2.json: No such file or directory\n"
+    },
+    {
+      "name": "/rpgt-tsec1220-postgres-game",
+      "file_read_exit": 0,
+      "inspect_value_matches": 1,
+      "disk_value_matches": 1,
+      "grep_exit": 2,
+      "grep_stderr": "grep: /var/lib/docker/containers/f864dbc07bf6/config.v2.json: No such file or directory\n"
+    },
+    {
+      "name": "/rpgt-tsec1220-postgres",
+      "file_read_exit": 0,
+      "inspect_value_matches": 1,
+      "disk_value_matches": 1,
+      "grep_exit": 2,
+      "grep_stderr": "grep: /var/lib/docker/containers/ab8aaf55ab43/config.v2.json: No such file or directory\n"
+    },
+    {
+      "name": "/rpgt-tsec1220-redis",
+      "file_read_exit": 0,
+      "inspect_value_matches": 1,
+      "disk_value_matches": 1,
+      "grep_exit": 2,
+      "grep_stderr": "grep: /var/lib/docker/containers/e33ff7d38230/config.v2.json: No such file or directory\n"
+    }
+  ],
+  "patterns": 41,
+  "runtime": {
+    "mode": "0o400",
+    "uid": 65532,
+    "filesystem": "tmpfs"
+  },
+  "control": {
+    "exit": 0,
+    "paths": [
+      "/dev/shm/tsec1220-diagnostic-mj6bgary/.positive-control"
+    ],
+    "stderr": ""
+  }
+}

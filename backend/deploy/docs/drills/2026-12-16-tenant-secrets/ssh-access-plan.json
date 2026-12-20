@@ -1,0 +1,5 @@
+{
+  "status": "withdrawn_not_executed",
+  "instruction": "Run lead restored access; do not add, change or revoke any security group rule",
+  "operator_address": "<operator-ip>"
+}

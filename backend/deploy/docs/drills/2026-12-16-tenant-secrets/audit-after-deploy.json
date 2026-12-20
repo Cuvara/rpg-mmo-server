@@ -1,0 +1,83 @@
+{
+  "patterns": 41,
+  "scopes": [
+    {
+      "path": "/home/ubuntu/tsec-drill-20261220/candidate/backend/deploy/tenant/state",
+      "exit": 1,
+      "matching_files": [],
+      "stderr": ""
+    },
+    {
+      "path": "/home/ubuntu/tsec-drill-20261220/candidate",
+      "exit": 1,
+      "matching_files": [],
+      "stderr": ""
+    },
+    {
+      "path": "/tmp",
+      "exit": 1,
+      "matching_files": [],
+      "stderr": ""
+    },
+    {
+      "path": "/var/tmp",
+      "exit": 1,
+      "matching_files": [],
+      "stderr": ""
+    },
+    {
+      "path": "/home/ubuntu",
+      "exit": 1,
+      "matching_files": [],
+      "stderr": ""
+    }
+  ],
+  "positive_control": {
+    "exit": 0,
+    "matching_files": 1,
+    "removed_before_scan": true
+  },
+  "docker_residual": [
+    {
+      "container_id": "7c78e45d0b2746fa9f59a2832c75140b46c660e9ece31b060328a0199e5b70b3",
+      "path": "/var/lib/docker/containers/7c78e45d0b2746fa9f59a2832c75140b46c660e9ece31b060328a0199e5b70b3/config.v2.json",
+      "contains_a_tenant_secret": true
+    },
+    {
+      "container_id": "db89a971afa16b9da80ec55f59089721bb9a5b5d2c30cd2bc74601d3437f1599",
+      "path": "/var/lib/docker/containers/db89a971afa16b9da80ec55f59089721bb9a5b5d2c30cd2bc74601d3437f1599/config.v2.json",
+      "contains_a_tenant_secret": true
+    },
+    {
+      "container_id": "ddcbd69172b1c279b24694031d660e94975556c8760de929b3900712f1328b14",
+      "path": "/var/lib/docker/containers/ddcbd69172b1c279b24694031d660e94975556c8760de929b3900712f1328b14/config.v2.json",
+      "contains_a_tenant_secret": true
+    },
+    {
+      "container_id": "fb1900b1a66c0a7144a7d88d65e03209999b8b4537f16e43c7e9980f7b9a59ff",
+      "path": "/var/lib/docker/containers/fb1900b1a66c0a7144a7d88d65e03209999b8b4537f16e43c7e9980f7b9a59ff/config.v2.json",
+      "contains_a_tenant_secret": true
+    },
+    {
+      "container_id": "f864dbc07bf649c677c5551293c5ce512e87c738f7a147bec457bdb0f2769e52",
+      "path": "/var/lib/docker/containers/f864dbc07bf649c677c5551293c5ce512e87c738f7a147bec457bdb0f2769e52/config.v2.json",
+      "contains_a_tenant_secret": true
+    },
+    {
+      "container_id": "ab8aaf55ab4396aae61f2355fe4c92e5c08ad252e73fb851c9e2c0eb939dd7e3",
+      "path": "/var/lib/docker/containers/ab8aaf55ab4396aae61f2355fe4c92e5c08ad252e73fb851c9e2c0eb939dd7e3/config.v2.json",
+      "contains_a_tenant_secret": true
+    },
+    {
+      "container_id": "e33ff7d38230a1466ca1ea9bdabb60d2853fecd368aaff09e4502a955cbc5bf0",
+      "path": "/var/lib/docker/containers/e33ff7d38230a1466ca1ea9bdabb60d2853fecd368aaff09e4502a955cbc5bf0/config.v2.json",
+      "contains_a_tenant_secret": true
+    }
+  ],
+  "runtime_tls": {
+    "path": "/dev/shm/tsec1220-runtime/tsec1220/tls/tls.key",
+    "mode": "0o400",
+    "uid": 65532,
+    "filesystem": "tmpfs"
+  }
+}

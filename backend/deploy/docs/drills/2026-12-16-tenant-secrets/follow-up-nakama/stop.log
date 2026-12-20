@@ -1,0 +1,40 @@
+Run from backend/deploy:
+docker compose -p rpg-t-tsecn1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsecn1220.env --profile realtime down
+Remove watch target file: /home/ubuntu/tsec-nakama-drill-20261220/candidate/backend/deploy/tenant/watch/tsecn1220.targets
+ Container rpgt-tsecn1220-nakama Stopping 
+ Container rpgt-tsecn1220-gameserver Stopping 
+ Container rpgt-tsecn1220-gateway Stopping 
+ Container rpgt-tsecn1220-gateway Stopped 
+ Container rpgt-tsecn1220-gateway Removing 
+ Container rpgt-tsecn1220-gateway Removed 
+ Container rpgt-tsecn1220-nakama Stopped 
+ Container rpgt-tsecn1220-nakama Removing 
+ Container rpgt-tsecn1220-nakama Removed 
+ Container rpgt-tsecn1220-postgres Stopping 
+ Container rpgt-tsecn1220-postgres Stopped 
+ Container rpgt-tsecn1220-postgres Removing 
+ Container rpgt-tsecn1220-postgres Removed 
+ Container rpgt-tsecn1220-gameserver Stopped 
+ Container rpgt-tsecn1220-gameserver Removing 
+ Container rpgt-tsecn1220-gameserver Removed 
+ Container rpg-t-tsecn1220-postgres-game-roles-1 Stopping 
+ Container rpgt-tsecn1220-redis Stopping 
+ Container rpg-t-tsecn1220-postgres-game-roles-1 Stopped 
+ Container rpg-t-tsecn1220-postgres-game-roles-1 Removing 
+ Container rpg-t-tsecn1220-postgres-game-roles-1 Removed 
+ Container rpgt-tsecn1220-postgres-game Stopping 
+ Container rpgt-tsecn1220-postgres-game Stopped 
+ Container rpgt-tsecn1220-postgres-game Removing 
+ Container rpgt-tsecn1220-redis Stopped 
+ Container rpgt-tsecn1220-redis Removing 
+ Container rpgt-tsecn1220-postgres-game Removed 
+ Container rpgt-tsecn1220-redis Removed 
+ Network rpg-t-tsecn1220_default Removing 
+ Network rpg-t-tsecn1220_gameserver-data Removing 
+ Network rpg-t-tsecn1220_gameserver-edge Removing 
+ Network rpg-t-tsecn1220_gameserver-data Removed 
+ Network rpg-t-tsecn1220_default Removed 
+ Network rpg-t-tsecn1220_gameserver-edge Removed 
+Remove recorded anonymous volume: 01268b1301f57c3cdaa163214e9ecde107628544b3234f212f80fbcf51050e95
+01268b1301f57c3cdaa163214e9ecde107628544b3234f212f80fbcf51050e95
+APPLIED: stopped rpg-t-tsecn1220

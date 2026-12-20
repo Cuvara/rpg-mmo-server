@@ -1,0 +1,17 @@
+[
+  {
+    "tag": "rpg-mmo/gameserver-dotnet:tsec1220-base",
+    "id": "sha256:912d08a11c30ae0ffea5d1a536f44c628fbfa7f7f58dd20c41953ab7aa3f72de",
+    "revision": "6abffe4ce803da219f4b69964366b5a21f813c90"
+  },
+  {
+    "tag": "rpg-mmo/gameserver-dotnet:tsec1220-new",
+    "id": "sha256:75a0ebf49520f28368c477574bf589fa014f6d76a796693158e6e9736780dbd4",
+    "revision": "6abffe4ce803da219f4b69964366b5a21f813c90"
+  },
+  {
+    "tag": "rpg-mmo/gateway:tsec1220",
+    "id": "sha256:7fbe7fdbe50f27de69b57e3c7ac2856a56ba19c1b8b98b806234e9973376e119",
+    "revision": "6abffe4ce803da219f4b69964366b5a21f813c90"
+  }
+]

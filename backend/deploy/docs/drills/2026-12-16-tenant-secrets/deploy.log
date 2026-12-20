@@ -1,0 +1,44 @@
+Tenant: tsec1220
+Compose project: rpg-t-tsec1220
+Target image: rpg-mmo/gameserver-dotnet:tsec1220-new
+Current env image: rpg-mmo/gameserver-dotnet:tsec1220-base
+Env file: /home/ubuntu/tsec-drill-20261220/candidate/backend/deploy/tenant/state/env/tsec1220.env
+Game server services: gameserver-dotnet
+Health timeout: 120s, poll: 2s
++ docker image inspect --format \{\{.Id\}\} rpg-mmo/gameserver-dotnet:tsec1220-new
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime ps -q gameserver-dotnet
++ docker inspect --format $'{{.Config.Image}}\t{{.Image}}' acf513376e0bae2b07d6cb6662da1a3e0e35ff036042f7283dd45850ebd3392c
++ docker image inspect --format \{\{.Id\}\} rpg-mmo/gameserver-dotnet:tsec1220-base
+From image: rpg-mmo/gameserver-dotnet:tsec1220-base (sha256:912d08a11c30ae0ffea5d1a536f44c628fbfa7f7f58dd20c41953ab7aa3f72de)
+To image: rpg-mmo/gameserver-dotnet:tsec1220-new (sha256:75a0ebf49520f28368c477574bf589fa014f6d76a796693158e6e9736780dbd4)
+Rollback target: rpg-mmo/gameserver-dotnet:tsec1220-base
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime stop gameserver-dotnet
+ Container rpgt-tsec1220-gameserver Stopping 
+ Container rpgt-tsec1220-gameserver Stopped 
+Env: GAMESERVER_IMAGE=rpg-mmo/gameserver-dotnet:tsec1220-new in /home/ubuntu/tsec-drill-20261220/candidate/backend/deploy/tenant/state/env/tsec1220.env
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime up -d --no-deps gameserver-dotnet
+ Container rpgt-tsec1220-gameserver Recreate 
+ Container rpgt-tsec1220-gameserver Recreated 
+ Container rpgt-tsec1220-gameserver Starting 
+ Container rpgt-tsec1220-gameserver Started 
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime ps -q gameserver-dotnet
++ docker inspect --format $'{{.State.Status}}\t{{.Image}}' 7c78e45d0b2746fa9f59a2832c75140b46c660e9ece31b060328a0199e5b70b3
++ docker compose -p rpg-t-tsec1220 -f docker-compose.yml -f docker-compose.tls.yml --env-file tenant/state/env/tsec1220.env --profile realtime exec -T redis sh -c redis-cli\ \$\{REDIS_PASSWORD:+-a\ \"\$REDIS_PASSWORD\"\}\ --no-auth-warning\ hget\ servers:id:gs-dotnet-map_01\ addr
++ curl -fsS --max-time 5 http://127.0.0.1:20003/status
+health gameserver-dotnet attempt 1: container=ok heartbeat=ok status=ok
++ cd ../smoketest
++ SMOKE_SEALED=1 SMOKE_ENCODING=proto
++ timeout 120 /home/ubuntu/tsec-drill-20261220/smoketest -nakama-url https://localhost:20008 -gateway-addr :20000 -map-id map_01 -nakama-tls-cert /dev/shm/tsec1220-runtime/tsec1220/tls/tls.crt -gateway-tls-cert /dev/shm/tsec1220-runtime/tsec1220/tls/tls.crt
+--- smoke test summary ---
+PASS  nakama_health               9ms  https://localhost:20008/healthcheck
+PASS  device_auth                13ms  device_id=smoketest-e58e5eb9790096fa
+PASS  gateway_token_rpc           1ms  user_id=cd2cec8b-320d-4287-8b75-fb7378fd2e0b
+PASS  gateway_auth               10ms  gateway=tcp map=map_01 server=:20002 (kcp)
+PASS  gameserver_join          1.123s  snapshots=15 (keyframes=2 deltas=13) final_x=5.36 ack_tick=10 sealed=true binding_verified=false identity_key=true identity_checked=true key_hop_authenticated=true server_identity_verified=true
+PASS  nakama_account              3ms  user=cd2cec8b-320d-4287-8b75-fb7378fd2e0b username=VXKvHxiHqn devices=1
+PASS  nakama_profile              2ms  player/profile level=1 display_name=VXKvHxiHqn
+SKIP  gamestate_migrations         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_player_row         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_reload             0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SMOKE=PASS
+APPLIED: gameserver-dotnet live on rpg-mmo/gameserver-dotnet:tsec1220-new

@@ -1,0 +1,2 @@
+time	tenant	from_image	to_image	result	reason
+2026-12-20T06:24:09Z	tsec1220	rpg-mmo/gameserver-dotnet:tsec1220-base	rpg-mmo/gameserver-dotnet:tsec1220-new	live	healthy and smoke passed
