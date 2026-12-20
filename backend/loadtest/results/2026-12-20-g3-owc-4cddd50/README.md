@@ -1,7 +1,11 @@
 # G3 option C (owner workstation, stack on the cloud test VM), 2026-12-20: raw evidence
 
 Record: [`docs/measurements/2026-12-20-g3-owner-ws-soak.md`](../../../docs/measurements/2026-12-20-g3-owner-ws-soak.md)
-section 9. Result: **BLOCKED at preflight P3**, no S01, S04 or S09 ran, no run id exists.
+section 9. Result: **BLOCKED at preflight P3 in two attempts**, no S01, S04 or S09 ran, no run id exists.
+The top-level directories hold attempt 1 (testlab `f74fab1d`, 18:07Z-18:33Z); `attempt2/` holds
+attempt 2 (testlab `4844d012`, 18:38Z-18:59Z) with the same layout, two preflights
+(`preflight.json` 18:50Z, `preflight2.json` 18:55Z) whose P3 rows keep only the non-SETTLED agents
+(`settled_rows_omitted` gives the count).
 
 Server: `rpg-mmo-server` develop `4cddd50b` (fresh clone on the VM, scratch stack, `REDIS_PORT 7399`),
 game server image `sha256:e01599aa...`, revision label `4cddd50b`. Testlab: rpg-factory `f74fab1d`

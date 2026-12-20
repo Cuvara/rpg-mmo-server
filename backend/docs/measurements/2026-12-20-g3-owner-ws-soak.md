@@ -167,7 +167,10 @@ this record still reads PRE-REGISTERED; this section supersedes it. Raw evidence
 
 ### 9.1 Verdict
 
-**BLOCKED at preflight P3. No S01, S04 or S09 ran; no run id exists.** Preflight P3 failed
+**BLOCKED at preflight P3 in two attempts. No S01, S04 or S09 ran; no run id exists.** Attempt 1
+(testlab `f74fab1d`, 18:30Z) failed P3 on a guard defect; attempt 2 (testlab `4844d012`, the fix
+of that defect, 18:50Z and 18:55Z) failed P3 on ten stale, retained Orca dispatch records of other
+runs whose liveness Orca cannot prove (section 9.6). In attempt 1, preflight P3 failed
 closed on a defect of the guard, not on the host: the testlab's Orca worker inventory
 (rpg-factory `testlab/lab/hostguard.py` `_orca_workers`, at `f74fab1d`) requires every row of
 `orca orchestration worker-list --run <id> --json` to carry `runId == <id>`, and the Orca CLI on
@@ -212,7 +215,7 @@ evaluated during a run, and no run took place, so this record does not show that
 
 ### 9.4 Follow-ups
 
-1. **rpg-factory testlab, P3 worker inventory.** `hostguard._orca_workers` must accept the
+1. **rpg-factory testlab, P3 worker inventory (fixed by `4844d012`, PR #175, not yet merged).** `hostguard._orca_workers` must accept the
    worker-list rows that Orca 1.4.x returns (no `runId` in a row; the page's
    `scope.run`/`scope.source == "flag"` already identifies the run), with a test that uses a
    recorded 1.4.315 response (`preflight/orca-worker-list-run_f5c5e1e42c24.json`). Until it is
@@ -221,9 +224,43 @@ evaluated during a run, and no run took place, so this record does not show that
 2. Base record 9.5 item 1 (G5 attested no-AnyDesk mode) is unchanged; it does not block option C.
 3. The step 0a load condition (below 1.5 for 5 min) is not reachable on the VM as it is loaded
    today; a repeat should replace it with the base record 4.2 bucket flags, written before the run.
-4. A repeat of option C needs only the P3 fix: the preparation above took 23 min, and the rest of
-   section 4 is unchanged.
+4. A repeat of option C needs the P3 fix of item 1 and item 5: the preparation above took 23 min,
+   and the rest of section 4 is unchanged.
+5. **rpg-factory testlab or Orca, retained abandoned dispatches (attempt 2).** P3 must not stay
+   blocked by abandoned workers whose terminals no longer exist: either P3 treats an abandoned
+   worker as exited when its `agentTerminalHandle` is absent from the live terminal inventory
+   (with tests), or Orca gets a purge for retained rows. The guard is right to fail closed today;
+   it is not loosened without review. The run lead files it in rpg-factory.
 
 ### 9.5 Budget used
 
-0 USD. No instance. Workstation and VM held 18:07Z-18:33Z (26 min) of the announced 150 min window.
+0 USD. No instance. Workstation and VM held 18:07Z-18:33Z (attempt 1, 26 min) and
+18:38Z-18:59Z (attempt 2, 21 min).
+
+### 9.6 Attempt 2 (testlab `4844d012`)
+
+The run lead supplied the P3 fix of item 1, rpg-factory `4844d012` on
+`fix/testlab/p3-worker-list-full` (PR #175, pushed, not merged; it adds `--full` to the
+`worker-list` call), and asked for a retry with a hard stop at 21:45Z (S09 skipped if it could not
+end by 21:30Z). The testlab ran from that checkout; `testlab/lab/hostguard.py` line 1228 carries
+`--full`. Before the retry this lead stopped its own verify worker (`ctx_e6e5fd8440cf`), which
+would have been an active agent under P3. Evidence: `attempt2/` in the results directory.
+
+| Step | Time (UTC) | Result |
+|---|---|---|
+| 0a deploy hold | 18:38:13Z | Re-set (`expires=2026-12-20T22:15:00Z`), read back; no hold was present; no CD run in progress; 0 runner workers; 1-min load 1.86 (the 0a load condition was again not met; same deviation as 9.2) |
+| 0b clone | 18:38Z | Fresh clone, again `4cddd50b` |
+| 0c UDP rule | 18:39Z | `sgr-05d605c97a988a24c`, description `temp-g3-owner-ws` |
+| 0d `T stack up --build-server` | 18:38Z-18:39:27Z | Exit 0, health ok; revision label `4cddd50b` |
+| 1 preflight (window `"18:30Z 195min"`, the run lead's hard stop) | 18:50:07Z | **FAILED P3.** P1, P2 (AnyDesk 0.0 %), P4, P5 (2.36 %), P6 (up 851 s), P7 PASS. The inventory now reads all runs (2 011 agent rows). Blocking rows: one ACTIVE `ready/dispatched` worker of `run_07a8fbbc6e78`, one ACTIVE `stop_unknown/dispatched` worker of `run_50e2259307e5`, nine ACTIVE-UNVERIFIED `abandoned/failed/retained` workers of other runs, all with liveness `unverifiable`. None belongs to this task; the lead did not touch them and asked the run lead |
+| (run lead) | about 18:58Z | The run lead stopped `ctx_6ab23fb5c218` and settled the other ten as abandoned, releasing them where Orca allowed it |
+| 1 preflight, repeat | 18:55:01Z | **FAILED P3.** P1, P2, P4, P5 (2.94 %), P6 (up 1145 s), P7 PASS. 2 001 rows SETTLED; the allowed task-lead worktree ACTIVE and allowed; **10 rows ACTIVE-UNVERIFIED**, each `abandoned/failed/retained` with liveness `unverifiable` ("missing, malformed, or unsafe liveness verdict; fail closed"): `ctx_6c999116c8f9`, `ctx_ca5ee1046662`, `ctx_7aa327ee88e4`, `ctx_fee2d4c85e9b`, `ctx_b29b7d7cfc81`, `ctx_ebd4f46f1456`, `ctx_44d0d53da531`, `ctx_4bb9d8f87b6f`, `ctx_86de82929911`, `ctx_2ec02566aaf4`. Orca keeps them retained (`user_takeover`, identity unproven); their terminals are gone, but Orca cannot prove it |
+| 2-5b | | Not run. The run lead ordered the stop and teardown (no loop on P3) |
+| 6 teardown | 18:59:28Z-18:59:42Z | `T stack down` exit 0, 0 `rpgs-*` containers; rule `sgr-05d605c97a988a24c` revoked (0 `temp-g3-owner-ws` rules left); samplers stopped; VM clone removed; hold cleared, both paths absent |
+
+Readings while held (attribution context only): workstation total CPU mean 3.6 %, max 18.5 %
+(241 samples); LAN-gateway ping 1 202 replies, max 109 ms, 0 timeouts; VM 24 rows, 1-min load
+1.12-2.37, steal 0.01 %, 0 runner workers. `paths.ad_trace` was not null in both preflights.
+
+The preflight JSON files in `attempt2/preflight/` keep every non-SETTLED P3 row and omit the
+SETTLED ones (the count is in `settled_rows_omitted`); the full files were about 3 MB each.
