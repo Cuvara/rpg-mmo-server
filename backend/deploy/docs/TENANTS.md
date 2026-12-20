@@ -53,7 +53,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tenant/backup-tenants.sh [--apply] [--tenant <id>]...` | Back up every registered tenant: meta DB, game-state DB and Redis dumped, age-encrypted and copied off host under a per-tenant prefix, with a failure alert; see [DISASTER-RECOVERY.md, Per-tenant backups](DISASTER-RECOVERY.md#per-tenant-backups) |
 | `tenant/restore-tenant.sh <id> (--set <set-id> \| --latest) --identity <file> [--dir <dir>] [--apply] [--force]` | Restore one tenant's offsite set into its registered containers; dry run by default, refuse existing data without `--force` |
 | `systemd/rpg-tenant-backup.service`, `rpg-tenant-backup.timer`, `rpg-notify-failure@.service`, `tenant-backup.env.example` | Daily schedule for `backup-tenants.sh` and the failure notifier; installed by the operator |
-| `tenant/prune-retired.sh [--apply] [--days N]` | Delete retired env files and TLS directories older than 30 days; leaves an env tombstone; dry run by default; see [Retired env retention](#retired-env-retention) |
+| `tenant/prune-retired.sh [--apply] [--days N]` | Delete retired env files, encrypted secret stores and TLS directories older than 30 days; leaves an env tombstone; dry run by default; see [Retired env retention](#retired-env-retention) |
 | `systemd/rpg-tenant-retired-prune.service`, `rpg-tenant-retired-prune.timer` | Daily `prune-retired.sh --apply` at 05:30 UTC (randomized 10 min); installed by the operator, not enabled by any session |
 | `tenant/lib.sh` | Shared helpers (id validation, paths, lock, registry lookup, compose command), sourced by all scripts |
 | `tenant/state/history/<id>.tsv` | Release history of the tenant, mode 600, kept after deprovision (gitignored) |
@@ -277,36 +277,43 @@ active env file, and a fresh `provision --apply` of the same id removes a stale 
 
 ### Retired env retention
 
-A deprovisioned tenant's env file and TLS certificate directory are retained for 30 days (StudioHub
-`docs/retention.md`, class `retired_env_files`); after that, the env file, which holds the tenant's
-secrets, and its retired certificate directory are deleted. `tenant.sh prune-retired` does this:
+A deprovisioned tenant's env file, encrypted secret store and TLS certificate directory are retained for
+30 days (StudioHub `docs/retention.md`, class `retired_env_files`); after that, the env file, its
+`state/retired/<id>.secrets.age` ciphertext, and its retired certificate directory are deleted.
+`tenant.sh prune-retired` does this:
 
 ```bash
 tenant/tenant.sh prune-retired                  # dry run (default): lists, changes nothing, takes no lock
-tenant/tenant.sh prune-retired --apply          # tombstone env files, then delete expired env files and TLS dirs
+tenant/tenant.sh prune-retired --apply          # tombstone env files, then delete expired env files, stores and TLS dirs
 tenant/tenant.sh prune-retired --days 45        # other window (also env TENANT_RETIRED_ENV_DAYS); integer >= 1
 ```
 
-- **Scope.** Regular files `state/retired/<id>.env` and real directories `state/retired/<id>.tls/`
-  with a valid tenant id. Symlinks, other file types and invalid ids are skipped and reported, never
+- **Scope.** Regular files `state/retired/<id>.env`, `state/retired/<id>.secrets.age` and real
+  directories `state/retired/<id>.tls/` with a valid tenant id. An env file and its encrypted store
+  are one retention unit. Symlinks, other file types and invalid ids are skipped and reported, never
   followed. Volumes, local backups, the registry and off-host sets are never touched.
-- **Age.** For each file or directory, `now - max(mtime, ctime)`. ctime only moves forward, so an old
-  entry without the deprovision `touch` is never pruned earlier than 30 days after its retirement.
+- **Age.** An env and its store use the env file's `now - max(mtime, ctime)` age; deprovision touches
+  that env file at retirement. A store with no env uses its own `now - max(mtime, ctime)` age. ctime
+  only moves forward, so an old entry without the deprovision `touch` is never pruned earlier than 30
+  days after its retirement.
 - **Pruned only when** the age is greater than the window, the id has no row in `state/tenants.tsv`,
   and no active env file exists; TLS directories also require no active `state/tls/<id>` directory.
   Otherwise the entry is skipped with a reason: `registered`, `active env`, `active tenant` or
   `too young: restorable until <UTC date>`.
-- **Output.** One line per entry, `would prune|pruned|skip (<reason>): state/retired/<id>.env|<id>.tls
-  (retired <UTC>, age <d>d)`, followed by separate `retired env files: ...` and `retired TLS
-  directories: ...` summary lines. File contents and key material are never printed. Exit `0`
+- **Output.** One line per entry, `would prune|pruned|skip (<reason>): state/retired/<id>.env|<id>.secrets.age|<id>.tls
+  (retired <UTC>, age <d>d)`. A paired store is listed with its env file. The output is followed by
+  `retired encrypted secret stores: ...`, `retired env files: ...` and `retired TLS directories: ...`
+  summary lines. File contents and key material are never printed. Exit `0`
   also when nothing is to be pruned or `state/retired` does not exist; `1` failure; `2` usage.
 - **Tombstone.** Before deleting, `--apply` writes `state/retired/<id>.env.pruned` (mode 600,
   temp file plus move) with `schema=rpg-mmo.retired-env-pruned/1`, `tenant_id`, `retired_at`,
-  `pruned_at` and `days`, and no secret. If the tombstone cannot be written, the env file stays.
+  `pruned_at`, `days` and `secrets_store_pruned=1|0`, and no secret. If the tombstone cannot be
+  written, the env file and its encrypted store stay.
 - **Lock.** `--apply` takes the tenant state lock, like `deprovision` and `purge`, so it never
   races them or `provision`.
 - **After pruning.** `provision --reuse-secrets` for that id refuses and names the env tombstone: the
-  secrets that opened the retained named volumes are gone. TLS and env entries are evaluated
+  secrets that opened the retained named volumes are gone. The encrypted store is pruned with the env
+  file, so TLS and env entries are evaluated
   independently, so if the certificate directory is pruned while its env file remains, secret reuse
   cannot restore the original pin; `provision --reuse-secrets` refuses the incomplete TLS pair.
   Purge proof still comes from the env tombstone after the env file is pruned. Deprovision keeps those volumes, so a

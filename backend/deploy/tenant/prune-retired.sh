@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Remove retired tenant env files and TLS directories after the restorability window.
-# Default: read-only plan. A tombstone is written before each env file is removed.
+# Remove retired tenant env files, encrypted stores and TLS directories after the restorability window.
+# Default: read-only plan. A tombstone is written before each env file and encrypted store is removed.
 set -euo pipefail
 set +x
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
@@ -85,13 +85,13 @@ is_tls_active() {
 }
 
 write_tombstone() {
-    local id=$1 retirement=$2 tmp retired_text
+    local id=$1 retirement=$2 secrets_pruned=${3:-0} tmp retired_text
     retired_text=$(retired_at "$retirement")
     tmp=$(mktemp "$RETIRED_DIR/.${id}.env.pruned.XXXXXX") || return 1
     if ! {
         chmod 600 "$tmp"
-        printf 'schema=rpg-mmo.retired-env-pruned/1\ntenant_id=%s\nretired_at=%s\npruned_at=%s\ndays=%s\n' \
-            "$id" "$retired_text" "$(retired_at "$NOW")" "$DAYS" > "$tmp"
+        printf 'schema=rpg-mmo.retired-env-pruned/1\ntenant_id=%s\nretired_at=%s\npruned_at=%s\ndays=%s\nsecrets_store_pruned=%s\n' \
+            "$id" "$retired_text" "$(retired_at "$NOW")" "$DAYS" "$secrets_pruned" > "$tmp"
         chmod 600 "$tmp"
         mv -- "$tmp" "$RETIRED_DIR/$id.env.pruned"
     }; then
@@ -101,7 +101,9 @@ write_tombstone() {
 }
 
 env_eligible=0 env_pruned=0 env_kept=0 env_would=0
+secrets_eligible=0 secrets_pruned=0 secrets_kept=0 secrets_would=0
 tls_eligible=0 tls_pruned=0 tls_kept=0 tls_would=0
+declare -A processed_secrets=()
 shopt -s nullglob
 entries=("$RETIRED_DIR"/*)
 shopt -u nullglob
@@ -111,11 +113,18 @@ for path in "${entries[@]}"; do
     kind=''
     case "$name" in
         *.env) id=${name%.env}; kind=env ;;
+        *.secrets.age) id=${name%.secrets.age}; kind=secrets ;;
         *.tls) id=${name%.tls}; kind=tls ;;
         *) continue ;;
     esac
     if [[ $kind == env ]]; then
         eligible_var=env_eligible pruned_var=env_pruned kept_var=env_kept would_var=env_would
+    elif [[ $kind == secrets ]]; then
+        # An env entry owns its paired store. The env mtime is the retirement
+        # clock, so do not evaluate the store a second time below.
+        [[ ${processed_secrets[$path]:-0} == 1 ]] && continue
+        [[ -e $RETIRED_DIR/$id.env || -L $RETIRED_DIR/$id.env ]] && continue
+        eligible_var=secrets_eligible pruned_var=secrets_pruned kept_var=secrets_kept would_var=secrets_would
     else
         eligible_var=tls_eligible pruned_var=tls_pruned kept_var=tls_kept would_var=tls_would
     fi
@@ -124,7 +133,7 @@ for path in "${entries[@]}"; do
         printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
         continue
     fi
-    if [[ $kind == env && ! -f $path ]]; then
+    if [[ ( $kind == env || $kind == secrets ) && ! -f $path ]]; then
         printf 'skip (non-regular file): %s\n' "$relative"
         printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
         continue
@@ -139,6 +148,28 @@ for path in "${entries[@]}"; do
         printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
         continue
     fi
+    # A retired env file and its encrypted store form one retention unit. Keep
+    # the existing ctime safety floor on that env's retirement clock; a late
+    # store copy must not extend its window.
+    paired_store=''
+    if [[ $kind == env && ( -e $RETIRED_DIR/$id.secrets.age || -L $RETIRED_DIR/$id.secrets.age ) ]]; then
+        paired_store=$RETIRED_DIR/$id.secrets.age
+        processed_secrets[$paired_store]=1
+        if [[ -L $paired_store ]]; then
+            printf 'skip (symlink): state/retired/%s.secrets.age\n' "$id"
+            printf -v secrets_kept '%d' "$((secrets_kept + 1))"
+            printf 'skip (encrypted store is not a regular file): %s\n' "$relative"
+            printf -v env_kept '%d' "$((env_kept + 1))"
+            continue
+        fi
+        if [[ ! -f $paired_store ]]; then
+            printf 'skip (non-regular file): state/retired/%s.secrets.age\n' "$id"
+            printf -v secrets_kept '%d' "$((secrets_kept + 1))"
+            printf 'skip (encrypted store is not a regular file): %s\n' "$relative"
+            printf -v env_kept '%d' "$((env_kept + 1))"
+            continue
+        fi
+    fi
     mtime=$(stat -c %Y -- "$path") || tenant_fail "Cannot stat $relative"
     ctime=$(stat -c %Z -- "$path") || tenant_fail "Cannot stat $relative"
     retirement=$mtime
@@ -152,17 +183,21 @@ for path in "${entries[@]}"; do
         until=$(retired_at "$((retirement + DAYS * 86400))")
         printf 'skip (too young: restorable until %s): %s\n' "$until" "$suffix"
         printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
+        if [[ -n $paired_store ]]; then secrets_kept=$((secrets_kept + 1)); fi
         continue
     fi
     printf -v "$eligible_var" '%d' "$(( ${!eligible_var} + 1 ))"
+    if [[ -n $paired_store ]]; then secrets_eligible=$((secrets_eligible + 1)); fi
     if is_registered "$id"; then
         printf 'skip (registered): %s\n' "$suffix"
         printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
+        if [[ -n $paired_store ]]; then secrets_kept=$((secrets_kept + 1)); fi
         continue
     fi
-    if [[ $kind == env ]] && is_active "$id"; then
+    if [[ $kind == env || $kind == secrets ]] && is_active "$id"; then
         printf 'skip (active env): %s\n' "$suffix"
         printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
+        if [[ -n $paired_store ]]; then secrets_kept=$((secrets_kept + 1)); fi
         continue
     fi
     if [[ $kind == tls ]] && is_tls_active "$id"; then
@@ -170,11 +205,25 @@ for path in "${entries[@]}"; do
         printf -v "$kept_var" '%d' "$(( ${!kept_var} + 1 ))"
         continue
     fi
-    if [[ $kind == env && $APPLY == 1 ]]; then
-        write_tombstone "$id" "$retirement" || tenant_fail "Cannot write tombstone for $id"
+    if [[ ( $kind == env || $kind == secrets ) && $APPLY == 1 ]]; then
+        store_removed=0
+        if [[ -n $paired_store || $kind == secrets ]]; then store_removed=1; fi
+        write_tombstone "$id" "$retirement" "$store_removed" || tenant_fail "Cannot write tombstone for $id"
+        if [[ -n $paired_store ]]; then
+            rm -- "$paired_store" || tenant_fail "Cannot remove state/retired/$id.secrets.age"
+            printf 'pruned: state/retired/%s.secrets.age\n' "$id"
+            printf -v secrets_pruned '%d' "$((secrets_pruned + 1))"
+        fi
         rm -- "$path" || tenant_fail "Cannot remove $relative after writing tombstone"
         printf 'pruned: %s\n' "$suffix"
         printf -v "$pruned_var" '%d' "$(( ${!pruned_var} + 1 ))"
+    elif [[ $kind == env ]]; then
+        printf 'would prune: %s\n' "$suffix"
+        printf -v env_would '%d' "$((env_would + 1))"
+        if [[ -n $paired_store ]]; then
+            printf 'would prune: state/retired/%s.secrets.age (with %s)\n' "$id" "$suffix"
+            printf -v secrets_would '%d' "$((secrets_would + 1))"
+        fi
     elif [[ $APPLY == 1 ]]; then
         rm -rf -- "$path" || tenant_fail "Cannot remove $relative"
         printf 'pruned: %s\n' "$suffix"
@@ -187,6 +236,8 @@ done
 
 # A dry run removes nothing: entries it would prune are still kept.
 env_kept=$((env_kept + env_would))
+secrets_kept=$((secrets_kept + secrets_would))
 tls_kept=$((tls_kept + tls_would))
+printf 'retired encrypted secret stores: %d eligible, %d pruned, %d kept\n' "$secrets_eligible" "$secrets_pruned" "$secrets_kept"
 printf 'retired env files: %d eligible, %d pruned, %d kept\n' "$env_eligible" "$env_pruned" "$env_kept"
 printf 'retired TLS directories: %d eligible, %d pruned, %d kept\n' "$tls_eligible" "$tls_pruned" "$tls_kept"
