@@ -37,12 +37,15 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 
 | Path | Role |
 |------|------|
-| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export`, `purge` |
+| `tenant/tenant.sh <verb> ...` | Verb facade: `provision`, `deprovision`, `list`, `status`, `start`, `stop`, `deploy`, `history`, `export`, `purge`, `logs` |
 | `tenant/export-tenant.sh <id> [--dir <export-root>] [--apply] [--json]` | Plain customer data export (both Postgres databases as custom-format and plain dumps, manifest, checksums); see [Customer data export](#customer-data-export) |
 | `tenant/provision-tenant.sh <id> [--apply] [--reuse-secrets] [--tls-host <host>]... [--no-tls] [--no-sealed]` | Allocate ports, build the env file, require sealed transport, create the tenant certificate (TLS is the default), add the registry row, print the up command |
 | `tenant/deprovision-tenant.sh <id> [--apply [--force]] [--firewall aws-sg]` | Print the down and volume-removal commands; with `--apply`, refuse while containers exist, else remove the row, retire the env file and the certificate directory and remove the tenant's recorded anonymous volumes (named volumes stay); `--firewall aws-sg` also revokes the three public ingress rules |
 | `tenant/purge-tenant.sh <id> (--export-manifest <path> \| --waiver <id>) [--apply] [--json]` | Permanent cleanup of a deprovisioned tenant after a verified export or a waiver; see [Purge a tenant](#purge-a-tenant) |
 | `tenant/purge-state.py` | Helper of `purge-tenant.sh` (Python 3, stdlib only): verifies the export manifest, builds the plan, writes the purge record, removes the local files; never calls the network |
+| `tenant/logs-tenant.sh <id> --since <time> [...]` | Read-only host adapter behind `tenant.sh logs`: validates the id, requires a registered tenant, then runs `logs-redact.py`; takes no lock and writes nothing; see [Logs and retention](#logs-and-retention) |
+| `tenant/logs-redact.py` | Helper of `logs-tenant.sh` (Python 3, stdlib only): selects the tenant's containers by label, reads `docker logs`, redacts, applies the caps and prints the result |
+| `tenant/compose.logs.yml` | Compose overlay added to every tenant command after the base and TLS files: the three `cuvara.tenant.*` labels and the bounded `local` log driver on each service |
 | `tenant/deploy-tenant.sh <id> --image <ref> [--apply]` | Swap the tenant's game server image with health check, smoketest, automatic rollback and release history |
 | `tenant/backup-tenants.sh [--apply] [--tenant <id>]...` | Back up every registered tenant: meta DB, game-state DB and Redis dumped, age-encrypted and copied off host under a per-tenant prefix, with a failure alert; see [DISASTER-RECOVERY.md, Per-tenant backups](DISASTER-RECOVERY.md#per-tenant-backups) |
 | `tenant/restore-tenant.sh <id> (--set <set-id> \| --latest) --identity <file> [--dir <dir>] [--apply] [--force]` | Restore one tenant's offsite set into its registered containers; dry run by default, refuse existing data without `--force` |
@@ -66,6 +69,8 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tests/tenant/deploy_test.sh` | Bash tests for `deploy` and `history`; `tenant_test.sh` runs it as one case |
 | `tests/tenant/export_test.sh` | Offline export contracts (fake docker): dry run writes nothing, `--apply` manifest and checksums, no secrets or other tenants, failure exits non-zero; `tenant_test.sh` runs it as one case |
 | `tests/tenant/purge_test.sh` | Offline purge contracts (fake docker): 18 refusal modes, export and waiver happy paths, dry run, failed-removal retry, backup-lock refusal, tenant id `tenant`, reused ids and per-volume statuses, each checking that another tenant and the main stack stay untouched; `tenant_test.sh` runs it as one case |
+| `tests/tenant/labels_test.sh` | Offline checks of the overlay: service set, labels, per-service caps, the 24 h retention inequality and the 2888 MiB total, compose argument order; `tenant_test.sh` runs it as one case |
+| `tests/tenant/logs_test.sh` | Offline contracts of `tenant.sh logs` with a Docker shim: arguments, tenant isolation, line and byte caps, redaction, JSON shape; `tenant_test.sh` runs it as one case |
 
 `tenant/state/` is listed in `backend/deploy/.gitignore`. Nothing under it is committed.
 `provision-tenant.sh`, `deprovision-tenant.sh` and `deploy-tenant.sh` can still be run directly;
@@ -90,9 +95,10 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `deploy <id> --image <ref>` | `--apply` | Only with `--apply`: `GAMESERVER_IMAGE` in the env file, history file | With `--apply`: image inspect/pull, compose stop/up/ps/exec, container inspect, image rm | With `--apply` | Tenant not registered; env file unreadable; image missing and pull failed; graceful stop failed; TLS configured but `TLS_DIR/tls.crt` missing, `JWT_SECRET` missing or empty in the env file, `TENANT_SMOKETEST_BIN` not an executable file, or `curl` (and `go` without `TENANT_SMOKETEST_BIN`) not on PATH (all aborted before anything stops); health or smoketest failed (rolled back, or rollback failed); lock timeout |
 | `history <id>` | `--json` | No | No | No | Never for a valid id (no file prints the header only) |
 | `export <id>` | `--dir <export-root>`, `--apply`, `--json` | Only with `--apply`: the export directory (0700, files 0600) under the export root | With `--apply`: `docker inspect` and read-only `docker exec` calls to `pg_dump`, `pg_restore --list`, `pg_restore --no-owner --no-privileges -f -` and `psql` (`SHOW server_version`) in the tenant's two Postgres containers | With `--apply` | Tenant not registered; export directory exists; a Postgres container not running or not healthy; a dump failed or is unreadable; lock timeout |
+| `logs <id>` | `--since <time>` (required), `--until <time>`, `--service <name>`, `--max-lines N`, `--max-bytes N`, `--json` | No | `docker ps -a`, `docker inspect`, `docker logs` (read only) | No | Tenant not registered or env file unreadable; Docker read failed; a container with a mismatched project, tenant id or service label; Python 3 missing. Invalid arguments exit `2` |
 
-`--json` is accepted only by `list`, `status`, `history`, `export` and `purge`; `--apply` only by `start`, `stop`
-(and `provision`/`deprovision`/`deploy`/`endpoint`/`export`/`purge` through their scripts); `--dir` only by `export`; `--export-manifest` and `--waiver` only by `purge`; `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`. Any other combination, an unknown
+`--json` is accepted only by `list`, `status`, `history`, `export`, `purge` and `logs`; `--apply` only by `start`, `stop`
+(and `provision`/`deprovision`/`deploy`/`endpoint`/`export`/`purge` through their scripts); `--dir` only by `export`; `--export-manifest` and `--waiver` only by `purge`; `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`; `--since`, `--until`, `--service`, `--max-lines` and `--max-bytes` only by `logs`. Any other combination, an unknown
 verb or a missing id exits `2` with usage on stderr.
 
 Provision requires sealed gameplay transport by default (`GAMESERVER_SEALED=require`), independently
@@ -717,6 +723,164 @@ that a backup or sync job reads.
 The customer restores a dump with standard tooling, for example
 `pg_restore --no-owner -d <scratch-database> meta.dump`.
 
+## Logs and retention
+
+Tenant logs v0 gives every tenant container a tenant label and a bounded local log store, and gives
+the control plane one read-only verb to fetch a time window of one tenant's logs. Logs stay on the
+host. Tenant stacks are not shipped to the platform Loki (see [MONITORING.md](MONITORING.md), "Logs").
+
+### Labels and log driver
+
+`tenant/compose.logs.yml` is added to every tenant compose command after `docker-compose.yml` and
+the optional `docker-compose.tls.yml` (`tenant_compose_args` in `tenant/lib.sh`). It covers the
+default services and the `realtime` profile: `postgres`, `postgres-game`, `postgres-game-roles`,
+`nakama`, `redis`, `gateway` and `gameserver-dotnet`. Every one of them carries:
+
+| Label | Value |
+|-------|-------|
+| `cuvara.tenant.id` | The tenant id (`TENANT_ID`) |
+| `cuvara.tenant.stack` | The compose project (`COMPOSE_PROJECT_NAME`, `rpg-t-<id>`) |
+| `cuvara.tenant.service` | The service name, except `gameserver` for `gameserver-dotnet` |
+
+The overlay merges with the base file, so the game server keeps its `cuvara.log.game` and
+`cuvara.log.server_id` labels. A missing `TENANT_ID` or `COMPOSE_PROJECT_NAME` makes compose fail
+instead of creating an unlabelled container.
+
+Every service uses the Docker `local` log driver with `compress: "true"`. It supports `docker logs`,
+rotates by size and file count and compresses rotated files. Delivery stays blocking (no
+`mode: non-blocking`), so a record is not dropped before it reaches the files.
+
+| Service | `max-size` | `max-file` | Nominal cap |
+|---------|-----------:|-----------:|------------:|
+| `gameserver` (`gameserver-dotnet`) | 64m | 8 | 512 MiB |
+| `gateway` | 64m | 8 | 512 MiB |
+| `nakama` | 128m | 12 | 1536 MiB |
+| `postgres` | 16m | 8 | 128 MiB |
+| `postgres-game` | 16m | 8 | 128 MiB |
+| `redis` | 8m | 8 | 64 MiB |
+| `postgres-game-roles` | 4m | 2 | 8 MiB |
+
+### Sizing for 24 hours
+
+Source of the rates and the full table: `docs/plans/logs-host/rotation-math.md`. A busy stack here
+means one game server at about 200 connected players, the top of the measured I1 bracket. That is a
+planning shape, not a proven capacity, and no load test was run for this change.
+
+Planning rates: game server 5 lines/s at 512 bytes, gateway 5 at 512, Nakama 20 at 512 (the compose
+command sets `--logger.level DEBUG`), each Postgres 1 at 512, Redis 1 at 256, and the one-shot
+`postgres-game-roles` 0.01 at 512.
+
+```text
+daily bytes = lines/s * bytes/line * 86400
+Nakama: 20 * 512 * 86400 = 843.75 MiB raw; +50% margin = 1265.6 MiB
+Nakama retained: (max-file - 1) * max-size = 11 * 128 MiB = 1408 MiB   (more than 1.5 * 843.75)
+Game server: 5 * 512 * 86400 = 210.9 MiB raw; +50% = 316.4 MiB; retained 7 * 64 = 448 MiB
+```
+
+The 50% margin covers record framing, timestamps and bursts. No compression credit is taken. The
+retained figure uses `max-file - 1` because the active file can be empty right after a rotation. Every
+service retains more than 1.5 times its 24-hour volume.
+
+The worst-case configured payload per tenant is `512 + 512 + 1536 + 128 + 128 + 64 + 8 = 2888 MiB`
+(2.82 GiB). Reserve at least **3.5 GiB per tenant for logs alone**, separate from databases, images and
+backups. The sum is not a filesystem quota: overshoot of the last record, filesystem metadata and
+`docker logs` reads of compressed files can need temporary extra space. Rotation limits apply per
+container, so logs of removed or replaced containers that Docker has not deleted are extra.
+
+### Existing tenants
+
+The labels and the driver are properties of a container, so editing the overlay changes nothing for a
+container that already exists. A tenant gets them the next time its containers are recreated:
+`tenant.sh start <id> --apply` or `tenant.sh deploy <id> --image <ref> --apply` (a deploy recreates
+only the game server). Until then those containers have neither the tenant labels nor the new caps,
+and `tenant.sh logs` does not see them because it selects containers by label. Check with
+`docker inspect --format '{{ index .Config.Labels "cuvara.tenant.id" }}' <container>`.
+
+### Fetching logs: `tenant.sh logs`
+
+```bash
+cd backend/deploy
+tenant/tenant.sh logs <id> --since 2026-12-20T08:00:00Z --until 2026-12-20T09:00:00Z --json
+tenant/tenant.sh logs <id> --since 1766217600 --service gateway --max-lines 200
+```
+
+| Flag | Meaning |
+|------|---------|
+| `--since <time>` | Required. RFC 3339 with `Z` or an offset, or Unix seconds |
+| `--until <time>` | Optional, default now |
+| `--service <name>` | One of `gameserver`, `gateway`, `nakama`, `redis`, `postgres`, `postgres-game`, `postgres-game-roles`; default all that exist |
+| `--max-lines N` | Default 1000, hard maximum 5000 |
+| `--max-bytes N` | Default 1048576, hard maximum 4194304 |
+| `--json` | One JSON object on stdout instead of text lines |
+
+The verb is read only: it takes no lock and writes no file, compose or state. It runs `docker ps -a`,
+`docker inspect` and `docker logs` only. It selects containers by both the compose project
+`rpg-t-<id>` and `cuvara.tenant.id=<id>`, then checks the labels of each container again and refuses
+to read from one that does not match. The control plane calls it through its host adapter, not by
+reading Docker itself.
+
+Caps and limits:
+
+- The window must be positive and at most 24 hours; a larger window is refused.
+- Docker reads at most `--max-lines` records per container. After redaction the newest whole records
+  are kept until both caps hold; a record is never cut by the line or byte cap. `byte_count` is the
+  UTF-8 size of the kept records as `<time> <service> <line>\n`, without JSON framing.
+- A single record over 16384 UTF-8 bytes is cut after redaction to a valid UTF-8 prefix plus
+  ` [TRUNCATED]`.
+- A cap that is not a positive integer within its hard maximum, an unknown service or a bad timestamp
+  is refused. The message never echoes the rejected value.
+
+Exit codes: `0` ok; `1` tenant not registered, env file unreadable, or a Docker read, ownership or
+parsing failure (the message is generic and never includes raw log or Docker output); `2` usage or
+invalid arguments (including a bad id, a window over 24 hours and out-of-range caps).
+
+With `--json` the result is:
+
+```json
+{"tenant": "alpha", "since": "...", "until": "...", "services": ["gateway"],
+ "lines": [{"time": "...", "service": "gateway", "stream": "stdout", "line": "..."}],
+ "line_count": 1, "byte_count": 123, "truncated": false,
+ "redacted_count": 0, "lines_truncated": 0}
+```
+
+`lines` is sorted by time. `truncated` is `true` when a line or byte cap dropped a record or a record
+was shortened. `redacted_count` counts replacements in every record read, including records the caps
+dropped; `lines_truncated` counts shortened records the same way. Without `--json`, stdout holds
+`<time> <service> <line>` lines and the same summary, without `lines`, goes to stderr.
+
+### Redaction
+
+Every record is redacted before it is capped or printed. Matched text becomes `[REDACTED]`:
+
+- Every value in the tenant env file of at least 4 characters, except booleans (`true`, `false`,
+  `yes`, `no`, `on`, `off`, `null`, `none`) and unsigned integers such as ports. A value of any length
+  is redacted when its key contains `password`, `secret`, `token`, `key` or `dsn`. Env values are read
+  as text and never evaluated.
+- `Authorization` header values, `Bearer <token>`, three-part JWTs starting with `eyJ`, and
+  credentials in `postgres://` and `postgresql://` URLs.
+- `password`, `secret`, `token`, `key` and `join_token` assignments (`name=value`, `name: value`,
+  JSON `"name": "value"`) and `join token <value>`.
+
+Redaction is pattern based and is not a guarantee. A secret that is not in the env file and has no
+recognizable shape (a token printed on its own, a value split across lines, a transformed or encoded
+copy) passes through unchanged, and a short or common env value may be masked in unrelated text.
+Treat the output as sensitive and do not forward it to an untrusted party.
+
+### Retention and limits
+
+- Logs are **host-local**. There is no off-host copy: the host backup covers databases and Redis, not
+  container logs, and no tenant log shipper exists.
+- **Size, not time, bounds retention.** Rotation deletes the oldest file when `max-file` is reached, so
+  a quiet service keeps logs for longer than 24 hours and a stack above the planning shape (more
+  than about 200 players, more verbose levels, longer lines, error loops, attacks) can rotate sooner.
+  Only the sizing above is documented, not a measured retention.
+- Removing a container deletes its logs. `stop --apply` (compose down), a recreate and a purge end
+  local retention for that container immediately. This is diagnostic retention, not an archive or an
+  audit trail.
+- The window is capped at 24 hours per call and the caps above apply; a caller needing more makes
+  several calls.
+- Existing containers keep the old driver and have no tenant labels until recreated (see above).
+
 ## Deploy, rollback and history
 
 ```bash
@@ -1267,10 +1431,12 @@ bash backend/deploy/tests/tenant/endpoint_test.sh # endpoint, firewall plan/appl
 bash backend/deploy/tests/tenant/restore_test.sh  # offline restore, real helpers with fake tools
 bash backend/deploy/tests/tenant/export_test.sh   # offline customer data export, fake docker
 bash backend/deploy/tests/tenant/purge_test.sh    # offline purge: proofs, refusals, isolation, record
+bash backend/deploy/tests/tenant/labels_test.sh   # tenant labels, log caps, 24 h retention inequality
+bash backend/deploy/tests/tenant/logs_test.sh     # offline `logs` verb: isolation, caps, redaction, JSON
 ```
 
 `tenant_test.sh` also runs `deploy_test.sh`, `backup_test.sh`, `restore_test.sh` and
-`export_test.sh` and `purge_test.sh` as aggregate cases, so the CI tenant command includes all five suites. The restore
+`export_test.sh` and `purge_test.sh` as aggregate cases, and also `labels_test.sh` and `logs_test.sh`, so the CI tenant command includes all of these suites. The restore
 suite covers refusal when writer shutdown flushes data, automatic writer restart,
 and the recovery command when that restart fails.
 
