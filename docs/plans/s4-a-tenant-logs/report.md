@@ -4,7 +4,7 @@ PASS: PR pending, CI pending (server leg only; QA PASS at 90c079f8)
 
 Candidate SHA: 90c079f8be1f2f7b05b5f14b40d4ad56bfd3d904   (`git rev-parse HEAD` in the QA tree: 90c079f8be1f2f7b05b5f14b40d4ad56bfd3d904 - equal)
 QA agent: claude   Implementers: logs-host (fetch, labels, docs, merge-develop): claude
-Tree: C:/Workspaces/UnityIndie/int-tenant-logs-v0 (integration checkout); suites run on a `git archive` copy of 90c079f8 (and of base a183ad54) in WSL Ubuntu 24.04, native ext4 /tmp
+Tree: ${RPG_FACTORY_WORKSPACE}/int-tenant-logs-v0 (integration checkout); suites run on a `git archive` copy of 90c079f8 (and of base a183ad54) in WSL Ubuntu 24.04, native ext4 /tmp
 
 ## Acceptance criteria
 | Task | Criterion | State | Evidence |
@@ -17,7 +17,7 @@ Tree: C:/Workspaces/UnityIndie/int-tenant-logs-v0 (integration checkout); suites
 `run-checks.py --repo server --paths <14 changed backend/deploy paths> --tier fast` (evidence run `server-20261220T205740-35708-9fbb0a7c`): no registry check routes to these paths.
 | Tier | Check | State | Evidence |
 |---|---|---|---|
-| fast | runner/canonical-checkout-guard | PASS | canonical checkout C:\Workspaces\UnityIndie\rpg-mmo-server unchanged |
+| fast | runner/canonical-checkout-guard | PASS | canonical checkout ${RPG_FACTORY_WORKSPACE}/rpg-mmo-server unchanged |
 | plan | tenant deploy script tests green (tests/tenant) | PASS | WSL Linux, `bash backend/deploy/tests/tenant/tenant_test.sh` at 90c079f8: `RESULT=PASS (182 cases, 0 failures)`, exit=0 (same command as CI job "Test deploy shell scripts offline", `.github/workflows/ci.yml:64`) |
 | plan | shellcheck clean on changed scripts | PASS | ShellCheck 0.9.0 (WSL), `shellcheck -x -S warning`: new scripts `tenant/logs-tenant.sh`, `tests/tenant/labels_test.sh`, `tests/tenant/logs_test.sh` rc=0, 0 findings. Modified pre-existing scripts carry pre-existing findings only; all-severity finding counts head vs base are identical (lib.sh 18/18, tenant.sh 5/5, provision-tenant.sh 11/11, tenant_test.sh 6/6, deploy_test.sh 9/9, rotate_test.sh 63/63, secrets_test.sh 96/96): the change adds 0 findings. Remaining info-level findings in new files: logs-tenant.sh 2x SC2119, labels_test.sh SC2030/SC2031, logs_test.sh 167x SC2317 (indirectly invoked test functions) |
 | plan | CI green on the PR | NOT_RUN at QA | runs after push in step 4; recorded in the run report |
@@ -49,7 +49,7 @@ Fixed: none
 - none
 
 ## Gate
-Command: `python3 -B 'C:\Workspaces\UnityIndie\rpg-factory\scripts\factory-pipeline.py' gate 'C:\Users\duycu\.claude\plans\s4-a-tenant-logs.plan.json'`   Result: NOT READY (exit 1)
+Command: `python3 -B ${RPG_FACTORY_WORKSPACE}/rpg-factory/scripts/factory-pipeline.py gate s4-a-tenant-logs.plan.json`   Result: NOT READY (exit 1)
 - Blockers (first run, without `--allow-same-model`):
   - `BLOCKER hub: integration branch feat/logs/tenant-logs-v0 does not exist`
   - `BLOCKER platform: integration branch feat/logs/tenant-logs-v0 does not exist`
