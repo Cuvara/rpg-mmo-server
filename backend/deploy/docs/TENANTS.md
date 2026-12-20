@@ -1425,10 +1425,16 @@ leave it in place while the tenant runs.
 
 The 2026-12-20 live drill ([the tenant secrets drill](drills/2026-12-20-tenant-secrets.md)) covered
 migration and all seven rotation classes on the pre-file-delivery implementation, where secrets
-reached containers through the environment. The re-drill of the current file-delivery implementation
-is recorded in `drills/` (a dated `tenant-secrets` file; it supersedes the 2026-12-20 run for
-file-delivery claims). Reboot recovery and the failure paths above have offline regression coverage;
-the original live drill did not exercise these fixes.
+reached containers through the environment (all seven `config.v2.json` files held secrets). The
+re-drill of the file-delivery implementation at `803659a5` is
+[drills/2026-12-20-tenant-secrets-files.md](drills/2026-12-20-tenant-secrets-files.md): 11 audits found
+0 files holding a tenant secret in Docker `config.v2.json` and `hostconfig.json`, `docker inspect`
+output, the state and deploy directories, the Compose files and the host temp directories, after
+deploy, after each of the seven rotations, after stop/start and after a simulated reboot; every
+rotation class passed its smoke (17 smokes, 119 passed, 0 failed, 51 skipped for the missing
+`GAME_DB_URL`); a plain `docker start` after the runtime directory vanished failed closed and
+`start --apply` recovered. The reboot was simulated (the shared Docker daemon and the VM were not
+restarted), so a real reboot is not drilled.
 
 ### Rotate a secret class
 

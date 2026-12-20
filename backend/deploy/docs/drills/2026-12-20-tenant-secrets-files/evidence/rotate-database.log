@@ -1,0 +1,40 @@
+Tenant: tsecf1220
+Secret class: database
+Keys: POSTGRES_PASSWORD POSTGRES_GAME_PASSWORD POSTGRES_GAME_APP_PASSWORD GAME_DB_URL
+Recreate services: nakama postgres-game-roles gameserver-dotnet
++ docker compose -p rpg-t-tsecf1220 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-secrets.yml --env-file tenant/state/env/tsecf1220.env --profile realtime up -d --no-deps --force-recreate nakama postgres-game-roles gameserver-dotnet
+ Container rpgt-tsecf1220-nakama Recreate 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Recreate 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Recreated 
+ Container rpgt-tsecf1220-gameserver Recreate 
+ Container rpgt-tsecf1220-nakama Recreated 
+ Container rpgt-tsecf1220-gameserver Recreated 
+ Container rpgt-tsecf1220-nakama Starting 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Starting 
+ Container rpgt-tsecf1220-nakama Started 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Started 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Waiting 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Exited 
+ Container rpgt-tsecf1220-gameserver Starting 
+ Container rpgt-tsecf1220-gameserver Started 
++ docker compose -p rpg-t-tsecf1220 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-secrets.yml --env-file tenant/state/env/tsecf1220.env --profile realtime ps -q gameserver-dotnet
++ docker inspect --format $'{{.State.Status}}\t{{.Image}}' d5eb9da3d78af11b60fbb1567d4be83013598d59fdd7011b8580c44cf7c3069d
++ docker compose -p rpg-t-tsecf1220 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-secrets.yml --env-file tenant/state/env/tsecf1220.env --profile realtime exec -T redis sh -c REDISCLI_AUTH=\$\(cat\ /run/tenant-secrets/REDIS_PASSWORD\)\ redis-cli\ --no-auth-warning\ hget\ servers:id:gs-dotnet-map_01\ addr
++ curl -fsS --max-time 5 http://127.0.0.1:20003/status
+health gameserver-dotnet attempt 1: container=ok heartbeat=ok status=ok
++ cd ../smoketest
++ SMOKE_SEALED=1 SMOKE_ENCODING=proto
++ timeout 120 /home/ubuntu/tsecf-drill-20261220/smoketest -nakama-url https://localhost:20008 -gateway-addr :20000 -map-id map_01 -nakama-tls-cert /dev/shm/tsecf1220-runtime/tsecf1220/tls/tls.crt -gateway-tls-cert /dev/shm/tsecf1220-runtime/tsecf1220/tls/tls.crt
+--- smoke test summary ---
+PASS  nakama_health              23ms  https://localhost:20008/healthcheck
+PASS  device_auth                17ms  device_id=smoketest-d5176af40d7ed1a6
+PASS  gateway_token_rpc           2ms  user_id=7b3603de-73e9-4967-8aae-32f82e6b7b03
+PASS  gateway_auth               13ms  gateway=tcp map=map_01 server=:20002 (kcp)
+PASS  gameserver_join          1.123s  snapshots=16 (keyframes=1 deltas=15) final_x=5.53 ack_tick=10 sealed=true binding_verified=false identity_key=true identity_checked=true key_hop_authenticated=true server_identity_verified=true
+PASS  nakama_account             12ms  user=7b3603de-73e9-4967-8aae-32f82e6b7b03 username=VmqdqtOjbT devices=1
+PASS  nakama_profile              7ms  player/profile level=1 display_name=VmqdqtOjbT
+SKIP  gamestate_migrations         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_player_row         0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SKIP  gamestate_reload             0s  GAME_DB_URL is unset — game-state persistence NOT verified (set it, or pass --require-db to make this a failure)
+SMOKE=PASS
+APPLIED: rotated database for tenant tsecf1220

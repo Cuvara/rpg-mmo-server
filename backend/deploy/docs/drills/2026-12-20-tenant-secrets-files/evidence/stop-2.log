@@ -1,0 +1,40 @@
+Run from backend/deploy:
+docker compose -p rpg-t-tsecf1220 -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/compose.runtime-secrets.yml --env-file tenant/state/env/tsecf1220.env --profile realtime down
+Remove watch target file: /home/ubuntu/tsecf-drill-20261220/candidate/backend/deploy/tenant/watch/tsecf1220.targets
+ Container rpgt-tsecf1220-gateway Stopping 
+ Container rpgt-tsecf1220-gameserver Stopping 
+ Container rpgt-tsecf1220-nakama Stopping 
+ Container rpgt-tsecf1220-gateway Stopped 
+ Container rpgt-tsecf1220-gateway Removing 
+ Container rpgt-tsecf1220-gateway Removed 
+ Container rpgt-tsecf1220-nakama Stopped 
+ Container rpgt-tsecf1220-nakama Removing 
+ Container rpgt-tsecf1220-nakama Removed 
+ Container rpgt-tsecf1220-postgres Stopping 
+ Container rpgt-tsecf1220-postgres Stopped 
+ Container rpgt-tsecf1220-postgres Removing 
+ Container rpgt-tsecf1220-postgres Removed 
+ Container rpgt-tsecf1220-gameserver Stopped 
+ Container rpgt-tsecf1220-gameserver Removing 
+ Container rpgt-tsecf1220-gameserver Removed 
+ Container rpgt-tsecf1220-redis Stopping 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Stopping 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Stopped 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Removing 
+ Container rpg-t-tsecf1220-postgres-game-roles-1 Removed 
+ Container rpgt-tsecf1220-postgres-game Stopping 
+ Container rpgt-tsecf1220-redis Stopped 
+ Container rpgt-tsecf1220-redis Removing 
+ Container rpgt-tsecf1220-postgres-game Stopped 
+ Container rpgt-tsecf1220-postgres-game Removing 
+ Container rpgt-tsecf1220-redis Removed 
+ Container rpgt-tsecf1220-postgres-game Removed 
+ Network rpg-t-tsecf1220_default Removing 
+ Network rpg-t-tsecf1220_gameserver-edge Removing 
+ Network rpg-t-tsecf1220_gameserver-data Removing 
+ Network rpg-t-tsecf1220_default Removed 
+ Network rpg-t-tsecf1220_gameserver-data Removed 
+ Network rpg-t-tsecf1220_gameserver-edge Removed 
+Remove recorded anonymous volume: 3c5264cfccc027ea6377792b2ee3503cd45e1a60f4ff6663829e58383c311fe1
+3c5264cfccc027ea6377792b2ee3503cd45e1a60f4ff6663829e58383c311fe1
+APPLIED: stopped rpg-t-tsecf1220
