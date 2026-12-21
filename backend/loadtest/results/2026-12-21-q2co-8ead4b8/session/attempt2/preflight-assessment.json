@@ -1,0 +1,12 @@
+{
+  "started_at": "2026-12-21T03:13:41.117866+00:00",
+  "finished_at": "2026-12-21T03:13:50.213147+00:00",
+  "phase": "read-only preflight",
+  "blocking_conditions": [],
+  "cd_active": 0,
+  "hold_files_present": [],
+  "generator_state": "stopped",
+  "remote_mutations": 0,
+  "memory_available_mib": 5398.640625,
+  "disk_available_mib": 13010.31640625
+}

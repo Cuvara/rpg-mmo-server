@@ -1,0 +1,21 @@
+{
+  "at": "2026-12-21T03:41:11.170943+00:00",
+  "json_files_parsed": 48,
+  "json_errors": 0,
+  "result_files_scanned": 50,
+  "new_helper_and_report_files_scanned": 5,
+  "appended_record_regions_scanned": 1,
+  "patterns": [
+    "IPv4",
+    "account_id",
+    "cloud_resource_id",
+    "cloud_hostname",
+    "cloud_DNS",
+    "private_key",
+    "secret_assignment"
+  ],
+  "findings": [],
+  "sections_1_through_5_preserved": true,
+  "git_diff_check_exit": 0,
+  "test_suites_run": 0
+}

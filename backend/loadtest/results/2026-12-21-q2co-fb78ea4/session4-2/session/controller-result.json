@@ -1,0 +1,89 @@
+{
+  "at": "2026-12-21T06:36:16.903860+00:00",
+  "controller": "RAN",
+  "reason": null,
+  "runs": [
+    {
+      "run": "q2co-20261221-s4-smoke-m01",
+      "generator_exit": 0,
+      "invalid": [
+        "3.5 host samples 15",
+        "3.5 tick samples map01: 15",
+        "3.5 docker stats samples map01: 4",
+        "3.5 received ratio map01: 1.0714285714285714",
+        "3.5 tick samples map02: 15",
+        "3.5 docker stats samples map02: 4"
+      ],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261221-s4-smoke-m02",
+      "generator_exit": 0,
+      "invalid": [
+        "3.5 host samples 15",
+        "3.5 tick samples map01: 15",
+        "3.5 docker stats samples map01: 4",
+        "3.5 tick samples map02: 15",
+        "3.5 docker stats samples map02: 4",
+        "3.5 received ratio map02: 1.0714285714285714"
+      ],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261221-s4-c0-r1",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261221-s4-A-r1",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261221-s4-B-r1",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261221-s4-A-r2",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261221-s4-B-r2",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261221-s4-A-r3",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261221-s4-B-r3",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261221-s4-Ap-r1",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261221-s4-c0-r2",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    }
+  ],
+  "cleanup_errors": [],
+  "note": "no verdict here (A3.2); validity and rules are in analyze4.py output and the record"
+}

@@ -1,0 +1,15 @@
+    PID USER     %CPU   RSS ELAPSED COMMAND
+   2627 root     28.8 242668 1129148 dockerd
+1434015 root      1.0 53688 1032809 containerd
+ 361348 65532     0.9 59864     553 GameServer
+ 361493 65532     0.8 60528     552 GameServer
+ 326162 65532     0.8 42296    1071 GameServer
+ 331871 65532     0.8 47832     993 GameServer
+ 331701 65532     0.8 48316     993 GameServer
+ 360367 root      0.6  9156     559 redis-server
+3500448 root      0.5  5704  557686 redis-server
+3106301 root      0.5  4788  568163 redis-server
+ 385596 ubuntu    0.5 124864  81939 MainThread
+1770964 root      0.4 68028  487181 pyroscope
+1691135 root      0.4 81648   56178 MainThread
+1770955 root      0.4 69264  487181 otelcol-contrib

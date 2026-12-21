@@ -1,0 +1,7 @@
+{
+  "at": "2026-12-21T06:35:50.117917+00:00",
+  "action": "clear",
+  "before": "owner=cohost-load\ntask=q2-cohost-load\nexpires=2026-12-21T06:55:25Z\nnote=registered session 2\n",
+  "current_absent": true,
+  "legacy_absent": true
+}

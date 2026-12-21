@@ -1,6 +1,6 @@
 # Tier sizing — draft customer tiers from measured cells only (I5)
 
-**Status: DRAFT, 2026-12-14 (G1 rows updated 2026-12-17 from the G1 A/B record; tenant density rows updated 2026-12-17 from the density record).** Task I5 of the hosting backlog. This document turns the
+**Status: DRAFT, 2026-12-14 (G1 rows updated 2026-12-17 from the G1 A/B record; tenant density rows updated 2026-12-17 from the density record; Standard co-hosted rows updated 2026-12-21 from the Q2 record, result FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading, no passing cell).** Task I5 of the hosting backlog. This document turns the
 measurements that exist into a draft tier list. It adds no measurement and runs nothing.
 
 **What this document is not.**
@@ -27,6 +27,7 @@ Sources (all in this repository):
 | I1 | `backend/docs/measurements/2026-12-10-load-i1.md` (raw: `backend/loadtest/results/2026-12-10-develop-7f3ded9-load-i1/`) |
 | G1 A/B | `backend/docs/measurements/2026-12-16-g1-ab.md` (raw: `backend/loadtest/results/2026-12-16-g1-ab-0bce2f3/`): A/B of three images on a dedicated server host, 2026-12-16 |
 | Density | `backend/docs/measurements/2026-12-17-tenant-density.md` (raw: `backend/loadtest/results/2026-12-17-density-c854df9/`, second session, sections 12-16; the first session `2026-12-17-density-9ba863a/` was BLOCKED before any timed run, sections 4-10): Starter tenant stacks provisioned by the real tenant scripts on a dedicated host, 2026-12-16 UTC |
+| Q2 | `backend/docs/measurements/2026-12-21-q2-cohost-load.md` (raw: `backend/loadtest/results/2026-12-21-q2co-fb78ea4/session4-2/`, section 10; sessions 1-3 measured nothing and their run ids are void): one throwaway Standard tenant (two map-server containers, one stack) on the shared `m7i-flex.large` test VM, 25 + 25 sealed bots, 2026-12-21. **Verdict FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading** (section 10 and 3.2) |
 | D1 | `backend/docs/measurements/2026-12-09-load-d1.md` |
 | I2 | `backend/docs/measurements/2026-12-09-bandwidth-i2.md` |
 | I3 | `backend/docs/measurements/2026-12-09-soak-i3.md` |
@@ -197,7 +198,7 @@ G4 (client frame time) is a client gate and does not depend on the server contai
 
 | VM size | Map-server containers loaded at once | Tenant stacks | Evidence |
 |---|---|---|---|
-| `m7i-flex.large`, 2 vCPU / 7.6 GiB | **1** measured (sections 2 and 3.1). **2 or more simultaneously loaded: UNKNOWN** | **UNKNOWN.** The host already ran two compose projects (`rpg-mmo-meta`, `rpg-tc-*`) plus `studio-hub`, but only one carried load and neither carried players | `i1-20261210-p025-r1..r3` ... `p200`; I1 §2, §5.3 |
+| `m7i-flex.large`, 2 vCPU / 7.6 GiB | **1** measured (sections 2 and 3.1). **2 loaded at once, inside one Standard stack, 25 + 25 players: measured once, verdict FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading, no passing cell** (Q2 record section 10). `map_01` counted **3** tick overruns in one 60 s window with both containers loaded (`q2co-20261221-s4-B-r1`; P2 allows at most 2). Every other rule passed on both containers in all three valid B runs: base-tick p99 2.55-4.13 ms against 8.33 ms (`q2co-20261221-s4-B-r1..r3`; `q2co-20261221-s4-A-r1..r3` with only `map_01` loaded: 2.33-2.39 ms), downstream 29.22-31.22 KiB/s per client against 48.83, max snapshot gap 96.66-206.96 ms against 250, 8 of 20 `gamestate` connections at peak, 0 failed players. The control rule counts **no co-hosting effect** (B minus control median p99 +0.65 ms on both containers, below the 1.25 and 1.59 ms thresholds), so the P2 failure is **not attributed to co-hosting**; the control is formally not valid because the drift check failed by 0.5 points of host busy (`q2co-20261221-s4-c0-r2` against `q2co-20261221-s4-c0-r1`, +3.5 against a limit of 3), and record 10.4's control-invalid alternative is included in the final wording above. The host read 71.0% and 74.5% busy with no player (`q2co-20261221-s4-c0-r1`, `q2co-20261221-s4-c0-r2`), against 21% expected, mostly `dockerd` serving the registered samplers and co-tenant collectors; that load was not separated. This is one shape, one VM and one day, not a capacity (ADR-7). **Tenant stacks at 2 or more loaded containers: UNKNOWN** | **UNKNOWN.** The host already ran two compose projects (`rpg-mmo-meta`, `rpg-tc-*`) plus `studio-hub`, but only one carried load and neither carried players in I1; in Q2 one throwaway Standard tenant ran beside them | `i1-20261210-p025-r1..r3` ... `p200`; I1 §2, §5.3; `q2co-20261221-s4-c0-r1`, `s4-A-r1..r3`, `s4-B-r1..r3`, `s4-Ap-r1`, `s4-c0-r2` (Q2 §10.2, §10.4) |
 | Any other size (for example 2 vCPU larger RAM, 4, 8, 16 vCPU) | UNKNOWN (measured) | UNKNOWN (measured). A labelled **ESTIMATE (linear), not measured** projection for nominal 4, 8, 16 and 32 GiB hosts is in 3.3; it is arithmetic on the one measured host, not a reading | no run on any other size |
 | A dedicated host with no co-tenant stack (`c7i-flex.large`, 2 vCPU / 3 812 MiB, 2026-12-16) | **1** measured at 25, 50 and 100 players, plus one no-limit cell at 100. **2 or more simultaneously loaded: UNKNOWN** | **UNKNOWN in that record** (no tenant stack ran there); the density run in the next row measured it | `g1ab-20261216-b-p025-r1..r3`, `b-p050-r1..r3`, `b-p100-r1..r3`, `b-nocap-p100-r1..r3` (G1 A/B §5); host idle busy 2.0%, `g1ab-20261216-c0-idle-r1`, `-r2` |
 | Same dedicated host shape (`c7i-flex.large`, 2 vCPU / 3 812 MiB, no swap, 8 GiB root volume), **N Starter tenant stacks at once**, each provisioned by the real tenant scripts (six long-running services, one map-server container each, 25 sealed bots per tenant when loaded) | **6** loaded at once (one container per Starter stack, 25 sealed bots each), first fail at 7 on rule S2 (tick). This is six separate stacks, not the Standard shape (two containers sharing one stack), which stays UNKNOWN | **Loaded: 6 last pass / 7 first fail, binding rule S2 (tick).** **Idle: 9 last pass / 10 first fail, binding rule S7 (tenant start, Docker address-pool exhaustion), not memory.** One host shape, one mix, synthetic bots that never attack; neither number is a capacity (ADR-7). See 3.3 | Loaded `dens-20261217-n01-p025-r1..r3` ... `n06-p025-r1..r3` (3 valid runs each) and the stop run `dens-20261217-n07-p025-r1`; idle `dens-20261217-n01-idle-r1,r2,r4` (r3 INVALID, generator CPU/steal) and `n02-idle-r1..r3` ... `n09-idle-r1..r3`; controls `dens-20261217-c0-r1..r3`; density record §14.1, §14.2 |
@@ -213,8 +214,17 @@ G4 (client frame time) is a client gate and does not depend on the server contai
 2. **Multi-container per-host sweep.** An I1-style sweep with N map-server containers
    loaded at once on one host, three runs per N, idle controls at both ends. **Done for N Starter
    tenant stacks of one container each on the dedicated `c7i-flex.large` (3.3; density record
-   §14; `dens-20261217-*`).** Not done: two containers loaded at once inside one stack (the
-   Standard shape; the tenant scripts can now provision it, issue #566, see 4.2.1, but no loaded run exists), and any other VM size.
+   §14; `dens-20261217-*`).** Two containers loaded at once inside one stack (the Standard shape;
+   the tenant scripts can provision it, issue #566, see 4.2.1) **ran once on the shared
+   `m7i-flex.large` on 2026-12-21 (Q2 record, run ids `q2co-20261221-s4-*`) with result **FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading**:
+   `map_01` counted 3 tick overruns in one window with both containers loaded
+   (`q2co-20261221-s4-B-r1`), one above the allowed 2. Every other rule passed on both containers
+   in three of three valid B runs, and the control rule counts no co-hosting effect (the failure is
+   not attributed to co-hosting). The host was already about 71% busy with no player, so this
+   reading is not a clean one (control formally not valid, drift check failed by 0.5 points).
+   **The run is not closed: no passing co-hosted cell exists.** Next, per Q2 section 10.8, a new
+   pre-registration that first measures the sampler cost (for example a no-player control with the
+   samplers off), then repeats the B arm for three valid runs. Not done: any other VM size.
    Open follow-ups from that record: a Docker address-pool setting so the idle bracket is not
    cut by the pool, a received-snapshot ratio with remote metrics off, a paced N=0 control and
    `c0post` drift runs.
@@ -227,7 +237,7 @@ G4 (client frame time) is a client gate and does not depend on the server contai
    is not run.
 4. **One run per other VM size** the owner wants to sell, using run 2.
 
-Until run 1 and the Standard-shape part of run 2 exist, the only stacks-per-VM readings in this
+Until run 1 and a passing Standard-shape part of run 2 exist (the 2026-12-21 attempt failed P2), the only stacks-per-VM readings in this
 file are the 3.3 brackets for Starter stacks on one dedicated host shape; no number here says how
 many stacks or map servers fit on any other VM, and none is a capacity.
 
@@ -329,7 +339,7 @@ Size to the cells below, not to the first failing level:
 | Tier (draft names) | Map-server containers | Players per container | Players per stack (arithmetic) | Status of each number |
 |---|---|---|---|---|
 | **Starter** | 1 | 25 | 25 | Fully covered: G1 `i1-20261210-p025-r1..r3`, G2 at the declared mix (owner decision), G7 `i1-20261210-p025-r1..r3`. G3 open, G5 partly met (section 2.1) |
-| **Standard** | 2 (`map_01` and `map_02`; ADR-2 gives each map its own container), sharing one set of shared services | 25 | 50 | **Per-container cells only.** Two containers loaded at once on one host is **UNKNOWN** (section 3.2, closing run 2). The second-map container exists in compose (`docker-compose.override.yml:68`) and has been measured **idle** only: 0.7-0.8% CPU (I1 §5.3) and 177.8-182.3 MiB of 256 MiB memory (`i1-20261210-c0-idle-r1`, `i1-20261210-c0-idle-r2`, 1.4). Its 8x idle memory was the #557 idle leak (about 0.10 MiB/min of uptime), now fixed: after the fix both containers idle at the same memory and load 25 players at 45.8-48.2 MiB `docker stats` max on the default enemy mix (`m557-20261215-loaded2-base`, `m557-20261215-loaded2-fix`, `measurements/2026-12-15-map02-memory-557.md`; dev PC, not the I1 VM). **Headroom:** 256 MiB per map container stays. The largest measured working set is 162 MiB at 200 players (I1), and with the leak fixed uptime no longer eats into the margin. Two containers loaded at once on one host stays UNKNOWN (section 3.2 run 2) |
+| **Standard** | 2 (`map_01` and `map_02`; ADR-2 gives each map its own container), sharing one set of shared services | 25 | 50 | **Per-container cells only; the one co-hosted run: FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading.** Two containers loaded at once on one host was run once on the shared `m7i-flex.large` (2026-12-21, Q2 record section 10): `map_01` counted 3 tick overruns in one 60 s window with both containers loaded at 25 players each (`q2co-20261221-s4-B-r1`; P2 allows at most 2), every other rule passed on both containers in all three valid B runs (`q2co-20261221-s4-B-r1..r3`, tick p99 2.55-4.13 ms), and the control rule counts no co-hosting effect, so the failure is not attributed to co-hosting. The control is formally not valid (drift check failed by 0.5 points of host busy) and the host read 71.0-74.5% busy with no player (`q2co-20261221-s4-c0-r1`, `q2co-20261221-s4-c0-r2`). **No passing cell exists, so the two-container cell stays open** (section 3.2, closing run 2); it is not a capacity, a CCU or a price (ADR-7). The second-map container exists in compose (`docker-compose.override.yml:68`) and has been measured **idle in I1; loaded once in Q2 (see above)**: 0.7-0.8% CPU (I1 §5.3) and 177.8-182.3 MiB of 256 MiB memory (`i1-20261210-c0-idle-r1`, `i1-20261210-c0-idle-r2`, 1.4). Its 8x idle memory was the #557 idle leak (about 0.10 MiB/min of uptime), now fixed: after the fix both containers idle at the same memory and load 25 players at 45.8-48.2 MiB `docker stats` max on the default enemy mix (`m557-20261215-loaded2-base`, `m557-20261215-loaded2-fix`, `measurements/2026-12-15-map02-memory-557.md`; dev PC, not the I1 VM). **Headroom:** 256 MiB per map container stays. The largest measured working set is 162 MiB at 200 players (I1), and with the leak fixed uptime no longer eats into the margin. A passing two-container reading does not exist (section 3.2 run 2: FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading, `q2co-20261221-s4-B-r1`) |
 | **Plus** (owner decision 2026-12-14) | 1 | 50 | 50 | G1 passes both thresholds 3/3 (2.42 ms, `i1-20261210-p050-r1..r3`, margin 3.4x to 8.33 ms), G2 39.4 KB/s (38.5 KiB/s) PASS. The owner widened the committed mix to 50 players + 300 enemies per map server on 2026-12-14 (section 4.3), so this cell is now committed. Margin to the 8.33 ms last pass (100) is a factor of 2, not 4 |
 
 ### 4.2.1 Provisioning Standard (issue #566)
@@ -348,9 +358,12 @@ issue #565) and the downgrade refusal rules are in `deploy/docs/TENANTS.md`, sec
 servers".
 
 **This is provisioning only; it adds no measurement.** The loaded co-hosted run (section 3.2, closing run 2: both
-containers loaded at once on one host, `docker stats` on both) is **still open**, and so is the #557 follow-up
-named in 4.3. Until they run, no capacity, player ceiling or tier CCU is claimed for a Standard tenant; the
-per-container cells in 4.2 are the only readings. The tenant watch probe covers `map_01` only, so a Standard
+containers loaded at once on one host, `docker stats` on both) is **still open**. **Status 2026-12-21:** it ran
+once on a throwaway Standard tenant (Q2 record, `q2co-20261221-s4-*`) with result **FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading** (`map_01`, 3 tick
+overruns in one window, `q2co-20261221-s4-B-r1`); the other rules passed, no co-hosting effect is counted, and
+the control is formally not valid, so it did not close. The #557 follow-up named in 4.3 is measured and fixed
+(GitHub issue closed 2026-12-15). Until a co-hosted run passes, no capacity, player ceiling or tier CCU is claimed
+for a Standard tenant; the per-container cells in 4.2 are the only passing readings. The tenant watch probe covers `map_01` only, so a Standard
 tenant's `map_02` server is not alerted on.
 
 ### 4.3 Owner decisions (2026-12-14)
@@ -362,7 +375,15 @@ tenant's `map_02` server is not alerted on.
    **#557 status (2026-12-15):** cause measured and fixed (idle enemy-id churn leak, about
    0.10 MiB/min of uptime; `measurements/2026-12-15-map02-memory-557.md`). The container limit
    stays 256 MiB: the leak, not content, used the headroom, and the fixed server no longer
-   consumes it with uptime. The section 3.2 run 2 is still open.
+   consumes it with uptime. The GitHub issue is closed (2026-12-15).
+   **Section 3.2 run 2 status 2026-12-21: attempted once with result FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading, so it is still open.**
+   One throwaway Standard tenant, 25 + 25 sealed bots, three valid B runs (`q2co-20261221-s4-B-r1..r3`):
+   `map_01` counted 3 tick overruns in one window in `q2co-20261221-s4-B-r1` (P2 allows 2); every
+   other rule passed on both containers, no co-hosting effect is counted, and the control is formally
+   not valid (drift check failed by 0.5 points of host busy). The host read 71.0-74.5% busy with no
+   player (`q2co-20261221-s4-c0-r1`, `q2co-20261221-s4-c0-r2`). Record:
+   `measurements/2026-12-21-q2-cohost-load.md` section 10. This item stays a condition before the
+   first Standard customer goes live.
 2. **The committed mix is widened to 50 players + 300 enemies per map server**, so the 1x50 cell
    becomes the **Plus** tier. G2 is now committed at 25 and at 50 players (28.4 and 38.5 KiB/s,
    `i1-20261210-p025-r1..r3`, `i1-20261210-p050-r1..r3`); 100 and 200 players stay an accepted
@@ -494,6 +515,7 @@ For a reviewer who wants to grep. Raw results live under `backend/loadtest/resul
 | Tenant density (`c854df93`; second session of `2026-12-17-tenant-density.md`) | `dens-20261217-c0-r1..r3`, `dens-20261217-smoke-n01`, `dens-20261217-n01-idle-r1,r2,r4` (r3 INVALID), `dens-20261217-n02-idle-r1..r3` ... `n09-idle-r1..r3`, `dens-20261217-n01-p025-r1..r3` ... `n06-p025-r1..r3`, `dens-20261217-n07-p025-r1` (stop run). `n10` idle was not run (tenant start failed); `c0post-r1..r3` NOT RUN. The first session (`9ba863a`) issued no run id |
 | I4 | `churn-i4-c0-ctrl-20261209T123944Z`, `churn-i4-c1-abrupt-20261209T125233Z`, `churn-i4-c2-graceful-20261209T130605Z`, `churn-i4-c3-abrupt-long-20261209T131939Z`, `churn-i4-lc1-loss5-abrupt-20261209T141241Z`, `churn-i4-lc2-jitter-abrupt-20261209T142616Z` |
 | #557 idle memory (`07d649c0` against the fix, dev PC) | `m557-20261215-idle-before`, `m557-20261215-idle-noenemies`, `m557-20261215-idle-after`, `m557-20261215-loaded2-base`, `m557-20261215-loaded2-fix`, `m557-20261215-retain-bench` |
+| Q2 co-hosted Standard tenant (`fb78ea48`; session 4 of `2026-12-21-q2-cohost-load.md`, section 10) | `q2co-20261221-s4-c0-r1`, `q2co-20261221-s4-A-r1..r3`, `q2co-20261221-s4-B-r1..r3`, `q2co-20261221-s4-Ap-r1`, `q2co-20261221-s4-c0-r2` (10 timed runs, all valid). Sessions 1-3 issued no valid run id; the session-3 ids (`session3-run2` .. `run10`) are void |
 | Rendered-client soak (outside this repo's measurements) | `20261023T071851Z-S09-i9fl` (Gates G3) |
 
 Related: `READINESS-GATES.md`, `ARCHITECTURE-DECISIONS.md` (ADR-7), `deploy/docs/TENANT-ISOLATION.md`,

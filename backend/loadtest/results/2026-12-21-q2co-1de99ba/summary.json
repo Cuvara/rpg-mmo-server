@@ -1,0 +1,145 @@
+{
+  "status": "BLOCKED",
+  "condition": "F2 provision-plan (unverified)",
+  "verdict": "INCONCLUSIVE",
+  "reason": "Unprivileged setup helper could not inspect the protected live tenant registry; no assertion that q2co was in use.",
+  "raw_failure_evidence": "resume/session/server-setup-output.json",
+  "original_registration": "8ead4b869da185010b290b513e25313645e8f45a",
+  "amendment_source": "1de99ba502ba529f222a9da088b3ee9ee9b141ca",
+  "runs": [
+    {
+      "run_id": "q2co-20261221-c0-r1",
+      "arm": "c0",
+      "execution": "NOT_RUN",
+      "validity": "NOT_EVALUATED",
+      "reason": "F2 provision-plan: live tenant state inspection unavailable"
+    },
+    {
+      "run_id": "q2co-20261221-A-r1",
+      "arm": "A",
+      "execution": "NOT_RUN",
+      "validity": "NOT_EVALUATED",
+      "reason": "F2 provision-plan: live tenant state inspection unavailable"
+    },
+    {
+      "run_id": "q2co-20261221-B-r1",
+      "arm": "B",
+      "execution": "NOT_RUN",
+      "validity": "NOT_EVALUATED",
+      "reason": "F2 provision-plan: live tenant state inspection unavailable"
+    },
+    {
+      "run_id": "q2co-20261221-A-r2",
+      "arm": "A",
+      "execution": "NOT_RUN",
+      "validity": "NOT_EVALUATED",
+      "reason": "F2 provision-plan: live tenant state inspection unavailable"
+    },
+    {
+      "run_id": "q2co-20261221-B-r2",
+      "arm": "B",
+      "execution": "NOT_RUN",
+      "validity": "NOT_EVALUATED",
+      "reason": "F2 provision-plan: live tenant state inspection unavailable"
+    },
+    {
+      "run_id": "q2co-20261221-A-r3",
+      "arm": "A",
+      "execution": "NOT_RUN",
+      "validity": "NOT_EVALUATED",
+      "reason": "F2 provision-plan: live tenant state inspection unavailable"
+    },
+    {
+      "run_id": "q2co-20261221-B-r3",
+      "arm": "B",
+      "execution": "NOT_RUN",
+      "validity": "NOT_EVALUATED",
+      "reason": "F2 provision-plan: live tenant state inspection unavailable"
+    },
+    {
+      "run_id": "q2co-20261221-Ap-r1",
+      "arm": "Ap",
+      "execution": "NOT_RUN",
+      "validity": "NOT_EVALUATED",
+      "reason": "F2 provision-plan: live tenant state inspection unavailable"
+    },
+    {
+      "run_id": "q2co-20261221-c0-r2",
+      "arm": "c0",
+      "execution": "NOT_RUN",
+      "validity": "NOT_EVALUATED",
+      "reason": "F2 provision-plan: live tenant state inspection unavailable"
+    }
+  ],
+  "valid_A_runs": 0,
+  "valid_B_runs": 0,
+  "invalid_runs": 0,
+  "mandatory_runs_executed": 0,
+  "optional_runs_executed": 0,
+  "smokes_executed": 0,
+  "performance_measurements": null,
+  "absolute_rules": "P1-P10 NOT_EVALUATED",
+  "stop_rules": "S1-S4 NOT_EVALUATED (no run)",
+  "control_comparison": "NOT_EVALUATED",
+  "cohosting_attribution": "NOT_EVALUATED",
+  "environment": {
+    "server_type": "m7i-flex.large",
+    "generator_type": "c7i-flex.large",
+    "memory_total_mib": 7776.171875,
+    "memory_available_mib": 5438.67578125,
+    "swap_used_mib": 770.59765625,
+    "root_available_mib": 13004.453125,
+    "root_total_mib": 48526.8671875,
+    "gameserver_image": {
+      "present": true,
+      "error": null,
+      "id": "sha256:94ae2ea081db2a156ef895346a3a0644021f49996abb0949230f6c57eaddd014",
+      "revision": "385edcf5c5ab4bbf5d7a9ccb8edef620399acb6d"
+    }
+  },
+  "cleanup": {
+    "tenant_provisioned": false,
+    "tenant_started": false,
+    "tenant_purge": "NOT_RUN: no tenant created",
+    "temporary_rules_created": 3,
+    "temporary_rules_revoked": 3,
+    "temporary_rules_remaining": 0,
+    "game_udp_rules_created": 0,
+    "hold_cleared_at": "2026-12-21T03:37:19.835208+00:00",
+    "hold_paths_absent": 2,
+    "server_directory_removed": true,
+    "generator_directory_removed": true,
+    "generator_handover": {
+      "at": "2026-12-21T03:37:27.063241+00:00",
+      "state": "running",
+      "left_running_by_instruction": true,
+      "next_owner": "lane E",
+      "stop_responsibility": "lane E",
+      "instruction_message": "msg_387cf35255c6"
+    },
+    "tenant_object_counts": {
+      "containers": 0,
+      "volumes": 0,
+      "networks": 0
+    },
+    "errors": []
+  },
+  "burn_in": {
+    "first_provision": null,
+    "first_tenant_start": null,
+    "last_purge": null,
+    "tenant_window": "NONE",
+    "meta_containers_compared": 17,
+    "meta_containers_changed": [],
+    "last_vm_observation_at": "2026-12-21T03:37:16.658902+00:00",
+    "timer_left_active": true
+  },
+  "limitations": [
+    "No timed run, docker-stats sample, process result or performance verdict exists.",
+    "Live registry/state checks were incomplete; no tenant lifecycle command ran.",
+    "Initial setup helper used an unprivileged filesystem read; this is an instrumentation/access limitation, not a service failure.",
+    "Default operator tenant-secrets identity was absent in a separate read-only probe; real provision was not reached.",
+    "F13 purge after dry deprovision is also unresolved by source inspection, not an executed refusal.",
+    "Generator was left running for lane E by coordinator instruction, overriding the original stop requirement."
+  ]
+}

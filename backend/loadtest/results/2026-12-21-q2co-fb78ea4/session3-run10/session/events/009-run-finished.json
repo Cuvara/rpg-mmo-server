@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-21T05:40:53.435911+00:00",
+  "event": "run-finished",
+  "run": "q2co-20261221-A-r1",
+  "players": 25,
+  "targets": "map01",
+  "start_exit": 0,
+  "generator_exit": 0,
+  "stop_exit": 0
+}

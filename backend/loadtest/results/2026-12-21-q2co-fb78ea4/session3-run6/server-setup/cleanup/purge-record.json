@@ -1,0 +1,81 @@
+{
+  "schema": "rpg-mmo.tenant-purge/1",
+  "tenant_id": "q2co",
+  "time": "2026-12-21T05:13:39Z",
+  "state": "purged",
+  "proof": {
+    "waiver_id": "q2-cohost-load-test-tenant"
+  },
+  "record_path": "/home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/state/purged/q2co.json",
+  "archive_previous": null,
+  "registry": {
+    "path": "/home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/state/tenants.tsv",
+    "status": "absent"
+  },
+  "named_volumes": [
+    {
+      "name": "rpg-t-q2co_postgres-data",
+      "status": "removed"
+    },
+    {
+      "name": "rpg-t-q2co_postgres-game-data",
+      "status": "removed"
+    },
+    {
+      "name": "rpg-t-q2co_redis-data",
+      "status": "removed"
+    }
+  ],
+  "anonymous_volumes": [],
+  "local_items": [
+    {
+      "path": "/home/ubuntu/q2co-session3-fb78ea4/backups/q2co",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/watch/q2co.targets",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/state/volumes/q2co.anonymous",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/state/retired/q2co.tls",
+      "status": "removed"
+    },
+    {
+      "path": "/home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/state/retired/q2co.secrets.age",
+      "status": "removed"
+    },
+    {
+      "path": "/home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/state/retired/q2co.env.pruned",
+      "status": "absent"
+    },
+    {
+      "path": "/home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/state/retired/q2co.env",
+      "status": "removed"
+    },
+    {
+      "path": "/dev/shm/rpg-mmo-tenants/q2co",
+      "status": "absent"
+    }
+  ],
+  "backup_run_manifests": [],
+  "off_host_sets": [],
+  "off_host_policy": {
+    "deleted": false,
+    "current_days": 35,
+    "noncurrent_days": 7,
+    "source": "DISASTER-RECOVERY.md Variant B",
+    "inventory": "local backup run manifests only; remote inventory not queried"
+  },
+  "release_history": {
+    "path": "/home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/state/history/q2co.tsv",
+    "status": "retained"
+  },
+  "rotation_history": {
+    "path": "/home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/state/history/q2co.secrets.tsv",
+    "status": "retained"
+  }
+}

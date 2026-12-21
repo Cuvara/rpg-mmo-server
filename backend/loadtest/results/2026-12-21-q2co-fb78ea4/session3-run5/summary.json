@@ -1,0 +1,8 @@
+{
+  "status": "BLOCKED",
+  "reason": "module 'preflight' has no attribute 'SEEN_SECRETS'",
+  "at": "2026-12-21T05:10:31.277727+00:00",
+  "evidence_root": "backend\\loadtest\\results\\2026-12-21-q2co-fb78ea4\\session3-run5",
+  "result_files": 0,
+  "verdict": "INCONCLUSIVE"
+}

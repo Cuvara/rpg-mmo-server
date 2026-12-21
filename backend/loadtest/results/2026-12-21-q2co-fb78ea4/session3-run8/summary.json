@@ -1,0 +1,8 @@
+{
+  "status": "BLOCKED",
+  "reason": "remote exit 255: ssh: connect to host <identifier> port 22: Connection timed out\r\n",
+  "at": "2026-12-21T05:19:34.343180+00:00",
+  "evidence_root": "backend\\loadtest\\results\\2026-12-21-q2co-fb78ea4\\session3-run8",
+  "result_files": 0,
+  "verdict": "INCONCLUSIVE"
+}

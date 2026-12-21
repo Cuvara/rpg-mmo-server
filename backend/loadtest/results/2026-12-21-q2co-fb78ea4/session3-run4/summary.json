@@ -1,0 +1,8 @@
+{
+  "status": "BLOCKED",
+  "reason": "F11 clock: unsynchronised or offset >= 0.2s",
+  "at": "2026-12-21T05:06:35.472217+00:00",
+  "evidence_root": "backend\\loadtest\\results\\2026-12-21-q2co-fb78ea4\\session3-run4",
+  "result_files": 0,
+  "verdict": "INCONCLUSIVE"
+}

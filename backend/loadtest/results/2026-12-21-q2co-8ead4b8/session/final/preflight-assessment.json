@@ -1,0 +1,29 @@
+{
+  "started_at": "2026-12-21T03:15:07.786203+00:00",
+  "finished_at": "2026-12-21T03:15:17.577072+00:00",
+  "status": "BLOCKED",
+  "phase": "read-only preflight",
+  "blocking_conditions": [
+    {
+      "condition": "F4",
+      "reason": "meta-unhealthy",
+      "detail": "registered F4 requires every meta-project container running",
+      "not_running": [
+        {
+          "name": "rpg-mmo-meta-postgres-game-roles-1",
+          "service": "postgres-game-roles",
+          "status": "exited",
+          "exit_code": 0,
+          "restart_count": 0,
+          "oom_killed": false
+        }
+      ]
+    }
+  ],
+  "cd_active": 0,
+  "hold_files_present": [],
+  "generator_state": "stopped",
+  "remote_mutations": 0,
+  "memory_available_mib": 5430.93359375,
+  "disk_available_mib": 13009.1484375
+}
