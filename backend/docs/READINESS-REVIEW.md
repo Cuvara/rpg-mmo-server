@@ -249,6 +249,23 @@ no run id exists, and the stack, UDP rule and deploy hold were released at 18:33
 retained with liveness unverifiable, and the guard fails closed on them (§9.6); torn down at
 18:59Z. The verdict stays OPEN; a repeat needs both fixes and an owner window.
 
+**Owner-workstation attempt 3 (2026-12-21, option C): BLOCKED at S04, no S09 run id.** Same host
+and stack shape as above (scratch stack of develop `89d83ad6` on the cloud test VM, rpg-factory
+`f96b28fe`), in an announced 150 min window; **the host was the owner workstation, not a separate
+clean host as #506 asks for.** Preflight P1-P7 all PASS with P3 measured
+(`loadtest/results/2026-12-21-g3-owc3-89d83ad/preflight/preflight.json`); S01 `20261221T081852Z-S01-kmom`
+PASS; traced S01 `20261221T082108Z-S01-b98m` INCONCLUSIVE (harness: trace fetch cannot read the
+game server's tmpfs, rpg-factory #178); S04 `20261221T082457Z-S04-agxo` PASS, `20261221T082714Z-S04-xivm`
+and `20261221T082929Z-S04-11st` FAIL on `combat` (1 and 2 enemies damaged against a threshold of 3).
+The registered order stops at S04, so the one-hour S09 did not run. No snapshot gap above 102.8 ms
+appeared in the five short runs (context only, not an S09 reading). Whether the `combat` FAILs are the
+check's 5 Hz sampling or a server effect is not proven (rpg-factory #177); #179 (16 MiB trace store
+fills in about 32 min) also affects a traced hour. #473 is neither reproduced nor shown not to
+reproduce. Hold, UDP and TCP 22 rules and stack released and verified; 0 USD. Record:
+`docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.7. **The verdict stays OPEN: evidence
+for closing does not exist yet; closing G3 and #473 stays an owner decision.** A repeat needs #177,
+#178 and #179 resolved (or an amendment written before the run) and an owner window.
+
 ### G4. Client frame time — OPEN
 
 No evidence found at `READINESS-GATES.md` G4: the gate (p95 `<= 16.7 ms`, p99 `<= 33.3 ms` on the
