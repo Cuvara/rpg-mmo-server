@@ -884,7 +884,7 @@ Repeat and order rules of 3.5 and 3.7 apply to these ids unchanged.
 
 ## 10. Session 4 result: FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading — `map_01`, `q2co-20261221-s4-B-r1` (2026-12-21 UTC)
 
-**Verdict under 3.9 item 2: FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading.** Rule **P2** (overruns) failed on **`map_01`** (`rpgt-q2co-gameserver`) in
+**Verdict:** FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading. Rule **P2** (overruns) failed on **`map_01`** (`rpgt-q2co-gameserver`) in
 valid run **`q2co-20261221-s4-B-r1`**: **3** `gameserver_tick_overruns_total` increments in the 60 s
 window, where P2 allows at most 2. Every other P rule passed on both containers in all three valid B
 runs. The control rule (3.4) **counts no co-hosting effect** on either container. Under 3.4 this means
@@ -897,9 +897,10 @@ Evidence: `../../loadtest/results/2026-12-21-q2co-fb78ea4/session4-2/` (`summary
 `session/analysis-<run>.json`, `server/<run>/`, `generator/<run>/`, `tenant/`, `cleanup/`). Helpers:
 `2026-12-21-q2-cohost-load/{session4.py,standard-arm4.sh,standard-gen4.sh,host-sampler4.py,analyze4.py,summarize4.py}`.
 The session-2/3 plumbing (`session2.py`, `session3.py`, `remote.py`, `remote3.py`, `preflight-vm.py`) was
-reused unchanged. Analysis: `analyze4.py` validity and rules per run, and `summarize4.py` aggregates. The
+reused unchanged during the run. Some of these helpers were edited after the run for hygiene (list in 10.8);
+the as-run copies are at commit `2e8192fd` (`git show 2e8192fd:<path>`). Analysis: `analyze4.py` validity and rules per run, and `summarize4.py` aggregates. The
 verdict below is my own reading of the raw evidence, cross-checked in 10.3. `summary.json`'s
-`rule_outcome_mechanical_3_9` field is expanded to the final wording above.
+`rule_outcome_mechanical_3_9` field also reads FAIL (the mechanical B rule); the final wording is in 10.4.
 
 ### 10.1 Session 4 attempts and environment
 
@@ -1100,6 +1101,10 @@ is an arithmetic residual, not a decomposition.
 - The committed `standard-gen4.sh` is the as-run helper from commit `01b2c37e`. Generated command and
   summary text files were whitespace-normalized after the run (values unchanged)
   to remove trailing spaces and blank lines at EOF.
+- On 2026-12-21, after the run, `session2.py`, `session3.py`, `remote3.py`, `session4.py`,
+  `run_controller.py`, `preflight.py`, `access-preflight.py`, `host-sampler.py`, `host-sampler4.py`,
+  `standard-arm.sh` and `standard-arm4.sh` were edited for hygiene. The loopback default changed from the loopback address to `localhost`, and the operator address now comes from `Q2CO_OPERATOR_CIDR` instead of a
+  lookup; the as-run copies are at commit `2e8192fd` (`git show 2e8192fd:<path>`).
 - The VM scratch directory kept the session-3 name `/home/ubuntu/q2co-session3-fb78ea4` (reused
   `remote3.py` expects it). It was removed at teardown.
 

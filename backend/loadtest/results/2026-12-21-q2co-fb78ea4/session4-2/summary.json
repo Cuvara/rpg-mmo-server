@@ -1192,6 +1192,6 @@
  ],
  "A_rule_failures": [],
  "stop_rules": [],
- "rule_outcome_mechanical_3_9": "FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading",
- "note": "final wording: FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading"
+ "rule_outcome_mechanical_3_9": "FAIL",
+ "note": "mechanical reading of 3.9 item 2; the record's analysis states the verdict"
 }
