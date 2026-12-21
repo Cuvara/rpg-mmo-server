@@ -45,6 +45,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	resultPath := fs.String("result", "", "loadtest result.json of a churn run (required)")
 	logPath := fs.String("log", "", "game server log, JSON lines, plain or gzip (required)")
 	outPath := fs.String("out", "", "verdict JSON (default: churnjudge.json next to -result)")
+	baseHz := fs.Float64("base-hz", 60, "server base tick rate (default: result config.sim_critical_hz, otherwise 60)")
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
@@ -73,7 +74,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "churnjudge: %s: %v\n", *logPath, err)
 		return 1
 	}
-	j, err := load.JudgeChurn(res, log)
+	var override []float64
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "base-hz" {
+			override = []float64{*baseHz}
+		}
+	})
+	j, err := load.JudgeChurn(res, log, override...)
 	if err != nil {
 		fmt.Fprintf(stderr, "churnjudge: %v\n", err)
 		return 1

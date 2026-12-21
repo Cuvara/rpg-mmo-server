@@ -499,6 +499,56 @@ line.
 go run ./cmd/churnjudge -result result.json -log gs-log.jsonl [-out churnjudge.json]
 ```
 
+Churn runs now include `churn.events_schema: "rpg-mmo.churn-events/v1"` and
+`events_observed` (DAMAGE/HEAL observations targeting this run's players before
+deduplication, including an explicit zero). Optional `churn.events` contains
+`tick` (snapshot server base tick), `target_id`, `source_id` (omitted if unknown),
+`type` (1 DAMAGE, 2 HEAL), `amount`, `ordinal` and `observer_id` (first observer).
+Each bot records events for every visible run player, not just itself. Handles
+use the current connection's table, reset on each keyframe. Events deduplicate
+by target/tick/type/amount and the zero-based ordinal among events with that
+target/type/amount in the snapshot. Every observer that sees the target receives
+all its events in simulation order, even when the attacker is outside its AOI.
+Source visibility therefore does not affect event identity; a later observer's
+resolved source fills an unknown `source_id`, while `observer_id` remains the
+first observer. History and deduplication are capped at 500,000 events;
+`events_dropped` records overflow and fails the judge. No recorder runs without
+churn. Events are edge-triggered: snapshots do not replay missed history.
+
+`churn.observer_coverage` maps each target to compact `{start,end}` server-tick
+ranges in which at least one **other** bot's reconstructed snapshot entity set
+contained it. Successive observations at most one configured snapshot cadence
+apart merge; gaps remain separate (a range does not prove delivery on every base
+tick). There are at most 4,096 ranges per target; `coverage_dropped` fails the
+judge if that cap is exceeded. `observer_covered` in each judged sample means a
+range intersects the estimated reattach-to-first-observation window; it is an
+availability diagnostic, not proof that no events were lost within that window.
+
+For the new events schema, the judge parses the first matching
+`Player <user> reconnected, hold cancelled` line after the hold line and estimates
+reattach tick as `hold.tick + (cancel.ts - hold.ts) * base_hz`.
+`-base-hz` overrides `config.sim_critical_hz` in the result, falling back to 60.
+It computes `expected_observed_hp = reference.hp - DAMAGE + HEAL` for events in
+`(reference.tick, after.tick]`, excluding the hold-start boundary bucket.
+An event label is its snapshot tick, so its production tick lies in
+`(label - worldEvery, label]`, where `worldEvery` is
+`config.sim_critical_hz / config.sim_world_hz` (default 4; non-integral ratios
+round up conservatively). Events labelled after `reference.tick` but before
+`reference.tick + worldEvery` may already be included in the reference HP:
+the judge excludes them from both HP arithmetic and hold-defect detection,
+counting them as `boundary_events` per sample and in total. A differing HP
+matching the adjusted value, with unchanged
+entity/position and all contributing events after estimated reattach, is
+`explained_by_post_resume_damage` (also used for healing), counted separately as
+neither pass nor failure. The report retains reference HP and records the expected
+observed HP, event totals and estimated tick. Damage before `reattach_tick - 6`
+(100 ms at 60 Hz) counts as `damage_during_hold` and fails the verdict, including
+when HP otherwise matches. An unexplained HP difference with observer coverage
+remains `clean_fail`/`damaged_not_restored`; without coverage it is
+`unevaluable`, reason `no_observer`. Missing reconnect timing cannot explain an
+HP difference. Old result files without `events_schema` use the previous logic
+exactly. Judge schema stays v1: these fields and the new class are additive.
+
 It writes the verdict JSON (default `churnjudge.json` next to the result) and prints a summary;
 exit 0 is PASS, 3 FAIL, 1 could not judge (bad flags, unreadable or non-churn result, unreadable
 log). For every sample:
