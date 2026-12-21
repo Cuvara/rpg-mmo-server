@@ -1,0 +1,640 @@
+== 2026-12-21T17:50:07.911Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308073
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110153
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 763416
+SentUnicastPackets       : 319974
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 931
+SentUnicastPackets       : 922
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T17:51:10.117Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308124
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110162
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 763986
+SentUnicastPackets       : 320322
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 935
+SentUnicastPackets       : 926
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T17:52:10.470Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308178
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110170
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 764208
+SentUnicastPackets       : 320512
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 939
+SentUnicastPackets       : 930
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T17:53:10.896Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308223
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110179
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 764354
+SentUnicastPackets       : 320622
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 943
+SentUnicastPackets       : 934
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T17:54:11.223Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308268
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110180
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 764511
+SentUnicastPackets       : 320729
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 947
+SentUnicastPackets       : 938
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T17:55:11.631Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308322
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110196
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 764665
+SentUnicastPackets       : 320844
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 950
+SentUnicastPackets       : 940
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T17:56:11.985Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308367
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110197
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 764805
+SentUnicastPackets       : 320939
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 954
+SentUnicastPackets       : 944
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T17:57:12.390Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308412
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110206
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 764924
+SentUnicastPackets       : 321018
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 958
+SentUnicastPackets       : 948
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T17:58:12.726Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308467
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110215
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 765065
+SentUnicastPackets       : 321116
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 962
+SentUnicastPackets       : 952
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T17:59:13.212Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308521
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110232
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 765233
+SentUnicastPackets       : 321239
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 965
+SentUnicastPackets       : 955
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T18:00:13.614Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308578
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110242
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 765454
+SentUnicastPackets       : 321395
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 969
+SentUnicastPackets       : 959
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T18:01:14.082Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308659
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110251
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 765614
+SentUnicastPackets       : 321478
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 974
+SentUnicastPackets       : 964
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T18:02:14.478Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308719
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110261
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 765770
+SentUnicastPackets       : 321586
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 979
+SentUnicastPackets       : 969
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T18:03:14.904Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308764
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110270
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 766219
+SentUnicastPackets       : 321817
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 983
+SentUnicastPackets       : 973
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T18:04:15.227Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308809
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110271
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 766802
+SentUnicastPackets       : 322175
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 987
+SentUnicastPackets       : 977
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+
+== 2026-12-21T18:05:15.643Z
+
+UDP Statistics for IPv4
+
+  Datagrams Received    = 308863
+  No Ports              = 227
+  Receive Errors        = 0
+  Datagrams Sent        = 110287
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State
+
+
+Name                     : Wi-Fi
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 767475
+SentUnicastPackets       : 322586
+
+Name                     : vEthernet (WSL (Hyper-V firewall))
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 991
+SentUnicastPackets       : 981
+
+Name                     : Ethernet
+ReceivedDiscardedPackets : 0
+ReceivedPacketErrors     : 0
+OutboundDiscardedPackets : 0
+OutboundPacketErrors     : 0
+ReceivedUnicastPackets   : 0
+SentUnicastPackets       : 0
+
+
+

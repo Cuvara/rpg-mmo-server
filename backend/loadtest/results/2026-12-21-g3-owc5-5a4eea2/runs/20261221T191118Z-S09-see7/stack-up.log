@@ -1,0 +1,34 @@
+skipped: secure-defaults check because DEPLOY_ENVIRONMENT=scratch is a dev stack (including --scratch)
+checked: JOIN_TOKEN_SECRET and set per-game join secrets are non-empty and share no key with JWT_SECRET or each other
+==> starting the stack
+==> waiting for the game server to register itself in Redis
+
+stack up.
+   gateway     tcp  localhost:9000   <- point the Unity client here
+   game server udp  localhost:9300   (KCP; dialed after MsgEnterWorldResp)
+   kcp key     none (plaintext datagrams, dev only)
+   nakama      http localhost:8350   console http://localhost:8351
+   secrets     JWT_SECRET / JOIN_TOKEN_SECRET — read them from ./.env
+
+next: ./stack.sh check
+
+--- stderr ---
+ Container rpgs-redis Running 
+ Container rpgs-nakama Running 
+ Container rpgs-gateway Running 
+ Container rpgs-postgres Running 
+ Container rpgs-postgres-game Running 
+ Container rpgs-gameserver Recreate 
+ Container rpgs-gameserver Recreated 
+ Container rpgs-postgres Waiting 
+ Container rpgs-postgres-game Waiting 
+ Container rpgs-redis Waiting 
+ Container rpgs-postgres-game Healthy 
+ Container rpg-mmo-scratch-postgres-game-roles-1 Starting 
+ Container rpgs-redis Healthy 
+ Container rpgs-postgres Healthy 
+ Container rpg-mmo-scratch-postgres-game-roles-1 Started 
+ Container rpg-mmo-scratch-postgres-game-roles-1 Waiting 
+ Container rpg-mmo-scratch-postgres-game-roles-1 Exited 
+ Container rpgs-gameserver Starting 
+ Container rpgs-gameserver Started 

@@ -1,0 +1,6 @@
+rpgs-gameserver Up 2 hours
+rpgs-gateway Up 3 hours
+rpgs-nakama Up 3 hours (healthy)
+rpgs-postgres-game Up 3 hours (healthy)
+rpgs-postgres Up 3 hours (healthy)
+rpgs-redis Up 3 hours (healthy)

@@ -1,0 +1,23 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:/Users/duycu/.claude/plans/s6-h6-g3-owner-ws-soak-a4.plan.json",
+  "task": "g3-ws-soak",
+  "subtasks": [
+    {
+      "id": "docfix",
+      "kind": "docs",
+      "grade": "light",
+      "grade_reason": "Four wording and path corrections from the verify PASS at cf9a68f4; the correct text is already stated in section 9.9.6 of the record.",
+      "objective": "Apply the two MINOR findings of verify ctx_05f235732d0d at cf9a68f4. (1) backend/docs/READINESS-GATES.md line 73 (G3 Status row) has a malformed inline path written as `loadtest/results/2026-12-21-g3-owc5-5a4eea2/``preflight/preflight.json` (double backtick); make it one code span `loadtest/results/2026-12-21-g3-owc5-5a4eea2/preflight/preflight.json`. (2) Section 9.9.6 of backend/docs/measurements/2026-12-20-g3-owner-ws-soak.md states that four of the five delivery events of 150 ms or more were seen by all three clients with LAN-gateway ping spikes, and that the 220.1 ms gap (client 0, 19:36:35.357Z) is the one the ping does not explain (one lost datagram held by KCP until its timeout retransmit, cause of the loss not established). Three places overstate this as all five: the record's follow-up item 4 near line 1327 ('The five largest delivery events line up with the LAN-gateway ping spikes'), backend/docs/READINESS-REVIEW.md line 274 ('the five largest line up with the workstation's LAN-gateway ping spikes'), and backend/docs/READINESS-GATES.md line 74 (G3 Gap row, 'the five LAN-ping-aligned events of 150 ms or more'). Reword each to say four of the five line up with LAN-gateway ping spikes and the fifth, the 220.1 ms gap on client 0, is not explained by the ping; keep 'consistent with the path or local network, not an attribution' where present. Grep the owned files for any other 'five' claim of LAN-ping alignment and fix it the same way. Do not change any number, run id or other text. Add nothing to CHANGELOG (the existing attempt 4/5 entry covers it). Do not edit sections 1-8, 9.1-9.9.5 of the record; the follow-up item in 9.9.x is the only change there. Docs only; do not commit.",
+      "paths": [
+        "backend/docs/READINESS-GATES.md",
+        "backend/docs/READINESS-REVIEW.md",
+        "backend/docs/measurements/2026-12-20-g3-owner-ws-soak.md"
+      ],
+      "acceptance": [
+        "READINESS-GATES.md G3 Status path is one valid code span",
+        "no owned file claims all five 150 ms+ events align with LAN ping; each place says four of five and names the 220.1 ms gap as not explained by the ping"
+      ]
+    }
+  ]
+}

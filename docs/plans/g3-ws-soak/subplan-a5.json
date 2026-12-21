@@ -1,0 +1,39 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:/Users/duycu/.claude/plans/s6-h6-g3-owner-ws-soak-a4.plan.json",
+  "task": "g3-ws-soak",
+  "subtasks": [
+    {
+      "id": "record5",
+      "kind": "docs",
+      "grade": "standard",
+      "grade_reason": "Results write-up of a pre-registered one-hour soak: judge every measured value against the record's expected values, pass rules and attribution rules, with run ids; follows the 9.7/9.8 pattern.",
+      "objective": "The task lead has run attempt 5 of the option C soak and copied the scrubbed raw evidence into backend/loadtest/results/2026-12-21-g3-owc5-5a4eea2/ (the brief docs/plans/g3-ws-soak/run-notes-a5.md lists every step, time, command, exit code, run id, deviation and path; logs/collect5.py is the copy script; logs/excluded-originals.sha256 lists the S09 client files not committed). The attempt was pre-registered in backend/docs/measurements/2026-12-20-g3-owner-ws-soak.md section 9.9.0 (commit 0ac1a333, before the first preflight). Write the results: (1) append subsections 9.9.1 onward after 9.9.0 in that record, without editing sections 1-8, 9.1-9.8 or 9.9.0: verdict table (gate, result, run id: preflight, S01 untraced, S01 traced, S04 x3, S09, delivery analysis); what ran (revisions, step table with UTC times); preflight rows (both the counted 18:47Z preflight and the uncounted early 18:38Z one, as a deviation); S01/S04 readings table as 9.7.4 (snapshot max gap, rate, srtt_ms, tick, KCP, frame p95, host_stalls per run); S04 combat_effect readings per run (entity_killed delta, attack_kills delta, enemies killed by casters) against the 9.8.0 expected value of about 73-76; S09 judged row by row as in 9.7.6 against base record 6.2/6.3 (backend/docs/measurements/2026-12-20-g3-win-soak.md), section 2.1 and 9.9.0: snapshot max gap per client vs about 200 ms expected / 196.6 ms / 250 ms gate, gaps over 250 ms, rate, srtt_ms first vs last 15 min from the run evidence (server status.ndjson or kcp trace; state the source), tick, KCP drops, memory, entities, render_jumps, prediction_snaps, host_stalls and the client-host-bound rule, cross_client_convergence, provenance and trace rows_dropped per writer, host_guard and G5 (ad_trace path, events). The harness verdict is INCONCLUSIVE because cross_client_convergence has no render_tick samples (player f3cf87fc without hook C4) while base record 6.2/D4 requires a harness PASS: judge it by the pre-registered rules, do not upgrade it to PASS, and state plainly what the hour does and does not show. #473 delivery-trace attribution per base record 6.4 plus section 2.2: delivery.md/delivery.json (0 gaps in every class), the largest gaps per client with their 1 s LAN-ping bucket and the VM 4.2 bucket flags (vm/vm-foreign-load.csv), and whether #473 reproduced. Deviations (early preflight; bind trace store restarted the game server after the clean-host P6 passed; analysis took about 50 min and pushed the end 2 min 45 s past the window; step 5b after teardown; anything else you find). Which readings count (INVALID excluded, not failed), cleanup confirmation and budget (0 USD), follow-ups (e.g. a player build with hook C4 for the next S09; the analysis duration). Every number carries its run id and results path; check numbers against the files, not only the run notes. (2) Write backend/loadtest/results/2026-12-21-g3-owc5-5a4eea2/README.md in the style of results/2026-12-21-g3-owc4-5a4eea2/README.md and results/2026-12-21-g3-owc3-89d83ad/README.md (run ids, path table, what is not committed and why, scrub statement) and generate SHA256SUMS there the same way (sorted relative paths, every file except SHA256SUMS, after the last edit). Verify that no non-loopback IPv4, hostname, MAC, key path, AWS account id or Windows user name is in the results dir (grep, also inside *.gz) and report the grep. Do not run anything against the VM, AWS or the workstation harness. Docs only.",
+      "paths": [
+        "backend/docs/measurements/2026-12-20-g3-owner-ws-soak.md",
+        "backend/loadtest/results/2026-12-21-g3-owc5-5a4eea2/"
+      ],
+      "acceptance": [
+        "section 9.9.1+ states the attempt 5 verdict per cell with run ids and every quoted number tied to evidence",
+        "results README lists every evidence file; SHA256SUMS present; scrub grep clean"
+      ]
+    },
+    {
+      "id": "gates5",
+      "kind": "docs",
+      "deps": ["record5"],
+      "grade": "light",
+      "grade_reason": "Copies the verdicts already written in the record (sections 9.8 and 9.9) into the G3 gate row, the readiness review, the changelog and the #473 comment text.",
+      "objective": "Update G3 with the attempt 4 and attempt 5 results written in backend/docs/measurements/2026-12-20-g3-owner-ws-soak.md sections 9.8 and 9.9: backend/docs/READINESS-GATES.md G3 Status and Gap (lead with the 2026-12-21 attempt 5 result: every gate before S09 PASS with run ids, the one-hour S09 run id and its exact verdict as the record states it, the #473 attribution; then attempt 4 BLOCKED at P6 by rpg-factory #181, fixed by #182; and that the host was the owner workstation in an announced window, not a separate clean host per #506), every other G3 or #473 mention in READINESS-GATES.md, backend/docs/READINESS-REVIEW.md where it states G3 or #473, and backend/CHANGELOG.md [Unreleased] (one entry covering attempts 4 and 5). Closing G3 and #473 stays an owner decision: write 'evidence for closing' or 'open, cause filed' as the record supports, never 'closed'. Cite run ids and paths next to each number. No capacity claims. Rewrite docs/plans/g3-ws-soak/issue-473-comment.md: the GitHub comment text for #473 covering attempts 4 and 5 (English, no IPs or hosts). Docs only.",
+      "paths": [
+        "backend/docs/READINESS-GATES.md",
+        "backend/docs/READINESS-REVIEW.md",
+        "backend/CHANGELOG.md",
+        "docs/plans/g3-ws-soak/issue-473-comment.md"
+      ],
+      "acceptance": [
+        "G3 row and review updated with attempt 4 and 5 evidence and run ids; changelog entry; #473 comment text ready"
+      ]
+    }
+  ]
+}
