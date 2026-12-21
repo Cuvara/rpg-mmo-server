@@ -1,0 +1,8 @@
+rpgs-gameserver Up 23 seconds rpg-mmo/gameserver-dotnet:scratch
+rpgs-gateway Up 25 seconds rpg-mmo/gateway:scratch
+rpgs-nakama Up 25 seconds (healthy) heroiclabs/nakama:3.40.0
+rpgs-postgres Up 31 seconds (healthy) postgres:16.4-alpine
+rpgs-redis Up 30 seconds (healthy) redis:7.4-alpine
+rpgs-postgres-game Up 30 seconds (healthy) postgres:16.4-alpine
+/rpgs-gameserver sha256:a498404c5129fed60f2fd106358ffe6464e3c3db85c0ee8073fd29e4571b5daf 89d83ad610f83470e29163d1b69cee5ea25cae9c
+/rpgs-postgres-game sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c 

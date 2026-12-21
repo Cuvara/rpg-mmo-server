@@ -1,0 +1,10 @@
+path=/var/lib/rpg-deploy-control/deploy-hold (DEPLOY_HOLD_FILE, resolved on the workstation)
+legacy-absent
+== readback 2026-12-21T08:03:33Z
+owner=g3-ws-soak task lead (option C attempt 3)
+task=s6-h4-g3-owner-ws-soak/g3-ws-soak
+expires=2026-12-21T13:30:00Z
+note=G3 option C attempt 3, testlab rpg-factory main f96b28fe
+0.94 1.01 1.15 3/1440 799521
+0
+[{"createdAt":"2026-12-21T05:19:08Z","status":"completed"},{"createdAt":"2026-12-21T04:30:06Z","status":"completed"}]

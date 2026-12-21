@@ -1,0 +1,9 @@
+{
+  "stack_mode": "external",
+  "stack_ports": {"REDIS_PORT": 7399},
+  "stack_forward": "gateway,nakama",
+  "unity_exe": "<unity editor>/Unity.exe",
+  "server_repo": "${RPG_FACTORY_WORKSPACE}/.g3c3/server-ref",
+  "client_project": "${RPG_FACTORY_WORKSPACE}/.wt-client-g3win",
+  "player_exe": "${RPG_FACTORY_WORKSPACE}/.testlab-runs/builds/g3win-client-f3cf87f/StandaloneWindows64/IndieRPGMMOAdventure.exe"
+}
