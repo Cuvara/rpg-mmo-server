@@ -1,0 +1,28 @@
+# Prometheus cross-check (record section 7.2), queried 2026-12-21T03:03Z on the VM at 127.0.0.1:9090.
+# Reduced to job, alertname and value; instance labels dropped (they carry addresses).
+# query	job	alertname	value
+up	gameserver		0
+up	gameserver-container		1
+up	gameserver-map02		1
+up	gateway		0
+up	gateway-container		1
+up	nakama		1
+up	node		1
+up	otelcol-contrib		1
+up	postgres-game		1
+up	postgres-meta		1
+up	redis		1
+ALERTS{alertstate="firing"}	(no rows)		
+changes(process_start_time_seconds[7d])	gateway		3
+changes(process_start_time_seconds[7d])	gateway-container		45
+changes(process_start_time_seconds[7d])	nakama		6
+changes(process_start_time_seconds[7d])	node		1
+changes(process_start_time_seconds[7d])	postgres-game		1
+changes(process_start_time_seconds[7d])	postgres-meta		0
+changes(process_start_time_seconds[7d])	redis		0
+changes(process_start_time_seconds[4d])	gateway-container		5
+changes(process_start_time_seconds[4d])	nakama		2
+changes(process_start_time_seconds[4d])	node		0
+changes(process_start_time_seconds[4d])	postgres-game		0
+changes(process_start_time_seconds[4d])	postgres-meta		0
+changes(process_start_time_seconds[4d])	redis		0

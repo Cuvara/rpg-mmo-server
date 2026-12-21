@@ -5,6 +5,8 @@ Use --json to emit the same report as JSON instead of Markdown. Snapshot times
 are inclusive at both boundaries; expected coverage includes the starting sample.
 Malformed snapshot lines are counted and excluded, never echoed to the output.
 Malformed container entries are counted and excluded without losing the snapshot.
+Use --cut for an owner-decided shortened window within the pre-registered dates.
+An open window measures backup and coverage gaps only through the latest snapshot.
 """
 
 import argparse
@@ -95,8 +97,14 @@ def analyze(args, now=None):
     start, end = timestamp(args.start), timestamp(args.end)
     if start >= end or args.deploy_grace_min < 0:
         raise ValueError("invalid window or deploy grace")
+    cut = timestamp(args.cut) if getattr(args, "cut", None) else None
+    if cut is not None and not start + 24 * HOUR <= cut <= end:
+        raise ValueError("invalid cut")
+    window_end = cut if cut is not None else end
     now = now or datetime.now(UTC)
-    rows, malformed, invalid_containers = snapshots(args.log, start, end)
+    window_open = now < window_end
+    rows, malformed, invalid_containers = snapshots(args.log, start, window_end)
+    observed_until = (rows[-1][0] if rows else start) if window_open else window_end
     smoke = read_json(args.smoke_runs, list)
     deploys = read_json(args.deploy_runs, list)
     projects = set(filter(None, (p.strip() for p in args.projects.split(","))))
@@ -125,8 +133,8 @@ def analyze(args, now=None):
         if hi < lo:
             raise ValueError("reversed deploy window")
         hi += timedelta(minutes=args.deploy_grace_min)
-        deploy_windows.append((lo, hi))
-        if lo <= end and hi >= start:
+        if lo <= window_end and hi >= start:
+            deploy_windows.append((lo, hi))
             deploy_info.append({"id": safe(run["databaseId"]), "start": iso(lo), "end_with_grace": iso(hi)})
 
     rules = []
@@ -136,7 +144,7 @@ def analyze(args, now=None):
 
     scheduled, bad, pending, seen_runs = [], [], [], set()
     for run in smoke:
-        if run.get("event") != "schedule" or not start <= timestamp(run["createdAt"]) <= end:
+        if run.get("event") != "schedule" or not start <= timestamp(run["createdAt"]) <= window_end:
             continue
         run_id = str(run["databaseId"])
         if run_id in seen_runs:
@@ -153,10 +161,12 @@ def analyze(args, now=None):
             step.get("conclusion") != "success" for step in steps
         ):
             bad.append(safe(run["databaseId"]))
-    verdict = ("FAIL" if bad else "INCOMPLETE" if pending else "PASS" if len(scheduled) >= 7
-               else "INCOMPLETE" if now < end else "FAIL")
+    # The pre-registered seven runs equal floor(168 h / 24 h); scale only for --cut.
+    required = math.floor((window_end - start) / (24 * HOUR)) if cut is not None else 7
+    verdict = ("FAIL" if bad else "INCOMPLETE" if pending else "PASS" if len(scheduled) >= required
+               else "INCOMPLETE" if window_open else "FAIL")
     rule("R1", "Nightly smoke", verdict,
-         {"scheduled_runs": len(scheduled), "required": 7, "failed_or_unexecuted_run_ids": bad,
+         {"scheduled_runs": len(scheduled), "required": required, "window_end": iso(window_end), "failed_or_unexecuted_run_ids": bad,
           "in_progress_run_ids": pending})
 
     events, previous, previous_containers, last_seen = [], None, None, {}
@@ -216,11 +226,11 @@ def analyze(args, now=None):
     rule("R2", "Zero unplanned restarts", "FAIL" if unplanned else "PASS" if previous_containers else "INCOMPLETE",
          {"unplanned_events": len(unplanned), "planned_events": sum(e["scope"] == "in" and e["classification"] == "PLANNED" for e in events)})
 
-    expected = math.floor((end - start) / HOUR) + 1
+    expected = math.floor((window_end - start) / HOUR) + 1
     # Distinct hourly slots prevent duplicate/bursty samples hiding missing hours.
     slots = {math.floor((when - start) / HOUR) for when, _ in rows}
     coverage = min(100.0, len(slots) / expected * 100)
-    boundaries = [start] + [when for when, _ in rows] + [end]
+    boundaries = [start] + [when for when, _ in rows] + [observed_until]
     gaps = [{"from": iso(a), "to": iso(b), "hours": (b-a)/HOUR}
             for a, b in zip(boundaries, boundaries[1:]) if b-a > 2*HOUR]
     rule("R3", "Hourly coverage", "PASS" if coverage >= 95 else "INCOMPLETE",
@@ -234,21 +244,25 @@ def analyze(args, now=None):
                 continue
             if timer.get("last_exit_ts"):
                 when = timestamp(timer["last_exit_ts"])
-                if start <= when <= end:
+                if start <= when <= window_end:
                     if timer.get("result") == "success":
                         completions.add(when)
                     else:
                         failures.add(iso(when))
-    points = [start] + sorted(completions) + [end]
+    points = [start] + sorted(completions) + [observed_until]
     max_hours = max((b-a)/HOUR for a, b in zip(points, points[1:]))
-    rule("R4", "Backup interval <= 26 h", "FAIL" if max_hours > 26 else "PASS" if completions else "INCOMPLETE",
-         {"successful_completions": len(completions), "max_interval_hours": max_hours, "failure_times": sorted(failures)})
+    backup_evidence = {"successful_completions": len(completions), "max_interval_hours": max_hours,
+                       "failure_times": sorted(failures)}
+    if window_open:
+        backup_evidence.update(window_open=True, observed_until=iso(observed_until))
+    rule("R4", "Backup interval <= 26 h", "FAIL" if max_hours > 26 else
+         "PASS" if completions and not window_open else "INCOMPLETE", backup_evidence)
 
     if args.spotcheck:
         spot = read_json(args.spotcheck, dict)
         when, finished = timestamp(spot["started_at"]), timestamp(spot["finished_at"])
         valid = (spot.get("result") == "PASS" and start + 48*HOUR <= when <= start + 120*HOUR
-                 and when <= finished <= end)
+                 and when <= finished <= window_end)
         rule("R5", "Restore spot-check on day 3-5", "PASS" if valid else "FAIL",
              {"result": "PASS" if spot.get("result") == "PASS" else "FAIL", "started_at": iso(when), "finished_at": iso(finished)})
     else:
@@ -274,7 +288,11 @@ def analyze(args, now=None):
         elif isinstance(collector_errors, int):
             errors["total"] += collector_errors
     overall = "FAIL" if any(r["verdict"] == "FAIL" for r in rules) else "PASS" if all(r["verdict"] == "PASS" for r in rules) else "INCOMPLETE"
-    return {"overall": overall, "start": iso(start), "end": iso(end), "rules": rules, "events": events,
+    return {"overall": overall, "start": iso(start), "end": iso(end),
+            "window": {"analysis_end": iso(window_end), "cut": iso(cut) if cut is not None else None,
+                       "shortened": window_end < end, "hours_covered": float((window_end-start)/HOUR),
+                       "planned_hours": float((end-start)/HOUR)},
+            "rules": rules, "events": events,
             "information": {"max_disk_root_pct": max(disk, default=None), "min_mem_avail_pct": min(memory, default=None),
                             "firing_alerts": alerts, "nakama_health_fail_count": health_fail,
                             "collector_error_count": errors["total"], "deploy_runs": deploy_info,
@@ -285,7 +303,12 @@ def analyze(args, now=None):
 
 
 def markdown(report):
-    lines = ["| Rule | Verdict | Evidence |", "| --- | --- | --- |"]
+    window = report["window"]
+    lines = [f'Window: {report["start"]} .. {window["analysis_end"]} '
+             f'({window["hours_covered"]} h of {window["planned_hours"]} h pre-registered)']
+    if window["shortened"]:
+        lines.append("SHORTENED by --cut (owner decision): this is not the pre-registered 7-day result.")
+    lines.extend(["", "| Rule | Verdict | Evidence |", "| --- | --- | --- |"])
     for rule in report["rules"]:
         lines.append(f'| {rule["rule"]} {rule["label"]} | {rule["verdict"]} | {json.dumps(rule["evidence"], sort_keys=True)} |')
     lines.extend(["", f'Overall: {report["overall"]}', "", "Events:"])
@@ -303,6 +326,7 @@ def main(argv=None):
     parser.add_argument("--projects", default="rpg-mmo-meta")
     parser.add_argument("--planned")
     parser.add_argument("--spotcheck")
+    parser.add_argument("--cut", help="owner-decided analysis end within START + 24 h and END")
     parser.add_argument("--deploy-grace-min", type=int, default=20)
     parser.add_argument("--json", action="store_true", help="emit a machine-readable JSON report")
     args = parser.parse_args(argv)

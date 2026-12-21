@@ -1,0 +1,1393 @@
+[
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-21T01:16:28Z",
+    "databaseId": 50706366730,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-21T01:16:53Z",
+        "conclusion": "success",
+        "databaseId": 156466670928,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-21T01:16:34Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-21T01:16:36Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-21T01:16:35Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-21T01:16:36Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-21T01:16:36Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-21T01:16:40Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-21T01:16:36Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-21T01:16:42Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-21T01:16:40Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-21T01:16:47Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-21T01:16:42Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-21T01:16:51Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-21T01:16:47Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-21T01:16:52Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-21T01:16:51Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-21T01:16:52Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-21T01:16:52Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-21T01:16:52Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-21T01:16:52Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-21T01:16:52Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-21T01:16:52Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-21T01:16:52Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-21T01:16:52Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50706366730/job/156466670928"
+      }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-20T00:57:32Z",
+    "databaseId": 50562177559,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-20T00:58:03Z",
+        "conclusion": "success",
+        "databaseId": 156015039866,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-20T00:57:40Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-20T00:57:43Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-20T00:57:41Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-20T00:57:43Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-20T00:57:43Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-20T00:57:47Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-20T00:57:43Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-20T00:57:49Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-20T00:57:47Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-20T00:57:55Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-20T00:57:49Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-20T00:57:59Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-20T00:57:55Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-20T00:58:00Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-20T00:57:59Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-20T00:58:00Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-20T00:58:00Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-20T00:58:00Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-20T00:58:00Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-20T00:58:00Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-20T00:58:00Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-20T00:58:00Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-20T00:58:00Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50562177559/job/156015039866"
+      }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-19T01:17:06Z",
+    "databaseId": 50424155032,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-19T01:17:33Z",
+        "conclusion": "success",
+        "databaseId": 155581468216,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-19T01:17:14Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-19T01:17:15Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-19T01:17:14Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-19T01:17:16Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-19T01:17:15Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-19T01:17:19Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-19T01:17:16Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-19T01:17:21Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-19T01:17:19Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-19T01:17:26Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-19T01:17:21Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-19T01:17:30Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-19T01:17:26Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-19T01:17:31Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-19T01:17:30Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-19T01:17:31Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-19T01:17:31Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-19T01:17:31Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-19T01:17:31Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-19T01:17:31Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-19T01:17:31Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-19T01:17:31Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-19T01:17:31Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50424155032/job/155581468216"
+      }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-18T01:29:18Z",
+    "databaseId": 50201514212,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-18T01:30:05Z",
+        "conclusion": "success",
+        "databaseId": 154823771145,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-18T01:29:32Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-18T01:29:34Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-18T01:29:32Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T01:29:34Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-18T01:29:34Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T01:29:37Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-18T01:29:34Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T01:29:39Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-18T01:29:37Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T01:29:57Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-18T01:29:39Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T01:30:01Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-18T01:29:57Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T01:30:01Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-18T01:30:01Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T01:30:01Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-18T01:30:01Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T01:30:04Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-18T01:30:01Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T01:30:04Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-18T01:30:04Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-18T01:30:04Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-18T01:30:04Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50201514212/job/154823771145"
+      }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-17T02:24:42Z",
+    "databaseId": 49959041819,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-17T02:25:05Z",
+        "conclusion": "success",
+        "databaseId": 153989439770,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-17T02:24:45Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-17T02:24:48Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-17T02:24:45Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-17T02:24:48Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-17T02:24:48Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-17T02:24:53Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-17T02:24:48Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-17T02:24:55Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-17T02:24:53Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-17T02:24:59Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-17T02:24:55Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-17T02:25:03Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-17T02:24:59Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-17T02:25:04Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-17T02:25:03Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-17T02:25:04Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-17T02:25:04Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-17T02:25:04Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-17T02:25:04Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-17T02:25:04Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-17T02:25:04Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-17T02:25:04Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-17T02:25:04Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/49959041819/job/153989439770"
+      }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-16T09:50:29Z",
+    "databaseId": 49768227392,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-16T09:50:56Z",
+        "conclusion": "success",
+        "databaseId": 153320021856,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-16T09:50:33Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-16T09:50:35Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-16T09:50:34Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-16T09:50:35Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-16T09:50:35Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-16T09:50:39Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-16T09:50:35Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-16T09:50:43Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-16T09:50:39Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-16T09:50:49Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-16T09:50:43Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-16T09:50:52Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-16T09:50:49Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-16T09:50:54Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-16T09:50:52Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-16T09:50:54Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-16T09:50:54Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-16T09:50:54Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-16T09:50:54Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-16T09:50:54Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-16T09:50:54Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-16T09:50:54Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-16T09:50:54Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/49768227392/job/153320021856"
+      }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-15T16:02:06Z",
+    "databaseId": 49583797297,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-15T16:02:28Z",
+        "conclusion": "success",
+        "databaseId": 152682103510,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-15T16:02:09Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-15T16:02:11Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-15T16:02:10Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-15T16:02:11Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-15T16:02:11Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-15T16:02:13Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-15T16:02:11Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-15T16:02:15Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-15T16:02:13Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-15T16:02:22Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-15T16:02:15Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-15T16:02:26Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-15T16:02:22Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-15T16:02:27Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-15T16:02:26Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-15T16:02:27Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-15T16:02:27Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-15T16:02:27Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-15T16:02:27Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-15T16:02:27Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-15T16:02:27Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-15T16:02:27Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-15T16:02:27Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/49583797297/job/152682103510"
+      }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-14T09:59:37Z",
+    "databaseId": 49260087180,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-14T09:59:58Z",
+        "conclusion": "success",
+        "databaseId": 151551607236,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-14T09:59:40Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-14T09:59:41Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-14T09:59:40Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-14T09:59:42Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-14T09:59:41Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-14T09:59:43Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-14T09:59:42Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-14T09:59:45Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-14T09:59:43Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-14T09:59:51Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-14T09:59:45Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-14T09:59:54Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-14T09:59:51Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-14T09:59:55Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-14T09:59:54Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-14T09:59:55Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-14T09:59:55Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-14T09:59:55Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-14T09:59:55Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-14T09:59:56Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-14T09:59:55Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-14T09:59:56Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-14T09:59:56Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/49260087180/job/151551607236"
+      }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-13T09:41:06Z",
+    "databaseId": 49094005619,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-13T09:41:26Z",
+        "conclusion": "success",
+        "databaseId": 151016698293,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-13T09:41:09Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-13T09:41:10Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-13T09:41:09Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-13T09:41:10Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-13T09:41:10Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-13T09:41:12Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-13T09:41:10Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-13T09:41:14Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-13T09:41:12Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-13T09:41:20Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-13T09:41:14Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-13T09:41:23Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-13T09:41:20Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-13T09:41:24Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-13T09:41:23Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-13T09:41:24Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-13T09:41:24Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-13T09:41:24Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-13T09:41:24Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-13T09:41:25Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-13T09:41:24Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-13T09:41:25Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-13T09:41:25Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/49094005619/job/151016698293"
+      }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-12T11:51:32Z",
+    "databaseId": 48970867124,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-12T11:51:57Z",
+        "conclusion": "success",
+        "databaseId": 150621132811,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-12T11:51:36Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-12T11:51:38Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-12T11:51:37Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-12T11:51:38Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-12T11:51:38Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-12T11:51:40Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-12T11:51:38Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-12T11:51:44Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-12T11:51:40Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-12T11:51:50Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-12T11:51:44Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-12T11:51:53Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-12T11:51:50Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-12T11:51:54Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-12T11:51:53Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-12T11:51:54Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-12T11:51:54Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-12T11:51:54Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-12T11:51:54Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-12T11:51:55Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-12T11:51:54Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-12T11:51:55Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-12T11:51:55Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/48970867124/job/150621132811"
+      }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-11T11:34:35Z",
+    "databaseId": 48774350918,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-11T11:34:52Z",
+        "conclusion": "success",
+        "databaseId": 149946250914,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-11T11:34:39Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-11T11:34:40Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-11T11:34:39Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-11T11:34:41Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-11T11:34:40Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-11T11:34:42Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-11T11:34:41Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-11T11:34:44Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-11T11:34:42Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-11T11:34:46Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-11T11:34:44Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-11T11:34:49Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-11T11:34:46Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-11T11:34:50Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-11T11:34:49Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-11T11:34:50Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-11T11:34:50Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-11T11:34:50Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-11T11:34:50Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-11T11:34:50Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-11T11:34:50Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-11T11:34:50Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-11T11:34:50Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/48774350918/job/149946250914"
+      }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-10T10:25:13Z",
+    "databaseId": 48524788974,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-10T10:25:38Z",
+        "conclusion": "success",
+        "databaseId": 149076544187,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-10T10:25:16Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-10T10:25:18Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-10T10:25:17Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-10T10:25:19Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-10T10:25:18Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-10T10:25:21Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-10T10:25:19Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-10T10:25:25Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-10T10:25:21Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-10T10:25:30Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-10T10:25:25Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-10T10:25:34Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-10T10:25:30Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-10T10:25:35Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-10T10:25:34Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-10T10:25:35Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-10T10:25:35Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-10T10:25:35Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-10T10:25:35Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-10T10:25:36Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-10T10:25:35Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-10T10:25:36Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-10T10:25:36Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/48524788974/job/149076544187"
+      }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "createdAt": "2026-12-09T06:45:16Z",
+    "databaseId": 48246246917,
+    "event": "schedule",
+    "jobs": [
+      {
+        "completedAt": "2026-12-09T06:45:37Z",
+        "conclusion": "success",
+        "databaseId": 148105340024,
+        "name": "Remote smoke test",
+        "startedAt": "2026-12-09T06:45:19Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-12-09T06:45:20Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-12-09T06:45:19Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-09T06:45:20Z",
+            "conclusion": "success",
+            "name": "Check configuration",
+            "number": 2,
+            "startedAt": "2026-12-09T06:45:20Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-09T06:45:22Z",
+            "conclusion": "success",
+            "name": "Checkout",
+            "number": 3,
+            "startedAt": "2026-12-09T06:45:20Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-09T06:45:24Z",
+            "conclusion": "success",
+            "name": "Set up Go",
+            "number": 4,
+            "startedAt": "2026-12-09T06:45:22Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-09T06:45:31Z",
+            "conclusion": "success",
+            "name": "Build smoketest",
+            "number": 5,
+            "startedAt": "2026-12-09T06:45:24Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-09T06:45:35Z",
+            "conclusion": "success",
+            "name": "Run smoketest",
+            "number": 6,
+            "startedAt": "2026-12-09T06:45:31Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-09T06:45:35Z",
+            "conclusion": "success",
+            "name": "Upload smoketest output",
+            "number": 7,
+            "startedAt": "2026-12-09T06:45:35Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-09T06:45:35Z",
+            "conclusion": "skipped",
+            "name": "Notify Discord on failure",
+            "number": 8,
+            "startedAt": "2026-12-09T06:45:35Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-09T06:45:36Z",
+            "conclusion": "success",
+            "name": "Post Set up Go",
+            "number": 15,
+            "startedAt": "2026-12-09T06:45:35Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-09T06:45:36Z",
+            "conclusion": "success",
+            "name": "Post Checkout",
+            "number": 16,
+            "startedAt": "2026-12-09T06:45:36Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-12-09T06:45:36Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-12-09T06:45:36Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/48246246917/job/148105340024"
+      }
+    ]
+  }
+]
