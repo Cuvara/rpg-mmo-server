@@ -31,7 +31,7 @@ Facts the writeback relies on, all from section 10 of the record:
 | `backend/docs/READINESS-GATES.md` | G1 "what would make it valid" row: dated status for the two-container run |
 | `backend/docs/READINESS-REVIEW.md` | G1 row and G1 section bullet; P3 row; "Standard needs #566" row; "What is not sold"; condition 11 dated status line |
 | `backend/CHANGELOG.md` | `[Unreleased]` Added entry (record and results) and Changed entry (the three docs) |
-| `docs/plans/q2-cohost-load/report.md`, `issue-566-comment.md` | This report and the comment draft (not posted) |
+| `docs/plans/q2-cohost-load/report.md`, `issue-566-comment.md` | This report and the posted comment text ([#566 comment](https://github.com/Cuvara/rpg-mmo-server/issues/566#issuecomment-7904447797)); issue remains open |
 
 `backend/docs/measurements/README.md` is not changed: it has no record index. `backend/loadtest/CHANGELOG.md`
 is not changed: no loadtest code changed.

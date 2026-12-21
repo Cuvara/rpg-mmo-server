@@ -1080,8 +1080,11 @@ is an arithmetic residual, not a decomposition.
   these attacks was not determined. The "bots never attack" description of 2.3 may not describe what
   the server counted.
 - Ap ran once (registered as supplementary), so the `map_02` reference range has one point.
-- Evidence masking: security-group rule ids are now masked as `<resource>`, so `cleanup/rules.json`
-  proves the counts (4 created, 4 revoked, 0 remaining), not the ids.
+- Evidence handling: no IP, host name, DNS name, account id, instance id, or secret is committed;
+  temporary security-group rule ids are retained as teardown evidence. `cleanup/rules.json` proves
+  the counts (4 created, 4 revoked, 0 remaining) and records those temporary rule ids where retained.
+- Generated command and summary text files were whitespace-normalized after the run (values unchanged)
+  to remove trailing spaces and blank lines at EOF.
 - The VM scratch directory kept the session-3 name `/home/ubuntu/q2co-session3-fb78ea4` (reused
   `remote3.py` expects it). It was removed at teardown.
 

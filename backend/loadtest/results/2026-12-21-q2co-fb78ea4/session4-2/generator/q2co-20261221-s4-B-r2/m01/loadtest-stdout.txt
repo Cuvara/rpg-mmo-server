@@ -6,7 +6,7 @@ loadtest: could not read server rates (no metrics URL); judging against ASSUMED 
 --- loadtest results (tick budget 66.67ms @ 15Hz critical, snapshot period 66.67ms @ 15Hz world, rates from ASSUMED (no metrics URL configured), encoding=proto) ---
 players  joined  move     tick p50  tick p99  tick mean  over budget  ticks/s  snap p50  snap p99  ack p50  ack p99  rx B/s/p  tx B/s/p  recv%  kcp retx  kcp lost  fail  verdict
 ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-25       25      cluster  0.00ms    0.00ms    0.00ms     0%           0.00     66.7ms    80.3ms    36.1ms   80.5ms   29923     629       0%     0.00%     0.00%     0     ok     
+25       25      cluster  0.00ms    0.00ms    0.00ms     0%           0.00     66.7ms    80.3ms    36.1ms   80.5ms   29923     629       0%     0.00%     0.00%     0     ok
 
   players=25 graceful leaves (whole run, including teardown) 25   send failures 0   ACK timeouts 0   ACK unknown 0
   session lifecycle players=25 (whole run; milliseconds)

@@ -1,9 +1,9 @@
 2026-12-21T06:19:06Z
 top - 06:19:09 up 13 days,  2:19,  3 users,  load average: 1.42, 1.54, 1.47
 Tasks: 390 total,   1 running, 388 sleeping,   0 stopped,   1 zombie
-%Cpu(s): 61.1 us,  8.6 sy,  0.0 ni, 30.0 id,  0.2 wa,  0.0 hi,  0.2 si,  0.0 st 
-MiB Mem :   7776.2 total,    682.6 free,   2647.2 used,   4882.6 buff/cache     
-MiB Swap:   4096.0 total,   3412.7 free,    683.3 used.   5129.0 avail Mem 
+%Cpu(s): 61.1 us,  8.6 sy,  0.0 ni, 30.0 id,  0.2 wa,  0.0 hi,  0.2 si,  0.0 st
+MiB Mem :   7776.2 total,    682.6 free,   2647.2 used,   4882.6 buff/cache
+MiB Swap:   4096.0 total,   3412.7 free,    683.3 used.   5129.0 avail Mem
 
     PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
    2627 root      20   0 3416228 234040  35444 S  91.4   2.9     90,52 dockerd
@@ -34,4 +34,3 @@ MiB Swap:   4096.0 total,   3412.7 free,    683.3 used.   5129.0 avail Mem
 1770783 root      20   0 1268560  12048   6560 S   0.3   0.2   4:26.33 containerd-shim
 1770948 root      20   0 1736076 120072  43420 S   0.3   1.5  26:57.11 grafana
 1770949 root      20   0 1480676 102776  25120 S   0.3   1.3  34:35.86 loki
-

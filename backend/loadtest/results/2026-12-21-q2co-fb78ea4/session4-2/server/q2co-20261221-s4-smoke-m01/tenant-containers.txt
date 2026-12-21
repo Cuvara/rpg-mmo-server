@@ -1,1 +1,1 @@
-rpgt-q2co-gameserver rpgt-q2co-gameserver-map02 rpgt-q2co-gateway rpgt-q2co-nakama rpgt-q2co-postgres rpgt-q2co-postgres-game rpgt-q2co-redis 
+rpgt-q2co-gameserver rpgt-q2co-gameserver-map02 rpgt-q2co-gateway rpgt-q2co-nakama rpgt-q2co-postgres rpgt-q2co-postgres-game rpgt-q2co-redis

@@ -3,14 +3,14 @@
 ## c0 exit 0
 planned processes: 0 (expected 0)
  ## A exit 0
-/home/ubuntu/q2co-session3-fb78ea4/loadtest -join direct -sealed -encoding proto -movement cluster -baseline-entities 300 -duration 60s -warmup 5s -ramp 20 -players 25 -gameserver-addr <addr>:20002 -server-id gs-dotnet-map_01 -map-id map_01 -run-id q2co-20261221-s4-A-r1-m01 -label q2co-20261221-s4-A-r1 -json /home/ubuntu/q2co-session3-fb78ea4/runs/q2co-20261221-s4-A-r1/m01/result.json -gateway-metrics '' -gameserver-metrics '' 
+/home/ubuntu/q2co-session3-fb78ea4/loadtest -join direct -sealed -encoding proto -movement cluster -baseline-entities 300 -duration 60s -warmup 5s -ramp 20 -players 25 -gameserver-addr <addr>:20002 -server-id gs-dotnet-map_01 -map-id map_01 -run-id q2co-20261221-s4-A-r1-m01 -label q2co-20261221-s4-A-r1 -json /home/ubuntu/q2co-session3-fb78ea4/runs/q2co-20261221-s4-A-r1/m01/result.json -gateway-metrics '' -gameserver-metrics ''
 planned processes: 1 (expected 1)
  ## B exit 0
-/home/ubuntu/q2co-session3-fb78ea4/loadtest -join direct -sealed -encoding proto -movement cluster -baseline-entities 300 -duration 60s -warmup 5s -ramp 20 -players 25 -gameserver-addr <addr>:20002 -server-id gs-dotnet-map_01 -map-id map_01 -run-id q2co-20261221-s4-B-r1-m01 -label q2co-20261221-s4-B-r1 -json /home/ubuntu/q2co-session3-fb78ea4/runs/q2co-20261221-s4-B-r1/m01/result.json -gateway-metrics '' -gameserver-metrics '' 
-/home/ubuntu/q2co-session3-fb78ea4/loadtest -join direct -sealed -encoding proto -movement cluster -baseline-entities 300 -duration 60s -warmup 5s -ramp 20 -players 25 -gameserver-addr <addr>:20018 -server-id gs-dotnet-map_02 -map-id map_02 -run-id q2co-20261221-s4-B-r1-m02 -label q2co-20261221-s4-B-r1 -json /home/ubuntu/q2co-session3-fb78ea4/runs/q2co-20261221-s4-B-r1/m02/result.json -gateway-metrics '' -gameserver-metrics '' 
+/home/ubuntu/q2co-session3-fb78ea4/loadtest -join direct -sealed -encoding proto -movement cluster -baseline-entities 300 -duration 60s -warmup 5s -ramp 20 -players 25 -gameserver-addr <addr>:20002 -server-id gs-dotnet-map_01 -map-id map_01 -run-id q2co-20261221-s4-B-r1-m01 -label q2co-20261221-s4-B-r1 -json /home/ubuntu/q2co-session3-fb78ea4/runs/q2co-20261221-s4-B-r1/m01/result.json -gateway-metrics '' -gameserver-metrics ''
+/home/ubuntu/q2co-session3-fb78ea4/loadtest -join direct -sealed -encoding proto -movement cluster -baseline-entities 300 -duration 60s -warmup 5s -ramp 20 -players 25 -gameserver-addr <addr>:20018 -server-id gs-dotnet-map_02 -map-id map_02 -run-id q2co-20261221-s4-B-r1-m02 -label q2co-20261221-s4-B-r1 -json /home/ubuntu/q2co-session3-fb78ea4/runs/q2co-20261221-s4-B-r1/m02/result.json -gateway-metrics '' -gameserver-metrics ''
 planned processes: 2 (expected 2)
  ## Ap exit 0
-/home/ubuntu/q2co-session3-fb78ea4/loadtest -join direct -sealed -encoding proto -movement cluster -baseline-entities 300 -duration 60s -warmup 5s -ramp 20 -players 25 -gameserver-addr <addr>:20018 -server-id gs-dotnet-map_02 -map-id map_02 -run-id q2co-20261221-s4-Ap-r1-m02 -label q2co-20261221-s4-Ap-r1 -json /home/ubuntu/q2co-session3-fb78ea4/runs/q2co-20261221-s4-Ap-r1/m02/result.json -gateway-metrics '' -gameserver-metrics '' 
+/home/ubuntu/q2co-session3-fb78ea4/loadtest -join direct -sealed -encoding proto -movement cluster -baseline-entities 300 -duration 60s -warmup 5s -ramp 20 -players 25 -gameserver-addr <addr>:20018 -server-id gs-dotnet-map_02 -map-id map_02 -run-id q2co-20261221-s4-Ap-r1-m02 -label q2co-20261221-s4-Ap-r1 -json /home/ubuntu/q2co-session3-fb78ea4/runs/q2co-20261221-s4-Ap-r1/m02/result.json -gateway-metrics '' -gameserver-metrics ''
 planned processes: 1 (expected 1)
  ## guard: B with one target -> exit 3 REFUSED: 1 targets for 2 expected loadtest processes
 
