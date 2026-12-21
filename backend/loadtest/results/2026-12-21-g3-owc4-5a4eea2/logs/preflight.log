@@ -1,0 +1,11 @@
+2026-12-21T17:59:59Z
+P1 PASS [client]: no --backend process and no session event in the last 120 s (residents allowed)
+P2 PASS [client]: AnyDesk mean CPU < 0.5 % and max < 1.0 % (the G3 cap) of host over 24 samples
+P3 PASS [client]: ACTIVE rpg-mmo-server:test-measure-g3-owner-ws-soak-a4-g3-ws-soak (${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-a4-g3-ws-soak) originalPath='${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-a4-g3-ws-soak' [8d3609ba-bc01-4e98-91a0-372cab25e825::${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-a4-g3-ws-soak] agent=claude terminal=live/1 prompt='Read your task spec at <user home>\\.local\\state\\rpg-factory\\pipeline\\s6-h6-g3'; allowed; working agent with live terminal; SETTLED counts=abandoned/failed/released:19,abandoned/failed/retained:9,failed/failed/missing:5,failed/failed/released:63,failed/failed/retained:11,stopped/failed/released:152,succeeded/completed/missing:64,succeeded/completed/release_unknown:2,succeeded/completed/released:1639,succeeded/completed/retained:133; retained-unverifiable SETTLED by terminal inventory: 18 (inventory 12 terminals at 2026-12-21T18:02:46.828Z)
+P4 PASS [client]: build tools mean <= 2.0 %, MsMpEng mean < 5.0 % of host
+P5 PASS [client]: host CPU mean <= 50.0 %
+P6 FAIL [server]: remote scratch stack not up: rpgs-gameserver missing; rpgs-gateway missing
+P7 PASS [client]: window announced: 17:45Z 150min
+preflight-soak: FAILED P6 (24 samples over 120 s)
+exit=2
+2026-12-21T18:02:52Z
