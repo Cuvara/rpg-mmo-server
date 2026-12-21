@@ -1,0 +1,21 @@
+{
+  "json_files_parsed_including_audit": 19,
+  "json_errors": 0,
+  "result_files_scanned_before_audit": 19,
+  "helper_files_scanned": 4,
+  "appended_record_sections_scanned": 1,
+  "scan_patterns": [
+    "IPv4",
+    "account_id",
+    "cloud_resource_id",
+    "cloud_hostname",
+    "cloud_DNS",
+    "private_key",
+    "secret_assignment"
+  ],
+  "findings": [],
+  "pre_registration_prefix_preserved": true,
+  "git_diff_check_exit": 0,
+  "suites_run": 0,
+  "note": "The immutable pre-registration contains published loopback examples; it is checked byte-for-byte after newline normalisation, not rewritten."
+}

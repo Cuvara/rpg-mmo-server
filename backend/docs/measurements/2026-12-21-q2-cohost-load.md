@@ -479,3 +479,117 @@ stopped.
   the window and any event it observed.
 - **The 8.33 ms gate and the 250 ms gap are policy values** (G1 ASSUMPTION, G3 open); the pass rules
   use them because they are the committed ones, not because they are validated.
+
+
+## 4. Session result: BLOCKED at F4 (2026-12-21 UTC)
+
+**Session status: BLOCKED (`meta-unhealthy`, F4). Co-hosted verdict: INCONCLUSIVE under
+3.9 item 2. No tenant was provisioned and no load run occurred.** Sections 1-3, including the
+historical status paragraph at the top, are preserved from pre-registration commit `8ead4b86`.
+Evidence: `../../loadtest/results/2026-12-21-q2co-8ead4b8/summary.json` and that directory's
+`session/`, `cleanup/` files. Helpers are in `2026-12-21-q2-cohost-load/`.
+
+### 4.1 Why the session stopped
+
+F4 says **"every container running"** for the `rpg-mmo-meta` project. Both read-only VM snapshots
+contained 17 containers in that project: 16 running and the retained one-shot
+`rpg-mmo-meta-postgres-game-roles-1` (`postgres-game-roles`) exited. The final snapshot confirms
+exit code **0**, restart count **0**, OOMKilled **false**, with its last finish at
+`2026-12-20T19:47:28.598564647Z`. The running containers had restart count 0 and OOMKilled false;
+all defined healthchecks were healthy. Their identities, images, StartedAt, restart counters
+and states were unchanged between the two snapshots.
+
+This is a successful one-shot initializer, **not evidence of an unhealthy running service**.
+The pre-registration does not exempt it from F4. Section 2.6 requires a stop with the named
+reason rather than a workaround, so this session did not reinterpret the rule, start/recreate
+the initializer or touch any meta-stack container. The task lead must resolve the condition
+in a new pre-registration before a later execution; this record supplies no passing cell.
+
+### 4.2 Environment and preflight evidence
+
+The first SSH attempt timed out. The optional workstation-only SSH rule authorised in 2.5
+item 5 made read-only access possible. It was revoked and verified absent after that attempt;
+a second such rule for final verification was also revoked and verified absent. Addresses and
+cloud host identifiers were masked before writing evidence. No secret or tenant env was read.
+
+| Observation | Result | Evidence |
+|---|---|---|
+| Pre-registration / source | `8ead4b86`; assigned branch unchanged | `session/preflight-git.json` |
+| Server / generator | `m7i-flex.large` / `c7i-flex.large`, same VPC and AZ; generator stopped at both checks | `session/final/preflight-instances.json` |
+| UTC observation | first preflight `2026-12-21T03:12:25.696645+00:00`; last VM facts `2026-12-21T03:15:17.036821+00:00`; access cleanup `2026-12-21T03:15:20.807695+00:00` | session and cleanup timestamps |
+| Nightly exclusion | checks around 03:12-03:15Z, outside 09:41-16:02Z; no tenant started | timestamps |
+| F3 deploy holds | both current and legacy paths absent at both VM checks; no hold taken | `session/final/preflight-vm.json` |
+| CD | 100 latest `cd.yml` runs checked in final snapshot, 0 active | `session/final/preflight-cd.json` |
+| F4 | **BLOCKED**, exited successful one-shot among 17 meta-project containers | `session/final/preflight-assessment.json` |
+| F5 images | all five required tags present; game server and gateway `:dev` IDs match running dev containers; revision `385edcf5c5ab4bbf5d7a9ccb8edef620399acb6d` | final VM image/container facts |
+| F7 memory | MemTotal 7776.17 MiB, MemAvailable **5430.93 MiB**, above 1,500 MiB | final VM memory facts |
+| F8 root disk | available **13009.15 MiB**, above 1,536 MiB; no cleanup or resize performed | final VM disk facts |
+| Server clock | chrony normal, offset below 0.2 s | final VM chrony facts |
+| Burn-in collector | timer active/waiting at both checks, left running | final VM timer facts |
+| Remaining setup | F2 provision plan/id, F6 plugin copy, F9 ports, complete F10 tooling, generator clock/build and start/stop permission checks, F13 purge plan and F14 smoke **NOT RUN** | stop before setup |
+
+The `attempt2` assessment reports no blocker among its limited image/memory/disk checks. It was
+an incomplete automated assessment, not a clearance to run: inspection found F4, and the final
+assessment records that blocker. Docker's returned event buffer is supplementary evidence and
+is not claimed to establish a full hour of event coverage.
+
+### 4.3 Registered run table and analysis
+
+| Registered run id | Arm | Execution | Reason |
+|---|---|---|---|
+| `q2co-20261221-c0-r1` | c0 | NOT RUN | F4 `meta-unhealthy` |
+| `q2co-20261221-A-r1` | A | NOT RUN | F4 `meta-unhealthy` |
+| `q2co-20261221-B-r1` | B | NOT RUN | F4 `meta-unhealthy` |
+| `q2co-20261221-A-r2` | A | NOT RUN | F4 `meta-unhealthy` |
+| `q2co-20261221-B-r2` | B | NOT RUN | F4 `meta-unhealthy` |
+| `q2co-20261221-A-r3` | A | NOT RUN | F4 `meta-unhealthy` |
+| `q2co-20261221-B-r3` | B | NOT RUN | F4 `meta-unhealthy` |
+| `q2co-20261221-Ap-r1` | Ap | NOT RUN | F4 `meta-unhealthy` |
+| `q2co-20261221-c0-r2` | c0 | NOT RUN | F4 `meta-unhealthy` |
+
+`Ap-r1` is supplementary; it and all eight mandatory runs were not reached. Both five-player
+smokes are also NOT RUN. Valid A runs: **0/3**. Valid B runs: **0/3**. Invalid runs: **0**.
+There are no docker-stats samples, process windows or per-container performance results.
+
+| Required measurement (both containers) | Result |
+|---|---|
+| Tick p99, overruns and histogram liveness | NOT MEASURED |
+| CPU median/max, memory max and CFS throttling | NOT MEASURED |
+| KiB/s per client, snapshot interval p99 and max gap, received ratio | NOT MEASURED |
+| Players, sealed binding and database connection peak | NOT MEASURED |
+| Run-window host busy and minimum MemAvailable | NOT MEASURED |
+
+The control rule of 3.4 and absolute rules P1-P10 cannot be evaluated. S1-S4 did not have a run
+in which to be evaluated. Expected values in 3.2 remain untested; the setup memory and disk
+readings above are feasibility readings, not a tenant footprint. No co-hosting effect, capacity
+claim, gate closure or change to the Standard offer follows from this session.
+
+### 4.4 Teardown and burn-in addendum
+
+| Item | Evidence / final state |
+|---|---|
+| Tenant | never provisioned or started; stop/deprovision/purge NOT RUN because no tenant was created |
+| Containers, volumes, networks | final project-label checks and `rpgt-q2co` / `rpg-t-q2co` prefix checks each found **0**; command exits 0 |
+| Registry / retired state | NOT CHECKED: no tenant setup/archive was created, no tenant command ran |
+| VM files / backup root / env | **0** created; remote Python ran from stdin; no env read or copied |
+| SSH rules | **2** temporary TCP/22 workstation `/32` rules added in separate attempts, **2** revoked by rule id, **0** remaining in their post-revoke describe results; see both `cleanup/ssh-access*.json` |
+| Game UDP rules | **0** created |
+| Generator | never started; final describe reads **stopped** |
+| Hold | never taken; both files absent in final VM facts; nothing cleared or removed |
+| Meta stack / burn-in | **0** mutations issued; 17 container snapshots unchanged; collector timer left active |
+
+**Burn-in interference window: NONE.** First provision, first tenant start and last purge are
+all not applicable: no tenant existed in this session. The exact read-only observation window
+is in 4.2 and `summary.json`; it is not a tenant load window or a planned meta-stack event.
+No meta-stack event is attributable to a session mutation. The short snapshots do not make a
+claim about the remaining seven-day burn-in.
+
+### 4.5 Checks and limitations
+
+Only Python syntax compilation, JSON parsing, evidence identifier scans, pre-registration
+preservation and diff checks are used for this subtask; no test suite runs. Exact check counts
+and commands are in `2026-12-21-q2-cohost-load/worker-report.md` and the results audit file.
+No generator binary, server-arm or gen-arm execution harness was needed after the feasibility
+stop. Existing density helpers supplied the AWS/SSH approach; their host roles were reversed
+as specified for this run. No changelog, readiness document, sizing document or issue was edited
+by this worker, and nothing was staged or committed.
