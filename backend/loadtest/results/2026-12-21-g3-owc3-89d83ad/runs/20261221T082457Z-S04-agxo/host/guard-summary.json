@@ -1,0 +1,25 @@
+{
+  "schema": "rpg.testlab.hostguard.v1",
+  "interval_s": 5.0,
+  "samples": 22,
+  "events": 168,
+  "no_anydesk": null,
+  "errors": [],
+  "paths": {
+    "ad_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\ad.trace",
+    "connection_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\connection_trace.txt"
+  },
+  "baseline_pids": [],
+  "sampler_cpu_pct_of_host": {
+    "mean": 0.071,
+    "max": 0.2495
+  },
+  "python_threads_cpu_pct_of_host": 0.0049,
+  "note": "the sampler's CPU is its own process; the WMI provider that answers the AnyDesk command-line query runs in a system process and is not included",
+  "ad_trace_excerpt": {
+    "written": true,
+    "lines": 27,
+    "since": "2026-12-21T07:25:17.487Z",
+    "source": "ad.trace"
+  }
+}

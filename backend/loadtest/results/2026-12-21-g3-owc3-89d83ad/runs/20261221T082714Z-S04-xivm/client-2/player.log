@@ -1,0 +1,66 @@
+Mono path[0] = 'C:/Workspaces/UnityIndie/.testlab-runs/builds/g3win-client-f3cf87f/StandaloneWindows64/IndieRPGMMOAdventure_Data/Managed'
+Mono config path = 'C:/Workspaces/UnityIndie/.testlab-runs/builds/g3win-client-f3cf87f/StandaloneWindows64/MonoBleedingEdge/etc'
+CodeReloadManager initialized
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.6.7f1 (b22767f04f04)
+[EntityIdStore] init: VM path (explicit commit), pageSize=4096, blockCount=262144, entitiesPerBlock=1024, blocksPerSlotPage=0, slots reserved=4294967296 bytes
+[Subsystems] Discovering subsystems at path C:/Workspaces/UnityIndie/.testlab-runs/builds/g3win-client-f3cf87f/StandaloneWindows64/IndieRPGMMOAdventure_Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeClientWorkerJobs
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: NVIDIA GeForce RTX 5060 (ID=0x2d05)
+    Vendor:   NVIDIA
+    VRAM:     7895 MB
+    Driver:   32.0.16.2124
+Begin MonoManager ReloadAssembly
+- Finished resetting the current domain, in  0.011 seconds
+[Physics::Module] Selected backend (deferred post-plugins).
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+<RI> Initializing input.
+
+Using Windows.Gaming.Input
+UnloadTime: 1.518800 ms
+[FrameRateCap] targetFrameRate = -1 (vSyncCount = 0; a non-zero vSyncCount overrides this entirely). Override with -targetFps N.
+Odin Serializer ArchitectureInfo initialization with defaults (all unaligned read/writes disabled).
+Odin Serializer detected whitelisted runtime platform WindowsPlayer and memory read test succeeded; enabling all unaligned memory read/writes.
+[transport-security] Nakama (auth, meta) → 127.0.0.1: plaintext (loopback, expected in dev)
+[transport-security] gateway → 127.0.0.1: plaintext (loopback, expected in dev)
+[transport-security] game server (address assigned at join): gameplay hop = KCP/UDP, transport key NOT set — datagrams are not AES-encrypted (fine in dev; set -cuvara-transport-key to the server's TRANSPORT_KEY otherwise). The game-server port must be open for UDP.
+[transport-security] game server (address assigned at join): will NOT request sealing up front — gameplay frames would cross this hop in the clear, over protobuf. A server running GAMESERVER_SEALED=require (dev and staging do) refuses that join with no_sealed_session and this client then reconnects WITH sealing, so watch for 'sealed session established' below. Pass -cuvara-sealed 1 to seal the first join instead of the second.
+[Economy] Using game server catalog source because a content origin is configured.
+[TestLab] runner started: scenario=S04 client=2 out=C:\Workspaces\UnityIndie\.testlab-runs\runs\20261221T082714Z-S04-xivm\client-2
+[DOTSNet] backend gateway=127.0.0.1:9000 nakama=http://127.0.0.1:8350 map=map_01 device=testlab-20261221T082714Z-S04-xivm-2
+[DOTSNet] session driver #1 start: disposed=False tokenCancelled=False clientState=Disconnected
+[DOTSNet] Authenticating device=testlab-20261221T082714Z-S04-xivm-2
+Shader 'Hidden/Universal Render Pipeline/GaussianDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldGaussianPostProcessPass'). PostProcessing render passes will not execute.
+Shader 'Hidden/Universal Render Pipeline/GaussianDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldGaussianPostProcessPass'). PostProcessing render passes will not execute.
+Shader 'Hidden/Universal Render Pipeline/BokehDepthOfField' is not supported or has been stripped from the build (in 'DepthOfFieldBokehPostProcessPass'). PostProcessing render passes will not execute.
+Shader 'Hidden/Universal Render Pipeline/PaniniProjection' is not supported or has been stripped from the build (in 'PaniniProjectionPostProcessPass'). PostProcessing render passes will not execute.
+[Nakama] Authenticated as aa0fc022-c33e-4cf9-ab6d-ccd4f3c665cf (username=kwaFUcDfvd)
+[DOTSNet] Auth OK, user_id=aa0fc022-c33e-4cf9-ab6d-ccd4f3c665cf
+[DOTSNet] character roster: 0/4 -> create 'Hero_aa0fc022c33' (empty roster)
+[DOTSNet] character: Hero_aa0fc022c33 (id=bbacce6f-9a2f-4b66-b30c-efc401f1cad2, created)
+[DOTSNet] State -> Authenticating
+[Net] authenticated with the gateway as 'aa0fc022-c33e-4cf9-ab6d-ccd4f3c665cf'
+[DOTSNet] State -> Assigning
+[Net] map 'map_01' assigned to <ip>:9300 over KCP/UDP
+[DOTSNet] State -> Joining
+[Net] joined <ip>:9300 as 'aa0fc022-c33e-4cf9-ab6d-ccd4f3c665cf'
+[DOTSNet] State -> InWorld
+[DOTSNet] IN WORLD as aa0fc022-c33e-4cf9-ab6d-ccd4f3c665cf
+[DotsWorldBridge] server protocol 3: 3D CharacterMotor prediction, map 'map_01' geometry flat (no map file), projectile prediction on
+[DotsWorldBridge] Session began: view generation 2, binder and predictor reset.
+[DOTSNet] State -> Disconnected
+[DOTSNet] session driver #1 disposed (phase InWorld)
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input Polling Thread exited.
+Input System module state changed to: Shutdown.
+CodeReloadManager destroyed

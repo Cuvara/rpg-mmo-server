@@ -1,0 +1,33 @@
+start 2026-12-21T08:21:07Z
+[15:21:15] run 20261221T082108Z-S01-b98m: scenario S01 v2 - Bootstrap and readiness: three real clients join one world
+[15:21:27] stack preflight docker ok [server]: docker reachable on the stack host
+[15:21:27] stack preflight stack-sh ok [server]: stack.sh present, has STACK_SCRATCH_EXTRA_ENV, LF line endings
+[15:21:27] stack preflight port-postgres ok [server]: postgres (TCP) port 6432 held by the scratch stack
+[15:21:27] stack preflight port-postgres-game ok [server]: postgres game (TCP) port 6433 held by the scratch stack
+[15:21:27] stack preflight port-redis ok [server]: redis (TCP) port 7399 held by the scratch stack
+[15:21:27] stack preflight port-nakama-grpc ok [server]: nakama grpc (TCP) port 8349 held by the scratch stack
+[15:21:27] stack preflight port-nakama ok [server]: nakama (TCP) port 8350 held by the scratch stack
+[15:21:27] stack preflight port-nakama-console ok [server]: nakama console (TCP) port 8351 held by the scratch stack
+[15:21:27] stack preflight port-nakama-metrics ok [server]: nakama metrics (TCP) port 9500 held by the scratch stack
+[15:21:27] stack preflight port-gateway ok [server]: gateway (TCP) port 9000 held by the scratch stack
+[15:21:27] stack preflight port-game ok [server]: game server (UDP) port 9300 held by the scratch stack
+[15:21:27] stack preflight port-gateway-metrics ok [server]: gateway metrics (TCP) port 9502 held by the scratch stack
+[15:21:27] stack preflight port-gameserver ok [server]: gameserver status (TCP) port 9501 held by the scratch stack
+[15:21:27] stack preflight port-loki ok [server]: loki (TCP) port 4100 free
+[15:21:27] stack preflight forward-9501 ok [client]: local forward port 9501 free
+[15:21:27] stack preflight forward-9502 ok [client]: local forward port 9502 free
+[15:21:27] stack preflight forward-9000 ok [client]: local forward port 9000 free
+[15:21:27] stack preflight forward-8350 ok [client]: local forward port 8350 free
+[15:21:31] stack: ensuring scratch stack (10 settings, build=False)
+[15:21:56] stack: stack.sh --scratch up --no-build exit=0 in 6.5s (settings changed)
+[15:22:05] client 0: launched pid 16960 device testlab-20261221T082108Z-S01-b98m-0
+[15:22:06] client 1: launched pid 12320 device testlab-20261221T082108Z-S01-b98m-1
+[15:22:07] client 2: launched pid 5860 device testlab-20261221T082108Z-S01-b98m-2
+[15:22:15] all 3 clients in world after 7.0s: ['c4bdeb1b-ea32-4a8a-87c4-656bd784bd35', '87a8f1a0-0319-4830-b9cb-3588462759ce', '47131ae8-6ac5-4e07-b032-351639d6385c']
+[15:22:15] scenario clock starts in 3s; duration 15s
+[15:22:27] redis: {'session_keys': 3, 'map_members': ['gs-dotnet-map_01'], 'taken_mono': 95327.2934156}
+[15:22:35] client exit codes: {0: 0, 1: 0, 2: 0}
+[15:22:36] host guard: sampling 17 s more, to the window end
+[15:23:02] snapshot trace: {'container_path': '/tmp/testlab-snapshot-trace.csv', 'copied': False, 'path': None, 'bytes': None, 'host': 'server', 'error': 'Error response from daemon: Could not find the file /tmp/testlab-snapshot-trace.csv in container rpgs-gameserver'}
+[15:23:04] RESULT INCONCLUSIVE: 12 pass, 0 fail, 1 inconclusive, 2 info -> C:\Workspaces\UnityIndie\.testlab-runs\runs\20261221T082108Z-S01-b98m\report.md
+exit=2 end 2026-12-21T08:23:04Z

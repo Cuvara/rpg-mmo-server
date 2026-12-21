@@ -1,0 +1,101 @@
+{
+  "clients": 3,
+  "map": "map_01",
+  "seed": 1,
+  "duration_s": 15,
+  "start_delay_s": 3,
+  "sample_hz": 20,
+  "server_sample_hz": 5,
+  "fresh_server": true,
+  "screenshots_s": [
+    2,
+    13
+  ],
+  "anomaly_screenshots": 3,
+  "overlay": true,
+  "jump": {
+    "max_speed": 6.0,
+    "factor": 3.0,
+    "slack": 0.25
+  },
+  "client_defaults": {
+    "steps": [],
+    "actions": []
+  },
+  "per_client": [],
+  "bots": null,
+  "disruptions": [],
+  "assertions": [
+    {
+      "id": "in_world",
+      "check": "clients_in_world",
+      "title": "every client reached IN WORLD"
+    },
+    {
+      "id": "spawn_overlap",
+      "check": "spawn_overlap",
+      "min_distance": 0.5,
+      "title": "no player starts on top of another (#469)"
+    },
+    {
+      "id": "identities",
+      "check": "distinct_user_ids",
+      "title": "three distinct Nakama users"
+    },
+    {
+      "id": "one_server",
+      "check": "same_game_server",
+      "title": "all clients assigned the same game server"
+    },
+    {
+      "id": "players_online",
+      "check": "players_online",
+      "title": "server reports every client online"
+    },
+    {
+      "id": "redis",
+      "check": "redis",
+      "title": "one session per user, one server per map"
+    },
+    {
+      "id": "completed",
+      "check": "clients_completed",
+      "title": "every client ran the scenario to the end"
+    },
+    {
+      "id": "logs_clean",
+      "check": "client_log_clean",
+      "title": "no exception in any player log"
+    },
+    {
+      "id": "snapshots",
+      "check": "snapshot_cadence",
+      "title": "snapshots arrive at the world rate",
+      "max_gap_ms": 250
+    },
+    {
+      "id": "kcp",
+      "check": "kcp_health",
+      "title": "no dropped datagrams or closed sessions"
+    },
+    {
+      "id": "tick",
+      "check": "server_tick",
+      "title": "server holds its tick rate"
+    },
+    {
+      "id": "snapshot_order",
+      "check": "snapshot_order",
+      "title": "received world ticks never go backwards or repeat within a session"
+    }
+  ],
+  "join_timeout_s": 120,
+  "snapshot_trace": true,
+  "repeat_cycle_s": null,
+  "schema": "rpg.testlab.scenario.v1",
+  "id": "S01",
+  "version": 2,
+  "title": "Bootstrap and readiness: three real clients join one world",
+  "description": "Isolated stack, three rendered players with distinct device ids. Proves identity, one shared game server (ADR-2), sessions, and that every client receives snapshots at the world rate.",
+  "_path": "C:\\Workspaces\\UnityIndie\\rpg-factory\\testlab\\scenarios\\S01-bootstrap.json"
+}

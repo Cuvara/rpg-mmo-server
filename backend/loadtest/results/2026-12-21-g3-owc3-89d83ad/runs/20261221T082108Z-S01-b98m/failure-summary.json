@@ -1,0 +1,68 @@
+{
+  "schema": "rpg.testlab.failure-summary.v1",
+  "rules_version": 1,
+  "derived_only": true,
+  "note": "derived from results.json and the run evidence; it never changes the verdict or a check result",
+  "run_id": "20261221T082108Z-S01-b98m",
+  "scenario": "S01",
+  "verdict": "INCONCLUSIVE",
+  "exit_code": 2,
+  "scenario_start_utc": "2026-12-21T08:22:18.588Z",
+  "earliest_event": null,
+  "failures": [
+    {
+      "id": "provenance",
+      "check": "provenance",
+      "status": "INCONCLUSIVE",
+      "informational_breach": false,
+      "measured": {
+        "run_id": "20261221T082108Z-S01-b98m",
+        "factory": "f96b28fec4a71f3350d816c6d970fabba8072ae3",
+        "server": "89d83ad610f83470e29163d1b69cee5ea25cae9c",
+        "server_image": "sha256:a498404c5129fed60f2fd106358ffe6464e3c3db85c0ee8073fd29e4571b5daf",
+        "server_image_revision": "89d83ad610f83470e29163d1b69cee5ea25cae9c",
+        "client": "f3cf87fc330933625cb127ed2461e3b2417186ef",
+        "netcode": "07b50e313b7b9f5855176bfa7f2b0e73ba014e74",
+        "player_exe": "9806abde4a406ed6",
+        "scenario": "S01",
+        "scenario_version": 2,
+        "evidence_files": 54
+      },
+      "threshold": "complete and matching the run directory",
+      "earliest_event": null,
+      "event_candidates": 0,
+      "evidence": [
+        {
+          "file": "run.json",
+          "line": null,
+          "find": null,
+          "client": null,
+          "note": "artifact named by the check"
+        }
+      ],
+      "suspected_layer": "harness",
+      "layer_rule": "L2",
+      "alternative_layer": "harness",
+      "confidence": "low",
+      "guard_events_within_10s": [],
+      "in_host_stall_window": false,
+      "next_action": "Fix the provenance gap named in the check detail (commit, image, player build) and rerun; the evidence cannot grade a candidate."
+    }
+  ],
+  "rules": {
+    "layers": {
+      "L1": "the check is INVALID or is host_guard / host_quiet: environment",
+      "L2": "the run has a harness error, the check raised or is unknown, or it is a harness check (provenance, clients_*, ...): harness",
+      "L3": "a host guard event or a host-wide stall lies within +-10 s of the earliest event: environment (the default layer is kept as `alternative_layer`)",
+      "L4": "the default layer of the check (LAYER_BY_CHECK)",
+      "L5": "the check is not in the table: unknown"
+    },
+    "confidence": {
+      "high": "the layer comes from direct evidence (L1 INVALID/host check, L2 harness error, L3 a guard event within +-10 s) and the earliest event is located",
+      "medium": "the earliest event is located and a host guard recorded the run with no guard event within +-10 s, but the layer is the default prior of the check (L4)",
+      "low": "the earliest event is not located, or no guard evidence exists, or the layer is unknown, or the run is INVALID and the failure is not near a guard event"
+    },
+    "guard_window_s": 10.0,
+    "doc": "testlab/docs/FAILURE-SUMMARY.md"
+  }
+}
