@@ -1,0 +1,7 @@
+{
+  "at": "2026-12-21T06:09:40.407451+00:00",
+  "action": "renew",
+  "before": "owner=cohost-load\ntask=q2-cohost-load\nexpires=2026-12-21T06:28:40Z\nnote=registered session 2\n",
+  "after": "owner=cohost-load\ntask=q2-cohost-load\nexpires=2026-12-21T06:29:40Z\nnote=registered session 2\n",
+  "legacy_absent": true
+}

@@ -1,0 +1,9 @@
+{
+  "at": "2026-12-21T03:13:41.030790+00:00",
+  "rule_ids": [
+    "sgr-0d4daccfe5760bab3"
+  ],
+  "protocol": "tcp",
+  "port": 22,
+  "source": "workstation current IPv4 /32"
+}

@@ -1,0 +1,2 @@
+rpgt-q2co-gameserver sqlstate_53300_lines=0
+rpgt-q2co-gameserver-map02 sqlstate_53300_lines=0

@@ -1,0 +1,12 @@
+{
+  "started_at": "2026-12-21T03:15:06.040159+00:00",
+  "rules_created": [
+    "sgr-0e644dbbf6297ff51"
+  ],
+  "rules_revoked": [
+    "sgr-0e644dbbf6297ff51"
+  ],
+  "remaining": [],
+  "preflight_exit": 0,
+  "finished_at": "2026-12-21T03:15:20.807695+00:00"
+}

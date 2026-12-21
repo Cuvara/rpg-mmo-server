@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-21T05:44:30.904915+00:00",
+  "event": "run-finished",
+  "run": "q2co-20261221-B-r2",
+  "players": 25,
+  "targets": "both",
+  "start_exit": 0,
+  "generator_exit": 0,
+  "stop_exit": 0
+}

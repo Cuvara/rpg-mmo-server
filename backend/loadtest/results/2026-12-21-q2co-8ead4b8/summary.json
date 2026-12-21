@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "record": "backend/docs/measurements/2026-12-21-q2-cohost-load.md",
+  "pre_registration_commit": "8ead4b869da185010b290b513e25313645e8f45a",
+  "session_status": "BLOCKED",
+  "stop_reason": "meta-unhealthy",
+  "stop_condition": "F4",
+  "verdict": "INCONCLUSIVE",
+  "verdict_rule": "3.9.2 (F-conditions not met)",
+  "preflight_first_at": "2026-12-21T03:12:25.696645+00:00",
+  "preflight_last_at": "2026-12-21T03:15:17.036821+00:00",
+  "cleanup_verified_at": "2026-12-21T03:15:20.807695+00:00",
+  "environment": {
+    "server": {
+      "state": "running",
+      "type": "m7i-flex.large",
+      "az": "ap-southeast-2b",
+      "public_address_present": true
+    },
+    "generator": {
+      "state": "stopped",
+      "type": "c7i-flex.large",
+      "az": "ap-southeast-2b",
+      "public_address_present": false
+    },
+    "same_vpc": true,
+    "same_az": true,
+    "memory_kib": {
+      "MemTotal": 7962800,
+      "MemAvailable": 5561276,
+      "SwapTotal": 4194300,
+      "SwapFree": 3399392
+    },
+    "disk": {
+      "available_bytes": 13641080832,
+      "total_bytes": 50884108288
+    },
+    "game_image": {
+      "present": true,
+      "error": null,
+      "id": "sha256:94ae2ea081db2a156ef895346a3a0644021f49996abb0949230f6c57eaddd014",
+      "revision": "385edcf5c5ab4bbf5d7a9ccb8edef620399acb6d"
+    },
+    "gateway_image": {
+      "present": true,
+      "error": null,
+      "id": "sha256:c0c75e934ea364a67cf3e42b59c44ae684a5264ae83ad373d3617d1c8279c6d5",
+      "revision": "385edcf5c5ab4bbf5d7a9ccb8edef620399acb6d"
+    },
+    "burn_in_timer": {
+      "exit": 0,
+      "stdout": "NextElapseUSecRealtime=Mon 2026-12-21 04:07:29 UTC\nLastTriggerUSec=Mon 2026-12-21 03:07:30 UTC\nActiveState=active\nSubState=waiting\n",
+      "stderr": ""
+    },
+    "chrony": {
+      "exit": 0,
+      "stdout": "Reference ID    : A9FEA97B (<addr>)\nStratum         : 2\nRef time (UTC)  : Mon Dec 21 03:15:07 2026\nSystem time     : 0.000000691 seconds fast of NTP time\nLast offset     : -0.000000129 seconds\nRMS offset      : 0.000000497 seconds\nFrequency       : 0.759 ppm slow\nResidual freq   : +0.000 ppm\nSkew            : 0.016 ppm\nRoot delay      : 0.000116491 seconds\nRoot dispersion : 0.000033851 seconds\nUpdate interval : 16.1 seconds\nLeap status     : Normal\n",
+      "stderr": ""
+    }
+  },
+  "blocker": {
+    "registered_requirement": "every rpg-mmo-meta container running",
+    "container": {
+      "name": "rpg-mmo-meta-postgres-game-roles-1",
+      "id": "03cc96324dd8395cd6f2a9902ca075ec26c5956ea2db6a0cc73f0fa48d02595a",
+      "image_id": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+      "image_tag": "postgres:16.4-alpine",
+      "project": "rpg-mmo-meta",
+      "service": "postgres-game-roles",
+      "revision": null,
+      "status": "exited",
+      "started_at": "2026-12-20T19:47:28.294607641Z",
+      "finished_at": "2026-12-20T19:47:28.598564647Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    "interpretation": "The one-shot initializer exited successfully; this is not evidence of a failed live service."
+  },
+  "cd_runs_checked": 100,
+  "cd_active": 0,
+  "runs": [
+    {
+      "run_id": "q2co-20261221-c0-r1",
+      "arm": "c0",
+      "status": "NOT_RUN",
+      "reason": "F4 meta-unhealthy (registered all-containers-running condition)",
+      "validity": "NOT_APPLICABLE",
+      "per_container": null,
+      "host_busy_pct": null,
+      "minimum_mem_available_mib": null
+    },
+    {
+      "run_id": "q2co-20261221-A-r1",
+      "arm": "A",
+      "status": "NOT_RUN",
+      "reason": "F4 meta-unhealthy (registered all-containers-running condition)",
+      "validity": "NOT_APPLICABLE",
+      "per_container": null,
+      "host_busy_pct": null,
+      "minimum_mem_available_mib": null
+    },
+    {
+      "run_id": "q2co-20261221-B-r1",
+      "arm": "B",
+      "status": "NOT_RUN",
+      "reason": "F4 meta-unhealthy (registered all-containers-running condition)",
+      "validity": "NOT_APPLICABLE",
+      "per_container": null,
+      "host_busy_pct": null,
+      "minimum_mem_available_mib": null
+    },
+    {
+      "run_id": "q2co-20261221-A-r2",
+      "arm": "A",
+      "status": "NOT_RUN",
+      "reason": "F4 meta-unhealthy (registered all-containers-running condition)",
+      "validity": "NOT_APPLICABLE",
+      "per_container": null,
+      "host_busy_pct": null,
+      "minimum_mem_available_mib": null
+    },
+    {
+      "run_id": "q2co-20261221-B-r2",
+      "arm": "B",
+      "status": "NOT_RUN",
+      "reason": "F4 meta-unhealthy (registered all-containers-running condition)",
+      "validity": "NOT_APPLICABLE",
+      "per_container": null,
+      "host_busy_pct": null,
+      "minimum_mem_available_mib": null
+    },
+    {
+      "run_id": "q2co-20261221-A-r3",
+      "arm": "A",
+      "status": "NOT_RUN",
+      "reason": "F4 meta-unhealthy (registered all-containers-running condition)",
+      "validity": "NOT_APPLICABLE",
+      "per_container": null,
+      "host_busy_pct": null,
+      "minimum_mem_available_mib": null
+    },
+    {
+      "run_id": "q2co-20261221-B-r3",
+      "arm": "B",
+      "status": "NOT_RUN",
+      "reason": "F4 meta-unhealthy (registered all-containers-running condition)",
+      "validity": "NOT_APPLICABLE",
+      "per_container": null,
+      "host_busy_pct": null,
+      "minimum_mem_available_mib": null
+    },
+    {
+      "run_id": "q2co-20261221-Ap-r1",
+      "arm": "Ap",
+      "status": "NOT_RUN",
+      "reason": "F4 meta-unhealthy (registered all-containers-running condition)",
+      "validity": "NOT_APPLICABLE",
+      "per_container": null,
+      "host_busy_pct": null,
+      "minimum_mem_available_mib": null
+    },
+    {
+      "run_id": "q2co-20261221-c0-r2",
+      "arm": "c0",
+      "status": "NOT_RUN",
+      "reason": "F4 meta-unhealthy (registered all-containers-running condition)",
+      "validity": "NOT_APPLICABLE",
+      "per_container": null,
+      "host_busy_pct": null,
+      "minimum_mem_available_mib": null
+    }
+  ],
+  "runs_executed": 0,
+  "valid_A_runs": 0,
+  "valid_B_runs": 0,
+  "control_comparison": {
+    "status": "NOT_RUN",
+    "cohosting_effect": null
+  },
+  "absolute_rules_P1_P10": "NOT_EVALUATED",
+  "stop_rules_S1_S4": "NOT_EVALUATED (no run)",
+  "cleanup": {
+    "tenant_provisioned": false,
+    "tenant_started": false,
+    "purge": "NOT_RUN (no tenant created)",
+    "tenant_label_objects": {
+      "containers": {
+        "exit": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "volumes": {
+        "exit": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "networks": {
+        "exit": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    },
+    "tenant_prefix_objects": {
+      "containers": {
+        "exit": 0,
+        "stderr": "",
+        "matches": []
+      },
+      "volumes": {
+        "exit": 0,
+        "stderr": "",
+        "matches": []
+      },
+      "networks": {
+        "exit": 0,
+        "stderr": "",
+        "matches": []
+      }
+    },
+    "registry_and_retired_state": "NOT_CHECKED (tenant setup never reached)",
+    "hold_taken": false,
+    "holds": {
+      "/var/lib/rpg-deploy-control/deploy-hold": {
+        "present": false,
+        "probe_exit": 1
+      },
+      "/home/gha-runner/deploy-hold": {
+        "present": false,
+        "probe_exit": 1
+      }
+    },
+    "generator_started": false,
+    "generator_final_state": "stopped",
+    "temporary_rules_created": [
+      "sgr-0d4daccfe5760bab3",
+      "sgr-0e644dbbf6297ff51"
+    ],
+    "temporary_rules_revoked": [
+      "sgr-0d4daccfe5760bab3",
+      "sgr-0e644dbbf6297ff51"
+    ],
+    "temporary_rules_remaining": [],
+    "server_files_created": 0,
+    "secrets_read": 0,
+    "burn_in_timer_changed": false,
+    "meta_snapshot_changes": []
+  },
+  "burn_in_addendum": {
+    "first_provision_at": null,
+    "first_tenant_start_at": null,
+    "last_purge_at": null,
+    "window": "NONE (no tenant created)",
+    "meta_events_attributable_to_session": "none; no meta mutations issued",
+    "observation_limit": "Two preflight snapshots, not a timed run or a complete hour of event history."
+  },
+  "limitations": [
+    "No performance measurement or co-hosting attribution is available.",
+    "F2 and later setup-dependent conditions were not exercised.",
+    "The earlier attempt2 assessment checked images, memory and disk only; final assessment includes F4.",
+    "Live services were healthy; the blocker is the literal pre-registered treatment of an exited one-shot initializer."
+  ]
+}

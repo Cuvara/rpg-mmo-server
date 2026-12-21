@@ -1,0 +1,17 @@
+{
+  "started_at": "2026-12-21T05:18:16.866006+00:00",
+  "created": [
+    "sgr-0ae0cea2e81364b76",
+    "sgr-01541132b3dbfd126",
+    "sgr-00d7ab27830b87b6d",
+    "sgr-0aa474a37bd1ba167"
+  ],
+  "revoked": [
+    "sgr-0aa474a37bd1ba167",
+    "sgr-00d7ab27830b87b6d",
+    "sgr-01541132b3dbfd126",
+    "sgr-0ae0cea2e81364b76"
+  ],
+  "remaining": [],
+  "finished_at": "2026-12-21T05:18:26.464468+00:00"
+}

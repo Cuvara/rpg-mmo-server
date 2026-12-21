@@ -1,0 +1,6 @@
+{
+  "at": "2026-12-21T05:09:13.733529+00:00",
+  "exit": 0,
+  "stdout": "Run from backend/deploy:\nexport TENANT_ID=q2co\nexport TENANT_RUNTIME_SECRETS_DIR=/dev/shm/rpg-mmo-tenants/q2co/secrets\ndocker compose -p rpg-t-q2co -f docker-compose.yml -f docker-compose.tls.yml -f /home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/compose.runtime-tls.yml -f /home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/compose.logs.yml -f /home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/compose.runtime-secrets.yml -f /home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/compose.map02.yml -f /home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/compose.map02-tls.yml --env-file tenant/state/env/q2co.env --profile realtime up -d\nWatch target file: /home/ubuntu/q2co-session3-fb78ea4/src/backend/deploy/tenant/watch/q2co.targets\ngameserver 20003 /status\ngateway 20001 /metrics\nDRY RUN: nothing executed (re-run with --apply)\n",
+  "stderr": ""
+}

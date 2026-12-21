@@ -1,0 +1,1160 @@
+{
+  "at": "2026-12-21T05:31:17.420070+00:00",
+  "holds": {
+    "/var/lib/rpg-deploy-control/deploy-hold": {
+      "present": false,
+      "probe_exit": 1
+    },
+    "/home/gha-runner/deploy-hold": {
+      "present": false,
+      "probe_exit": 1
+    }
+  },
+  "memory_kib": {
+    "MemTotal": 7962800,
+    "MemAvailable": 5531192,
+    "SwapTotal": 4194300,
+    "SwapFree": 3493948
+  },
+  "disk": {
+    "available_bytes": 13503172608,
+    "total_bytes": 50884108288
+  },
+  "df": {
+    "exit": 0,
+    "stdout": "Filesystem     1048576-blocks  Used Available Capacity Mounted on\n/dev/root               48527 35634     12878      74% /\n",
+    "stderr": ""
+  },
+  "chrony": {
+    "exit": 0,
+    "stdout": "Reference ID    : A9FEA97B (<addr>)\nStratum         : 2\nRef time (UTC)  : Mon Dec 21 05:31:13 2026\nSystem time     : 0.000001157 seconds slow of NTP time\nLast offset     : -0.000000898 seconds\nRMS offset      : 0.000000630 seconds\nFrequency       : 0.811 ppm slow\nResidual freq   : -0.000 ppm\nSkew            : 0.015 ppm\nRoot delay      : 0.000116883 seconds\nRoot dispersion : 0.000027120 seconds\nUpdate interval : 16.2 seconds\nLeap status     : Normal\n",
+    "stderr": ""
+  },
+  "burn_in_timer": {
+    "exit": 0,
+    "stdout": "NextElapseUSecRealtime=Mon 2026-12-21 06:07:10 UTC\nLastTriggerUSec=Mon 2026-12-21 05:07:07 UTC\nActiveState=active\nSubState=waiting\n",
+    "stderr": ""
+  },
+  "compose": {
+    "exit": 0,
+    "stdout": "Docker Compose version v5.8.1\n",
+    "stderr": ""
+  },
+  "tools": {
+    "openssl": true,
+    "python3": true,
+    "flock": true
+  },
+  "docker_ps_exit": 0,
+  "containers": [
+    {
+      "name": "rpg-gateway",
+      "id": "e3e205fd37fe4f30c9a886acb48ebc4f56d2f93a8d1747df5c8c2ad26adedf47",
+      "image_id": "sha256:9d7d45a5e91f4538c92629cb06ccb7b237feab417deb30be378bdf2aa2989daf",
+      "image_tag": "rpg-mmo/gateway:dev",
+      "project": "rpg-mmo-meta",
+      "service": "gateway",
+      "revision": "89d83ad610f83470e29163d1b69cee5ea25cae9c",
+      "status": "running",
+      "started_at": "2026-12-21T05:30:14.006095198Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "rpg-gameserver-map02",
+      "id": "5b273981eb7242c0439ee21c02d097ace09c7748f5656adb1f2abd34fc15a685",
+      "image_id": "sha256:8e3ad89727162ea50bde30b66bea10263bedc5cf0c8be98b2d2565a6ad40978f",
+      "image_tag": "rpg-mmo/gameserver-dotnet:dev",
+      "project": "rpg-mmo-meta",
+      "service": "gameserver-dotnet-map02",
+      "revision": "89d83ad610f83470e29163d1b69cee5ea25cae9c",
+      "status": "running",
+      "started_at": "2026-12-21T05:30:14.512863291Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "rpg-gameserver",
+      "id": "4b404f286c01f7bb9b1ee78d1fda55d38fb1faa1f5a9a12fd05b1cb0ba51cdf5",
+      "image_id": "sha256:8e3ad89727162ea50bde30b66bea10263bedc5cf0c8be98b2d2565a6ad40978f",
+      "image_tag": "rpg-mmo/gameserver-dotnet:dev",
+      "project": "rpg-mmo-meta",
+      "service": "gameserver-dotnet",
+      "revision": "89d83ad610f83470e29163d1b69cee5ea25cae9c",
+      "status": "running",
+      "started_at": "2026-12-21T05:30:14.860879387Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "rpg-tc-gateway",
+      "id": "b58d513e1dcf48e1afb4029f08dbbf42fbb389251526bfbf83b814a3f302f655",
+      "image_id": "sha256:b4f681c487d27e123b71c31ddf68888f8861182c50ae6ab519b98d4939db0449",
+      "image_tag": "rpg-mmo/gateway:89d83ad610f83470e29163d1b69cee5ea25cae9c",
+      "project": "rpg-mmo-test-cloud",
+      "service": "gateway",
+      "revision": "89d83ad610f83470e29163d1b69cee5ea25cae9c",
+      "status": "running",
+      "started_at": "2026-12-21T05:28:55.8541769Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "rpg-tc-gameserver",
+      "id": "b1bc46f81f67e185fa40c216660154e5a08712fd23d04913bca1043ce6461eb3",
+      "image_id": "sha256:7f91df7f9271efb257f743b4075976171fbaaa05ecd335c707a6f1b02a301b08",
+      "image_tag": "rpg-mmo/gameserver-dotnet:89d83ad610f83470e29163d1b69cee5ea25cae9c",
+      "project": "rpg-mmo-test-cloud",
+      "service": "gameserver-dotnet",
+      "revision": "89d83ad610f83470e29163d1b69cee5ea25cae9c",
+      "status": "running",
+      "started_at": "2026-12-21T05:28:56.346957461Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "hp-control-plane-control-plane-1",
+      "id": "3898053f0110db01ff91668771890b2f1e04b6f2ca276adab3ba33be0ba2ac89",
+      "image_id": "sha256:d4c106812d6e5032f3f47f903b99900d679bc3abc529cc456297d3a1ce192b1b",
+      "image_tag": "hosting-platform/control-plane:fe2ab3292c7c",
+      "project": "hp-control-plane",
+      "service": "control-plane",
+      "revision": "fe2ab3292c7c3475df8a52eb3b97f9647d59812c",
+      "status": "running",
+      "started_at": "2026-12-20T14:10:29.73215929Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "studio-hub-console-1",
+      "id": "44020fcb95cbb16ea90651611431260a65d597c04fda6a8f539272a5f7ae16cf",
+      "image_id": "sha256:043e391af8e7b3c9ceb7e5953dfccfe3ad660475313b4f3e58523d0bbcbdb847",
+      "image_tag": "studio-os/console:l13-6d05ac6f1605",
+      "project": "studio-hub",
+      "service": "console",
+      "revision": "6d05ac6f1605b45e1e7e9b2442bfeb5fef1055ba",
+      "status": "running",
+      "started_at": "2026-12-20T07:01:20.176019117Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "studio-hub-api-1",
+      "id": "fec2519af9bf8619c7914b69bfcb52c762c66c835f26ab88c6965e54be0f34a2",
+      "image_id": "sha256:e96c9f9c0b5dae4a8f27b3ba4be0b344e92565aa5390a1b56136127c139cf9a5",
+      "image_tag": "studio-os/api:l13-6d05ac6f1605",
+      "project": "studio-hub",
+      "service": "api",
+      "revision": "6d05ac6f1605b45e1e7e9b2442bfeb5fef1055ba",
+      "status": "running",
+      "started_at": "2026-12-20T07:01:08.817808391Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "studio-hub-migrate-1",
+      "id": "82e68a28b4222135834808a9ad4371f3db6e3421e90ce63eb398fb241c1e5f3f",
+      "image_id": "sha256:e96c9f9c0b5dae4a8f27b3ba4be0b344e92565aa5390a1b56136127c139cf9a5",
+      "image_tag": "studio-os/api:l13-6d05ac6f1605",
+      "project": "studio-hub",
+      "service": "migrate",
+      "revision": "6d05ac6f1605b45e1e7e9b2442bfeb5fef1055ba",
+      "status": "exited",
+      "started_at": "2026-12-20T07:01:02.963806005Z",
+      "finished_at": "2026-12-20T07:01:08.281506809Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "hp-control-plane-db-1",
+      "id": "00aea6ccd3afa0e095619a97979d8b84581244413f3f13f2754bb77c7d94467b",
+      "image_id": "sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325",
+      "image_tag": "postgres:17-alpine",
+      "project": "hp-control-plane",
+      "service": "db",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-20T06:38:31.871306077Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "rpg-status-page",
+      "id": "5218ad42579b0ba3c508a6c98c5b5625941965ee7c96e51b753688aa2c8e375d",
+      "image_id": "sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18",
+      "image_tag": "louislam/uptime-kuma:1.23.16@sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18",
+      "project": "rpg-mmo-meta",
+      "service": "status-page",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-16T22:58:46.003913913Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "rpg-lgtm",
+      "id": "45e78673128c344d2e911d63408b2ef757842846064789d762eb9dfe340ff18e",
+      "image_id": "sha256:855bb3d2544e8fbf2559f2889faea245041ad97ca16c3e682b7303fb99dbb553",
+      "image_tag": "grafana/otel-lgtm:0.11.15",
+      "project": "rpg-mmo-meta",
+      "service": "lgtm",
+      "revision": "8efb92be640c22e1a2345a5fe289c0c151498de9",
+      "status": "running",
+      "started_at": "2026-12-15T14:27:06.496978436Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "rpg-nakama",
+      "id": "4bd85ff6c69c365b9de6c9fab241a8c2e7bcefb11f792277bf1f2174955fb7c7",
+      "image_id": "sha256:92fb184e3271be12fd4d239766afb285322a50aaf769a59433445d59624c78cd",
+      "image_tag": "heroiclabs/nakama:3.40.0",
+      "project": "rpg-mmo-meta",
+      "service": "nakama",
+      "revision": "d4d92f93f78bbbe62c7fc50a3f85c772ec121a09",
+      "status": "running",
+      "started_at": "2026-12-21T05:30:13.271982183Z",
+      "finished_at": "2026-12-21T05:30:03.410779806Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "rpg-postgres-game",
+      "id": "e0d6da9f69e2ef8af9c69bb3005f0c35362a7386d4877cea1f9852084daadb99",
+      "image_id": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+      "image_tag": "postgres:16.4-alpine",
+      "project": "rpg-mmo-meta",
+      "service": "postgres-game",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-14T18:52:00.855087827Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "rpg-postgres",
+      "id": "09b2e029986b6db44ee89a46a0cbd8cf67768aa06064d4983790e8aeb76d7e61",
+      "image_id": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+      "image_tag": "postgres:16.4-alpine",
+      "project": "rpg-mmo-meta",
+      "service": "postgres",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-14T18:52:01.024766615Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "rpg-redis",
+      "id": "f05d4cb42463746355461685bc54c7080cb92a07509870228859277b0b3cc7b0",
+      "image_id": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+      "image_tag": "redis:7.4-alpine",
+      "project": "rpg-mmo-meta",
+      "service": "redis",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-14T18:52:01.196590344Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "rpg-tc-nakama",
+      "id": "ed9a50be92060dc3159c7f1f254e8f55df6b1d6c826c5c948f2c246755bce231",
+      "image_id": "sha256:92fb184e3271be12fd4d239766afb285322a50aaf769a59433445d59624c78cd",
+      "image_tag": "heroiclabs/nakama:3.40.0",
+      "project": "rpg-mmo-test-cloud",
+      "service": "nakama",
+      "revision": "d4d92f93f78bbbe62c7fc50a3f85c772ec121a09",
+      "status": "running",
+      "started_at": "2026-12-14T15:57:30.139493909Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "rpg-tc-postgres-game",
+      "id": "69e3928268995d8e31916ea78a8c79084f3c3dae93db75a0c8f4c8971ee444cf",
+      "image_id": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+      "image_tag": "postgres:16.4-alpine",
+      "project": "rpg-mmo-test-cloud",
+      "service": "postgres-game",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-14T15:57:24.637146779Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "rpg-tc-postgres",
+      "id": "f271ba9038433c82e11e96f22daf5b2ed50ff713542a5a480422156e06352e69",
+      "image_id": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+      "image_tag": "postgres:16.4-alpine",
+      "project": "rpg-mmo-test-cloud",
+      "service": "postgres",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-14T15:57:24.464305442Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "rpg-tc-redis",
+      "id": "45fe30eecba47180b7cea2aa15e729c21a145777b9c4c0ce575eb6c6f7b1c819",
+      "image_id": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+      "image_tag": "redis:7.4-alpine",
+      "project": "rpg-mmo-test-cloud",
+      "service": "redis",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-14T15:57:24.265107453Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "rpg-alertmanager",
+      "id": "5a5f5236a672e90cd35db34354de33da98c24778d62c57914cc9f148217764e2",
+      "image_id": "sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09",
+      "image_tag": "quay.io/prometheus/alertmanager:v0.35.1",
+      "project": "rpg-mmo-meta",
+      "service": "alertmanager",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-10T09:28:05.343369455Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "rpg-mmo-test-cloud-postgres-game-roles-1",
+      "id": "a28f1d0753da5dbad841ed9c530b61bb91c168e312b98bbda929e9c8fa897a2b",
+      "image_id": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+      "image_tag": "postgres:16.4-alpine",
+      "project": "rpg-mmo-test-cloud",
+      "service": "postgres-game-roles",
+      "revision": null,
+      "status": "exited",
+      "started_at": "2026-12-21T05:28:55.62357789Z",
+      "finished_at": "2026-12-21T05:28:55.907215929Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "rpg-alloy",
+      "id": "72d9764f98c89fec8123f50768ab3590f8f997e3263b9081cceb671664baa792",
+      "image_id": "sha256:8c7256f412feb9f5f48f9f6f9394dc97ca887f63dea9304f347970ecc1787669",
+      "image_tag": "grafana/alloy:v1.11.3",
+      "project": "rpg-mmo-meta",
+      "service": "alloy",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-10T04:15:15.26339923Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "rpg-docker-proxy",
+      "id": "80b1cccb5989a8296b26a24ece1e3d8500fd6ea6117f4a353015506cca59f324",
+      "image_id": "sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2",
+      "image_tag": "tecnativa/docker-socket-proxy:0.3.0",
+      "project": "rpg-mmo-meta",
+      "service": "docker-socket-proxy",
+      "revision": "393a99c0695cde2649e7f50f186b29c381d81585",
+      "status": "running",
+      "started_at": "2026-12-10T04:15:04.398152746Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "rpg-postgres-exporter-meta",
+      "id": "05ad56462cacccbeebef66a8a74199c06470aac33a7cb4120767881394c0758c",
+      "image_id": "sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615",
+      "image_tag": "quay.io/prometheuscommunity/postgres-exporter:v0.21.1",
+      "project": "rpg-mmo-meta",
+      "service": "postgres-exporter-meta",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-10T04:15:05.410704346Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "rpg-postgres-exporter-game",
+      "id": "92ba06ea2e017365f3b1c214cff224cccc6574e1a11539e8c8761a4664758d79",
+      "image_id": "sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615",
+      "image_tag": "quay.io/prometheuscommunity/postgres-exporter:v0.21.1",
+      "project": "rpg-mmo-meta",
+      "service": "postgres-exporter-game",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-14T14:49:20.010785496Z",
+      "finished_at": "2026-12-14T14:45:59.908518436Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "rpg-redis-exporter",
+      "id": "e4c8b22970738dc8133f8b01446338fc60c4d2f3fe30fc88dce487d14fbf04da",
+      "image_id": "sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad",
+      "image_tag": "oliver006/redis_exporter:v1.99.0",
+      "project": "rpg-mmo-meta",
+      "service": "redis-exporter",
+      "revision": "be1ea15b0c57af5d905edd33f4cd452e829bc5c0",
+      "status": "running",
+      "started_at": "2026-12-10T04:15:04.001139527Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "rpg-node-exporter",
+      "id": "5b7e82adb28625da15f5311d034062cd3fb167ce6dd6ca8c8b521636a6bcfd53",
+      "image_id": "sha256:337ff1d356b68d39cef853e8c6345de11ce7556bb34cda8bd205bcf2ed30b565",
+      "image_tag": "quay.io/prometheus/node-exporter:v1.10.2",
+      "project": "rpg-mmo-meta",
+      "service": "node-exporter",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-14T14:48:04.809778009Z",
+      "finished_at": "2026-12-14T14:44:59.017356873Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "studio-hub-proxy-1",
+      "id": "079478825c6f111a9a671c9239d38d3f12f3fcf6ba235230c83f3bb93255dc07",
+      "image_id": "sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0",
+      "image_tag": "caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0",
+      "project": "studio-hub",
+      "service": "proxy",
+      "revision": null,
+      "status": "running",
+      "started_at": "2026-12-09T12:01:46.66589666Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    },
+    {
+      "name": "studio-hub-db-1",
+      "id": "5b7c629e7860cfa8d8dfb8da0e0a3e0155a8daf2bc7e2eeb1f0f47785911adab",
+      "image_id": "sha256:6dd3eb276d9d3604e4a48ac4a999a2e267814732d57d7e94c04ba71482333a67",
+      "image_tag": "ghcr.io/tursodatabase/libsql-server@sha256:6dd3eb276d9d3604e4a48ac4a999a2e267814732d57d7e94c04ba71482333a67",
+      "project": "studio-hub",
+      "service": "db",
+      "revision": "d6c75af6353bb1c34985399608e37cd272a35aa1",
+      "status": "running",
+      "started_at": "2026-12-09T12:01:25.610354188Z",
+      "finished_at": "0001-01-01T00:00:00Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": "healthy"
+    },
+    {
+      "name": "rpg-mmo-meta-postgres-game-roles-1",
+      "id": "03cc96324dd8395cd6f2a9902ca075ec26c5956ea2db6a0cc73f0fa48d02595a",
+      "image_id": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+      "image_tag": "postgres:16.4-alpine",
+      "project": "rpg-mmo-meta",
+      "service": "postgres-game-roles",
+      "revision": null,
+      "status": "exited",
+      "started_at": "2026-12-21T05:30:13.67720764Z",
+      "finished_at": "2026-12-21T05:30:14.059504815Z",
+      "exit_code": 0,
+      "restart_count": 0,
+      "oom_killed": false,
+      "health": null
+    }
+  ],
+  "inspect_error": null,
+  "images": {
+    "rpg-mmo/gameserver-dotnet:dev": {
+      "present": true,
+      "error": null,
+      "id": "sha256:8e3ad89727162ea50bde30b66bea10263bedc5cf0c8be98b2d2565a6ad40978f",
+      "revision": "89d83ad610f83470e29163d1b69cee5ea25cae9c"
+    },
+    "rpg-mmo/gateway:dev": {
+      "present": true,
+      "error": null,
+      "id": "sha256:9d7d45a5e91f4538c92629cb06ccb7b237feab417deb30be378bdf2aa2989daf",
+      "revision": "89d83ad610f83470e29163d1b69cee5ea25cae9c"
+    },
+    "heroiclabs/nakama:3.40.0": {
+      "present": true,
+      "error": null,
+      "id": "sha256:92fb184e3271be12fd4d239766afb285322a50aaf769a59433445d59624c78cd",
+      "revision": "d4d92f93f78bbbe62c7fc50a3f85c772ec121a09"
+    },
+    "postgres:16.4-alpine": {
+      "present": true,
+      "error": null,
+      "id": "sha256:5660c2cbfea50c7a9127d17dc4e48543eedd3d7a41a595a2dfa572471e37e64c",
+      "revision": null
+    },
+    "redis:7.4-alpine": {
+      "present": true,
+      "error": null,
+      "id": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+      "revision": null
+    }
+  },
+  "meta_events_last_hour": {
+    "exit": 0,
+    "stderr": "",
+    "events": [
+      {
+        "action": "exec_create: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831030,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_start: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831030,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831030,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831032,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831032,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831032,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831034,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831034,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831034,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_create: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831035,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_start: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831035,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831035,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831037,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831037,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831037,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_create: /bin/sh -c curl -fsS http://<local>:3000/api/health >/dev/null || exit 1",
+        "time": 1797831038,
+        "name": "rpg-lgtm"
+      },
+      {
+        "action": "exec_start: /bin/sh -c curl -fsS http://<local>:3000/api/health >/dev/null || exit 1",
+        "time": 1797831038,
+        "name": "rpg-lgtm"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831038,
+        "name": "rpg-lgtm"
+      },
+      {
+        "action": "exec_create: /nakama/nakama healthcheck 9100",
+        "time": 1797831038,
+        "name": "rpg-nakama"
+      },
+      {
+        "action": "exec_start: /nakama/nakama healthcheck 9100",
+        "time": 1797831038,
+        "name": "rpg-nakama"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831039,
+        "name": "rpg-nakama"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831039,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831039,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831039,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_create: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831040,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_start: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831040,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831040,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831042,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831042,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831042,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831044,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831044,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831044,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_create: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831045,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_start: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831045,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831045,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831047,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831047,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831047,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_create: /bin/sh -c curl -fsS http://<local>:3000/api/health >/dev/null || exit 1",
+        "time": 1797831048,
+        "name": "rpg-lgtm"
+      },
+      {
+        "action": "exec_start: /bin/sh -c curl -fsS http://<local>:3000/api/health >/dev/null || exit 1",
+        "time": 1797831048,
+        "name": "rpg-lgtm"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831048,
+        "name": "rpg-lgtm"
+      },
+      {
+        "action": "exec_create: /nakama/nakama healthcheck 9100",
+        "time": 1797831049,
+        "name": "rpg-nakama"
+      },
+      {
+        "action": "exec_start: /nakama/nakama healthcheck 9100",
+        "time": 1797831049,
+        "name": "rpg-nakama"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831049,
+        "name": "rpg-nakama"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831049,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831049,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831050,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_create: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831050,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_start: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831050,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831050,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831052,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831052,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831052,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831055,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831055,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831055,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_create: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831055,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_start: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831055,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831055,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831057,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831057,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831058,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_create: /bin/sh -c curl -fsS http://<local>:3000/api/health >/dev/null || exit 1",
+        "time": 1797831058,
+        "name": "rpg-lgtm"
+      },
+      {
+        "action": "exec_start: /bin/sh -c curl -fsS http://<local>:3000/api/health >/dev/null || exit 1",
+        "time": 1797831058,
+        "name": "rpg-lgtm"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831058,
+        "name": "rpg-lgtm"
+      },
+      {
+        "action": "exec_create: /nakama/nakama healthcheck 9100",
+        "time": 1797831059,
+        "name": "rpg-nakama"
+      },
+      {
+        "action": "exec_start: /nakama/nakama healthcheck 9100",
+        "time": 1797831059,
+        "name": "rpg-nakama"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831059,
+        "name": "rpg-nakama"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831060,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831060,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831060,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_create: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831060,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_start: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831060,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831061,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831063,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831063,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831063,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831065,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831065,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831065,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_create: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831066,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_start: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831066,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831066,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831068,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831068,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831068,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_create: /bin/sh -c curl -fsS http://<local>:3000/api/health >/dev/null || exit 1",
+        "time": 1797831068,
+        "name": "rpg-lgtm"
+      },
+      {
+        "action": "exec_start: /bin/sh -c curl -fsS http://<local>:3000/api/health >/dev/null || exit 1",
+        "time": 1797831068,
+        "name": "rpg-lgtm"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831068,
+        "name": "rpg-lgtm"
+      },
+      {
+        "action": "exec_create: /nakama/nakama healthcheck 9100",
+        "time": 1797831069,
+        "name": "rpg-nakama"
+      },
+      {
+        "action": "exec_start: /nakama/nakama healthcheck 9100",
+        "time": 1797831069,
+        "name": "rpg-nakama"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831069,
+        "name": "rpg-nakama"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831070,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831070,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831070,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_create: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831071,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_start: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831071,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831071,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831073,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U nakama -d nakama",
+        "time": 1797831073,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831073,
+        "name": "rpg-postgres"
+      },
+      {
+        "action": "exec_create: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831075,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_start: /bin/sh -c pg_isready -U game -d gamestate",
+        "time": 1797831075,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831075,
+        "name": "rpg-postgres-game"
+      },
+      {
+        "action": "exec_create: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831076,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_start: /bin/sh -c redis-cli ${REDIS_PASSWORD:+-a \"${REDIS_PASSWORD}\"} --no-auth-warning ping | grep -q PONG",
+        "time": 1797831076,
+        "name": "rpg-redis"
+      },
+      {
+        "action": "exec_die",
+        "time": 1797831076,
+        "name": "rpg-redis"
+      }
+    ]
+  },
+  "tenant_objects": {
+    "containers": {
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "volumes": {
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "networks": {
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  },
+  "tenant_prefix_objects": {
+    "containers": {
+      "exit": 0,
+      "stderr": "",
+      "matches": []
+    },
+    "volumes": {
+      "exit": 0,
+      "stderr": "",
+      "matches": []
+    },
+    "networks": {
+      "exit": 0,
+      "stderr": "",
+      "matches": []
+    }
+  }
+}

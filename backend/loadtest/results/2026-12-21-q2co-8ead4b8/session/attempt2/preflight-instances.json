@@ -1,0 +1,17 @@
+{
+  "at": "2026-12-21T03:13:41.117866+00:00",
+  "server": {
+    "state": "running",
+    "type": "m7i-flex.large",
+    "az": "ap-southeast-2b",
+    "public_address_present": true
+  },
+  "generator": {
+    "state": "stopped",
+    "type": "c7i-flex.large",
+    "az": "ap-southeast-2b",
+    "public_address_present": false
+  },
+  "same_vpc": true,
+  "same_az": true
+}
