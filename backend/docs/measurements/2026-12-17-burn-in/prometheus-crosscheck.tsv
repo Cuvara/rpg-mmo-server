@@ -1,4 +1,4 @@
-# Prometheus cross-check (record section 7.2), queried 2026-12-21T03:03Z on the VM at 127.0.0.1:9090.
+# Prometheus cross-check (record section 7.2), queried 2026-12-21T03:03Z on the VM against the local Prometheus on port 9090.
 # Reduced to job, alertname and value; instance labels dropped (they carry addresses).
 # query	job	alertname	value
 up	gameserver		0
