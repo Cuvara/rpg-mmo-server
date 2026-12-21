@@ -265,3 +265,268 @@ Readings while held (attribution context only): workstation total CPU mean 3.6 %
 
 The preflight JSON files in `attempt2/preflight/` keep every non-SETTLED P3 row and omit the
 SETTLED ones (the count is in `settled_rows_omitted`); the full files were about 3 MB each.
+
+### 9.7 Attempt 3 (2026-12-21, testlab rpg-factory main f96b28fe)
+
+Written 2026-12-21 after the attempt. Sections 1-8 and 9.1-9.6 are not edited; 9.1 still states the
+attempt 1 and attempt 2 verdicts, and this section states the attempt 3 verdict. Raw evidence:
+[`loadtest/results/2026-12-21-g3-owc3-89d83ad/`](../../loadtest/results/2026-12-21-g3-owc3-89d83ad/README.md),
+called `R` below; `<run>` is a run directory under `R/runs/`. The pre-run statements (revisions,
+the replaced step 0a load condition, the temporary TCP 22 rule, the deploy hold expiry) were
+committed before step 1 in
+[`docs/plans/g3-ws-soak/run-notes.md`](../../../docs/plans/g3-ws-soak/run-notes.md). All times are
+UTC, 2026-12-21. A number without a run id comes from the sampler files named next to it.
+
+#### 9.7.1 Verdict
+
+**BLOCKED at step 3: S04 failed its `combat` check in 2 of 3 runs, and the pre-registered order
+stops there (section 4: S01 and S04 must PASS before S09 starts).** Step 4 (the one-hour S09) and
+step 5b did not run, so **no S09 run id exists** and nothing in this attempt is a one-hour reading.
+
+| Gate | Result | Run id |
+|---|---|---|
+| Preflight P1-P7 (P3 measured) | **PASS**, all seven rows | `R/preflight/preflight.json` (08:15:20Z) |
+| S01 untraced | **PASS** (13 pass, 0 fail, 0 inconclusive, 2 info) | `20261221T081852Z-S01-kmom` |
+| S01 traced (`--snapshot-trace`) | **INCONCLUSIVE** (exit 2; 12 pass, 1 inconclusive `provenance`, 2 info). Harness defect, not a server result (9.7.5) | `20261221T082108Z-S01-b98m` |
+| S04, run 1 of 3 | **PASS** (14 pass, 2 info) | `20261221T082457Z-S04-agxo` |
+| S04, run 2 of 3 | **FAIL** (13 pass, 1 fail `combat`, 2 info) | `20261221T082714Z-S04-xivm` |
+| S04, run 3 of 3 | **FAIL** (13 pass, 1 fail `combat`, 2 info) | `20261221T082929Z-S04-11st` |
+| S09 v5, one hour | **NOT RUN** (BLOCKED by the S04 stop rule) | none |
+
+This is the first attempt of option C that passed P1-P7 on the owner workstation. #473 is neither
+closed nor reproduced by this record. G3 stays open. The run lead chose, before teardown, not to
+amend the stop rule after the fact (run notes, "decision"); no threshold, guard or check was edited,
+skipped or relaxed.
+
+#### 9.7.2 What ran
+
+Revisions: server `rpg-mmo-server` develop `89d83ad610f83470e29163d1b69cee5ea25cae9c` (fresh clone on
+the VM; scratch stack, `REDIS_PORT 7399`), game server image `sha256:a498404c5129...` with revision
+label `89d83ad6` (`R/vm/stack-containers.txt`); testlab rpg-factory `main` at
+`f96b28fec4a71f3350d816c6d970fabba8072ae3` from its git checkout, `repos.factory.dirty` false in all
+five `<run>/run.json` (change e: `provenance.factory.sha` resolves, `provenance` PASS in `kmom`,
+`agxo`, `xivm`, `11st`); player CUVARA_TESTLAB Windows build of client
+`f3cf87fc330933625cb127ed2461e3b2417186ef`, `client_dirty: true`, NDC.TestLab.dll `f834274c8e0837aa`
+(as section 4 states). `repos.server.dirty` is `true` in all five `<run>/run.json`; the cause was not
+inspected and the VM clone is gone (9.7.9). `server_repo` in `R/logs/testlab.config.json` names a local
+shallow clone of develop at the same `89d83ad6`, as in 9.2. `--expect-player-sha` and
+`--expect-server-sha` belong to S09 and were not used (`soak_inputs.expect_*` null in `kmom`).
+
+| Step (section 4) | Time (UTC) | Result |
+|---|---|---|
+| prep: TCP 22 rule | 08:02:55Z | `temp-g3-owner-ws-ssh` added (deviation 1, 9.7.9); `R/hold/ssh-rule-add.txt` |
+| 0a deploy hold | 08:03:33Z | Set, `expires=2026-12-21T13:30:00Z`, read back; no earlier hold, legacy path absent; 0 runner workers; last `cd.yml` runs 05:19:08Z and 04:30:06Z `completed`; 1-min load 0.94 (`R/hold/hold-set.txt`) |
+| 0b clone, VM sampler | 08:03Z | Clone `89d83ad6`; first VM sampler row 08:03:57Z (`R/vm/vm-foreign-load.csv`) |
+| 0c UDP 9300 rule | 08:03:51Z | `temp-g3-owner-ws` added (`R/hold/udp-rule-add.txt`) |
+| 0d `T stack up --build-server` | 08:04:01Z-08:04:41Z | Exit 0 (`stack.sh --scratch up` 18.2 s), health ok, `stamped_revision` `89d83ad6` (`R/logs/stack-up.log`). Workstation samplers started 08:04:54Z-08:05Z |
+| GO | 08:08Z | Window `08:09Z 150min`. The run lead stopped AnyDesk by PID with the owner's authorisation at about 08:07Z (deviation 3); other agents idle |
+| 1 preflight | 08:15:20Z, 24 samples over 120 s | **P1-P7 PASS**, exit 0 (`R/logs/preflight.log`, `R/preflight/preflight.json`); rows in 9.7.3 |
+| 2a `T run S01 --keep-stack` | 08:18:52Z-08:20:51Z | `kmom` **PASS**, exit 0 (`R/logs/s01-a.log`) |
+| 2b `T run S01 --snapshot-trace --keep-stack` | 08:21:08Z-08:23:04Z | `b98m` **INCONCLUSIVE**, exit 2 (`R/logs/s01-b.log`) |
+| 3 `T run S04 --keep-stack` x3 | 08:24:57Z-08:31:44Z | `agxo` PASS 08:24:57Z-08:27:13Z; `xivm` FAIL 08:27:14Z-08:29:28Z; `11st` FAIL 08:29:29Z-08:31:44Z (`R/logs/s04-1.log` to `s04-3.log`, exit 0, 1, 1). Section 4 stop rule: the order stops |
+| 4, 5b | | Not run |
+| 6 teardown | 08:32:37Z-08:33:24Z | VM sampler stopped 08:32:37Z and its files copied; `T stack down` 08:32:48Z-08:32:55Z exit 0 (`R/logs/stack-down.log`), 0 `rpgs-*` containers (run notes); VM clone and sampler files removed; hold cleared 08:33:05Z, both paths absent (`R/hold/hold-clear.txt`); UDP rule revoked 08:33:18Z, 0 `temp-g3-owner-ws` left (`R/hold/udp-rule-revoke.txt`); TCP 22 rule revoked 08:33:21Z, 0 `temp-g3-owner-ws-ssh` left (`R/hold/ssh-rule-revoke.txt`); workstation samplers stopped 08:33:24Z |
+
+Scenario starts (`<run>/run.json` `start_wall_utc`): `kmom` 08:20:09Z, `b98m` 08:22:18Z, `agxo` 08:26:07Z,
+`xivm` 08:28:23Z, `11st` 08:30:38Z. All three clients were in world after 15.5 s (`kmom`), 7.0 s
+(`b98m`), 6.0 s (`agxo`), 6.5 s (`xivm`) and 6.5 s (`11st`) (`all_in_world` timeline event).
+
+#### 9.7.3 Preflight rows (08:15:20Z, `R/preflight/preflight.json`)
+
+| Check | Result | Measured |
+|---|---|---|
+| P1 no backend session | PASS | 0 residents, 0 backends |
+| P2 AnyDesk residents idle | PASS | mean 0.0 %, max 0.0 % of host over 24 samples; `anydesk_pids` empty (limits: mean < 0.5 %, max < 1.0 %) |
+| P3 no ACTIVE agent | **PASS, measured** (not NOT_APPLICABLE) | One ACTIVE row: this task-lead worktree, `allowed: true` through `--allow-agent` (working agent, live terminal). 2 067 rows SETTLED (the SETTLED counts in the row sum to 2 067 and equal `settled_rows_omitted`), of which 18 retained-unverifiable rows settled by the terminal inventory (11 terminals, `complete: true`, `checked_at` 08:18:34Z). No ACTIVE-UNVERIFIED row, so neither the 9.1 defect nor the 9.6 stale-dispatch block recurred at `f96b28fe` |
+| P4 build tools and Defender | PASS | build tools mean 0.0 %, `MsMpEng` mean 0.0 % |
+| P5 host CPU | PASS | mean 12.82 %, `shared_host` false (limit mean <= 50.0 %, shared-host flag above 30.0 %) |
+| P6 stack warm (external) | PASS | `rpgs-gameserver` up 852 s, `rpgs-gateway` up 853 s, 0 restarts (limit >= 600 s) |
+| P7 window announced | PASS | `08:09Z 150min` |
+
+**G5 guard (change c).** `paths.ad_trace` is not null in `R/preflight/preflight.json` and in
+`host/guard-summary.json` of all five runs (the AnyDesk `ad.trace` path, user name scrubbed to
+`<user>`); `no_anydesk` is null and `errors` is empty in all five. **No G5 event fired**: `host_guard`
+`fired` is `[]` in `kmom`, `b98m`, `agxo`, `xivm` and `11st`, and `anydesk_outgoing_sessions` reads
+`sessions: []`, `active_s_in_window: 0.0` in each. The 168 events in each `host/anydesk-events.ndjson`
+are the trace history read through the file, 2026-12-17T03:49:59Z to 2026-12-21T08:07:19.936Z; the
+last two are `capture_stopped` when AnyDesk was stopped (deviation 3), 11 minutes before the first
+run. The failure mode of option A (G5 firing on every poll for lack of a trace file) did not occur,
+and no AnyDesk log was created, copied or touched.
+
+#### 9.7.4 S01 and S04 readings
+
+Source: `<run>/results.json` assertions `snapshots`, `tick`, `kcp`, `host_quiet`, `host_guard`;
+`<run>/server/metrics-end.txt` (`gameserver_kcp_srtt_avg_ms`, `gameserver_kcp_srtt_max_ms`, the latest
+1 Hz sample at the end of the run); `<run>/report.md` client table. Gap values are the three clients
+0 / 1 / 2.
+
+| Run id | Verdict | Max snapshot gap, ms | p99 gap, ms | Rate | Min tick Hz | srtt_ms at end, avg / max | KCP dropped / closed / rejected | `host_stalls` | Host CPU in guard window, mean / max % |
+|---|---|---|---|---|---|---|---|---|---|
+| `20261221T081852Z-S01-kmom` | PASS | 102.0 / 102.5 / 102.8 | 71.1 / 70.8 / 70.7 | 15.0 Hz x3 | 59.98 | 136.3 / 137 | 0 / 0 / 0 | 0 | 30.74 / 60.98 |
+| `20261221T082108Z-S01-b98m` | INCONCLUSIVE | 74.3 / 71.4 / 77.0 | 69.9 / 70.0 / 70.1 | 15.0 Hz x3 | 59.98 | 135.3 / 137 | 0 / 0 / 0 | 0 | 30.52 / 58.41 |
+| `20261221T082457Z-S04-agxo` | PASS | 86.3 / 85.6 / 83.5 | 78.0 / 79.6 / 76.6 | 15.0 Hz x3 | 59.97 | 168.3 / 235 | 0 / 0 / 0 | 0 | 38.02 / 61.85 |
+| `20261221T082714Z-S04-xivm` | FAIL | 83.0 / 80.5 / 81.3 | 70.6 / 70.3 / 70.2 | 15.0 Hz x3 | 59.97 | 136.0 / 137 | 0 / 0 / 0 | 0 | 36.83 / 59.03 |
+| `20261221T082929Z-S04-11st` | FAIL | 74.6 / 74.6 / 74.3 | 71.0 / 70.3 / 71.9 | 15.0 Hz x3 | 59.98 | 134.7 / 136 | 0 / 0 / 0 | 0 | 36.76 / 59.40 |
+
+All five runs: `tick_p99_ms_bucket_upper` 0.5 (budget 16.67 ms), `snapshot_order` 0 backward and 0
+duplicates, `completed` 3 of 3, `logs_clean` 0, `single_process_freezes_1s` 0, `host_guard` `fired`
+`[]`. Client frame time (`<run>/report.md`, p50 / p95 / p99): 1.9-2.5 / 2.7-3.4 / 3.5-4.4 ms across
+the 15 client rows. The srtt reading in `agxo` is
+one connection above the others: end-of-run max 235 ms against 136-137 ms elsewhere. That run's
+snapshot max gap is 86.3 ms and it PASSED; one sample cannot say whether the step is the path or
+the connection, and this record does not guess.
+
+#### 9.7.5 The two failures and the INCONCLUSIVE
+
+**S04 `combat` (`xivm`, `11st`).** Threshold `min_damaged` 3 (base record 6.1), sampling
+"server 5 Hz" (`<run>/results.json` assertion `combat`):
+
+| Run id | Casts | `enemies_damaged` | `enemies_damaged_then_gone` | `status_attack_kills_delta` | Verdict | Final `/status` sample: attacks received / accepted / rejected / unresolved |
+|---|---|---|---|---|---|---|
+| `20261221T082457Z-S04-agxo` | 143 | 3 | 2 | 5 | PASS (exactly at the threshold) | 701 / 693 / 8 / 0 |
+| `20261221T082714Z-S04-xivm` | 143 | 1 | 1 | 5 | **FAIL** | 705 / 699 / 6 / 0 |
+| `20261221T082929Z-S04-11st` | 143 | 2 | 1 | 6 | **FAIL** | 704 / 696 / 8 / 0 |
+
+The last column is `<run>/server/status.ndjson`, last of 43 samples; its counters cover the stack
+since the run's stack start, not only the 40 s scenario, and `attack_rate_violations` is 0 in all
+three. Every other assertion of both failed runs passed, no host-guard event fired and
+`host_stalls` is 0. `<run>/failure-summary.json` (derived only, it never changes a verdict) names
+`suspected_layer: server`, `layer_rule: L4` (the default layer of the check), `confidence: low`,
+`guard_events_within_10s: []`, `in_host_stall_window: false`, `earliest_event: null`.
+
+The run lead's reading, **not proven**: the server killed 5 or 6 enemies in each run (the
+`status_attack_kills_delta` column), so casts reach and damage enemies; the check counts enemies it
+sees damaged in `/debug/entities`, sampled at 5 Hz, and an enemy killed between two samples is never
+seen damaged, so on this path the check may under-count. The evidence does not separate that from a
+server-side effect, and this record does not re-grade either run: both stay FAIL. Filed as rpg-factory
+#177.
+
+**S01 traced (`b98m`).** `provenance` INCONCLUSIVE, problem "evidence file server/snapshot-trace.csv
+is not in the manifest (omitted, or never written)" (`<run>/results.json`); `R/logs/s01-b.log` shows
+`snapshot trace: ... 'copied': False ... Could not find the file /tmp/testlab-snapshot-trace.csv in
+container rpgs-gameserver`. The harness fetches the trace with `docker cp`, which cannot read the
+game server's tmpfs `/tmp`; the files existed (911 lines in the main CSV, read by the run lead with
+`docker exec cat`; not in the committed evidence). Every assertion other than `provenance` passed.
+Filed as rpg-factory #178. A traced S09 on this stack ends INCONCLUSIVE for the same reason.
+
+#### 9.7.6 S09 judged against the pre-registered values
+
+S09 did not run, so **every S09 row has no reading** and none is judged PASS or FAIL. The right
+column quotes what the S01 and S04 runs measured in 15-90 s windows as context only. It is not an S09
+reading, it is not graded, and it does not stand in for the first and last 15 min.
+
+| Row | Pre-registered value (source) | S09 reading | Short-run context (not graded) |
+|---|---|---|---|
+| Snapshot max gap per client | about 200 ms, at or below 196.6 ms expected; above 250 ms fails `snapshots` (2.1) | none | 15 client values in the five runs: 71.4 ms (`b98m`, client 1) to 102.8 ms (`kmom`, client 2) |
+| Gaps over 250 ms, any class | 0 (base 6.3) | none; `analyze --delivery` not run (step 5b) | no gap above 102.8 ms in the five runs |
+| Snapshot rate | 15.0 Hz (base 6.3) | none | 15.0 Hz on all 15 client rows |
+| `srtt_ms` level | about 140 ms; last 15 min within +10 ms of the first 15 min (2.1) | none | one end-of-run sample per run: avg 134.7-136.3 ms in four runs, 168.3 ms (max 235 ms) in `agxo` |
+| Server tick | >= 59.9 Hz (base 6.3) | none | min 59.97-59.98 Hz in all five |
+| KCP drops and closes | 0 (base 6.3) | none | 0 dropped, 0 closed, 0 rejected in all five |
+| Server memory growth | below 2.0 MiB/min (base 6.3) | none | no reading: the `memory` assertion is S09 only |
+| Client frame time | p95 well below 33.4 ms, not graded (2.1) | none | p95 2.7-3.4 ms in the five runs |
+| `host_stalls`, client-host-bound rule | 250 ms frame in 2 or more processes is a host stall; rule not expected to trigger (2.1, base 5.4) | none | `host_stalls` 0 in all five; workstation total CPU max 64.7 % (5 s sampler), below the 90 % of base record 6.4 |
+| Preflight, S01, S04 | PASS (base 6.3) | n/a | preflight PASS; S01 PASS (`kmom`), traced S01 INCONCLUSIVE (`b98m`); **S04 PASS in 1 of 3 (`agxo`), FAIL in 2 of 3**: not met |
+| Pass rule D4 (base 6.2) | harness PASS, no unexplained gap above 250 ms, no host-guard event during the hour | **no hour exists** | n/a |
+
+#### 9.7.7 #473 delivery-trace attribution (base record 6.4 plus 2.2)
+
+No attribution was run, because there is nothing to attribute: no run of this attempt shows a
+snapshot gap above 102.8 ms, the delivery trace was not collected (9.7.5, `b98m`) and step 5b did not
+run. The rows of base record 6.4 are not applied.
+
+Section 2.2 signal, LAN-gateway ping (`R/host/lan-ping.txt`, 08:04:55Z-08:33:21Z): 1 693 replies, max
+38 ms, 0 timeouts; 1 367 replies at 1 ms and 17 replies at 10 ms or more. Maximum inside each run's
+guard window (`window_utc`): `kmom` 9 ms, `b98m` 27 ms (08:22:17Z, 1.5 s before the scenario start),
+`agxo` 31 ms (08:27:03Z, after the 40 s scenario ended at 08:26:47Z), `xivm` 4 ms, `11st` 8 ms. No
+snapshot gap in any of those runs exceeds 102.8 ms, so none of these spikes has a gap to explain.
+Seven of the 16 intervals between consecutive replies of 10 ms or more are 21.1-22.2 s
+(for example 08:13:08.006Z, 08:13:29.152Z, 08:13:50.279Z). This is an observation about the local
+network, not a tested cause.
+
+VM, in the 60 s buckets (`R/vm/vm-foreign-load.csv`, 33 rows 08:03:57Z-08:31:53Z, about one per 52 s;
+`steal_pct` is empty, so steal is computed from `d_steal` over the sum of the `d_*` columns): 1-min
+load 0.98-2.50, steal max 0.019 %, foreign containers 7.15-38.15 % of one vCPU summed, 0 runner
+workers. Against the base record 4.2 flags that this attempt used in place of the step 0a condition
+(steal >= 2 %, foreign >= 50 %, 1-min load >= 2.0): no row reaches steal or foreign. One row reaches
+load, 2.50 at 08:24:02Z (foreign 10.81 %), before `agxo` started at 08:24:57Z and outside every
+guard window. The rows inside the five guard windows read load 1.33-1.95 and foreign 7.37-38.15 %.
+
+#### 9.7.8 Which readings count, and the net effect
+
+- **INVALID: none.** `counts.INVALID` is 0 and `qualifications` is empty in all five `results.json`.
+  No run is excluded as INVALID, so the INVALID-is-not-FAIL rule (base record 6.2) removes no reading.
+- **The two S04 FAILs count as FAIL.** `host_guard` `fired` is `[]`, `guard_events_within_10s` is `[]`
+  and `in_host_stall_window` is false for `xivm` and `11st`, so no guard event can turn them into
+  INVALID.
+- **`b98m` counts as neither PASS nor FAIL.** It is INCONCLUSIVE on a harness defect; the S01 reading
+  used is the untraced `kmom` PASS.
+- **No S09 reading exists.** The five runs last 15 s (S01) and 40 s (S04). They cannot meet the one
+  hour of base record 6.2, and they cannot supply the srtt last-15-min comparison of base record 6.4.
+  They show no snapshot gap above 250 ms, but a not-reproduced reading needs a valid S09 PASS with
+  that comparison, which does not exist.
+- **Net effect: zero.** #473 stays open and is neither reproduced nor shown not to reproduce; G3
+  stays open; no pre-registered value, threshold or guard changed. The G3 and #473 write-back
+  (`READINESS-GATES.md`, the issue) is the task lead's step and quotes this section.
+
+#### 9.7.9 Deviations
+
+1. **Temporary TCP 22 rule (against section 2f).** The owner's public IPv4 had changed since the last
+   SSH rule, so SSH to the VM timed out. The run lead authorised a temporary inbound TCP 22 rule for
+   the owner /32, description `temp-g3-owner-ws-ssh`, added 08:02:55Z and revoked 08:33:21Z with 0
+   left (`R/hold/ssh-rule-add.txt`, `ssh-rule-revoke.txt`). No address is written anywhere. The UDP
+   9300 rule of section 2f was added 08:03:51Z and revoked 08:33:18Z (`udp-rule-add.txt`,
+   `udp-rule-revoke.txt`); no other rule was touched.
+2. **Step 0a load condition replaced** (as 9.4 item 3 proposed, written before step 1 in the run
+   notes): the 1-min load is read and reported (0.94 at 08:03:33Z), it did not hold the start, and VM
+   load is judged with the base record 4.2 flags (9.7.7).
+3. **AnyDesk was running until about 08:07Z.** Section 5 asks the owner to keep it stopped. The run
+   lead stopped it by PID with the owner's authorisation at about 08:07Z, before the GO at 08:08Z;
+   `ad.trace` was not touched. The trace's last events are `capture_stopped` at 08:07:19.935Z and 08:07:19.936Z
+   (`R/runs/20261221T081852Z-S01-kmom/host/anydesk-events.ndjson`), before preflight sampling began at
+   08:15:20Z. P2 read 0.0 % over the 24 samples.
+4. **Step 0a, other conditions held:** no earlier hold, 0 runner workers, no CD run in progress
+   (`R/hold/hold-set.txt`).
+5. **Evidence copy.** Files above 500 KB were gzipped after scrubbing (so the run manifests' hashes no
+   longer match those files); player screenshots (`shots/*.png`, 22 MB) and each run's AnyDesk
+   `ad-trace-excerpt.txt` are not committed; P3 keeps only non-SETTLED rows. Listed in `R/README.md`.
+6. **Dirty trees.** Client `client_dirty: true` (as section 4); server `repos.server.dirty: true` in
+   all five `<run>/run.json`, cause not inspected (the VM clone was removed at teardown).
+7. **No guard, check or pass rule** was edited, skipped or relaxed (run notes, pre-run statement 5).
+
+#### 9.7.10 Cleanup and budget
+
+Hold released (08:33:05Z, both paths absent), UDP 9300 rule revoked (08:33:18Z, 0 left), temporary TCP
+22 rule revoked (08:33:21Z, 0 left), scratch stack torn down (`stack down` exit 0, 0 `rpgs-*`
+containers per the run notes), VM clone and sampler files removed, samplers stopped (VM 08:32:37Z,
+workstation 08:33:24Z). Evidence for each step is in `R/hold/` and `R/logs/`. **Budget: 0 USD.**
+Workstation and VM held 08:02:55Z-08:33:24Z (30 min 29 s, against the 150 min window).
+
+Readings while held (attribution context only): workstation total CPU mean 20.4 %, max 64.7 % (338
+samples 08:04:54Z-08:33:18Z, `R/host/cpu.csv`, includes the player runs); LAN-gateway ping 1 693
+replies, max 38 ms, 0 timeouts; VM 33 rows, 1-min load 0.98-2.50, steal max 0.019 %, foreign
+containers 7.15-38.15 % of one vCPU summed, 0 runner workers.
+
+#### 9.7.11 Follow-ups
+
+1. **rpg-factory #177, `combat` check sampling.** The check samples `/debug/entities` at 5 Hz and may
+   under-count enemies that die between samples (the reading in 9.7.5, not proven). A repeat of S04
+   needs a decision on the check before the run, written down before the run; the stop rule is not
+   amended after the fact.
+2. **rpg-factory #178, trace fetch from tmpfs.** `docker cp` cannot read the game server's tmpfs
+   `/tmp`, so every traced run on this stack is INCONCLUSIVE on `provenance`. Step 4 as registered
+   carries `--snapshot-trace`; it cannot end PASS until this is fixed.
+3. **rpg-factory #179, 16 MiB trace store.** From the task lead's reading of the trace on `b98m`
+   (run notes, finding 2; not in the committed evidence, the file died with the container): 94 711 + 86 937 + 5 909 bytes
+   for the three clients over world ticks 1993-3269, which is 1 276 ticks, 21.3 s at 60 Hz, so about
+   4.45 + 4.09 + 0.28 = 8.8 KB/s. One hour is about 32 MB against a 16 MiB tmpfs, which fills after
+   about 32 minutes; `CsvTraceWriter` then drops rows and the server keeps running. A one-hour traced
+   S09 on this stack would lose its second half.
+4. **A repeat of option C** needs #177 (or a pre-registered amendment of the combat check), #178 and
+   #179 resolved, or an amendment of step 4 written before the run. The run lead had chosen to run
+   S09 without `--snapshot-trace` under a pre-S09 amendment; it was never written, because S04 stopped
+   the order first, so it is not part of this record. P3 is no longer an obstacle at `f96b28fe`
+   (9.4 items 1 and 5).
+5. **VM-side:** the 1-min load on the VM stayed 0.98-2.50 with no runner worker, so the step 0a
+   condition (below 1.5 for 5 min) stays unreachable on this VM; the 4.2 bucket flags are the
+   attribution rule for a repeat.
