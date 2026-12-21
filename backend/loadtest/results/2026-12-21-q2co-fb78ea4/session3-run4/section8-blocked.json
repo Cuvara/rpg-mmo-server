@@ -1,0 +1,5 @@
+{
+  "at": "2026-12-21T05:05:58.775373+00:00",
+  "status": "BLOCKED",
+  "reason": "F11 clock: unsynchronised or offset >= 0.2s"
+}

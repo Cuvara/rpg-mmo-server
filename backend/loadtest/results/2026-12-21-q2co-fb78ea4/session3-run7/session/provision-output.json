@@ -1,0 +1,6 @@
+{
+  "at": "2026-12-21T05:17:23.919332+00:00",
+  "exit": 0,
+  "stdout": "provision apply passed; F13 purge dry run deferred to teardown by A2\n",
+  "stderr": ""
+}

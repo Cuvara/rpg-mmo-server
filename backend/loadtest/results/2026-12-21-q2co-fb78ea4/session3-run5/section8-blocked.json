@@ -1,0 +1,5 @@
+{
+  "at": "2026-12-21T05:09:30.720690+00:00",
+  "status": "BLOCKED",
+  "reason": "module 'preflight' has no attribute 'SEEN_SECRETS'"
+}

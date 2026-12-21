@@ -1,0 +1,6 @@
+{
+  "at": "2026-12-21T05:19:34.340728+00:00",
+  "event": "cleanup-error",
+  "step": "final-vm-facts",
+  "error": "remote exit 255: ssh: connect to host <identifier> port 22: Connection timed out\r\n"
+}
