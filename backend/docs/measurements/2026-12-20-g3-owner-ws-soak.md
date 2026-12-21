@@ -1324,8 +1324,9 @@ Readings while held (attribution context only; the hour itself is in 9.9.5):
 3. **rpg-factory: the post-run analysis duration.** About 50 min for one hour with three clients (deviation 3). The window
    of a repeat needs this budgeted (a 150 min window was only just enough), or the analysis needs a profile. The cause is not
    inspected here.
-4. **Local network on this path.** The five largest delivery events line up with the LAN-gateway ping spikes (9.9.6) and
-   with timeout retransmits on all three connections at once. A wired connection or another uplink for a repeat is an
+4. **Local network on this path.** Four of the five largest delivery events line up with the LAN-gateway ping spikes (9.9.6) and
+   with timeout retransmits on all three connections at once; the fifth, the 220.1 ms gap on client 0 (19:36:35.357Z), is
+   not explained by the ping. A wired connection or another uplink for a repeat is an
    owner choice; it is not a change to any pre-registered value.
 5. **`repos.server.dirty: true`.** Find out what the harness sees as dirty in the VM clone after `stack up` (for example a file
    the stack writes) so that provenance can show a clean server tree; today it shows `dirty` in every run.
