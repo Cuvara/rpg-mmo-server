@@ -3,8 +3,6 @@
 import datetime as dt
 import json
 import os
-import ipaddress
-import urllib.request
 import secrets
 import time
 from pathlib import Path
@@ -13,7 +11,6 @@ import session3 as s3
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = s3.RESULTS
-os.environ.setdefault('Q2CO_ADDRESS_DISCOVERY_URL', 'https://checkip.amazonaws.com')
 
 
 def now():
@@ -62,9 +59,7 @@ def execute():
         session.hold('take', 'taken')
         blob = session.build()
         session.hold('renew', 'before-generator')
-        with urllib.request.urlopen(os.environ['Q2CO_ADDRESS_DISCOVERY_URL'], timeout=20) as response:
-            operator_ip = str(ipaddress.IPv4Address(response.read().decode().strip()))
-        session.add_rule(session.generator, 'tcp', 22, operator_ip + '/32', 'generator-ssh-prestart')
+        session.add_rule(session.generator, 'tcp', 22, s3.previous.operator_cidr(), 'generator-ssh-prestart')
         try:
             session.start_generator(blob)
         except Exception as exc:

@@ -20,7 +20,6 @@ import sys
 import tarfile
 import tempfile
 import time
-import urllib.request
 
 import preflight as p
 
@@ -33,9 +32,28 @@ TASK = "q2-cohost-load"
 HOLD = "/var/lib/rpg-deploy-control/deploy-hold"
 LEGACY = "/home/gha-runner/deploy-hold"
 GH_REPO = "Cuvara/rpg-mmo-server"
-SSH = ["ssh", "-i", str(Path.home() / ".ssh/oracle_a1"), "-o", "BatchMode=yes",
-       "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=20",
-       "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=4"]
+def ssh_args():
+    key = os.environ.get("RPG_VM_SSH_KEY")
+    if not key:
+        raise RuntimeError("RPG_VM_SSH_KEY is required; set it to the SSH private key path")
+    p.KNOWN.add(key)
+    return ["ssh", "-i", key, "-o", "BatchMode=yes",
+            "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=20",
+            "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=4"]
+
+
+def operator_cidr():
+    raw = os.environ.get("Q2CO_OPERATOR_CIDR")
+    if not raw:
+        raise RuntimeError("Q2CO_OPERATOR_CIDR is required; set it to the operator IPv4 CIDR")
+    try:
+        network = ipaddress.ip_network(raw, strict=False)
+    except ValueError as exc:
+        raise RuntimeError("Q2CO_OPERATOR_CIDR must be a valid IPv4 CIDR") from exc
+    if network.version != 4:
+        raise RuntimeError("Q2CO_OPERATOR_CIDR must be an IPv4 CIDR")
+    p.KNOWN.add(str(network.network_address))
+    return str(network)
 
 
 class Blocked(RuntimeError):
@@ -103,7 +121,7 @@ class Session:
             "same_az": self.server["Placement"]["AvailabilityZone"] == self.generator["Placement"]["AvailabilityZone"]})
 
     def ssh(self, instance, command, data=None, check=True, timeout=180):
-        proc = run(SSH + ["ubuntu@" + instance["PublicIpAddress"], command], input=data, timeout=timeout)
+        proc = run(ssh_args() + ["ubuntu@" + instance["PublicIpAddress"], command], input=data, timeout=timeout)
         if check and proc.returncode:
             raise Blocked(f"remote exit {proc.returncode}: " + safe_error(proc.stderr.decode(errors="replace")[-2500:]
                 + proc.stdout.decode(errors="replace")[-2500:]))
@@ -131,12 +149,7 @@ class Session:
         proc = self.ssh(instance, "true", check=False, timeout=30)
         if proc.returncode == 0:
             return
-        endpoint = os.environ["Q2CO_ADDRESS_DISCOVERY_URL"]
-        require(endpoint.startswith("https://"), "address discovery requires HTTPS")
-        with urllib.request.urlopen(endpoint, timeout=20) as response:
-            address = str(ipaddress.IPv4Address(response.read().decode().strip()))
-        p.KNOWN.add(address)
-        self.add_rule(instance, "tcp", 22, address + "/32", kind + "-ssh")
+        self.add_rule(instance, "tcp", 22, operator_cidr(), kind + "-ssh")
         self.ssh(instance, "true", timeout=30)
 
     def cd(self, label):

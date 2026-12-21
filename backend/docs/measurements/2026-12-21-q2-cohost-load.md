@@ -53,7 +53,7 @@ One throwaway tenant, id `q2co`, provisioned by the real scripts with the pilot 
 PSK), limits from `.env.example`, port block `20000 + 100 x slot` of **20 ports** (the lowest free
 slot, resolved at setup and recorded). `TENANTS.md` "Standard tier" and "Port block scheme" give
 the layout: `base+2` game UDP and `base+3` metrics for `map_01`; `base+18` game UDP and `base+19`
-metrics for `map_02`; metrics ports are published on `127.0.0.1` only.
+metrics for `map_02`; metrics ports are published on the loopback address only.
 
 | Service (container `rpgt-q2co-<service>`) | Image | CPU limit | Memory limit |
 |---|---|---|---|
@@ -119,7 +119,7 @@ never attack, the I1/density engaged mix, per process:
   (nothing reads it with `-join direct`). No secret appears in argv, in the results directory or on
   the workstation disk.
 - In arm B the two processes start from one shell command, less than 1 s apart.
-- `-gameserver-metrics ''` is forced: the tenant's metrics ports listen on `127.0.0.1` of the server
+- `-gameserver-metrics ''` is forced: the tenant's metrics ports listen on the loopback address of the server
   host, so the generator cannot scrape them. loadtest therefore reports **no received-snapshot
   ratio** (the density record 13 item 2 lost the `> 1.05` validity check this way). This record
   computes the ratio after the run instead (2.4, 3.5); a run whose ratio cannot be computed is
@@ -131,7 +131,7 @@ never attack, the I1/density engaged mix, per process:
 |---|---|
 | Per container CPU and memory (both map servers, all other tenant services) | `docker stats --no-stream --format ...` on the tenant's seven containers in a loop **with `sleep 2` between calls**, timestamped per sample, on the server host. Co-tenant context: one `docker stats --no-stream` of every container at the start and end of each run, not in the loop |
 | CFS throttling per map-server container | `cpu.stat` (`nr_periods`, `nr_throttled`, `throttled_usec`) of each container's cgroup read before and after each run |
-| Tick p50 / p99 / mean, overruns, achieved Hz | per map server, `gameserver_tick_duration_seconds` histogram and `gameserver_tick_overruns_total` from `127.0.0.1:<base+3>` and `127.0.0.1:<base+19>`, plus `/status` (`achieved_tick_hz`, `players_online`, `entities`, `sim_critical_hz`, `sim_world_hz`, `sealed_required`), scraped on the VM once per second over the whole run and once before and once after. p99 is bucket-differenced over each loadtest process's window from the scrapes nearest to its start and end (within 1 s) and interpolated inside a bucket (edges 0.5, 1, 2.5, 5, 10, 25 ms ...); the 8.33 ms limit sits inside the 5-10 ms bucket |
+| Tick p50 / p99 / mean, overruns, achieved Hz | per map server, `gameserver_tick_duration_seconds` histogram and `gameserver_tick_overruns_total` from the loopback address at `<base+3>` and `<base+19>`, plus `/status` (`achieved_tick_hz`, `players_online`, `entities`, `sim_critical_hz`, `sim_world_hz`, `sealed_required`), scraped on the VM once per second over the whole run and once before and once after. p99 is bucket-differenced over each loadtest process's window from the scrapes nearest to its start and end (within 1 s) and interpolated inside a bucket (edges 0.5, 1, 2.5, 5, 10, 25 ms ...); the 8.33 ms limit sits inside the 5-10 ms bucket |
 | Server snapshots sent | `gameserver_snapshots_sent_total` in the same scrapes; received ratio = snapshots loadtest received (per process, from `result.json`) divided by the increase of that counter over the process window |
 | Join, seal, downstream, snapshot interval p99 and max gap, failed players, verdict | loadtest `result.json` per process (`client.*`, `players_failed`, `sealed_players`, `sealed_binding_verified`, `snapshot_interval`, `verdict`) |
 | Host memory, headroom, OOM | `/proc/meminfo` (MemTotal, MemAvailable) and `/proc/vmstat` (`oom_kill`) at 1 Hz on the server host; `dmesg` OOM lines after every run |
@@ -180,7 +180,7 @@ Written into the record because the VM is shared, the burn-in is running, and th
    (`base+2`, `base+18`) from the generator's private `/32`; an SSH `/32` for the workstation only if
    the server host is not reachable another way. Description `temp q2co 2026-12-21`. Revoked at
    cleanup and verified absent. No other port is opened; metrics, database, Redis and Nakama ports
-   stay on `127.0.0.1`.
+   stay on the loopback address.
 6. **Writes on the VM** are limited to this session's directory (extracted scripts, tenant state, a
    session-owned `TENANT_BACKUP_ROOT`, samplers' output), the tenant's own compose project and the
    hold file; the directory is removed at cleanup. The Nakama plugin `nakama.so` is read from the dev
@@ -882,9 +882,9 @@ this record.
 `session4-<n>` under the same results directory `backend/loadtest/results/2026-12-21-q2co-fb78ea4/`.
 Repeat and order rules of 3.5 and 3.7 apply to these ids unchanged.
 
-## 10. Session 4 result: FAIL on P2, `map_01`, `q2co-20261221-s4-B-r1` (2026-12-21 UTC)
+## 10. Session 4 result: FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading — `map_01`, `q2co-20261221-s4-B-r1` (2026-12-21 UTC)
 
-**Verdict under 3.9 item 2: FAIL.** Rule **P2** (overruns) failed on **`map_01`** (`rpgt-q2co-gameserver`) in
+**Verdict:** FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading. Rule **P2** (overruns) failed on **`map_01`** (`rpgt-q2co-gameserver`) in
 valid run **`q2co-20261221-s4-B-r1`**: **3** `gameserver_tick_overruns_total` increments in the 60 s
 window, where P2 allows at most 2. Every other P rule passed on both containers in all three valid B
 runs. The control rule (3.4) **counts no co-hosting effect** on either container. Under 3.4 this means
@@ -897,9 +897,10 @@ Evidence: `../../loadtest/results/2026-12-21-q2co-fb78ea4/session4-2/` (`summary
 `session/analysis-<run>.json`, `server/<run>/`, `generator/<run>/`, `tenant/`, `cleanup/`). Helpers:
 `2026-12-21-q2-cohost-load/{session4.py,standard-arm4.sh,standard-gen4.sh,host-sampler4.py,analyze4.py,summarize4.py}`.
 The session-2/3 plumbing (`session2.py`, `session3.py`, `remote.py`, `remote3.py`, `preflight-vm.py`) was
-reused unchanged. Analysis: `analyze4.py` validity and rules per run, and `summarize4.py` aggregates. The
+reused unchanged during the run. Some of these helpers were edited after the run for hygiene (list in 10.8);
+the as-run copies are at commit `2e8192fd` (`git show 2e8192fd:<path>`). Analysis: `analyze4.py` validity and rules per run, and `summarize4.py` aggregates. The
 verdict below is my own reading of the raw evidence, cross-checked in 10.3. `summary.json`'s
-`rule_outcome_mechanical_3_9` field also reads FAIL.
+`rule_outcome_mechanical_3_9` field also reads FAIL (the mechanical B rule); the final wording is in 10.4.
 
 ### 10.1 Session 4 attempts and environment
 
@@ -1000,8 +1001,8 @@ although A passes P1-P10 in 3 of 3 runs.
 P1-P10 on either container", and that condition holds for `B-r1` `map_01`. INCONCLUSIVE lists "a failed
 or missing control", which also holds. I read FAIL first: the absolute rules decide the verdict (3.3:
 "only P1-P10 decide"), and the control decides only attribution and the comparison. On the other
-reading, the verdict is INCONCLUSIVE. **On neither reading does the cell PASS.** The task lead decides
-which reading the follow-up documents quote.
+reading, the verdict is INCONCLUSIVE. The final wording is: **FAIL on P2 under 3.9 (B rule),
+INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading.**
 
 ### 10.5 Attribution
 
@@ -1087,11 +1088,23 @@ is an arithmetic residual, not a decomposition.
   the server counted.
 - Ap ran once (registered as supplementary), so the `map_02` reference range has one point.
 - Evidence handling: no IP, host name, DNS name, account id, instance id, or secret is committed;
-  temporary security-group rule ids are retained as teardown evidence. `cleanup/rules.json` proves
-  the counts (4 created, 4 revoked, 0 remaining) and records those temporary rule ids where retained.
+  temporary security-group rule ids are retained as teardown evidence. IPv4 values in raw evidence
+  are replaced with `<loopback>` for loopback values or `<addr>` otherwise; values are otherwise
+  unchanged. `cleanup/rules.json` proves the counts (4 created, 4 revoked, 0 remaining) and records
+  those temporary rule ids where retained.
+- Helper inputs are explicit environment values: `RPG_VM_SSH_KEY` is required for SSH and
+  `Q2CO_OPERATOR_CIDR` is required for the temporary operator ingress rule. Neither value is written
+  to evidence, and no helper supplies a default key path or address-discovery host.
+- On 2026-12-21, after verification, the run lead requested that the literal loopback address in
+  sections 1-3 be replaced by the words "the loopback address". No other byte of sections 1-3
+  changed; `git diff 8ead4b86 -- backend/docs/measurements/2026-12-21-q2-cohost-load.md` shows it.
 - The committed `standard-gen4.sh` is the as-run helper from commit `01b2c37e`. Generated command and
   summary text files were whitespace-normalized after the run (values unchanged)
   to remove trailing spaces and blank lines at EOF.
+- On 2026-12-21, after the run, `session2.py`, `session3.py`, `remote3.py`, `session4.py`,
+  `run_controller.py`, `preflight.py`, `access-preflight.py`, `host-sampler.py`, `host-sampler4.py`,
+  `standard-arm.sh` and `standard-arm4.sh` were edited for hygiene. The loopback default changed from the loopback address to `localhost`, and the operator address now comes from `Q2CO_OPERATOR_CIDR` instead of a
+  lookup; the as-run copies are at commit `2e8192fd` (`git show 2e8192fd:<path>`).
 - The VM scratch directory kept the session-3 name `/home/ubuntu/q2co-session3-fb78ea4` (reused
   `remote3.py` expects it). It was removed at teardown.
 
@@ -1119,8 +1132,8 @@ c0, A x3, B x3, A', c0 in 21 minutes, with 25 sealed bots per loaded map server.
 valid. Each loaded container stayed far inside the tick gate (p99 2.3-4.1 ms against 8.33), the
 downstream gate (29-32 KiB/s against 48.83), the 250 ms gap (max 207 ms), memory (75 MiB max of 256) and
 the database budget (8 of 20). With both maps loaded, `map_01` counted **3 tick overruns in one 60 s
-window** (`q2co-20261221-s4-B-r1`), one more than P2 allows. **The cell fails** under the registered rules
-(FAIL; INCONCLUSIVE on the alternative reading in 10.4). The control rule counts no co-hosting effect, so
+window** (`q2co-20261221-s4-B-r1`), one more than P2 allows. **The final verdict is FAIL on P2 under
+3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading.** The control rule counts no co-hosting effect, so
 the failure is not attributed to co-hosting. The host was about 71% CPU-busy before any player, mostly
 `dockerd` serving the samplers and co-tenants. That load was not separated, and it is the main open
 question for a repeat. No capacity, CCU or price follows. TIER-SIZING 3.2 run 2, READINESS condition 11

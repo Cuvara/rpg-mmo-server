@@ -3,9 +3,9 @@
 ## Result
 
 The co-hosted Standard run is recorded in `backend/docs/measurements/2026-12-21-q2-cohost-load.md`
-(sections 8-10). **Verdict: FAIL on rule P2.** `map_01` counted 3 tick overruns in one 60 s window with
-both containers loaded (`q2co-20261221-s4-B-r1`); P2 allows at most 2. On the record's alternative
-reading (10.4) the verdict is INCONCLUSIVE. On neither reading does the cell pass.
+(sections 8-10). **Verdict: FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading.** `map_01` counted 3 tick overruns in one 60 s window with
+both containers loaded (`q2co-20261221-s4-B-r1`); P2 allows at most 2. The B rule
+reads FAIL; because the control is formally invalid (10.4), the 3.9 control reading is INCONCLUSIVE.
 
 Facts the writeback relies on, all from section 10 of the record:
 
@@ -40,7 +40,7 @@ is not changed: no loadtest code changed.
 
 ## Gate and condition state
 
-- K1 condition 11 stays **OPEN**: dated status line names the FAIL and the record. No gate is marked done.
+- K1 condition 11 stays **OPEN**: dated status line names the result and the record. No gate is marked done.
 - TIER-SIZING 3.2 closing run 2 stays open. The Standard row says "no passing cell".
 - #557: noted as measured, fixed and closed (GitHub state CLOSED, closedAt 2026-12-15T13:59:48Z; TIER-SIZING 4.3).
 - #566: stays OPEN (GitHub state OPEN at writeback time).
@@ -62,7 +62,19 @@ is not changed: no loadtest code changed.
   in the owner decision text (4.3 item 1 first sentence, decision wording of 2026-12-14). Left as the
   dated owner decision; the status lines below it carry the new fact.
 - Record section 10.4 leaves the choice between "FAIL" and "INCONCLUSIVE" to the task lead. The
-  follow-up documents quote FAIL and name the alternative reading once.
+  follow-up documents quote the combined wording above, which names both readings.
 - Record section 10.8: `attacks_received` rose during loaded runs although loadtest ran without
   `-attack`. The "bots never attack" description is used in the follow-up docs as the declared load, not as
   a verified server-side fact.
+
+## Review hygiene checks
+
+Against `git diff 385edcf5` after the remediation: IPv4 address matches **0**; SSH-key suffix matches **0**;
+public DNS suffix matches **0**; internal compute suffix matches **0**; machine-path pattern matches **243**.
+The machine-path matches are required remote VM paths in helper scripts and raw evidence; the two worker
+reports and both plan files contain **0** machine paths.
+
+Syntax checks on the helpers changed since `385edcf5`: `bash -n` passed on 4 of 4 `.sh` files;
+`ast.parse` (Python 3.14) passed on 16 of 16 `.py` files. `git diff --check` reports 0 lines.
+Remote VM paths in helpers and raw evidence stay by run-lead decision (not secrets); key paths,
+secret file paths, IPv4 addresses and host names are removed.

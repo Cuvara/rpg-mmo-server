@@ -18,7 +18,7 @@ previous.SOURCE = SOURCE
 previous.BASE = BASE
 previous.RESULTS = RESULTS
 previous.p.RESULTS = RESULTS / "preflight-probe" if "--probe" in sys.argv else RESULTS
-previous.p.KNOWN.update((previous.SSH[2], str(Path.home())))
+previous.p.KNOWN.add(str(Path.home()))
 _mask = previous.p.mask
 
 
@@ -58,5 +58,4 @@ previous.Session.server_setup = server_setup
 
 
 if __name__ == "__main__":
-    os.environ.setdefault("Q2CO_ADDRESS_DISCOVERY_URL", "https://checkip.amazonaws.com")
     previous.main()

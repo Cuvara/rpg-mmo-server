@@ -14,6 +14,7 @@
 # `docker stats --no-stream` of every container is read at the start and at the end (co-tenant context).
 # Nothing outside project rpg-t-q2co is changed: every other command here is a read.
 set -euo pipefail
+LOOPBACK="${RPG_LOOPBACK_HOST:-localhost}"
 ACT="${1:-}"
 shift || true
 BASE=/home/ubuntu/q2co-session3-fb78ea4
@@ -46,10 +47,10 @@ cpu_stat() {  # <out file>: cgroup v2 cpu.stat of both map servers
 }
 scrape() {  # <out dir> <suffix>
   local m1 m2; m1=$(tenant_port 3); m2=$(tenant_port 19)
-  curl -sf --max-time 3 "http://127.0.0.1:$m1/metrics" > "$1/metrics-map01-$2.txt" || echo "scrape failed" > "$1/metrics-map01-$2.txt"
-  curl -sf --max-time 3 "http://127.0.0.1:$m2/metrics" > "$1/metrics-map02-$2.txt" || echo "scrape failed" > "$1/metrics-map02-$2.txt"
-  curl -sf --max-time 3 "http://127.0.0.1:$m1/status" > "$1/status-map01-$2.json" || echo '{}' > "$1/status-map01-$2.json"
-  curl -sf --max-time 3 "http://127.0.0.1:$m2/status" > "$1/status-map02-$2.json" || echo '{}' > "$1/status-map02-$2.json"
+  curl -sf --max-time 3 "http://$LOOPBACK:$m1/metrics" > "$1/metrics-map01-$2.txt" || echo "scrape failed" > "$1/metrics-map01-$2.txt"
+  curl -sf --max-time 3 "http://$LOOPBACK:$m2/metrics" > "$1/metrics-map02-$2.txt" || echo "scrape failed" > "$1/metrics-map02-$2.txt"
+  curl -sf --max-time 3 "http://$LOOPBACK:$m1/status" > "$1/status-map01-$2.json" || echo '{}' > "$1/status-map01-$2.json"
+  curl -sf --max-time 3 "http://$LOOPBACK:$m2/status" > "$1/status-map02-$2.json" || echo '{}' > "$1/status-map02-$2.json"
 }
 tenant_names() { docker ps --filter label=com.docker.compose.project=rpg-t-q2co --format '{{.Names}}' | sort | tr '\n' ' '; }
 

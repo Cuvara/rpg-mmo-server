@@ -16,9 +16,8 @@ Changed paths, all inside the assigned subtask paths:
 - `backend/docs/measurements/2026-12-21-q2-cohost-load/worker-report-session2.md`: this report.
 - `backend/loadtest/results/2026-12-21-q2co-1de99ba/`: **50** scrubbed evidence files, including **48** JSON files, summary and audit.
 
-Checks ran with `RPG_FACTORY_WORKSPACE=C:/Workspaces/UnityIndie`. Python commands
-use `C:/Users/duycu/AppData/Local/Python/pythoncore-3.14-64/python.exe` and a cache
-prefix outside the repository.
+Checks ran with `RPG_FACTORY_WORKSPACE=<workspace>`. Python commands used the required
+Python 3.14 interpreter and a cache prefix outside the repository.
 
 | Check / exact command or evidence | Result |
 |---|---|

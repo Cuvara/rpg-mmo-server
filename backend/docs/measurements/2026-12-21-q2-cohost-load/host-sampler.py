@@ -3,7 +3,7 @@
 
 Usage: host-sampler.py <out dir> <tenants.tsv>
 
-<tenants.tsv>: one line per tenant under test, "<tenant id> <game server metrics port>" (127.0.0.1).
+<tenants.tsv>: one line per tenant under test, "<tenant id> <game server metrics port>" (the loopback address).
 Writes, until SIGTERM:
   <out>/host-1hz.ndjson          {t, mem{MemTotal,MemAvailable,MemFree,Cached,Shmem,SwapTotal,SwapFree} (kB),
                                   vm{oom_kill,pswpin,pswpout}, load1}
@@ -27,6 +27,7 @@ MEM_KEYS = ("MemTotal", "MemAvailable", "MemFree", "Cached", "Shmem", "SwapTotal
 VM_KEYS = ("oom_kill", "pswpin", "pswpout")
 BUCKET = re.compile(r'^gameserver_tick_duration_seconds_bucket\{[^}]*le="([^"]+)"[^}]*\} (\S+)$')
 running = True
+LOOPBACK = os.environ.get("RPG_LOOPBACK_HOST", "localhost")
 
 
 def stop(*_):
@@ -68,7 +69,7 @@ def get(url, timeout=0.8):
 
 
 def tenant_sample(port):
-    base = f"http://127.0.0.1:{port}"
+    base = f"http://{LOOPBACK}:{port}"
     status = hist = None
     try:
         s = json.loads(get(base + "/status"))

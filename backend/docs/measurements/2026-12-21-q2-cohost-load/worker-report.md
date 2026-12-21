@@ -12,7 +12,7 @@ Changed paths (all within this worker's subtask_paths):
 - `backend/docs/measurements/2026-12-21-q2-cohost-load/`: four Python helpers and this report.
 - `backend/loadtest/results/2026-12-21-q2co-8ead4b8/`: 20 evidence files, including summary and audit.
 
-Exact checks (RPG_FACTORY_WORKSPACE=C:/Workspaces/UnityIndie):
+Exact checks (RPG_FACTORY_WORKSPACE=<workspace>):
 
 | Check / command | Result |
 |---|---|

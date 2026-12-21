@@ -12,7 +12,6 @@ import json
 import os
 import subprocess as sp
 import sys
-import urllib.request
 
 import preflight as p
 
@@ -27,17 +26,20 @@ def main(attempt):
     instance_id = next(ast.literal_eval(n.value) for n in old.body if isinstance(n, ast.Assign)
                        and any(isinstance(t, ast.Name) and t.id == "GENERATOR" for t in n.targets))
     server = p.aws("ec2", "describe-instances", "--instance-ids", instance_id)["Reservations"][0]["Instances"][0]
-    # Supply the operator's trusted HTTPS IPv4 discovery endpoint in the environment;
-    # neither that endpoint nor the returned address belongs in committed evidence.
-    endpoint = os.environ["Q2CO_ADDRESS_DISCOVERY_URL"]
-    if not endpoint.startswith("https://"):
-        raise RuntimeError("address discovery requires an HTTPS endpoint")
-    with urllib.request.urlopen(endpoint, timeout=20) as response:
-        address = str(ipaddress.IPv4Address(response.read().decode().strip()))
+    raw_cidr = os.environ.get("Q2CO_OPERATOR_CIDR")
+    if not raw_cidr:
+        raise RuntimeError("Q2CO_OPERATOR_CIDR is required; set it to the operator IPv4 CIDR")
+    try:
+        network = ipaddress.ip_network(raw_cidr, strict=False)
+    except ValueError as exc:
+        raise RuntimeError("Q2CO_OPERATOR_CIDR must be a valid IPv4 CIDR") from exc
+    if network.version != 4:
+        raise RuntimeError("Q2CO_OPERATOR_CIDR must be an IPv4 CIDR")
+    address = str(network.network_address)
     p.KNOWN.update((address, server.get("PublicIpAddress", ""), server.get("PrivateIpAddress", "")))
     groups = [row["GroupId"] for row in server["SecurityGroups"]]
     rules = p.aws("ec2", "describe-security-group-rules", "--filters", "Name=group-id,Values=" + ",".join(groups))
-    cidr = address + "/32"
+    cidr = str(network)
     existing = [r for r in rules["SecurityGroupRules"] if not r["IsEgress"]
                 and r.get("CidrIpv4") == cidr and (r["IpProtocol"] == "-1" or
                 (r["IpProtocol"] == "tcp" and r.get("FromPort", 65536) <= 22 <= r.get("ToPort", -1)))]
