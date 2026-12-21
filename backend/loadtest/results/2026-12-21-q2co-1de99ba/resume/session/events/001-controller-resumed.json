@@ -1,0 +1,9 @@
+{
+  "at": "2026-12-21T03:35:53.371411+00:00",
+  "event": "controller-resumed",
+  "reason": "apply coordinator generator handover instruction",
+  "instruction_message": "msg_387cf35255c6",
+  "original_controller_stopped_utc": "2026-12-21T03:34:59.7684907Z",
+  "original_controller_pid": 29920,
+  "tenant_setup_started": false
+}

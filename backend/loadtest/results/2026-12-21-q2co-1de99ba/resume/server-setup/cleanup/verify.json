@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-21T03:37:04.511748+00:00",
+  "outcomes": {},
+  "containers": {
+    "label_matches": [],
+    "prefix_matches": []
+  },
+  "volumes": {
+    "label_matches": [],
+    "prefix_matches": []
+  },
+  "networks": {
+    "label_matches": [],
+    "prefix_matches": []
+  },
+  "registry_rows": [],
+  "retired_paths": []
+}

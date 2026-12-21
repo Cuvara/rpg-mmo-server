@@ -1,0 +1,6 @@
+{
+  "at": "2026-12-21T03:37:27.064649+00:00",
+  "status": "BLOCKED",
+  "reason": "server setup precondition failed: Traceback (most recent call last):\n  File \"/home/ubuntu/q2co-session2-1de99ba/remote.py\", line 230, in <module>\n    main()\n  File \"/home/ubuntu/q2co-session2-1de99ba/remote.py\", line 220, in main\n    setup()\n  File \"/home/ubuntu/q2co-session2-1de99ba/remote.py\", line 80, in setup\n    if not path.is_file():\n           ^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/pathlib.py\", line 894, in is_file\n    return S_ISREG(self.stat().st_mode)\n                   ^^^^^^^^^^^\n  File \"/usr/lib/python3.12/pathlib.py\", line 842, in stat\n    return os.stat(self, follow_symlinks=follow_symlinks)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nPermissionError: [Errno 13] Permission denied: '/home/ubuntu/rpg-mmo-server/backend/deploy/tenant/state/tenants.tsv'\n",
+  "cleanup_errors": []
+}
