@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-21T03:29:39.074318+00:00",
+  "event": "generator-start-requested",
+  "response": {
+    "StartingInstances": [
+      {
+        "InstanceId": "<identifier>",
+        "CurrentState": {
+          "Code": 0,
+          "Name": "pending"
+        },
+        "PreviousState": {
+          "Code": 80,
+          "Name": "stopped"
+        }
+      }
+    ]
+  }
+}

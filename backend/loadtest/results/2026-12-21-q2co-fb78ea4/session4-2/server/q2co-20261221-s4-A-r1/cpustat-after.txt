@@ -1,0 +1,22 @@
+## rpgt-q2co-gameserver t=2026-12-21T06:18:09.077Z
+usage_usec 15539425
+user_usec 10424873
+system_usec 5114552
+nice_usec 0
+core_sched.force_idle_usec 0
+nr_periods 4459
+nr_throttled 0
+throttled_usec 0
+nr_bursts 0
+burst_usec 0
+## rpgt-q2co-gameserver-map02 t=2026-12-21T06:18:09.098Z
+usage_usec 5339770
+user_usec 3251459
+system_usec 2088311
+nice_usec 0
+core_sched.force_idle_usec 0
+nr_periods 4424
+nr_throttled 0
+throttled_usec 0
+nr_bursts 0
+burst_usec 0

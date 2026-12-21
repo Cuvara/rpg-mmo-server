@@ -1,0 +1,6 @@
+{
+  "at": "2026-12-21T04:55:31.190038+00:00",
+  "event": "cleanup-error",
+  "step": "tenant",
+  "error": "tenant teardown failed; remote state retained"
+}

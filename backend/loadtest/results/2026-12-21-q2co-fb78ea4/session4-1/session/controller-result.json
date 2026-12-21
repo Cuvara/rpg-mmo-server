@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-21T06:07:04.153573+00:00",
+  "controller": "STOPPED",
+  "reason": "F11 generator: source archive failed",
+  "runs": [],
+  "cleanup_errors": [],
+  "note": "no verdict here (A3.2); validity and rules are in analyze4.py output and the record"
+}

@@ -1,0 +1,6 @@
+{
+  "at": "2026-12-21T05:15:15.956486+00:00",
+  "event": "preflight-passed",
+  "conditions": "F3,F4(A1),F5,F7,F8,partial F10/F11",
+  "meta_containers": 17
+}

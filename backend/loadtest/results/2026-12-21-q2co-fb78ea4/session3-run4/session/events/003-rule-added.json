@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-21T05:05:36.435315+00:00",
+  "event": "rule-added",
+  "kind": "generator-ssh-prestart",
+  "protocol": "tcp",
+  "port": 22,
+  "rule_ids": [
+    "sgr-0c7cdfd5c4a23b2c0"
+  ]
+}

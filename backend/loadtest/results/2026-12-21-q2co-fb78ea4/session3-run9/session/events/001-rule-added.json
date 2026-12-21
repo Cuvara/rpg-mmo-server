@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-21T05:20:14.126132+00:00",
+  "event": "rule-added",
+  "kind": "server-ssh",
+  "protocol": "tcp",
+  "port": 22,
+  "rule_ids": [
+    "sgr-058efeae863dcdd70"
+  ]
+}

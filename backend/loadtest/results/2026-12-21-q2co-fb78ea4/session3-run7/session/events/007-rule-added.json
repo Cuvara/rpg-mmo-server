@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-21T05:17:17.807331+00:00",
+  "event": "rule-added",
+  "kind": "game-udp",
+  "protocol": "udp",
+  "port": 20018,
+  "rule_ids": [
+    "sgr-0aa474a37bd1ba167"
+  ]
+}

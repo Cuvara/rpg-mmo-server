@@ -1,0 +1,193 @@
+# t=2026-12-21T06:32:58.317Z
+rpgt-q2co-gameserver 0.94% 72.27MiB / 256MiB
+rpgt-q2co-gameserver-map02 1.14% 55.43MiB / 256MiB
+rpgt-q2co-gateway 0.09% 4.754MiB / 128MiB
+rpgt-q2co-nakama 5.63% 18.62MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 8.53% 38.12MiB / 512MiB
+rpgt-q2co-redis 0.50% 4.43MiB / 256MiB
+# t=2026-12-21T06:33:02.040Z
+rpgt-q2co-gameserver 1.46% 72.27MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.90% 55.18MiB / 256MiB
+rpgt-q2co-gateway 0.08% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.01% 18.62MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 3.91% 42.51MiB / 512MiB
+rpgt-q2co-redis 4.97% 3.934MiB / 256MiB
+# t=2026-12-21T06:33:06.110Z
+rpgt-q2co-gameserver 1.02% 72.02MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.95% 55.18MiB / 256MiB
+rpgt-q2co-gateway 0.08% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.01% 18.62MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 5.43% 38.13MiB / 512MiB
+rpgt-q2co-redis 0.62% 3.938MiB / 256MiB
+# t=2026-12-21T06:33:10.230Z
+rpgt-q2co-gameserver 0.93% 72.02MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.90% 55.18MiB / 256MiB
+rpgt-q2co-gateway 0.09% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.02% 18.62MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 4.34% 38.13MiB / 512MiB
+rpgt-q2co-redis 0.48% 4.184MiB / 256MiB
+# t=2026-12-21T06:33:14.302Z
+rpgt-q2co-gameserver 0.81% 72.02MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.83% 55.22MiB / 256MiB
+rpgt-q2co-gateway 0.10% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.04% 18.62MiB / 1GiB
+rpgt-q2co-postgres 4.58% 30.36MiB / 512MiB
+rpgt-q2co-postgres-game 5.76% 38.14MiB / 512MiB
+rpgt-q2co-redis 0.63% 4.184MiB / 256MiB
+# t=2026-12-21T06:33:18.446Z
+rpgt-q2co-gameserver 1.02% 72.26MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.90% 55.26MiB / 256MiB
+rpgt-q2co-gateway 0.10% 4.754MiB / 128MiB
+rpgt-q2co-nakama 4.99% 18.62MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 8.42% 38.13MiB / 512MiB
+rpgt-q2co-redis 0.47% 3.934MiB / 256MiB
+# t=2026-12-21T06:33:22.488Z
+rpgt-q2co-gameserver 0.96% 72.27MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.88% 55.27MiB / 256MiB
+rpgt-q2co-gateway 0.10% 5.004MiB / 128MiB
+rpgt-q2co-nakama 0.01% 18.62MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 5.03% 38.13MiB / 512MiB
+rpgt-q2co-redis 0.70% 4.438MiB / 256MiB
+# t=2026-12-21T06:33:26.643Z
+rpgt-q2co-gameserver 1.00% 72.02MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.97% 55.26MiB / 256MiB
+rpgt-q2co-gateway 0.09% 5.25MiB / 128MiB
+rpgt-q2co-nakama 0.03% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 5.44% 38.13MiB / 512MiB
+rpgt-q2co-redis 0.57% 3.934MiB / 256MiB
+# t=2026-12-21T06:33:30.748Z
+rpgt-q2co-gameserver 1.10% 72.02MiB / 256MiB
+rpgt-q2co-gameserver-map02 1.11% 55.26MiB / 256MiB
+rpgt-q2co-gateway 0.07% 5.004MiB / 128MiB
+rpgt-q2co-nakama 0.15% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.05% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 4.58% 38.13MiB / 512MiB
+rpgt-q2co-redis 0.58% 4.195MiB / 256MiB
+# t=2026-12-21T06:33:34.808Z
+rpgt-q2co-gameserver 0.89% 72.27MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.89% 55.27MiB / 256MiB
+rpgt-q2co-gateway 0.10% 5MiB / 128MiB
+rpgt-q2co-nakama 0.01% 17.91MiB / 1GiB
+rpgt-q2co-postgres 5.21% 30.36MiB / 512MiB
+rpgt-q2co-postgres-game 5.63% 38.25MiB / 512MiB
+rpgt-q2co-redis 0.58% 4.188MiB / 256MiB
+# t=2026-12-21T06:33:38.961Z
+rpgt-q2co-gameserver 0.89% 72.27MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.85% 55.51MiB / 256MiB
+rpgt-q2co-gateway 0.10% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.03% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 4.30% 38.13MiB / 512MiB
+rpgt-q2co-redis 4.18% 4.188MiB / 256MiB
+# t=2026-12-21T06:33:43.000Z
+rpgt-q2co-gameserver 0.86% 72.02MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.87% 55.51MiB / 256MiB
+rpgt-q2co-gateway 0.07% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.01% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 9.98% 38.32MiB / 512MiB
+rpgt-q2co-redis 4.86% 3.938MiB / 256MiB
+# t=2026-12-21T06:33:47.106Z
+rpgt-q2co-gameserver 0.93% 72.27MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.84% 55.26MiB / 256MiB
+rpgt-q2co-gateway 0.07% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.01% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 4.36% 38.13MiB / 512MiB
+rpgt-q2co-redis 0.55% 3.941MiB / 256MiB
+# t=2026-12-21T06:33:51.159Z
+rpgt-q2co-gameserver 0.97% 72.27MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.93% 55.22MiB / 256MiB
+rpgt-q2co-gateway 0.07% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.01% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 5.06% 38.13MiB / 512MiB
+rpgt-q2co-redis 0.52% 4.188MiB / 256MiB
+# t=2026-12-21T06:33:55.253Z
+rpgt-q2co-gameserver 0.88% 72.02MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.80% 55.22MiB / 256MiB
+rpgt-q2co-gateway 0.07% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.01% 17.91MiB / 1GiB
+rpgt-q2co-postgres 5.29% 30.36MiB / 512MiB
+rpgt-q2co-postgres-game 5.32% 38.13MiB / 512MiB
+rpgt-q2co-redis 0.63% 3.934MiB / 256MiB
+# t=2026-12-21T06:33:59.323Z
+rpgt-q2co-gameserver 0.86% 71.98MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.84% 55.25MiB / 256MiB
+rpgt-q2co-gateway 0.08% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.05% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 4.04% 42.76MiB / 512MiB
+rpgt-q2co-redis 4.25% 4.184MiB / 256MiB
+# t=2026-12-21T06:34:03.395Z
+rpgt-q2co-gameserver 1.06% 71.98MiB / 256MiB
+rpgt-q2co-gameserver-map02 1.01% 55.5MiB / 256MiB
+rpgt-q2co-gateway 0.08% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.01% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 10.21% 38.14MiB / 512MiB
+rpgt-q2co-redis 0.58% 4.172MiB / 256MiB
+# t=2026-12-21T06:34:07.498Z
+rpgt-q2co-gameserver 0.95% 72.02MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.89% 55.25MiB / 256MiB
+rpgt-q2co-gateway 0.08% 5.004MiB / 128MiB
+rpgt-q2co-nakama 0.01% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 4.55% 38.14MiB / 512MiB
+rpgt-q2co-redis 0.52% 4.176MiB / 256MiB
+# t=2026-12-21T06:34:11.576Z
+rpgt-q2co-gameserver 0.96% 72.02MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.88% 55.5MiB / 256MiB
+rpgt-q2co-gateway 0.08% 5.004MiB / 128MiB
+rpgt-q2co-nakama 0.01% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 4.13% 39.16MiB / 512MiB
+rpgt-q2co-redis 0.54% 3.926MiB / 256MiB
+# t=2026-12-21T06:34:15.755Z
+rpgt-q2co-gameserver 1.05% 72.27MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.93% 55.25MiB / 256MiB
+rpgt-q2co-gateway 0.09% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.01% 17.91MiB / 1GiB
+rpgt-q2co-postgres 4.98% 30.36MiB / 512MiB
+rpgt-q2co-postgres-game 5.44% 38.14MiB / 512MiB
+rpgt-q2co-redis 0.62% 4.418MiB / 256MiB
+# t=2026-12-21T06:34:19.821Z
+rpgt-q2co-gameserver 0.81% 72.02MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.84% 55.22MiB / 256MiB
+rpgt-q2co-gateway 0.07% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.01% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 5.53% 38.14MiB / 512MiB
+rpgt-q2co-redis 0.50% 3.926MiB / 256MiB
+# t=2026-12-21T06:34:23.870Z
+rpgt-q2co-gameserver 0.91% 72.02MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.91% 55.23MiB / 256MiB
+rpgt-q2co-gateway 0.08% 5MiB / 128MiB
+rpgt-q2co-nakama 0.02% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 10.20% 38.14MiB / 512MiB
+rpgt-q2co-redis 5.12% 4.047MiB / 256MiB
+# t=2026-12-21T06:34:27.962Z
+rpgt-q2co-gameserver 0.90% 72.27MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.85% 55.51MiB / 256MiB
+rpgt-q2co-gateway 0.07% 4.754MiB / 128MiB
+rpgt-q2co-nakama 0.01% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 4.39% 38.14MiB / 512MiB
+rpgt-q2co-redis 4.34% 4.375MiB / 256MiB
+# t=2026-12-21T06:34:32.049Z
+rpgt-q2co-gameserver 0.86% 72.02MiB / 256MiB
+rpgt-q2co-gameserver-map02 0.87% 55.27MiB / 256MiB
+rpgt-q2co-gateway 0.06% 4.758MiB / 128MiB
+rpgt-q2co-nakama 0.02% 17.91MiB / 1GiB
+rpgt-q2co-postgres 0.00% 30.35MiB / 512MiB
+rpgt-q2co-postgres-game 5.17% 38.36MiB / 512MiB
+rpgt-q2co-redis 0.65% 4.434MiB / 256MiB
+Terminated
