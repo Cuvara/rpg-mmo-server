@@ -530,3 +530,76 @@ containers 7.15-38.15 % of one vCPU summed, 0 runner workers.
 5. **VM-side:** the 1-min load on the VM stayed 0.98-2.50 with no runner worker, so the step 0a
    condition (below 1.5 for 5 min) stays unreachable on this VM; the 4.2 bucket flags are the
    attribution rule for a repeat.
+
+### 9.8 Attempt 4 (2026-12-21, testlab rpg-factory main 4f42c023)
+
+#### 9.8.0 Pre-registration (written and committed before the first preflight)
+
+Written 2026-12-21 at about 17:55Z, before any data of attempt 4 exists. Sections 1-8 and 9.1-9.7
+are not edited. Results follow in 9.8.1 onward after the run. Pass rules (base record 6.2), expected
+values (base record 6.3 and section 2.1), the attribution table (base record 6.4 plus section 2.2)
+and the preflight rows P1-P7 (section 3) are **not changed**. Plan `s6-h6-g3-owner-ws-soak-a4`,
+task `g3-ws-soak`, Orca Run `run_d6db976087a1`.
+
+**Revisions.** Server `rpg-mmo-server` develop `5a4eea260c12a1cddf5eb7a90ff28a996b3ac8cc` (fresh clone
+on the VM in its own directory; scratch stack, `REDIS_PORT 7399`); the local `server_repo` for
+`--expect-server-sha` is a shallow clone of develop at the same commit. Testlab: rpg-factory `main`
+at `4f42c023` (PR #180, which closes rpg-factory #177, #178 and #179), run from its git checkout.
+Player: CUVARA_TESTLAB Windows build of client `f3cf87fc` (`client_dirty: true`, as section 4
+states).
+
+**What changed in the harness since attempt 3, and how this attempt uses it.**
+
+1. **S04 `combat` (rpg-factory #177).** S04 is version 4. The check `combat_effect` now grades the
+   enemies killed by the scripted casters: delta of `/metrics`
+   `gameserver_events_published_total{type="entity_killed"}` minus delta of `/status`
+   `attack_kills`, over `/status` rows that bracket the metrics scrapes. `min_damaged` stays 3. The
+   `/debug/entities` reading stays INFO. Expected value: well above 3; the same counters in attempt 3
+   gave `entity_killed` deltas of 81, 78 and 81 against `attack_kills` deltas of 5, 5 and 6
+   (`agxo`, `xivm`, `11st`, rpg-factory PR #180 changelog), so about 73-76 per run.
+2. **Trace fetch (rpg-factory #178).** The harness reads the three trace files with `docker exec <ID>
+   cat` (tmpfs) or from the bind directory on the stack host, not `docker cp`. The traced S01 of step
+   2 is expected to PASS `provenance`.
+3. **Trace store (rpg-factory #179).** A traced run whose estimate exceeds the 8 MiB tmpfs budget
+   gets a bind-mounted trace directory on the stack host, and provenance records `rows_dropped` per
+   writer. The one-hour traced S09 is estimated at about 65 MB, so it uses the bind store; the VM
+   had 13 GB free at 17:50Z (the harness requires twice the estimate). Any dropped or missing trace
+   row makes the run INCONCLUSIVE on `provenance`.
+
+**Changes to the run order of section 4, fixed now.**
+
+1. **Step 0a load condition** is replaced as in attempt 3 (9.7.9 item 2): the 1-min load is read and
+   reported but does not hold the start; VM load is judged with the base record 4.2 bucket flags.
+2. **Stop rule, extended.** S01 untraced, S01 traced and each of the three S04 runs must PASS before
+   S09 starts. A FAIL, INVALID **or INCONCLUSIVE** in any of them stops the order (attempt 3
+   continued past an INCONCLUSIVE traced S01; this attempt does not, because the traced S01 is the
+   check that the trace path of step 4 works). No check is amended after the fact.
+3. **Wait for P6 before S09.** Every S01 and S04 run starts the game server fresh (`fresh_server`
+   true in each scenario), so right after the third S04 the game server has been up for about two
+   minutes, and the S09 clean-host preflight (P6: game server and gateway up at least 600 s) would
+   fail. After S04 the task lead waits until the scratch game server's container `StartedAt` is at
+   least 610 s old (read with `docker inspect` on the VM) and then starts step 4. P6 is not edited
+   or skipped; this is waiting for it.
+4. **Step 5b.** The harness fetches the three trace files itself at the end of S09 into
+   `<run>/server/` (item 2 above); step 5b is then `T analyze <S09 run dir> --delivery` only. The
+   manual `docker cp` of section 4 step 5b is not used.
+5. **Window and timing.** Window `17:45Z 150min` (the run lead's GO at 17:45Z, owner pre-authorised,
+   PC untouched; P7 reads this string). S09 must start by 19:00Z so that the hour, step 5b and
+   teardown fit in the window; if it cannot, the order stops BLOCKED with the reason and no S09
+   runs. The deploy hold uses `expires=2026-12-21T20:45:00Z` (window end plus 30 min) and is
+   rewritten if the run slips (base record 4.1 step 3).
+6. **Temporary TCP 22 rule (deviation from section 2f, as in attempt 3).** The run lead added a
+   temporary inbound TCP 22 rule for the owner /32 (description `temp-g3a4-owner-ws-ssh`) before
+   this attempt; the run lead revokes it after the task lead's teardown report. The UDP 9300 rule of
+   section 2f (`temp-g3-owner-ws`) is added and revoked by the task lead. No address is written
+   anywhere.
+7. **AnyDesk** was not running at 17:43Z (run lead's check); `ad.trace` is not touched.
+8. **Agents (P3).** `--allow-agent` names only this task worktree
+   (`test-measure-g3-owner-ws-soak-a4-g3-ws-soak`). The run lead is idle. Sub-sessions that write the
+   results are dispatched only after step 6 (teardown), so none is `working` during the timed steps.
+
+**Judgement of S09, fixed now.** The rows of 9.7.6 apply unchanged (section 2.1 and base record
+6.2/6.3). A one-hour S09 with every assertion PASS and `provenance` INCONCLUSIVE only because of the
+trace (dropped or missing rows) is reported INCONCLUSIVE, not PASS; its other readings are quoted as
+context. A gap above 250 ms is attributed with base record 6.4 plus section 2.2 before anything is
+written about the server.
