@@ -15,6 +15,7 @@ EXPECTED = Path('/home/ubuntu/q2co-session3-fb78ea4')
 DEPLOY = BASE / 'src/backend/deploy'
 STATE = DEPLOY / 'tenant/state'
 IDENTITY_REF = BASE / '.identity-path'
+LOOPBACK = os.environ.get('RPG_LOOPBACK_HOST', 'localhost')
 old.BASE = BASE
 old.EXPECTED = EXPECTED
 old.ENV.update(TENANT_STATE_DIR=str(STATE))
@@ -163,9 +164,9 @@ def start():
     for port in (ports[3], ports[19]):
         for _ in range(120):
             try:
-                a = json.loads(urllib.request.urlopen('http://127.0.0.1:%d/status' % port, timeout=2).read())
+                a = json.loads(urllib.request.urlopen('http://%s:%d/status' % (LOOPBACK, port), timeout=2).read())
                 time.sleep(1)
-                b = json.loads(urllib.request.urlopen('http://127.0.0.1:%d/status' % port, timeout=2).read())
+                b = json.loads(urllib.request.urlopen('http://%s:%d/status' % (LOOPBACK, port), timeout=2).read())
                 if b.get('players_online') == 0 and b.get('connections') == 0 and b.get('current_tick', 0) > a.get('current_tick', 0):
                     statuses.append({'port_index': 3 if port == ports[3] else 19, 'status': b})
                     break

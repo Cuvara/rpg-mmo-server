@@ -37,6 +37,7 @@
 # cleanup    remove the images this session added, restart the apt timers, remove $BASE.
 #            Called only after control.py pulled the evidence.
 set -euo pipefail
+LOOPBACK="${RPG_LOOPBACK_HOST:-localhost}"
 ACT="${1:-}"
 shift || true
 BASE=/home/ubuntu/q2co-session3-fb78ea4
@@ -74,7 +75,7 @@ env_value() {  # <file> <key>: last active assignment, never sourced
 check_id() { [[ $1 =~ $TEST_ID_RE ]] || { echo "refusing non-test tenant id: $1" >&2; exit 2; }; }
 
 ready_one() {  # <metrics port>: two /status reads 1 s apart, players 0, connections 0, tick advancing
-  local m="http://127.0.0.1:$1" a b
+  local m="http://$LOOPBACK:$1" a b
   for _ in $(seq 1 120); do
     a=$(curl -sf --max-time 2 "$m/status" | jq -r '[.players_online,.connections,.current_tick]|@tsv' 2>/dev/null || true)
     sleep 1
@@ -106,7 +107,7 @@ setup)
   $APT install docker-compose-v2 || path=failed
   probe_dir=$(mktemp -d)
   printf 'services:\n  probe:\n    image: busybox\n    profiles: ["realtime"]\n' > "$probe_dir/c.yml"
-  printf 'BIND_INTERNAL=127.0.0.1\n' > "$probe_dir/e.env"
+  printf 'BIND_INTERNAL=%s\n' "$LOOPBACK" > "$probe_dir/e.env"
   if [ "$path" = failed ] || ! sudo docker compose -f "$probe_dir/c.yml" --env-file "$probe_dir/e.env" --profile realtime config --environment > /dev/null 2>&1 \
      || ! sudo docker compose -f "$probe_dir/c.yml" --env-file "$probe_dir/e.env" --profile realtime config --format json > /dev/null 2>&1; then
     path=docker-official-repo
@@ -176,7 +177,7 @@ tenant-up)
   bash "$TENANT" status "$ID" --json > "$OUT/status.json" 2>&1 || true
   docker ps -a --filter "label=com.docker.compose.project=rpg-t-$ID" --format '{{.Names}} {{.Image}} {{.Status}}' > "$OUT/compose-ps.txt"
   docker inspect "rpgt-$ID-gameserver" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -E '^(GAMESERVER_|SIM_)' | sort > "$OUT/gameserver-env.txt" || true
-  { curl -sf "http://127.0.0.1:$MP/status"; curl -sf "http://127.0.0.1:$MP2/status"; } | jq -sc '[.[] | {map_id,sealed_required,sim_critical_hz,sim_world_hz,aoi_radius,importance_profile,capacity,entities,enemies_alive}]' > "$OUT/status-config.json" || true
+  { curl -sf "http://$LOOPBACK:$MP/status"; curl -sf "http://$LOOPBACK:$MP2/status"; } | jq -sc '[.[] | {map_id,sealed_required,sim_critical_hz,sim_world_hz,aoi_radius,importance_profile,capacity,entities,enemies_alive}]' > "$OUT/status-config.json" || true
   { echo "t=$(utc)"; grep -E '^(MemTotal|MemAvailable)' /proc/meminfo; df -Pm /; } > "$OUT/after.txt"
   cat "$OUT/ready.txt" "$OUT/times.txt"
   ;;

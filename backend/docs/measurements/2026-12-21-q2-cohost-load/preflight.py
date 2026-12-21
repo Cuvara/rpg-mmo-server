@@ -8,6 +8,7 @@ import ast
 import argparse
 import datetime as dt
 import json
+import os
 from pathlib import Path
 import re
 import subprocess as sp
@@ -88,7 +89,10 @@ def main():
         "generator": public_facts(generator), "same_vpc": server["VpcId"] == generator["VpcId"],
         "same_az": server["Placement"]["AvailabilityZone"] == generator["Placement"]["AvailabilityZone"]})
     assert server["State"]["Name"] == "running", "server VM not running"
-    key = str(Path.home() / ".ssh/oracle_a1")
+    key = os.environ.get("RPG_VM_SSH_KEY")
+    if not key:
+        raise RuntimeError("RPG_VM_SSH_KEY is required; set it to the SSH private key path")
+    KNOWN.add(key)
     remote = run(["ssh", "-i", key, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new",
                   "-o", "ConnectTimeout=20", "ubuntu@" + server["PublicIpAddress"], "python3 -"],
                  input=(HERE / "preflight-vm.py").read_text(encoding="utf-8"))

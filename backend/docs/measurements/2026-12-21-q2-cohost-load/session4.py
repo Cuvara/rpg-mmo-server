@@ -12,7 +12,6 @@ COMPLETE and no verdict: it records what ran, and analyze4.py decides validity a
 The evidence mask is fixed so 12-digit float fractions are no longer replaced (section 8.2).
 """
 import datetime as dt
-import ipaddress
 import json
 import os
 from pathlib import Path
@@ -22,7 +21,6 @@ import shlex
 import subprocess as sp
 import sys
 import time
-import urllib.request
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -198,10 +196,7 @@ def execute():
         session.hold("take", "taken")
         blob = session.build()
         session.hold("renew", "before-generator")
-        with urllib.request.urlopen(os.environ["Q2CO_ADDRESS_DISCOVERY_URL"], timeout=20) as response:
-            operator_ip = str(ipaddress.IPv4Address(response.read().decode().strip()))
-        P.KNOWN.add(operator_ip)
-        session.add_rule(session.generator, "tcp", 22, operator_ip + "/32", "generator-ssh-prestart")
+        session.add_rule(session.generator, "tcp", 22, PREV.operator_cidr(), "generator-ssh-prestart")
         try:
             session.start_generator(blob)
         except Exception as exc:
@@ -286,20 +281,19 @@ def offline_plan():
     """Exercise standard-gen4.sh --plan and the guard locally with a fake address and ports."""
     ports = [20002, 20003, 20018, 20019]
     gen = ROOT / "standard-gen4.sh"
-    env = dict(os.environ, GS_HOST="192.0.2.10")
+    env = dict(os.environ, GS_HOST="<generator-target>")
     for arm in ("c0", "A", "B", "Ap"):
         s = analyze4.spec("q2co-20261221-s4-%s-r1" % arm)
         argv = ["bash", str(gen), "--plan", "q2co-20261221-s4-%s-r1" % arm, str(s["players"]), str(s["seconds"]),
                 str(len(s["loaded"])), *targets(s["loaded"], ports)]
         p = sp.run(argv, capture_output=True, text=True, env=env)
         print("##", arm, "exit", p.returncode)
-        print(p.stdout.replace("192.0.2.10", "<addr>"), p.stderr, end="")
+        print(p.stdout, p.stderr, end="")
     p = sp.run(["bash", str(gen), "--plan", "x", "25", "60", "2", *targets(["m01"], ports)], capture_output=True, text=True, env=env)
     print("## guard: B with one target -> exit", p.returncode, p.stderr.strip())
 
 
 if __name__ == "__main__":
-    os.environ.setdefault("Q2CO_ADDRESS_DISCOVERY_URL", "https://checkip.amazonaws.com")
     if "--plan" in sys.argv:
         offline_plan()
     else:
