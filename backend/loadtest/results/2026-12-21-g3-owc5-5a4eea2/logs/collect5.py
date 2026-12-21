@@ -1,8 +1,13 @@
-"""Copy attempt-5 evidence into the results dir, scrubbed. Usage: collect.py <dest>"""
+"""Copy attempt-5 evidence into the results dir, scrubbed. Usage: collect.py <dest>
+
+Record copy: the literal Windows user name, host name, key file name and VM login user that the
+real script matched are replaced below by placeholders in angle brackets, so this copy does not run
+as is and is not itself an identifier leak. The patterns and placeholders are otherwise unchanged.
+"""
 import gzip, json, re, shutil, sys
 from pathlib import Path
 
-ROOT = Path("C:/Workspaces/UnityIndie")
+ROOT = Path("<workspace root>")
 EV = ROOT / ".g3c5" / "ev"
 RUNS = ROOT / ".testlab-runs" / "runs"
 RUN_IDS = ["20261221T185035Z-S01-48u6","20261221T185256Z-S01-xqbc","20261221T185541Z-S04-pakw","20261221T185758Z-S04-3pyn","20261221T190019Z-S04-50jz","20261221T191118Z-S09-see7"]
@@ -28,18 +33,18 @@ def _paths(text):
     text = re.sub(r"[A-Za-z]:[/\\]+Program Files[/\\]+Unity[/\\]+Hub[/\\]+Editor[/\\]+[\w.]+[/\\]+Editor", "<unity editor>", text, flags=re.I)
     text = re.sub(r"[A-Za-z]:(?:/|\\\\|\\)+Workspaces(?:/|\\\\|\\)+UnityIndie", "${RPG_FACTORY_WORKSPACE}", text, flags=re.I)
     text = re.sub(r"/c/Workspaces/UnityIndie", "${RPG_FACTORY_WORKSPACE}", text, flags=re.I)
-    text = re.sub(r"[A-Za-z]:(?:/|\\\\|\\)+Users(?:/|\\\\|\\)+duycu", "<user home>", text, flags=re.I)
-    text = re.sub(r"/c/Users/duycu", "<user home>", text, flags=re.I)
-    text = text.replace("/home/ubuntu", "<vm home>").replace("ubuntu@", "<vm user>@")
+    text = re.sub(r"[A-Za-z]:(?:/|\\\\|\\)+Users(?:/|\\\\|\\)+<windows user>", "<user home>", text, flags=re.I)
+    text = re.sub(r"/c/Users/<windows user>", "<user home>", text, flags=re.I)
+    text = text.replace("/home/<vm login user>", "<vm home>").replace("<vm login user>@", "<vm user>@")
     return text
 
 def scrub(text: str) -> str:
     text = _paths(text)
     text = IP.sub(ip_sub, text)
     text = MAC.sub("<mac>", text)
-    text = re.sub(r"CuongND", "<host>", text, flags=re.I)
-    text = re.sub(r"duycu(?:ong)?", "<user>", text, flags=re.I)
-    text = re.sub(r"[\w/\\:.~-]*oracle_a1", "<key>", text)
+    text = re.sub(r"<workstation host name>", "<host>", text, flags=re.I)
+    text = re.sub(r"<windows user>(?:<suffix>)?", "<user>", text, flags=re.I)
+    text = re.sub(r"[\w/\\:.~-]*<key file name>", "<key>", text)
     return text
 
 

@@ -910,3 +910,429 @@ as written there, with these values for this attempt:
 6.2/6.3). A one-hour S09 with every assertion PASS and `provenance` INCONCLUSIVE only because of the
 trace (dropped or missing rows) is reported INCONCLUSIVE, not PASS. A gap above 250 ms is
 attributed with base record 6.4 plus section 2.2 before anything is written about the server.
+
+#### 9.9.1 Verdict
+
+Written 2026-12-22 after the attempt. Sections 1-8, 9.1-9.8 and 9.9.0 are not edited. Raw evidence:
+[`loadtest/results/2026-12-21-g3-owc5-5a4eea2/`](../../loadtest/results/2026-12-21-g3-owc5-5a4eea2/README.md),
+called `R` below; `<run>` is a run directory under `R/runs/`. The step log of the task lead is
+[`docs/plans/g3-ws-soak/run-notes-a5.md`](../../../docs/plans/g3-ws-soak/run-notes-a5.md). All times are UTC,
+2026-12-21. A number without a run id comes from the sampler, preflight or log file named next to it. A number
+marked **(derived)** is not printed by the harness: the sub-session that wrote this section computed it from the
+committed files named next to it (client `snapshots.ndjson.gz`, the three server trace files, `R/host/lan-ping.txt`,
+`R/vm/vm-foreign-load.csv`, `R/host/cpu.csv.gz`). Client times are mapped to UTC with the `scenario_start` event of
+each client and the harness `start_wall_utc` 19:17:01.620Z, so a derived UTC stamp is good to tens of
+milliseconds, not better.
+
+**S09 ran the full hour and is INCONCLUSIVE: 14 pass, 0 fail, 1 inconclusive, 2 info, exit 2 (run
+`20261221T191118Z-S09-see7`, called `see7`).** The one INCONCLUSIVE is `cross_client_convergence`: no
+`render_tick` samples exist for any of the three clients, because the pre-registered player `f3cf87fc` has no
+hook C4. Base record 6.2 (via 9.9.0) requires a harness PASS for pass rule D4, so **D4 is not met** and the
+INCONCLUSIVE is not upgraded. Every gate before S09 PASSED on the counted run of each step. No snapshot gap above
+250 ms exists in any class (largest 220.1 ms); `analyze --delivery` is COMPLETE with 0 gaps to attribute.
+
+| Gate | Result | Run id and evidence |
+|---|---|---|
+| Preflight P1-P7 (P3 measured), counted, 18:47:35Z | **PASS**, all seven rows, exit 0 | none (a preflight has no run id); `R/preflight/preflight.json` |
+| Early preflight, 18:38:10Z (not counted, deviation 1) | **P6 FAIL** (game server up 222 s, gateway 224 s), P1-P5 and P7 PASS, exit 2 | none; `R/preflight/preflight-early-1838.json` |
+| S01 untraced | **PASS** (13 pass, 0 fail, 0 inconclusive, 2 info) | `20261221T185035Z-S01-48u6` |
+| S01 traced (`--snapshot-trace`) | **PASS** (13/0/0/2); `provenance` PASS, three trace files fetched, 0 rows dropped | `20261221T185256Z-S01-xqbc` |
+| S04, run 1 of 3 | **PASS** (14 pass, 0 fail, 0 inconclusive, 2 info) | `20261221T185541Z-S04-pakw` |
+| S04, run 2 of 3 | **PASS** (14/0/0/2) | `20261221T185758Z-S04-3pyn` |
+| S04, run 3 of 3 | **PASS** (14/0/0/2) | `20261221T190019Z-S04-50jz` |
+| S09 clean-host preflight (`--require-clean-host`), 19:11:25Z | **PASS** P1-P6 | `see7`, `<run>/host/preflight.json.gz` |
+| S09 v5, one hour | **INCONCLUSIVE** (14 pass, 0 fail, 1 inconclusive, 2 info), exit 2 | `20261221T191118Z-S09-see7` |
+| Step 5b `analyze --delivery` | **COMPLETE**, 0 gaps in all 7 classes and 3 scopes; run after teardown (deviation 4) | `see7`: `<run>/delivery.md`, `delivery.json`; `R/logs/s09-analyze-delivery.log` |
+| Pass rule D4 (base 6.2) | **NOT MET** (harness verdict is not PASS); the other two parts hold: 0 gaps above 250 ms, 0 host-guard events | `see7` |
+
+This is the fifth attempt of option C and the first that reached S09. It is also the first to exercise the
+rpg-factory changes of 9.8.0: S04 v4 `combat_effect` (#177), the `docker exec` trace fetch (#178), the bind trace
+store with `rows_dropped` (#179) and the P6 container read (#181, PR #182). All four worked as designed (9.9.4,
+9.9.5). #473 did not reproduce in this hour (9.9.6). It is **not closed and not formally "not reproduced"** by
+this record: base record 6.4 needs a valid PASS, and there is none. G3 stays open; closing it is the owner's
+decision (base record section 10). No threshold, guard, check or pass rule was edited, skipped or relaxed.
+
+#### 9.9.2 What ran
+
+Revisions: server `rpg-mmo-server` develop `5a4eea260c12a1cddf5eb7a90ff28a996b3ac8cc` (fresh clone on the VM in
+its own directory; scratch stack, `REDIS_PORT 7399`), `stamped_revision` `5a4eea26...` (`R/logs/stack-up.log`) and
+game server image `sha256:975faa443ed0...` with revision label `5a4eea26...` (`<run>/run.json` `provenance.server`,
+the same in all six runs); testlab rpg-factory `main` at `c706d263d74abc7db6463bdb16f4d7dcf517a9ce` from its git
+checkout, `repos.factory.dirty` false in all six `<run>/run.json`; player CUVARA_TESTLAB Windows build of client
+`f3cf87fc330933625cb127ed2461e3b2417186ef`, `client_dirty: true` (as section 4 states), `IndieRPGMMOAdventure.exe`
+sha256 prefix `9806abde4a406ed6`, NDC.TestLab.dll `f834274c8e0837aa`, Netcode `v0.53.0` at
+`07b50e313b7b9f5855176bfa7f2b0e73ba014e74`. `provenance` PASS in all six runs (`problems` `[]`). S09
+`soak_inputs`: `expect_player_sha` `f3cf87f` and `expect_server_sha` `5a4eea26...` both matched (`see7` `run.json`).
+Scenario versions: S01 v2, S04 v4, S09 v5 (`S09` `scenario.json` sha256 `49bf4344d67f7430...`). `repos.server.dirty` is
+`true` in all six `<run>/run.json`; the step 0b clone had 0 dirty paths before `stack up` (run notes), the cause was
+not inspected and the VM clone is gone (deviation 8). `server_repo` in `R/logs/testlab.config.json` names a local
+shallow clone of develop at the same `5a4eea26`.
+
+| Step (9.9.0, section 4) | Time (UTC) | Result |
+|---|---|---|
+| Pre-registration | 18:34:39Z | 9.9.0 committed (`0ac1a333`) before the hold, the clone and any preflight (run notes) |
+| prep: TCP 22 rule | before 18:34Z | the attempt 4 rule kept by the run lead (9.9.0 item 6); no file in `R/`, no address written |
+| 0a deploy hold | 18:36:24Z | Set and read back, `expires=2026-12-21T21:35:00Z`, mode 0640; no earlier hold, legacy path absent; 0 runner workers; last `cd.yml` runs 10:02:29Z and 09:23:56Z `completed`; 1-min load 0.91. The first plain write was denied (`Permission denied` in the file) and the hold was then set as the runner account (`R/hold/hold-set.txt`, run notes) |
+| 0b clone, VM sampler | 18:36:47Z | Clone `5a4eea26`; first VM sampler row 18:36:47Z (`R/vm/vm-foreign-load.csv`, 174 rows to 21:07:53Z) |
+| 0c UDP 9300 rule | 18:36:54Z | `temp-g3-owner-ws` added (`R/hold/udp-rule-add.txt`) |
+| 0d `T stack up --build-server` | 18:36:58Z-18:37:39Z | Exit 0, `stack.sh --scratch up` 17.7 s, health ok (`R/logs/stack-up.log`). Workstation samplers started 18:37:47Z |
+| Early preflight (deviation 1) | 18:38:09Z-18:41:03Z | exit 2, **P6 FAIL**; not counted (9.9.3) |
+| 1 preflight | 18:47:35Z-18:50:28Z, 24 samples over 120 s | `T preflight-soak --window-announced "18:35Z 150min" --allow-agent <this worktree> --out R/preflight/preflight.json`, **exit 0, P1-P7 PASS** (9.9.3) |
+| 2a S01 untraced | 18:50:34Z-18:52:51Z | `48u6` **PASS**, exit 0. Scenario clock 18:52:00.326Z; all clients in world after 14.5 s |
+| 2b S01 traced | 18:52:55Z-18:55:32Z | `xqbc` **PASS**, exit 0. `stack.sh --scratch up --no-build` 6.4 s ("settings changed"); trace store tmpfs; scenario clock 18:54:10.093Z; in world after 6.0 s |
+| 3 S04 x3 | 18:55:41Z-19:02:40Z | `pakw` (scenario clock 18:56:54.336Z), `3pyn` (18:59:13.478Z), `50jz` (19:01:35.044Z), each **PASS**, exit 0, in world after 6.0 s. Each run restarts the game server (`fresh world`) |
+| Wait for P6 (9.9.0 item 3) | 19:02:49Z-19:11:13Z | Game server `StartedAt` 19:00:51Z (restarted by the third S04). S09 started 622 s later by the run notes (626 s by `R/logs/s09-start.txt`, 19:11:17Z) |
+| 4 S09 start | 19:11:13Z | `T run S09 --duration 3600 --snapshot-trace --keep-stack --require-clean-host --allow-agent <this worktree> --expect-player-sha f3cf87f --expect-server-sha 5a4eea26...`, run `see7`. Clean-host preflight 19:11:25Z-19:14:24Z, P1-P6 PASS (game server up 813 s, gateway 2 225 s) |
+| 4 bind trace store (deviation 2) | 19:14:39Z-19:16:35Z | The harness applied the bind trace store (`.testlab-trace` at `/trace`): `stack.sh --scratch up --no-build` exit 0 in 77.4 s ("settings changed"), `rpgs-gameserver` stopped, trace files removed, **recreated** with the override (only that container: `<run>/stack-up.log`), "fresh world for this scenario". The game server's `/status` `uptime_seconds` is 35 at the first sample (19:16:49Z), so it started about 19:16:14Z (derived) |
+| 4 S09 hour | 19:16:49Z-20:17:02Z | Clients launched 19:16:49Z-19:16:51Z; all 3 in world 19:16:58Z after 6.0 s; scenario clock 19:17:01.620Z for 3 600 s; host-guard window 19:16:31.620Z-20:17:21.620Z; client exit codes 0, 0, 0 at 20:17:02Z |
+| 4 trace fetch | 20:17:50Z | bind store, 3 files copied, tail check consistent (9.9.5) |
+| 4 S09 end | 21:07:45Z | harness result INCONCLUSIVE, exit 2. The post-run analysis took about 50 min (20:17:50Z-21:07:45Z), 2 min 45 s past the window end 21:05Z (deviation 3); the hold expiry 21:35Z was not reached |
+| 6 teardown | 21:08:03Z-21:08:56Z | VM sampler stopped by PID 21:08:03Z (last row 21:07:53Z) and its files copied; `T stack down` 21:08:17Z-21:08:24Z exit 0 (`R/logs/stack-down.log`); VM clone and sampler files removed; hold cleared 21:08:51Z (`R/hold/hold-clear.txt`); UDP rule revoked 21:08:55Z, 0 `temp-g3-owner-ws` left (`R/hold/udp-rule-revoke.txt`); workstation samplers stopped by PID 21:08:56Z |
+| 5b `analyze --delivery` | 21:09:24Z-21:09:49Z | exit 0, `delivery COMPLETE` (deviation 4) |
+
+The harness stamps in `<run>/orchestrator.log` and `R/logs/*.log` are the workstation's local time, UTC+7; this
+section converts them. `R/logs/s09-start.txt` carries 19:11:17Z, the run id carries 19:11:18Z, the run notes say
+19:11:13Z; the 4-5 s difference is the time between the command and the harness's own start and changes nothing.
+
+#### 9.9.3 Preflight rows
+
+Source: `R/preflight/preflight.json` (`schema rpg.testlab.hostguard.v1`, `ok` true, `failed` `[]`,
+`not_applicable` `[]`, `stack_mode` external, 24 samples over 120 s, `checked_epoch` 18:47:35.7Z) and
+`R/logs/preflight.log` (exit 0). The early file `R/preflight/preflight-early-1838.json` (`ok` false, `failed`
+`["P6"]`, checked 18:38:10.0Z) differs in P5 and P6 only.
+
+| Check | Counted preflight, 18:47Z | Early preflight, 18:38Z (not counted) |
+|---|---|---|
+| P1 no backend session | PASS: 0 residents, 0 backends | PASS: same |
+| P2 AnyDesk residents idle | PASS: mean 0.0 %, max 0.0 % over 24 samples; `anydesk_pids` empty (limits mean < 0.5 %, max < 1.0 %) | PASS: same |
+| P3 no ACTIVE agent | **PASS, measured** (not NOT_APPLICABLE). One ACTIVE row: this task-lead worktree, `working`, 1 live terminal, `allowed: true` through `--allow-agent`. 2 098 rows SETTLED (omitted, `settled_rows_omitted`); terminal inventory 12 terminals, `complete: true`, `error` null, checked 18:50:23Z. No ACTIVE-UNVERIFIED row | PASS: same rows; inventory checked 18:40:57Z |
+| P4 build tools and Defender | PASS: build tools mean 0.0 %, `MsMpEng` mean 0.0 % (limits <= 2.0 % and < 5.0 %) | PASS: same |
+| P5 host CPU | PASS: mean 2.63 %, `shared_host` false (limit mean <= 50.0 %, flag above 30.0 %) | PASS: mean 4.19 %, `shared_host` false |
+| P6 stack warm (external) | **PASS**: `rpgs-gameserver` up 787 s, `rpgs-gateway` up 789 s, `running`, health `none`, 0 restarts (limit >= 600 s). This is the first attempt where P6 reads the containers (#181 fixed by PR #182) | **FAIL**: `rpgs-gameserver up 222 s, want >= 600 s; rpgs-gateway up 224 s, want >= 600 s` (both `found: true`, `running`, 0 restarts) |
+| P7 window announced | PASS: `18:35Z 150min` | PASS: same |
+
+The early preflight was a task-lead error: it started 222 s after `stack up`, before the 600 s wait of step 0d
+(deviation 1). The P6 FAIL is a correct reading, not a defect, and it shows that the #181 fix reads the container
+uptime instead of failing closed on a template error (9.8.3). The counted preflight is the one that step 1 of
+section 4 orders after the wait.
+
+The clean-host preflight that S09 ran itself (`see7`, `<run>/host/preflight.json.gz`, 19:11:25Z, 24 samples over
+120 s, P1-P6; the harness reads P7 from the announced window) also PASSED: P2 mean 0.0 % max 0.0 %, P4 0.0 % and 0.0
+%, P5 mean 3.68 %, P6 game server up 813 s (started 19:00:51Z by the third S04) and gateway up 2 225 s, 0 restarts;
+P3 the same one ACTIVE allowed row and 2 098 SETTLED rows, whose counts by status are in `<run>/orchestrator.log`
+(they sum to 2 098).
+
+**G5 guard (change c).** `paths.ad_trace` is the AnyDesk `ad.trace` path (user profile scrubbed to `<user home>`)
+and is not null in `R/preflight/preflight.json`, `<run>/host/preflight.json.gz` and `host/guard-summary.json` of all
+six runs; `no_anydesk` is null and `errors` is empty in all six. The failure mode of option A (G5 firing on every
+poll for lack of a trace file) did not occur, and no AnyDesk log was created, copied or touched. Results in 9.9.5.
+
+#### 9.9.4 S01 and S04 readings
+
+Source: `<run>/results.json` assertions `snapshots`, `tick`, `kcp`, `host_quiet`, `host_guard`;
+`<run>/server/metrics-end.txt` (`gameserver_kcp_srtt_avg_ms`, `gameserver_kcp_srtt_max_ms`, the latest 1 Hz sample at
+the end of the run); `<run>/report.md` client tables. Gap values are the three clients 0 / 1 / 2.
+
+| Run id | Verdict | Max snapshot gap, ms | p99 gap, ms | Rate | Min tick Hz | srtt_ms at end, avg / max | KCP dropped / closed / rejected | `host_stalls` | Host CPU in guard window, mean / max % |
+|---|---|---|---|---|---|---|---|---|---|
+| `20261221T185035Z-S01-48u6` | PASS | 83.4 / 82.7 / 84.9 | 70.8 / 70.3 / 71.1 | 15.0 Hz x3 | 59.98 | 136.7 / 137 | 0 / 0 / 0 | 0 | 19.42 / 51.46 |
+| `20261221T185256Z-S01-xqbc` | PASS | 73.4 / 72.5 / 73.7 | 70.4 / 70.5 / 70.7 | 15.0 Hz x3 | 59.97 | 134.0 / 136 | 0 / 0 / 0 | 0 | 18.91 / 50.25 |
+| `20261221T185541Z-S04-pakw` | PASS | 74.0 / 73.6 / 73.6 | 71.0 / 70.9 / 70.6 | 15.0 Hz x3 | 59.98 | 135.0 / 136 | 0 / 0 / 0 | 0 | 27.17 / 50.01 |
+| `20261221T185758Z-S04-3pyn` | PASS | 99.3 / 105.3 / 105.0 | 77.6 / 84.6 / 80.1 | 15.0 Hz x3 | 59.98 | 136.3 / 138 | 0 / 0 / 0 | 0 | 26.24 / 49.56 |
+| `20261221T190019Z-S04-50jz` | PASS | 83.4 / 71.4 / 77.4 | 70.7 / 70.2 / 71.2 | 15.0 Hz x3 | 59.99 | 133.3 / 134 | 0 / 0 / 0 | 0 | 25.38 / 49.80 |
+
+All five runs: `tick_p99_ms_bucket_upper` 0.5 (budget 16.67 ms), `snapshot_order` 0 backward and 0 duplicates,
+`completed` 3 of 3, `logs_clean` 0, `single_process_freezes_1s` 0, `host_guard` `fired` `[]`, AnyDesk CPU mean 0.0
+% and max 0.0 %. Client frame time (p50 / p95 / p99): S01 1.8-1.9 / 2.6 / 3.2-3.3 ms, S04 2.2 / 3.0-3.1 / 3.7-3.8 ms
+across the 15 client rows. The largest gaps of the attempt before S09 are in `3pyn` (99.3-105.3 ms, p99 up to 84.6 ms):
+the LAN-gateway ping inside that run's 40 s scenario window has a maximum of 42 ms with 2 replies at 10 ms or more
+(derived from `R/host/lan-ping.txt`; the other four runs: 3-6 ms, none at 10 ms), the same kind of coincidence as in
+9.9.6. No gap in any of the five runs is near 250 ms.
+
+**S04 `combat_effect` (rpg-factory #177, S04 v4).** Expected in 9.8.0 and restated in 9.9.0: enemies killed by the
+scripted casters, `entity_killed` delta minus `attack_kills` delta, well above `min_damaged` 3 and about 73-76 per
+run. Source: `<run>/results.json` assertion `combat` (`measured`).
+
+| Run id | Casts | `entity_killed` delta | `attack_kills` delta | `enemies_killed_by_casters` | `/debug/entities` (INFO): enemies damaged / damaged then gone | Verdict |
+|---|---|---|---|---|---|---|
+| `20261221T185541Z-S04-pakw` | 143 | 80 | 6 | **74** | 2 / 2 | PASS |
+| `20261221T185758Z-S04-3pyn` | 143 | 81 | 6 | **75** | 6 / 3 | PASS |
+| `20261221T190019Z-S04-50jz` | 143 | 81 | 5 | **76** | 3 / 0 | PASS |
+
+All three readings are inside the pre-registered 73-76 and far above `min_damaged` 3. They match the attempt 3
+counters (`entity_killed` 81, 78, 81 against `attack_kills` 5, 5, 6; 9.7.5). The `/debug/entities` reading is INFO now
+and is sampled at 1.4 Hz (`debug_entities_sample_hz` 1.40-1.43), not the 5 Hz that 9.7.5 states: `pakw` shows 2
+damaged enemies against `min_damaged` 3, which the attempt 3 rule would have read as a FAIL, and the grading rule of
+S04 v4 reads 74 kills. In `pakw` the check's `detail` records `attacks_received_delta` 698 and
+`enemy_attacks_decided_delta` 698.
+
+**S01 traced (`xqbc`, #178).** `provenance` PASS (`problems` `[]`). `<run>/orchestrator.log` and `<run>/run.json` `snapshot_trace`:
+`store: tmpfs`, path `/tmp/testlab-snapshot-trace.csv`, three files copied by `docker exec` (93 818, 86 118 and 5 904
+bytes), `final_status` rows written 901 / 901 / 60 for the snapshot, delivery and KCP writers, rows dropped 0 / 0 / 0,
+`tail_check` consistent for all three, `rows_moved_during_copy` 0, `fetch_attempts` 1. The attempt 3 INCONCLUSIVE
+(`b98m`, `docker cp` cannot read tmpfs) did not recur.
+
+#### 9.9.5 S09 judged against the pre-registered values
+
+Run `see7`. Sources are `<run>/results.json`, `<run>/report.md`, `<run>/server/*`, `<run>/host/*` and the other
+files named. A row is **met**, **not met**, **above expected** (a stated expected value is exceeded but no gate), or
+**no reading**. The rows follow 9.7.6; the base-record values are 6.2 and 6.3 (`2026-12-20-g3-win-soak.md`) and 2.1.
+
+| Row | Pre-registered value (source) | S09 reading (run `see7`) | Judgement |
+|---|---|---|---|
+| Harness verdict | all assertions PASS (base 6.2, 9.9.0) | 14 pass, 0 fail, **1 inconclusive** (`cross_client_convergence`), 2 info (`host_quiet`, `host_guard`), `counts.INVALID` 0, `qualifications` `[]`, exit 2 | **not met** |
+| Snapshot max gap per client | about 200 ms; at or below 196.6 ms is the expected reading; above 250 ms fails `snapshots` (2.1) | **220.1 / 183.7 / 166.9 ms** (clients 0 / 1 / 2; `snapshots` assertion) | clients 1 and 2 **met**; client 0 **above expected** (23.5 ms over 196.6 ms) and below the 250 ms gate; `snapshots` PASS. Read in 9.9.6 |
+| Gaps over 250 ms, any class | 0 (base 6.3) | **0** in RECONNECT, SERVER_LATE, QUEUE, KCP, PATH, CLIENT, UNKNOWN and in ALL-CLIENTS, SINGLE-CLIENT, UNKNOWN (`delivery.md`, `delivery.json`, `COMPLETE`). From the client receive times (derived): gaps above 100 ms 50 / 45 / 46, above 150 ms 10 / 12 / 10, above 200 ms 1 / 0 / 0, above 250 ms 0 / 0 / 0 | **met** |
+| Snapshot rate | 15.0 Hz (base 6.3) | 15.0 Hz x3; p99 gap 71.1 / 71.0 / 71.0 ms; 54 088 / 54 069 / 54 050 snapshots, 1 745 keyframes each (`results.json` `clients[].net`) | **met** |
+| `srtt_ms` level and drift | about 140 ms; last 15 min within +10 ms of the first 15 min on every connection (2.1, base 6.4) | Per connection, mean of the 900 1 Hz samples of the first and the last 15 min, source `<run>/server/snapshot-trace.csv.kcp.csv.gz` column `srtt_ms` (derived): **138.33 / 137.61 ms** (-0.73), **134.04 / 134.94 ms** (+0.90), **134.42 / 133.18 ms** (-1.24) for clients 0 / 1 / 2. Highest value in the hour per connection 174 / 172 / 169 ms. Cross-check from `<run>/server/status.ndjson.gz` `kcp_srtt_max_ms` (highest connection, about 0.8 samples per second, derived): 138.36 ms first 15 min, 137.64 ms last 15 min. Client `rtt_ms` at the end 145 / 138 / 138 | **met** (all three drifts within +-1.3 ms). Level 133-138 ms against about 140 expected |
+| Server tick | at or above 59.9 Hz (base 6.3) | `min_achieved_hz` **59.85**, `tick_p99_ms_bucket_upper` 1.0 ms (budget 16.67 ms), `tick` PASS (limit 58.8 Hz). From `<run>/server/status.ndjson.gz` (derived): 2 794 samples, mean 60.000 Hz, **4 below 59.9 Hz**: 59.896 Hz at 19:58:55Z and 19:58:56Z, 59.852 Hz at 20:08:42Z and 20:08:43Z | `tick` **met** by the check; the 59.9 Hz expected value is **missed by 0.004-0.048 Hz in 4 one-second samples**. Read with 4.2 first (base 6.3): the VM rows holding those seconds read 1-min load 1.21 and 1.50, foreign 19.85 % and 20.29 %, steal 0.019 % and 0.010 % (derived), no flag. No further attribution is made |
+| KCP drops and closes | 0 (base 6.3) | `kcp` assertion: dropped 0, sessions closed 0, rejected 0. The server resent 304 segments by timeout (`gameserver_kcp_retransmits_total{kind="timeout"}` 0 to 304, fast 0, `metrics-end.txt`; last `kcp.csv` rows 118 / 91 / 95 per connection). 54 096 / 54 077 / 54 058 trace rows `acked`, 2 / 3 / 2 `closed` (derived) | **met**. The retransmits are the mechanism in 9.9.6 |
+| Server memory growth | below 2.0 MiB/min (base 6.3) | `memory`: **0.275 MiB/min** (366 samples), 22.1 MiB first, 63.3 MiB last (container 63.33 MiB of 256 MiB at the last sample, `container.ndjson`). Client max used memory 686 840 211 / 700 527 006 / 690 902 285 bytes | **met** |
+| Entity stability | growth ratio at most 0.1 (S09 v5) | `entities`: first quarter mean 263.4, last quarter mean 263.8, growth ratio 0.0014. `enemy_budget` max 165 live enemies against budget 300 | **met** |
+| Client frame time | p95 well below 33.4 ms, not graded (2.1) | p50 2.5 / 2.5 / 2.6, p95 3.5 / 3.5 / 3.5, p99 4.5 / 4.4 / 4.5 ms; max 14.6 / 14.9 / 14.9 ms; `long_frames` 0 | **met** (not graded) |
+| `render_jumps`, `prediction_snaps` | `render_jumps` 0 local major, 2.0 remote major per client-min; `prediction_snaps` 4.0 unexplained per client-min (S09 v5, base 6.1) | `render_jumps`: local major 0, remote major 0, local minor 2, remote minor 10 (0.011 and 0.056 per client-min against 30). `prediction_snaps`: unexplained 13 / 20 / 52 = **0.22 / 0.33 / 0.87** per client-min; `entity_lifecycle`: 455 650 removed, 0 lingering, 0 reused ids drawn elsewhere | **met** |
+| `host_stalls`, client-host-bound rule | a 250 ms frame in 2 or more processes is a host stall; rule (base 5.4): 12 consecutive 5 s samples at 90 % host CPU or a P5 / CPU qualification; not expected to trigger (2.1) | `host_quiet`: `host_stalls` 0, 0 stalls of 30 ms in 2 or more processes, 0 single-process freezes of 1 s. Host CPU in the guard window mean **41.87 %**, max **54.52 %** (728 samples; `host_guard`). Workstation sampler (derived, `host/cpu.csv.gz`, 714 samples at 5 s): mean 42.31 %, max 63.40 %; **0 samples at or above 90 %**, so no run of 12. P5 PASS (mean 3.68 %, `shared_host` false), `qualifications` `[]`. Top process: the three players, 11.7 % mean and 21.3 % max per process; the next, a hardware monitor, 1.2 % mean (`<run>/host/procs-summary.json`, `host_guard` `proc_sampler`) | **met**. Rule **not triggered**; the 42 % mean is the three rendered players, not a competing load |
+| `cross_client_convergence` | p95 0.35, max 1.0; a harness PASS is required by base 6.2 | **INCONCLUSIVE**: `no samples with render_tick for client(s) [0, 1, 2] (player without hook C4)` (`results.json`, `report.md` details, `failure-summary.json`: `suspected_layer netcode`, `layer_rule L4`, `confidence low`, no guard event within 10 s, `in_host_stall_window` false) | **no reading** |
+| `provenance`, trace `rows_dropped` per writer | 0 dropped rows and no missing trace file, otherwise INCONCLUSIVE, not PASS (9.8.0 items 2 and 3, 9.9.0) | `provenance` **PASS** (`problems` `[]`, `evidence_files` 69). `snapshot_trace` store **bind** (`estimate_bytes` 65 214 000, free 12 669 677 568). Three files copied at 20:17:50Z in 1 attempt: `snapshot-trace.csv` 18 442 114 bytes, `.delivery.csv` 17 308 883, `.kcp.csv` 1 137 974 (36 888 971 bytes in all, derived). Rows written / dropped: snapshot **162 238 / 0**, delivery **162 238 / 0**, KCP **10 814 / 0**; `tail_check` consistent and `complete_last_line` true for all three; `rows_moved_during_copy` 0 / 0 / 0; `stable` and `quiet` true. The committed gz copies hold the same counts (derived): 162 238, 162 238 and 10 814 rows, which equal the sums of the per-connection rows 54 098 + 54 080 + 54 060 and 3 606 + 3 605 + 3 603 | **met**. #178 and #179 worked. The hour wrote 36.9 MB, more than twice the 16 MiB tmpfs (#179 was needed) |
+| `host_guard` and G5 | no guard fires inside the window (S09 v5); G5 reads a log identity and does not fire (change c, 3) | `fired` `[]`; 752 samples, 728 in the window 19:16:31.620Z-20:17:21.620Z; AnyDesk CPU mean 0.0 % max 0.0 %, baseline 0.0 % / 0.0 % over 24 samples (limit `g3_threshold_pct` 0.5, `policy, unvalidated`). `paths.ad_trace` **not null**, `no_anydesk` null, `errors` `[]`; `ad_trace_excerpt` written, 0 lines since 18:14:35.168Z. `host/anydesk-events.ndjson`: 131 events (trace history) from 2026-12-17T07:12:56.967Z to **2026-12-21T15:39:26.549Z**, none in the window and none in the 3 h 8 min before the preflight; `anydesk_outgoing_sessions` lists 4 earlier sessions (14:49:12Z-15:39:26Z) with `overlap_with_window_s` 0.0 and `active_s_in_window` 0.0. `clock_rate`: median 59.998 ticks per harness second over 2 781 valid intervals, `max_window_deviation_pct` 8.5 against `rate_deviation_limit_pct` 5.0 with `sustained_limit_s` 2.0; no event fired, and what the 8.5 reads was not inspected | **met**. The G5 path read a log identity and did not fire |
+| Preflight, S01, S04 | PASS (base 6.3) | preflight P1-P7 PASS, S01 PASS x2, S04 PASS x3 (9.9.1) | **met** |
+| S09 start by 19:55Z (9.9.0 item 5) | S09 started by 19:55Z | harness start 19:11:17Z, 43 min before the limit; scenario clock 19:17:01.620Z | **met** |
+| Pass rule D4 (base 6.2) | harness PASS, no unexplained gap above 250 ms, no host-guard event during the hour | harness **INCONCLUSIVE**, 0 gaps above 250 ms, 0 guard events | **not met**, on the harness part only |
+
+**What the hour shows.** Three rendered clients ran one hour on the owner workstation against the shared VM over
+the public path (srtt about 135 ms), all `completed`. No snapshot gap above 250 ms occurred; the largest was
+220.1 ms and the delivery analysis found nothing to attribute. The rate stayed 15.0 Hz, per-connection srtt moved by
+at most 1.3 ms between the first and the last 15 min, the server held 60 Hz (4 one-second samples 0.004-0.048 Hz
+under 59.9), nothing was dropped or closed, memory and entity counts were flat, no host stall and no guard event
+occurred, the host CPU never reached 90 %, and the snapshot trace is complete (0 rows dropped in the 335 290
+rows written, 162 238 + 162 238 + 10 814).
+
+**What the hour does not show.** It does not show cross-client convergence: `cross_client_convergence` has no reading,
+because the player has no hook C4, and base record 6.2 makes the harness PASS a part of D4. It is therefore not the
+valid PASS that base record 6.4 needs for "not reproduced", and this record does not upgrade it. It is one hour on one
+game server process that the harness had recreated about 45 s before the clients entered (deviation 2), not a long-running
+warm server. It is the owner workstation in an announced window, not a "separate clean host" in the sense of #506
+(section 7). The VM was shared: 8 of the 69 sampler rows that overlap the hour read a 1-min load of 2.04-3.13 at
+2 vCPUs (9.9.6). And it is one run: a second hour is not a replication.
+
+#### 9.9.6 #473 delivery-trace attribution (base record 6.4 plus 2.2)
+
+**Result: 0 gaps above 250 ms in every class, so there is nothing to attribute by the table of base record 6.4, and
+#473 (delivery gaps up to 1.2 s) did not reproduce in this hour.** The largest gap of the hour is 220.1 ms.
+
+`<run>/delivery.md` and `delivery.json` (schema `rpg.testlab.delivery.v1`, `COMPLETE`, gap limit 250.0 ms, buckets
+of 300 s, 13 per client, explain fraction 0.5): classes all 0, scopes all 0; per client 54 088 / 54 069 / 54 050
+snapshots against 54 098 / 54 080 / 54 060 server rows. Clock fit server write to client receive: 361 of 361 10 s
+windows accepted for each client, maximum empirical p95 fit error 2.42 / 2.33 / 4.91 ms; absolute one-way delay is
+unavailable, so only relative excess is read. In all 39 buckets: queue depth maximum 0, dropped 0, queue delay p99
+1.5-2.4 ms, server send gap p99 68.4-68.8 ms and maximum 68.5-77.4 ms (against the 66.7 ms tick of a 15 Hz stream),
+client `wait_snd` maximum 12-15. The relative excess maximum per client is 153.3 ms (client 0, bucket 3, the bucket of
+the 220.1 ms gap), 126.0 ms (client 1, bucket 8) and 129.9 ms (client 2, bucket 8), against a fit bound of 1.9, 1.9 and
+2.9 ms in those buckets: the extra delay of the largest gaps arises after the server wrote the snapshot, not before.
+
+**The largest gaps, derived from the client receive times and the server trace.** The gaps at or above 100 ms (141 in
+all) fall into **10 events** (gaps within 1.5 s of each other merged). Five reach 150 ms. The LAN-gateway ping
+(section 2.2) is the maximum of the 1 s replies from 1 s before to 1 s after the event; the VM flags are the base
+record 4.2 flags on the sampler row whose interval (the previous row to this row, 51-55 s) holds the event.
+
+| Event (UTC, derived) | Clients: max client gap, ms | Server write-to-write gap of that pair, ms | `acked_us` minus `first_sent_us` of the snapshot that ended the gap, ms | Server timeout retransmits per connection in the 1 Hz samples from 2.5 s before to 3 s after | LAN ping max, ms | VM 4.2 row (load / foreign % / steal %), flag |
+|---|---|---|---|---|---|---|
+| 19:19:40.733-19:19:41.256 (4 gaps) | 0: 111.1, 1: 109.0, 2: 107.9 | 66.8-67.4 | 176.4-184.7 | +3 to +10 | 7 | 2.44 / 30.93 / 0.010, **load** (row 19:20:30Z) |
+| **19:22:34.998-19:22:37.495 (34 gaps)** | 0: 158.4, 1: 157.6, 2: 155.8 | 67.4-67.5 | 234.0-234.5 | +3 to +12 | **26** | 1.28 / 18.40 / 0.010, none (row 19:23:07Z) |
+| **19:27:37.664-19:27:40.466 (31 gaps)** | 0: 156.2, 1: 161.6, 2: 161.1 | 66.6-67.0 | 228.9-229.5 | +4 to +5 | **71** | 0.97 / 23.68 / 0.010, none (row 19:28:21Z) |
+| 19:30:40.462-19:30:40.580 (2 gaps) | 0: 106.3, 2: 110.3 | 66.5 | 179.8-180.0 | +3 to +4 | 2 | 1.42 / 34.52 / 0.010, none (row 19:30:59Z) |
+| **19:36:35.137-19:36:35.357 (1 gap)** | 0 only: **220.1** | 67.4 | 291.4 | +1 | **1** | 1.58 / 22.66 / 0.010, none (row 19:37:05Z) |
+| 19:40:43.328-19:40:43.437 (1 gap) | 1 only: 108.8 | 67.3 | 179.5 | +4 | 14 | 1.41 / 14.91 / 0.010, none (row 19:41:27Z) |
+| **19:57:40.719-19:57:42.952 (32 gaps)** | 0: 161.4, 1: 163.6, 2: 166.9 | 64.8-66.6 | 234.6-237.4 | +5 to +12 | **55** | 1.52 / 7.35 / 0.010, none (row 19:58:01Z) |
+| 20:01:42.917-20:01:43.028 (3 gaps) | 0: 101.3, 1: 100.9, 2: 103.6 | 67.4-67.6 | 171.4-171.9 | +6 to +11 | 29 | 1.48 / 16.36 / 0.010, none (row 20:02:24Z) |
+| **20:02:42.984-20:02:45.717 (30 gaps)** | 0: 179.0, 1: 183.7, 2: 157.4 | 66.4-66.5 | 226.4-253.8 | +4 to +5 | **105** | 1.65 / 20.53 / 0.010, none (row 20:03:16Z) |
+| 20:12:47.650-20:12:47.816 (3 gaps) | 0: 103.7, 1: 102.7, 2: 101.4 | 66.4-67.5 | 172.2-174.5 | +3 to +5 | 28 | 1.38 / 31.44 / 0.010, none (row 20:12:52Z) |
+
+The bold rows are the five events that reach 150 ms. The sampler row stamp is taken as the end of its interval
+(`R/logs/vm-sampler.sh` reads `/proc/stat` and then stamps the row).
+
+What the table and the files behind it say, in the order of base record 6.4 and section 2.2:
+
+- **Server stamps on time (no SERVER_LATE).** In all 10 events the server wrote the two snapshots that bound the
+  gap 64.8-67.6 ms apart (the 15 Hz period is 66.7 ms) while the client received them 101-220 ms apart. Over the
+  whole hour the largest server write-to-write interval is 77.4 ms (the connections of clients 0 and 1, tick
+  171177) and the largest first-send-to-first-send 77.4 ms. `queue_depth` is 0 and `dropped_oldest_total` is 0 in
+  every trace row, and `kcp_wait_snd` never exceeds 15 (all derived from `<run>/server/snapshot-trace.csv.gz`).
+- **The delay sits between the first send and the client's acknowledgement.** The snapshot that ended each gap was
+  acknowledged 171-291 ms after its first send, against 135-140 ms in quiet seconds (for example 138.6-139.9 ms for
+  ticks 73245-73253 on client 0), and the server's timeout-retransmit counter of the connection rose by 1 to 12
+  during the 5.5 s around each event. This is the KCP loss-recovery signature, and it is a reading about the path
+  between the VM and the client process; it does not separate the VM's outbound path, the public network, the home
+  network and the client's NIC.
+- **Four of the five events at 150 ms or more were seen by all three clients, three of them at the same server ticks**
+  (22877-22881, 41061-41065 and 149189-149193 on all three; at 167333-167337 clients 0 and 1 show it and client 2 shows its
+  own gap 1.6 s later, at 167433-167437). The three processes share one workstation and one uplink, and **the LAN-gateway
+  ping read 26, 71, 55 and 105 ms** within 1 s of those four, against a median of 1 ms (section 2.2 signal). Seven of the 10 events have a reply of 10 ms or more within 1 s; the three that
+  do not are 19:19:40 (7 ms), 19:30:40 (2 ms) and 19:36:35 (1 ms). Replies of 10 ms or more are 34 of 3 565 (0.95 %) in
+  the hour and replies of 20 ms or more are 16 (`R/host/lan-ping.txt`, derived); 10 of those 16 lie within 1.5 s of an
+  event and 6 (19:29:00, 19:30:24, 19:40:05, 19:48:53, 19:50:45 and 20:01:55) have no gap of 100 ms around them. A ping
+  spike is therefore not sufficient for a gap, and a 1 Hz ping can miss a shorter event, but the coincidence is far above
+  chance. Two of the pairs are 303 s apart (19:22:35 and 19:27:38; 19:57:40 and 20:02:43); that is an observation, not a
+  tested cause.
+- **The workstation shows no competing load at those seconds.** Within 2.5 s of each of the six events at 19:19:40,
+  19:22:35, 19:27:38, 19:36:35, 19:57:40 and 20:02:43, the 5 s host samples read 39.4-46.7 % CPU with `newproc` 0, and the
+  1 Hz process sampler (`<run>/host/procs.ndjson.gz`) shows only the three players, 7.98-19.31 % each, and no other process
+  above 2.5 % (derived). The host CPU does not explain them, which fits the base record 6.4 row "client CPU".
+- **VM load (4.2).** 69 sampler rows overlap the hour. Steal is at most 0.019 % in all of them, the foreign containers
+  6.84-41.41 % of one vCPU (never 50 %), the scratch stack itself 1.51-18.06 %, runner workers 0. **Eight rows reach
+  the load flag** (1-min load at 2 vCPUs of 2.04-3.13, at 19:17:53Z, 19:19:37Z, 19:20:30Z, 19:21:22Z, 19:22:14Z,
+  19:36:13Z, 19:55:24Z and 19:57:09Z; derived). One of the 10 events lies inside a flagged row (19:19:40, the 111 ms
+  event). Three of the larger events lie in the row **after** a flagged one (19:22:35 after the 19:22:14Z row, 21 s
+  earlier; 19:36:35 after 19:36:13Z, 22 s; 19:57:40 after 19:57:09Z, 32 s), and their own rows read load 1.28, 1.58 and
+  1.52. The 1-min load average is smoothed over 60 s, so this adjacency cannot be read as cause or as no cause. The
+  server stamps were on time while the load flag was set, so the VM load did not delay the server's writes; whether
+  it delayed the VM's receipt of acknowledgements is not measured.
+- **The 220.1 ms gap (client 0, 19:36:35.357Z) is the one that the ping does not explain.** It is single-client: clients
+  1 and 2 show no gap above 100 ms within 1 s, and their acknowledgements of the same ticks come 135.9-137.0 ms after
+  the first send. On client 0, ticks 73257, 73261 and 73265 reached the client within 190 microseconds of each other
+  (`recv_us` 1 185 015 590, 1 185 015 702 and 1 185 015 780, after tick 73253 at 1 184 795 447), they were acknowledged
+  291.4, 224.6 and 158.4 ms after their first sends, and the connection's `retrans_timeout_total` went from 43 to 44 in
+  the next 1 Hz sample (`<run>/client-0/delivery.csv.gz`, `<run>/server/snapshot-trace.csv.delivery.csv.gz` and
+  `.kcp.csv.gz`; derived). That is one lost datagram held back by KCP until its timeout retransmit (RTO 148 ms), and
+  three snapshots delivered together afterwards. The cause of that loss is not established: the LAN ping at 1 s cadence
+  reads 1 ms, the host CPU 41-47 %, no process competes and the VM row is not flagged. A gap above 250 ms with these
+  readings would have been class KCP or PATH by the table of base record 6.4, never SERVER_LATE.
+- **Rule status.** No gap exceeds 250 ms, so `analyze --delivery` assigned no class and the rows of base record 6.4
+  are not applied; section 2.2 (a gap above 250 ms with a LAN ping spike and on-time server stamps reads as path, local
+  network) is applied here by analogy to the 150-184 ms events and is stated as "consistent with", not as an
+  attribution.
+
+**Did #473 reproduce?** Not in this hour: the largest gap is 220.1 ms against the 1.2 s of #473 and the 250 ms gate, with
+the server on time in every event. The base-record decision rule for "not reproduced" needs no gap above 250 ms,
+`srtt_ms` within +10 ms on every connection (met: -1.24 to +0.90 ms) **and a valid PASS**, and the harness verdict is
+INCONCLUSIVE; so this record states "did not reproduce in this hour" and does not state "not reproduced". The closing
+decision stays with the owner.
+
+#### 9.9.7 Which readings count, and the net effect
+
+- **INVALID: none.** `counts.INVALID` is 0 and `qualifications` is empty in all six `results.json`; `host_guard` `fired`
+  is `[]` in all six. No run is excluded as INVALID, so the INVALID-is-not-FAIL rule (base record 6.2) removes no reading.
+- **Preflight (counted), S01 untraced, S01 traced and S04 x3 count as PASS.** Together with the S09 clean-host
+  preflight they meet the order of 9.9.0 item 2, so S09 was entitled to start. The early 18:38Z preflight does not
+  count as step 1 and does not count against the attempt either (deviation 1).
+- **The S09 run `see7` counts as INCONCLUSIVE:** not PASS, not FAIL, not INVALID. 14 of 15 assertions PASS, the
+  trace is complete (`provenance` PASS), and D4 fails only on the harness part. Its readings in 9.9.5 are quoted as
+  readings of a valid one-hour run on the pre-registered path; none of them is graded PASS or FAIL on its own beyond the
+  harness assertions.
+- **Net effect on the gates:** G3 stays open. A valid S09 PASS (rule D4) still does not exist. #473 did not reproduce
+  in this hour (9.9.6), which is evidence in the direction of "not reproduced" and is not the closing reading. No
+  pre-registered value, threshold or guard changed. The G3 and #473 write-back (`READINESS-GATES.md`, the issue) is the
+  task lead's step and quotes 9.9.1 and 9.9.6.
+- **What would turn the INCONCLUSIVE into a PASS:** the same run with a player build that writes `render_tick` (hook C4),
+  so that `cross_client_convergence` has a reading, on a stack that meets the same preflight. Nothing else in `see7`
+  needs to change. The player build is a pre-registered input (section 4), so a repeat needs a new pre-registration (9.9.10).
+
+#### 9.9.8 Deviations
+
+1. **Early preflight (task-lead error, not counted).** `preflight-soak` was started at 18:38:09Z, 222 s after `stack up`,
+   before the 600 s wait of step 0d had ended. It returned exit 2, **P6 FAIL**, with P1-P5 and P7 PASS and `paths.ad_trace`
+   not null (`R/preflight/preflight-early-1838.json`, `R/logs/preflight-early-1838.log`). The guard did its job. It is kept
+   as evidence, **not counted as step 1**, and the counted preflight ran at 18:47:35Z after the wait. No guard was edited,
+   skipped or relaxed, and there was no retry loop: one failed preflight, one counted preflight.
+2. **The bind trace store recreated the game server after the clean-host P6 had passed.** P6 read the game server up 813 s
+   at 19:14:24Z. At 19:14:39Z-19:16:35Z the harness applied the bind trace store for the traced one-hour run
+   (`stack.sh --scratch up --no-build` 77.4 s, `rpgs-gameserver` stopped and recreated, "fresh world for this scenario"; the
+   other five containers kept running), so the soak ran on a game server that was about 44 s old when the clients entered
+   (19:16:58Z) and 47 s old at the scenario clock, not one that P6 had measured. Its `/status` `uptime_seconds` is 35 at
+   the first sample (19:16:49Z), so it started about 19:16:14Z (derived; the run notes say about 19:16:35Z, the stamp of the
+   harness message). This is the harness behaviour of rpg-factory #179 working as designed; it is
+   not a guard bypass and the wait of 9.9.0 item 3 was kept to the letter, but the intent of P6 (a warm stack) does not hold
+   for the process that was measured. What this changes is bounded: the 22.1 MiB first memory sample is a young process, the
+   `memory` slope of 0.275 MiB/min is measured over the whole hour, and neither the srtt of the first 15 min (9.9.5) nor any of
+   the 4 tick samples below 59.9 Hz (at 19:58 and 20:08) lies in the young-process minutes. Follow-up 2.
+3. **The post-run analysis took about 50 min.** The clients exited at 20:17:02Z, the trace was fetched at 20:17:50Z and the
+   harness wrote its result at 21:07:45Z (`run.json` `ended_utc` 20:17:50Z, `results.json` `analyzed_utc` 21:07:37Z), 2 min 45 s
+   past the window end 21:05Z of `18:35Z 150min`. The hold expiry (21:35Z) was not reached. The cause was not inspected; the
+   committed raw files hold 1 385 890, 1 426 762 and 1 369 780 frames and 455 650 entity removals to read, and the unscrubbed
+   S09 client files are 4.1 GB (`R/logs/excluded-originals.sha256`). Follow-up 3.
+4. **Step 5b ran after teardown, not before it as section 4 orders.** The window had ended and the analysis reads local
+   files only, so the task lead tore the stack down first (21:08:03Z-21:08:56Z) and ran `analyze --delivery` at
+   21:09:24Z-21:09:49Z. The trace files had already been fetched by the harness at 20:17:50Z, so nothing depended on the
+   stack.
+5. **Temporary TCP 22 rule (against section 2f, as 9.9.0 item 6 stated).** The run lead kept the attempt 4 rule
+   (`temp-g3a4-owner-ws-ssh`) for the whole attempt and revokes it after the task lead's teardown report. No file in `R/`
+   records its add or revoke and no address is written anywhere, so this record cannot state the revoke; it belongs to
+   the run lead. The UDP 9300 rule of section 2f (`temp-g3-owner-ws`) was added 18:36:54Z and revoked 21:08:55Z, 0 left.
+6. **Step 0a load condition replaced** as 9.9.0 item 1 states: the 1-min load (0.91 at 18:36:24Z) was read and did not hold
+   the start. VM load is judged with the base record 4.2 flags (9.9.6).
+7. **The first plain write of the deploy hold was denied**; the hold was then set as the runner account and read back
+   (`R/hold/hold-set.txt`). This is the step 0a mechanics of base record 4.1 and changes no reading.
+8. **Dirty trees.** Client `client_dirty: true` (as section 4); server `repos.server.dirty: true` in all six `<run>/run.json`
+   although the clone had 0 dirty paths at step 0b (run notes). The cause was not inspected and the VM clone was removed at
+   teardown, so this record cannot say what the harness saw. The `--expect-server-sha` check on the commit passed.
+9. **Evidence copy.** The nine S09 client files `frames.csv`, `render.csv` and `samples.ndjson` (4.1 GB) are not
+   committed; their sha256 and sizes are in `R/logs/excluded-originals.sha256`. The S09 readings that come from them are
+   harness-graded and cannot be recomputed from the committed files (`R/README.md`). Files above 500 KB were gzipped after
+   scrubbing, screenshots and `ad-trace-excerpt.txt` are not committed, and the Orca worker inventory behind P3 is not
+   committed; the S09 `host/preflight.json.gz` was reduced to its non-SETTLED row by the sub-session that wrote this section
+   (102 496 to 4 363 bytes, original sha256 `2a7b8df1...`), as the other two preflight files were. The regex literals of
+   `logs/collect5.py` that named the Windows user, the host, a key file and the VM login user were replaced by placeholders.
+   The run manifests' hashes do not match the committed copies; `R/SHA256SUMS` is the integrity record of the committed
+   copies. Text files were converted from CRLF to LF.
+10. **Time sources.** `<run>/orchestrator.log` and `R/logs/*.log` stamp the workstation's local time (UTC+7); this section
+    uses the converted times and the stamps of the sampler, preflight and result files. `R/logs/s09-start.txt` (19:11:17Z),
+    the run notes (19:11:13Z) and the run id (19:11:18Z) differ by 5 s.
+11. **Agents (P3).** `--allow-agent` named only this task worktree; the sub-sessions that wrote this section were dispatched
+    after teardown (9.9.0 item 8), so none was a working agent during a timed step.
+12. **No guard, check or pass rule** was edited, skipped or relaxed.
+
+#### 9.9.9 Cleanup and budget
+
+Deploy hold released (21:08:51Z, `R/hold/hold-clear.txt`; both paths absent per the run notes), UDP 9300 rule revoked
+(21:08:55Z, 0 `temp-g3-owner-ws` left, `R/hold/udp-rule-revoke.txt`), scratch stack torn down (`stack down` exit 0 at
+21:08:24Z, `R/logs/stack-down.log`; 0 `rpgs-*` and 0 `rpg-mmo-scratch` containers and an empty bind trace directory per the
+run notes, which are not committed files), the VM clone, its sampler output directory and the bind trace directory removed,
+and the VM sampler (stopped 21:08:03Z, last row 21:07:53Z, files copied before the stack went down) and the workstation
+samplers (21:08:56Z, by PID) stopped. `R/vm/stack-containers.txt` shows the six scratch containers at the end (game server
+up 2 hours, the others 3 hours). The temporary TCP 22 rule is the run lead's to revoke (deviation 5). **Budget: 0 USD.**
+Workstation and VM held 18:36:24Z-21:08:56Z (2 h 32 min 32 s, against the 150 min window of `18:35Z 150min`).
+
+Readings while held (attribution context only; the hour itself is in 9.9.5):
+
+- Workstation, `R/host/cpu.csv.gz`: 1 800 total-CPU samples 18:37:47Z-21:08:51Z, mean 21.14 %, max 63.40 %; inside the
+  hour 714 samples, mean 42.31 %, max 63.40 %. `MsMpEng` mean 0.0 %, max 0.0 %; the player processes 11.7 % mean and 15.9 %
+  max per process in the 5 s sampler (derived). `R/host/net.txt` (150 snapshots): `netstat -s -p udp` Receive Errors 0 in
+  every snapshot (Datagrams Received 310 488 to 694 347); `ReceivedDiscardedPackets`, `ReceivedPacketErrors`,
+  `OutboundDiscardedPackets` and `OutboundPacketErrors` 0 on every adapter in every snapshot (derived).
+- LAN-gateway ping, `R/host/lan-ping.txt`, 18:37:48Z-21:08:55Z (gateway address not written): 8 980 replies, 0 timeouts, 0
+  errors, max 105 ms at 20:02:43.688Z, 96 replies at 10 ms or more. Inside the hour: 3 565 replies, 0 timeouts, median 1 ms,
+  mean 1.69 ms, max 105 ms, 34 at 10 ms or more, 16 at 20 ms or more, 7 at 30 ms or more (derived).
+- VM, `R/vm/vm-foreign-load.csv`, 174 rows 18:36:47Z-21:07:53Z, one per 51-55 s. `steal_pct` is empty in every row (same
+  sampler bug as attempts 1, 3 and 4); steal is computed from `d_steal` over the sum of the `d_*` columns: max 0.019 %. 1-min
+  load 0.77-3.13 over the 174 rows; foreign containers up to 41.41 % of one vCPU summed; the scratch stack 1.51-18.06 % inside
+  the hour; 0 runner workers in every row. Against the base record 4.2 flags: steal never reaches 2 %, foreign never 50 %,
+  and 17 rows reach the load flag (8 of them inside the hour, 9.9.6). `R/vm/udp-vm.txt`: `InDatagrams` 25 061 217 to 25 063
+  271 (+2 054, far below the snapshot count of the hour, so this host counter does not see the game port), `InErrors` 5 to 5
+  and `RcvbufErrors` 5 to 5; `R/vm/nic-vm.txt`: 0 errors and 0 dropped on `enp39s0` in all 174 snapshots.
+
+#### 9.9.10 Follow-ups
+
+1. **A player build with hook C4 for the next S09.** `cross_client_convergence` is the only assertion that did not pass.
+   The repeat needs a client build that writes `render_tick` to `samples.ndjson` (a newer client than `f3cf87fc`), built by
+   the engineering side and recorded in `testlab-build.json`. The player sha is a pre-registered input (section 4, 9.9.0), so
+   the repeat needs a new pre-registration committed before its preflight; the 9.9.0 expected values may be reused but are
+   not in force for another attempt by this record. The other gates are met and need no change.
+2. **rpg-factory: apply the bind trace store before the clean-host P6, or re-read P6 after it.** The harness recreated the
+   game server after a clean-host P6 had passed, so the measured process was not the one P6 read (deviation 2). Either apply
+   the store when the stack is brought up (so P6 reads the final process) or record the recreation in the clean-host result.
+   File it with #179's follow-ups; this record does not file it.
+3. **rpg-factory: the post-run analysis duration.** About 50 min for one hour with three clients (deviation 3). The window
+   of a repeat needs this budgeted (a 150 min window was only just enough), or the analysis needs a profile. The cause is not
+   inspected here.
+4. **Local network on this path.** The five largest delivery events line up with the LAN-gateway ping spikes (9.9.6) and
+   with timeout retransmits on all three connections at once. A wired connection or another uplink for a repeat is an
+   owner choice; it is not a change to any pre-registered value.
+5. **`repos.server.dirty: true`.** Find out what the harness sees as dirty in the VM clone after `stack up` (for example a file
+   the stack writes) so that provenance can show a clean server tree; today it shows `dirty` in every run.
+6. **VM sampler.** `steal_pct` is still empty (attempts 1, 3, 4 and 5); the 1-min load flag of the base record 4.2 is reached
+   on 17 of 174 rows with no runner worker, so the flag says little about this VM. The step 0a load condition stays replaced
+   by the 4.2 bucket flags.
+7. **S04 `/debug/entities` sampling** is 1.4 Hz now and INFO only; the S04 v4 grading reads `/metrics` and `/status`.
+   `combat_effect` read 74, 75 and 76 kills per run, inside the 73-76 of 9.8.0.
+8. **G3 and #473.** The write-back is the task lead's step and quotes 9.9.1 and 9.9.6: S09 INCONCLUSIVE on one
+   check, no gap above 250 ms, #473 not reproduced in this hour, G3 open until a valid PASS and the owner's decision.
