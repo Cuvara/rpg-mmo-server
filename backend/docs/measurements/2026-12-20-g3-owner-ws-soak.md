@@ -603,3 +603,259 @@ states).
 trace (dropped or missing rows) is reported INCONCLUSIVE, not PASS; its other readings are quoted as
 context. A gap above 250 ms is attributed with base record 6.4 plus section 2.2 before anything is
 written about the server.
+
+#### 9.8.1 Verdict
+
+Written 2026-12-22 after the attempt. Sections 1-8, 9.1-9.7 and 9.8.0 are not edited. Raw evidence:
+[`loadtest/results/2026-12-21-g3-owc4-5a4eea2/`](../../loadtest/results/2026-12-21-g3-owc4-5a4eea2/README.md),
+called `R` below. The step log of the task lead is
+[`docs/plans/g3-ws-soak/run-notes-a4.md`](../../../docs/plans/g3-ws-soak/run-notes-a4.md). All times are
+UTC, 2026-12-21. A number without a run id comes from the sampler or preflight file named next to it.
+
+**BLOCKED at step 1 (preflight): P6 FAILED, P1-P5 and P7 PASSED.** The P6 failure is a defect of the
+harness, not a reading of the stack (9.8.3). Section 3 and 9.8.0 say that a P6 FAIL stops the run and
+that no guard is worked around, so the order stopped before any scenario started. **No S01, S04 or S09
+run exists and no run id exists** for them: nothing in this attempt is a scenario reading, and nothing is a
+one-hour reading.
+
+| Gate | Result | Run id and evidence |
+|---|---|---|
+| Preflight P1 no backend session | **PASS** | none (preflight has no run id); `R/preflight/preflight.json`, checked 17:59:59Z |
+| Preflight P2 AnyDesk idle | **PASS** | same file |
+| Preflight P3 no ACTIVE agent | **PASS, measured** (not NOT_APPLICABLE) | same file |
+| Preflight P4 build tools and Defender | **PASS** | same file |
+| Preflight P5 host CPU | **PASS** | same file |
+| Preflight P6 stack warm (external) | **FAIL** (harness defect, rpg-factory #181) | same file; `R/logs/preflight.log`; `R/vm/p6-diagnosis.txt` |
+| Preflight P7 window announced | **PASS** | same file |
+| S01 untraced | **NOT RUN** (stop rule) | none |
+| S01 traced (`--snapshot-trace`) | **NOT RUN** (stop rule) | none |
+| S04, runs 1 to 3 | **NOT RUN** (stop rule) | none |
+| S09 v5, one hour | **NOT RUN** (BLOCKED at step 1) | none |
+| Step 5b `analyze --delivery` | **NOT RUN** (no S09 run) | none |
+
+This is the fourth attempt of option C. Attempts 1 and 2 stopped at P3 (9.1, 9.6), attempt 3 (9.7)
+passed P1-P7 and stopped at S04, and this attempt passed P1-P5 and P7 and stopped on P6. #473 is neither closed nor reproduced by this record. G3 stays open. No threshold,
+guard, check or pass rule was edited, skipped or relaxed.
+
+#### 9.8.2 What ran
+
+Revisions: server `rpg-mmo-server` develop `5a4eea260c12a1cddf5eb7a90ff28a996b3ac8cc` (fresh clone on the
+VM in its own directory; scratch stack, `REDIS_PORT 7399`), `stamped_revision` `5a4eea26...` and game
+server image `sha256:ef7f9e79affa...` (`R/logs/stack-up.log`, `R/vm/stack-containers.txt`); testlab
+rpg-factory `main` at `4f42c023` (PR #180) from its git checkout, with the P6 defect of 9.8.3 in it.
+`server_repo` in `R/logs/testlab.config.json` names a local shallow clone of develop (the `server-ref`
+directory). The CUVARA_TESTLAB player build named in 9.8.0 (client `f3cf87fc`) was never started: no player
+process appears in `R/host/cpu.csv` (only `MsMpEng` and `python` rows), and no `run.json` exists, so no
+`repos.*.dirty` flag was written for this attempt.
+
+| Step (9.8.0, section 4) | Time (UTC) | Result |
+|---|---|---|
+| Pre-registration | 17:48:31Z (commit `89da6442`) | Section 9.8.0 committed before the hold and before any data (deviation 2) |
+| prep: TCP 22 rule | before 17:45Z | `temp-g3a4-owner-ws-ssh` added by the run lead (deviation 1); no file in `R/` |
+| 0a deploy hold | 17:48:41Z | Set and read back, `expires=2026-12-21T20:45:00Z`; no earlier hold, legacy path absent; 0 runner workers; last `cd.yml` runs 10:02:29Z and 09:23:56Z `completed`; 1-min load 1.45 (`R/hold/hold-set.txt`) |
+| 0b clone, VM sampler | 17:49:02Z | Clone `5a4eea26`; first VM sampler row 17:49:02Z (a baseline row without an interval, 9.8.3) |
+| 0c UDP 9300 rule | 17:49:09Z | `temp-g3-owner-ws` added (`R/hold/udp-rule-add.txt`) |
+| 0d `T stack up --build-server` | 17:49:14Z-17:49:54Z | Exit 0, `stack.sh --scratch up` 15.9 s, health ok (`nakama` 200, gateway port open); six scratch containers up at 17:50:07Z (`R/logs/stack-up.log`, `R/vm/stack-containers.txt`). Game server `StartedAt` 17:49:36.27Z, gateway 17:49:34.73Z (`R/vm/p6-diagnosis.txt`). Workstation samplers started 17:50:07Z (LAN ping first reply 17:50:09Z) |
+| GO | 17:45Z (run lead, owner pre-authorised) | Window `17:45Z 150min`; AnyDesk not running at 17:43Z (run lead's check; `ad.trace` not touched) |
+| 1 preflight | 17:59:59Z-18:02:52Z, 24 samples over 120 s | `T preflight-soak --window-announced "17:45Z 150min" --allow-agent <this worktree> --out R/preflight/preflight.json`; **exit 2: P6 FAIL**, P1-P5 and P7 PASS (`R/logs/preflight.log`); rows in 9.8.3 |
+| P6 diagnosis | 18:02Z-18:04:01Z | Read-only, on the VM (9.8.3). Decision at 18:04Z: BLOCKED at step 1 (section 3, 9.8.0) |
+| 2, 3, 4, 5b | | Not run; no run id |
+| 6 teardown | 18:04:48Z-18:05:25Z | `T stack down` 18:04:48Z-18:04:55Z exit 0 (`R/logs/stack-down.log`); hold cleared 18:05:08Z, both paths absent (`R/hold/hold-clear.txt`); UDP 9300 rule revoked 18:05:25Z, 0 `temp-g3-owner-ws` left (`R/hold/udp-rule-revoke.txt`); workstation samplers stopped by PID 18:05:25Z. Details in 9.8.9 |
+| Filing | 18:07Z | rpg-factory #181 (P6 docker template), text in `R/logs/rpg-factory-issue-181.md` |
+
+The preflight started 623 s after the game server container started (9.8.3), so the 600 s of P6 had
+elapsed before its first sample.
+
+#### 9.8.3 Preflight rows and the P6 diagnosis
+
+Source: `R/preflight/preflight.json` (`schema rpg.testlab.hostguard.v1`, `ok` false, `failed` `["P6"]`,
+`not_applicable` `[]`, `stack_mode` external, `checked_epoch` 17:59:59.65Z, 24 samples over 120 s) and
+`R/logs/preflight.log`, exit 2.
+
+| Check | Result | Measured |
+|---|---|---|
+| P1 no backend session | PASS | 0 residents, 0 backends |
+| P2 AnyDesk residents idle | PASS | mean 0.0 %, max 0.0 % of host over 24 samples; `anydesk_pids` empty (limits: mean < 0.5 %, max < 1.0 %) |
+| P3 no ACTIVE agent | **PASS, measured** (not NOT_APPLICABLE) | One ACTIVE row: this task-lead worktree (agent `claude`, state `working`, 1 live terminal), `allowed: true` through `--allow-agent`. 2 097 rows SETTLED: the SETTLED counts in the log row sum to 2 097 and equal `settled_rows_omitted` and `supervised_worker_count`; 18 retained-unverifiable rows settled by the terminal inventory (12 terminals, `complete: true`, `error` null, `checked_at` 18:02:46.828Z). `run_coverage` for this plan's Run `run_d6db976087a1` counts 0 rows. No ACTIVE-UNVERIFIED row, so neither the 9.1 defect nor the 9.6 stale-dispatch block recurred at `4f42c023` |
+| P4 build tools and Defender | PASS | build tools mean 0.0 %, `MsMpEng` mean 0.0 % (limits <= 2.0 % and < 5.0 %) |
+| P5 host CPU | PASS | mean 3.15 %, `shared_host` false (limit mean <= 50.0 %, shared-host flag above 30.0 %) |
+| P6 stack warm (external) | **FAIL** | `remote scratch stack not up: rpgs-gameserver missing; rpgs-gateway missing`; measured `found: false`, `status`, `health`, `restart_count` and `uptime_s` null for both containers |
+| P7 window announced | PASS | `17:45Z 150min` |
+
+**P6 diagnosis** (`R/vm/p6-diagnosis.txt`, 18:04:01Z, read-only commands on the VM; nothing was changed).
+Both scratch containers were running. `stack_uptime` in the testlab checkout at `4f42c023`
+(`testlab/lab/runner.py`, as quoted in `R/logs/rpg-factory-issue-181.md`) runs `docker inspect --format
+'{{.Id}}|{{.Name}}|{{.State.Status}}|{{.State.StartedAt}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}|{{.RestartCount}}'
+<ids> 2>/dev/null; true`. On the VM's Docker server 29.10.1 (API 1.57; `dpkg` shows it installed 2026-12-08)
+that command exits 1 for a container without a healthcheck, which both scratch containers are, with
+`template parsing error: template: :1:68: executing "" at <.State.Health>: map has no entry for key "Health"`.
+The harness discards stderr and ends the command with `true`, so no row is parsed and both containers
+read as missing. The same fields with `{{with .State.Health}}` read `rpgs-gameserver` `running`,
+`StartedAt` 17:49:36.274Z, health `none`, 0 restarts and `rpgs-gateway` `running`, 17:49:34.730Z, `none`, 0
+restarts. From those `StartedAt` values the containers were 623 s (game server) and 625 s (gateway) old at
+17:59:59.65Z and 865 s and 866 s old at the diagnosis, so both were above the 600 s limit of P6 from the
+first sample. The format string is the same in `f96b28fe`, whose P6 PASSED in attempt 3 with
+`health: none` (9.7.3) on the same Docker server version. **Why the template fails now and did not at
+08:15Z is not established**; this record does not guess. Filed as rpg-factory #181 (9.8.10).
+
+Readings while held (attribution context only; the stack was up and idle, no scenario ran):
+
+- Workstation, `R/host/cpu.csv`: 182 total-CPU samples 17:50:07.911Z-18:05:20.804Z, mean 3.77 %, max 23.1 %
+  at 18:02:59.855Z (after the preflight samples ended); `MsMpEng` mean 0.0 %, max 0.0 %; `python` mean 0.0
+  %, max 0.1 %; no player process. `R/host/net.txt` (16 snapshots): `netstat -s -p udp` Receive Errors 0 at
+  the first and the last snapshot; adapter discarded and error counters 0 on every adapter at the first
+  and the last snapshot.
+- LAN-gateway ping, `R/host/lan-ping.txt`, 17:50:09.156Z-18:05:24.728Z (gateway address not written): 908
+  replies, 0 timeouts, 0 errors, max 51 ms at 17:53:47.204Z; 657 replies at 1 ms and 10 replies at 10 ms or
+  more. Inside the preflight window 17:59:59Z-18:02:52Z: 172 replies, max 10 ms.
+- VM, `R/vm/vm-foreign-load.csv`, 18 rows 17:49:02Z-18:03:54Z, about one per 52 s. The first row is a
+  baseline row (its `d_*` columns sum to 1 tick), so steal is computed on the other 17. `steal_pct` is empty
+  (same sampler bug as attempts 1 and 3); steal is computed from `d_steal` over the sum of the `d_*` columns:
+  max 0.019 %. 1-min load 0.83-2.14 over the 18 rows; foreign containers 7.05-27.05 % of one vCPU summed on
+  the 17 rows (41.58 % on the baseline row); 0 runner workers on all 18 rows. Against the base record 4.2
+  flags: steal (>= 2 %) and foreign (>= 50 %) never reach their limit; one row reaches load (>= 2.0): 2.14
+  at 17:52:32Z (foreign 7.05 %), seven minutes before the first preflight sample. The three rows inside the
+  preflight window read load 0.88-1.06 and foreign 7.22-27.05 %. `R/vm/udp-vm.txt`: `InDatagrams` 25 060 466
+  to 25 060 695 (+229), `InErrors` 5 to 5, `RcvbufErrors` 5 to 5; `R/vm/nic-vm.txt`: 0 errors and 0 dropped
+  on `enp39s0` in the first and the last of 18 snapshots.
+
+#### 9.8.4 S01 and S04 readings, and why there are none
+
+Step 1 stopped the order (section 3: a P6 FAIL stops the run), so `T run` was never invoked for S01, S04 or
+S09. `R/` has no `runs/` directory, no `logs/s01-*.log`, `logs/s04-*.log` or S09 log, and no `results.json`.
+The table of 9.7.4 therefore has no readings to fill.
+
+| Run slot | Verdict | Run id | Max snapshot gap, ms | Rate | Min tick Hz | srtt_ms avg / max | KCP dropped / closed / rejected | `host_stalls` |
+|---|---|---|---|---|---|---|---|---|
+| S01 untraced | not run | none | none | none | none | none | none | none |
+| S01 traced | not run | none | none | none | none | none | none | none |
+| S04 run 1 of 3 | not run | none | none | none | none | none | none | none |
+| S04 run 2 of 3 | not run | none | none | none | none | none | none | none |
+| S04 run 3 of 3 | not run | none | none | none | none | none | none | none |
+
+S04 `combat_effect` (the check that PR #180 changed, rpg-factory #177), expected in 9.8.0 as `entity_killed`
+delta minus `attack_kills` delta well above `min_damaged` 3, about 73-76 per run from the attempt 3
+counters:
+
+| Run slot | `entity_killed` delta | `attack_kills` delta | `enemies_killed_by_casters` | Verdict |
+|---|---|---|---|---|
+| S04 runs 1 to 3 | none | none | none | not run |
+
+The PR #180 fixes for #177 (`combat_effect`), #178 (trace fetch with `docker exec`) and #179 (bind trace
+store, `rows_dropped` in `provenance`) were **not exercised** in this attempt. This record neither confirms
+nor refutes them, and it does not carry the attempt 3 readings (9.7.4, 9.7.5) over as readings of attempt 4.
+
+#### 9.8.5 S09 judged against the pre-registered values
+
+S09 did not run, so **every S09 row has no reading** and none is judged PASS or FAIL. There is no
+short-run context column this time, because no scenario of any length ran.
+
+| Row | Pre-registered value (source) | S09 reading |
+|---|---|---|
+| Snapshot max gap per client | about 200 ms, at or below 196.6 ms expected; above 250 ms fails `snapshots` (2.1) | none |
+| Gaps over 250 ms, any class | 0 (base 6.3) | none; `analyze --delivery` (step 5b) not run |
+| Snapshot rate | 15.0 Hz (base 6.3) | none |
+| `srtt_ms` level and drift | about 140 ms; last 15 min within +10 ms of the first 15 min (2.1) | none; no first or last 15 min exists |
+| Server tick | >= 59.9 Hz (base 6.3) | none |
+| KCP drops and closes | 0 (base 6.3) | none |
+| Server memory growth | below 2.0 MiB/min (base 6.3) | none |
+| Client frame time | p95 well below 33.4 ms, not graded (2.1) | none; no player started |
+| `host_stalls`, client-host-bound rule | 250 ms frame in 2 or more processes is a host stall; rule not expected to trigger (2.1, base 5.4) | none |
+| `provenance`, trace `rows_dropped` | 0 dropped rows and no missing trace file; otherwise INCONCLUSIVE, not PASS (9.8.0, items 2 and 3 of the harness changes) | none; no run, so no trace was written or fetched |
+| Preflight, S01, S04 | PASS (base 6.3) | preflight **not met** (P6 FAIL, 9.8.3); S01 and S04 not run |
+| Pass rule D4 (base 6.2) | harness PASS, no unexplained gap above 250 ms, no host-guard event during the hour | **no hour exists** |
+| S09 start by 19:00Z (9.8.0 item 5) | S09 started by 19:00Z or the order stops BLOCKED | not reached; the order stopped at 18:04Z, step 1 |
+
+#### 9.8.6 #473 delivery-trace attribution (base record 6.4 plus 2.2) and the G5 guard
+
+No attribution was run, because there is nothing to attribute: no scenario ran, no snapshot gap exists, and
+no delivery trace was collected. The rows of base record 6.4 are not applied. The section 2.2 signals
+read while the stack was idle are in 9.8.3 and are context only: the LAN-gateway ping, the VM flags of base
+record 4.2 and the workstation CPU are not tied to any gap.
+
+**G5 guard.** No `host_guard` row exists, because no scenario ran. What this attempt can state is limited
+to the preflight file: `paths.ad_trace` is the AnyDesk `ad.trace` path (user profile scrubbed to `<user
+home>`) and `paths.connection_trace` is set; `anydesk_pids` is empty; the AnyDesk baseline is mean 0.0 %,
+max 0.0 % over 24 samples against the `g3_threshold_pct` 0.5 (label `policy, unvalidated`). The G5 guard
+itself was not run, so it neither fired nor stayed silent in this attempt. No AnyDesk log was created,
+copied or touched.
+
+#### 9.8.7 Which readings count, and the net effect
+
+- **INVALID: none, and none can exist.** No `results.json` was written, so there is no `counts.INVALID`
+  and no run is excluded. The INVALID-is-not-FAIL rule (base record 6.2) removes no reading.
+- **P6 FAIL counts as a harness defect, not as a server reading.** P6 failed closed on a template error
+  that hides a running container (9.8.3). The measured P6 row says `found: false`, and that is wrong for
+  both containers by the `docker inspect` read at 18:04:01Z; it is not read as "the stack was cold".
+- **P1-P5 and P7 PASS count as measured preflight readings** for the sampling window 17:59:59Z-18:02:52Z
+  only. They do not stand in for the clean-host preflight that S09 would run before its hour.
+- **No S01, S04 or S09 reading exists.** The attempt 3 readings stay what 9.7 says they are and are not
+  re-graded here. A not-reproduced reading of #473 needs a valid S09 PASS with the srtt last-15-min
+  comparison, which does not exist.
+- **Net effect: zero.** #473 stays open and is neither reproduced nor shown not to reproduce; G3 stays
+  open; no pre-registered value, threshold or guard changed. Nothing can move because no scenario produced
+  a value: `R/` holds no `runs/` directory and no result file, section 9.8.0 and the sections before it are
+  unchanged by this record (it only appends 9.8.1 onward), and the attempt 3 verdicts of 9.7.1 stand as
+  written. The G3 and #473 write-back (`READINESS-GATES.md`, the issue) is the task lead's step and quotes
+  this section.
+
+#### 9.8.8 Deviations
+
+1. **Temporary TCP 22 rule (against section 2f, as 9.8.0 item 6 stated).** The run lead added a temporary
+   inbound TCP 22 rule for the owner /32 (`temp-g3a4-owner-ws-ssh`) before the attempt, and revokes it after
+   the task lead's teardown report. No file in `R/` records its add or revoke and no address is written
+   anywhere, so this record cannot state the revoke; it belongs to the run lead. The UDP 9300 rule of
+   section 2f (`temp-g3-owner-ws`) was added at 17:49:09Z and revoked at 18:05:25Z, 0 left; no other rule
+   was touched by the task lead.
+2. **Pre-registration timing.** 9.8.0 says "about 17:55Z"; the commit `89da6442` is dated
+   2026-12-22T00:48:31+07:00, which is 17:48:31Z, before the hold (17:48:41Z), the clone and the preflight.
+   The commit time is the record.
+3. **Step 0a load condition replaced** as 9.8.0 item 1 states: the 1-min load was read and reported (1.45
+   at 17:48:41Z) and did not hold the start. VM load is judged with the base record 4.2 flags (9.8.3).
+4. **No work-around of P6.** The diagnosis ran read-only commands on the VM (the harness's `docker inspect`
+   format, the same fields with `{{with}}`, the Docker version and install date). The preflight was run
+   once; no guard, check, format string or setting of the harness was edited, skipped or retried, and the
+   run stopped at the first FAIL as section 3 and 9.8.0 say.
+5. **Evidence copy.** Text files were scrubbed (non-loopback IPv4, MAC, user name, key and absolute
+   machine paths); no file is above 500 KB, so nothing was gzipped. The Orca worker inventory behind P3 is
+   not committed (`preflight.json` keeps the non-SETTLED row and the SETTLED counts). Listed in `R/README.md`.
+6. **Time sources.** The run notes give some steps approximately (for example "17:49:3x" for the start of
+   `stack up`); this record uses the stamps the log and sampler files carry (`R/logs/stack-up.log` 17:49:14Z).
+7. **Agents (P3).** `--allow-agent` named only this task worktree; the sub-session that wrote this section
+   was dispatched after teardown (9.8.0 item 8), so it was not a working agent during any timed step.
+
+#### 9.8.9 Cleanup and budget
+
+Deploy hold released (18:05:08Z, both paths absent, `R/hold/hold-clear.txt`), UDP 9300 rule revoked
+(18:05:25Z, 0 left, `R/hold/udp-rule-revoke.txt`), scratch stack torn down (`stack down` exit 0 at
+18:04:55Z, `R/logs/stack-down.log`; 0 `rpgs-*` and 0 `rpg-mmo-scratch` containers per the run notes), the
+VM clone and the VM sampler files removed, and the VM sampler (last row 18:03:54Z, files copied before the
+stack went down) and the workstation samplers (18:05:25Z, by PID, 0 left) stopped. The temporary TCP 22 rule
+is the run lead's to revoke (deviation 1). **Budget: 0 USD.** Workstation and VM held 17:48:41Z-18:05:25Z (16
+min 44 s, against the 150 min window of `17:45Z 150min`).
+
+#### 9.8.10 Follow-ups
+
+1. **rpg-factory #181, P6 `stack_uptime` template.** Use `{{with .State.Health}}...{{else}}none{{end}}` (or
+   another form that does not index a missing `Health` key), and report a template or `docker inspect`
+   error as an error instead of reading the container as missing. The cause of the failure at 17:59Z and
+   the pass at 08:15Z on the same Docker server version and format is not established by this record's
+   evidence (9.8.3). After teardown the run lead reported, without a file in `R`, that on this stack host a
+   freshly started container without a healthcheck lacks the `Health` key while older long-running
+   containers still carry it; that would explain the difference, and it is quoted here as the run lead's
+   reading, not as a measurement of this record. The fix is rpg-factory branch `fix/testlab/p6-health-key`
+   (`stack_uptime` reads `{{json .}}` and parses it in Python). Until it is
+   fixed, every external-stack `preflight-soak` and every `--require-clean-host` run on this stack host
+   fails P6 and S09 cannot start.
+2. **PR #180 is untested on the stack.** #177 (`combat_effect`), #178 (`docker exec` trace fetch) and #179
+   (bind trace store and `rows_dropped`) have no reading. A repeat is their first test, and its
+   expected values need their own pre-registration in a new section, committed before its preflight (the
+   9.8.0 values may be reused, but they are not in force for another attempt by this record).
+3. **A repeat of option C** needs #181 resolved at a testlab revision recorded before the run (or a P6
+   amendment written before the run, not after it), a fresh GO and window, and a new pre-registration. P3 is
+   measured and passes at `4f42c023`, and P1-P5 and P7 passed again on this workstation (9.8.3), so those are
+   not the obstacle.
+4. **VM-side:** the 1-min load stayed 0.83-2.14 with no runner worker (9.8.3), so the step 0a condition
+   stays replaced by the base record 4.2 bucket flags.
+5. **G3 and #473** stay open. The write-back is the task lead's step and quotes 9.8.1 (BLOCKED at P6, no
+   scenario reading).
