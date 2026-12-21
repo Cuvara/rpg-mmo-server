@@ -784,9 +784,9 @@ func WriteChurnJudgement(w io.Writer, j *ChurnJudgement) {
 	}
 	fmt.Fprintf(w, "  log: %d lines (%d JSON, %d non-JSON), hold_state %d (%s), malformed %d\n",
 		j.Log.Lines, j.Log.JSONLines, j.Log.NonJSONLines, j.Log.HoldStateLines, kindSummary(j.Log.ByKind), j.Log.Malformed)
-	fmt.Fprintf(w, "  samples %d for %d drops   evaluated %d   clean pass %d/%d (entity fail %d, position fail %d, hp fail %d)   damaged_before_hold %d (restored %d / not restored %d)   unevaluable %d",
+	fmt.Fprintf(w, "  samples %d for %d drops   evaluated %d   clean pass %d/%d (entity fail %d, position fail %d, hp fail %d)   damaged_before_hold %d (restored %d / explained %d / not restored %d)   unevaluable %d",
 		j.SampleCount, j.Drops, j.Evaluated, j.CleanPass, j.Clean, j.EntityFail, j.PositionFail, j.HPFail,
-		j.DamagedBeforeHold, j.DamagedRestored, j.DamagedNotRestored, j.Unevaluable)
+		j.DamagedBeforeHold, j.DamagedRestored, j.ExplainedByPostResumeDamage, j.DamagedNotRestored, j.Unevaluable)
 	if j.Unevaluable > 0 {
 		fmt.Fprintf(w, " (%s)", failureSummary(j.UnevaluableReasons))
 	}

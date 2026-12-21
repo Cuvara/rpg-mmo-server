@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- churnjudge hold-damage margin now uses a named 100 ms window rounded to base ticks at the recorded simulation Hz; summaries include explained post-resume damage in the damaged-sample bracket.
 
 - G5 churn-only bounded DAMAGE/HEAL recording from every observing bot, with
   connection-scoped handle resolution, cross-observer deduplication, explicit

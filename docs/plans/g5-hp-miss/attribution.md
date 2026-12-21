@@ -50,7 +50,7 @@ combat), 4 below 100.
 The player was in active combat: hp 54 at the previous hold (13:41:49Z), 23 at the record,
 17 at hold start.
 
-## Conclusion (pending direct evidence)
+## Conclusion (hypothesis remains after the not-reproduced re-run)
 
 The timing and the code favour (a): one enemy hit of `MinDamage` landed during the in-reach window
 between reattach and the first keyframe. A restore defect is not supported: the reattach path writes no hp, the hold excludes

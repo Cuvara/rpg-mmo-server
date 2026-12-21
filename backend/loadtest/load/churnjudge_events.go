@@ -1,6 +1,18 @@
 package load
 
-import "github.com/duycuong/rpg-mmo/shared/messages"
+import (
+	"math"
+
+	"github.com/duycuong/rpg-mmo/shared/messages"
+)
+
+// churnJudgeHoldMarginSeconds is the uncertainty window around the estimated
+// reattach tick. It is converted to base ticks for the recorded simulation Hz.
+const churnJudgeHoldMarginSeconds = 0.1
+
+func churnJudgeHoldMarginTicks(hz float64) float64 {
+	return math.Round(churnJudgeHoldMarginSeconds * hz)
+}
 
 // explainChurnHP only refines an otherwise evaluable sample. A missing cancel
 // line cannot establish the hold boundary, so it never explains an HP miss.
@@ -31,6 +43,7 @@ func explainChurnHP(js *JudgeSample, h HoldStateLine, s ChurnSample, reconnects 
 	}
 	expected := h.HP
 	postResumeOnly := true
+	holdMarginTicks := churnJudgeHoldMarginTicks(hz)
 	for _, e := range events {
 		if e.TargetID != s.UserID || e.Tick <= h.Tick || e.Tick > s.After.Tick || e.Amount < 0 {
 			continue
@@ -51,7 +64,7 @@ func explainChurnHP(js *JudgeSample, h HoldStateLine, s ChurnSample, reconnects 
 		case messages.GameEventDamage:
 			expected -= int(e.Amount)
 			js.ObservedDamage += int(e.Amount)
-			if float64(e.Tick) < tick-6 {
+			if float64(e.Tick) < tick-holdMarginTicks {
 				js.DamageDuringHold++
 			}
 		case messages.GameEventHeal:

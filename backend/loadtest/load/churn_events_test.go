@@ -1,11 +1,34 @@
 package load
 
 import (
+	"bytes"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/duycuong/rpg-mmo/shared/messages"
 )
+
+func TestChurnJudgeHoldMarginRoundsAtRecordedHz(t *testing.T) {
+	if got := churnJudgeHoldMarginTicks(60); got != 6 {
+		t.Fatalf("60 Hz margin = %v ticks, want 6", got)
+	}
+	if got := churnJudgeHoldMarginTicks(50); got != 5 {
+		t.Fatalf("50 Hz margin = %v ticks, want 5", got)
+	}
+}
+
+func TestChurnJudgementSummaryAccountsForExplainedDamage(t *testing.T) {
+	var out bytes.Buffer
+	WriteChurnJudgement(&out, &ChurnJudgement{
+		SampleCount: 3, Drops: 3, Evaluated: 3,
+		DamagedBeforeHold: 3, DamagedRestored: 1,
+		ExplainedByPostResumeDamage: 1, DamagedNotRestored: 1,
+	})
+	if !strings.Contains(out.String(), "damaged_before_hold 3 (restored 1 / explained 1 / not restored 1)") {
+		t.Fatalf("summary does not account for explained damage:\n%s", out.String())
+	}
+}
 
 func TestChurnEventRecorderDeduplicatesDifferentSourceVisibility(t *testing.T) {
 	for _, hits := range []int{1, 2} {
