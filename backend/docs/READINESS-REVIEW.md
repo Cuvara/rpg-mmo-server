@@ -79,6 +79,7 @@ container, 50 players), with 300 enemies, on the one container shape measured**.
 | O4 | Release and rollback drills | CONDITIONAL | Server image release 224 s, rollback 4.5 s, roll-forward 4.3 s, each followed by a passing sealed smoke (`drills/2026-12-10-release-rollback.md` §2). Tenant deploy rollback worked in L12 (4.68 s deliberate). Migration release drill 2026-12-16 (UTC 2026-12-15): additive drill-only migration 005 released (game-state schema 4 to 5), previous image rolled back against schema 5, then rolled forward; each followed by a passing sealed smoke (10 passed, 0 failed, 0 skipped, four smokes 40/0/0), the previous image saved and reloaded a player row, VM restored and hold cleared (`drills/2026-12-16-migration-release.md` §2, §3). Client revert dry run: the latest SGL pin bump reverted cleanly in an isolated clone and all three package-pin checks passed (`drills/2026-12-16-client-revert-rollback.md`) | Migration drill used a throwaway additive migration on locally built images, not a registry-pinned image or the CD stack; no existing migration is backward incompatible, but 003 needs an XP reconciliation after an old image writes `character_state.xp`; the previous image logs no warning for an unknown newer schema row (`NullLogger`). Client revert: Unity compile, EditMode tests and CI are NOT_RUN, and a revert of Netcode/DOTS API adoption is not drilled; release stopped Nakama for about 3.7 min (2026-12-10) | Project owner (client revert Unity compile/CI step, `drills/2026-12-16-client-revert-rollback.md` "CI and Unity: NOT_RUN") |
 | O5 | Automatic CD with the measurement hold | CONDITIONAL | `cd.yml` deploys `develop` to the test VM; `deploy-hold` job and `deploy-hold.sh` exist (`CICD.md` "test-cloud"; `measurements/README.md`). Latest run `49283697280` success | No required reviewer on `test-cloud` since 2026-12-14, so the hold is the only guard; three failed runs the same day (`49280483854`, `49278384596`, `49273591079`); CD never deploys a tenant | Project owner (reviewer decision, recorded) |
 | O6 | Nightly remote smoke | PASS | Scheduled runs succeeded on 2026-12-11, -12, -13, -14 (`48774350918`, `48970867124`, `49094005619`, `49260087180`) | `--skip-db`, test stack only, no tenant; scheduled runs start about 11-14 h after the 22:17 UTC cron time (unexplained) | n/a |
+| O7 | Seven-day burn-in of the manual stack (R8) | CONDITIONAL (shortened: 97 h of 168 h, owner decision 2026-12-21; PASS for the shortened window, not the seven-day result) | `burnin-20261217`, record `docs/measurements/2026-12-17-burn-in.md` section 9, START `2026-12-17T02:02:40Z`, cut `2026-12-21T03:02:40Z`. Analyzer verdict **PASS** with `--cut`, exit 0: R1 5 scheduled smoke runs, 4 required, 0 bad (`49959041819`, `50201514212`, `50424155032`, `50562177559`, `50706366730`); R2 0 unplanned of 22 in-scope events, each covered by a succeeded `Deploy manual rpg-mmo-meta` job of a CD run (5 intervals, 6 runs); R3 97 of 98 hourly slots (98.98%); R4 4 successful offsite backups, longest interval 24.04 h against 26 h; R5 restore spot-check PASS 11 of 11 checks on the set `20261220T032133Z`. The pre-registered window reads INCOMPLETE as of the cut (R1, R3, R4 open) | 71 of 168 h not covered; the seven-day claim is not proven until the addendum (record 9.9, after 2026-12-24T02:33Z). One shared VM, one stack, no tenant. "No unplanned restart" is not "no downtime": CD recreated the stack 6 times. The root disk reached 100% on 2026-12-17 and CD run `49968014786` failed with `No space left on device` (no in-scope container changed). No availability percentage and no RTO follow from it (see 4.7) | Project owner (accepted the early run); run lead (addendum, then uninstall of the collector) |
 | P1 | Sell Starter (1x25) | CONDITIONAL | `TIER-SIZING.md` §4.2 "fully covered" for G1, G2, G7 | Rides on every CONDITIONAL and FAIL above; G3 open | Project owner |
 | P2 | Sell Plus (1x50) | CONDITIONAL | Owner decision 2026-12-14; G1 and G2 pass at 50 (`i1-20261210-p050-r1..r3`) | G1 margin to the last pass is a factor of 2, not 4 (TIER-SIZING §4.1 item 5); the 8.33 ms gate is an ASSUMPTION | Project owner |
 | P3 | Sell Standard (2x25) | FAIL | Not provisionable (#566); two loaded containers on one host UNKNOWN (TIER-SIZING §3.2 run 2); #557 open | Owner decision 2026-12-14 accepts the risk but says Standard waits for the run and #557 (TIER-SIZING §4.3) | #566, #557 |
@@ -687,6 +688,57 @@ not a tenant; the cron is `17 22 * * *` (22:17 UTC) while the scheduled runs wer
 09:41Z and 11:51Z, a delay no source explains; the 2026-12-14 run joined `map_01` once at 09:59:53Z
 in the middle of the I3-WAN soak (WAN §7).
 
+### 4.7 Seven-day burn-in (R8) — CONDITIONAL (shortened window, PASS for 97 h)
+
+Record `docs/measurements/2026-12-17-burn-in.md` (pre-registered 2026-12-17; results in section 9;
+evidence in `docs/measurements/2026-12-17-burn-in/`; analyzer `deploy/host/burn-in-analyze.py`). The
+question was whether the manual stack `rpg-mmo-meta` on the cloud test VM runs seven days with no
+unplanned restart, a passing nightly smoke every night, an off-host backup at least every 26 h, and a
+working restore of the newest set on day 3-5.
+
+**Verdict, shortened.** The owner decided on 2026-12-21 to run phase 2 early. The cut is
+`2026-12-21T03:02:40Z` = START + 97 h: **97 h of 168 h (57.7%)**. Over that window the analyzer
+printed **PASS**, exit 0, for all five rules:
+
+| Rule | Verdict | Evidence |
+|---|---|---|
+| R1 Nightly smoke | PASS | 5 scheduled runs, 4 required (`floor(97 / 24)`), none bad or in progress |
+| R2 Zero unplanned restarts | PASS | 22 in-scope events, all PLANNED by 5 CD deploys; 0 unplanned. No in-scope `restart_policy`, `oom`, `disappeared` or `host_reboot` event; Postgres and Redis never restarted |
+| R3 Hourly coverage | PASS | 97 of 98 slots (98.98%), no gap over 2 h |
+| R4 Backup interval | PASS | 4 successful completions, longest interval 24.04 h against 26 h |
+| R5 Restore spot-check | PASS | run `20261220T061115Z-231151-30599`, set `20261220T032133Z`, 11 of 11 checks, 26 s total (information, not an RTO) |
+
+The same data without `--cut` reads **INCOMPLETE** (R1, R3 and R4 open because the window is open). An
+earlier version of the analyzer printed a false R4 FAIL in that case; it was fixed in phase 2 (record
+9.7).
+
+**Limits of this verdict.**
+
+- **It is not the seven-day result.** 71 hours are not covered and the last 55 minutes before the cut
+  have no snapshot. The addendum (record 9.9) runs the pre-registered window after
+  2026-12-24T02:33Z and confirms or revises the result. Until then quote it as "PASS for 97 h".
+- **One stack on one shared VM.** No tenant stack is covered: no tenant restart, backup, alerting or
+  smoke (record 1.1; 4.2 and condition A still apply).
+- **Planned is not "no downtime".** CD recreated the gateway and both game servers in 5 intervals (6
+  deploys). R2 classifies those as planned.
+- **Wrong expectations are marked in record 9.6.** The nightly run is created 00:57Z to 02:24Z, not
+  09:41Z to 16:02Z as 4.6 and the pre-registration state. The disk alerts did not fire the whole
+  window: the root disk reached 100% on 2026-12-17 at 04:07Z before the owner grew the volume from 30
+  GB to 50 GB, CD run `49968014786` failed with `No space left on device`, and the alerts fired again on
+  2026-12-20 at 82% to 86% when other lanes filled the disk. `GatewayRedisUnreachable` never appeared
+  (#578).
+- **Two Prometheus targets (`gateway`, `gameserver`) were down for the whole window**, and the game
+  servers export no `process_start_time_seconds` row, so their restart evidence is the collector only.
+  The cause of the down targets was not investigated.
+- **Backups.** R4 shows the timer's service exited successfully about every 24 h. It is a schedule, not
+  the age of data at a loss, and only one set was restored.
+
+**What it gives the SLO draft (backlog 10.7, `hosting-platform` `docs/slo.md`).** Evidence for the "Backup
+RPO, host-level set" row (interval 24 h 2 min 12 s against the 26 h target) and for the host-level part of
+"Backup frequency". It does **not** measure alert delivery, RTO, retention, support or the status page,
+and it supports **no availability percentage** (`slo.md` section 4). Record 9.11 lists the cells the
+`hosting-platform` owner may update.
+
 ---
 
 ## 5. Product readiness for the concierge pilot
@@ -984,7 +1036,8 @@ open.
 `docs/measurements/README.md`, `2026-12-09-load-d1.md`, `2026-12-10-load-i1.md`, `2026-12-09-bandwidth-i2.md`
 (through `READINESS-GATES.md` G2), `2026-12-09-soak-i3.md` (through G3), `2026-12-09-churn-i4.md`
 (through G5), `2026-12-14-churn-546.md`, `2026-12-14-graceful-544.md`, `2026-12-14-soak-wan-i3.md`,
-`2026-12-16-g1-ab.md` (G1 A/B and dedicated host), `internet-smoke-a5a6.md`; `backend/deploy/docs/TENANTS.md`, `TENANT-ISOLATION.md`,
+`2026-12-16-g1-ab.md` (G1 A/B and dedicated host), `2026-12-17-burn-in.md` and its evidence directory
+`2026-12-17-burn-in/` (R8, section 4.7), `internet-smoke-a5a6.md`; `backend/deploy/docs/TENANTS.md`, `TENANT-ISOLATION.md`,
 `DISASTER-RECOVERY.md`, `SECURITY.md`, `MONITORING.md` (Alerting), `RUNBOOK-CLOUD-VM.md` (§0, §5,
 §12, §13 headings), `CICD.md` (test-cloud), `REMOTE-SMOKE.md`, `drills/2026-12-09-dr-drill.md`,
 `drills/2026-12-10-release-rollback.md`, `drills/2026-12-10-release-verification.md`,
@@ -1003,9 +1056,13 @@ open.
 `soak-i3-cloudsoak-20261209T042551Z`, `soak-i3-cloudctrl-20261209T041457Z`; `soak-wan-i3-20261214T095017Z`;
 `churn-i4-*` (via G5); `churn546-c0-ctrl-20261214T065434Z`, `churn546-c1-abrupt-20261214T070730Z`,
 `churn546-c2-graceful-r2-20261214T075502Z`, `churn546-c3-abrupt-long-r2-20261214T080846Z`;
-`churn544-c2-graceful-20261214T105959Z`; `20261023T071851Z-S09-i9fl`; `20261210T075635Z-A5-tls`.
+`churn544-c2-graceful-20261214T105959Z`; `20261023T071851Z-S09-i9fl`; `20261210T075635Z-A5-tls`;
+burn-in `burnin-20261217` (spot-check run `20261220T061115Z-231151-30599`, set `20261220T032133Z`).
 GitHub Actions runs: `48554995576`, `48555239267`, `48555453307`, `48774350918`, `48970867124`,
-`49094005619`, `49260087180`, `49283697280`, `49280483854`, `49278384596`, `49273591079`.
+`49094005619`, `49260087180`, `49283697280`, `49280483854`, `49278384596`, `49273591079`; burn-in
+nightly smoke `49959041819`, `50201514212`, `50424155032`, `50562177559`, `50706366730`; burn-in CD
+`49959774909`, `49968014786`, `49979784401`, `49985332207`, `50612156167`, `50617817074`,
+`50638312526`, `50646523098`, `50670660278`.
 
 **Issues:** rpg-mmo-server #205, #425, #427, #445, #455, #456, #473, #506, #507, #544, #545, #546, #550, #557,
 #560, #561, #562, #563, #564, #566, #567, PR #565; hosting-platform#6; StudioHub#15.
