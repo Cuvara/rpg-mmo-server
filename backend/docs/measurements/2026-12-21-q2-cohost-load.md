@@ -1,0 +1,481 @@
+# Co-hosted Standard tenant: two loaded map-server containers on one host (Q2, #566, 2026-12-21)
+
+**Status: PRE-REGISTERED 2026-12-21. Sections 1-3 only; no run has happened.** Sections 1-3 are
+written before the generator instance is started, before the throwaway tenant is provisioned and
+before any load runs; the commit that adds them is the proof of order. The results directory is
+named after the short sha of that commit: `backend/loadtest/results/2026-12-21-q2co-<shortsha>/`.
+Results go into sections 4 and later and do not edit sections 1-3: a wrong expectation is marked in
+the results, not corrected here. **Feasibility (2.6): FEASIBLE on paper, with fourteen conditions
+checked at setup time; each one stops the session with a named reason instead of a workaround. The
+root-disk condition is the likeliest to stop it.** No run id of this record exists yet. No result,
+verdict or measured number is stated in this file.
+
+## 1. Claim under test
+
+`TIER-SIZING.md` 3.2 (closing run 2) and 4.3 item 1 say that two map-server containers loaded at
+once on one host are **UNKNOWN**, and that this run must close before the first Standard customer
+goes live. `READINESS-REVIEW.md` condition 11 repeats it ("close #557 and run the co-hosted load
+before any second map-server container per tenant"). Issue #566 made the Standard shape
+provisionable (`tenant.sh provision <id> --tier standard`, TENANTS.md "Standard tier: two map
+servers"); #557 (idle `map_02` memory) is measured and fixed (`2026-12-15-map02-memory-557.md`).
+What is still missing is one reading of **both containers carrying their 25 players at the same
+time, in one real Standard tenant stack, with `docker stats` on both**.
+
+Questions, in order, each with a rule in 3.3-3.6 that fixes in advance what counts as an answer:
+
+1. **Absolute.** With `map_01` and `map_02` of one Standard tenant each carrying 25 sealed players
+   at once, does each container meet the gate values (base-tick p99, overruns, downstream, memory,
+   snapshot gap, no failed player, host memory headroom, database connection budget)? Rules P1-P10.
+2. **Co-hosting effect.** Does loading the second container move the first one? The control arm
+   (3.7) is the same tenant, same host, same binary with `map_01` loaded and `map_02` up and idle.
+   Control rule 3.4.
+3. **Per-container footprint.** CPU and memory of both map-server containers (and of the tenant's
+   other six services) from `docker stats`, idle, with one container loaded and with both loaded.
+4. **Shared resources of the stack.** Host MemAvailable and busy, and the `gamestate` database role's
+   connection count against its limit of 20 (budget `2 x 8 + 4 = 20`, issue #565), which two
+   container pools share.
+5. **Clean teardown.** The throwaway tenant, its volumes, its temporary firewall rules and the
+   deploy hold leave nothing behind.
+
+**What this is not.** Not a capacity figure and not a players-per-server ceiling (ADR-7): the load is
+one fixed cell, 25 + 25. Not a price, not a CCU claim and not a tier-density figure (the density
+record `2026-12-17-tenant-density.md` measured N Starter stacks on a dedicated host; this is one
+Standard stack on the shared test VM). Not an isolation result (J1) and not a result for the 2 x 50
+or 50 + 25 mixes.
+
+## 2. Object measured
+
+### 2.1 Tenant stack shape: the Standard tier as provisioned
+
+One throwaway tenant, id `q2co`, provisioned by the real scripts with the pilot defaults:
+`tenant/tenant.sh provision q2co --tier standard --apply`, TLS on (per-tenant self-signed pair),
+`GAMESERVER_SEALED=require`, random per-tenant secrets including `TRANSPORT_KEY` (the KCP datagram
+PSK), limits from `.env.example`, port block `20000 + 100 x slot` of **20 ports** (the lowest free
+slot, resolved at setup and recorded). `TENANTS.md` "Standard tier" and "Port block scheme" give
+the layout: `base+2` game UDP and `base+3` metrics for `map_01`; `base+18` game UDP and `base+19`
+metrics for `map_02`; metrics ports are published on `127.0.0.1` only.
+
+| Service (container `rpgt-q2co-<service>`) | Image | CPU limit | Memory limit |
+|---|---|---|---|
+| `gameserver` (`gameserver-dotnet`, `map_01`, `GAMESERVER_ID gs-dotnet-map_01`) | `rpg-mmo/gameserver-dotnet:dev` | 1.0 | 256 MiB |
+| `gameserver-map02` (`gameserver-dotnet-map02`, `map_02`, `GAMESERVER_ID gs-dotnet-map_02`) | same image | 1.0 | 256 MiB |
+| `gateway` | `rpg-mmo/gateway:dev` | 0.5 | 128 MiB |
+| `nakama` | `heroiclabs/nakama:3.40.0` + `modules/nakama.so` | 1.0 | 1 GiB |
+| `postgres` (meta) | `postgres:16.4-alpine` | 1.0 | 512 MiB |
+| `postgres-game` | `postgres:16.4-alpine` | 1.0 | 512 MiB |
+| `redis` | `redis:7.4-alpine` | 0.5 | 256 MiB |
+| `postgres-game-roles` (one-shot, exits 0) | `postgres:16.4-alpine` | 0.25 | 128 MiB |
+
+Configured sum of the seven long-running services: 6.0 CPU, 2 944 MiB (`TIER-SIZING.md` 1.3: core
+5.0 CPU / 2 688 MiB plus the second map server). Configured, not measured; limits are quotas, not
+reservations. Game server configuration is the compose default for both containers: `SIM_CRITICAL_HZ`
+60, `SIM_WORLD_HZ` 15, AOI 50, enemies on, bots off, Postgres player store (`GAME_DB_URL`, both
+containers share the one `postgres-game` and the `gamestate` role, `CONNECTION LIMIT 20`, pool 8 per
+server, save concurrency 4), Redis registry and events. The two maps are separate worlds: each has
+its own enemy population, so 300 baseline entities exist **per container**.
+
+**Differences from a pilot tenant, stated once (they apply to every run):**
+
+| Pilot procedure | This record | Why |
+|---|---|---|
+| `tenant.sh endpoint <id> --host ... --apply --firewall aws-sg` publishes the host and opens public rules | not run; two temporary ingress rules open only the two game UDP ports, from the generator's private `/32` | no tenant is public; the rules are tracked by id and revoked at cleanup |
+| `tenant.sh deploy <id> --image <release-image>` pins a release image | compose default tags `rpg-mmo/gameserver-dotnet:dev` and `rpg-mmo/gateway:dev`, which must resolve on the VM to the images the running dev stack uses (2.6 F5); revision labels recorded | the tested engine is "the default engine image the operator deploys", not a build of this commit; a build on this VM is not allowed |
+| players log in through Nakama and the gateway | `-join direct`: the gateway and Nakama are up and idle | the gateway's per-source limit (10 per minute) cannot admit 25 players per map from one generator address; I1, G1 and the density run used the same path |
+| platform `monitoring` and `tenant-watch` profiles | not run for this tenant | the tenant watch covers `map_01` only (TENANTS.md); the VM's own monitoring keeps running and is a co-tenant |
+
+### 2.2 Hosts
+
+| | |
+|---|---|
+| Server host | The shared AWS test VM, `m7i-flex.large`: 2 vCPU, about 7.6 GiB RAM, root volume about 29 GB, Docker. It is **shared**: the `rpg-mmo-meta` manual stack (under the seven-day burn-in, `2026-12-17-burn-in.md`, END `2026-12-24T02:02:40Z`), the `rpg-tc-*` test-cloud stack, `studio-hub`, the monitoring stack and the GitHub runners run on it. They are idle background, measured and not controlled (I1 5.3: about a tenth of one core at the median, with spikes). The tenant adds its own compose project `rpg-t-q2co`; nothing else on the VM is created, changed or removed |
+| Load generator | The project's stopped load-generator instance, Name tag `rpg-mmo-loadgen-i1`, `c7i-flex.large`: 2 vCPU, same VPC and AZ as the server host (the generator of I1, `2026-12-10-load-i1.md` section 2). Started from `stopped` only (a host in any other state may be another task's), stopped at cleanup, start and stop times recorded. Nothing else runs on it |
+| Generator binary | `backend/loadtest` at the pre-registration commit, `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath` on the workstation; sha256 and `go version -m` recorded; one binary for every run |
+| Tenant scripts | A `git archive` of `backend/deploy` at the pre-registration commit, extracted to a session directory on the server host, so the VM's develop checkout is not touched. The scripts drive the local Docker daemon and make no network call |
+| Time | `chronyc tracking` read on both hosts at setup and at the end of every run |
+
+The roles are the reverse of the density record (there the shared VM was the generator). This record
+follows I1: the shared VM is the server host, a separate instance is the generator, so tick p99 is
+not measured with the generator on the server's CPU.
+
+### 2.3 Load shape
+
+TIER-SIZING 4.2: Standard = 2 containers x 25 players. One `loadtest` process per map server, bots
+never attack, the I1/density engaged mix, per process:
+
+```text
+-join direct -sealed -encoding proto -movement cluster -baseline-entities 300
+-duration 60s -warmup 5s -ramp 20 -players 25
+-gameserver-addr <server-private-addr>:<base+2 | base+18>
+-server-id gs-dotnet-map_01 | gs-dotnet-map_02   -map-id map_01 | map_02
+-run-id <run id>-m01 | <run id>-m02   -label <run id>   -json result.json
+-gateway-metrics '' -gameserver-metrics ''
+```
+
+- `-run-id` differs per process so user ids (`lt-<run-id>-<idx>`) never collide in the tenant's
+  shared `player_states` table. Fixed ramp 20 players/s, warmup 5 s, window 60 s: the window of each
+  process is `started + ramp + warmup` to `+ 60 s`, as I1 and the density record.
+- The tenant's `JOIN_TOKEN_SECRET` and `TRANSPORT_KEY` reach the generator through a mode-0600 env
+  file created from the controller's memory; a random `JWT_SECRET` fills the flag loadtest insists on
+  (nothing reads it with `-join direct`). No secret appears in argv, in the results directory or on
+  the workstation disk.
+- In arm B the two processes start from one shell command, less than 1 s apart.
+- `-gameserver-metrics ''` is forced: the tenant's metrics ports listen on `127.0.0.1` of the server
+  host, so the generator cannot scrape them. loadtest therefore reports **no received-snapshot
+  ratio** (the density record 13 item 2 lost the `> 1.05` validity check this way). This record
+  computes the ratio after the run instead (2.4, 3.5); a run whose ratio cannot be computed is
+  INVALID, never "ratio not exceeded".
+
+### 2.4 Instruments
+
+| Quantity | Instrument |
+|---|---|
+| Per container CPU and memory (both map servers, all other tenant services) | `docker stats --no-stream --format ...` on the tenant's seven containers in a loop **with `sleep 2` between calls**, timestamped per sample, on the server host. Co-tenant context: one `docker stats --no-stream` of every container at the start and end of each run, not in the loop |
+| CFS throttling per map-server container | `cpu.stat` (`nr_periods`, `nr_throttled`, `throttled_usec`) of each container's cgroup read before and after each run |
+| Tick p50 / p99 / mean, overruns, achieved Hz | per map server, `gameserver_tick_duration_seconds` histogram and `gameserver_tick_overruns_total` from `127.0.0.1:<base+3>` and `127.0.0.1:<base+19>`, plus `/status` (`achieved_tick_hz`, `players_online`, `entities`, `sim_critical_hz`, `sim_world_hz`, `sealed_required`), scraped on the VM once per second over the whole run and once before and once after. p99 is bucket-differenced over each loadtest process's window from the scrapes nearest to its start and end (within 1 s) and interpolated inside a bucket (edges 0.5, 1, 2.5, 5, 10, 25 ms ...); the 8.33 ms limit sits inside the 5-10 ms bucket |
+| Server snapshots sent | `gameserver_snapshots_sent_total` in the same scrapes; received ratio = snapshots loadtest received (per process, from `result.json`) divided by the increase of that counter over the process window |
+| Join, seal, downstream, snapshot interval p99 and max gap, failed players, verdict | loadtest `result.json` per process (`client.*`, `players_failed`, `sealed_players`, `sealed_binding_verified`, `snapshot_interval`, `verdict`) |
+| Host memory, headroom, OOM | `/proc/meminfo` (MemTotal, MemAvailable) and `/proc/vmstat` (`oom_kill`) at 1 Hz on the server host; `dmesg` OOM lines after every run |
+| Host CPU, steal | `vmstat 1` on **both** hosts (`us+sy` busy and `st` steal as % of 2 vCPU) |
+| Database connections | once per second `count(*)` of `pg_stat_activity` for role `gamestate` in the tenant's `postgres-game`, through `docker compose exec -T` (read only); map-server logs scanned for SQLSTATE `53300` after every run |
+| Disk | `df -Pm /` before and after every run and after teardown |
+| Container identity and restarts | `docker inspect` (`StartedAt`, `RestartCount`, `OOMKilled`) for every tenant container and every `rpg-mmo-meta` container before and after every run |
+| Generator context | container list, runner state (`gh api`), `cd.yml` runs (`gh run list`) before every run |
+
+Instrument cautions that are part of the design (MEASUREMENT.md 1 and 2b, density record 13):
+
+- **A paced loop.** The density record's `docker stats` loop had no sleep; with zero containers it ran
+  14 ms apart and made every N=0 control read 58% busy. Here every run, c0 included, must show a
+  median spacing between `docker-stats.log` samples between 1.5 s and 8 s, else INVALID (3.5).
+  The loop's own CPU (`ps` of the CLI loop and the scrapers) is recorded per run; it is common to
+  every arm.
+- **A flat zero needs a liveness signal.** Overruns 0, `oom_kill` 0 and `53300` 0 are read next to
+  `gameserver_tick_duration_seconds_count` advancing at about 60 Hz in the same window. The overrun
+  counter is proven live at 100+ players (I1 3.5), not at 25: a 0 here is "no overrun counted". There
+  is no positive control for `oom_kill` (it would mean killing a container).
+- **The right object.** Per run the controller checks that the intended containers carried the
+  players: `players_online` peaks at 25 on each loaded map server and stays 0 on an idle one. A run
+  where the 25 landed on the wrong container is INVALID.
+
+### 2.5 Operating rules on the shared VM
+
+Written into the record because the VM is shared, the burn-in is running, and the other lanes use it.
+
+1. **Deploy hold.** Read both hold files (the current and the legacy path the earlier sessions read)
+   first and **wait** (up to 30 min) while another task holds either; take the hold as
+   `task=q2-cohost-load` with a **20-minute expiry**, renewed before every run (and before every
+   setup or teardown step that changes something on the VM), only while this session changes or
+   times something there. Clear it after (ours only; another task's is never touched). Check `cd.yml`
+   before every run; a deploy changes `:dev` tags and container sets.
+2. **Never touch `rpg-mmo-meta`** (burn-in rule R2). No `docker stop|restart|rm|exec` on any container
+   outside project `rpg-t-q2co`, no compose command outside it, no change to its volumes, networks,
+   env or images. Reads (`docker inspect`, `docker stats`, `docker ps`) change nothing. Never kill a
+   process by image name or by a broad pattern; only the PIDs this session started.
+3. **Stay out of the nightly smoke window.** The scheduled remote smoke is created about
+   09:41Z-16:02Z (burn-in 5). No tenant container runs between 09:41Z and 16:02Z: the session starts
+   after 16:15Z, or finishes teardown before 09:30Z, with the 3 h cap of 3.6 inside that.
+4. **Record the exact UTC window** (first tenant start to last container removed) for the burn-in
+   addendum. No planned-window row is requested: no `rpg-mmo-meta` container is touched, so any
+   `rpg-mmo-meta` event inside the window is a finding, not a planned event.
+5. **Network.** Only temporary rules, tracked by rule id: ingress UDP to the tenant's two game ports
+   (`base+2`, `base+18`) from the generator's private `/32`; an SSH `/32` for the workstation only if
+   the server host is not reachable another way. Description `temp q2co 2026-12-21`. Revoked at
+   cleanup and verified absent. No other port is opened; metrics, database, Redis and Nakama ports
+   stay on `127.0.0.1`.
+6. **Writes on the VM** are limited to this session's directory (extracted scripts, tenant state, a
+   session-owned `TENANT_BACKUP_ROOT`, samplers' output), the tenant's own compose project and the
+   hold file; the directory is removed at cleanup. The Nakama plugin `nakama.so` is read from the dev
+   stack and copied, not moved.
+7. **Purge with a writable backup root.** The density purge failed because the login user could not
+   create the default `/var/backups/rpg-mmo-tenants` for the backup lock. This session sets
+   `TENANT_BACKUP_ROOT` to a session-owned writable directory before the first tenant command, runs
+   `purge` as a dry run during setup to prove it, and uses the same value at teardown.
+8. **No identifier leaks.** No public or private IP, host name, instance id beyond what committed
+   records already cite, secret, key or token appears in any file of the results directory or in this
+   record. Every evidence file passes through a mask (IPv4 to `<addr>`, every secret value the
+   controller saw to `<secret>`) and an audit scan of the results directory runs before commit.
+
+### 2.6 Feasibility (checked at setup, before any run)
+
+Only F1 can be checked from the repository today; the rest need the VM and are checked in order
+before the first timed run. A failed condition is a stop with its reason: the remaining arms are
+NOT RUN and the record is marked BLOCKED with it. There is no workaround in this plan.
+
+| # | Condition | Stop reason if false | State today |
+|---|---|---|---|
+| F1 | Standard provisioning is on `develop` and in the archive: `tenant/compose.map02.yml`, `tier-tenant.sh` and `provision ... --tier standard` (commit `c4033230`, ancestor of `origin/develop`; TENANTS.md "Standard tier") | `tier` | **Yes** (file present at the base of this branch) |
+| F2 | `tenant.sh provision q2co --tier standard` (dry run) prints `Tier: standard`, 20 ports and the budget line `2 x 8 + 4 = 20 <= 20`, and writes nothing; id `q2co` has no registry row, env file, retired state or purge record | `provision-plan` / `id-in-use` | not checked |
+| F3 | Deploy hold free (both files), `cd.yml` has no queued or in-progress run | `hold` / `cd` (after the 30 min wait) | not checked |
+| F4 | `rpg-mmo-meta` is healthy before start: every container running, no `restart_count` change and no OOM flag over the last hour; its `StartedAt` values are recorded as the baseline for the restart stop rule | `meta-unhealthy` (a restart could not be attributed) | not checked |
+| F5 | Images present, no pull of project images and no build: `rpg-mmo/gameserver-dotnet:dev` and `rpg-mmo/gateway:dev` resolve to the images the running dev stack uses (image ids and revision labels recorded); `heroiclabs/nakama:3.40.0`, `postgres:16.4-alpine`, `redis:7.4-alpine` present locally | `image` | not checked |
+| F6 | `modules/nakama.so` can be copied from the dev stack into the archive tree, and the dev stack runs Nakama 3.40.0 (`start --apply` refuses without it, #562) | `plugin` | not checked |
+| F7 | **Memory:** MemAvailable on the VM at setup is at least **1 500 MiB**. Arithmetic: the 10% stop line is 0.10 x MemTotal (about 780 MiB for 7.6 GiB; MemTotal is read at setup), the tenant is expected to take at most about 430 MiB (3.2), plus a margin of about 290 MiB | `memory` | not checked; no committed record gives this VM's MemAvailable |
+| F8 | **Root disk:** free space on `/` is at least **1.5 GiB** before provisioning. Evidence of tightness: the root volume read 92-93% used with 2.34-2.41 GB available on 2026-12-17 (`RUNBOOK-CLOUD-VM.md` 11 "Disk hygiene"); the tenant is expected to add about 100-300 MiB; the stop line during the run is 512 MiB (3.6 S4). No cleanup, `docker prune` or volume resize is authorised by this plan | `disk` | not checked; likeliest stop |
+| F9 | The tenant's whole block `base .. base+19` is free on the VM (`ss -lntu`), and the allocator picks a slot outside every `environments.tsv` and `tenants.tsv` row | `port` | not checked |
+| F10 | On the VM: `docker compose` supports `config --environment` and `config --format json`; `sudo -n chown` works (TLS key ownership); `openssl`, `python3` and `flock` exist | `tooling` | not checked |
+| F11 | Generator: state is `stopped` before start, same VPC and AZ, reaches the VM's private address on UDP after the temporary rule; the Go binary builds; `chronyc tracking` is synchronised on both hosts (offset under 0.2 s) | `generator` / `clock` | not checked |
+| F12 | AWS CLI access works from the workstation for `describe-instances`, start and stop of the generator, and the security-group rule add, revoke and describe | `aws` | not checked |
+| F13 | `TENANT_BACKUP_ROOT` is a writable session-owned directory and the purge dry run of `q2co` (after a dry deprovision plan) exits 0 | `purge` | not checked |
+| F14 | Smoke after the tenant is up: 5 players for 15 s on `map_01`, then on `map_02`, each joins, seals and verifies 5/5; `/status` of both servers reads `sealed_required` true, `sim_critical_hz` 60, `sim_world_hz` 15 and the expected map id; the 5 players appear only on the targeted container | `smoke` / `shape` | not checked |
+
+**Verdict: FEASIBLE on paper.** F7 and F8 are the conditions the shared VM is most likely to fail.
+
+## 3. Expected values and rules (written before any run)
+
+### 3.1 Reference values used
+
+| Quantity | Value | Source |
+|---|---|---|
+| Map server, 25 players, I1 mix, 1 vCPU / 256 MiB, same VM | CPU median 7.6% (max 17.2%) of the quota; `docker stats` memory max 53 MiB (working set 76); no CFS throttling; tick p99 0.99 ms (0.99-1.48), mean 0.23 ms, highest non-empty bucket at most 5 ms (5-10); 0 overruns; 60.00 Hz; downstream 28.4 KiB/s (28.3-29.2) = 29.0 KB/s; snapshot interval p99 70.4 ms; shed 0.87%; received ratio 1.012 | `i1-20261210-p025-r1..r3` (I1 5.2, `TIER-SIZING.md` 1.4 and 2.1) |
+| Same, dedicated host | tick p99 0.93 ms (0.92-0.94), mean 0.216 ms, 0 overruns; CPU median 7.7%; `docker stats` max 51-52 MiB; snapshot interval p99 69.2-71.8 ms; host busy 6.0% at 25 against 2.0% idle | `g1ab-20261216-b-p025-r1..r3` (G1 A/B 5) |
+| Both containers loaded, 25 each, dev PC | `docker stats` max 45.8-48.2 MiB each, tick p99 0.50 ms each, 25 of 25 joined | `m557-20261215-loaded2-base`, `m557-20261215-loaded2-fix` (`2026-12-15-map02-memory-557.md` 4.4) |
+| Map server idle | CPU median 0.90-0.95% of the quota, `docker stats` 17.2-27.8 MiB, every tick in the first (at most 0.5 ms) bucket; a fresh `map_02` idles within 0.2 MiB of `map_01` after the #557 fix | `i1-20261210-c0-idle-r1`, `-r2`; `m557-20261215-idle-after` |
+| Host busy on the shared VM, I1 co-tenants, `docker stats` every 2 s | idle control 16.0-17.5% of 2 vCPU; +5 to +6.5 points with one container at 25 players; steal at most 1%; generator busy median 6% (max 26%) at 25 | I1 5.1, 5.2 |
+| Starter tenant footprint on a 2-vCPU host | `docker stats` six-service sum 156.3 MiB idle, 162.9 loaded; MemAvailable drop per tenant 214.8 MiB idle, 221.4 loaded; root disk 94 MiB per tenant start; start to ready 14-15 s | `dens-20261217-*` (`2026-12-17-tenant-density.md` 14.2, 14.4) |
+| Tenant services idle (`docker stats`, MiB) | gateway 12, Nakama 31-36, Postgres meta 42-45, Postgres game 42-47, Redis 5-6 | `i1-20261210-c0-idle-r1`, `-r2` (`TIER-SIZING.md` 1.4) |
+| `gamestate` connections at simultaneous release of 25 players | peak 5 of the limit 20, 0 `53300`, 150 of 150 persisted (six cells) | `churn545-c0-r1-20261215T180049Z` .. `churn545-c2-r2-20261215T190944Z` (`2026-12-15-churn545-fix.md`) |
+| Gate values | base-tick p99 `< 8.33 ms` (half of `1/SIM_CRITICAL_HZ`; ASSUMPTION), `16.67 ms` reported beside it; downstream `< 50 KB/s`; snapshot gap 250 ms (policy, unvalidated, G3 open); snapshot period `1/SIM_WORLD_HZ` = 66.67 ms | `READINESS-GATES.md` G1, G2, G3; loadtest README "Verdict" |
+
+Unit rule (TIER-SIZING rule 4): loadtest prints KiB/s, the gate is KB/s; 1 KiB/s = 1.024 KB/s, so
+50 KB/s = 48.83 KiB/s. Both are written wherever a figure sits near the gate.
+
+### 3.2 Expected values
+
+Point value with the range I would not be surprised by. "Per container" values are for **each**
+loaded map server, in A (`map_01` only) and in B (both).
+
+| Quantity | Expected | Reason |
+|---|---|---|
+| **Base-tick p99 per loaded container** | **1.0 ms** (0.9-1.5) in A and in B | I1 0.99 (0.99-1.48), G1 A/B 0.93; the buckets near 1 ms quantize it |
+| Base-tick mean; highest non-empty bucket | 0.23 ms (0.2-0.3); at most 5 ms (2.5-10) | I1 5.2 |
+| Overruns in the 60 s window, per container | **0** (0-1) | I1 and G1 A/B read 0 at 25 and 50; the counter is proven live only from 100 |
+| Achieved tick, `/status` | 60.00 Hz (59.9-60.0) per container | I1 |
+| **Container CPU per loaded container**, median / max, % of the 1-vCPU quota | **7.6 / 17** (6-10 / 12-30) | I1 7.6 / 17.2; G1 A/B 7.7. `docker stats` every 2-4 s sees a smaller max than the 1 s counters did |
+| CFS throttled periods | 0 | I1: none up to 100 players |
+| **`docker stats` memory max per loaded container** | **50 MiB** (45-60) | I1 53, G1 A/B 51-52, m557 45.8-48.2 |
+| Idle `map_02` in A: CPU median / memory | 0.8% (0.5-1.5) / 22 MiB (17-30); every tick at most 0.5 ms | I1 idle, m557 idle after the fix |
+| Downstream per client, per container | **28.4 KiB/s** (27-30) = **29.0 KB/s** (27.6-30.7), the same in A and B | I1; the maps are separate worlds with their own 300 enemies, so a second loaded map does not change a client's bytes |
+| Snapshot interval p99, per process | 70 ms (68-75); bound 133.3 ms (2 x 66.67) | I1 70.4, G1 A/B 69.2-71.8 |
+| Snapshot max gap, per process | **100 ms** (80-170); bound 250 ms | no committed 25-player reading of the max; I3 (10 bots, 3 600 s) max 85.4 ms, WAN soak 196.6 ms. This is the least anchored expectation here |
+| Received ratio (computed, 2.4) | 1.01 (0.99-1.03) | I1 1.012; window-edge effect, validity bound 1.05 |
+| Failed players, sealed binding verified | 0 failed; 25 of 25 sealed and verified, per process | I1, G1 A/B, m557 |
+| **Co-hosting effect on a container's p99** (B minus A) | **none**: B median within the A range; difference at most 0.3 ms | the two loaded containers need about 2 x 8% of one vCPU, the whole demand about 35% of 2 vCPU (below), so the host is not CPU-contended |
+| Host busy, median of the run window (% of 2 vCPU) | c0 **21** (14-32); A **26.5** (18-38); B **32** (22-46) | I1 control 16.0-17.5 plus about 4 points for an idle Standard tenant (density idle refit 4.01 per Starter tenant) plus the burn-in collector; A adds +5.5 (3.5-8) (I1 +5 to +6.5, G1 A/B +4); B adds about twice that over c0 (+11, 7-16), that is **B over A about the A increment over c0**. A reading far above 2 x the A increment is super-linear and is reported |
+| Host steal, server / generator | at most 1% median, max at most 3% / at most 1% | I1 steal max 1% |
+| Generator busy median (% of 2 vCPU) | A 7 (4-14), B 14 (8-26) | I1 6% at 25; B runs two processes |
+| Host MemAvailable drop from the pre-tenant baseline | tenant idle (c0) **250 MiB** (190-340); A 280 (210-370); B **310** (230-430) | density slope 214.8 idle / 221.4 loaded for six services, plus a second map-server container (about 25 MiB idle, 50 loaded in `docker stats`, plus its `containerd-shim` and `docker-proxy`) |
+| Minimum MemAvailable in B | at least baseline minus 430 MiB; the 10% line (about 780 MiB) is not reached if F7 held | F7 arithmetic |
+| Tenant `docker stats` sum (7 services), MiB | c0 **181** (140-220); A 188 (150-230); B **213** (170-260) | density 156.3 / 162.9 for six services with one map server, plus 25 idle or 50 loaded |
+| Shared services under this load | each of gateway, Nakama, Redis, Postgres meta, Postgres game median CPU at most 1% of one core (Postgres game up to 2%); memory within 5 MiB of idle except Postgres game (+10) | G6 5.4; `-join direct` keeps the gateway and Nakama idle |
+| **`gamestate` connections, peak** | A **5** (3-8); B **10** (6-16); limit 20; no `53300` | churn545-fix peak 5 for 25 simultaneous releases; B releases 50 at once through two pools of 8 |
+| Root disk used by the tenant | 100-300 MiB at the end of B | density 94 MiB per tenant start, plus WAL and logs |
+| Tenant start to ready | 30 s (15-90) | density 14-15 s for Starter; a second server and a loaded VM add some |
+| Kernel OOM kills, container restarts, swap use | 0, 0, none | I1 and the density run; swap state of this VM is read at setup and reported, no rule depends on it |
+
+Total demand, as arithmetic: co-tenants about 16% (I1 control) + idle tenant 4 points + 2 loaded
+containers x about 5.5 points (8% of one vCPU is 4 points of 2 vCPU, plus Docker and kernel
+overhead) + generator-independent samplers 1 point = about 32%.
+
+### 3.3 Absolute pass rules
+
+Applied **per container, per valid run**, to both map servers in every valid B run (and, as a sanity
+check on the control, to the loaded container of every valid A run). Gate values are the committed
+ones; where a gate is an ASSUMPTION it is called that.
+
+| # | Rule | Pass when |
+|---|---|---|
+| P1 | Base-tick p99 (G1 ASSUMPTION, `READINESS-GATES.md` G1) | `< 8.33 ms` over the process window; the `16.67 ms` reading is reported beside it |
+| P2 | Overruns | no sustained overruns: at most 2 `gameserver_tick_overruns_total` increments in the 60 s window (I1: 0-2 is isolated), read with the 60 Hz liveness signal |
+| P3 | Downstream (G2) | per client `< 50 KB/s`, that is `< 48.83 KiB/s` from loadtest |
+| P4 | Memory and restarts (G7) | `docker stats` memory max `< 256 MiB` (the container limit), `OOMKilled` false, `RestartCount` and `StartedAt` unchanged |
+| P5 | Snapshot gap (G3 policy value, G3 open) | max gap of a process `<= 250 ms` |
+| P6 | Snapshot cadence | snapshot interval p99 `<= 2 x (1 / SIM_WORLD_HZ)`, `SIM_WORLD_HZ` read from `/status` (133.3 ms at 15 Hz) |
+| P7 | Players | 0 failed players, 25 of 25 joined, 25 of 25 sealed with a verified binding, none dropped |
+| P8 | Host memory headroom | MemAvailable / MemTotal `>= 10%` at every 1 Hz sample of the run |
+| P9 | Database budget | peak `gamestate` connections `< 20` and no SQLSTATE `53300` in either map server's log |
+| P10 | Frame loss | received ratio `>= 0.95` (and `<= 1.05` for validity, 3.5) |
+
+A **failed player** is a result under P7, not an exclusion: losing players when two maps share a host
+is a possible co-hosting effect. This overrides loadtest's own `INVALID` label for failed clients
+(loadtest README "Verdict") for this record only; a failed player caused by a validity condition of
+3.5 (for example the generator above 70% busy) makes the run INVALID instead. The verdict is a
+function of these rules (3.9), never of one headline number.
+
+### 3.4 Control rule
+
+For each container, take the median over the valid runs of the per-run base-tick p99.
+
+- **map_01:** B median p99 (both loaded) against A median p99 (`map_01` loaded, `map_02` idle). The
+  same container, the same load of its own; the only difference is the second container's load.
+- **map_02:** B median p99 against the supplementary A' arm (`map_02` alone loaded, 3.7) if it ran;
+  otherwise against the A `map_01` median, **labelled a cross-container comparison** (same image and
+  configuration, different container and port).
+
+The difference B median minus A median is counted as a **co-hosting effect** only if it exceeds the
+A range (A max minus A min over its valid runs) **plus** `max(0.5 ms, 50% of the A median)`. Below
+that it is run-to-run noise on this host. The same side-by-side is reported for CPU median, memory
+max, snapshot interval p99 and host busy, **with no rule attached**. A counted co-hosting effect is
+**reported, not a fail by itself**: only P1-P10 decide the verdict. If a P rule fails in B and not
+in A, the record says the failure is attributed to co-hosting only when the control rule counts an
+effect on the same container.
+
+The control is valid only if A passes P1-P10 for `map_01` in each valid A run, and the c0 runs pass
+the drift check below. A control that fails the absolute rules makes the B comparison
+**INCONCLUSIVE** (3.9): both arms degraded equally is invisible to a ratio (MEASUREMENT.md 4).
+
+**Drift check.** `c0-r2` against `c0-r1`: MemAvailable within 150 MiB, host busy within 3 points,
+steal within 1 point. A larger MemAvailable loss is reported as memory the loaded arms left on the
+host before any arm is read.
+
+### 3.5 Validity (read before any value)
+
+A run is **INVALID**, excluded from every aggregate, listed with its reason and **repeated once**
+(next free `r<n>`, run immediately), when:
+
+- the generator exceeded **70% busy** (`us+sy` median of 2 vCPU) or **10% steal** median;
+- the server host steal median exceeds **10%**;
+- a server was **not empty at start**: `players_online` or connections above 0, or entities above the
+  declared 300-entity baseline, on either map server;
+- the **raw received ratio exceeds 1.05**, or cannot be computed (a missing `result.json`, a missing
+  server counter, or fewer than two scrapes in the window);
+- a **`cd.yml` deploy was active** at any time in the run, or the VM's container set outside
+  `rpg-t-q2co` changed;
+- the **sealed handshake was not verified** for every player (`sealed_binding_verified` below
+  `sealed_players`, or `sealed_players` below the requested 25);
+- fewer than **50 one-second samples** in the window for any tick histogram or for the host memory
+  series, fewer than **12** `docker stats` samples per map-server container in the window, the median
+  spacing of `docker-stats.log` samples outside **1.5-8 s**, vmstat missing on either host, or
+  container facts missing;
+- the players landed on the wrong container (2.4), or `chronyc tracking` is not synchronised or its
+  offset exceeds 0.2 s on either host.
+
+Stop-rule evidence (kernel OOM counter, container state, `df`) is read from an INVALID run too; P1 is
+read from valid runs only. DEGRADED loadtest verdicts are results, not exclusions. A second INVALID
+run of the same arm slot stops the session as an operational stop (3.6) and the record says which
+arms are NOT RUN.
+
+### 3.6 Stop rules
+
+| # | Rule | Fires when, in any run, valid or not | Effect |
+|---|---|---|---|
+| S1 | OOM | `/proc/vmstat` `oom_kill` rises, or any tenant container reads `OOMKilled` | stop, tear down, record |
+| S2 | Restart | any tenant container or any `rpg-mmo-meta` container restarts, exits, is recreated or changes `StartedAt`/`RestartCount` against the baseline of F4 | stop, tear down, record; a meta-stack event is also reported as unplanned for the burn-in |
+| S3 | Host memory | MemAvailable / MemTotal `< 10%` at any 1 Hz sample | stop, tear down, record |
+| S4 | Root disk | free space on `/` `< 512 MiB` after a run (`df`) | stop, tear down, record |
+
+Operational stops (the remaining arms are NOT RUN, with the reason, never skipped silently): F-condition
+failure (2.6); tenant not ready within **300 s** of `start` (all seven services running and healthy
+where a healthcheck exists, `/status` players 0 and an advancing tick on both servers); a smoke that
+does not join, seal and verify 5/5 on either map; the deploy hold lost, or held by another task for 30
+min; a `cd.yml` run active for 30 min; the second INVALID run of one arm slot (3.5); the **timed phase
+reaching 3 hours** (first c0 to last c0). A tick-gate failure (P1) is a **result**, not a stop: the
+remaining runs continue so the verdict has its three repeats.
+
+### 3.7 Design: arms, order, run ids, procedure, evidence
+
+One session, one tenant, one host, one generator binary.
+
+| Arm | State | Run ids (`q2co-20261221-<arm>-r<n>`) |
+|---|---|---|
+| `c0` | tenant up (both servers), **no players** (idle control, the footprint of the stack) | `c0-r1` before the first load, `c0-r2` after the last |
+| `A` | **control:** `map_01` carries 25, `map_02` is up and idle | `A-r1`, `A-r2`, `A-r3` |
+| `B` | **co-hosted:** `map_01` and `map_02` carry 25 each, started together | `B-r1`, `B-r2`, `B-r3` |
+| `Ap` (A', **supplementary**, optional) | `map_02` alone carries 25, `map_01` idle; one run, placed after `B-r3`, only if the timed phase has used under 2 h | `Ap-r1` |
+
+The run-id date prefix `20261221` is fixed here even if the session runs later; actual UTC times are
+in the session facts. Order, interleaved so drift and VM state hit both arms alike:
+`c0-r1`, `A-r1`, `B-r1`, `A-r2`, `B-r2`, `A-r3`, `B-r3`, [`Ap-r1`], `c0-r2`. A repeat of an INVALID run
+takes the next free `r<n>` of its arm and runs at once. Three valid runs per arm; a single failing B
+run fails its cell (conservative, as the density record). A pre-tenant fact snapshot (not a run, no
+load): host MemAvailable, busy, disk and container list before `provision`, for the footprint of the
+tenant.
+
+Per run: take or renew the hold, check `cd.yml` and the baseline of F4, `run-start` (container set,
+clean-start check on both `/status`, cgroup `cpu.stat`, `docker inspect`, `df`, samplers started),
+10 s, the generator (idle: samplers only for 70 s, window = start + 5 s to + 65 s; loaded: the
+loadtest processes of the arm, window per process as 2.3), `run-stop` (after-facts, `dmesg`, `df`,
+`cpu.stat`), a **30 s gap** with both servers back at `players_online` 0 and the `gamestate` role
+back to idle connections, then pull and mask the evidence. `analyze` decides INVALID and the stop
+rules before the next run starts.
+
+Tenant start (`provision q2co --tier standard`, dry run, then `--apply`; `start q2co`, dry run, then
+`--apply`; wait for ready; record start-to-ready seconds, compose state, MemAvailable and `df`) runs
+before `c0-r1`, with the smoke of F14, and is not itself a timed run.
+
+Expected duration: setup and smoke about 30 min; timed phase about 9 runs x 3 min = 30 min (3-4 min
+per run with holds and gaps); teardown about 15 min. The 3 h cap leaves room for one repeat per arm.
+
+Evidence: `backend/loadtest/results/2026-12-21-q2co-<shortsha>/` with `server/<run>/`
+(`docker-stats.log`, `/metrics` and `/status` scrapes, `vmstat`, `meminfo`/`vmstat` samples,
+`cpu.stat` before/after, `gamestate` connection samples, `docker inspect` before/after, `dmesg`),
+`generator/<run>/` (`result.json` per process, `vmstat`, runner state), `tenant/` (provision, start,
+smoke, purge and verify output, start-to-ready), `session/` (instance times, setup facts, hold
+files, SG rule ids, run log, audit) and `cleanup/`. Append-only: INVALID runs stay.
+
+### 3.8 Cleanup (mandatory, in the controller's `finally`)
+
+1. **The tenant is removed:** `stop q2co --apply`, `deprovision q2co --apply`, `purge q2co --waiver
+   q2-cohost-load-test-tenant --apply` with the writable `TENANT_BACKUP_ROOT` of 2.5 item 7, then a
+   verify listing containers, volumes (named and anonymous), networks, registry rows and retired
+   state of `q2co` and of project `rpg-t-q2co`, which must be empty. A failed purge is retried
+   after fixing its cause and recorded, never reported as a clean teardown.
+2. Server host: the session directory, the copied `nakama.so`, tenant env files (shredded) and the
+   session `TENANT_BACKUP_ROOT` removed. No image is removed that this session did not add (it adds
+   none), and no `rpg-mmo-meta` object is touched.
+3. Security-group rules of this session revoked **by rule id** and verified absent by `describe` (and
+   the SSH rule if one was added).
+4. Deploy hold: ours removed, another task's never touched.
+5. The generator is **stopped** and `describe-instances` reads `stopped`.
+6. Workstation: nothing sensitive was written; the audit scan of the results directory passes.
+7. The exact UTC window of 2.5 item 4 is written down for the burn-in addendum, together with the
+   statement whether any `rpg-mmo-meta` container changed (expected: none).
+
+The results section states, with timestamps: tenant purged, rules revoked, hold cleared, generator
+stopped.
+
+### 3.9 Verdict and analysis rules (fixed now)
+
+1. **Per run and container:** P1-P10 evaluated from the valid runs only; every figure carries its
+   run id; medians and ranges over the three valid runs.
+2. **Verdict**, one word for the co-hosted shape at 25 + 25 on this VM:
+   - **PASS:** at least three valid B runs, every valid B run passes P1-P10 on **both** containers, the
+     control is valid (three valid A runs passing P1-P10 for `map_01`, drift check ok) and no stop
+     rule fired.
+   - **FAIL:** any valid B run fails any of P1-P10 on either container, or S1-S4 fired during an A or B
+     run. The record names the rule, the container and the run ids.
+   - **INCONCLUSIVE:** fewer than three valid B runs, an operational stop before them, a failed or
+     missing control, or the F-conditions not met. Never rounded to PASS or FAIL.
+3. **Co-hosting effect** (3.4) is reported for each container whatever the verdict.
+4. **Footprint:** per-container CPU and memory, tenant seven-service sum and MemAvailable drop per arm
+   from `docker stats` and the host samples; the difference between the host drop and the
+   `docker stats` sum is "memory outside `docker stats`" (arithmetic residual, not a decomposition).
+5. **Expected vs measured:** a table of 3.2 against the results; a prediction that missed is marked
+   in the results, not edited in 3.2.
+6. **What a PASS licenses, and nothing more:** "one Standard tenant on the shared `m7i-flex.large`
+   test VM carried 25 + 25 sealed bots that never attack, `-join direct`, 60 s windows, three valid
+   runs, with every container inside the gate values of 3.3". Not a capacity, not a CCU, not a price,
+   not a statement about other host shapes or mixes. Follow-up edits (TIER-SIZING 3.2 run 2 and 4.2,
+   READINESS-GATES, READINESS-REVIEW condition 11, issue #566) depend on this verdict and are done by
+   the task lead from the results section.
+
+### 3.10 What this run cannot conclude, decided in advance
+
+- **One host type and day.** One shared burstable `m7i-flex.large` with co-tenants measured, not
+  controlled; the I1-to-D1 100-player drift (`TIER-SIZING.md` 5.1) shows host-and-day variation. The
+  nightly smoke window is avoided on purpose, so its interference is not measured.
+- **Synthetic bots, one cell.** 25 + 25 sealed bots that never attack, `-movement cluster`, 300
+  enemies per map, `-join direct`: the gateway and Nakama are not on the path, no real combat, no
+  player moves between `map_01` and `map_02`, no 50 + 25 or 2 x 50 mix, and no map transfer.
+- **60 s steady windows, three per arm.** Nothing about hours, memory growth over uptime, database
+  and log growth, or the 30 s save sweeps beyond what falls inside a window.
+- **One container shape.** 1 vCPU / 256 MiB per map server, stock `GAMESERVER_*` knobs; other quotas
+  are UNKNOWN.
+- **Images of the shared dev stack,** not a pinned release image; the build is recorded, not chosen.
+- **A counted co-hosting effect or its absence is for this tick histogram only.** The histogram is a
+  bucket bound; max tick is not read; p99 below 1 ms is quantized by the bucket edges.
+- **Zeros that cannot move.** `oom_kill` has no positive control; the overrun counter is proven live
+  at 100+ players, not at 25; swap is not used by the rules.
+- **Not an isolation verdict, not a burn-in input.** Whether load in one tenant moves another tenant
+  (J1) and whether the `rpg-mmo-meta` stack stayed stable are other records; this one only records
+  the window and any event it observed.
+- **The 8.33 ms gate and the 250 ms gap are policy values** (G1 ASSUMPTION, G3 open); the pass rules
+  use them because they are the committed ones, not because they are validated.
