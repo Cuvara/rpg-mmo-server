@@ -6,8 +6,8 @@
   "no_anydesk": null,
   "errors": [],
   "paths": {
-    "ad_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\ad.trace",
-    "connection_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\connection_trace.txt"
+    "ad_trace": "<user home>/AppData/Roaming/AnyDesk/ad.trace",
+    "connection_trace": "<user home>/AppData/Roaming/AnyDesk/connection_trace.txt"
   },
   "baseline_pids": [],
   "sampler_cpu_pct_of_host": {

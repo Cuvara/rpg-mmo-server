@@ -29,5 +29,5 @@ start 2026-12-21T08:27:13Z
 [15:28:32] redis: {'session_keys': 3, 'map_members': ['gs-dotnet-map_01'], 'taken_mono': 95691.2473533}
 [15:29:04] client exit codes: {0: 0, 1: 0, 2: 0}
 [15:29:05] host guard: sampling 17 s more, to the window end
-[15:29:28] RESULT FAIL: 13 pass, 1 fail, 0 inconclusive, 2 info -> C:\Workspaces\UnityIndie\.testlab-runs\runs\20261221T082714Z-S04-xivm\report.md
+[15:29:28] RESULT FAIL: 13 pass, 1 fail, 0 inconclusive, 2 info -> ${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082714Z-S04-xivm/report.md
 exit=1 end 2026-12-21T08:29:28Z

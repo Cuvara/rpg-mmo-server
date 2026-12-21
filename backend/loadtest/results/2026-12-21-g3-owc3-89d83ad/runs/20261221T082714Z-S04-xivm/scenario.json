@@ -154,5 +154,5 @@
   "version": 3,
   "title": "Combat: scripted projectile casts through the real cast path damage enemies",
   "description": "MainScene's only attack is the projectile skillshot (Q / right mouse). The testlab presses it through IGameplayInputSource and aims at the nearest enemy, so AbilityId, aim, projectile prediction and the server's hit resolution all run on the production path.",
-  "_path": "C:\\Workspaces\\UnityIndie\\rpg-factory\\testlab\\scenarios\\S04-combat.json"
+  "_path": "${RPG_FACTORY_WORKSPACE}/rpg-factory/testlab/scenarios/S04-combat.json"
 }

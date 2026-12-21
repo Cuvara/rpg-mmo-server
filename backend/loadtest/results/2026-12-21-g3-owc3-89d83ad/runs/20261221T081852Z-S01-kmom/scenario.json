@@ -97,5 +97,5 @@
   "version": 2,
   "title": "Bootstrap and readiness: three real clients join one world",
   "description": "Isolated stack, three rendered players with distinct device ids. Proves identity, one shared game server (ADR-2), sessions, and that every client receives snapshots at the world rate.",
-  "_path": "C:\\Workspaces\\UnityIndie\\rpg-factory\\testlab\\scenarios\\S01-bootstrap.json"
+  "_path": "${RPG_FACTORY_WORKSPACE}/rpg-factory/testlab/scenarios/S01-bootstrap.json"
 }

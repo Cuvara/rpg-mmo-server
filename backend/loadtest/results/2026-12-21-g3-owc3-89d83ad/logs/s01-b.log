@@ -29,5 +29,5 @@ start 2026-12-21T08:21:07Z
 [15:22:35] client exit codes: {0: 0, 1: 0, 2: 0}
 [15:22:36] host guard: sampling 17 s more, to the window end
 [15:23:02] snapshot trace: {'container_path': '/tmp/testlab-snapshot-trace.csv', 'copied': False, 'path': None, 'bytes': None, 'host': 'server', 'error': 'Error response from daemon: Could not find the file /tmp/testlab-snapshot-trace.csv in container rpgs-gameserver'}
-[15:23:04] RESULT INCONCLUSIVE: 12 pass, 0 fail, 1 inconclusive, 2 info -> C:\Workspaces\UnityIndie\.testlab-runs\runs\20261221T082108Z-S01-b98m\report.md
+[15:23:04] RESULT INCONCLUSIVE: 12 pass, 0 fail, 1 inconclusive, 2 info -> ${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082108Z-S01-b98m/report.md
 exit=2 end 2026-12-21T08:23:04Z

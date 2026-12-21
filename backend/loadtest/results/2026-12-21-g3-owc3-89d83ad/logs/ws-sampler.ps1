@@ -1,5 +1,5 @@
 # G3 client-host sampler: every 5 s, total CPU and per-process CPU of the players and python; every 60 s, UDP and NIC counters.
-$out = 'C:\Workspaces\UnityIndie\.g3c3\ev\host'
+$out = '${RPG_FACTORY_WORKSPACE}/.g3c3/ev/host'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $ncpu = (Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors
 $prev = @{}; $i = 0

@@ -1,6 +1,6 @@
 {
   "schema": "rpg-factory.pipeline-subplan/1",
-  "plan": "C:/Users/duycu/.claude/plans/s6-h4-g3-owner-ws-soak.plan.json",
+  "plan": "${HOME}/.claude/plans/s6-h4-g3-owner-ws-soak.plan.json",
   "task": "g3-ws-soak",
   "subtasks": [
     {

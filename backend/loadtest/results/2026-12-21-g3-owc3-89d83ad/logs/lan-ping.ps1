@@ -1,5 +1,5 @@
 # G3 option C: LAN-gateway ping every 1 s; writes ts,rtt_ms (or timeout). The gateway address is not written.
-$out = 'C:\Workspaces\UnityIndie\.g3c3\ev\host\lan-ping.txt'
+$out = '${RPG_FACTORY_WORKSPACE}/.g3c3/ev/host/lan-ping.txt'
 $gw = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1).NextHop
 "ts,rtt_ms" | Out-File -Encoding ascii $out
 $p = New-Object System.Net.NetworkInformation.Ping

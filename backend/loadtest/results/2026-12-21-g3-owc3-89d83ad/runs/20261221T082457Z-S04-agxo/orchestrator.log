@@ -27,4 +27,4 @@
 [15:26:17] redis: {'session_keys': 3, 'map_members': ['gs-dotnet-map_01'], 'taken_mono': 95556.9219259}
 [15:26:48] client exit codes: {0: 0, 1: 0, 2: 0}
 [15:26:49] host guard: sampling 18 s more, to the window end
-[15:27:13] RESULT PASS: 14 pass, 0 fail, 0 inconclusive, 2 info -> C:\Workspaces\UnityIndie\.testlab-runs\runs\20261221T082457Z-S04-agxo\report.md
+[15:27:13] RESULT PASS: 14 pass, 0 fail, 0 inconclusive, 2 info -> ${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082457Z-S04-agxo/report.md

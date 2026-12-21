@@ -344,8 +344,8 @@ Scenario starts (`<run>/run.json` `start_wall_utc`): `kmom` 08:20:09Z, `b98m` 08
 | P7 window announced | PASS | `08:09Z 150min` |
 
 **G5 guard (change c).** `paths.ad_trace` is not null in `R/preflight/preflight.json` and in
-`host/guard-summary.json` of all five runs (the AnyDesk `ad.trace` path, user name scrubbed to
-`<user>`); `no_anydesk` is null and `errors` is empty in all five. **No G5 event fired**: `host_guard`
+`host/guard-summary.json` of all five runs (the AnyDesk `ad.trace` path, user profile scrubbed to
+`<user home>`); `no_anydesk` is null and `errors` is empty in all five. **No G5 event fired**: `host_guard`
 `fired` is `[]` in `kmom`, `b98m`, `agxo`, `xivm` and `11st`, and `anydesk_outgoing_sessions` reads
 `sessions: []`, `active_s_in_window: 0.0` in each. The 168 events in each `host/anydesk-events.ndjson`
 are the trace history read through the file, 2026-12-17T03:49:59Z to 2026-12-21T08:07:19.936Z; the

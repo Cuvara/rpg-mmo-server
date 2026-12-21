@@ -11,11 +11,11 @@ Analysis of run `20261221T082929Z-S04-11st` at 20261221T083143Z by factory `f96b
 | Item | Value |
 |---|---|
 | server runtime | docker |
-| server | `develop` @ `89d83ad610` (dirty) - /home/ubuntu/g3c3-server |
-| client | `HEAD` @ `f3cf87fc33` (dirty) - C:\Workspaces\UnityIndie\.wt-client-g3win |
-| factory | `` @ `f96b28fec4` - C:\Workspaces\UnityIndie\rpg-factory |
-| player | C:\Workspaces\UnityIndie\.testlab-runs\builds\g3win-client-f3cf87f\StandaloneWindows64\IndieRPGMMOAdventure.exe (NDC.TestLab.dll f834274c8e0837aa) |
-| player built from | `f3cf87fc33` + uncommitted changes in C:\Workspaces\UnityIndie\.wt-client-g3win at 20261220T082200Z defines ['CUVARA_TESTLAB'] |
+| server | `develop` @ `89d83ad610` (dirty) - <vm home>/g3c3-server |
+| client | `HEAD` @ `f3cf87fc33` (dirty) - ${RPG_FACTORY_WORKSPACE}/.wt-client-g3win |
+| factory | `` @ `f96b28fec4` - ${RPG_FACTORY_WORKSPACE}/rpg-factory |
+| player | ${RPG_FACTORY_WORKSPACE}/.testlab-runs/builds/g3win-client-f3cf87f/StandaloneWindows64/IndieRPGMMOAdventure.exe (NDC.TestLab.dll f834274c8e0837aa) |
+| player built from | `f3cf87fc33` + uncommitted changes in ${RPG_FACTORY_WORKSPACE}/.wt-client-g3win at 20261220T082200Z defines ['CUVARA_TESTLAB'] |
 | stack | reused healthy scratch stack (settings unchanged) |
 | stack | docker restart rpgs-gameserver (fresh world for this scenario) |
 | stack host | external: the server stack ran on the stack host over SSH; the players, the host guard and the host load are this PC's (run.json `attribution`) |
@@ -124,8 +124,8 @@ Rationale: a contaminated window cannot show that the game, not the host, caused
     "no_anydesk": null,
     "errors": [],
     "paths": {
-      "ad_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\ad.trace",
-      "connection_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\connection_trace.txt"
+      "ad_trace": "<user home>/AppData/Roaming/AnyDesk/ad.trace",
+      "connection_trace": "<user home>/AppData/Roaming/AnyDesk/connection_trace.txt"
     },
     "baseline_pids": [],
     "sampler_cpu_pct_of_host": {

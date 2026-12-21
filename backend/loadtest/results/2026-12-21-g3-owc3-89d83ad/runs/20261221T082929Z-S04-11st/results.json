@@ -3,7 +3,7 @@
   "run_id": "20261221T082929Z-S04-11st",
   "analysis": {
     "run_id": "20261221T082929Z-S04-11st",
-    "run_dir": "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st",
+    "run_dir": "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st",
     "run_dir_name": "20261221T082929Z-S04-11st",
     "analyzed_utc": "20261221T083143Z",
     "factory_sha": "f96b28fec4a71f3350d816c6d970fabba8072ae3",
@@ -20,26 +20,26 @@
   "harness_error": null,
   "repos": {
     "factory": {
-      "path": "C:\\Workspaces\\UnityIndie\\rpg-factory",
+      "path": "${RPG_FACTORY_WORKSPACE}/rpg-factory",
       "head": "f96b28fec4a71f3350d816c6d970fabba8072ae3",
       "dirty": false
     },
     "server": {
-      "path": "/home/ubuntu/g3c3-server",
+      "path": "<vm home>/g3c3-server",
       "host": "server",
       "head": "89d83ad610f83470e29163d1b69cee5ea25cae9c",
       "branch": "develop",
       "dirty": true
     },
     "client": {
-      "path": "C:\\Workspaces\\UnityIndie\\.wt-client-g3win",
+      "path": "${RPG_FACTORY_WORKSPACE}/.wt-client-g3win",
       "head": "f3cf87fc330933625cb127ed2461e3b2417186ef",
       "branch": "HEAD",
       "dirty": true
     }
   },
   "player": {
-    "exe": "C:\\Workspaces\\UnityIndie\\.testlab-runs\\builds\\g3win-client-f3cf87f\\StandaloneWindows64\\IndieRPGMMOAdventure.exe",
+    "exe": "${RPG_FACTORY_WORKSPACE}/.testlab-runs/builds/g3win-client-f3cf87f/StandaloneWindows64/IndieRPGMMOAdventure.exe",
     "exists": true,
     "testlab_assembly": true,
     "testlab_dll": {
@@ -53,7 +53,7 @@
     "build": {
       "client_head": "f3cf87fc330933625cb127ed2461e3b2417186ef",
       "client_dirty": true,
-      "project": "C:\\Workspaces\\UnityIndie\\.wt-client-g3win",
+      "project": "${RPG_FACTORY_WORKSPACE}/.wt-client-g3win",
       "built_utc": "20261220T082200Z",
       "defines": [
         "CUVARA_TESTLAB"
@@ -99,7 +99,7 @@
       "reused healthy scratch stack (settings unchanged)",
       "docker restart rpgs-gameserver (fresh world for this scenario)"
     ],
-    "server_repo": "/home/ubuntu/g3c3-server",
+    "server_repo": "<vm home>/g3c3-server",
     "server_runtime": "docker",
     "stack_host": {
       "mode": "external",
@@ -176,9 +176,9 @@
         "missing": []
       },
       "artifacts": [
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-0\\events.ndjson",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-1\\events.ndjson",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-2\\events.ndjson"
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-0/events.ndjson",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-1/events.ndjson",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-2/events.ndjson"
       ]
     },
     {
@@ -255,7 +255,7 @@
         ]
       },
       "artifacts": [
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\server\\entities.ndjson"
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/server/entities.ndjson"
       ]
     },
     {
@@ -272,9 +272,9 @@
         "not_completed": {}
       },
       "artifacts": [
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-0\\summary.json",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-1\\summary.json",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-2\\summary.json"
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-0/summary.json",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-1/summary.json",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-2/summary.json"
       ]
     },
     {
@@ -291,9 +291,9 @@
         "lines": {}
       },
       "artifacts": [
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-0",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-1",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-2"
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-0",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-1",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-2"
       ]
     },
     {
@@ -610,12 +610,12 @@
         }
       },
       "artifacts": [
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-0\\events.ndjson",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-1\\events.ndjson",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-2\\events.ndjson",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-0\\shots",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-1\\shots",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-2\\shots"
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-0/events.ndjson",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-1/events.ndjson",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-2/events.ndjson",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-0/shots",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-1/shots",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-2/shots"
       ]
     },
     {
@@ -653,9 +653,9 @@
       "rationale": "snapshots ship at SIM_WORLD_HZ; a long gap is a visible freeze followed by a catch-up jump",
       "detail": {},
       "artifacts": [
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-0\\snapshots.ndjson",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-1\\snapshots.ndjson",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-2\\snapshots.ndjson"
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-0/snapshots.ndjson",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-1/snapshots.ndjson",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-2/snapshots.ndjson"
       ]
     },
     {
@@ -680,7 +680,7 @@
         "by_reason": {}
       },
       "artifacts": [
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\server"
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/server"
       ]
     },
     {
@@ -702,9 +702,9 @@
       "rationale": "tick budget = 1/SIM_CRITICAL_HZ; the load generator shares this host, so tick numbers are lower bounds of unknown tightness (ADR-7)",
       "detail": {},
       "artifacts": [
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\server\\status.ndjson",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\server\\metrics-start.txt",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\server\\metrics-end.txt"
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/server/status.ndjson",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/server/metrics-start.txt",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/server/metrics-end.txt"
       ]
     },
     {
@@ -776,9 +776,9 @@
         }
       },
       "artifacts": [
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-0\\snapshots.ndjson",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-1\\snapshots.ndjson",
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-2\\snapshots.ndjson"
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-0/snapshots.ndjson",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-1/snapshots.ndjson",
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-2/snapshots.ndjson"
       ]
     },
     {
@@ -853,7 +853,7 @@
         "over": []
       },
       "artifacts": [
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\server\\status.ndjson"
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/server/status.ndjson"
       ]
     },
     {
@@ -914,7 +914,7 @@
         "problems": []
       },
       "artifacts": [
-        "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\run.json"
+        "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/run.json"
       ]
     },
     {
@@ -1034,8 +1034,8 @@
           "no_anydesk": null,
           "errors": [],
           "paths": {
-            "ad_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\ad.trace",
-            "connection_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\connection_trace.txt"
+            "ad_trace": "<user home>/AppData/Roaming/AnyDesk/ad.trace",
+            "connection_trace": "<user home>/AppData/Roaming/AnyDesk/connection_trace.txt"
           },
           "baseline_pids": [],
           "sampler_cpu_pct_of_host": {

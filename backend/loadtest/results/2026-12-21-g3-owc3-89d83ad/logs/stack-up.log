@@ -15,7 +15,7 @@ start 2026-12-21T08:04:01Z
   "actions": [
     "stack.sh --scratch up exit=0 in 18.2s (settings changed)"
   ],
-  "server_repo": "/home/ubuntu/g3c3-server",
+  "server_repo": "<vm home>/g3c3-server",
   "server_runtime": "docker",
   "stack_host": {
     "mode": "external",

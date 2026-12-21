@@ -4,7 +4,7 @@
   "scenario": {
     "id": "S04",
     "version": 3,
-    "path": "C:\\Workspaces\\UnityIndie\\rpg-factory\\testlab\\scenarios\\S04-combat.json"
+    "path": "${RPG_FACTORY_WORKSPACE}/rpg-factory/testlab/scenarios/S04-combat.json"
   },
   "host": {
     "platform": "Windows-11-10.0.26300-SP0",
@@ -13,26 +13,26 @@
   },
   "repos": {
     "factory": {
-      "path": "C:\\Workspaces\\UnityIndie\\rpg-factory",
+      "path": "${RPG_FACTORY_WORKSPACE}/rpg-factory",
       "head": "f96b28fec4a71f3350d816c6d970fabba8072ae3",
       "dirty": false
     },
     "server": {
-      "path": "/home/ubuntu/g3c3-server",
+      "path": "<vm home>/g3c3-server",
       "host": "server",
       "head": "89d83ad610f83470e29163d1b69cee5ea25cae9c",
       "branch": "develop",
       "dirty": true
     },
     "client": {
-      "path": "C:\\Workspaces\\UnityIndie\\.wt-client-g3win",
+      "path": "${RPG_FACTORY_WORKSPACE}/.wt-client-g3win",
       "head": "f3cf87fc330933625cb127ed2461e3b2417186ef",
       "branch": "HEAD",
       "dirty": true
     }
   },
   "player": {
-    "exe": "C:\\Workspaces\\UnityIndie\\.testlab-runs\\builds\\g3win-client-f3cf87f\\StandaloneWindows64\\IndieRPGMMOAdventure.exe",
+    "exe": "${RPG_FACTORY_WORKSPACE}/.testlab-runs/builds/g3win-client-f3cf87f/StandaloneWindows64/IndieRPGMMOAdventure.exe",
     "exists": true,
     "testlab_assembly": true,
     "testlab_dll": {
@@ -46,7 +46,7 @@
     "build": {
       "client_head": "f3cf87fc330933625cb127ed2461e3b2417186ef",
       "client_dirty": true,
-      "project": "C:\\Workspaces\\UnityIndie\\.wt-client-g3win",
+      "project": "${RPG_FACTORY_WORKSPACE}/.wt-client-g3win",
       "built_utc": "20261220T082200Z",
       "defines": [
         "CUVARA_TESTLAB"
@@ -110,17 +110,17 @@
     "stack_containers": "server"
   },
   "config": {
-    "workspace": "C:\\Workspaces\\UnityIndie",
-    "server_repo": "C:\\Workspaces\\UnityIndie\\.g3c3\\server-ref",
-    "client_project": "C:\\Workspaces\\UnityIndie\\.wt-client-g3win",
-    "player_exe": "C:\\Workspaces\\UnityIndie\\.testlab-runs\\builds\\g3win-client-f3cf87f\\StandaloneWindows64\\IndieRPGMMOAdventure.exe",
-    "unity_exe": "C:\\Program Files\\Unity\\Hub\\Editor\\6000.6.7f1\\Editor\\Unity.exe",
-    "runs_root": "C:\\Workspaces\\UnityIndie\\.testlab-runs",
+    "workspace": "${RPG_FACTORY_WORKSPACE}",
+    "server_repo": "${RPG_FACTORY_WORKSPACE}/.g3c3/server-ref",
+    "client_project": "${RPG_FACTORY_WORKSPACE}/.wt-client-g3win",
+    "player_exe": "${RPG_FACTORY_WORKSPACE}/.testlab-runs/builds/g3win-client-f3cf87f/StandaloneWindows64/IndieRPGMMOAdventure.exe",
+    "unity_exe": "<unity editor>/Unity.exe",
+    "runs_root": "${RPG_FACTORY_WORKSPACE}/.testlab-runs",
     "wsl_distro": "Ubuntu",
     "stack_mode": "external",
     "stack_ssh": "<set>",
     "stack_ssh_key": "<set>",
-    "stack_remote_dir": "/home/ubuntu/g3c3-server",
+    "stack_remote_dir": "<vm home>/g3c3-server",
     "stack_public_host": "<set>",
     "stack_forward": "gateway,nakama",
     "stack_ports": {
@@ -143,7 +143,7 @@
     "postgres_game_port": 6433,
     "window_width": 800,
     "window_height": 600,
-    "loadtest_exe": "C:\\Workspaces\\UnityIndie\\.testlab-runs\\bin\\loadtest.exe"
+    "loadtest_exe": "${RPG_FACTORY_WORKSPACE}/.testlab-runs/bin/loadtest.exe"
   },
   "started_utc": "20261221T082937Z",
   "clients": {
@@ -155,7 +155,7 @@
           "event": "launch",
           "pid": 34728,
           "mono": 95805.1036694,
-          "log": "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-0\\player.log"
+          "log": "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-0/player.log"
         }
       ]
     },
@@ -167,7 +167,7 @@
           "event": "launch",
           "pid": 10456,
           "mono": 95806.1129588,
-          "log": "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-1\\player.log"
+          "log": "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-1/player.log"
         }
       ]
     },
@@ -179,7 +179,7 @@
           "event": "launch",
           "pid": 31400,
           "mono": 95807.1193923,
-          "log": "C:\\Workspaces\\UnityIndie\\.testlab-runs\\runs\\20261221T082929Z-S04-11st\\client-2\\player.log"
+          "log": "${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T082929Z-S04-11st/client-2/player.log"
         }
       ]
     }
@@ -219,8 +219,8 @@
     "interval_s": 5.0,
     "baseline_pids": [],
     "paths": {
-      "ad_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\ad.trace",
-      "connection_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\connection_trace.txt"
+      "ad_trace": "<user home>/AppData/Roaming/AnyDesk/ad.trace",
+      "connection_trace": "<user home>/AppData/Roaming/AnyDesk/connection_trace.txt"
     },
     "start_wall_epoch": 1797841838.97,
     "window_epoch": [
@@ -239,8 +239,8 @@
       "no_anydesk": null,
       "errors": [],
       "paths": {
-        "ad_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\ad.trace",
-        "connection_trace": "C:\\Users\\<user>\\AppData\\Roaming\\AnyDesk\\connection_trace.txt"
+        "ad_trace": "<user home>/AppData/Roaming/AnyDesk/ad.trace",
+        "connection_trace": "<user home>/AppData/Roaming/AnyDesk/connection_trace.txt"
       },
       "baseline_pids": [],
       "sampler_cpu_pct_of_host": {
@@ -401,7 +401,7 @@
       "reused healthy scratch stack (settings unchanged)",
       "docker restart rpgs-gameserver (fresh world for this scenario)"
     ],
-    "server_repo": "/home/ubuntu/g3c3-server",
+    "server_repo": "<vm home>/g3c3-server",
     "server_runtime": "docker",
     "stack_host": {
       "mode": "external",
@@ -464,7 +464,7 @@
       "source": "testlab-build.json netcode (Packages/packages-lock.json (manifest pin))"
     },
     "player": {
-      "exe": "C:\\Workspaces\\UnityIndie\\.testlab-runs\\builds\\g3win-client-f3cf87f\\StandaloneWindows64\\IndieRPGMMOAdventure.exe",
+      "exe": "${RPG_FACTORY_WORKSPACE}/.testlab-runs/builds/g3win-client-f3cf87f/StandaloneWindows64/IndieRPGMMOAdventure.exe",
       "exe_sha256": "9806abde4a406ed68647e9505852c49f6aa72a372f4f084e2aa2821affea57a2",
       "managed_sha256": "715867775d71b79bb4e64371d8d26534a3a1e8aaa9c7cac75df48cd3b10066c1",
       "built_from_client": "f3cf87fc330933625cb127ed2461e3b2417186ef",
@@ -474,7 +474,7 @@
     "scenario": {
       "id": "S04",
       "version": 3,
-      "path": "C:\\Workspaces\\UnityIndie\\rpg-factory\\testlab\\scenarios\\S04-combat.json",
+      "path": "${RPG_FACTORY_WORKSPACE}/rpg-factory/testlab/scenarios/S04-combat.json",
       "sha256": "20383de63838e59d6524b46d3e917161fab34329ca9ca074de4c485b14f43d53"
     },
     "host_quiet": {

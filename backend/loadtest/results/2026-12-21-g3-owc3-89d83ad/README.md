@@ -33,7 +33,7 @@ Window 08:02:55Z-08:33:24Z, all UTC, 2026-12-21.
 | `logs/stack-up.log`, `logs/stack-down.log` | `stack up --build-server` (08:04:01Z-08:04:41Z) and `stack down` (08:32:48Z-08:32:55Z) output and exit codes |
 | `logs/s01-a.log`, `logs/s01-b.log` | console output and exit code of `kmom` and `b98m` |
 | `logs/s04-1.log`, `logs/s04-2.log`, `logs/s04-3.log` | console output and exit code of `agxo`, `xivm` and `11st` |
-| `logs/testlab.config.json` | the testlab configuration (`stack_mode external`, `stack_forward gateway,nakama`, `REDIS_PORT 7399`, workstation paths) |
+| `logs/testlab.config.json` | the testlab configuration (`stack_mode external`, `stack_forward gateway,nakama`, `REDIS_PORT 7399`, scrubbed paths) |
 | `logs/vm-sampler.sh`, `logs/ws-sampler.ps1`, `logs/lan-ping.ps1` | the three sampler scripts |
 | `hold/hold-set.txt`, `hold/hold-clear.txt` | deploy hold set and read back (08:03:33Z, `expires=2026-12-21T13:30:00Z`; no earlier hold, legacy path absent, 0 runner workers, last `cd.yml` run 05:19Z completed) and cleared (08:33:05Z, both paths absent) |
 | `hold/udp-rule-add.txt`, `hold/udp-rule-revoke.txt` | temporary UDP 9300 rule (`temp-g3-owner-ws`) added 08:03:51Z and revoked 08:33:18Z (0 left) |
@@ -52,9 +52,8 @@ Window 08:02:55Z-08:33:24Z, all UTC, 2026-12-21.
 
 ## Not committed, and what changed
 
-- Files above 500 KB were gzipped after scrubbing (`*.gz`). The run manifests (`results.json`
-  provenance, `evidence_files`) hash the original files, so their hashes no longer match those
-  gzipped copies.
+- Files above 500 KB were gzipped after scrubbing (`*.gz`; text inside them is scrubbed the same way,
+  gzip header time 0).
 - `shots/*.png` (22 MB of player screenshots) are not committed: size.
 - The AnyDesk `ad-trace-excerpt.txt` of each run is not committed: third-party log content. The
   derived `host/guard-summary.json` and `host/anydesk-events.ndjson` are.
@@ -65,5 +64,31 @@ Window 08:02:55Z-08:33:24Z, all UTC, 2026-12-21.
 
 Scrubbed: every non-loopback IPv4 address to `<ip>`, MAC addresses to `<mac>`, the Windows user name
 to `<user>`, the stack host's address to `<stack host>`, secrets to `<lab secret>`. No account id,
-key path or secret is in these files. The VM clone path (`/home/ubuntu/g3c3-server`) and the
-workstation's `C:\Workspaces\...` paths stay: they hold no user, host or account identifier.
+key path or secret is in these files.
+
+Absolute machine paths are replaced by placeholders, in plain, forward-slash and JSON-escaped forms
+(also inside the `*.gz` files, decompressed, scrubbed and recompressed). The separators after a
+placeholder are written as `/`, and the lower-case spelling of the workspace root that the Orca
+worktree registry reports is covered as well.
+
+| Placeholder | Replaces |
+|---|---|
+| `${RPG_FACTORY_WORKSPACE}` | the workspace root on the workstation (drive letter, `Workspaces`, `UnityIndie`); `${RPG_FACTORY_WORKSPACE}/.testlab-runs/...` is the testlab runs root and `${RPG_FACTORY_WORKSPACE}/rpg-factory` is the testlab checkout |
+| `<unity editor>` | the Unity Hub install directory of the editor (`<unity editor>/Unity.exe`) |
+| `<user home>` | the Windows user profile (`<user home>/AppData/Roaming/AnyDesk/ad.trace` and `connection_trace.txt`) |
+| `<vm home>` | the home directory of the VM login user (`<vm home>/g3c3-server` is the VM clone) |
+
+## Integrity: the run manifests are not verifiable from this repository
+
+The harness manifests (`runs/*/results.json` `provenance`, `runs/*/run.json` `evidence_files`) record
+SHA-256 hashes of the files **as the harness wrote them**: before the IP, MAC, user name, secret and
+path scrub, and before the gzip step. Those original files are not committed, and the harness hashes
+were left as written (not recomputed). So the hashes in those manifests do **not** match the committed
+copies and cannot be checked from this repository.
+
+[`SHA256SUMS`](SHA256SUMS) is the integrity record of the committed copies: one `sha256sum` line for
+every file in this directory except `SHA256SUMS` itself, relative paths, sorted by path, generated
+after the last scrub. Check it from this directory with `sha256sum -c SHA256SUMS`. It proves the copies
+have not changed since the scrub; it does not prove they equal the harness originals. Text files are stored
+with LF line endings (the workstation wrote CRLF and git normalizes it on commit), and `SHA256SUMS` hashes
+that LF form, so it verifies on a fresh checkout.
