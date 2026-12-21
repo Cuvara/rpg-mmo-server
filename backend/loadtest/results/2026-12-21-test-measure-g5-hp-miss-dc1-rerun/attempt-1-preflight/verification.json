@@ -1,0 +1,33 @@
+{
+  "python_syntax": {
+    "command": "python -m py_compile backend/loadtest/results/2026-12-21-test-measure-g5-hp-miss-dc1-rerun/driver.py",
+    "files": 1,
+    "errors": 0,
+    "exit_code": 0
+  },
+  "json_parse": {
+    "command": "json.loads(path.read_text()) for each results-root *.json",
+    "files": 6,
+    "errors": 0
+  },
+  "preregistration_sections_1_to_3_unchanged": true,
+  "test_suites": {
+    "state": "NOT_RUN",
+    "reason": "Subtask explicitly assigns suites to verification session"
+  },
+  "bash_syntax": {
+    "command": "bash -n <edited shell files>",
+    "state": "NOT_RUN",
+    "reason": "No edited shell files remain"
+  },
+  "cells": {
+    "dc0": "NOT_RUN",
+    "dc1": "NOT_RUN",
+    "reason": "Authorized SSH key rejected before remote setup"
+  },
+  "loadtest_command": "Section 2.2 loadtest flags, once per DC0 and DC1",
+  "churnjudge_command": "churnjudge -result <run>/result.json -log <run>/gameserver.log -out <run>/churnjudge.json",
+  "cd_runs_observed": 30,
+  "cleanup_rule_count": 0,
+  "host_health": "NOT_VERIFIED: SSH authentication rejected"
+}

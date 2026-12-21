@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- churnjudge hold-damage margin now uses a named 100 ms window rounded to base ticks at the recorded simulation Hz; summaries include explained post-resume damage in the damaged-sample bracket.
+
+- G5 churn-only bounded DAMAGE/HEAL recording from every observing bot, with
+  connection-scoped handle resolution, cross-observer deduplication, explicit
+  observation/overflow counters, and compact visibility ranges from other bots.
+  `churnjudge` now estimates reattach ticks (`-base-hz` or the recorded base rate),
+  separates HP differences explained by post-resume events from passes/failures,
+  fails on damage during hold, and marks unexplained HP misses without observer
+  coverage unevaluable. Historical results without the events schema keep their
+  existing classifications; verdict schema v1 receives additive fields only.
 
 - Issue #612 allocation-reservation reconciliation G6 rerun evidence and a
   same-method VM controller under

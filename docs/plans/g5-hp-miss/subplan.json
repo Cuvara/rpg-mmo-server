@@ -1,0 +1,88 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:/Users/duycu/.claude/plans/s3-i4-hp-miss.plan.json",
+  "task": "g5-hp-miss",
+  "subtasks": [
+    {
+      "id": "harness",
+      "kind": "code",
+      "grade": "standard",
+      "grade_reason": "Ordinary feature inside one module (loadtest) following the existing churnjudge pattern; needs some design and new table-driven tests.",
+      "objective": "Read docs/plans/g5-hp-miss/attribution.md first. Make the churn continuity check compare against the server-side hp at resume, using the server's own DAMAGE/HEAL GameEvents that ride snapshots (shared/messages GameEvent, Snapshot.Events; handles resolve against the same snapshot's interning table, which resets on every keyframe). (1) In backend/loadtest/load: while churn mode runs, every bot records each DAMAGE and HEAL event whose target resolves to a player id of this run (any bot that sees the victim; not only the victim's own session), with server tick (snapshot tick), target id, source handle-resolved id if known, amount, observer id. Deduplicate across observers by (target, tick, type, source, amount, per-tick ordinal) so one hit seen by N bots counts once. Bounded memory (25 bots, 600 s); no per-snapshot allocation hot path regressions beyond what is needed; nothing when churn is off. Write them to result.json (new field next to ChurnStats.Samples, documented schema, omitempty). Count total events observed so a zero can be shown to be non-zero. (2) In churnjudge: parse the server's 'Player {UserId} reconnected, hold cancelled' line after the matched hold_state line; estimate the reattach tick = hold.tick + (cancel.ts - hold.ts) * base Hz (flag, default 60; also accept the base rate from result.json if present). Server hp at resume = reference hp minus observed damage plus observed heals with tick in (reference.tick, after.tick]. A clean or damaged sample whose after.hp differs from reference hp but equals that resume hp is a new class (e.g. damaged_after_resume / explained_by_post_resume_damage): counted separately, never as a pass and never as a failure, listed in the report. A sample whose hp differs and is not explained stays clean_fail / damaged_not_restored. Damage events targeting the user with tick > reference.tick and < estimated reattach tick - 6 (100 ms margin) are a hold-defect signal: count them (damage_during_hold) and fail the verdict. Missing events schema (old result.json) keeps the current behaviour exactly; bump ChurnJudgeSchema only if output shape changes incompatibly (adding fields is fine, say so). (3) Table-driven tests in churnjudge_test.go (and the recorder's test) for: explained post-resume damage, unexplained difference, heal, dedup across observers, damage during hold fails, old result.json without events unchanged, and that the DC1 00020 shape (ref 17, after 16, one damage event of 1 at a tick between reattach and 17541) classifies as explained. Also run the new judge against the committed DC1 evidence and report that it keeps 00020 as damaged_not_restored (no events recorded then) - prove old behaviour. (4) backend/loadtest/CHANGELOG.md [Unreleased] entry and backend/loadtest/README.md churnjudge section. Run `go vet ./...` and `go test ./... -race` in backend/loadtest; report exact pass counts.",
+      "paths": [
+        "backend/loadtest/load/",
+        "backend/loadtest/cmd/",
+        "backend/loadtest/README.md",
+        "backend/loadtest/CHANGELOG.md"
+      ],
+      "checks": [
+        "cd backend/loadtest && go vet ./...",
+        "cd backend/loadtest && go test ./... -race"
+      ],
+      "acceptance": [
+        "result.json carries deduplicated per-target DAMAGE/HEAL events observed during churn",
+        "churnjudge classifies hp differences explained by post-resume server damage separately and fails on damage during the hold",
+        "old result.json files judge exactly as before"
+      ]
+    },
+    {
+      "id": "dc1-record",
+      "kind": "docs",
+      "grade": "standard",
+      "grade_reason": "Measurement pre-registration needing expected values with units, a control arm and absolute bounds; follows the existing downlink-g5 record pattern.",
+      "objective": "Write the measurement record sections 1-3 (claim, object, expected values with units and reasons, control arm, absolute bounds, run ids pattern, results path, VM rules) for the DC1 re-run at backend/docs/measurements/2026-12-21-g5-dc1-rerun.md, BEFORE any run. Read docs/plans/g5-hp-miss/attribution.md, backend/docs/MEASUREMENT.md, backend/docs/measurements/2026-12-14-downlink-g5.md (copy its DC0/DC1 cell definition, flags and procedure exactly: -churn-mode abrupt -churn-offline 5s -churn-interval 3s -churn-hold 30s, netem ingress 5 % loss on the generator only, 25 sealed direct-join bots, cluster movement, 300 baseline entities, 600 s) and the harness design in the subplan's harness objective. Cells: DC0 (control, no netem) then DC1 (5 % downlink loss), one run each, same session, server image and generator binary; the generator binary is built from this branch at the harness commit. Section 1 must include the attribution so far (from attribution.md) clearly labelled as not yet proven. Expected: every hp difference either restored or explained by observed post-resume damage events, 0 unexplained, 0 damage_during_hold, damage events observed > 0 in both cells, >= 100 clean samples, the delayed-handshake subset (sealed >= 100 ms after join) about 0 in DC0 and about 3-10 % of DC1 samples; state what result would indicate a restore defect (unexplained difference with no event in the window, or any damage during hold) and what is unevaluable (difference with no observer seeing the victim). VM rules to state: AWS cloud test VM is shared; R8 burn-in collector runs until 2026-12-24 - take the deploy hold under task name g5-hp-miss with a short expiry, record the run window (UTC start/end) for the burn-in addendum, clear the hold after; temporary SSH /32 rule only if needed and revoked after; never write operator IP, private addresses or secrets to files; never kill processes by image name; never start Docker Desktop. Do not run anything. Docs only.",
+      "paths": [
+        "backend/docs/measurements/2026-12-21-g5-dc1-rerun.md"
+      ],
+      "acceptance": [
+        "record sections 1-3 complete with expected values with units, control, bounds and VM rules before the run"
+      ]
+    },
+    {
+      "id": "unity-prereg",
+      "kind": "docs",
+      "grade": "standard",
+      "grade_reason": "Pre-registration of a new measurement with cells, expected values and a control arm; needs design but follows existing record patterns.",
+      "objective": "Pre-register (do NOT run) the Unity rendered-client churn run for G5 in a new record backend/docs/measurements/2026-12-21-g5-unity-churn-prereg.md. It runs in the owner-PC window together with the next G3 soak (read backend/docs/measurements/2026-12-20-g3-owner-ws-soak.md and 2026-12-17-g3-clean-host.md for that window, the testlab on the owner workstation with the stack on the cloud test VM, the preflight P1-P7 and its known blockers). Read backend/docs/READINESS-GATES.md G5 row and gap, 2026-12-14-downlink-g5.md, 2026-12-14-churn-546.md, and how the Unity client reconnects (IndieRPGMMOAdventure and the Netcode package reconnect policy: read only, cite file:line). Define: claim, object (rendered Unity players through the real reconnect policy, sealed, KCP only), cells (e.g. U0 no-churn control, U1 abrupt drop within hold via a network cut of the player process, U2 graceful leave+rejoin, optionally U3 with 5 % downlink loss), counts, durations, expected values with units and reasons (rejoin success, same entity, hold-start continuity judged by churnjudge against the server hold_state line, the new post-resume damage rule, rejoin latency bounds, snapshot gaps), control arm differing in exactly one thing, absolute bounds, validity rules, run id pattern, results path, human gates (multi-client, load-run, owner window), VM rules (deploy hold, run window recorded, no IPs or secrets in files), and what is not covered. State how the drop is injected on Windows without killing processes by image name. Docs only.",
+      "paths": [
+        "backend/docs/measurements/2026-12-21-g5-unity-churn-prereg.md"
+      ],
+      "acceptance": [
+        "new record with cells, expected values with units, control arm, bounds; marked pre-registered, not run"
+      ]
+    },
+    {
+      "id": "dc1-run",
+      "kind": "test",
+      "deps": ["harness", "dc1-record"],
+      "grade": "heavy",
+      "grade_reason": "Load run on a shared cloud VM with deploy hold, network fault injection and a readiness-gate verdict; a wrong step is costly to find.",
+      "objective": "Run the pre-registered DC0 then DC1 cells once each on the AWS cloud test stack, exactly as backend/docs/measurements/2026-12-21-g5-dc1-rerun.md sections 1-3 say (do not change them; append deviations). Reuse the procedure of backend/loadtest/results/2026-12-14-docs-measure-downlink-g5-downlink-e6fbcc8-downlink-g5/ (driver.py, server-arm.sh, gen-arm.sh, analyze.py): copy them into a new results dir backend/loadtest/results/2026-12-21-test-measure-g5-hp-miss-dc1-rerun/ (record the generator short sha in build-metadata.txt) and adapt only what must change (dirs, cells, the remote dir name, the new result fields); the generator binaries are built from this branch HEAD with vcs.modified=false. SSH_KEY: use the authorized key the earlier driver used (try ~/.ssh/id_ed25519); AWS CLI works. Before: check the instances' state (start the generator instance if stopped and stop it again after if it was stopped), confirm no cd.yml run in progress, take the deploy hold under task name g5-hp-miss with expiry <= 3 h, record UTC run window start. After: clear netem, release the hold, revoke any temporary rule, restore instance states, record the run window end, verify cleanup. Never write operator IP, private addresses or secrets to files (redact as the old driver does); never kill processes by image name; never start Docker Desktop. Then run churnjudge on both cells and fill sections 4+ of the record: run ids, server image revision, results with the attribution of every hp difference (explained by post-resume damage events, restored, unexplained), damage_during_hold, events observed, delayed-handshake subset, validity, deviations, cost. If any unexplained difference or damage during the hold appears: write the evidence in the record and report it as a possible restore defect (do not fix server code; it is outside owned paths). Do not edit READINESS-GATES or other records.",
+      "paths": [
+        "backend/docs/measurements/2026-12-21-g5-dc1-rerun.md",
+        "backend/loadtest/results/2026-12-21-test-measure-g5-hp-miss-dc1-rerun/"
+      ],
+      "acceptance": [
+        "DC0 and DC1 ran once each under the deploy hold, run window recorded, all cleanup verified",
+        "every hp difference in both cells attributed in the record"
+      ]
+    },
+    {
+      "id": "gate-docs",
+      "kind": "docs",
+      "deps": ["dc1-run", "unity-prereg"],
+      "grade": "light",
+      "grade_reason": "Doc edits that copy results already in the new records into the gate row, review and changelog.",
+      "objective": "Update the G5 evidence with the DC1 re-run result and attribution: backend/docs/measurements/2026-12-14-downlink-g5.md (a dated addendum after section 9/10 pointing to 2026-12-21-g5-dc1-rerun.md; never rewrite the old numbers), backend/docs/READINESS-GATES.md G5 Status and Gap (lead with the 2026-12-21 result; the remaining item is the Unity rendered-client churn run, pre-registered in 2026-12-21-g5-unity-churn-prereg.md for the owner-PC window with the G3 soak; keep other open gaps listed), the G5 row in the evidence table near line 136 and the paragraphs around lines 141-150, backend/docs/READINESS-REVIEW.md where it states G5, and backend/CHANGELOG.md [Unreleased]. Cite run ids and paths next to each number. No capacity claims.",
+      "paths": [
+        "backend/docs/measurements/2026-12-14-downlink-g5.md",
+        "backend/docs/READINESS-GATES.md",
+        "backend/docs/READINESS-REVIEW.md",
+        "backend/CHANGELOG.md"
+      ],
+      "acceptance": [
+        "G5 row updated with the DC1 attribution and the remaining Unity client churn item with its pre-registration"
+      ]
+    }
+  ]
+}

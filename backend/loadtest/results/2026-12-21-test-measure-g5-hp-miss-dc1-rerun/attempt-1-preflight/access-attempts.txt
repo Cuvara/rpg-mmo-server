@@ -1,0 +1,8 @@
+2026-12-21 UTC; preflight only; no generator cell was started.
+SSH key selection: authorized ~/.ssh/id_ed25519; key material was not read or copied.
+First inspect exit 1: ssh: connect to host <redacted-ip> port 22: Connection timed out
+The pre-registered temporary dated SSH /32 rule was added; operator address remained only in memory.
+Second inspect exit 1: ubuntu@<redacted-ip>: Permission denied (publickey).
+Stopped at the authorized-key blocker. No other key was tried.
+Temporary rule was then revoked; cleanup-ssh-rule.json records zero remaining matches.
+No deploy hold, VM start, secret transfer, netem apply, Docker command or collector command executed remotely.
