@@ -1,0 +1,48 @@
+{
+  "schema": "rpg.testlab.failure-summary.v1",
+  "rules_version": 1,
+  "derived_only": true,
+  "note": "derived from results.json and the run evidence; it never changes the verdict or a check result",
+  "run_id": "20261221T191118Z-S09-see7",
+  "scenario": "S09",
+  "verdict": "INCONCLUSIVE",
+  "exit_code": 2,
+  "scenario_start_utc": "2026-12-21T19:17:01.620Z",
+  "earliest_event": null,
+  "failures": [
+    {
+      "id": "cross_client_convergence",
+      "check": "cross_client_convergence",
+      "status": "INCONCLUSIVE",
+      "informational_breach": false,
+      "measured": null,
+      "threshold": null,
+      "earliest_event": null,
+      "event_candidates": 0,
+      "evidence": [],
+      "suspected_layer": "netcode",
+      "layer_rule": "L4",
+      "alternative_layer": null,
+      "confidence": "low",
+      "guard_events_within_10s": [],
+      "in_host_stall_window": false,
+      "next_action": "Compare the two clients' samples.ndjson at the cited render tick; check whether the entity was in both clients' snapshots (client snapshots.ndjson) before blaming interpolation."
+    }
+  ],
+  "rules": {
+    "layers": {
+      "L1": "the check is INVALID or is host_guard / host_quiet: environment",
+      "L2": "the run has a harness error, the check raised or is unknown, or it is a harness check (provenance, clients_*, ...): harness",
+      "L3": "a host guard event or a host-wide stall lies within +-10 s of the earliest event: environment (the default layer is kept as `alternative_layer`)",
+      "L4": "the default layer of the check (LAYER_BY_CHECK)",
+      "L5": "the check is not in the table: unknown"
+    },
+    "confidence": {
+      "high": "the layer comes from direct evidence (L1 INVALID/host check, L2 harness error, L3 a guard event within +-10 s) and the earliest event is located",
+      "medium": "the earliest event is located and a host guard recorded the run with no guard event within +-10 s, but the layer is the default prior of the check (L4)",
+      "low": "the earliest event is not located, or no guard evidence exists, or the layer is unknown, or the run is INVALID and the failure is not near a guard event"
+    },
+    "guard_window_s": 10.0,
+    "doc": "testlab/docs/FAILURE-SUMMARY.md"
+  }
+}

@@ -1,0 +1,14 @@
+path=/var/lib/rpg-deploy-control/deploy-hold
+legacy-absent
+hold-absent-before
+bash: line 1: /var/lib/rpg-deploy-control/deploy-hold: Permission denied
+[{"createdAt":"2026-12-21T10:02:29Z","status":"completed"},{"createdAt":"2026-12-21T09:23:56Z","status":"completed"}]
+== readback 2026-12-21T18:36:24Z
+owner=g3-ws-soak task lead (option C attempt 5)
+task=s6-h6-g3-owner-ws-soak-a4/g3-ws-soak
+expires=2026-12-21T21:35:00Z
+note=G3 option C attempt 5, testlab rpg-factory main c706d263
+-rw-r-----
+0.91 1.21 1.26 1/1447 2435163
+0
+[{"createdAt":"2026-12-21T10:02:29Z","status":"completed"},{"createdAt":"2026-12-21T09:23:56Z","status":"completed"}]

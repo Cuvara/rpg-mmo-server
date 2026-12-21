@@ -1,0 +1,1 @@
+delivery COMPLETE: ${RPG_FACTORY_WORKSPACE}\.testlab-runs\runs\20261221T191118Z-S09-see7\delivery.md  classes {'RECONNECT': 0, 'SERVER_LATE': 0, 'QUEUE': 0, 'KCP': 0, 'PATH': 0, 'CLIENT': 0, 'UNKNOWN': 0}  scopes {'ALL-CLIENTS': 0, 'SINGLE-CLIENT': 0, 'UNKNOWN': 0}
