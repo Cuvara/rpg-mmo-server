@@ -1,4 +1,4 @@
-PASS: https://github.com/Cuvara/rpg-mmo-server/pull/638, CI pending
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/638, CI green (15 of 15 checks pass at 2edc287b)
 
 # Run report - s7-q2-cohost-load / server (integration)
 
@@ -59,9 +59,23 @@ Command: `factory-pipeline.py gate s7-q2-cohost-load.plan.json`   Result: READY 
 Command: `gh pr checks 638 --watch`
 | Check | State | Link |
 |---|---|---|
-| pending | - | - |
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958182/job/156656033845 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958182/job/156656033767 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958182/job/156654382352 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958121/job/156653291115 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958182/job/156653292279 |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958196/job/156658426779 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958196/job/156653291182 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958182/job/156653292751 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958182/job/156653292659 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958182/job/156653935604 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958182/job/156653935743 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958182/job/156653935610 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958182/job/156653293016 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958182/job/156653935706 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/50764958182/job/156653935545 |
 
-Final state: pending
+Final state: green (15 pass, 0 fail, at 2edc287b)
 
 ## Cost
 - Sessions: task lead and step sessions for `cohost-load` (prereg, run sessions 1-4, writeback, fix rounds 1-3 including the hygiene fix), review sessions by claude and codex, 1 task QA, 2 integrator passes (72fd48c, 90f98a2)
