@@ -1,0 +1,23 @@
+	Command being timed: "/home/ubuntu/g5-hp-miss-20261221/loadtest -join direct -sealed -encoding proto -movement cluster -players 25 -ramp 2 -tick-rate 15 -warmup 30s -duration 600s -baseline-entities 300 -gameserver-addr <redacted-ip>:9000 -server-id gs-dotnet-map_01 -gateway-metrics  -gameserver-metrics http://127.0.0.1:9101/metrics -run-id g5-dc1-rerun-dc1-20261221T040552Z -label g5-dc1-rerun-dc1-20261221T040552Z -json /home/ubuntu/g5-hp-miss-20261221/evidence/g5-dc1-rerun-dc1-20261221T040552Z/result.json -churn-mode abrupt -churn-offline 5s -churn-interval 3s -churn-hold 30s -churn-pos-tolerance 3.0"
+	User time (seconds): 45.44
+	System time (seconds): 18.88
+	Percent of CPU this job got: 9%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 10:51.17
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 84492
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 34973
+	Voluntary context switches: 2594555
+	Involuntary context switches: 24652
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 6624
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -161,6 +161,9 @@ func (p *player) Run(ctx context.Context, joined chan<- struct{}) *PlayerStats {
 	if p.cfg.RecordTeardown {
 		p.teardownTracker = newChurnTracker(p.userID)
 	}
+	if p.churn != nil && p.churn.acct != nil {
+		p.churn.acct.registerEventUser(p.userID)
+	}
 	if err := p.gatewayHandshake(); err != nil {
 		p.fail("gateway", err)
 		return p.stats
@@ -578,6 +581,7 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 	// Reconstructs authoritative state the way the Unity client will, which is
 	// also what makes interned handles resolvable.
 	state := messages.NewSnapshotState()
+	var churnEvents churnEventDecoder
 	// Churn only: one readLoop serves one game-server session (opened at
 	// JoinTokenResp OK by gameServerJoin), and the snapshots it receives inside
 	// the window are counted on that session. The player closes and files it
@@ -661,6 +665,10 @@ func (p *player) readLoop(ctx context.Context, sentCh <-chan pendingInput) error
 				_ = p.send(p.gsConn, rq)
 			}
 			continue
+		}
+		if p.churn != nil && p.churn.acct != nil {
+			churnEvents.observe(p.churn.acct, p.userID, snap)
+			p.churn.acct.observeCoverage(p.userID, state, snap.Tick, p.churn.ticksPerSnapshot)
 		}
 		if p.cfg.Attack == "nearest" {
 			p.combat.Store(nearestCombatObservation(state, p.userID, now))

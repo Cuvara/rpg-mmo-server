@@ -1,0 +1,72 @@
+{
+  "checked_utc": "2026-12-21T04:26:33.189938+00:00",
+  "python_syntax": {
+    "command": "python -m py_compile <all results-root Python sources including preserved attempt-1 driver>",
+    "files": 4,
+    "paths": [
+      "analyze.py",
+      "attempt-1-preflight\\driver.py",
+      "driver.py",
+      "report.py"
+    ],
+    "errors": 0,
+    "exit_code": 0
+  },
+  "bash_syntax": {
+    "commands": [
+      "bash -n server-arm.sh",
+      "bash -n gen-arm.sh"
+    ],
+    "files": 2,
+    "errors": 0,
+    "exit_code": 0
+  },
+  "json_parse": {
+    "command": "json.loads(path.read_text()) for every recursive *.json artifact",
+    "files": 42,
+    "errors": 0
+  },
+  "redaction_audit": {
+    "files": 155,
+    "unredacted_ipv4_files": 0,
+    "private_key_headers": 0,
+    "allowed_ipv4_literals": [
+      "127.0.0.1",
+      "0.0.0.0"
+    ]
+  },
+  "preregistration_sections_1_to_3_unchanged": true,
+  "test_suites": {
+    "command": "cd backend/loadtest && go test ./...",
+    "state": "NOT_RUN",
+    "reason": "Dispatched subtask explicitly forbids suites and assigns them to the verify session"
+  },
+  "cells": [
+    {
+      "run_id": "g5-dc1-rerun-dc0-20261221T035158Z",
+      "loadtest_exit": 0,
+      "churnjudge_exit": 0,
+      "evaluated": 200,
+      "clean_pass": 164,
+      "damaged_restored": 36,
+      "hp_differences": 0,
+      "damage_during_hold": 0,
+      "unevaluable": 0
+    },
+    {
+      "run_id": "g5-dc1-rerun-dc1-20261221T040552Z",
+      "loadtest_exit": 0,
+      "churnjudge_exit": 0,
+      "evaluated": 200,
+      "clean_pass": 161,
+      "damaged_restored": 39,
+      "hp_differences": 0,
+      "damage_during_hold": 0,
+      "unevaluable": 0
+    }
+  ],
+  "run_window_start_utc": "2026-12-21T03:51:27.467Z",
+  "run_window_end_utc": "2026-12-21T04:21:38Z",
+  "hold_cleared_utc": "2026-12-21T04:20:44Z",
+  "cleanup_verified": true
+}

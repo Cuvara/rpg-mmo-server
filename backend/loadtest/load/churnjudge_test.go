@@ -10,7 +10,190 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/duycuong/rpg-mmo/shared/messages"
 )
+
+func TestJudgeChurnHoldBoundaryEvents(t *testing.T) {
+	for _, tc := range []struct {
+		name                  string
+		labelOffset           uint64
+		criticalHz, worldHz   float64
+		typ                   messages.GameEventType
+		boundary, noReconnect bool
+	}{
+		{"default first boundary label", 1, 0, 0, messages.GameEventDamage, true, false},
+		{"default last boundary label", 3, 0, 0, messages.GameEventDamage, true, false},
+		{"boundary heal", 3, 60, 15, messages.GameEventHeal, true, false},
+		{"default first in hold label", 4, 0, 0, messages.GameEventDamage, false, false},
+		{"configured six tick boundary", 5, 60, 10, messages.GameEventDamage, true, false},
+		{"configured six tick first in hold", 6, 60, 10, messages.GameEventDamage, false, false},
+		{"configured two tick first in hold", 2, 60, 30, messages.GameEventDamage, false, false},
+		{"boundary counted without reconnect", 3, 0, 0, messages.GameEventDamage, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			afterHP := 100
+			wantClass := judgeCleanPass
+			wantBoundary, wantHold := 1, 0
+			if !tc.boundary {
+				afterHP, wantClass = 99, judgeCleanFail
+				wantBoundary, wantHold = 0, 1
+			}
+			s := sampleAt("victim", 10, 20, afterHP)
+			res := judgeRun(ChurnAbrupt, s)
+			res.Config.SimCriticalHz, res.Config.SimWorldHz = tc.criticalHz, tc.worldHz
+			res.Churn.EventsSchema = "rpg-mmo.churn-events/v1"
+			h := holdAt(s.UserID, holdKindHold, 10, 20, 100)
+			res.Churn.Events = []ChurnEvent{{Tick: h.Tick + tc.labelOffset, TargetID: s.UserID, Type: tc.typ, Amount: 1}}
+			log := &HoldStateLog{Lines: []HoldStateLine{h}}
+			if !tc.noReconnect {
+				log.Reconnects = []ReconnectLine{{LineNo: h.LineNo + 1, TS: judgeT0.Add(5 * time.Second), UserID: s.UserID}}
+			}
+			j, err := JudgeChurn(res, log)
+			if err != nil {
+				t.Fatal(err)
+			}
+			js := j.Judged[0]
+			if j.BoundaryEvents != wantBoundary || js.BoundaryEvents != wantBoundary || j.DamageDuringHold != wantHold || js.DamageDuringHold != wantHold || js.Class != wantClass || j.Pass != tc.boundary {
+				t.Fatalf("judgement=%+v sample=%+v", j, js)
+			}
+			if tc.boundary && (js.ObservedDamage != 0 || js.ObservedHealing != 0 || (js.ExpectedObservedHP != nil && *js.ExpectedObservedHP != 100)) {
+				t.Fatalf("boundary event changed HP arithmetic: %+v", js)
+			}
+			if !tc.boundary && !strings.Contains(j.Reason, "during hold") {
+				t.Fatalf("hold event did not fail verdict: %+v", j)
+			}
+		})
+	}
+}
+
+func TestJudgeChurnServerEvents(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		afterHP         int
+		typ             messages.GameEventType
+		eventTick       uint64
+		schema, covered bool
+		wantClass       string
+		holdDamage      int
+	}{
+		{"post resume damage", 99, messages.GameEventDamage, 1350, true, true, judgeExplainedDamage, 0},
+		{"unexplained with coverage", 98, messages.GameEventDamage, 1350, true, true, judgeCleanFail, 0},
+		{"unexplained without observer", 98, messages.GameEventDamage, 1350, true, false, judgeUnevaluable, 0},
+		{"heal", 101, messages.GameEventHeal, 1350, true, true, judgeExplainedDamage, 0},
+		{"damage during hold", 99, messages.GameEventDamage, 1200, true, true, judgeCleanFail, 1},
+		{"old schema unchanged", 99, messages.GameEventDamage, 1350, false, false, judgeCleanFail, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := sampleAt("victim", 10, 20, tc.afterHP)
+			res := judgeRun(ChurnAbrupt, s)
+			if tc.schema {
+				res.Churn.EventsSchema = "rpg-mmo.churn-events/v1"
+			}
+			res.Churn.Events = []ChurnEvent{{Tick: tc.eventTick, TargetID: "victim", Type: tc.typ, Amount: 1}}
+			if tc.covered {
+				res.Churn.ObserverCoverage = map[string][]ChurnCoverageRange{"victim": {{Start: 1300, End: 1400}}}
+			}
+			log, err := ParseHoldStateLog(strings.NewReader(gsLine(judgeT0.Add(3*time.Second), holdMsg("victim", "hold", 1180, "10", "20", 100)) + "\n" + gsLine(judgeT0.Add(5*time.Second), "Player victim reconnected, hold cancelled")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			j, err := JudgeChurn(res, log)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if j.Judged[0].Class != tc.wantClass || j.DamageDuringHold != tc.holdDamage {
+				t.Fatalf("judgement=%+v sample=%+v", j, j.Judged[0])
+			}
+			if tc.holdDamage > 0 && (j.Pass || !strings.Contains(j.Reason, "during hold")) {
+				t.Fatalf("hold damage must fail: %+v", j)
+			}
+			if tc.wantClass == judgeExplainedDamage && (j.CleanPass != 0 || j.CleanFail != 0 || j.DamagedNotRestored != 0 || j.ExplainedByPostResumeDamage != 1) {
+				t.Fatalf("explained event counted as pass/fail: %+v", j)
+			}
+		})
+	}
+}
+
+func TestJudgeChurnDC100020Shape(t *testing.T) {
+	s := sampleAt("lt-dc1-00020", 500, 1.8465755, 16)
+	s.Record = SampleState{Tick: 17400, X: 500, Y: 1.8465755, HP: 23}
+	s.After.Tick = 17541
+	s.JoinOKUTC = judgeT0.Add(5100 * time.Millisecond)
+	h := HoldStateLine{LineNo: 1, TS: judgeT0.Add(3 * time.Second), UserID: s.UserID, Kind: holdKindHold, Tick: 17421, X: 500, Y: 1.8465755, HP: 17, Resolved: true}
+	log := &HoldStateLog{Lines: []HoldStateLine{h}, Reconnects: []ReconnectLine{{LineNo: 2, TS: h.TS.Add(1793 * time.Millisecond), UserID: s.UserID}}}
+	res := judgeRun(ChurnAbrupt, s)
+	for _, schema := range []bool{false, true} {
+		if schema {
+			res.Churn.EventsSchema = "rpg-mmo.churn-events/v1"
+			res.Churn.Events = []ChurnEvent{{Tick: 17535, TargetID: s.UserID, Type: messages.GameEventDamage, Amount: 1}}
+		}
+		j, err := JudgeChurn(res, log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := judgeDamagedNotRestored
+		if schema {
+			want = judgeExplainedDamage
+		}
+		if j.Judged[0].Class != want {
+			t.Fatalf("schema=%v got=%+v", schema, j.Judged[0])
+		}
+	}
+}
+
+// This is the unmodified, committed DC1 evidence: no event schema was recorded
+// in that run. Compare the complete public judgement, not just the miss count.
+func TestJudgeChurnCommittedDC1Unchanged(t *testing.T) {
+	root := filepath.Join("..", "results", "2026-12-14-docs-measure-downlink-g5-downlink-e6fbcc8-downlink-g5")
+	cell := "downlink-g5-dc1-20261214T133806Z"
+	f, err := os.Open(filepath.Join(root, "generator", cell, "result.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	res, err := LoadChurnResult(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Churn.EventsSchema != "" {
+		t.Fatal("historical evidence unexpectedly has events schema")
+	}
+	log, err := OpenHoldStateLog(filepath.Join(root, "server", cell, "gameserver.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, err := JudgeChurn(res, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(root, "generator", cell, "churnjudge.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want ChurnJudgement
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	j.ResultFile, j.LogFile = want.ResultFile, want.LogFile
+	gotJSON, _ := json.Marshal(j)
+	wantJSON, _ := json.Marshal(&want)
+	if !bytes.Equal(gotJSON, wantJSON) {
+		t.Fatalf("historical DC1 judgement changed: got %s; want %s", gotJSON, wantJSON)
+	}
+	miss := 0
+	for _, s := range j.Judged {
+		if strings.HasSuffix(s.UserID, "-00020") && s.Reference != nil && s.Reference.Tick == 17421 {
+			if s.Class != judgeDamagedNotRestored || s.Reference.HP != 17 || s.After.HP != 16 {
+				t.Fatalf("DC1 miss=%+v", s)
+			}
+			miss++
+		}
+	}
+	if miss != 1 || j.CleanPass != 168 || j.DamagedRestored != 30 || j.DamagedNotRestored != 1 {
+		t.Fatalf("historical counts: miss=%d clean=%d restored=%d not_restored=%d", miss, j.CleanPass, j.DamagedRestored, j.DamagedNotRestored)
+	}
+}
 
 // t0 is the drop instant the churnjudge tests build their samples around.
 var judgeT0 = time.Date(2026, 12, 14, 6, 0, 0, 0, time.UTC)

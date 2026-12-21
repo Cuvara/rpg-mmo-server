@@ -1,0 +1,22 @@
+{
+  "deploy_hold_created": false,
+  "instances": [
+    {
+      "id": "i-0e0b34428ab071e3c",
+      "state": "running",
+      "type": "m7i-flex.large"
+    },
+    {
+      "id": "i-06c39713c4bc8202d",
+      "state": "stopped",
+      "type": "c7i-flex.large"
+    }
+  ],
+  "generator_started": false,
+  "burnin_status": "NOT_RUN: SSH authentication rejected; no collector command executed",
+  "temporary_rule_remaining": 0,
+  "verified_utc": "2026-12-21T03:27:51Z",
+  "server_command_executed": false,
+  "netem_applied": false,
+  "host_health": "NOT_RUN: SSH authentication rejected"
+}
