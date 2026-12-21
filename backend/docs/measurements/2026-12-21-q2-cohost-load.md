@@ -593,3 +593,31 @@ No generator binary, server-arm or gen-arm execution harness was needed after th
 stop. Existing density helpers supplied the AWS/SSH approach; their host roles were reversed
 as specified for this run. No changelog, readiness document, sizing document or issue was edited
 by this worker, and nothing was staged or committed.
+
+## 5. Amendment A1 to the pre-registration (2026-12-21, before session 2)
+
+**Written after session 1 stopped at F4 (section 4) and before session 2 starts. No load run has
+happened in this record; no number in this file was known when this amendment was written.** It
+changes one feasibility condition and the results directory, and nothing else. Sections 1-3 stay as
+committed in `8ead4b86`; where they conflict with this section, this section governs session 2.
+
+**A1.1 F4 replaced.** F4 now reads: *`rpg-mmo-meta` is healthy before start.* Every **long-running**
+service of the project is `running`, and healthy where it defines a healthcheck. A **one-shot**
+service (a service whose compose definition has no restart policy and runs to completion: in this
+project `postgres-game-roles`, and `minio-buckets` if present) may be `exited` with exit code **0**,
+`RestartCount` 0 and `OOMKilled` false. A one-shot with a non-zero exit code, or any long-running
+service not running, still stops the session with `meta-unhealthy`. `StartedAt`, `RestartCount`,
+state and exit code of **every** container of the project, one-shots included, are recorded as the
+baseline of S2. Reason: the literal "every container running" cannot hold for a healthy compose
+project that retains a completed initializer (section 4.1); the condition exists to prove the
+co-tenant stack is healthy and to give S2 a baseline, and the replacement keeps both.
+
+**A1.2 S2 unchanged in intent.** A one-shot that starts again, changes exit code or `StartedAt`, or
+disappears, counts as a change against the baseline under S2, as for any other container.
+
+**A1.3 Results directory.** Session 2 writes to
+`backend/loadtest/results/2026-12-21-q2co-<shortsha>/`, where `<shortsha>` is the short sha of the
+commit that adds this amendment. Session 1's directory `2026-12-21-q2co-8ead4b8/` stays as committed.
+
+**A1.4 Run ids unchanged.** Session 1 issued no run id (section 4.3), so the run ids of 3.7 are used
+as registered. Session 2 results go into section 6 and later.
