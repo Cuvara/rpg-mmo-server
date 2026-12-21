@@ -1,0 +1,39 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:/Users/duycu/.claude/plans/s6-h4-g3-owner-ws-soak.plan.json",
+  "task": "g3-ws-soak",
+  "subtasks": [
+    {
+      "id": "record",
+      "kind": "docs",
+      "grade": "standard",
+      "grade_reason": "Results write-up of a pre-registered soak: judge measured values against the record's expected values and attribution rules, with run ids; follows the attempt 1/2 section 9 pattern.",
+      "objective": "The task lead has run attempt 3 of the option C soak (preflight P1-P7, S01, S04, S09, or stopped BLOCKED at a guard) and copied the scrubbed raw evidence into backend/loadtest/results/2026-12-21-g3-owc3-89d83ad/ (the lead's brief file docs/plans/g3-ws-soak/run-notes.md lists every step, time, command, exit code, run id and path). Write the results: (1) append a dated section '9.7 Attempt 3 (2026-12-21, testlab rpg-factory main f96b28fe)' to backend/docs/measurements/2026-12-20-g3-owner-ws-soak.md after section 9.6, without editing sections 1-8 or the older section 9 text: verdict, what ran (revisions, step table with UTC times), preflight row results, S01/S04 run ids and verdicts, S09 run id judged row by row against base record 6.2/6.3 and this record 2.1 (snapshot max gap per client vs about 200 ms / 250 ms gate, srtt_ms first vs last 15 min, tick, KCP drops, memory, rate, host_stalls), #473 delivery-trace attribution per base record 6.4 plus section 2.2 (LAN-gateway ping), G5 guard result (paths.ad_trace, G5 events), deviations (including the temporary TCP 22 rule the run lead authorised because the owner IP changed), cleanup confirmation and budget. Every number carries its run id and results path; INVALID excluded, not failed; prove zero readings can move. (2) Write backend/loadtest/results/2026-12-21-g3-owc3-89d83ad/README.md in the style of results/2026-12-20-g3-owc-4cddd50/README.md (path table, scrub statement). Verify that no non-loopback IPv4, hostname, MAC, key path, account id or Windows user name is in the results dir (grep) and report the grep. Do not run anything against the VM or the workstation harness. Docs only.",
+      "paths": [
+        "backend/docs/measurements/2026-12-20-g3-owner-ws-soak.md",
+        "backend/loadtest/results/2026-12-21-g3-owc3-89d83ad/"
+      ],
+      "acceptance": [
+        "section 9.7 states the attempt 3 verdict with run ids and every quoted number tied to evidence",
+        "results README lists every evidence file; scrub grep clean"
+      ]
+    },
+    {
+      "id": "gates",
+      "kind": "docs",
+      "deps": ["record"],
+      "grade": "light",
+      "grade_reason": "Copies the verdict already written in the record into the G3 gate row, the readiness review and the changelog.",
+      "objective": "Update G3 with the attempt 3 result written in backend/docs/measurements/2026-12-20-g3-owner-ws-soak.md section 9.7: backend/docs/READINESS-GATES.md G3 Status and Gap (lead with the 2026-12-21 result, the S09 run id, the #473 attribution, and that the host was the owner workstation in an announced window, not a separate clean host per #506), every other G3 or #473 mention in READINESS-GATES.md, backend/docs/READINESS-REVIEW.md where it states G3 or #473, and backend/CHANGELOG.md [Unreleased] (one entry). Closing G3 and #473 stays an owner decision: write 'evidence for closing' or 'open, cause filed', never 'closed'. Cite run ids and paths next to each number. No capacity claims. Also write docs/plans/g3-ws-soak/issue-473-comment.md: the GitHub comment text for #473 (English, no IPs or hosts). Docs only.",
+      "paths": [
+        "backend/docs/READINESS-GATES.md",
+        "backend/docs/READINESS-REVIEW.md",
+        "backend/CHANGELOG.md",
+        "docs/plans/g3-ws-soak/issue-473-comment.md"
+      ],
+      "acceptance": [
+        "G3 row and review updated with attempt 3 evidence and run ids; changelog entry; #473 comment text ready"
+      ]
+    }
+  ]
+}
