@@ -1,0 +1,1218 @@
+== 2026-12-21T18:36:47Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208487032 122724523      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447360750  70068433      0       0       0       0 
+== 2026-12-21T18:37:39Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208668329 122725056      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447529408  70069022      0       0       0       0 
+== 2026-12-21T18:38:32Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208696057 122725166      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447559245  70069152      0       0       0       0 
+== 2026-12-21T18:39:24Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208709047 122725221      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447575631  70069220      0       0       0       0 
+== 2026-12-21T18:40:16Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208720207 122725262      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447584685  70069269      0       0       0       0 
+== 2026-12-21T18:41:09Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208747023 122725372      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447632346  70069404      0       0       0       0 
+== 2026-12-21T18:42:01Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208760540 122725421      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447649860  70069465      0       0       0       0 
+== 2026-12-21T18:42:54Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208772647 122725463      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447665061  70069516      0       0       0       0 
+== 2026-12-21T18:43:46Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208795326 122725546      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447688941  70069624      0       0       0       0 
+== 2026-12-21T18:44:38Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208807418 122725591      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447702373  70069684      0       0       0       0 
+== 2026-12-21T18:45:31Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208890374 122725834      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447759266  70069917      0       0       0       0 
+== 2026-12-21T18:46:24Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208894748 122725862      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447767494  70069971      0       0       0       0 
+== 2026-12-21T18:47:16Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208912797 122725916      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447785457  70070036      0       0       0       0 
+== 2026-12-21T18:48:08Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208925256 122725964      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447801366  70070098      0       0       0       0 
+== 2026-12-21T18:49:01Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208944222 122726031      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447819129  70070189      0       0       0       0 
+== 2026-12-21T18:49:53Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105208957307 122726090      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447835607  70070260      0       0       0       0 
+== 2026-12-21T18:50:46Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105209019862 122726352      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41447922876  70070552      0       0       0       0 
+== 2026-12-21T18:51:38Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105209155224 122726967      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41448138670  70071241      0       0       0       0 
+== 2026-12-21T18:52:31Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105209389183 122729484      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41449608320  70074089      0       0       0       0 
+== 2026-12-21T18:53:23Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105209472315 122729837      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41449786332  70074516      0       0       0       0 
+== 2026-12-21T18:54:18Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105209715843 122732025      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41450988980  70076912      0       0       0       0 
+== 2026-12-21T18:55:10Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105209828096 122732946      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41451539601  70078038      0       0       0       0 
+== 2026-12-21T18:56:03Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105209929595 122733405      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41451768044  70078557      0       0       0       0 
+== 2026-12-21T18:56:55Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105210109411 122734736      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41452420075  70080000      0       0       0       0 
+== 2026-12-21T18:57:47Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105210463596 122739233      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41455861189  70085382      0       0       0       0 
+== 2026-12-21T18:58:39Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105210584359 122739748      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41456019022  70085921      0       0       0       0 
+== 2026-12-21T18:59:32Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105210919631 122743162      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41458272247  70089787      0       0       0       0 
+== 2026-12-21T19:00:24Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211139485 122745652      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41460144452  70092824      0       0       0       0 
+== 2026-12-21T19:01:17Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211266707 122746227      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41460320116  70093415      0       0       0       0 
+== 2026-12-21T19:02:09Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211673734 122751188      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41463906453  70099170      0       0       0       0 
+== 2026-12-21T19:03:02Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211726516 122751754      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464355856  70099911      0       0       0       0 
+== 2026-12-21T19:03:54Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211749112 122751836      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464379267  70100012      0       0       0       0 
+== 2026-12-21T19:04:46Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211771036 122751900      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464401501  70100088      0       0       0       0 
+== 2026-12-21T19:05:39Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211783319 122751944      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464417098  70100145      0       0       0       0 
+== 2026-12-21T19:06:31Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211796836 122752005      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464431462  70100214      0       0       0       0 
+== 2026-12-21T19:07:23Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211807079 122752043      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464441343  70100263      0       0       0       0 
+== 2026-12-21T19:08:16Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211829604 122752124      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464464559  70100360      0       0       0       0 
+== 2026-12-21T19:09:08Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211842036 122752171      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464480355  70100420      0       0       0       0 
+== 2026-12-21T19:10:01Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211851163 122752204      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464492624  70100466      0       0       0       0 
+== 2026-12-21T19:10:53Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211870465 122752262      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464512200  70100534      0       0       0       0 
+== 2026-12-21T19:11:45Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211901157 122752389      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464547404  70100670      0       0       0       0 
+== 2026-12-21T19:12:38Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211913286 122752431      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464562795  70100725      0       0       0       0 
+== 2026-12-21T19:13:30Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211937655 122752532      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464587365  70100839      0       0       0       0 
+== 2026-12-21T19:14:23Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105211959919 122752635      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464629975  70100962      0       0       0       0 
+== 2026-12-21T19:15:15Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105212012561 122752873      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464778267  70101257      0       0       0       0 
+== 2026-12-21T19:16:07Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105212053708 122753050      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41464825660  70101446      0       0       0       0 
+== 2026-12-21T19:17:00Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105212238171 122754276      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41465376961  70102739      0       0       0       0 
+== 2026-12-21T19:17:53Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105212704591 122760383      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41470300195  70110071      0       0       0       0 
+== 2026-12-21T19:18:45Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105213171702 122766611      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41475871996  70117943      0       0       0       0 
+== 2026-12-21T19:19:37Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105213637324 122772903      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41481449641  70125797      0       0       0       0 
+== 2026-12-21T19:20:30Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105214100242 122779182      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41486919868  70133655      0       0       0       0 
+== 2026-12-21T19:21:22Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105214547400 122785364      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41492511617  70141389      0       0       0       0 
+== 2026-12-21T19:22:14Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105215006133 122791488      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41497658704  70148972      0       0       0       0 
+== 2026-12-21T19:23:07Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105215459117 122797656      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41503038928  70156633      0       0       0       0 
+== 2026-12-21T19:23:59Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105215927403 122803910      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41508860577  70164474      0       0       0       0 
+== 2026-12-21T19:24:52Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105216389549 122810117      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41514288863  70172227      0       0       0       0 
+== 2026-12-21T19:25:44Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105216843785 122816329      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41519729974  70179964      0       0       0       0 
+== 2026-12-21T19:26:36Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105217301996 122822548      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41525222565  70187755      0       0       0       0 
+== 2026-12-21T19:27:29Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105217769411 122828752      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41530457216  70195519      0       0       0       0 
+== 2026-12-21T19:28:21Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105218230699 122834991      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41535749261  70203251      0       0       0       0 
+== 2026-12-21T19:29:14Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105218680455 122841032      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41540735272  70210795      0       0       0       0 
+== 2026-12-21T19:30:06Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105219160815 122847250      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41546113349  70218512      0       0       0       0 
+== 2026-12-21T19:30:59Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105219621915 122853559      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41551793612  70226382      0       0       0       0 
+== 2026-12-21T19:31:51Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105220082454 122859796      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41557476142  70234195      0       0       0       0 
+== 2026-12-21T19:32:44Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105220530914 122865915      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41562651119  70241839      0       0       0       0 
+== 2026-12-21T19:33:36Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105221004975 122872123      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41568017188  70249589      0       0       0       0 
+== 2026-12-21T19:34:28Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105221455430 122878205      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41573241922  70257187      0       0       0       0 
+== 2026-12-21T19:35:21Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105221899508 122884340      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41578590067  70264863      0       0       0       0 
+== 2026-12-21T19:36:13Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105222363032 122890561      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41583983607  70272575      0       0       0       0 
+== 2026-12-21T19:37:05Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105222819871 122896742      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41589405454  70280371      0       0       0       0 
+== 2026-12-21T19:37:57Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105223273609 122902912      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41594973303  70288107      0       0       0       0 
+== 2026-12-21T19:38:50Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105223748845 122909097      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41600218015  70295957      0       0       0       0 
+== 2026-12-21T19:39:42Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105224201080 122915158      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41605211744  70303509      0       0       0       0 
+== 2026-12-21T19:40:35Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105224664587 122921377      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41610924895  70311309      0       0       0       0 
+== 2026-12-21T19:41:27Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105225130210 122927608      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41616488174  70319209      0       0       0       0 
+== 2026-12-21T19:42:19Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105225592682 122933857      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41622292023  70327114      0       0       0       0 
+== 2026-12-21T19:43:12Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105226071866 122940325      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41628538831  70335221      0       0       0       0 
+== 2026-12-21T19:44:04Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105226536821 122946529      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41634068724  70343009      0       0       0       0 
+== 2026-12-21T19:44:57Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105226997947 122952814      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41639661631  70350880      0       0       0       0 
+== 2026-12-21T19:45:49Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105227458164 122959059      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41645298249  70358697      0       0       0       0 
+== 2026-12-21T19:46:42Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105227928810 122965329      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41651130524  70366595      0       0       0       0 
+== 2026-12-21T19:47:34Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105228391435 122971527      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41656705725  70374393      0       0       0       0 
+== 2026-12-21T19:48:26Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105228865612 122977851      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41662743564  70382408      0       0       0       0 
+== 2026-12-21T19:49:19Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105229324351 122984074      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41668533645  70390301      0       0       0       0 
+== 2026-12-21T19:50:11Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105229796260 122990371      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41674169928  70398222      0       0       0       0 
+== 2026-12-21T19:51:04Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105230243898 122996483      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41679452730  70405980      0       0       0       0 
+== 2026-12-21T19:51:55Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105230710297 123002761      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41685408747  70413901      0       0       0       0 
+== 2026-12-21T19:52:47Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105231171898 123008956      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41690612485  70421639      0       0       0       0 
+== 2026-12-21T19:53:40Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105231644114 123015210      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41696280405  70429485      0       0       0       0 
+== 2026-12-21T19:54:32Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105232114062 123021456      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41701888571  70437355      0       0       0       0 
+== 2026-12-21T19:55:24Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105232570877 123027653      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41707429683  70445128      0       0       0       0 
+== 2026-12-21T19:56:17Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105233029111 123033847      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41713042918  70452935      0       0       0       0 
+== 2026-12-21T19:57:09Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105233490486 123040074      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41718615428  70460834      0       0       0       0 
+== 2026-12-21T19:58:01Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105233957961 123046303      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41723928489  70468650      0       0       0       0 
+== 2026-12-21T19:58:54Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105234430592 123052535      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41729637317  70476552      0       0       0       0 
+== 2026-12-21T19:59:46Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105234928806 123058928      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41735765830  70484561      0       0       0       0 
+== 2026-12-21T20:00:38Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105235410601 123065375      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41741697376  70492626      0       0       0       0 
+== 2026-12-21T20:01:31Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105235883117 123071776      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41747693378  70500610      0       0       0       0 
+== 2026-12-21T20:02:24Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105236335915 123078003      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41753069049  70508402      0       0       0       0 
+== 2026-12-21T20:03:16Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105236807424 123084240      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41758355571  70516217      0       0       0       0 
+== 2026-12-21T20:04:08Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105237275415 123090477      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41764028962  70524021      0       0       0       0 
+== 2026-12-21T20:05:01Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105237734330 123096761      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41769888925  70531874      0       0       0       0 
+== 2026-12-21T20:05:53Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105238199240 123103046      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41775830971  70539778      0       0       0       0 
+== 2026-12-21T20:06:46Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105238670420 123109345      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41781609538  70547715      0       0       0       0 
+== 2026-12-21T20:07:38Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105239131308 123115522      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41786817999  70555509      0       0       0       0 
+== 2026-12-21T20:08:30Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105239603516 123121760      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41792196615  70563341      0       0       0       0 
+== 2026-12-21T20:09:23Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105240063966 123128030      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41797997646  70571218      0       0       0       0 
+== 2026-12-21T20:10:15Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105240531662 123134321      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41803758844  70579093      0       0       0       0 
+== 2026-12-21T20:11:07Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105240994718 123140573      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41809577983  70586997      0       0       0       0 
+== 2026-12-21T20:12:00Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105241466487 123146824      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41815232638  70594855      0       0       0       0 
+== 2026-12-21T20:12:52Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105241916105 123152946      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41820922440  70602499      0       0       0       0 
+== 2026-12-21T20:13:44Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105242390171 123159249      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41826898715  70610430      0       0       0       0 
+== 2026-12-21T20:14:36Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105242847212 123165360      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41831969548  70618074      0       0       0       0 
+== 2026-12-21T20:15:28Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105243327320 123171823      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41837741987  70626123      0       0       0       0 
+== 2026-12-21T20:16:21Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105243814636 123178366      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41844101660  70634261      0       0       0       0 
+== 2026-12-21T20:17:13Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244178131 123183147      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41848539093  70640313      0       0       0       0 
+== 2026-12-21T20:18:06Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244289766 123184126      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41886970311  70666585      0       0       0       0 
+== 2026-12-21T20:18:58Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244309763 123184205      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41886990927  70666682      0       0       0       0 
+== 2026-12-21T20:19:50Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244329698 123184272      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887011040  70666757      0       0       0       0 
+== 2026-12-21T20:20:43Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244342533 123184325      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887026787  70666815      0       0       0       0 
+== 2026-12-21T20:21:35Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244355511 123184380      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887043085  70666883      0       0       0       0 
+== 2026-12-21T20:22:27Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244359875 123184409      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887048211  70666923      0       0       0       0 
+== 2026-12-21T20:23:20Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244382942 123184497      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887071605  70667021      0       0       0       0 
+== 2026-12-21T20:24:12Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244396521 123184554      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887088000  70667086      0       0       0       0 
+== 2026-12-21T20:25:05Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244406463 123184597      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887100412  70667134      0       0       0       0 
+== 2026-12-21T20:25:57Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244419047 123184646      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887116296  70667195      0       0       0       0 
+== 2026-12-21T20:26:49Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244431534 123184696      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887129685  70667254      0       0       0       0 
+== 2026-12-21T20:27:42Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244450708 123184763      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887148391  70667329      0       0       0       0 
+== 2026-12-21T20:28:34Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244474013 123184855      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887172477  70667438      0       0       0       0 
+== 2026-12-21T20:29:27Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244479109 123184894      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887180559  70667487      0       0       0       0 
+== 2026-12-21T20:30:19Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244516842 123185003      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887211965  70667607      0       0       0       0 
+== 2026-12-21T20:31:12Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244529650 123185059      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887225699  70667670      0       0       0       0 
+== 2026-12-21T20:32:04Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244539131 123185097      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887238038  70667717      0       0       0       0 
+== 2026-12-21T20:32:56Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244551745 123185146      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887253700  70667775      0       0       0       0 
+== 2026-12-21T20:33:49Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244574913 123185235      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887277295  70667876      0       0       0       0 
+== 2026-12-21T20:34:41Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244587805 123185289      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887293443  70667941      0       0       0       0 
+== 2026-12-21T20:35:34Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244600338 123185340      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887306912  70668000      0       0       0       0 
+== 2026-12-21T20:36:26Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244605070 123185372      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887314524  70668042      0       0       0       0 
+== 2026-12-21T20:37:18Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244623872 123185436      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887332956  70668113      0       0       0       0 
+== 2026-12-21T20:38:11Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244646777 123185522      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887356544  70668216      0       0       0       0 
+== 2026-12-21T20:39:03Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244656318 123185561      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887368863  70668261      0       0       0       0 
+== 2026-12-21T20:39:56Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244676066 123185629      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887386793  70668339      0       0       0       0 
+== 2026-12-21T20:40:48Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244689191 123185686      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887402784  70668399      0       0       0       0 
+== 2026-12-21T20:41:41Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244701845 123185736      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887418542  70668459      0       0       0       0 
+== 2026-12-21T20:42:33Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244714643 123185788      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887434382  70668520      0       0       0       0 
+== 2026-12-21T20:43:25Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244729486 123185854      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887449532  70668601      0       0       0       0 
+== 2026-12-21T20:44:17Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244742225 123185908      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887463087  70668661      0       0       0       0 
+== 2026-12-21T20:45:10Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244764560 123185978      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887485514  70668739      0       0       0       0 
+== 2026-12-21T20:46:02Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244774065 123186016      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887497955  70668785      0       0       0       0 
+== 2026-12-21T20:46:55Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244786719 123186066      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887513779  70668846      0       0       0       0 
+== 2026-12-21T20:47:47Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244806063 123186139      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887533025  70668929      0       0       0       0 
+== 2026-12-21T20:48:39Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244828889 123186227      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887554428  70669033      0       0       0       0 
+== 2026-12-21T20:49:32Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244841803 123186281      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887570328  70669094      0       0       0       0 
+== 2026-12-21T20:50:24Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244853735 123186330      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887582432  70669155      0       0       0       0 
+== 2026-12-21T20:51:17Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244866738 123186385      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887598337  70669214      0       0       0       0 
+== 2026-12-21T20:52:09Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244879434 123186435      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887614143  70669274      0       0       0       0 
+== 2026-12-21T20:53:02Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244888482 123186469      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887623875  70669317      0       0       0       0 
+== 2026-12-21T20:53:54Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244911930 123186555      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887647508  70669415      0       0       0       0 
+== 2026-12-21T20:54:46Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244924863 123186609      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887663517  70669478      0       0       0       0 
+== 2026-12-21T20:55:39Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244938356 123186668      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887679735  70669545      0       0       0       0 
+== 2026-12-21T20:56:31Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244951031 123186718      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887695178  70669598      0       0       0       0 
+== 2026-12-21T20:57:24Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244961438 123186760      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887702891  70669648      0       0       0       0 
+== 2026-12-21T20:58:16Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244984463 123186848      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887726687  70669755      0       0       0       0 
+== 2026-12-21T20:59:08Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105244997374 123186902      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887742520  70669813      0       0       0       0 
+== 2026-12-21T21:00:01Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105245046646 123187030      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887779780  70669954      0       0       0       0 
+== 2026-12-21T21:00:54Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105245060029 123187093      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887796521  70670028      0       0       0       0 
+== 2026-12-21T21:01:46Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105245072785 123187149      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887809907  70670085      0       0       0       0 
+== 2026-12-21T21:02:38Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105245085543 123187200      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887825693  70670145      0       0       0       0 
+== 2026-12-21T21:03:31Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105245108654 123187288      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887849433  70670250      0       0       0       0 
+== 2026-12-21T21:04:23Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105245129594 123187370      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887867387  70670336      0       0       0       0 
+== 2026-12-21T21:05:16Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105245142289 123187421      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887883134  70670396      0       0       0       0 
+== 2026-12-21T21:06:08Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105245154951 123187474      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887896680  70670457      0       0       0       0 
+== 2026-12-21T21:07:01Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105245164178 123187508      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887908541  70670495      0       0       0       0 
+== 2026-12-21T21:07:53Z
+2: enp39s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9001 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether <mac> brd <mac>
+    RX:    bytes   packets errors dropped  missed   mcast           
+    105245182851 123187571      0       0       0       0 
+    TX:    bytes   packets errors dropped carrier collsns           
+     41887926866  70670565      0       0       0       0 

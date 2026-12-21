@@ -1,0 +1,4 @@
+revoke sgr-0e33eb56c9bc18d49
+True
+remaining temp-g3-owner-ws rules: 0
+2026-12-21T21:08:55Z

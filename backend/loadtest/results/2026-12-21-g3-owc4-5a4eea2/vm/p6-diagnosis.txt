@@ -1,0 +1,12 @@
+== 2026-12-21T18:04:01Z P6 diagnosis (read-only)
+server 29.10.1 api 1.57
+-- harness format (lab/runner.py stack_uptime):
+1797876243
+
+template parsing error: template: :1:68: executing "" at <.State.Health>: map has no entry for key "Health"
+template parsing error: template: :1:68: executing "" at <.State.Health>: map has no entry for key "Health"
+exit=1
+-- same fields with {{with}}:
+/rpgs-gameserver|running|2026-12-21T17:49:36.274020968Z|none|0
+/rpgs-gateway|running|2026-12-21T17:49:34.730406609Z|none|0
+2026-12-08 04:07:39 status installed docker-ce:amd64 5:29.10.1-1~ubuntu.24.04~noble
