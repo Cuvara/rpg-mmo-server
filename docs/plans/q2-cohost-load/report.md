@@ -9,8 +9,10 @@ reading (10.4) the verdict is INCONCLUSIVE. On neither reading does the cell pas
 
 Facts the writeback relies on, all from section 10 of the record:
 
-- All ten timed runs and both smokes were valid (`q2co-20261221-s4-c0-r1`, `s4-A-r1..r3`,
-  `s4-B-r1..r3`, `s4-Ap-r1`, `s4-c0-r2`). Session-3 run ids are void and are not cited as measurements.
+- All ten timed runs were valid (`q2co-20261221-s4-c0-r1`, `s4-A-r1..r3`, `s4-B-r1..r3`,
+  `s4-Ap-r1`, `s4-c0-r2`). Both five-player smokes passed F14, but 3.5 does not apply to them because
+  their samples are short and their received ratio is 1.071. Session-3 run ids are void and are not cited
+  as measurements.
 - Every rule except P2 passed on both containers in all three valid B runs: base-tick p99 2.55-4.13 ms
   against 8.33 ms, downstream 29.22-31.22 KiB/s against 48.83, max snapshot gap 96.66-206.96 ms
   against 250, 8 of 20 `gamestate` connections, 0 failed players.

@@ -36,15 +36,9 @@ build_cmd() {  # <label> <port> <map>; fills CMD
     -gateway-metrics '' -gameserver-metrics '')
 }
 
-print_cmd() {
-  local rendered
-  printf -v rendered '%q ' "${CMD[@]}"
-  printf '%s' "${rendered% }"
-}
-
 OUT="$BASE/runs/$RUN_ID"
 if [ "$PLAN" = 1 ]; then
-  for t in "${TARGETS[@]}"; do IFS=: read -r label port map <<< "$t"; build_cmd "$label" "$port" "$map"; print_cmd; echo; done
+  for t in "${TARGETS[@]}"; do IFS=: read -r label port map <<< "$t"; build_cmd "$label" "$port" "$map"; printf '%q ' "${CMD[@]}"; echo; done
   echo "planned processes: ${#TARGETS[@]} (expected $EXPECTED)"
   exit 0
 fi
@@ -63,7 +57,7 @@ for t in "${TARGETS[@]}"; do
   IFS=: read -r label port map <<< "$t"
   mkdir -p "$OUT/$label"
   build_cmd "$label" "$port" "$map"
-  print_cmd > "$OUT/$label/command-loadtest.txt"; echo >> "$OUT/$label/command-loadtest.txt"
+  printf '%q ' "${CMD[@]}" > "$OUT/$label/command-loadtest.txt"; echo >> "$OUT/$label/command-loadtest.txt"
   (
     set -a; . "$BASE/env/q2co.env"; set +a
     "${CMD[@]}" > "$OUT/$label/loadtest-stdout.txt" 2> "$OUT/$label/loadtest.err" < /dev/null

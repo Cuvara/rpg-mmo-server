@@ -852,12 +852,17 @@ no `rpgt-q2co*` container, `rpg-t-q2co` volume or network, registry row or retir
 provision 05:09:10Z, last purge 05:51:16Z (2026-12-21). No `rpg-mmo-meta` container was touched by any
 command of the session.
 
-## 9. Amendment A3 to the pre-registration (2026-12-21, before session 4 loads anything)
+## 9. Amendment A3 to the pre-registration (2026-12-21, order asserted)
 
-**Written after session 3 (section 8) and before session 4 starts the generator or provisions a
-tenant. No valid load run has happened in this record.** It adds guards against the instrument failure
-of section 8 and sets new run ids. Everything else in sections 1-7 (load shape, arms, order,
-instruments, expected values, pass, control, validity, stop and cleanup rules, A1, A2) is unchanged.
+**Written after session 3 (section 8), with the run procedure asserting that it was in force before
+session 4 started the generator or provisioned a tenant. No valid load run had happened in this record
+at the time.** It adds guards against the instrument failure of section 8 and sets new run ids.
+Everything else in sections 1-7 (load shape, arms, order, instruments, expected values, pass, control,
+validity, stop and cleanup rules, A1, A2) is unchanged. A3 changes no expected value or pass rule.
+
+**Order note (2026-12-21):** A3 first appears in commit `01b2c37e`, after session 4's timed phase
+(`06:14:01Z`-`06:35:19Z`). Its order before the run is therefore asserted from the run procedure and
+evidence, not proven by commit history.
 
 **A3.1 Process-count guard.** The generator helper refuses to run an arm unless it starts the expected
 number of `loadtest` processes: **0** for `c0`, **1** for `A` and `A'` (`Ap`), **2** for `B`. The game
@@ -884,8 +889,9 @@ valid run **`q2co-20261221-s4-B-r1`**: **3** `gameserver_tick_overruns_total` in
 window, where P2 allows at most 2. Every other P rule passed on both containers in all three valid B
 runs. The control rule (3.4) **counts no co-hosting effect** on either container. Under 3.4 this means
 the P2 failure is **not** attributed to co-hosting. The drift check also **failed**, by 0.5 points of host
-busy, so the control is formally not valid (10.4). No stop rule fired. All ten timed runs and both smokes
-are **valid** under 3.5 and A3; none was repeated.
+busy, so the control is formally not valid (10.4). No stop rule fired. All ten timed runs are **valid**
+under 3.5 and A3; both five-player smokes passed F14, and 3.5 does not apply to them because their
+samples are short and their received ratio is 1.071. None was repeated.
 
 Evidence: `../../loadtest/results/2026-12-21-q2co-fb78ea4/session4-2/` (`summary.json`, per-run
 `session/analysis-<run>.json`, `server/<run>/`, `generator/<run>/`, `tenant/`, `cleanup/`). Helpers:
@@ -925,14 +931,14 @@ over the window, as % of 2 vCPU. Run ids are `q2co-20261221-s4-<arm>-r<n>`.
 
 | Run | Container | Load | Valid | Tick p99 ms | Mean ms | Highest bucket ms | Overruns | Hz | CPU med / max % | Mem max MiB | CFS throttled | KiB/s | Interval p99 ms | Max gap ms | Received ratio | Joined / sealed / verified | Host busy % | MemAvail min MiB | `gamestate` peak |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `c0-r1` | map_01 | idle | yes | 0.50 | 0.029 | 0.5 | 0 | 60.00 | 0.93 / 1.19 | 45.5 | 0 | - | - | - | - | - | 71.0 | 5146 | 8 |
-| `c0-r1` | map_02 | idle | yes | 0.50 | 0.028 | 0.5 | 0 | 60.00 | 0.94 / 1.19 | 49.6 | 0 | - | - | - | - | - | 71.0 | 5146 | 8 |
+| `c0-r1` | map_01 | idle | yes | 0.50 | 0.029 | 1.0 | 0 | 60.00 | 0.93 / 1.19 | 45.5 | 0 | - | - | - | - | - | 71.0 | 5146 | 8 |
+| `c0-r1` | map_02 | idle | yes | 0.50 | 0.028 | 2.5 | 0 | 60.00 | 0.94 / 1.19 | 49.6 | 0 | - | - | - | - | - | 71.0 | 5146 | 8 |
 | `A-r1` | map_01 | 25 | yes | 2.37 | 0.349 | 10 | 0 | 60.00 | 12.82 / 29.05 | 55.2 | 0 | 31.64 | 76.09 | 106.95 | 1.017 | 25/25/25 | 81.0 | 5137 | 7 |
 | `A-r1` | map_02 | idle | yes | 0.49 | 0.029 | 0.5 | 0 | 60.00 | 0.92 / 1.19 | 49.6 | 0 | - | - | - | - | - | 81.0 | 5137 | 7 |
 | `B-r1` | map_01 | 25 | yes | 3.79 | 0.446 | **75** | **3** | 60.00 | 13.52 / 28.08 | 63.8 | 0 | 29.24 | 82.26 | 188.70 | 1.017 | 25/25/25 | 86.0 | 5087 | 8 |
 | `B-r1` | map_02 | 25 | yes | 3.82 | 0.414 | 25 | 1 | 60.00 | 11.38 / 29.31 | 53.0 | 0 | 31.22 | 82.27 | 206.96 | 1.015 | 25/25/25 | 86.0 | 5087 | 8 |
 | `A-r2` | map_01 | 25 | yes | 2.39 | 0.367 | 25 | 0 | 60.00 | 13.82 / 29.75 | 70.8 | 0 | 31.31 | 76.62 | 106.67 | 1.017 | 25/25/25 | 81.5 | 5128 | 5 |
-| `A-r2` | map_02 | idle | yes | 0.50 | 0.030 | 0.5 | 0 | 60.00 | 0.84 / 0.97 | 52.8 | 0 | - | - | - | - | - | 81.5 | 5128 | 5 |
+| `A-r2` | map_02 | idle | yes | 0.50 | 0.030 | 5.0 | 0 | 60.00 | 0.84 / 0.97 | 52.8 | 0 | - | - | - | - | - | 81.5 | 5128 | 5 |
 | `B-r2` | map_01 | 25 | yes | 3.02 | 0.392 | 25 | 0 | 60.00 | 12.75 / 27.43 | 67.1 | 0 | 29.22 | 80.30 | 112.90 | 1.017 | 25/25/25 | 85.0 | 5084 | 8 |
 | `B-r2` | map_02 | 25 | yes | 4.13 | 0.442 | 25 | 2 | 60.00 | 12.96 / 28.13 | 63.7 | 0 | 29.71 | 81.95 | 116.21 | 1.017 | 25/25/25 | 85.0 | 5084 | 8 |
 | `A-r3` | map_01 | 25 | yes | 2.33 | 0.359 | 25 | 0 | 60.00 | 13.34 / 28.81 | 69.4 | 0 | 29.82 | 76.90 | 103.86 | 1.018 | 25/25/25 | 81.0 | 5107 | 7 |
@@ -942,7 +948,7 @@ over the window, as % of 2 vCPU. Run ids are `q2co-20261221-s4-<arm>-r<n>`.
 | `Ap-r1` | map_01 | idle | yes | 0.49 | 0.031 | 0.5 | 0 | 60.00 | 0.96 / 1.13 | 72.3 | 0 | - | - | - | - | - | 81.0 | 5089 | 5 |
 | `Ap-r1` | map_02 | 25 | yes | 3.17 | 0.393 | 25 | 0 | 60.00 | 12.05 / 30.05 | 70.5 | 0 | 30.05 | 76.46 | 144.45 | 1.017 | 25/25/25 | 81.0 | 5089 | 5 |
 | `c0-r2` | map_01 | idle | yes | 0.49 | 0.027 | 0.5 | 0 | 60.00 | 0.96 / 1.10 | 72.3 | 0 | - | - | - | - | - | 74.5 | 5084 | 5 |
-| `c0-r2` | map_02 | idle | yes | 0.50 | 0.027 | 0.5 | 0 | 60.00 | 0.89 / 1.11 | 55.5 | 0 | - | - | - | - | - | 74.5 | 5084 | 5 |
+| `c0-r2` | map_02 | idle | yes | 0.50 | 0.027 | 1.0 | 0 | 60.00 | 0.89 / 1.11 | 55.5 | 0 | - | - | - | - | - | 74.5 | 5084 | 5 |
 
 Every loaded process had 0 failed players and 25 graceful leaves. Every window had 60 one-second
 histogram and host samples, 14-15 `docker stats` samples per map server (median spacing 4.07-4.10 s),
@@ -1028,7 +1034,7 @@ which reading the follow-up documents quote.
 | CPU median / max of a loaded container | 7.6 / 17 (6-10 / 12-30) | 11.0-13.8 / 27.4-30.1 | median **missed**; max hit except `Ap-r1` (30.05, at the edge) |
 | CFS throttled periods | 0 | 0 | hit |
 | Memory max of a loaded container | 50 (45-60) MiB | 53.0-74.6 | **missed** in 8 of 10 loaded cells (above 60) |
-| Idle map_02 in A: CPU / memory | 0.8 (0.5-1.5)% / 22 (17-30) MiB | 0.84-0.92% / 49.6-62.2 MiB | CPU hit, memory **missed** |
+| Idle map_02 in A: CPU / memory / tick bucket | 0.8 (0.5-1.5)% / 22 (17-30) MiB; every tick at most 0.5 ms | 0.84-0.92% / 49.6-62.2 MiB; highest bucket 0.5-5.0 ms (`A-r2` map_02: 5.0 ms) | CPU hit; memory and tick bucket **missed** |
 | Downstream per client | 28.4 (27-30) KiB/s | 29.22-31.64 | hit in 4 of 10 loaded cells; the other 6 above 30 |
 | Snapshot interval p99 | 70 (68-75) ms | 76.09-82.27 | **missed** (higher) |
 | Max gap | 100 (80-170) ms | 96.66-206.96 | **missed** in B-r1 (188.70, 206.96) |
@@ -1083,7 +1089,8 @@ is an arithmetic residual, not a decomposition.
 - Evidence handling: no IP, host name, DNS name, account id, instance id, or secret is committed;
   temporary security-group rule ids are retained as teardown evidence. `cleanup/rules.json` proves
   the counts (4 created, 4 revoked, 0 remaining) and records those temporary rule ids where retained.
-- Generated command and summary text files were whitespace-normalized after the run (values unchanged)
+- The committed `standard-gen4.sh` is the as-run helper from commit `01b2c37e`. Generated command and
+  summary text files were whitespace-normalized after the run (values unchanged)
   to remove trailing spaces and blank lines at EOF.
 - The VM scratch directory kept the session-3 name `/home/ubuntu/q2co-session3-fb78ea4` (reused
   `remote3.py` expects it). It was removed at teardown.
