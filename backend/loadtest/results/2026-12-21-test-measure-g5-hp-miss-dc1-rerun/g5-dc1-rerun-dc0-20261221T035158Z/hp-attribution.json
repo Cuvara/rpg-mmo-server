@@ -1,0 +1,27 @@
+{
+  "events_schema": "rpg-mmo.churn-events/v1",
+  "events_distinct": 11543,
+  "events_by_type": {
+    "1": 11543
+  },
+  "events_observed_before_dedup": 93501,
+  "duplicate_observations": 81958,
+  "events_seen_by_multiple_observers": "NOT_AVAILABLE: recorder retains one observer per deduplicated event",
+  "events_dropped": 0,
+  "coverage_dropped": 0,
+  "samples_with_observer_coverage": 196,
+  "hp_differences": 0,
+  "differences": [],
+  "damage_during_hold": 0,
+  "boundary_events": 7,
+  "handshakes_matched": 200,
+  "handshake_join_to_sealed_ms": {
+    "n": 200,
+    "p50": 1.0,
+    "p99": 4.0,
+    "max": 8.0
+  },
+  "delayed_handshakes": 0,
+  "delayed_samples": [],
+  "delayed_hp_differences": 0
+}

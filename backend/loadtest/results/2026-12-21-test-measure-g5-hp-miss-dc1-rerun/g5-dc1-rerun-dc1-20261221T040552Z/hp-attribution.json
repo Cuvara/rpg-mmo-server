@@ -1,0 +1,127 @@
+{
+  "events_schema": "rpg-mmo.churn-events/v1",
+  "events_distinct": 11845,
+  "events_by_type": {
+    "1": 11845
+  },
+  "events_observed_before_dedup": 102568,
+  "duplicate_observations": 90723,
+  "events_seen_by_multiple_observers": "NOT_AVAILABLE: recorder retains one observer per deduplicated event",
+  "events_dropped": 0,
+  "coverage_dropped": 0,
+  "samples_with_observer_coverage": 197,
+  "hp_differences": 0,
+  "differences": [],
+  "damage_during_hold": 0,
+  "boundary_events": 6,
+  "handshakes_matched": 200,
+  "handshake_join_to_sealed_ms": {
+    "n": 200,
+    "p50": 1.0,
+    "p99": 208.0,
+    "max": 509.0
+  },
+  "delayed_handshakes": 9,
+  "delayed_samples": [
+    {
+      "user_id": "lt-g5-dc1-rerun-dc1-20261221T040552Z-00009",
+      "drop_utc": "2026-12-21T04:07:07.858206882Z",
+      "join_line": 166,
+      "sealed_line": 167,
+      "join_to_sealed_ms": 203.0,
+      "delayed_100ms": true,
+      "reference_hp": 44,
+      "after_hp": 44,
+      "class": "clean_pass"
+    },
+    {
+      "user_id": "lt-g5-dc1-rerun-dc1-20261221T040552Z-00022",
+      "drop_utc": "2026-12-21T04:09:01.857057718Z",
+      "join_line": 394,
+      "sealed_line": 395,
+      "join_to_sealed_ms": 207.0,
+      "delayed_100ms": true,
+      "reference_hp": 30,
+      "after_hp": 30,
+      "class": "clean_pass"
+    },
+    {
+      "user_id": "lt-g5-dc1-rerun-dc1-20261221T040552Z-00008",
+      "drop_utc": "2026-12-21T04:10:49.886699547Z",
+      "join_line": 610,
+      "sealed_line": 611,
+      "join_to_sealed_ms": 208.0,
+      "delayed_100ms": true,
+      "reference_hp": 100,
+      "after_hp": 100,
+      "class": "clean_pass"
+    },
+    {
+      "user_id": "lt-g5-dc1-rerun-dc1-20261221T040552Z-00009",
+      "drop_utc": "2026-12-21T04:10:52.857873855Z",
+      "join_line": 616,
+      "sealed_line": 617,
+      "join_to_sealed_ms": 206.0,
+      "delayed_100ms": true,
+      "reference_hp": 100,
+      "after_hp": 100,
+      "class": "clean_pass"
+    },
+    {
+      "user_id": "lt-g5-dc1-rerun-dc1-20261221T040552Z-00010",
+      "drop_utc": "2026-12-21T04:12:10.901370927Z",
+      "join_line": 772,
+      "sealed_line": 773,
+      "join_to_sealed_ms": 208.0,
+      "delayed_100ms": true,
+      "reference_hp": 100,
+      "after_hp": 100,
+      "class": "clean_pass"
+    },
+    {
+      "user_id": "lt-g5-dc1-rerun-dc1-20261221T040552Z-00016",
+      "drop_utc": "2026-12-21T04:13:43.857818356Z",
+      "join_line": 958,
+      "sealed_line": 959,
+      "join_to_sealed_ms": 206.0,
+      "delayed_100ms": true,
+      "reference_hp": 100,
+      "after_hp": 100,
+      "class": "clean_pass"
+    },
+    {
+      "user_id": "lt-g5-dc1-rerun-dc1-20261221T040552Z-00016",
+      "drop_utc": "2026-12-21T04:14:58.862415462Z",
+      "join_line": 1108,
+      "sealed_line": 1109,
+      "join_to_sealed_ms": 506.0,
+      "delayed_100ms": true,
+      "reference_hp": 100,
+      "after_hp": 100,
+      "class": "damaged_restored"
+    },
+    {
+      "user_id": "lt-g5-dc1-rerun-dc1-20261221T040552Z-00018",
+      "drop_utc": "2026-12-21T04:15:04.85691043Z",
+      "join_line": 1120,
+      "sealed_line": 1121,
+      "join_to_sealed_ms": 509.0,
+      "delayed_100ms": true,
+      "reference_hp": 100,
+      "after_hp": 100,
+      "class": "clean_pass"
+    },
+    {
+      "user_id": "lt-g5-dc1-rerun-dc1-20261221T040552Z-00021",
+      "drop_utc": "2026-12-21T04:16:28.857096736Z",
+      "join_line": 1288,
+      "sealed_line": 1289,
+      "join_to_sealed_ms": 202.0,
+      "delayed_100ms": true,
+      "reference_hp": 94,
+      "after_hp": 94,
+      "class": "damaged_restored"
+    }
+  ],
+  "delayed_hp_differences": 0
+}

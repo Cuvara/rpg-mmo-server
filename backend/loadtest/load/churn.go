@@ -158,7 +158,13 @@ type ChurnStats struct {
 	// Samples is one record per drop whose rejoin got its first keyframe, in the
 	// order they completed: what churnjudge needs to match each one with the
 	// server's hold_state line and judge it. Absent on a run with no such drop.
-	Samples []ChurnSample `json:"samples,omitempty"`
+	Samples          []ChurnSample                   `json:"samples,omitempty"`
+	EventsSchema     string                          `json:"events_schema,omitempty"`
+	Events           []ChurnEvent                    `json:"events,omitempty"`
+	EventsObserved   uint64                          `json:"events_observed"`
+	EventsDropped    uint64                          `json:"events_dropped,omitempty"`
+	ObserverCoverage map[string][]ChurnCoverageRange `json:"observer_coverage,omitempty"`
+	CoverageDropped  uint64                          `json:"coverage_dropped,omitempty"`
 
 	// JoinLatency is drop -> JoinTokenResp OK, so it INCLUDES the offline period.
 	// RejoinJoinLatency is rejoin attempt start -> JoinTokenResp OK (gateway hop,
@@ -703,12 +709,14 @@ func sampleRecord(userID, mode string, s churnSample, dropAt, attemptAt, joinOKA
 
 // churnAccounting is the run-wide churn tally, written by every bot.
 type churnAccounting struct {
-	mu       sync.Mutex
-	st       ChurnStats
-	join     *Samples
-	attempt  *Samples
-	first    *Samples
-	inflight int
+	eventUsers map[string]bool
+	eventSeen  map[churnEventKey]int
+	mu         sync.Mutex
+	st         ChurnStats
+	join       *Samples
+	attempt    *Samples
+	first      *Samples
+	inflight   int
 }
 
 func newChurnAccounting() *churnAccounting {
@@ -857,6 +865,13 @@ func (a *churnAccounting) snapshot() ChurnStats {
 	out.SampleFailures = append([]string(nil), a.st.SampleFailures...)
 	out.VsRecord.SampleMismatches = append([]string(nil), a.st.VsRecord.SampleMismatches...)
 	out.Samples = append([]ChurnSample(nil), a.st.Samples...)
+	out.Events = append([]ChurnEvent(nil), a.st.Events...)
+	if a.st.ObserverCoverage != nil {
+		out.ObserverCoverage = make(map[string][]ChurnCoverageRange, len(a.st.ObserverCoverage))
+		for id, ranges := range a.st.ObserverCoverage {
+			out.ObserverCoverage[id] = append([]ChurnCoverageRange(nil), ranges...)
+		}
+	}
 	return out
 }
 

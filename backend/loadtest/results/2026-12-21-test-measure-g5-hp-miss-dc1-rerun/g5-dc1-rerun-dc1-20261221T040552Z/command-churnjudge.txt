@@ -1,0 +1,1 @@
+churnjudge -result result.json -log gameserver.log -out churnjudge.json

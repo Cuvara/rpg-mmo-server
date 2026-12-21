@@ -67,7 +67,8 @@ import (
 // hold_state line in the log was malformed.
 
 const (
-	// ChurnJudgeSchema versions the churnjudge verdict file.
+	// ChurnJudgeSchema versions the churnjudge verdict file. Event-assisted
+	// fields/classes are additive; old results retain their v1 behaviour.
 	ChurnJudgeSchema = "rpg-mmo.churnjudge/v1"
 
 	// churnJudgeSlack widens a sample's [drop, join OK] window on both sides when
@@ -84,6 +85,7 @@ const (
 	judgeDamagedRestored    = "damaged_restored"
 	judgeDamagedNotRestored = "damaged_not_restored"
 	judgeUnevaluable        = "unevaluable"
+	judgeExplainedDamage    = "explained_by_post_resume_damage"
 )
 
 // Unevaluable reasons.
@@ -121,7 +123,8 @@ type HoldStateLine struct {
 // HoldStateLog is every hold_state line of a game server log, with counts of
 // what else the log held.
 type HoldStateLog struct {
-	Lines []HoldStateLine
+	Lines      []HoldStateLine
+	Reconnects []ReconnectLine
 	// Total counts non-empty lines, JSON those that parsed as a JSON object and
 	// NonJSON the rest (docker framing, a stack trace, a plain-text logger).
 	Total, JSON, NonJSON int
@@ -130,6 +133,12 @@ type HoldStateLog struct {
 	// fails the verdict: an unparseable line could have been a sample's match.
 	Malformed        int
 	MalformedSamples []string
+}
+
+type ReconnectLine struct {
+	LineNo int
+	TS     time.Time
+	UserID string
 }
 
 // ParseHoldStateLog reads a game server log (JSON lines; non-JSON lines are
@@ -172,6 +181,12 @@ func (l *HoldStateLog) add(lineNo int, raw string) {
 		return
 	}
 	l.JSON++
+	if strings.HasPrefix(doc.Msg, "Player ") && strings.HasSuffix(doc.Msg, " reconnected, hold cancelled") {
+		user := strings.TrimSuffix(strings.TrimPrefix(doc.Msg, "Player "), " reconnected, hold cancelled")
+		if at, err := time.Parse(time.RFC3339Nano, doc.TS); err == nil && user != "" {
+			l.Reconnects = append(l.Reconnects, ReconnectLine{LineNo: lineNo, TS: at, UserID: user})
+		}
+	}
 	if !strings.Contains(doc.Msg, holdStateMarker) {
 		return
 	}
@@ -322,9 +337,16 @@ type ChurnJudgement struct {
 	// DamagedBeforeHold counts samples whose hold-start state differs from the
 	// bot's at-rest record (or that the bot saw change before dropping), restored
 	// or not; never passes.
-	DamagedBeforeHold  int `json:"damaged_before_hold"`
-	DamagedRestored    int `json:"damaged_restored"`
-	DamagedNotRestored int `json:"damaged_not_restored"`
+	DamagedBeforeHold           int    `json:"damaged_before_hold"`
+	DamagedRestored             int    `json:"damaged_restored"`
+	DamagedNotRestored          int    `json:"damaged_not_restored"`
+	ExplainedByPostResumeDamage int    `json:"explained_by_post_resume_damage,omitempty"`
+	EventsSchema                string `json:"events_schema,omitempty"`
+	DamageDuringHold            int    `json:"damage_during_hold,omitempty"`
+	BoundaryEvents              int    `json:"boundary_events,omitempty"`
+	EventsObserved              uint64 `json:"events_observed,omitempty"`
+	EventsDropped               uint64 `json:"events_dropped,omitempty"`
+	CoverageDropped             uint64 `json:"coverage_dropped,omitempty"`
 	// Unevaluable counts samples that could not be judged, by reason.
 	Unevaluable        int            `json:"unevaluable"`
 	UnevaluableReasons map[string]int `json:"unevaluable_reasons,omitempty"`
@@ -372,19 +394,27 @@ type JudgeLogStats struct {
 
 // JudgeKindCounts is the judged samples of one hold_state kind.
 type JudgeKindCounts struct {
-	Samples            int `json:"samples"`
-	CleanPass          int `json:"clean_pass"`
-	CleanFail          int `json:"clean_fail"`
-	DamagedRestored    int `json:"damaged_restored"`
-	DamagedNotRestored int `json:"damaged_not_restored"`
-	Unresolved         int `json:"unresolved"`
+	ExplainedByPostResumeDamage int `json:"explained_by_post_resume_damage,omitempty"`
+	Samples                     int `json:"samples"`
+	CleanPass                   int `json:"clean_pass"`
+	CleanFail                   int `json:"clean_fail"`
+	DamagedRestored             int `json:"damaged_restored"`
+	DamagedNotRestored          int `json:"damaged_not_restored"`
+	Unresolved                  int `json:"unresolved"`
 }
 
 // JudgeSample is the judgement of one sample.
 type JudgeSample struct {
-	UserID  string    `json:"user_id"`
-	Mode    string    `json:"mode"`
-	DropUTC time.Time `json:"drop_utc"`
+	ObserverCovered       bool      `json:"observer_covered,omitempty"`
+	EstimatedReattachTick *float64  `json:"estimated_reattach_tick,omitempty"`
+	ExpectedObservedHP    *int      `json:"expected_observed_hp,omitempty"`
+	ObservedDamage        int       `json:"observed_damage,omitempty"`
+	ObservedHealing       int       `json:"observed_healing,omitempty"`
+	DamageDuringHold      int       `json:"damage_during_hold,omitempty"`
+	BoundaryEvents        int       `json:"boundary_events,omitempty"`
+	UserID                string    `json:"user_id"`
+	Mode                  string    `json:"mode"`
+	DropUTC               time.Time `json:"drop_utc"`
 	// Class is clean_pass, clean_fail, damaged_restored, damaged_not_restored or
 	// unevaluable; Reason the unevaluable reason or the failed fields.
 	Class  string `json:"class"`
@@ -518,7 +548,7 @@ func judgeSample(s ChurnSample, lines []HoldStateLine) (JudgeSample, *HoldStateL
 
 // JudgeChurn judges every sample of a churn result against the server's
 // hold_state lines and returns the G5 continuity verdict.
-func JudgeChurn(res *Result, log *HoldStateLog) (*ChurnJudgement, error) {
+func JudgeChurn(res *Result, log *HoldStateLog, baseHzOverride ...float64) (*ChurnJudgement, error) {
 	if res == nil || res.Churn == nil {
 		return nil, errors.New("result has no churn block")
 	}
@@ -526,6 +556,24 @@ func JudgeChurn(res *Result, log *HoldStateLog) (*ChurnJudgement, error) {
 		return nil, errors.New("no log")
 	}
 	c := res.Churn
+	baseHz := res.Config.SimCriticalHz
+	if baseHz <= 0 {
+		baseHz = 60
+	}
+	if len(baseHzOverride) > 0 {
+		baseHz = baseHzOverride[0]
+	}
+	if math.IsNaN(baseHz) || math.IsInf(baseHz, 0) || baseHz <= 0 {
+		return nil, errors.New("base Hz must be finite and positive")
+	}
+	worldEvery := 4.0
+	if res.Config.SimCriticalHz > 0 && res.Config.SimWorldHz > 0 {
+		ratio := res.Config.SimCriticalHz / res.Config.SimWorldHz
+		if ratio >= 1 && !math.IsInf(ratio, 0) {
+			// Round up a non-integral cadence to keep the boundary conservative.
+			worldEvery = math.Ceil(ratio)
+		}
+	}
 	j := &ChurnJudgement{
 		Schema: ChurnJudgeSchema, RunID: res.RunID, Label: res.Label, Mode: c.Mode,
 		PositionEpsilon: positionEpsilon, MatchSlackSec: churnJudgeSlack.Seconds(),
@@ -553,6 +601,9 @@ func JudgeChurn(res *Result, log *HoldStateLog) (*ChurnJudgement, error) {
 	for _, s := range c.Samples {
 		users[s.UserID] = true
 		js, h := judgeSample(s, log.Lines)
+		if c.EventsSchema == "rpg-mmo.churn-events/v1" && h != nil && js.Reference != nil {
+			explainChurnHP(&js, *h, s, log.Reconnects, c.Events, baseHz, worldEvery, c.ObserverCoverage[s.UserID])
+		}
 		if h != nil {
 			used[h.LineNo] = true
 			kc := j.ByKind[h.Kind]
@@ -570,6 +621,8 @@ func JudgeChurn(res *Result, log *HoldStateLog) (*ChurnJudgement, error) {
 				kc.DamagedRestored++
 			case judgeDamagedNotRestored:
 				kc.DamagedNotRestored++
+			case judgeExplainedDamage:
+				kc.ExplainedByPostResumeDamage++
 			default:
 				kc.Unresolved++
 			}
@@ -596,6 +649,11 @@ func JudgeChurn(res *Result, log *HoldStateLog) (*ChurnJudgement, error) {
 		}
 	}
 	j.LineMinusDropMs = offsets.Describe()
+	if c.EventsSchema != "" {
+		j.EventsSchema = c.EventsSchema
+		j.EventsObserved, j.EventsDropped = c.EventsObserved, c.EventsDropped
+		j.CoverageDropped = c.CoverageDropped
+	}
 	j.MaxPositionDistance = round6(j.MaxPositionDistance)
 	j.Pass, j.Reason = j.verdict()
 	return j, nil
@@ -603,7 +661,14 @@ func JudgeChurn(res *Result, log *HoldStateLog) (*ChurnJudgement, error) {
 
 // tally counts one judged sample.
 func (j *ChurnJudgement) tally(js JudgeSample) {
+	j.DamageDuringHold += js.DamageDuringHold
+	j.BoundaryEvents += js.BoundaryEvents
 	switch js.Class {
+	case judgeExplainedDamage:
+		j.ExplainedByPostResumeDamage++
+		if len(js.DamagedBy) > 0 {
+			j.DamagedBeforeHold++
+		}
 	case judgeUnevaluable:
 		j.Unevaluable++
 		if j.UnevaluableReasons == nil {
@@ -662,6 +727,15 @@ func loadtestVerdict(v Verdict) string {
 // verdict applies the pass rule. The reason lists every failing condition.
 func (j *ChurnJudgement) verdict() (bool, string) {
 	var why []string
+	if j.DamageDuringHold > 0 {
+		why = append(why, fmt.Sprintf("%d damage event(s) during hold", j.DamageDuringHold))
+	}
+	if j.EventsDropped > 0 {
+		why = append(why, fmt.Sprintf("%d event observation(s) dropped at recorder cap", j.EventsDropped))
+	}
+	if j.CoverageDropped > 0 {
+		why = append(why, fmt.Sprintf("%d coverage observation(s) dropped at recorder cap", j.CoverageDropped))
+	}
 	switch j.LoadtestVerdict {
 	case loadtestVerdictInvalid:
 		r := j.LoadtestReason
@@ -705,11 +779,14 @@ func (j *ChurnJudgement) verdict() (bool, string) {
 // WriteChurnJudgement prints the human summary of a judgement.
 func WriteChurnJudgement(w io.Writer, j *ChurnJudgement) {
 	fmt.Fprintf(w, "--- churnjudge (run %s, mode=%s) ---\n", j.RunID, j.Mode)
+	if j.EventsSchema != "" {
+		fmt.Fprintf(w, "  server events observed %d (before dedup), dropped %d; explained hp changes %d (neither pass nor failure); damage_during_hold %d; boundary_events %d\n", j.EventsObserved, j.EventsDropped, j.ExplainedByPostResumeDamage, j.DamageDuringHold, j.BoundaryEvents)
+	}
 	fmt.Fprintf(w, "  log: %d lines (%d JSON, %d non-JSON), hold_state %d (%s), malformed %d\n",
 		j.Log.Lines, j.Log.JSONLines, j.Log.NonJSONLines, j.Log.HoldStateLines, kindSummary(j.Log.ByKind), j.Log.Malformed)
-	fmt.Fprintf(w, "  samples %d for %d drops   evaluated %d   clean pass %d/%d (entity fail %d, position fail %d, hp fail %d)   damaged_before_hold %d (restored %d / not restored %d)   unevaluable %d",
+	fmt.Fprintf(w, "  samples %d for %d drops   evaluated %d   clean pass %d/%d (entity fail %d, position fail %d, hp fail %d)   damaged_before_hold %d (restored %d / explained %d / not restored %d)   unevaluable %d",
 		j.SampleCount, j.Drops, j.Evaluated, j.CleanPass, j.Clean, j.EntityFail, j.PositionFail, j.HPFail,
-		j.DamagedBeforeHold, j.DamagedRestored, j.DamagedNotRestored, j.Unevaluable)
+		j.DamagedBeforeHold, j.DamagedRestored, j.ExplainedByPostResumeDamage, j.DamagedNotRestored, j.Unevaluable)
 	if j.Unevaluable > 0 {
 		fmt.Fprintf(w, " (%s)", failureSummary(j.UnevaluableReasons))
 	}

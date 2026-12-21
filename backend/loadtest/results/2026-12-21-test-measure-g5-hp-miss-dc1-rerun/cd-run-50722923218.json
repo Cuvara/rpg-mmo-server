@@ -1,0 +1,1287 @@
+{
+  "conclusion": "success",
+  "createdAt": "2026-12-21T03:41:43Z",
+  "databaseId": 50722923218,
+  "headSha": "aace59d21f5d6701ad5c8f13e7dfbfb50ae568b6",
+  "jobs": [
+    {
+      "completedAt": "2026-12-21T03:41:53Z",
+      "conclusion": "success",
+      "databaseId": 156519104810,
+      "name": "Resolve target environment",
+      "startedAt": "2026-12-21T03:41:50Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:41:51Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:41:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:41:51Z",
+          "conclusion": "success",
+          "name": "Map ref -> environment + runner labels",
+          "number": 2,
+          "startedAt": "2026-12-21T03:41:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:41:51Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 3,
+          "startedAt": "2026-12-21T03:41:51Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156519104810"
+    },
+    {
+      "completedAt": "2026-12-21T03:43:04Z",
+      "conclusion": "success",
+      "databaseId": 156519104962,
+      "name": "Test shared / backend/shared",
+      "startedAt": "2026-12-21T03:41:49Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:41:51Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:41:49Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:41:55Z",
+          "conclusion": "success",
+          "name": "Checkout",
+          "number": 2,
+          "startedAt": "2026-12-21T03:41:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:42:00Z",
+          "conclusion": "success",
+          "name": "Set up Go 1.26",
+          "number": 3,
+          "startedAt": "2026-12-21T03:41:55Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:42:00Z",
+          "conclusion": "skipped",
+          "name": "Set up .NET 10.0.x",
+          "number": 4,
+          "startedAt": "2026-12-21T03:42:00Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:42:00Z",
+          "conclusion": "skipped",
+          "name": "Set up Docker Buildx",
+          "number": 5,
+          "startedAt": "2026-12-21T03:42:00Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:42:20Z",
+          "conclusion": "success",
+          "name": "go vet  ./...",
+          "number": 6,
+          "startedAt": "2026-12-21T03:42:00Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:02Z",
+          "conclusion": "success",
+          "name": "go test ./... -race -timeout 120s",
+          "number": 7,
+          "startedAt": "2026-12-21T03:42:20Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:02Z",
+          "conclusion": "skipped",
+          "name": "build",
+          "number": 8,
+          "startedAt": "2026-12-21T03:43:02Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:02Z",
+          "conclusion": "skipped",
+          "name": "Upload ",
+          "number": 9,
+          "startedAt": "2026-12-21T03:43:02Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:03Z",
+          "conclusion": "success",
+          "name": "Post Set up Go 1.26",
+          "number": 17,
+          "startedAt": "2026-12-21T03:43:02Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:03Z",
+          "conclusion": "success",
+          "name": "Post Checkout",
+          "number": 18,
+          "startedAt": "2026-12-21T03:43:03Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:03Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 19,
+          "startedAt": "2026-12-21T03:43:03Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156519104962"
+    },
+    {
+      "completedAt": "2026-12-21T03:42:10Z",
+      "conclusion": "success",
+      "databaseId": 156519161740,
+      "name": "Check measurement deploy hold",
+      "startedAt": "2026-12-21T03:41:56Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:42:00Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:41:58Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:42:03Z",
+          "conclusion": "success",
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "startedAt": "2026-12-21T03:42:00Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:42:03Z",
+          "conclusion": "success",
+          "name": "Check measurement hold",
+          "number": 3,
+          "startedAt": "2026-12-21T03:42:03Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:42:04Z",
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@v4",
+          "number": 6,
+          "startedAt": "2026-12-21T03:42:03Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:42:04Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 7,
+          "startedAt": "2026-12-21T03:42:04Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156519161740"
+    },
+    {
+      "completedAt": "2026-12-21T03:43:21Z",
+      "conclusion": "success",
+      "databaseId": 156519583691,
+      "name": "Test smoketest / backend/smoketest",
+      "startedAt": "2026-12-21T03:43:10Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:43:13Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:43:11Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:15Z",
+          "conclusion": "success",
+          "name": "Checkout",
+          "number": 2,
+          "startedAt": "2026-12-21T03:43:13Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:17Z",
+          "conclusion": "success",
+          "name": "Set up Go 1.26",
+          "number": 3,
+          "startedAt": "2026-12-21T03:43:15Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:17Z",
+          "conclusion": "skipped",
+          "name": "Set up .NET 10.0.x",
+          "number": 4,
+          "startedAt": "2026-12-21T03:43:17Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:17Z",
+          "conclusion": "skipped",
+          "name": "Set up Docker Buildx",
+          "number": 5,
+          "startedAt": "2026-12-21T03:43:17Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:18Z",
+          "conclusion": "success",
+          "name": "go vet  ./...",
+          "number": 6,
+          "startedAt": "2026-12-21T03:43:17Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:19Z",
+          "conclusion": "success",
+          "name": "go test ./... -race -timeout 120s",
+          "number": 7,
+          "startedAt": "2026-12-21T03:43:18Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:19Z",
+          "conclusion": "skipped",
+          "name": "build",
+          "number": 8,
+          "startedAt": "2026-12-21T03:43:19Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:19Z",
+          "conclusion": "skipped",
+          "name": "Upload ",
+          "number": 9,
+          "startedAt": "2026-12-21T03:43:19Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:19Z",
+          "conclusion": "success",
+          "name": "Post Set up Go 1.26",
+          "number": 17,
+          "startedAt": "2026-12-21T03:43:19Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:20Z",
+          "conclusion": "success",
+          "name": "Post Checkout",
+          "number": 18,
+          "startedAt": "2026-12-21T03:43:19Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:20Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 19,
+          "startedAt": "2026-12-21T03:43:20Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156519583691"
+    },
+    {
+      "completedAt": "2026-12-21T03:43:28Z",
+      "conclusion": "success",
+      "databaseId": 156519583723,
+      "name": "Build verification probe binary / backend/deploy/k8s/verify/probe",
+      "startedAt": "2026-12-21T03:43:11Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:43:13Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:43:12Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:17Z",
+          "conclusion": "success",
+          "name": "Checkout",
+          "number": 2,
+          "startedAt": "2026-12-21T03:43:13Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:19Z",
+          "conclusion": "success",
+          "name": "Set up Go 1.26",
+          "number": 3,
+          "startedAt": "2026-12-21T03:43:17Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:19Z",
+          "conclusion": "skipped",
+          "name": "Set up .NET 10.0.x",
+          "number": 4,
+          "startedAt": "2026-12-21T03:43:19Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:19Z",
+          "conclusion": "skipped",
+          "name": "Set up Docker Buildx",
+          "number": 5,
+          "startedAt": "2026-12-21T03:43:19Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:23Z",
+          "conclusion": "success",
+          "name": "go vet  ./...",
+          "number": 6,
+          "startedAt": "2026-12-21T03:43:19Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:23Z",
+          "conclusion": "skipped",
+          "name": "go test ./... -race -timeout 120s",
+          "number": 7,
+          "startedAt": "2026-12-21T03:43:23Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:25Z",
+          "conclusion": "success",
+          "name": "build",
+          "number": 8,
+          "startedAt": "2026-12-21T03:43:23Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:26Z",
+          "conclusion": "success",
+          "name": "Upload bin-verify-probe-aace59d21f5d6701ad5c8f13e7dfbfb50ae568b6",
+          "number": 9,
+          "startedAt": "2026-12-21T03:43:25Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:27Z",
+          "conclusion": "success",
+          "name": "Post Set up Go 1.26",
+          "number": 17,
+          "startedAt": "2026-12-21T03:43:26Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:27Z",
+          "conclusion": "success",
+          "name": "Post Checkout",
+          "number": 18,
+          "startedAt": "2026-12-21T03:43:27Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:27Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 19,
+          "startedAt": "2026-12-21T03:43:27Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156519583723"
+    },
+    {
+      "completedAt": "2026-12-21T03:43:24Z",
+      "conclusion": "success",
+      "databaseId": 156519583753,
+      "name": "Test nakama / backend/nakama",
+      "startedAt": "2026-12-21T03:43:10Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:43:12Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:43:11Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:14Z",
+          "conclusion": "success",
+          "name": "Checkout",
+          "number": 2,
+          "startedAt": "2026-12-21T03:43:12Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:16Z",
+          "conclusion": "success",
+          "name": "Set up Go 1.26",
+          "number": 3,
+          "startedAt": "2026-12-21T03:43:14Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:16Z",
+          "conclusion": "skipped",
+          "name": "Set up .NET 10.0.x",
+          "number": 4,
+          "startedAt": "2026-12-21T03:43:16Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:16Z",
+          "conclusion": "skipped",
+          "name": "Set up Docker Buildx",
+          "number": 5,
+          "startedAt": "2026-12-21T03:43:16Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:20Z",
+          "conclusion": "success",
+          "name": "go vet  ./...",
+          "number": 6,
+          "startedAt": "2026-12-21T03:43:16Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:23Z",
+          "conclusion": "success",
+          "name": "go test ./... -race -timeout 120s",
+          "number": 7,
+          "startedAt": "2026-12-21T03:43:20Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:23Z",
+          "conclusion": "skipped",
+          "name": "build",
+          "number": 8,
+          "startedAt": "2026-12-21T03:43:23Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:23Z",
+          "conclusion": "skipped",
+          "name": "Upload ",
+          "number": 9,
+          "startedAt": "2026-12-21T03:43:23Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:23Z",
+          "conclusion": "success",
+          "name": "Post Set up Go 1.26",
+          "number": 17,
+          "startedAt": "2026-12-21T03:43:23Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:23Z",
+          "conclusion": "success",
+          "name": "Post Checkout",
+          "number": 18,
+          "startedAt": "2026-12-21T03:43:23Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:23Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 19,
+          "startedAt": "2026-12-21T03:43:23Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156519583753"
+    },
+    {
+      "completedAt": "2026-12-21T03:43:29Z",
+      "conclusion": "success",
+      "databaseId": 156519583776,
+      "name": "Test gateway / backend/gateway",
+      "startedAt": "2026-12-21T03:43:11Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:43:13Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:43:12Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:17Z",
+          "conclusion": "success",
+          "name": "Checkout",
+          "number": 2,
+          "startedAt": "2026-12-21T03:43:13Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:21Z",
+          "conclusion": "success",
+          "name": "Set up Go 1.26",
+          "number": 3,
+          "startedAt": "2026-12-21T03:43:17Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:21Z",
+          "conclusion": "skipped",
+          "name": "Set up .NET 10.0.x",
+          "number": 4,
+          "startedAt": "2026-12-21T03:43:21Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:21Z",
+          "conclusion": "skipped",
+          "name": "Set up Docker Buildx",
+          "number": 5,
+          "startedAt": "2026-12-21T03:43:21Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:25Z",
+          "conclusion": "success",
+          "name": "go vet  ./...",
+          "number": 6,
+          "startedAt": "2026-12-21T03:43:21Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:28Z",
+          "conclusion": "success",
+          "name": "go test ./... -race -timeout 120s",
+          "number": 7,
+          "startedAt": "2026-12-21T03:43:25Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:28Z",
+          "conclusion": "skipped",
+          "name": "build",
+          "number": 8,
+          "startedAt": "2026-12-21T03:43:28Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:28Z",
+          "conclusion": "skipped",
+          "name": "Upload ",
+          "number": 9,
+          "startedAt": "2026-12-21T03:43:28Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:28Z",
+          "conclusion": "success",
+          "name": "Post Set up Go 1.26",
+          "number": 17,
+          "startedAt": "2026-12-21T03:43:28Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:28Z",
+          "conclusion": "success",
+          "name": "Post Checkout",
+          "number": 18,
+          "startedAt": "2026-12-21T03:43:28Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:28Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 19,
+          "startedAt": "2026-12-21T03:43:28Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156519583776"
+    },
+    {
+      "completedAt": "2026-12-21T03:43:46Z",
+      "conclusion": "success",
+      "databaseId": 156519683272,
+      "name": "Build smoketest binary / backend/smoketest",
+      "startedAt": "2026-12-21T03:43:28Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:43:30Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:43:29Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:32Z",
+          "conclusion": "success",
+          "name": "Checkout",
+          "number": 2,
+          "startedAt": "2026-12-21T03:43:30Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:35Z",
+          "conclusion": "success",
+          "name": "Set up Go 1.26",
+          "number": 3,
+          "startedAt": "2026-12-21T03:43:33Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:35Z",
+          "conclusion": "skipped",
+          "name": "Set up .NET 10.0.x",
+          "number": 4,
+          "startedAt": "2026-12-21T03:43:35Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:35Z",
+          "conclusion": "skipped",
+          "name": "Set up Docker Buildx",
+          "number": 5,
+          "startedAt": "2026-12-21T03:43:35Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:40Z",
+          "conclusion": "success",
+          "name": "go vet  ./...",
+          "number": 6,
+          "startedAt": "2026-12-21T03:43:35Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:40Z",
+          "conclusion": "skipped",
+          "name": "go test ./... -race -timeout 120s",
+          "number": 7,
+          "startedAt": "2026-12-21T03:43:40Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:42Z",
+          "conclusion": "success",
+          "name": "build",
+          "number": 8,
+          "startedAt": "2026-12-21T03:43:40Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:44Z",
+          "conclusion": "success",
+          "name": "Upload bin-smoketest-aace59d21f5d6701ad5c8f13e7dfbfb50ae568b6",
+          "number": 9,
+          "startedAt": "2026-12-21T03:43:42Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:44Z",
+          "conclusion": "success",
+          "name": "Post Set up Go 1.26",
+          "number": 17,
+          "startedAt": "2026-12-21T03:43:44Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:44Z",
+          "conclusion": "success",
+          "name": "Post Checkout",
+          "number": 18,
+          "startedAt": "2026-12-21T03:43:44Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:45Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 19,
+          "startedAt": "2026-12-21T03:43:44Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156519683272"
+    },
+    {
+      "completedAt": "2026-12-21T03:44:31Z",
+      "conclusion": "success",
+      "databaseId": 156519702213,
+      "name": "Build nakama plugin / backend/nakama",
+      "startedAt": "2026-12-21T03:43:31Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:43:34Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:43:31Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:36Z",
+          "conclusion": "success",
+          "name": "Checkout",
+          "number": 2,
+          "startedAt": "2026-12-21T03:43:34Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:38Z",
+          "conclusion": "success",
+          "name": "Set up Go 1.26",
+          "number": 3,
+          "startedAt": "2026-12-21T03:43:36Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:38Z",
+          "conclusion": "skipped",
+          "name": "Set up .NET 10.0.x",
+          "number": 4,
+          "startedAt": "2026-12-21T03:43:38Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:49Z",
+          "conclusion": "success",
+          "name": "Set up Docker Buildx",
+          "number": 5,
+          "startedAt": "2026-12-21T03:43:38Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:51Z",
+          "conclusion": "success",
+          "name": "go vet  ./...",
+          "number": 6,
+          "startedAt": "2026-12-21T03:43:49Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:51Z",
+          "conclusion": "skipped",
+          "name": "go test ./... -race -timeout 120s",
+          "number": 7,
+          "startedAt": "2026-12-21T03:43:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:44:26Z",
+          "conclusion": "success",
+          "name": "build",
+          "number": 8,
+          "startedAt": "2026-12-21T03:43:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:44:28Z",
+          "conclusion": "success",
+          "name": "Upload nakama-plugin-aace59d21f5d6701ad5c8f13e7dfbfb50ae568b6",
+          "number": 9,
+          "startedAt": "2026-12-21T03:44:26Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:44:29Z",
+          "conclusion": "success",
+          "name": "Post Set up Docker Buildx",
+          "number": 16,
+          "startedAt": "2026-12-21T03:44:28Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:44:29Z",
+          "conclusion": "success",
+          "name": "Post Set up Go 1.26",
+          "number": 17,
+          "startedAt": "2026-12-21T03:44:29Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:44:29Z",
+          "conclusion": "success",
+          "name": "Post Checkout",
+          "number": 18,
+          "startedAt": "2026-12-21T03:44:29Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:44:29Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 19,
+          "startedAt": "2026-12-21T03:44:29Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156519702213"
+    },
+    {
+      "completedAt": "2026-12-21T03:46:55Z",
+      "conclusion": "success",
+      "databaseId": 156519733006,
+      "name": "Integration tests / backend/integration_test",
+      "startedAt": "2026-12-21T03:43:37Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:43:40Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:43:38Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:44Z",
+          "conclusion": "success",
+          "name": "Checkout",
+          "number": 2,
+          "startedAt": "2026-12-21T03:43:40Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:49Z",
+          "conclusion": "success",
+          "name": "Set up Go 1.26",
+          "number": 3,
+          "startedAt": "2026-12-21T03:43:44Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:50Z",
+          "conclusion": "success",
+          "name": "Set up .NET 10.0.x",
+          "number": 4,
+          "startedAt": "2026-12-21T03:43:49Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:50Z",
+          "conclusion": "skipped",
+          "name": "Set up Docker Buildx",
+          "number": 5,
+          "startedAt": "2026-12-21T03:43:50Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:58Z",
+          "conclusion": "success",
+          "name": "go vet -tags integration ./...",
+          "number": 6,
+          "startedAt": "2026-12-21T03:43:50Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:46:51Z",
+          "conclusion": "success",
+          "name": "go test ./... -tags integration -v -race -timeout 300s",
+          "number": 7,
+          "startedAt": "2026-12-21T03:43:58Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:46:51Z",
+          "conclusion": "skipped",
+          "name": "build",
+          "number": 8,
+          "startedAt": "2026-12-21T03:46:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:46:51Z",
+          "conclusion": "skipped",
+          "name": "Upload ",
+          "number": 9,
+          "startedAt": "2026-12-21T03:46:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:46:51Z",
+          "conclusion": "success",
+          "name": "Post Set up .NET 10.0.x",
+          "number": 16,
+          "startedAt": "2026-12-21T03:46:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:46:51Z",
+          "conclusion": "success",
+          "name": "Post Set up Go 1.26",
+          "number": 17,
+          "startedAt": "2026-12-21T03:46:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:46:52Z",
+          "conclusion": "success",
+          "name": "Post Checkout",
+          "number": 18,
+          "startedAt": "2026-12-21T03:46:51Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:46:52Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 19,
+          "startedAt": "2026-12-21T03:46:52Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156519733006"
+    },
+    {
+      "completedAt": "2026-12-21T03:43:54Z",
+      "conclusion": "success",
+      "databaseId": 156519733008,
+      "name": "Build gateway binary / backend/gateway",
+      "startedAt": "2026-12-21T03:43:36Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:43:39Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:43:37Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:41Z",
+          "conclusion": "success",
+          "name": "Checkout",
+          "number": 2,
+          "startedAt": "2026-12-21T03:43:39Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:45Z",
+          "conclusion": "success",
+          "name": "Set up Go 1.26",
+          "number": 3,
+          "startedAt": "2026-12-21T03:43:41Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:45Z",
+          "conclusion": "skipped",
+          "name": "Set up .NET 10.0.x",
+          "number": 4,
+          "startedAt": "2026-12-21T03:43:45Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:45Z",
+          "conclusion": "skipped",
+          "name": "Set up Docker Buildx",
+          "number": 5,
+          "startedAt": "2026-12-21T03:43:45Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:48Z",
+          "conclusion": "success",
+          "name": "go vet  ./...",
+          "number": 6,
+          "startedAt": "2026-12-21T03:43:45Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:48Z",
+          "conclusion": "skipped",
+          "name": "go test ./... -race -timeout 120s",
+          "number": 7,
+          "startedAt": "2026-12-21T03:43:48Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:50Z",
+          "conclusion": "success",
+          "name": "build",
+          "number": 8,
+          "startedAt": "2026-12-21T03:43:48Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:52Z",
+          "conclusion": "success",
+          "name": "Upload bin-gateway-aace59d21f5d6701ad5c8f13e7dfbfb50ae568b6",
+          "number": 9,
+          "startedAt": "2026-12-21T03:43:50Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:52Z",
+          "conclusion": "success",
+          "name": "Post Set up Go 1.26",
+          "number": 17,
+          "startedAt": "2026-12-21T03:43:52Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:52Z",
+          "conclusion": "success",
+          "name": "Post Checkout",
+          "number": 18,
+          "startedAt": "2026-12-21T03:43:52Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:43:52Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 19,
+          "startedAt": "2026-12-21T03:43:52Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156519733008"
+    },
+    {
+      "completedAt": "2026-12-21T03:43:54Z",
+      "conclusion": "skipped",
+      "databaseId": 156519874532,
+      "name": "Build & push container images (${{ matrix.game }})",
+      "startedAt": "2026-12-21T03:43:54Z",
+      "status": "completed",
+      "steps": [],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156519874532"
+    },
+    {
+      "completedAt": "2026-12-21T03:49:18Z",
+      "conclusion": "success",
+      "databaseId": 156520952255,
+      "name": "Assemble deployment bundle",
+      "startedAt": "2026-12-21T03:46:58Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:47:01Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:46:59Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:47:08Z",
+          "conclusion": "success",
+          "name": "Checkout",
+          "number": 2,
+          "startedAt": "2026-12-21T03:47:01Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:47:11Z",
+          "conclusion": "success",
+          "name": "Download binaries",
+          "number": 3,
+          "startedAt": "2026-12-21T03:47:08Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:47:14Z",
+          "conclusion": "success",
+          "name": "Download nakama plugin",
+          "number": 4,
+          "startedAt": "2026-12-21T03:47:11Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:47:24Z",
+          "conclusion": "success",
+          "name": "Setup .NET 10",
+          "number": 5,
+          "startedAt": "2026-12-21T03:47:14Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:47:44Z",
+          "conclusion": "success",
+          "name": "Install NativeAOT prerequisites",
+          "number": 6,
+          "startedAt": "2026-12-21T03:47:24Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:49:11Z",
+          "conclusion": "success",
+          "name": "Build C# gameserver (NativeAOT)",
+          "number": 7,
+          "startedAt": "2026-12-21T03:47:44Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:49:11Z",
+          "conclusion": "success",
+          "name": "Stage deployment bundle",
+          "number": 8,
+          "startedAt": "2026-12-21T03:49:11Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:49:15Z",
+          "conclusion": "success",
+          "name": "Upload deployment bundle",
+          "number": 9,
+          "startedAt": "2026-12-21T03:49:11Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:49:15Z",
+          "conclusion": "success",
+          "name": "Post Setup .NET 10",
+          "number": 17,
+          "startedAt": "2026-12-21T03:49:15Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:49:15Z",
+          "conclusion": "success",
+          "name": "Post Checkout",
+          "number": 18,
+          "startedAt": "2026-12-21T03:49:15Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:49:16Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 19,
+          "startedAt": "2026-12-21T03:49:15Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156520952255"
+    },
+    {
+      "completedAt": "2026-12-21T03:49:18Z",
+      "conclusion": "skipped",
+      "databaseId": 156521789469,
+      "name": "Back up databases",
+      "startedAt": "2026-12-21T03:49:19Z",
+      "status": "completed",
+      "steps": [],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156521789469"
+    },
+    {
+      "completedAt": "2026-12-21T03:49:18Z",
+      "conclusion": "skipped",
+      "databaseId": 156521789499,
+      "name": "Deploy to ${{ needs.resolve.outputs.environment }}",
+      "startedAt": "2026-12-21T03:49:19Z",
+      "status": "completed",
+      "steps": [],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156521789499"
+    },
+    {
+      "completedAt": "2026-12-21T03:49:30Z",
+      "conclusion": "success",
+      "databaseId": 156521789731,
+      "name": "Pipeline summary",
+      "startedAt": "2026-12-21T03:49:26Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-12-21T03:49:28Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-12-21T03:49:27Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:49:28Z",
+          "conclusion": "success",
+          "name": "Write step summary",
+          "number": 2,
+          "startedAt": "2026-12-21T03:49:28Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-12-21T03:49:28Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 3,
+          "startedAt": "2026-12-21T03:49:28Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156521789731"
+    },
+    {
+      "completedAt": "2026-12-21T03:49:19Z",
+      "conclusion": "skipped",
+      "databaseId": 156521790372,
+      "name": "Chain test-cloud deploy after develop",
+      "startedAt": "2026-12-21T03:49:19Z",
+      "status": "completed",
+      "steps": [],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156521790372"
+    },
+    {
+      "completedAt": "2026-12-21T03:49:19Z",
+      "conclusion": "skipped",
+      "databaseId": 156521790403,
+      "name": "Post-deploy smoke test",
+      "startedAt": "2026-12-21T03:49:19Z",
+      "status": "completed",
+      "steps": [],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156521790403"
+    },
+    {
+      "completedAt": "2026-12-21T03:49:19Z",
+      "conclusion": "skipped",
+      "databaseId": 156521791003,
+      "name": "Deploy manual rpg-mmo-meta",
+      "startedAt": "2026-12-21T03:49:19Z",
+      "status": "completed",
+      "steps": [],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156521791003"
+    },
+    {
+      "completedAt": "2026-12-21T03:49:19Z",
+      "conclusion": "skipped",
+      "databaseId": 156521791302,
+      "name": "Alert on red CD (develop)",
+      "startedAt": "2026-12-21T03:49:19Z",
+      "status": "completed",
+      "steps": [],
+      "url": "https://github.com/Cuvara/rpg-mmo-server/actions/runs/50722923218/job/156521791302"
+    }
+  ],
+  "status": "completed",
+  "updatedAt": "2026-12-21T03:49:31Z"
+}

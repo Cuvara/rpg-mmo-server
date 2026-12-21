@@ -1,0 +1,115 @@
+Check measurement deploy hold	Set up job	﻿2026-12-21T03:41:58.9409071Z Current runner version: '2.338.2'
+Check measurement deploy hold	Set up job	2026-12-21T03:41:58.9429742Z Runner name: 'oracle-a1-test-cloud'
+Check measurement deploy hold	Set up job	2026-12-21T03:41:58.9430841Z Runner group name: 'test-cloud'
+Check measurement deploy hold	Set up job	2026-12-21T03:41:58.9432052Z Machine name: 'ip-172-31-45-78'
+Check measurement deploy hold	Set up job	2026-12-21T03:41:58.9435385Z ##[group]GITHUB_TOKEN Permissions
+Check measurement deploy hold	Set up job	2026-12-21T03:41:58.9440088Z Contents: read
+Check measurement deploy hold	Set up job	2026-12-21T03:41:58.9440904Z Metadata: read
+Check measurement deploy hold	Set up job	2026-12-21T03:41:58.9441648Z ##[endgroup]
+Check measurement deploy hold	Set up job	2026-12-21T03:41:58.9444561Z Secret source: Actions
+Check measurement deploy hold	Set up job	2026-12-21T03:41:58.9445749Z Cache mode: write
+Check measurement deploy hold	Set up job	2026-12-21T03:41:58.9447568Z Prepare workflow directory
+Check measurement deploy hold	Set up job	2026-12-21T03:41:59.0065443Z Prepare all required actions
+Check measurement deploy hold	Set up job	2026-12-21T03:41:59.0142465Z Getting action download info
+Check measurement deploy hold	Set up job	2026-12-21T03:41:59.9429528Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+Check measurement deploy hold	Set up job	2026-12-21T03:42:00.5054909Z Complete job name: Check measurement deploy hold
+Check measurement deploy hold	Run actions/checkout@v4	﻿2026-12-21T03:42:00.7754039Z ##[group]Run actions/checkout@v4
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7767571Z with:
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7768526Z   path: deploy-hold-src
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7769675Z   sparse-checkout: backend/deploy/deploy-hold.sh
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7770668Z   sparse-checkout-cone-mode: false
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7771584Z   repository: Cuvara/rpg-mmo-server
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7780890Z   token: ***
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7781800Z   ssh-strict: true
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7782630Z   ssh-user: git
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7783417Z   persist-credentials: true
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7798604Z   clean: true
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7799676Z   fetch-depth: 1
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7800449Z   fetch-tags: false
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7801208Z   show-progress: true
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7802060Z   lfs: false
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7802851Z   submodules: false
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7803664Z   set-safe-directory: true
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7804477Z   allow-unsafe-pr-checkout: false
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:00.7805973Z ##[endgroup]
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6340931Z Syncing repository: Cuvara/rpg-mmo-server
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6346316Z ##[group]Getting Git version info
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6349606Z Working directory is '/home/gha-runner/actions-runner/_work/rpg-mmo-server/rpg-mmo-server/deploy-hold-src'
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6354067Z [command]/usr/bin/git version
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6355537Z git version 2.43.0
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6360836Z ##[endgroup]
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6375015Z Temporarily overriding HOME='/home/gha-runner/actions-runner/_work/_temp/82f9f54b-dca8-4b98-849c-77f478c2c880' before making global git config changes
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6380167Z Adding repository directory to the temporary git global config as a safe directory
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6386692Z [command]/usr/bin/git config --global --add safe.directory /home/gha-runner/actions-runner/_work/rpg-mmo-server/rpg-mmo-server/deploy-hold-src
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6394714Z ##[group]Initializing the repository
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6398468Z [command]/usr/bin/git init /home/gha-runner/actions-runner/_work/rpg-mmo-server/rpg-mmo-server/deploy-hold-src
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6448974Z hint: Using 'master' as the name for the initial branch. This default branch name
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6461970Z hint: is subject to change. To configure the initial branch name to use in all
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6465779Z hint: of your new repositories, which will suppress this warning, call:
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6498370Z hint: 
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6539795Z hint: 	git config --global init.defaultBranch <name>
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6555586Z hint: 
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6578599Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6592630Z hint: 'development'. The just-created branch can be renamed via this command:
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6596317Z hint: 
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6598458Z hint: 	git branch -m <name>
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6620158Z Initialized empty Git repository in /home/gha-runner/actions-runner/_work/rpg-mmo-server/rpg-mmo-server/deploy-hold-src/.git/
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6662009Z [command]/usr/bin/git remote add origin https://github.com/Cuvara/rpg-mmo-server
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6668306Z ##[endgroup]
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6721799Z ##[group]Disabling automatic garbage collection
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6729106Z [command]/usr/bin/git config --local gc.auto 0
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6821737Z ##[endgroup]
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6861355Z ##[group]Setting up auth
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.6883367Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.7012713Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.8008168Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.8064636Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.8410152Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.8457899Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.8752273Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.8790934Z ##[endgroup]
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.8793903Z ##[group]Fetching the repository
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:01.8861561Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin +aace59d21f5d6701ad5c8f13e7dfbfb50ae568b6:refs/remotes/origin/develop
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:02.5269753Z From https://github.com/Cuvara/rpg-mmo-server
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:02.5280497Z  * [new ref]         aace59d21f5d6701ad5c8f13e7dfbfb50ae568b6 -> origin/develop
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:02.5335850Z ##[endgroup]
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:02.5338343Z ##[group]Determining the checkout info
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:02.5340956Z ##[endgroup]
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:02.5359197Z ##[group]Setting up sparse checkout
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:02.5378093Z [command]/usr/bin/git config core.sparseCheckout true
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:02.5402717Z [command]/usr/bin/git rev-parse --git-path info/sparse-checkout
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:02.5405147Z .git/info/sparse-checkout
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:02.5508912Z ##[endgroup]
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:02.5518732Z ##[group]Checking out the ref
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:02.5551531Z [command]/usr/bin/git checkout --progress --force -B develop refs/remotes/origin/develop
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:03.7498377Z Switched to a new branch 'develop'
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:03.7531808Z branch 'develop' set up to track 'origin/develop'.
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:03.7628245Z ##[endgroup]
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:03.7651740Z [command]/usr/bin/git log -1 --format=%H
+Check measurement deploy hold	Run actions/checkout@v4	2026-12-21T03:42:03.7730756Z aace59d21f5d6701ad5c8f13e7dfbfb50ae568b6
+Check measurement deploy hold	Check measurement hold	﻿2026-12-21T03:42:03.8194771Z ##[group]Run bash deploy-hold-src/backend/deploy/deploy-hold.sh
+Check measurement deploy hold	Check measurement hold	2026-12-21T03:42:03.8217666Z ^[[36;1mbash deploy-hold-src/backend/deploy/deploy-hold.sh^[[0m
+Check measurement deploy hold	Check measurement hold	2026-12-21T03:42:03.8244221Z shell: /usr/bin/bash -e {0}
+Check measurement deploy hold	Check measurement hold	2026-12-21T03:42:03.8244946Z env:
+Check measurement deploy hold	Check measurement hold	2026-12-21T03:42:03.8245568Z   DEPLOY_HOLD_FILE: /var/lib/rpg-deploy-control/deploy-hold
+Check measurement deploy hold	Check measurement hold	2026-12-21T03:42:03.8246265Z ##[endgroup]
+Check measurement deploy hold	Check measurement hold	2026-12-21T03:42:03.8443905Z ##[notice]Deploy HELD by g5-hp-miss for g5-hp-miss until 2026-12-21T05:39:32Z: deploy skipped; remove /var/lib/rpg-deploy-control/deploy-hold or wait for expiry
+Check measurement deploy hold	Post Run actions/checkout@v4	﻿2026-12-21T03:42:03.8714517Z Post job cleanup.
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.0333442Z [command]/usr/bin/git version
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.0399418Z git version 2.43.0
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.0479152Z Temporarily overriding HOME='/home/gha-runner/actions-runner/_work/_temp/c2b1abc9-c221-49ae-b8ee-e192ccf80ed2' before making global git config changes
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.0481152Z Adding repository directory to the temporary git global config as a safe directory
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.0483164Z [command]/usr/bin/git config --global --add safe.directory /home/gha-runner/actions-runner/_work/rpg-mmo-server/rpg-mmo-server/deploy-hold-src
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.0537766Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.0636367Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.1249061Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.1289253Z http.https://github.com/.extraheader
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.1293772Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.1344921Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.1643770Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+Check measurement deploy hold	Post Run actions/checkout@v4	2026-12-21T03:42:04.1699622Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Check measurement deploy hold	Complete job	﻿2026-12-21T03:42:04.2176089Z Evaluate and set job outputs
+Check measurement deploy hold	Complete job	2026-12-21T03:42:04.2185979Z Set output 'held'
+Check measurement deploy hold	Complete job	2026-12-21T03:42:04.2189308Z Set output 'hold_reason'
+Check measurement deploy hold	Complete job	2026-12-21T03:42:04.2190956Z Cleaning up orphan processes
+Check measurement deploy hold	Complete job	2026-12-21T03:42:04.3429483Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
