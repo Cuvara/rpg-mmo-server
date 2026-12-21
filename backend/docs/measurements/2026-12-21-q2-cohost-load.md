@@ -621,3 +621,165 @@ commit that adds this amendment. Session 1's directory `2026-12-21-q2co-8ead4b8/
 
 **A1.4 Run ids unchanged.** Session 1 issued no run id (section 4.3), so the run ids of 3.7 are used
 as registered. Session 2 results go into section 6 and later.
+
+## 6. Session 2 result: BLOCKED during F2 state inspection (2026-12-21 UTC)
+
+**Session status: BLOCKED (`provision-plan`, F2 not established). Co-hosted verdict:
+INCONCLUSIVE under 3.9 item 2. No tenant was provisioned and no load run occurred.**
+Sections 1-5 are preserved from amendment commit `1de99ba5`. Evidence is in
+`../../loadtest/results/2026-12-21-q2co-1de99ba/`, including `summary.json`.
+
+### 6.1 What stopped execution
+
+Amendment A1 resolved session 1's F4 stop: all **17** meta-project containers satisfied
+the amended check (16 running services and one successful retained initializer).
+The next setup attempt stopped before F2 could establish that the tenant id and
+allocated block were free. The new setup helper tried an **unprivileged filesystem
+read** of the live tenant registry and received `PermissionError` on its protected
+state directory. See `resume/session/server-setup-output.json` and the retained
+traceback. This is a helper/access limitation, **not evidence that `q2co` exists or
+that the shared stack is unhealthy**. The helper had not invoked `tenant.sh` yet.
+The session stopped and cleaned up; it did not bypass the registry check or change
+permissions on live state. A future setup needs an explicit read of the protected
+registry and state through the available operator privilege before F2 can be decided.
+
+A separate read-only tooling probe found `age` and `age-keygen` present but the
+default operator tenant-secrets identity absent (`session/tenant-secret-tooling-probe.json`).
+The archived provisioning scripts require that identity for `provision --apply`.
+No identity was created, copied or read; provision was not reached, so this is a
+second setup dependency, **not an observed provision refusal**. Source inspection
+also found that F13's purge after a *dry* deprovision plan leaves a registered
+tenant that `purge-tenant.sh` refuses; F13 was not executed. These dependencies
+need resolution before another execution; sections 1-5 are not reinterpreted here.
+
+### 6.2 Environment and setup observations
+
+| Observation | Session 2 evidence / result |
+|---|---|
+| Source | amendment `1de99ba5`, original registration `8ead4b86`; deploy/loadtest/shared source trees equal between those commits (`session/source-tree-comparison.json`) |
+| Hosts | shared `m7i-flex.large` server and separate `c7i-flex.large` generator, same VPC and AZ |
+| CD and holds before setup | 100 latest CD rows in each of 2 snapshots, 0 active; both hold paths initially absent |
+| F4 (A1) | 17/17 containers passed; identities/states/images/StartedAt/restart/OOM/health fields unchanged in the final comparison |
+| F5 images | all five required local tags present; game-server/gateway dev tags match running dev containers; revision `385edcf5c5ab4bbf5d7a9ccb8edef620399acb6d` |
+| F7 host memory | MemTotal **7776.17 MiB**, MemAvailable **5438.68 MiB**, above 1,500 MiB |
+| F8 disk | available **13004.45 MiB**, above 1,536 MiB; total **48526.87 MiB** |
+| Setup differences from 2.2 / 3.2 | root filesystem is about 47.4 GiB, rather than the registered approximate 29 GB; pre-existing swap used **770.60 MiB**; no disk or swap configuration changed |
+| Generator build | 2/2 cross-builds succeeded, identical SHA256 `961274fe1f1fd8fab7b78401fe9d912571431a18818943d4ef590c15da0d033c`; Linux amd64, CGO off, Go 1.27.0; second copy uploaded |
+| Generator start / clock | start requested `2026-12-21T03:29:39.074318Z` from stopped; server and generator chrony normal, offsets below 0.2 s |
+| Burn-in timer | active/waiting before and after setup, never stopped |
+| Tenant readiness / smoke / timed phase | NOT RUN; no tenant command, process window or loadtest process started |
+
+The first controller was stopped by its verified, session-owned PID while waiting
+for generator SSH, before tenant setup, so the task lead's new cleanup instruction
+could be applied. `resume2.py` reconstructed only this session's rule ids and hold,
+renewed the hold, and continued setup. The interruption and resumption are retained
+in `resume/session/events/001-controller-resumed.json`; no timed evidence was lost.
+
+### 6.3 Registered runs, rules and expectations
+
+| Registered run id | Arm | Execution / validity | Reason |
+|---|---|---|---|
+| `q2co-20261221-c0-r1` | c0 | NOT RUN / not evaluated | F2 state inspection incomplete |
+| `q2co-20261221-A-r1` | A | NOT RUN / not evaluated | F2 state inspection incomplete |
+| `q2co-20261221-B-r1` | B | NOT RUN / not evaluated | F2 state inspection incomplete |
+| `q2co-20261221-A-r2` | A | NOT RUN / not evaluated | F2 state inspection incomplete |
+| `q2co-20261221-B-r2` | B | NOT RUN / not evaluated | F2 state inspection incomplete |
+| `q2co-20261221-A-r3` | A | NOT RUN / not evaluated | F2 state inspection incomplete |
+| `q2co-20261221-B-r3` | B | NOT RUN / not evaluated | F2 state inspection incomplete |
+| `q2co-20261221-Ap-r1` | Ap | NOT RUN / not evaluated | F2 state inspection incomplete |
+| `q2co-20261221-c0-r2` | c0 | NOT RUN / not evaluated | F2 state inspection incomplete |
+
+Valid A **0/3**, valid B **0/3**, invalid runs **0**, mandatory runs executed **0/8**,
+supplementary Ap **0/1**, five-player smokes **0/2**. No run id was issued to a
+generator process; these are the registered ids of the arms not reached.
+
+| Required measurement, for both `map_01` and `map_02` | Result |
+|---|---|
+| Tick p99, 16.67 ms comparison, mean, overruns and 60 Hz liveness | NOT MEASURED |
+| CPU median/max, memory max, CFS throttling; all seven tenant services | NOT MEASURED |
+| KiB/s per client, snapshot interval p99, max gap and received ratio | NOT MEASURED |
+| Joined/failed/sealed players, binding and right-container checks | NOT MEASURED |
+| Run-window host busy/steal, minimum MemAvailable and database connection peak | NOT MEASURED |
+
+P1-P10, S1-S4, the A/B control comparison, c0 drift and co-hosting attribution are
+**NOT EVALUATED**. The loaded expectations in 3.2 remain untested: setup memory,
+disk and clock readings are not tenant-footprint or performance results. The
+pre-existing swap occupancy differs from the expected "none" baseline, but no
+run or paging series exists to attribute activity to this session. No capacity,
+gate closure, Standard offer change or #566 closure follows from this result.
+
+### 6.4 Teardown, generator handover and burn-in window
+
+| Item | Evidence / final state |
+|---|---|
+| Tenant lifecycle | provision/start/stop/deprovision/purge NOT RUN: no tenant created; no purge is claimed |
+| Tenant Docker objects | 0 containers, 0 volumes, 0 networks by project label and name prefix; all 6 list commands succeeded |
+| Session tenant state | no local registry row or retired state; global live state remains unverified because the setup read failed |
+| Server and generator files | both exact session directories removed, verified; no tenant env/secret or backup created |
+| Temporary network rules | 3 SSH workstation /32 rules created across the probe and execution, 3 revoked by rule id, 0 remaining; 0 game UDP rules |
+| Deploy hold | taken as `owner=cohost-load`, `task=q2-cohost-load`, 20-minute expiry and renewed during setup/teardown; both paths absent at `2026-12-21T03:37:19.835208Z` |
+| Generator | **left running for lane E by task lead instruction** `msg_387cf35255c6`; state running verified `2026-12-21T03:37:27.063241Z`; lane E owns stopping it |
+| Handover notification | hold-cleared status sent before this record; direct reply receipt `msg_c4ff6f16ba6c` |
+| Meta / burn-in | 0 mutations issued; 17/17 snapshots unchanged; collector timer left active |
+
+The generator handover explicitly overrides the original generator-stop step for
+this execution. It is reported as a handover, not as a stopped generator. Cleanup
+reported **0 errors**. See `resume/cleanup/`, `resume/server-setup/cleanup/`, and
+`resume/session/hold-cleared.json`, plus the separate probe's rule-revocation file.
+
+**Burn-in tenant interference window: NONE.** First provision, first tenant start
+and last purge are all null because no tenant existed. The generator's start on
+the separate instance is recorded above; it sent no game load. No meta-stack
+container changed during the observed snapshots. These observations do not
+establish the remainder of the seven-day burn-in or a full hour of Docker history.
+
+### 6.5 Validation and limits
+
+Only Python syntax compilation, JSON parsing, identifier/secret scans,
+sections-1-5 preservation and diff checks are used. Exact counts and NOT_RUN
+commands are in `2026-12-21-q2-cohost-load/worker-report-session2.md` and
+`session/audit.json`. No test suite ran. All session-1 helpers/evidence remain
+unchanged. Readiness/sizing/changelog/issue changes belong to the task lead; no
+such change, stage, commit, merge or push was made by this worker.
+
+## 7. Amendment A2 to the pre-registration (2026-12-21, before session 3)
+
+**Written after session 2 stopped during F2 (section 6) and before session 3 starts. No load run
+has happened in this record.** It fixes how the setup reads protected state and where the tenant's
+throwaway secrets identity lives, and reorders one check. Load shape, arms, run ids, expected
+values, pass, control, validity and stop rules of sections 2.3-3.9 are unchanged. Where sections
+1-5 conflict with this section, this section governs session 3.
+
+**A2.1 F2 and F9: protected registry read.** The live `tenant/state/` of the VM checkout is not
+readable by the SSH user. Session 3 reads `environments.tsv` and the live `tenant/state/tenants.tsv`
+**read-only through `sudo -n cat`** (and lists `tenant/state/` with `sudo -n ls`), copies the rows
+into the session's own state as reserved rows exactly as the session-2 helper does, and never writes,
+moves or changes permissions on the live state. F2 then holds when `q2co` has no row, env file,
+retired state or purge record in the live state and the provision dry run in the session archive
+prints `Tier: standard`, 20 ports and the budget line. F9 holds when the chosen block does not
+overlap any live or reserved row and `ss -lntu` shows it free. A failed `sudo -n` read stops with
+`provision-plan`.
+
+**A2.2 Tenant secrets identity: session-owned and throwaway.** The tenant scripts need an age
+identity (`TENANT_SECRETS_IDENTITY`, `tenant/secrets.sh`). The operator's identity is **not** used,
+read or copied. Session 3 generates a new identity with `age-keygen` into a session-owned tmpfs path
+under `/dev/shm` (mode 0600, owned by the user that runs `tenant.sh`, outside the archive and the
+session state), points `TENANT_SECRETS_IDENTITY` at it for every tenant command, and shreds it after
+the purge, as the 2026-12-20 tenant-secrets drill did (`deploy/docs/drills/2026-12-20-tenant-secrets-files.md`,
+"Age identity" row). The identity, its public key and the ciphertext it opens are never written to
+the workstation or the repository. Its absence after teardown is verified and recorded. The tenant
+runs entirely from the session archive and the session's own `TENANT_STATE_DIR`; the live registry
+never gets a `q2co` row.
+
+**A2.3 F13 reordered.** At setup, F13 checks only that the session's `TENANT_BACKUP_ROOT` exists, is
+session-owned and writable. The purge dry run runs during teardown, after `deprovision q2co --apply`
+and before `purge ... --apply` (purge refuses a registered tenant, so a dry deprovision cannot
+precede it). A failing purge dry run is fixed and retried under 3.8 item 1, never skipped.
+
+**A2.4 Results directory.** Session 3 writes to `backend/loadtest/results/2026-12-21-q2co-<shortsha>/`,
+where `<shortsha>` is the short sha of the commit that adds this amendment. Run ids stay as
+registered (sessions 1 and 2 issued none). Session 3 results go into section 8 and later.
+
+**A2.5 Hand-over.** The VM and the generator are serialised with lane E through the deploy hold. Session
+3 starts only after the run lead reports the VM free, takes the hold as before (15 minute renewals),
+and stops the generator at the end unless the run lead says another lane takes it over.
