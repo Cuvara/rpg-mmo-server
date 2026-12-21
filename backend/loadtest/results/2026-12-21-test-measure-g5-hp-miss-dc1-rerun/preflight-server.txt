@@ -1,0 +1,11 @@
+active
+ActiveState=active
+SubState=waiting
+ActiveEnterTimestamp=Thu 2026-12-17 02:02:40 UTC
+sha256:94ae2ea081db2a156ef895346a3a0644021f49996abb0949230f6c57eaddd014 {"com.docker.compose.config-hash":"e8f8ffbd2ef7189b692cbc2522fc312705b4888a5177ad4d311a727717f044b8","com.docker.compose.container-number":"1","com.docker.compose.depends_on":"postgres-game-roles:service_completed_successfully:false,redis:service_healthy:false","com.docker.compose.image":"sha256:c68fae877f409a1e7bbface1adecde5d7aebc7b59932780a00c4498850322f90","com.docker.compose.oneoff":"False","com.docker.compose.project":"rpg-mmo-meta","com.docker.compose.project.config_files":"/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.tls.yml,/home/ubuntu/rpg-mmo-server/backend/deploy/docker-compose.override.tls.yml","com.docker.compose.project.environment_file":"/home/ubuntu/rpg-mmo-server/backend/deploy/.env","com.docker.compose.project.working_dir":"/home/ubuntu/rpg-mmo-server/backend/deploy","com.docker.compose.replace":"rpg-gameserver","com.docker.compose.service":"gameserver-dotnet","com.docker.compose.version":"5.8.1","cuvara.log.game":"cuvara","cuvara.log.server_id":"gs-dotnet-map_01","org.opencontainers.image.revision":"385edcf5c5ab4bbf5d7a9ccb8edef620399acb6d","org.opencontainers.image.source":"https://github.com/cuvara/rpg-mmo-server","org.opencontainers.image.title":"rpg-mmo gameserver (.NET 10 NativeAOT)"}
+sha256:94ae2ea081db2a156ef895346a3a0644021f49996abb0949230f6c57eaddd014 {"org.opencontainers.image.revision":"385edcf5c5ab4bbf5d7a9ccb8edef620399acb6d","org.opencontainers.image.source":"https://github.com/cuvara/rpg-mmo-server","org.opencontainers.image.title":"rpg-mmo gameserver (.NET 10 NativeAOT)"} ["rpg-mmo/gameserver-dotnet@sha256:94ae2ea081db2a156ef895346a3a0644021f49996abb0949230f6c57eaddd014"]
+nakama      OK (https)
+gateway     OK
+game server OK
+redis       OK
+registry    OK (gs-dotnet-map_01 serves map map_01)
