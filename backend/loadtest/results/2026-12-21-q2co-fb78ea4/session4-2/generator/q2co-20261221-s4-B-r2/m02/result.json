@@ -1,0 +1,244 @@
+{
+  "schema": "rpg-mmo.loadtest/v1",
+  "label": "q2co-20261221-s4-B-r2",
+  "run_id": "q2co-20261221-s4-B-r2-m02",
+  "started": "2026-12-21T06:23:54.160059706Z",
+  "config": {
+    "players": 25,
+    "ramp_players_per_sec": 20,
+    "duration_sec": 60,
+    "client_tick_hz": 15,
+    "auth_mode": "presigned",
+    "movement": "cluster",
+    "encoding": "proto",
+    "baseline_entities": 300,
+    "map_id": "map_02",
+    "transport": "kcp",
+    "hold_gateway": true,
+    "join_mode": "direct",
+    "tick_budget_sec": 0.066666666,
+    "snapshot_period_sec": 0.066666666,
+    "sim_critical_hz": 15,
+    "sim_world_hz": 15,
+    "rates_source": "ASSUMED (no metrics URL configured)"
+  },
+  "client": {
+    "graceful_leaves": 25,
+    "disconnect_send_failures": 0,
+    "disconnect_ack_timeouts": 0,
+    "disconnect_ack_unknown": 0,
+    "players_requested": 25,
+    "players_joined": 25,
+    "players_failed": 0,
+    "snapshot_interval": {
+      "count": 22500,
+      "mean_ms": 66.65,
+      "p50_ms": 66.7,
+      "p95_ms": 71.79,
+      "p99_ms": 81.95,
+      "max_ms": 116.21
+    },
+    "ack_latency": {
+      "count": 22488,
+      "mean_ms": 34.96,
+      "p50_ms": 36.56,
+      "p95_ms": 66.87,
+      "p99_ms": 75.69,
+      "max_ms": 129.66
+    },
+    "join_latency": {
+      "count": 25,
+      "mean_ms": 14.22,
+      "p50_ms": 13.03,
+      "p95_ms": 19.02,
+      "p99_ms": 45.8,
+      "max_ms": 45.8
+    },
+    "session_lifecycle": {
+      "initial": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 25,
+          "mean_ms": 12.61,
+          "p50_ms": 11.07,
+          "p95_ms": 16.58,
+          "p99_ms": 44.98,
+          "max_ms": 44.98
+        },
+        "in_world": {
+          "count": 25,
+          "mean_ms": 45.67,
+          "p50_ms": 41.27,
+          "p95_ms": 78.17,
+          "p99_ms": 83.19,
+          "max_ms": 83.19
+        },
+        "login_total": {
+          "count": 25,
+          "mean_ms": 45.74,
+          "p50_ms": 41.32,
+          "p95_ms": 78.23,
+          "p99_ms": 83.23,
+          "max_ms": 83.23
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "in_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "login_total": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        }
+      }
+    },
+    "sealed_players": 25,
+    "sealed_binding_verified": 25,
+    "snapshots_total": 22500,
+    "keyframes_total": 725,
+    "deltas_total": 21775,
+    "inputs_total": 22501,
+    "heartbeats_total": 150,
+    "rx_bytes_per_sec_per_player": 30426.02,
+    "tx_bytes_per_sec_per_player": 629.29,
+    "rx_bytes_per_sec_total": 760650.55,
+    "tx_bytes_per_sec_total": 15732.26,
+    "kcp": {
+      "out_segs": 67465,
+      "in_segs": 67466,
+      "out_pkts": 67464,
+      "in_pkts": 67464,
+      "out_bytes": 3921044,
+      "in_bytes": 47694283,
+      "retrans_segs": 36,
+      "fast_retrans_segs": 0,
+      "early_retrans_segs": 0,
+      "lost_segs": 36,
+      "repeat_segs": 358,
+      "in_errs": 0,
+      "in_csum_errors": 0,
+      "kcp_in_errors": 0,
+      "retrans_ratio": 0.0005336100200103757,
+      "loss_ratio": 0.0005336100200103757,
+      "snd_queue": 0,
+      "snd_buffer": 1,
+      "rcv_queue": 0
+    }
+  },
+  "server": {
+    "scraped": false,
+    "tick_p50_sec": 0,
+    "tick_p95_sec": 0,
+    "tick_p99_sec": 0,
+    "tick_mean_sec": 0,
+    "tick_count": 0,
+    "tick_over_budget_ratio": 0,
+    "tick_over_budget_edge_sec": 0,
+    "ticks_per_sec": 0,
+    "players_online": 0,
+    "entities": 0,
+    "snapshots_sent_window": 0,
+    "processed_inputs_window": 0,
+    "gateway_connections_active": 0,
+    "gateway_auth_ok_window": 0,
+    "gateway_auth_fail_window": 0,
+    "gateway_enter_world_ok_window": 0,
+    "gateway_enter_world_fail_window": 0,
+    "gateway_rate_limited_window": 0,
+    "cpu_cores": 0,
+    "working_set_bytes": 0,
+    "gc_heap_bytes": 0,
+    "alloc_bytes_per_sec": 0,
+    "gc_gen0_window": 0,
+    "gc_gen1_window": 0,
+    "gc_gen2_window": 0,
+    "gc_pause_sec_window": 0,
+    "gc_pause_ratio": 0,
+    "kcp_sessions_live": 0,
+    "kcp_sessions_created_window": 0,
+    "kcp_sessions_rejected_window": 0,
+    "kcp_sessions_closed_window": 0,
+    "kcp_datagrams_dropped_window": 0,
+    "kcp_rejected_per_ip_cap_window": 0,
+    "kcp_receive_busy_ratio": 0,
+    "kcp_datagrams_in_per_sec": 0
+  },
+  "host": {
+    "load_avg_1": 0.18,
+    "load_avg_5": 0.18,
+    "load_avg_15": 0.08,
+    "cpus": 2
+  },
+  "verdict": {
+    "tick_budget_ok": true,
+    "snapshot_cadence_ok": true,
+    "no_errors": true,
+    "no_frame_loss": true,
+    "invalid": false,
+    "degraded": false
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-21T06:37:34.916100+00:00",
+  "verifier": "session-4 worker, independent of the controller",
+  "vm": {
+    "hold_current_exit": "1",
+    "hold_legacy_exit": "1",
+    "containers": "0",
+    "volumes": "0",
+    "networks": "0",
+    "shm_identity": "0",
+    "session_dir": "absent",
+    "meta_running": "16"
+  },
+  "verify_ssh_rules_added": 1,
+  "verify_ssh_rules_remaining": [],
+  "generator_state": "stopped",
+  "temp_q2co_rules_remaining_after_revoke": 0
+}

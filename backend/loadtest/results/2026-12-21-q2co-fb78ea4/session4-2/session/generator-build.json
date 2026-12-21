@@ -1,0 +1,7 @@
+{
+  "at": "2026-12-21T06:08:35.165736+00:00",
+  "sha256": "961274fe1f1fd8fab7b78401fe9d912571431a18818943d4ef590c15da0d033c",
+  "bytes": 17419503,
+  "go_version_m": "<temporary-build>/loadtest: go1.27.0\n\tpath\tgithub.com/duycuong/rpg-mmo/loadtest/cmd/loadtest\n\tmod\tgithub.com/duycuong/rpg-mmo/loadtest\t(devel)\t\n\tdep\tgithub.com/duycuong/rpg-mmo/shared\tv0.0.0\n\t=>\t../shared\t(devel)\t\n\t\n\tdep\tgithub.com/klauspost/cpuid/v2\tv2.2.10\th1:tBs3QSyvjDyFTq3uoc/9xFpCuOsJQFNPiAhYdw2skhE=\n\tdep\tgithub.com/klauspost/reedsolomon\tv1.12.0\th1:I5FEp3xSwVCcEh3F5A7dofEfhXdF/bWhQWPH+XwBFno=\n\tdep\tgithub.com/pkg/errors\tv0.9.1\th1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=\n\tdep\tgithub.com/tjfoc/gmsm\tv1.4.1\th1:aMe1GlZb+0bLjn+cKTPEvvn9oUEBlJitaZiiBwsbgho=\n\tdep\tgithub.com/xtaci/kcp-go/v5\tv5.6.72\th1:FLaQPalgpufJYQRk0OK+gErEhXGLUPjv6FSRPrFR8Lk=\n\tdep\tgolang.org/x/crypto\tv0.45.0\th1:jMBrvKuj23MTlT0bQEOBcAE0mjg8mK9RXFhRH6nyF3Q=\n\tdep\tgolang.org/x/net\tv0.47.0\th1:Mx+4dIFzqraBXUugkia1OOvlD6LemFo1ALMHjrXDOhY=\n\tdep\tgolang.org/x/sys\tv0.38.0\th1:3yZWxaJjBmCWXqhN1qh02AkOnCQ1poK6oF+a7xWL6Gc=\n\tdep\tgolang.org/x/time\tv0.14.0\th1:MRx4UaLrDotUKUdCIqzPC48t1Y9hANFKIRpNx+Te8PI=\n\tdep\tgoogle.golang.org/protobuf\tv1.36.6\th1:z1NpPI8ku2WgiWnf+t9wTPsn6eP1L7ksHUlkfLvd9xY=\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\t-trimpath=true\n\tbuild\tDefaultGODEBUG=tracebacklabels=0,x509sslcertoverrideplatform=0\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=amd64\n\tbuild\tGOOS=linux\n\tbuild\tGOAMD64=v1\n",
+  "source": "fb78ea48"
+}

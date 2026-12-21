@@ -783,3 +783,335 @@ registered (sessions 1 and 2 issued none). Session 3 results go into section 8 a
 **A2.5 Hand-over.** The VM and the generator are serialised with lane E through the deploy hold. Session
 3 starts only after the run lead reports the VM free, takes the hold as before (15 minute renewals),
 and stops the generator at the end unless the run lead says another lane takes it over.
+
+## 8. Session 3 result: INVALID, no load generated (2026-12-21 UTC)
+
+**Session status: INVALID (instrument failure: the generator started no `loadtest` process). Co-hosted
+verdict: INCONCLUSIVE under 3.9 item 2.** Sections 1-7 are unchanged. Evidence is in
+`../../loadtest/results/2026-12-21-q2co-fb78ea4/session3-run2` .. `session3-run10`; helpers are
+`2026-12-21-q2-cohost-load/{run_controller.py,session3.py,remote3.py,standard-arm.sh,standard-gen.sh,host-sampler.py}`
+as committed in `d2ab7969`. The session-3 worker lost its credentials before it reported; its
+background controller kept running and finished on its own. This section is written by the session-4
+worker from the committed evidence, before session 4 put any load on the VM.
+
+### 8.1 Attempts
+
+| Attempt dir | Stopped at | Tenant provisioned and started | Teardown |
+|---|---|---|---|
+| `session3-run2` | server setup traceback in `remote3.py` | no | tenant step failed, session directory left on the VM (found by the next attempt) |
+| `session3-run3` | `mkdir` of the session directory: already exists | no | no errors |
+| `session3-run4` | F11 clock: generator offset not yet below 0.2 s after a fresh boot | no | no errors |
+| `session3-run5` | controller bug (`SEEN_SECRETS` attribute) | yes, 05:09:10Z provision, 05:09:28Z start | purged 05:09:44Z, 0 objects left |
+| `session3-run6` | controller bug (`JOIN_TOKEN_SECRET` key) | yes, 05:13:05Z / 05:13:25Z | purged 05:13:40Z, 0 objects left |
+| `session3-run7` | generator env directory missing | yes, 05:17:23Z / 05:17:44Z | purged 05:18:01Z, 0 objects left |
+| `session3-run8` | SSH to the VM timed out | no | final VM facts not read (SSH) |
+| `session3-run9` | generator env directory missing | yes, 05:33:23Z / 05:33:42Z | purged 05:34:00Z, 0 objects left |
+| `session3-run10` | ran all nine arms in the registered order | yes, 05:37:18Z / 05:37:38Z | purged 05:51:16Z, 0 objects left |
+
+`session3-run10` printed `COMPLETE` and wrote `"verdict": "PASS_PENDING_ANALYSIS"` in
+`section8-run-results.json`. **That status is false.** No load reached either map server.
+
+### 8.2 Why session3-run10 is INVALID
+
+- **Cause.** `standard-gen.sh` (on the generator) builds its loadtest processes from a loop
+  `while read -r ID UDP; ... done < "$BASE/tenants.tsv"`. That file exists only on the **server**, under
+  `runs/<run id>/tenants.tsv` (written by `standard-arm.sh run-start`). Nothing copied it to the
+  generator. The redirect failed; the script runs with `set -uo pipefail` and without `-e`, so the loop
+  body never ran and the script went on to `sleep 7` and exited 0. The second column of that file is
+  the **metrics** port (`base+3`, `base+19`), not the game UDP port, so a copy would also have sent the
+  players to the wrong port.
+- **Evidence of no load.** 0 `result.json` files and 0 per-process directories under `generator/`;
+  the `B-r1` generator window is 7 s (05:41:45.125Z to 05:41:52.129Z); `players_online` is 0 in every
+  1 Hz `/status` sample of both map servers in every run; both map servers read about 1% CPU in
+  `docker stats` (`rpgt-q2co-gameserver` 1.27%, `rpgt-q2co-gameserver-map02` 1.18%, 30.6 MiB, in `B-r1`).
+- **Missed by the controller.** It checked only exit codes. Every helper exited 0, so the controller
+  advanced through all arms and wrote a status that no evidence supports.
+- **Second instrument defect.** The evidence mask replaced every 12-digit run of digits with
+  `<account>`, which also hits float fractions: two `tenant-q2co-map02-1hz.ndjson` files
+  (`B-r3`, `c0-r2`) contain `"hz": 60.<account>` and do not parse as JSON. No value of this session is
+  used, so nothing is lost, but session 4 must not reuse that mask on numeric evidence.
+- **Missing instruments, found while reading the helpers.** The session-3 helpers did not run the F14
+  smoke, did not read `cpu.stat`, did not sample `gamestate` connections, and did not scrape
+  `gameserver_snapshots_sent_total` (needed for the received ratio of 3.5 and P10). A run without those
+  would have been INVALID under 3.5 even with load.
+
+All session-3 run data is INVALID (instrument failure). It is excluded from every aggregate. No
+per-container value, control comparison or verdict follows from it.
+
+### 8.3 Teardown and burn-in window of session 3
+
+Verified by the task lead after the session and by the committed evidence: the generator instance
+reads `stopped` (`session3-run10/cleanup/generator-stopped.json`, 05:51:57Z); the four temporary
+security-group rules of `session3-run10` were revoked by rule id and `describe` shows none
+(`cleanup/rules.json`); both deploy-hold paths are absent (`session/hold-cleared.json`, 05:51:31Z);
+no `rpgt-q2co*` container, `rpg-t-q2co` volume or network, registry row or retired state remains
+(`server-setup/cleanup/verify.json`); the throwaway age identity is shredded and absent
+(`server-setup/cleanup/identity.json`).
+
+**Burn-in tenant window of session 3:** tenant containers existed in five short windows, first
+provision 05:09:10Z, last purge 05:51:16Z (2026-12-21). No `rpg-mmo-meta` container was touched by any
+command of the session.
+
+## 9. Amendment A3 to the pre-registration (2026-12-21, before session 4 loads anything)
+
+**Written after session 3 (section 8) and before session 4 starts the generator or provisions a
+tenant. No valid load run has happened in this record.** It adds guards against the instrument failure
+of section 8 and sets new run ids. Everything else in sections 1-7 (load shape, arms, order,
+instruments, expected values, pass, control, validity, stop and cleanup rules, A1, A2) is unchanged.
+
+**A3.1 Process-count guard.** The generator helper refuses to run an arm unless it starts the expected
+number of `loadtest` processes: **0** for `c0`, **1** for `A` and `A'` (`Ap`), **2** for `B`. The game
+UDP port and server id of each process are passed to it explicitly by the controller, not read from a
+file. A loaded arm is **INVALID** unless every expected `result.json` exists and reports
+`client.players_joined` equal to the requested 25 (and `client.players_requested` 25). A generator
+that started fewer processes than expected stops the arm with a non-zero exit, and the controller
+records it as INVALID.
+
+**A3.2 No verdict from the controller.** The controller does not print `COMPLETE`, `PASS` or any
+verdict, and writes no verdict field. It records what ran (exit codes, process counts, result files
+found). Validity, P1-P10, the control rule and the verdict come only from the analysis written into
+this record.
+
+**A3.3 Run ids and evidence directory.** Session-3 run ids are void. Session 4 issues run ids
+`q2co-20261221-s4-<arm>-r<n>` (for example `q2co-20261221-s4-B-r1`) and writes to attempt directories
+`session4-<n>` under the same results directory `backend/loadtest/results/2026-12-21-q2co-fb78ea4/`.
+Repeat and order rules of 3.5 and 3.7 apply to these ids unchanged.
+
+## 10. Session 4 result: FAIL on P2, `map_01`, `q2co-20261221-s4-B-r1` (2026-12-21 UTC)
+
+**Verdict under 3.9 item 2: FAIL.** Rule **P2** (overruns) failed on **`map_01`** (`rpgt-q2co-gameserver`) in
+valid run **`q2co-20261221-s4-B-r1`**: **3** `gameserver_tick_overruns_total` increments in the 60 s
+window, where P2 allows at most 2. Every other P rule passed on both containers in all three valid B
+runs. The control rule (3.4) **counts no co-hosting effect** on either container. Under 3.4 this means
+the P2 failure is **not** attributed to co-hosting. The drift check also **failed**, by 0.5 points of host
+busy, so the control is formally not valid (10.4). No stop rule fired. All ten timed runs and both smokes
+are **valid** under 3.5 and A3; none was repeated.
+
+Evidence: `../../loadtest/results/2026-12-21-q2co-fb78ea4/session4-2/` (`summary.json`, per-run
+`session/analysis-<run>.json`, `server/<run>/`, `generator/<run>/`, `tenant/`, `cleanup/`). Helpers:
+`2026-12-21-q2-cohost-load/{session4.py,standard-arm4.sh,standard-gen4.sh,host-sampler4.py,analyze4.py,summarize4.py}`.
+The session-2/3 plumbing (`session2.py`, `session3.py`, `remote.py`, `remote3.py`, `preflight-vm.py`) was
+reused unchanged. Analysis: `analyze4.py` validity and rules per run, and `summarize4.py` aggregates. The
+verdict below is my own reading of the raw evidence, cross-checked in 10.3. `summary.json`'s
+`rule_outcome_mechanical_3_9` field also reads FAIL.
+
+### 10.1 Session 4 attempts and environment
+
+| Attempt | What happened |
+|---|---|
+| `session4-1` | stopped at the generator build, 06:06:55Z. The controller ran from a subdirectory, so `git archive` did not find its root-relative paths (`F11 generator: source archive failed`). Preflight had passed and the hold was taken; the generator was not started, no tenant was created. Cleanup: 1 SSH rule revoked (0 remaining), hold cleared 06:07:01Z, 0 errors |
+| `session4-2` | the controller ran from the repository root. Preflight, setup, smoke and all registered arms ran, and the teardown completed. This is the result below |
+
+| Item | Value |
+|---|---|
+| Source | binary and tenant scripts from `fb78ea48`; `backend/deploy`, `backend/shared`, `backend/loadtest/{cmd,load,go.mod,go.sum}` trees identical to the pre-registration `8ead4b86` (`session/source-trees.json`); loadtest sha256 `961274fe1f1fd8fab7b78401fe9d912571431a18818943d4ef590c15da0d033c` (same as sessions 2 and 3) |
+| Hosts | shared `m7i-flex.large` server (MemTotal 7776 MiB, root disk about 47 GiB, 12 869 MiB free before the tenant, pre-existing swap 683 MiB used); generator `rpg-mmo-loadgen-i1` `c7i-flex.large`, same VPC and AZ |
+| Preflight (F3, F4 by A1, F5, F7, F8, F10, F11) | passed 06:08:11Z: no `cd.yml` run active, both hold paths absent, 17 `rpg-mmo-meta` containers healthy (16 running, 1 completed one-shot), images match the dev stack, burn-in timer active; MemAvailable 5 406 MiB read just before provisioning |
+| Hold | taken 06:08:16Z (`owner=cohost-load`, `task=q2-cohost-load`, 20 min expiry), renewed before every run and every setup and teardown step, cleared 06:35:50Z; both paths absent after the clear |
+| Generator | started from `stopped` at 06:08:48Z, ready 06:09:34Z (clock synchronised at the first check); stopped 06:36:16Z |
+| Tenant | slot 0, ports 20000-20019: game UDP 20002 (`map_01`) and 20018 (`map_02`), two temporary UDP rules from the generator's private /32. Provision 06:10:11Z, start to ready **18.3 s**, all 7 services up, both `/status` ready |
+| F14 smoke | 5 players for 15 s on `map_01`, then on `map_02`: 5/5 joined, sealed and verified each time. 5 players peaked only on the targeted container; the other read 0 throughout. `/status`: `sealed_required` true, `sim_critical_hz` 60, `sim_world_hz` 15, map ids `map_01` / `map_02` (`tenant/smoke-m01.json`, `smoke-m02.json`) |
+| A3.1 dry check | `standard-gen4.sh --plan` on the generator printed 0 / 1 / 2 / 1 planned commands for c0 / A / B / Ap (`session/generator-plan.txt`); offline guard proof in `../../loadtest/results/2026-12-21-q2co-fb78ea4/session4-offline-check.txt` |
+| Timed phase | 06:14:01Z to 06:35:19Z (21 min), registered order, Ap ran (under 2 h); all load ended before 09:30Z |
+| Clocks | chrony synchronised on both hosts before and after every run; largest offset 1.7 µs |
+| `cd.yml` | no run active before or after any run (24 checks) |
+
+### 10.2 Run table
+
+One line per container per run. CPU is % of one core (`docker stats`, every about 4.1 s: the 2 s sleep
+plus about 2 s per `docker stats --no-stream` call). KiB/s is per client, downstream (50 KB/s = 48.83
+KiB/s). "Gap" is loadtest's `snapshot_interval.max_ms`. Host busy is the server's `us+sy` median
+over the window, as % of 2 vCPU. Run ids are `q2co-20261221-s4-<arm>-r<n>`.
+
+| Run | Container | Load | Valid | Tick p99 ms | Mean ms | Highest bucket ms | Overruns | Hz | CPU med / max % | Mem max MiB | CFS throttled | KiB/s | Interval p99 ms | Max gap ms | Received ratio | Joined / sealed / verified | Host busy % | MemAvail min MiB | `gamestate` peak |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `c0-r1` | map_01 | idle | yes | 0.50 | 0.029 | 0.5 | 0 | 60.00 | 0.93 / 1.19 | 45.5 | 0 | - | - | - | - | - | 71.0 | 5146 | 8 |
+| `c0-r1` | map_02 | idle | yes | 0.50 | 0.028 | 0.5 | 0 | 60.00 | 0.94 / 1.19 | 49.6 | 0 | - | - | - | - | - | 71.0 | 5146 | 8 |
+| `A-r1` | map_01 | 25 | yes | 2.37 | 0.349 | 10 | 0 | 60.00 | 12.82 / 29.05 | 55.2 | 0 | 31.64 | 76.09 | 106.95 | 1.017 | 25/25/25 | 81.0 | 5137 | 7 |
+| `A-r1` | map_02 | idle | yes | 0.49 | 0.029 | 0.5 | 0 | 60.00 | 0.92 / 1.19 | 49.6 | 0 | - | - | - | - | - | 81.0 | 5137 | 7 |
+| `B-r1` | map_01 | 25 | yes | 3.79 | 0.446 | **75** | **3** | 60.00 | 13.52 / 28.08 | 63.8 | 0 | 29.24 | 82.26 | 188.70 | 1.017 | 25/25/25 | 86.0 | 5087 | 8 |
+| `B-r1` | map_02 | 25 | yes | 3.82 | 0.414 | 25 | 1 | 60.00 | 11.38 / 29.31 | 53.0 | 0 | 31.22 | 82.27 | 206.96 | 1.015 | 25/25/25 | 86.0 | 5087 | 8 |
+| `A-r2` | map_01 | 25 | yes | 2.39 | 0.367 | 25 | 0 | 60.00 | 13.82 / 29.75 | 70.8 | 0 | 31.31 | 76.62 | 106.67 | 1.017 | 25/25/25 | 81.5 | 5128 | 5 |
+| `A-r2` | map_02 | idle | yes | 0.50 | 0.030 | 0.5 | 0 | 60.00 | 0.84 / 0.97 | 52.8 | 0 | - | - | - | - | - | 81.5 | 5128 | 5 |
+| `B-r2` | map_01 | 25 | yes | 3.02 | 0.392 | 25 | 0 | 60.00 | 12.75 / 27.43 | 67.1 | 0 | 29.22 | 80.30 | 112.90 | 1.017 | 25/25/25 | 85.0 | 5084 | 8 |
+| `B-r2` | map_02 | 25 | yes | 4.13 | 0.442 | 25 | 2 | 60.00 | 12.96 / 28.13 | 63.7 | 0 | 29.71 | 81.95 | 116.21 | 1.017 | 25/25/25 | 85.0 | 5084 | 8 |
+| `A-r3` | map_01 | 25 | yes | 2.33 | 0.359 | 25 | 0 | 60.00 | 13.34 / 28.81 | 69.4 | 0 | 29.82 | 76.90 | 103.86 | 1.018 | 25/25/25 | 81.0 | 5107 | 7 |
+| `A-r3` | map_02 | idle | yes | 0.49 | 0.030 | 0.5 | 0 | 60.00 | 0.92 / 1.15 | 62.2 | 0 | - | - | - | - | - | 81.0 | 5107 | 7 |
+| `B-r3` | map_01 | 25 | yes | 2.55 | 0.376 | 25 | 0 | 59.99 | 11.66 / 28.68 | 74.6 | 0 | 30.65 | 78.82 | 96.66 | 1.017 | 25/25/25 | 84.5 | 5079 | 8 |
+| `B-r3` | map_02 | 25 | yes | 2.87 | 0.395 | 10 | 0 | 59.99 | 11.01 / 27.89 | 70.6 | 0 | 30.95 | 79.50 | 103.68 | 1.017 | 25/25/25 | 84.5 | 5079 | 8 |
+| `Ap-r1` | map_01 | idle | yes | 0.49 | 0.031 | 0.5 | 0 | 60.00 | 0.96 / 1.13 | 72.3 | 0 | - | - | - | - | - | 81.0 | 5089 | 5 |
+| `Ap-r1` | map_02 | 25 | yes | 3.17 | 0.393 | 25 | 0 | 60.00 | 12.05 / 30.05 | 70.5 | 0 | 30.05 | 76.46 | 144.45 | 1.017 | 25/25/25 | 81.0 | 5089 | 5 |
+| `c0-r2` | map_01 | idle | yes | 0.49 | 0.027 | 0.5 | 0 | 60.00 | 0.96 / 1.10 | 72.3 | 0 | - | - | - | - | - | 74.5 | 5084 | 5 |
+| `c0-r2` | map_02 | idle | yes | 0.50 | 0.027 | 0.5 | 0 | 60.00 | 0.89 / 1.11 | 55.5 | 0 | - | - | - | - | - | 74.5 | 5084 | 5 |
+
+Every loaded process had 0 failed players and 25 graceful leaves. Every window had 60 one-second
+histogram and host samples, 14-15 `docker stats` samples per map server (median spacing 4.07-4.10 s),
+and about 3 540 ticks (the 60 Hz liveness signal). Every run read: server steal median 0; generator
+busy median 0-10% (A 5, B 8-10); SQLSTATE `53300` 0 lines on both servers; host MemAvailable at least
+64.9% of MemTotal; root disk free 12 697 MiB or more after every run; `oom_kill` delta 0; no `OOMKilled`,
+restart or `StartedAt` change in any tenant or `rpg-mmo-meta` container; the container set outside
+`rpg-t-q2co` unchanged. `entities` read 6 per idle map and 325 during load (300 enemies plus 25 bots).
+
+### 10.3 Absolute rules (3.3), per valid B run and container
+
+| Rule | B-r1 map_01 | B-r1 map_02 | B-r2 map_01 | B-r2 map_02 | B-r3 map_01 | B-r3 map_02 | A runs, map_01 |
+|---|---|---|---|---|---|---|---|
+| P1 p99 `< 8.33 ms` (16.67 ms reading: also below) | 3.79 pass | 3.82 pass | 3.02 pass | 4.13 pass | 2.55 pass | 2.87 pass | 2.33-2.39 pass |
+| P2 overruns `<= 2` in window | **3 FAIL** | 1 pass | 0 pass | 2 pass | 0 pass | 0 pass | 0 pass |
+| P3 `< 48.83 KiB/s` | 29.24 pass | 31.22 pass | 29.22 pass | 29.71 pass | 30.65 pass | 30.95 pass | 29.82-31.64 pass |
+| P4 memory `< 256 MiB`, no OOM, no restart | pass | pass | pass | pass | pass | pass | pass |
+| P5 max gap `<= 250 ms` | 188.70 pass | 206.96 pass | 112.90 pass | 116.21 pass | 96.66 pass | 103.68 pass | 103.86-106.95 pass |
+| P6 interval p99 `<= 133.3 ms` | pass | pass | pass | pass | pass | pass | pass |
+| P7 0 failed, 25/25/25 | pass | pass | pass | pass | pass | pass | pass |
+| P8 headroom `>= 10%` | pass | pass | pass | pass | pass | pass | pass |
+| P9 `gamestate` `< 20`, no `53300` | 8 pass | 8 pass | 8 pass | 8 pass | 8 pass | 8 pass | 5-7 pass |
+| P10 ratio `>= 0.95` | 1.017 pass | 1.015 pass | 1.017 pass | 1.017 pass | 1.017 pass | 1.017 pass | 1.017-1.018 pass |
+
+**Cross-check of the failing cell, from the raw 1 Hz series** (`server/q2co-20261221-s4-B-r1/tenant-q2co-map01-1hz.ndjson`,
+window 06:19:23.28Z to 06:20:23.28Z). The overrun counter of `map_01` stepped 0 to 1 at 06:19:30Z, to
+2 at 06:19:32Z and to 3 at 06:19:34Z, all inside the window and with 25 players online. The `/metrics`
+scrape after the run reads `gameserver_tick_overruns_total{map_id="map_01"} 3`. Its histogram has one
+tick in the 50-75 ms bucket and one in the 25-50 ms bucket. `map_02` stepped once at 06:19:32Z in the same
+seconds. In `B-r2` `map_02` stepped 3 times, but one step (06:23:55Z) fell before its window start
+(06:24:00.41Z), so 2 count and P2 passes. The A arms and Ap read 0 overruns.
+
+### 10.4 Control comparison (3.4) and drift check
+
+| Container | Reference | Reference median p99 (range) | B median p99 (range) | B minus reference | Threshold (range + max(0.5, 50% median)) | Co-hosting effect counted |
+|---|---|---|---|---|---|---|
+| map_01 | A, same container | 2.37 ms (2.33-2.39) | 3.02 ms (2.55-3.79) | +0.65 ms | 1.25 ms | **no** |
+| map_02 | A' (`Ap-r1`), same container, one run | 3.17 ms | 3.82 ms (2.87-4.13) | +0.65 ms | 1.59 ms | **no** |
+
+Side by side, no rule attached (reference median, then B median): CPU median 13.34 / 12.75% (map_01),
+12.05 / 11.38% (map_02); memory max 69.4 / 67.1 MiB and 70.5 / 63.7 MiB; interval p99 76.62 / 80.30 ms
+and 76.46 / 81.95 ms; KiB/s 31.31 / 29.24 and 30.05 / 30.95; host busy 81.0 / 85.0%.
+
+**Drift check** (`c0-r2` against `c0-r1`): MemAvailable median -72 MiB (within 150), steal +0 (within 1),
+host busy **+3.5 points (limit 3): failed**. Under 3.4 the control is therefore formally **not valid**,
+although A passes P1-P10 in 3 of 3 runs.
+
+**How the verdict reads the two conditions.** 3.9 defines FAIL as "any valid B run fails any of
+P1-P10 on either container", and that condition holds for `B-r1` `map_01`. INCONCLUSIVE lists "a failed
+or missing control", which also holds. I read FAIL first: the absolute rules decide the verdict (3.3:
+"only P1-P10 decide"), and the control decides only attribution and the comparison. On the other
+reading, the verdict is INCONCLUSIVE. **On neither reading does the cell PASS.** The task lead decides
+which reading the follow-up documents quote.
+
+### 10.5 Attribution
+
+- **Not attributed to co-hosting by the registered rule.** The B-minus-A p99 difference (+0.65 ms) is
+  below the threshold on both containers, and the control is formally not valid (drift). Note, without a
+  rule attached: overruns occurred only in B runs (3 of 6 container windows had at least 1 inside the window), and never
+  in the 3 A windows or the Ap window.
+- **The host was CPU-saturated throughout, mostly before any player.** Host busy (`us+sy` of 2 vCPU)
+  read **71.0% and 74.5% with no player** (c0), 81% in A and 84.5-86% in B. At the overrun seconds of
+  `B-r1`, `vmstat` reads run queue 11-22 and idle 5-12% (06:19:26Z to 06:19:36Z). A `top` snapshot at
+  06:19:06Z shows `dockerd` at **91% of one core** and every other process at 3% or less
+  (`session/diag-top-during-runs.txt`; this read-only diagnostic was not registered). `dockerd` was
+  serving the registered samplers, `docker stats --no-stream` every about 4 s and `docker exec psql`
+  every second (2.4), and the co-tenants' collectors (Alloy, node exporter and others). The CPU of
+  `postgres-game` (5.2% median in `B-r2`) is mostly the sampler's own `psql` sessions. No run without the
+  samplers was made, so the sampler's share is **not separated**. It is common to every arm. The two map
+  servers needed about 12-14% of one core each, as in 10.2, and were never CFS-throttled.
+- **Reading.** The P2 failure is three late ticks of `map_01`, in one window, on a host whose idle
+  baseline was already about 71% busy. This record cannot tell whether co-hosting, the instrument load
+  or a co-tenant spike caused them.
+
+### 10.6 Expected (3.2) against measured
+
+| Quantity | Expected | Measured | Hit? |
+|---|---|---|---|
+| Tick p99 per loaded container | 1.0 (0.9-1.5) ms | A 2.33-2.39, B 2.55-4.13, Ap 3.17 | **missed** (higher) |
+| Mean; highest bucket | 0.23 (0.2-0.3) ms; at most 5 (2.5-10) | 0.35-0.45 ms; 10-75 ms | **missed** |
+| Overruns | 0 (0-1) | A 0, B 3 / 1 / 0 / 2 / 0 / 0, Ap 0 | **missed** in B-r1 map_01 and B-r2 map_02 |
+| Achieved Hz | 60.00 (59.9-60.0) | 59.99-60.00 | hit |
+| CPU median / max of a loaded container | 7.6 / 17 (6-10 / 12-30) | 11.0-13.8 / 27.4-30.1 | median **missed**; max hit except `Ap-r1` (30.05, at the edge) |
+| CFS throttled periods | 0 | 0 | hit |
+| Memory max of a loaded container | 50 (45-60) MiB | 53.0-74.6 | **missed** in 8 of 10 loaded cells (above 60) |
+| Idle map_02 in A: CPU / memory | 0.8 (0.5-1.5)% / 22 (17-30) MiB | 0.84-0.92% / 49.6-62.2 MiB | CPU hit, memory **missed** |
+| Downstream per client | 28.4 (27-30) KiB/s | 29.22-31.64 | hit in 4 of 10 loaded cells; the other 6 above 30 |
+| Snapshot interval p99 | 70 (68-75) ms | 76.09-82.27 | **missed** (higher) |
+| Max gap | 100 (80-170) ms | 96.66-206.96 | **missed** in B-r1 (188.70, 206.96) |
+| Received ratio | 1.01 (0.99-1.03) | 1.015-1.018 | hit |
+| Failed / sealed / verified | 0; 25/25 | 0; 25/25/25 everywhere | hit |
+| Co-hosting effect (B-A p99) | none, at most 0.3 ms | +0.65 ms both containers, not counted | difference **missed** the 0.3 ms expectation; no effect counted |
+| Host busy median | c0 21 (14-32), A 26.5 (18-38), B 32 (22-46) | c0 71.0 / 74.5, A 81.0-81.5, B 84.5-86.0 | **missed** (10.5) |
+| Steal, server / generator | at most 1% median | 0 / 0 | hit |
+| Generator busy median | A 7 (4-14), B 14 (8-26) | A 5, B 8-10 | hit |
+| MemAvailable drop from pre-tenant (5 406 MiB) | c0 250 (190-340), A 280 (210-370), B 310 (230-430) | c0 227 / 299, A 244-265, B 271-291 (window medians) | hit |
+| Minimum MemAvailable in B | at least baseline - 430 | 5 079 MiB (baseline - 327) | hit |
+| Tenant `docker stats` sum (7 services) | c0 181 (140-220), A 188 (150-230), B 213 (170-260) | c0 193.6 / 222.6, A 196.8-222.1, B 216.3-242.8 | hit |
+| Shared services | at most 1% CPU (Postgres game 2%), memory near idle | gateway 0.05%, Nakama 0.02%, Postgres meta 0%, Redis 0.62%, Postgres game 5.2% (sampler) | Postgres game **missed** (10.5) |
+| `gamestate` peak | A 5 (3-8), B 10 (6-16) | A 5-7, B 8 (8 already in c0-r1) | hit |
+| Root disk used by the tenant | 100-300 MiB | 12 869 MiB free before the tenant, 12 697 after `c0-r2`: 172 MiB (includes the session archive and evidence) | hit |
+| Start to ready | 30 (15-90) s | 18.3 s | hit |
+| OOM kills, restarts | 0, 0 | 0, 0 | hit |
+
+### 10.7 Footprint (3.9 item 4)
+
+Map servers idle: 0.84-0.96% CPU, 45.5-72.3 MiB. The idle memory rises over the session as each server
+has carried players (`map_01` 45.5 in `c0-r1` to 72.3 in `c0-r2`; `map_02` 49.6 to 55.5). Loaded:
+11.0-13.8% CPU median, 53.0-74.6 MiB max. The other five services in `B-r2`, CPU median and memory
+median: gateway 0.05% / 4.8 MiB, Nakama 0.02% / 18.4, Postgres meta 0% / 30.4, Postgres game 5.2% / 38.7,
+Redis 0.62% / 4.2. Tenant seven-service sum: c0 193.6 then 222.6 MiB, A 196.8-222.1, B 216.3-242.8. The host
+MemAvailable drop from the pre-tenant 5 406 MiB is c0 227 MiB, A 244-265, B 271-291, `c0-r2` 299.
+"Memory outside `docker stats`" (drop minus sum): about 33 MiB in `c0-r1`, 77 in `c0-r2`, 48-55 in B. This
+is an arithmetic residual, not a decomposition.
+
+### 10.8 Limitations
+
+- Everything in 3.10 applies: one shared burstable VM and one day, synthetic bots, 60 s windows, one
+  container shape, dev-stack images, a bucket-bound histogram, policy gate values.
+- **The instrument load is large on this host and not separated** (10.5). The registered `docker stats`
+  loop and the 1 Hz `docker exec psql` sampler are the likeliest reason for the 71% idle busy, but no
+  sampler-free control ran. Their `ps` CPU was not recorded per run, as 2.4 asked; only one `top`
+  snapshot exists. A repeat should measure the sampler cost (for example, a c0 run with the samplers off)
+  before the next co-hosted attempt.
+- `docker stats` sampled every about 4.1 s, not 2 s: each `--no-stream` call takes about 2 s. That is
+  within the 1.5-8 s validity band.
+- The `gamestate` sampler used `docker exec` into the tenant's own `postgres-game` (same effect as the
+  registered `docker compose exec -T`; read only). Its own superuser sessions show as role `game`
+  (2 connections).
+- The received ratio uses the first and last 1 Hz scrape inside each window, so the counter span is
+  about 1-2 s shorter than loadtest's window. That edge inflates the ratio by up to about 3% (measured
+  1.015-1.018, below the 1.05 bound).
+- `/status` `attacks_received` rose during loaded runs (for example `map_01` 163 to 470 in `A-r1`) with
+  `attack_kills` 0, although loadtest ran without `-attack` (`config.attack` absent). The source of
+  these attacks was not determined. The "bots never attack" description of 2.3 may not describe what
+  the server counted.
+- Ap ran once (registered as supplementary), so the `map_02` reference range has one point.
+- Evidence masking: security-group rule ids are now masked as `<resource>`, so `cleanup/rules.json`
+  proves the counts (4 created, 4 revoked, 0 remaining), not the ids.
+- The VM scratch directory kept the session-3 name `/home/ubuntu/q2co-session3-fb78ea4` (reused
+  `remote3.py` expects it). It was removed at teardown.
+
+### 10.9 Teardown and burn-in window (session 4)
+
+| Item | Evidence / final state |
+|---|---|
+| Tenant | `stop`, `deprovision`, purge dry run, `purge --waiver q2-cohost-load-test-tenant --apply` all exit 0. Purge record 06:35:32Z; verify 06:35:34Z: 0 containers, volumes and networks by label and by prefix, 0 registry rows, 0 retired paths (`server-setup/cleanup/verify.json`, `purge-record.json`) |
+| Throwaway age identity | shredded; absent (`server-setup/cleanup/identity.json`, 06:35:34Z) |
+| VM and generator session directories | removed and verified absent (06:35:41Z, 06:35:43Z); generator env file shredded first |
+| Temporary rules | `session4-2`: 4 created (2 TCP/22 /32 for SSH, 2 game UDP from the generator /32), 4 revoked by rule id, 0 remaining (`cleanup/rules.json`, 06:36:00Z). `session4-1`: 1 created, 1 revoked, 0 remaining. Independent verification: 1 more SSH /32, added and revoked, 0 remaining |
+| Hold | cleared 06:35:50Z; both paths absent |
+| Generator | `stopped` at 06:36:16Z (`cleanup/generator-stopped.json`) |
+| Independent verification (06:37:34Z, not by the controller) | generator `stopped`; 0 `temp q2co` rules on either security group; both hold paths absent; 0 `rpgt-q2co*`/`rpg-t-q2co*` containers, 0 `q2co` volumes and networks; 0 `q2co-session*` files in `/dev/shm`; session directory absent; 16 `rpg-mmo-meta` containers running (`cleanup/independent-verify.json`) |
+| `rpg-mmo-meta` | 17 of 17 containers unchanged (state, `StartedAt`, restart count, exit code) from preflight to after teardown; no S2 change in any run; collector timer left running |
+
+**Burn-in tenant window of session 4: first provision 2026-12-21T06:10:11Z to purge
+2026-12-21T06:35:32Z** (tenant start 06:10:16Z to 06:10:35Z). No command touched any `rpg-mmo-meta`
+container, and no `rpg-mmo-meta` event was observed in the window.
+
+### 10.10 Summary
+
+One throwaway Standard tenant (`q2co`) on the shared `m7i-flex.large` VM ran the registered order
+c0, A x3, B x3, A', c0 in 21 minutes, with 25 sealed bots per loaded map server. All 10 timed runs were
+valid. Each loaded container stayed far inside the tick gate (p99 2.3-4.1 ms against 8.33), the
+downstream gate (29-32 KiB/s against 48.83), the 250 ms gap (max 207 ms), memory (75 MiB max of 256) and
+the database budget (8 of 20). With both maps loaded, `map_01` counted **3 tick overruns in one 60 s
+window** (`q2co-20261221-s4-B-r1`), one more than P2 allows. **The cell fails** under the registered rules
+(FAIL; INCONCLUSIVE on the alternative reading in 10.4). The control rule counts no co-hosting effect, so
+the failure is not attributed to co-hosting. The host was about 71% CPU-busy before any player, mostly
+`dockerd` serving the samplers and co-tenants. That load was not separated, and it is the main open
+question for a repeat. No capacity, CCU or price follows. TIER-SIZING 3.2 run 2, READINESS condition 11
+and #566 stay open on this result.
