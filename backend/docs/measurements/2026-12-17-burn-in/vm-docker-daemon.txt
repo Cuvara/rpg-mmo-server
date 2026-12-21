@@ -1,0 +1,11 @@
+# Docker daemon and host state on the cloud test VM, read 2026-12-21T03:01Z-03:03Z over SSH (read only).
+# Host name and addresses removed. Commands: systemctl show, uptime -s, journalctl --list-boots, journalctl -u docker.socket.
+docker.service   ActiveEnterTimestamp=Tue 2026-12-08 04:07:39 UTC   NRestarts=0
+docker.socket    ActiveEnterTimestamp=Tue 2026-12-08 04:07:39 UTC
+containerd       ActiveEnterTimestamp=Wed 2026-12-09 06:53:19 UTC
+host up since    2026-12-08 03:59:23 UTC
+journal boots    one boot listed (index 0), covering the whole window
+docker.socket    journal lines between 2026-12-17 02:02:40 and 2026-12-21 03:02:40 UTC: 1 (the "-- No entries --" header line, no start or stop)
+dockerd          one PID for every docker.service journal line in the window
+deploy holds     /home/gha-runner/deploy-hold absent, /var/lib/rpg-deploy-control/deploy-hold absent (at 03:01Z)
+collector timer  rpg-burn-in-collect.timer active, last 2026-12-21 02:07:30 UTC, next 03:07:30 UTC (left running until END)
