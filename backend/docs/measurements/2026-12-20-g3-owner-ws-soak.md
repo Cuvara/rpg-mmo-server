@@ -859,3 +859,54 @@ min 44 s, against the 150 min window of `17:45Z 150min`).
    stays replaced by the base record 4.2 bucket flags.
 5. **G3 and #473** stay open. The write-back is the task lead's step and quotes 9.8.1 (BLOCKED at P6, no
    scenario reading).
+
+### 9.9 Attempt 5 (2026-12-21, testlab rpg-factory main c706d263)
+
+#### 9.9.0 Pre-registration (written and committed before the first preflight)
+
+Written 2026-12-21 at about 18:35Z, before any data of attempt 5 exists. Sections 1-8, 9.1-9.7 and
+9.8 are not edited. Results follow in 9.9.1 onward after the run. No data of attempt 4 is reused.
+Pass rules (base record 6.2), expected values (base record 6.3 and section 2.1), the attribution
+table (base record 6.4 plus section 2.2) and the preflight rows P1-P7 (section 3) are **not
+changed**. Plan `s6-h6-g3-owner-ws-soak-a4`, task `g3-ws-soak`, Orca Run `run_4bfba95f1726`.
+
+**Revisions.** Server `rpg-mmo-server` develop `5a4eea260c12a1cddf5eb7a90ff28a996b3ac8cc` (develop
+has not moved since attempt 4; a new fresh clone on the VM in its own directory; scratch stack,
+`REDIS_PORT 7399`); the local `server_repo` for `--expect-server-sha` is a shallow clone of develop
+at the same commit. Testlab: rpg-factory `main` at **`c706d263`** (PR #182, which closes rpg-factory
+#181, the P6 docker template defect that blocked attempt 4 in 9.8.3), run from its git checkout.
+Against `4f42c023` it changes only P6's container read (`testlab/lab/runner.py`: container state
+from `docker inspect` JSON) and its tests; no threshold row changes. Player: CUVARA_TESTLAB Windows
+build of client `f3cf87fc` (`client_dirty: true`, as section 4 states).
+
+**Restated unchanged from 9.8.0.** The three harness items of 9.8.0 (S04 v4 `combat_effect`
+grading with the expected value of about 73-76 enemies killed by casters per run, the trace fetch
+by `docker exec cat` or bind directory, the bind trace store with `rows_dropped` per writer) apply
+as written there; this attempt is the first to exercise them. The run-order changes of 9.8.0 apply
+as written there, with these values for this attempt:
+
+1. Step 0a: the 1-min load is read and reported but does not hold the start (9.7.9 item 2).
+2. **Stop rule.** S01 untraced, S01 traced and each of the three S04 runs must PASS before S09
+   starts. A FAIL, INVALID or INCONCLUSIVE in any of them stops the order. A P6 or any other
+   preflight FAIL stops the run; no guard is edited, skipped or worked around. No check is amended
+   after the fact.
+3. **Wait for P6 before S09.** After the third S04 the task lead waits until the scratch game
+   server's container `StartedAt` is at least 610 s old and then starts step 4.
+4. **Step 5b** is `T analyze <S09 run dir> --delivery` on the trace files the harness fetched.
+5. **Window and timing.** Window `18:35Z 150min` (the run lead's GO for attempt 5, owner
+   pre-authorised and asleep, PC untouched; P7 reads this string). S09 must start by 19:55Z so that
+   the hour, step 5b and teardown fit in the window; if it cannot, the order stops BLOCKED with the
+   reason and no S09 runs. The deploy hold uses `expires=2026-12-21T21:35:00Z` (window end plus
+   30 min) and is rewritten if the run slips.
+6. **Temporary TCP 22 rule.** The rule the run lead added for attempt 4 (`temp-g3a4-owner-ws-ssh`)
+   stays for this attempt; the run lead revokes it after the task lead's teardown report. The UDP
+   9300 rule (`temp-g3-owner-ws`) is added and revoked by the task lead. No address is written.
+7. **AnyDesk** is not running (run lead's statement for the GO); `ad.trace` is not touched.
+8. **Agents (P3).** `--allow-agent` names only this task worktree
+   (`test-measure-g3-owner-ws-soak-a4-g3-ws-soak`). The run lead is idle during the timed steps.
+   Sub-sessions that write the results are dispatched only after step 6 (teardown).
+
+**Judgement of S09, unchanged from 9.8.0.** The rows of 9.7.6 apply (section 2.1 and base record
+6.2/6.3). A one-hour S09 with every assertion PASS and `provenance` INCONCLUSIVE only because of the
+trace (dropped or missing rows) is reported INCONCLUSIVE, not PASS. A gap above 250 ms is
+attributed with base record 6.4 plus section 2.2 before anything is written about the server.
