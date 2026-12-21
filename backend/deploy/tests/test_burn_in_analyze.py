@@ -2,6 +2,7 @@
 
 import contextlib
 import copy
+import argparse
 from datetime import datetime, timedelta, timezone
 import importlib.util
 import io
@@ -418,6 +419,159 @@ class BurnInAnalyzeTests(unittest.TestCase):
         args = self.arguments() + ["--end", self.at(0)]
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(analyzer.main(args), 2)
+
+    def analyze_at(self, hour, cut=None):
+        self.arguments()
+        args = argparse.Namespace(
+            log=str(self.root / "log.jsonl"), start=self.at(0), end=self.at(168),
+            smoke_runs=str(self.root / "smoke.json"), deploy_runs=str(self.root / "deploy.json"),
+            spotcheck=str(self.root / "spot.json") if self.spot is not None else None,
+            projects="rpg-mmo-meta", planned=str(self.root / "planned.tsv") if self.planned else None,
+            deploy_grace_min=20, cut=self.at(cut) if cut is not None else None)
+        return analyzer.analyze(args, now=self.start + timedelta(hours=hour))
+
+    def test_open_backup_window_with_recent_completions_is_incomplete(self):
+        self.rows = self.rows[:98]
+        report = self.analyze_at(97.01)
+        backup = report["rules"][3]
+        self.assertEqual(backup["verdict"], "INCOMPLETE")
+        self.assertTrue(backup["evidence"]["window_open"])
+        self.assertEqual(backup["evidence"]["observed_until"], self.at(97))
+        self.assertEqual(backup["evidence"]["max_interval_hours"], 24)
+        self.assertEqual(report["rules"][2]["evidence"]["gaps_over_2h"], [])
+        self.assertEqual(report["rules"][2]["evidence"]["expected"], 169)
+
+    def test_open_backup_window_with_observed_gap_fails(self):
+        self.rows = self.rows[:98]
+        for row in self.rows[71:]:
+            row["timers"][0]["last_exit_ts"] = self.at(70)
+        report = self.analyze_at(97.01)
+        self.assertEqual(report["rules"][3]["verdict"], "FAIL")
+        self.assertEqual(report["rules"][3]["evidence"]["max_interval_hours"], 27)
+
+    def test_open_window_without_snapshots_has_start_horizon(self):
+        self.rows = []
+        report = self.analyze_at(97)
+        self.assertEqual(report["rules"][3]["verdict"], "INCOMPLETE")
+        self.assertEqual(report["rules"][3]["evidence"]["observed_until"], self.at(0))
+        self.assertEqual(report["rules"][3]["evidence"]["max_interval_hours"], 0)
+        self.assertEqual(report["rules"][2]["evidence"]["gaps_over_2h"], [])
+
+    def test_closed_window_keeps_end_gap_boundary(self):
+        self.rows = self.rows[:98]
+        report = self.analyze_at(168)
+        self.assertEqual(report["rules"][3]["verdict"], "FAIL")
+        self.assertEqual(report["rules"][3]["evidence"]["max_interval_hours"], 72)
+        self.assertNotIn("window_open", report["rules"][3]["evidence"])
+        self.assertEqual(report["rules"][2]["evidence"]["gaps_over_2h"], [
+            {"from": self.at(97), "to": self.at(168), "hours": 71}])
+
+    def test_cut_smoke_required_scales_with_whole_days(self):
+        report = self.analyze_at(97, cut=97)
+        smoke = report["rules"][0]
+        self.assertEqual(smoke["verdict"], "PASS")
+        self.assertEqual(smoke["evidence"]["scheduled_runs"], 5)
+        self.assertEqual(smoke["evidence"]["required"], 4)
+        self.assertEqual(smoke["evidence"]["window_end"], self.at(97))
+        self.smokes = self.smokes[:3]
+        report = self.analyze_at(97, cut=97)
+        self.assertEqual(report["rules"][0]["verdict"], "FAIL")
+        self.assertEqual(self.analyze_at(96, cut=97)["rules"][0]["verdict"], "INCOMPLETE")
+
+    def test_cut_coverage_and_window_metadata(self):
+        del self.rows[10:12]
+        report = self.analyze_at(98, cut=97)
+        evidence = report["rules"][2]["evidence"]
+        self.assertEqual(evidence["expected"], 98)
+        self.assertEqual(evidence["found"], 96)
+        self.assertEqual(evidence["hourly_slots"], 96)
+        self.assertEqual(evidence["coverage_pct"], round(96 / 98 * 100, 3))
+        self.assertEqual(report["end"], self.at(168))
+        self.assertEqual(report["window"], {
+            "analysis_end": self.at(97), "cut": self.at(97), "shortened": True,
+            "hours_covered": 97.0, "planned_hours": 168.0})
+
+    def test_cut_ignores_later_snapshots_completions_smokes_and_deploys(self):
+        self.change_after(98, "restart_count", 1)
+        self.rows[97]["timers"][0]["last_exit_ts"] = self.at(98)
+        self.smokes[-1]["conclusion"] = "failure"
+        self.deploys = [{"databaseId": 44, "createdAt": self.at(98), "updatedAt": self.at(99)}]
+        report = self.analyze_at(98, cut=97)
+        self.assertEqual(report["overall"], "PASS")
+        self.assertEqual(report["events"], [])
+        self.assertEqual(report["information"]["deploy_runs"], [])
+        self.assertEqual(report["rules"][2]["evidence"]["found"], 98)
+        self.assertEqual(report["rules"][3]["evidence"]["successful_completions"], 5)
+        self.assertEqual(report["rules"][3]["evidence"]["max_interval_hours"], 24)
+
+    def test_cut_spotcheck_must_finish_by_cut(self):
+        self.spot.update(started_at=self.at(72), finished_at=self.at(98))
+        self.assertEqual(self.analyze_at(98, cut=97)["rules"][4]["verdict"], "FAIL")
+        self.spot["finished_at"] = self.at(97)
+        self.assertEqual(self.analyze_at(98, cut=97)["rules"][4]["verdict"], "PASS")
+        self.spot.update(started_at=self.at(24), finished_at=self.at(25))
+        self.assertEqual(self.analyze_at(98, cut=97)["rules"][4]["verdict"], "FAIL")
+
+    def test_cut_invalid_boundaries_are_generic_input_errors(self):
+        for hour in (23.999, 168.001):
+            with self.subTest(hour=hour):
+                stdout, stderr = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                    code = analyzer.main(self.arguments() + ["--cut", self.at(hour)])
+                self.assertEqual(code, 2)
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertEqual(stderr.getvalue(),
+                                 "Input error: check file readability, JSON structure and UTC timestamps.\n")
+
+    def test_cut_boundary_values_are_inclusive(self):
+        for hour in (24, 168):
+            with self.subTest(hour=hour):
+                report = self.analyze_at(169, cut=hour)
+                self.assertEqual(report["window"]["analysis_end"], self.at(hour))
+                self.assertEqual(report["rules"][0]["evidence"]["required"], hour // 24)
+
+    def test_markdown_window_and_shortened_notice(self):
+        for cut in (None, 97):
+            with self.subTest(cut=cut):
+                report = self.analyze_at(169, cut=cut)
+                output = analyzer.markdown(report)
+                hours = 168.0 if cut is None else 97.0
+                self.assertTrue(output.startswith(
+                    f'Window: {self.at(0)} .. {self.at(hours)} ({hours} h of 168.0 h pre-registered)\n'))
+                notice = "SHORTENED by --cut (owner decision): this is not the pre-registered 7-day result."
+                self.assertEqual(notice in output, cut is not None)
+                self.assertIn("\n\n| Rule | Verdict | Evidence |", output)
+
+    def test_committed_burn_in_reproduction(self):
+        data = Path(__file__).resolve().parents[2] / "docs" / "measurements" / "2026-12-17-burn-in"
+        if not data.is_dir():
+            self.skipTest("Committed burn-in evidence directory is absent")
+        args = argparse.Namespace(
+            log=str(data / "snapshots.jsonl"), start="2026-12-17T02:02:40Z",
+            end="2026-12-24T02:02:40Z", cut="2026-12-21T03:02:40Z",
+            smoke_runs=str(data / "smoke-runs.json"), deploy_runs=str(data / "deploy-runs.json"),
+            spotcheck=str(data / "spotcheck.json"), projects="rpg-mmo-meta", planned=None,
+            deploy_grace_min=20)
+        now = analyzer.timestamp("2026-12-21T03:03:14Z")
+        report = analyzer.analyze(args, now=now)
+        self.assertEqual(report["overall"], "PASS", report["rules"])
+        smoke, restarts, coverage, backup, spot = report["rules"]
+        self.assertEqual(smoke["evidence"]["scheduled_runs"], 5)
+        self.assertEqual(smoke["evidence"]["required"], 4)
+        self.assertEqual(smoke["evidence"]["failed_or_unexecuted_run_ids"], [])
+        self.assertEqual(smoke["evidence"]["in_progress_run_ids"], [])
+        self.assertEqual(restarts["evidence"]["unplanned_events"], 0)
+        self.assertEqual(restarts["evidence"]["planned_events"], 22)
+        self.assertEqual(coverage["evidence"], {
+            "expected": 98, "hourly_slots": 97, "found": 98, "coverage_pct": 98.98,
+            "malformed_lines": 0, "gaps_over_2h": []})
+        self.assertEqual(backup["evidence"]["successful_completions"], 4)
+        self.assertEqual(round(backup["evidence"]["max_interval_hours"], 2), 24.04)
+        self.assertEqual(spot["verdict"], "PASS")
+        args.cut = None
+        report = analyzer.analyze(args, now=now)
+        self.assertEqual(report["overall"], "INCOMPLETE", report["rules"])
+        self.assertEqual(report["rules"][3]["verdict"], "INCOMPLETE")
 
 
 if __name__ == "__main__":
