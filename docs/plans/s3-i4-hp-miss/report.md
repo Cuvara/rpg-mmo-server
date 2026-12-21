@@ -68,7 +68,7 @@ Command: `factory-pipeline.py gate s3-i4-hp-miss.plan.json`   Result: READY (Gat
 - Commands the gate printed: `git push -u origin test/measure/g5-hp-miss`; `gh pr create --base develop --head test/measure/g5-hp-miss --title '...' --body-file <report>`; `gh pr checks <pr> --watch`
 
 ## PR
-- URL: pending
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/637 (run lead merged origin/develop 514903bd into the topic to resolve a backend/CHANGELOG.md conflict, keeping both entries)
 - Title: rpg-mmo-server measure: G5 DC1 hp-miss attribution (combat after resume vs restore bug) and churn gate update
 - Base: develop   Head: test/measure/g5-hp-miss
 
