@@ -1,0 +1,10 @@
+2026-12-21T08:15:20Z
+P1 PASS [client]: no --backend process and no session event in the last 120 s (residents allowed)
+P2 PASS [client]: AnyDesk mean CPU < 0.5 % and max < 1.0 % (the G3 cap) of host over 24 samples
+P3 PASS [client]: ACTIVE rpg-mmo-server:test-measure-g3-owner-ws-soak-g3-ws-soak (${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-g3-ws-soak) originalPath='${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-g3-ws-soak' [8d3609ba-bc01-4e98-91a0-372cab25e825::${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-g3-ws-soak] agent=claude terminal=live/1 prompt='You have 1 orchestration message. Run `orca orchestration check --run run_8243d5'; allowed; working agent with live terminal; SETTLED counts=abandoned/failed/released:19,abandoned/failed/retained:9,failed/failed/missing:5,failed/failed/released:60,failed/failed/retained:11,stopped/failed/released:150,succeeded/completed/missing:63,succeeded/completed/release_unknown:2,succeeded/completed/released:1615,succeeded/completed/retained:133; retained-unverifiable SETTLED by terminal inventory: 18 (inventory 11 terminals at 2026-12-21T08:18:34.279Z)
+P4 PASS [client]: build tools mean <= 2.0 %, MsMpEng mean < 5.0 % of host
+P5 PASS [client]: host CPU mean <= 50.0 %
+P6 PASS [server]: remote scratch stack running, not restarting, not unhealthy, each up >= 600 s (rpgs-gameserver, rpgs-gateway)
+P7 PASS [client]: window announced: 08:09Z 150min
+preflight-soak: OK (24 samples over 120 s)
+exit=0

@@ -1,0 +1,31 @@
+[15:19:00] run 20261221T081852Z-S01-kmom: scenario S01 v2 - Bootstrap and readiness: three real clients join one world
+[15:19:11] stack preflight docker ok [server]: docker reachable on the stack host
+[15:19:11] stack preflight stack-sh ok [server]: stack.sh present, has STACK_SCRATCH_EXTRA_ENV, LF line endings
+[15:19:11] stack preflight port-postgres ok [server]: postgres (TCP) port 6432 held by the scratch stack
+[15:19:11] stack preflight port-postgres-game ok [server]: postgres game (TCP) port 6433 held by the scratch stack
+[15:19:11] stack preflight port-redis ok [server]: redis (TCP) port 7399 held by the scratch stack
+[15:19:11] stack preflight port-nakama-grpc ok [server]: nakama grpc (TCP) port 8349 held by the scratch stack
+[15:19:11] stack preflight port-nakama ok [server]: nakama (TCP) port 8350 held by the scratch stack
+[15:19:11] stack preflight port-nakama-console ok [server]: nakama console (TCP) port 8351 held by the scratch stack
+[15:19:11] stack preflight port-nakama-metrics ok [server]: nakama metrics (TCP) port 9500 held by the scratch stack
+[15:19:11] stack preflight port-gateway ok [server]: gateway (TCP) port 9000 held by the scratch stack
+[15:19:11] stack preflight port-game ok [server]: game server (UDP) port 9300 held by the scratch stack
+[15:19:11] stack preflight port-gateway-metrics ok [server]: gateway metrics (TCP) port 9502 held by the scratch stack
+[15:19:11] stack preflight port-gameserver ok [server]: gameserver status (TCP) port 9501 held by the scratch stack
+[15:19:11] stack preflight port-loki ok [server]: loki (TCP) port 4100 free
+[15:19:11] stack preflight forward-9501 ok [client]: local forward port 9501 free
+[15:19:11] stack preflight forward-9502 ok [client]: local forward port 9502 free
+[15:19:11] stack preflight forward-9000 ok [client]: local forward port 9000 free
+[15:19:11] stack preflight forward-8350 ok [client]: local forward port 8350 free
+[15:19:13] stack: ensuring scratch stack (9 settings, build=False)
+[15:19:39] stack: reused healthy scratch stack (settings unchanged)
+[15:19:39] stack: docker restart rpgs-gameserver (fresh world for this scenario)
+[15:19:47] client 0: launched pid 22420 device testlab-20261221T081852Z-S01-kmom-0
+[15:19:48] client 1: launched pid 28936 device testlab-20261221T081852Z-S01-kmom-1
+[15:19:49] client 2: launched pid 5580 device testlab-20261221T081852Z-S01-kmom-2
+[15:20:06] all 3 clients in world after 15.5s: ['b211e028-fa6d-4107-982b-7212d6fefd36', '6f7ade21-90e6-42ce-8f17-68105b62f829', '98c853f7-3709-4618-a3be-27717e2c40e2']
+[15:20:06] scenario clock starts in 3s; duration 15s
+[15:20:18] redis: {'session_keys': 3, 'map_members': ['gs-dotnet-map_01'], 'taken_mono': 95197.8027618}
+[15:20:25] client exit codes: {0: 0, 1: 0, 2: 0}
+[15:20:26] host guard: sampling 18 s more, to the window end
+[15:20:50] RESULT PASS: 13 pass, 0 fail, 0 inconclusive, 2 info -> ${RPG_FACTORY_WORKSPACE}/.testlab-runs/runs/20261221T081852Z-S01-kmom/report.md
