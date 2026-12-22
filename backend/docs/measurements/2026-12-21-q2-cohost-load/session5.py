@@ -22,6 +22,7 @@ import shlex
 import subprocess as sp
 import sys
 import time
+import traceback
 
 sys.dont_write_bytecode = True
 
@@ -263,6 +264,15 @@ class Runner:
             time.sleep(30)
             label = label + "-w"
 
+    def salvage(self, run_id):
+        """Pull the server and generator run directories after a failed run; never raises."""
+        for instance, side in ((self.s.server, "server"), (self.s.generator, "generator")):
+            try:
+                self.s.pull(instance, s3.BASE + "/runs/" + run_id, side + "/" + run_id)
+                self.s.event("salvage-pulled", run=run_id, side=side)
+            except Exception as exc:
+                self.s.event("salvage-error", run=run_id, side=side, error=P.mask(repr(exc)))
+
     def run_one(self, run_id, cd_label=None, mode="all"):
         sp_ = analyze5.spec(run_id)
         self.check_budget()
@@ -279,22 +289,36 @@ class Runner:
         # The SSH task only runs the generator shell.  One extra generator read
         # obtains its UTC start so the server's two procfs captures bracket the
         # same window; there is no server-side SSH polling during the window.
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            future = executor.submit(self.s.ssh, self.s.generator, gen_cmd, check=False, timeout=sp_["seconds"] + 150)
-            try:
-                query = "import pathlib,time; p=pathlib.Path(" + repr(s3.BASE + "/runs/" + run_id + "/generator-start-utc.txt") + "); "
-                query += "\nfor _ in range(100):\n if p.is_file(): print(p.read_text().strip()); break\n time.sleep(.1)\nelse: raise RuntimeError('generator start marker missing')\n"
-                stamp = self.s.ssh(self.s.generator, "python3 -", query.encode(), timeout=20).stdout.decode().strip()
-                cpu_start = analyze5.D.ts(stamp) + dt.timedelta(seconds=5 + sp_["players"] / 20)
-                duration = sp_["seconds"] if sp_["loaded"] else 60
-                self.s.ssh(self.s.server, arm_command("window", run_id, cpu_start.isoformat(), duration), timeout=20)
-                gen = future.result(timeout=sp_["seconds"] + 160)
-            finally:
-                stop = self.s.ssh(self.s.server, arm_command("run-stop", run_id), check=False, timeout=90)
-        after_cd = self.s.cd("after-" + run_id)
-        self.cd_by_run[run_id] = bool(after_cd)
-        self.s.pull(self.s.server, s3.BASE + "/runs/" + run_id, "server/" + run_id)
-        self.s.pull(self.s.generator, s3.BASE + "/runs/" + run_id, "generator/" + run_id)
+        # A stop inside the window must not lose the run's evidence: the except
+        # path pulls both run directories before re-raising (attempt
+        # fcc25a6/session5-1 lost its smoke directory).  The normal path is unchanged.
+        try:
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                future = executor.submit(self.s.ssh, self.s.generator, gen_cmd, check=False, timeout=sp_["seconds"] + 150)
+                try:
+                    query = "import pathlib,time; p=pathlib.Path(" + repr(s3.BASE + "/runs/" + run_id + "/generator-start-utc.txt") + "); "
+                    # `date > file` creates the file before it writes the line, so a read
+                    # can see it empty (attempt fcc25a6/session5-1: ValueError('') from
+                    # ts('')).  Only a complete line counts; the bound is 30 s, not 10 s,
+                    # because the generator takes about 9 s to reach the marker.
+                    query += ("\nfor _ in range(300):\n t=p.read_text() if p.is_file() else ''\n"
+                              " if t.endswith('\\n') and t.strip(): print(t.strip()); break\n time.sleep(.1)\n"
+                              "else: raise RuntimeError('generator start marker missing')\n")
+                    stamp = self.s.ssh(self.s.generator, "python3 -", query.encode(), timeout=45).stdout.decode().strip()
+                    PREV.require(bool(stamp), "generator start marker empty")
+                    cpu_start = analyze5.D.ts(stamp) + dt.timedelta(seconds=5 + sp_["players"] / 20)
+                    duration = sp_["seconds"] if sp_["loaded"] else 60
+                    self.s.ssh(self.s.server, arm_command("window", run_id, cpu_start.isoformat(), duration), timeout=20)
+                    gen = future.result(timeout=sp_["seconds"] + 160)
+                finally:
+                    stop = self.s.ssh(self.s.server, arm_command("run-stop", run_id), check=False, timeout=90)
+            after_cd = self.s.cd("after-" + run_id)
+            self.cd_by_run[run_id] = bool(after_cd)
+            self.s.pull(self.s.server, s3.BASE + "/runs/" + run_id, "server/" + run_id)
+            self.s.pull(self.s.generator, s3.BASE + "/runs/" + run_id, "generator/" + run_id)
+        except BaseException:
+            self.salvage(run_id)
+            raise
         PREV.write("server/" + run_id + "/helper-exits.json",
                    {"start": start.returncode, "generator": gen.returncode, "stop": stop.returncode})
         self.s.ssh(self.s.server, "rm -rf %s/runs/%s" % (s3.BASE, run_id), check=False)
@@ -493,8 +517,10 @@ def execute():
         runner.smoke()
         runner.timed()
     except Exception as exc:
-        outcome, reason = "STOPPED", P.mask(str(exc))
-        session.event("stopped", reason=reason)
+        # repr, not str: ValueError('') gave an empty reason in attempt fcc25a6/session5-1.
+        outcome, reason = "STOPPED", P.mask(repr(exc))
+        PREV.write("session/stop-traceback.txt", P.mask(traceback.format_exc()))
+        session.event("stopped", reason=reason, exception_type=type(exc).__name__)
     finally:
         PREV.write("session/cd-by-run.json", runner.cd_by_run)
         if session.remote_created:

@@ -1,0 +1,17 @@
+{
+  "started_at": "2026-12-22T18:00:07.586082+00:00",
+  "created": [
+    "<resource>",
+    "<resource>",
+    "<resource>",
+    "<resource>"
+  ],
+  "revoked": [
+    "<resource>",
+    "<resource>",
+    "<resource>",
+    "<resource>"
+  ],
+  "remaining": [],
+  "finished_at": "2026-12-22T18:00:24.983440+00:00"
+}
