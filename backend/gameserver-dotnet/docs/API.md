@@ -73,8 +73,8 @@ both encodings; the JSON column shows the legacy field names, which match the
 |---|------|-----------|---------|
 | 1 | `auth` | client → gateway | `{ token, protocol_version? }` |
 | 2 | `auth_resp` | gateway → client | `{ ok, user_id?, error?, protocol_version? }` |
-| 3 | `enter_world` | client → gateway | `{ map_id }` |
-| 4 | `enter_world_resp` | gateway → client | `{ server_addr?, join_token?, transport?, error?, server_public_key? }` — `server_public_key` is the target game server's 32-byte Ed25519 identity key (ADR-25), field **6**; field 5 is reserved forever |
+| 3 | `enter_world` | client → gateway | `{ map_id, sgl_id?, engine_contract? }` — `sgl_id` (field 4) and `engine_contract` (field 5) are the client's Shared.GameLogic content id and engine contract, see [Gateway compatibility check](#gateway-compatibility-check-at-enter_world) |
+| 4 | `enter_world_resp` | gateway → client | `{ server_addr?, join_token?, transport?, error?, server_public_key?, server_sgl_id?, server_engine_contract? }` — `server_public_key` is the target game server's 32-byte Ed25519 identity key (ADR-25), field **6**; field 5 is reserved forever; `server_sgl_id` (field 7) and `server_engine_contract` (field 8) describe the selected server's build, sent on success and on every refusal |
 | 5 | `join_token` | client → gameserver | `{ token, protocol_version?, sgl_id? }` — `sgl_id` (field 3): the client's Shared.GameLogic content id, see [SGL identity](#shared-gamelogic-identity--sgl_id) |
 | 6 | `join_token_resp` | gameserver → client | `{ ok, user_id?, error?, tick_rate?, protocol_version?, character_id?, sgl_id? }` — see below; `character_id` (field 6, protocol 3) echoes the join token's `cid` claim (ADR-31), empty = the account's default character; `sgl_id` (field 7) is the server's own Shared.GameLogic content id, sent on success and on every refusal |
 | 7 | `input` | client → gameserver | `{ tick, move_x, move_y, attack_target_id?, ability_id?, ability_target_id?, aim_x?, aim_y?, aim_z?, render_tick?, render_alpha?, jump?, spawn_seq? }` |
@@ -637,6 +637,59 @@ player. The admission is counted so it is visible. The migration is one flag: se
 at zero across a deploy window. `GAMESERVER_SGL_MISMATCH=warn` is for a rollout window in
 which client and server builds are known to differ in ways that do not touch prediction.
 Both knobs are parsed strictly: any other value fails startup (exit 2).
+
+### Gateway compatibility check at `enter_world`
+
+**Normative.** The gateway compares the client's build with the selected game server's
+at `enter_world`, so an incompatible client is refused before it dials the server.
+
+**Fields** (all optional strings):
+
+| Message | Field | Number | Content |
+|---|---|---|---|
+| `enter_world` | `sgl_id` | 4 | The client's `SglIdentity.Id` (`sgl1-sha256:<64 hex>`), same value as `join_token.sgl_id` |
+| `enter_world` | `engine_contract` | 5 | The client's `SglIdentity.EngineContract`, format `MAJOR.MINOR` |
+| `enter_world_resp` | `server_sgl_id` | 7 | The selected server's `SglIdentity.Id` |
+| `enter_world_resp` | `server_engine_contract` | 8 | The selected server's engine contract, `MAJOR.MINOR` |
+
+The response fields are **echoed on success and on every refusal**, so a refused client
+learns which build it failed against. They are the values the gateway read from the
+server's registry entry. Empty means the server did not advertise one.
+
+**Additive, no version bump.** `protocol_version` stays `3`. An old gateway ignores the
+request fields and sends no response fields; an old client ignores the response fields.
+The legacy JSON encoding uses the same snake_case keys (`sgl_id`, `engine_contract`,
+`server_sgl_id`, `server_engine_contract`) and omits each one when empty.
+
+**Compatible** means both of:
+
+- the SGL ids are equal (exact ordinal equality, as for `join_token`), and
+- the engine contract MAJOR is equal and the server MINOR is greater than or equal to the
+  client MINOR.
+
+**Empty means not checked.** If either side's value is empty, that comparison is skipped.
+The client is admitted and the admission is counted. The gateway flag `--require-sgl-id`
+(default off) refuses an unidentified client instead. A fleet that is part-way through a
+rollout therefore still serves compatible clients.
+
+**Server selection.** The gateway prefers servers that are compatible with the client.
+It refuses only when servers for the map exist and none of them is compatible. When no
+server for the map exists at all, the existing "no available server" error applies.
+
+**Policy flag.** `--sgl-mismatch=refuse|warn` (default `refuse`). With `warn`, a mismatch
+is logged and counted and the client is admitted.
+
+**Typed codes.** A refusal is a bare token in `enter_world_resp.error`, like
+`protocol_version_mismatch`. A client MUST treat both as **permanent**: only a new build
+changes the answer.
+
+| `error` | Meaning |
+|---|---|
+| `sgl_version_mismatch` | The SGL ids differ. Same token the game server uses at `join_token` |
+| `engine_contract_mismatch` | The SGL ids match or are unchecked, but the engine contract MAJOR differs or the server MINOR is lower than the client MINOR |
+
+**Defence in depth.** The game server's own `join_token` check (above) is unchanged and
+stays. The gateway check is an earlier, friendlier refusal; it is not the only one.
 
 ### Heartbeat (`ping` / `pong`) — MANDATORY
 
