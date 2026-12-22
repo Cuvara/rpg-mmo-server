@@ -6241,7 +6241,7 @@ arrays or nested objects in v1 (open question 5).
 | Add an optional field | yes | nothing to catch |
 | Add a required field | yes, when every entry carries it | the loader (`CF204`) |
 | Narrow a range or an enum | yes, when every value still fits | the loader (`CF203`) |
-| Remove, rename or retype a field that SGL code reads | no | `ContentHooks.ValidateCustomFields` (below) fails the boot and builder step 7, when the customer declares what their code needs. Code that only uses `TryGet*` sees "absent" |
+| Remove, rename or retype a field that SGL code reads | no | `ContentHooks.ValidateCustomFields` (below) fails the boot and builder step 6 ("Content validation", ADR 0002 section 3), when the customer declares what their code needs. Code that only uses `TryGet*` sees "absent" |
 
 - A client on an older SGL that reads a removed field gets "absent" from `TryGet*`. Client code
   must handle it; it is never an exception.
