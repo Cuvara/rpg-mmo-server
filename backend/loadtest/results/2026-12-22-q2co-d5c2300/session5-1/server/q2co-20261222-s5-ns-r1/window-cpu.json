@@ -1,0 +1,102 @@
+{
+  "planned_start": "2026-12-22T20:13:52.867000+00:00",
+  "start": {
+    "t": "2026-12-22T20:13:52.867Z",
+    "monotonic_s": 1268069.641831629,
+    "host_cpu_ticks": [
+      67948174,
+      23285,
+      9501487,
+      172759221,
+      494081,
+      0,
+      471525,
+      36398
+    ],
+    "processes": {
+      "vmstat": {
+        "pid": 2798768,
+        "utime": 0,
+        "stime": 0,
+        "starttime": 126805037
+      },
+      "window-observer": {
+        "pid": 2800009,
+        "utime": 5,
+        "stime": 0,
+        "starttime": 126806663
+      }
+    },
+    "clock_ticks_per_second": 100,
+    "mem": {
+      "MemTotal": 7962800,
+      "MemFree": 1380116,
+      "MemAvailable": 5049572,
+      "Cached": 3294720,
+      "SwapTotal": 4194300,
+      "SwapFree": 3339132,
+      "Shmem": 176220
+    },
+    "vm": {
+      "pswpin": 1320294,
+      "pswpout": 2596660,
+      "oom_kill": 0
+    }
+  },
+  "end": {
+    "t": "2026-12-22T20:14:52.868Z",
+    "monotonic_s": 1268129.642393947,
+    "host_cpu_ticks": [
+      67953665,
+      23285,
+      9502219,
+      172764803,
+      494107,
+      0,
+      471545,
+      36400
+    ],
+    "processes": {
+      "vmstat": {
+        "pid": 2798768,
+        "utime": 0,
+        "stime": 0,
+        "starttime": 126805037
+      },
+      "window-observer": {
+        "pid": 2800009,
+        "utime": 5,
+        "stime": 0,
+        "starttime": 126806663
+      }
+    },
+    "clock_ticks_per_second": 100,
+    "mem": {
+      "MemTotal": 7962800,
+      "MemFree": 1372488,
+      "MemAvailable": 5059716,
+      "Cached": 3312264,
+      "SwapTotal": 4194300,
+      "SwapFree": 3339368,
+      "Shmem": 176236
+    },
+    "vm": {
+      "pswpin": 1320374,
+      "pswpout": 2596660,
+      "oom_kill": 0
+    }
+  },
+  "processes": {
+    "vmstat": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.00056231813505
+    },
+    "window-observer": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.00056231813505
+    }
+  },
+  "host_busy_percent_of_2vCPU": 52.50147641947186
+}

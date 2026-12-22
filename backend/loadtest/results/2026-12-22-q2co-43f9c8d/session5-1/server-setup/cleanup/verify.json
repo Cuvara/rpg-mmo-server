@@ -1,0 +1,22 @@
+{
+  "at": "2026-12-22T17:14:45.934042+00:00",
+  "outcomes": {
+    "stop": 0,
+    "deprovision": 0,
+    "purge": 0
+  },
+  "containers": {
+    "label_matches": [],
+    "prefix_matches": []
+  },
+  "volumes": {
+    "label_matches": [],
+    "prefix_matches": []
+  },
+  "networks": {
+    "label_matches": [],
+    "prefix_matches": []
+  },
+  "registry_rows": [],
+  "retired_paths": []
+}

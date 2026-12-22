@@ -1,0 +1,1215 @@
+{
+  "run": "q2co-20261222-s5-B-r1",
+  "arm": "B",
+  "valid": false,
+  "invalid": [
+    "3.5 map01: overrun increment straddles a window edge"
+  ],
+  "stops": [],
+  "per_map": {
+    "map01": {
+      "loaded": true,
+      "tick": {
+        "ticks": 3540.0,
+        "samples": 60,
+        "highest_bucket_ms": 25.0,
+        "p50_ms": 0.3141640042598509,
+        "p99_ms": 2.3515789473684197,
+        "mean_ms": 0.33393749152542895,
+        "overruns_window": null
+      },
+      "hz_med": 59.99637060962719,
+      "players_peak": 25,
+      "entities_med": 325.0,
+      "map_id": "map_01",
+      "sim_world_hz": 15,
+      "sim_critical_hz": 60,
+      "sealed_required": true,
+      "cpu_med": 12.175547041690615,
+      "cpu_max": 26.94851818418816,
+      "mem_max_mib": 60.6875,
+      "mem_med_mib": 60.3125,
+      "ds_samples": 30,
+      "cgroup_samples": 30,
+      "throttled_periods": 0,
+      "periods": 580,
+      "throttled_usec": 0,
+      "snapshots_sent_window": 22125.0,
+      "received_ratio": 1.0169491525423728,
+      "rules": {
+        "P1": true,
+        "P2": false,
+        "P3": true,
+        "P4": true,
+        "P5": true,
+        "P6": true,
+        "P7": true,
+        "P8": true,
+        "P9": true,
+        "P10": true
+      }
+    },
+    "map02": {
+      "loaded": true,
+      "tick": {
+        "ticks": 3540.0,
+        "samples": 60,
+        "highest_bucket_ms": 25.0,
+        "p50_ms": 0.3142755681818182,
+        "p99_ms": 3.849999999999994,
+        "mean_ms": 0.39729468389830663,
+        "overruns_window": 1.0
+      },
+      "hz_med": 59.99666016591854,
+      "players_peak": 25,
+      "entities_med": 325.0,
+      "map_id": "map_02",
+      "sim_world_hz": 15,
+      "sim_critical_hz": 60,
+      "sealed_required": true,
+      "cpu_med": 12.111499950419988,
+      "cpu_max": 27.418724608384455,
+      "mem_max_mib": 56.453125,
+      "mem_med_mib": 54.7890625,
+      "ds_samples": 30,
+      "cgroup_samples": 30,
+      "throttled_periods": 0,
+      "periods": 580,
+      "throttled_usec": 0,
+      "snapshots_sent_window": 22125.0,
+      "received_ratio": 1.0169491525423728,
+      "rules": {
+        "P1": true,
+        "P2": true,
+        "P3": true,
+        "P4": true,
+        "P5": true,
+        "P6": true,
+        "P7": true,
+        "P8": true,
+        "P9": true,
+        "P10": true
+      }
+    }
+  },
+  "processes": {
+    "m01": {
+      "result": true,
+      "requested": 25,
+      "joined": 25,
+      "failed": 0,
+      "sealed": 25,
+      "verified": 25,
+      "graceful_leaves": 25,
+      "snapshots": 22500,
+      "kib_s": 28.362568359375,
+      "interval_p99_ms": 76.59,
+      "interval_max_ms": 110.68,
+      "loadtest_verdict": {
+        "tick_budget_ok": true,
+        "snapshot_cadence_ok": true,
+        "no_errors": true,
+        "no_frame_loss": true,
+        "invalid": false,
+        "degraded": false
+      },
+      "exit": "0",
+      "window": [
+        "2026-12-22T20:21:19.120837+00:00",
+        "2026-12-22T20:22:19.120837+00:00"
+      ]
+    },
+    "m02": {
+      "result": true,
+      "requested": 25,
+      "joined": 25,
+      "failed": 0,
+      "sealed": 25,
+      "verified": 25,
+      "graceful_leaves": 25,
+      "snapshots": 22500,
+      "kib_s": 30.326220703125,
+      "interval_p99_ms": 76.1,
+      "interval_max_ms": 91.11,
+      "loadtest_verdict": {
+        "tick_budget_ok": true,
+        "snapshot_cadence_ok": true,
+        "no_errors": true,
+        "no_frame_loss": true,
+        "invalid": false,
+        "degraded": false
+      },
+      "exit": "0",
+      "window": [
+        "2026-12-22T20:21:19.121471+00:00",
+        "2026-12-22T20:22:19.121471+00:00"
+      ]
+    }
+  },
+  "window": [
+    "2026-12-22T20:21:19.120837+00:00",
+    "2026-12-22T20:22:19.121471+00:00"
+  ],
+  "server_vmstat": {
+    "n": 60,
+    "busy_med": 84.5,
+    "busy_max": 97,
+    "st_med": 0.0,
+    "st_max": 1
+  },
+  "generator_vmstat": {
+    "n": 59,
+    "busy_med": 9,
+    "busy_max": 19,
+    "st_med": 0,
+    "st_max": 1
+  },
+  "pg_peaks": {
+    "gamestate_socket_established": 8,
+    "gamestate": 8
+  },
+  "sqlstate_53300": "rpgt-q2co-gameserver sqlstate_53300_lines=0\nrpgt-q2co-gameserver-map02 sqlstate_53300_lines=0",
+  "processes_started": 2,
+  "docker_stats": {},
+  "tenant_mem_sum_mib": 222.349609375,
+  "host": {
+    "n": 60,
+    "mem_total_mib": 7776.171875,
+    "avail_min_mib": 4848.75390625,
+    "avail_med_mib": 4886.767578125,
+    "headroom_min_pct": 62.35399608178028,
+    "swap_total_mib": 4095.99609375,
+    "swap_used_max_mib": 834.6328125,
+    "oom_kill_delta": 0,
+    "pswpout_delta": 0,
+    "load1_max": 1.7
+  },
+  "headroom_min_pct_run": 62.20917265283569,
+  "oom_kill_delta_run": 0,
+  "overrun_alignment": {
+    "map01": [
+      {
+        "scrape_second": "2026-12-22T20:21:19+00:00",
+        "interval_start_exclusive": "2026-12-22T20:21:18.369000+00:00",
+        "interval_end_inclusive": "2026-12-22T20:21:19.369000+00:00",
+        "increments": 1.0,
+        "sampler_calls": [
+          {
+            "instrument": "status",
+            "start_utc": "2026-12-22T20:21:18.372Z",
+            "end_utc": "2026-12-22T20:21:18.374Z",
+            "start_monotonic_s": 1268515.146773811,
+            "end_monotonic_s": 1268515.148466203
+          },
+          {
+            "instrument": "metrics",
+            "start_utc": "2026-12-22T20:21:18.374Z",
+            "end_utc": "2026-12-22T20:21:18.377Z",
+            "start_monotonic_s": 1268515.148470161,
+            "end_monotonic_s": 1268515.151763331
+          },
+          {
+            "instrument": "status",
+            "start_utc": "2026-12-22T20:21:19.370Z",
+            "end_utc": "2026-12-22T20:21:19.372Z",
+            "start_monotonic_s": 1268516.14437305,
+            "end_monotonic_s": 1268516.14672212
+          },
+          {
+            "instrument": "metrics",
+            "start_utc": "2026-12-22T20:21:19.372Z",
+            "end_utc": "2026-12-22T20:21:19.375Z",
+            "start_monotonic_s": 1268516.146726374,
+            "end_monotonic_s": 1268516.149503786
+          }
+        ],
+        "cgroup_calls_nearby": [
+          {
+            "start": "2026-12-22T20:21:16.369000+00:00",
+            "end": "2026-12-22T20:21:16.371Z",
+            "cgroup": {
+              "rpgt-q2co-gameserver": {
+                "usage_usec": 16343016,
+                "nr_throttled": 0,
+                "nr_periods": 6656,
+                "throttled_usec": 0,
+                "memory_current_bytes": 63225856,
+                "memory_anon_bytes": 60669952,
+                "memory_file_bytes": 966656,
+                "memory_working_set_bytes": 63225856
+              },
+              "rpgt-q2co-gameserver-map02": {
+                "usage_usec": 7509128,
+                "nr_throttled": 0,
+                "nr_periods": 6679,
+                "throttled_usec": 0,
+                "memory_current_bytes": 52002816,
+                "memory_anon_bytes": 49709056,
+                "memory_file_bytes": 569344,
+                "memory_working_set_bytes": 52002816
+              },
+              "rpgt-q2co-gateway": {
+                "usage_usec": 456337,
+                "nr_throttled": 0,
+                "nr_periods": 733,
+                "throttled_usec": 0,
+                "memory_current_bytes": 4890624,
+                "memory_anon_bytes": 4198400,
+                "memory_file_bytes": 0,
+                "memory_working_set_bytes": 4890624
+              },
+              "rpgt-q2co-nakama": {
+                "usage_usec": 4555946,
+                "nr_throttled": 0,
+                "nr_periods": 492,
+                "throttled_usec": 0,
+                "memory_current_bytes": 18780160,
+                "memory_anon_bytes": 17367040,
+                "memory_file_bytes": 49152,
+                "memory_working_set_bytes": 18780160
+              },
+              "rpgt-q2co-postgres-game": {
+                "usage_usec": 8183292,
+                "nr_throttled": 0,
+                "nr_periods": 661,
+                "throttled_usec": 0,
+                "memory_current_bytes": 104366080,
+                "memory_anon_bytes": 13524992,
+                "memory_file_bytes": 83873792,
+                "memory_working_set_bytes": 39002112
+              },
+              "rpgt-q2co-redis": {
+                "usage_usec": 9902465,
+                "nr_throttled": 0,
+                "nr_periods": 6205,
+                "throttled_usec": 0,
+                "memory_current_bytes": 4816896,
+                "memory_anon_bytes": 3473408,
+                "memory_file_bytes": 163840,
+                "memory_working_set_bytes": 4808704
+              },
+              "rpgt-q2co-postgres": {
+                "usage_usec": 8026259,
+                "nr_throttled": 0,
+                "nr_periods": 553,
+                "throttled_usec": 0,
+                "memory_current_bytes": 114667520,
+                "memory_anon_bytes": 5951488,
+                "memory_file_bytes": 102232064,
+                "memory_working_set_bytes": 45277184
+              }
+            }
+          },
+          {
+            "start": "2026-12-22T20:21:18.369000+00:00",
+            "end": "2026-12-22T20:21:18.372Z",
+            "cgroup": {
+              "rpgt-q2co-gameserver": {
+                "usage_usec": 16919457,
+                "nr_throttled": 0,
+                "nr_periods": 6676,
+                "throttled_usec": 0,
+                "memory_current_bytes": 63516672,
+                "memory_anon_bytes": 60768256,
+                "memory_file_bytes": 966656,
+                "memory_working_set_bytes": 63516672
+              },
+              "rpgt-q2co-gameserver-map02": {
+                "usage_usec": 8059529,
+                "nr_throttled": 0,
+                "nr_periods": 6699,
+                "throttled_usec": 0,
+                "memory_current_bytes": 56156160,
+                "memory_anon_bytes": 53964800,
+                "memory_file_bytes": 569344,
+                "memory_working_set_bytes": 56156160
+              },
+              "rpgt-q2co-gateway": {
+                "usage_usec": 457303,
+                "nr_throttled": 0,
+                "nr_periods": 735,
+                "throttled_usec": 0,
+                "memory_current_bytes": 4898816,
+                "memory_anon_bytes": 4206592,
+                "memory_file_bytes": 0,
+                "memory_working_set_bytes": 4898816
+              },
+              "rpgt-q2co-nakama": {
+                "usage_usec": 4556175,
+                "nr_throttled": 0,
+                "nr_periods": 492,
+                "throttled_usec": 0,
+                "memory_current_bytes": 18780160,
+                "memory_anon_bytes": 17367040,
+                "memory_file_bytes": 49152,
+                "memory_working_set_bytes": 18780160
+              },
+              "rpgt-q2co-postgres-game": {
+                "usage_usec": 8183469,
+                "nr_throttled": 0,
+                "nr_periods": 662,
+                "throttled_usec": 0,
+                "memory_current_bytes": 104366080,
+                "memory_anon_bytes": 13524992,
+                "memory_file_bytes": 83873792,
+                "memory_working_set_bytes": 39002112
+              },
+              "rpgt-q2co-redis": {
+                "usage_usec": 9929564,
+                "nr_throttled": 0,
+                "nr_periods": 6222,
+                "throttled_usec": 0,
+                "memory_current_bytes": 8626176,
+                "memory_anon_bytes": 7254016,
+                "memory_file_bytes": 163840,
+                "memory_working_set_bytes": 8617984
+              },
+              "rpgt-q2co-postgres": {
+                "usage_usec": 8080234,
+                "nr_throttled": 0,
+                "nr_periods": 558,
+                "throttled_usec": 0,
+                "memory_current_bytes": 114671616,
+                "memory_anon_bytes": 5951488,
+                "memory_file_bytes": 102232064,
+                "memory_working_set_bytes": 45281280
+              }
+            }
+          }
+        ],
+        "run_queue": 14,
+        "steal": 0,
+        "busy": 89,
+        "gc_phase_before": [
+          "gameserver_gc_allocated_bytes_total{game=\"cuvara\",map_id=\"map_01\"} 1021400728",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"0\",map_id=\"map_01\"} 53",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"1\",map_id=\"map_01\"} 12",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"2\",map_id=\"map_01\"} 5",
+          "gameserver_gc_heap_bytes{game=\"cuvara\",map_id=\"map_01\"} 43935944",
+          "gameserver_gc_pause_seconds_total{game=\"cuvara\",map_id=\"map_01\"} 0.29648400000000003",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.00050000000000000001\"} 42363",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.001\"} 42386",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.0025000000000000001\"} 42412",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.0050000000000000001\"} 42415",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.01\"} 42415",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.025000000000000001\"} 42415",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.050000000000000003\"} 42415",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.074999999999999997\"} 42415",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.10000000000000001\"} 42415",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.25\"} 42415",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.5\"} 42415",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"1\"} 42415",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"+Inf\"} 42415",
+          "gameserver_sim_group_duration_seconds_sum{game=\"cuvara\",group=\"critical\",map_id=\"map_01\"} 1.6566021930000048",
+          "gameserver_sim_group_duration_seconds_count{game=\"cuvara\",group=\"critical\",map_id=\"map_01\"} 42415",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.00050000000000000001\"} 10579",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.001\"} 10592",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.0025000000000000001\"} 10603",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.0050000000000000001\"} 10604",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.01\"} 10604",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.025000000000000001\"} 10604",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.050000000000000003\"} 10604",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.074999999999999997\"} 10604",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.10000000000000001\"} 10604",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.25\"} 10604",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.5\"} 10604",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"1\"} 10604",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"+Inf\"} 10604",
+          "gameserver_sim_group_duration_seconds_sum{game=\"cuvara\",group=\"world\",map_id=\"map_01\"} 0.53080762899999967",
+          "gameserver_sim_group_duration_seconds_count{game=\"cuvara\",group=\"world\",map_id=\"map_01\"} 10604"
+        ],
+        "gc_phase_after": [
+          "gameserver_gc_allocated_bytes_total{game=\"cuvara\",map_id=\"map_01\"} 1049488336",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"0\",map_id=\"map_01\"} 54",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"1\",map_id=\"map_01\"} 13",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"2\",map_id=\"map_01\"} 5",
+          "gameserver_gc_heap_bytes{game=\"cuvara\",map_id=\"map_01\"} 41193760",
+          "gameserver_gc_pause_seconds_total{game=\"cuvara\",map_id=\"map_01\"} 0.30641000000000002",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.00050000000000000001\"} 42420",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.001\"} 42444",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.0025000000000000001\"} 42471",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.0050000000000000001\"} 42474",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.01\"} 42474",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.025000000000000001\"} 42475",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.050000000000000003\"} 42475",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.074999999999999997\"} 42475",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.10000000000000001\"} 42475",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.25\"} 42475",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.5\"} 42475",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"1\"} 42475",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"+Inf\"} 42475",
+          "gameserver_sim_group_duration_seconds_sum{game=\"cuvara\",group=\"critical\",map_id=\"map_01\"} 1.6857704370000051",
+          "gameserver_sim_group_duration_seconds_count{game=\"cuvara\",group=\"critical\",map_id=\"map_01\"} 42475",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.00050000000000000001\"} 10593",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.001\"} 10606",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.0025000000000000001\"} 10618",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.0050000000000000001\"} 10619",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.01\"} 10619",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.025000000000000001\"} 10619",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.050000000000000003\"} 10619",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.074999999999999997\"} 10619",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.10000000000000001\"} 10619",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.25\"} 10619",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.5\"} 10619",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"1\"} 10619",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"+Inf\"} 10619",
+          "gameserver_sim_group_duration_seconds_sum{game=\"cuvara\",group=\"world\",map_id=\"map_01\"} 0.53603524999999963",
+          "gameserver_sim_group_duration_seconds_count{game=\"cuvara\",group=\"world\",map_id=\"map_01\"} 10619"
+        ],
+        "limit": "counter localizes events to a scrape interval; it gives no exact event time or causal proof"
+      },
+      {
+        "scrape_second": "2026-12-22T20:21:24+00:00",
+        "interval_start_exclusive": "2026-12-22T20:21:23.369000+00:00",
+        "interval_end_inclusive": "2026-12-22T20:21:24.369000+00:00",
+        "increments": 1.0,
+        "sampler_calls": [
+          {
+            "instrument": "status",
+            "start_utc": "2026-12-22T20:21:23.370Z",
+            "end_utc": "2026-12-22T20:21:23.377Z",
+            "start_monotonic_s": 1268520.144440342,
+            "end_monotonic_s": 1268520.151952598
+          },
+          {
+            "instrument": "metrics",
+            "start_utc": "2026-12-22T20:21:23.377Z",
+            "end_utc": "2026-12-22T20:21:23.382Z",
+            "start_monotonic_s": 1268520.151956522,
+            "end_monotonic_s": 1268520.156689385
+          },
+          {
+            "instrument": "status",
+            "start_utc": "2026-12-22T20:21:24.371Z",
+            "end_utc": "2026-12-22T20:21:24.379Z",
+            "start_monotonic_s": 1268521.145535901,
+            "end_monotonic_s": 1268521.154335124
+          },
+          {
+            "instrument": "metrics",
+            "start_utc": "2026-12-22T20:21:24.379Z",
+            "end_utc": "2026-12-22T20:21:24.382Z",
+            "start_monotonic_s": 1268521.154339197,
+            "end_monotonic_s": 1268521.156979141
+          }
+        ],
+        "cgroup_calls_nearby": [
+          {
+            "start": "2026-12-22T20:21:22.369000+00:00",
+            "end": "2026-12-22T20:21:22.370Z",
+            "cgroup": {
+              "rpgt-q2co-gameserver": {
+                "usage_usec": 17994883,
+                "nr_throttled": 0,
+                "nr_periods": 6716,
+                "throttled_usec": 0,
+                "memory_current_bytes": 63533056,
+                "memory_anon_bytes": 60784640,
+                "memory_file_bytes": 966656,
+                "memory_working_set_bytes": 63533056
+              },
+              "rpgt-q2co-gameserver-map02": {
+                "usage_usec": 9108725,
+                "nr_throttled": 0,
+                "nr_periods": 6739,
+                "throttled_usec": 0,
+                "memory_current_bytes": 59101184,
+                "memory_anon_bytes": 56766464,
+                "memory_file_bytes": 569344,
+                "memory_working_set_bytes": 59101184
+              },
+              "rpgt-q2co-gateway": {
+                "usage_usec": 459267,
+                "nr_throttled": 0,
+                "nr_periods": 739,
+                "throttled_usec": 0,
+                "memory_current_bytes": 4907008,
+                "memory_anon_bytes": 4214784,
+                "memory_file_bytes": 0,
+                "memory_working_set_bytes": 4907008
+              },
+              "rpgt-q2co-nakama": {
+                "usage_usec": 4556723,
+                "nr_throttled": 0,
+                "nr_periods": 494,
+                "throttled_usec": 0,
+                "memory_current_bytes": 18780160,
+                "memory_anon_bytes": 17367040,
+                "memory_file_bytes": 49152,
+                "memory_working_set_bytes": 18780160
+              },
+              "rpgt-q2co-postgres-game": {
+                "usage_usec": 8231361,
+                "nr_throttled": 0,
+                "nr_periods": 666,
+                "throttled_usec": 0,
+                "memory_current_bytes": 104366080,
+                "memory_anon_bytes": 13524992,
+                "memory_file_bytes": 83873792,
+                "memory_working_set_bytes": 39002112
+              },
+              "rpgt-q2co-redis": {
+                "usage_usec": 9983519,
+                "nr_throttled": 0,
+                "nr_periods": 6261,
+                "throttled_usec": 0,
+                "memory_current_bytes": 4567040,
+                "memory_anon_bytes": 3469312,
+                "memory_file_bytes": 163840,
+                "memory_working_set_bytes": 4558848
+              },
+              "rpgt-q2co-postgres": {
+                "usage_usec": 8080251,
+                "nr_throttled": 0,
+                "nr_periods": 558,
+                "throttled_usec": 0,
+                "memory_current_bytes": 114667520,
+                "memory_anon_bytes": 5951488,
+                "memory_file_bytes": 102232064,
+                "memory_working_set_bytes": 45277184
+              }
+            }
+          },
+          {
+            "start": "2026-12-22T20:21:24.369000+00:00",
+            "end": "2026-12-22T20:21:24.370Z",
+            "cgroup": {
+              "rpgt-q2co-gameserver": {
+                "usage_usec": 18533846,
+                "nr_throttled": 0,
+                "nr_periods": 6736,
+                "throttled_usec": 0,
+                "memory_current_bytes": 63537152,
+                "memory_anon_bytes": 60784640,
+                "memory_file_bytes": 966656,
+                "memory_working_set_bytes": 63537152
+              },
+              "rpgt-q2co-gameserver-map02": {
+                "usage_usec": 9657092,
+                "nr_throttled": 0,
+                "nr_periods": 6759,
+                "throttled_usec": 0,
+                "memory_current_bytes": 59084800,
+                "memory_anon_bytes": 56770560,
+                "memory_file_bytes": 569344,
+                "memory_working_set_bytes": 59084800
+              },
+              "rpgt-q2co-gateway": {
+                "usage_usec": 460303,
+                "nr_throttled": 0,
+                "nr_periods": 741,
+                "throttled_usec": 0,
+                "memory_current_bytes": 4907008,
+                "memory_anon_bytes": 4214784,
+                "memory_file_bytes": 0,
+                "memory_working_set_bytes": 4907008
+              },
+              "rpgt-q2co-nakama": {
+                "usage_usec": 4616287,
+                "nr_throttled": 0,
+                "nr_periods": 498,
+                "throttled_usec": 0,
+                "memory_current_bytes": 18792448,
+                "memory_anon_bytes": 17379328,
+                "memory_file_bytes": 49152,
+                "memory_working_set_bytes": 18792448
+              },
+              "rpgt-q2co-postgres-game": {
+                "usage_usec": 8283981,
+                "nr_throttled": 0,
+                "nr_periods": 669,
+                "throttled_usec": 0,
+                "memory_current_bytes": 104366080,
+                "memory_anon_bytes": 13524992,
+                "memory_file_bytes": 83873792,
+                "memory_working_set_bytes": 39002112
+              },
+              "rpgt-q2co-redis": {
+                "usage_usec": 10039318,
+                "nr_throttled": 0,
+                "nr_periods": 6281,
+                "throttled_usec": 0,
+                "memory_current_bytes": 4546560,
+                "memory_anon_bytes": 3469312,
+                "memory_file_bytes": 163840,
+                "memory_working_set_bytes": 4538368
+              },
+              "rpgt-q2co-postgres": {
+                "usage_usec": 8133219,
+                "nr_throttled": 0,
+                "nr_periods": 561,
+                "throttled_usec": 0,
+                "memory_current_bytes": 114667520,
+                "memory_anon_bytes": 5951488,
+                "memory_file_bytes": 102232064,
+                "memory_working_set_bytes": 45277184
+              }
+            }
+          }
+        ],
+        "run_queue": 10,
+        "steal": 0,
+        "busy": 93,
+        "gc_phase_before": [
+          "gameserver_gc_allocated_bytes_total{game=\"cuvara\",map_id=\"map_01\"} 1155599344",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"0\",map_id=\"map_01\"} 60",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"1\",map_id=\"map_01\"} 13",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"2\",map_id=\"map_01\"} 5",
+          "gameserver_gc_heap_bytes{game=\"cuvara\",map_id=\"map_01\"} 43384176",
+          "gameserver_gc_pause_seconds_total{game=\"cuvara\",map_id=\"map_01\"} 0.34950999999999999",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.00050000000000000001\"} 42656",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.001\"} 42681",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.0025000000000000001\"} 42711",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.0050000000000000001\"} 42714",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.01\"} 42714",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.025000000000000001\"} 42715",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.050000000000000003\"} 42715",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.074999999999999997\"} 42715",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.10000000000000001\"} 42715",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.25\"} 42715",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.5\"} 42715",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"1\"} 42715",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"+Inf\"} 42715",
+          "gameserver_sim_group_duration_seconds_sum{game=\"cuvara\",group=\"critical\",map_id=\"map_01\"} 1.7329177800000051",
+          "gameserver_sim_group_duration_seconds_count{game=\"cuvara\",group=\"critical\",map_id=\"map_01\"} 42715",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.00050000000000000001\"} 10650",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.001\"} 10665",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.0025000000000000001\"} 10678",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.0050000000000000001\"} 10679",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.01\"} 10679",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.025000000000000001\"} 10679",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.050000000000000003\"} 10679",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.074999999999999997\"} 10679",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.10000000000000001\"} 10679",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.25\"} 10679",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.5\"} 10679",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"1\"} 10679",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"+Inf\"} 10679",
+          "gameserver_sim_group_duration_seconds_sum{game=\"cuvara\",group=\"world\",map_id=\"map_01\"} 0.55345089699999994",
+          "gameserver_sim_group_duration_seconds_count{game=\"cuvara\",group=\"world\",map_id=\"map_01\"} 10679"
+        ],
+        "gc_phase_after": [
+          "gameserver_gc_allocated_bytes_total{game=\"cuvara\",map_id=\"map_01\"} 1180945560",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"0\",map_id=\"map_01\"} 61",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"1\",map_id=\"map_01\"} 13",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"2\",map_id=\"map_01\"} 5",
+          "gameserver_gc_heap_bytes{game=\"cuvara\",map_id=\"map_01\"} 39314360",
+          "gameserver_gc_pause_seconds_total{game=\"cuvara\",map_id=\"map_01\"} 0.35317900000000002",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.00050000000000000001\"} 42716",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.001\"} 42741",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.0025000000000000001\"} 42772",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.0050000000000000001\"} 42775",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.01\"} 42775",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.025000000000000001\"} 42776",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.050000000000000003\"} 42776",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.074999999999999997\"} 42776",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.10000000000000001\"} 42776",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.25\"} 42776",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"0.5\"} 42776",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"1\"} 42776",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_01\",le=\"+Inf\"} 42776",
+          "gameserver_sim_group_duration_seconds_sum{game=\"cuvara\",group=\"critical\",map_id=\"map_01\"} 1.7444914330000052",
+          "gameserver_sim_group_duration_seconds_count{game=\"cuvara\",group=\"critical\",map_id=\"map_01\"} 42776",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.00050000000000000001\"} 10664",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.001\"} 10680",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.0025000000000000001\"} 10693",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.0050000000000000001\"} 10694",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.01\"} 10694",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.025000000000000001\"} 10694",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.050000000000000003\"} 10694",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.074999999999999997\"} 10694",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.10000000000000001\"} 10694",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.25\"} 10694",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"0.5\"} 10694",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"1\"} 10694",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_01\",le=\"+Inf\"} 10694",
+          "gameserver_sim_group_duration_seconds_sum{game=\"cuvara\",group=\"world\",map_id=\"map_01\"} 0.55792236399999995",
+          "gameserver_sim_group_duration_seconds_count{game=\"cuvara\",group=\"world\",map_id=\"map_01\"} 10694"
+        ],
+        "limit": "counter localizes events to a scrape interval; it gives no exact event time or causal proof"
+      }
+    ],
+    "map02": [
+      {
+        "scrape_second": "2026-12-22T20:21:25+00:00",
+        "interval_start_exclusive": "2026-12-22T20:21:24.369000+00:00",
+        "interval_end_inclusive": "2026-12-22T20:21:25.369000+00:00",
+        "increments": 1.0,
+        "sampler_calls": [
+          {
+            "instrument": "status",
+            "start_utc": "2026-12-22T20:21:24.382Z",
+            "end_utc": "2026-12-22T20:21:24.383Z",
+            "start_monotonic_s": 1268521.157108208,
+            "end_monotonic_s": 1268521.158305027
+          },
+          {
+            "instrument": "metrics",
+            "start_utc": "2026-12-22T20:21:24.383Z",
+            "end_utc": "2026-12-22T20:21:24.386Z",
+            "start_monotonic_s": 1268521.158307951,
+            "end_monotonic_s": 1268521.161309659
+          },
+          {
+            "instrument": "status",
+            "start_utc": "2026-12-22T20:21:25.377Z",
+            "end_utc": "2026-12-22T20:21:25.381Z",
+            "start_monotonic_s": 1268522.152337347,
+            "end_monotonic_s": 1268522.156013986
+          },
+          {
+            "instrument": "metrics",
+            "start_utc": "2026-12-22T20:21:25.381Z",
+            "end_utc": "2026-12-22T20:21:25.383Z",
+            "start_monotonic_s": 1268522.156016779,
+            "end_monotonic_s": 1268522.158277977
+          }
+        ],
+        "cgroup_calls_nearby": [
+          {
+            "start": "2026-12-22T20:21:22.369000+00:00",
+            "end": "2026-12-22T20:21:22.370Z",
+            "cgroup": {
+              "rpgt-q2co-gameserver": {
+                "usage_usec": 17994883,
+                "nr_throttled": 0,
+                "nr_periods": 6716,
+                "throttled_usec": 0,
+                "memory_current_bytes": 63533056,
+                "memory_anon_bytes": 60784640,
+                "memory_file_bytes": 966656,
+                "memory_working_set_bytes": 63533056
+              },
+              "rpgt-q2co-gameserver-map02": {
+                "usage_usec": 9108725,
+                "nr_throttled": 0,
+                "nr_periods": 6739,
+                "throttled_usec": 0,
+                "memory_current_bytes": 59101184,
+                "memory_anon_bytes": 56766464,
+                "memory_file_bytes": 569344,
+                "memory_working_set_bytes": 59101184
+              },
+              "rpgt-q2co-gateway": {
+                "usage_usec": 459267,
+                "nr_throttled": 0,
+                "nr_periods": 739,
+                "throttled_usec": 0,
+                "memory_current_bytes": 4907008,
+                "memory_anon_bytes": 4214784,
+                "memory_file_bytes": 0,
+                "memory_working_set_bytes": 4907008
+              },
+              "rpgt-q2co-nakama": {
+                "usage_usec": 4556723,
+                "nr_throttled": 0,
+                "nr_periods": 494,
+                "throttled_usec": 0,
+                "memory_current_bytes": 18780160,
+                "memory_anon_bytes": 17367040,
+                "memory_file_bytes": 49152,
+                "memory_working_set_bytes": 18780160
+              },
+              "rpgt-q2co-postgres-game": {
+                "usage_usec": 8231361,
+                "nr_throttled": 0,
+                "nr_periods": 666,
+                "throttled_usec": 0,
+                "memory_current_bytes": 104366080,
+                "memory_anon_bytes": 13524992,
+                "memory_file_bytes": 83873792,
+                "memory_working_set_bytes": 39002112
+              },
+              "rpgt-q2co-redis": {
+                "usage_usec": 9983519,
+                "nr_throttled": 0,
+                "nr_periods": 6261,
+                "throttled_usec": 0,
+                "memory_current_bytes": 4567040,
+                "memory_anon_bytes": 3469312,
+                "memory_file_bytes": 163840,
+                "memory_working_set_bytes": 4558848
+              },
+              "rpgt-q2co-postgres": {
+                "usage_usec": 8080251,
+                "nr_throttled": 0,
+                "nr_periods": 558,
+                "throttled_usec": 0,
+                "memory_current_bytes": 114667520,
+                "memory_anon_bytes": 5951488,
+                "memory_file_bytes": 102232064,
+                "memory_working_set_bytes": 45277184
+              }
+            }
+          },
+          {
+            "start": "2026-12-22T20:21:24.369000+00:00",
+            "end": "2026-12-22T20:21:24.370Z",
+            "cgroup": {
+              "rpgt-q2co-gameserver": {
+                "usage_usec": 18533846,
+                "nr_throttled": 0,
+                "nr_periods": 6736,
+                "throttled_usec": 0,
+                "memory_current_bytes": 63537152,
+                "memory_anon_bytes": 60784640,
+                "memory_file_bytes": 966656,
+                "memory_working_set_bytes": 63537152
+              },
+              "rpgt-q2co-gameserver-map02": {
+                "usage_usec": 9657092,
+                "nr_throttled": 0,
+                "nr_periods": 6759,
+                "throttled_usec": 0,
+                "memory_current_bytes": 59084800,
+                "memory_anon_bytes": 56770560,
+                "memory_file_bytes": 569344,
+                "memory_working_set_bytes": 59084800
+              },
+              "rpgt-q2co-gateway": {
+                "usage_usec": 460303,
+                "nr_throttled": 0,
+                "nr_periods": 741,
+                "throttled_usec": 0,
+                "memory_current_bytes": 4907008,
+                "memory_anon_bytes": 4214784,
+                "memory_file_bytes": 0,
+                "memory_working_set_bytes": 4907008
+              },
+              "rpgt-q2co-nakama": {
+                "usage_usec": 4616287,
+                "nr_throttled": 0,
+                "nr_periods": 498,
+                "throttled_usec": 0,
+                "memory_current_bytes": 18792448,
+                "memory_anon_bytes": 17379328,
+                "memory_file_bytes": 49152,
+                "memory_working_set_bytes": 18792448
+              },
+              "rpgt-q2co-postgres-game": {
+                "usage_usec": 8283981,
+                "nr_throttled": 0,
+                "nr_periods": 669,
+                "throttled_usec": 0,
+                "memory_current_bytes": 104366080,
+                "memory_anon_bytes": 13524992,
+                "memory_file_bytes": 83873792,
+                "memory_working_set_bytes": 39002112
+              },
+              "rpgt-q2co-redis": {
+                "usage_usec": 10039318,
+                "nr_throttled": 0,
+                "nr_periods": 6281,
+                "throttled_usec": 0,
+                "memory_current_bytes": 4546560,
+                "memory_anon_bytes": 3469312,
+                "memory_file_bytes": 163840,
+                "memory_working_set_bytes": 4538368
+              },
+              "rpgt-q2co-postgres": {
+                "usage_usec": 8133219,
+                "nr_throttled": 0,
+                "nr_periods": 561,
+                "throttled_usec": 0,
+                "memory_current_bytes": 114667520,
+                "memory_anon_bytes": 5951488,
+                "memory_file_bytes": 102232064,
+                "memory_working_set_bytes": 45277184
+              }
+            }
+          }
+        ],
+        "run_queue": 3,
+        "steal": 0,
+        "busy": 90,
+        "gc_phase_before": [
+          "gameserver_gc_allocated_bytes_total{game=\"cuvara\",map_id=\"map_02\"} 434981032",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"0\",map_id=\"map_02\"} 23",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"1\",map_id=\"map_02\"} 8",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"2\",map_id=\"map_02\"} 3",
+          "gameserver_gc_heap_bytes{game=\"cuvara\",map_id=\"map_02\"} 29251088",
+          "gameserver_gc_pause_seconds_total{game=\"cuvara\",map_id=\"map_02\"} 0.20153099999999999",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.00050000000000000001\"} 42743",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.001\"} 42757",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.0025000000000000001\"} 42762",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.0050000000000000001\"} 42762",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.01\"} 42762",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.025000000000000001\"} 42762",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.050000000000000003\"} 42762",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.074999999999999997\"} 42762",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.10000000000000001\"} 42762",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.25\"} 42762",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.5\"} 42762",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"1\"} 42762",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"+Inf\"} 42762",
+          "gameserver_sim_group_duration_seconds_sum{game=\"cuvara\",group=\"critical\",map_id=\"map_02\"} 0.68911318300000435",
+          "gameserver_sim_group_duration_seconds_count{game=\"cuvara\",group=\"critical\",map_id=\"map_02\"} 42762",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.00050000000000000001\"} 10664",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.001\"} 10680",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.0025000000000000001\"} 10688",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.0050000000000000001\"} 10690",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.01\"} 10691",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.025000000000000001\"} 10691",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.050000000000000003\"} 10691",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.074999999999999997\"} 10691",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.10000000000000001\"} 10691",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.25\"} 10691",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.5\"} 10691",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"1\"} 10691",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"+Inf\"} 10691",
+          "gameserver_sim_group_duration_seconds_sum{game=\"cuvara\",group=\"world\",map_id=\"map_02\"} 0.26365691700000177",
+          "gameserver_sim_group_duration_seconds_count{game=\"cuvara\",group=\"world\",map_id=\"map_02\"} 10691"
+        ],
+        "gc_phase_after": [
+          "gameserver_gc_allocated_bytes_total{game=\"cuvara\",map_id=\"map_02\"} 463965312",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"0\",map_id=\"map_02\"} 24",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"1\",map_id=\"map_02\"} 8",
+          "gameserver_gc_collections_total{game=\"cuvara\",generation=\"2\",map_id=\"map_02\"} 3",
+          "gameserver_gc_heap_bytes{game=\"cuvara\",map_id=\"map_02\"} 33494400",
+          "gameserver_gc_pause_seconds_total{game=\"cuvara\",map_id=\"map_02\"} 0.20500399999999999",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.00050000000000000001\"} 42802",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.001\"} 42817",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.0025000000000000001\"} 42822",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.0050000000000000001\"} 42822",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.01\"} 42822",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.025000000000000001\"} 42822",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.050000000000000003\"} 42822",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.074999999999999997\"} 42822",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.10000000000000001\"} 42822",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.25\"} 42822",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"0.5\"} 42822",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"1\"} 42822",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"critical\",map_id=\"map_02\",le=\"+Inf\"} 42822",
+          "gameserver_sim_group_duration_seconds_sum{game=\"cuvara\",group=\"critical\",map_id=\"map_02\"} 0.6986349550000045",
+          "gameserver_sim_group_duration_seconds_count{game=\"cuvara\",group=\"critical\",map_id=\"map_02\"} 42822",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.00050000000000000001\"} 10679",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.001\"} 10695",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.0025000000000000001\"} 10703",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.0050000000000000001\"} 10705",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.01\"} 10706",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.025000000000000001\"} 10706",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.050000000000000003\"} 10706",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.074999999999999997\"} 10706",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.10000000000000001\"} 10706",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.25\"} 10706",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"0.5\"} 10706",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"1\"} 10706",
+          "gameserver_sim_group_duration_seconds_bucket{game=\"cuvara\",group=\"world\",map_id=\"map_02\",le=\"+Inf\"} 10706",
+          "gameserver_sim_group_duration_seconds_sum{game=\"cuvara\",group=\"world\",map_id=\"map_02\"} 0.26748962700000178",
+          "gameserver_sim_group_duration_seconds_count{game=\"cuvara\",group=\"world\",map_id=\"map_02\"} 10706"
+        ],
+        "limit": "counter localizes events to a scrape interval; it gives no exact event time or causal proof"
+      }
+    ]
+  },
+  "clean_start": true,
+  "disk_free_after_mib": 5661.0,
+  "clock_offsets_s": {
+    "server-before": 4e-09,
+    "server-after": 6.85e-07,
+    "generator-before": 6.27e-06,
+    "generator-after": 7.62e-07
+  },
+  "cgroup_samples": 30,
+  "cgroup_spacing_s": 1.9999983839225024,
+  "sampler_cpu": {
+    "host-sampler": {
+      "cpu_seconds": 0.35,
+      "percent_of_2vCPU": 0.2916638708779724,
+      "wall_seconds": 60.000575139187276
+    },
+    "vmstat": {
+      "cpu_seconds": 0.01,
+      "percent_of_2vCPU": 0.008333253453656356,
+      "wall_seconds": 60.000575139187276
+    },
+    "window-observer": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.000575139187276
+    }
+  },
+  "generator_sampler_cpu": {
+    "vmstat": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.00046676299996
+    },
+    "window-observer": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.00046676299996
+    }
+  },
+  "window_cpu": {
+    "planned_start": "2026-12-22T20:21:19.084000+00:00",
+    "start": {
+      "t": "2026-12-22T20:21:19.084Z",
+      "monotonic_s": 1268515.858906224,
+      "host_cpu_ticks": [
+        67991116,
+        23285,
+        9507501,
+        172797787,
+        494291,
+        0,
+        471886,
+        36407
+      ],
+      "processes": {
+        "host-sampler": {
+          "pid": 2832003,
+          "utime": 16,
+          "stime": 4,
+          "starttime": 126849507
+        },
+        "vmstat": {
+          "pid": 2832024,
+          "utime": 0,
+          "stime": 0,
+          "starttime": 126849560
+        },
+        "window-observer": {
+          "pid": 2833280,
+          "utime": 4,
+          "stime": 1,
+          "starttime": 126851164
+        }
+      },
+      "clock_ticks_per_second": 100,
+      "mem": {
+        "MemTotal": 7962800,
+        "MemFree": 1257428,
+        "MemAvailable": 5001400,
+        "Cached": 3367612,
+        "SwapTotal": 4194300,
+        "SwapFree": 3339636,
+        "Shmem": 176596
+      },
+      "vm": {
+        "pswpin": 1320779,
+        "pswpout": 2596660,
+        "oom_kill": 0
+      }
+    },
+    "end": {
+      "t": "2026-12-22T20:22:19.085Z",
+      "monotonic_s": 1268575.859481363,
+      "host_cpu_ticks": [
+        67998234,
+        23285,
+        9508685,
+        172801078,
+        494313,
+        0,
+        472141,
+        36408
+      ],
+      "processes": {
+        "host-sampler": {
+          "pid": 2832003,
+          "utime": 41,
+          "stime": 14,
+          "starttime": 126849507
+        },
+        "vmstat": {
+          "pid": 2832024,
+          "utime": 0,
+          "stime": 1,
+          "starttime": 126849560
+        },
+        "window-observer": {
+          "pid": 2833280,
+          "utime": 4,
+          "stime": 1,
+          "starttime": 126851164
+        }
+      },
+      "clock_ticks_per_second": 100,
+      "mem": {
+        "MemTotal": 7962800,
+        "MemFree": 1223100,
+        "MemAvailable": 4969104,
+        "Cached": 3369284,
+        "SwapTotal": 4194300,
+        "SwapFree": 3339636,
+        "Shmem": 176624
+      },
+      "vm": {
+        "pswpin": 1320783,
+        "pswpout": 2596660,
+        "oom_kill": 0
+      }
+    },
+    "processes": {
+      "host-sampler": {
+        "cpu_seconds": 0.35,
+        "percent_of_2vCPU": 0.2916638708779724,
+        "wall_seconds": 60.000575139187276
+      },
+      "vmstat": {
+        "cpu_seconds": 0.01,
+        "percent_of_2vCPU": 0.008333253453656356,
+        "wall_seconds": 60.000575139187276
+      },
+      "window-observer": {
+        "cpu_seconds": 0.0,
+        "percent_of_2vCPU": 0.0,
+        "wall_seconds": 60.000575139187276
+      }
+    },
+    "host_busy_percent_of_2vCPU": 69.93513604582596
+  },
+  "host_busy_procstat_pct": 69.93513604582596,
+  "container_footprint": {
+    "rpgt-q2co-gameserver": {
+      "samples": 30,
+      "cpu_med_pct_one_core": 12.175547041690615,
+      "cpu_max_pct_one_core": 26.94851818418816,
+      "memory_med_mib": 60.3125,
+      "memory_max_mib": 60.6875
+    },
+    "rpgt-q2co-gameserver-map02": {
+      "samples": 30,
+      "cpu_med_pct_one_core": 12.111499950419988,
+      "cpu_max_pct_one_core": 27.418724608384455,
+      "memory_med_mib": 54.7890625,
+      "memory_max_mib": 56.453125
+    },
+    "rpgt-q2co-gateway": {
+      "samples": 30,
+      "cpu_med_pct_one_core": 0.04995003144724412,
+      "cpu_max_pct_one_core": 0.06144935582843683,
+      "memory_med_mib": 4.72265625,
+      "memory_max_mib": 5.19921875
+    },
+    "rpgt-q2co-nakama": {
+      "samples": 30,
+      "cpu_med_pct_one_core": 0.02509998362206293,
+      "cpu_max_pct_one_core": 3.1845019951763263,
+      "memory_med_mib": 17.9453125,
+      "memory_max_mib": 22.03125
+    },
+    "rpgt-q2co-postgres-game": {
+      "samples": 30,
+      "cpu_med_pct_one_core": 0.20809643832602778,
+      "cpu_max_pct_one_core": 2.631035946534328,
+      "memory_med_mib": 37.30859375,
+      "memory_max_mib": 37.31640625
+    },
+    "rpgt-q2co-redis": {
+      "samples": 30,
+      "cpu_med_pct_one_core": 0.6256239307926151,
+      "cpu_max_pct_one_core": 2.832952289135223,
+      "memory_med_mib": 4.091796875,
+      "memory_max_mib": 4.34765625
+    },
+    "rpgt-q2co-postgres": {
+      "samples": 30,
+      "cpu_med_pct_one_core": 0.19684843260247206,
+      "cpu_max_pct_one_core": 2.6484361842651136,
+      "memory_med_mib": 43.1796875,
+      "memory_max_mib": 47.19140625
+    }
+  }
+}

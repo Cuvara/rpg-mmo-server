@@ -78,3 +78,25 @@ Syntax checks on the helpers changed since `385edcf5`: `bash -n` passed on 4 of 
 `ast.parse` (Python 3.14) passed on 16 of 16 `.py` files. `git diff --check` reports 0 lines.
 Remote VM paths in helpers and raw evidence stay by run-lead decision (not secrets); key paths,
 secret file paths, IPv4 addresses and host names are removed.
+
+## Session 5 writeback (2026-12-22)
+
+Session 5 (the co-hosted repeat with cgroup-file samplers and a measured sampler-share arm, pre-registered in
+sections 11-12 of the record) is written up as section 13 of `backend/docs/measurements/2026-12-21-q2-cohost-load.md`.
+**Verdict: INCONCLUSIVE under 11.3.** #566 stays open; the comment text is drafted in
+`docs/plans/q2-cohost-load/issue-566-comment-session5.md` and is not posted.
+
+| Item | State |
+|---|---|
+| Attempts | four stopped before any timed run (anchors `43f9c8d8`, `ee7fbee4`, `994f2b4f`, `fcc25a68`); the attempt at anchor `d5c2300a` ran all arms. Each helper fix changed no rule; section 11 is byte-identical to its registration commit |
+| Run ids | `q2co-20261222-s5-*`: 12 timed runs, 11 valid, `B-r1` INVALID (overrun increment straddles the window start), repeated as `B-r2` |
+| Absolute rules | `B-r2..r4` pass P1-P10 on both containers (tick p99 2.30-4.13 ms, 0 overruns) |
+| Drift check, sampler share | both failed (ns medians 63.0 / 72.0; shares +11.5 / -14.5 points); direct sampler CPU 0.26-0.31% of two vCPUs |
+| Overruns | none in any valid window; six counter increments: three in the INVALID `B-r1` (host 90-93% busy) and three 2-3 s after a generator start, before the windows of `B-r4` (both maps) and `Ap-r1` (`map_02`), outside P2 (record 13.7, correction of 2026-12-23); no cause assigned; session 4's offline alignment also assigns none |
+| Teardown | tenant window 2026-12-22T20:09:09Z-20:42:58Z; rules revoked (0 remaining), hold cleared, generator `stopped`, verified 20:44:18Z |
+| Doc follow-ups | `backend/docs/TIER-SIZING.md` (sources, header, 3.2 row and run 2, 4.2 Standard row, 4.2.1, 4.3 item 1, run id index), `backend/docs/READINESS-GATES.md` (G1 row), `backend/docs/READINESS-REVIEW.md` (condition 11), `backend/CHANGELOG.md` |
+| Gate state | K1 condition 11 stays **OPEN**; no passing co-hosted cell; no capacity, CCU or price (ADR-7) |
+| #566 | stays **OPEN**: it may be closed only on a PASS |
+
+Checks for this writeback: no test suites run (docs only; the verify session runs them); `git diff --check` and an
+address and key-path scan of the added lines are listed in the task report, not here.

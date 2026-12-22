@@ -159,3 +159,98 @@ tests:
                 current workload. Check CPU saturation and throttling, GC pauses,
                 and simulation-group durations first; compare SIM_CRITICAL_HZ with
                 the available CPU budget before changing rates or capacity.
+
+  # Tenant series (remote-written by the tenant-scrape agent, prometheus-tenant.yaml)
+  # carry a `tenant` label and reuse the platform `service` values. A healthy tenant
+  # gateway and game server must not mask a dead platform one: GatewayTargetDown and
+  # GameServerTargetDown fire from the platform series alone (exp label set is empty
+  # because `max()` drops every label).
+  - interval: 1m
+    input_series:
+      - series: 'up{job="gateway",service="gateway",instance="gateway:9102"}'
+        values: '0+0x10'
+      - series: 'up{job="tenant",service="gateway",tenant="acme",stack="rpg-t-acme",instance="127.0.0.1:18102"}'
+        values: '1+0x10'
+      - series: 'up{job="gameserver-container",service="gameserver",instance="gameserver-dotnet:9101"}'
+        values: '0+0x10'
+      - series: 'up{job="tenant",service="gameserver",tenant="acme",stack="rpg-t-acme",instance="127.0.0.1:18101"}'
+        values: '1+0x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: GatewayTargetDown
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: GatewayTargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: No gateway scrape target has been up for 2 minutes.
+              description: >-
+                All configured gateway targets are unreachable. Check whether the
+                gateway process is running and its metrics listener on :9102 is
+                reachable from Prometheus, then inspect startup logs and networking.
+                In a partial dev stack this also fires when no gateway was started.
+      - eval_time: 4m
+        alertname: GameServerTargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: No game server scrape target has been up for 2 minutes.
+              description: >-
+                All configured game server targets are unreachable. Check whether
+                the game server process is running and its metrics listener on :9101
+                is reachable from Prometheus, then inspect startup logs and networking.
+                In a partial dev stack this also fires when no game server was started.
+
+  # A tenant target that is down does not page as a platform target: the platform
+  # targets are up, the tenant one is not, and neither target-down alert fires.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="gateway",service="gateway",instance="gateway:9102"}'
+        values: '1+0x10'
+      - series: 'up{job="tenant",service="gateway",tenant="acme",stack="rpg-t-acme",instance="127.0.0.1:18102"}'
+        values: '0+0x10'
+      - series: 'up{job="gameserver-container",service="gameserver",instance="gameserver-dotnet:9101"}'
+        values: '1+0x10'
+      - series: 'up{job="tenant",service="gameserver",tenant="acme",stack="rpg-t-acme",instance="127.0.0.1:18101"}'
+        values: '0+0x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: GatewayTargetDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: GameServerTargetDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: GameServerMapTargetDown
+        exp_alerts: []
+
+  # Tenant tick overruns do not fire the platform overrun alert, and do not dilute or
+  # inflate the platform ratio: the tenant runs 10% overruns, the platform 3%, and the
+  # same game/map_id labels would otherwise be summed together.
+  - interval: 1m
+    input_series:
+      - series: 'gameserver_tick_duration_seconds_count{job="gameserver-container",game="cuvara",map_id="map_01"}'
+        values: '0+3600x20'
+      - series: 'gameserver_tick_overruns_total{job="gameserver-container",game="cuvara",map_id="map_01"}'
+        values: '0+108x20'
+      - series: 'gameserver_tick_duration_seconds_count{job="tenant",tenant="acme",stack="rpg-t-acme",service="gameserver",game="cuvara",map_id="map_01"}'
+        values: '0+3600x20'
+      - series: 'gameserver_tick_overruns_total{job="tenant",tenant="acme",stack="rpg-t-acme",service="gameserver",game="cuvara",map_id="map_01"}'
+        values: '0+720x20'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: GameServerTickOverrun
+        exp_alerts: []
+
+  # Tenant players online do not trigger the platform reward-path alert.
+  - interval: 1m
+    input_series:
+      - series: 'gameserver_players_online{job="tenant",tenant="acme",stack="rpg-t-acme",service="gameserver",game="cuvara",map_id="map_01"}'
+        values: '5+0x60'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: NakamaRewardPathSilent
+        exp_alerts: []
