@@ -209,18 +209,33 @@ unvalidated; `READINESS-GATES.md` G3).
 | I3 server-side soak, 3600 s, 10 sealed Go bots, trace on | `soak-i3-cloudsoak-20261209T042551Z`, control `soak-i3-cloudctrl-20261209T041457Z` | Bot interval max 85.4 ms; server handed interval p99 67.8 ms; 0 retransmits | In-VPC, not a WAN path (I3 §3.4, §7) |
 | I3-WAN, 3600 s, same bots, public internet, RTT about 141 ms | `soak-wan-i3-20261214T095017Z` | Bot interval p99 70.4 ms, max 196.6 ms; 5 shared ACK-side stalls of 102-195 ms; retransmits 0.087% of segments | One workstation in Vietnam to the Sydney server (`measurements/2026-12-14-soak-wan-i3.md` §5, §6.3) |
 | Rendered-client S09, 3600 s, shared host | `20261023T071851Z-S09-i9fl` | FAILED four assertions from one 4695 ms freeze attributed to AnyDesk startup | Lab host (`READINESS-GATES.md` G3) |
+| Rendered-client S09 attempt 5, 3600 s, 3 clients, owner workstation (2026-12-21) | `20261221T191118Z-S09-see7` | INCONCLUSIVE (14 pass, 0 fail, 1 inconclusive, 2 info); 0 gaps above 250 ms, largest 220.1 ms; `cross_client_convergence` has no `render_tick` (player without hook C4), so rule D4 not met | `docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.9; raw `loadtest/results/2026-12-21-g3-owc5-5a4eea2/` |
+| Rendered-client S09 attempt 6, 3600 s, 3 clients, owner workstation (2026-12-22, hook C4 player) | `20261222T040831Z-S09-hnio` | **PASS** (15 pass, 0 fail, 0 inconclusive, 2 info, exit 0); rule D4 met; 0 gaps above 250 ms in every class and scope, largest 221.1 ms (client 2); `cross_client_convergence` PASS (103 605 439 pairs, p95 0.0037 against 0.35, max 0.8877 against 1.0); #473 did not reproduce in this hour | `docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.10.1, §9.10.5, §9.10.6; raw `loadtest/results/2026-12-22-g3-owc6-2daf9cc/` |
 
 **Verdict reasoning:** neither server-side soak reproduced #473 (gaps up to 1.2 s) and neither
-saw a gap above the 250 ms gate value. Neither is the gate: G3 asks for a clean quiet-host
-one-hour rendered-client S09. The WAN record states "G3 is not closed" (§7). The server's
-hand-over and send stamps were on time throughout both soaks. The remaining candidates are the
-client side, the local network hop, and the VM's uninstrumented UDP receive path (WAN §6.3).
+saw a gap above the 250 ms gate value. Neither is the gate: G3 asks for a one-hour rendered-client
+S09. The WAN record states "G3 is not closed" (§7). The server's hand-over and send stamps were on
+time throughout both soaks. Attempt 6 is the rendered-client S09 that G3 asks for: run
+`20261222T040831Z-S09-hnio` PASSED (15 pass, 0 fail, 0 inconclusive, 2 info), pass rule D4 is
+met (harness PASS, 0 gaps above 250 ms, 0 host-guard events, `cross_client_convergence` PASS with
+p95 0.0037 and max 0.8877; the attempt 5 INCONCLUSIVE of `20261221T191118Z-S09-see7` was the missing
+hook C4 and is resolved), and #473 did not reproduce in that hour (record §9.10.1, §9.10.5,
+§9.10.6). The record names this PASS as evidence for closing G3 and #473; it does not close
+either. **Closing stays the owner's decision, and the G3 heading stays OPEN until the owner decides.**
+The host was the owner workstation in an announced `03:40Z 210min` window, **not the separate clean
+host that #506 tracks**: the "clean quiet host" wording of the gate is met on this path only, and
+the PASS is one hour and one run, not a replication, with three clients and no capacity claim
+(ADR-7). The 8 events of 100 ms or more (largest 221.1 ms) all had the server writing the bounding
+snapshots on time; the delay arose after the server wrote, and is consistent with the path or local
+network, not an attribution (§9.10.6).
 
 **Residual risk for a pilot:** a customer's player on a consumer ISP could see ACK-side stalls
-whose location is not established. **Owner of the open item:** #473 (open, no assignee). The
-clean-host S09 run that G3 asks for is tracked by #506 (provision a dedicated VPS; "Not started",
-needs the owner's cost authorization) and #507 (verify clean-host readiness and the soak preflight
-gates on that VPS; blocked on #506). Both are open and have no assignee.
+whose location is not established (one 221.1 ms lost-datagram gap in attempt 6, ACK-side events
+of 150 ms or more aligned with LAN-gateway ping spikes). **Owner of the closing decision:** the
+project owner (G3 and #473; #473 is open, no assignee). Whether a separate clean host is still
+needed before closing is part of that decision; it is tracked by #506 (provision a dedicated VPS; "Not started", needs the owner's cost
+authorization) and #507 (verify clean-host readiness and the soak preflight gates on that VPS;
+blocked on #506). Both are open and have no assignee.
 
 **Clean-host attempt (2026-12-17): BLOCKED, no run.** The testlab runs only on a Windows host
 with WSL (rendered players are Windows processes; P1-P7 are Windows checks). The dedicated EC2
@@ -924,9 +939,17 @@ schedules most of them inside the MVP line.
    and mix, not a capacity (ADR-7) and not an isolation verdict; it does not change the status of
    condition 9. The owner's tenants-per-host number (D3) is still not set. The hosting plan's
    two-tenants-per-host assumption is not contradicted by it (`n02-p025-r1..r3` passed).
-10. **Disclose or close G3 and G5 gaps.** Either run the rendered-client S09 on a quiet host
-    (#506, #507) and a Unity-client reconnect cell, or the pilot contract names them as
-    unmeasured (decision D5).
+10. **Disclose or close G3 and G5 gaps.** Either close them with evidence or the pilot contract
+    names them as unmeasured (decision D5).
+    *Status 2026-12-22, G3:* the rendered-client S09 now exists. Attempt 6, run
+    `20261222T040831Z-S09-hnio` (owner workstation, announced window, hook C4 player), PASSED:
+    15 pass, 0 fail, 0 inconclusive, 2 info, pass rule D4 met, `cross_client_convergence` PASS
+    (p95 0.0037, max 0.8877), largest gap 221.1 ms, #473 did not reproduce in that hour (record
+    `docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.10.1, §9.10.5, §9.10.6). The record
+    calls it evidence for closing G3 and #473; **closing stays the owner's decision and G3 stays
+    OPEN until then.** The host was not the #506 clean host; one hour, one run, three clients, no
+    capacity claim. Attempt 5 (`20261221T191118Z-S09-see7`) was INCONCLUSIVE (no hook C4). The G5
+    Unity-client reconnect cell is unchanged and still open; this status does not touch G5.
 11. **Close #557 and run the co-hosted load** before any second map-server container per tenant
     is promised (Standard; #566).
     *Status 2026-12-21: OPEN, not done.* #557 is measured, fixed and closed (TIER-SIZING §4.3,
