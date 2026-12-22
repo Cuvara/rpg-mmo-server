@@ -5859,7 +5859,8 @@ question 3 of ADR 0002 in Cuvara/hosting-platform
 Every number below that is a limit (sizes, rates, counts) is a **proposed placeholder** (open question 3).
 None of them is measured. The existing command limits they sit beside are also placeholders
 (`GameServer/Commands/CommandSession.cs:7-11`). Paths without another root are relative to
-`backend/gameserver-dotnet/`; `Netcode/` paths are in the Cuvara/Netcode repository.
+`backend/gameserver-dotnet/`. `tools/` paths are relative to the repository root, and
+`Netcode/` paths are in the Cuvara/Netcode repository.
 
 ### Context
 
@@ -6012,6 +6013,9 @@ namespace Shared.GameLogic.EngineHooks
 
 namespace Shared.GameLogic.Gameplay
 {
+    using Shared.GameLogic.Components;             // Vec3
+    using Shared.GameLogic.Content;                // ContentDatabase
+
     // Signatures only; X2 writes the member bodies.
     public readonly ref struct CommandContext      // built by the engine for each request
     {
@@ -6438,12 +6442,25 @@ The codes are frozen once shipped; a new check gets a new code.
   the JWT and join-token claims, the sealed handshake, the Redis `servers:id` hash and the
   gateway. No ADR-36 task edits them.
 - **D9 (ClickUp 86ez0fkmx, the SGL compatibility check at join) is not affected.** D9 compares
-  the client's and the server's SGL content id and engine contract version at the gateway and at
-  the game server. ADR-36 changes neither D9's fields nor its rules. An ADR-36 SGL change is
-  input to D9 in the same way as any other SGL change: it changes `SglIdentity.Id`, and it raises
-  the engine contract MINOR (decision 6). D9 then refuses a mismatched client, which is the
-  intended behaviour. The two plans share no file: ADR-36 work edits `Commands/`, `Content/`,
-  `EngineHooks/` and `Gameplay/GameplayOpcodes.cs`, and D9 edits the join and registry code.
+  the client's and the server's SGL content id and engine contract version at the gateway only.
+  The game server's join check is unchanged: it compares the SGL content id
+  (`GameServer/Server/SglIdCheck.cs`, `GameServer/Server/GameServer.cs:1783-1791`), and D9 adds
+  no engine contract check there. ADR-36 changes neither D9's fields nor its rules. An ADR-36 SGL
+  change is input to D9 in the same way as any other SGL change: it changes `SglIdentity.Id`, and
+  it raises the engine contract MINOR (decision 6). D9 then refuses a mismatched client, which is
+  the intended behaviour.
+- **The ADR-36 and D9 plans share files.** Five are on the SGL identity and release side:
+  `Shared.GameLogic/package.json`, `Shared.GameLogic/CHANGELOG.md`,
+  `Shared.GameLogic/SglIdentity.cs`, `docs/SGL-ENGINE-CONTRACT.md` and the repository-root file
+  `tools/sgl-template/engine-contract-version`. Two are game server documents: `CHANGELOG.md` and
+  `docs/API.md`. Both plans also change code in `GameServer/Content/`: X3 the content loader, D9
+  `GameManifest.cs` and a new `EngineContract.cs`. The rest is separate: ADR-36 work edits
+  `Commands/`, `EngineHooks/` and `Gameplay/GameplayOpcodes.cs`, and D9 edits the join, gateway
+  and registry code. The two plans therefore merge in sequence, not in parallel. The plan that
+  merges second first merges `develop`, then regenerates `SglIdentity.cs`
+  (`tools/sgl-identity/sgl-identity.py`) and the contract baseline
+  (`Shared.GameLogic.Contract/contract-baseline.txt` and the generated section of
+  `docs/SGL-ENGINE-CONTRACT.md`, with `SGL_CONTRACT_REGEN=1`) instead of resolving them by hand.
 - **What does change for clients is HTTP content, not wire:** the `/content` document gains the
   `customFields` key and `custom` members when a content set declares them, and its hash changes,
   as with any content change (ADR-19 decision 3).
@@ -6452,8 +6469,9 @@ The codes are frozen once shipped; a new check gets a new code.
 
 - **Engine contract version: MINOR, additive.** X2 adds `CommandHooks`, `CommandContext`,
   `CommandReply`, `CommandOutcome` and the `GameplayOpcodes` range members: `0.2` -> `0.3`
-  (`tools/sgl-template/engine-contract-version`). X3 adds `ContentHooks.ValidateCustomFields`,
-  `ContentDatabase.CustomFields`, the `ContentDatabase` constructor overload,
+  (`tools/sgl-template/engine-contract-version` at the repository root). X3 adds
+  `ContentHooks.ValidateCustomFields`, `ContentDatabase.CustomFields`, the `ContentDatabase`
+  constructor overload,
   `CustomFieldTable.TryCreate` and the custom-field types. X3 uses the same `0.3` when X2's
   bump is not yet released, and `0.4` when it is (one bump per release). No baseline line is
   removed or changed, so neither is MAJOR.
