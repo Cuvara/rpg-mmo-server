@@ -38,8 +38,8 @@ over **KCP/UDP only** (ADR-32); the gateway never carries it.
 ```
 1. Client → Gateway  MsgAuth          AuthRequest{Token}          (JWT from Nakama)
 2. Gateway → Client  MsgAuthResp      AuthResponse{OK, UserID}
-3. Client → Gateway  MsgEnterWorld    EnterWorldRequest{MapID}
-4. Gateway → Client  MsgEnterWorldResp EnterWorldResponse{ServerAddr, JoinToken, Transport, SessionKey}
+3. Client → Gateway  MsgEnterWorld    EnterWorldRequest{MapID, SglID, EngineContract}
+4. Gateway → Client  MsgEnterWorldResp EnterWorldResponse{ServerAddr, JoinToken, Transport, SessionKey, ServerSglID, ServerEngineContract}
 5. Client → Gateway  MsgDisconnect    (no payload)                (optional, graceful)
 ```
 
@@ -98,7 +98,7 @@ transport.
 | Id | Message | Precondition | Behavior |
 |----|---------|--------------|----------|
 | 1 | `MsgAuth` | none — the only frame accepted without a session | Verify JWT locally (`session.VerifyClientJWT`, shared secret, no Nakama call), admit the token's game (`gid`, absent = `cuvara`) through `GAMES`, atomically claim the session with a new owner token (TTL=1h), kick the previous login, and verify ownership before replying `MsgAuthResp{OK}`. Keys stay `session:{user_id}` for `cuvara`, `session:{game}:{user_id}` otherwise. Invalid token/payload returns `MsgAuthResp{OK:false, Error}`; an unconfigured game returns `game not configured` without session access |
-| 3 | `MsgEnterWorld` | live session | Validate `MapID` (also the dungeon content id when `PartyID` is set) against `^[A-Za-z0-9_-]{1,64}$` → require a join keyring for the session's game → least-loaded live server for **(game, `MapID`)** with `PlayerCount < Capacity`; a map with **no** live server may be allocated from that game's fleet (waited for), a map whose servers are all full is refused → 30s join token (`sid` claim = server id, `gid` for a non-default game), minted last with that game's join secret → `MsgEnterWorldResp`. The game is the session's verified `gid` (absent = `cuvara`); the request never names it (ADR-33) |
+| 3 | `MsgEnterWorld` | live session | Validate `MapID` (also the dungeon content id when `PartyID` is set) against `^[A-Za-z0-9_-]{1,64}$` → require a join keyring for the session's game → least-loaded live server for **(game, `MapID`)** with `PlayerCount < Capacity`; a map with **no** live server may be allocated from that game's fleet (waited for), a map whose servers are all full is refused → 30s join token (`sid` claim = server id, `gid` for a non-default game), minted last with that game's join secret → `MsgEnterWorldResp`. The game is the session's verified `gid` (absent = `cuvara`); the request never names it (ADR-33). Before the token, the client's `sgl_id` / `engine_contract` are checked against the chosen server; the lookup prefers a compatible server and refuses only when none is (see [SGL compatibility at EnterWorld](#sgl-compatibility-at-enterworld-added-2026-12-22)) |
 | 9 | `MsgDisconnect` | live session | Destroy the session record, half-close the socket |
 | 11 | `MsgPing` | **none — handled before the session check** | Reply `MsgPong{Timestamp echoed, ServerTime}` |
 | 12 | `MsgPong` | **none — handled before the session check** | Refresh the connection's liveness timer; on an authenticated connection also re-arm the session TTL (at most once per minute, store errors fail open) |
@@ -242,6 +242,8 @@ classified below is reported as `internal error` and logged server-side.
 | `server is starting, retry shortly` | an allocation is (or was) under way for this map but no address exists yet: the allocated pod had not registered itself when the wait window expired, or the handler's own `server.EnterWorldBudget` (18s) ran out while the allocation was still in flight — the allocation keeps running detached either way. **Retryable** — retry after a few seconds. Distinct from `all servers busy, retry shortly`, where no server was allocated at all |
 | `map is not available` | no fleet or server in this deployment hosts the requested `map_id` **for the session's game**: the pod that answered the allocation serves a different map (its fleet's `GAMESERVER_MAP_ID`) or belongs to another game, the registry index returned a server for another map or another game, or a party's cached dungeon instance belongs to another game (that mapping is released). **Terminal — do not retry**: retrying cannot change which map a fleet serves, and every retry costs a GameServer Agones never un-allocates. Distinct from `no server available for map`, which means the map exists but is full |
 | `server_transport_unsupported` | the selected game server's registry entry does not advertise `kcp` (empty, `tcp` or unknown — a stale or misconfigured deployment). Logged with the server id; no join token is minted. **Terminal until an operator fixes the deployment** — a retry lands on the same entry |
+| `sgl_version_mismatch` | the client's `sgl_id` differs from the `sgl_id` of every live server that could take it (or the client sent none and the gateway runs with `--require-sgl-id`). Sent only when servers exist and **none** is compatible. See [SGL compatibility at EnterWorld](#sgl-compatibility-at-enterworld-added-2026-12-22). **Terminal — the client must update**: a retry meets the same fleet |
+| `engine_contract_mismatch` | the SGL ids are compatible but the client's `engine_contract` is not: the MAJOR differs, the client's MINOR is ahead of the server's, either value is malformed, or the client sent none under `--require-sgl-id`. Same conditions and handling as `sgl_version_mismatch`. **Terminal — the client must update** |
 | `not implemented` | the requested transfer mode is unimplemented (e.g. dungeon) |
 | `internal error` | anything else — store failure, allocator failure, token signing failure |
 | `rate limited` | connection tripped the inbound frame limiter |
@@ -249,6 +251,94 @@ classified below is reported as `internal error` and logged server-side.
 > Changed 2026-08-06: `MsgEnterWorld` previously replied with the raw wrapped
 > error (`assign map: find servers: dial tcp 10.0.1.7:6379: ...`). Clients that
 > string-matched on `assign map: ...` must switch to the values above.
+
+## SGL compatibility at EnterWorld (added 2026-12-22)
+
+The gateway checks the client's build against the game server it would send the client
+to, **before** it mints a join token. Design and rationale: `DESIGN.md`, section
+"SGL compatibility at EnterWorld (2026-12-22)".
+
+### Fields
+
+| Message | Field (wire name) | Meaning |
+|---------|-------------------|---------|
+| `EnterWorldRequest` | `sgl_id` | The client's `Shared.GameLogic` content id (`SglIdentity.Id`, `sgl1-sha256:<hex>`). Empty = a client that predates the field |
+| `EnterWorldRequest` | `engine_contract` | The client's engine contract, `MAJOR.MINOR` (`SglIdentity.EngineContract`). Empty = a client that predates the field |
+| `EnterWorldResponse` | `server_sgl_id` | The `sgl_id` of the server named in this reply. Empty when that server's registry entry carries none |
+| `EnterWorldResponse` | `server_engine_contract` | The `engine_contract` of that server. Empty when its registry entry carries none |
+
+A client that sends one of the two request fields sends both. The game id is still not a
+request field (ADR-33). The protocol version is unchanged and `wire.proto` field numbers
+are additive, so an old client ignores the response fields and an old gateway ignores the
+request fields.
+
+### Rules
+
+For one client and one candidate server, in this order:
+
+1. **SGL id.** Client empty: not checked, or a mismatch under `--require-sgl-id`. Server
+   empty: not checked. Both set: they must be equal strings, else `sgl_version_mismatch`.
+2. **Engine contract** (evaluated only when the SGL id did not mismatch). Client empty:
+   not checked, or `engine_contract_mismatch` under `--require-sgl-id`. A client value
+   that is not `MAJOR.MINOR` (ASCII digits, one dot, 1 to 9 digits per part) is a
+   mismatch, even when the server value is empty. Server empty: not checked. A server
+   value that is not `MAJOR.MINOR` is a mismatch (compatibility cannot be proven).
+   Both well formed: compatible when the MAJORs are equal and the **server MINOR is
+   greater than or equal to the client MINOR**.
+3. Both checks ran and passed: outcome `match`. Otherwise, with no mismatch: `not_checked`.
+
+If both dimensions mismatch, the reply carries `sgl_version_mismatch`.
+
+### Server selection
+
+The gateway **prefers a compatible server**. Among the compatible servers of the map it
+applies the usual rule (least-loaded, `ServerID` tie-break; the multi-server rule of
+#203 is unchanged). It refuses with `sgl_version_mismatch` or `engine_contract_mismatch`
+only when servers exist for the map and **none** is compatible. A compatible fleet that
+is full is **not** a mismatch: the client gets `no server available for map`.
+
+The same check runs on the server that an allocation produced (after the new pod
+registers) and on the dungeon and party path, for an existing instance and a fresh one.
+A refused client does not hold a slot reservation and gets no join token.
+
+### Echo rule
+
+| Reply | `server_sgl_id` / `server_engine_contract` |
+|-------|--------------------------------------------|
+| Refusal (`sgl_version_mismatch`, `engine_contract_mismatch`) | The values of the **best candidate** server (the one the usual selection rule would have picked among all servers of the map, preferring one with capacity). The client can show "server runs X, you run Y" |
+| Success | The values of the **assigned** server, including when the client was admitted without a check |
+
+Other errors do not set the fields.
+
+### Flags and environment
+
+Flag wins over env; an invalid value is a startup error.
+
+| Flag | Env | Default | Meaning |
+|------|-----|---------|---------|
+| `--require-sgl-id` | `GATEWAY_REQUIRE_SGL_ID` | `false` | Treat an **empty** client `sgl_id` / `engine_contract` as a mismatch. Default `false` keeps legacy clients joining. An empty value on the **server** side is never a mismatch |
+| `--sgl-mismatch` | `GATEWAY_SGL_MISMATCH` | `refuse` | `refuse`: a mismatch is refused with the typed error. `warn`: a mismatch is admitted, counted as `mismatch_warned` and logged; use it to roll the check out. Case-sensitive; any other value is a startup error |
+
+Deploy manifests do not pass these flags yet; set them in the gateway's command line or
+environment.
+
+### Observability
+
+Counter `gateway_sgl_compat_total{outcome}` counts each EnterWorld that reached a
+compatibility decision, exactly once. Requests that fail earlier (not authenticated,
+undecodable, invalid map id, game not routable) are not counted.
+
+| `outcome` | Meaning |
+|-----------|---------|
+| `match` | both dimensions were checked and passed |
+| `not_checked` | no mismatch, and at least one dimension had an empty side |
+| `mismatch_refused` | refused with a typed error |
+| `mismatch_warned` | a mismatch admitted under `--sgl-mismatch=warn` |
+
+A refusal writes one `WARN` line `enter world refused: sgl compatibility` with `reason`,
+`client_sgl_id`, `client_engine_contract`, `server_id`, `server_sgl_id`,
+`server_engine_contract`, `game` and `map`. Client values are untrusted and are cut at 128
+bytes in the log. A warned admission writes one `WARN` line with the same fields.
 
 ## Session teardown
 
