@@ -1,0 +1,16 @@
+{
+  "baseline_count": 31,
+  "after_count": 32,
+  "baseline_unchanged": 31,
+  "changed_baseline": [],
+  "added": [
+    {
+      "id": "def6a67438c90f6bb7b40eccf558dabc471995d4102b3bb31fafd9f1e5a44cb0",
+      "name": "rpg-tenant-watch",
+      "state": "running",
+      "started_at": "2026-12-22T14:54:23.098158328Z",
+      "restart_count": 0,
+      "image": "quay.io/prometheus/node-exporter:v1.10.2"
+    }
+  ]
+}
