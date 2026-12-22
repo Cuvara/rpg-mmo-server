@@ -215,6 +215,46 @@ spec:
                   name: gateway-config
                   key: tls-key-path
                   optional: true
+            # --- SGL compatibility check at EnterWorld -------------------
+            # Two gateway knobs (backend/gateway/cmd/gateway/sgl_compat.go),
+            # read from OPTIONAL gateway-config keys exactly like the TLS pair
+            # above. Neither key is in 20-configmaps.yaml, so an absent key
+            # leaves the variable unset and the gateway default applies: DEFAULTS
+            # ARE UNCHANGED in every cluster.
+            #
+            #   GATEWAY_REQUIRE_SGL_ID  bool, default false. false admits a
+            #     legacy client that sends no SGL id or engine contract; true
+            #     refuses it ("sgl_version_mismatch" / "engine_contract_mismatch").
+            #   GATEWAY_SGL_MISMATCH    refuse|warn, default refuse. A client
+            #     that DOES send an id or contract and does not match is
+            #     refused; warn admits it and only logs and counts the mismatch,
+            #     for a rollout.
+            #
+            # Per-cluster opt-in by patching gateway-config (never run from
+            # here; the manifest stays as-is for dev and staging):
+            #   kubectl -n rpg-k8s-realtime patch configmap gateway-config \
+            #     --type=merge -p '{"data":{"require-sgl-id":"true"}}'
+            #   kubectl -n rpg-k8s-realtime patch configmap gateway-config \
+            #     --type=merge -p '{"data":{"sgl-mismatch":"warn"}}'
+            # then restart the gateway (env is read at start):
+            #   kubectl -n rpg-k8s-realtime rollout restart deployment/gateway
+            #
+            # BEFORE require-sgl-id=true: watch
+            # gateway_sgl_compat_total{outcome="not_checked"} go flat, i.e. no
+            # legacy client is still joining.
+            # FLIPPING require-sgl-id IN PRODUCTION IS A HUMAN DECISION.
+            - name: GATEWAY_REQUIRE_SGL_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: gateway-config
+                  key: require-sgl-id
+                  optional: true
+            - name: GATEWAY_SGL_MISMATCH
+              valueFrom:
+                configMapKeyRef:
+                  name: gateway-config
+                  key: sgl-mismatch
+                  optional: true
             - name: REDIS_ADDR
               valueFrom:
                 configMapKeyRef:
