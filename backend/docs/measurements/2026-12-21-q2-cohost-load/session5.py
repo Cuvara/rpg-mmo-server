@@ -34,6 +34,12 @@ P = s3.previous.p
 PREV = s3.previous
 
 
+# The commit that registered section 11.  Q2CO_PREREG_COMMIT may name a later
+# anchor commit (a pre-data helper fix, attempt notes in session5-1); section 11
+# must still equal this commit's section 11 byte for byte.
+REGISTRATION_COMMIT = "43f9c8d8e55c07bee15c8eaf1cc7317bd299262d"
+
+
 def preregistration_commit():
     value = os.environ.get("Q2CO_PREREG_COMMIT")
     if value:
@@ -89,20 +95,29 @@ def refuse_existing_results():
         raise PREV.Blocked("pre-registration commit is missing")
     if sp.run(["git", "merge-base", "--is-ancestor", PREREG_COMMIT, "HEAD"]).returncode != 0:
         raise PREV.Blocked("pre-registration commit is not an ancestor of HEAD")
-    committed = sp.run(["git", "show", PREREG_COMMIT + ":" + P.RECORD], capture_output=True)
+    if sp.run(["git", "merge-base", "--is-ancestor", REGISTRATION_COMMIT, PREREG_COMMIT]).returncode != 0:
+        raise PREV.Blocked("anchor commit does not descend from the section 11 registration commit")
     marker = b"## 11. Session 5 pre-registration (2026-12-22, before any session 5 data)"
-    PREV.require(committed.returncode == 0 and marker in committed.stdout, "commit contains no session 5 pre-registration")
-    registered_section = committed.stdout.split(marker, 1)[1].split(b"\n## 12.", 1)[0].replace(b"\r\n", b"\n").strip()
-    current_section = (PREV.REPO / P.RECORD).read_bytes().split(marker, 1)[1].split(b"\n## 12.", 1)[0].replace(b"\r\n", b"\n").strip()
-    PREV.require(registered_section == current_section, "section 11 differs from the committed pre-registration")
+
+    def section11(blob):
+        return blob.split(marker, 1)[1].split(b"\n## 12.", 1)[0].replace(b"\r\n", b"\n").strip()
+    current_record = (PREV.REPO / P.RECORD).read_bytes()
+    PREV.require(marker in current_record, "record contains no session 5 pre-registration")
+    for ref in (REGISTRATION_COMMIT, PREREG_COMMIT):
+        committed = sp.run(["git", "show", ref + ":" + P.RECORD], capture_output=True)
+        PREV.require(committed.returncode == 0 and marker in committed.stdout, "commit contains no session 5 pre-registration")
+        PREV.require(section11(committed.stdout) == section11(current_record),
+                     "section 11 differs from the committed pre-registration " + ref[:7])
     for name in ("session5.py", "standard-arm5.sh", "standard-gen5.sh", "host-sampler5.py", "analyze5.py", "summarize5.py"):
         relative = (ROOT / name).relative_to(PREV.REPO).as_posix()
         archived = sp.run(["git", "show", PREREG_COMMIT + ":" + relative], capture_output=True)
         PREV.require(archived.returncode == 0 and archived.stdout.replace(b"\r\n", b"\n") == (ROOT / name).read_bytes().replace(b"\r\n", b"\n"),
                      "helper differs from pre-registration commit: " + name)
-    existing = [path for path in (PREV.REPO / "backend/loadtest/results").glob("*/session5-*/*") if path.exists()]
+    # Section 11 wording: no session5-* results under 2026-12-22-q2co-<shortsha>/
+    # of the anchor commit.  Earlier anchors' attempts stay in their own dirs.
+    existing = [path for path in RESULTS_ROOT.glob("session5-*/*") if path.exists()]
     if existing:
-        raise PREV.Blocked("session 5 evidence already exists; a rerun requires a new pre-registration")
+        raise PREV.Blocked("session 5 evidence already exists for anchor %s; a rerun requires a new anchor commit" % SHORTSHA)
 
 
 def check_smoke_window():
@@ -138,7 +153,7 @@ def preflight5(self):
     PREV.require(sp.run(["git", "rev-parse", PREREG_COMMIT], capture_output=True).returncode == 0,
                  "pre-registration commit is not available")
     PREV.write("session/source.json", {"at": now().isoformat(), "source_commit": PREREG_COMMIT,
-                "registration_commit": PREREG_COMMIT})
+                "registration_commit": REGISTRATION_COMMIT, "anchor_commit": PREREG_COMMIT})
     self.discover()
     PREV.require(self.server["State"]["Name"] == "running", "server not running")
     PREV.require(self.server["VpcId"] == self.generator["VpcId"] and

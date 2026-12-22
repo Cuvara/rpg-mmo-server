@@ -109,7 +109,11 @@ def tenant_sample(port: int) -> tuple[dict[str, object] | None, dict[str, object
     try:
         buckets: dict[str, float] = {}
         total = count = None
-        overruns = sent = None
+        # The server exports gameserver_tick_overruns_total only after its first
+        # increment (session 5 attempt 1: absent on both idle maps and after a
+        # 5-player smoke). A complete scrape without the series therefore reads
+        # 0, as host-sampler4.py did; overruns_series_present keeps the raw fact.
+        overruns, overruns_present, sent = 0.0, False, None
         call0, utc0 = time.monotonic(), now()
         for line in get(base + "/metrics").splitlines():
             if line and not line.startswith("#") and any(word in line.lower() for word in ("gc", "phase", "group_duration")):
@@ -122,12 +126,14 @@ def tenant_sample(port: int) -> tuple[dict[str, object] | None, dict[str, object
             elif line.startswith("gameserver_tick_duration_seconds_count"):
                 count = float(line.rsplit(" ", 1)[1])
             elif line.startswith("gameserver_tick_overruns_total"):
-                overruns = (overruns or 0.0) + float(line.rsplit(" ", 1)[1])
+                overruns += float(line.rsplit(" ", 1)[1])
+                overruns_present = True
             elif line.startswith("gameserver_snapshots_sent_total"):
                 sent = (sent or 0.0) + float(line.rsplit(" ", 1)[1])
-        if buckets and total is not None and count is not None and overruns is not None:
+        if buckets and total is not None and count is not None:
             hist = {"le": buckets, "sum": total, "count": count,
-                    "overruns": overruns, "snapshots_sent": sent,
+                    "overruns": overruns, "overruns_series_present": overruns_present,
+                    "snapshots_sent": sent,
                     "attribution_metrics": raw_attribution}
         calls.append({"instrument": "metrics", "start_utc": utc0, "end_utc": now(),
                       "start_monotonic_s": call0, "end_monotonic_s": time.monotonic()})
