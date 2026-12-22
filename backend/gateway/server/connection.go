@@ -55,6 +55,12 @@ type ClientConn struct {
 	// enter-world reply. Guarded by mu; identity expiry preserves it so the
 	// refusal reply can still consume the pending measurement.
 	sessionSetupStart time.Time
+	// authenticatedAt is when the current identity's MsgAuth arrived. Unlike
+	// sessionSetupStart it is not consumed by enter-world: the moderation
+	// eviction compares it with the action time (ModerationKickGrace), so a
+	// login after a ban or kick is never evicted by that action. Guarded by mu,
+	// set and cleared with userID.
+	authenticatedAt time.Time
 
 	sendCh chan messages.Envelope
 	done   chan struct{}
@@ -100,6 +106,12 @@ type ClientConn struct {
 	// silently suppress the line for a genuine auth rejection later on the same
 	// connection. Read-loop goroutine only, like the two above.
 	loggedUnversioned bool
+
+	// loggedModerationOpen latches the warning that a login was admitted
+	// because the moderation check failed open. A client may loop MsgAuth on
+	// one socket while Nakama is down, so the line is bounded like the latches
+	// above. Read-loop goroutine only.
+	loggedModerationOpen bool
 
 	// lastSessionRefresh is when a MsgPong last re-armed the session TTL, used
 	// to bound pong-driven store writes to one per sessionRefreshInterval. Zero
@@ -302,6 +314,10 @@ func (c *ClientConn) setAuthenticatedGameAt(userID, characterID, game string, st
 	c.sessionToken = token
 	c.state = StateAuthenticated
 	c.sessionSetupStart = start
+	if start.IsZero() {
+		start = time.Now()
+	}
+	c.authenticatedAt = start
 }
 
 // takeSessionSetupStart consumes the pending auth-to-redirect measurement.
@@ -392,6 +408,7 @@ func (c *ClientConn) clearSessionIdentity() (game, userID, token string) {
 	c.sessionToken = ""
 	c.userID = ""
 	c.characterID = ""
+	c.authenticatedAt = time.Time{}
 	c.state = StateConnected
 	return game, userID, token
 }
@@ -417,6 +434,16 @@ func (c *ClientConn) firstAuthFailure() bool {
 	first := !c.loggedAuthFail
 	c.loggedAuthFail = true
 	return first
+}
+
+// firstModerationOpenNotice reports whether this is the first fail-open
+// moderation admission on the connection, and latches it.
+func (c *ClientConn) firstModerationOpenNotice() bool {
+	if c.loggedModerationOpen {
+		return false
+	}
+	c.loggedModerationOpen = true
+	return true
 }
 
 // firstUnversionedNotice reports whether this is the first time this connection

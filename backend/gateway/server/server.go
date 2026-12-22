@@ -111,6 +111,13 @@ type Gateway struct {
 	// players. Immutable after the gateway starts serving.
 	minProtocolVersion uint32
 
+	// moderation answers "is this user banned in this game" at MsgAuth
+	// (ADR-37 decision 3). Nil skips the check; cmd/gateway logs that once at
+	// startup. moderationPolicy decides a check that errors or times out.
+	// Immutable after New.
+	moderation       ModerationChecker
+	moderationPolicy ModerationPolicy
+
 	mu        sync.Mutex
 	listener  net.Listener
 	conns     map[*ClientConn]struct{}
@@ -980,6 +987,14 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 		return
 	}
 	userID := claims.UserID
+	// The moderation check runs before ClaimGameSession: a banned user must get
+	// no session, and must not evict a live login through the duplicate path.
+	if refusal, latency := g.checkModeration(cc, game, userID); refusal != "" {
+		latencyResult = latency
+		g.metrics.AuthResult(game, false)
+		g.sendAuthRefusalAndClose(cc, refusal)
+		return
+	}
 	// The character this login plays (ADR-31). Nakama checked ownership when it
 	// minted the token; the gateway only carries the claim forward into the join
 	// token. Empty = the account's default character (every pre-protocol-3 token).
@@ -1098,6 +1113,10 @@ func (g *Gateway) logAuthFailure(cc *ClientConn, level slog.Level, userID, reaso
 // evicted.
 const (
 	KickReasonDuplicateLogin = "duplicate_login"
+	// KickReasonAccountBanned evicts a user after a moderation ban (ADR-37).
+	KickReasonAccountBanned = "account_banned"
+	// KickReasonModeratorKick evicts a user after a moderation kick (ADR-37).
+	KickReasonModeratorKick = "moderator_kick"
 )
 
 // kickLocalUser finds a local connection for userID and evicts it with
