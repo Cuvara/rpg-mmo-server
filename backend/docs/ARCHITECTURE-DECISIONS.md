@@ -3796,6 +3796,7 @@ description is "open-world maps + instanced dungeons"; half of it has no plumbin
 | 24 | Meta-hop (Nakama) confidentiality | **Nakama terminates TLS itself** (`--socket.ssl_certificate`), behind `NAKAMA_TLS_CERT`/`NAKAMA_TLS_KEY`, **defaulting off** and pinned at every deploy path; `NAKAMA_URL` moves to `https://` in the same change because the **C# game server is a second consumer of this hop** (`NakamaClient.cs`, compose only — absent under Agones). Measured: the flag covers port 7350 **including the `/ws` realtime socket**, TLS-only, and does **NOT** cover the console (7351) or metrics (9100), both published on `0.0.0.0` in compose; upstream explicitly warns against direct SSL termination and we take it anyway because an edge terminator buys nothing on a single-node box. **The larger finding is not confidentiality**: both Nakama static keys sit at their published defaults and both authenticate — `defaulthttpkey` reaches the server-only reward and leaderboard RPCs — and `cd.yml` never wrote `NAKAMA_HTTP_KEY` at all, so every deployed compose environment ran the default. CD now fails on a missing or default key. **No `InsecureSkipVerify` anywhere, including dev**: dev runs the flag off rather than on with a disabled check. Credentials in URLs (the `/ws` token, `http_key`) survive TLS into access logs and are an upstream API shape we cannot fix |
 | 25 | Game-server identity | **Accepted 2026-09-12; BACKEND IMPLEMENTED 2026-09-13** (decisions 1-5; decision 6 as a reporting contract that resolves to the weaker truth everywhere, because ADR-23 TLS is off; decisions 7-8 outstanding, and the Unity IL2CPP probe has NOT been run). The game server signs the sealed handshake with an **Ed25519 key it generates per pod at startup**, whose public half travels pod -> registry -> gateway -> `enter_world_resp`. Replaces a residual that no configuration can close: the ADR-22 binding is a **symmetric** HMAC under `JOIN_TOKEN_SECRET` (`SealedTranscriptSigner.cs:21-32`, `SealedCrypto.cs:98-107`), which is the key the gateway **mints join tokens with** (`gateway/transfer/join_token.go:17-23`, `shared/config/config.go:25-28`) - so a client able to verify is a client able to forge, and `binding_verified=false` (`shared/sealed/client.go:101-120`) is permanent for every shipped player. Consequence today: the sealed hop is confidential against a **passive** eavesdropper and offers **nothing** against an active one. Per-pod, not per-fleet, because the peer is an Agones replica whose address is composed at scheduling time (ADR-16): rotation is pod replacement, and a fleet-wide private key mounted into the most player-exposed process is the worst-isolated secret available. **The key is delivered over the gateway hop, so it is exactly as trustworthy as that hop** - plaintext everywhere today, ADR-23's TLS implemented and off because it needs certificate distribution - therefore a client reports `server_identity_verified` only when the key arrived over an authenticated hop, and reports the weaker truth otherwise. New field numbers only (`server_signature = 4`); the transcript bytes do not change; old clients do not break; no negotiation, no fallback. **TLS on the gameplay hop rejected** (no stable address to certify, deletes machinery live in production, does not apply to KCP), **pinning a fleet key in the player rejected as the default** (rotation becomes an app-store release - ADR-23 Option B), **doing nothing rejected** (an always-false boolean is a dead end, not a backlog item). Ed25519 under Unity IL2CPP is an unrun go/no-go probe, asserting the NEGATIVE case |
 | 26 | Dungeon instancing | **Accepted 2026-09-12 as the target model; NOT implemented.** Implements ADR-14 stage 6. Entry reuses `MsgEnterWorld` with a new **`party_id`**; there is no `MsgEnterDungeon`, because a second message type duplicates the auth, budget, rate-limit and error paths `handleEnterWorld` already owns. **The instance is keyed by the PARTY, not the content id** (`dungeon:party:{party_id} -> ServerInfo`): the first member allocates, the rest are handed the same address. **ADR-2 does not apply and must not be extended to cover it** - two servers on one `map_id` split a shared world, whereas each dungeon instance is a distinct logical world by design; keying by content would give the whole game one shared dungeon. Membership is verified against Nakama's `party_get` over the internal HTTP key **once per entry, never per tick**, and is **not mirrored** into the gateway or Redis - a mirror of an authority is a second authority that disagrees under partition. **A "checkpoint" here is the player at the boundary, not encounter progress**: a crash costs the run and nothing of the character, and the `dungeon_checkpoints` table named in `shared/CLAUDE.md` stays deferred, because it is only worth building once there is an encounter worth losing. **A dungeon server must not save `map_id` or position** - `player_states` holds one row per player and `PlayerSpawn` discards another map's coordinates, so a normal save would stamp the dungeon over the origin and silently teleport the player to a spawn point as the price of entering; the cost of that choice is that **position inside a dungeon is not durable**. The pod **shuts itself down** when the last member's 60s hold expires, because the pod is the only party that knows both facts and a pod outliving its party can never be allocated again. Return is the existing `MsgTransferMap`. **The measured allocation leak is CLOSED (2026-09-13):** a pod allocated and then never joined never satisfied decision 6 (`everHadPlayer` stays false) and Agones does not reclaim an Allocated pod, so the instance leaked. A second rule, `ShouldShutdownUnjoinedInstance`, is the **exact complement of decision 6 on `everHadPlayer`** -- the two can never both fire -- and releases a dungeon pod that has been `Allocated` (read from the sidecar's `status.state`, not assumed) for longer than `GAMESERVER_JOIN_DEADLINE_SECONDS` with no player and no handshake in flight. **90s, not the 30s join-token TTL the ADR proposed**: the gateway mints that token *after* allocating and after a 15s registration wait, so the last legitimate arrival is ~45s past `Allocated`. `Stopwatch`, never wall clock (#153). **A dungeon pod self-registers NOTHING** - `RegistrationService` writes `servers:map:{map_id}` for every server today and nothing gates it on mode, which on a dungeon pod would both advertise an instance to `FindServer` and, on a fleet pinning no map id, write the empty key. Notable knock-on: a dungeon fleet pins **no** `GAMESERVER_MAP_ID`, so it is the first fleet here that **should** carry spare Ready pods and ADR-18's `cluster.autoscaler` check must not fail it. Rejected: a new message type, content-keyed instances, mirrored membership, encounter checkpoints now, saving normally, a sweeper |
+| 36 | Customer commands and content fields | **Accepted (approved-by: owner, 2026-12-22, via parent run lead)**; open questions in ADR-36 stay as follow-ups. Customer request opcodes **1000-1999** and push opcodes **2000-2999** on the existing command channel, disjoint from Cuvara requests 1-99 and Cuvara pushes (narrowed to 100-999; no shipped number moves); an unregistered customer opcode is answered `unknown_opcode`. Handlers are static bodies of a new `Shared.GameLogic.EngineHooks.CommandHooks`, read into a table at boot, so a customer adds a command with no engine change; v1 handlers reply and push to the caller and keep per-connection bytes, and change no world, store or economy state. Engine-enforced payload cap, shared per-connection bucket plus 8 customer rate classes, `unknown_opcode` / `invalid_payload` / `rate_limited`, metrics without an opcode tag. Custom content fields are declared in `custom-fields.json`, carried inline under `custom`, validated at boot and by the builder with `CF` codes, and read through `ContentDatabase.CustomFields`. `wire.proto`, `protocol_version` and the join path do not change (D9 unaffected). Engine contract MINOR `0.2` -> `0.3`. Limits are proposals, not measurements |
 
 ---
 
@@ -5843,3 +5844,662 @@ delivery inbox. The kill-reward batcher stays in memory in v1; its durable outbo
 - **S**: tell the hosting builder about contract 0.2 (ADR 0002 section 1); `SglTools/engine-contract.txt` carries it in each export.
 
 **Note 2026-12-14 (drill L12).** [`deploy/docs/drills/2026-12-14-sgl-e2e-l12.md`](../deploy/docs/drills/2026-12-14-sgl-e2e-l12.md) is the first end-to-end proof of the SGL identity check on a tenant: a customer SGL with one changed damage rule and its golden vectors was built into a game server image and deployed to a test tenant with the tenant scripts. The server applied the new rule (16 per hit, control 8, 8 again after rollback), a client with the old SGL id was refused with `sgl_version_mismatch`, and the rollback took 4.68 s. The Hub path remains **unproven**: no build id or release id exists, because no hosting-platform server implements builds, releases or rollback ([hosting-platform#6](https://github.com/Cuvara/hosting-platform/issues/6)) and the VM Hub has no hosting integration ([StudioHub#15](https://github.com/Cuvara/StudioHub/issues/15)). The drill also did not exercise the gateway TLS hop (rpg-mmo-server#564) or a Unity client.
+
+---
+
+## ADR-36 — Customers add commands and content fields through engine hooks, not engine changes
+
+**Status:** Accepted (approved-by: owner, 2026-12-22, via parent run lead). The
+[open questions](#adr-36-open-questions-for-the-owner) stay open as follow-ups; an answer that
+changes a decision amends this record. Extends ADR-30 (command channel) and ADR-35 (engine
+hooks, stub gate), and applies ADR-19 (content is data) to customer data. Answers open
+question 3 of ADR 0002 in Cuvara/hosting-platform
+(`docs/decisions/0002-customer-game-logic-deploy.md`). ClickUp X1 86ez0fkn8.
+
+Every number below that is a limit (sizes, rates, counts) is a **proposed placeholder** (open question 3).
+None of them is measured. The existing command limits they sit beside are also placeholders
+(`GameServer/Commands/CommandSession.cs:7-11`). Paths without another root are relative to
+`backend/gameserver-dotnet/`; `Netcode/` paths are in the Cuvara/Netcode repository.
+
+### Context
+
+A customer keeps `Shared.GameLogic` (SGL) in their own Unity project and replaces its
+source. The platform compiles a per-tenant NativeAOT game server engine against that
+source (ADR-35; ADR 0002 section 3). ADR-35 lets a customer change a **rule body** without
+an engine change. It does not let a customer add a **command** or a **content field**:
+
+- **Commands.** The command channel (ADR-30 decision 4) carries
+  `CommandRequest { seq, opcode, payload }`, `CommandResult { seq, ok, error, payload }` and
+  `ServerPush { opcode, payload }` (`backend/shared/proto/wire.proto:1045-1071`). Opcodes are
+  `Shared.GameLogic/Gameplay/GameplayOpcodes.cs`: requests 1-99 (1-8 shipped), pushes "100
+  and up" (100-102 shipped), numbers frozen once shipped (`:9-10`). The router accepts only
+  `GameplayOpcodes.IsKnownRequest` (`GameServer/Commands/CommandRouter.cs:154`), and every
+  handler is a `case` in `CommandRouter.ExecuteAsync` (`CommandRouter.cs:195-275`), which is
+  engine code. ADR 0002 section 1 therefore lists a new opcode as "an engine change
+  request, not a customer change", and its open question 3 asks whether customers must be
+  able to add commands themselves.
+- **Content fields.** Content is JSON in `backend/content/` (ADR-19). The server parses it
+  into engine DTOs with a source-generated `System.Text.Json` context
+  (`GameServer/Content/ContentJson.cs:24-60`, `:301-306`) and builds the SGL schema types
+  (`Shared.GameLogic/Content/`). A new field needs a DTO member, a schema member and a
+  parser change, so it is also an engine change (ADR 0002 section 1, "Content schema" row).
+  The context sets no `UnmappedMemberHandling`, so a field the engine does not know is
+  **ignored without a message** today (`ContentJson.cs:301-306`), and the loader reads only
+  the files it names (`GameServer/Content/ContentLoader.cs:130-145`).
+
+Facts about the current command path that this decision builds on:
+
+- **Threads.** `OnRequest` runs on the connection's read loop and does only decode, version
+  gate, rate limit, opcode check and enqueue. Handlers run on a per-connection worker task on
+  the thread pool, one request at a time in arrival order, never on the tick thread
+  (`CommandRouter.cs:24-39`, `:122-164`; `CommandSession.cs:99-119`).
+- **Rate limit.** There is **one token bucket per connection** for every opcode,
+  `CommandLimits.BurstCapacity = 10` and `RefillPerSecond = 5.0`, plus a queue of
+  `MaxQueued = 8` (`CommandSession.cs:12-28`, `:86-97`). There is **no per-opcode limit**.
+  ADR-30's consequences say "the command router validates and rate-limits per opcode"; the
+  code limits per connection only. This record does not change that sentence of ADR-30; it
+  states the per-opcode rule for the customer range (decision 3).
+- **Size.** No per-command payload cap exists. The only bound is the frame cap,
+  `WireProtocol.MaxMessageSize = 1 << 20` (`GameServer/Net/WireProtocol.cs:76`).
+- **Errors.** `GameplayErrors` has `unknown_opcode`, `invalid_payload`, `rate_limited`,
+  `unavailable` and opcode-specific codes (`GameplayOpcodes.cs:65-108`). A handler exception
+  is answered `unavailable` (`CommandRouter.cs:179-184`).
+- **Metrics.** `gameserver.commands.received`, `.accepted` and `.rejected{reason}`
+  (`GameServer/Observability/GameMetrics.cs:517-527`). `RecordCommandRejected` caches one tag
+  set and one counter per distinct reason string (`GameMetrics.cs:1644-1656`), so the reason
+  must stay a small fixed vocabulary. A customer error code passed straight through would
+  grow that cache and the series count without bound.
+- **Pushes.** The server sends pushes on the control lane before the `CommandResult`
+  (`CommandRouter.cs:655-667`; `docs/API.md` "Command channel", ordering rule). The Netcode
+  client raises every `ServerPush` to the application without an opcode filter
+  (`Netcode/Runtime/Client/GameSessionClient.cs:731-735`, Cuvara/Netcode `develop`), so a new
+  push opcode needs no Netcode change to arrive.
+- **Client content reader.** The Netcode reader reads named members and ignores others
+  (`Netcode/Runtime/Content/ContentJsonReader.cs:58-94`), so an extra member on an entry
+  does not break a current client.
+
+### Decision 1 — A reserved customer opcode range, disjoint from the Cuvara ranges
+
+| Range | Owner | Direction | Shipped today |
+|---|---|---|---|
+| `0` | — | never sent, always refused | — |
+| `1-99` | Cuvara | requests | 1-8 |
+| `100-999` | Cuvara | pushes | 100-102 |
+| **`1000-1999`** | **customer** | **requests** | — |
+| **`2000-2999`** | **customer** | **pushes** | — |
+| `3000` and up | reserved, unassigned | — | — |
+
+- **The numbers are frozen** from the SGL release that ships them, like every shipped opcode
+  (`GameplayOpcodes.cs:9`). They are **contract constants**, the class (a) kind that ADR-35
+  decision 3 gives `GameConstants.DefaultTickRate`: they are wire values, so they stay
+  `const` and their values are in the baseline. A customer may not change them.
+- **The Cuvara push range is narrowed from "100 and up" to 100-999.** No shipped number moves:
+  `FirstPush = 100` stays, and `IsKnownPush` already accepts only 100-102
+  (`GameplayOpcodes.cs:51-57`). Only the remark at `GameplayOpcodes.cs:10` changes.
+- **One number never names both a request and a push**, which keeps the existing rule
+  (`GameplayOpcodes.cs:10`).
+- Every customer opcode fits a 2-byte protobuf varint, like Cuvara opcodes above 127.
+- **Additions to `GameplayOpcodes`**, append only (X2):
+
+  ```csharp
+  public const uint LastRequest = 99;              // last Cuvara request number
+  public const uint LastPush = 999;                // last Cuvara push number
+  public const uint FirstCustomerRequest = 1000;
+  public const uint LastCustomerRequest = 1999;
+  public const uint FirstCustomerPush = 2000;
+  public const uint LastCustomerPush = 2999;
+  public static bool IsCustomerRequest(uint opcode) => opcode >= FirstCustomerRequest && opcode <= LastCustomerRequest;
+  public static bool IsCustomerPush(uint opcode) => opcode >= FirstCustomerPush && opcode <= LastCustomerPush;
+  ```
+
+**What the server answers.**
+
+| Request opcode | Answer |
+|---|---|
+| Customer request opcode that the customer SGL does not register | `unknown_opcode`, `seq` echoed, nothing runs. The same answer a newer client gets from an older server today (`GameplayOpcodes.cs:67`) |
+| Customer **push** number (2000-2999) sent as a request | `unknown_opcode` |
+| `3000` and up, or an unshipped Cuvara number | `unknown_opcode` (unchanged) |
+| Any opcode from a peer below protocol 3 | `unknown_opcode`, reason `protocol_version` (unchanged, `CommandRouter.cs:139-146`) |
+
+The client cannot tell "not registered" from "older server". That is deliberate: in both cases
+the answer to the client is "this server does not serve that command".
+
+### Decision 2 — `CommandHooks`: static hook bodies, a table the engine builds at boot
+
+**Where.** A fifth engine hook class, `Shared.GameLogic/EngineHooks/CommandHooks.cs`, namespace
+`Shared.GameLogic.EngineHooks`, beside `CombatHooks`, `StatusHooks`, `TuningHooks` and
+`ContentHooks` (ADR-35 decision 1). The value types it names go in
+`Shared.GameLogic/Gameplay/`. All of them are class (a) in `classification.tsv`.
+
+**Frozen signatures** (C# 9, `netstandard2.1;net10.0`; X2 writes them exactly):
+
+```csharp
+namespace Shared.GameLogic.EngineHooks
+{
+    public static class CommandHooks
+    {
+        // True when this SGL handles customer request `opcode` (1000-1999).
+        // Default: no customer command is registered.
+        public static bool IsRegistered(uint opcode) => false;
+
+        // Rate class 0-7 of a registered opcode (decision 3). Default 0.
+        public static int RateClass(uint opcode) => 0;
+
+        // Limit of one rate class (decision 3). The engine clamps both values.
+        public static void RateLimit(int rateClass, out int burst, out int refillPerMinute)
+        {
+            burst = 5;
+            refillPerMinute = 120;
+        }
+
+        // Runs one admitted customer request. Synchronous; writes only into `context.SessionState` and `reply`.
+        public static CommandOutcome Handle(
+            uint opcode, ReadOnlySpan<byte> payload, in CommandContext context, ref CommandReply reply) =>
+            CommandOutcome.Fail(GameplayErrors.UnknownOpcode);
+    }
+}
+
+namespace Shared.GameLogic.Gameplay
+{
+    // Signatures only; X2 writes the member bodies.
+    public readonly ref struct CommandContext      // built by the engine for each request
+    {
+        public CommandContext(string userId, string characterId, uint protocolVersion,
+            bool hasPosition, Vec3 position, ContentDatabase content, Span<byte> sessionState);
+        public string UserId { get; }
+        public string CharacterId { get; }          // "" when no character is bound
+        public uint ProtocolVersion { get; }
+        public bool HasPosition { get; }
+        public Vec3 Position { get; }               // read once per request, through the world's locked API
+        public ContentDatabase Content { get; }     // immutable; includes the custom fields (decision 4)
+        public Span<byte> SessionState { get; }     // this connection's customer bytes (below)
+    }
+
+    public ref struct CommandReply                 // over engine-owned buffers
+    {
+        public CommandReply(Span<byte> response, Span<byte> pushBuffer, int maxPushes);
+        public Span<byte> Response { get; }         // capacity = the response cap
+        public int ResponseLength { get; set; }
+        public bool TryAddPush(uint opcode, ReadOnlySpan<byte> payload); // false outside 2000-2999 or over a cap
+        public int PushCount { get; }
+        public bool TryGetPush(int index, out uint opcode, out ReadOnlySpan<byte> payload); // engine side
+    }
+
+    public readonly struct CommandOutcome
+    {
+        public static CommandOutcome Ok { get; }
+        public static CommandOutcome Fail(string error);
+        public bool IsOk { get; }
+        public string Error { get; }                // "" when ok
+    }
+}
+```
+
+The context and reply are structs so that a later field is an additive constructor overload
+and property (MINOR), and the `Handle` signature does not change. Removing or retyping any
+member is MAJOR (ADR-35 decision 5).
+
+**How a customer registers a handler.** The customer edits the bodies of `IsRegistered`,
+`RateClass`, `RateLimit` and `Handle` in their SGL, usually a `switch` on the opcode that calls
+their own code. The per-tenant build already compiles the unchanged engine source against the
+customer SGL (ADR-35, ADR 0002 section 3), so this needs **no engine source change, no engine
+release and no Cuvara engine rebuild** beyond the tenant build that every SGL change already
+triggers.
+
+**The table is built once, at boot.** At startup the engine calls `IsRegistered` for each of
+the 1000 customer request numbers, `RateClass` for each registered one and `RateLimit` for each
+rate class in use. It keeps the answers in fixed arrays (a registered flag and a rate class per
+opcode, one limit per class). After that, the read loop decides "registered" and "which bucket"
+with an array lookup, and **customer code never runs on the read loop**. Boot fails, with the
+opcode and the value, when a hook throws, when `RateClass` returns a value outside 0-7, or when
+`RateLimit` returns a burst or refill below 1. Values above the engine ceilings (decision 3) are
+clamped and logged at Warning. The startup log states how many customer opcodes are registered.
+
+**Why static bodies and not a run-time registration table.** The same reasons as ADR-35
+decision 2: the replacement point is source the tenant build compiles, nothing is swapped at
+run time, and a registration table needs a mutable static and an init call that is itself a
+hook. The boot-time table above gives the read loop the speed of a table without a mutable
+registration API.
+
+**Zero allocation on the dispatch path.** The dispatch path is the range check, the table
+lookup, the rate-class bucket and the `Handle` call. It allocates nothing per request:
+
+- `Handle` takes `ReadOnlySpan<byte>` over the request's existing payload bytes, and its
+  context and reply are `ref struct`s over engine-owned buffers.
+- The per-connection buffers (session state, response, pushes) and the eight rate-class buckets
+  are allocated **once**, with the connection's first customer command, and reused.
+- No closure, delegate, boxing, LINQ or `async` is on the path. `Handle` is synchronous, so the
+  `ref struct`s never cross an `await`.
+
+The existing reply path still allocates what it allocates today for every command: the decoded
+`CommandRequest`, one `byte[]` for the result payload and the envelope
+(`CommandRouter.cs:639-653`). This record does not change that. X2 proves the dispatch part with
+an allocation test in the pattern of the tick allocation test. The customer's own `Handle` body
+is not checked for allocation. Zero allocation there is a recommendation, because the command
+worker is not the tick thread (ADR-10 and ADR-13 make the rule for the tick).
+
+**NativeAOT, C# 9 and `netstandard2.1`.** `ref struct`, `readonly ref struct`, `in` and `Span<T>`
+are C# 7.2 and `netstandard2.1`. Nothing needs `unsafe`, function pointers, reflection, dynamic
+loading, `record struct` (C# 10) or static abstract members (C# 11). A customer assembly cannot be
+loaded at run time under NativeAOT (ADR-11), and `builder/sgl-scan` bans assembly loading anyway
+(ADR 0002 section 3, step 3).
+
+**What a handler may read.** The request payload; the `CommandContext` (user id, bound character
+id, peer protocol version, the caller's position captured once per request, the immutable
+`ContentDatabase` with its custom fields); the connection's `SessionState`; its own `static
+readonly` data.
+
+**What a handler may change.**
+
+- **The reply:** response bytes up to the response cap, and up to the push count cap of pushes
+  **in the customer push range, to the requesting connection only**. `TryAddPush` returns false
+  for any other opcode, so a customer handler cannot send a Cuvara push such as
+  `InventoryChanged` (100) or `ResourcesChanged` (101).
+- **`SessionState`:** a fixed block of bytes per connection, zeroed when the connection is
+  created and discarded when it closes. It is **not persisted** and does not survive a
+  reconnect or a map transfer. The engine passes a scratch copy and keeps it only when the
+  outcome is `Ok`, so a failed or throwing handler leaves the previous state.
+
+**What a handler may not change.** The world or any ECS state, the character store, the
+economy core or any balance, other connections, and mutable static state. The handler runs on
+the thread pool, concurrently with the tick and with other connections' handlers, so a mutable
+static is a data race. In v1 the engine cannot enforce the static rule; a `sgl-scan` rule is a
+follow-up. A customer command that must change game state (grant a resource, move an item,
+apply a status) is **not** in v1 (open question 2).
+
+**Outcome rules.** `Ok` sends the pushes in order, then the `CommandResult` with `ok = true`
+and the response bytes, the same ordering as the Cuvara commands (`docs/API.md`, "Command
+channel"). `Fail(code)` sends no push and answers `ok = false` with `code`. A code must match
+`^[a-z][a-z0-9_]{0,31}$`; any other code, an exception, or a `ResponseLength` outside the buffer
+is answered `unavailable` and logged at Warning with the opcode. The `GameplayErrors` codes keep
+their meaning when a customer returns them.
+
+### Decision 3 — Validation and rate limits
+
+Order of checks for a customer request. The first two steps are today's code and apply to
+every command.
+
+| # | Check (read loop unless stated) | On failure |
+|---|---|---|
+| 1 | Decode the envelope; protocol 3 gate (`CommandRouter.cs:126-146`) | `invalid_payload` with `seq = 0`; `unknown_opcode` reason `protocol_version` |
+| 2 | Per-connection bucket shared with the Cuvara opcodes (`CommandSession.TryAdmit`) | `rate_limited` |
+| 3 | `IsCustomerRequest` and registered in the boot table | `unknown_opcode` |
+| 4 | Payload length <= request cap | `invalid_payload` |
+| 5 | Rate-class bucket of this connection | `rate_limited` |
+| 6 | Queue the request for the connection's worker (`CommandSession.TryEnqueue`) | `rate_limited` |
+| 7 | Worker: build the context, call `CommandHooks.Handle` | the handler's code, or `unavailable` |
+
+The shared bucket comes first, so a flood of unknown or oversized requests still spends
+tokens. Customer commands share the connection's worker and queue with the Cuvara commands, so
+one connection's commands still run one at a time in arrival order.
+
+**Proposed limits (owner proposals, not measured).** They live in the engine
+(`CommandLimits` in `GameServer/Commands/CommandSession.cs`), not in SGL, so a customer cannot raise them:
+
+| Limit | Proposal |
+|---|---|
+| Request payload cap | 4096 bytes |
+| Response payload cap | 4096 bytes |
+| Pushes per command | 4, each at most 4096 bytes |
+| `SessionState` per connection | 256 bytes |
+| Rate classes | 8 (0-7); default class 0 |
+| Default class limit (`CommandHooks.RateLimit` default body) | burst 5, refill 120 per minute |
+| Engine ceiling for any class | burst <= `CommandLimits.BurstCapacity` (10), refill <= 300 per minute (the shared bucket's 5 per second) |
+| Customer handler duration warning | 5 ms, logged at most once per minute per opcode |
+
+**Per-opcode limits.** A customer gets a per-opcode limit by giving the opcode its own rate
+class, so up to 8 opcodes can each have their own bucket and the rest share classes. A class
+bucket is per connection. Memory is bounded (8 buckets per connection that ever sent a customer
+command), and so is the metric cardinality. A slow class (for example burst 1, refill 1 per
+minute) is allowed; a class faster than the shared bucket cannot take effect, because step 2
+binds first.
+
+**Rate-limit arithmetic stays in the engine.** The buckets use the monotonic clock
+(`CommandSession.cs:44-80`) and are engine policy. SGL only declares the limits through the
+hooks. Putting the arithmetic in SGL would let a customer edit it away.
+
+**Duration.** .NET cannot pre-empt a running handler, so there is no timeout. A slow handler
+delays only its own connection's queue, and it holds a thread-pool thread. The engine measures
+each `Handle` call and logs the duration warning above.
+
+**Metrics** (X2; documented in `docs/METRICS.md`). Every recording carries the base tags
+`{map_id, game}` (ADR-33 D3) and no opcode tag:
+
+- `gameserver.commands.customer.received`, `gameserver.commands.customer.accepted`.
+- `gameserver.commands.customer.rejected{reason}`, with `reason` one of `unknown_opcode`,
+  `invalid_payload`, `rate_limited`, `unavailable` or `customer_error`. A `Fail` with any code
+  that is not a `GameplayErrors` code is counted as `customer_error`; the customer's code
+  never becomes a tag value.
+- `gameserver.commands.customer.duration` (histogram, milliseconds).
+- The existing `gameserver.commands.*` counters keep counting every command, customer ones
+  included, with the same reason mapping, so `RecordCommandRejected`'s per-reason cache stays
+  bounded.
+
+Series per pod: 2 counters + 5 reject reasons + 1 histogram, times the one `{map_id, game}`
+pair. An opcode tag would multiply that by up to 1000, and is therefore not used. Per-opcode
+analysis belongs in logs.
+
+### Decision 4 — Custom content fields: a schema file in content, values inline, typed access
+
+**Declaration.** A content set may add one file, **`custom-fields.json`**, beside `items.json`
+(in a customer repository, at the root of the configured content path, default `GameContent`,
+ADR 0002 Amendment A2). Absent means no custom fields: the behaviour of today. Its single
+top-level key is `customFields`:
+
+```json
+{
+  "customFields": {
+    "schemaVersion": 1,
+    "fields": [
+      { "target": "item", "name": "rarity_tier", "type": "int", "min": 0, "max": 5, "default": 0 },
+      { "target": "ability", "name": "school", "type": "enum", "values": ["fire", "frost"], "required": true },
+      { "target": "item", "name": "set_bonus_item", "type": "ref", "ref": "item" },
+      { "target": "status", "name": "icon_tint", "type": "string", "maxLength": 16 }
+    ]
+  }
+}
+```
+
+**Values** sit on the entry they belong to, under a reserved member `custom`:
+
+```json
+{ "id": "iron_sword", "slot": "weapon", "rarity": "common", "custom": { "rarity_tier": 2 } }
+```
+
+**Targets in v1:** `item`, `ability`, `stat`, `status` (the `ContentDatabase` types). Not loot,
+economy or maps.
+
+**Types in v1:**
+
+| Type | Value | Parameters |
+|---|---|---|
+| `bool` | JSON `true` or `false` | — |
+| `int` | 32-bit signed integer | optional `min`, `max` |
+| `float` | finite IEEE single (no NaN, no infinity) | optional `min`, `max` |
+| `string` | UTF-8 text | `maxLength` in bytes, at most 256 |
+| `enum` | one of the declared names | `values`: 1-64 names, unique |
+| `ref` | id of an existing entry | `ref`: one of the four targets |
+
+Field names and enum names match `^[a-z][a-z0-9_]{0,31}$`, unique per target. At most 64
+fields per target (proposal). `required: true` means every entry of the target carries a
+value. A field that is not required may declare a `default`, which must itself be valid. No
+arrays or nested objects in v1 (open question 5).
+
+**Versioning and compatibility.**
+
+- `schemaVersion` is the version of this **format**, owned by the engine. The engine supports
+  exactly `1`. A new type, target or parameter is format 2 and an engine contract MINOR bump.
+- The customer's schema and content ship from the **same commit** and are validated together
+  at build and at boot (ADR 0002 section 6), so a schema change never meets old content
+  inside one image. A schema change is a content change: it changes the content hash and
+  keeps the SGL identity (ADR 0002 section 6), and clients refetch by hash (ADR-19
+  decision 3).
+- The compatibility question is **SGL code that reads a field**:
+
+| Schema change | Content-only release possible | What catches a break |
+|---|---|---|
+| Add an optional field | yes | nothing to catch |
+| Add a required field | yes, when every entry carries it | the loader (`CF204`) |
+| Narrow a range or an enum | yes, when every value still fits | the loader (`CF203`) |
+| Remove, rename or retype a field that SGL code reads | no | `ContentHooks.ValidateCustomFields` (below) fails the boot and builder step 7, when the customer declares what their code needs. Code that only uses `TryGet*` sees "absent" |
+
+- A client on an older SGL that reads a removed field gets "absent" from `TryGet*`. Client code
+  must handle it; it is never an exception.
+
+**How the loader validates.** The engine loader (`GameServer/Content/`, X3) parses
+`custom-fields.json` and every `custom` member, then calls the SGL validator
+(`Shared.GameLogic/Content/`, X3). The validator returns ordered, path-qualified errors. Then the
+loader calls the new hook `ContentHooks.ValidateCustomFields`. **Every error from all three is
+reported in one pass and the server refuses to boot**, exit 1, as ADR-19 decision 2 does. A
+`custom` member on an engine without X3 is ignored (Context); the builder covers that case
+(below).
+
+**How SGL reads a field.** `ContentDatabase` gains `CustomFields`, a `CustomFieldTable` that is
+never null (empty when the file is absent) and immutable, like the database. Proposed shape
+(X3 fixes it; frozen at the SGL tag):
+
+```csharp
+public enum CustomFieldTarget { Item = 1, Ability = 2, Stat = 3, Status = 4 }
+public enum CustomFieldType { Bool = 1, Int = 2, Float = 3, String = 4, Enum = 5, Ref = 6 }
+public readonly struct CustomFieldHandle { /* target, type, index */ }
+
+public sealed class CustomFieldTable
+{
+    public int SchemaVersion { get; }
+    public bool TryGetField(CustomFieldTarget target, string name, out CustomFieldHandle field);
+    public bool TryGetInt(CustomFieldHandle field, string itemId, out int value);  // item ids are strings
+    public bool TryGetInt(CustomFieldHandle field, uint entryId, out int value);   // ability, stat, status ids
+    // TryGetBool, TryGetFloat, TryGetString, TryGetEnum (ordinal), TryGetRef: the same two overloads each
+}
+```
+
+Lookups allocate nothing. A `TryGet*` with the wrong type for the handle returns false. A
+missing value returns the declared default when one exists and false otherwise.
+
+**New content hook** (frozen, `ContentHooks`, default body accepts everything):
+
+```csharp
+public static bool ValidateCustomFields(CustomFieldTable fields, List<string> errors) => true;
+```
+
+A customer whose code needs `item.rarity_tier` as an `int` writes that check here, so a schema
+that drops it fails the boot with the customer's message instead of failing later at run time.
+
+**Who can read fields in v1.** `CommandHooks.Handle` (through `context.Content`),
+`ContentHooks.Validate` and `ValidateCustomFields` (they receive the database or the table), and
+client code through the client's `ContentDatabase`. **The tick-path hooks (`CombatHooks`,
+`StatusHooks`) cannot**: they receive `EntityState`, `EffectSpec` and `StatusSet`, not content.
+Giving them field access needs new hooks or new parameters, which is a later decision (open
+question 4).
+
+**Served to clients.** `custom` members are served as they are: the loader serves one document
+verbatim and copies several documents token by token (`ContentLoader.cs:174-189`), so no code
+strips them. The composed document lists its top-level keys explicitly, so X3 adds
+`customFields` to it, and the schema is served under that key. The client builds
+the same table with the same SGL validator (ADR-19 decision 4: shared schema and validator,
+separate parsers). There is **no server-only custom field in v1** (open question 5). Data that
+must stay on the server does not belong in a custom field.
+
+**What the builder rejects, and the message format.** Builder step 6, "Content validation"
+(ADR 0002 section 3), runs **the engine's own loader validation**, compiled from the pinned
+engine and the customer's SGL, without starting a server (ADR 0002 follow-up 12). It does not
+use a mirrored rule set: a second implementation of the rules would drift from the boot check.
+The builder also rejects a content path with `custom-fields.json` when the targeted engine
+contract version is below the version that introduces custom fields, because that engine would
+ignore the file. Boot and builder print the same lines, one error per line, in file order and
+then document order:
+
+```text
+<file>: <json path>: <code> <message>
+custom-fields.json: customFields.fields[2]: CF104 type 'integer' is not one of bool, int, float, string, enum, ref.
+items.json: items[4] (id 'iron_sword'): custom.rarity_tier: CF203 value 7 is above max 5.
+abilities.json: abilities[0] (id 3): custom: CF204 required field 'school' is missing.
+custom-fields.json: customFields: CF301 ValidateCustomFields: item.rarity_tier must be int.
+```
+
+| Code | Meaning |
+|---|---|
+| `CF101` | `schemaVersion` missing, not an integer, or not supported by this engine |
+| `CF102` | unknown `target` |
+| `CF103` | invalid or duplicate field name |
+| `CF104` | unknown `type` |
+| `CF105` | invalid type parameter: `min` > `max`, bad `default`, empty or duplicate enum value, unknown `ref` target, `maxLength` out of range |
+| `CF106` | a limit exceeded (fields per target, enum values) |
+| `CF201` | value for a field the schema does not declare |
+| `CF202` | wrong JSON type, or `custom` is not an object |
+| `CF203` | out of range, not a declared enum name, string too long, or a non-finite float |
+| `CF204` | required field missing |
+| `CF205` | `ref` names no existing entry |
+| `CF301` | an error appended by `ContentHooks.ValidateCustomFields`, prefixed with the hook name |
+
+The codes are frozen once shipped; a new check gets a new code.
+
+### Decision 5 — Wire impact: none
+
+- **`wire.proto` does not change.** No message, field or enum. Customer opcodes are values of
+  the existing `uint32 opcode` fields, customer error codes are values of the existing
+  `string error` field, and customer payloads are the existing `bytes payload` fields
+  (`wire.proto:1045-1071`). `Net/Generated/` is not regenerated.
+- **`protocol_version` stays 3** (`GameServer/Net/WireProtocol.cs:106`). Rule 4 of the version
+  policy (`gameserver-dotnet/docs/API.md`, protocol version table) needs a bump when a receiver that ignores the change diverges. A protocol 3 peer that
+  does not know a customer opcode already gets `unknown_opcode` (ADR-30), and a client that does
+  not subscribe to a customer push drops it. Nothing diverges.
+- **The legacy JSON encoding** carries the same fields as before (`docs/API.md`, base64
+  payload).
+- **The join path is untouched:** `JoinTokenRequest`, `JoinTokenResponse`, `MsgEnterWorld`,
+  the JWT and join-token claims, the sealed handshake, the Redis `servers:id` hash and the
+  gateway. No ADR-36 task edits them.
+- **D9 (ClickUp 86ez0fkmx, the SGL compatibility check at join) is not affected.** D9 compares
+  the client's and the server's SGL content id and engine contract version at the gateway and at
+  the game server. ADR-36 changes neither D9's fields nor its rules. An ADR-36 SGL change is
+  input to D9 in the same way as any other SGL change: it changes `SglIdentity.Id`, and it raises
+  the engine contract MINOR (decision 6). D9 then refuses a mismatched client, which is the
+  intended behaviour. The two plans share no file: ADR-36 work edits `Commands/`, `Content/`,
+  `EngineHooks/` and `Gameplay/GameplayOpcodes.cs`, and D9 edits the join and registry code.
+- **What does change for clients is HTTP content, not wire:** the `/content` document gains the
+  `customFields` key and `custom` members when a content set declares them, and its hash changes,
+  as with any content change (ADR-19 decision 3).
+
+### Decision 6 — Engine contract MINOR bump; SGL release and client pin
+
+- **Engine contract version: MINOR, additive.** X2 adds `CommandHooks`, `CommandContext`,
+  `CommandReply`, `CommandOutcome` and the `GameplayOpcodes` range members: `0.2` -> `0.3`
+  (`tools/sgl-template/engine-contract-version`). X3 adds `ContentHooks.ValidateCustomFields`,
+  `ContentDatabase.CustomFields` and the custom-field types. X3 uses the same `0.3` when X2's
+  bump is not yet released, and `0.4` when it is (one bump per release). No baseline line is
+  removed or changed, so neither is MAJOR.
+- **SGL package: the next MINOR** (new public API). D9 plans `0.10.0` -> `0.11.0`. ADR-36 takes the
+  next unreleased MINOR after whatever is tagged first. The task that releases it says which;
+  `package.json` is edited only by the release step (human gate `sgl-release`).
+- **The SGL content id changes**, as in ADR-35. A server built from it refuses a client on the
+  previous SGL with `sgl_version_mismatch` under the default `GAMESERVER_SGL_MISMATCH=refuse`.
+  The order is the same as for ADR-35: merge the server change, tag `sgl-vX.Y.0`, move the
+  client pin of IndieRPGMMOAdventure (`rpg-factory:pin-bump`), then deploy the server. Deploying
+  the server first locks out current clients.
+- **Netcode.** The typed command API (X2 Netcode leg) is a Netcode MINOR release. Netcode keeps
+  its own copy of the four frozen range numbers with a parity test against its SGL pin, instead
+  of calling `GameplayOpcodes.IsCustomerRequest`. A Netcode reference to a new SGL member would
+  make that member part of the client side of the contract (ADR 0002 section 1), and a customer
+  SGL without it would stop the client compiling.
+- **The engine contract gate.** The stub gate (ADR-35 decision 4) keeps working without change:
+  the new members are class (a), the baseline is regenerated with `SGL_CONTRACT_REGEN=1`, and the
+  engine calls customer code only through `CommandHooks` and `ContentHooks`.
+
+### Decision 7 — Options considered
+
+**How a customer adds a command.**
+
+| Option | Verdict |
+|---|---|
+| (a) Engine change request per command (today, ADR 0002 section 1) | Rejected as the only path. It keeps Cuvara on every customer feature's critical path. It stays available for a command that needs engine state (open question 2) |
+| **(b) Static hook bodies in SGL; the engine builds a table at boot** | **Chosen.** Same mechanism as ADR-35; no engine change; array lookup on the read loop; zero allocation; NativeAOT-safe |
+| (c) Registration table filled at run time (customer init code adds delegates) | Rejected. A mutable static and an init hook, a delegate call per request, and nothing swapped at run time, which is the ADR-35 decision 2 argument |
+| (d) Load a customer assembly at run time (plugin) | Rejected. Impossible under NativeAOT (ADR-11), banned by `sgl-scan`, and it would remove the build-time checks |
+| (e) Embedded script runtime (Lua, WebAssembly) | Rejected for v1. A new runtime dependency, a second language for customers, its own NativeAOT and sandbox work. It would give a real sandbox, which (b) does not (ADR 0002 section 7); worth revisiting if customer code is ever untrusted on a shared kernel |
+| (f) Customer messages as new `MsgType`s or `wire.proto` fields | Rejected. ADR-30 exists to avoid it; it needs Netcode releases and a protocol bump per feature |
+| (g) Asynchronous handlers with store, economy or world access | Deferred (open question 2). It needs an engine API for each kind of state and a review of what a customer may grant |
+
+**Where the per-opcode limit is.**
+
+| Option | Verdict |
+|---|---|
+| Bucket arithmetic in SGL | Rejected: the customer could edit it away |
+| **Limits declared by SGL hooks, enforced and clamped by the engine, 8 rate classes** | **Chosen:** bounded memory, bounded metrics, customer-tunable below the engine ceiling |
+| One bucket per opcode, created on demand | Rejected: up to 1000 buckets per connection, and no fixed bound |
+
+**How customer content is declared.**
+
+| Option | Verdict |
+|---|---|
+| Schema declared in SGL code | Rejected. Every schema change becomes an SGL release with a client pin bump (ADR-19's problem), and the builder could not check the schema without compiling |
+| **Schema file in content, values inline under `custom`, typed table in SGL** | **Chosen.** Content-only releases for schema changes, builder-checkable, the existing served-document path |
+| A free-form `custom` bag with no schema | Rejected. Nothing is validated, which violates ADR-19 decision 2 (fail fast at boot) |
+| New customer content types (new top-level files) | Out of scope for v1. Fields on the existing four types first |
+| Builder runs a mirrored rule set | Rejected. Two implementations drift. The builder runs the engine's own loader validation |
+
+### Consequences
+
+- A customer adds a command with an SGL source edit and a client caller. The engine does not
+  change. Open question 3 of ADR 0002 gets the answer "yes, within ADR-36's limits".
+- A customer adds a content field with a content edit (`custom-fields.json` and `custom`
+  values). SGL changes only when SGL code reads the field.
+- Customer commands in v1 are **stateless toward the game**: they can compute from content, the
+  caller's position and their own per-connection bytes, and answer and push to the caller. They
+  cannot change world, inventory or economy state. That covers queries, UI flows and
+  per-session counters, and leaves out anything that grants value.
+- Customer code now runs on the command worker as well as the tick. A slow or throwing handler
+  is contained to its connection's queue and answered `unavailable`. A data race through a
+  mutable static is not contained in v1.
+- The read loop is unchanged in cost for Cuvara opcodes. A customer opcode adds one range check,
+  two array reads and one bucket.
+- `GameplayOpcodes`' push range is now bounded (100-999), which frees 3000 and up for later
+  decisions.
+- The metric series grow by a fixed amount per pod, not per opcode.
+- The custom fields are visible to every client that downloads content.
+
+### Follow-ups
+
+Sizes as in the key at the top of this file.
+
+**X2 (ClickUp 86ez0fkn9)**:
+
+- **M — `x2-sgl-hooks`:** decision 1 constants and predicates (append only), decision 2
+  `CommandHooks` and its types with the default bodies above, `.meta` files, baseline,
+  `classification.tsv` and generated contract section regenerated, `SglIdentity.cs`,
+  engine contract `0.2` -> `0.3`, golden vectors for the range predicates, `EngineHooksTests`
+  extended, SGL CHANGELOG. Stops at ready to tag.
+- **M — `x2-server-dispatch`:** `CommandRouter.Customer.cs`, the boot table, the check order and
+  limits of decision 3, per-connection buffers and rate-class buckets in `CommandSession`, the
+  metrics and reason mapping, the allocation test, a test-only customer handler exercised over a
+  live socket (happy path, unregistered, oversize, rate limited, a Cuvara opcode still served),
+  `docs/API.md` pointer, `docs/METRICS.md`, CHANGELOG.
+- **M — `x2-netcode-typed-api`:** typed send, receive and push subscription for customer opcodes,
+  the client-side range check with its own constants and a parity test, documentation page,
+  CHANGELOG. Stops at ready to tag.
+
+**X3 (ClickUp 86ez0fkna)**, after X2's SGL leg:
+
+- **M — `x3-sgl-schema`:** the decision 4 model, validator with the `CF` codes,
+  `CustomFieldTable`, `ContentHooks.ValidateCustomFields`, regenerated contract artifacts, the
+  contract MINOR as decision 6 says, `CustomFieldSchemaTests`.
+- **M — `x3-server-loader`:** load `custom-fields.json` and `custom` members, validate at boot
+  through the SGL validator and the hook, fill `ContentDatabase.CustomFields`, serve
+  `customFields`, test fixture only (nothing in shipped `backend/content/`),
+  `CustomFieldLoaderTests` including "no schema file = today's behaviour".
+- **M — `x3-builder-schema-check`** (hosting-platform): step 6 runs the engine's loader
+  validation (depends on ADR 0002 follow-up 12); reject `custom-fields.json` below the
+  introducing contract version; a fixture test against the engine SGL fixture.
+
+**Outside X2 and X3:**
+
+- **S** — hosting-platform: `sgl-scan` rule against mutable static fields in SGL (decision 2).
+- **S** — hosting-platform: update ADR 0002 section 1 ("Opcodes" and "Content schema" rows) and
+  open question 3 to point at this record.
+- **S** — customer documentation and the SGL export template: a sample customer command and a
+  sample `custom-fields.json`.
+- **S** — correct ADR-30's consequence "rate-limits per opcode" to what the code does (per
+  connection), or implement per-opcode limits for the Cuvara range. Not in this record's scope.
+- **M** — measure the command channel limits (shared bucket and the proposals of decision 3)
+  against real client behaviour, as `CommandSession.cs:7-11` already asks.
+
+### ADR-36 open questions for the owner
+
+1. **Ranges.** Accept customer requests 1000-1999, customer pushes 2000-2999, Cuvara pushes
+   narrowed to 100-999, and 3000 and up reserved?
+2. **Handler power.** Accept v1 customer commands as stateless toward the game (reply, pushes to
+   the caller, per-connection bytes)? If state-changing customer commands are wanted, which
+   first: economy changesets through the economy core (ADR-34), statuses, or items, and does a
+   person review such a handler before release (ADR 0002 open question 10)?
+3. **Limits.** Accept the proposed limits of decision 3 as starting placeholders: 4096-byte
+   request, response and push payloads, 4 pushes per command, 256 bytes of session state, 8 rate
+   classes, default class burst 5 and 120 per minute, ceilings equal to the shared bucket, and a
+   5 ms duration warning?
+4. **Tick-path field access.** Should combat and status hooks read custom fields? That needs new
+   hooks or new parameters, and a decision about cost on the tick path.
+5. **Field scope.** Is v1 without arrays, nested objects, server-only fields and new content
+   types acceptable? Is it acceptable that every custom field is visible to clients?
+6. **Customer error codes.** Free within `^[a-z][a-z0-9_]{0,31}$`, or required to carry a prefix
+   so that they can never equal a later Cuvara code?
+7. **ADR 0002 open question 3.** This record answers it: a new opcode or content field is no
+   longer an engine change request. Should ADR 0002 keep the engine change request as a second
+   path for commands that need engine state (decision 7, option (a))?
