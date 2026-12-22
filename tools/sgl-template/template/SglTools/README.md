@@ -161,8 +161,8 @@ tree id of the commit you build your client from with the tree id of the deploye
 
 ## SGL content id
 
-`SglIdentity.cs` at the package root holds the SGL content id and the package version as constants
-(`SglIdentity.Id`, `SglIdentity.Version`). The id is `sgl1-sha256:` plus a SHA-256 over one record per `*.cs` file in
+`SglIdentity.cs` at the package root holds the SGL content id, the package version and the engine contract version as
+constants (`SglIdentity.Id`, `SglIdentity.Version`, `SglIdentity.EngineContract`). The id is `sgl1-sha256:` plus a SHA-256 over one record per `*.cs` file in
 the package: the file's path relative to the package root, a NUL byte, the SHA-256 of the file with CRLF replaced by LF,
 and an LF; records sorted by path. `.meta`, `.json`, `bin/`, `obj/` and `SglIdentity.cs` itself are not part of it. It
 is a content id, not a git tree id: it does not change with line endings (Windows checkout with `autocrlf`) or with
@@ -179,6 +179,12 @@ the `package.json` version, and commit the result. The `sgl-ci` workflow runs `-
 fresh export passes `--check` unchanged. A failing `--check` prints the exact `--write` command to run. The header of
 `SglIdentity.cs` names the engine's script path `tools/sgl-identity/`; it is the same text in every copy, so in your
 project use the `SglTools/sgl-identity.py` form above.
+
+`SglIdentity.EngineContract` is the engine contract `MAJOR.MINOR` (for example `0.2`) your SGL targets. It is not part of
+the id. `sgl-identity.py` reads it from `SglTools/engine-contract.txt` (the `contract=` line), which sits next to the
+script, so the regenerate commands above need no extra option. `--check` also fails when `EngineContract` no longer
+matches that file. The engine accepts your SGL when its own contract has the same MAJOR and a MINOR at least as high as
+yours.
 
 ## Connecting the repository in the Hub
 
@@ -222,3 +228,7 @@ Take the platform-owned files (`SglTools/Shared.GameLogic.Tests/platform/`, `Sgl
 change that touches both the engine's and your `.cs` files, run `--write` again: `SglIdentity.cs` is generated, so
 resolve a conflict in it by regenerating, not by merging. You choose when to merge, so you decide which
 contract version you run.
+
+When an engine drop changes the contract (`contract=` in the new `SglTools/engine-contract.txt`), take the new
+`engine-contract.txt` with the drop, then run the `--write` command again and commit `SglIdentity.cs`. Until you do,
+`--check` fails and `sgl-ci` is red.

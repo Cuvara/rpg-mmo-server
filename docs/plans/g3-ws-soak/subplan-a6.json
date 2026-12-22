@@ -1,0 +1,41 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:/Users/duycu/.claude/plans/s6-h8-g3-owner-ws-soak-a6.plan.json",
+  "task": "g3-ws-soak",
+  "subtasks": [
+    {
+      "id": "record6",
+      "kind": "docs",
+      "grade": "standard",
+      "grade_reason": "Results write-up of a pre-registered one-hour soak: judge every measured value against the record's expected values, pass rules and attribution rules, with run ids; follows the 9.7/9.8 pattern.",
+      "objective": "The task lead has run attempt 6 of the option C soak and copied the scrubbed raw evidence into backend/loadtest/results/2026-12-22-g3-owc6-2daf9cc/ (the brief docs/plans/g3-ws-soak/run-notes-a6.md lists every step, time, command, exit code, run id, deviation and path; logs/collect6.py is the copy script; logs/excluded-originals.sha256 lists the client files not committed). The attempt was pre-registered in backend/docs/measurements/2026-12-20-g3-owner-ws-soak.md section 9.10.0 (committed before the C4 smoke and the first preflight). Write the results: (1) append subsections 9.10.1 onward after 9.10.0 in that record, without editing sections 1-8, 9.1-9.9 or 9.10.0, following the structure of 9.9.1-9.9.10: verdict table (gate, result, run id: C4 smoke, preflight, S01 untraced, S01 traced, S04 x3, S09, delivery analysis); what ran (revisions incl. player 4e5465cd testlab-build.json, step table with UTC times); C4 smoke reading (render_tick non-null, render_clock binder); preflight rows; S01/S04 readings table; S04 combat_effect per run against 73-76; S09 judged row by row as in 9.9.5 against base record 6.2/6.3 (backend/docs/measurements/2026-12-20-g3-win-soak.md), section 2.1 and 9.10.0, including cross_client_convergence graded against p95 0.35 / max 1.0 with its measured values; #473 delivery-trace attribution per base record 6.4 plus section 2.2 (delivery.md/delivery.json, largest gaps with LAN-ping and VM 4.2 flags) and whether #473 reproduced; deviations; which readings count; cleanup and budget (0 USD); follow-ups. Judge strictly by the pre-registered rules, never upgrade a verdict. Every number carries its run id and results path; check numbers against the files, not only the run notes. (2) Write the results README.md in the style of results/2026-12-21-g3-owc5-5a4eea2/README.md and generate SHA256SUMS there the same way (sorted relative paths, every file except SHA256SUMS, after the last edit). Verify that no non-loopback IPv4, hostname, MAC, key path, AWS account id or Windows user name is in the results dir (grep, also inside *.gz) and report the grep. Do not run anything against the VM, AWS or the workstation harness. Docs only.",
+      "paths": [
+        "backend/docs/measurements/2026-12-20-g3-owner-ws-soak.md",
+        "backend/loadtest/results/2026-12-22-g3-owc6-2daf9cc/"
+      ],
+      "acceptance": [
+        "section 9.10.1+ states the attempt 6 verdict per cell with run ids and every quoted number tied to evidence",
+        "results README lists every evidence file; SHA256SUMS present; scrub grep clean"
+      ]
+    },
+    {
+      "id": "gates6",
+      "kind": "docs",
+      "deps": [
+        "record6"
+      ],
+      "grade": "light",
+      "grade_reason": "Copies the verdicts already written in the record (section 9.10) into the G3 gate row, the readiness review, the changelog and the #473 comment text.",
+      "objective": "Update G3 with the attempt 6 results written in backend/docs/measurements/2026-12-20-g3-owner-ws-soak.md section 9.10: backend/docs/READINESS-GATES.md G3 Status and Gap (lead with the 2026-12-22 attempt 6 result: C4 smoke, every gate before S09 with run ids, the one-hour S09 run id and its exact verdict as the record states it, cross_client_convergence reading, the #473 attribution; keep attempt 5 as the previous result; and that the host was the owner workstation in an announced window, not a separate clean host per #506), every other G3 or #473 mention in READINESS-GATES.md, backend/docs/READINESS-REVIEW.md where it states G3 or #473, and backend/CHANGELOG.md [Unreleased] (one entry for attempt 6). Closing G3 and #473 stays an owner decision unless the record says the pre-registered closing rule is met: write 'evidence for closing' or 'open, cause filed' as the record supports. Cite run ids and paths next to each number. No capacity claims. Rewrite docs/plans/g3-ws-soak/issue-473-comment.md: the GitHub comment text for #473 covering attempt 6 (English, no IPs or hosts). Docs only.",
+      "paths": [
+        "backend/docs/READINESS-GATES.md",
+        "backend/docs/READINESS-REVIEW.md",
+        "backend/CHANGELOG.md",
+        "docs/plans/g3-ws-soak/issue-473-comment.md"
+      ],
+      "acceptance": [
+        "G3 row and review updated with attempt 6 evidence and run ids; changelog entry; #473 comment text ready"
+      ]
+    }
+  ]
+}

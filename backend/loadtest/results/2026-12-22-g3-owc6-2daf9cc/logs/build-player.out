@@ -1,0 +1,4 @@
+player step log ${RPG_FACTORY_WORKSPACE}\.testlab-runs\logs\build-client-20261222T033026Z-player.log
+player exit 0
+OK ${RPG_FACTORY_WORKSPACE}\.testlab-runs\builds\g3win-client-4e5465c
+exit 0

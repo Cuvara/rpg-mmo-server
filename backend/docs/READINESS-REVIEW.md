@@ -7,6 +7,8 @@ document recommends. It decides nothing, changes no gate value or gate status, a
 nothing. Every claim cites a file and section, a run id or an issue number. Where no
 evidence exists the row says so (OPEN, "no evidence found at ...") instead of guessing.
 
+> The K3 review (2026-12-22) for the public self-service launch is in [Part K3](#part-k3-readiness-review-for-the-public-self-service-launch) at the end of this file. This K1 text is unchanged.
+
 **Rules of this review.**
 
 1. **ADR-7: no unmeasured number, and no player-count ceiling.** A "last passing level" below
@@ -61,7 +63,7 @@ container, 50 players), with 300 enemies, on the one container shape measured**.
 |---|---|---|---|---|---|
 | G1 | Server tick | CONDITIONAL (updated 2026-12-17, G1 A/B record) | Both thresholds pass 3/3 at 25 and 50 players: p99 0.99 ms (0.99-1.48) and 2.42 ms (2.40-2.44), 0 overruns (`i1-20261210-p025-r1..r3`, `p050-r1..r3`; I1 §8). **A/B and dedicated host, 2026-12-16:** on a server host with nothing else on it (`i-06c39713c4bc8202d`, idle host busy 2.0% against I1's 16.0-17.5%), 33 of 33 timed runs pass both thresholds and read 0 overruns in the window at 25, 50 and 100 players; current develop reads p99 0.93 / 2.22 / 4.59 ms (`g1ab-20261216-b-p025-r1..r3`, `b-p050-r1..r3`, `b-p100-r1..r3`). The pre-hooks image (`ffc164c8`), the hooks merge (`eea53a7b`) and current develop (`7723aa3f`), interleaved, three runs per level in one session, show **no difference beyond the noise band** at any level (`g1ab-20261216-a-p025-r1..r3`, `c-p025-r1..r3`, `a-p100-r1..r3`, `c-p100-r1..r3` and the rest of the matrix; `docs/measurements/2026-12-16-g1-ab.md` §7.1) | One container shape (1 vCPU / 256 MiB; one no-limit cell at 100 players reads p99 +27%, `g1ab-20261216-b-nocap-p100-r1..r3`), bots never attack; 8.33 ms threshold is an ASSUMPTION; two loaded containers on one host: first run on 2026-12-21: FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading (`map_01` 3 overruns in one window, `q2co-20261221-s4-B-r1`; every other rule passed, no co-hosting effect counted, control formally not valid; `docs/measurements/2026-12-21-q2-cohost-load.md` section 10), so no passing cell. The 100-player drift vs D1 is **not the engine-hooks change**; by the record's rule it is credited to the I1 host's co-tenants, with its size and the other four bundled differences (host family, store and event path, generator host, day) unseparated, and D1 on the same shared host read 4.72 ms (record §7.4). Images built on a shared VM, B from cache; one time-localised excursion in five runs (record §4.2, §7.2) | Project owner (threshold decision); unassigned (multi-container run, other CPU shapes) |
 | G2 | Downstream bandwidth | PASS at the committed mix only | 28.4 KiB/s = 29.0 KB/s at 25 players, 38.5 KiB/s = 39.4 KB/s at 50, 300 enemies, `< 50 KB/s` (`i1-20261210-p025`, `p050`, `r1..r3`). Owner decision 2026-12-14 commits only these mixes | 100 players and above fail on the same mix (58.3 KB/s at 100, `i1-20261210-p100`); accepted limit; no lever turned on | Project owner (accepted); ClickUp 86ez0ffwp (position quantization, not scheduled) |
-| G3 | Snapshot delivery gap | OPEN | No server-side gap above 250 ms: bot interval max 85.4 ms (`soak-i3-cloudsoak-20261209T042551Z`), 196.6 ms over the internet (`soak-wan-i3-20261214T095017Z`). Rendered-client S09 not run clean (`20261023T071851Z-S09-i9fl` FAILED). Clean-host attempt 2026-12-17 BLOCKED, no run (`docs/measurements/2026-12-17-g3-clean-host.md`). Windows AWS client host 2026-12-20 BLOCKED: client-host-bound under WARP and every run INVALID by guard G5 on a host without AnyDesk (S01 `20261220T113919Z-S01-5mwi`, `-8fgj`, `-4fos`; `docs/measurements/2026-12-20-g3-win-soak.md` §9). Owner workstation 2026-12-20 BLOCKED at preflight P3 twice: a testlab guard defect (Orca worker-list rows have no `runId`), then, with the fix, ten retained abandoned Orca dispatches; no run (`docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9). Owner workstation 2026-12-21 attempt 3 (option C) BLOCKED at S04, no S09 run id: preflight P1-P7 all PASS with P3 measured; S01 `20261221T081852Z-S01-kmom` PASS; traced S01 `20261221T082108Z-S01-b98m` INCONCLUSIVE (harness, rpg-factory #178); S04 `20261221T082457Z-S04-agxo` PASS, `20261221T082714Z-S04-xivm` and `20261221T082929Z-S04-11st` FAIL on `combat` (1 and 2 enemies damaged against a threshold of 3; check sampling not proven, rpg-factory #177). The registered order stops at S04, so the one-hour S09 did not run (`docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.7; `READINESS-GATES.md` G3). Attempt 4 (2026-12-21) BLOCKED at preflight P6 by a harness defect (rpg-factory #181, fixed by PR #182), no run id (§9.8). **Attempt 5 (2026-12-21, rpg-factory `c706d263`): every gate before S09 PASSED (S01 `20261221T185035Z-S01-48u6`, traced `20261221T185256Z-S01-xqbc`; S04 `20261221T185541Z-S04-pakw`, `20261221T185758Z-S04-3pyn`, `20261221T190019Z-S04-50jz`) and the one-hour S09 `20261221T191118Z-S09-see7` ran: INCONCLUSIVE (14 pass, 0 fail, 1 inconclusive), 0 gaps above 250 ms in any class, largest gap 220.1 ms, rule D4 not met** because `cross_client_convergence` has no reading (player without hook C4) (§9.9; `READINESS-GATES.md` G3) | #473 did not reproduce in the attempt 5 hour and is not closed; Go bots on a shared workstation are not the rendered-client gate. Clean-host S09 not run: the testlab needs Windows + WSL, the dedicated instance is Linux, 2 vCPU / 4 GiB, no GPU, and was not started. A GPU-less Windows instance cannot render 2-3 players (CPU 100 %, frames 0.4-2.3 s). Attempt 3 used the owner workstation in an announced window, not the separate clean host that #506 asks for; no snapshot gap above 102.8 ms appeared in its five short runs (context only, not an S09 reading), so #473 is neither reproduced nor shown not to reproduce at attempt 3. Attempt 5 used the same owner workstation, not the #506 clean host, and is one run: it shows no server-side delay (server stamps on time, 10 events of 100 ms or more arising after the server wrote), and four of its five largest events line up with the workstation's LAN-gateway ping spikes and the fifth, the 220.1 ms gap on client 0, is not explained by the ping (consistent with the path or local network, not an attribution). A repeat needs a player build with hook C4 (the only INCONCLUSIVE assertion), a new pre-registration and an owner window; closing G3 and #473 stays an owner decision | #473 (open, no assignee); #506 (provision a clean-host VPS, "Not started", needs owner cost authorization, no assignee); #507 (clean-host preflight and S01/S04, blocked on #506, no assignee); rpg-factory #177 (S04 `combat` check), #178 (trace fetch from the game server's tmpfs), #179 (16 MiB trace store fills in about 32 min); #177-#179 fixed by PR #180 and #181 by PR #182, all exercised in attempt 5 |
+| G3 | Snapshot delivery gap | OPEN | No server-side gap above 250 ms: bot interval max 85.4 ms (`soak-i3-cloudsoak-20261209T042551Z`), 196.6 ms over the internet (`soak-wan-i3-20261214T095017Z`). Rendered-client S09: `20261023T071851Z-S09-i9fl` FAILED (shared lab host), and `20261222T040831Z-S09-hnio` PASSED on the owner workstation in an announced window (attempt 6, below). Clean-host attempt 2026-12-17 BLOCKED, no run (`docs/measurements/2026-12-17-g3-clean-host.md`). Windows AWS client host 2026-12-20 BLOCKED: client-host-bound under WARP and every run INVALID by guard G5 on a host without AnyDesk (S01 `20261220T113919Z-S01-5mwi`, `-8fgj`, `-4fos`; `docs/measurements/2026-12-20-g3-win-soak.md` §9). Owner workstation 2026-12-20 BLOCKED at preflight P3 twice: a testlab guard defect (Orca worker-list rows have no `runId`), then, with the fix, ten retained abandoned Orca dispatches; no run (`docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9). Owner workstation 2026-12-21 attempt 3 (option C) BLOCKED at S04, no S09 run id: preflight P1-P7 all PASS with P3 measured; S01 `20261221T081852Z-S01-kmom` PASS; traced S01 `20261221T082108Z-S01-b98m` INCONCLUSIVE (harness, rpg-factory #178); S04 `20261221T082457Z-S04-agxo` PASS, `20261221T082714Z-S04-xivm` and `20261221T082929Z-S04-11st` FAIL on `combat` (1 and 2 enemies damaged against a threshold of 3; check sampling not proven, rpg-factory #177). The registered order stops at S04, so the one-hour S09 did not run (`docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.7; `READINESS-GATES.md` G3). Attempt 4 (2026-12-21) BLOCKED at preflight P6 by a harness defect (rpg-factory #181, fixed by PR #182), no run id (§9.8). **Attempt 6 (2026-12-22, rpg-factory `c706d263`, server `2daf9cc7`, player `4e5465cd` with hook C4, latest): every gate before S09 PASSED (C4 smoke `20261222T033429Z-S01-axsr`; S01 `20261222T034820Z-S01-6l5s`, traced `20261222T035016Z-S01-0ok1`; S04 `20261222T035257Z-S04-0z0z`, `20261222T035513Z-S04-iw3a`, `20261222T035735Z-S04-g86d`) and the one-hour S09 `20261222T040831Z-S09-hnio` PASSED (15 pass, 0 fail, 0 inconclusive), 0 gaps above 250 ms in any class, largest gap 221.1 ms, `cross_client_convergence` PASS, rule D4 met** (§9.10; `READINESS-GATES.md` G3). **The verdict stays OPEN: this is evidence for closing G3 and #473, and closing is an owner decision.** **Previous result, attempt 5 (2026-12-21, rpg-factory `c706d263`): every gate before S09 PASSED (S01 `20261221T185035Z-S01-48u6`, traced `20261221T185256Z-S01-xqbc`; S04 `20261221T185541Z-S04-pakw`, `20261221T185758Z-S04-3pyn`, `20261221T190019Z-S04-50jz`) and the one-hour S09 `20261221T191118Z-S09-see7` ran: INCONCLUSIVE (14 pass, 0 fail, 1 inconclusive), 0 gaps above 250 ms in any class, largest gap 220.1 ms, rule D4 not met** because `cross_client_convergence` has no reading (player without hook C4) (§9.9; `READINESS-GATES.md` G3) | #473 did not reproduce in the attempt 5 hour and is not closed; Go bots on a shared workstation are not the rendered-client gate. Clean-host S09 not run: the testlab needs Windows + WSL, the dedicated instance is Linux, 2 vCPU / 4 GiB, no GPU, and was not started. A GPU-less Windows instance cannot render 2-3 players (CPU 100 %, frames 0.4-2.3 s). Attempt 3 used the owner workstation in an announced window, not the separate clean host that #506 asks for; no snapshot gap above 102.8 ms appeared in its five short runs (context only, not an S09 reading), so #473 is neither reproduced nor shown not to reproduce at attempt 3. Attempt 5 used the same owner workstation, not the #506 clean host, and is one run: it shows no server-side delay (server stamps on time, 10 events of 100 ms or more arising after the server wrote), and four of its five largest events line up with the workstation's LAN-gateway ping spikes and the fifth, the 220.1 ms gap on client 0, is not explained by the ping (consistent with the path or local network, not an attribution). Attempt 6 is that repeat (hook C4 player build, new pre-registration, owner window). Attempt 6 used the same owner workstation in an announced `03:40Z 210min` window, **not the #506 clean host**, and is one hour and one run: #473 did not reproduce in it (largest gap 221.1 ms, server on time in all 8 events of 100 ms or more, four of the five events of 150 ms or more aligned with LAN-gateway ping spikes of 29-47 ms and the 221.1 ms gap on client 2 a single lost datagram with a 2 ms ping; consistent with the path or local network, not an attribution); the game server was recreated about 47 s before the scenario clock; three clients state no capacity (ADR-7). Closing G3 and #473 stays an owner decision | #473 (open, no assignee); #506 (provision a clean-host VPS, "Not started", needs owner cost authorization, no assignee); #507 (clean-host preflight and S01/S04, blocked on #506, no assignee); rpg-factory #177 (S04 `combat` check), #178 (trace fetch from the game server's tmpfs), #179 (16 MiB trace store fills in about 32 min); #177-#179 fixed by PR #180 and #181 by PR #182, all exercised in attempts 5 and 6 |
 | G4 | Client frame time | OPEN | No evidence found at `READINESS-GATES.md` G4 beyond "synthetic device benchmark; connected-client mode is instrument-only" | No product frame target, no named reference device; client gate, not server | Project owner (device tier names); A4 OE-02 |
 | G5 | Reconnect inside the hold | CONDITIONAL | Hold claim PASS on the Go-bot matrix: 169/169, 167/167, 165/165 clean rejoins, 200/200 each (`churn546-c1-abrupt-20261214T070730Z`, `churn546-c2-graceful-r2-20261214T075502Z`, `churn546-c3-abrupt-long-r2-20261214T080846Z`); graceful path 200/200 released (`churn544-c2-graceful-20261214T105959Z`); #545 fix PASS on 6 of 6 cells, 25-player simultaneous release, 150/150 burst players persisted exactly, 0 retries, 0 failed saves, 0 `53300`, peak 5 `gamestate` connections against the limit of 20 (`churn545-c0-r1-20261215T180049Z`, `churn545-c1-r1-20261215T181419Z`, `churn545-c2-r1-20261215T182805Z`, `churn545-c0-r2-20261215T184226Z`, `churn545-c1-r2-20261215T185555Z`, `churn545-c2-r2-20261215T190944Z`; `docs/measurements/2026-12-15-churn545-fix.md` §5, §7); same record: 1 of 200 held entity frozen at hp 0 came back respawned (`churn545-c2-r1-20261215T182805Z`, §6.2); DC1 hp-miss re-run 2026-12-21: 0 hp differences in 400 samples, 0 damage during hold, 11543/11845 DAMAGE events observed (`g5-dc1-rerun-dc0-20261221T035158Z`, `g5-dc1-rerun-dc1-20261221T040552Z`; `docs/measurements/2026-12-21-g5-dc1-rerun.md`); the 2026-12-14 miss was not reproduced in one run per cell (0 hp differences in 400 samples, 2026-12-21 re-run) and remains unattributed; the leading hypothesis is (a) post-resume combat from timing and code (docs/plans/g5-hp-miss/attribution.md), with no restore defect shown. Run lead decision (2026-12-21): leave it as NOT REPRODUCED and open, and schedule 3-5 extra DC1 cells in a later VM window (the 2026-12-14 miss rate was about 1 in 200 samples); do not run them now. | Unity rendered-client churn run pre-registered, not run (`docs/measurements/2026-12-21-g5-unity-churn-prereg.md`, owner-PC window with the G3 soak); WAN, dungeon holds, map transfer not covered; #545 retry path not exercised (no save failed), bursts above 25 and more than two map servers not measured | Unassigned (Unity-client and downlink cells; no task found) |
 | G6 | Session lifecycle latency | PASS (auth gate, on the AWS test stack) at the PR #606 baseline; NOT DECIDED after E4 (#612 open) | Post-E4 re-reading `docs/measurements/2026-12-16-alloc-g6.md`, develop `69675c00`: eight valid 25/50-player cells pass, server auth p99 0.99-4.92 ms, 660 of 660 `ok` observations at or under 5 ms; every 100-player attempt admitted 50 of 100, so those cells are INVALID ([#612](https://github.com/Cuvara/rpg-mmo-server/issues/612)); run ids `ag6-{ramp,churn}-p{25,50,100}-r{1,2}-*`. Baseline: `docs/measurements/2026-12-16-g6-gateway-leg.md`, 2026-12-15, develop `882c8a51`, TLS on, pre-signed tokens: gateway auth p99 3.67-4.91 ms in all twelve valid cells (login ramp and churn at 25, 50, 100 players, two repeats), 1 539 of 1 539 `ok` observations at or under 10 ms, 0 non-`ok`; run ids `g6-ramp-p{25,50,100}-r{1,2}-*`, `g6-churn-p{25,50,100}-r{1,2}-*` | Not covered: Nakama login (`-auth nakama`), limiter-on path with many source addresses (the default limiter refused 15 of 25 logins from one address), WAN path, Unity client login, more than 100 players; enter-world and join have no target | None for the auth gate. Open readings are listed in `READINESS-GATES.md` G6 |
@@ -209,18 +211,33 @@ unvalidated; `READINESS-GATES.md` G3).
 | I3 server-side soak, 3600 s, 10 sealed Go bots, trace on | `soak-i3-cloudsoak-20261209T042551Z`, control `soak-i3-cloudctrl-20261209T041457Z` | Bot interval max 85.4 ms; server handed interval p99 67.8 ms; 0 retransmits | In-VPC, not a WAN path (I3 §3.4, §7) |
 | I3-WAN, 3600 s, same bots, public internet, RTT about 141 ms | `soak-wan-i3-20261214T095017Z` | Bot interval p99 70.4 ms, max 196.6 ms; 5 shared ACK-side stalls of 102-195 ms; retransmits 0.087% of segments | One workstation in Vietnam to the Sydney server (`measurements/2026-12-14-soak-wan-i3.md` §5, §6.3) |
 | Rendered-client S09, 3600 s, shared host | `20261023T071851Z-S09-i9fl` | FAILED four assertions from one 4695 ms freeze attributed to AnyDesk startup | Lab host (`READINESS-GATES.md` G3) |
+| Rendered-client S09 attempt 5, 3600 s, 3 clients, owner workstation (2026-12-21) | `20261221T191118Z-S09-see7` | INCONCLUSIVE (14 pass, 0 fail, 1 inconclusive, 2 info); 0 gaps above 250 ms, largest 220.1 ms; `cross_client_convergence` has no `render_tick` (player without hook C4), so rule D4 not met | `docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.9; raw `loadtest/results/2026-12-21-g3-owc5-5a4eea2/` |
+| Rendered-client S09 attempt 6, 3600 s, 3 clients, owner workstation (2026-12-22, hook C4 player) | `20261222T040831Z-S09-hnio` | **PASS** (15 pass, 0 fail, 0 inconclusive, 2 info, exit 0); rule D4 met; 0 gaps above 250 ms in every class and scope, largest 221.1 ms (client 2); `cross_client_convergence` PASS (103 605 439 pairs, p95 0.0037 against 0.35, max 0.8877 against 1.0); #473 did not reproduce in this hour | `docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.10.1, §9.10.5, §9.10.6; raw `loadtest/results/2026-12-22-g3-owc6-2daf9cc/` |
 
 **Verdict reasoning:** neither server-side soak reproduced #473 (gaps up to 1.2 s) and neither
-saw a gap above the 250 ms gate value. Neither is the gate: G3 asks for a clean quiet-host
-one-hour rendered-client S09. The WAN record states "G3 is not closed" (§7). The server's
-hand-over and send stamps were on time throughout both soaks. The remaining candidates are the
-client side, the local network hop, and the VM's uninstrumented UDP receive path (WAN §6.3).
+saw a gap above the 250 ms gate value. Neither is the gate: G3 asks for a one-hour rendered-client
+S09. The WAN record states "G3 is not closed" (§7). The server's hand-over and send stamps were on
+time throughout both soaks. Attempt 6 is the rendered-client S09 that G3 asks for: run
+`20261222T040831Z-S09-hnio` PASSED (15 pass, 0 fail, 0 inconclusive, 2 info), pass rule D4 is
+met (harness PASS, 0 gaps above 250 ms, 0 host-guard events, `cross_client_convergence` PASS with
+p95 0.0037 and max 0.8877; the attempt 5 INCONCLUSIVE of `20261221T191118Z-S09-see7` was the missing
+hook C4 and is resolved), and #473 did not reproduce in that hour (record §9.10.1, §9.10.5,
+§9.10.6). The record names this PASS as evidence for closing G3 and #473; it does not close
+either. **Closing stays the owner's decision, and the G3 heading stays OPEN until the owner decides.**
+The host was the owner workstation in an announced `03:40Z 210min` window, **not the separate clean
+host that #506 tracks**: the "clean quiet host" wording of the gate is met on this path only, and
+the PASS is one hour and one run, not a replication, with three clients and no capacity claim
+(ADR-7). The 8 events of 100 ms or more (largest 221.1 ms) all had the server writing the bounding
+snapshots on time; the delay arose after the server wrote, and is consistent with the path or local
+network, not an attribution (§9.10.6).
 
 **Residual risk for a pilot:** a customer's player on a consumer ISP could see ACK-side stalls
-whose location is not established. **Owner of the open item:** #473 (open, no assignee). The
-clean-host S09 run that G3 asks for is tracked by #506 (provision a dedicated VPS; "Not started",
-needs the owner's cost authorization) and #507 (verify clean-host readiness and the soak preflight
-gates on that VPS; blocked on #506). Both are open and have no assignee.
+whose location is not established (one 221.1 ms lost-datagram gap in attempt 6, ACK-side events
+of 150 ms or more aligned with LAN-gateway ping spikes). **Owner of the closing decision:** the
+project owner (G3 and #473; #473 is open, no assignee). Whether a separate clean host is still
+needed before closing is part of that decision; it is tracked by #506 (provision a dedicated VPS; "Not started", needs the owner's cost
+authorization) and #507 (verify clean-host readiness and the soak preflight gates on that VPS;
+blocked on #506). Both are open and have no assignee.
 
 **Clean-host attempt (2026-12-17): BLOCKED, no run.** The testlab runs only on a Windows host
 with WSL (rendered players are Windows processes; P1-P7 are Windows checks). The dedicated EC2
@@ -271,7 +288,9 @@ for closing does not exist yet; closing G3 and #473 stays an owner decision.** A
 
 **Owner-workstation attempt 4 (2026-12-21, option C): BLOCKED at preflight P6, no S01, S04 or S09 run id.** Scratch stack of develop `5a4eea26` on the cloud test VM, rpg-factory `4f42c023`. P1-P5 and P7 PASS (P3 measured); P6 FAILED on a harness defect, not a stack reading: the `docker inspect` template of `stack_uptime` errors for a container without a healthcheck, the error was discarded, and both running containers read as missing (rpg-factory #181, fixed by PR #182 at `c706d263`). The order stops at a preflight FAIL, so no scenario ran. Hold and UDP rule released, stack down, 0 USD. Record: `docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.8, raw evidence `loadtest/results/2026-12-21-g3-owc4-5a4eea2/`.
 
-**Owner-workstation attempt 5 (2026-12-21, option C): the one-hour S09 ran and is INCONCLUSIVE, run `20261221T191118Z-S09-see7`.** Same stack shape (develop `5a4eea26`), rpg-factory `c706d263`, player `f3cf87fc`, announced window `18:35Z 150min`; **the host was the owner workstation, not a separate clean host as #506 asks for.** Preflight P1-P7 PASS with P3 measured; S01 `20261221T185035Z-S01-48u6` PASS; traced S01 `20261221T185256Z-S01-xqbc` PASS (`provenance` PASS, 0 rows dropped); S04 `20261221T185541Z-S04-pakw`, `20261221T185758Z-S04-3pyn` and `20261221T190019Z-S04-50jz` PASS (`combat_effect` 74, 75, 76 enemies killed by the casters). S09 `see7`: 14 pass, 0 fail, 1 inconclusive, 2 info. Snapshot max gap 220.1 / 183.7 / 166.9 ms, **0 gaps above 250 ms in every delivery class** (`delivery.md`), 15.0 Hz, `srtt_ms` drift within 1.3 ms, KCP dropped, closed and rejected 0, memory growth 0.275 MiB/min, no host stall and no host-guard event. The one INCONCLUSIVE is `cross_client_convergence` (no `render_tick`: the player has no hook C4), so pass rule D4 is not met and the run is not a valid PASS. #473 (gaps up to 1.2 s) **did not reproduce in this hour**; this is not "not reproduced" by the base record 6.4 rule, which needs a valid PASS. The server wrote on time in all 10 events of 100 ms or more, and four of the five largest line up with the workstation's LAN-gateway ping spikes; the fifth, the 220.1 ms gap on client 0, is not explained by the ping (consistent with the path or local network, not an attribution). Qualifications: one run; the game server was recreated about 45 s before the clients entered (bind trace store); the shared VM reached the load flag on 8 of 69 rows in the hour. Hold released, UDP rule revoked, stack down, 0 USD; the temporary TCP 22 rule is the run lead's to revoke. Record: `docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.9, raw evidence `loadtest/results/2026-12-21-g3-owc5-5a4eea2/`. **The verdict stays OPEN: the evidence points toward closing #473 (no gap above 250 ms, server on time) but is not the valid PASS the gate asks for; closing G3 and #473 stays an owner decision.** A repeat needs a player build with hook C4, a new pre-registration and an owner window.
+**Owner-workstation attempt 6 (2026-12-22, option C, latest): the one-hour S09 PASSED, run `20261222T040831Z-S09-hnio`; evidence for closing G3 and #473, owner decision pending.** Server develop `2daf9cc7`, rpg-factory `c706d263`, player `4e5465cd` (hook C4), pre-registered in §9.10.0 before any data, announced window `03:40Z 210min`; **the host was the owner workstation, not a separate clean host as #506 asks for.** C4 smoke `20261222T033429Z-S01-axsr` PASS (`render_tick` non-null in 295 of 295 rows per client; not counted); preflight P1-P7 PASS with P3 measured (`loadtest/results/2026-12-22-g3-owc6-2daf9cc/preflight/preflight.json`); S01 `20261222T034820Z-S01-6l5s` PASS; traced S01 `20261222T035016Z-S01-0ok1` PASS (`provenance` PASS, 0 rows dropped); S04 `20261222T035257Z-S04-0z0z`, `20261222T035513Z-S04-iw3a` and `20261222T035735Z-S04-g86d` PASS (`combat_effect` 76, 77, 75; 77 is one above the approximate 73-76, reported not failed). S09 `hnio`: 15 pass, 0 fail, 0 inconclusive, 2 info, exit 0. Snapshot max gap 182.2 / 185.5 / 221.1 ms, **0 gaps above 250 ms in every delivery class and scope** (`delivery.md`, `analyze --delivery` COMPLETE), 15.0 Hz, `srtt_ms` drift -0.37 / 0.00 / -0.70 ms (limit +10), min tick 59.84 Hz (check limit 58.8; 4 one-second samples under the 59.9 expected value), KCP dropped, closed and rejected 0, memory growth 0.283 MiB/min, no host stall and no host-guard event, host CPU never 90 %. **`cross_client_convergence` PASS** (103 605 439 pairs, p95 0.0037 against 0.35, max 0.8877 against 1.0), so the attempt 5 INCONCLUSIVE is resolved and pass rule D4 is met. #473 (gaps up to 1.2 s) **not reproduced in this hour on this path** by the base record 6.4 rule (no gap above 250 ms, srtt flat, valid PASS); not fixed, not closed. The server wrote on time in all 8 events of 100 ms or more; the delay arose after the server wrote, and four of the five events of 150 ms or more line up with LAN-gateway ping spikes (29, 40, 47, 39 ms); the 221.1 ms gap on client 2 is one lost datagram held back by KCP (ping 2 ms); consistent with the path or local network, not an attribution. Qualifications: one hour and one run, not a replication; the game server was recreated about 47 s before the scenario clock (bind trace store, after the clean-host P6); the shared VM reached the load flag on 7 of 69 rows in the hour; the owner workstation reaches the VM over Wi-Fi; three clients, no per-server capacity claim. Hold released, UDP rule revoked (0 left), stack down, 0 USD; the temporary TCP 22 rule was revoked by the run lead. Record: `docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.10, raw evidence `loadtest/results/2026-12-22-g3-owc6-2daf9cc/`. **The verdict stays OPEN until the owner decides: the record does not close G3 or #473.**
+
+**Previous result, owner-workstation attempt 5 (2026-12-21, option C): the one-hour S09 ran and is INCONCLUSIVE, run `20261221T191118Z-S09-see7`.** Same stack shape (develop `5a4eea26`), rpg-factory `c706d263`, player `f3cf87fc`, announced window `18:35Z 150min`; **the host was the owner workstation, not a separate clean host as #506 asks for.** Preflight P1-P7 PASS with P3 measured; S01 `20261221T185035Z-S01-48u6` PASS; traced S01 `20261221T185256Z-S01-xqbc` PASS (`provenance` PASS, 0 rows dropped); S04 `20261221T185541Z-S04-pakw`, `20261221T185758Z-S04-3pyn` and `20261221T190019Z-S04-50jz` PASS (`combat_effect` 74, 75, 76 enemies killed by the casters). S09 `see7`: 14 pass, 0 fail, 1 inconclusive, 2 info. Snapshot max gap 220.1 / 183.7 / 166.9 ms, **0 gaps above 250 ms in every delivery class** (`delivery.md`), 15.0 Hz, `srtt_ms` drift within 1.3 ms, KCP dropped, closed and rejected 0, memory growth 0.275 MiB/min, no host stall and no host-guard event. The one INCONCLUSIVE is `cross_client_convergence` (no `render_tick`: the player has no hook C4), so pass rule D4 is not met and the run is not a valid PASS. #473 (gaps up to 1.2 s) **did not reproduce in this hour**; this is not "not reproduced" by the base record 6.4 rule, which needs a valid PASS. The server wrote on time in all 10 events of 100 ms or more, and four of the five largest line up with the workstation's LAN-gateway ping spikes; the fifth, the 220.1 ms gap on client 0, is not explained by the ping (consistent with the path or local network, not an attribution). Qualifications: one run; the game server was recreated about 45 s before the clients entered (bind trace store); the shared VM reached the load flag on 8 of 69 rows in the hour. Hold released, UDP rule revoked, stack down, 0 USD; the temporary TCP 22 rule is the run lead's to revoke. Record: `docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.9, raw evidence `loadtest/results/2026-12-21-g3-owc5-5a4eea2/`. **The verdict stays OPEN: the evidence points toward closing #473 (no gap above 250 ms, server on time) but is not the valid PASS the gate asks for; closing G3 and #473 stays an owner decision.** Attempt 6 is that repeat (below).
 
 ### G4. Client frame time — OPEN
 
@@ -922,9 +941,17 @@ schedules most of them inside the MVP line.
    and mix, not a capacity (ADR-7) and not an isolation verdict; it does not change the status of
    condition 9. The owner's tenants-per-host number (D3) is still not set. The hosting plan's
    two-tenants-per-host assumption is not contradicted by it (`n02-p025-r1..r3` passed).
-10. **Disclose or close G3 and G5 gaps.** Either run the rendered-client S09 on a quiet host
-    (#506, #507) and a Unity-client reconnect cell, or the pilot contract names them as
-    unmeasured (decision D5).
+10. **Disclose or close G3 and G5 gaps.** Either close them with evidence or the pilot contract
+    names them as unmeasured (decision D5).
+    *Status 2026-12-22, G3:* the rendered-client S09 now exists. Attempt 6, run
+    `20261222T040831Z-S09-hnio` (owner workstation, announced window, hook C4 player), PASSED:
+    15 pass, 0 fail, 0 inconclusive, 2 info, pass rule D4 met, `cross_client_convergence` PASS
+    (p95 0.0037, max 0.8877), largest gap 221.1 ms, #473 did not reproduce in that hour (record
+    `docs/measurements/2026-12-20-g3-owner-ws-soak.md` §9.10.1, §9.10.5, §9.10.6). The record
+    calls it evidence for closing G3 and #473; **closing stays the owner's decision and G3 stays
+    OPEN until then.** The host was not the #506 clean host; one hour, one run, three clients, no
+    capacity claim. Attempt 5 (`20261221T191118Z-S09-see7`) was INCONCLUSIVE (no hook C4). The G5
+    Unity-client reconnect cell is unchanged and still open; this status does not touch G5.
 11. **Close #557 and run the co-hosted load** before any second map-server container per tenant
     is promised (Standard; #566).
     *Status 2026-12-21: OPEN, not done.* #557 is measured, fixed and closed (TIER-SIZING §4.3,
@@ -1070,7 +1097,7 @@ open.
 `RELEASE-RUNBOOK.md`; `ARCHITECTURE-DECISIONS.md` (ADR-7, ADR-22/23/25 headings, ADR-35 heading);
 `docs/measurements/README.md`, `2026-12-09-load-d1.md`, `2026-12-10-load-i1.md`, `2026-12-09-bandwidth-i2.md`
 (through `READINESS-GATES.md` G2), `2026-12-09-soak-i3.md` (through G3), `2026-12-09-churn-i4.md`
-(through G5), `2026-12-14-churn-546.md`, `2026-12-14-graceful-544.md`, `2026-12-14-soak-wan-i3.md`, `2026-12-20-g3-owner-ws-soak.md` (§9.7, §9.8, §9.9, G3 attempts 3 to 5),
+(through G5), `2026-12-14-churn-546.md`, `2026-12-14-graceful-544.md`, `2026-12-14-soak-wan-i3.md`, `2026-12-20-g3-owner-ws-soak.md` (§9.7, §9.8, §9.9, §9.10, G3 attempts 3 to 6),
 `2026-12-16-g1-ab.md` (G1 A/B and dedicated host), `2026-12-17-burn-in.md` and its evidence directory
 `2026-12-17-burn-in/` (R8, section 4.7), `internet-smoke-a5a6.md`; `backend/deploy/docs/TENANTS.md`, `TENANT-ISOLATION.md`,
 `DISASTER-RECOVERY.md`, `SECURITY.md`, `MONITORING.md` (Alerting), `RUNBOOK-CLOUD-VM.md` (§0, §5,
@@ -1104,3 +1131,290 @@ nightly smoke `49959041819`, `50201514212`, `50424155032`, `50562177559`, `50706
 
 **Issues:** rpg-mmo-server #205, #425, #427, #445, #455, #456, #473, #506, #507, #544, #545, #546, #550, #557,
 #560, #561, #562, #563, #564, #566, #567, PR #565; hosting-platform#6; StudioHub#15.
+
+---
+
+# Part K3. Readiness review for the public self-service launch
+
+**Status: DRAFT FOR OWNER SIGNATURE, 2026-12-22. Recommendation: NO-GO pending the listed owner items (section K3.6). The sign-off block (section K3.7) is blank on purpose.** ClickUp R9 (86ez0fkhh, "K3 readiness review"), Sprint 8 list 901821927058. K3 re-grades the K1 conditions (K1 section 6.1) and the public-launch items of the rental backlog with the evidence that exists on 2026-12-22. It recommends. It decides nothing, changes no gate row or gate value, and runs nothing. K1 above is unchanged except one pointer line near its top.
+
+**Rules of this review (K3).**
+
+1. **ADR-7: no unmeasured number, no capacity.** A run id or document sits beside every number. No row states a player-count ceiling, a CCU figure or an availability percentage. The tenants-per-host figure is an owner decision, not a measurement. **No price and no amount of money appears in this part**: prices stay in ClickUp and in the payment provider (owner decision 2026-12-20, ClickUp R10 86ez0fkhj).
+2. **Documentary review only.** Nothing was run on a VM, in a cluster, in a bucket or at a payment provider. A statement such as "the drill passed" is the state the cited record gave on its date.
+3. **Verdict words in K3 rows: PASS, FAIL or OPEN only.** CONDITIONAL is not used. PASS means the evidence meets the item as written for the scope named in the row; a narrower scope is stated in the row and the rest is listed as residual risk. FAIL means the sources show the item is not met. OPEN means no evidence, or the source says "not done" or "NOT_RUN". A criterion with no evidence found is OPEN, never PASS.
+4. **Owners.** A person is named only where a source names one; otherwise the owner is a ClickUp or GitHub id, or "Project owner" for a decision.
+5. **Hard and soft.** **Hard criteria** (all must be PASS for GO): the eight K1 section 6.1 A (blocking) conditions, numbered C1-C8 below; the legal documents of backlog E9 9.1-9.3 (H9); the payment provider production account, backlog 7.8 (H10); and the domain and DNS setup, backlog 6.8 and H-S4-2 (H11). Everything else is **soft**: it is graded and its residual risk is stated, but it does not decide GO by itself.
+
+## K3 scope
+
+The question K3 answers: can the hosting service open to the public for **self-service sign-up and paid plans** (Starter and Plus on the default engine image; Standard is graded separately), and on which conditions. K1 answered the narrower question of a concierge pilot (owner conditional go, 2026-12-14, K1 section 7). The backlog's MVP cut line is still the **concierge pilot** (`../hosting-platform/docs/rental-mvp-backlog.md` section 4); the items it put below the line (sign-up, billing, status page, export and purge automation) were built in Sprint 5 to 8 and are graded here.
+
+## K3 sources and refs read
+
+| Source | Ref read |
+|---|---|
+| `rpg-mmo-server` (this worktree) | branch `docs/review/readiness-k3-k3-review`, base `develop` @ `bfc87af0` (merge of PR #641) |
+| `../hosting-platform` | `origin/main` @ `8548311` (PR #33 merge), read with `git show origin/main:<path>` because the local working copy is stale; no `develop` branch |
+| `../StudioHub` | `origin/main` @ `2667721` (PR #43 merge), read with `git show origin/main:<path>`; the local working copy is stale |
+| GitHub | `gh issue list --state open` in `Cuvara/rpg-mmo-server`, `Cuvara/hosting-platform`, `Cuvara/StudioHub` (hosting-platform and StudioHub: no open issue); `gh pr view` for the PRs cited; `gh issue view` for #473, #557, #560, #561, #562, #564, #567, #578, #579, #580, #612, #455, #445. Read-only |
+| ClickUp | Sprint 8 list 901821927058 (tasks R1-R10, S1, O2) and OWNER ACTIONS 86ez0g1wq (updated 2026-12-22); read-only |
+
+**Sprint 8 tasks (all complete in ClickUp before this review).**
+
+| Task | Result | Record |
+|---|---|---|
+| R1 G3 clean-host S09 (86ez0fkh9) | PASS, attempt 6, PR #641 | `docs/measurements/2026-12-20-g3-owner-ws-soak.md` section 9.10 |
+| R2 G6 gateway leg (86ez0fkha) | PASS at the PR #606 baseline; re-read after E4, PASS | `docs/measurements/2026-12-16-g6-gateway-leg.md`, `2026-12-16-alloc-reserve-fix-g6.md` (PR #614) |
+| R3 G1 A/B (86ez0fkhb) | no counted A/B difference, 33 of 33 runs pass | `docs/measurements/2026-12-16-g1-ab.md`, PR #615 |
+| R4 #545 fix (86ez0fkhc) | PASS on 6 of 6 cells | `docs/measurements/2026-12-15-churn545-fix.md`, PR #603 |
+| R5 alert drill under load (86ez0fkhd) | three rules fired, one after a fix | `backend/deploy/docs/drills/2026-12-15-alert-drill-load.md`, PR #601 |
+| R6 migration drill and client revert (86ez0fkhe) | server drill PASS; Unity compile and client CI NOT_RUN | `drills/2026-12-16-migration-release.md`, `drills/2026-12-16-client-revert-rollback.md`, PR #604 |
+| R7 tenant density (86ez0fkhf) | bracket for one host shape | `docs/measurements/2026-12-17-tenant-density.md` section 14, PR #619 |
+| R8 seven-day burn-in (86ez0fkhg) | PASS for the shortened 97 h window, not seven days | `docs/measurements/2026-12-17-burn-in.md` section 9, PRs #625, #635, #636 |
+| R10 pricing re-check (86ez0fkhj) | owner decision 2026-12-20 (ClickUp comment); no price in any repository | ClickUp only |
+| S1 secret store (86ez0fknh) | tenant secrets encrypted at rest, rotation drilled | `drills/2026-12-20-tenant-secrets.md`, `drills/2026-12-20-tenant-secrets-files.md`, PR #631 |
+| O2 per-tenant logs v0 (86ez0fknj) | implemented; live tenant-host read NOT_RUN | rpg-mmo-server PR #632, hosting-platform PR #33, StudioHub PR #43 |
+
+Drill paths in this part are under `backend/deploy/docs/drills/` and measurement paths under `backend/docs/measurements/` unless a repository is named.
+
+---
+
+## K3.1 Summary verdict table
+
+Gate scope (as in K1): **the two tiers the owner committed, Starter and Plus, with 300 enemies, on the one container shape measured**.
+
+| # | Criterion | Verdict | Evidence | Residual risk | Owner of open item | Hard / soft |
+|---|---|---|---|---|---|---|
+| G1 | Server tick | PASS (committed tiers, one container shape) | 33 of 33 timed runs pass both thresholds at 25, 50 and 100 players on a dedicated server host; no counted A/B difference (`g1ab-20261216-{a,b,c}-p{025,050,100}-r1..r3`; `2026-12-16-g1-ab.md` section 7.1; PR #615) | One 1-vCPU / 256 MiB shape; bots never attack; 8.33 ms threshold is an ASSUMPTION; two loaded containers on one host did not pass (C11) | Project owner (threshold) | soft |
+| G2 | Downstream bandwidth | PASS (committed mix only) | `< 50 KB/s` at 25 and 50 players, 300 enemies (`i1-20261210-p025`, `p050`, `-r1..r3`); owner decision 2026-12-14 (`READINESS-GATES.md` G2) | 100 players and above fail on the same mix (`i1-20261210-p100`); accepted limit | Project owner (accepted) | soft |
+| G3 | Snapshot delivery gap | PASS (see K3.2) | Run `20261222T040831Z-S09-hnio`, PR #641 (attempt 6): 15 pass, 0 fail, 0 inconclusive, largest gap 221.1 ms, `cross_client_convergence` PASS; record `2026-12-20-g3-owner-ws-soak.md` section 9.10; #473 closed 2026-12-22 | Owner workstation, not the #506 clean host; one hour, one run, three clients | Project owner (#506, #507 stay open) | soft |
+| G4 | Client frame time | OPEN | No evidence found beyond `READINESS-GATES.md` G4 ("synthetic device benchmark; connected-client mode is instrument-only"); J5 real devices on a tenant stack (86ez0e6bx) unticked in OWNER ACTIONS | No product frame target, no named reference device | Project owner (device tier names); ClickUp 86ez0e6bx | soft |
+| G5a | Reconnect inside the hold, Go-bot matrix | PASS (Go bots only) | 6 of 6 cells for #545 (`churn545-c0-r1-20261215T180049Z` ... `churn545-c2-r2-20261215T190944Z`, record section 7); DC1 re-run 0 hp differences in 400 samples (`g5-dc1-rerun-dc0-20261221T035158Z`, `g5-dc1-rerun-dc1-20261221T040552Z`; PR #637) | The 2026-12-14 hp miss is not reproduced and stays unattributed | none beyond G5b | soft |
+| G5b | Reconnect, Unity rendered client | OPEN | Pre-registered, not run (`2026-12-21-g5-unity-churn-prereg.md`) | WAN, dungeon holds, map transfer, Unity downlink not covered | Unassigned | soft |
+| G6 | Session lifecycle latency | PASS (auth gate, AWS test stack) | PR #606 baseline: auth p99 3.67-4.91 ms, 12 of 12 valid cells (`g6-ramp-p{25,50,100}-r{1,2}-*`, `g6-churn-p{25,50,100}-r{1,2}-*`). After E4: 100/100 admitted in the valid cells `ag6f-2gw-ramp-p100-r1/r2`, `ag6f-churn-p100-r1/r2`, auth p99 4.50-4.90 ms, 0 non-ok (`2026-12-16-alloc-reserve-fix-g6.md` section 6; PR #614; #612 closed 2026-12-16) | Not covered: Nakama login, limiter-on path with many addresses, WAN, Unity client login | none | soft |
+| G7 | Memory per pod | PASS (`map_01`) | Working set 76 MiB at 25 players, 84 at 50, never OOM-killed (`i1-20261210-p025`, `p050`); `map_02` idle memory measured and fixed, #557 closed (`2026-12-15-map02-memory-557.md`) | Gateway, Nakama, Postgres, Redis never measured under load | none | soft |
+| S1 | Secure defaults (tenant stacks) | PASS | Provisioner generates fresh secrets, sets `GAMESERVER_SEALED=require` unless `--no-sealed` (`tenant/provision-tenant.sh:209-211`); live tenant drills ran sealed (`2026-12-15-tenant-endpoint.md`) | Operator can opt out with `--no-sealed`; hardening measured on Docker hosts only | none | soft |
+| S2 | Sealed gameplay transport | PASS (tenant stacks) | `sealed=true`, `identity_checked=true`, `server_identity_verified=true` in the tenant smoke (`2026-12-15-tenant-endpoint.md`; smoke output in `2026-12-15-tenant-restore.md`) | `binding_verified=false`; no stronger binding claim | none | soft |
+| S3 | Tenant TLS (#564) | PASS | #564 closed 2026-12-14 by PR #575; pinned TLS gateway auth and pinned Nakama HTTPS PASS on a live tenant (`2026-12-15-tenant-endpoint.md`) | Pins, not a trusted certificate (see S3b) | none | hard (C2) |
+| S3b | Trusted public certificate | OPEN | #456 open ("Production TLS needs a domain and a trusted certificate", ADR-23/24) | Self-signed pinned certificates are handed to the customer; a trusted certificate needs the domain (H11) | Project owner (domain) | soft |
+| S4 | Secrets handling | PASS | Tenant secrets encrypted at rest with age, decrypted at deploy, delivered through tmpfs files; 0 files held a tenant secret across 11 audits, 7 rotation classes drilled (`2026-12-20-tenant-secrets-files.md`; PR #631); the nakama-class consumer gap is closed (`tenant/rotate-tenant.sh:46`, `TENANTS.md` rotation table) | Not a vault; the backup age identity has one copy (C4) | Project owner (C4) | soft |
+| S5 | Exposed ports (#560) | PASS | #560 closed 2026-12-14 (PRs #582, #583); outside probe: 15 of 15 non-public ports unreachable on TCP and UDP, three public rules only (`2026-12-15-tenant-endpoint.md`) | One throwaway tenant on the test VM; two later commits in that drill were not live-tested | none | hard (C1) |
+| S6 | Tenant isolation | PASS (harness path, one host shape) | `iso-r4-20261215-r1` (`2026-12-15-isolation-r4.md`): 24 of 24 inner checks PASS; density bracket 6 loaded last pass / 7 first fail, 9 idle / 10 first fail on one `c7i-flex.large` (`dens-20261217-*`, `2026-12-17-tenant-density.md` section 14); owner decision 2026-12-20 (ClickUp R10): operating density at most 4 Starter or 2 Plus tenants per host | A bracket on one shape, not a capacity (ADR-7); shared kernel, shared Docker daemon | Project owner (D3 recorded in ClickUp only) | soft |
+| S7 | Least privilege for customer code | OPEN | Container controls set (`SECURITY.md`); build, release and rollback through the Hub passed live (`../hosting-platform/docs/acceptance/2026-12-20-build-release-hub.md`, drill-r4). ADR 0002 section 7: not a sandbox; internet egress not blocked | Whether customer `Shared.GameLogic` is part of the public offering is backlog decision 4; no record read decides it | Project owner (backlog decision 4); ADR 0002 / 0003 sign-off unticked | soft |
+| O1 | Alerting | OPEN (rules fire on the test VM; delivery on every environment not shown, see C5) | 13 rules fired once (`2026-12-14-alerting.md`); 3 more under load (`2026-12-15-alert-drill-load.md`, PR #601); webhook coverage audit (`2026-12-15-alert-webhook-coverage.md`), whose "Gaps and follow-up items" 1-3 name host down with no source, the tenant watch not deployed on the test VM, and no alert path for tenant hosts other than that VM | #579 and #455 ("Alerting notifies nobody") still open on GitHub; owner display check of the load-drill messages open (ClickUp R5) | Project owner; run lead (audit gaps 1-3) | hard (C5) |
+| O2 | Off-host encrypted backups, tenant | OPEN | Mechanism drilled (`2026-12-14-tenant-backups.md`, `2026-12-15-tenant-restore.md`) but the tenant backup timer was removed after the drill and no record shows it enabled on a host | See C3 | Run lead / operator; ClickUp E10 10.5 | hard (C3) |
+| O3 | DR drill, tenant restore | PASS (scope: 12.5 MB, one second VM) | `2026-12-15-tenant-restore.md` section 2.4: RPO 10.8 s, RTO 1 min 17.0 s, `SMOKE=PASS` sealed 10/10; PRs #593, #595 | Small data; the SLO document is a draft (hosting-platform PR #21) | Project owner (SLO approval) | soft |
+| O4 | Release and rollback drills | PASS (server scope) | Server image release and rollback (`2026-12-10-release-rollback.md`); migration drill with previous image against schema 5 (`2026-12-16-migration-release.md`; PR #604; #605 closed by PR #607); tenant deploy and rollback (`2026-12-15-tenant-deploy.md`); build, release, rollback through the Hub (L13 drill-r4) | Client revert: Unity compile and client CI NOT_RUN (`2026-12-16-client-revert-rollback.md`); gateway or Nakama rollout is a join outage (ADR-17, #453) | Project owner (client step) | soft |
+| O5 | Automatic CD with the measurement hold | PASS (decision recorded) | `deploy-hold` in `cd.yml` (`CICD.md`); owner decision D6 signed 2026-12-14 (K1 section 7); meta CD enabled (`2026-12-15-meta-cd-enable.md`) | Revisit when customers share the VM; CD stack runs no Alertmanager (coverage audit) | Project owner | soft |
+| O6 | Nightly remote smoke | PASS | 5 scheduled runs, 4 required, 0 bad in the burn-in window (`49959041819`, `50201514212`, `50424155032`, `50562177559`, `50706366730`; `2026-12-17-burn-in.md` section 9) | Test stack only; `--skip-db` | none | soft |
+| O7 | Seven-day burn-in (R8) | PASS (shortened window only) | `burnin-20261217`, analyzer PASS with `--cut`: R1 5 scheduled runs with 4 required and 0 bad, R2 0 unplanned of 22, R3 97 of 98 hourly slots, R4 longest backup interval 24.04 h, R5 restore spot-check 11 of 11 (record section 9) | 97 h of 168 h by owner decision 2026-12-21; the seven-day claim waits for the addendum after 2026-12-24T02:33Z (section 9.9); one shared VM, no tenant | Run lead (addendum) | soft |
+| O8 | Public status page v0 | PASS (v0, test VM) | PR #620; `deploy/docs/STATUS-PAGE.md`; `docs/plans/status-page/evidence.md` (repository root of `rpg-mmo-server`, not under `backend/`): stopped-host monitors read down, one incident banner posted | Game UDP is not probed (a green page is not proof of play); the public DNS name waits for H11 | Project owner (H11) | soft |
+| O9 | Host-down alert and on-call | OPEN | Host health detection and alerts merged (hosting-platform PR #22; `docs/operations/host-down-alerts.md`); the owner is the only on-call person (`ONCALL.md`) | No record read shows the host-down webhook set or a delivered host-down alert; the coverage audit of 2026-12-15 listed it as missing before PR #22 | Project owner (on-call, decision 11) | soft |
+| O10 | SLO, support channel, incident runbook | OPEN | SLO document is a draft (hosting-platform `docs/slo.md`, PR #21); incident runbook "has not been reviewed by the owner" and its tabletop was a desk exercise (`docs/operations/incident-runbook.md`, `tabletop-2026-12-14.md`); support address is an `OWNER-DECISION H-S4-2` placeholder (`docs/operations/support.md`) | A paying customer has no support address and no approved SLO | Project owner (decision 11; H11) | soft |
+| O11 | Hosting portability and funding runway | OPEN | AWS account move runbook written (`deploy/docs/AWS-ACCOUNT-MOVE.md`, PR #630) but its timings are estimates and the first run should be a rehearsal (the runbook's own wording); OWNER ACTIONS: AWS credits last to about 2027-01-20 | No rehearsal record; the test VM is the only host | Project owner (AWS credits watch, GitHub billing) | soft |
+| P1 | Sign-up and verification flow (code) | PASS (fake transport) | StudioHub PRs #24, #26; Journey S passed, run `f2470423a1f64c0bbf83097924537245` (`docs/plans/selfservice-journey/e2e-report.md`) | Email goes to a fake or dev outbox transport only (see P2) | none | soft |
+| P2 | Email delivery in production | OPEN | `docs/architecture.md` (email): "No production provider adapter, credentials or DNS setup"; ClickUp 6.8 and H-S4-2 to do | Verification and reset mails cannot be delivered; sign-up is unusable in production | Project owner (H11) | hard (H11) |
+| P3 | Password reset (code) | PASS | StudioHub PR #26 (single-use token, sessions revoked, no account enumeration tests) | Same transport limit as P2 | none | soft |
+| P4 | Billing in the sandbox | OPEN | Plan catalogue and webhook core (PR #25), Paddle adapter (PR #27), state machine (PR #30), invoices (PR #34), dunning (PR #35), grace 14 days (PR #37); Journeys S and T pass against a fake provider; Paddle sandbox run 50612042405 success, Journey U 1 passed (PR #42, `docs/acceptance/2026-12-20-paddle-sandbox-run.md`) | **Not covered in the sandbox:** completed payment, renewal, payment failure and dunning, cancellation webhooks (record "Not covered (7.7)") | Run lead (sandbox webhook destination) | soft |
+| P5 | Billing in production | OPEN | 7.8 Paddle production account (86ez0fh48) to do; `modules/billing/config/plans.json` carries `-unset` provider price ids | No production keys, no production webhook | Project owner | hard (H10) |
+| P6 | Customer portal | PASS (scope: control plane journeys, one live Hub drill) | StudioHub PRs #19, #21, #22, #23, #29, #34, #36; portal journey 1 passed (`docs/operations/portal-real-journey.md`, loopback fake SSH host); L13 Hub drill PASS on the VM (`../hosting-platform/docs/acceptance/2026-12-20-build-release-hub.md`) | Public reachability is P7 | none | soft |
+| P7 | Portal reachable by customers | OPEN | `docs/operations/studiohub-aws-vm.md`: URL on an `sslip.io` name, "Public site: not deployed", MFA not yet enrolled (record dated 2026-12-09); no later record read | No domain, no public site | Project owner (H11) | hard (H11) |
+| P8 | Tenant deploy through the control plane | PASS | Control plane acceptance on the VM (hosting-platform PR #26, `docs/acceptance/2026-12-15-control-plane-vm.md`); multi-host live pass (PR #28, `docs/acceptance/2026-12-16-multi-host.md`); build, release, rollback through the Hub (PR #31, drill-r4) | The control plane does not manage firewall rules (operator fallback in the record); the Hub cannot unlink an organization from a tenant | none | soft |
+| P9 | Per-tenant logs | PASS (implementation, offline tests) | rpg-mmo-server PR #632, hosting-platform PR #33, StudioHub PR #43; CI green and tests per the platform and Hub reports (`docs/plans/s4-a-tenant-logs/report.md` at the repository root of each of the three repositories, not under `backend/`) | **Live host check of `docker logs` NOT_RUN** (rpg-mmo-server report "NOT_RUN"); redaction is pattern based | none | soft |
+| P10 | Account deletion, export, purge, retention | PASS (scope: drills on a throwaway tenant) | Export (PR #598, `2026-12-15-tenant-export.md` PASS; hosting-platform PR #32), purge (PR #602, `2026-12-15-tenant-purge.md` PASS), account deletion with pseudonymized audit (StudioHub PR #31), retention schedule (PRs #33, #38; `docs/retention.md`) | The lawyer reviews the retention periods with the privacy policy (H9); no download URL for exports | Project owner (H9) | soft |
+
+### Hard criteria scoreboard
+
+| Id | Hard criterion | Verdict | Where |
+|---|---|---|---|
+| C1 | K1 condition 1, exposed ports | PASS | K3.6.1 |
+| C2 | K1 condition 2, tenant TLS | PASS | K3.6.1 |
+| C3 | K1 condition 3, tenant backups and restore | OPEN | K3.6.1 |
+| C4 | K1 condition 4, second age recipient | OPEN | K3.6.1 |
+| C5 | K1 condition 5, alert delivery | OPEN | K3.6.1 |
+| C6 | K1 condition 6, tenant deploy path | PASS | K3.6.1 |
+| C7 | K1 condition 7, no player-count promise | OPEN | K3.6.1 |
+| C8 | K1 condition 8, selling entity and pilot legal documents | OPEN | K3.6.1 |
+| H9 | Legal documents, backlog E9 9.1-9.3 (terms, privacy, DPA) | OPEN | K3.6.3 |
+| H10 | Payment provider production account, backlog 7.8 | OPEN | K3.6.3 |
+| H11 | Domain and DNS, backlog 6.8 and H-S4-2 | OPEN | K3.6.3 |
+
+**3 of 11 hard criteria are PASS (C1, C2, C6); 8 are OPEN.** GO needs 11 of 11.
+
+---
+
+## K3.2 Gate sections
+
+Only what changed since K1 is written out. The K1 gate sections (section 2 of this file) keep their text and their dates.
+
+### G3. Snapshot delivery gap, PASS
+
+**Evidence.** Attempt 6 (2026-12-22, option C, owner workstation, announced `03:40Z 210min` window), PR #641, merge `bfc87af0`. Server `2daf9cc7`, testlab rpg-factory `c706d263`, player build `4e5465cd` with hook C4. Every gate before S09 passed: C4 smoke `20261222T033429Z-S01-axsr`; S01 `20261222T034820Z-S01-6l5s` and traced `20261222T035016Z-S01-0ok1`; S04 `20261222T035257Z-S04-0z0z`, `20261222T035513Z-S04-iw3a`, `20261222T035735Z-S04-g86d`. The one-hour S09 **`20261222T040831Z-S09-hnio`**: 15 pass, 0 fail, 0 inconclusive, 2 info, 0 gaps above 250 ms in any class, largest gap 221.1 ms, `cross_client_convergence` PASS (p95 0.0037, max 0.8877), pass rule D4 met. Record: `docs/measurements/2026-12-20-g3-owner-ws-soak.md` section 9.10 (9.10.1, 9.10.5, 9.10.6), summarised in `READINESS-GATES.md` G3 "Status".
+
+**Closure.** #473 was closed on 2026-12-22T08:01Z as not reproduced; the closing comment cites attempt 6 and says "Owner approved the pending gate decisions on 2026-12-22 (relayed by the parent run lead)". The ClickUp R1 comment records "Closed with the owner's blanket approval of the pending gates (2026-12-22)". K1 graded G3 OPEN because the record called attempt 6 "evidence for closing G3 and #473" and closing is an owner decision (K1 section 6.1 condition 10); with that decision given, K3 grades G3 PASS.
+
+**Scope of the PASS (stated, not hidden).**
+
+- The host was the owner workstation, **not the clean host that #506 asks for**. #506 (provision a clean-host VPS) and #507 (clean-host preflight) stay open.
+- One hour, one run, three rendered clients. #473 did not reproduce in that hour; it is not shown never to reproduce. No capacity claim follows (ADR-7).
+- The 221.1 ms gap on client 2 was a single lost datagram with a 2 ms ping; four of the five events of 150 ms or more aligned with LAN-gateway ping spikes (record section 9.10). This is consistent with the path or local network, not an attribution.
+- The game server was recreated about 47 s before the scenario clock (record section 9.10).
+- **Wording gap for the lead.** The `READINESS-GATES.md` G3 "Status" paragraph still reads "owner decision pending (neither is closed by this record)". K3 does not edit a gate row. The gate row text should be updated when the owner's closure is written into `READINESS-GATES.md`.
+
+### Other gates
+
+G1, G2, G6 and G7 are re-graded in K3.1 with the Sprint 8 records. G6 is no longer "not decided after E4": PR #614 fixed the reservation double count (#612, closed 2026-12-16) and the 100-player cells pass (K3.1 G6). G5 is split: the Go-bot hold claim passes, the Unity rendered-client cell is still not run (G5b, OPEN). G4 has no new evidence and stays OPEN.
+
+---
+
+## K3.3 Security checklist
+
+| Item | Verdict | Basis (details in K3.1 rows S1-S7) |
+|---|---|---|
+| Internal ports bound to loopback or firewalled (#560) | PASS | S5 |
+| Tenant TLS with pins (#564), sealed transport default | PASS | S2, S3 |
+| Trusted public certificate (#456) | OPEN | S3b; waits for the domain |
+| Secrets encrypted at rest, rotation drilled | PASS | S4; PR #631 |
+| Tenant isolation for the harness path | PASS | S6; one host shape |
+| Customer code least privilege | OPEN | S7; not a sandbox, offering decision open |
+| Account security (sign-up rate limits, no enumeration, reset revokes sessions) | PASS (code, fake transport) | StudioHub PRs #24, #26; P1, P3 |
+| Webhook signature and replay safety for billing | PASS (code) | StudioHub PR #25 (webhook core); no live provider webhook delivery is recorded (P4) |
+| Tenant-scoped tokens, cross-tenant read refused | PASS | StudioHub PRs #19, #21; portal journey `404` on another org's stack (`portal-real-journey.md`) |
+| Customer log redaction | PASS (pattern based; live read NOT_RUN) | P9; `docs/guides/customer-stack-logs.md` states redaction can miss secrets |
+| MFA on the Hub | OPEN | `studiohub-aws-vm.md` (2026-12-09): "MFA is not yet enrolled"; a later MFA login for the L13 drill is in OWNER ACTIONS (2026-12-20) but no record states enrolment for production use |
+
+---
+
+## K3.4 Operations checklist
+
+| Item | Verdict | Basis |
+|---|---|---|
+| Alert rules fire and reach Discord on the test VM | PASS (that VM only) | O1; `2026-12-14-alerting.md`, `2026-12-15-alert-drill-load.md` |
+| Alert delivery on every environment that carries a customer tenant or its tooling (K1 condition 5) | OPEN | O1 / C5; coverage audit gaps 1-3, #455, #579 |
+| Tenant backup mechanism and restore on a second host | PASS (drilled) | O3 |
+| Tenant backups enabled on a host | OPEN | O2 / C3 |
+| Release, rollback, migration drills | PASS (server scope) | O4 |
+| Burn-in | PASS (97 h window) | O7 |
+| Status page | PASS (v0), DNS name OPEN | O8 |
+| Host-down alert, on-call, support channel | OPEN | O9, O10 |
+| SLO | OPEN (draft) | O10 |
+| Key custody (second age recipient) | OPEN | C4 |
+| Hosting portability, funding runway | OPEN | O11 |
+| Disk hygiene on the shared VM | PASS | PR #623 (scheduled Docker build-cache and runner work-dir cleanup); the root disk reached 100% once during the burn-in (record section 9) |
+
+---
+
+## K3.5 Product readiness for public self-service
+
+K1 section 5 said sign-up and billing "cannot be sold". The code now exists. What is graded here is whether a stranger can sign up, pay and get a stack, with evidence per step.
+
+| Step | Verdict | Evidence | What is missing |
+|---|---|---|---|
+| Sign-up | PASS (code, fake transport) | StudioHub PR #24; Journey S run `f2470423a1f64c0bbf83097924537245` (sign-up, verify, console checkout, wizard, provisioning, running, scheduled cancellation, period-end stop; no DELETE requests, stack retained) | Public site not deployed (P7) |
+| Email verification | OPEN in production | Code and outbox PASS (PR #24); transport is `fake`, `dev-outbox` or `unconfigured`; no production provider | Domain, sender records, provider account (6.8, H-S4-2) |
+| Password reset | PASS (code) / OPEN in production | PR #26 | Same as email verification |
+| Billing, checkout | OPEN | Sandbox checkout creation and list APIs passed (run 50612042405) | Completed payment, renewal, failure, cancellation not run in the sandbox; production account (7.8) |
+| Billing, state machine, dunning, invoices | PASS (fake provider) | PRs #30, #34, #35, #37; Journey T 4 reconciliation records, 0 mismatches clean, 4 seeded mismatch rows shown | Real provider webhooks |
+| Portal | PASS (scope in P6) | PRs #19, #21-#23, #29, #34, #36 | Public reachability |
+| Tenant deploy | PASS | P8 | Standard tier gate (C11) |
+| Logs | PASS (offline) | P9 | Live read NOT_RUN |
+| Secrets | PASS | S4 | none |
+| Account deletion and data export | PASS (drills) | P10 | Lawyer review (H9) |
+| Plans and offer wording | OPEN | `modules/billing/config/plans.json` stores a players-per-container entitlement for every plan; the catalogue shows it only when `STUDIO_BILLING_SHOW_PLAYERS_PER_CONTAINER` is `true` (`modules/billing/src/catalogue.ts`). The three plans, including Standard, are listed with `-unset` provider price ids; no record read shows Standard withheld from checkout | A reviewed offer text (C7); Standard gate (C11) |
+
+**What can be sold today, exactly:** nothing publicly. The platform can create, run, back up and delete tenant stacks for customers an operator onboards, and the self-service code path passes against a fake provider and a partial sandbox. A paid public launch is blocked by the hard items in K3.6.
+
+---
+
+## K3.6 Recommendation
+
+### K3.6.0 Verdict: **NO-GO** for the public self-service launch, pending the owner items below.
+
+**Why.** Eight of the eleven hard criteria are OPEN (K3.1 scoreboard). Five of them need the owner or a lawyer, not engineering: the domain and email setup, the three legal documents, the payment provider production account and the second age recipient. The engineering side moved a long way since K1: ports, tenant TLS, tenant deploy, tenant restore, secrets at rest, logs, sign-up, billing code, portal and the G3 gate all have evidence. **The rule:** GO needs every hard criterion PASS. That is not the case, so the signature line stays blank (K3.7).
+
+### K3.6.1 K1 section 6.1 conditions 1-16, re-graded
+
+| # | K1 condition (short) | K1 status | K3 verdict | Evidence now | Owner of open item | Hard / soft |
+|---|---|---|---|---|---|---|
+| C1 | Exposed ports (#560) | closed in code at signing (PR #582) | PASS | #560 closed 2026-12-14; PRs #582, #583; outside probe 15 of 15 non-public ports unreachable on TCP and UDP (`2026-12-15-tenant-endpoint.md`) | none | hard |
+| C2 | TLS on the tenant path (#564) | merged (PR #575), procedure unproven live | PASS | #564 closed 2026-12-14; live tenant drill: pinned gateway TLS auth and pinned Nakama HTTPS PASS, sealed join with `server_identity_verified=true` (`2026-12-15-tenant-endpoint.md`); tenant stacks default to TLS and `GAMESERVER_SEALED=require` (`provision-tenant.sh:209`). The end-to-end onboarding dry run on the VM was NOT RUN (`2026-12-15-pilot-onboarding.md`); its pieces were drilled separately | none | hard |
+| C3 | Tenant backups and restore drill | open | OPEN | Backup mechanism: timer-triggered per-tenant set with manifest and age-encrypted objects, forced failure raised `TenantBackupFailed` (`2026-12-14-tenant-backups.md`). Restore on a second VM: RPO 10.8 s, RTO 1 min 17.0 s, 12.5 MB, `SMOKE=PASS` sealed (`2026-12-15-tenant-restore.md`; PRs #593, #595). SLO document drafted (hosting-platform PR #21). **Not met as written:** the tenant timer was removed after the 2026-12-14 drill and no record shows it enabled on any host ("running"); data size is 12.5 MB, not a realistic size; the SLO is not owner-approved | Run lead / operator (enable on the launch host); Project owner (SLO, backup interval, decision 10) | hard |
+| C4 | Key custody: second age recipient | open | OPEN | OWNER ACTIONS H-S4-4 (86ez0fkh2) to do: "The only private key copy today is on the owner PC" | Project owner | hard |
+| C5 | Alert delivery | partly done | OPEN | **Met on one host:** 13 rules fired and 28 of 28 notifications accepted (`2026-12-14-alerting.md`), owner display check passed 2026-12-14 (K1); three rules fired under load, Discord 91 to 99, failed counter 0 (`2026-12-15-alert-drill-load.md`; PR #601); tenant watch rules drilled (`2026-12-15-tenant-watch.md`, #567 closed); #578 and #580 closed. **Not met as written:** K1 condition 5 asks for the webhook on every environment that carries a pilot or its tooling. The coverage audit (`2026-12-15-alert-webhook-coverage.md`, "Gaps and follow-up items" 1-3) records that host down has no source, the tenant watch is not deployed on the test VM, and tenant hosts other than that VM have no alert path. Host health alerts were merged later (hosting-platform PR #22) and multi-host placement passes (E3, PR #28), but no record read shows a delivered host-down alert or the tenant watch running on a second host (O9) | Project owner (display check of the load-drill messages, ClickUp R5); run lead (audit gaps 1-3, multi-host alert path); #455 ("Alerting notifies nobody") and #579 open | hard |
+| C6 | Tenant deploy path (#561, #562) | open | PASS | #561 and #562 closed 2026-12-14; tenant deploy, operator rollback and secrets-free output (`2026-12-15-tenant-deploy.md`); build, release, rollback through the Hub (L13 drill-r4) | none | hard |
+| C7 | No player-count promise in the offer | checklist written, contract not | OPEN | `deploy/docs/PILOT-ONBOARDING.md` step 6 lists resources only; no executed contract or offer text; the plan catalogue stores players per container and hides it by default (K3.5) | Project owner with the lawyer (C8, H9) | hard |
+| C8 | Selling entity and legal documents | open | OPEN | The StudioHub `/terms` page reads "Draft terms ... a draft placeholder and are not the final agreement" (`apps/site/src/app/terms/page.tsx`); no privacy page or DPA found; drafts 9.1-9.3 "ready for review" (OWNER ACTIONS); lawyer brief H-S4-3 (86ez0fkh1) to do; selling entity: no record read names it | Project owner | hard |
+| C9 | Isolation | closed for the harness path | PASS | `iso-r4-20261215-r1`; density bracket `dens-20261217-*`; owner decision 2026-12-20: at most 4 Starter or 2 Plus per host (ClickUp R10) | none | soft |
+| C10 | Disclose or close G3 and G5 gaps | G3 evidence, owner decision pending | OPEN | G3 closed with evidence (PR #641, `20261222T040831Z-S09-hnio`, #473 closed). G5 Unity cell not run; no customer-facing disclosure text exists | Project owner (disclosure in the terms) | soft |
+| C11 | #557 and the co-hosted run before Standard | open | FAIL | #557 closed; Standard provisioning merged (PR #633) but the co-hosted run (`q2co-20261221-s4-B-r1..r3`) is FAIL on P2 under 3.9 and INCONCLUSIVE under 3.9 (control invalid), not PASS on either reading (`2026-12-21-q2-cohost-load.md` section 10); #566 open. The Standard plan is in the catalogue (K3.5) | Project owner (do not offer Standard); unassigned (new pre-registration) | soft |
+| C12 | G6 gateway leg | done 2026-12-15 | PASS | K3.1 G6, including the post-E4 re-read | none | soft |
+| C13 | G1 A/B and dedicated host | done 2026-12-16 | PASS | K3.1 G1; `2026-12-16-g1-ab.md`; PR #615 | none | soft |
+| C14 | Measure the #545 fix | done 2026-12-15 | PASS (Go bots) | `2026-12-15-churn545-fix.md` section 7; PR #603; Unity client not measured (G5b) | none | soft |
+| C15 | Migration drill and client revert | done 2026-12-16 for the server drill | PASS (server scope) | `2026-12-16-migration-release.md`; the `NullLogger` follow-up fixed by PR #607 (#605 closed); client revert dry run passed, Unity compile and client CI NOT_RUN | Project owner (client step) | soft |
+| C16 | CD webhook and `test-cloud` reviewer | decision D6 | PASS | D6 signed at the recommended default (K1 section 7); coverage audit: manual stack webhook configured, CD stack has no Alertmanager (`2026-12-15-alert-webhook-coverage.md`) | Project owner (revisit once customers share the VM) | soft |
+
+### K3.6.2 Rental backlog items (`../hosting-platform/docs/rental-mvp-backlog.md`, origin/main, 612 lines, "draft for owner review, 2026-12-14")
+
+| Item | Verdict | Evidence | Open part | Hard / soft |
+|---|---|---|---|---|
+| E1 Tenancy | PASS (scope: org to tenant token mapping and authorization seen end to end) | StudioHub PR #19 (per-org tenant-scoped tokens, 1.5), PR #21; portal journey answers `404` for another org's stack | Tasks 1.1-1.4 were not read individually | soft |
+| E2 Provisioner | PASS | hosting-platform PRs #16, #18, #19, #20, #25, #26; control plane acceptance on the VM (`docs/acceptance/2026-12-15-control-plane-vm.md`) | Control plane does not manage firewall rules | soft |
+| E3 Fleet | PASS | PRs #17, #22, #28; multi-host live pass (`docs/acceptance/2026-12-16-multi-host.md`) | Host-down alert delivery not recorded live (O9) | soft |
+| E4 Allocation | PASS (gateway side) | rpg-mmo-server PR #614 (reservation fix, #612 closed); G6 re-read | Below the MVP line; one gateway per stack | soft |
+| E5 Metering | PASS (code) | hosting-platform PRs #15, #23, #24 | No price exists, by decision; usage page SH PR #22 | soft |
+| E6 Accounts | PASS (code) / OPEN (production) | 6.3-6.7: StudioHub PRs #24, #26; org model and operator-created org (6.1, 6.2, 6.9) exercised by the portal journey (`portal-real-journey.md`); 6.8 domain and email setup (86ez0fh3x) to do | Production email (P2) | **hard (H11)** |
+| E7 Billing | OPEN | 7.1-7.6 built (PRs #25, #27, #30, #34, #35, #37); 7.7 sandbox partly done (run 50612042405; Journeys S, T pass on the fake provider); **7.8 production account OPEN** | Completed-payment sandbox flow; production keys | **hard (H10)** |
+| E8 Portal | PASS (scope in P6) | PRs #19, #21, #22, #23, #29, #34, #36, #43; Journey M 1 passed | Public reachability (P7) | soft |
+| E9 Legal and data | OPEN (documents), PASS (engineering) | 9.4 export (hosting-platform PR #32, rpg-mmo-server PR #598), 9.5 purge and deletion (PR #602, StudioHub PR #31), 9.6 retention (PRs #33, #38), 9.7 pseudonymization (PR #31). **9.1 terms (86ez0fh4m), 9.2 privacy (86ez0fh4n), 9.3 DPA (86ez0fh4p): to do** | Lawyer review | **hard (H9)** |
+| E10 Operations | OPEN | 10.2 status page PASS (PR #620); 10.3 runbook written, not owner-reviewed; 10.4 on-call: owner only; 10.5 and 10.6 see C3; 10.7 SLO draft; 10.1 support channel placeholder | O9, O10, C3 | soft (C3 hard) |
+| MVP cut line (backlog section 4) | OPEN | Many line tasks have a merged PR or record (E1-E5, the E9 engineering tasks 9.4-9.7, 10.2 status page). **Line tasks still not done:** E9 9.1 terms, 9.2 privacy, 9.3 DPA (ClickUp to do; H9); E10 10.5 tenant backups running (C3: timer removed after the drill); 10.1 support channel (placeholder, O10); 10.3 incident runbook (not owner-reviewed); 10.7 SLO (draft); the human step "domain and DNS names of the portal and the support mailbox" (H11). Tasks below the line were also built | The line assumed concierge; K3 grades the public launch, which the line excludes | soft (the undone tasks are graded as H9, H11, C3 and O10 above) |
+| Section 5 owner decisions 1-15 | OPEN (mostly) | Decided in the records read: 1 prices (owner decision 2026-12-20, ClickUp R10 86ez0fkhj; no price in any repository by decision), 10 partly (retention periods, owner 2026-12-17, StudioHub PR #38), grace length 14 days (PR #37), tier density cap (ClickUp R10), status page provider (OWNER ACTIONS). **7 concierge pilot or self-service first: no record read decides it; K3 is the review that answers it for self-service and recommends NO-GO**. No record read decides: 2 payment provider (Paddle sandbox is in use), 3 legal entity, 4 launch offering, 5 tiers, 6 email path, 8 isolation contract, 9 hosting region, 11 support and on-call, 12-15 | Owner decisions 3, 4, 5, 6, 7, 11 gate the hard items | soft, 3 and 6 follow H9 and H11 |
+
+### K3.6.3 Open owner items (all verdict OPEN)
+
+Source: ClickUp OWNER ACTIONS 86ez0g1wq, updated 2026-12-22. Each row is OPEN today.
+
+| # | Owner item | ClickUp | Verdict | Launch blocker | Reason |
+|---|---|---|---|---|---|
+| 1 | Domain and DNS for the portal, support mailbox and status page; email setup (6.8) | H-S4-2 86ez0fkh0; 6.8 86ez0fh3x (both to do) | OPEN | **Yes (hard, H11)** | No production email delivery (P2), no public portal (P7), no support address (O10), no trusted certificate (#456), no public status page name |
+| 2 | Lawyer documents: terms, privacy policy, DPA (E9 9.1-9.3) | H-S4-3 86ez0fkh1; 9.1 86ez0fh4m; 9.2 86ez0fh4n; 9.3 86ez0fh4p (all to do) | OPEN | **Yes (hard, H9 and C8)** | A paying customer must accept terms before the first charge (backlog E9 goal); the site `/terms` page is a placeholder |
+| 3 | Paddle production account (7.8): account review, production keys as secrets, accountant check | 7.8 86ez0fh48 (to do); OWNER ACTIONS item unticked | OPEN | **Yes (hard, H10)** | No production payment path; sandbox covers checkout creation only |
+| 4 | Second age recipient and a second identity copy (K1 condition 4) | H-S4-4 86ez0fkh2 (to do) | OPEN | **Yes (hard, C4)** | Every tenant backup is unreadable if the only private key copy is lost; custody is a K1 blocking condition |
+| 5 | Pilot contract | H-S4-5 86ez0fkh3 (to do; waiting on K1) | OPEN | **No for a public self-service launch; yes for any concierge pilot customer** | Self-service customers accept the public terms (item 2), not a bespoke contract. It still gates a concierge pilot, which K1 allowed; it overlaps C7 and C8 |
+| 6 | GitHub billing (Actions minutes and plan) | no task id; OWNER ACTIONS decision unticked | OPEN | **No** | No record read ties a customer-facing capability to GitHub-hosted minutes; billing and customer builds run on the VM runner (`billing-sandbox.yml` uses `vars.CI_RUNS_ON`, the AWS test VM). It must be decided before CI is relied on to ship fixes |
+
+Also unticked in OWNER ACTIONS, not hard: ADR 0002 / 0003 sign-off (hosting-platform), J5 real devices on a tenant stack (86ez0e6bx), #588 flaky tests approach, AWS credits watch (credits last to about 2027-01-20; no amount is quoted here).
+
+### K3.6.4 Conditions to reach GO
+
+GO needs every hard criterion PASS. Specifically:
+
+1. **C4.** Add a second age recipient, give a second identity copy to a second person, and record it (H-S4-4).
+2. **C5.** Finish the alert work the coverage audit listed: a host-down alert source that delivers to the webhook, the tenant watch deployed on every host that carries a tenant (the test VM and each additional host), and an alert path for tenant hosts other than the test VM (audit gaps 1-3). Record one delivered host-down alert, close #455 and #579, and have the owner confirm the display of the load-drill messages (ClickUp R5).
+3. **C3.** Enable the tenant backup timer on the launch host with the drop-ins verified (`PILOT-ONBOARDING.md` step 5), record one scheduled run, and repeat the tenant restore at a realistic data size. The owner approves the SLO document and the backup interval (decision 10).
+4. **H9 and C8.** Lawyer-reviewed terms, privacy policy and DPA exist and replace the placeholder; the owner names the selling entity.
+5. **C7.** The offer text and the terms name resources, not players or uptime, and disclose the G3 and G5 residual risk (C10). Hide or gate the Standard plan until C11 is closed.
+6. **H10.** Paddle production account approved, production keys set as secrets, accountant check done; the sandbox flows for completed payment, renewal, failure and cancellation are run once with a public sandbox webhook destination (P4).
+7. **H11.** Domain and DNS exist; the production email provider adapter is built and verified with a real mailbox (6.8); the portal is reachable, with MFA enrolled for staff.
+
+Soft items to schedule in parallel (do not block GO): G4 and G5b, S7 (decide whether customer game logic is offered), O9 and O10 (host-down delivery proof, owner review of the incident runbook, support address), the live logs check (P9), the AWS move rehearsal (O11), the seven-day burn-in addendum after 2026-12-24T02:33Z, #506 and #507 for a clean-host G3 repeat.
+
+---
+
+## K3.7 Owner sign-off
+
+This block is blank. It is filled by the owner, not by the review. **The signature line stays blank because the verdict is NO-GO: 8 of 11 hard criteria are OPEN.** The blanket-approval line "owner, blanket approval 2026-12-22, relayed by parent run lead" applies to a GO decision only when every hard criterion is PASS. It must not be entered while any hard criterion is OPEN.
+
+| Field | Entry |
+|---|---|
+| Name | |
+| Date | |
+| Decision (go / conditional go / no-go) | |
+| Hard criteria accepted as PASS (C1-C8, H9-H11) | |
+| Conditions accepted (K3.6.4, 1-7) | |
+| Decisions signed (backlog section 5 items still open) | |
+| Exceptions or added conditions | |
+| Signature | |
+
+**Evidence at the date of this draft (2026-12-22).** Hard PASS: C1, C2, C6. Hard OPEN: C3, C4, C5, C7, C8, H9 (lawyer documents), H10 (Paddle production), H11 (domain and DNS). Launch blockers among the six owner items: domain and DNS, lawyer documents, Paddle production account, second age recipient. Not blockers for the public launch: pilot contract, GitHub billing (reasons in K3.6.3).
