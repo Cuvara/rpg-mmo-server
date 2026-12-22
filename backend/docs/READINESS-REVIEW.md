@@ -1136,7 +1136,7 @@ nightly smoke `49959041819`, `50201514212`, `50424155032`, `50562177559`, `50706
 
 # Part K3. Readiness review for the public self-service launch
 
-**Status: DRAFT FOR OWNER SIGNATURE, 2026-12-22. Recommendation: NO-GO pending the listed owner items (section K3.6). The sign-off block (section K3.7) is blank on purpose.** ClickUp R9 (86ez0fkhh, "K3 readiness review"), Sprint 8 list 901821927058. K3 re-grades the K1 conditions (K1 section 6.1) and the public-launch items of the rental backlog with the evidence that exists on 2026-12-22. It recommends. It decides nothing, changes no gate row or gate value, and runs nothing. K1 above is unchanged except one pointer line near its top.
+**Status: SIGNED CONDITIONAL GO, 2026-12-22. The owner signed section K3.7 with a condition: the public self-service launch happens only when every hard criterion is PASS (C3, C4, C5, C7, C8/H9, H10, H11). The signature does not turn any OPEN criterion PASS. Owner decisions of that day are in section K3.6.5.** ClickUp R9 (86ez0fkhh, "K3 readiness review"), Sprint 8 list 901821927058. K3 re-grades the K1 conditions (K1 section 6.1) and the public-launch items of the rental backlog with the evidence that exists on 2026-12-22. The review itself recommends. It decides nothing, changes no gate row or gate value, and runs nothing; the decisions in K3.6.5 and K3.7 are the owner's. K1 above is unchanged except one pointer line near its top.
 
 **Rules of this review (K3).**
 
@@ -1188,7 +1188,7 @@ Gate scope (as in K1): **the two tiers the owner committed, Starter and Plus, wi
 |---|---|---|---|---|---|---|
 | G1 | Server tick | PASS (committed tiers, one container shape) | 33 of 33 timed runs pass both thresholds at 25, 50 and 100 players on a dedicated server host; no counted A/B difference (`g1ab-20261216-{a,b,c}-p{025,050,100}-r1..r3`; `2026-12-16-g1-ab.md` section 7.1; PR #615) | One 1-vCPU / 256 MiB shape; bots never attack; 8.33 ms threshold is an ASSUMPTION; two loaded containers on one host did not pass (C11) | Project owner (threshold) | soft |
 | G2 | Downstream bandwidth | PASS (committed mix only) | `< 50 KB/s` at 25 and 50 players, 300 enemies (`i1-20261210-p025`, `p050`, `-r1..r3`); owner decision 2026-12-14 (`READINESS-GATES.md` G2) | 100 players and above fail on the same mix (`i1-20261210-p100`); accepted limit | Project owner (accepted) | soft |
-| G3 | Snapshot delivery gap | PASS (see K3.2) | Run `20261222T040831Z-S09-hnio`, PR #641 (attempt 6): 15 pass, 0 fail, 0 inconclusive, largest gap 221.1 ms, `cross_client_convergence` PASS; record `2026-12-20-g3-owner-ws-soak.md` section 9.10; #473 closed 2026-12-22 | Owner workstation, not the #506 clean host; one hour, one run, three clients | Project owner (#506, #507 stay open) | soft |
+| G3 | Snapshot delivery gap | PASS (see K3.2) | Run `20261222T040831Z-S09-hnio`, PR #641 (attempt 6): 15 pass, 0 fail, 0 inconclusive, largest gap 221.1 ms, `cross_client_convergence` PASS; record `2026-12-20-g3-owner-ws-soak.md` section 9.10; #473 closed 2026-12-22 | Owner workstation, not the #506 clean host; one hour, one run, three clients | Project owner (decided 2026-12-22: #506 and #507 closed as not planned, K3.6.5 D9) | soft |
 | G4 | Client frame time | OPEN | No evidence found beyond `READINESS-GATES.md` G4 ("synthetic device benchmark; connected-client mode is instrument-only"); J5 real devices on a tenant stack (86ez0e6bx) unticked in OWNER ACTIONS | No product frame target, no named reference device | Project owner (device tier names); ClickUp 86ez0e6bx | soft |
 | G5a | Reconnect inside the hold, Go-bot matrix | PASS (Go bots only) | 6 of 6 cells for #545 (`churn545-c0-r1-20261215T180049Z` ... `churn545-c2-r2-20261215T190944Z`, record section 7); DC1 re-run 0 hp differences in 400 samples (`g5-dc1-rerun-dc0-20261221T035158Z`, `g5-dc1-rerun-dc1-20261221T040552Z`; PR #637) | The 2026-12-14 hp miss is not reproduced and stays unattributed | none beyond G5b | soft |
 | G5b | Reconnect, Unity rendered client | OPEN | Pre-registered, not run (`2026-12-21-g5-unity-churn-prereg.md`) | WAN, dungeon holds, map transfer, Unity downlink not covered | Unassigned | soft |
@@ -1212,7 +1212,7 @@ Gate scope (as in K1): **the two tiers the owner committed, Starter and Plus, wi
 | O8 | Public status page v0 | PASS (v0, test VM) | PR #620; `deploy/docs/STATUS-PAGE.md`; `docs/plans/status-page/evidence.md` (repository root of `rpg-mmo-server`, not under `backend/`): stopped-host monitors read down, one incident banner posted | Game UDP is not probed (a green page is not proof of play); the public DNS name waits for H11 | Project owner (H11) | soft |
 | O9 | Host-down alert and on-call | OPEN | Host health detection and alerts merged (hosting-platform PR #22; `docs/operations/host-down-alerts.md`); the owner is the only on-call person (`ONCALL.md`) | No record read shows the host-down webhook set or a delivered host-down alert; the coverage audit of 2026-12-15 listed it as missing before PR #22 | Project owner (on-call, decision 11) | soft |
 | O10 | SLO, support channel, incident runbook | OPEN | SLO document is a draft (hosting-platform `docs/slo.md`, PR #21); incident runbook "has not been reviewed by the owner" and its tabletop was a desk exercise (`docs/operations/incident-runbook.md`, `tabletop-2026-12-14.md`); support address is an `OWNER-DECISION H-S4-2` placeholder (`docs/operations/support.md`) | A paying customer has no support address and no approved SLO | Project owner (decision 11; H11) | soft |
-| O11 | Hosting portability and funding runway | OPEN | AWS account move runbook written (`deploy/docs/AWS-ACCOUNT-MOVE.md`, PR #630) but its timings are estimates and the first run should be a rehearsal (the runbook's own wording); OWNER ACTIONS: AWS credits last to about 2027-01-20 | No rehearsal record; the test VM is the only host | Project owner (AWS credits watch, GitHub billing) | soft |
+| O11 | Hosting portability and funding runway | OPEN | AWS account move runbook written (`deploy/docs/AWS-ACCOUNT-MOVE.md`, PR #630) but its timings are estimates and the first run should be a rehearsal (the runbook's own wording); OWNER ACTIONS: AWS credits last to about 2027-01-20 | No rehearsal record; the test VM is the only host | Project owner (AWS credits watch; GitHub billing decided 2026-12-22, K3.6.5 D8) | soft |
 | P1 | Sign-up and verification flow (code) | PASS (fake transport) | StudioHub PRs #24, #26; Journey S passed, run `f2470423a1f64c0bbf83097924537245` (`docs/plans/selfservice-journey/e2e-report.md`) | Email goes to a fake or dev outbox transport only (see P2) | none | soft |
 | P2 | Email delivery in production | OPEN | `docs/architecture.md` (email): "No production provider adapter, credentials or DNS setup"; ClickUp 6.8 and H-S4-2 to do | Verification and reset mails cannot be delivered; sign-up is unusable in production | Project owner (H11) | hard (H11) |
 | P3 | Password reset (code) | PASS | StudioHub PR #26 (single-use token, sessions revoked, no account enumeration tests) | Same transport limit as P2 | none | soft |
@@ -1256,7 +1256,7 @@ Only what changed since K1 is written out. The K1 gate sections (section 2 of th
 
 **Scope of the PASS (stated, not hidden).**
 
-- The host was the owner workstation, **not the clean host that #506 asks for**. #506 (provision a clean-host VPS) and #507 (clean-host preflight) stay open.
+- The host was the owner workstation, **not the clean host that #506 asks for**. On 2026-12-22 the owner accepted attempt 6 on the owner workstation as G3 evidence and skipped the paid clean-host VPS (K3.6.5 D9). #506 (provision a clean-host VPS) and #507 (clean-host preflight) are closed as not planned. The clean-host wording of the gate is therefore met on this path only, by owner decision.
 - One hour, one run, three rendered clients. #473 did not reproduce in that hour; it is not shown never to reproduce. No capacity claim follows (ADR-7).
 - The 221.1 ms gap on client 2 was a single lost datagram with a 2 ms ping; four of the five events of 150 ms or more aligned with LAN-gateway ping spikes (record section 9.10). This is consistent with the path or local network, not an attribution.
 - The game server was recreated about 47 s before the scenario clock (record section 9.10).
@@ -1329,9 +1329,9 @@ K1 section 5 said sign-up and billing "cannot be sold". The code now exists. Wha
 
 ## K3.6 Recommendation
 
-### K3.6.0 Verdict: **NO-GO** for the public self-service launch, pending the owner items below.
+### K3.6.0 Verdict: **CONDITIONAL GO** for the public self-service launch, signed by the owner on 2026-12-22. The launch itself happens only when every hard criterion is PASS.
 
-**Why.** Eight of the eleven hard criteria are OPEN (K3.1 scoreboard). Five of them need the owner or a lawyer, not engineering: the domain and email setup, the three legal documents, the payment provider production account and the second age recipient. The engineering side moved a long way since K1: ports, tenant TLS, tenant deploy, tenant restore, secrets at rest, logs, sign-up, billing code, portal and the G3 gate all have evidence. **The rule:** GO needs every hard criterion PASS. That is not the case, so the signature line stays blank (K3.7).
+**Why.** The review's own grading is unchanged: eight of the eleven hard criteria are OPEN (K3.1 scoreboard), so nothing is launchable today. The owner signed a conditional GO (K3.7): the direction is approved and the launch is held until the hard criteria below are PASS. Five of them need the owner or a lawyer, not engineering: the domain and email setup, the three legal documents, the payment provider production account and the second age recipient. The engineering side moved a long way since K1: ports, tenant TLS, tenant deploy, tenant restore, secrets at rest, logs, sign-up, billing code, portal and the G3 gate all have evidence. **The rule:** an unconditional GO needs every hard criterion PASS. That is not the case, so the sign-off is conditional on it (K3.7).
 
 ### K3.6.1 K1 section 6.1 conditions 1-16, re-graded
 
@@ -1344,7 +1344,7 @@ K1 section 5 said sign-up and billing "cannot be sold". The code now exists. Wha
 | C5 | Alert delivery | partly done | OPEN | **Met on one host:** 13 rules fired and 28 of 28 notifications accepted (`2026-12-14-alerting.md`), owner display check passed 2026-12-14 (K1); three rules fired under load, Discord 91 to 99, failed counter 0 (`2026-12-15-alert-drill-load.md`; PR #601); tenant watch rules drilled (`2026-12-15-tenant-watch.md`, #567 closed); #578 and #580 closed. **Not met as written:** K1 condition 5 asks for the webhook on every environment that carries a pilot or its tooling. The coverage audit (`2026-12-15-alert-webhook-coverage.md`, "Gaps and follow-up items" 1-3) records that host down has no source, the tenant watch is not deployed on the test VM, and tenant hosts other than that VM have no alert path. Host health alerts were merged later (hosting-platform PR #22) and multi-host placement passes (E3, PR #28), but no record read shows a delivered host-down alert or the tenant watch running on a second host (O9) | Project owner (display check of the load-drill messages, ClickUp R5); run lead (audit gaps 1-3, multi-host alert path); #455 ("Alerting notifies nobody") and #579 open | hard |
 | C6 | Tenant deploy path (#561, #562) | open | PASS | #561 and #562 closed 2026-12-14; tenant deploy, operator rollback and secrets-free output (`2026-12-15-tenant-deploy.md`); build, release, rollback through the Hub (L13 drill-r4) | none | hard |
 | C7 | No player-count promise in the offer | checklist written, contract not | OPEN | `deploy/docs/PILOT-ONBOARDING.md` step 6 lists resources only; no executed contract or offer text; the plan catalogue stores players per container and hides it by default (K3.5) | Project owner with the lawyer (C8, H9) | hard |
-| C8 | Selling entity and legal documents | open | OPEN | The StudioHub `/terms` page reads "Draft terms ... a draft placeholder and are not the final agreement" (`apps/site/src/app/terms/page.tsx`); no privacy page or DPA found; drafts 9.1-9.3 "ready for review" (OWNER ACTIONS); lawyer brief H-S4-3 (86ez0fkh1) to do; selling entity: no record read names it | Project owner | hard |
+| C8 | Selling entity and legal documents | open | OPEN | The StudioHub `/terms` page reads "Draft terms ... a draft placeholder and are not the final agreement" (`apps/site/src/app/terms/page.tsx`); no privacy page or DPA found; drafts 9.1-9.3 "ready for review" (OWNER ACTIONS); lawyer brief H-S4-3 (86ez0fkh1) to do; selling entity: Cuvara (owner decision 2026-12-22, K3.6.5), so the entity part is closed and **C8 stays OPEN for the legal documents, tied to H9** | Project owner | hard |
 | C9 | Isolation | closed for the harness path | PASS | `iso-r4-20261215-r1`; density bracket `dens-20261217-*`; owner decision 2026-12-20: at most 4 Starter or 2 Plus per host (ClickUp R10) | none | soft |
 | C10 | Disclose or close G3 and G5 gaps | G3 evidence, owner decision pending | OPEN | G3 closed with evidence (PR #641, `20261222T040831Z-S09-hnio`, #473 closed). G5 Unity cell not run; no customer-facing disclosure text exists | Project owner (disclosure in the terms) | soft |
 | C11 | #557 and the co-hosted run before Standard | open | FAIL | #557 closed; Standard provisioning merged (PR #633) but the co-hosted run (`q2co-20261221-s4-B-r1..r3`) is FAIL on P2 under 3.9 and INCONCLUSIVE under 3.9 (control invalid), not PASS on either reading (`2026-12-21-q2-cohost-load.md` section 10); #566 open. The Standard plan is in the catalogue (K3.5) | Project owner (do not offer Standard); unassigned (new pre-registration) | soft |
@@ -1369,11 +1369,11 @@ K1 section 5 said sign-up and billing "cannot be sold". The code now exists. Wha
 | E9 Legal and data | OPEN (documents), PASS (engineering) | 9.4 export (hosting-platform PR #32, rpg-mmo-server PR #598), 9.5 purge and deletion (PR #602, StudioHub PR #31), 9.6 retention (PRs #33, #38), 9.7 pseudonymization (PR #31). **9.1 terms (86ez0fh4m), 9.2 privacy (86ez0fh4n), 9.3 DPA (86ez0fh4p): to do** | Lawyer review | **hard (H9)** |
 | E10 Operations | OPEN | 10.2 status page PASS (PR #620); 10.3 runbook written, not owner-reviewed; 10.4 on-call: owner only; 10.5 and 10.6 see C3; 10.7 SLO draft; 10.1 support channel placeholder | O9, O10, C3 | soft (C3 hard) |
 | MVP cut line (backlog section 4) | OPEN | Many line tasks have a merged PR or record (E1-E5, the E9 engineering tasks 9.4-9.7, 10.2 status page). **Line tasks still not done:** E9 9.1 terms, 9.2 privacy, 9.3 DPA (ClickUp to do; H9); E10 10.5 tenant backups running (C3: timer removed after the drill); 10.1 support channel (placeholder, O10); 10.3 incident runbook (not owner-reviewed); 10.7 SLO (draft); the human step "domain and DNS names of the portal and the support mailbox" (H11). Tasks below the line were also built | The line assumed concierge; K3 grades the public launch, which the line excludes | soft (the undone tasks are graded as H9, H11, C3 and O10 above) |
-| Section 5 owner decisions 1-15 | OPEN (mostly) | Decided in the records read: 1 prices (owner decision 2026-12-20, ClickUp R10 86ez0fkhj; no price in any repository by decision), 10 partly (retention periods, owner 2026-12-17, StudioHub PR #38), grace length 14 days (PR #37), tier density cap (ClickUp R10), status page provider (OWNER ACTIONS). **7 concierge pilot or self-service first: no record read decides it; K3 is the review that answers it for self-service and recommends NO-GO**. No record read decides: 2 payment provider (Paddle sandbox is in use), 3 legal entity, 4 launch offering, 5 tiers, 6 email path, 8 isolation contract, 9 hosting region, 11 support and on-call, 12-15 | Owner decisions 3, 4, 5, 6, 7, 11 gate the hard items | soft, 3 and 6 follow H9 and H11 |
+| Section 5 owner decisions 1-15 | OPEN (mostly) | Decided in the records read: 1 prices (owner decision 2026-12-20, ClickUp R10 86ez0fkhj; no price in any repository by decision), 10 partly (retention periods, owner 2026-12-17, StudioHub PR #38), grace length 14 days (PR #37), tier density cap (ClickUp R10), status page provider (OWNER ACTIONS). **7 concierge pilot or self-service first: no record read decides it; K3 is the review that answers it for self-service; the owner signed a conditional GO on 2026-12-22 (K3.7)**. **3 legal entity: decided 2026-12-22, Cuvara (K3.6.5).** No record read decides: 2 payment provider (Paddle sandbox is in use), 4 launch offering, 5 tiers, 6 email path, 8 isolation contract, 9 hosting region, 11 support and on-call, 12-15 | Owner decisions 3, 4, 5, 6, 7, 11 gate the hard items | soft, 3 and 6 follow H9 and H11 |
 
-### K3.6.3 Open owner items (all verdict OPEN)
+### K3.6.3 Open owner items (verdict OPEN, except item 6)
 
-Source: ClickUp OWNER ACTIONS 86ez0g1wq, updated 2026-12-22. Each row is OPEN today.
+Source: ClickUp OWNER ACTIONS 86ez0g1wq, updated 2026-12-22. Each row is OPEN today except item 6, which the owner resolved on 2026-12-22 (K3.6.5 D8).
 
 | # | Owner item | ClickUp | Verdict | Launch blocker | Reason |
 |---|---|---|---|---|---|
@@ -1382,7 +1382,7 @@ Source: ClickUp OWNER ACTIONS 86ez0g1wq, updated 2026-12-22. Each row is OPEN to
 | 3 | Paddle production account (7.8): account review, production keys as secrets, accountant check | 7.8 86ez0fh48 (to do); OWNER ACTIONS item unticked | OPEN | **Yes (hard, H10)** | No production payment path; sandbox covers checkout creation only |
 | 4 | Second age recipient and a second identity copy (K1 condition 4) | H-S4-4 86ez0fkh2 (to do) | OPEN | **Yes (hard, C4)** | Every tenant backup is unreadable if the only private key copy is lost; custody is a K1 blocking condition |
 | 5 | Pilot contract | H-S4-5 86ez0fkh3 (to do; waiting on K1) | OPEN | **No for a public self-service launch; yes for any concierge pilot customer** | Self-service customers accept the public terms (item 2), not a bespoke contract. It still gates a concierge pilot, which K1 allowed; it overlaps C7 and C8 |
-| 6 | GitHub billing (Actions minutes and plan) | no task id; OWNER ACTIONS decision unticked | OPEN | **No** | No record read ties a customer-facing capability to GitHub-hosted minutes; billing and customer builds run on the VM runner (`billing-sandbox.yml` uses `vars.CI_RUNS_ON`, the AWS test VM). It must be decided before CI is relied on to ship fixes |
+| 6 | GitHub billing (Actions minutes and plan) | no task id; OWNER ACTIONS decision unticked | RESOLVED by owner decision 2026-12-22 (K3.6.5 D8) | **No** | Decided: GitHub stays on the free plan and CI runs on the self-hosted VM runner. No record read ties a customer-facing capability to GitHub-hosted minutes; billing and customer builds run on the VM runner (`billing-sandbox.yml` uses `vars.CI_RUNS_ON`, the AWS test VM) |
 
 Also unticked in OWNER ACTIONS, not hard: ADR 0002 / 0003 sign-off (hosting-platform), J5 real devices on a tenant stack (86ez0e6bx), #588 flaky tests approach, AWS credits watch (credits last to about 2027-01-20; no amount is quoted here).
 
@@ -1393,28 +1393,40 @@ GO needs every hard criterion PASS. Specifically:
 1. **C4.** Add a second age recipient, give a second identity copy to a second person, and record it (H-S4-4).
 2. **C5.** Finish the alert work the coverage audit listed: a host-down alert source that delivers to the webhook, the tenant watch deployed on every host that carries a tenant (the test VM and each additional host), and an alert path for tenant hosts other than the test VM (audit gaps 1-3). Record one delivered host-down alert, close #455 and #579, and have the owner confirm the display of the load-drill messages (ClickUp R5).
 3. **C3.** Enable the tenant backup timer on the launch host with the drop-ins verified (`PILOT-ONBOARDING.md` step 5), record one scheduled run, and repeat the tenant restore at a realistic data size. The owner approves the SLO document and the backup interval (decision 10).
-4. **H9 and C8.** Lawyer-reviewed terms, privacy policy and DPA exist and replace the placeholder; the owner names the selling entity.
+4. **H9 and C8.** Lawyer-reviewed terms, privacy policy and DPA exist and replace the placeholder, and they name the selling entity. The owner named it on 2026-12-22 (Cuvara, K3.6.5); the documents are still open.
 5. **C7.** The offer text and the terms name resources, not players or uptime, and disclose the G3 and G5 residual risk (C10). Hide or gate the Standard plan until C11 is closed.
 6. **H10.** Paddle production account approved, production keys set as secrets, accountant check done; the sandbox flows for completed payment, renewal, failure and cancellation are run once with a public sandbox webhook destination (P4).
 7. **H11.** Domain and DNS exist; the production email provider adapter is built and verified with a real mailbox (6.8); the portal is reachable, with MFA enrolled for staff.
 
-Soft items to schedule in parallel (do not block GO): G4 and G5b, S7 (decide whether customer game logic is offered), O9 and O10 (host-down delivery proof, owner review of the incident runbook, support address), the live logs check (P9), the AWS move rehearsal (O11), the seven-day burn-in addendum after 2026-12-24T02:33Z, #506 and #507 for a clean-host G3 repeat.
+Soft items to schedule in parallel (do not block GO): G4 and G5b, S7 (decide whether customer game logic is offered), O9 and O10 (host-down delivery proof, owner review of the incident runbook, support address), the live logs check (P9), the AWS move rehearsal (O11), the seven-day burn-in addendum after 2026-12-24T02:33Z.
+
+### K3.6.5 Owner decisions 2026-12-22
+
+The owner decided the items below on 2026-12-22 (blanket approval, relayed by the parent run lead). **D8 and D9 here are decisions of K3. They are not the K1 decisions D8 and D9** (K1 section 6: the second VM and the backup interval). Read the K1 labels in K1 and the K3 labels here; the two numbering schemes are independent.
+
+| Decision | Owner decision | Effect on this review |
+|---|---|---|
+| Selling entity (backlog section 5 decision 3) | The selling entity is **Cuvara**. | Closes the entity part of C8. **C8 stays OPEN** for the legal documents (terms, privacy policy, DPA), tied to H9. No hard criterion changes verdict. |
+| **K3 D8**, GitHub billing | GitHub billing stays on the **free plan**. CI runs on the self-hosted VM runner. | Resolves K3.6.3 item 6 "GitHub billing". It was never a launch blocker. |
+| **K3 D9**, clean-host repeat of G3 | The paid clean-host VPS (#506) is **skipped**. #506 and #507 are closed as not planned. The owner-workstation attempt 6 (run `20261222T040831Z-S09-hnio`, PR #641) is accepted as G3 evidence. | G3 stays PASS with the scope stated in K3.2: owner workstation, one hour, one run, three clients. No clean-host record will exist. No capacity claim follows (ADR-7). |
+
+These decisions change no criterion verdict. C3, C4, C5, C7, C8, H9, H10 and H11 stay OPEN; C1, C2 and C6 stay PASS.
 
 ---
 
 ## K3.7 Owner sign-off
 
-This block is blank. It is filled by the owner, not by the review. **The signature line stays blank because the verdict is NO-GO: 8 of 11 hard criteria are OPEN.** The blanket-approval line "owner, blanket approval 2026-12-22, relayed by parent run lead" applies to a GO decision only when every hard criterion is PASS. It must not be entered while any hard criterion is OPEN.
+The owner signed this block on 2026-12-22 with a **conditional GO**. The review itself did not sign it. **This sign-off does not turn any OPEN criterion PASS:** 8 of 11 hard criteria are still OPEN (C3, C4, C5, C7, C8, H9, H10, H11). The condition below is what keeps the public self-service launch closed until each of them is PASS.
 
 | Field | Entry |
 |---|---|
-| Name | |
-| Date | |
-| Decision (go / conditional go / no-go) | |
-| Hard criteria accepted as PASS (C1-C8, H9-H11) | |
-| Conditions accepted (K3.6.4, 1-7) | |
-| Decisions signed (backlog section 5 items still open) | |
-| Exceptions or added conditions | |
-| Signature | |
+| Name | owner, blanket approval 2026-12-22, relayed by parent run lead |
+| Date | 2026-12-22 |
+| Decision (go / conditional go / no-go) | CONDITIONAL GO |
+| Hard criteria accepted as PASS (C1-C8, H9-H11) | C1, C2, C6 only |
+| Conditions accepted (K3.6.4, 1-7) | The public self-service launch happens only when every hard criterion is PASS: C3, C4, C5, C7, C8/H9, H10, H11 |
+| Decisions signed (backlog section 5 items still open) | Selling entity: Cuvara. K3 D8: GitHub free plan, CI on the self-hosted VM runner. K3 D9: paid clean-host VPS skipped, #506 and #507 closed as not planned, G3 attempt 6 accepted (K3.6.5) |
+| Exceptions or added conditions | None |
+| Signature | owner, blanket approval 2026-12-22, relayed by parent run lead |
 
-**Evidence at the date of this draft (2026-12-22).** Hard PASS: C1, C2, C6. Hard OPEN: C3, C4, C5, C7, C8, H9 (lawyer documents), H10 (Paddle production), H11 (domain and DNS). Launch blockers among the six owner items: domain and DNS, lawyer documents, Paddle production account, second age recipient. Not blockers for the public launch: pilot contract, GitHub billing (reasons in K3.6.3).
+**Evidence at the date of this sign-off (2026-12-22).** Hard PASS: C1, C2, C6. Hard OPEN: C3, C4, C5, C7, C8, H9 (lawyer documents), H10 (Paddle production), H11 (domain and DNS). Launch blockers among the six owner items: domain and DNS, lawyer documents, Paddle production account, second age recipient. Not blockers for the public launch: pilot contract, GitHub billing (reasons in K3.6.3).

@@ -1,8 +1,9 @@
 # Package 1.0 release-candidate plan
 
-**Status: Proposed.** Date: 2026-12-22. Nothing here is approved. The freeze lists, the
-tier assignments and the target dates below are proposals that need the owner's approval
-(gate `owner-approval`, see [Human gates](#7-human-gates)). No ADR is edited by this
+**Status: Approved (owner blanket approval 2026-12-22, relayed by parent run lead).** Date: 2026-12-22.
+The freeze lists, the tier assignments and the target dates below were written as proposals
+and are approved by that blanket approval (gate `owner-approval`, see
+[Human gates](#7-human-gates)); the "proposed" wording below is kept as written. No ADR is edited by this
 document; where it touches an ADR it reads it only.
 
 ## 1. Purpose and status
