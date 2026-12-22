@@ -1,4 +1,4 @@
-PASS: https://github.com/Cuvara/rpg-mmo-server/pull/649, CI <pending>
+BLOCKED: https://github.com/Cuvara/rpg-mmo-server/pull/649 conflicts with develop (backend/deploy/CHANGELOG.md), so GitHub ran no CI on 2fe25184; integration QA PASS and gate READY at 39a68b44
 
 # Run report - s9-social-mod / server (integration)
 
@@ -125,13 +125,18 @@ Command: `factory-pipeline.py gate <plan>/s9-social-mod.plan.json`   Result: REA
   (nakama-deploy-knobs) that the tenant nakama wrapper did not forward.
 - Fix: 50bbc987 `fix(deploy): forward matchmaking flags in tenant nakama entrypoint`, merged into the topic as
   39a68b44; re-reviewed and re-QAed in the nakama-deploy-knobs task, then integration QA PASS at 39a68b44 above.
-- Round 2: see CI below.
+- Round 2 (head 2fe25184): no CI started, the PR conflicts with develop; see CI below.
 
 ## CI
 Command: `gh pr checks 649 --watch`
-<pending>
+Result: `no checks reported on the 'feat/social/s9-social-mod' branch`. After the push of 2fe25184 the PR reads
+`mergeable: CONFLICTING`, `mergeStateStatus: DIRTY`, and `gh run list --branch feat/social/s9-social-mod` shows no
+run for 2fe25184 (the newest runs are for 09262498). GitHub does not start `pull_request` workflows while the PR
+cannot produce a test merge commit.
 
-Final state: <pending>
+Final state: not run - merge conflict with origin/develop d1ec1ee4 in backend/deploy/CHANGELOG.md (develop gained
+PR #648 s9-dx-sdk and PR #650 s9-vm-measure). Next step for the run lead: merge origin/develop into the topic
+(union of the two CHANGELOG entries, no rebase), then rerun integration QA on the merged tree and push.
 
 ## Release follow-up
 - READY_TO_TAG candidate after merge: Shared.GameLogic sgl-v0.12.0 (origin tags end at sgl-v0.11.0; develop
@@ -144,4 +149,4 @@ Final state: <pending>
 - Models: claude-opus-5-5 (integrator, QA, review), claude-sonnet-5-5 (implementation)
 - Tokens: not recorded
 
-VERDICT: PASS
+VERDICT: BLOCKED
