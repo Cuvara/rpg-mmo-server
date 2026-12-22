@@ -5,15 +5,17 @@
 # sgl pin https://github.com/Cuvara/rpg-mmo-server.git?path=/backend/gameserver-dotnet/Shared.GameLogic#sgl-v0.10.0
 # Signatures resolve against this tree's compiled Shared.GameLogic.
 # Unity binding is best effort: third-party Unity assemblies are unavailable.
-# Defines: UNITY_EDITOR,UNITY_5_3_OR_NEWER,UNITY_2019_1_OR_NEWER,UNITY_2020_1_OR_NEWER,UNITY_2021_1_OR_NEWER,UNITY_2022_1_OR_NEWER,UNITY_2023_1_OR_NEWER,UNITY_6000_0_OR_NEWER; union with no Unity defines.
+# Defines (22): CUVARA_DOTS,CUVARA_DOTS_MESSAGEPIPE,CUVARA_DOTS_PHYSICS,CUVARA_DOTS_UNITASK,CUVARA_DOTS_UNIT_POOLING,CUVARA_DOTS_UNIT_RESOURCES,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_NETCODE_VCONTAINER,CUVARA_SHARED_GAMELOGIC,CUVARA_UITOOLKIT_ENTITIES,DOTS_PHYSICS,ENABLE_INPUT_SYSTEM,UNITY_2019_1_OR_NEWER,UNITY_2020_1_OR_NEWER,UNITY_2021_1_OR_NEWER,UNITY_2022_1_OR_NEWER,UNITY_2023_1_OR_NEWER,UNITY_5_3_OR_NEWER,UNITY_6000_0_OR_NEWER,UNITY_EDITOR,UNITY_PHYSICS
+# Define set = Unity symbols + fixed floor + versionDefines[].define of every *.asmdef at the three refs; the Unity pass uses it, the inventory is its union with a no-defines pass.
+# A plain-compiling file whose SGL signatures or type declarations exist only under the define set is classified unity, reason define:<SYMBOL>.
 # Regenerate from backend/gameserver-dotnet: SGL_CLIENT_INVENTORY_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract.ClientInventoryTests"
 # signature	frozen|not-frozen	plain|unity	sets
 const Shared.GameLogic.Components.GameConstants.AttackCooldownMs : public int = 500	not-frozen	unity	dots
 const Shared.GameLogic.Components.GameConstants.AttackRange : public float = 3f	not-frozen	unity	dots,client
 const Shared.GameLogic.Components.GameConstants.DefaultAoiRadius : public float = 50f	not-frozen	unity	dots
 const Shared.GameLogic.Components.GameConstants.DefaultKeyframeInterval : public int = 30	not-frozen	unity	dots
-const Shared.GameLogic.Components.GameConstants.DefaultMapHeight : public float = 1000f	not-frozen	unity	dots
-const Shared.GameLogic.Components.GameConstants.DefaultMapWidth : public float = 1000f	not-frozen	unity	dots
+const Shared.GameLogic.Components.GameConstants.DefaultMapHeight : public float = 1000f	not-frozen	unity	dots,client-tests
+const Shared.GameLogic.Components.GameConstants.DefaultMapWidth : public float = 1000f	not-frozen	unity	dots,client-tests
 const Shared.GameLogic.Components.GameConstants.DefaultTickRate : public int = 15	frozen	unity	netcode,dots,client,client-tests
 const Shared.GameLogic.Components.GameConstants.DisplacementTolerance : public float = 1.05f	not-frozen	unity	dots
 const Shared.GameLogic.Components.GameConstants.InputDeadzoneSq : public float = 1E-08f	not-frozen	unity	dots
@@ -49,7 +51,7 @@ ctor Shared.GameLogic.Components.MapBounds(float, float, float, float) : public	
 ctor Shared.GameLogic.Components.SnapshotData(ulong, ulong, bool, Shared.GameLogic.Components.EntitySnapshotData[], string[]) : public	not-frozen	plain	netcode
 ctor Shared.GameLogic.Components.StatValueData(uint, int) : public	frozen	plain	netcode,client-tests
 ctor Shared.GameLogic.Components.StatusEffectData(uint, uint, ulong, string) : public	not-frozen	plain	netcode,client-tests
-ctor Shared.GameLogic.Components.Vec2(float, float) : public	frozen	plain	netcode,dots
+ctor Shared.GameLogic.Components.Vec2(float, float) : public	frozen	plain	netcode,dots,client-tests
 ctor Shared.GameLogic.Components.Vec3(float, float, float) : public	frozen	plain	netcode,dots,client,client-tests
 ctor Shared.GameLogic.Content.AssetRef(string, string, int, int) : public	frozen	plain	client,client-tests
 ctor Shared.GameLogic.Content.BundleDefinition(string, Shared.GameLogic.Content.LocalizedText, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, string>>, System.Collections.Generic.IEnumerable<Shared.GameLogic.Content.ResourceEntry>) : public	frozen	plain	client
@@ -117,11 +119,14 @@ field Shared.GameLogic.Components.EntitySnapshotData.FacingBrad : public readonl
 field Shared.GameLogic.Components.EntitySnapshotData.Hp : public readonly int	not-frozen	plain	netcode,client
 field Shared.GameLogic.Components.EntitySnapshotData.Id : public readonly string	not-frozen	unity	client
 field Shared.GameLogic.Components.EntitySnapshotData.MaxHp : public readonly int	not-frozen	plain	netcode
+field Shared.GameLogic.Components.EntitySnapshotData.SpawnSeq : public readonly uint	not-frozen	unity	client
 field Shared.GameLogic.Components.EntitySnapshotData.Speed : public readonly float	not-frozen	plain	netcode
 field Shared.GameLogic.Components.EntitySnapshotData.Stats : public readonly Shared.GameLogic.Components.StatValueData[]	not-frozen	unity	client
 field Shared.GameLogic.Components.EntitySnapshotData.Statuses : public readonly Shared.GameLogic.Components.StatusEffectData[]	not-frozen	unity	client
 field Shared.GameLogic.Components.EntitySnapshotData.Type : public readonly string	not-frozen	plain	netcode,client
-field Shared.GameLogic.Components.EntitySnapshotData.VelZ : public readonly float	not-frozen	plain	netcode
+field Shared.GameLogic.Components.EntitySnapshotData.VelX : public readonly float	not-frozen	unity	client
+field Shared.GameLogic.Components.EntitySnapshotData.VelY : public readonly float	not-frozen	unity	client
+field Shared.GameLogic.Components.EntitySnapshotData.VelZ : public readonly float	not-frozen	plain	netcode,client
 field Shared.GameLogic.Components.EntitySnapshotData.X : public readonly float	not-frozen	plain	netcode,client
 field Shared.GameLogic.Components.EntitySnapshotData.Y : public readonly float	not-frozen	plain	netcode,client
 field Shared.GameLogic.Components.EntitySnapshotData.Z : public readonly float	not-frozen	plain	netcode,client
@@ -133,11 +138,11 @@ field Shared.GameLogic.Components.EntityState.Hp : public int	frozen	unity	dots
 field Shared.GameLogic.Components.EntityState.MaxHp : public int	frozen	unity	dots
 field Shared.GameLogic.Components.EntityState.Position : public Shared.GameLogic.Components.Vec2	frozen	plain	netcode,dots
 field Shared.GameLogic.Components.EntityState.Speed : public float	frozen	plain	netcode,dots
-field Shared.GameLogic.Components.MapBounds.MaxX : public readonly float	frozen	plain	client
-field Shared.GameLogic.Components.MapBounds.MaxY : public readonly float	frozen	plain	client
-field Shared.GameLogic.Components.MapBounds.MinX : public readonly float	frozen	plain	client
-field Shared.GameLogic.Components.MapBounds.MinY : public readonly float	frozen	plain	client
-field Shared.GameLogic.Components.Vec2.X : public readonly float	frozen	plain	netcode,dots
+field Shared.GameLogic.Components.MapBounds.MaxX : public readonly float	frozen	plain	client,client-tests
+field Shared.GameLogic.Components.MapBounds.MaxY : public readonly float	frozen	plain	client,client-tests
+field Shared.GameLogic.Components.MapBounds.MinX : public readonly float	frozen	plain	client,client-tests
+field Shared.GameLogic.Components.MapBounds.MinY : public readonly float	frozen	plain	client,client-tests
+field Shared.GameLogic.Components.Vec2.X : public readonly float	frozen	plain	netcode,dots,client-tests
 field Shared.GameLogic.Components.Vec2.Y : public readonly float	frozen	plain	netcode,dots
 field Shared.GameLogic.Components.Vec2.Zero : public static readonly Shared.GameLogic.Components.Vec2	frozen	plain	netcode,client,client-tests
 field Shared.GameLogic.Components.Vec3.X : public readonly float	frozen	plain	netcode,client,client-tests
@@ -154,6 +159,7 @@ field Shared.GameLogic.Systems.MotorState.Grounded : public bool	frozen	plain	ne
 field Shared.GameLogic.Systems.MotorState.Position : public Shared.GameLogic.Components.Vec3	frozen	plain	netcode
 field Shared.GameLogic.Systems.MotorState.VelocityZ : public float	frozen	plain	netcode
 field Shared.GameLogic.Systems.ProjectileState.Position : public Shared.GameLogic.Components.Vec3	frozen	plain	netcode
+field Shared.GameLogic.Systems.ProjectileState.Radius : public float	frozen	unity	client
 field Shared.GameLogic.World.Portal.Height : public readonly float	frozen	plain	client,client-tests
 field Shared.GameLogic.World.Portal.Name : public readonly string	frozen	plain	client,client-tests
 field Shared.GameLogic.World.Portal.Position : public readonly Shared.GameLogic.Components.Vec3	frozen	plain	client,client-tests
@@ -172,6 +178,9 @@ method Shared.GameLogic.Components.EntitySnapshotData.WithStats(Shared.GameLogic
 method Shared.GameLogic.Components.EntitySnapshotData.WithStatuses(Shared.GameLogic.Components.StatusEffectData[], uint[] = null) : public readonly Shared.GameLogic.Components.EntitySnapshotData	not-frozen	unity	client-tests
 method Shared.GameLogic.Components.GameConstants.AttackCooldownTicks(int) : public static int	not-frozen	unity	dots
 method Shared.GameLogic.Components.GameConstants.MaxBankedMovementTicks(int) : public static int	not-frozen	plain	netcode
+method Shared.GameLogic.Components.MapBounds.Contains(in Shared.GameLogic.Components.Vec2) : public readonly bool	not-frozen	unity	client-tests
+method Shared.GameLogic.Components.MapBounds.FromSize(float, float) : public static Shared.GameLogic.Components.MapBounds	frozen	unity	client-tests
+method Shared.GameLogic.Components.Vec3.Equals(Shared.GameLogic.Components.Vec3) : public readonly bool	not-frozen	unity	client
 method Shared.GameLogic.Components.Vec3.Lerp(in Shared.GameLogic.Components.Vec3, in Shared.GameLogic.Components.Vec3, float) : public static Shared.GameLogic.Components.Vec3	frozen	plain	netcode
 method Shared.GameLogic.Content.ContentDatabase.TryGetItem(string, out Shared.GameLogic.Content.ItemDefinition) : public bool	frozen	plain	client
 method Shared.GameLogic.Content.ContentValidation.Validate(Shared.GameLogic.Content.ContentDatabase, System.Collections.Generic.List<string>) : public static bool	not-frozen	plain	netcode
@@ -397,7 +406,7 @@ type struct Shared.GameLogic.Components.Vec2 : public readonly implements System
 type struct Shared.GameLogic.Components.Vec3 : public readonly implements System.IEquatable<Shared.GameLogic.Components.Vec3>	frozen	plain	netcode,dots,client,client-tests
 type struct Shared.GameLogic.Systems.MotorParams : public	frozen	plain	netcode
 type struct Shared.GameLogic.Systems.MotorState : public	frozen	plain	netcode
-type struct Shared.GameLogic.Systems.ProjectileState : public	frozen	plain	netcode
+type struct Shared.GameLogic.Systems.ProjectileState : public	frozen	plain	netcode,client
 type struct Shared.GameLogic.World.Portal : public readonly	frozen	plain	client,client-tests
 type struct Shared.GameLogic.World.SpawnPoint : public readonly	frozen	plain	client,client-tests
 type struct Shared.GameLogic.World.StaticBox : public readonly implements System.IEquatable<Shared.GameLogic.World.StaticBox>	frozen	plain	client,client-tests

@@ -107,9 +107,27 @@ public sealed class ClientInventoryTests
             new ClientSource("netcode:Plain.cs", "using Shared.GameLogic.Components; class Plain { Vec2 V; const float Limit = GameConstants.MaxInputMagnitude; }", "netcode"),
             new ClientSource("client:Unity.cs", "using UnityEngine; using Shared.GameLogic.Components; class UnityOnly : MonoBehaviour { Vec2 V; Cysharp.Threading.Tasks.UniTask<Vec2> T; }", "client"),
             new ClientSource("dots:Drift.cs", "class Drift { float F = Shared.GameLogic.Components.Vec2.NoSuchMember; }", "dots"),
-            new ClientSource("client:Depends.cs", "class Depends { UnityOnly V; }", "client")
+            new ClientSource("client:Depends.cs", "class Depends { UnityOnly V; }", "client"),
+            // The whole file is gated by an asmdef versionDefine: empty without defines.
+            new ClientSource("client:Gated.cs", "#if CUVARA_SHARED_GAMELOGIC\nusing Shared.GameLogic.Components;\nclass Gated { Vec2 V; }\n#endif\n", "client"),
+            // Only a member is gated; the SGL reference exists only under the define.
+            new ClientSource("dots:GatedMember.cs", "using Shared.GameLogic.Components;\nclass GatedMember {\n#if CUVARA_DOTS\n Vec2 V;\n#endif\n}\n", "dots"),
+            // Gated code without an SGL reference in a file that declares a type anyway: stays plain.
+            new ClientSource("netcode:EditorOnly.cs", "using Shared.GameLogic.Components;\nclass EditorOnly { Vec2 V;\n#if UNITY_EDITOR\n int E;\n#endif\n}\n", "netcode"),
+            // A missing member in an object initializer: the receiver is the created SGL type.
+            new ClientSource("dots:InitDrift.cs", "using Shared.GameLogic.Components;\nclass InitDrift { Vec2 V = new Vec2 { NoSuchField = 1 }; }", "dots"),
         };
-        var result = ClientReferenceInventory.Analyze(sources);
+        var result = ClientReferenceInventory.Analyze(sources, ClientReferenceInventory.DefaultDefines());
+        const string vec2Prefix = "type struct Shared.GameLogic.Components.Vec2";
+        Assert.Contains(result.References.Single(pair => pair.Key.StartsWith(vec2Prefix, StringComparison.Ordinal)).Value, key => key == "client:Gated.cs");
+        Assert.Contains(result.Files, file => file.Key == "client:Gated.cs" && !file.Plain && file.Reason == "define:CUVARA_SHARED_GAMELOGIC" && file.SignatureCount > 0);
+        Assert.Contains(result.References.Single(pair => pair.Key.StartsWith(vec2Prefix, StringComparison.Ordinal)).Value, key => key == "dots:GatedMember.cs");
+        Assert.Contains(result.Files, file => file.Key == "dots:GatedMember.cs" && !file.Plain && file.Reason == "define:CUVARA_DOTS");
+        Assert.Contains(result.Files, file => file.Key == "netcode:EditorOnly.cs" && file.Plain && file.Reason == "-");
+        Assert.Contains(result.Unresolved, line => line.StartsWith("dots:InitDrift.cs\tCS0117\t", StringComparison.Ordinal));
+        // Without the define the gated file stays plain and the reference is invisible.
+        var withoutDefines = ClientReferenceInventory.Analyze(sources, Array.Empty<string>());
+        Assert.Contains(withoutDefines.Files, file => file.Key == "client:Gated.cs" && file.Plain && file.SignatureCount == 0);
         Assert.Contains(result.References.Keys, signature => signature.StartsWith("type struct Shared.GameLogic.Components.Vec2", StringComparison.Ordinal));
         Assert.Contains(result.References.Keys, signature => signature.StartsWith("const Shared.GameLogic.Components.GameConstants.MaxInputMagnitude", StringComparison.Ordinal));
         Assert.Contains(result.Files, file => file.Key == "netcode:Plain.cs" && file.Plain && file.Reason == "-");

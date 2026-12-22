@@ -13,7 +13,7 @@ Full explanation: [`docs/SGL-CLIENT-INVENTORY.md`](../../docs/SGL-CLIENT-INVENTO
 |------|---------|
 | `inventory.tsv` | One line per SGL signature that client code references. |
 | `files.tsv` | One line per compiled client source file, with its plain or unity class. |
-| `unresolved.tsv` | Client references to an SGL name that the current SGL tree no longer has. |
+| `unresolved.tsv` | Qualified SGL names and members on SGL receivers that the current SGL tree does not have. |
 
 All three files start with a `#` comment header. Read the header first.
 
@@ -39,7 +39,15 @@ All three files start with a `#` comment header. Read the header first.
 | signatures | Number of SGL signatures the file references. |
 
 `unresolved.tsv`, tab separated: file key (`<set>:<path>`), diagnostic id, message.
-The file can hold only its header.
+The file can hold only its header. It lists a qualified name (`Shared.GameLogic.X.Missing`)
+or a member on an SGL receiver (`Vec2.Missing`, `a?.Missing`, `new Vec2 { Missing = 1 }`)
+that the current tree lacks. A removed SGL type that a file uses unqualified through a
+`using` reports CS0246 and is not listed. At the committed refs the file is empty.
+
+In `files.tsv` a `unity` file has one of these reasons: the missing namespace or type roots
+(`UnityEngine`, `Cysharp`, ...), `depends-on-unity-file`, `error:<CSxxxx>`, or
+`define:<SYMBOL>[,<SYMBOL>...]`. The `define:` reason marks a file that compiles as plain C#
+only because its gated code is inactive without defines (see Define set below).
 
 ## Refs
 
@@ -79,7 +87,29 @@ Without `SGL_CLIENT_INVENTORY_REGEN=1` the tests only read the committed files. 
 no sibling repo, so CI runs them as they are. With the variable set and a repo missing,
 the regeneration test fails and names the variable to set.
 
-A regeneration takes about five minutes. Two runs on the same refs give identical files.
+A regeneration takes five to twelve minutes. Two runs on the same refs give identical files.
+
+## Define set
+
+The Unity pass defines a symbol set, written in the `# Defines (<n>)` header line of every
+file (22 symbols at the committed refs). It is the union of:
+
+- the Unity symbols `UNITY_EDITOR`, `UNITY_5_3_OR_NEWER`, `UNITY_2019_1_OR_NEWER` to
+  `UNITY_2023_1_OR_NEWER` and `UNITY_6000_0_OR_NEWER`;
+- a fixed floor: `CUVARA_DOTS`, `CUVARA_DOTS_VCONTAINER`, `CUVARA_NETCODE`,
+  `CUVARA_SHARED_GAMELOGIC`, `CUVARA_DOTS_MESSAGEPIPE`, `CUVARA_UITOOLKIT_ENTITIES`,
+  `CUVARA_NETCODE_VCONTAINER`, `CUVARA_DOTS_UNITASK`, `ENABLE_INPUT_SYSTEM`, `UNITY_PHYSICS`,
+  `DOTS_PHYSICS`;
+- every `versionDefines[].define` of every `*.asmdef` in the three repos at the pinned refs,
+  read with `git ls-tree` and `git show`.
+
+A package gates whole files with these asmdef defines (for example
+`#if CUVARA_DOTS && CUVARA_SHARED_GAMELOGIC`). Without them such a file compiles empty and its
+SGL references vanish. The plain or unity fixpoint still compiles with no defines. After it, a
+`plain` file becomes `unity` with reason `define:<SYMBOL>` when it declares no type without
+defines but declares one with them, or when it has SGL signatures that exist only under the
+defines. The symbols are the sorted distinct defines named in the file's `#if` and `#elif`
+conditions. The `files.tsv` signature count includes the references found under the defines.
 
 ## Limits
 
@@ -91,8 +121,11 @@ A regeneration takes about five minutes. Two runs on the same refs give identica
   against the code at the `sgl-v0.10.0` pin.
 - Assembly definition (`.asmdef`) boundaries are ignored. All files compile as one unit
   per pass.
-- The generator uses two define sets: the Unity symbols listed in the header, and no
-  Unity symbols. The inventory is the union of both passes. A file that needs a symbol
-  outside these sets can be classified wrongly.
+- The generator uses two define sets: the define set in the header, and no defines. The
+  inventory is the union of both passes. A symbol outside the define set has two effects:
+  a file gated by it can be classified `plain`, and the SGL references inside the gated
+  block are missing from the inventory. The asmdef `versionDefines` and the floor cover the
+  gates of the three repos at the committed refs. A new gate symbol that no `*.asmdef`
+  declares is not covered.
 - `plain` means the file compiles with no errors against the BCL, SGL, Google.Protobuf
   and the other plain files. It does not prove the file works in a build.

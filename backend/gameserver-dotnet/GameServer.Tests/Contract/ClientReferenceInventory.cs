@@ -23,16 +23,38 @@ internal static class ClientReferenceInventory
 {
     public const string RegenEnvVar = "SGL_CLIENT_INVENTORY_REGEN";
     private static readonly string[] UnitySymbols = { "UNITY_EDITOR", "UNITY_5_3_OR_NEWER", "UNITY_2019_1_OR_NEWER", "UNITY_2020_1_OR_NEWER", "UNITY_2021_1_OR_NEWER", "UNITY_2022_1_OR_NEWER", "UNITY_2023_1_OR_NEWER", "UNITY_6000_0_OR_NEWER" };
+    // Fixed floor of the package/asmdef versionDefines and Unity symbols that gate whole files.
+    // The generator adds every versionDefines[].define of every *.asmdef at the pinned refs.
+    public static readonly string[] FloorDefines =
+    {
+        "CUVARA_DOTS", "CUVARA_DOTS_VCONTAINER", "CUVARA_NETCODE", "CUVARA_SHARED_GAMELOGIC",
+        "CUVARA_DOTS_MESSAGEPIPE", "CUVARA_UITOOLKIT_ENTITIES", "CUVARA_NETCODE_VCONTAINER",
+        "CUVARA_DOTS_UNITASK", "ENABLE_INPUT_SYSTEM", "UNITY_PHYSICS", "DOTS_PHYSICS",
+    };
     public static string OutputDir => Path.Combine(ContractPaths.ModuleRoot, "Shared.GameLogic.Contract", "client-inventory");
     public static readonly string[] Sets = { "netcode", "dots", "client", "client-tests" };
 
+    /// <summary>The Unity symbols plus the fixed floor: the define set when no asmdef is read.</summary>
+    public static SortedSet<string> DefaultDefines() => new(UnitySymbols.Concat(FloorDefines), StringComparer.Ordinal);
+
     // The core deliberately accepts in-memory sources: ordinary CI needs no sibling clones.
-    public static ClientInventoryResult Analyze(IReadOnlyList<ClientSource> sources)
+    // `unityDefines` is the full define set of the Unity pass (Unity symbols and asmdef
+    // versionDefines). The plain/unity fixpoint always compiles with NO defines.
+    //
+    // Define-gated rule (simple and deterministic): a file the no-defines fixpoint calls
+    // plain is reclassified `unity` with reason define:<SYMBOL>[,<SYMBOL>...] when
+    //   (a) the file declares no type or delegate without defines but does with the Unity
+    //       defines (the whole file is gated, so it compiles empty), or
+    //   (b) its SGL signatures under the Unity pass are not all in its no-defines set
+    //       (SGL references or declarations that only exist under the defines).
+    // SYMBOLs are the sorted distinct identifiers of the file's #if/#elif conditions that
+    // are in the define set.
+    public static ClientInventoryResult Analyze(IReadOnlyList<ClientSource> sources, IReadOnlyCollection<string> unityDefines)
     {
         var result = new ClientInventoryResult();
         var plain = new HashSet<string>(StringComparer.Ordinal);
         var reasons = new Dictionary<string, string>(StringComparer.Ordinal);
-        var firstErrors = new Dictionary<string, List<Diagnostic>>(StringComparer.Ordinal);
+        var defineSet = unityDefines.ToHashSet(StringComparer.Ordinal);
         var references = References().ToList();
         foreach (string stage in new[] { "netcode", "dots", "client" })
         {
@@ -42,14 +64,13 @@ internal static class ClientReferenceInventory
             while (candidates.Count > 0)
             {
                 var trees = sources.Where(s => candidates.Contains(s.Key) || plain.Contains(s.Key))
-                    .Select(s => CSharpSyntaxTree.ParseText(s.Text, Parse(false), path: s.Key)).ToList();
+                    .Select(s => CSharpSyntaxTree.ParseText(s.Text, Parse(Array.Empty<string>()), path: s.Key)).ToList();
                 var compilation = Compilation(trees, references);
                 var drops = new List<string>();
                 foreach (var tree in trees.Where(t => candidates.Contains(t.FilePath)))
                 {
                     var errors = compilation.GetSemanticModel(tree).GetDiagnostics()
                         .Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
-                    if (first) firstErrors[tree.FilePath] = errors;
                     if (errors.Count == 0) continue;
                     drops.Add(tree.FilePath);
                     reasons[tree.FilePath] = first ? MissingReason(errors) : "depends-on-unity-file";
@@ -64,15 +85,33 @@ internal static class ClientReferenceInventory
         // Unity dependencies are unavailable. Binding errors are tolerated; candidates
         // are walked too. The union with the no-defines pass preserves headless branches.
         var perFile = sources.ToDictionary(s => s.Key, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
+        var withDefines = sources.ToDictionary(s => s.Key, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
+        var withoutDefines = sources.ToDictionary(s => s.Key, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
+        var declaresTypes = new Dictionary<bool, HashSet<string>>
+        {
+            [true] = new HashSet<string>(StringComparer.Ordinal), [false] = new HashSet<string>(StringComparer.Ordinal),
+        };
+        var directiveSymbols = sources.ToDictionary(s => s.Key, _ => new SortedSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
         foreach (bool unity in new[] { true, false })
         {
-            var trees = sources.Select(s => CSharpSyntaxTree.ParseText(s.Text, Parse(unity), path: s.Key)).ToList();
+            var trees = sources.Select(s => CSharpSyntaxTree.ParseText(s.Text, Parse(unity ? defineSet.ToArray() : Array.Empty<string>()), path: s.Key)).ToList();
             var compilation = Compilation(trees, references);
             foreach (var tree in trees)
             {
                 var found = new SortedDictionary<string, EngineReference>(StringComparer.Ordinal);
-                new ReferenceWalker(compilation.GetSemanticModel(tree), tree.FilePath, found).Walk(tree.GetRoot());
+                SyntaxNode root = tree.GetRoot();
+                new ReferenceWalker(compilation.GetSemanticModel(tree), tree.FilePath, found).Walk(root);
                 perFile[tree.FilePath].UnionWith(found.Keys);
+                (unity ? withDefines : withoutDefines)[tree.FilePath].UnionWith(found.Keys);
+                if (root.DescendantNodes().Any(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax))
+                    declaresTypes[unity].Add(tree.FilePath);
+                if (unity) continue;
+                // Directives inside inactive regions are still directive trivia.
+                foreach (ConditionalDirectiveTriviaSyntax directive in root.DescendantTrivia().Where(t => t.IsDirective).Select(t => t.GetStructure()).OfType<ConditionalDirectiveTriviaSyntax>())
+                {
+                    foreach (IdentifierNameSyntax name in directive.Condition.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
+                        if (defineSet.Contains(name.Identifier.ValueText)) directiveSymbols[tree.FilePath].Add(name.Identifier.ValueText);
+                }
             }
             foreach (var d in compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error))
             {
@@ -86,6 +125,16 @@ internal static class ClientReferenceInventory
                     && !HasSglReceiver(compilation, d)) continue;
                 result.Unresolved.Add((d.Location.SourceTree?.FilePath ?? "<compilation>") + "\t" + d.Id + "\t" + Clean(message));
             }
+        }
+        // Define-gated reclassification (rule in the comment above Analyze).
+        foreach (var source in sources)
+        {
+            if (!plain.Contains(source.Key)) continue;
+            bool wholeFileGated = !declaresTypes[false].Contains(source.Key) && declaresTypes[true].Contains(source.Key);
+            bool gatedReferences = withDefines[source.Key].Any(signature => !withoutDefines[source.Key].Contains(signature));
+            if (!wholeFileGated && !gatedReferences) continue;
+            plain.Remove(source.Key);
+            reasons[source.Key] = "define:" + (directiveSymbols[source.Key].Count > 0 ? string.Join(",", directiveSymbols[source.Key]) : "other");
         }
         foreach (var source in sources.OrderBy(s => s.Key, StringComparer.Ordinal))
         {
@@ -104,25 +153,27 @@ internal static class ClientReferenceInventory
         return result;
     }
     /// <summary>
-    /// True when <paramref name="d"/> is a missing-member error on a member access or
-    /// qualified name whose left side binds to a Shared.GameLogic type or namespace.
+    /// True when <paramref name="d"/> is a missing-member error whose diagnostic node is
+    /// the member name of a member access, qualified name, member binding (<c>a?.M</c>) or
+    /// object-initializer assignment (<c>new T { M = 1 }</c>), and the receiver binds to a
+    /// Shared.GameLogic type or namespace. Only the node's direct parent is inspected.
     /// </summary>
     private static bool HasSglReceiver(CSharpCompilation compilation, Diagnostic d)
     {
         if (d.Id is not ("CS0117" or "CS1061" or "CS0426")) return false;
         SyntaxTree? tree = d.Location.SourceTree;
         if (tree == null) return false;
-        SyntaxNode? node = tree.GetRoot().FindNode(d.Location.SourceSpan, getInnermostNodeForTie: true);
-        ExpressionSyntax? receiver = null;
-        for (SyntaxNode? n = node; n != null && receiver == null; n = n.Parent)
+        SyntaxNode node = tree.GetRoot().FindNode(d.Location.SourceSpan, getInnermostNodeForTie: true);
+        ExpressionSyntax? receiver = node.Parent switch
         {
-            receiver = n switch
-            {
-                MemberAccessExpressionSyntax m => m.Expression,
-                QualifiedNameSyntax q => q.Left,
-                _ => null,
-            };
-        }
+            MemberAccessExpressionSyntax m when m.Name == node => m.Expression,
+            QualifiedNameSyntax q when q.Right == node => q.Left,
+            MemberBindingExpressionSyntax b when b.Name == node => b.Ancestors().OfType<ConditionalAccessExpressionSyntax>()
+                .FirstOrDefault(c => c.WhenNotNull.Span.Contains(b.Span))?.Expression,
+            AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax creation } } a
+                when a.Left == node => creation,
+            _ => null,
+        };
 
         if (receiver == null) return false;
         SemanticModel model = compilation.GetSemanticModel(tree);
@@ -132,7 +183,7 @@ internal static class ClientReferenceInventory
                || (symbol is INamespaceSymbol ns && ns.ToDisplayString().StartsWith("Shared.GameLogic", StringComparison.Ordinal));
     }
 
-    private static CSharpParseOptions Parse(bool unity) => new(LanguageVersion.Latest, DocumentationMode.None, SourceCodeKind.Regular, unity ? UnitySymbols : Array.Empty<string>());
+    private static CSharpParseOptions Parse(string[] defines) => new(LanguageVersion.Latest, DocumentationMode.None, SourceCodeKind.Regular, defines);
     private static CSharpCompilation Compilation(IEnumerable<SyntaxTree> trees, IEnumerable<MetadataReference> references) =>
         CSharpCompilation.Create("ClientInventory", trees, references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
@@ -346,6 +397,32 @@ internal static class ClientReferenceInventory
             }).ToList();
     }
 
+    /// <summary>Every versionDefines[].define of every *.asmdef at the ref (read with git only).</summary>
+    public static IReadOnlyCollection<string> LoadAsmdefDefines(string repo, string reference)
+    {
+        var defines = new SortedSet<string>(StringComparer.Ordinal);
+        var options = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+        foreach (string path in Git(repo, "ls-tree", "-r", "--name-only", reference)
+                     .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                     .Select(p => p.TrimEnd('\r')).Where(p => p.EndsWith(".asmdef", StringComparison.Ordinal)))
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(Git(repo, "show", reference + ":" + path).TrimStart('\uFEFF'), options);
+                if (!document.RootElement.TryGetProperty("versionDefines", out var versionDefines)
+                    || versionDefines.ValueKind != JsonValueKind.Array) continue;
+                foreach (var entry in versionDefines.EnumerateArray())
+                    if (entry.TryGetProperty("define", out var define) && define.GetString() is { Length: > 0 } symbol)
+                        defines.Add(symbol);
+            }
+            catch (JsonException e)
+            {
+                throw new InvalidOperationException("Cannot parse " + path + " at " + reference + ": " + e.Message, e);
+            }
+        }
+        return defines;
+    }
+
     private static string Git(string repo, params string[] args)
     {
         var start = new ProcessStartInfo("git")
@@ -393,7 +470,11 @@ internal static class ClientReferenceInventory
         string dotsSha = Git(dots, "rev-parse", "--verify", dotsRef + "^{commit}").Trim();
         var sources = LoadSources(netcode, netSha, "netcode").Concat(LoadSources(dots, dotsSha, "dots"))
             .Concat(LoadSources(client, clientSha, "client")).ToList();
-        var result = Analyze(sources);
+        var defines = DefaultDefines();
+        defines.UnionWith(LoadAsmdefDefines(netcode, netSha));
+        defines.UnionWith(LoadAsmdefDefines(dots, dotsSha));
+        defines.UnionWith(LoadAsmdefDefines(client, clientSha));
+        var result = Analyze(sources, defines);
         var baseline = ContractCompat.ParseBaseline(File.ReadAllText(ContractPaths.BaselinePath)).ToHashSet(StringComparer.Ordinal);
         var byKey = result.Files.ToDictionary(f => f.Key, StringComparer.Ordinal);
         string header = "# GENERATED - do not edit.\n"
@@ -403,7 +484,9 @@ internal static class ClientReferenceInventory
             + "# sgl pin " + sglPin + "\n"
             + "# Signatures resolve against this tree's compiled Shared.GameLogic.\n"
             + "# Unity binding is best effort: third-party Unity assemblies are unavailable.\n"
-            + "# Defines: " + string.Join(",", UnitySymbols) + "; union with no Unity defines.\n"
+            + "# Defines (" + defines.Count + "): " + string.Join(",", defines) + "\n"
+            + "# Define set = Unity symbols + fixed floor + versionDefines[].define of every *.asmdef at the three refs; the Unity pass uses it, the inventory is its union with a no-defines pass.\n"
+            + "# A plain-compiling file whose SGL signatures or type declarations exist only under the define set is classified unity, reason define:<SYMBOL>.\n"
             + "# Regenerate from backend/gameserver-dotnet: SGL_CLIENT_INVENTORY_REGEN=1 dotnet test --filter \"FullyQualifiedName~GameServer.Tests.Contract.ClientInventoryTests\"\n";
         Directory.CreateDirectory(OutputDir);
         void Write(string name, string columns, IEnumerable<string> lines) =>

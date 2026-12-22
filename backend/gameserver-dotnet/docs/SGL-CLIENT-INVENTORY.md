@@ -42,8 +42,9 @@ refs and commit SHAs and is authoritative.
 2. A walker records every symbol that binds to SGL. It uses the symbol, and the candidate
    symbols when binding is ambiguous. Containing types are recorded too, as in
    `EngineReferenceInventory`.
-3. The walk runs twice: once with the Unity define symbols listed in the header, and once
-   with none. The inventory is the union.
+3. The walk runs twice: once with the define set listed in the header (Unity symbols, a
+   fixed floor and every asmdef `versionDefines[].define` at the three refs; 22 symbols at
+   the committed refs), and once with no defines. The inventory is the union.
 4. Signatures use `SglSignature.Format`, the same format as `contract-baseline.txt`.
 
 The walker is a copy of the one in `EngineReferenceInventory.cs`, because that walker is
@@ -65,7 +66,25 @@ The `reason` column for a `unity` file is:
   `UnityEngine`, `Unity`, `Cysharp`, `NUnit`;
 - `depends-on-unity-file`, when only a later pass dropped the file because it uses a
   type from a dropped file;
-- `error:<CSxxxx>`, for any other error.
+- `error:<CSxxxx>`, for any other error;
+- `define:<SYMBOL>[,<SYMBOL>...]`, for a file that the no-defines fixpoint calls plain but
+  whose code is gated by defines (next section).
+
+### Define-gated files
+
+The packages and the client gate whole files with asmdef `versionDefines`, for example
+`#if CUVARA_DOTS && CUVARA_SHARED_GAMELOGIC`. With no defines such a file compiles empty and
+looks plain, and its SGL references are invisible. After the fixpoint, a `plain` file
+becomes `unity` with reason `define:<SYMBOL>` in either case:
+
+- it declares no type or delegate without defines, but declares one with the defines (the
+  whole file is gated);
+- some of its SGL signatures exist only under the defines.
+
+The symbols are the sorted distinct defines named in the file's `#if` and `#elif`
+conditions. A file with gated code that adds no SGL reference and that declares a type
+anyway stays `plain`. The references found under the defines count in `files.tsv` and
+`inventory.tsv`. The rule is in the comment above `ClientReferenceInventory.Analyze`.
 
 An inventory line is `plain` when at least one plain file references it. Otherwise it is
 `unity`.
@@ -87,7 +106,8 @@ Each inventory line is `frozen` or `not-frozen`. `frozen` means the signature is
 
 Other tests: the three files exist and are well formed; the inventory is sorted and
 unique; a generator self-test over in-memory sources, which checks references, the plain
-or unity split and the reasons; an anchor test that the committed files hold netcode,
+or unity split, the reasons, define-gated files (whole file and single member), the
+object-initializer receiver in `unresolved` and the no-defines contrast; an anchor test that the committed files hold netcode,
 dots and client lines and both plain and unity files.
 
 Default test runs read the committed files only. Writing needs
@@ -101,16 +121,21 @@ From the committed files (client `4e5465cd`, Netcode `v0.53.0`, UnityDots `v0.35
 | Set | Files | plain | unity |
 |-----|-------|-------|-------|
 | `netcode` | 134 | 107 | 27 |
-| `dots` | 169 | 41 | 128 |
-| `client` | 239 | 74 | 165 |
-| `client-tests` | 59 | 11 | 48 |
-| total | 601 | 233 | 368 |
+| `dots` | 169 | 33 | 136 |
+| `client` | 239 | 48 | 191 |
+| `client-tests` | 59 | 0 | 59 |
+| total | 601 | 188 | 413 |
 
-Inventory lines: 393. Of these, 272 are `frozen` and 121 are `not-frozen`. By class,
-199 are `plain` and 194 are `unity`. Lines per set (a line can name several sets):
-`netcode` 110, `dots` 44, `client` 240, `client-tests` 216.
+45 of the `unity` files have reason `define:<SYMBOL>` (`client` 26, `client-tests` 11,
+`dots` 8, `netcode` 0). Example: `Assets/Scripts/DI/Dots/InputEgress.cs`.
 
-Unresolved lines: 0. No client file references an SGL name that the current tree lacks.
+Inventory lines: 400. Of these, 274 are `frozen` and 126 are `not-frozen`. By class,
+199 are `plain` and 201 are `unity`. Lines per set (a line can name several sets):
+`netcode` 110, `dots` 44, `client` 247, `client-tests` 226.
+
+Unresolved lines: 0. No qualified SGL name and no member on an SGL receiver in the client
+sources is missing from the current tree. An unqualified SGL type that a `using` brings in
+and that the tree no longer has reports CS0246 and is not listed.
 
 ## Comparison with Netcode's headless csproj
 
@@ -125,7 +150,13 @@ generated split agrees with the hand list, and it also covers the dots and clien
 - Unity binding is best effort. Without Unity assemblies, some references in `unity`
   files may not bind and so are missing.
 - Signatures resolve against this tree's SGL, not against the `sgl-v0.10.0` pin.
-- `.asmdef` boundaries are ignored. Two define sets only.
+- `.asmdef` boundaries are ignored. Two define sets only: the define set in the header and no
+  defines. A gate symbol outside the define set has two effects: a gated file can be
+  classified `plain`, and the SGL references inside the gated block are missing from the
+  inventory. The asmdef `versionDefines` and the fixed floor cover every gate of the three
+  repos at the committed refs. A new gate that no `*.asmdef` declares is not covered.
+- `unresolved.tsv` covers qualified SGL names and members on SGL receivers only. A removed
+  type used unqualified through a `using` is not listed.
 - `plain` means the file compiles headless. It does not mean the file is used that way.
 
 ## Follow-ups

@@ -5,7 +5,9 @@
 # sgl pin https://github.com/Cuvara/rpg-mmo-server.git?path=/backend/gameserver-dotnet/Shared.GameLogic#sgl-v0.10.0
 # Signatures resolve against this tree's compiled Shared.GameLogic.
 # Unity binding is best effort: third-party Unity assemblies are unavailable.
-# Defines: UNITY_EDITOR,UNITY_5_3_OR_NEWER,UNITY_2019_1_OR_NEWER,UNITY_2020_1_OR_NEWER,UNITY_2021_1_OR_NEWER,UNITY_2022_1_OR_NEWER,UNITY_2023_1_OR_NEWER,UNITY_6000_0_OR_NEWER; union with no Unity defines.
+# Defines (22): CUVARA_DOTS,CUVARA_DOTS_MESSAGEPIPE,CUVARA_DOTS_PHYSICS,CUVARA_DOTS_UNITASK,CUVARA_DOTS_UNIT_POOLING,CUVARA_DOTS_UNIT_RESOURCES,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_NETCODE_VCONTAINER,CUVARA_SHARED_GAMELOGIC,CUVARA_UITOOLKIT_ENTITIES,DOTS_PHYSICS,ENABLE_INPUT_SYSTEM,UNITY_2019_1_OR_NEWER,UNITY_2020_1_OR_NEWER,UNITY_2021_1_OR_NEWER,UNITY_2022_1_OR_NEWER,UNITY_2023_1_OR_NEWER,UNITY_5_3_OR_NEWER,UNITY_6000_0_OR_NEWER,UNITY_EDITOR,UNITY_PHYSICS
+# Define set = Unity symbols + fixed floor + versionDefines[].define of every *.asmdef at the three refs; the Unity pass uses it, the inventory is its union with a no-defines pass.
+# A plain-compiling file whose SGL signatures or type declarations exist only under the define set is classified unity, reason define:<SYMBOL>.
 # Regenerate from backend/gameserver-dotnet: SGL_CLIENT_INVENTORY_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract.ClientInventoryTests"
 # set	path	plain|unity	reason	signatures
 client-tests	Assets/Tests/Editor/BackendCommandLineTests.cs	unity	NUnit,Test,TestAttribute,UnityEngine	0
@@ -17,9 +19,9 @@ client-tests	Assets/Tests/Editor/BinderProbeTests.cs	unity	DotsWorldBridge,NUnit
 client-tests	Assets/Tests/Editor/CharacterSelectionTests.cs	unity	NUnit,Test,TestAttribute,TestCase,TestCaseAttribute	0
 client-tests	Assets/Tests/Editor/ContainerResolutionTests.cs	unity	ContainerBuilder,Cysharp,DefaultTransportFactory,DummyIapServices,IAuthProvider,IIapServices,IObjectResolver,IScreenNavigator,IScreenScopeFactory,IStartable,ITickable,ITransportFactory,IVisualTreeAssetLoader,Label,NUnit,NetworkClient,NetworkSettings,ScreenNavigator,ScreenRegistry,ServiceImplementation,SetUp,SetUpAttribute,TearDown,TearDownAttribute,Test,TestAttribute,UIToolkit,UIToolkitViewFactory,UniTask<>,UnityEngine,VContainer	39
 client-tests	Assets/Tests/Editor/DeliveryRecorderTests.cs	unity	NUnit,Test,TestAttribute	0
-client-tests	Assets/Tests/Editor/DotsBootstrapLifecycleTests.cs	plain	-	0
-client-tests	Assets/Tests/Editor/DotsRegistrationTests.cs	plain	-	0
-client-tests	Assets/Tests/Editor/DotsViewLibraryValidationTests.cs	plain	-	0
+client-tests	Assets/Tests/Editor/DotsBootstrapLifecycleTests.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_MESSAGEPIPE,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	6
+client-tests	Assets/Tests/Editor/DotsRegistrationTests.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_MESSAGEPIPE,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	15
+client-tests	Assets/Tests/Editor/DotsViewLibraryValidationTests.cs	unity	define:CUVARA_DOTS	0
 client-tests	Assets/Tests/Editor/Economy/AssetCache/AssetCacheTests.cs	unity	Cysharp,NUnit,PlayerLoopSystem,SetUp,SetUpAttribute,TearDown,TearDownAttribute,Test,TestAttribute,Texture2D,UniTask<>,UniTaskCompletionSource<>,UniTaskLoopRunners,UnityEngine,UnityTest,UnityTestAttribute,WaitForSecondsRealtime	4
 client-tests	Assets/Tests/Editor/Economy/Content/GameContentDocumentTests.cs	unity	Cysharp,NUnit,Test,TestAttribute,UniTask<>,UniTaskCompletionSource<>,UnityEngine	6
 client-tests	Assets/Tests/Editor/Economy/Core/CatalogTextTests.cs	unity	NUnit,Test,TestAttribute,TestCase,TestCaseAttribute	2
@@ -32,20 +34,20 @@ client-tests	Assets/Tests/Editor/Economy/Purchase/PurchaseServiceTests.cs	unity	
 client-tests	Assets/Tests/Editor/Economy/Shop/ShopServiceTests.cs	unity	Cysharp,NUnit,Test,TestAttribute,TestCase,TestCaseAttribute,UniTask<>	47
 client-tests	Assets/Tests/Editor/Economy/ShopScreen/ShopScreenTests.cs	unity	Cysharp,IViewSurface,NUnit,Test,TestAttribute,UIToolkit,UniTask,UniTask<>,UnityEngine,Vector3,VisualElement	41
 client-tests	Assets/Tests/Editor/Economy/Visuals/AddressableVisualTests.cs	unity	Cysharp,GameObject,NUnit,Test,TestAttribute,UniTask<>,UnityEngine	0
-client-tests	Assets/Tests/Editor/EcsSessionInstallationTests.cs	plain	-	0
+client-tests	Assets/Tests/Editor/EcsSessionInstallationTests.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_MESSAGEPIPE,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	6
 client-tests	Assets/Tests/Editor/FakeNakamaHttp.cs	unity	IHttpAdapter,ILogger,Nakama,TransientExceptionDelegate	0
-client-tests	Assets/Tests/Editor/FakeViewPrefabLoader.cs	plain	-	0
+client-tests	Assets/Tests/Editor/FakeViewPrefabLoader.cs	unity	define:CUVARA_DOTS	0
 client-tests	Assets/Tests/Editor/FrameCsvTests.cs	unity	NUnit,Test,TestAttribute	0
 client-tests	Assets/Tests/Editor/GameContentAndStatsTests.cs	unity	NUnit,Test,TestAttribute,TestCase,TestCaseAttribute	15
 client-tests	Assets/Tests/Editor/GameplayInputRouterTests.cs	unity	ContainerBuilder,NUnit,Test,TestAttribute,TestFixture,TestFixtureAttribute,UnityEngine,VContainer,Vector2,Vector3	0
 client-tests	Assets/Tests/Editor/HarnessMarkerContractTests.cs	unity	NUnit,Test,TestAttribute	0
-client-tests	Assets/Tests/Editor/HudEcsLifecycleTests.cs	plain	-	0
-client-tests	Assets/Tests/Editor/HudPresenterTests.cs	plain	-	0
-client-tests	Assets/Tests/Editor/HudSnapshotTests.cs	plain	-	0
+client-tests	Assets/Tests/Editor/HudEcsLifecycleTests.cs	unity	define:CUVARA_DOTS,CUVARA_NETCODE,CUVARA_UITOOLKIT_ENTITIES	0
+client-tests	Assets/Tests/Editor/HudPresenterTests.cs	unity	define:CUVARA_DOTS,CUVARA_NETCODE,CUVARA_UITOOLKIT_ENTITIES	0
+client-tests	Assets/Tests/Editor/HudSnapshotTests.cs	unity	define:CUVARA_DOTS,CUVARA_NETCODE,CUVARA_UITOOLKIT_ENTITIES	0
 client-tests	Assets/Tests/Editor/HudViewModelTests.cs	unity	NUnit,SetUp,SetUpAttribute,Test,TestAttribute	0
-client-tests	Assets/Tests/Editor/InputEgressTests.cs	plain	-	0
+client-tests	Assets/Tests/Editor/InputEgressTests.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	6
 client-tests	Assets/Tests/Editor/InventoryTests.cs	unity	Cysharp,NUnit,Test,TestAttribute,UniTask<>	53
-client-tests	Assets/Tests/Editor/LeasedViewAssetProviderTests.cs	plain	-	0
+client-tests	Assets/Tests/Editor/LeasedViewAssetProviderTests.cs	unity	define:CUVARA_DOTS	0
 client-tests	Assets/Tests/Editor/MainSessionDriverTests.cs	unity	Cysharp,IAuthProvider,LogType,NUnit,NetworkClient,UniTask<>,UnityEngine,UnityTest,UnityTestAttribute	0
 client-tests	Assets/Tests/Editor/MainSessionFlowTests.cs	unity	NUnit,SetUp,SetUpAttribute,TearDown,TearDownAttribute,Test,TestAttribute	0
 client-tests	Assets/Tests/Editor/MapGeometryExporterTests.cs	unity	BoxCollider,GameObject,NUnit,Quaternion,Scene,SetUp,SetUpAttribute,TearDown,TearDownAttribute,Test,TestAttribute,UnityEditor,UnityEngine,Vector3	22
@@ -66,12 +68,12 @@ client-tests	Assets/Tests/Editor/TestLabTests.cs	unity	NUnit,Test,TestAttribute,
 client-tests	Assets/Tests/Editor/UnobservedExceptionReporterTests.cs	unity	Cysharp,NUnit,SetUp,SetUpAttribute,TearDown,TearDownAttribute,Test,TestAttribute,UnityEngine	0
 client-tests	Assets/Tests/Editor/WireAxesTests.cs	unity	NUnit,Ray,Test,TestAttribute,UnityEngine,Vector3	5
 client-tests	Assets/Tests/Runtime/BenchmarkRecorderPlayModeTests.cs	unity	GameObject,NUnit,TearDown,TearDownAttribute,UnityEngine,UnityTest,UnityTestAttribute	0
-client-tests	Assets/Tests/Runtime/HudViewBindingTests.cs	plain	-	0
+client-tests	Assets/Tests/Runtime/HudViewBindingTests.cs	unity	define:UNITY_EDITOR	0
 client	Assets/BuildScripts/Editor/AddressableBuilder.cs	unity	UnityEditor,UnityEngine	0
 client	Assets/BuildScripts/Editor/AssemblyInfo.cs	plain	-	0
 client	Assets/BuildScripts/Editor/BackendProfileBaker.cs	unity	UnityEditor,UnityEngine	0
-client	Assets/BuildScripts/Editor/DotsViewLibraryAuthoring.cs	plain	-	0
-client	Assets/BuildScripts/Editor/DotsViewLibraryBuildCheck.cs	plain	-	0
+client	Assets/BuildScripts/Editor/DotsViewLibraryAuthoring.cs	unity	define:CUVARA_DOTS	0
+client	Assets/BuildScripts/Editor/DotsViewLibraryBuildCheck.cs	unity	define:CUVARA_DOTS	0
 client	Assets/BuildScripts/Editor/GameplayUiAuthoring.cs	unity	MenuItem,MenuItemAttribute,PanelSettings,ThemeStyleSheet,UnityEditor,UnityEngine,Vector2Int	0
 client	Assets/BuildScripts/Editor/MapGeometryExporter.cs	unity	BoxCollider,MenuItem,MenuItemAttribute,Rect,Scene,Terrain,Transform,UnityEditor,UnityEngine,Vector3	36
 client	Assets/BuildScripts/Editor/PlayerBuilder.cs	unity	AndroidArchitecture,BuildOptions,BuildPlayerOptions,BuildReport,BuildSummary,BuildTarget,UnityEditor,UnityEngine	0
@@ -141,39 +143,39 @@ client	Assets/Scripts/Benchmark/BenchmarkPhase.cs	unity	Tooltip,TooltipAttribute
 client	Assets/Scripts/Benchmark/BenchmarkPhaseResult.cs	plain	-	0
 client	Assets/Scripts/Benchmark/BenchmarkRecorder.cs	unity	FrameTiming,MonoBehaviour,ProfilerRecorder,SerializeField,SerializeFieldAttribute,Tooltip,TooltipAttribute,Unity,UnityEngine	0
 client	Assets/Scripts/Benchmark/BenchmarkReport.cs	plain	-	0
-client	Assets/Scripts/Benchmark/Dots/DotsBenchmarkBootstrap.cs	plain	-	0
-client	Assets/Scripts/Benchmark/Dots/DotsStressBenchmark.cs	plain	-	0
+client	Assets/Scripts/Benchmark/Dots/DotsBenchmarkBootstrap.cs	unity	define:CUVARA_DOTS	0
+client	Assets/Scripts/Benchmark/Dots/DotsStressBenchmark.cs	unity	define:CUVARA_DOTS,UNITY_EDITOR,UNITY_PHYSICS	0
 client	Assets/Scripts/Benchmark/FrameSample.cs	plain	-	0
 client	Assets/Scripts/Benchmark/MemorySample.cs	plain	-	0
 client	Assets/Scripts/Benchmark/Workload/BenchmarkHudDriver.cs	unity	MonoBehaviour,RequireComponent,RequireComponentAttribute,SerializeField,SerializeFieldAttribute,Tooltip,TooltipAttribute,UIDocument,UnityEngine,VisualTreeAsset	0
-client	Assets/Scripts/Benchmark/Workload/BenchmarkLifetimeScope.cs	plain	-	0
-client	Assets/Scripts/Benchmark/Workload/BenchmarkWorkload.cs	plain	-	0
+client	Assets/Scripts/Benchmark/Workload/BenchmarkLifetimeScope.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER	0
+client	Assets/Scripts/Benchmark/Workload/BenchmarkWorkload.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER	0
 client	Assets/Scripts/DI/AssemblyInfo.cs	plain	-	0
 client	Assets/Scripts/DI/ClientRootInstaller.cs	unity	DI,DefaultTransportFactory,DummyIapServices,IContainerBuilder,IIapServices,IVisualTreeAssetLoader,NetworkSettings,ServiceImplementation,UIToolkit,UnityEngine,VContainer	3
 client	Assets/Scripts/DI/ConfiguredVendorPointSource.cs	unity	UnityEngine	3
-client	Assets/Scripts/DI/Dots/AddressableViewPrefabLoader.cs	plain	-	0
+client	Assets/Scripts/DI/Dots/AddressableViewPrefabLoader.cs	unity	define:CUVARA_DOTS	0
 client	Assets/Scripts/DI/Dots/AssemblyInfo.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/DefaultEcsWorldProvider.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/DotsViewArchetypes.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/DotsViewLibraryAsset.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/DotsViewLibraryValidation.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/DotsViewProviderMode.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/DotsWorldBridge.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/EcsSessionInstallation.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/EntityElevationFeeder.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/EntityElevationSystem.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/IEcsWorldProvider.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/IInputEgressPort.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/IViewClaimEpochs.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/IViewPrefabLoader.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/InputEgress.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/InstallationInputPort.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/LeasedViewAssetProvider.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/PredictedProjectileViews.cs	plain	-	0
-client	Assets/Scripts/DI/Dots/PrimitiveViewAssetProvider.cs	plain	-	0
+client	Assets/Scripts/DI/Dots/DefaultEcsWorldProvider.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER	0
+client	Assets/Scripts/DI/Dots/DotsViewArchetypes.cs	unity	define:CUVARA_DOTS	0
+client	Assets/Scripts/DI/Dots/DotsViewLibraryAsset.cs	unity	define:CUVARA_DOTS	0
+client	Assets/Scripts/DI/Dots/DotsViewLibraryValidation.cs	unity	define:CUVARA_DOTS	0
+client	Assets/Scripts/DI/Dots/DotsViewProviderMode.cs	unity	define:CUVARA_DOTS	0
+client	Assets/Scripts/DI/Dots/DotsWorldBridge.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	0
+client	Assets/Scripts/DI/Dots/EcsSessionInstallation.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	3
+client	Assets/Scripts/DI/Dots/EntityElevationFeeder.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	15
+client	Assets/Scripts/DI/Dots/EntityElevationSystem.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	0
+client	Assets/Scripts/DI/Dots/IEcsWorldProvider.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER	0
+client	Assets/Scripts/DI/Dots/IInputEgressPort.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	1
+client	Assets/Scripts/DI/Dots/IViewClaimEpochs.cs	unity	define:CUVARA_DOTS	0
+client	Assets/Scripts/DI/Dots/IViewPrefabLoader.cs	unity	define:CUVARA_DOTS	0
+client	Assets/Scripts/DI/Dots/InputEgress.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	7
+client	Assets/Scripts/DI/Dots/InstallationInputPort.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	6
+client	Assets/Scripts/DI/Dots/LeasedViewAssetProvider.cs	unity	define:CUVARA_DOTS	0
+client	Assets/Scripts/DI/Dots/PredictedProjectileViews.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	3
+client	Assets/Scripts/DI/Dots/PrimitiveViewAssetProvider.cs	unity	define:CUVARA_DOTS	0
 client	Assets/Scripts/DI/Dots/SessionBoundary.cs	plain	-	0
 client	Assets/Scripts/DI/Dots/SessionResetGate.cs	plain	-	0
-client	Assets/Scripts/DI/DotsRegistration.cs	plain	-	0
+client	Assets/Scripts/DI/DotsRegistration.cs	unity	define:CUVARA_DOTS,CUVARA_DOTS_MESSAGEPIPE,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE,CUVARA_SHARED_GAMELOGIC	4
 client	Assets/Scripts/DI/EconomySceneDriver.cs	unity	Cysharp,IStartable,ITickable,NetworkClient,ScreenNavigator,UIToolkit,UniTask,UnityEngine,VContainer,Vector3	4
 client	Assets/Scripts/DI/EconomyUiHost.cs	unity	GameObject,PanelSettings,UIDocument,UIToolkit,UnityEngine,ViewLayers,VisualElement,VisualElementViewLayer	0
 client	Assets/Scripts/DI/GameLifetimeScope.cs	unity	IContainerBuilder,LifetimeScope,VContainer	1
@@ -308,14 +310,14 @@ client	Assets/_SampleBuild/Editor/PlayClientBuilder.cs	unity	BuildPlayerOptions,
 client	Assets/_SampleBuild/Editor/SampleBuilder.cs	unity	BuildPlayerOptions,UnityEditor,UnityEngine	0
 dots	Editor/EntityViewDebugWindow.cs	unity	EditorWindow,GUIStyle,MenuItem,MenuItemAttribute,Unity,UnityEditor,UnityEngine,Vector2,World	0
 dots	Editor/PackageMarkerEditor.cs	plain	-	0
-dots	Runtime.DI/DotsViewsVContainer.cs	plain	-	0
-dots	Runtime.DI/MessagePipeDotsPublisher.cs	plain	-	0
-dots	Runtime.DI/MessagePipeDotsSubscriber.cs	plain	-	0
-dots	Runtime.DI/MessagePipeVContainer.cs	plain	-	0
-dots	Runtime.DI/NetworkLifecycleVContainer.cs	plain	-	0
-dots	Runtime.DI/SimulationModelVContainer.cs	plain	-	0
-dots	Runtime.GameFoundation/GameFoundationViewAssetProvider.cs	plain	-	0
-dots	Runtime.GameFoundation/GameFoundationViewProvisioningVContainer.cs	plain	-	0
+dots	Runtime.DI/DotsViewsVContainer.cs	unity	define:CUVARA_DOTS_VCONTAINER	0
+dots	Runtime.DI/MessagePipeDotsPublisher.cs	unity	define:CUVARA_DOTS_MESSAGEPIPE,CUVARA_DOTS_VCONTAINER	0
+dots	Runtime.DI/MessagePipeDotsSubscriber.cs	unity	define:CUVARA_DOTS_MESSAGEPIPE,CUVARA_DOTS_VCONTAINER	0
+dots	Runtime.DI/MessagePipeVContainer.cs	unity	define:CUVARA_DOTS_MESSAGEPIPE,CUVARA_DOTS_VCONTAINER	0
+dots	Runtime.DI/NetworkLifecycleVContainer.cs	unity	define:CUVARA_DOTS_MESSAGEPIPE,CUVARA_DOTS_VCONTAINER,CUVARA_NETCODE	0
+dots	Runtime.DI/SimulationModelVContainer.cs	unity	define:CUVARA_DOTS_VCONTAINER,CUVARA_SHARED_GAMELOGIC	0
+dots	Runtime.GameFoundation/GameFoundationViewAssetProvider.cs	unity	define:CUVARA_DOTS_UNITASK,CUVARA_DOTS_UNIT_POOLING,CUVARA_DOTS_UNIT_RESOURCES	0
+dots	Runtime.GameFoundation/GameFoundationViewProvisioningVContainer.cs	unity	define:CUVARA_DOTS_UNITASK,CUVARA_DOTS_UNIT_POOLING,CUVARA_DOTS_UNIT_RESOURCES,CUVARA_DOTS_VCONTAINER	0
 dots	Runtime.GameLogic/SharedGameLogicSimulation.cs	unity	Unity,float2	24
 dots	Runtime.GameLogic/SimConversions.cs	unity	Unity,float2	21
 dots	Runtime.Netcode.Prediction/AssemblyInfo.cs	plain	-	0
