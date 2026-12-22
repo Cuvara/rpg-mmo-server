@@ -15,8 +15,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `EconomyLevels`, `MapGeometryValidation`). Values are static properties, never `const`, so
   a replaced body is not baked into compiled callers. The change is additive: no rule member
   changed and golden vectors are unchanged. Nothing calls the hooks yet.
+- Customer command hooks (ADR-36). `GameplayOpcodes` gains the reserved customer ranges as
+  `const uint` values, appended only: `LastRequest` (99), `LastPush` (999),
+  `FirstCustomerRequest` (1000), `LastCustomerRequest` (1999), `FirstCustomerPush` (2000),
+  `LastCustomerPush` (2999), and the predicates `IsCustomerRequest` and `IsCustomerPush`. No
+  existing opcode number and no `IsKnownRequest`/`IsKnownPush` body changed; the Cuvara push
+  range is now documented as 100-999. New `EngineHooks/CommandHooks` (`IsRegistered`,
+  `RateClass`, `RateLimit`, `Handle`) with frozen signatures; the defaults register no
+  customer command and `Handle` answers `unknown_opcode`. New value types in
+  `Gameplay/CustomerCommand/`: `CommandContext` (readonly ref struct), `CommandReply` (ref
+  struct over engine-owned response and push buffers; no allocation) and `CommandOutcome`.
+  Nothing calls the hooks yet.
+- Golden vector file `GoldenVectors/command_opcodes.json` (new; the existing vector files
+  are byte-identical). It pins `GameplayOpcodes.IsCustomerRequest`, `IsCustomerPush`,
+  `IsKnownRequest` and `IsKnownPush` at every range boundary (0, 1, 8, 9, 99, 100, 102, 103,
+  999, 1000, 1999, 2000, 2999, 3000 and `uint.MaxValue`) and the accept and refuse cases of
+  `CommandReply.TryAddPush` (opcode outside 2000-2999, push count cap, exact data room and one
+  byte over, empty payload, zero or negative cap, buffer smaller than one header). Replayed by
+  the engine tests and by the customer template (`CustomerOpcodeGoldenVectorTests`).
 
 ### Changed
+- Engine contract version `0.2` -> `0.3` (MINOR, additive; `tools/sgl-template/engine-contract-version`):
+  `CommandHooks`, `CommandContext`, `CommandReply`, `CommandOutcome` and the `GameplayOpcodes`
+  range members are class (a). The engine does not reference them yet, so
+  `contract-baseline.txt` gains no line until the server dispatch change lands.
 - Package version 0.10.0. The new sources change the SGL content id (`SglIdentity.Id`), which
   was regenerated together with `SglIdentity.Version`.
 
