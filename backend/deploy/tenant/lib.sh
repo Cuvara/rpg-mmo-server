@@ -579,12 +579,43 @@ require_row() {
 
 # Public, port-only handoff to the host watcher. Keep this independent of state.
 tenant_watch_contents() {
-    printf 'gameserver %s /status\ngateway %s /metrics\n' "${ROW_PORTS[3]}" "${ROW_PORTS[1]}"
+    printf 'gameserver %s /status\ngateway %s /metrics\nnakama %s /metrics\n' \
+        "${ROW_PORTS[3]}" "${ROW_PORTS[1]}" "${ROW_PORTS[10]}"
+    if [[ ${#ROW_PORTS[@]} == 20 ]]; then
+        printf 'gameserver-map02 %s /status\n' "${ROW_PORTS[19]}"
+    fi
+}
+
+# Convert the port-only registry to Prometheus file_sd JSON.  Keep this pure
+# bash so the tenant lifecycle has no jq/python runtime dependency.
+tenant_watch_file_sd() {
+    local tenant=${1:-} project=${2:-} service port path extra first=1 mapped
+    [[ $tenant =~ ^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$ ]] || tenant_fail 'Invalid tenant id for watch targets'
+    [[ $project == "rpg-t-$tenant" ]] || tenant_fail 'Watch compose project does not match tenant id'
+    printf '[\n'
+    while IFS=' ' read -r service port path extra || [[ -n ${service:-} ]]; do
+        [[ -n ${service:-} ]] || continue
+        [[ -n ${port:-} && -n ${path:-} && -z ${extra:-} ]] || tenant_fail 'Malformed watch target line'
+        case "$service" in
+            gameserver|gameserver-map02|gateway|nakama) ;;
+            *) tenant_fail "Unknown watch service: $service" ;;
+        esac
+        [[ $port =~ ^[0-9]{1,5}$ ]] && ((10#$port >= 1 && 10#$port <= 65535)) || tenant_fail 'Malformed watch target port'
+        [[ $path == /metrics || $path == /status ]] || tenant_fail 'Malformed watch target path'
+        mapped=$service
+        [[ $service == gameserver-map02 ]] && mapped=gameserver
+        (( first )) || printf ',\n'
+        first=0
+        printf '  {"targets":["127.0.0.1:%s"],"labels":{"tenant":"%s","stack":"rpg-t-%s","service":"%s","__metrics_path__":"/metrics"}}' \
+            "$port" "$tenant" "$tenant" "$mapped"
+    done
+    printf '\n]\n'
 }
 
 tenant_watch_register() {
-    local file=$WATCH_DIR/$TENANT_ID.targets
+    local file=$WATCH_DIR/$TENANT_ID.targets json_file=$WATCH_DIR/$TENANT_ID.json
     printf 'Watch target file: %s\n' "$file"
+    printf 'Watch file_sd file: %s\n' "$json_file"
     tenant_watch_contents
     [[ $APPLY == 1 ]] || return 0
     WATCH_ERROR=''
@@ -606,13 +637,24 @@ tenant_watch_register() {
         WATCH_ERROR="cannot publish $file"; return 1
     fi
     TEMP_WATCH=''
+    TEMP_WATCH=$(mktemp "$WATCH_DIR/.tenant-watch.XXXXXX") || {
+        WATCH_ERROR="cannot create temporary file for $json_file"; return 1
+    }
+    if ! (tenant_watch_file_sd "$TENANT_ID" "$PROJECT" < "$file") > "$TEMP_WATCH"; then
+        WATCH_ERROR="cannot write $json_file"; return 1
+    fi
+    if ! chmod 644 "$TEMP_WATCH" || ! mv -- "$TEMP_WATCH" "$json_file"; then
+        WATCH_ERROR="cannot publish $json_file"; return 1
+    fi
+    TEMP_WATCH=''
 }
 
 tenant_watch_unregister() {
-    local file=$WATCH_DIR/$TENANT_ID.targets
+    local file=$WATCH_DIR/$TENANT_ID.targets json_file=$WATCH_DIR/$TENANT_ID.json
     printf 'Remove watch target file: %s\n' "$file"
+    printf 'Remove watch file_sd file: %s\n' "$json_file"
     [[ $APPLY == 1 ]] || return 0
-    rm -f -- "$file" || tenant_fail "Cannot remove tenant watch target: $file"
+    rm -f -- "$file" "$json_file" || tenant_fail "Cannot remove tenant watch files: $file"
 }
 
 # Print the value of the last active KEY=value line of an env file (never sourced).

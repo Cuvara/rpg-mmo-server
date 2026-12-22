@@ -59,6 +59,9 @@ alerting:
     - static_configs:
         - targets: ["alertmanager:9093"]
 
+# Tenant metrics are scraped by the host-networked Prometheus agent in
+# prometheus-tenant.yaml and remote-written here; agent mode cannot load rules.
+# Keeping this job separate avoids mixing tenant file_sd with the bundled stack.
 scrape_configs:
   # Backing-service health and capacity, exported inside the compose network.
   - job_name: redis

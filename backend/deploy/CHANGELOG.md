@@ -5,10 +5,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Tenant monitoring now uses the P3 `.targets` registry to generate per-tenant
+  file_sd JSON and a host-networked Prometheus agent (`tenant-scrape`) that
+  filters the gateway, game-server and Nakama allowlist before remote-writing
+  to LGTM. The agent, retention flags, loopback-only path, cardinality budget,
+  and human-gated VM checks are documented in `docs/MONITORING.md`.
+- `tenant_watch_register` / `tenant_watch_unregister` write and remove
+  `<tenant>.json` file_sd files from the same `.targets` registry, which now
+  includes Nakama and standard-tier `gameserver-map02`. `tenant-watch.sh`
+  accepts those services; `tests/tenant/watch_test.sh` covers generation,
+  validation and lifecycle cleanup. `docs/TENANTS.md` documents the registry.
+
 ### Changed
+- Fix round for the tenant scrape: platform alert rules in `monitoring/alerts.yaml` that tenant series could reach (`GatewayTargetDown`, `GameServerTargetDown`, `GameServerMapTargetDown`, `GameServerTickOverrun`, `NakamaRewardsNotLanding`, `NakamaRewardPathSilent`, `GatewayRedisUnreachable`) now select `tenant=""`, so remote-written tenant series cannot mask a dead platform target or feed the platform overrun ratio; `alerts_test.yaml` gains cases (promtool not run locally). `tenant/purge-state.py` also purges `watch/<id>.json`. `tests/tenant/tenant_test.sh` runs `watch_test.sh`. `tests/test_monitoring_config.py` expects the explicit retention flags and covers the retention overrides. `docs/MONITORING.md` and `docs/TENANTS.md` state why the tenant job lives in `prometheus-tenant.yaml`, the `PROMETHEUS_BIND` requirement, the 127.0.0.1:19190 listener and the upgrade/restart behaviour of the watch files.
 - Offsite database dump retention is 35 days (`db_dumps_offsite`, StudioHub `docs/retention.md`): `db/offsite-backup.sh` defaults `OFFSITE_RETENTION_DAYS` to 35 (was 30), and `docs/DISASTER-RECOVERY.md` documents `OFFSITE_PRUNE_MODE=lifecycle` with `OFFSITE_RETENTION_DAYS=35` for Variant B instead of `36500` (still accepted, superseded). `docs/RUNBOOK-CLOUD-VM.md` section 8 points to the new settings. The cloud test VM's `/etc/rpg-mmo/offsite.env` still needs the operator migration steps.
 
 ### Fixed
+- CI fix for the tenant scrape (PR 646, job "Test deploy contracts offline"): `.env.example` gains `TENANT_SCRAPE_CPU_LIMIT=0.5` and `TENANT_SCRAPE_MEM_LIMIT=256M` (the `tenant-scrape` Compose fallbacks; `test_resource_limits`), `docs/MONITORING.md` gains the `tenant-scrape` row in "Canonical service values" and names the new limit keys (`test_service_labels`), and `tests/test_tenant_watch_registration.py` expects the new registry output (Nakama line, `gameserver-map02` for the standard tier, mode 644 `<tenant>.json` file_sd file present after start and absent after stop and deprovision) instead of the old two-line `.targets`.
 - Burn-in R4 no longer prints a false FAIL before END: `host/burn-in-analyze.py` used to close the last backup interval at the future analysis end, so the pre-registered window analysed on 2026-12-21 read R4 FAIL (`max_interval_hours` 94.68) with the last completion at 03:21Z on 2026-12-20. Before the analysis end the open tail now ends at the last snapshot, R4 is INCOMPLETE unless an interval already observed exceeds 26 h, and the R3 gap list uses the same horizon; after the end the rule is unchanged. Regression tests in `tests/test_burn_in_analyze.py`; found in phase 2 and recorded in `../docs/measurements/2026-12-17-burn-in.md` section 9.7.
 - `tenant/provision-tenant.sh --apply` runs the `sudo -n true` preflight for every non-root operator, not only with TLS on: runtime secret files are chowned to 65532 with `sudo -n` at start, deploy and rotate whatever the TLS setting, so a `--no-tls` non-root provision without sudo now refuses before any state is written. `tests/tenant/tenant_test.sh` covers the refusal (and root `--no-tls` still provisioning without sudo). `docs/TENANTS.md` says the 2026-12-20 drill covered the pre-file-delivery implementation and points to the file-delivery re-drill recorded in `docs/drills/`.
 - Tenant start/stop plans print consistent Compose commands: start includes its non-secret runtime path export, stop omits it, and isolation preflight rejects before decryption or runtime file creation. Lifecycle tests cover the output and transient runtime writes; the secret suite checks the duplicated Nakama/Redis startup flag lists against shared Compose with deliberate drift controls. The tenant design contract now describes file delivery and the remaining in-memory process-argv exposure.
