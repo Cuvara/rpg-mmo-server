@@ -1327,7 +1327,9 @@ check (ns medians 63.0 and 72.0, `|n2-n1| = 9.0` against 5.0; paired shares +11.
 control is therefore not valid and the co-hosting comparison is INCONCLUSIVE too. The one run that
 counted overruns, `q2co-20261222-s5-B-r1`, is **INVALID** (an increment straddles the window start) and
 was repeated once. The three overrun increments in it are aligned with sampler, host, GC and group-duration
-data in 13.7; they are coincidence data and assign no cause. **No pass, no capacity, no CCU, no price follows (ADR-7).
+data in 13.7; they are coincidence data and assign no cause. Three more counter increments fell before their
+run's window, 2-3 s after the generator start (`B-r4` both maps, `Ap-r1` `map_02`; correction of 2026-12-23 in
+13.7); P2 counts only the window and does not count them. **No pass, no capacity, no CCU, no price follows (ADR-7).
 The two-container cell stays open; #566 stays open; K1 condition 11 stays OPEN.** The redesigned samplers cost
 **0.26-0.31% of two vCPUs** by direct measurement (13.2), a small number, but the host's own background load (a
 pre-tenant host busy median of **99%** of two vCPUs, with the VM's CI runner busy throughout) moved the registered host-busy
@@ -1363,9 +1365,10 @@ only difference is the blank line before the section 12 heading), `analyze5.py`,
 are `host-sampler5.py` (the absent-counter read above) and `session5.py` (the smoke item, the marker wait, the stop
 diagnostics, and an anchor check that requires the anchor to descend from `43f9c8d8` and section 11 to match both commits).
 `ee7fbee4` also narrowed the controller's existing-evidence refusal from any `session5-*` directory in the
-repository to the anchor's own `2026-12-22-q2co-<anchor>/` directory, which is the literal 11.2 wording; it is not a
-rule change, because no timed data existed before the run at `d5c2300a` and each stopped attempt's notes stay in their
-own anchor directory.
+repository to the anchor's own `2026-12-22-q2co-<anchor>/` directory. This is a **disclosed deviation** from the
+controller as registered at `43f9c8d8`, whose refusal covered every `session5-*` directory; it is justified only because
+no timed data existed before the run at `d5c2300a` (every earlier attempt stopped before its first timed run) and each
+stopped attempt's notes stay in their own anchor directory.
 No arm, rate, expected value, stop rule, verdict rule or analysis rule moved, and no value from a stopped attempt
 is used anywhere below. Evidence of the four stopped attempts is kept append-only in their own directories.
 
@@ -1556,7 +1559,7 @@ different readouts from the `docker stats` values 3.2 was written against, so si
 |---|---|---|---|
 | Tick p99 per loaded container | 1.0 (0.9-1.5) ms | A 2.22-2.34, Ap 2.50, B `map_01` 2.30-2.44, B `map_02` 3.79-4.13 | **missed** (higher), as in session 4 |
 | Mean; highest bucket | 0.23 (0.2-0.3) ms; at most 5 (2.5-10) | 0.31-0.43 ms; 5-25 ms (25 ms in 5 of 10 valid loaded cells with 0 overruns) | **missed** |
-| Overruns per container per window | 0 (0-1) | 0 in all 10 valid loaded cells; 3 increments in INVALID `B-r1` | **hit** in valid cells |
+| Overruns per container per window | 0 (0-1) | 0 in all 10 valid loaded cells; 3 increments in INVALID `B-r1`, 3 more before the window in `B-r4` and `Ap-r1` (13.7) | **hit** in valid cells |
 | Achieved Hz | 60.00 (59.9-60.0) | 59.99-60.00 | hit |
 | CPU median / max of a loaded container | 7.6 / 17 (6-10 / 12-30) | 10.2-13.1 / 24.9-31.1 | median **missed** (above); max hit except `A-r2` (31.06) |
 | CFS throttled periods | 0 | 0 | hit |
@@ -1580,19 +1583,21 @@ different readouts from the `docker stats` values 3.2 was written against, so si
 
 ### 13.7 Overrun attribution
 
-**Session 5 overruns.** Across all 12 timed runs the overrun counter moved only in `B-r1` (INVALID): three
-increments, each in a different scrape interval, all at 25 players per map with the ramp complete. Every other
-run, including the three valid B runs, read 0 on both maps. Alignment with the sampler, host, cgroup, GC and
+**Session 5 overruns.** Across all 12 timed runs the overrun counter moved **six** times, in three runs (corrected
+2026-12-23, see below). Three increments are in `B-r1` (INVALID), each in a different scrape interval, all at 25
+players per map with the ramp complete. The other three fall **before** their run's window: `B-r4` `map_01` 2->3 and
+`map_02` 1->2, and the supplementary `Ap-r1` `map_02` 2->3. Inside every other run's window, including the three valid B runs,
+the counter did not move on either map. Alignment of the three `B-r1` increments with the sampler, host, cgroup, GC and
 group-duration data (`session/analysis-q2co-20261222-s5-B-r1.json`, `overrun_alignment`; 1 Hz `/metrics` scrapes
 keep the `gc`, `phase` and `group_duration` lines):
 
 | Interval (UTC) | Map | Window | Run queue / host busy / steal | Sampler calls in the interval | GC collections in the interval (gen0 counter) and pause | Critical-group runs (about 60 in the interval) | World-group runs (about 15) |
 |---|---|---|---|---|---|---|---|
-| 20:21:18.369-19.369 | `map_01` | **straddles the start** (19.121) | 14 / 89% / 0 | `/status` and `/metrics` at 18.372-18.377; cgroup read at 18.369-18.372 | 1 (generation-1 counter also +1), **9.93 ms** | one in 10-25 ms (sum 29.2 ms), 59 below 10 ms | all below 2.5 ms |
+| 20:21:18.369-19.369 | `map_01` | **straddles the start** (19.121) | 12 / 91% / 0 (corrected 2026-12-23; the analyzer printed 14 / 89%) | `/status` and `/metrics` at 18.372-18.377; cgroup read at 18.369-18.372 | 1 (generation-1 counter also +1), **9.93 ms** | one in 10-25 ms (sum 29.2 ms), 59 below 10 ms | all below 2.5 ms |
 | 20:21:23.369-24.369 | `map_01` | inside | 10 / 93% / 0 | `/status` and `/metrics` at 23.370-23.382 | 1, **3.67 ms** | all at most 2.5 ms (sum 11.6 ms) | all at most 1 ms |
 | 20:21:24.369-25.369 | `map_02` | inside | 3 / 90% / 0 | `/status` and `/metrics` at 24.382-24.386 | 1, **3.47 ms** | all at most 1 ms (sum 9.5 ms) | all at most 0.5 ms |
 
-What the data shows, and no more: (1) the host was **89-93% busy with a run queue of 14, 10 and 3 on two
+What the data shows, and no more: (1) the host was **90-93% busy with a run queue of 12, 10 and 3 on two
 vCPUs** at the three overrun seconds, steal 0, no CFS throttling on any tenant container; its pre-tenant median busy
 had been 99%. (2) Every interval holds one GC collection with a pause of 3.5-9.9 ms, but collections are frequent and not
 specific to these seconds: the `map_01` generation-0 counter rose from 53 to 61 between 20:21:18.369Z and
@@ -1606,6 +1611,40 @@ descheduled on a host with a run queue of 10 would also read as a late tick. (4)
 long, and the `/status` and `/metrics` calls run once per second, so a sampler call falls in every interval by
 construction (the cgroup read, every 2 s, falls in some): coincidence with a sampler call is expected and does not
 separate the sampler from the other loads.
+
+**Correction (2026-12-23, host row of the first interval).** `analyze5.py` (frozen for session 5, line 317) filters
+the `vmstat` rows to the run window before it aligns them, so for the interval that straddles the window start
+(`map_01`, 20:21:18.369-19.369Z) `overrun_alignment` took the row stamped 20:21:20, which covers 20:21:19-20 and lies
+outside the interval: run queue 14, `us+sy` 89%. The row that covers most of the interval is the one stamped 20:21:19
+(it covers 20:21:18-19): run queue **12**, `us+sy` **91%** (`server/q2co-20261222-s5-B-r1/server-vmstat.log`). The
+table and item (1) above carry the corrected values; the other two intervals already used their covering rows (20:21:24:
+10 / 93%; 20:21:25: 3 / 90%). The committed `attempt-notes.md` and `analysis5.json` keep the analyzer's values as
+evidence and are superseded here. Nothing in validity, P2 or the verdict uses these values. **Alignment rule for the
+next session:** align each scrape interval with the `vmstat` rows that cover it, read from the unfiltered log, not
+from rows filtered to the run window.
+
+**Correction (2026-12-23, after the delta review of the integrated branch).** The first version of this section said
+the counter moved only in `B-r1` and that every other run read 0. That was written from the per-window counts
+(`overruns_window` in `analysis5.json`) and missed three increments outside the windows. The raw 1 Hz scrapes
+(`server/<run>/tenant-q2co-map0N-1hz.ndjson`, field `hist.overruns`; the counter is cumulative over the container's
+life, so `B-r4` starts from `B-r1`'s 2 and 1) show all six:
+
+| Run | Map | Counter | Scrape interval (UTC) | From generator start | From window start | In P2 |
+|---|---|---|---|---|---|---|
+| `B-r1` (INVALID) | `map_01` | 0 -> 1 | 20:21:18.369-19.369 | +5.54 to +6.54 s | -0.75 to +0.25 s (straddles) | no, run INVALID |
+| `B-r1` (INVALID) | `map_01` | 1 -> 2 | 20:21:23.369-24.369 | +10.54 to +11.54 s | +4.25 to +5.25 s | no, run INVALID |
+| `B-r1` (INVALID) | `map_02` | 0 -> 1 | 20:21:24.369-25.369 | +11.54 to +12.54 s | +5.25 to +6.25 s | no, run INVALID |
+| `B-r4` | `map_01` | 2 -> 3 | 20:33:17.253-18.253 | +2.07 to +3.07 s | -4.21 to -3.21 s | no, before the window |
+| `B-r4` | `map_02` | 1 -> 2 | 20:33:17.253-18.253 | +2.07 to +3.07 s | -4.21 to -3.21 s | no, before the window |
+| `Ap-r1` | `map_02` | 2 -> 3 | 20:35:35.736-36.736 | +1.62 to +2.62 s | -4.66 to -3.66 s | no, before the window |
+
+Generator starts: `B-r1` 20:21:12.834Z, `B-r4` 20:33:15.183Z, `Ap-r1` 20:35:34.117Z; each window started 6.28-6.29 s
+later (20:21:19.120Z, 20:33:21.462Z, 20:35:40.397Z). `/status` reported 25 players on the stepping map at both ends of
+every interval above. **What the correction changes:** nothing in run validity, P2, the control rule or the verdict;
+P2 counts increments in the 60 s window (3.3), the three new increments lie wholly before their windows (none
+straddles an edge, so 11.1 assigns them outside), and `B-r4` stays valid. **Ramp adjacency is coincidence data:** four of the six increments (the three new ones and the first `B-r1`
+one) fall 1.6-6.5 s after a generator start, and nothing recorded separates that phase from the other loads; the three new
+intervals were not aligned with host, GC or group-duration data. It assigns no cause and is not a rate. The corrected count does not change what follows.
 
 **What this decides:** under the registered B rule this run decides nothing (it is INVALID); counting the
 straddling increment, `map_01` would read 2 and `map_02` 1, both within P2. **What it cannot decide:** whether the host's background load (a CI job or the other tenant),
@@ -1627,8 +1666,8 @@ distinct steps inside the registered window at 25 players. **It could not decide
 co-tenant, game server or co-hosting): there was no GC or group-duration data per second (only before and after
 `/metrics`), no host busy before the tenant existed, and no sampler-free arm. Session 5 closes the three
 instrument gaps (per-second GC and group-duration lines, a pre-tenant `vmstat`, an `ns` arm) but, by 13.2, did not
-resolve the host-level sampler share, and the one session 5 overrun window came from a different, equally saturated
-host state.
+resolve the host-level sampler share, and the session 5 overruns (three in the INVALID `B-r1` window, three before
+the windows of `B-r4` and `Ap-r1`) came from a different, equally saturated host state.
 
 ### 13.8 Footprint (3.9 item 4)
 
@@ -1726,6 +1765,7 @@ fixes changed no rule. Eleven of twelve timed runs were valid. Every valid A, B 
 p99 2.30-4.13 ms against 8.33, 0 overruns in all six B cells, 28.63-31.01 KiB/s against 48.83). The redesigned samplers
 cost 0.26-0.31% of two vCPUs, but the host was about 99% busy before the tenant existed and a registered median of 1 s
 `us+sy` swung 9-17 points between idle windows, so the fixed drift check and the sampler share bound both failed. **The
-result is INCONCLUSIVE under 11.3.** The session 4 overruns stay unexplained: the one overrun window of session 5 (INVALID
-`B-r1`) coincides with a host 89-93% busy and carries no cause. #566 and K1 condition 11 stay open; no capacity, CCU or
+result is INCONCLUSIVE under 11.3.** The session 4 overruns stay unexplained: no valid session 5 window counted an overrun; the six
+counter increments (three in INVALID `B-r1`, coinciding with a host 90-93% busy, and three 2-3 s after a generator start
+and before the windows of `B-r4` and `Ap-r1`) carry no cause. #566 and K1 condition 11 stay open; no capacity, CCU or
 price follows.
