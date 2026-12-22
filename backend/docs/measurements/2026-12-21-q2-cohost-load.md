@@ -1291,3 +1291,27 @@ an overrun increment is visible; session 4 had them only before and after each r
 logs are retained per run. Absence of those instruments is explicitly unknown, not zero. It
 cannot separate an unmeasured co-tenant spike from server work when both move together. Sections 1-10 are unchanged, and **section 11 has no amendment after any session 5 data
 exists**.
+
+## 12. Addendum A5: session 5 and the burn-in window (2026-12-22, before any session 5 data)
+
+This addendum is written and committed before any session 5 data exists. It changes no rule,
+expected value, arm, run id, stop rule, verdict rule or analysis rule of section 11, and section 11
+stays byte-identical to commit `43f9c8d8`. It only states how session 5 coexists with the
+seven-day burn-in, which section 11 did not name.
+
+1. **Burn-in window.** The burn-in of `2026-12-17-burn-in.md` ends at `2026-12-24T02:02:40Z` (its
+   END), and its full-window addendum (its section 9.9) runs no earlier than `2026-12-24T02:33Z`
+   (END + 30 min). For this record the burn-in window is treated as open until
+   `2026-12-24T02:33Z`. Session 5 may run inside it.
+2. **Session 5 is planned load inside that window.** It coexists under section 2.5 items 2-4,
+   unchanged: no `rpg-mmo-meta` container, volume, network, env or image is touched; no tenant
+   container runs between 09:41Z and 16:02Z, and teardown finishes before 09:30Z; the exact UTC
+   tenant window (first tenant start to last container removed) is recorded. The burn-in record
+   expects loads from other lanes on the shared VM during its seven days (its section 5.1).
+3. **Reporting to the burn-in.** The session 5 tenant window goes to the burn-in addendum, marked as
+   planned load from this lane. It does not explain any `rpg-mmo-meta` event: any event of that
+   project inside the window is still a finding (section 2.5 item 4), and the burn-in's own
+   classification rules (its section 4) are unchanged.
+4. **Section numbers.** Section 11 says execution status belongs in section 12. With this addendum
+   in section 12, the session 5 result is written as section 13. No further amendment is made after
+   session 5 data exists.

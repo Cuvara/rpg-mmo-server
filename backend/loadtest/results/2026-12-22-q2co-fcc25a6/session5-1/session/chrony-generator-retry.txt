@@ -1,0 +1,13 @@
+Reference ID    : A9FEA97B (<addr>)
+Stratum         : 2
+Ref time (UTC)  : Tue Dec 22 17:55:59 2026
+System time     : 0.000000002 seconds slow of NTP time
+Last offset     : +0.000005233 seconds
+RMS offset      : 0.000005233 seconds
+Frequency       : 4.741 ppm slow
+Residual freq   : +5.012 ppm
+Skew            : 0.174 ppm
+Root delay      : 0.000141303 seconds
+Root dispersion : 0.000079830 seconds
+Update interval : 0.8 seconds
+Leap status     : Normal

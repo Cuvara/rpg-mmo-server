@@ -1,0 +1,13 @@
+{
+  "at": "2026-12-22T17:29:17.208308+00:00",
+  "errors": [
+    {
+      "step": "final-vm-facts",
+      "error": "remote exit 255: ssh: connect to host <identifier> port 22: Connection timed out\r\n"
+    },
+    {
+      "step": "hold-clear",
+      "error": "remote exit 255: ssh: connect to host <identifier> port 22: Connection timed out\r\n"
+    }
+  ]
+}

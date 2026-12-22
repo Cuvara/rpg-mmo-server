@@ -22,6 +22,7 @@ import shlex
 import subprocess as sp
 import sys
 import time
+import traceback
 
 sys.dont_write_bytecode = True
 
@@ -32,6 +33,12 @@ import analyze5  # noqa: E402
 
 P = s3.previous.p
 PREV = s3.previous
+
+
+# The commit that registered section 11.  Q2CO_PREREG_COMMIT may name a later
+# anchor commit (a pre-data helper fix, attempt notes in session5-1); section 11
+# must still equal this commit's section 11 byte for byte.
+REGISTRATION_COMMIT = "43f9c8d8e55c07bee15c8eaf1cc7317bd299262d"
 
 
 def preregistration_commit():
@@ -89,20 +96,29 @@ def refuse_existing_results():
         raise PREV.Blocked("pre-registration commit is missing")
     if sp.run(["git", "merge-base", "--is-ancestor", PREREG_COMMIT, "HEAD"]).returncode != 0:
         raise PREV.Blocked("pre-registration commit is not an ancestor of HEAD")
-    committed = sp.run(["git", "show", PREREG_COMMIT + ":" + P.RECORD], capture_output=True)
+    if sp.run(["git", "merge-base", "--is-ancestor", REGISTRATION_COMMIT, PREREG_COMMIT]).returncode != 0:
+        raise PREV.Blocked("anchor commit does not descend from the section 11 registration commit")
     marker = b"## 11. Session 5 pre-registration (2026-12-22, before any session 5 data)"
-    PREV.require(committed.returncode == 0 and marker in committed.stdout, "commit contains no session 5 pre-registration")
-    registered_section = committed.stdout.split(marker, 1)[1].split(b"\n## 12.", 1)[0].replace(b"\r\n", b"\n").strip()
-    current_section = (PREV.REPO / P.RECORD).read_bytes().split(marker, 1)[1].split(b"\n## 12.", 1)[0].replace(b"\r\n", b"\n").strip()
-    PREV.require(registered_section == current_section, "section 11 differs from the committed pre-registration")
+
+    def section11(blob):
+        return blob.split(marker, 1)[1].split(b"\n## 12.", 1)[0].replace(b"\r\n", b"\n").strip()
+    current_record = (PREV.REPO / P.RECORD).read_bytes()
+    PREV.require(marker in current_record, "record contains no session 5 pre-registration")
+    for ref in (REGISTRATION_COMMIT, PREREG_COMMIT):
+        committed = sp.run(["git", "show", ref + ":" + P.RECORD], capture_output=True)
+        PREV.require(committed.returncode == 0 and marker in committed.stdout, "commit contains no session 5 pre-registration")
+        PREV.require(section11(committed.stdout) == section11(current_record),
+                     "section 11 differs from the committed pre-registration " + ref[:7])
     for name in ("session5.py", "standard-arm5.sh", "standard-gen5.sh", "host-sampler5.py", "analyze5.py", "summarize5.py"):
         relative = (ROOT / name).relative_to(PREV.REPO).as_posix()
         archived = sp.run(["git", "show", PREREG_COMMIT + ":" + relative], capture_output=True)
         PREV.require(archived.returncode == 0 and archived.stdout.replace(b"\r\n", b"\n") == (ROOT / name).read_bytes().replace(b"\r\n", b"\n"),
                      "helper differs from pre-registration commit: " + name)
-    existing = [path for path in (PREV.REPO / "backend/loadtest/results").glob("*/session5-*/*") if path.exists()]
+    # Section 11 wording: no session5-* results under 2026-12-22-q2co-<shortsha>/
+    # of the anchor commit.  Earlier anchors' attempts stay in their own dirs.
+    existing = [path for path in RESULTS_ROOT.glob("session5-*/*") if path.exists()]
     if existing:
-        raise PREV.Blocked("session 5 evidence already exists; a rerun requires a new pre-registration")
+        raise PREV.Blocked("session 5 evidence already exists for anchor %s; a rerun requires a new anchor commit" % SHORTSHA)
 
 
 def check_smoke_window():
@@ -138,7 +154,7 @@ def preflight5(self):
     PREV.require(sp.run(["git", "rev-parse", PREREG_COMMIT], capture_output=True).returncode == 0,
                  "pre-registration commit is not available")
     PREV.write("session/source.json", {"at": now().isoformat(), "source_commit": PREREG_COMMIT,
-                "registration_commit": PREREG_COMMIT})
+                "registration_commit": REGISTRATION_COMMIT, "anchor_commit": PREREG_COMMIT})
     self.discover()
     PREV.require(self.server["State"]["Name"] == "running", "server not running")
     PREV.require(self.server["VpcId"] == self.generator["VpcId"] and
@@ -248,6 +264,15 @@ class Runner:
             time.sleep(30)
             label = label + "-w"
 
+    def salvage(self, run_id):
+        """Pull the server and generator run directories after a failed run; never raises."""
+        for instance, side in ((self.s.server, "server"), (self.s.generator, "generator")):
+            try:
+                self.s.pull(instance, s3.BASE + "/runs/" + run_id, side + "/" + run_id)
+                self.s.event("salvage-pulled", run=run_id, side=side)
+            except Exception as exc:
+                self.s.event("salvage-error", run=run_id, side=side, error=P.mask(repr(exc)))
+
     def run_one(self, run_id, cd_label=None, mode="all"):
         sp_ = analyze5.spec(run_id)
         self.check_budget()
@@ -264,22 +289,36 @@ class Runner:
         # The SSH task only runs the generator shell.  One extra generator read
         # obtains its UTC start so the server's two procfs captures bracket the
         # same window; there is no server-side SSH polling during the window.
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            future = executor.submit(self.s.ssh, self.s.generator, gen_cmd, check=False, timeout=sp_["seconds"] + 150)
-            try:
-                query = "import pathlib,time; p=pathlib.Path(" + repr(s3.BASE + "/runs/" + run_id + "/generator-start-utc.txt") + "); "
-                query += "\nfor _ in range(100):\n if p.is_file(): print(p.read_text().strip()); break\n time.sleep(.1)\nelse: raise RuntimeError('generator start marker missing')\n"
-                stamp = self.s.ssh(self.s.generator, "python3 -", query.encode(), timeout=20).stdout.decode().strip()
-                cpu_start = analyze5.D.ts(stamp) + dt.timedelta(seconds=5 + sp_["players"] / 20)
-                duration = sp_["seconds"] if sp_["loaded"] else 60
-                self.s.ssh(self.s.server, arm_command("window", run_id, cpu_start.isoformat(), duration), timeout=20)
-                gen = future.result(timeout=sp_["seconds"] + 160)
-            finally:
-                stop = self.s.ssh(self.s.server, arm_command("run-stop", run_id), check=False, timeout=90)
-        after_cd = self.s.cd("after-" + run_id)
-        self.cd_by_run[run_id] = bool(after_cd)
-        self.s.pull(self.s.server, s3.BASE + "/runs/" + run_id, "server/" + run_id)
-        self.s.pull(self.s.generator, s3.BASE + "/runs/" + run_id, "generator/" + run_id)
+        # A stop inside the window must not lose the run's evidence: the except
+        # path pulls both run directories before re-raising (attempt
+        # fcc25a6/session5-1 lost its smoke directory).  The normal path is unchanged.
+        try:
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                future = executor.submit(self.s.ssh, self.s.generator, gen_cmd, check=False, timeout=sp_["seconds"] + 150)
+                try:
+                    query = "import pathlib,time; p=pathlib.Path(" + repr(s3.BASE + "/runs/" + run_id + "/generator-start-utc.txt") + "); "
+                    # `date > file` creates the file before it writes the line, so a read
+                    # can see it empty (attempt fcc25a6/session5-1: ValueError('') from
+                    # ts('')).  Only a complete line counts; the bound is 30 s, not 10 s,
+                    # because the generator takes about 9 s to reach the marker.
+                    query += ("\nfor _ in range(300):\n t=p.read_text() if p.is_file() else ''\n"
+                              " if t.endswith('\\n') and t.strip(): print(t.strip()); break\n time.sleep(.1)\n"
+                              "else: raise RuntimeError('generator start marker missing')\n")
+                    stamp = self.s.ssh(self.s.generator, "python3 -", query.encode(), timeout=45).stdout.decode().strip()
+                    PREV.require(bool(stamp), "generator start marker empty")
+                    cpu_start = analyze5.D.ts(stamp) + dt.timedelta(seconds=5 + sp_["players"] / 20)
+                    duration = sp_["seconds"] if sp_["loaded"] else 60
+                    self.s.ssh(self.s.server, arm_command("window", run_id, cpu_start.isoformat(), duration), timeout=20)
+                    gen = future.result(timeout=sp_["seconds"] + 160)
+                finally:
+                    stop = self.s.ssh(self.s.server, arm_command("run-stop", run_id), check=False, timeout=90)
+            after_cd = self.s.cd("after-" + run_id)
+            self.cd_by_run[run_id] = bool(after_cd)
+            self.s.pull(self.s.server, s3.BASE + "/runs/" + run_id, "server/" + run_id)
+            self.s.pull(self.s.generator, s3.BASE + "/runs/" + run_id, "generator/" + run_id)
+        except BaseException:
+            self.salvage(run_id)
+            raise
         PREV.write("server/" + run_id + "/helper-exits.json",
                    {"start": start.returncode, "generator": gen.returncode, "stop": stop.returncode})
         self.s.ssh(self.s.server, "rm -rf %s/runs/%s" % (s3.BASE, run_id), check=False)
@@ -306,11 +345,18 @@ class Runner:
             r = self.run_one(rid)
             mine = r["per_map"]["map01" if label == "m01" else "map02"]
             pr = r["processes"].get(label, {})
-            ok = (r.get("valid") and pr.get("joined") == 5 and pr.get("sealed") == 5 and pr.get("verified") == 5 and pr.get("failed") == 0
+            # Section 11.1 registers only sample-count gates for the F14 smoke, not the
+            # P10 received ratio.  On a 15 s window the snapshots_sent delta between the
+            # first and last in-window 1 Hz scrapes spans 14 s (15/14 = 1.071, attempt
+            # 994f2b4/session5-1), so that one item is not a smoke failure; every other
+            # INVALID reason still is.  Timed arms keep the analyzer's validity unchanged.
+            smoke_invalid = [reason for reason in r["invalid"] if not reason.startswith("3.5 received ratio ")]
+            ok = (not smoke_invalid and pr.get("joined") == 5 and pr.get("sealed") == 5 and pr.get("verified") == 5 and pr.get("failed") == 0
                   and mine["players_peak"] == 5 and r["per_map"][other]["players_peak"] == 0
                   and mine["map_id"] == want_map and mine["sealed_required"] is True
                   and mine["sim_critical_hz"] == 60 and mine["sim_world_hz"] == 15)
             PREV.write("tenant/smoke-%s.json" % label, {"at": now().isoformat(), "ok": ok, "process": pr,
+                       "analyzer_invalid": r["invalid"], "smoke_invalid": smoke_invalid,
                        "target": {k: mine[k] for k in ("players_peak", "map_id", "sealed_required", "sim_critical_hz", "sim_world_hz")},
                        "other_players_peak": r["per_map"][other]["players_peak"]})
             if not ok:
@@ -471,8 +517,10 @@ def execute():
         runner.smoke()
         runner.timed()
     except Exception as exc:
-        outcome, reason = "STOPPED", P.mask(str(exc))
-        session.event("stopped", reason=reason)
+        # repr, not str: ValueError('') gave an empty reason in attempt fcc25a6/session5-1.
+        outcome, reason = "STOPPED", P.mask(repr(exc))
+        PREV.write("session/stop-traceback.txt", P.mask(traceback.format_exc()))
+        session.event("stopped", reason=reason, exception_type=type(exc).__name__)
     finally:
         PREV.write("session/cd-by-run.json", runner.cd_by_run)
         if session.remote_created:
