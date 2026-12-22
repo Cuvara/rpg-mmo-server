@@ -1,0 +1,22 @@
+{
+  "schema": "rpg.testlab.plan.v1",
+  "run_id": "20261222T035016Z-S01-0ok1",
+  "scenario_id": "S01",
+  "client_index": 0,
+  "map": "map_01",
+  "duration_s": 15.0,
+  "sample_hz": 20.0,
+  "jump_factor": 3.0,
+  "jump_slack": 0.25,
+  "max_speed": 6.0,
+  "screenshots_s": [
+    2.0,
+    13.0
+  ],
+  "anomaly_screenshots": 3,
+  "overlay": true,
+  "quit_on_done": true,
+  "predictor_trace": false,
+  "steps": [],
+  "actions": []
+}

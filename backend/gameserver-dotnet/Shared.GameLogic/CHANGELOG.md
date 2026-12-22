@@ -14,7 +14,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a configurable word list; the default list is empty. It is advisory: the Nakama word list is
   authoritative. The engine does not call it, so the contract baseline has no new line and
   `classification.tsv` has no new rule. Golden vectors are unchanged. `SglIdentity.Id` was
-  regenerated. It targets the next MINOR release (package.json is bumped at the release step).
+  regenerated. It targets 0.12.0 (sgl-v0.11.0 is taken); package.json is bumped at the release
+  step.
+
+## [0.11.0] - 2026-12-22
+
+### Added
+- `SglIdentity.EngineContract`, generated from `tools/sgl-template/engine-contract-version` and
+  carried into customer exports so the engine compatibility version is compiled on both sides.
+
+### Changed
+- Package version 0.11.0. `SglIdentity.Id` is unchanged by the generated
+  `SglIdentity.EngineContract` line.
 
 ## [0.10.0] - 2026-12-09
 

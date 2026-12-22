@@ -50,6 +50,12 @@ type fakeRegistry struct {
 	allocDelay time.Duration
 	allocErr   error
 	nextID     int
+
+	// compat is the policy CheckBuild applies; sglID / engineContract are
+	// stamped on every allocated instance.
+	compat         registry.CompatPolicy
+	sglID          string
+	engineContract string
 }
 
 func newFakeRegistry() *fakeRegistry {
@@ -74,9 +80,16 @@ func (f *fakeRegistry) AllocateDungeon(_ context.Context, gameID, contentID stri
 		MapID:     contentID,
 		Addr:      fmt.Sprintf("10.0.0.%d:7100", f.nextID),
 		Transport: "kcp",
+
+		SglID:          f.sglID,
+		EngineContract: f.engineContract,
 	}
 	f.servers[id] = info
 	return info, nil
+}
+
+func (f *fakeRegistry) CheckBuild(client registry.ClientBuild, server storage.ServerInfo) registry.CompatDecision {
+	return registry.CheckCompat(f.compat, client, server)
 }
 
 func (f *fakeRegistry) GetServer(_ context.Context, serverID string) (storage.ServerInfo, error) {

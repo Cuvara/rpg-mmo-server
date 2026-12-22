@@ -237,6 +237,13 @@ under `Shared.GameLogic/` or `GameServer/` is written.
 
 ## Versioning
 
+The engine contract version is compiled into both sides:
+`Shared.GameLogic.SglIdentity.EngineContract` and
+`GameServer.Content.EngineContract.Version`. Both mirror
+`tools/sgl-template/engine-contract-version`. Compatibility requires a valid
+`MAJOR.MINOR`, the same MAJOR and a server MINOR greater than or equal to the SGL
+MINOR (`EngineContract.IsCompatible`). The gateway compares these values at join (plan s9-sgl-join-compat) and refuses an incompatible client.
+
 The hooks are an additive change: no SGL member was removed or changed signature.
 
 - **Engine contract version 0.1 -> 0.2** (`tools/sgl-template/engine-contract-version`),
@@ -245,12 +252,13 @@ The hooks are an additive change: no SGL member was removed or changed signature
 - **Shared.GameLogic package 0.9.0 -> 0.10.0** (new public API). The SGL content id
   (`SglIdentity.Id`) changes with the new files, so a server built from these sources
   refuses clients on the old SGL with `sgl_version_mismatch` until the client pin moves.
-- `ChatHooks` and `Chat/` are not in sgl-v0.10.0 (already tagged). They ship in the next
-  free MINOR sgl-v (0.11.0 at the time of writing); the version bump and the tag are the
-  sgl-release human gate. The engine contract version does not change, because the engine
-  does not reference them. `SglIdentity.Id` changes now, while `SglIdentity.Version` stays
-  0.10.0 until the bump. A server built from develop after this merge therefore refuses
-  clients pinned to sgl-v0.10.0 with `sgl_version_mismatch` until the client pin moves.
+- `ChatHooks` and `Chat/` are not in sgl-v0.10.0 or sgl-v0.11.0 (both already tagged). They
+  ship in the next free MINOR sgl-v (0.12.0 at the time of writing); the version bump and the
+  tag are the sgl-release human gate. The engine contract version does not change, because
+  the engine does not reference them. `SglIdentity.Id` changes now, while
+  `SglIdentity.Version` stays 0.11.0 until the bump. A server built from develop after this
+  merge therefore refuses clients pinned to sgl-v0.11.0 with `sgl_version_mismatch` until the
+  client pin moves.
 - The wire `protocol_version` and `wire.proto` do not change.
 
 Decision record:
