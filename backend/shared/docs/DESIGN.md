@@ -750,8 +750,29 @@ predating the field) and is admitted and counted unless
 `GAMESERVER_REQUIRE_SGL_ID=1`. `GAMESERVER_SGL_MISMATCH=warn` admits a mismatch
 for a rollout window. The response echoes the server's id on success and on every
 refusal, for the same reason `protocol_version` is echoed. The gateway does not
-read or check it: it never runs the simulation. Both fields are also in the
-legacy JSON encoding as `sgl_id`. Normative text: `gameserver-dotnet/docs/API.md`.
+run the simulation, but since 2026-12-22 it also compares ids at EnterWorld (next
+section). Both fields are also in the legacy JSON encoding as `sgl_id`. Normative
+text: `gameserver-dotnet/docs/API.md`.
+
+### The gateway compares SGL identity at EnterWorld (2026-12-22)
+
+`EnterWorldRequest.sgl_id` (field 4) and `engine_contract` (field 5, `MAJOR.MINOR`)
+carry the client's `SglIdentity.Id` and `SglIdentity.EngineContract`.
+`EnterWorldResponse.server_sgl_id` (field 7) and `server_engine_contract` (field 8)
+carry the selected server's values, read from its registry entry, on success and on
+every refusal. The change is additive and does **not** bump `protocol_version`;
+legacy JSON uses the same snake_case keys and omits them when empty.
+
+Policy: compatible means the SGL ids are equal and the engine contract MAJOR is equal
+with server MINOR >= client MINOR. An empty value on either side means "not checked":
+the client is admitted and counted, unless the gateway runs with `--require-sgl-id`
+(default off). Server selection prefers compatible servers and refuses only when
+servers for the map exist and none is compatible. `--sgl-mismatch=refuse|warn`
+(default `refuse`) chooses between refusing and admitting with a warning. Refusals
+are the bare tokens `sgl_version_mismatch` (`messages.ReasonSglVersionMismatch`, the
+code the game server uses at JoinToken) and `engine_contract_mismatch`
+(`messages.ReasonEngineContractMismatch`). The game server's JoinToken check stays as
+defence in depth. Normative text: `gameserver-dotnet/docs/API.md`.
 
 ## Entity facing and action state on the wire (2026-09-09)
 
@@ -971,8 +992,12 @@ servers:id:{server_id}        HASH  server_id, map_id, addr, transport, capacity
 
 - **Provenance, not policy.** An operator (and the gateway's logs) can see which logic
   build each live pod runs. The decision whether a client may join stays in the game
-  server, which compares the join's `sgl_id` with its own; the registry reader never
-  compares, so a fleet mid-rollout is never taken offline by this field.
+  server, which compares the join's `sgl_id` with its own. The registry reader itself
+  never compares. Since the EnterWorld compatibility check (below in this file's wire
+  notes, 2026-12-22) the gateway compares the client's `sgl_id`/`engine_contract` with
+  the selected server's at EnterWorld; an empty value on either side means "not
+  checked", so a fleet mid-rollout still serves compatible clients and is never taken
+  offline by this field.
 - **Absent means unknown.** Entries written by pods that predate the fields have neither;
   `infoFromFields` reads them as `""`, the same tolerance rule as `identity_key` and
   `game_id`. Readers shipped before writers is therefore safe, and so is the reverse:

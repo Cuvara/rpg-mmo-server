@@ -266,10 +266,16 @@ const ReasonProtocolVersionMismatch = "protocol_version_mismatch"
 // ReasonSglVersionMismatch is the named reason a game server refuses a join
 // whose JoinTokenRequest.SglID differs from its own Shared.GameLogic content
 // id, or is empty while the server runs with GAMESERVER_REQUIRE_SGL_ID=1. It
-// travels in JoinTokenResponse.Error, next to the server's own SglID. The C#
-// game server owns the check; this constant lets Go clients (integration tests,
+// travels in JoinTokenResponse.Error, and the gateway now uses it in
+// EnterWorldResponse.Error, next to the server's own SglID. The game server and
+// gateway own the check; this constant lets Go clients (integration tests,
 // smoketest, loadtest) match the string without retyping it.
 const ReasonSglVersionMismatch = "sgl_version_mismatch"
+
+// ReasonEngineContractMismatch is the named reason the gateway refuses an
+// EnterWorldRequest whose engine contract is incompatible with the selected
+// game server's contract. It travels in EnterWorldResponse.Error.
+const ReasonEngineContractMismatch = "engine_contract_mismatch"
 
 // AuthRequest is sent by the client to authenticate with the gateway.
 type AuthRequest struct {
@@ -316,6 +322,18 @@ type EnterWorldRequest struct {
 	// the gateway token, which is where ownership was checked. Empty means the
 	// account's default character, the behaviour of every older client.
 	CharacterID string `json:"character_id,omitempty"`
+
+	// SglID is the Shared.GameLogic content id this client was built against.
+	// Empty means "not advertised"; the gateway admits and counts it unless
+	// --require-sgl-id is enabled. A different non-empty id is refused with
+	// ReasonSglVersionMismatch. Additive; no WireProtocolVersion bump.
+	SglID string `json:"sgl_id,omitempty"`
+
+	// EngineContract is the client's MAJOR.MINOR engine contract. Empty means
+	// "not advertised"; the gateway admits and counts it unless --require-sgl-id
+	// is enabled. When both sides advertise it, MAJOR must match and the server
+	// MINOR must be at least the client's MINOR. Additive; no version bump.
+	EngineContract string `json:"engine_contract,omitempty"`
 }
 
 // EnterWorldResponse contains the game server address and join token.
@@ -345,6 +363,16 @@ type EnterWorldResponse struct {
 	// Empty when the registry entry has no key: an older game server, or an
 	// entry written before ADR-25.
 	ServerPublicKey []byte `json:"server_public_key,omitempty"`
+
+	// ServerSglID is the selected game server's Shared.GameLogic content id,
+	// echoed on success and every refusal so the client can name both builds.
+	// Empty means the server did not advertise it.
+	ServerSglID string `json:"server_sgl_id,omitempty"`
+
+	// ServerEngineContract is the selected game server's MAJOR.MINOR engine
+	// contract, echoed on success and every refusal. Empty means it was not
+	// advertised and the contract was not checked.
+	ServerEngineContract string `json:"server_engine_contract,omitempty"`
 }
 
 // JoinTokenRequest is sent by the client to authenticate with a game server.
