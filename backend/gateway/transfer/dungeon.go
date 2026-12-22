@@ -48,6 +48,9 @@ const (
 type DungeonAllocator interface {
 	AllocateDungeon(ctx context.Context, gameID, contentID string) (storage.ServerInfo, error)
 	GetServer(ctx context.Context, serverID string) (storage.ServerInfo, error)
+	// CheckBuild is the SGL compatibility check under the gateway's policy
+	// (registry.RegistryService.CheckBuild).
+	CheckBuild(client registry.ClientBuild, server storage.ServerInfo) registry.CompatDecision
 }
 
 // DungeonDeps are the collaborators AssignDungeon needs.
@@ -64,6 +67,12 @@ type DungeonDeps struct {
 	// (ADR-31): the character the requesting member plays, taken from their
 	// gateway token. Empty means the default character and omits the claim.
 	CharacterID string
+
+	// Client is the build the requesting member advertised in EnterWorldRequest.
+	// It is judged against the instance before a token is minted, on both the
+	// existing-instance and the fresh-allocation path. The zero value is a
+	// legacy client.
+	Client registry.ClientBuild
 
 	// ClaimTTL and InstanceTTL default to the constants above when zero.
 	ClaimTTL    time.Duration
@@ -125,7 +134,10 @@ func AssignDungeon(ctx context.Context, userID, partyID, contentID string, deps 
 		case err == nil:
 			info, gerr := deps.Registry.GetServer(ctx, serverID)
 			if gerr == nil {
-				result, mintErr := mintForServer(info, userID, deps.CharacterID, deps.GameID, deps.JoinKeys)
+				// A compatibility refusal does NOT release the mapping: it is a
+				// fact about this member's build, and the instance still serves
+				// the rest of the party.
+				result, mintErr := mintForServer(deps.Registry, info, userID, deps.CharacterID, deps.GameID, deps.Client, deps.JoinKeys)
 				if errors.Is(mintErr, registry.ErrFleetMapMismatch) {
 					_ = deps.Index.Release(ctx, partyID)
 				}
@@ -160,7 +172,7 @@ func AssignDungeon(ctx context.Context, userID, partyID, contentID string, deps 
 			if err := deps.Index.Publish(ctx, partyID, info.ServerID, instanceTTL); err != nil {
 				return AssignResult{}, fmt.Errorf("assign dungeon: publish instance for party %s: %w", partyID, err)
 			}
-			return mintForServer(info, userID, deps.CharacterID, deps.GameID, deps.JoinKeys)
+			return mintForServer(deps.Registry, info, userID, deps.CharacterID, deps.GameID, deps.Client, deps.JoinKeys)
 		}
 
 		// Lost the election: wait for the winner's answer, bounded by the
@@ -174,9 +186,16 @@ func AssignDungeon(ctx context.Context, userID, partyID, contentID string, deps 
 	}
 }
 
-func mintForServer(info storage.ServerInfo, userID, characterID, gameID string, joinKeys jwt.Keyring) (AssignResult, error) {
+// mintForServer checks game, SGL compatibility and transport, in that order,
+// and only then mints the join token. A refused build is a *registry.CompatError
+// and mints nothing.
+func mintForServer(checker buildChecker, info storage.ServerInfo, userID, characterID, gameID string, client registry.ClientBuild, joinKeys jwt.Keyring) (AssignResult, error) {
 	if constants.GameOrDefault(info.GameID) != constants.GameOrDefault(gameID) {
 		return AssignResult{}, fmt.Errorf("assign dungeon: server %s game %q does not match requested game %q: %w", info.ServerID, constants.GameOrDefault(info.GameID), constants.GameOrDefault(gameID), registry.ErrFleetMapMismatch)
+	}
+	decision, err := checkClientBuild(checker, client, info)
+	if err != nil {
+		return AssignResult{}, fmt.Errorf("assign dungeon: %w", err)
 	}
 	if err := checkGameplayTransport(info); err != nil {
 		return AssignResult{}, fmt.Errorf("assign dungeon: %w", err)
@@ -196,5 +215,9 @@ func mintForServer(info storage.ServerInfo, userID, characterID, gameID string, 
 		Transport:       info.Transport,
 		JTI:             claims.Jti,
 		ServerPublicKey: identityKeyOf(info),
+
+		ServerSglID:          info.SglID,
+		ServerEngineContract: info.EngineContract,
+		Compat:               decision,
 	}, nil
 }

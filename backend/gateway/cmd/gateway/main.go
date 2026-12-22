@@ -69,7 +69,15 @@ func main() {
 	connRate := flag.Float64("conn-rate-per-min", -1, "Max accepted connections per minute per source IP (overrides GATEWAY_CONN_RATE_PER_MIN; 0 disables)")
 	msgRate := flag.Float64("msg-rate-per-sec", -1, "Max inbound messages per second per connection (overrides GATEWAY_MSG_RATE_PER_SEC; 0 disables)")
 	minProtoVersion := flag.Uint("min-protocol-version", 0, "Lowest wire protocol version a client may advertise on MsgAuth (default 0, which also admits clients advertising nothing). Set to 1 once every client advertises: an unversioned client is then refused with reason \"protocol_version_mismatch\" instead of being admitted on trust. Watch gateway_unversioned_handshakes_total go flat at zero before flipping it -- flipping while it still moves locks out real players")
+	requireSglID := flag.Bool("require-sgl-id", false, "Refuse an EnterWorld whose client sends no SGL id or engine contract, with reason \"sgl_version_mismatch\" / \"engine_contract_mismatch\" (overrides GATEWAY_REQUIRE_SGL_ID; default false, which admits legacy clients). Watch gateway_sgl_compat_total{outcome=\"not_checked\"} go flat before turning it on")
+	sglMismatch := flag.String("sgl-mismatch", "", "What an SGL id or engine contract mismatch does at EnterWorld: refuse or warn (overrides GATEWAY_SGL_MISMATCH; default refuse). warn admits the client and logs and counts the mismatch, for a rollout")
 	flag.Parse()
+	requireSglIDSet := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "require-sgl-id" {
+			requireSglIDSet = true
+		}
+	})
 
 	cfg, cfgErr := config.LoadWithError()
 	if cfgErr != nil {
@@ -97,6 +105,15 @@ func main() {
 		os.Exit(1)
 	}
 	log.Info("tenant scope", "configured", scope.Configured(), "games", scope.IDs())
+	compatPolicy, compatErr := resolveCompatPolicy(sglCompatFlags{
+		requireSet: requireSglIDSet, require: *requireSglID, mismatch: *sglMismatch,
+	}, os.Getenv)
+	if compatErr != nil {
+		log.Error("invalid sgl compatibility configuration", "err", compatErr)
+		os.Exit(1)
+	}
+	log.Info("sgl compatibility policy",
+		"require_sgl_id", compatPolicy.RequireSglID, "sgl_mismatch", string(compatPolicy.Mode))
 
 	listenAddr := cfg.GatewayAddr
 	if *addr != "" {
@@ -343,7 +360,7 @@ func main() {
 	// call below, which is the only place this binary builds a RegistryService.
 	var (
 		alloc   registry.Allocator
-		regOpts = []registry.Option{registry.WithCoordinator(allocationCoordinator), registry.WithScope(scope)}
+		regOpts = []registry.Option{registry.WithCoordinator(allocationCoordinator), registry.WithScope(scope), registry.WithCompatPolicy(compatPolicy)}
 	)
 	allocMode, err := resolveAllocator(*allocatorMode)
 	if err != nil {
@@ -550,7 +567,9 @@ func main() {
 		slog.Float64("conn_rate_per_min", connRatePerMin),
 		slog.Float64("msg_rate_per_sec", msgRatePerSec),
 		slog.Uint64("wire_protocol_version", uint64(messages.WireProtocolVersion)),
-		slog.Uint64("min_protocol_version", uint64(*minProtoVersion)))
+		slog.Uint64("min_protocol_version", uint64(*minProtoVersion)),
+		slog.Bool("require_sgl_id", compatPolicy.RequireSglID),
+		slog.String("sgl_mismatch", string(compatPolicy.Mode)))
 	if err := gw.Run(listenAddr); err != nil {
 		log.Error("gateway exited with error", "err", err)
 		os.Exit(1)
