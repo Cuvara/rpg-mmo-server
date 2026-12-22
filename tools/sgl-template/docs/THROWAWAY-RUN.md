@@ -144,12 +144,12 @@ Record: fill the Results table from `gh run view`, then report to the run lead.
 
 ## Local check
 
-Run before Gate 3. Filled by the task lead.
+Run before Gate 3. Last local run: 2026-12-22, Windows (Git Bash), server branch `feat/sdk/s9-dx-sdk-sv-throwaway-ci`, Netcode sample from `feat/sdk/s9-dx-sdk` (PREP ONLY, `pushable=false`, because no released Netcode tag ships Quickstart yet).
 
 | Check | Result |
 |---|---|
-| `bash tools/sgl-template/throwaway/make-throwaway_test.sh` | `make-throwaway_test: <N> passed` |
-| `dotnet test` of the generated directory's SGL tests | `dotnet test: Passed <N>` |
+| `bash tools/sgl-template/throwaway/make-throwaway_test.sh` | `make-throwaway_test: 40 passed, 0 failed` |
+| `dotnet test` of the generated directory's SGL tests | `Passed=219 Failed=0` (SGL tests and golden vectors, platform test project) |
 
 ## Results
 
