@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Check for tools/sgl-template/export.sh. Exports HEAD to a temp dir and asserts the exact embeddable layout,
 # the SGL identity (tree id equality, sgl-id.sh with default and explicit paths, the content id from
-# sgl-identity.py: verbatim copy, --check passes, same id as the engine), engine-contract.txt,
+# sgl-identity.py: verbatim copy, --check passes, same id as the engine, SglIdentity.EngineContract equals the
+# contract= value of engine-contract.txt and a stale one fails --check), engine-contract.txt,
 # relative out-dir handling, the refusal cases and (if dotnet exists) the customer tests.
 # Usage: bash tools/sgl-template/tests/export_test.sh      (any cwd inside the repo)
 set -euo pipefail
@@ -196,6 +197,18 @@ if [ -n "$py" ]; then
   if (cd "$work/stale" && "$py" SglTools/sgl-identity.py --sgl-dir "$PKG" --check) >/dev/null 2>&1; then rc=0; else rc=$?; fi
   check "sgl-identity-check-fails-when-stale" "$([ -n "$victim" ] && [ "$rc" -eq 1 ] && echo 0 || echo 1)" "victim '$victim' exit $rc"
   rm -rf "$work/stale"
+  # EngineContract: the exported SglIdentity.cs carries the contract= value of engine-contract.txt, the tool finds that
+  # file next to itself in the export, and --check fails when the constant is stale.
+  exp_contract="$(sed -n 's/^[[:space:]]*public const string EngineContract = "\([^"]*\)";.*/\1/p' "$out/$PKG/SglIdentity.cs" | tr -d '\r' | head -n1)"
+  file_contract="$(sed -n 's/^contract=//p' "$out/SglTools/engine-contract.txt" | tr -d '\r' | head -n1)"
+  check "sgl-identity-engine-contract-equals-txt" \
+    "$(printf '%s' "$file_contract" | grep -Eqx '[0-9]+\.[0-9]+' && [ "$exp_contract" = "$file_contract" ] && echo 0 || echo 1)" \
+    "SglIdentity.cs '$exp_contract' engine-contract.txt '$file_contract'"
+  cp -a "$out" "$work/stale-ec"
+  printf '# Engine contract\ncontract=9.9\nengine_commit=%s\n' "$head_commit" > "$work/stale-ec/SglTools/engine-contract.txt"
+  if (cd "$work/stale-ec" && "$py" SglTools/sgl-identity.py --sgl-dir "$PKG" --check) >/dev/null 2>&1; then rc=0; else rc=$?; fi
+  check "sgl-identity-check-fails-when-engine-contract-stale" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)" "exit $rc"
+  rm -rf "$work/stale-ec"
 else
   echo "NOT_RUN sgl-identity: no working python3, python or py on PATH (set PYTHON=)"
   note_identity=", sgl-identity NOT_RUN"

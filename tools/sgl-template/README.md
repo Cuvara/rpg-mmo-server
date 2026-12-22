@@ -80,6 +80,10 @@ Both work in Git Bash on Windows and on Linux. The check exports `HEAD` (so comm
   a stale copy (one `.cs` file edited) must fail `--check`; needs a working `python3`, `python` or `py` (override with
   `PYTHON=`), else `NOT_RUN sgl-identity` is printed;
 - `SglTools/engine-contract.txt` has `contract` and `engine_commit` and no other key;
+- in the exported tree `SglTools/sgl-identity.py --sgl-dir <package> --check` passes (it reads `engine-contract.txt`
+  next to the script), the exported `SglIdentity.cs` `EngineContract` equals the `contract=` value of
+  `engine-contract.txt`, and a changed `contract=` makes `--check` fail (`NOT_RUN` without Python, like the other
+  `sgl-identity` steps);
 - a relative out-dir lands under the caller's current directory;
 - exporting into a non-empty directory is refused and changes nothing; an unknown `--ref` fails;
 - if `dotnet` is on PATH, the customer tests pass, with the default `SglPath` and with `-p:SglPath=` for a moved
@@ -108,7 +112,7 @@ are taken from the engine side as they are. Step by step: `SglTools/README.md`, 
 
 ## SGL content id
 
-The package carries `SglIdentity.cs` (generated; `SglIdentity.Id`, `SglIdentity.Version`). The id is a content hash of
+The package carries `SglIdentity.cs` (generated; `SglIdentity.Id`, `SglIdentity.Version`, `SglIdentity.EngineContract`). The id is a content hash of
 the package's `*.cs` files, independent of line endings and `.meta` files, so the engine's folder and a customer copy
 give the same id. Record format and rationale: `backend/gameserver-dotnet/docs/DESIGN.md`. The generator is
 `tools/sgl-identity/sgl-identity.py`; the template ships a verbatim copy as `SglTools/sgl-identity.py`, and the customer
@@ -120,6 +124,14 @@ python3 SglTools/sgl-identity.py --sgl-dir Packages/com.rpgmmo.shared-gamelogic 
 ```
 
 Engine side: `python3 tools/sgl-identity/sgl-identity.py --write`.
+
+`SglIdentity.EngineContract` is the engine contract `MAJOR.MINOR` the SGL targets, compiled into the package. It is not
+part of the content id. The tool reads it from, in order: `--engine-contract-file`; `tools/sgl-template/engine-contract-version`
+(engine tree); `SglTools/engine-contract.txt` next to the script (customer tree, written by the exporter). A copy
+therefore regenerates `SglIdentity.cs` with the contract of the engine drop it came from, and `--check` fails when
+`EngineContract` is stale. The engine compares it with its own contract: same MAJOR, server MINOR at least the SGL's.
+After you take an engine drop that changes the contract, replace `engine-contract.txt` with the new export and run
+`--write` again.
 
 ## engine-contract.txt
 
@@ -137,8 +149,10 @@ engine_commit=<40-hex commit of the exported ref>
   `engine-contract-version` when the contract changes: MINOR for an additive change (a new hook or frozen member), MAJOR
   for a removed or changed one. The value of `engine-contract.txt` in a customer's project is the contract their SGL was
   exported against.
-- It lives in `SglTools/`, outside the SGL and content paths, so the builder does not read it. How the builder learns
-  the target contract is up to the ADR 0002 amendment.
+- `SglTools/sgl-identity.py` also reads it (default source of `SglIdentity.EngineContract`, see "SGL content id"), so
+  the customer's `--write` and `--check` need this file next to the script. Only the `contract=` line is used.
+- It lives in `SglTools/`, outside the SGL and content paths, so the builder does not read it. The engine learns the
+  contract an SGL targets from the compiled `SglIdentity.EngineContract`, not from this file.
 
 ## What the customer may edit
 
@@ -154,7 +168,8 @@ The customer owns the rule bodies. The engine is compiled against the customer's
   points). `GameConstants.DefaultTickRate` is a class (a) contract constant: the client derives its integration step from
   it and it is a default-parameter value, so it stays a `const` with its meaning (ticks per second).
 - **`SglIdentity` is generated, not edited.** It is class (g) in the engine contract: the engine reads
-  `SglIdentity.Id` and `SglIdentity.Version`, whose values change with every SGL edit, so they are not in the baseline.
+  `SglIdentity.Id`, `SglIdentity.Version` and `SglIdentity.EngineContract`, whose values change with every SGL edit or
+  engine drop, so they are not in the baseline.
   The customer regenerates the file with `SglTools/sgl-identity.py`; an SGL without it fails the engine's stub gate.
 - **A hook value is never a `const`.** It is a static property or method. A `const` is inlined into the engine and
   breaks the stub.

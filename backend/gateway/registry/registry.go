@@ -111,6 +111,10 @@ type RegistryService struct {
 	// allocation, which by definition means the registry had nothing.
 	mismatchMu    sync.Mutex
 	mismatchUntil map[gameMapKey]time.Time
+
+	// compat is the SGL compatibility admission policy (WithCompatPolicy). The
+	// zero value admits legacy clients and refuses mismatches.
+	compat CompatPolicy
 }
 
 // gameMapKey keeps map names independent across games.
@@ -192,6 +196,18 @@ func WithAllocationWait(timeout, interval time.Duration) Option {
 // in tests.
 func WithMapMismatchTTL(ttl time.Duration) Option {
 	return func(s *RegistryService) { s.mismatchTTL = ttl }
+}
+
+// WithCompatPolicy sets the SGL compatibility admission policy (flags
+// --require-sgl-id and --sgl-mismatch). Without it the zero policy applies:
+// legacy clients are admitted and mismatches are refused.
+func WithCompatPolicy(p CompatPolicy) Option {
+	return func(s *RegistryService) { s.compat = p }
+}
+
+// CheckBuild is CheckCompat under this service's policy.
+func (s *RegistryService) CheckBuild(client ClientBuild, server storage.ServerInfo) CompatDecision {
+	return CheckCompat(s.compat, client, server)
 }
 
 func newRegistryService(s *RegistryService, opts []Option) *RegistryService {
@@ -398,11 +414,21 @@ func (s *RegistryService) FindServer(ctx context.Context, mapID string) (storage
 // FindServerGame locates a live server with capacity for the requested game and
 // map. An absent game identifies the default game.
 func (s *RegistryService) FindServerGame(ctx context.Context, gameID, mapID string) (storage.ServerInfo, error) {
+	return s.FindServerFor(ctx, gameID, mapID, ClientBuild{})
+}
+
+// FindServerFor is FindServerGame for a client that advertised a build. Among
+// the map's live servers it prefers the ones compatible with client (see
+// selectCompatibleServer) and returns a *CompatError only when servers exist
+// and none is compatible, or when the freshly allocated server is not. An empty
+// ClientBuild under the default policy behaves exactly like FindServerGame did
+// before the check existed.
+func (s *RegistryService) FindServerFor(ctx context.Context, gameID, mapID string, client ClientBuild) (storage.ServerInfo, error) {
 	gameID = constants.GameOrDefault(gameID)
 	if !s.scope.Allows(gameID) {
 		return storage.ServerInfo{}, fmt.Errorf("%w: %q", ErrOutOfScope, gameID)
 	}
-	info, err := s.findServer(ctx, gameID, mapID)
+	info, err := s.findServer(ctx, gameID, mapID, client)
 	if err != nil {
 		return storage.ServerInfo{}, err
 	}
@@ -415,12 +441,12 @@ func (s *RegistryService) FindServerGame(ctx context.Context, gameID, mapID stri
 	return info, nil
 }
 
-func (s *RegistryService) findServer(ctx context.Context, gameID, mapID string) (storage.ServerInfo, error) {
+func (s *RegistryService) findServer(ctx context.Context, gameID, mapID string, client ClientBuild) (storage.ServerInfo, error) {
 	servers, err := s.findByGameAndMapIDWithRetry(ctx, gameID, mapID)
 	if err != nil {
 		return storage.ServerInfo{}, fmt.Errorf("find servers: %w", err)
 	}
-	info, err := s.selectRegisteredServer(servers, gameID, mapID)
+	info, err := s.selectCompatibleServer(servers, gameID, mapID, client)
 	if len(servers) > 0 || !errors.Is(err, ErrNoServerAvailable) {
 		return info, err
 	}
@@ -430,21 +456,114 @@ func (s *RegistryService) findServer(ctx context.Context, gameID, mapID string) 
 				"%w: game %q map %q was allocated a server for another game or map; not allocating again for %s",
 				ErrFleetMapMismatch, gameID, mapID, time.Until(until).Round(time.Second))
 		}
-		return s.allocateOnce(ctx, gameID, mapID)
+		// Allocation stays compat-blind and single-flight: followers with other
+		// builds share the one allocation, and the pod's build is a fact of the
+		// fleet spec, not of this request. Each caller then judges the result for
+		// its own build. A refusal is a per-client fact, so it is NOT remembered
+		// (rememberMismatch is for facts of the fleet); the allocated server stays
+		// registered and serves compatible clients.
+		info, err := s.allocateOnce(ctx, gameID, mapID)
+		if err != nil {
+			return storage.ServerInfo{}, err
+		}
+		if d := s.CheckBuild(client, info); d.Outcome == CompatMismatchRefused {
+			return storage.ServerInfo{}, &CompatError{Decision: d}
+		}
+		return info, nil
 	}
 	return storage.ServerInfo{}, fmt.Errorf("%w %s", ErrNoServerAvailable, mapID)
 }
 
 // selectRegisteredServer applies identical game, map and capacity checks to
 // ordinary lookups and cross-replica allocation followers without allocating.
+// It is compat-blind: the allocation code shares its result between callers of
+// different builds, and each caller checks its own build afterwards.
 func (s *RegistryService) selectRegisteredServer(servers []storage.ServerInfo, gameID, mapID string) (storage.ServerInfo, error) {
+	if err := s.validateServers(servers, gameID, mapID); err != nil {
+		return storage.ServerInfo{}, err
+	}
+	if best, found := pickServer(servers, len(servers) > 1, true); found {
+		return best, nil
+	}
+
+	// Servers exist for this map but all of them are full. Allocating here would
+	// register a second live server for one map_id and split the world, so it is
+	// a refusal, not a fallback (ADR-2).
+	if len(servers) > 0 {
+		return storage.ServerInfo{}, fmt.Errorf("%w %s: all %d servers full", ErrNoServerAvailable, mapID, len(servers))
+	}
+
+	return storage.ServerInfo{}, fmt.Errorf("%w %s", ErrNoServerAvailable, mapID)
+}
+
+// selectCompatibleServer is selectRegisteredServer for a client build, used by
+// the lookup path. It runs the same defence-in-depth checks, then:
+//
+//   - at least one server is compatible with client (no mismatch at all; a
+//     warned mismatch does not count): the usual selection rule runs over the
+//     compatible servers only. All of them full is ErrNoServerAvailable, not a
+//     mismatch: the client is fine, the map is full.
+//   - servers exist and none is compatible: the best candidate is picked by the
+//     same rule (with capacity if any server has room, else over all servers).
+//     In refuse mode that is a *CompatError naming the candidate, whose values
+//     are echoed to the client. In warn mode the candidate is returned if it has
+//     room (the warned admission is decided and counted again at mint), else
+//     the usual all-full ErrNoServerAvailable.
+//   - no servers: unchanged ErrNoServerAvailable, which leads to allocation.
+//
+// The #203 split-world rule (lowest ServerID, load-blind) is chosen from the
+// number of ALL servers of the map, not of the compatible subset: one compatible
+// server inside a split world is still a split world.
+func (s *RegistryService) selectCompatibleServer(servers []storage.ServerInfo, gameID, mapID string, client ClientBuild) (storage.ServerInfo, error) {
+	if err := s.validateServers(servers, gameID, mapID); err != nil {
+		return storage.ServerInfo{}, err
+	}
+	if len(servers) == 0 {
+		return storage.ServerInfo{}, fmt.Errorf("%w %s", ErrNoServerAvailable, mapID)
+	}
+	multiServer := len(servers) > 1
+
+	compatible := make([]storage.ServerInfo, 0, len(servers))
+	for _, srv := range servers {
+		if s.CheckBuild(client, srv).compatible() {
+			compatible = append(compatible, srv)
+		}
+	}
+
+	if len(compatible) > 0 {
+		if best, found := pickServer(compatible, multiServer, true); found {
+			return best, nil
+		}
+		if len(compatible) == len(servers) {
+			return storage.ServerInfo{}, fmt.Errorf("%w %s: all %d servers full", ErrNoServerAvailable, mapID, len(servers))
+		}
+		return storage.ServerInfo{}, fmt.Errorf("%w %s: all %d compatible servers full (%d incompatible)",
+			ErrNoServerAvailable, mapID, len(compatible), len(servers)-len(compatible))
+	}
+
+	best, hasRoom := pickServer(servers, multiServer, true)
+	if !hasRoom {
+		best, _ = pickServer(servers, multiServer, false)
+	}
+	if d := s.CheckBuild(client, best); d.Outcome == CompatMismatchRefused {
+		return storage.ServerInfo{}, &CompatError{Decision: d}
+	}
+	if !hasRoom {
+		return storage.ServerInfo{}, fmt.Errorf("%w %s: all %d servers full", ErrNoServerAvailable, mapID, len(servers))
+	}
+	return best, nil
+}
+
+// validateServers is the defence in depth shared by both selection paths:
+// scope, wrong map and wrong game are refused, and a split map is logged.
+func (s *RegistryService) validateServers(servers []storage.ServerInfo, gameID, mapID string) error {
 	// Tenant scope (DESIGN.md "Tenant allocation scope"): an out-of-scope game
 	// is refused before any entry is considered. Once the game is in scope,
 	// Scope.Admits reduces to the same-game rule below, which refuses a
 	// foreign-game entry loudly rather than filtering it away: filtering would
 	// turn an inconsistent index into an allocation.
 	if !s.scope.Allows(gameID) {
-		return storage.ServerInfo{}, fmt.Errorf("%w: %q", ErrOutOfScope, gameID)
+		return fmt.Errorf("%w: %q", ErrOutOfScope, gameID)
 	}
 
 	// Defence in depth on the registry path. FindByGameAndMapID is keyed by
@@ -460,7 +579,7 @@ func (s *RegistryService) selectRegisteredServer(servers []storage.ServerInfo, g
 			s.log.Warn("registry returned servers for a different map than the one queried; the store index is inconsistent",
 				"game_id", gameID, "map_id", mapID, "server_ids", wrong)
 		}
-		return storage.ServerInfo{}, fmt.Errorf("%w: registry index for map %s returned servers %v serving another map",
+		return fmt.Errorf("%w: registry index for map %s returned servers %v serving another map",
 			ErrFleetMapMismatch, mapID, wrong)
 	}
 	for _, srv := range servers {
@@ -470,7 +589,7 @@ func (s *RegistryService) selectRegisteredServer(servers []storage.ServerInfo, g
 					"requested_game_id", gameID, "server_game_id", serverGame,
 					"map_id", mapID, "server_id", srv.ServerID)
 			}
-			return storage.ServerInfo{}, fmt.Errorf("%w: registry index for game %q map %q returned server %q belonging to game %q",
+			return fmt.Errorf("%w: registry index for game %q map %q returned server %q belonging to game %q",
 				ErrFleetMapMismatch, gameID, mapID, srv.ServerID, serverGame)
 		}
 	}
@@ -484,34 +603,35 @@ func (s *RegistryService) selectRegisteredServer(servers []storage.ServerInfo, g
 		s.log.Warn("map served by multiple game servers; the world is split and players on different instances cannot interact",
 			"game_id", gameID, "map_id", mapID, "server_count", len(servers), "server_ids", ids)
 	}
+	return nil
+}
 
-	// A map served by more than one live server is a violated invariant, not a
-	// bigger map (ADR-2), and how the gateway selects inside that state decides
-	// whether the state heals or entrenches.
-	//
-	// Least-loaded is the correct rule for capacity and the wrong rule for a
-	// fault: it steers every new joiner into whichever half is emptier, which is
-	// load-balancing across a split world. The two halves then converge on equal
-	// population, both stay occupied, and neither ever drains — the accidental
-	// split becomes a permanent one, with players who cannot see each other
-	// standing in the same place (#203).
-	//
-	// So when more than one server serves the map, PlayerCount is not a
-	// criterion at all: pick the lowest ServerID among those with spare
-	// capacity. Every caller — every gateway instance, every retry — then lands
-	// on the same half, so the other half drains as its players leave and the
-	// split converges out instead of widening. It is deliberately the rule that
-	// treats the split as a fault to escape rather than an arrangement to
-	// exploit. The multi-server case is still logged loudly above; this only
-	// stops the gateway from making it worse while an operator reacts.
-	multiServer := len(servers) > 1
-
-	var (
-		best  storage.ServerInfo
-		found bool
-	)
+// pickServer applies the selection rule to servers. withRoom skips full
+// servers; without it every server is a candidate (the best-candidate echo of a
+// refusal when every server is full).
+//
+// A map served by more than one live server is a violated invariant, not a
+// bigger map (ADR-2), and how the gateway selects inside that state decides
+// whether the state heals or entrenches.
+//
+// Least-loaded is the correct rule for capacity and the wrong rule for a
+// fault: it steers every new joiner into whichever half is emptier, which is
+// load-balancing across a split world. The two halves then converge on equal
+// population, both stay occupied, and neither ever drains — the accidental
+// split becomes a permanent one, with players who cannot see each other
+// standing in the same place (#203).
+//
+// So when more than one server serves the map, PlayerCount is not a
+// criterion at all: pick the lowest ServerID among those with spare
+// capacity. Every caller — every gateway instance, every retry — then lands
+// on the same half, so the other half drains as its players leave and the
+// split converges out instead of widening. It is deliberately the rule that
+// treats the split as a fault to escape rather than an arrangement to
+// exploit. The multi-server case is still logged loudly by validateServers; this only
+// stops the gateway from making it worse while an operator reacts.
+func pickServer(servers []storage.ServerInfo, multiServer, withRoom bool) (best storage.ServerInfo, found bool) {
 	for _, srv := range servers {
-		if srv.PlayerCount >= srv.Capacity {
+		if withRoom && srv.PlayerCount >= srv.Capacity {
 			continue
 		}
 		switch {
@@ -527,18 +647,7 @@ func (s *RegistryService) selectRegisteredServer(servers []storage.ServerInfo, g
 			best = srv
 		}
 	}
-	if found {
-		return best, nil
-	}
-
-	// Servers exist for this map but all of them are full. Allocating here would
-	// register a second live server for one map_id and split the world, so it is
-	// a refusal, not a fallback (ADR-2).
-	if len(servers) > 0 {
-		return storage.ServerInfo{}, fmt.Errorf("%w %s: all %d servers full", ErrNoServerAvailable, mapID, len(servers))
-	}
-
-	return storage.ServerInfo{}, fmt.Errorf("%w %s", ErrNoServerAvailable, mapID)
+	return best, found
 }
 
 // wrongMapServers returns the ids of entries that do not serve mapID.

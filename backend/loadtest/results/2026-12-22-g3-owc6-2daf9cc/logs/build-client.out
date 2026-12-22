@@ -1,0 +1,3 @@
+build-client: validate ...
+build-client: step validate failed (exit 1); log ${RPG_FACTORY_WORKSPACE}\.testlab-runs\logs\build-client-20261222T032717Z-validate.log
+exit 3

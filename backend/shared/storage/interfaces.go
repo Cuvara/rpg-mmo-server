@@ -115,6 +115,14 @@ type ServerInfo struct {
 	// server's, not the registry's.
 	SglID      string `json:"sgl_id,omitempty"`
 	SglVersion string `json:"sgl_version,omitempty"`
+
+	// EngineContract is the engine contract version MAJOR.MINOR the game server
+	// implements (C# GameServer.Content.EngineContract.Version). It is written by
+	// the C# game server (GameServer.Registry.RedisServerRegistry, hash field
+	// "engine_contract") and read here with no translation layer. Empty means an
+	// entry written by an older pod that predates the field, which is never an
+	// error.
+	EngineContract string `json:"engine_contract,omitempty"`
 }
 
 // Event is a cross-server event message.

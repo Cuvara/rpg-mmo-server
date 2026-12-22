@@ -3575,14 +3575,15 @@ without it.
 
 ## SGL content identity (2026-12-09)
 
-`Shared.GameLogic/SglIdentity.cs` carries the identity of the SGL sources as two
-compile-time constants:
+`Shared.GameLogic/SglIdentity.cs` carries the identity of the SGL sources and the
+engine contract as compile-time constants:
 
 ```csharp
 public static class SglIdentity
 {
     public const string Id = "sgl1-sha256:<64 hex>";
-    public const string Version = "0.10.0";   // equals Shared.GameLogic/package.json
+    public const string Version = "0.11.0";   // equals Shared.GameLogic/package.json
+    public const string EngineContract = "0.2"; // tools/sgl-template/engine-contract-version
 }
 ```
 
@@ -3618,7 +3619,20 @@ python3 tools/sgl-identity/sgl-identity.py --print   # print the id
 ```
 
 Regenerate after every change to a `.cs` file in `Shared.GameLogic` and after
-bumping its `package.json` version (`Version` is read from it).
+bumping its `package.json` version (`Version` is read from it). The tool also reads
+`tools/sgl-template/engine-contract-version` (or `--engine-contract-file`) and writes
+`EngineContract`; customer exports carry that file so their regenerate step compiles
+the same contract version.
+
+For a customer export, run `python3 SglTools/sgl-identity.py --sgl-dir Packages/com.rpgmmo.shared-gamelogic --write` from the project root (it reads `SglTools/engine-contract.txt`)
+after editing the package or its contract version file. Changing the contract constant
+does not change `Id`: the generated file remains excluded from the content records.
+`--check` also rejects a stale `EngineContract`.
+
+The server compiles its supported version as `GameServer.Content.EngineContract.Version`.
+`EngineContract.IsCompatible` accepts only valid `MAJOR.MINOR` values with equal
+MAJOR and server MINOR >= SGL MINOR. `GameServer.Tests.Identity.EngineContractTests` (`GameServer.Tests/Sgl/`)
+checks the server constant against the source file and the in-tree SGL for compatibility.
 
 ### Freshness checks
 

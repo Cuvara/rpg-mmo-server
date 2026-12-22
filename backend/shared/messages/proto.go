@@ -42,9 +42,15 @@ func marshalProtoPayload(v any) ([]byte, error) {
 		m = authRespPB(*t)
 
 	case EnterWorldRequest:
-		m = &wirepb.EnterWorldRequest{MapId: t.MapID, PartyId: t.PartyID, CharacterId: t.CharacterID}
+		m = &wirepb.EnterWorldRequest{
+			MapId: t.MapID, PartyId: t.PartyID, CharacterId: t.CharacterID,
+			SglId: t.SglID, EngineContract: t.EngineContract,
+		}
 	case *EnterWorldRequest:
-		m = &wirepb.EnterWorldRequest{MapId: t.MapID, PartyId: t.PartyID, CharacterId: t.CharacterID}
+		m = &wirepb.EnterWorldRequest{
+			MapId: t.MapID, PartyId: t.PartyID, CharacterId: t.CharacterID,
+			SglId: t.SglID, EngineContract: t.EngineContract,
+		}
 
 	case EnterWorldResponse:
 		m = enterWorldRespPB(t)
@@ -167,6 +173,7 @@ func unmarshalProtoPayload(data []byte, v any) error {
 		}
 		t.MapID, t.PartyID = pb.MapId, pb.PartyId
 		t.CharacterID = pb.CharacterId
+		t.SglID, t.EngineContract = pb.SglId, pb.EngineContract
 
 	case *EnterWorldResponse:
 		var pb wirepb.EnterWorldResponse
@@ -176,6 +183,7 @@ func unmarshalProtoPayload(data []byte, v any) error {
 		t.ServerAddr, t.JoinToken = pb.ServerAddr, pb.JoinToken
 		t.Transport, t.Error = pb.Transport, pb.Error
 		t.ServerPublicKey = pb.ServerPublicKey
+		t.ServerSglID, t.ServerEngineContract = pb.ServerSglId, pb.ServerEngineContract
 
 	case *SealedClientHello:
 		var pb wirepb.SealedClientHello
@@ -388,11 +396,13 @@ func authRespPB(t AuthResponse) *wirepb.AuthResponse {
 
 func enterWorldRespPB(t EnterWorldResponse) *wirepb.EnterWorldResponse {
 	return &wirepb.EnterWorldResponse{
-		ServerAddr:      t.ServerAddr,
-		JoinToken:       t.JoinToken,
-		Transport:       t.Transport,
-		Error:           t.Error,
-		ServerPublicKey: t.ServerPublicKey,
+		ServerAddr:           t.ServerAddr,
+		JoinToken:            t.JoinToken,
+		Transport:            t.Transport,
+		Error:                t.Error,
+		ServerPublicKey:      t.ServerPublicKey,
+		ServerSglId:          t.ServerSglID,
+		ServerEngineContract: t.ServerEngineContract,
 	}
 }
 

@@ -1,0 +1,1564 @@
+{
+  "schema": "rpg.testlab.result.v1",
+  "run_id": "20261222T040831Z-S09-hnio",
+  "analysis": {
+    "run_id": "20261222T040831Z-S09-hnio",
+    "run_dir": "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio",
+    "run_dir_name": "20261222T040831Z-S09-hnio",
+    "analyzed_utc": "20261222T061909Z",
+    "factory_sha": "c706d263d74abc7db6463bdb16f4d7dcf517a9ce",
+    "provenance": "PASS"
+  },
+  "scenario": {
+    "id": "S09",
+    "version": 5,
+    "title": "Soak: repeated movement and combat cycles, leak and drift checks"
+  },
+  "outcome": "PASS",
+  "qualifications": [],
+  "exit_code": 0,
+  "harness_error": null,
+  "repos": {
+    "factory": {
+      "path": "${RPG_FACTORY_WORKSPACE}\\rpg-factory",
+      "head": "c706d263d74abc7db6463bdb16f4d7dcf517a9ce",
+      "dirty": false
+    },
+    "server": {
+      "path": "<vm home>/g3c6-server",
+      "host": "server",
+      "head": "2daf9cc7714dc182ada9cfe764ecb1851525632a",
+      "branch": "develop",
+      "dirty": true
+    },
+    "client": {
+      "path": "${RPG_FACTORY_WORKSPACE}\\.wt-client-g3win",
+      "head": "4e5465cd72d5dced3372fdb1336026ab6cdaf806",
+      "branch": "HEAD",
+      "dirty": true
+    }
+  },
+  "player": {
+    "exe": "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\builds\\g3win-client-4e5465c\\StandaloneWindows64\\IndieRPGMMOAdventure.exe",
+    "exists": true,
+    "testlab_assembly": true,
+    "testlab_dll": {
+      "sha256": "af8a336c4bc382d3",
+      "mtime": 1797910298.269585
+    },
+    "di_dll": {
+      "sha256": "9bfcf7988488e089",
+      "mtime": 1797910298.1437366
+    },
+    "build": {
+      "client_head": "4e5465cd72d5dced3372fdb1336026ab6cdaf806",
+      "client_dirty": true,
+      "project": "${RPG_FACTORY_WORKSPACE}\\.wt-client-g3win",
+      "built_utc": "20261222T033147Z",
+      "defines": [
+        "CUVARA_TESTLAB"
+      ],
+      "embedded_packages": [
+        {
+          "name": "com.gdk.3rd",
+          "version": "0.0.1",
+          "cs_sha256": "cf5d890073ae6c7b",
+          "git": true
+        },
+        {
+          "name": "com.gdk.core",
+          "version": "0.0.3",
+          "cs_sha256": "f8dffabc1f747263",
+          "git": true
+        }
+      ],
+      "netcode": {
+        "embedded": false,
+        "version": "https://github.com/Cuvara/Netcode.git#v0.53.0",
+        "sha": "07b50e313b7b9f5855176bfa7f2b0e73ba014e74",
+        "dirty": false,
+        "source": "Packages/packages-lock.json (manifest pin)"
+      },
+      "note": "validate step PASS in build-client-20261222T032717Z-validate.log (process hung on exit, killed); player step run by g3win/build_player.py"
+    }
+  },
+  "stack": {
+    "env": {
+      "GAMESERVER_DEBUG_ENTITIES": "on",
+      "GATEWAY_CONN_RATE_PER_MIN": "0",
+      "JWT_SECRET": "<lab secret>",
+      "JOIN_TOKEN_SECRET": "<lab secret>",
+      "GAMESERVER_PUBLIC_ADDR": "<stack public host>:9300",
+      "GAMESERVER_MAP_ID": "map_01",
+      "GAMESERVER_ID": "gs-dotnet-map_01",
+      "GAMESERVER_ENEMY_SEED": "9",
+      "GAMESERVER_SNAPSHOT_TRACE": "/trace/testlab-snapshot-trace.csv",
+      "REDIS_PORT": 7399
+    },
+    "env_hash": "6d6030c1a589d396",
+    "actions": [
+      "stack.sh --scratch up --no-build exit=0 in 78.3s (settings changed)",
+      "trace store bind: .testlab-trace mounted at /trace, rpgs-gameserver stopped, trace files removed, started with the override (fresh world for this scenario)"
+    ],
+    "server_repo": "<vm home>/g3c6-server",
+    "server_runtime": "docker",
+    "stack_host": {
+      "mode": "external",
+      "server_host": "server host (external, over SSH)",
+      "client_host": "this PC"
+    },
+    "stack_ports": {
+      "REDIS_PORT": 7399
+    },
+    "snapshot_trace_store": {
+      "store": "bind",
+      "host_dir": "<deploy dir>/.testlab-trace",
+      "estimate_bytes": 65214000,
+      "free_bytes": 12031795200
+    },
+    "health": {
+      "ok": true,
+      "status_ok": true,
+      "nakama": 200,
+      "gateway_port_open": true,
+      "host": "server"
+    }
+  },
+  "stack_host": {
+    "mode": "external",
+    "server_host": "server host (external, over SSH)",
+    "client_host": "this PC"
+  },
+  "attribution": {
+    "mode": "external",
+    "host_guard": "client",
+    "host_load": "client",
+    "players": "client",
+    "host_preflight": {
+      "P1-P5, P7": "client",
+      "P6": "server"
+    },
+    "server_stats": "server",
+    "server_status": "server",
+    "server_metrics": "server",
+    "redis": "server",
+    "snapshot_trace": "server",
+    "stack_containers": "server"
+  },
+  "server_runtime": {
+    "runtime": "docker",
+    "build_kind": null,
+    "dotnet_sdk": null,
+    "dotnet_runtime": null,
+    "exe_sha256": null,
+    "source_sha": null,
+    "image_id": "sha256:1565857b205276c099f002268f56a715d3c5e81ff2fc84121bcb0456cc27b074"
+  },
+  "probe_counts": {
+    "entities": 5125,
+    "entities_failed": 0,
+    "status": 2813,
+    "status_failed": 0,
+    "stats": 367
+  },
+  "counts": {
+    "PASS": 15,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "INVALID": 0,
+    "INFO": 2
+  },
+  "assertions": [
+    {
+      "id": "in_world",
+      "check": "clients_in_world",
+      "title": "",
+      "status": "PASS",
+      "measured": 3,
+      "threshold": 3,
+      "source": "client events.ndjson 'in_world' / net_state InWorld (NetworkClientState.InWorld)",
+      "sampling": "per client",
+      "rationale": "every launched client must complete auth, gateway redirect and KCP join",
+      "detail": {
+        "missing": []
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-0\\events.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-1\\events.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-2\\events.ndjson"
+      ]
+    },
+    {
+      "id": "completed",
+      "check": "clients_completed",
+      "title": "",
+      "status": "PASS",
+      "measured": 3,
+      "threshold": 3,
+      "source": "client summary.json outcome",
+      "sampling": "per client",
+      "rationale": "a client that crashed, aborted or errored did not run the scenario",
+      "detail": {
+        "not_completed": {}
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-0\\summary.json",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-1\\summary.json",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-2\\summary.json"
+      ]
+    },
+    {
+      "id": "logs_clean",
+      "check": "client_log_clean",
+      "title": "",
+      "status": "PASS",
+      "measured": 0,
+      "threshold": 0,
+      "source": "player.log",
+      "sampling": "whole log",
+      "rationale": "exceptions in the player are defects even when the scenario completes",
+      "detail": {
+        "lines": {}
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-0",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-1",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-2"
+      ]
+    },
+    {
+      "id": "memory",
+      "check": "memory_growth",
+      "title": "",
+      "status": "PASS",
+      "measured": {
+        "server_mib_per_min": 0.283,
+        "server_mib_first": 22.4,
+        "server_mib_last": 65.1,
+        "client_max_used_memory_bytes": {
+          "0": 683952725,
+          "1": 677865975,
+          "2": 674524807
+        }
+      },
+      "threshold": {
+        "max_server_mib_per_min": 2.0
+      },
+      "source": "docker stats MemUsage of the scratch game server (5 s), least-squares slope",
+      "sampling": "366 samples",
+      "rationale": "steady memory growth under a repeating load is a leak",
+      "detail": {},
+      "artifacts": []
+    },
+    {
+      "id": "entities",
+      "check": "entity_stability",
+      "title": "",
+      "status": "PASS",
+      "measured": {
+        "first_quarter_mean": 263.6,
+        "last_quarter_mean": 261.3,
+        "growth_ratio": -0.0089
+      },
+      "threshold": {
+        "max_growth_ratio": 0.1
+      },
+      "source": "/debug/entities count",
+      "sampling": "first vs last quarter of the run",
+      "rationale": "entity count must not drift under a steady scenario",
+      "detail": {},
+      "artifacts": []
+    },
+    {
+      "id": "tick",
+      "check": "server_tick",
+      "title": "",
+      "status": "PASS",
+      "measured": {
+        "min_achieved_hz": 59.84,
+        "tick_p99_ms_bucket_upper": 1.0,
+        "overruns_delta": null
+      },
+      "threshold": {
+        "min_rate": 58.8,
+        "p99_ms": 16.67
+      },
+      "source": "/status achieved_tick_hz; /metrics gameserver_tick_duration_seconds histogram delta",
+      "sampling": "status 1 Hz; histogram start->end of run",
+      "rationale": "tick budget = 1/SIM_CRITICAL_HZ; the load generator shares this host, so tick numbers are lower bounds of unknown tightness (ADR-7)",
+      "detail": {},
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\server\\status.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\server\\metrics-start.txt",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\server\\metrics-end.txt"
+      ]
+    },
+    {
+      "id": "kcp",
+      "check": "kcp_health",
+      "title": "",
+      "status": "PASS",
+      "measured": {
+        "dropped": 0.0,
+        "sessions_closed": 0.0,
+        "sessions_rejected": 0.0
+      },
+      "threshold": {
+        "dropped": 0,
+        "sessions_closed": 0,
+        "rejected": 0
+      },
+      "source": "/metrics gameserver_kcp_* counters, delta scenario start -> scenario end (clients still in world)",
+      "sampling": "2 scrapes",
+      "rationale": "drops and closed sessions inside the scenario window are lost gameplay traffic or disconnects; teardown after the window is excluded (metrics-after.txt)",
+      "detail": {
+        "by_reason": {}
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\server"
+      ]
+    },
+    {
+      "id": "render_jumps",
+      "check": "render_jumps",
+      "title": "",
+      "status": "PASS",
+      "measured": {
+        "local_major": 0,
+        "local_minor": 0,
+        "remote_major": 1,
+        "remote_minor": 8,
+        "server_teleport": 4492,
+        "host_stall": 0,
+        "local_respawn": 1,
+        "per_client_min": {
+          "local_major": 0.0,
+          "local_minor": 0.0,
+          "remote_major": 0.006,
+          "remote_minor": 0.044
+        },
+        "by_type": {
+          "mob": 8,
+          "player": 1
+        }
+      },
+      "threshold": {
+        "local_major": 0,
+        "remote_major_per_client_min": 2.0,
+        "local_minor_per_client_min": 30.0,
+        "remote_minor_per_client_min": 30.0,
+        "major_step": 1.0
+      },
+      "source": "client per-frame rendered step vs max_speed x dt x factor + slack (RenderJumpDetector)",
+      "sampling": "every rendered frame, every replicated entity",
+      "rationale": "a rendered step larger than any legitimate speed is a discontinuity the player sees; >= major_step is a teleport/rubber-band, smaller is a one-frame correction hitch",
+      "detail": {
+        "per_client": {
+          "0": 701,
+          "1": 1701,
+          "2": 2099
+        },
+        "largest": [
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 377.63264430000004,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 27.786272,
+            "allowed": 0.3091264,
+            "dt_ms": 3.284800099208951,
+            "server_step_0p3s": 6.474
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 3018.1483202,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 21.6718178,
+            "allowed": 0.3072634,
+            "dt_ms": 3.1812996603548527,
+            "server_step_0p3s": 7.133
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 830.9637354,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 19.58644,
+            "allowed": 0.310588,
+            "dt_ms": 3.366000484675169,
+            "server_step_0p3s": 5.982
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": 18.297,
+            "st": 3216.0142277,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 19.36249,
+            "allowed": 0.303026259,
+            "dt_ms": 2.945904154330492,
+            "server_step_0p3s": 11.639
+          },
+          {
+            "client": 1,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 847.4829405,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": true,
+            "step": 19.202364,
+            "allowed": 0.312607527,
+            "dt_ms": 3.4781957510858774,
+            "server_step_0p3s": 5.8
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 2761.6193039,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 19.1087246,
+            "allowed": 0.306545138,
+            "dt_ms": 3.141397377476096,
+            "server_step_0p3s": 7.661
+          },
+          {
+            "client": 1,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 301.3528159,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": true,
+            "step": 18.8201275,
+            "allowed": 0.30623737,
+            "dt_ms": 3.1242985278367996,
+            "server_step_0p3s": 7.584
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 2041.0889598,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 18.364994,
+            "allowed": 0.322057664,
+            "dt_ms": 4.003203008323908,
+            "server_step_0p3s": 6.577
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 3291.7482462,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 18.2795448,
+            "allowed": 0.319606,
+            "dt_ms": 3.8669996429234743,
+            "server_step_0p3s": 5.506
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 301.36695060000005,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": false,
+            "step": 18.0556431,
+            "allowed": 0.302435845,
+            "dt_ms": 2.913102274760604,
+            "server_step_0p3s": 7.584
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": 18.368,
+            "st": 3379.2148901,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 17.2961426,
+            "allowed": 0.305418372,
+            "dt_ms": 3.078798297792673,
+            "server_step_0p3s": 11.434
+          },
+          {
+            "client": 1,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 2069.3425764,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": true,
+            "step": 17.2869358,
+            "allowed": 0.311396182,
+            "dt_ms": 3.4108986146748066,
+            "server_step_0p3s": 5.384
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 1985.0867989,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 17.1288681,
+            "allowed": 0.3043996,
+            "dt_ms": 3.022200893610716,
+            "server_step_0p3s": 5.381
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 558.9638545,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 16.9163628,
+            "allowed": 0.303792983,
+            "dt_ms": 2.9884991236031055,
+            "server_step_0p3s": 10.595
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 866.1623500000001,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 16.87226,
+            "allowed": 0.307686359,
+            "dt_ms": 3.2047973945736885,
+            "server_step_0p3s": 5.205
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 785.0961088,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 16.5055561,
+            "allowed": 0.3049755,
+            "dt_ms": 3.0541950836777687,
+            "server_step_0p3s": 3.996
+          },
+          {
+            "client": 1,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 1092.2841776999999,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": true,
+            "step": 16.50159,
+            "allowed": 0.325657517,
+            "dt_ms": 4.203195683658123,
+            "server_step_0p3s": 5.25
+          },
+          {
+            "client": 1,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 2008.0100369,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": true,
+            "step": 16.461071,
+            "allowed": 0.308168739,
+            "dt_ms": 3.2315971329808235,
+            "server_step_0p3s": 3.173
+          },
+          {
+            "client": 1,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 3230.4044774,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": true,
+            "step": 16.3627472,
+            "allowed": 0.325621665,
+            "dt_ms": 4.201204515993595,
+            "server_step_0p3s": 7.458
+          },
+          {
+            "client": 1,
+            "class": "server_teleport",
+            "server_step": 16.251,
+            "st": 1738.1464222999998,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": true,
+            "step": 16.2505627,
+            "allowed": 0.306080729,
+            "dt_ms": 3.11559671536088,
+            "server_step_0p3s": 10.712
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 1332.824843,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 16.1478424,
+            "allowed": 0.3052996,
+            "dt_ms": 3.0722010415047407,
+            "server_step_0p3s": 5.54
+          },
+          {
+            "client": 1,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 3513.5994768,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": true,
+            "step": 15.9735861,
+            "allowed": 0.3028894,
+            "dt_ms": 2.9383008368313313,
+            "server_step_0p3s": 4.134
+          },
+          {
+            "client": 1,
+            "class": "server_teleport",
+            "server_step": 15.944,
+            "st": 124.28969150000002,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": true,
+            "step": 15.9443016,
+            "allowed": 0.306044757,
+            "dt_ms": 3.1135983299463987,
+            "server_step_0p3s": 10.473
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 2267.220518,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 15.93035,
+            "allowed": 0.306269884,
+            "dt_ms": 3.1261055264621973,
+            "server_step_0p3s": 4.686
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 2211.2195207,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 15.8259516,
+            "allowed": 0.302155,
+            "dt_ms": 2.8974986635148525,
+            "server_step_0p3s": 3.019
+          },
+          {
+            "client": 1,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 1070.9481167,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": true,
+            "step": 15.7768021,
+            "allowed": 0.3106996,
+            "dt_ms": 3.372200997546315,
+            "server_step_0p3s": 5.31
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": 16.251,
+            "st": 1738.1593479,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": false,
+            "step": 15.74276,
+            "allowed": 0.324305743,
+            "dt_ms": 4.128096625208855,
+            "server_step_0p3s": 10.712
+          },
+          {
+            "client": 1,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 161.62325,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": true,
+            "step": 15.7063875,
+            "allowed": 0.314058423,
+            "dt_ms": 3.558801021426916,
+            "server_step_0p3s": 6.781
+          },
+          {
+            "client": 1,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 1701.8786091,
+            "id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+            "type": "player",
+            "local": true,
+            "step": 15.6731415,
+            "allowed": 0.3027958,
+            "dt_ms": 2.933099400252104,
+            "server_step_0p3s": 2.6
+          },
+          {
+            "client": 0,
+            "class": "server_teleport",
+            "server_step": null,
+            "st": 750.9618579,
+            "id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+            "type": "player",
+            "local": true,
+            "step": 15.6310368,
+            "allowed": 0.300626785,
+            "dt_ms": 2.8125992976129055,
+            "server_step_0p3s": 4.674
+          }
+        ],
+        "hop_sizes_by_boundary": {
+          "window_s": 3.0,
+          "cycle_s": 300.0,
+          "boundaries": {
+            "none": {
+              "count": 8,
+              "local": 0,
+              "size_min": 0.312,
+              "size_p50": 0.326,
+              "size_p95": 0.478,
+              "size_max": 0.478,
+              "allowed_mean": 0.313,
+              "largest": [
+                0.478,
+                0.329,
+                0.329,
+                0.327,
+                0.326
+              ]
+            },
+            "t=298s (clients 0,1)": {
+              "count": 1,
+              "local": 0,
+              "size_min": 1.045,
+              "size_p50": 1.045,
+              "size_p95": 1.045,
+              "size_max": 1.045,
+              "allowed_mean": 0.316,
+              "largest": [
+                1.045
+              ]
+            }
+          },
+          "note": "reported only; the verdict counts threshold crossings, not sizes"
+        }
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-0\\events.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-1\\events.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-2\\events.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-0\\shots",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-1\\shots",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-2\\shots"
+      ]
+    },
+    {
+      "id": "snapshots",
+      "check": "snapshot_cadence",
+      "title": "",
+      "status": "PASS",
+      "measured": {
+        "0": {
+          "rate_hz": 15.0,
+          "p99_gap_ms": 71.1,
+          "max_gap_ms": 182.2,
+          "ok": true
+        },
+        "1": {
+          "rate_hz": 15.0,
+          "p99_gap_ms": 71.0,
+          "max_gap_ms": 185.5,
+          "ok": true
+        },
+        "2": {
+          "rate_hz": 15.0,
+          "p99_gap_ms": 71.1,
+          "max_gap_ms": 221.1,
+          "ok": true
+        }
+      },
+      "threshold": {
+        "rate_hz": 15.0,
+        "rate_tolerance": 0.2,
+        "max_gap_ms": 250
+      },
+      "source": "client snapshots.ndjson receive times (NetworkClient.SnapshotReceived, monotonic)",
+      "sampling": "every snapshot",
+      "rationale": "snapshots ship at SIM_WORLD_HZ; a long gap is a visible freeze followed by a catch-up jump",
+      "detail": {},
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-0\\snapshots.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-1\\snapshots.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-2\\snapshots.ndjson"
+      ]
+    },
+    {
+      "id": "snapshot_order",
+      "check": "snapshot_order",
+      "title": "received world ticks never go backwards or repeat within a session",
+      "status": "PASS",
+      "measured": {
+        "backward": 0,
+        "duplicates": 0
+      },
+      "threshold": {
+        "max_backward": 0,
+        "max_duplicates": 0
+      },
+      "source": "client snapshots.ndjson (tick, main-thread t) and C2 delivery.csv (world_tick, applied_us); sessions from events.ndjson net_state InWorld",
+      "sampling": "every received snapshot",
+      "rationale": "the server's world tick only grows within one connection; a tick received out of order or twice is applied out of order or twice (stale state, interpolation running backwards)",
+      "detail": {
+        "per_client": {
+          "0": {
+            "snapshots.ndjson": {
+              "rows": 54085,
+              "sessions": 1,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            },
+            "delivery.csv": {
+              "rows": 54085,
+              "sessions": 1,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            }
+          },
+          "1": {
+            "snapshots.ndjson": {
+              "rows": 54071,
+              "sessions": 1,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            },
+            "delivery.csv": {
+              "rows": 54071,
+              "sessions": 1,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            }
+          },
+          "2": {
+            "snapshots.ndjson": {
+              "rows": 54050,
+              "sessions": 1,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            },
+            "delivery.csv": {
+              "rows": 54050,
+              "sessions": 1,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            }
+          }
+        }
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-0\\snapshots.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-1\\snapshots.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\client-2\\snapshots.ndjson"
+      ]
+    },
+    {
+      "id": "prediction_snaps",
+      "check": "prediction_bound",
+      "title": "local prediction hard snaps per client-minute",
+      "status": "PASS",
+      "measured": {
+        "0": {
+          "snaps": 100,
+          "explained_by_server_teleport": 86,
+          "unexplained": 14,
+          "server_teleports": 87,
+          "seconds": 3600.0,
+          "unexplained_per_min": 0.23,
+          "max_correction": 27.81928
+        },
+        "1": {
+          "snaps": 146,
+          "explained_by_server_teleport": 123,
+          "unexplained": 23,
+          "server_teleports": 121,
+          "seconds": 3600.0,
+          "unexplained_per_min": 0.38,
+          "max_correction": 19.200943
+        },
+        "2": {
+          "snaps": 198,
+          "explained_by_server_teleport": 141,
+          "unexplained": 57,
+          "server_teleports": 141,
+          "seconds": 3600.0,
+          "unexplained_per_min": 0.95,
+          "max_correction": 5.413981
+        }
+      },
+      "threshold": {
+        "max_unexplained_per_client_min": 4.0,
+        "max_unexplained": null,
+        "expected_explained": null,
+        "match_window_ticks": 60
+      },
+      "source": "client samples.ndjson pred.snaps rises vs server /debug/entities respawns and teleports of the same player, matched by world tick",
+      "sampling": "20 Hz client samples, 5 Hz server samples",
+      "rationale": "a hard snap the server did not cause is a prediction error the player sees as a jump; snaps from respawns are correct and are reported, not judged. Bound 4 unexplained snaps per client-minute: twice the worst fixed-build rate (2.0, S07 c5hc) and about half the lowest pre-fix rate (7.5, S10 g0tz), from every stored run of 2026-10-21/22.",
+      "detail": {
+        "over": []
+      },
+      "artifacts": []
+    },
+    {
+      "id": "enemy_budget",
+      "check": "enemy_budget",
+      "title": "live enemies never exceed the server's hard budget",
+      "status": "PASS",
+      "measured": {
+        "max_enemies_alive": 165,
+        "max_alive_debug_entities": 165,
+        "budget": [
+          300
+        ],
+        "budget_reached": false,
+        "samples_over_cap_now": 0
+      },
+      "threshold": {
+        "max": "budget reported by /status enemy_ai"
+      },
+      "source": "/status enemies_alive and enemy_ai budget=N; /debug/entities live mobs",
+      "sampling": "1 Hz /status (2801 samples), server entity samples",
+      "rationale": "the hard budget is the ceiling of the enemy population whatever the player count (cap = min(MAX + MAX_PER_PLAYER x players, BUDGET)). budget_reached false means the run never pushed the population to the budget, so PASS only says it was not exceeded. Samples above enemy_ai_max_now are reported, not judged: that cap falls when players leave and live enemies are not removed for it",
+      "detail": {
+        "over": []
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\server\\status.ndjson"
+      ]
+    },
+    {
+      "id": "entity_lifecycle",
+      "check": "entity_lifecycle",
+      "title": "removed entities leave the screen; reused ids start at their spawn (C3)",
+      "status": "PASS",
+      "measured": {
+        "removed": 438210,
+        "lingering": 0,
+        "reused_ids_checked": 437877,
+        "reused_drawn_elsewhere": 0,
+        "samples_with_duplicate_ids": 0
+      },
+      "threshold": {
+        "despawn_grace_s": 0.2,
+        "reuse_tolerance": 1.1,
+        "reuse_tolerance_by_type": {
+          "projectile": 3.2
+        }
+      },
+      "source": "client events.ndjson entity_added/entity_removed (C3) vs samples.ndjson rendered entities",
+      "sampling": "rendered samples at 20 Hz",
+      "rationale": "a removed entity left on screen is a ghost; a reused id drawn where the previous entity was is a stale view entry interpolating between two different entities",
+      "detail": {
+        "lingering": [],
+        "reuse_drawn_elsewhere": [],
+        "duplicate_ids": [],
+        "projectile_speed": 20.0,
+        "projectile_speed_source": "content backend/content/abilities.json at server 2daf9cc771",
+        "stale_eps": 0.25
+      },
+      "artifacts": []
+    },
+    {
+      "id": "cross_client_convergence",
+      "check": "cross_client_convergence",
+      "title": "clients draw a remote entity in the same place at the same render tick (C4)",
+      "status": "PASS",
+      "measured": {
+        "pairs": 103605439,
+        "p50": 0.0,
+        "p95": 0.0037,
+        "max": 0.8877,
+        "skipped_near_server_teleport": 94736,
+        "skipped_ticks_backwards": 0,
+        "skipped_client_gap_samples": 0
+      },
+      "threshold": {
+        "p95": 0.35,
+        "max": 1.0,
+        "teleport_window_s": 0.5
+      },
+      "source": "samples.ndjson rendered remote positions keyed by render_tick (C4), client pairs",
+      "sampling": "client 20 Hz",
+      "rationale": "clients interpolate the same server stream; at the same render tick they must draw an entity in the same place, or players see each other's world differently",
+      "detail": {
+        "worst": [],
+        "skipped_client_gaps": []
+      },
+      "artifacts": []
+    },
+    {
+      "id": "provenance",
+      "check": "provenance",
+      "title": "run provenance (commits, image, player, scenario, evidence hashes)",
+      "status": "PASS",
+      "measured": {
+        "run_id": "20261222T040831Z-S09-hnio",
+        "factory": "c706d263d74abc7db6463bdb16f4d7dcf517a9ce",
+        "server": "2daf9cc7714dc182ada9cfe764ecb1851525632a",
+        "server_image": "sha256:1565857b205276c099f002268f56a715d3c5e81ff2fc84121bcb0456cc27b074",
+        "server_image_revision": "2daf9cc7714dc182ada9cfe764ecb1851525632a",
+        "client": "4e5465cd72d5dced3372fdb1336026ab6cdaf806",
+        "netcode": "07b50e313b7b9f5855176bfa7f2b0e73ba014e74",
+        "player_exe": "9806abde4a406ed6",
+        "scenario": "S09",
+        "scenario_version": 5,
+        "evidence_files": 69
+      },
+      "threshold": "complete and matching the run directory",
+      "source": "run.json provenance vs the files in the run directory",
+      "sampling": "whole run",
+      "rationale": "evidence is only evidence for what it was recorded against; an analysis of a run whose provenance is missing or does not match cannot vouch for any commit",
+      "detail": {
+        "problems": []
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T040831Z-S09-hnio\\run.json"
+      ]
+    },
+    {
+      "id": "host_quiet",
+      "check": "host_quiet",
+      "title": "host-wide stalls (environment)",
+      "status": "INFO",
+      "measured": {
+        "host_stalls": 0,
+        "host_stalls_info_30ms": 0,
+        "single_process_freezes_1s": 0,
+        "clients_with_frames": 3,
+        "load_start": {
+          "cpu_load_pct": 2.0,
+          "free_mem_mb": 18744
+        },
+        "load_end": {
+          "cpu_load_pct": 6.0,
+          "free_mem_mb": 19012
+        }
+      },
+      "threshold": null,
+      "source": "client frames.csv, frames >= 250 ms ending within 250 ms in >= 2 processes (graded count); INFO tiers: >= 30 ms within 50 ms in >= 2 processes, single-process >= 1 s",
+      "sampling": "every frame",
+      "rationale": "a stall shared by separate processes is the host, not the game; checks it explains are INCONCLUSIVE, and the run should be repeated on a quiet host",
+      "detail": {
+        "stalls": [],
+        "info_stalls_30ms": {
+          "rule": ">= 30 ms frames ending within 50 ms in >= 2 client processes; INFO",
+          "largest": []
+        },
+        "single_process_freezes": {
+          "rule": "one client frame >= 1000 ms outside a graded host-wide stall; INFO, never PRODUCT",
+          "events": []
+        }
+      },
+      "artifacts": []
+    },
+    {
+      "id": "host_guard",
+      "check": "host_guard",
+      "title": "host guard (AnyDesk session, foreign load, guard blind, clock-rate step)",
+      "status": "INFO",
+      "measured": {
+        "fired": [],
+        "samples": 752,
+        "samples_in_window": 728,
+        "anydesk_cpu_pct": {
+          "mean": 0.0,
+          "max": 0.0
+        },
+        "g3": {
+          "threshold_pct": 0.5,
+          "baseline": {
+            "mean_pct": 0.0,
+            "max_pct": 0.0,
+            "samples": 24,
+            "sample_s": 120.0,
+            "g3_threshold_pct": 0.5,
+            "label": "policy, unvalidated"
+          },
+          "label": "policy, unvalidated"
+        },
+        "host_cpu_pct": {
+          "mean": 41.87,
+          "max": 62.89
+        },
+        "guard_own_cpu_pct": {
+          "mean": 0.0245,
+          "max": 0.1089
+        },
+        "new_processes_per_interval_max": 18
+      },
+      "threshold": "no guard fires inside the window",
+      "source": "host/guard.ndjson + host/anydesk-events.ndjson and server/status.ndjson current_tick / _mono (lab/hostguard.py)",
+      "sampling": "728 samples in window",
+      "rationale": "a contaminated window cannot show that the game, not the host, caused or avoided a freeze; policy limits in testlab/docs/THRESHOLDS.md",
+      "detail": {
+        "fired": [],
+        "window_utc": [
+          "2026-12-22T04:13:39.845Z",
+          "2026-12-22T05:14:29.845Z"
+        ],
+        "stats": {
+          "samples": 752,
+          "samples_in_window": 728,
+          "anydesk_cpu_pct": {
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "g3": {
+            "threshold_pct": 0.5,
+            "baseline": {
+              "mean_pct": 0.0,
+              "max_pct": 0.0,
+              "samples": 24,
+              "sample_s": 120.0,
+              "g3_threshold_pct": 0.5,
+              "label": "policy, unvalidated"
+            },
+            "label": "policy, unvalidated"
+          },
+          "host_cpu_pct": {
+            "mean": 41.87,
+            "max": 62.89
+          },
+          "guard_own_cpu_pct": {
+            "mean": 0.0245,
+            "max": 0.1089
+          },
+          "new_processes_per_interval_max": 18
+        },
+        "guard_not_applicable": [],
+        "clock_rate": {
+          "source": "server/status.ndjson current_tick / harness _mono",
+          "valid_intervals": 2800,
+          "excluded_intervals": 0,
+          "median_ticks_per_harness_s": 59.992,
+          "max_window_deviation_pct": 7.44,
+          "rate_deviation_limit_pct": 5.0,
+          "sustained_limit_s": 2.0,
+          "achieved_tick_min_ratio": 0.98,
+          "stall_exclusion_pad_s": 3.0,
+          "stall_deviation_pct": 35.0
+        },
+        "guard_cost": {
+          "schema": "rpg.testlab.hostguard.v1",
+          "interval_s": 5.0,
+          "samples": 752,
+          "events": 132,
+          "no_anydesk": null,
+          "errors": [],
+          "paths": {
+            "ad_trace": "<user home>\\AppData\\Roaming\\AnyDesk\\ad.trace",
+            "connection_trace": "<user home>\\AppData\\Roaming\\AnyDesk\\connection_trace.txt"
+          },
+          "baseline_pids": [],
+          "sampler_cpu_pct_of_host": {
+            "mean": 0.0245,
+            "max": 0.1089
+          },
+          "python_threads_cpu_pct_of_host": 0.001,
+          "note": "the sampler's CPU is its own process; the WMI provider that answers the AnyDesk command-line query runs in a system process and is not included",
+          "ad_trace_excerpt": {
+            "written": true,
+            "lines": 0,
+            "since": "2026-12-22T03:11:42.276Z",
+            "source": "ad.trace"
+          }
+        },
+        "preflight_failed": [],
+        "preflight_not_applicable": [],
+        "anydesk_outgoing_sessions": {
+          "sessions": [],
+          "count_events": 1,
+          "active_s_in_window": 0.0,
+          "active_fraction_of_window": 0.0,
+          "source": "host/ad-trace-excerpt.txt + host/anydesk-events.ndjson"
+        },
+        "proc_sampler": {
+          "samples": 3727,
+          "processes": [
+            {
+              "name": "IndieRPGMMOAdventure",
+              "samples_in_top": 10719,
+              "mean_pct": 11.65,
+              "max_pct": 19.11,
+              "seconds_above_5_pct": 10710
+            },
+            {
+              "name": "cleanmgr",
+              "samples_in_top": 49,
+              "mean_pct": 2.223,
+              "max_pct": 4.52,
+              "seconds_above_5_pct": 0
+            },
+            {
+              "name": "JONSBO PC Monitor",
+              "samples_in_top": 3686,
+              "mean_pct": 1.2,
+              "max_pct": 4.04,
+              "seconds_above_5_pct": 0
+            },
+            {
+              "name": "Orca",
+              "samples_in_top": 1843,
+              "mean_pct": 0.404,
+              "max_pct": 3.96,
+              "seconds_above_5_pct": 0
+            },
+            {
+              "name": "claude",
+              "samples_in_top": 432,
+              "mean_pct": 0.159,
+              "max_pct": 2.48,
+              "seconds_above_5_pct": 0
+            },
+            {
+              "name": "python",
+              "samples_in_top": 795,
+              "mean_pct": 0.095,
+              "max_pct": 2.1,
+              "seconds_above_5_pct": 0
+            },
+            {
+              "name": "sihost",
+              "samples_in_top": 11,
+              "mean_pct": 0.585,
+              "max_pct": 2.01,
+              "seconds_above_5_pct": 0
+            },
+            {
+              "name": "orca-sidecar",
+              "samples_in_top": 270,
+              "mean_pct": 0.303,
+              "max_pct": 1.62,
+              "seconds_above_5_pct": 0
+            }
+          ],
+          "hottest_seconds": [
+            {
+              "epoch": 1797913869.118,
+              "name": "IndieRPGMMOAdventure",
+              "cpu_pct": 19.11
+            },
+            {
+              "epoch": 1797913816.56,
+              "name": "IndieRPGMMOAdventure",
+              "cpu_pct": 18.96
+            },
+            {
+              "epoch": 1797915063.138,
+              "name": "IndieRPGMMOAdventure",
+              "cpu_pct": 18.61
+            },
+            {
+              "epoch": 1797913514.387,
+              "name": "IndieRPGMMOAdventure",
+              "cpu_pct": 18.52
+            },
+            {
+              "epoch": 1797915137.947,
+              "name": "IndieRPGMMOAdventure",
+              "cpu_pct": 18.46
+            },
+            {
+              "epoch": 1797913463.851,
+              "name": "IndieRPGMMOAdventure",
+              "cpu_pct": 18.26
+            },
+            {
+              "epoch": 1797914743.675,
+              "name": "IndieRPGMMOAdventure",
+              "cpu_pct": 18.25
+            },
+            {
+              "epoch": 1797914909.466,
+              "name": "IndieRPGMMOAdventure",
+              "cpu_pct": 18.23
+            }
+          ],
+          "cost": {
+            "schema": "rpg.testlab.hostguard.v1",
+            "interval_s": 1.0,
+            "top_n": 10,
+            "samples": 3727,
+            "errors": [],
+            "sampler_cpu_pct_of_host": {
+              "mean": 0.1136,
+              "max": 0.4977
+            },
+            "sweep_ms": {
+              "mean": 23.0,
+              "max": 121.1
+            },
+            "note": "evidence only (INFO); cost is the sampler process, not the WMI provider or the Python reader"
+          }
+        }
+      },
+      "artifacts": []
+    }
+  ],
+  "clients": [
+    {
+      "index": 0,
+      "user_id": "f8f74c01-ef48-4af6-ace8-e1050fb9824f",
+      "outcome": "completed",
+      "frames": {
+        "count": 1392308,
+        "mean_ms": 2.585633634018501,
+        "p50_ms": 2.4999999441206455,
+        "p95_ms": 3.4999006893485785,
+        "p99_ms": 4.399999976158142,
+        "max_ms": 14.056001789867878,
+        "long_frames": 0,
+        "long_frame_ms": 33.4,
+        "percentile_bucket_ms": 0.1
+      },
+      "net": {
+        "snapshots": 54085,
+        "keyframes": 1745,
+        "max_snapshot_gap_ms": 182.18189999993228,
+        "rtt_ms": 142,
+        "state_changes": 4,
+        "final_state": "InWorld"
+      },
+      "render": {
+        "jumps": 701,
+        "local_jumps": 100,
+        "max_step": 27.786272,
+        "max_step_speed": 8459.045,
+        "threshold": {
+          "max_speed": 6,
+          "factor": 3,
+          "slack": 0.25
+        }
+      },
+      "prediction": {
+        "present": true,
+        "snaps": 100,
+        "smoothed": 15269,
+        "reconciles": 54068,
+        "max_correction": 27.81928,
+        "tick_hz": 60
+      },
+      "input": {
+        "moves_read": 46874,
+        "casts_planned": 0,
+        "jumps_planned": 0,
+        "casts_read": 0
+      },
+      "screenshots": [
+        "client-0\\shots\\c0-014119-anomaly1.png",
+        "client-0\\shots\\c0-016824-anomaly2.png",
+        "client-0\\shots\\c0-022144-anomaly3.png",
+        "client-0\\shots\\c0-033057-t60.0.png",
+        "client-0\\shots\\c0-078044-t180.0.png",
+        "client-0\\shots\\c0-122749-t295.0.png"
+      ]
+    },
+    {
+      "index": 1,
+      "user_id": "95e1fab1-47ed-40e7-b94d-4be5e851a2dd",
+      "outcome": "completed",
+      "frames": {
+        "count": 1464688,
+        "mean_ms": 2.4578599870350564,
+        "p50_ms": 2.4999999441206455,
+        "p95_ms": 3.4999006893485785,
+        "p99_ms": 4.399999976158142,
+        "max_ms": 12.929294258356094,
+        "long_frames": 0,
+        "long_frame_ms": 33.4,
+        "percentile_bucket_ms": 0.1
+      },
+      "net": {
+        "snapshots": 54071,
+        "keyframes": 1745,
+        "max_snapshot_gap_ms": 185.47110000008615,
+        "rtt_ms": 139,
+        "state_changes": 4,
+        "final_state": "InWorld"
+      },
+      "render": {
+        "jumps": 1701,
+        "local_jumps": 146,
+        "max_step": 19.202364,
+        "max_step_speed": 6023.793,
+        "threshold": {
+          "max_speed": 6,
+          "factor": 3,
+          "slack": 0.25
+        }
+      },
+      "prediction": {
+        "present": true,
+        "snaps": 146,
+        "smoothed": 4942,
+        "reconciles": 54050,
+        "max_correction": 19.200943,
+        "tick_hz": 60
+      },
+      "input": {
+        "moves_read": 46861,
+        "casts_planned": 4135,
+        "jumps_planned": 0,
+        "casts_read": 4135
+      },
+      "screenshots": [
+        "client-1\\shots\\c1-012444-anomaly1.png",
+        "client-1\\shots\\c1-015123-anomaly2.png",
+        "client-1\\shots\\c1-020368-anomaly3.png",
+        "client-1\\shots\\c1-031132-t60.0.png",
+        "client-1\\shots\\c1-075284-t180.0.png",
+        "client-1\\shots\\c1-119680-t295.0.png"
+      ]
+    },
+    {
+      "index": 2,
+      "user_id": "640d6d21-0cec-413e-81b5-f2c2faf387a5",
+      "outcome": "completed",
+      "frames": {
+        "count": 1379853,
+        "mean_ms": 2.6089724099747804,
+        "p50_ms": 2.4999999441206455,
+        "p95_ms": 3.4999006893485785,
+        "p99_ms": 4.399999976158142,
+        "max_ms": 10.668502189218998,
+        "long_frames": 0,
+        "long_frame_ms": 33.4,
+        "percentile_bucket_ms": 0.1
+      },
+      "net": {
+        "snapshots": 54050,
+        "keyframes": 1744,
+        "max_snapshot_gap_ms": 221.1179999999331,
+        "rtt_ms": 143,
+        "state_changes": 4,
+        "final_state": "InWorld"
+      },
+      "render": {
+        "jumps": 2099,
+        "local_jumps": 198,
+        "max_step": 15.5410929,
+        "max_step_speed": 5077.298,
+        "threshold": {
+          "max_speed": 6,
+          "factor": 3,
+          "slack": 0.25
+        }
+      },
+      "prediction": {
+        "present": true,
+        "snaps": 198,
+        "smoothed": 140,
+        "reconciles": 54029,
+        "max_correction": 5.413981,
+        "tick_hz": 60
+      },
+      "input": {
+        "moves_read": 46842,
+        "casts_planned": 3552,
+        "jumps_planned": 0,
+        "casts_read": 3552
+      },
+      "screenshots": [
+        "client-2\\shots\\c2-011383-anomaly1.png",
+        "client-2\\shots\\c2-014091-anomaly2.png",
+        "client-2\\shots\\c2-019373-anomaly3.png",
+        "client-2\\shots\\c2-030229-t60.0.png",
+        "client-2\\shots\\c2-074819-t180.0.png",
+        "client-2\\shots\\c2-119341-t295.0.png"
+      ]
+    }
+  ],
+  "frame_gc": {
+    "0": {
+      "frames_with_alloc": 0,
+      "gc_alloc_b": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "gc_collections": 19150,
+      "stall_frames": [],
+      "stalls_with_gc": 0
+    },
+    "1": {
+      "frames_with_alloc": 0,
+      "gc_alloc_b": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "gc_collections": 18625,
+      "stall_frames": [],
+      "stalls_with_gc": 0
+    },
+    "2": {
+      "frames_with_alloc": 0,
+      "gc_alloc_b": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "gc_collections": 18861,
+      "stall_frames": [],
+      "stalls_with_gc": 0
+    }
+  }
+}

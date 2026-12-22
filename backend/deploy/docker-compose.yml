@@ -514,6 +514,16 @@ services:
       # the defaults keep the production value.
       GATEWAY_CONN_RATE_PER_MIN: ${GATEWAY_CONN_RATE_PER_MIN:-10}
       GATEWAY_CONN_BURST: ${GATEWAY_CONN_BURST:-10}
+      # SGL compatibility check at EnterWorld. The defaults keep today's behaviour.
+      #   GATEWAY_REQUIRE_SGL_ID  true refuses an EnterWorld whose client sends no SGL id or
+      #                           engine contract (legacy clients). false admits them.
+      #   GATEWAY_SGL_MISMATCH    refuse rejects a client whose SGL id or engine contract
+      #                           does not match; warn admits it and only logs and counts
+      #                           the mismatch, for a rollout.
+      # Watch gateway_sgl_compat_total{outcome="not_checked"} go flat before turning require
+      # on. Setting GATEWAY_REQUIRE_SGL_ID=true in production is a human decision.
+      GATEWAY_REQUIRE_SGL_ID: ${GATEWAY_REQUIRE_SGL_ID:-false}
+      GATEWAY_SGL_MISMATCH: ${GATEWAY_SGL_MISMATCH:-refuse}
       # ---------------------------------------------------------------------
       # Gateway-hop TLS (ADR-23) — OFF, and pinned explicitly.
       # ---------------------------------------------------------------------

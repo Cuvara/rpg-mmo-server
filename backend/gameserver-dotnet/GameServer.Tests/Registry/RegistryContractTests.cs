@@ -37,7 +37,9 @@ public class RegistryContractTests
         var expected = document.RootElement.GetProperty("hash_fields").EnumerateArray()
             .Select(field => field.GetString()!).ToArray();
         Assert.Equal(expected, RedisServerRegistry.HashFields);
-        Assert.Equal(10, RedisServerRegistry.HashFields.Length);
+        Assert.Equal(11, RedisServerRegistry.HashFields.Length);
+        Assert.Equal("sgl_version", RedisServerRegistry.HashFields[9]);
+        Assert.Equal("engine_contract", RedisServerRegistry.HashFields[10]);
     }
 
     [Fact]
@@ -100,26 +102,28 @@ public class RegistryContractTests
         if (gameId != null) info = info with { GameId = gameId };
         var args = RedisServerRegistry.BuildRegisterArgs(info, TimeSpan.FromMilliseconds(15001));
 
-        Assert.Equal(12, args.Length);
+        Assert.Equal(13, args.Length);
         Assert.Equal(FixtureDefaultGame(), args[0].ToString());
         Assert.Equal(15001L, (long)args[1]);
         Assert.Equal(FixtureDefaultGame(), args[9].ToString());
         // A ServerInfo built without SGL provenance writes empty fields, never omits them.
         Assert.Equal("", args[10].ToString());
         Assert.Equal("", args[11].ToString());
+        // engine_contract is ARGV[13]: always passed, empty when the record carries none.
+        Assert.Equal("", args[12].ToString());
     }
 
     [Fact]
     public void BuildRegisterArgs_KeepsTheGoFieldOrderForAnotherGame()
     {
         var info = new ServerInfo("foo-1", "map_01", "localhost:9200", "kcp", 100, 7, "public-key", "foo",
-            TestSglId, "0.9.0");
+            TestSglId, "0.9.0", "0.2");
         var args = RedisServerRegistry.BuildRegisterArgs(info, TimeSpan.FromMilliseconds(15001));
 
         Assert.Equal(new RedisValue[]
         {
             GameId.DefaultGameId, 15001L, "foo-1", "map_01", "localhost:9200", "kcp", 100, 7, "public-key", "foo",
-            TestSglId, "0.9.0",
+            TestSglId, "0.9.0", "0.2",
         }, args);
     }
 
@@ -142,13 +146,30 @@ public class RegistryContractTests
         Assert.Equal("", info.IdentityKey);
         Assert.Equal("", info.SglId);
         Assert.Equal("", info.SglVersion);
+        Assert.Equal("", info.EngineContract);
         Assert.Equal("gs-legacy", info.ServerId);
         Assert.Equal(100, info.Capacity);
         Assert.Equal(7, info.PlayerCount);
     }
 
     [Fact]
-    public void FromHashEntries_ReadsAllTenFields()
+    public void FromHashEntries_ReadsAllElevenFields()
+    {
+        var info = RedisServerRegistry.FromHashEntries(
+        [
+            new("server_id", "foo-1"), new("map_id", "map_01"), new("addr", "localhost:9200"),
+            new("transport", "kcp"), new("capacity", "100"), new("player_count", "7"),
+            new("identity_key", "public-key"), new("game_id", "foo"),
+            new("sgl_id", TestSglId), new("sgl_version", "0.9.0"), new("engine_contract", "0.2"),
+        ]);
+        Assert.Equal(new ServerInfo("foo-1", "map_01", "localhost:9200", "kcp", 100, 7, "public-key", "foo",
+            TestSglId, "0.9.0", "0.2"), info);
+    }
+
+    // An entry written by a pod that predates engine_contract (the ten-field hash) reads
+    // back with an empty engine contract and nothing else changed.
+    [Fact]
+    public void FromHashEntries_WithoutEngineContractReadsEmpty()
     {
         var info = RedisServerRegistry.FromHashEntries(
         [
@@ -159,6 +180,18 @@ public class RegistryContractTests
         ]);
         Assert.Equal(new ServerInfo("foo-1", "map_01", "localhost:9200", "kcp", 100, 7, "public-key", "foo",
             TestSglId, "0.9.0"), info);
+        Assert.Equal("", info.EngineContract);
+    }
+
+    // The register+admissions wrapper copies admitted user ids from ARGV[14] on; ARGV[13] is
+    // engine_contract and must never land in the admitted set.
+    [Fact]
+    public void RegisterWithAdmissionsWrapper_StartsAdmissionsAfterEngineContract()
+    {
+        Assert.Equal(13, RedisServerRegistry.BuildRegisterArgs(
+            new ServerInfo("gs-1", "map_01", "localhost:9200", "kcp", 100, 0), TimeSpan.FromSeconds(15)).Length);
+        Assert.Contains("for i = 14, #ARGV do", RedisServerRegistry.RegisterWithAdmissionsLua);
+        Assert.DoesNotContain("for i = 13, #ARGV do", RedisServerRegistry.RegisterWithAdmissionsLua);
     }
 
     // An entry written by a pod that predates the SGL fields (the eight-field ADR-33 hash)
@@ -181,12 +214,12 @@ public class RegistryContractTests
     // the script, paired with the field names in the script's HSET order (HashFields), read
     // back by FromHashEntries as the record they came from. No Redis needed.
     [Theory]
-    [InlineData("", "")]
-    [InlineData(TestSglId, "0.9.0")]
-    public void BuildRegisterArgs_RoundTripsThroughFromHashEntries(string sglId, string sglVersion)
+    [InlineData("", "", "")]
+    [InlineData(TestSglId, "0.9.0", "0.2")]
+    public void BuildRegisterArgs_RoundTripsThroughFromHashEntries(string sglId, string sglVersion, string engineContract)
     {
         var info = new ServerInfo("foo-1", "map_01", "localhost:9200", "kcp", 100, 7, "public-key", "foo",
-            sglId, sglVersion);
+            sglId, sglVersion, engineContract);
         var args = RedisServerRegistry.BuildRegisterArgs(info, TimeSpan.FromMilliseconds(15001));
         var entries = RedisServerRegistry.HashFields
             .Select((field, i) => new HashEntry(field, args[i + 2]))
