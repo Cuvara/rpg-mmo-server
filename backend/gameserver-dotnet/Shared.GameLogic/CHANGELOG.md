@@ -58,6 +58,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   their expected file, JSON path and code.
 
 ### Changed
+- Regenerated the contract artifacts for the custom field schema with the existing tools:
+  `contract-baseline.txt` and `classification.tsv` are unchanged (the engine does not
+  reference the new members yet), `stub-proof.txt` (SGL source files read 50 -> 58), the
+  hand-written pointer for `ContentHooks.ValidateCustomFields` and `CustomFieldTable` in
+  `docs/SGL-ENGINE-CONTRACT.md`, and `SglIdentity`. The engine contract version stays `0.3`.
 - Engine contract version `0.2` -> `0.3` (MINOR, additive; `tools/sgl-template/engine-contract-version`):
   `CommandHooks`, `CommandContext`, `CommandReply`, `CommandOutcome` and the `GameplayOpcodes`
   range members are class (a). The engine does not reference them yet, so
