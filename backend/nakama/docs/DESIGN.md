@@ -601,9 +601,16 @@ The storage hooks are the one API several packages need. `moderation` and `guild
 predicates only (`moderation.IsProtectedCollection`, `guild.IsGuildCollection`) and do not
 register storage hooks themselves (`guild.BeforeWriteStorageObjects` exists but is not
 registered); `ledger` calls `econ.IsSystemCollection`, then `moderation.IsProtectedCollection`,
-then `guild.IsGuildCollection`. Economy and moderation refusals share the
+then its own list of the other server-written social collections (`friends.FriendCollection`,
+`matchmaking.TicketCollection`, `matchmaking.MatchCollection`, `chat.WhisperRoomCollection`,
+`social.PartyCollection`, `social.MembershipCollection`; none of those packages imports
+`ledger`, so there is no cycle), then `guild.IsGuildCollection`. Each of these collections is
+owned by a user, and Nakama lets a client create an object it owns when none exists, so each
+must be refused. Economy, moderation and social refusals share the
 `system_collection: <collection>` error; guild keeps `guild.ErrGuildCollection`. Every
-refusal is code 7. `main_test.go` asserts that no realtime id or before-hook is registered twice.
+refusal is code 7. `characters` and `player` are deliberately not guarded: they predate
+ADR-37 and the client may write its own profile. A new server-written collection is added
+to `ledger`'s list, not to a new hook. `main_test.go` asserts that no realtime id or before-hook is registered twice.
 
 ### Reader adapters: which way each fails
 

@@ -38,10 +38,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     The matchmaker ban check is `moderation.IsBanned`, uncached.
   - **Storage guard composed in `ledger`.** `BeforeWriteStorageObjects` and
     `BeforeDeleteStorageObjects` now refuse client writes and deletes of moderation
-    collections (`moderation.IsProtectedCollection`, `system_collection: <collection>`) and
-    guild collections (`guild.IsGuildCollection`, `guild collections are server-owned`) next
-    to the economy system collections, all code 7, with tests. Nakama allows one hook per
-    API, so `ledger` composes the predicates instead of each package registering its own.
+    collections (`moderation.IsProtectedCollection`, `system_collection: <collection>`),
+    guild collections (`guild.IsGuildCollection`, `guild collections are server-owned`) and
+    the other server-written social collections `friend`, `mm_ticket`, `match`,
+    `whisper_room`, `party` and `party_member` (constants of `friends`, `matchmaking`,
+    `chat` and `social`, `system_collection: <collection>`) next to the economy system
+    collections, all code 7, in any game scope, with tests. A client can create a storage
+    object it owns when none exists, so an unguarded `friend` row would forge a friend edge
+    (and let `StatusFollow` follow a stranger) and an unguarded `mm_ticket` row would forge
+    a ticket record. Nakama allows one hook per API, so `ledger` composes the predicates
+    instead of each package registering its own. `characters` and `player` stay unguarded.
 - **Economy v1, Nakama leg (ADR-34).** Contract: `docs/API.md` → *Economy v1*; rationale:
   `docs/DESIGN.md` (2026-11-26). Nakama owns account-held currencies; character-held
   currencies and items stay with the game server and are handed over as deliveries. With no

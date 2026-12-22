@@ -5,8 +5,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/duycuong/rpg-mmo/nakama/chat"
 	"github.com/duycuong/rpg-mmo/nakama/econ"
+	"github.com/duycuong/rpg-mmo/nakama/friends"
 	"github.com/duycuong/rpg-mmo/nakama/guild"
+	"github.com/duycuong/rpg-mmo/nakama/matchmaking"
+	"github.com/duycuong/rpg-mmo/nakama/social"
 	"github.com/heroiclabs/nakama-common/api"
 	"github.com/heroiclabs/nakama-common/runtime"
 )
@@ -71,6 +75,14 @@ func TestBeforeStorageModerationAndGuildCollections(t *testing.T) {
 		{"account_moderation_event", false},
 		{"guild_member", true},
 		{"guild_invite", true},
+		// Server-written social collections a client could otherwise create
+		// (owner = the client, permission_write 0 only blocks updates).
+		{"friend", false},
+		{"mm_ticket", false},
+		{"match", false},
+		{"whisper_room", false},
+		{"party", false},
+		{"party_member", false},
 	}
 	verify := func(t *testing.T, refused bool, err error, name string, isGuild bool) {
 		t.Helper()
@@ -105,7 +117,8 @@ func TestBeforeStorageModerationAndGuildCollections(t *testing.T) {
 }
 
 func TestBeforeStorageModerationGuildLookAlikesPass(t *testing.T) {
-	for _, collection := range []string{"moderation_record", "moderation_archive", "account_moderation_archive", "guild", "guild_members", "foo.guild_members_x", "foo.moderation_record"} {
+	for _, collection := range []string{"moderation_record", "moderation_archive", "account_moderation_archive", "guild", "guild_members", "foo.guild_members_x", "foo.moderation_record",
+		"friends", "mm_ticket_x", "matches", "partyx", "party_members", "foo.friends", "nested.scope.mm_ticket_x", "not_allowed.party_members"} {
 		t.Run(collection, func(t *testing.T) {
 			write := &api.WriteStorageObjectsRequest{Objects: []*api.WriteStorageObject{{Collection: collection}}}
 			if out, err := BeforeWriteStorageObjects(context.Background(), nil, nil, nil, write); err != nil || out != write {
@@ -116,6 +129,28 @@ func TestBeforeStorageModerationGuildLookAlikesPass(t *testing.T) {
 				t.Fatalf("delete out=%v err=%v", out, err)
 			}
 		})
+	}
+}
+
+// TestSocialCollectionLiteralsMatchPackages ties the hard-coded literals in the
+// guard tests to the package constants, so a rename in a social package fails
+// here instead of silently unguarding the collection.
+func TestSocialCollectionLiteralsMatchPackages(t *testing.T) {
+	want := map[string]string{
+		"friend": friends.FriendCollection, "mm_ticket": matchmaking.TicketCollection,
+		"match": matchmaking.MatchCollection, "whisper_room": chat.WhisperRoomCollection,
+		"party": social.PartyCollection, "party_member": social.MembershipCollection,
+	}
+	for literal, constant := range want {
+		if literal != constant {
+			t.Errorf("literal %q != package constant %q", literal, constant)
+		}
+		if !isSocialCollection(literal) {
+			t.Errorf("%q is not guarded", literal)
+		}
+	}
+	if len(socialCollections) != len(want) {
+		t.Errorf("socialCollections has %d entries, want %d", len(socialCollections), len(want))
 	}
 }
 

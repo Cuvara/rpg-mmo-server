@@ -1328,7 +1328,7 @@ another game's friend (an empty result is valid; status itself stays per account
 
 ### Storage guard (`ledger` before-hooks)
 
-`BeforeWriteStorageObjects` and `BeforeDeleteStorageObjects` (`ledger`) compose three
+`BeforeWriteStorageObjects` and `BeforeDeleteStorageObjects` (`ledger`) compose four
 guards, because Nakama allows one hook per API. A client request that names a protected
 collection, bare or `<game>.<name>`, is refused with code `7`:
 
@@ -1336,11 +1336,23 @@ collection, bare or `<game>.<name>`, is refused with code `7`:
 |-------------|-----------|-------|
 | Economy system collections | `econ.IsSystemCollection` | `system_collection: <collection>` |
 | `moderation`, `moderation_audit`, `moderation_event`, `moderation_report`, `account_moderation`, `account_moderation_audit`, `account_moderation_event` | `moderation.IsProtectedCollection` | `system_collection: <collection>` |
+| `friend` (`friends.FriendCollection`), `mm_ticket` (`matchmaking.TicketCollection`), `match` (`matchmaking.MatchCollection`), `whisper_room` (`chat.WhisperRoomCollection`), `party` (`social.PartyCollection`), `party_member` (`social.MembershipCollection`) | `ledger` list of those constants | `system_collection: <collection>` |
 | `guild_member`, `guild_invite` | `guild.IsGuildCollection` | `guild collections are server-owned` |
 
-The match is on the part after the last `.`, so it fails closed for any game id. Without
-the moderation guard a client could write its own account record or forge event rows
-(the feed rejects forged rows, but must not have to).
+The match is on the part after the last `.`, so it fails closed for any game id. Names
+that merely resemble a protected one (`friends`, `mm_ticket_x`, `matches`, `partyx`,
+`party_members`) are ordinary collections and pass.
+
+Why every server-written collection is listed: Nakama lets a client **create** a storage
+object it owns in any collection when none exists (permission `0` only blocks updates of
+an existing row), so a collection the server writes for a user is forgeable unless the
+hook refuses it. Without the friend guard a client could forge a friend edge and follow
+the status of a stranger; without the ticket guard it could write its own matchmaker
+ticket record; without the party guard it could forge a party the chat party room trusts;
+without the moderation guard it could write its own account record or forge event rows.
+
+Not guarded (outside ADR-37, pre-existing): the character collection `characters` and the
+auth collection `player`. The client may write its own profile, so these two stay open.
 
 ### Exported Go API (social)
 

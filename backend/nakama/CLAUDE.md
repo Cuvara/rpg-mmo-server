@@ -63,8 +63,12 @@ This module contains Nakama Go runtime plugins. All code runs inside Nakama proc
     refused by before-hooks (code 7). `friends` and `guild` own those hooks.
   - **One before-hook per Nakama API.** Never register a second hook for an API another
     package owns. The storage hooks belong to `ledger`, which composes
-    `econ.IsSystemCollection`, `moderation.IsProtectedCollection` and
-    `guild.IsGuildCollection`; add a new server-owned collection there, not in a new hook.
+    `econ.IsSystemCollection`, `moderation.IsProtectedCollection`, `guild.IsGuildCollection`
+    and its own list of the server-written social collections (`friend`, `mm_ticket`,
+    `match`, `whisper_room`, `party`, `party_member`); add a new server-owned collection
+    there, not in a new hook. A client can create an object it owns in any collection, so
+    every collection the server writes for a user must be listed. `characters` and `player`
+    are deliberately not guarded.
   - **Chat has no RPC.** The client uses Nakama's realtime socket for chat; the hooks do the
     work (mute/ban, room checks on every send, rate limit, 200 UTF-16 unit limit, word
     filter). `DIRECT_MESSAGE` joins are always refused; whispers are per-game rooms
