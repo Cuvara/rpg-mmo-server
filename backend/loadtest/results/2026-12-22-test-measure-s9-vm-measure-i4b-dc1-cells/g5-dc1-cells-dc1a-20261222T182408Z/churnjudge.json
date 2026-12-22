@@ -1,0 +1,7016 @@
+{
+  "schema": "rpg-mmo.churnjudge/v1",
+  "run_id": "g5-dc1-cells-dc1a-20261222T182408Z",
+  "label": "g5-dc1-cells-dc1a-20261222T182408Z",
+  "mode": "abrupt",
+  "result_file": "result.json",
+  "log_file": "gameserver.log",
+  "position_epsilon_units": 0.01,
+  "match_slack_sec": 2,
+  "in_process_pass": true,
+  "loadtest_verdict": "valid",
+  "drops": 200,
+  "samples": 200,
+  "log": {
+    "lines": 1382,
+    "json_lines": 1382,
+    "non_json_lines": 0,
+    "hold_state_lines": 225,
+    "hold_state_by_kind": {
+      "hold": 200,
+      "release": 25
+    },
+    "run_lines_unmatched_by_kind": {
+      "release": 25
+    },
+    "malformed_hold_state_lines": 0
+  },
+  "evaluated": 200,
+  "clean": 155,
+  "clean_pass": 155,
+  "clean_fail": 0,
+  "entity_fail": 0,
+  "position_fail": 0,
+  "hp_fail": 0,
+  "damaged_before_hold": 45,
+  "damaged_restored": 45,
+  "damaged_not_restored": 0,
+  "events_schema": "rpg-mmo.churn-events/v1",
+  "boundary_events": 13,
+  "events_observed": 110594,
+  "unevaluable": 0,
+  "by_kind": {
+    "hold": {
+      "samples": 200,
+      "clean_pass": 155,
+      "clean_fail": 0,
+      "damaged_restored": 45,
+      "damaged_not_restored": 0,
+      "unresolved": 0
+    }
+  },
+  "graceful_drops_held": 0,
+  "abrupt_drops_released": 0,
+  "graceful_leaves": 25,
+  "disconnect_send_failures": 0,
+  "disconnect_ack_timeouts": 0,
+  "disconnect_ack_unknown": 0,
+  "max_position_distance_units": 0,
+  "line_minus_drop_ms": {
+    "count": 200,
+    "mean_ms": 3227.94,
+    "p50_ms": 3226.46,
+    "p95_ms": 3289.37,
+    "p99_ms": 3297.66,
+    "max_ms": 3307.08
+  },
+  "judged": [
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 5072.68,
+      "expected_observed_hp": 78,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:24:56.353798381Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 109,
+      "reference": {
+        "tick": 4966,
+        "x": 229.5257,
+        "y": 0,
+        "hp": 78
+      },
+      "record": {
+        "tick": 4769,
+        "x": 229.5257,
+        "y": 0,
+        "hp": 78
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+        "tick": 5077,
+        "x": 229.5257,
+        "y": 0,
+        "hp": 78
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.2
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 5252.34,
+      "expected_observed_hp": 74,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:24:59.354212124Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 115,
+      "reference": {
+        "tick": 5145,
+        "x": 240.98402,
+        "y": 0.62047756,
+        "hp": 74
+      },
+      "record": {
+        "tick": 4949,
+        "x": 240.98402,
+        "y": 0.62047756,
+        "hp": 74
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+        "tick": 5257,
+        "x": 240.98402,
+        "y": 0.62047756,
+        "hp": 74
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3211.79
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 5432.74,
+      "expected_observed_hp": 73,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:02.354369771Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 121,
+      "reference": {
+        "tick": 5326,
+        "x": 254.09753,
+        "y": -1.1813136,
+        "hp": 73
+      },
+      "record": {
+        "tick": 5129,
+        "x": 254.09753,
+        "y": -1.1813136,
+        "hp": 73
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+        "tick": 5437,
+        "x": 254.09753,
+        "y": -1.1813136,
+        "hp": 73
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.63
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 5612.34,
+      "expected_observed_hp": 56,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:05.353965219Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 127,
+      "reference": {
+        "tick": 5505,
+        "x": 267.51553,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "record": {
+        "tick": 5309,
+        "x": 267.51553,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+        "tick": 5617,
+        "x": 267.51553,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3212.03
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 5792.72,
+      "expected_observed_hp": 52,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:08.354557383Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 133,
+      "reference": {
+        "tick": 5687,
+        "x": 277.4297,
+        "y": -0.27712122,
+        "hp": 52
+      },
+      "record": {
+        "tick": 5489,
+        "x": 277.4297,
+        "y": -0.27712122,
+        "hp": 52
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+        "tick": 5797,
+        "x": 277.4297,
+        "y": -0.27712122,
+        "hp": 52
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3238.44
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 5972.66,
+      "expected_observed_hp": 72,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:11.355890094Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 139,
+      "reference": {
+        "tick": 5870,
+        "x": 291.1683,
+        "y": 1.8465755,
+        "hp": 72
+      },
+      "record": {
+        "tick": 5669,
+        "x": 291.1683,
+        "y": 1.8465755,
+        "hp": 72
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+        "tick": 5977,
+        "x": 291.1683,
+        "y": 1.8465755,
+        "hp": 72
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3290.11
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 6152.68,
+      "expected_observed_hp": 64,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:14.354737052Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 145,
+      "reference": {
+        "tick": 6046,
+        "x": 303.0528,
+        "y": -1.8227824,
+        "hp": 64
+      },
+      "record": {
+        "tick": 5849,
+        "x": 303.0528,
+        "y": -1.8227824,
+        "hp": 64
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+        "tick": 6157,
+        "x": 303.0528,
+        "y": -1.8227824,
+        "hp": 64
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.26
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 6332.34,
+      "expected_observed_hp": 40,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:17.354941936Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 151,
+      "reference": {
+        "tick": 6225,
+        "x": 318.63864,
+        "y": 0.75008917,
+        "hp": 40
+      },
+      "record": {
+        "tick": 6029,
+        "x": 318.63864,
+        "y": 0.75008917,
+        "hp": 40
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+        "tick": 6337,
+        "x": 318.63864,
+        "y": 0.75008917,
+        "hp": 40
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3212.06
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 6513.24,
+      "expected_observed_hp": 41,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:20.355392799Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 157,
+      "reference": {
+        "tick": 6411,
+        "x": 326.86563,
+        "y": 0.8820281,
+        "hp": 41
+      },
+      "record": {
+        "tick": 6209,
+        "x": 326.86563,
+        "y": 0.8820281,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+        "tick": 6517,
+        "x": 326.86563,
+        "y": 0.8820281,
+        "hp": 41
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3297.61
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 6693.08,
+      "expected_observed_hp": 51,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:23.355293304Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 163,
+      "reference": {
+        "tick": 6590,
+        "x": 342.70105,
+        "y": -2.2011862,
+        "hp": 51
+      },
+      "record": {
+        "tick": 6389,
+        "x": 342.70105,
+        "y": -2.2011862,
+        "hp": 51
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+        "tick": 6697,
+        "x": 342.70105,
+        "y": -2.2011862,
+        "hp": 51
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3287.71
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 6873.1,
+      "expected_observed_hp": 37,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:26.354000395Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 169,
+      "reference": {
+        "tick": 6766,
+        "x": 354.767,
+        "y": 2.4267957,
+        "hp": 37
+      },
+      "record": {
+        "tick": 6569,
+        "x": 354.767,
+        "y": 2.4267957,
+        "hp": 37
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+        "tick": 6877,
+        "x": 354.767,
+        "y": 2.4267957,
+        "hp": 37
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 7052.48,
+      "expected_observed_hp": 31,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:29.354737317Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 175,
+      "reference": {
+        "tick": 6950,
+        "x": 364.3794,
+        "y": -1.329553,
+        "hp": 31
+      },
+      "record": {
+        "tick": 6749,
+        "x": 364.3794,
+        "y": -1.329553,
+        "hp": 31
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+        "tick": 7057,
+        "x": 364.3794,
+        "y": -1.329553,
+        "hp": 31
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3292.26
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 7232.6,
+      "expected_observed_hp": 40,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:32.356505183Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 181,
+      "reference": {
+        "tick": 7130,
+        "x": 381.7005,
+        "y": -0.5917022,
+        "hp": 40
+      },
+      "record": {
+        "tick": 6929,
+        "x": 381.7005,
+        "y": -0.5917022,
+        "hp": 40
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+        "tick": 7237,
+        "x": 381.7005,
+        "y": -0.5917022,
+        "hp": 40
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3291.49
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 7413.04,
+      "expected_observed_hp": 44,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:35.354077302Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 187,
+      "reference": {
+        "tick": 7306,
+        "x": 390.03427,
+        "y": 2.3363197,
+        "hp": 44
+      },
+      "record": {
+        "tick": 7109,
+        "x": 390.03427,
+        "y": 2.3363197,
+        "hp": 44
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+        "tick": 7417,
+        "x": 390.03427,
+        "y": 2.3363197,
+        "hp": 44
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.92
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 7592.74,
+      "expected_observed_hp": 31,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:38.354767239Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 193,
+      "reference": {
+        "tick": 7489,
+        "x": 403.71564,
+        "y": -2.9282684,
+        "hp": 31
+      },
+      "record": {
+        "tick": 7289,
+        "x": 403.71564,
+        "y": -2.9282684,
+        "hp": 31
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+        "tick": 7597,
+        "x": 403.71564,
+        "y": -2.9282684,
+        "hp": 31
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3271.23
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 7772.54,
+      "expected_observed_hp": 38,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:41.354710079Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 199,
+      "reference": {
+        "tick": 7670,
+        "x": 417.21042,
+        "y": 0,
+        "hp": 38
+      },
+      "record": {
+        "tick": 7469,
+        "x": 417.21042,
+        "y": 0,
+        "hp": 38
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+        "tick": 7777,
+        "x": 417.21042,
+        "y": 0,
+        "hp": 38
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3291.29
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 7952.26,
+      "expected_observed_hp": 41,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:44.354382077Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 205,
+      "reference": {
+        "tick": 7849,
+        "x": 427.4207,
+        "y": 0.62047756,
+        "hp": 41
+      },
+      "record": {
+        "tick": 7649,
+        "x": 427.4207,
+        "y": 0.62047756,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+        "tick": 7957,
+        "x": 427.4207,
+        "y": 0.62047756,
+        "hp": 41
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3279.62
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 8134.58,
+      "expected_observed_hp": 32,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:47.391382306Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 211,
+      "reference": {
+        "tick": 8030,
+        "x": 441.78677,
+        "y": -1.1813136,
+        "hp": 32
+      },
+      "record": {
+        "tick": 7829,
+        "x": 441.78677,
+        "y": -1.1813136,
+        "hp": 32
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+        "tick": 8137,
+        "x": 441.78677,
+        "y": -1.1813136,
+        "hp": 32
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3257.62
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 8315.36,
+      "expected_observed_hp": 35,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:50.394238081Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 217,
+      "reference": {
+        "tick": 8210,
+        "x": 454.87173,
+        "y": 1.1135179,
+        "hp": 35
+      },
+      "record": {
+        "tick": 8009,
+        "x": 454.87173,
+        "y": 1.1135179,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+        "tick": 8317,
+        "x": 454.87173,
+        "y": 1.1135179,
+        "hp": 35
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3244.76
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 8492.5,
+      "expected_observed_hp": 28,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:53.355126443Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 223,
+      "reference": {
+        "tick": 8386,
+        "x": 465.11926,
+        "y": -0.27712122,
+        "hp": 28
+      },
+      "record": {
+        "tick": 8189,
+        "x": 465.11926,
+        "y": -0.27712122,
+        "hp": 28
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+        "tick": 8497,
+        "x": 465.11926,
+        "y": -0.27712122,
+        "hp": 28
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.87
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 8674.6,
+      "expected_observed_hp": 50,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:56.386644212Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 229,
+      "reference": {
+        "tick": 8569,
+        "x": 478.5245,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "record": {
+        "tick": 8369,
+        "x": 478.5245,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+        "tick": 8677,
+        "x": 478.5245,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3240.36
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 8853.02,
+      "expected_observed_hp": 49,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:25:59.353818284Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 235,
+      "reference": {
+        "tick": 8750,
+        "x": 490.74237,
+        "y": -1.8227824,
+        "hp": 49
+      },
+      "record": {
+        "tick": 8549,
+        "x": 490.74237,
+        "y": -1.8227824,
+        "hp": 49
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+        "tick": 8857,
+        "x": 490.74237,
+        "y": -1.8227824,
+        "hp": 49
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3283.18
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 9032.92,
+      "expected_observed_hp": 29,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:02.354530576Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 241,
+      "reference": {
+        "tick": 8926,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 29
+      },
+      "record": {
+        "tick": 8729,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+        "tick": 9037,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.47
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 9212.72,
+      "expected_observed_hp": 23,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:05.354627874Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 247,
+      "reference": {
+        "tick": 9110,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 23
+      },
+      "record": {
+        "tick": 8909,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 23
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+        "tick": 9217,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 23
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3289.37
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 9392.62,
+      "expected_observed_hp": 46,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:08.354311197Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 253,
+      "reference": {
+        "tick": 9289,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 46
+      },
+      "record": {
+        "tick": 9089,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 46
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+        "tick": 9397,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 46
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3273.69
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 9573.16,
+      "expected_observed_hp": 78,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:11.354363716Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 259,
+      "reference": {
+        "tick": 9466,
+        "x": 500,
+        "y": 0,
+        "hp": 78
+      },
+      "record": {
+        "tick": 9269,
+        "x": 500,
+        "y": 0,
+        "hp": 78
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+        "tick": 9577,
+        "x": 500,
+        "y": 0,
+        "hp": 78
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3214.64
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 9752.44,
+      "expected_observed_hp": 74,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:14.353822883Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 265,
+      "reference": {
+        "tick": 9646,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 74
+      },
+      "record": {
+        "tick": 9449,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 74
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+        "tick": 9757,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 74
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.18
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 9932.6,
+      "expected_observed_hp": 73,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:17.353809085Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 271,
+      "reference": {
+        "tick": 9827,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 73
+      },
+      "record": {
+        "tick": 9629,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 73
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+        "tick": 9937,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 73
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3241.19
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 10112.98,
+      "expected_observed_hp": 56,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:20.36124215Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 277,
+      "reference": {
+        "tick": 10009,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "record": {
+        "tick": 9809,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+        "tick": 10117,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 56
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3267.76
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 10292.86,
+      "expected_observed_hp": 52,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:23.353821847Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 283,
+      "reference": {
+        "tick": 10186,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 52
+      },
+      "record": {
+        "tick": 9989,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 52
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+        "tick": 10297,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 52
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.18
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 10473.02,
+      "expected_observed_hp": 72,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:26.354474032Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 289,
+      "reference": {
+        "tick": 10367,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 72
+      },
+      "record": {
+        "tick": 10169,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 72
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+        "tick": 10477,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 72
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.53
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 10652.66,
+      "expected_observed_hp": 64,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:29.355305831Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 295,
+      "reference": {
+        "tick": 10547,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 64
+      },
+      "record": {
+        "tick": 10349,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 64
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+        "tick": 10657,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 64
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3239.69
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 10832.32,
+      "expected_observed_hp": 40,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:32.355263287Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 301,
+      "reference": {
+        "tick": 10726,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 40
+      },
+      "record": {
+        "tick": 10529,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 40
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+        "tick": 10837,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 40
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.74
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 11012.92,
+      "expected_observed_hp": 41,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:35.354831145Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 307,
+      "reference": {
+        "tick": 10906,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 41
+      },
+      "record": {
+        "tick": 10709,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+        "tick": 11017,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 41
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.17
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 11192.84,
+      "expected_observed_hp": 51,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:38.354210889Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 313,
+      "reference": {
+        "tick": 11087,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 51
+      },
+      "record": {
+        "tick": 10889,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 51
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+        "tick": 11197,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 51
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3235.79
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 11372.86,
+      "expected_observed_hp": 37,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:41.353938549Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 319,
+      "reference": {
+        "tick": 11266,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 37
+      },
+      "record": {
+        "tick": 11069,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 37
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+        "tick": 11377,
+        "x": 500,
+        "y": 2.4267957,
+        "hp": 37
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.06
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 11552.86,
+      "expected_observed_hp": 31,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:44.353792699Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 325,
+      "reference": {
+        "tick": 11446,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 31
+      },
+      "record": {
+        "tick": 11249,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 31
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+        "tick": 11557,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 31
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.21
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 11733.02,
+      "expected_observed_hp": 40,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:47.354749458Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 331,
+      "reference": {
+        "tick": 11627,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 40
+      },
+      "record": {
+        "tick": 11429,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 40
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+        "tick": 11745,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 40
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.25
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 11912.56,
+      "expected_observed_hp": 44,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:50.353973779Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 337,
+      "reference": {
+        "tick": 11806,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 44
+      },
+      "record": {
+        "tick": 11609,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 44
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+        "tick": 11917,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 44
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.03
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 12092.74,
+      "expected_observed_hp": 31,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:53.354068863Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 343,
+      "reference": {
+        "tick": 11986,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 31
+      },
+      "record": {
+        "tick": 11789,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 31
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+        "tick": 12097,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 31
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.93
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 12273.16,
+      "expected_observed_hp": 38,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:56.354403548Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 349,
+      "reference": {
+        "tick": 12166,
+        "x": 500,
+        "y": 0,
+        "hp": 38
+      },
+      "record": {
+        "tick": 11969,
+        "x": 500,
+        "y": 0,
+        "hp": 38
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+        "tick": 12277,
+        "x": 500,
+        "y": 0,
+        "hp": 38
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3217.6
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 12452.56,
+      "expected_observed_hp": 41,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:26:59.35421891Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 355,
+      "reference": {
+        "tick": 12346,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 41
+      },
+      "record": {
+        "tick": 12149,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+        "tick": 12457,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 41
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.78
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 12632.9,
+      "expected_observed_hp": 32,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:02.354646693Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 361,
+      "reference": {
+        "tick": 12527,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 32
+      },
+      "record": {
+        "tick": 12329,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 32
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+        "tick": 12637,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 32
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3236.35
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 12814.44,
+      "expected_observed_hp": 35,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:05.388387471Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 367,
+      "reference": {
+        "tick": 12708,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 35
+      },
+      "record": {
+        "tick": 12509,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 35
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+        "tick": 12817,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 35
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.61
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 12992.14,
+      "expected_observed_hp": 28,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:08.354001169Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 373,
+      "reference": {
+        "tick": 12886,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 28
+      },
+      "record": {
+        "tick": 12689,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 28
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+        "tick": 12997,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 28
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3231
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 13172.44,
+      "expected_observed_hp": 50,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:11.354278452Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 379,
+      "reference": {
+        "tick": 13066,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "record": {
+        "tick": 12869,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+        "tick": 13177,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.72
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 13352.38,
+      "expected_observed_hp": 49,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:14.354590725Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 385,
+      "reference": {
+        "tick": 13246,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 49
+      },
+      "record": {
+        "tick": 13049,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 49
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+        "tick": 13357,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 49
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.41
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 13532.8,
+      "expected_observed_hp": 29,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:17.354657808Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 391,
+      "reference": {
+        "tick": 13426,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 29
+      },
+      "record": {
+        "tick": 13229,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 29
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+        "tick": 13537,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 29
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.34
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 13712.92,
+      "expected_observed_hp": 23,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:20.354975676Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 397,
+      "reference": {
+        "tick": 13606,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 23
+      },
+      "record": {
+        "tick": 13409,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 23
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+        "tick": 13717,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 23
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.02
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 13892.88,
+      "expected_observed_hp": 46,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:23.353966789Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 403,
+      "reference": {
+        "tick": 13785,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 46
+      },
+      "record": {
+        "tick": 13589,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 46
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+        "tick": 13897,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 46
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3210.03
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 14072.56,
+      "expected_observed_hp": 78,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:26.354850053Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 409,
+      "reference": {
+        "tick": 13966,
+        "x": 500,
+        "y": 0,
+        "hp": 78
+      },
+      "record": {
+        "tick": 13769,
+        "x": 500,
+        "y": 0,
+        "hp": 78
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+        "tick": 14077,
+        "x": 500,
+        "y": 0,
+        "hp": 78
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.15
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 14253.58,
+      "expected_observed_hp": 63,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:29.362915023Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 415,
+      "reference": {
+        "tick": 14152,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 63
+      },
+      "record": {
+        "tick": 13949,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 73
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+        "tick": 14257,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 63
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3307.08
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 14432.38,
+      "expected_observed_hp": 66,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:32.355549282Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 421,
+      "reference": {
+        "tick": 14326,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 66
+      },
+      "record": {
+        "tick": 14129,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 72
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+        "tick": 14437,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 66
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.45
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 14612.78,
+      "expected_observed_hp": 39,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:35.354510039Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 427,
+      "reference": {
+        "tick": 14507,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 39
+      },
+      "record": {
+        "tick": 14309,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 45
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+        "tick": 14617,
+        "x": 500,
+        "y": 1.1135179,
+        "hp": 39
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3245.49
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 14792.56,
+      "expected_observed_hp": 31,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:38.355240656Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 433,
+      "reference": {
+        "tick": 14686,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 31
+      },
+      "record": {
+        "tick": 14489,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 37
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+        "tick": 14805,
+        "x": 500,
+        "y": -0.27712122,
+        "hp": 31
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.76
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 14972.34,
+      "expected_observed_hp": 44,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:41.356067235Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 439,
+      "reference": {
+        "tick": 14865,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 44
+      },
+      "record": {
+        "tick": 14669,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 50
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+        "tick": 14977,
+        "x": 500,
+        "y": 1.8465755,
+        "hp": 44
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3212.93
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 15152.38,
+      "expected_observed_hp": 64,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:44.355220236Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 445,
+      "reference": {
+        "tick": 15046,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 64
+      },
+      "record": {
+        "tick": 14849,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 64
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+        "tick": 15157,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 64
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.78
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 15332.92,
+      "expected_observed_hp": 3,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:47.35639635Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 451,
+      "reference": {
+        "tick": 15226,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 3
+      },
+      "record": {
+        "tick": 15029,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 9
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+        "tick": 15337,
+        "x": 500,
+        "y": 0.75008917,
+        "hp": 3
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.6
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 15512.96,
+      "expected_observed_hp": 41,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:50.354730567Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 457,
+      "reference": {
+        "tick": 15407,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 41
+      },
+      "record": {
+        "tick": 15209,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 41
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+        "tick": 15517,
+        "x": 500,
+        "y": 0.8820281,
+        "hp": 41
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3234.27
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 15692.56,
+      "expected_observed_hp": 51,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:53.354656438Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 463,
+      "reference": {
+        "tick": 15586,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 51
+      },
+      "record": {
+        "tick": 15389,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 51
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+        "tick": 15697,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 51
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.34
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 15872.9,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:56.357431823Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 469,
+      "reference": {
+        "tick": 15770,
+        "x": 25.09457,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 15569,
+        "x": 25.09457,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+        "tick": 15877,
+        "x": 25.09457,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3285.57
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 16054.44,
+      "expected_observed_hp": 31,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:27:59.389728973Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 475,
+      "reference": {
+        "tick": 15927,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 31
+      },
+      "record": {
+        "tick": 15749,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 31
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+        "tick": 16057,
+        "x": 500,
+        "y": -1.329553,
+        "hp": 31
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 2876.27
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 16233.1,
+      "expected_observed_hp": 39,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:02.356148116Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 481,
+      "reference": {
+        "tick": 16126,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 39
+      },
+      "record": {
+        "tick": 15929,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 39
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+        "tick": 16237,
+        "x": 500,
+        "y": -0.5917022,
+        "hp": 39
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.85
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 16413.04,
+      "expected_observed_hp": 12,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:05.353564798Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 487,
+      "reference": {
+        "tick": 16306,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 12
+      },
+      "record": {
+        "tick": 16109,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 18
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+        "tick": 16417,
+        "x": 500,
+        "y": 2.3363197,
+        "hp": 12
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.44
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 16592.46,
+      "expected_observed_hp": 31,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:08.355796142Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 493,
+      "reference": {
+        "tick": 16485,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 31
+      },
+      "record": {
+        "tick": 16289,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 31
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+        "tick": 16597,
+        "x": 500,
+        "y": -2.9282684,
+        "hp": 31
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3209.2
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 16772.84,
+      "expected_observed_hp": 30,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:11.361754607Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 499,
+      "reference": {
+        "tick": 16670,
+        "x": 500,
+        "y": 0,
+        "hp": 30
+      },
+      "record": {
+        "tick": 16469,
+        "x": 500,
+        "y": 0,
+        "hp": 36
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+        "tick": 16777,
+        "x": 500,
+        "y": 0,
+        "hp": 30
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3286.25
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 16953.04,
+      "expected_observed_hp": 16,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:14.354496452Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 505,
+      "reference": {
+        "tick": 16846,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 16
+      },
+      "record": {
+        "tick": 16649,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 26
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+        "tick": 16957,
+        "x": 500,
+        "y": 0.62047756,
+        "hp": 16
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.5
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 17133.1,
+      "expected_observed_hp": 13,
+      "boundary_events": 1,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:17.354804715Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 511,
+      "reference": {
+        "tick": 17026,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 13
+      },
+      "record": {
+        "tick": 16829,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 20
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+        "tick": 17137,
+        "x": 500,
+        "y": -1.1813136,
+        "hp": 13
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.2
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 17313.2,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:20.356494075Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 517,
+      "reference": {
+        "tick": 17207,
+        "x": 10.670266,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 17009,
+        "x": 10.670266,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+        "tick": 17317,
+        "x": 10.670266,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.51
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 17493.04,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:23.354577909Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 523,
+      "reference": {
+        "tick": 17386,
+        "x": 51.099804,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 17189,
+        "x": 51.099804,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+        "tick": 17497,
+        "x": 51.099804,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.42
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 17672.32,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:26.354843351Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 529,
+      "reference": {
+        "tick": 17566,
+        "x": 4.196565,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 17369,
+        "x": 4.196565,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+        "tick": 17677,
+        "x": 4.196565,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.16
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 17852.68,
+      "expected_observed_hp": 49,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:29.355162707Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 535,
+      "reference": {
+        "tick": 17746,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 49
+      },
+      "record": {
+        "tick": 17549,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 49
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+        "tick": 17857,
+        "x": 500,
+        "y": -1.8227824,
+        "hp": 49
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.84
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 18033.14,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:32.357107878Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 541,
+      "reference": {
+        "tick": 17927,
+        "x": 123.95531,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 17729,
+        "x": 123.95531,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+        "tick": 18037,
+        "x": 123.95531,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.89
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 18212.98,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:35.354249747Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 547,
+      "reference": {
+        "tick": 18106,
+        "x": 38.761185,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 17909,
+        "x": 38.761185,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+        "tick": 18217,
+        "x": 38.761185,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3217.75
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 18392.74,
+      "expected_observed_hp": 46,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:38.354014128Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 553,
+      "reference": {
+        "tick": 18286,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 46
+      },
+      "record": {
+        "tick": 18089,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 46
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+        "tick": 18397,
+        "x": 500,
+        "y": -2.2011862,
+        "hp": 46
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.99
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 18572.22,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:41.354628003Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 559,
+      "reference": {
+        "tick": 18465,
+        "x": 142.771,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18269,
+        "x": 142.771,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+        "tick": 18577,
+        "x": 142.771,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3213.37
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 18752.62,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:44.354349676Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 565,
+      "reference": {
+        "tick": 18646,
+        "x": 182.19525,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18449,
+        "x": 182.19525,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+        "tick": 18757,
+        "x": 182.19525,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.65
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 18933.66,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:47.354645095Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 571,
+      "reference": {
+        "tick": 18825,
+        "x": 173.51917,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18629,
+        "x": 173.51917,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+        "tick": 18937,
+        "x": 173.51917,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3208.35
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 19112.72,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:50.354456759Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 577,
+      "reference": {
+        "tick": 19007,
+        "x": 244.68526,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18809,
+        "x": 244.68526,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+        "tick": 19117,
+        "x": 244.68526,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3238.54
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 19292.96,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:53.354197251Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 583,
+      "reference": {
+        "tick": 19190,
+        "x": 269.35345,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 18989,
+        "x": 269.35345,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+        "tick": 19297,
+        "x": 269.35345,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3284.8
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 19472.74,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:56.35411117Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 589,
+      "reference": {
+        "tick": 19366,
+        "x": 235.65102,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19169,
+        "x": 235.65102,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+        "tick": 19477,
+        "x": 235.65102,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.89
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 19652.32,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:28:59.354764967Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 595,
+      "reference": {
+        "tick": 19546,
+        "x": 58.953556,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19349,
+        "x": 58.953556,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+        "tick": 19657,
+        "x": 58.953556,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.24
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 19832.38,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:02.354296451Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 601,
+      "reference": {
+        "tick": 19726,
+        "x": 338.7096,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19529,
+        "x": 338.7096,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+        "tick": 19837,
+        "x": 338.7096,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.7
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 20012.56,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:05.354641888Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 607,
+      "reference": {
+        "tick": 19906,
+        "x": 211.0498,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19709,
+        "x": 211.0498,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+        "tick": 20017,
+        "x": 211.0498,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.36
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 20192.86,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:08.354381203Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 613,
+      "reference": {
+        "tick": 20086,
+        "x": 12.989337,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 19889,
+        "x": 12.989337,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+        "tick": 20197,
+        "x": 12.989337,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.62
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 20372.56,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:11.354216052Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 619,
+      "reference": {
+        "tick": 20266,
+        "x": 373.76932,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20069,
+        "x": 373.76932,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+        "tick": 20377,
+        "x": 373.76932,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.78
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 20552.34,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:14.353833848Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 625,
+      "reference": {
+        "tick": 20448,
+        "x": 186.18883,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20249,
+        "x": 186.18883,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+        "tick": 20557,
+        "x": 186.18883,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3262.17
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 20732.66,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:17.355441182Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 631,
+      "reference": {
+        "tick": 20627,
+        "x": 224.02043,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20429,
+        "x": 224.02043,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+        "tick": 20737,
+        "x": 224.02043,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3240.56
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 20912.8,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:20.356306802Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 637,
+      "reference": {
+        "tick": 20806,
+        "x": 320.48572,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20609,
+        "x": 320.48572,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+        "tick": 20917,
+        "x": 320.48572,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.69
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 21093.22,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:23.355242799Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 643,
+      "reference": {
+        "tick": 20986,
+        "x": 72.77022,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20789,
+        "x": 72.77022,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+        "tick": 21105,
+        "x": 72.77022,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.76
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 21272.64,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:26.354529091Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 649,
+      "reference": {
+        "tick": 21168,
+        "x": 311.05438,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 20969,
+        "x": 311.05438,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+        "tick": 21277,
+        "x": 311.05438,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3258.47
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 21453.02,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:29.354170105Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 655,
+      "reference": {
+        "tick": 21347,
+        "x": 317.03125,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21149,
+        "x": 317.03125,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+        "tick": 21457,
+        "x": 317.03125,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.83
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 21633.16,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:32.358954859Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 661,
+      "reference": {
+        "tick": 21526,
+        "x": 312.70642,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21329,
+        "x": 312.70642,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+        "tick": 21637,
+        "x": 312.70642,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3214.05
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 21813.22,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:35.355433856Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 667,
+      "reference": {
+        "tick": 21706,
+        "x": 359.3433,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21509,
+        "x": 359.3433,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+        "tick": 21817,
+        "x": 359.3433,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3215.57
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 21993.16,
+      "expected_observed_hp": 90,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:38.356451496Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 673,
+      "reference": {
+        "tick": 21886,
+        "x": 399.77795,
+        "y": -0.27712122,
+        "hp": 90
+      },
+      "record": {
+        "tick": 21689,
+        "x": 399.77795,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+        "tick": 22005,
+        "x": 399.77795,
+        "y": -0.27712122,
+        "hp": 90
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3214.55
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 22172.8,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:41.354611952Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 679,
+      "reference": {
+        "tick": 22066,
+        "x": 352.8688,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 21869,
+        "x": 352.8688,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+        "tick": 22177,
+        "x": 352.8688,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.39
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 22352.5,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:44.354535898Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 685,
+      "reference": {
+        "tick": 22246,
+        "x": 239.52509,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22049,
+        "x": 239.52509,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+        "tick": 22357,
+        "x": 239.52509,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.46
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 22533.18,
+      "expected_observed_hp": 5,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:47.360335992Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 691,
+      "reference": {
+        "tick": 22431,
+        "x": 472.64072,
+        "y": -2.9282684,
+        "hp": 5
+      },
+      "record": {
+        "tick": 22229,
+        "x": 472.64072,
+        "y": -2.9282684,
+        "hp": 21
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+        "tick": 22537,
+        "x": 472.64072,
+        "y": -2.9282684,
+        "hp": 5
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3297.66
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 22712.38,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:50.356124346Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 697,
+      "reference": {
+        "tick": 22606,
+        "x": 387.10428,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22409,
+        "x": 387.10428,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+        "tick": 22717,
+        "x": 387.10428,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.88
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 22892.8,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:53.353855629Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 703,
+      "reference": {
+        "tick": 22786,
+        "x": 196.85107,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22589,
+        "x": 196.85107,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+        "tick": 22897,
+        "x": 196.85107,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.14
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 23073.06,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:56.353673044Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 709,
+      "reference": {
+        "tick": 22965,
+        "x": 0.7611914,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22769,
+        "x": 491.4595,
+        "y": -1.1813136,
+        "hp": 16
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+        "tick": 23077,
+        "x": 0.7611914,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3207.33
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 23253.1,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:29:59.356284742Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 715,
+      "reference": {
+        "tick": 23146,
+        "x": 36.053963,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 22949,
+        "x": 36.053963,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+        "tick": 23257,
+        "x": 36.053963,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3215.72
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 23433.1,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:02.359357684Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 721,
+      "reference": {
+        "tick": 23326,
+        "x": 34.11346,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23129,
+        "x": 34.11346,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+        "tick": 23437,
+        "x": 34.11346,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3215.64
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 23612.88,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:05.353712051Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 727,
+      "reference": {
+        "tick": 23505,
+        "x": 102.818214,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23309,
+        "x": 102.818214,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+        "tick": 23625,
+        "x": 102.818214,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3212.29
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 23792.3,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:08.356855894Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 733,
+      "reference": {
+        "tick": 23690,
+        "x": 122.76807,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23489,
+        "x": 122.76807,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+        "tick": 23797,
+        "x": 122.76807,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3296.14
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 23972.62,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:11.355663608Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 739,
+      "reference": {
+        "tick": 23866,
+        "x": 86.5302,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 23669,
+        "x": 86.5302,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+        "tick": 23977,
+        "x": 86.5302,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.34
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 24152.5,
+      "expected_observed_hp": 59,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:14.355217989Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 745,
+      "reference": {
+        "tick": 24046,
+        "x": 407.63278,
+        "y": -2.9282684,
+        "hp": 59
+      },
+      "record": {
+        "tick": 23849,
+        "x": 407.63278,
+        "y": -2.9282684,
+        "hp": 77
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+        "tick": 24157,
+        "x": 407.63278,
+        "y": -2.9282684,
+        "hp": 59
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.78
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 24333.04,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:17.368307047Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 751,
+      "reference": {
+        "tick": 24226,
+        "x": 133.88785,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24029,
+        "x": 133.88785,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+        "tick": 24337,
+        "x": 133.88785,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.69
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 24512.2,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:20.355135492Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 757,
+      "reference": {
+        "tick": 24406,
+        "x": 69.28697,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24209,
+        "x": 69.28697,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+        "tick": 24517,
+        "x": 69.28697,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.86
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 24692.62,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:23.354537649Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 763,
+      "reference": {
+        "tick": 24586,
+        "x": 361.32928,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24389,
+        "x": 361.32928,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+        "tick": 24697,
+        "x": 361.32928,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.46
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 24872.98,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:26.354264325Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 769,
+      "reference": {
+        "tick": 24766,
+        "x": 187.16821,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24569,
+        "x": 187.16821,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+        "tick": 24877,
+        "x": 187.16821,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.74
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 25052.72,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:29.354703353Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 775,
+      "reference": {
+        "tick": 24947,
+        "x": 52.720375,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24749,
+        "x": 52.720375,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+        "tick": 25057,
+        "x": 52.720375,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3239.3
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 25233.14,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:32.355660979Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 781,
+      "reference": {
+        "tick": 25127,
+        "x": 80.1001,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 24929,
+        "x": 80.1001,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+        "tick": 25237,
+        "x": 80.1001,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3231.34
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 25412.44,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:35.354693436Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 787,
+      "reference": {
+        "tick": 25306,
+        "x": 177.03766,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25109,
+        "x": 177.03766,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+        "tick": 25417,
+        "x": 177.03766,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.31
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 25592.82,
+      "expected_observed_hp": 33,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:38.355278191Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 793,
+      "reference": {
+        "tick": 25491,
+        "x": 420.45084,
+        "y": -1.1813136,
+        "hp": 33
+      },
+      "record": {
+        "tick": 25289,
+        "x": 420.45084,
+        "y": -1.1813136,
+        "hp": 51
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+        "tick": 25597,
+        "x": 420.45084,
+        "y": -1.1813136,
+        "hp": 33
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3303.72
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 25772.38,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:41.355613419Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 799,
+      "reference": {
+        "tick": 25666,
+        "x": 169.86267,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25469,
+        "x": 169.86267,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+        "tick": 25785,
+        "x": 169.86267,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.39
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 25952.5,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:44.353945873Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 805,
+      "reference": {
+        "tick": 25846,
+        "x": 178.32118,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25649,
+        "x": 178.32118,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+        "tick": 25957,
+        "x": 178.32118,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.05
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 26132.9,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:47.355647399Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 811,
+      "reference": {
+        "tick": 26027,
+        "x": 178.10217,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 25829,
+        "x": 178.10217,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+        "tick": 26137,
+        "x": 178.10217,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3236.35
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 26312.78,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:50.355131048Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 817,
+      "reference": {
+        "tick": 26207,
+        "x": 162.71942,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26009,
+        "x": 162.71942,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+        "tick": 26317,
+        "x": 162.71942,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3237.87
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 26492.68,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:53.354638518Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 823,
+      "reference": {
+        "tick": 26386,
+        "x": 272.02045,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26189,
+        "x": 272.02045,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+        "tick": 26497,
+        "x": 272.02045,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.36
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 26672.48,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:56.35438879Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 829,
+      "reference": {
+        "tick": 26564,
+        "x": 218.51642,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26369,
+        "x": 218.51642,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+        "tick": 26677,
+        "x": 218.51642,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3195.61
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 26852.98,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:30:59.354017521Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 835,
+      "reference": {
+        "tick": 26746,
+        "x": 111.031105,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26549,
+        "x": 111.031105,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+        "tick": 26857,
+        "x": 111.031105,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.98
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 27032.54,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:02.35597835Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 841,
+      "reference": {
+        "tick": 26927,
+        "x": 299.35654,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26729,
+        "x": 299.35654,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+        "tick": 27037,
+        "x": 299.35654,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3242.02
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 27212.4,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:05.354937503Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 847,
+      "reference": {
+        "tick": 27105,
+        "x": 243.49811,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 26909,
+        "x": 243.49811,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+        "tick": 27217,
+        "x": 243.49811,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3214.06
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 27392.56,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:08.354391438Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 853,
+      "reference": {
+        "tick": 27286,
+        "x": 80.35818,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 27089,
+        "x": 80.35818,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+        "tick": 27397,
+        "x": 80.35818,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.61
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 27573.56,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:11.371193571Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 859,
+      "reference": {
+        "tick": 27470,
+        "x": 349.433,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 27269,
+        "x": 349.433,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+        "tick": 27577,
+        "x": 349.433,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3274.81
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 27752.44,
+      "expected_observed_hp": 50,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:14.355623445Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 865,
+      "reference": {
+        "tick": 27646,
+        "x": 384.73004,
+        "y": 0.75008917,
+        "hp": 50
+      },
+      "record": {
+        "tick": 27449,
+        "x": 384.73004,
+        "y": 0.75008917,
+        "hp": 68
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+        "tick": 27757,
+        "x": 384.73004,
+        "y": 0.75008917,
+        "hp": 50
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.38
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 27933.06,
+      "expected_observed_hp": 52,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:17.35600246Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 871,
+      "reference": {
+        "tick": 27828,
+        "x": 382.78928,
+        "y": -2.2011862,
+        "hp": 52
+      },
+      "record": {
+        "tick": 27629,
+        "x": 382.78928,
+        "y": -2.2011862,
+        "hp": 70
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+        "tick": 27937,
+        "x": 382.78928,
+        "y": -2.2011862,
+        "hp": 52
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3252
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 28112.56,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:20.353958912Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 877,
+      "reference": {
+        "tick": 28009,
+        "x": 3.953867,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 27809,
+        "x": 3.953867,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+        "tick": 28117,
+        "x": 3.953867,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3279.04
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 28292.98,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:23.357530289Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 883,
+      "reference": {
+        "tick": 28186,
+        "x": 23.190847,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 27989,
+        "x": 23.190847,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+        "tick": 28297,
+        "x": 23.190847,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3217.47
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 28472.8,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:26.35463074Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 889,
+      "reference": {
+        "tick": 28366,
+        "x": 0.10367395,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 28169,
+        "x": 435.2122,
+        "y": 0.8820281,
+        "hp": 9
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+        "tick": 28477,
+        "x": 0.10367395,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.37
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 28652.72,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:29.361707211Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 895,
+      "reference": {
+        "tick": 28529,
+        "x": 295.1951,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 28349,
+        "x": 295.1951,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+        "tick": 28657,
+        "x": 295.1951,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 2938.29
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 28832.96,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:32.359605377Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 901,
+      "reference": {
+        "tick": 28727,
+        "x": 34.40608,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 28529,
+        "x": 34.40608,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+        "tick": 28837,
+        "x": 34.40608,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3234.39
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 29013.02,
+      "expected_observed_hp": 12,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:35.35507249Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 907,
+      "reference": {
+        "tick": 28907,
+        "x": 417.96738,
+        "y": -2.9282684,
+        "hp": 12
+      },
+      "record": {
+        "tick": 28709,
+        "x": 417.96738,
+        "y": -2.9282684,
+        "hp": 30
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+        "tick": 29017,
+        "x": 417.96738,
+        "y": -2.9282684,
+        "hp": 12
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3234.93
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 29192.74,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:38.354559272Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 913,
+      "reference": {
+        "tick": 29086,
+        "x": 238.70056,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 28889,
+        "x": 238.70056,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+        "tick": 29197,
+        "x": 238.70056,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.44
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 29373.2,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:41.35438552Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 919,
+      "reference": {
+        "tick": 29267,
+        "x": 91.19743,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29069,
+        "x": 91.19743,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+        "tick": 29377,
+        "x": 91.19743,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.61
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 29552.44,
+      "expected_observed_hp": 28,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:44.354539526Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 925,
+      "reference": {
+        "tick": 29446,
+        "x": 401.39874,
+        "y": 0.75008917,
+        "hp": 28
+      },
+      "record": {
+        "tick": 29249,
+        "x": 401.39874,
+        "y": 0.75008917,
+        "hp": 49
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+        "tick": 29557,
+        "x": 401.39874,
+        "y": 0.75008917,
+        "hp": 28
+      },
+      "damaged_by": [
+        "hp",
+        "self_seen"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.46
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 29732.4,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:47.355116179Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 931,
+      "reference": {
+        "tick": 29625,
+        "x": 2.691401,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29429,
+        "x": 428.7815,
+        "y": -0.27712122,
+        "hp": 16
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+        "tick": 29737,
+        "x": 2.691401,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3211.88
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 29912.5,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:50.354435567Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 937,
+      "reference": {
+        "tick": 29806,
+        "x": 79.17034,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29609,
+        "x": 79.17034,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+        "tick": 29917,
+        "x": 79.17034,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.56
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 30092.62,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:53.354632108Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 943,
+      "reference": {
+        "tick": 29986,
+        "x": 322.09634,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29789,
+        "x": 322.09634,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+        "tick": 30097,
+        "x": 322.09634,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.37
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 30272.96,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:56.35504273Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 949,
+      "reference": {
+        "tick": 30167,
+        "x": 74.387184,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 29969,
+        "x": 74.387184,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+        "tick": 30277,
+        "x": 74.387184,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.96
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 30452.44,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:31:59.354683815Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 955,
+      "reference": {
+        "tick": 30346,
+        "x": 79.86333,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30149,
+        "x": 79.86333,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+        "tick": 30457,
+        "x": 79.86333,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.32
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 30632.48,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:02.355050118Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 961,
+      "reference": {
+        "tick": 30527,
+        "x": 84.69697,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30329,
+        "x": 84.69697,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+        "tick": 30637,
+        "x": 84.69697,
+        "y": -2.2011862,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3241.95
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 30812.92,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:05.354934464Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 967,
+      "reference": {
+        "tick": 30706,
+        "x": 65.02379,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30509,
+        "x": 65.02379,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+        "tick": 30817,
+        "x": 65.02379,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.07
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 30992.6,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:08.356386492Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 973,
+      "reference": {
+        "tick": 30887,
+        "x": 176.4827,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30689,
+        "x": 176.4827,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+        "tick": 30997,
+        "x": 176.4827,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3240.61
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 31172.84,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:11.354376299Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 979,
+      "reference": {
+        "tick": 31067,
+        "x": 121.04044,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "record": {
+        "tick": 30869,
+        "x": 121.04044,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+        "tick": 31177,
+        "x": 121.04044,
+        "y": -1.329553,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3236.62
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 31352.5,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:14.354425322Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 985,
+      "reference": {
+        "tick": 31246,
+        "x": 25.656065,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31049,
+        "x": 25.656065,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+        "tick": 31357,
+        "x": 25.656065,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.57
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 31532.54,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:17.354472418Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 991,
+      "reference": {
+        "tick": 31427,
+        "x": 200.38379,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31229,
+        "x": 200.38379,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+        "tick": 31537,
+        "x": 200.38379,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3241.53
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 31712.98,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:20.355429285Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 997,
+      "reference": {
+        "tick": 31606,
+        "x": 32.4371,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31409,
+        "x": 32.4371,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+        "tick": 31717,
+        "x": 32.4371,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.57
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 31893.08,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:23.358107015Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1003,
+      "reference": {
+        "tick": 31790,
+        "x": -0.4963959,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31593,
+        "x": -0.4963959,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+        "tick": 31897,
+        "x": -0.4963959,
+        "y": 1.8465755,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3282.89
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 32072.74,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:26.353968485Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1009,
+      "reference": {
+        "tick": 31966,
+        "x": 60.603374,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31769,
+        "x": 60.603374,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+        "tick": 32077,
+        "x": 60.603374,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.03
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 32253.26,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:29.356637635Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1015,
+      "reference": {
+        "tick": 32147,
+        "x": 304.85342,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 31949,
+        "x": 304.85342,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+        "tick": 32257,
+        "x": 304.85342,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.36
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 32432.9,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:32.356402061Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1021,
+      "reference": {
+        "tick": 32327,
+        "x": 301.43262,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 32129,
+        "x": 301.43262,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+        "tick": 32437,
+        "x": 301.43262,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3235.6
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 32613.08,
+      "expected_observed_hp": 66,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:35.35459617Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1027,
+      "reference": {
+        "tick": 32507,
+        "x": 352.62607,
+        "y": -2.9282684,
+        "hp": 66
+      },
+      "record": {
+        "tick": 32309,
+        "x": 352.62607,
+        "y": -2.9282684,
+        "hp": 84
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+        "tick": 32617,
+        "x": 352.62607,
+        "y": -2.9282684,
+        "hp": 66
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3232.4
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 32793.2,
+      "expected_observed_hp": 24,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:38.358112616Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1033,
+      "reference": {
+        "tick": 32687,
+        "x": 371.8654,
+        "y": 2.3363197,
+        "hp": 24
+      },
+      "record": {
+        "tick": 32489,
+        "x": 371.8654,
+        "y": 2.3363197,
+        "hp": 42
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+        "tick": 32797,
+        "x": 371.8654,
+        "y": 2.3363197,
+        "hp": 24
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3229.89
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 32972.84,
+      "expected_observed_hp": 52,
+      "boundary_events": 3,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:41.355925364Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1039,
+      "reference": {
+        "tick": 32867,
+        "x": 348.44205,
+        "y": -1.1813136,
+        "hp": 52
+      },
+      "record": {
+        "tick": 32669,
+        "x": 348.44205,
+        "y": -1.1813136,
+        "hp": 73
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+        "tick": 32977,
+        "x": 348.44205,
+        "y": -1.1813136,
+        "hp": 52
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3236.07
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 33152.92,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:44.355331944Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1045,
+      "reference": {
+        "tick": 33046,
+        "x": 208.86029,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 32849,
+        "x": 208.86029,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+        "tick": 33157,
+        "x": 208.86029,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.67
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 33332.36,
+      "expected_observed_hp": 13,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:47.356285909Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1051,
+      "reference": {
+        "tick": 33227,
+        "x": 383.08194,
+        "y": 0.62047756,
+        "hp": 13
+      },
+      "record": {
+        "tick": 33029,
+        "x": 383.08194,
+        "y": 0.62047756,
+        "hp": 31
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+        "tick": 33337,
+        "x": 383.08194,
+        "y": 0.62047756,
+        "hp": 13
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3245.71
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 33512.48,
+      "expected_observed_hp": 82,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:50.355592318Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1057,
+      "reference": {
+        "tick": 33404,
+        "x": 321.76297,
+        "y": 2.4267957,
+        "hp": 82
+      },
+      "record": {
+        "tick": 33209,
+        "x": 321.76297,
+        "y": 2.4267957,
+        "hp": 98
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+        "tick": 33517,
+        "x": 321.76297,
+        "y": 2.4267957,
+        "hp": 82
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3192.41
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 33692.68,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:53.354866274Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1063,
+      "reference": {
+        "tick": 33586,
+        "x": 158.81711,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 33389,
+        "x": 158.81711,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+        "tick": 33697,
+        "x": 158.81711,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3223.13
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 33873.04,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:56.354343885Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1069,
+      "reference": {
+        "tick": 33766,
+        "x": 30.387344,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 33569,
+        "x": 30.387344,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+        "tick": 33877,
+        "x": 30.387344,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3217.66
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 34052.68,
+      "expected_observed_hp": 78,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:32:59.355169489Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1075,
+      "reference": {
+        "tick": 33946,
+        "x": 322.95578,
+        "y": -2.9282684,
+        "hp": 78
+      },
+      "record": {
+        "tick": 33749,
+        "x": 322.95578,
+        "y": -2.9282684,
+        "hp": 96
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+        "tick": 34057,
+        "x": 322.95578,
+        "y": -2.9282684,
+        "hp": 78
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.83
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 34232.62,
+      "expected_observed_hp": 44,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:02.355261332Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1081,
+      "reference": {
+        "tick": 34126,
+        "x": 351.36346,
+        "y": -0.5917022,
+        "hp": 44
+      },
+      "record": {
+        "tick": 33929,
+        "x": 351.36346,
+        "y": -0.5917022,
+        "hp": 62
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+        "tick": 34237,
+        "x": 351.36346,
+        "y": -0.5917022,
+        "hp": 44
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3226.74
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 34412.46,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:05.354786786Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1087,
+      "reference": {
+        "tick": 34305,
+        "x": 16.953852,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34109,
+        "x": 16.953852,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+        "tick": 34417,
+        "x": 16.953852,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3211.21
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 34592.6,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:08.361839968Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1093,
+      "reference": {
+        "tick": 34487,
+        "x": 241.42796,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34289,
+        "x": 241.42796,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+        "tick": 34597,
+        "x": 241.42796,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3240.16
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 34772.3,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:11.357596468Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1099,
+      "reference": {
+        "tick": 34670,
+        "x": 14.655997,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34469,
+        "x": 14.655997,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+        "tick": 34777,
+        "x": 14.655997,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3295.4
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 34953.16,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:14.35417208Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1105,
+      "reference": {
+        "tick": 34846,
+        "x": 20.520391,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34649,
+        "x": 20.520391,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+        "tick": 34957,
+        "x": 20.520391,
+        "y": 1.1135179,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3217.83
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 35132.88,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:17.354707799Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1111,
+      "reference": {
+        "tick": 35025,
+        "x": 22.433355,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "record": {
+        "tick": 34829,
+        "x": 22.433355,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+        "tick": 35137,
+        "x": 22.433355,
+        "y": -0.27712122,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3203.29
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 35313.26,
+      "expected_observed_hp": 2,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:20.356771928Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1117,
+      "reference": {
+        "tick": 35207,
+        "x": 413.70383,
+        "y": 2.3363197,
+        "hp": 2
+      },
+      "record": {
+        "tick": 35009,
+        "x": 413.70383,
+        "y": 2.3363197,
+        "hp": 18
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+        "tick": 35317,
+        "x": 413.70383,
+        "y": 2.3363197,
+        "hp": 2
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.23
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 35492.34,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:23.354674288Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1123,
+      "reference": {
+        "tick": 35385,
+        "x": 113.69194,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 35189,
+        "x": 113.69194,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+        "tick": 35497,
+        "x": 113.69194,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3212.33
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 35673.04,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:26.354175616Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1129,
+      "reference": {
+        "tick": 35566,
+        "x": 59.983757,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "record": {
+        "tick": 35369,
+        "x": 59.983757,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+        "tick": 35677,
+        "x": 59.983757,
+        "y": -0.9440544,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3219.82
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 35852.8,
+      "expected_observed_hp": 13,
+      "boundary_events": 3,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:29.355675293Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1135,
+      "reference": {
+        "tick": 35746,
+        "x": 374.33087,
+        "y": 0.62047756,
+        "hp": 13
+      },
+      "record": {
+        "tick": 35549,
+        "x": 374.33087,
+        "y": 0.62047756,
+        "hp": 34
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+        "tick": 35857,
+        "x": 374.33087,
+        "y": 0.62047756,
+        "hp": 13
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.32
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 36032.74,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:32.355929118Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1141,
+      "reference": {
+        "tick": 35926,
+        "x": 139.53119,
+        "y": 0,
+        "hp": 100
+      },
+      "record": {
+        "tick": 35729,
+        "x": 139.53119,
+        "y": 0,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+        "tick": 36037,
+        "x": 139.53119,
+        "y": 0,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.07
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 36212.96,
+      "expected_observed_hp": 4,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:35.355239299Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1147,
+      "reference": {
+        "tick": 36107,
+        "x": 381.1127,
+        "y": -1.1813136,
+        "hp": 4
+      },
+      "record": {
+        "tick": 35909,
+        "x": 381.1127,
+        "y": -1.1813136,
+        "hp": 22
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+        "tick": 36217,
+        "x": 381.1127,
+        "y": -1.1813136,
+        "hp": 4
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.76
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 36393.14,
+      "expected_observed_hp": 40,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:38.355164761Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1153,
+      "reference": {
+        "tick": 36287,
+        "x": 348.17526,
+        "y": 1.8465755,
+        "hp": 40
+      },
+      "record": {
+        "tick": 36089,
+        "x": 348.17526,
+        "y": 1.8465755,
+        "hp": 58
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+        "tick": 36397,
+        "x": 348.17526,
+        "y": 1.8465755,
+        "hp": 40
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3231.84
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 36572.68,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:41.353735084Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1159,
+      "reference": {
+        "tick": 36466,
+        "x": 3.4278572,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 36269,
+        "x": 3.4278572,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00000",
+        "tick": 36577,
+        "x": 3.4278572,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.26
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 36753.14,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:44.35470104Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1165,
+      "reference": {
+        "tick": 36647,
+        "x": 242.42244,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "record": {
+        "tick": 36449,
+        "x": 242.42244,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00001",
+        "tick": 36757,
+        "x": 242.42244,
+        "y": 2.4267957,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.3
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 36932.56,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:47.354558902Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1171,
+      "reference": {
+        "tick": 36826,
+        "x": 243.35258,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 36629,
+        "x": 243.35258,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00002",
+        "tick": 36937,
+        "x": 243.35258,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3224.44
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 37112.2,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:50.355087247Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1177,
+      "reference": {
+        "tick": 37006,
+        "x": 288.19424,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 36809,
+        "x": 288.19424,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+        "tick": 37117,
+        "x": 288.19424,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3230.91
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 37292.6,
+      "expected_observed_hp": 49,
+      "boundary_events": 3,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:53.354048279Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1183,
+      "reference": {
+        "tick": 37187,
+        "x": 328.38922,
+        "y": -1.8227824,
+        "hp": 49
+      },
+      "record": {
+        "tick": 36989,
+        "x": 328.38922,
+        "y": -1.8227824,
+        "hp": 70
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+        "tick": 37297,
+        "x": 328.38922,
+        "y": -1.8227824,
+        "hp": 49
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3240.95
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 37472.98,
+      "expected_observed_hp": 93,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:56.354638519Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1189,
+      "reference": {
+        "tick": 37366,
+        "x": 299.37146,
+        "y": -1.329553,
+        "hp": 93
+      },
+      "record": {
+        "tick": 37169,
+        "x": 299.37146,
+        "y": -1.329553,
+        "hp": 99
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00005",
+        "tick": 37477,
+        "x": 299.37146,
+        "y": -1.329553,
+        "hp": 93
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3218.36
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 37653.08,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:33:59.356391415Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1195,
+      "reference": {
+        "tick": 37547,
+        "x": 146.53033,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 37349,
+        "x": 146.53033,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00006",
+        "tick": 37657,
+        "x": 146.53033,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3232.61
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 37833.02,
+      "expected_observed_hp": 39,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:02.35761842Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1201,
+      "reference": {
+        "tick": 37727,
+        "x": 338.0338,
+        "y": -2.2011862,
+        "hp": 39
+      },
+      "record": {
+        "tick": 37529,
+        "x": 338.0338,
+        "y": -2.2011862,
+        "hp": 57
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00007",
+        "tick": 37837,
+        "x": 338.0338,
+        "y": -2.2011862,
+        "hp": 39
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3233.38
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 38012.2,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:05.355091025Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1207,
+      "reference": {
+        "tick": 37906,
+        "x": 274.7664,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "record": {
+        "tick": 37709,
+        "x": 274.7664,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00008",
+        "tick": 38017,
+        "x": 274.7664,
+        "y": -1.1813136,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3231.91
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 38192.74,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:08.355874094Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1213,
+      "reference": {
+        "tick": 38086,
+        "x": 106.69173,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "record": {
+        "tick": 37889,
+        "x": 106.69173,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00009",
+        "tick": 38197,
+        "x": 106.69173,
+        "y": 2.3363197,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3222.13
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 38372.66,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:11.356397042Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1219,
+      "reference": {
+        "tick": 38267,
+        "x": -0.67731655,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "record": {
+        "tick": 38069,
+        "x": 379.06268,
+        "y": 0.75008917,
+        "hp": 13
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00010",
+        "tick": 38377,
+        "x": -0.67731655,
+        "y": 0.62047756,
+        "hp": 100
+      },
+      "damaged_by": [
+        "hp",
+        "position"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3239.6
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 38552.44,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:14.353627679Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1225,
+      "reference": {
+        "tick": 38446,
+        "x": 278.7165,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "record": {
+        "tick": 38249,
+        "x": 278.7165,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00011",
+        "tick": 38557,
+        "x": 278.7165,
+        "y": -1.8227824,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3228.37
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 38733.16,
+      "expected_observed_hp": 72,
+      "boundary_events": 3,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:17.356842759Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1231,
+      "reference": {
+        "tick": 38626,
+        "x": 310.17062,
+        "y": 1.8465755,
+        "hp": 72
+      },
+      "record": {
+        "tick": 38429,
+        "x": 310.17062,
+        "y": 1.8465755,
+        "hp": 92
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+        "tick": 38737,
+        "x": 310.17062,
+        "y": 1.8465755,
+        "hp": 72
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3215.16
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 38912.86,
+      "expected_observed_hp": 16,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:20.35487129Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1237,
+      "reference": {
+        "tick": 38806,
+        "x": 365.62766,
+        "y": -2.9282684,
+        "hp": 16
+      },
+      "record": {
+        "tick": 38609,
+        "x": 365.62766,
+        "y": -2.9282684,
+        "hp": 34
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00013",
+        "tick": 38917,
+        "x": 365.62766,
+        "y": -2.9282684,
+        "hp": 16
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3220.13
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 39092.98,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:23.355415425Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1243,
+      "reference": {
+        "tick": 38986,
+        "x": 191.35576,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "record": {
+        "tick": 38789,
+        "x": 191.35576,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+        "tick": 39097,
+        "x": 191.35576,
+        "y": -0.5917022,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.58
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 39273.1,
+      "expected_observed_hp": 15,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:26.355246065Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1249,
+      "reference": {
+        "tick": 39166,
+        "x": 363.32953,
+        "y": 0.62047756,
+        "hp": 15
+      },
+      "record": {
+        "tick": 38969,
+        "x": 363.32953,
+        "y": 0.62047756,
+        "hp": 33
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+        "tick": 39277,
+        "x": 363.32953,
+        "y": 0.62047756,
+        "hp": 15
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3216.75
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 39452.7,
+      "expected_observed_hp": 10,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:29.355572967Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1255,
+      "reference": {
+        "tick": 39327,
+        "x": 369.1946,
+        "y": 1.1135179,
+        "hp": 10
+      },
+      "record": {
+        "tick": 39149,
+        "x": 369.1946,
+        "y": 1.1135179,
+        "hp": 25
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00016",
+        "tick": 39457,
+        "x": 369.1946,
+        "y": 1.1135179,
+        "hp": 10
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 2905.43
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 39633.24,
+      "expected_observed_hp": 4,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:32.361417881Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1261,
+      "reference": {
+        "tick": 39528,
+        "x": 371.1078,
+        "y": -0.27712122,
+        "hp": 4
+      },
+      "record": {
+        "tick": 39329,
+        "x": 371.1078,
+        "y": -0.27712122,
+        "hp": 25
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00017",
+        "tick": 39637,
+        "x": 371.1078,
+        "y": -0.27712122,
+        "hp": 4
+      },
+      "damaged_by": [
+        "hp",
+        "self_seen"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3246.58
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 39813.08,
+      "expected_observed_hp": 30,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:35.355679195Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1267,
+      "reference": {
+        "tick": 39707,
+        "x": 349.3924,
+        "y": 0.75008917,
+        "hp": 30
+      },
+      "record": {
+        "tick": 39509,
+        "x": 349.3924,
+        "y": 0.75008917,
+        "hp": 48
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00018",
+        "tick": 39817,
+        "x": 349.3924,
+        "y": 0.75008917,
+        "hp": 30
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3232.32
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 39993,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:38.356154062Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1273,
+      "reference": {
+        "tick": 39885,
+        "x": 73.7205,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "record": {
+        "tick": 39689,
+        "x": 73.7205,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+        "tick": 39997,
+        "x": 73.7205,
+        "y": 0.75008917,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3199.85
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 40172.5,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:41.356787446Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1279,
+      "reference": {
+        "tick": 40066,
+        "x": 14.287184,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "record": {
+        "tick": 39869,
+        "x": 14.287184,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00020",
+        "tick": 40177,
+        "x": 14.287184,
+        "y": -2.9282684,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3225.21
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 40352.38,
+      "expected_observed_hp": 39,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:44.354538724Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1285,
+      "reference": {
+        "tick": 40246,
+        "x": 337.36707,
+        "y": -2.2011862,
+        "hp": 39
+      },
+      "record": {
+        "tick": 40049,
+        "x": 337.36707,
+        "y": -2.2011862,
+        "hp": 57
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00021",
+        "tick": 40357,
+        "x": 337.36707,
+        "y": -2.2011862,
+        "hp": 39
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3227.46
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 40533.26,
+      "expected_observed_hp": 100,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:47.355501078Z",
+      "class": "clean_pass",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1291,
+      "reference": {
+        "tick": 40427,
+        "x": 93.19707,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "record": {
+        "tick": 40229,
+        "x": 93.19707,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00022",
+        "tick": 40537,
+        "x": 93.19707,
+        "y": 0.8820281,
+        "hp": 100
+      },
+      "distance_units": 0,
+      "line_minus_drop_ms": 3231.5
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 40712.46,
+      "expected_observed_hp": 31,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:50.354852737Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1297,
+      "reference": {
+        "tick": 40605,
+        "x": 342.71008,
+        "y": -1.329553,
+        "hp": 31
+      },
+      "record": {
+        "tick": 40409,
+        "x": 342.71008,
+        "y": -1.329553,
+        "hp": 49
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00023",
+        "tick": 40717,
+        "x": 342.71008,
+        "y": -1.329553,
+        "hp": 31
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3209.15
+    },
+    {
+      "observer_covered": true,
+      "estimated_reattach_tick": 40893.22,
+      "expected_observed_hp": 65,
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+      "mode": "abrupt",
+      "drop_utc": "2026-12-22T18:34:53.35428623Z",
+      "class": "damaged_restored",
+      "candidates": 1,
+      "kind": "hold",
+      "hold_line": 1303,
+      "reference": {
+        "tick": 40786,
+        "x": 311.62106,
+        "y": -2.9282684,
+        "hp": 65
+      },
+      "record": {
+        "tick": 40589,
+        "x": 311.62106,
+        "y": -2.9282684,
+        "hp": 83
+      },
+      "after": {
+        "ok": true,
+        "id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00024",
+        "tick": 40897,
+        "x": 311.62106,
+        "y": -2.9282684,
+        "hp": 65
+      },
+      "damaged_by": [
+        "hp"
+      ],
+      "distance_units": 0,
+      "line_minus_drop_ms": 3221.71
+    }
+  ],
+  "pass": true
+}

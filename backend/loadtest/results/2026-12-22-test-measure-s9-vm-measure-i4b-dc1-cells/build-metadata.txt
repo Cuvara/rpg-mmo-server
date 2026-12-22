@@ -1,0 +1,62 @@
+generator_commit=ce7ea4e50b05b56dc9251369e2565d3d70ce14cd
+generator_short_sha=ce7ea4e5
+preregistration_commit=8554a2234b2aae122c605bacc4fc3daa41086814
+build_command=CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o <temporary binary> ./cmd/<loadtest|churnjudge>
+built_before_worker_edits=true
+go_version=go1.27.0
+binary=loadtest sha256=1476aaf2bfd6690e9e37af09812934d148af0c0f86e85403f4e04c664c6d0a42
+	path	github.com/duycuong/rpg-mmo/loadtest/cmd/loadtest
+	mod	github.com/duycuong/rpg-mmo/loadtest	(devel)	
+	dep	github.com/duycuong/rpg-mmo/shared	v0.0.0
+	=>	../shared	(devel)	
+	
+	dep	github.com/klauspost/cpuid/v2	v2.2.10	h1:tBs3QSyvjDyFTq3uoc/9xFpCuOsJQFNPiAhYdw2skhE=
+	dep	github.com/klauspost/reedsolomon	v1.12.0	h1:I5FEp3xSwVCcEh3F5A7dofEfhXdF/bWhQWPH+XwBFno=
+	dep	github.com/pkg/errors	v0.9.1	h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
+	dep	github.com/tjfoc/gmsm	v1.4.1	h1:aMe1GlZb+0bLjn+cKTPEvvn9oUEBlJitaZiiBwsbgho=
+	dep	github.com/xtaci/kcp-go/v5	v5.6.72	h1:FLaQPalgpufJYQRk0OK+gErEhXGLUPjv6FSRPrFR8Lk=
+	dep	golang.org/x/crypto	v0.45.0	h1:jMBrvKuj23MTlT0bQEOBcAE0mjg8mK9RXFhRH6nyF3Q=
+	dep	golang.org/x/net	v0.47.0	h1:Mx+4dIFzqraBXUugkia1OOvlD6LemFo1ALMHjrXDOhY=
+	dep	golang.org/x/sys	v0.38.0	h1:3yZWxaJjBmCWXqhN1qh02AkOnCQ1poK6oF+a7xWL6Gc=
+	dep	golang.org/x/time	v0.14.0	h1:MRx4UaLrDotUKUdCIqzPC48t1Y9hANFKIRpNx+Te8PI=
+	dep	google.golang.org/protobuf	v1.36.6	h1:z1NpPI8ku2WgiWnf+t9wTPsn6eP1L7ksHUlkfLvd9xY=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	DefaultGODEBUG=tracebacklabels=0,x509sslcertoverrideplatform=0
+	build	CGO_ENABLED=0
+	build	GOARCH=amd64
+	build	GOOS=linux
+	build	GOAMD64=v1
+	build	vcs=git
+	build	vcs.revision=ce7ea4e50b05b56dc9251369e2565d3d70ce14cd
+	build	vcs.time=2026-12-22T17:55:53Z
+	build	vcs.modified=false
+binary=churnjudge sha256=32015971ba96a806bdbc2202c0d45c143920713e692ba37c47184042001c9a38
+	path	github.com/duycuong/rpg-mmo/loadtest/cmd/churnjudge
+	mod	github.com/duycuong/rpg-mmo/loadtest	(devel)	
+	dep	github.com/duycuong/rpg-mmo/shared	v0.0.0
+	=>	../shared	(devel)	
+	
+	dep	github.com/klauspost/cpuid/v2	v2.2.10	h1:tBs3QSyvjDyFTq3uoc/9xFpCuOsJQFNPiAhYdw2skhE=
+	dep	github.com/klauspost/reedsolomon	v1.12.0	h1:I5FEp3xSwVCcEh3F5A7dofEfhXdF/bWhQWPH+XwBFno=
+	dep	github.com/pkg/errors	v0.9.1	h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
+	dep	github.com/tjfoc/gmsm	v1.4.1	h1:aMe1GlZb+0bLjn+cKTPEvvn9oUEBlJitaZiiBwsbgho=
+	dep	github.com/xtaci/kcp-go/v5	v5.6.72	h1:FLaQPalgpufJYQRk0OK+gErEhXGLUPjv6FSRPrFR8Lk=
+	dep	golang.org/x/crypto	v0.45.0	h1:jMBrvKuj23MTlT0bQEOBcAE0mjg8mK9RXFhRH6nyF3Q=
+	dep	golang.org/x/net	v0.47.0	h1:Mx+4dIFzqraBXUugkia1OOvlD6LemFo1ALMHjrXDOhY=
+	dep	golang.org/x/sys	v0.38.0	h1:3yZWxaJjBmCWXqhN1qh02AkOnCQ1poK6oF+a7xWL6Gc=
+	dep	golang.org/x/time	v0.14.0	h1:MRx4UaLrDotUKUdCIqzPC48t1Y9hANFKIRpNx+Te8PI=
+	dep	google.golang.org/protobuf	v1.36.6	h1:z1NpPI8ku2WgiWnf+t9wTPsn6eP1L7ksHUlkfLvd9xY=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	DefaultGODEBUG=tracebacklabels=0,x509sslcertoverrideplatform=0
+	build	CGO_ENABLED=0
+	build	GOARCH=amd64
+	build	GOOS=linux
+	build	GOAMD64=v1
+	build	vcs=git
+	build	vcs.revision=ce7ea4e50b05b56dc9251369e2565d3d70ce14cd
+	build	vcs.time=2026-12-22T17:55:53Z
+	build	vcs.modified=false

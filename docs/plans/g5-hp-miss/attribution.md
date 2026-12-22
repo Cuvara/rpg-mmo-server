@@ -60,3 +60,47 @@ not record `GameEvent`s). The record must not call it proven. So the task does (
 DAMAGE events (from the snapshots of every bot that can see the victim). churnjudge then compares against the
 server-side hp at resume (hold-start hp minus observed damage plus observed heals between reattach and the first observation).
 DC1 is then re-run once, with DC0 as the same-session control.
+
+## 2026-12-22 update: four extra DC1 cells, combined count
+
+Record: `backend/docs/measurements/2026-12-22-g5-dc1-cells.md` (sections 4-7). Results:
+`backend/loadtest/results/2026-12-22-test-measure-s9-vm-measure-i4b-dc1-cells/`. The 2026-12-21 note above
+("DC1 is then re-run once") was extended on the run lead's 2026-12-21 decision to take 3-5 extra DC1 cells; that was done
+on 2026-12-22 (generator `ce7ea4e5`, server revision `358aad27`, run window 2026-12-22T18:09:47.809Z to 19:20:10Z).
+
+Runs, all valid and included, 200 evaluated samples each, same instrument as 2026-12-21:
+
+| Cell | Run id | HP differences | Distinct DAMAGE / HEAL | Delayed handshakes (>= 100 ms) | Damage during hold |
+|---|---|---|---|---|---|
+| DC0 control | `g5-dc1-cells-dc0-20261222T181023Z` | 0 | 11761 / 0 | 0 of 200 | 0 |
+| DC1a | `g5-dc1-cells-dc1a-20261222T182408Z` | 0 | 12289 / 0 | 6 of 200 | 0 |
+| DC1b | `g5-dc1-cells-dc1b-20261222T183754Z` | 0 | 11766 / 0 | 8 of 200 | 0 |
+| DC1c | `g5-dc1-cells-dc1c-20261222T185146Z` | 0 | 11423 / 0 | 8 of 200 | 0 |
+| DC1d | `g5-dc1-cells-dc1d-20261222T190548Z` | 0 | 11521 / 0 | 10 of 200 | 0 |
+
+Combined count (record section 6, rule of section 3.5): DC1 runs after 2026-12-14 are the 2026-12-21 run
+`g5-dc1-rerun-dc1-20261221T040552Z` plus DC1a-d. **Not reproduced in K = 5 of M = 5 DC1 runs after 2026-12-14,
+N = 1000 evaluated samples, D = 0, E = 0, U = 0, C = 0.** Rule-of-three 95 % upper bound on the per-sample rate of
+unexplained or coverage-unknown differences: 3/1000 = 0.30 %, next to the 2026-12-14 point rate 1/199 = 0.50 %. If
+the true rate were 1/199, the chance of 0 differences in 1000 samples would be 0.65 %. The DC0 pool (three runs, 600
+samples) also has 0 differences and is never pooled with DC1.
+
+What this shows:
+
+- Under this cell shape (25 sealed direct-join Go bots, abrupt churn, 5 % generator-ingress loss, one shared-host server
+  container) the rate of an unexplained hp difference is bounded at 0.30 % (95 %, rule of three), and no hold defect
+  (0 damage events during the hold in all five cells) and no restore defect appeared.
+- The instrument was live: 11423 to 12289 distinct DAMAGE events per cell, observer coverage 196 to 200 of 200, and 6
+  to 10 delayed-handshake samples per DC1 cell (the pre-registered 3-10 % band, 6 to 20 of 200, was met by DC1a-d at
+  the 3 % to 5 % level), none of which changed hp.
+
+What this does not show:
+
+- It does not explain or refute the 2026-12-14 sample `00020` (hp 17 to 16, tick 17421 to 17541, handshake delayed 203
+  ms). **`00020` stays unattributed**: it has no per-entity event trace and no new cell produced a difference.
+- No hp difference occurred, so the event rule (outcome a or b) was not exercised on a real difference. Hypothesis (a),
+  post-resume combat in the reattach-to-keyframe window, is neither confirmed nor ruled out; the hypothesis above is
+  unchanged and is still a reading from timing and code. Pre-registered H-low (a true rate well below 1/199) is the
+  reading these data fit; H-a (an explained difference in a new cell) did not occur.
+- It does not cover the Unity rendered client, a WAN path, dungeon holds or map transfer. G5 stays open for the Unity
+  rendered-client churn run. Tick and CPU values are lower bounds on a shared host; no capacity claim.
