@@ -15,6 +15,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `EconomyLevels`, `MapGeometryValidation`). Values are static properties, never `const`, so
   a replaced body is not baked into compiled callers. The change is additive: no rule member
   changed and golden vectors are unchanged. Nothing calls the hooks yet.
+- Customer command hooks (ADR-36). `GameplayOpcodes` gains the reserved customer ranges as
+  `const uint` values, appended only: `LastRequest` (99), `LastPush` (999),
+  `FirstCustomerRequest` (1000), `LastCustomerRequest` (1999), `FirstCustomerPush` (2000),
+  `LastCustomerPush` (2999), and the predicates `IsCustomerRequest` and `IsCustomerPush`. No
+  existing opcode number and no `IsKnownRequest`/`IsKnownPush` body changed; the Cuvara push
+  range is now documented as 100-999. New `EngineHooks/CommandHooks` (`IsRegistered`,
+  `RateClass`, `RateLimit`, `Handle`) with frozen signatures; the defaults register no
+  customer command and `Handle` answers `unknown_opcode`. New value types in
+  `Gameplay/CustomerCommand/`: `CommandContext` (readonly ref struct), `CommandReply` (ref
+  struct over engine-owned response and push buffers; no allocation) and `CommandOutcome`.
+  Nothing calls the hooks yet.
 
 ### Changed
 - Package version 0.10.0. The new sources change the SGL content id (`SglIdentity.Id`), which
