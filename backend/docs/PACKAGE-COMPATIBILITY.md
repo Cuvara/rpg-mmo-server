@@ -84,7 +84,7 @@ edited by hand, so they trail the client. Lag is measured against the current ro
 |------------|------|-------------|-----|--------|
 | Netcode | `sgl-v0.7.0` | `sgl-v0.10.0` | 3 minors, and no contract file at that tag | Netcode `07b50e3` `.github/workflows/ci.yml` (`com.rpgmmo.shared-gamelogic` entries) |
 | Netcode | dots `v0.33.0` | `v0.35.0` | 2 minors | Netcode `07b50e3` `.github/workflows/ci.yml` (`com.cuvara.dots` entry) |
-| Netcode `package.json` | `sgl-v0.7.0` | `sgl-v0.10.0` | 3 minors | Netcode `07b50e3` `package.json` `dependencies` |
+| Netcode `package.json` | `sgl-v0.7.0` | `sgl-v0.10.0` | 3 minors | Netcode `07b50e3` `package.json` `x-manualDependencies.com.rpgmmo.shared-gamelogic` (manual, not UPM-resolved) |
 | UnityDots | netcode `v0.52.0` | `v0.53.0` | 1 minor | UnityDots `1807fae` `.github/workflows/ci.yml` (`com.cuvara.netcode` entries) |
 | UnityDots | `sgl-v0.7.0` | `sgl-v0.10.0` | 3 minors, and no contract file at that tag | UnityDots `1807fae` `.github/workflows/ci.yml` (`com.rpgmmo.shared-gamelogic` entries) |
 | UIToolkit | none | n/a | n/a | UIToolkit `687a36b` CI installs the package as `file:../package` and pins no sibling package |
@@ -93,13 +93,14 @@ What the lag means:
 
 - Netcode and UnityDots are tested in CI against `sgl-v0.7.0`. Their behaviour with
   `sgl-v0.9.0` and `sgl-v0.10.0` is covered by the client pin only, not by package CI.
-- The Netcode `package.json` dependency is `sgl-v0.7.0`; the client manifest pins
+- The Netcode `package.json` `x-manualDependencies` entry points to `sgl-v0.7.0`; it
+  is a manual dependency, not UPM-resolved, so the client manifest must pin
   `sgl-v0.10.0` itself.
 - Netcode tags are cut on `develop`: `v0.53.0` is contained in `origin/develop` and not in
   `origin/main` (`88278a6`). Read Netcode state from `develop`, not `main`.
 - UnityDots declares no `com.cuvara.netcode` or SGL dependency in `package.json`
-  (`dependencies` lists Entities, Burst, Collections, Mathematics only); both are optional
-  and the CI rows add them by hand.
+  (neither `dependencies` nor any `x-*` key; `dependencies` lists Entities, Burst,
+  Collections, Mathematics only). The CI rows add both by hand.
 
 ## Support window
 
