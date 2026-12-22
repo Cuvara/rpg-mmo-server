@@ -986,7 +986,8 @@ servers:id:{server_id}        HASH  server_id, map_id, addr, transport, capacity
 `sgl_id` is `Shared.GameLogic.SglIdentity.Id` (`sgl1-sha256:<hex>`) and `sgl_version` is
 `SglIdentity.Version` of the pod's build. The register script appends them to its single
 `HSET` as `ARGV[11]` and `ARGV[12]`; the script text stays identical in Go, C# and
-`testdata/multigame/register.lua`, and `registry.json` lists ten fields.
+`testdata/multigame/register.lua`, and `registry.json` listed ten fields when this
+landed (eleven since `engine_contract`, see the follow-up below).
 
 **Why**:
 
@@ -1006,3 +1007,22 @@ servers:id:{server_id}        HASH  server_id, map_id, addr, transport, capacity
   run after the entry expired and resurrect it without a TTL. Every writer passes both
   arguments, as empty strings when unknown, because an `HSET` with a missing `ARGV` value
   fails the whole script.
+
+### Follow-up: `engine_contract` as the eleventh field (2026-12-22)
+
+The registry hash gains an eleventh field, `engine_contract`, appended after `sgl_version`:
+
+```
+servers:id:{server_id}        HASH  server_id, map_id, addr, transport, capacity,
+                                    player_count, identity_key, game_id,
+                                    sgl_id, sgl_version, engine_contract (+ TTL)
+```
+
+Its value is `GameServer.Content.EngineContract.Version` (`MAJOR.MINOR`), the engine contract
+the pod implements. The C# writer passes it as `ARGV[13]` and always passes it (empty
+string when unset, for the same reason as `sgl_id`: a missing `ARGV` value fails the whole
+`HSET`). The register script text stays identical in Go, C# and
+`testdata/multigame/register.lua`, and `registry.json` now lists eleven fields.
+`storage.ServerInfo.EngineContract` carries it in Go. An entry written by an older pod has
+no `engine_contract`; `infoFromFields` reads it as `""`, meaning "unknown", the same
+tolerance rule as `sgl_id` and `sgl_version`.
