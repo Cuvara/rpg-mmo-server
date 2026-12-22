@@ -1593,11 +1593,11 @@ keep the `gc`, `phase` and `group_duration` lines):
 
 | Interval (UTC) | Map | Window | Run queue / host busy / steal | Sampler calls in the interval | GC collections in the interval (gen0 counter) and pause | Critical-group runs (about 60 in the interval) | World-group runs (about 15) |
 |---|---|---|---|---|---|---|---|
-| 20:21:18.369-19.369 | `map_01` | **straddles the start** (19.121) | 14 / 89% / 0 | `/status` and `/metrics` at 18.372-18.377; cgroup read at 18.369-18.372 | 1 (generation-1 counter also +1), **9.93 ms** | one in 10-25 ms (sum 29.2 ms), 59 below 10 ms | all below 2.5 ms |
+| 20:21:18.369-19.369 | `map_01` | **straddles the start** (19.121) | 12 / 91% / 0 (corrected 2026-12-23; the analyzer printed 14 / 89%) | `/status` and `/metrics` at 18.372-18.377; cgroup read at 18.369-18.372 | 1 (generation-1 counter also +1), **9.93 ms** | one in 10-25 ms (sum 29.2 ms), 59 below 10 ms | all below 2.5 ms |
 | 20:21:23.369-24.369 | `map_01` | inside | 10 / 93% / 0 | `/status` and `/metrics` at 23.370-23.382 | 1, **3.67 ms** | all at most 2.5 ms (sum 11.6 ms) | all at most 1 ms |
 | 20:21:24.369-25.369 | `map_02` | inside | 3 / 90% / 0 | `/status` and `/metrics` at 24.382-24.386 | 1, **3.47 ms** | all at most 1 ms (sum 9.5 ms) | all at most 0.5 ms |
 
-What the data shows, and no more: (1) the host was **89-93% busy with a run queue of 14, 10 and 3 on two
+What the data shows, and no more: (1) the host was **90-93% busy with a run queue of 12, 10 and 3 on two
 vCPUs** at the three overrun seconds, steal 0, no CFS throttling on any tenant container; its pre-tenant median busy
 had been 99%. (2) Every interval holds one GC collection with a pause of 3.5-9.9 ms, but collections are frequent and not
 specific to these seconds: the `map_01` generation-0 counter rose from 53 to 61 between 20:21:18.369Z and
@@ -1611,6 +1611,17 @@ descheduled on a host with a run queue of 10 would also read as a late tick. (4)
 long, and the `/status` and `/metrics` calls run once per second, so a sampler call falls in every interval by
 construction (the cgroup read, every 2 s, falls in some): coincidence with a sampler call is expected and does not
 separate the sampler from the other loads.
+
+**Correction (2026-12-23, host row of the first interval).** `analyze5.py` (frozen for session 5, line 317) filters
+the `vmstat` rows to the run window before it aligns them, so for the interval that straddles the window start
+(`map_01`, 20:21:18.369-19.369Z) `overrun_alignment` took the row stamped 20:21:20, which covers 20:21:19-20 and lies
+outside the interval: run queue 14, `us+sy` 89%. The row that covers most of the interval is the one stamped 20:21:19
+(it covers 20:21:18-19): run queue **12**, `us+sy` **91%** (`server/q2co-20261222-s5-B-r1/server-vmstat.log`). The
+table and item (1) above carry the corrected values; the other two intervals already used their covering rows (20:21:24:
+10 / 93%; 20:21:25: 3 / 90%). The committed `attempt-notes.md` and `analysis5.json` keep the analyzer's values as
+evidence and are superseded here. Nothing in validity, P2 or the verdict uses these values. **Alignment rule for the
+next session:** align each scrape interval with the `vmstat` rows that cover it, read from the unfiltered log, not
+from rows filtered to the run window.
 
 **Correction (2026-12-23, after the delta review of the integrated branch).** The first version of this section said
 the counter moved only in `B-r1` and that every other run read 0. That was written from the per-window counts
@@ -1755,6 +1766,6 @@ p99 2.30-4.13 ms against 8.33, 0 overruns in all six B cells, 28.63-31.01 KiB/s 
 cost 0.26-0.31% of two vCPUs, but the host was about 99% busy before the tenant existed and a registered median of 1 s
 `us+sy` swung 9-17 points between idle windows, so the fixed drift check and the sampler share bound both failed. **The
 result is INCONCLUSIVE under 11.3.** The session 4 overruns stay unexplained: no valid session 5 window counted an overrun; the six
-counter increments (three in INVALID `B-r1`, coinciding with a host 89-93% busy, and three 2-3 s after a generator start
+counter increments (three in INVALID `B-r1`, coinciding with a host 90-93% busy, and three 2-3 s after a generator start
 and before the windows of `B-r4` and `Ap-r1`) carry no cause. #566 and K1 condition 11 stay open; no capacity, CCU or
 price follows.
