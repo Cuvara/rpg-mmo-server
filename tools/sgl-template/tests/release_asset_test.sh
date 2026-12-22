@@ -41,15 +41,28 @@ expected="$work/expected"
 { git -C "$repo" ls-tree -r --name-only "$tag:backend/gameserver-dotnet/Shared.GameLogic" | sed 's|^|Packages/com.rpgmmo.shared-gamelogic/|';
   git -C "$repo" ls-tree -r --name-only "$tag:backend/content" | sed 's|^|GameContent/|';
   git -C "$repo" ls-tree -r --name-only "$tag:tools/sgl-template/template/SglTools/Shared.GameLogic.Tests" | sed 's|^|SglTools/Shared.GameLogic.Tests/|';
-  printf '%s\n' SglTools/README.md SglTools/.gitignore SglTools/sgl-id.sh SglTools/sgl-identity.py SglTools/engine-contract.txt .github/workflows/sgl-ci.yml; } | LC_ALL=C sort > "$expected"
+  git -C "$repo" ls-tree -r --name-only "$tag:tools/sgl-template/template/SglTools/docs" 2>/dev/null | sed 's|^|SglTools/docs/|' || true;
+  printf '%s\n' SglTools/README.md SglTools/.gitignore SglTools/sgl-id.sh SglTools/sgl-identity.py SglTools/sgl-golden.sh SglTools/engine-contract.txt \
+    .github/workflows/sgl-ci.yml; } | LC_ALL=C sort > "$expected"
 tar -tzf "$archive" | sed 's|/$||' | LC_ALL=C sort > "$work/list"
 check "archive-allowed-files" "$(cmp -s "$expected" "$work/list"; echo $?)"
 check "archive-no-unsafe-paths" "$(if grep -Eq '^/|^\./|(^|/)\.\.?(/|$)' "$work/list"; then echo 1; else echo 0; fi)"
-# Metadata: owner 0/0, mtime = tag commit time, 0755 only for the two exported scripts.
+# Metadata: owner 0/0, mtime = tag commit time, 0755 only for the exec set (derived from git, not hard-coded).
 mtime="$(git -C "$repo" show -s --format=%ct "$tag")"
-meta_bad="$(tar --numeric-owner --full-time --utc -tvzf "$archive" | awk -v want="$(TZ=UTC date -d "@$mtime" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" '
+execs="$work/exec.list"
+{ printf '%s\n' SglTools/sgl-id.sh SglTools/sgl-identity.py   # export.sh chmods these two
+  git -C "$repo" ls-tree -r "$tag" | awk '$1 == "100755" {print $4}' | while IFS= read -r path; do
+    case "$path" in
+      backend/gameserver-dotnet/Shared.GameLogic/*) echo "Packages/com.rpgmmo.shared-gamelogic/${path#backend/gameserver-dotnet/Shared.GameLogic/}" ;;
+      backend/content/*) echo "GameContent/${path#backend/content/}" ;;
+      tools/sgl-template/template/*) echo "${path#tools/sgl-template/template/}" ;;
+    esac
+  done
+} | LC_ALL=C sort -u > "$execs"
+meta_bad="$(tar --numeric-owner --full-time --utc -tvzf "$archive" | awk -v execs="$execs" -v want="$(TZ=UTC date -d "@$mtime" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" '
+  BEGIN { while ((getline line < execs) > 0) exec_set[line] = 1; close(execs) }
   { if ($2 != "0/0") print "owner " $NF; if (($4 " " $5) != want) print "mtime " $NF;
-    m = $1; f = $NF; ex = (f == "SglTools/sgl-id.sh" || f == "SglTools/sgl-identity.py");
+    m = $1; f = $NF; ex = (f in exec_set);
     if (ex && m != "-rwxr-xr-x") print "mode " f; if (!ex && m != "-rw-r--r--") print "mode " f }')"
 check "archive-owner-mtime-mode" "$([ -z "$meta_bad" ] && echo 0 || echo 1)" "$(printf '%s' "$meta_bad" | head -n 5 | tr '\n' ';')"
 check "sha256-checks" "$(cd "$work/a" && sha256sum -c "$(basename "$archive").sha256" >/dev/null; echo $?)"
