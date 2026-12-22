@@ -82,6 +82,8 @@ Both work in Git Bash on Windows and on Linux. The check exports `HEAD` (so comm
 - `SglTools/engine-contract.txt` has `contract` and `engine_commit` and no other key;
 - a relative out-dir lands under the caller's current directory;
 - exporting into a non-empty directory is refused and changes nothing; an unknown `--ref` fails;
+- the exported workflow has no `SGL_SCAN_TOKEN`, uses the scanner image by digest, pins actions by SHA and names the
+  Unity secrets;
 - if `dotnet` is on PATH, the customer tests pass, with the default `SglPath` and with `-p:SglPath=` for a moved
   package folder. A run with 0 passed tests is a failure. Without dotnet the line `NOT_RUN dotnet-test: dotnet not on
   PATH` is printed.
@@ -178,16 +180,41 @@ sgl_version=<version from its package.json>
 
 It reads git objects only. As long as the customer has not edited the package, the tree id equals the engine's.
 
-## Customer CI notes
+## Customer CI workflow
 
-- The `sgl-scan` job checks out `Cuvara/hosting-platform` at a pinned commit. That repository is private, so the job
-  needs a read token in the repository secret `SGL_SCAN_TOKEN`. Without the secret the job does not fail; it is
-  skipped visibly instead: a `::warning::` annotation and a line `sgl-scan SKIPPED: SGL_SCAN_TOKEN not set` in the job
-  summary.
-- sgl-scan at the pinned commit wants a folder named `Shared.GameLogic` (or one that contains it). The job copies the
-  package folder to a temporary `Shared.GameLogic/` before scanning. The builder needs the same mapping, or sgl-scan
-  should accept any folder name.
-- The `unity-client` job is a placeholder. It prints what the customer must wire for their own Unity client.
+The export carries `.github/workflows/sgl-ci.yml`. It has three jobs. All actions are pinned by full commit SHA.
+
+- `test` runs the customer golden-vector tests in `SglTools/`.
+- `sgl-scan` runs the published scanner image against the package folder. It needs no token and no private checkout.
+  The image comes from the job env `SGL_SCAN_IMAGE`: the repository variable `SGL_SCAN_IMAGE` if set, else the template
+  default `ghcr.io/cuvara/sgl-scan@sha256:` followed by 64 zeros. That default is a placeholder. The platform replaces
+  it with the published digest after the owner publish gate. While the placeholder is in place, or the reference is not
+  pinned by `@sha256:<64 hex>`, the job fails with an error that says so. It never skips. The job mounts
+  `$UNITY_PROJECT/$SGL_PATH` read-only at `/scan/Shared.GameLogic` and runs
+  `docker run --rm --network none --read-only ... /scan`. Exit code 0 is clean, 1 is findings, 2 is a usage or compile
+  error. The job fails on 1 and 2.
+- `unity-client` is the customer gate. It is a real compile with `game-ci/unity-builder` (v6.0.1), target
+  `StandaloneLinux64`. The Unity version is read from `ProjectSettings/ProjectVersion.txt` (`m_EditorVersion`) of
+  `UNITY_PROJECT`. The `Library` cache is keyed on `Packages/packages-lock.json`. The build output is not uploaded. If
+  a required secret is missing, the job fails with an error that names every missing one.
+
+What the customer sets:
+
+| Name | Kind | Required | Meaning |
+|------|------|----------|---------|
+| `UNITY_LICENSE` | repository secret | yes | Unity license for game-ci activation |
+| `UNITY_EMAIL` | repository secret | yes | Unity account email |
+| `UNITY_PASSWORD` | repository secret | yes | Unity account password |
+| `SGL_SCAN_IMAGE` | repository variable | no | Overrides the scanner image reference. It must be pinned by digest |
+| `UNITY_PROJECT` | workflow env | no | Unity project folder, when it is not the repository root |
+| `SGL_PATH` | workflow env | no | Package folder inside the Unity project, when it was moved |
+
+Activation steps for the Unity secrets: https://game.ci/docs/github/activation
+
+The published image is `ghcr.io/cuvara/sgl-scan`, always used by digest. The digest is pending the owner publish gate:
+dispatch of `sgl-scan-image.yml` in `Cuvara/hosting-platform`, the package made public, the digest recorded (see
+`builder/sgl-scan/README.md`, section "Publication", in that repository). The scanner is defence in depth. It is not a
+sandbox.
 
 ## Limitations
 
@@ -195,6 +222,7 @@ It reads git objects only. As long as the customer has not edited the package, t
   local runs. The platform's own `Directory.Build.props`, `Directory.Build.targets` and `Directory.Packages.props`
   only cover files below `platform/`. The hosted platform build ignores customer build files anyway.
 - Golden vector generators are not shipped. The tests replay the vector files in the package's `GoldenVectors/`.
-- The unity-client CI job is a placeholder, and the sgl-scan job has not run in real CI.
+- The CI workflow has not run in real CI yet. The `sgl-scan` job fails until the image digest is published. The
+  `unity-client` job needs a Unity license.
 - `Shared.GameLogic.csproj` inside the package is exported only to keep the tree id identical. Platform builds and
   the customer tests never use it; they use `SglTools/Shared.GameLogic.Tests/platform/Sgl.Platform.csproj`.
