@@ -1,5 +1,141 @@
 # Gateway — Design Decisions
 
+## 2026-12-22 — Moderation: a ban check at MsgAuth and live eviction (ADR-37 decision 3)
+
+### Context
+
+Nakama owns the moderation records (game bans, account bans, mutes, kicks;
+`backend/nakama/moderation`). The gateway is the one place every login passes, so
+it refuses a banned user there and removes a user who is banned or kicked while
+connected. ADR-3 still holds: tokens are verified locally and no gameplay packet
+crosses the gateway. The ban check is the **first Nakama call on the login path**;
+it is bounded and has an explicit fail policy.
+
+The code is split so neither side imports the other: `server` defines
+`ModerationChecker` and `EvictModerated`; `moderation` holds the Nakama client and
+the poller and drives `server` through a small `Sink` interface; `cmd/gateway`
+wires them. Moderation is off when `NAKAMA_URL` or `NAKAMA_HTTP_KEY` is unset: the
+gateway logs one startup warning, makes no call and adds no per-login metric.
+
+### Decision 1 — the check runs at MsgAuth, before the session is claimed
+
+`handleAuth` verifies the JWT, admits the game through `GAMES`, then calls
+`moderation_check` for `(game, user)` and decides on its `banned` field only (a
+game ban or an account ban). It runs **before** `ClaimGameSession`, so a banned
+user creates no session and cannot evict a legitimate earlier login through the
+duplicate-login path. A ban is refused with `AuthResponse.Error = "banned"`; no
+proto change and no new frame.
+
+The call has its own deadline, `GATEWAY_MODERATION_TIMEOUT` (default 1s), well
+inside the auth budget and far below the heartbeat window, because the read loop
+that carries `MsgPong` is blocked while it runs.
+
+### Decision 2 — fail policy: open by default, closed by choice
+
+If Nakama gives no answer in time (timeout, connection error, non-2xx):
+
+| `GATEWAY_MODERATION_FAIL` | Result | Metric |
+|---|---|---|
+| `open` (default) | The login is admitted and a warning is logged (once per connection, at debug after that) | `result=error_open` |
+| `closed` | The login is refused with `moderation_unavailable` | `result=error_closed` |
+
+Open is the default because moderation is an enforcement layer on top of a game
+that must stay playable: a Nakama outage must not lock every player out. The cost
+is explicit: **while Nakama is unreachable, a banned user can log in**. The poller
+closes that gap after the fact (Decision 3), because a ban that happened during an
+outage is delivered by the feed once Nakama is back and evicts the live session.
+Choose `closed` where a ban bypass is worse than an outage. Any other value of
+the variable is a startup error, not a silent default, so a typo cannot select
+the opposite posture.
+
+### Decision 3 — a cursor poller turns the Nakama feed into evictions
+
+A live session cannot be found by Nakama (it does not know the gateway), so the
+gateway polls `moderation_events` every `GATEWAY_MODERATION_POLL` (default 5s).
+One stream per configured game (`scope=game`, `game_id` = that game) plus one
+account stream (`scope=account`). Each tick, per stream, it reads pages after its
+cursor until a page is shorter than the limit (at most 10 pages per tick, the
+rest next tick), applies each `ban` or `kick` event, then persists the cursor.
+Events of other kinds, and events with no user id, are skipped. A failing stream
+is counted and logged and does not stop the others.
+
+- **Start at newest.** With no stored cursor the poller asks Nakama for the
+  newest event id and starts after it: a gateway that boots must not replay
+  history and evict users banned a month ago who have since logged in again
+  (a login after a ban is refused at MsgAuth, so a connected user is by
+  construction not banned as of the check). If Nakama is down at boot the poller
+  retries each tick; an unknown start is never read as "from the beginning".
+- **Cursor persistence.** Cursors are stored in the session store (Redis in
+  production, memory in dev) under
+  `gateway:moderation_cursor:{gatewayID}:{scope}:{game}` with a 7-day TTL, so a
+  dead gateway id does not leak keys. A restart with a **stable** `--instance-id`
+  resumes at the saved cursor and misses nothing. A gateway that restarts with a
+  new id starts at the newest event (above); a ban issued in that window is still
+  refused at MsgAuth, and only a session that was already live and is never
+  re-authenticated is exposed. Use a stable instance id.
+- **At-least-once.** The cursor is saved after a page is applied, so a crash
+  between the two replays the page. Replay is harmless (Decision 5).
+- **Fan-out.** An account event applies to every game in `GAMES`: the poller calls
+  `EvictModerated` once per configured game for the user.
+- **Nakama settle window.** Nakama holds back events younger than 2 seconds, so
+  the effective latency from a ban to a kick is up to the settle window plus one
+  poll interval (about 7s with defaults). Lower the poll interval for faster
+  eviction; each gateway makes `games + 1` calls per interval.
+
+### Decision 4 — eviction path
+
+`EvictModerated(ctx, game, userID, kind, at)` handles one `(game, user)`:
+
+1. Read the game-scoped session first. Closing the local socket runs the
+   disconnect cleanup that deletes it.
+2. **Local socket.** Find this gateway's connection for the user and game and, if
+   it authenticated before `at` + grace, evict it exactly once (the CAS guard the
+   duplicate-login path uses, so two paths cannot evict the same socket twice):
+   `MsgKick` then `MsgDisconnect` with reason `account_banned` (ban) or
+   `moderator_kick` (kick), then release the session it owns.
+3. **Game server.** If the session names a server and a join-token `jti` and was
+   created before `at` + grace, publish **one** `session_superseded` on
+   `events:kick` in the existing `SessionSupersededEvent` shape (game, user,
+   server, jti, old gateway, this gateway). No new field, so game servers need no
+   change. No `gateway_kick` is published: each gateway polls the feed itself and
+   evicts its own sockets.
+
+The session record, not the socket, drives step 3, so the game-server kick is
+published by whichever gateway sees the event first, even if the user's socket is
+held by another gateway. The game server ignores a `jti` with no live connection,
+so two gateways publishing for one session is safe.
+
+### Decision 5 — the grace rule
+
+Neither step evicts a login that started after `at + ModerationKickGrace` (5s).
+`at` is the event's `seq` (Nakama time, nanoseconds); the grace covers clock skew
+between Nakama and the gateway and the settle window. The rule makes replay and
+late delivery safe: a **ban** is enforced at MsgAuth, so a login after it is
+refused and cannot exist; a **kick** is not a ban, so a user who logged in again
+after the kick must not be evicted by a replayed kick event.
+
+### Metrics
+
+| Metric | Labels | Meaning |
+|---|---|---|
+| `gateway_moderation_checks_total` | `result=ok\|banned\|error_open\|error_closed` | One per MsgAuth check (none when moderation is off) |
+| `gateway_moderation_check_duration_seconds` | — | Round trip of the check, including timeouts |
+| `gateway_moderation_polls_total` | `scope=game\|account`, `result=ok\|error` | One per stream per tick |
+| `gateway_moderation_evictions_total` | `kind=ban\|kick`, `path=local\|game_server` | A socket closed, or a game-server kick published |
+
+`gateway_auth_duration_seconds` gains `result=banned` and
+`result=moderation_unavailable`. Labels are closed sets: no user, game or event id.
+
+### Consequences
+
+- A Nakama outage costs one `GATEWAY_MODERATION_TIMEOUT` of added login latency
+  per login until the client's timeout trips; with `open` nobody is locked out.
+- Nakama sees one `moderation_check` per login and `(games + 1) / interval` poll
+  calls per gateway. Both are cheap reads; neither touches the gameplay path.
+- Shutdown cancels the poller and waits for it before the stores are closed.
+- Not covered here: mutes (chat is enforced by Nakama's chat hook, not the
+  gateway) and bans on a game server that no gateway has a session for.
+
 ## 2026-12-16 — Tenant allocation scope and the GameServerAllocation seam
 
 The scope key is the existing **game id** (ADR-33): a tenant hosts one or more

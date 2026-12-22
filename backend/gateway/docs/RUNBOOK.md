@@ -124,3 +124,64 @@ does not wait for a crashed gateway or its TTL. Keep gateway instance IDs
 unique so each running gateway has its own kick consumer group. During a
 rolling deploy an older gateway still uses jti and retains its pre-world
 limitation until it is upgraded.
+
+## Moderation (ADR-37)
+
+Enabled when `NAKAMA_URL` and `NAKAMA_HTTP_KEY` are set (https also needs
+`NAKAMA_TLS_PIN`). Startup logs `moderation enabled` (fail policy, timeout, poll
+interval) or a WARN `moderation check disabled`. If you see the WARN on a
+production gateway, banned players are **not** being refused: fix the setting.
+
+| Environment | Default | Operation |
+|---|---|---|
+| `GATEWAY_MODERATION_FAIL` | `open` | `open` admits a login when Nakama gives no answer, `closed` refuses it with `moderation_unavailable`. Any other value stops startup |
+| `GATEWAY_MODERATION_POLL` | `5s` | Event feed poll interval. Ban-to-kick latency is about 2s (Nakama settle window) plus one interval |
+| `GATEWAY_MODERATION_TIMEOUT` | `1s` | Per-login check deadline; this is the latency a Nakama outage adds to every login |
+
+### Metrics
+
+| Metric | Labels | Meaning |
+|---|---|---|
+| `gateway_moderation_checks_total` | `result=ok\|banned\|error_open\|error_closed` | One per `MsgAuth` check |
+| `gateway_moderation_check_duration_seconds` | — | Check round trip |
+| `gateway_moderation_polls_total` | `scope=game\|account`, `result=ok\|error` | One per stream per tick |
+| `gateway_moderation_evictions_total` | `kind=ban\|kick`, `path=local\|game_server` | Socket closed / game-server kick published |
+
+Alert starting points: `rate(gateway_moderation_checks_total{result="error_open"}[5m]) > 0`
+and `rate(gateway_moderation_polls_total{result="error"}[5m]) > 0` for several
+minutes.
+
+### `error_open` is rising
+
+Meaning: logins are being admitted **without** a ban check because Nakama did not
+answer (fail open). Banned players can get in while this lasts.
+
+1. Check Nakama health and the path from the gateway: `NAKAMA_URL` reachable,
+   `NAKAMA_HTTP_KEY` correct, `NAKAMA_TLS_PIN` matches the current certificate.
+   The gateway log line is `moderation check failed, admitting login (fail open)`
+   with `err`; an HTTP 401/403 in it means the key, a timeout means Nakama is slow
+   or down.
+2. Compare `gateway_moderation_check_duration_seconds` with
+   `GATEWAY_MODERATION_TIMEOUT`. A p99 near the timeout is a slow Nakama, not a
+   dead one; fix Nakama before raising the timeout, since every login waits it out.
+3. If a ban bypass is unacceptable during the outage, set
+   `GATEWAY_MODERATION_FAIL=closed` and restart: logins are then refused with
+   `moderation_unavailable` (`error_closed` rises) until Nakama recovers.
+4. After recovery nothing needs replaying: the poller delivers bans issued during
+   the outage and evicts users who slipped in. `gateway_moderation_polls_total{result="error"}`
+   should stop rising. Confirm with `gateway_moderation_evictions_total`.
+
+### Poller errors, or a ban that did not evict
+
+- `polls_total{result="error"}` rising: same causes as above; the log line is
+  `moderation events poll failed` with `scope` and `game`.
+- A ban or kick never evicts: check that the gateway's `GAMES` lists the user's
+  game, that `--instance-id` did not change (a new id starts at the newest event
+  and skips the gap), and that the Nakama event is older than 2s. Cursors are keys
+  `gateway:moderation_cursor:{gatewayID}:{scope}:{game}` in the session store; to
+  force a restart from the newest event, delete them. Never set one to an old value
+  by hand: it replays history, which the 5s grace rule limits but does not
+  forgive for a long gap.
+- Users report `moderation_unavailable`: the gateway runs fail-closed and Nakama is
+  unreachable. Restore Nakama, or set `GATEWAY_MODERATION_FAIL=open` if availability
+  matters more than ban enforcement.
