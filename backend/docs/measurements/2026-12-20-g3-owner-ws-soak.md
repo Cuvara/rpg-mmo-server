@@ -1337,3 +1337,82 @@ Readings while held (attribution context only; the hour itself is in 9.9.5):
    `combat_effect` read 74, 75 and 76 kills per run, inside the 73-76 of 9.8.0.
 8. **G3 and #473.** The write-back is the task lead's step and quotes 9.9.1 and 9.9.6: S09 INCONCLUSIVE on one
    check, no gap above 250 ms, #473 not reproduced in this hour, G3 open until a valid PASS and the owner's decision.
+
+### 9.10 Attempt 6 (2026-12-22, player client 4e5465cd with hook C4)
+
+#### 9.10.0 Pre-registration (written and committed before the first preflight)
+
+Written 2026-12-22 at about 03:35Z, before any data of attempt 6 exists: no C4 smoke, preflight,
+S01, S04 or S09 of this attempt has run. Sections 1-8 and 9.1-9.9 are not edited. Results follow in
+9.10.1 onward after the run. No data of attempt 5 is reused. Pass rules (base record 6.2), expected
+values (base record 6.3 and section 2.1), the attribution table (base record 6.4 plus section 2.2) and
+the preflight rows P1-P7 (section 3) are **not changed**. Plan `s6-h8-g3-owner-ws-soak-a6`, task
+`g3-ws-soak`, Orca Run `run_dd4a54eafab3`.
+
+**Revisions.**
+
+- **Server:** `rpg-mmo-server` develop `2daf9cc7` (only docs changed since `5a4eea26`, the server of
+  attempts 4 and 5), a new fresh clone on the VM in its own directory; scratch stack, `REDIS_PORT 7399`.
+  The local `server_repo` for `--expect-server-sha` is a shallow clone of develop at the same commit.
+- **Testlab:** rpg-factory `main` at `c706d263`, run from its git checkout (the same revision as attempt
+  5).
+- **Player (the one input that changes):** a fresh CUVARA_TESTLAB Windows build of client develop
+  **`4e5465cd`** (IndieRPGMMOAdventure PR #193: `BinderProbe` resolves `DotsWorldBridge` through
+  `typeof`, so samples carry `render_tick`; `summary.json` gains `render_clock_unavailable`). Built with
+  the procedure of the kept build: the `.wt-client-g3win` worktree moved to `4e5465cd`, `testlab
+  build-client` (validate step, then the player step with `-extraDefines CUVARA_TESTLAB`), packages from
+  the manifest pins (Netcode `v0.53.0` from `packages-lock.json`, no embedded `com.cuvara.*` clone). The
+  worktree keeps the Unity-reserialized assets of section 4 (no source edit), so `testlab-build.json`
+  records `client_dirty: true`, as for `f3cf87fc`; this record accepts it and states it.
+  `testlab-build.json` must show `client_head` `4e5465cd...` and `netcode.source` the manifest pin; if
+  it does not, the attempt stops BLOCKED before step 0a. S09 runs with `--expect-player-sha 4e5465c`.
+
+**C4 smoke (new, before the preflight; not counted).** After step 0d and before step 1, one S01
+(`T run S01 --keep-stack`) is run against the scratch stack to prove hook C4. It passes only if every
+client's `samples.ndjson` has rows with a non-null `render_tick` and `render_clock` `binder`, and
+`summary.json` `render_clock_unavailable` is null or absent. If not, the attempt stops **BLOCKED**
+before any preflight and no S09 runs. The smoke's harness verdict is reported but does not count as
+step 2a, and its readings are not used for any gate. The game server it starts is older than 600 s
+before step 1 runs (the wait of step 0d is measured from the end of the smoke).
+
+**Restated unchanged from 9.9.0 (and 9.8.0).** The three harness items of 9.8.0 (S04 v4
+`combat_effect` with the expected value of about 73-76 enemies killed by casters per run, the trace
+fetch by `docker exec cat` or bind directory, the bind trace store with `rows_dropped` per writer)
+apply as written there. The run-order changes apply as written in 9.9.0, with these values:
+
+1. Step 0a: the 1-min load is read and reported but does not hold the start (9.7.9 item 2).
+2. **Stop rule.** S01 untraced, S01 traced and each of the three S04 runs must PASS before S09
+   starts. A FAIL, INVALID or INCONCLUSIVE in any of them stops the order. A P6 or any other
+   preflight FAIL stops the run; no guard is edited, skipped or worked around. No check is amended
+   after the fact. The C4 smoke rule above stops the attempt before the preflight.
+3. **Wait for P6.** The preflight of step 1 runs only after the scratch game server's and gateway's
+   containers are at least 610 s old (`docker inspect` `StartedAt` on the VM). After the third S04
+   the task lead waits until the game server's `StartedAt` is at least 610 s old and then starts
+   step 4.
+4. **Step 5b** is `T analyze <S09 run dir> --delivery` on the trace files the harness fetched; it may
+   run after teardown, since it reads local files only (9.9.8 item 4).
+5. **Window and timing.** Window `03:40Z 210min` (the run lead's GO for attempt 6, owner authorised on
+   2026-12-22 and away from the PC; P7 reads this string). The window is 210 min, longer than the
+   150 min of section 3's minimum, because the post-run analysis of attempt 5 took about 50 min
+   (9.9.8 item 3). S09 must start by 05:05Z so that the hour, the analysis, step 5b and teardown fit
+   in the window; if it cannot, the order stops BLOCKED with the reason and no S09 runs. The deploy
+   hold uses `expires=2026-12-22T07:40:00Z` (window end 07:10Z plus 30 min) and is rewritten if the run slips.
+6. **Temporary TCP 22 rule.** The run lead added the rule `sgr-032c7276ddbf9790a` for this attempt
+   and revokes it after the task lead's teardown report. The UDP 9300 rule (`temp-g3-owner-ws`) is
+   added and revoked by the task lead. No address is written.
+7. **AnyDesk.** The run lead stops AnyDesk by PID before step 1 and restarts it only after the task
+   lead's teardown report; the task lead does not start step 1 before the run lead confirms it.
+   `ad.trace` is not touched. G5 must read a log identity (`paths.ad_trace` not null) and not fire.
+8. **Agents (P3).** `--allow-agent` names only this task worktree
+   (`test-measure-g3-owner-ws-soak-a6-g3-ws-soak`). The run lead is idle during the timed steps.
+   Sub-sessions that write the results are dispatched only after step 6 (teardown).
+9. **G5 Unity churn cells are not run** in this attempt.
+
+**Judgement of S09, unchanged from 9.9.0 (9.8.0).** The rows of 9.7.6 apply (section 2.1 and base
+record 6.2/6.3). A one-hour S09 with every assertion PASS and `provenance` INCONCLUSIVE only because of
+the trace (dropped or missing rows) is reported INCONCLUSIVE, not PASS. A gap above 250 ms is
+attributed with base record 6.4 plus section 2.2 before anything is written about the server.
+`cross_client_convergence` is graded by the harness against the base record values (p95 0.35, max 1.0);
+with hook C4 present it is expected to read PASS or FAIL, and an INCONCLUSIVE on it is reported as
+INCONCLUSIVE, with its reason, and is not upgraded. Pass rule D4 needs the harness PASS, no
+unexplained gap above 250 ms and no host-guard event during the hour.
