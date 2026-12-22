@@ -1266,6 +1266,7 @@ so a typo fails `InitModule` instead of registering a hook that never runs):
 | Matchmaker processor | Matches on player counts (a ticket stands for a whole party, a party is never split), per game and content; skips expired, missing or stale tickets and tells their owners |
 | `MatchmakerMatched` | Re-checks tickets and parties, writes a system-owned match record (`Scoped(game, "match")/<match id>`, `expires_at` = `created_at` + 120 s) and deletes the ticket records in one `MultiUpdate`, then notifies every member. Returns `""` always (a relayed match). A refusal sends `match_cancelled`, never an error |
 | `BeforeRt PartyMatchmakerAdd`, `PartyMatchmakerRemove`, `MatchCreate`, `MatchJoin`, `MatchDataSend` | **Disabled**: return `nil, nil`, the message never reaches Nakama and the client gets no reply |
+| `BeforeRt PartyCreate`, `PartyJoin` | **Disabled** the same way (ADR-37 decision 1). Registered by `main.go` (`registerDisabledParty`), not by `matchmaking`, after checking both ids against `rtapi.Envelope` at start-up. The storage party (`party_create`, `party_join`, `party_leave`, `party_get`, package `social`) is the only party |
 
 Notifications (non-persistent, subject = `kind`, content always carries `game` and
 `kind`):

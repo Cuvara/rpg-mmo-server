@@ -594,6 +594,7 @@ silently replaces or conflicts with the first. Ownership is therefore fixed:
 | Group APIs (`CreateGroup` … `ListUserGroups`) | `guild` |
 | `ChannelJoin`, `ChannelMessageSend` (before and after), `ChannelMessageUpdate`, `ListChannelMessages` | `chat` |
 | `MatchmakerAdd` (before and after), `MatchmakerRemove`, `PartyMatchmakerAdd`, `PartyMatchmakerRemove`, `MatchCreate`, `MatchJoin`, `MatchDataSend` | `matchmaking` |
+| `PartyCreate`, `PartyJoin` (disabled realtime messages, ADR-37 decision 1) | `main.go` (`registerDisabledParty`); the storage party in `social` is the only party |
 | `WriteStorageObjects`, `DeleteStorageObjects` | `ledger`, which **composes** the guards |
 
 The storage hooks are the one API several packages need. `moderation` and `guild` export

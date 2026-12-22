@@ -24,6 +24,7 @@ import (
 	"github.com/duycuong/rpg-mmo/nakama/moderation"
 	"github.com/duycuong/rpg-mmo/nakama/purchase"
 	"github.com/duycuong/rpg-mmo/nakama/social"
+	"github.com/heroiclabs/nakama-common/rtapi"
 	"github.com/heroiclabs/nakama-common/runtime"
 )
 
@@ -43,7 +44,7 @@ func main() {}
 
 // InitModule is the Nakama plugin entry point. Nakama looks up this exact
 // symbol after loading the shared object and invokes it once at start-up.
-func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runtime.NakamaModule, initializer runtime.Initializer) error {
+func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runtime.NakamaModule, initializer runtime.Initializer) (retErr error) {
 	start := time.Now()
 	games, err := gamectx.AllowList(ctx)
 	if err != nil {
@@ -178,10 +179,17 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 		}
 	}
 
-	// Social and moderation (ADR-37).
-	if err := registerSocial(ctx, logger, nk, initializer); err != nil {
+	// Social and moderation (ADR-37). registerSocial starts the chat limiter
+	// cleanup goroutine; stop it if anything after this point fails too.
+	stopSocial, err := registerSocial(ctx, logger, nk, initializer)
+	if err != nil {
 		return err
 	}
+	defer func() {
+		if retErr != nil {
+			stopSocial()
+		}
+	}()
 
 	// Create leaderboards (idempotent)
 	if err := economy.SetupLeaderboards(ctx, logger, nk, games); err != nil {
@@ -211,43 +219,56 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 //     callbacks run inside Nakama's matchmaker.
 //   - chat: realtime hooks and the channel history API hook, all on client
 //     sessions.
+//   - party: ADR-37 decision 1 turns off Nakama's realtime PartyCreate and
+//     PartyJoin (registerDisabledParty). The storage party (package social, its
+//     RPCs registered in InitModule) is the only party.
 //
-// When registration fails, the chat limiter cleanup goroutine is stopped.
-func registerSocial(ctx context.Context, logger runtime.Logger, nk runtime.NakamaModule, initializer runtime.Initializer) (err error) {
+// registerSocial starts the chat limiter cleanup goroutine and returns the func
+// that stops it (safe to call more than once). When registration fails it stops
+// the goroutine itself and returns a no-op stop; InitModule calls the returned
+// stop when a later step fails.
+func registerSocial(ctx context.Context, logger runtime.Logger, nk runtime.NakamaModule, initializer runtime.Initializer) (stop func(), err error) {
+	limiter := chat.NewSendLimiter()
+	limiter.StartCleanup(chatLimiterCleanupEvery)
+	defer func() {
+		if err != nil {
+			limiter.Stop()
+			stop = func() {}
+		}
+	}()
+
 	// Moderation: 11 server RPCs, report_player and the storage indexes.
 	if err := moderation.Register(ctx, logger, initializer); err != nil {
-		return fmt.Errorf("register moderation: %w", err)
+		return nil, fmt.Errorf("register moderation: %w", err)
 	}
 
 	// Friends: five friend_* RPCs, seven friend API before-hooks, StatusFollow.
 	if err := friends.Register(initializer); err != nil {
-		return fmt.Errorf("register friends: %w", err)
+		return nil, fmt.Errorf("register friends: %w", err)
 	}
 
 	// Guild: nine guild_* RPCs and the 13 group API before-hooks.
 	if err := guild.RegisterRPCs(initializer); err != nil {
-		return fmt.Errorf("register guild rpcs: %w", err)
+		return nil, fmt.Errorf("register guild rpcs: %w", err)
 	}
 	if err := guild.RegisterHooks(initializer); err != nil {
-		return fmt.Errorf("register guild hooks: %w", err)
+		return nil, fmt.Errorf("register guild hooks: %w", err)
 	}
 
 	// Matchmaking. The ban check is uncached: a ticket is a gate like auth.
 	if err := matchmaking.Register(ctx, logger, initializer, matchmaking.Options{Bans: banChecker{nk: nk}}); err != nil {
-		return fmt.Errorf("register matchmaking: %w", err)
+		return nil, fmt.Errorf("register matchmaking: %w", err)
+	}
+
+	// Nakama's realtime party (PartyCreate, PartyJoin) is off.
+	if err := registerDisabledParty(initializer); err != nil {
+		return nil, err
 	}
 
 	// Chat. The word list is chat.DefaultWords: operator configuration of the
 	// list is out of scope here. Maps is nil on purpose, so any well-formed map
 	// id is accepted for a zone room; that is a known limitation until a game
 	// content catalog is injected.
-	limiter := chat.NewSendLimiter()
-	limiter.StartCleanup(chatLimiterCleanupEvery)
-	defer func() {
-		if err != nil {
-			limiter.Stop()
-		}
-	}()
 	if err := chat.Register(initializer, chat.Deps{
 		Filter:     chat.NewFilter(nil),
 		Limiter:    limiter,
@@ -258,9 +279,41 @@ func registerSocial(ctx context.Context, logger runtime.Logger, nk runtime.Nakam
 		Maps:       nil,
 		Logger:     logger,
 	}); err != nil {
-		return fmt.Errorf("register chat: %w", err)
+		return nil, fmt.Errorf("register chat: %w", err)
+	}
+	return limiter.Stop, nil
+}
+
+// disabledPartyMessages are the realtime messages of Nakama's own party that
+// ADR-37 decision 1 turns off. They belong here and not to package matchmaking,
+// whose DisabledRealtimeMessages lists only the party-matchmaker and match
+// messages.
+var disabledPartyMessages = []string{"PartyCreate", "PartyJoin"}
+
+// registerDisabledParty registers a before-hook for each disabled party message
+// that returns nil, nil, so the message never reaches Nakama's pipeline and the
+// client gets no reply. The storage party (package social: party_create,
+// party_join, party_leave, party_get) is the only party (ADR-37 decision 1).
+// Each id is checked against rtapi.Envelope first: RegisterBeforeRt takes a free
+// string, so a typo would register a hook that never runs.
+func registerDisabledParty(initializer runtime.Initializer) error {
+	for _, id := range disabledPartyMessages {
+		if !matchmaking.KnownRealtimeMessage(id) {
+			return fmt.Errorf("realtime message %q is not a message of rtapi.Envelope", id)
+		}
+	}
+	for _, id := range disabledPartyMessages {
+		if err := initializer.RegisterBeforeRt(id, disabledPartyHook); err != nil {
+			return fmt.Errorf("register disabled before %s: %w", id, err)
+		}
 	}
 	return nil
+}
+
+// disabledPartyHook swallows the message: a before-hook that returns nil, nil
+// stops Nakama from processing it.
+func disabledPartyHook(_ context.Context, _ runtime.Logger, _ *sql.DB, _ runtime.NakamaModule, _ *rtapi.Envelope) (*rtapi.Envelope, error) {
+	return nil, nil
 }
 
 // banChecker adapts package moderation to matchmaking.BanChecker. It reads

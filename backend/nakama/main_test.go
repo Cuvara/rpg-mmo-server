@@ -26,6 +26,7 @@ type (
 	beforeAPI[T any]   = func(context.Context, runtime.Logger, *sql.DB, runtime.NakamaModule, *T) (*T, error)
 	afterAPI[O, I any] = func(context.Context, runtime.Logger, *sql.DB, runtime.NakamaModule, *O, *I) error
 	rpcFn              = func(context.Context, runtime.Logger, *sql.DB, runtime.NakamaModule, string) (string, error)
+	beforeRtFn         = func(context.Context, runtime.Logger, *sql.DB, runtime.NakamaModule, *rtapi.Envelope) (*rtapi.Envelope, error)
 )
 
 // recorder is a runtime.Initializer that records every registration InitModule
@@ -37,6 +38,8 @@ type recorder struct {
 
 	mu    sync.Mutex
 	count map[string]int
+	// beforeRt keeps each before-rt handler by recorded key, so a test can call it.
+	beforeRt map[string]beforeRtFn
 	// failRPC makes RegisterRpc return failErr for this id.
 	failRPC string
 	failErr error
@@ -58,8 +61,15 @@ func (r *recorder) RegisterRpc(id string, _ rpcFn) error {
 	return r.rec("rpc:" + id)
 }
 
-func (r *recorder) RegisterBeforeRt(id string, _ func(context.Context, runtime.Logger, *sql.DB, runtime.NakamaModule, *rtapi.Envelope) (*rtapi.Envelope, error)) error {
-	return r.rec("before_rt:" + strings.ToLower(id))
+func (r *recorder) RegisterBeforeRt(id string, fn func(context.Context, runtime.Logger, *sql.DB, runtime.NakamaModule, *rtapi.Envelope) (*rtapi.Envelope, error)) error {
+	key := "before_rt:" + strings.ToLower(id)
+	r.mu.Lock()
+	if r.beforeRt == nil {
+		r.beforeRt = make(map[string]beforeRtFn)
+	}
+	r.beforeRt[key] = fn
+	r.mu.Unlock()
+	return r.rec(key)
 }
 
 func (r *recorder) RegisterAfterRt(id string, _ func(context.Context, runtime.Logger, *sql.DB, runtime.NakamaModule, *rtapi.Envelope, *rtapi.Envelope) error) error {
@@ -271,6 +281,10 @@ func expectedKeys() []string {
 	add("after_rt:", "matchmakeradd")
 	keys = append(keys, "matchmaker_processor", "matchmaker_matched")
 
+	// Nakama's realtime party is off (ADR-37 decision 1): registered by main.go,
+	// not by package matchmaking or social.
+	add("before_rt:", "partycreate", "partyjoin")
+
 	// Chat.
 	add("before_rt:", "channeljoin", "channelmessagesend", "channelmessageupdate")
 	add("after_rt:", "channelmessagesend")
@@ -331,6 +345,48 @@ func TestInitModuleRegistersEverythingExactlyOnce(t *testing.T) {
 	sort.Strings(extra)
 	for _, key := range extra {
 		t.Errorf("unexpected registration %q", key)
+	}
+}
+
+func TestRealtimePartyMessagesAreDisabled(t *testing.T) {
+	r := newRecorder()
+	if err := InitModule(initCtx(), nopLogger{}, nil, fakeNK{}, r); err != nil {
+		t.Fatalf("InitModule: %v", err)
+	}
+
+	envelopes := map[string]*rtapi.Envelope{
+		"before_rt:partycreate": {Message: &rtapi.Envelope_PartyCreate{PartyCreate: &rtapi.PartyCreate{Open: true, MaxSize: 8}}},
+		"before_rt:partyjoin":   {Message: &rtapi.Envelope_PartyJoin{PartyJoin: &rtapi.PartyJoin{PartyId: "p1"}}},
+	}
+	for key, in := range envelopes {
+		t.Run(key, func(t *testing.T) {
+			if n := r.count[key]; n != 1 {
+				t.Fatalf("%s registered %d times, want 1", key, n)
+			}
+			fn := r.beforeRt[key]
+			if fn == nil {
+				t.Fatalf("no handler recorded for %s", key)
+			}
+			out, err := fn(context.Background(), nopLogger{}, nil, fakeNK{}, in)
+			if out != nil || err != nil {
+				t.Errorf("hook returned (%v, %v), want (nil, nil)", out, err)
+			}
+		})
+	}
+}
+
+func TestRegisterDisabledPartyRejectsUnknownMessage(t *testing.T) {
+	saved := disabledPartyMessages
+	t.Cleanup(func() { disabledPartyMessages = saved })
+	disabledPartyMessages = []string{"PartyCreat"}
+
+	r := newRecorder()
+	err := registerDisabledParty(r)
+	if err == nil || !strings.Contains(err.Error(), "PartyCreat") {
+		t.Fatalf("registerDisabledParty = %v, want an error naming PartyCreat", err)
+	}
+	if len(r.count) != 0 {
+		t.Errorf("registered %v before failing, want nothing", r.count)
 	}
 }
 

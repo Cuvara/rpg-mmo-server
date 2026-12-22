@@ -73,7 +73,8 @@ This module contains Nakama Go runtime plugins. All code runs inside Nakama proc
     client RPC. Gates (`gateway_token`, `moderation_check`, matchmaker ticket) read
     storage uncached; only the chat path uses the 10 s `moderation.Cache`.
   - **Matchmaking** runs on Nakama's matchmaker with a processor and `match_get`; Nakama's
-    party-matchmaker and match messages are disabled. Content comes from
+    party-matchmaker and match messages are disabled, and `main.go` disables realtime
+    `PartyCreate`/`PartyJoin` (the storage party is the only party). Content comes from
     `MATCHMAKING_CONTENT` (none built in).
   - Not done: a real map catalog for zone rooms (`nil`, any well-formed map id), per-game
     word lists (default list only), a client RPC to read a missed match record, presence

@@ -25,7 +25,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     before-hooks and `StatusFollow`. Guild: thirteen direct group API before-hooks.
     Matchmaking: `MatchmakerAdd` (before and after), `MatchmakerRemove`, the matchmaker
     processor and matched callback, and disabled `PartyMatchmakerAdd`,
-    `PartyMatchmakerRemove`, `MatchCreate`, `MatchJoin` and `MatchDataSend`.
+    `PartyMatchmakerRemove`, `MatchCreate`, `MatchJoin` and `MatchDataSend`. `main.go` also
+    disables Nakama's realtime `PartyCreate` and `PartyJoin` (before-hooks returning
+    `nil, nil`, ids checked against `rtapi.Envelope` at start-up; ADR-37 decision 1): the
+    storage party in `social` is the only party. `registerSocial` now returns the chat
+    limiter stop func, so a later `InitModule` failure (leaderboard setup) stops the cleanup
+    goroutine too.
   - **Reader adapters in `main.go`.** Chat gets the default word list, a per-user send
     limiter (1 message/s, burst 5), the storage party reader, a guild reader over Nakama
     group metadata `game`, a moderation reader over one shared 10 s `moderation.Cache`, and
@@ -306,7 +311,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   planned or not started, and the 2026-09-12 note that chat was "not built" is superseded by
   the ADR-37 chat hooks (Nakama's realtime socket for chat only; the party stays
   storage-backed).
-
 - **`BeforeAuthenticateEmail` and the after-authenticate hooks are game-aware (ADR-33).**
   `BeforeAuthenticateEmail` refuses a disallowed `vars.game` (code 3) before validating
   credentials; `AfterAuthenticateDevice` / `AfterAuthenticateEmail` create the profile in
