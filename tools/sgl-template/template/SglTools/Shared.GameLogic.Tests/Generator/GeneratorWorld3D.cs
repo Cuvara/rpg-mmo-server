@@ -1,4 +1,5 @@
 using System.Text;
+using Shared.GameLogic.Components;
 using Shared.GameLogic.Tests;
 using Shared.GameLogic.World;
 
