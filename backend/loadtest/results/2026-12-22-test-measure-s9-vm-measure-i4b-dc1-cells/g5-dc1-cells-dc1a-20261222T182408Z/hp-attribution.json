@@ -1,0 +1,94 @@
+{
+  "events_schema": "rpg-mmo.churn-events/v1",
+  "events_distinct": 12289,
+  "events_by_type": {
+    "1": 12289
+  },
+  "events_observed_before_dedup": 110594,
+  "duplicate_observations": 98305,
+  "events_seen_by_multiple_observers": "NOT_AVAILABLE: recorder retains one observer per deduplicated event",
+  "events_dropped": 0,
+  "coverage_dropped": 0,
+  "samples_with_observer_coverage": 200,
+  "hp_differences": 0,
+  "differences": [],
+  "damage_during_hold": 0,
+  "boundary_events": 13,
+  "handshakes_matched": 200,
+  "handshake_join_to_sealed_ms": {
+    "n": 200,
+    "p50": 1.0,
+    "p99": 205.0,
+    "max": 210.0
+  },
+  "delayed_handshakes": 6,
+  "delayed_samples": [
+    {
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00012",
+      "drop_utc": "2026-12-22T18:26:47.354749458Z",
+      "join_line": 334,
+      "sealed_line": 335,
+      "join_to_sealed_ms": 201.0,
+      "delayed_100ms": true,
+      "reference_hp": 40,
+      "after_hp": 40,
+      "class": "clean_pass"
+    },
+    {
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00004",
+      "drop_utc": "2026-12-22T18:27:38.355240656Z",
+      "join_line": 436,
+      "sealed_line": 437,
+      "join_to_sealed_ms": 202.0,
+      "delayed_100ms": true,
+      "reference_hp": 31,
+      "after_hp": 31,
+      "class": "damaged_restored"
+    },
+    {
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00014",
+      "drop_utc": "2026-12-22T18:29:23.355242799Z",
+      "join_line": 646,
+      "sealed_line": 647,
+      "join_to_sealed_ms": 210.0,
+      "delayed_100ms": true,
+      "reference_hp": 100,
+      "after_hp": 100,
+      "class": "clean_pass"
+    },
+    {
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00019",
+      "drop_utc": "2026-12-22T18:29:38.356451496Z",
+      "join_line": 676,
+      "sealed_line": 677,
+      "join_to_sealed_ms": 205.0,
+      "delayed_100ms": true,
+      "reference_hp": 90,
+      "after_hp": 90,
+      "class": "damaged_restored"
+    },
+    {
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00003",
+      "drop_utc": "2026-12-22T18:30:05.353712051Z",
+      "join_line": 730,
+      "sealed_line": 731,
+      "join_to_sealed_ms": 205.0,
+      "delayed_100ms": true,
+      "reference_hp": 100,
+      "after_hp": 100,
+      "class": "clean_pass"
+    },
+    {
+      "user_id": "lt-g5-dc1-cells-dc1a-20261222T182408Z-00015",
+      "drop_utc": "2026-12-22T18:30:41.355613419Z",
+      "join_line": 802,
+      "sealed_line": 803,
+      "join_to_sealed_ms": 205.0,
+      "delayed_100ms": true,
+      "reference_hp": 100,
+      "after_hp": 100,
+      "class": "clean_pass"
+    }
+  ],
+  "delayed_hp_differences": 0
+}

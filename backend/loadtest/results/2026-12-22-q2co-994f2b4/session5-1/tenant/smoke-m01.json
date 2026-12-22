@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-22T17:42:38.020112+00:00",
+  "ok": false,
+  "process": {
+    "result": true,
+    "requested": 5,
+    "joined": 5,
+    "failed": 0,
+    "sealed": 5,
+    "verified": 5,
+    "graceful_leaves": 5,
+    "snapshots": 1125,
+    "kib_s": 80.69072265625,
+    "interval_p99_ms": 72.19,
+    "interval_max_ms": 99.64,
+    "loadtest_verdict": {
+      "tick_budget_ok": true,
+      "snapshot_cadence_ok": true,
+      "no_errors": true,
+      "no_frame_loss": true,
+      "invalid": false,
+      "degraded": false
+    },
+    "exit": "0",
+    "window": [
+      "2026-12-22T17:41:29.581973+00:00",
+      "2026-12-22T17:41:44.581973+00:00"
+    ]
+  },
+  "target": {
+    "players_peak": 5,
+    "map_id": "map_01",
+    "sealed_required": true,
+    "sim_critical_hz": 60,
+    "sim_world_hz": 15
+  },
+  "other_players_peak": 0
+}

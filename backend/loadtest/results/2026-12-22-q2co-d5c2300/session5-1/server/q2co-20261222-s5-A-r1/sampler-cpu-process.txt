@@ -1,0 +1,1 @@
+{"user_seconds": 0.39, "system_seconds": 0.16, "cpu_seconds": 0.55, "wall_seconds": 84.0001792369876, "percent_of_2vCPU": 0.32738024712241526}

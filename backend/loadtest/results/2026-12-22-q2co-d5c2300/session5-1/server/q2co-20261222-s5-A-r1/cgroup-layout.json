@@ -1,0 +1,71 @@
+{
+  "layout": {
+    "rpgt-q2co-gameserver": {
+      "container_id": "663ca0f0c1387e01516d62655a96f189db4801d4f57eeeb25a296b1263a7defa",
+      "path": "/sys/fs/cgroup/system.slice/docker-663ca0f0c1387e01516d62655a96f189db4801d4f57eeeb25a296b1263a7defa.scope",
+      "files": [
+        "cpu.stat",
+        "memory.current",
+        "memory.stat"
+      ]
+    },
+    "rpgt-q2co-gameserver-map02": {
+      "container_id": "6ab1de100646ea27118a8db0dacc89437f66e4321d3baf85b6f2eda6b4e6da7f",
+      "path": "/sys/fs/cgroup/system.slice/docker-6ab1de100646ea27118a8db0dacc89437f66e4321d3baf85b6f2eda6b4e6da7f.scope",
+      "files": [
+        "cpu.stat",
+        "memory.current",
+        "memory.stat"
+      ]
+    },
+    "rpgt-q2co-gateway": {
+      "container_id": "7d737ee33187d5430002a9555c6243795d36c9df2d78bc672e53059239eb5cce",
+      "path": "/sys/fs/cgroup/system.slice/docker-7d737ee33187d5430002a9555c6243795d36c9df2d78bc672e53059239eb5cce.scope",
+      "files": [
+        "cpu.stat",
+        "memory.current",
+        "memory.stat"
+      ]
+    },
+    "rpgt-q2co-nakama": {
+      "container_id": "2cb9df21f967cb3c2e4f3ef16560bd1c78474301b657a3a795d116c05285d54e",
+      "path": "/sys/fs/cgroup/system.slice/docker-2cb9df21f967cb3c2e4f3ef16560bd1c78474301b657a3a795d116c05285d54e.scope",
+      "files": [
+        "cpu.stat",
+        "memory.current",
+        "memory.stat"
+      ]
+    },
+    "rpgt-q2co-postgres-game": {
+      "container_id": "4793626be8d487fbbe54cd37ef29f445bdd80625c76945373184606d995c0c77",
+      "path": "/sys/fs/cgroup/system.slice/docker-4793626be8d487fbbe54cd37ef29f445bdd80625c76945373184606d995c0c77.scope",
+      "files": [
+        "cpu.stat",
+        "memory.current",
+        "memory.stat"
+      ]
+    },
+    "rpgt-q2co-redis": {
+      "container_id": "e08820bb46db5665bfa1461a6e1e621fb93f0a2221c23edc403d75693049be99",
+      "path": "/sys/fs/cgroup/system.slice/docker-e08820bb46db5665bfa1461a6e1e621fb93f0a2221c23edc403d75693049be99.scope",
+      "files": [
+        "cpu.stat",
+        "memory.current",
+        "memory.stat"
+      ]
+    },
+    "rpgt-q2co-postgres": {
+      "container_id": "f00195e94ec27082ca0bad73f1919cbc6e03637a5601bac552328431c363ca8e",
+      "path": "/sys/fs/cgroup/system.slice/docker-f00195e94ec27082ca0bad73f1919cbc6e03637a5601bac552328431c363ca8e.scope",
+      "files": [
+        "cpu.stat",
+        "memory.current",
+        "memory.stat"
+      ]
+    }
+  },
+  "fstype": "cgroup2fs",
+  "driver_layout": "systemd",
+  "root": "/sys/fs/cgroup/system.slice",
+  "verified": true
+}

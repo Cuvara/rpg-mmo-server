@@ -1,0 +1,38 @@
+observed_utc=2026-12-22T18:07:28Z
+deployed_revision=358aad274f874934fe084638baaf7d5ace3fe6ac
+reference_revision=385edcf5c5ab4bbf5d7a9ccb8edef620399acb6d
+command=git merge-base --is-ancestor 385edcf5 358aad27
+is_ancestor=true
+command=git diff --stat 385edcf5..358aad27 -- backend/gameserver-dotnet
+ backend/gameserver-dotnet/CHANGELOG.md             |   9 +
+ .../Observability/ServerStatusSglTests.cs          |   2 +
+ .../Registry/DungeonRegistrationTests.cs           |  11 +-
+ .../Registry/RedisServerRegistryTests.cs           |  38 ++-
+ .../Registry/RegistrationServiceTests.cs           |   4 +-
+ .../Registry/RegistryContractTests.cs              |  51 ++-
+ .../GameServer.Tests/Sgl/EngineContractTests.cs    |  61 ++++
+ .../GameServer/Content/EngineContract.cs           |  38 +++
+ .../GameServer/Content/GameManifest.cs             |   2 +-
+ .../Net/Generated/RpgMmo/Wire/V1/Wire.cs           | 344 ++++++++++++++++-----
+ .../GameServer/Observability/ServerStatus.cs       |   9 +
+ .../GameServer/Registry/RedisServerRegistry.cs     |  33 +-
+ .../GameServer/Registry/RegistrationService.cs     |  10 +-
+ .../GameServer/Registry/ServerInfo.cs              |  10 +-
+ .../Shared.GameLogic/CHANGELOG.md                  |   4 +
+ .../Shared.GameLogic/SglIdentity.cs                |   3 +-
+ .../Shared.GameLogic/package.json                  |   2 +-
+ backend/gameserver-dotnet/docs/API.md              |  62 +++-
+ backend/gameserver-dotnet/docs/DESIGN.md           |  22 +-
+ backend/gameserver-dotnet/docs/METRICS.md          |   2 +-
+ .../gameserver-dotnet/docs/SGL-ENGINE-CONTRACT.md  |   7 +
+ 21 files changed, 597 insertions(+), 127 deletions(-)
+non_test_non_doc_files:
+backend/gameserver-dotnet/GameServer/Content/EngineContract.cs
+backend/gameserver-dotnet/GameServer/Content/GameManifest.cs
+backend/gameserver-dotnet/GameServer/Observability/ServerStatus.cs
+backend/gameserver-dotnet/GameServer/Registry/RedisServerRegistry.cs
+backend/gameserver-dotnet/GameServer/Registry/RegistrationService.cs
+backend/gameserver-dotnet/GameServer/Registry/ServerInfo.cs
+backend/gameserver-dotnet/Shared.GameLogic/SglIdentity.cs
+backend/gameserver-dotnet/Shared.GameLogic/package.json
+touches_hold_reattach_damage_targeting=false (registry engine_contract field, /status sgl.engine_contract, EngineContract version constant, generated Wire.cs EnterWorld fields; no hold, reattach, damage or targeting code)

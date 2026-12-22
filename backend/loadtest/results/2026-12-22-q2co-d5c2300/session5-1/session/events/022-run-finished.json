@@ -1,0 +1,12 @@
+{
+  "at": "2026-12-22T20:42:14.000480+00:00",
+  "event": "run-finished",
+  "run": "q2co-20261222-s5-ns-r2",
+  "start_exit": 0,
+  "generator_exit": 0,
+  "stop_exit": 0,
+  "processes_started": 0,
+  "result_files": 0,
+  "invalid": [],
+  "stops": []
+}
