@@ -13,14 +13,28 @@ import (
 	"github.com/duycuong/rpg-mmo/nakama/auth"
 	"github.com/duycuong/rpg-mmo/nakama/catalog"
 	"github.com/duycuong/rpg-mmo/nakama/character"
+	"github.com/duycuong/rpg-mmo/nakama/chat"
 	"github.com/duycuong/rpg-mmo/nakama/econ"
 	"github.com/duycuong/rpg-mmo/nakama/economy"
+	"github.com/duycuong/rpg-mmo/nakama/friends"
 	"github.com/duycuong/rpg-mmo/nakama/gamectx"
+	"github.com/duycuong/rpg-mmo/nakama/guild"
 	"github.com/duycuong/rpg-mmo/nakama/ledger"
+	"github.com/duycuong/rpg-mmo/nakama/matchmaking"
+	"github.com/duycuong/rpg-mmo/nakama/moderation"
 	"github.com/duycuong/rpg-mmo/nakama/purchase"
 	"github.com/duycuong/rpg-mmo/nakama/social"
 	"github.com/heroiclabs/nakama-common/runtime"
 )
+
+// chatLimiterCleanupEvery is how often the chat send limiter drops idle
+// per-user buckets (chat.ChatSendIdleTTL is ten minutes).
+const chatLimiterCleanupEvery = time.Minute
+
+// moderationCache is the one process-wide cache of chat-path moderation
+// lookups (moderation.CacheTTL, 10 s, ADR-37). Every chat hook shares it, so a
+// user's status is read from storage once per TTL, not once per message.
+var moderationCache = moderation.NewCache(0)
 
 // main is never executed: this package is built with -buildmode=plugin and
 // loaded by Nakama, which calls InitModule. It exists only so that a plain
@@ -164,6 +178,11 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 		}
 	}
 
+	// Social and moderation (ADR-37).
+	if err := registerSocial(ctx, logger, nk, initializer); err != nil {
+		return err
+	}
+
 	// Create leaderboards (idempotent)
 	if err := economy.SetupLeaderboards(ctx, logger, nk, games); err != nil {
 		return fmt.Errorf("setup leaderboards: %w", err)
@@ -171,4 +190,147 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 
 	logger.Info("rpg-mmo nakama module loaded in %dms", time.Since(start).Milliseconds())
 	return nil
+}
+
+// registerSocial registers the ADR-37 social and moderation surface. Every
+// realtime id and before-hook below belongs to exactly one package, so no
+// registration replaces another; main_test.go asserts that.
+//
+// Caller kinds:
+//   - moderation: the 11 moderation.ServerRPCs are server-only (runtime.http_key,
+//     checked inside each handler); report_player needs a client session.
+//   - friends: the five friend_* RPCs need a client session; the seven friend API
+//     before-hooks and the StatusFollow before-hook act on direct client calls
+//     to Nakama's own friend and status APIs.
+//   - guild: the nine guild_* RPCs need a client session; the 13 group API
+//     before-hooks guard direct client calls to Nakama's group API. The guild
+//     storage guard is not registered here: ledger.BeforeWriteStorageObjects and
+//     ledger.BeforeDeleteStorageObjects compose it with the moderation guard.
+//   - matchmaking: match_get is server-only; the matchmaker, party-matchmaker and
+//     match realtime hooks act on client sessions; the processor and matched
+//     callbacks run inside Nakama's matchmaker.
+//   - chat: realtime hooks and the channel history API hook, all on client
+//     sessions.
+//
+// When registration fails, the chat limiter cleanup goroutine is stopped.
+func registerSocial(ctx context.Context, logger runtime.Logger, nk runtime.NakamaModule, initializer runtime.Initializer) (err error) {
+	// Moderation: 11 server RPCs, report_player and the storage indexes.
+	if err := moderation.Register(ctx, logger, initializer); err != nil {
+		return fmt.Errorf("register moderation: %w", err)
+	}
+
+	// Friends: five friend_* RPCs, seven friend API before-hooks, StatusFollow.
+	if err := friends.Register(initializer); err != nil {
+		return fmt.Errorf("register friends: %w", err)
+	}
+
+	// Guild: nine guild_* RPCs and the 13 group API before-hooks.
+	if err := guild.RegisterRPCs(initializer); err != nil {
+		return fmt.Errorf("register guild rpcs: %w", err)
+	}
+	if err := guild.RegisterHooks(initializer); err != nil {
+		return fmt.Errorf("register guild hooks: %w", err)
+	}
+
+	// Matchmaking. The ban check is uncached: a ticket is a gate like auth.
+	if err := matchmaking.Register(ctx, logger, initializer, matchmaking.Options{Bans: banChecker{nk: nk}}); err != nil {
+		return fmt.Errorf("register matchmaking: %w", err)
+	}
+
+	// Chat. The word list is chat.DefaultWords: operator configuration of the
+	// list is out of scope here. Maps is nil on purpose, so any well-formed map
+	// id is accepted for a zone room; that is a known limitation until a game
+	// content catalog is injected.
+	limiter := chat.NewSendLimiter()
+	limiter.StartCleanup(chatLimiterCleanupEvery)
+	defer func() {
+		if err != nil {
+			limiter.Stop()
+		}
+	}()
+	if err := chat.Register(initializer, chat.Deps{
+		Filter:     chat.NewFilter(nil),
+		Limiter:    limiter,
+		Parties:    chat.SocialPartyReader(),
+		Guilds:     guildReader{},
+		Moderation: moderationReader{},
+		Blocks:     blockReader{},
+		Maps:       nil,
+		Logger:     logger,
+	}); err != nil {
+		return fmt.Errorf("register chat: %w", err)
+	}
+	return nil
+}
+
+// banChecker adapts package moderation to matchmaking.BanChecker. It reads
+// storage on every call (no cache).
+type banChecker struct{ nk runtime.NakamaModule }
+
+var _ matchmaking.BanChecker = banChecker{}
+
+// IsBanned reports whether the user is banned from game (game or account ban).
+func (b banChecker) IsBanned(ctx context.Context, game, userID string) (bool, error) {
+	return moderation.IsBanned(ctx, b.nk, game, userID)
+}
+
+// guildReader adapts package guild to chat.GuildReader.
+type guildReader struct{}
+
+var _ chat.GuildReader = guildReader{}
+
+// GuildGame returns the game in the group metadata. An unknown group, or one
+// with no game, is ("", nil), which the chat hook refuses.
+func (guildReader) GuildGame(ctx context.Context, nk runtime.NakamaModule, groupID string) (string, error) {
+	groups, err := nk.GroupsGetId(ctx, []string{groupID})
+	if err != nil {
+		return "", fmt.Errorf("get group %s: %w", groupID, err)
+	}
+	if len(groups) == 0 {
+		return "", nil
+	}
+	game, ok := guild.GroupGame(groups[0])
+	if !ok {
+		return "", nil
+	}
+	return game, nil
+}
+
+// IsGuildMember resolves the group's game, then checks membership in it.
+func (r guildReader) IsGuildMember(ctx context.Context, nk runtime.NakamaModule, groupID, userID string) (bool, error) {
+	game, err := r.GuildGame(ctx, nk, groupID)
+	if err != nil || game == "" {
+		return false, err
+	}
+	return guild.IsGuildMember(ctx, nk, game, userID, groupID)
+}
+
+// moderationReader adapts package moderation to chat.ModerationReader through
+// the shared 10 second cache.
+type moderationReader struct{}
+
+var _ chat.ModerationReader = moderationReader{}
+
+// Status returns the mute and ban state. Both lookups hit the same cached
+// entry. On error it returns (false, false, err), so the chat hook fails closed.
+func (moderationReader) Status(ctx context.Context, nk runtime.NakamaModule, game, userID string) (bool, bool, error) {
+	banned, err := moderationCache.IsBanned(ctx, nk, game, userID)
+	if err != nil {
+		return false, false, err
+	}
+	muted, err := moderationCache.IsMuted(ctx, nk, game, userID)
+	if err != nil {
+		return false, false, err
+	}
+	return muted, banned, nil
+}
+
+// blockReader adapts package friends to chat.BlockReader.
+type blockReader struct{}
+
+var _ chat.BlockReader = blockReader{}
+
+// Blocked reports whether a blocked b or b blocked a in game.
+func (blockReader) Blocked(ctx context.Context, nk runtime.NakamaModule, game, a, b string) (bool, error) {
+	return friends.Blocked(ctx, nk, game, a, b)
 }
