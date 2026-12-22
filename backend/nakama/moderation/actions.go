@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
-	"log"
 	"strings"
 	"sync"
 	"time"
@@ -350,9 +349,9 @@ func compensateNative(ctx context.Context, store Store, userID string, applied n
 		err = store.UsersBanId(rollbackCtx, []string{userID})
 	}
 	if err != nil {
-		log.Printf("moderation: native ban compensation failed for user %s: %v (storage: %v)", userID, err, cause)
+		logf(ctx, "moderation: native ban compensation failed for user %s: %v (storage: %v)", userID, err, cause)
 		return fmt.Errorf("%w; native ban compensation failed: %w", cause, err)
 	}
-	log.Printf("moderation: native ban compensated for user %s after failed storage update: %v", userID, cause)
+	logf(ctx, "moderation: native ban compensated for user %s after failed storage update: %v", userID, cause)
 	return cause
 }

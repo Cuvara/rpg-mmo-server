@@ -1,7 +1,8 @@
 // Package moderation implements ADR-37 decision 3: moderation records, an
 // append-only audit trail, a gateway event feed, and the lookups that auth, chat
-// and the gateway use. This file describes the storage model. The RPC handlers
-// and Register belong to the RPC leg of the same package and are documented there.
+// and the gateway use. This file describes the storage model, every RPC with its
+// request and response JSON, and the Nakama behaviours still to verify on a
+// running Nakama. Register wires the RPCs and the storage indexes; main.go calls it.
 //
 // # Two record scopes
 //
@@ -102,7 +103,7 @@
 //
 // # Indexes
 //
-// The RPC leg registers these storage indexes (names are constants here):
+// Register registers these storage indexes (names are constants here):
 // "moderation_event_seq.<game>" over Collection(game, EventCollection) per
 // allowed game, AccountEventIndex over AccountEventCollection (both on seq),
 // and AccountBanUntilIndex over AccountRecordCollection (fields ban_until,
@@ -112,6 +113,108 @@
 // one helper, and always re-filter and sort in Go so correctness never depends
 // on index order. Whether UsersBanId ends live realtime sockets and whether
 // UsersUnbanId clears the ban are likewise to verify on a running Nakama.
+//
+// # RPCs
+//
+// Payloads are JSON objects with snake_case fields; responses are JSON objects.
+// Every server-only RPC (all but report_player) is called by the hub or the
+// gateway with runtime.http_key, calls econ.RequireServerCaller FIRST (before it
+// parses the payload) and so refuses any client session with econ.ErrServerOnly
+// (code 7). Errors reach the caller as plain *runtime.Error values with these
+// codes: 3 invalid argument or payload, 5 not found, 7 permission denied,
+// 8 rate limited, 10 aborted (version conflict, or a report already resolved),
+// 13 internal (detail only in the server log), 16 unauthenticated. Every
+// request takes an optional game_id (empty = default game "cuvara") that must be
+// in the GAMES allow-list; it selects the game scope of the data. scope is
+// "game" (default) or "account". actor is 1..128 bytes, reason 1..256 bytes. A
+// timed restriction takes exactly one of duration_seconds (1..10 years) and
+// permanent=true.
+//
+//	moderation_ban {game_id,user_id,actor,reason,duration_seconds,permanent,scope}
+//	  -> {"ok":true,"until":int64,"scope":string}
+//	  account scope also calls UsersBanId. The hub must restrict account bans to the
+//	  platform operator: a server-caller check cannot tell who that is.
+//	moderation_mute {game_id,user_id,actor,reason,duration_seconds,permanent}
+//	  -> {"ok":true,"until":int64}                          (game scope only)
+//	moderation_lift {game_id,user_id,actor,reason,scope,what}
+//	  -> {"ok":true,"lifted":bool}      what = "ban"|"mute"|"all" ("mute" not in account scope)
+//	moderation_kick {game_id,user_id,actor,reason,scope}
+//	  -> {"ok":true}                    audit + kick event, no record change
+//	moderation_get {game_id,user_id}
+//	  -> Status plus {"game_record":GameRecord|null,"account_record":AccountRecord|null}
+//	moderation_check {game_id,user_id}  (gateway, at MsgAuth)
+//	  -> Status: {"banned","game_banned","account_banned","muted","ban_until",
+//	     "game_ban_until","account_ban_until","mute_until"}
+//	moderation_events {game_id,scope,cursor,limit}
+//	  -> {"events":[Event...],"cursor":string}
+//	moderation_audit_list {game_id,user_id?,scope,limit,cursor}
+//	  -> {"entries":[Audit...],"cursor":string}
+//	moderation_reports_list {game_id,status?("open"|"resolved"),limit,cursor}
+//	  -> {"reports":[Report...],"cursor":string}
+//	moderation_report_resolve {game_id,report_id,actor,resolution,note?}
+//	  -> {"ok":true}                    resolution 1..64 bytes, note <= 500 bytes
+//	moderation_lift_expired {game_id,limit}
+//	  -> {"lifted":int,"failed":int}    sweep of due native account bans
+//	report_player {target_user_id,reason,note?,channel_id?,message_id?}   (CLIENT)
+//	  -> {"report_id":string}
+//
+// moderation_get and moderation_check lazily lift an expired account ban first
+// (LiftIfExpired). A failed lift is logged at warn level and ignored, because the
+// timer already says the ban is over and the sweep retries the native unban; a
+// failed read is an internal error (fail closed, the gateway must refuse).
+//
+// moderation_events is the gateway feed. scope "account" reads the account event
+// stream, otherwise the stream of game_id. An empty cursor returns no events and
+// the id of the newest settled event ("" when there is none): the gateway starts
+// from there. A cursor returns the events with an id greater than it, ascending,
+// limit 1..500 (default 100); with no newer event the cursor comes back
+// unchanged. Event ids order by creation time. Only events older than
+// EventSettleWindow (2 s) are returned: an id carries the time the action
+// started while the event becomes visible at commit, so without the window a
+// reader that had seen a newer event could pass an older one that commits later.
+// The cost is up to EventSettleWindow of extra delay on a kick or ban reaching the
+// gateway; the gateway also checks moderation at MsgAuth.
+//
+// moderation_audit_list and moderation_reports_list page a system-owned
+// collection in storage key order and filter in Go (user_id, status). A filtered
+// page may be shorter than limit while the cursor is non-empty: keep paging until
+// the cursor is empty. One call reads at most 10 storage pages.
+//
+// report_player is the only client RPC. It needs a session (empty caller id =
+// unauthenticated, code 16), refuses a report about oneself, takes the game from
+// the session variable "game", and writes ONLY the report object (system owned,
+// permissions 0/0, version "*") with a random 128-bit hex id. Rate limit: per
+// user, ReportBurst 3 then ReportRatePerSec 1/60 (one a minute), idle bucket TTL
+// 10 minutes, code 8 when exceeded. The limiter is in process memory, so N Nakama
+// instances give one user N times the rate (accepted for the single-instance MVP,
+// like the social limiter).
+//
+// Logging: the RPC handlers attach their runtime.Logger to the context
+// (WithLogger), so a failed native ban compensation is logged through Nakama's own
+// logger.
+//
+// # To verify on a running Nakama
+//
+// These server behaviours cannot be proven from nakama-common or the fake and
+// must be verified by the wire-up leg before this package ships:
+//
+//   - Index query syntax. The queries "+value.seq:>=N +value.seq:<=M" and
+//     "+value.native_ban:true +value.ban_until:<=T", the order values "seq",
+//     "-seq" and "ban_until", and the empty key "" meaning every key of the
+//     collection. seq is a nanosecond timestamp above 2^53, so a float-backed
+//     index rounds it: the queries are widened by one microsecond and the exact
+//     bounds are applied in Go on the integer seq and the string event id. A
+//     descending order that is ignored would make the empty-cursor answer return an
+//     old event instead of the newest.
+//   - Whether UsersBanId ends the user's live sockets and sessions, or only blocks
+//     the next authenticate. The gateway kick path does not depend on it.
+//   - Whether UsersUnbanId lifts the ban completely.
+//   - That an http_key RPC context carries no user id (and no session id or
+//     expiry), which is what RequireServerCaller relies on.
+//   - StorageRead with the system owner id and StorageList order (key ascending)
+//     for system-owned collections.
+//   - Whether Nakama maps a returned *runtime.Error to its status code (the
+//     handlers return plain errors for this reason).
 //
 // # Test double
 //
