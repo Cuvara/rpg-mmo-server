@@ -583,6 +583,7 @@ where the two differ.
 | Monitoring: Postgres game exporter | `postgres-exporter-game` | `postgres-exporter-game` | none |
 | Monitoring: Node exporter | `node-exporter` | `node-exporter` | none |
 | Monitoring: tenant watch probe (opt-in `tenant-watch` profile) | `tenant-watch` | `tenant-watch` | none |
+| Monitoring: tenant scrape agent (opt-in `tenant-watch` profile) | `tenant-scrape` | `tenant-scrape` | none |
 | Monitoring: Docker socket proxy | `docker-socket-proxy` | `docker-socket-proxy` | none |
 | Monitoring: the collector | `alloy` | `alloy` | `alloy` |
 | Public status page (Uptime Kuma, opt-in `status` profile, `docs/STATUS-PAGE.md`) | `status-page` | `status-page` | none |
@@ -1138,7 +1139,9 @@ Image tags are `ALERTMANAGER_VERSION`, `REDIS_EXPORTER_VERSION`,
 `POSTGRES_EXPORTER_VERSION` and `NODE_EXPORTER_VERSION` in `.env.example`.
 Every service has `*_CPU_LIMIT` / `*_MEM_LIMIT` keys there; `node-exporter` uses
 `NODE_EXPORTER_CPU_LIMIT` (0.25) and `NODE_EXPORTER_MEM_LIMIT` (64M), both
-PROVISIONAL (unmeasured) like the other exporters.
+PROVISIONAL (unmeasured) like the other exporters. `tenant-watch` reuses the
+`NODE_EXPORTER_*` keys; `tenant-scrape` has its own `TENANT_SCRAPE_CPU_LIMIT` (0.5) and
+`TENANT_SCRAPE_MEM_LIMIT` (256M), also PROVISIONAL (unmeasured).
 
 #### Tenant watch
 
