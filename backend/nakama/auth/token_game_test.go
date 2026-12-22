@@ -77,8 +77,9 @@ func TestGatewayTokenGame_DefaultWithoutEnvironment(t *testing.T) {
 	if _, exists := raw["game_id"]; exists {
 		t.Fatalf("default response contains game_id: %s", output)
 	}
-	if store.readCalls != 0 || len(store.writes) != 0 {
-		t.Fatalf("default call read/writes = %d/%d, want 0/0", store.readCalls, len(store.writes))
+	// One read: the moderation lookup (game + account records in one call).
+	if store.readCalls != 1 || len(store.writes) != 0 {
+		t.Fatalf("default call read/writes = %d/%d, want 1/0", store.readCalls, len(store.writes))
 	}
 }
 
