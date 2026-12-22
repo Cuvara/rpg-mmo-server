@@ -226,18 +226,21 @@ func TestMatchOutageIsNotARefusal(t *testing.T) {
 	}
 }
 
-func TestMatchDeadlineBoundsClaimAndInstanceTTLs(t *testing.T) {
+func TestMatchDeadlineBoundsOnlyTheInstanceTTL(t *testing.T) {
+	// The deadline bounds the instance mapping, never the claim: a claim
+	// shortened to the deadline could lapse during the winner's registration
+	// wait and elect a second allocator (see
+	// TestShortDeadlineSlowAllocationStillAllocatesOnce).
 	tests := []struct {
 		name         string
 		deadline     time.Duration // from testNow
 		wantClaim    time.Duration
 		wantInstance time.Duration
 	}{
-		// The ADR-37 entry window is 120 s: shorter than the instance TTL,
-		// longer than the claim TTL.
+		// The ADR-37 entry window is 120 s: shorter than the instance TTL.
 		{name: "full entry window", deadline: 120 * time.Second, wantClaim: DefaultAllocationClaimTTL, wantInstance: 120 * time.Second},
-		{name: "window shorter than the claim", deadline: 10 * time.Second, wantClaim: 10 * time.Second, wantInstance: 10 * time.Second},
-		{name: "window under the floor", deadline: 300 * time.Millisecond, wantClaim: time.Second, wantInstance: time.Second},
+		{name: "window shorter than the claim", deadline: 10 * time.Second, wantClaim: DefaultAllocationClaimTTL, wantInstance: 10 * time.Second},
+		{name: "window under the floor", deadline: 300 * time.Millisecond, wantClaim: DefaultAllocationClaimTTL, wantInstance: time.Second},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -258,6 +261,83 @@ func TestMatchDeadlineBoundsClaimAndInstanceTTLs(t *testing.T) {
 				t.Errorf("instance TTLs = %v, want [%v]", index.publishTTLs, tt.wantInstance)
 			}
 		})
+	}
+}
+
+// clockedAllocator is a fakeRegistry whose AllocateDungeon models a slow
+// registration wait: it moves the dungeon index's clock past the match
+// deadline, then keeps the winner inside the call long enough for a losing
+// member to poll the election several times.
+type clockedAllocator struct {
+	*fakeRegistry
+	advance func(time.Duration)
+	skew    time.Duration
+	hold    time.Duration
+}
+
+func (c *clockedAllocator) AllocateDungeon(ctx context.Context, gameID, contentID string) (storage.ServerInfo, error) {
+	c.advance(c.skew)
+	time.Sleep(c.hold)
+	return c.fakeRegistry.AllocateDungeon(ctx, gameID, contentID)
+}
+
+func TestShortDeadlineSlowAllocationStillAllocatesOnce(t *testing.T) {
+	// Two seconds of entry window left, and an allocation whose registration
+	// wait outlasts it. If the claim were bounded by the deadline it would
+	// lapse mid-allocation and the polling member would allocate a second pod.
+	var (
+		clockMu sync.Mutex
+		offset  time.Duration
+	)
+	index := newTTLIndex()
+	index.SetClock(func() time.Time {
+		clockMu.Lock()
+		defer clockMu.Unlock()
+		return testNow.Add(offset)
+	})
+	reg := &clockedAllocator{
+		fakeRegistry: newFakeRegistry(),
+		advance: func(d time.Duration) {
+			clockMu.Lock()
+			offset += d
+			clockMu.Unlock()
+		},
+		skew: 5 * time.Second,         // past the 2 s window and the 1 s floor
+		hold: 4 * dungeonPollInterval, // the loser polls while the winner waits
+	}
+	party := stubEntry{entry: Entry{Member: true, Deadline: testNow.Add(2 * time.Second)}}
+	deps := matchDeps(t, reg.fakeRegistry, party, index)
+	deps.Registry = reg
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	users := []string{"u1", "u2"}
+	results := make([]AssignResult, len(users))
+	errs := make([]error, len(users))
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i, u := range users {
+		wg.Add(1)
+		go func(i int, u string) {
+			defer wg.Done()
+			<-start
+			results[i], errs[i] = AssignDungeon(ctx, u, "m:"+testMatchID, "dungeon_01", deps)
+		}(i, u)
+	}
+	close(start)
+	wg.Wait()
+
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("%s: %v", users[i], err)
+		}
+	}
+	if got := atomic.LoadInt32(&reg.allocated); got != 1 {
+		t.Fatalf("allocations = %d for one match, want 1", got)
+	}
+	if results[0].ServerAddr == "" || results[0].ServerAddr != results[1].ServerAddr {
+		t.Fatalf("addresses %q and %q, want one shared address", results[0].ServerAddr, results[1].ServerAddr)
 	}
 }
 

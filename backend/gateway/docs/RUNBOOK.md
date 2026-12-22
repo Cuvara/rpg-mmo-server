@@ -138,9 +138,12 @@ carries `match_entry=true` when match entry is on.
 Players report `party does not exist` or `not a member of that party` on a match:
 the match is unknown, expired (the entry window closed), of another game, or the
 user is not a member or asked for other content. These are refusals, not outages;
-check the match record in Nakama. Players report `internal error` on a match entry:
-`match_get` failed (Nakama down, wrong key, pin mismatch, or a plugin without
-`match_get`); the log line starts `match lookup:`. A match that was allocated and
+check the match record in Nakama. A Nakama plugin that does not register
+`match_get` also shows up as `party does not exist` for every match: Nakama answers
+an unknown RPC with HTTP 404 / code 5, which the gateway reads as an unknown match.
+If every match entry is refused that way, check that the deployed plugin registers
+`match_get`. Players report `internal error` on a match entry: `match_get` failed
+(Nakama down, wrong key, pin mismatch); the log line starts `match lookup:`. A match that was allocated and
 never entered is not cleaned up by the gateway: the game server's empty-dungeon
 shutdown ends the instance.
 

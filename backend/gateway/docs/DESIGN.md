@@ -51,11 +51,16 @@ guarantee without a wire change, a new frame or a new client error string.
 - **Index key is the full `m:<id>`.** `AssignDungeon` keeps the whole `partyID`
   string as the instance index and claim key. A match and a storage party can
   never collide, and the ADR-26 election gives one `AllocateDungeon` per match.
-- **TTL bounded by the match deadline.** For a match, `Entry.Deadline` is the
-  match's `expires_at`. The claim TTL and the match → instance mapping TTL become
+- **Instance TTL bounded by the match deadline.** For a match, `Entry.Deadline`
+  is the match's `expires_at`. The match → instance mapping TTL becomes
   `min(configured TTL, time.Until(deadline))`, floored at 1s. After the deadline
   `match_get` refuses everyone, so a longer mapping would only point at an instance
-  nobody can enter. A deadline already past when checked returns `ErrMatchExpired`
+  nobody can enter. The allocation claim TTL is **not** bounded and stays
+  `DefaultAllocationClaimTTL`: a claim shortened to the deadline could lapse while
+  the winner is still in `AllocateDungeon`'s registration wait (up to the
+  allocation-wait timeout), and a polling member would then win a second election
+  and allocate a second pod. A claim that outlives the deadline is harmless, since
+  nobody gets past `match_get` to reach the election. A deadline already past when checked returns `ErrMatchExpired`
   with no claim and no allocation. A storage party has a zero deadline and keeps
   `DefaultInstanceTTL` and `DefaultAllocationClaimTTL` unchanged. `DungeonDeps.Now`
   is the injectable clock; nil means `time.Now`.

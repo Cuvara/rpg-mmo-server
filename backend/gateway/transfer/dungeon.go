@@ -74,7 +74,7 @@ type DungeonDeps struct {
 	Now func() time.Time
 }
 
-// minEntryTTL floors a TTL bounded by a match deadline, so a deadline a moment
+// minEntryTTL floors the instance TTL bounded by a match deadline, so a deadline a moment
 // away never becomes a zero or negative TTL that a store would read as "no
 // expiry" or refuse.
 const minEntryTTL = time.Second
@@ -151,20 +151,26 @@ func AssignDungeon(ctx context.Context, userID, partyID, contentID string, deps 
 		instanceTTL = DefaultInstanceTTL
 	}
 
-	// A match has an entry window (ADR-37 decision 5). Neither the claim nor
-	// the match -> instance mapping may outlive it: after the deadline
-	// match_get refuses everyone, so a mapping that survived would only point
-	// at an instance nobody can enter, and an allocated instance nobody
-	// entered is left to the game server's empty-dungeon shutdown. A storage
-	// party has no deadline and keeps the TTLs above.
+	// A match has an entry window (ADR-37 decision 5). The match -> instance
+	// mapping must not outlive it: after the deadline match_get refuses
+	// everyone, so a mapping that survived would only point at an instance
+	// nobody can enter, and an allocated instance nobody entered is left to
+	// the game server's empty-dungeon shutdown.
+	//
+	// The claim is deliberately NOT bounded by the deadline. A claim that
+	// outlives the deadline is harmless, because match_get refuses every new
+	// entrant after it and nobody can reach the election. A claim shortened to
+	// the deadline is not harmless: it can lapse while the winner is still in
+	// AllocateDungeon's registration wait (up to the allocation-wait timeout),
+	// and a polling loser would then win a second election and allocate a
+	// second pod for the same match. A storage party has no deadline and keeps
+	// both TTLs above.
 	if !entry.Deadline.IsZero() {
 		remaining := entry.Deadline.Sub(deps.now())
 		if remaining <= 0 {
 			return AssignResult{}, fmt.Errorf("assign dungeon: party %s: %w", partyID, ErrMatchExpired)
 		}
-		bound := max(remaining, minEntryTTL)
-		claimTTL = min(claimTTL, bound)
-		instanceTTL = min(instanceTTL, bound)
+		instanceTTL = min(instanceTTL, max(remaining, minEntryTTL))
 	}
 
 	for {

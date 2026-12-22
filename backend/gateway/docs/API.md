@@ -273,12 +273,15 @@ How the gateway resolves it (a match is read through Nakama's server-to-server
 5. The first member to arrive allocates **one** dungeon instance keyed by the full
    `m:<match id>`; every other member is handed the same server address and gets
    their own join token. The instance index never mixes with storage parties.
+   The match → instance mapping expires at the match's `expires_at` (floored at
+   1s); the allocation claim keeps its default TTL, so it cannot lapse during a
+   slow allocation and elect a second allocator.
 
 The client sees only existing error strings (no new string, so no client change):
 
 | Situation | Error string | Retry |
 |-----------|--------------|-------|
-| unknown match, a match of another game, bare `m:` | `party does not exist` | No |
+| unknown match, a match of another game, bare `m:`; also a Nakama plugin with no `match_get` RPC (HTTP 404 / code 5) | `party does not exist` | No |
 | match expired (Nakama code 9, or `expires_at` already past) | `party does not exist` | No |
 | caller is not a member of the match | `not a member of that party` | No |
 | member, but `map_id` is not the match's content | `not a member of that party` | No |

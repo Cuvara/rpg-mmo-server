@@ -11,8 +11,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `party_get`: the caller must be one of the match's members and the requested
   `map_id` must be the match's content, and the match must not be expired by the
   gateway's clock. The first member allocates one dungeon instance keyed by the full
-  `m:<id>`; every other member gets the same server address. The instance and claim
-  TTLs are bounded by the match's `expires_at` (floored at 1s), and an unentered
+  `m:<id>`; every other member gets the same server address. Only the match -> instance
+  TTL is bounded by the match's `expires_at` (floored at 1s); the allocation claim
+  keeps `DefaultAllocationClaimTTL`, because a claim shortened to the deadline could
+  lapse during the winner's registration wait and let a polling member allocate a
+  second pod, while a claim outliving the deadline is harmless since `match_get`
+  refuses every entrant after it. An unentered
   instance is left to the game server's empty-dungeon shutdown. Refusals reuse the
   existing client strings (`party does not exist` for an unknown or expired match,
   `not a member of that party` for a non-member or a content mismatch); a Nakama
