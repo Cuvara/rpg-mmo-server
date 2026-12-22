@@ -1,0 +1,102 @@
+{
+  "planned_start": "2026-12-22T20:23:44.985000+00:00",
+  "start": {
+    "t": "2026-12-22T20:23:44.985Z",
+    "monotonic_s": 1027.787453686,
+    "host_cpu_ticks": [
+      2747,
+      0,
+      1385,
+      199735,
+      332,
+      0,
+      295,
+      17
+    ],
+    "processes": {
+      "vmstat": {
+        "pid": 3803,
+        "utime": 0,
+        "stime": 0,
+        "starttime": 102153
+      },
+      "window-observer": {
+        "pid": 3807,
+        "utime": 4,
+        "stime": 0,
+        "starttime": 102156
+      }
+    },
+    "clock_ticks_per_second": 100,
+    "mem": {
+      "MemTotal": 3903664,
+      "MemFree": 3048112,
+      "MemAvailable": 3302384,
+      "Cached": 455788,
+      "SwapTotal": 0,
+      "SwapFree": 0,
+      "Shmem": 2976
+    },
+    "vm": {
+      "pswpin": 0,
+      "pswpout": 0,
+      "oom_kill": 0
+    }
+  },
+  "end": {
+    "t": "2026-12-22T20:24:44.985Z",
+    "monotonic_s": 1087.78794666,
+    "host_cpu_ticks": [
+      3506,
+      0,
+      1661,
+      210148,
+      333,
+      0,
+      432,
+      23
+    ],
+    "processes": {
+      "vmstat": {
+        "pid": 3803,
+        "utime": 0,
+        "stime": 0,
+        "starttime": 102153
+      },
+      "window-observer": {
+        "pid": 3807,
+        "utime": 4,
+        "stime": 0,
+        "starttime": 102156
+      }
+    },
+    "clock_ticks_per_second": 100,
+    "mem": {
+      "MemTotal": 3903664,
+      "MemFree": 3052536,
+      "MemAvailable": 3306828,
+      "Cached": 455792,
+      "SwapTotal": 0,
+      "SwapFree": 0,
+      "Shmem": 2976
+    },
+    "vm": {
+      "pswpin": 0,
+      "pswpout": 0,
+      "oom_kill": 0
+    }
+  },
+  "processes": {
+    "vmstat": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.00049297400005
+    },
+    "window-observer": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.00049297400005
+    }
+  },
+  "host_busy_percent_of_2vCPU": 8.928571428571429
+}

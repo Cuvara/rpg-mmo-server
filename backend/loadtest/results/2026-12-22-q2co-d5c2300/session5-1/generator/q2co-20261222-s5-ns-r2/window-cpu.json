@@ -1,0 +1,102 @@
+{
+  "planned_start": "2026-12-22T20:40:35.420000+00:00",
+  "start": {
+    "t": "2026-12-22T20:40:35.420Z",
+    "monotonic_s": 2038.222513967,
+    "host_cpu_ticks": [
+      7296,
+      0,
+      3081,
+      392476,
+      357,
+      0,
+      1059,
+      56
+    ],
+    "processes": {
+      "vmstat": {
+        "pid": 5905,
+        "utime": 0,
+        "stime": 0,
+        "starttime": 203322
+      },
+      "window-observer": {
+        "pid": 5909,
+        "utime": 4,
+        "stime": 0,
+        "starttime": 203324
+      }
+    },
+    "clock_ticks_per_second": 100,
+    "mem": {
+      "MemTotal": 3903664,
+      "MemFree": 3117032,
+      "MemAvailable": 3372512,
+      "Cached": 456616,
+      "SwapTotal": 0,
+      "SwapFree": 0,
+      "Shmem": 2976
+    },
+    "vm": {
+      "pswpin": 0,
+      "pswpout": 0,
+      "oom_kill": 0
+    }
+  },
+  "end": {
+    "t": "2026-12-22T20:41:35.421Z",
+    "monotonic_s": 2098.223065428,
+    "host_cpu_ticks": [
+      7301,
+      0,
+      3084,
+      404452,
+      358,
+      0,
+      1059,
+      56
+    ],
+    "processes": {
+      "vmstat": {
+        "pid": 5905,
+        "utime": 0,
+        "stime": 0,
+        "starttime": 203322
+      },
+      "window-observer": {
+        "pid": 5909,
+        "utime": 4,
+        "stime": 0,
+        "starttime": 203324
+      }
+    },
+    "clock_ticks_per_second": 100,
+    "mem": {
+      "MemTotal": 3903664,
+      "MemFree": 3125392,
+      "MemAvailable": 3380892,
+      "Cached": 456620,
+      "SwapTotal": 0,
+      "SwapFree": 0,
+      "Shmem": 2976
+    },
+    "vm": {
+      "pswpin": 0,
+      "pswpout": 0,
+      "oom_kill": 0
+    }
+  },
+  "processes": {
+    "vmstat": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.000551461000214
+    },
+    "window-observer": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.000551461000214
+    }
+  },
+  "host_busy_percent_of_2vCPU": 0.06675010429703797
+}

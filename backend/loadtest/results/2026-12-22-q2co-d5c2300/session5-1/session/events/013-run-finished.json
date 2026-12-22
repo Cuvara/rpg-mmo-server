@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-22T20:22:38.535685+00:00",
+  "event": "run-finished",
+  "run": "q2co-20261222-s5-B-r1",
+  "start_exit": 0,
+  "generator_exit": 0,
+  "stop_exit": 0,
+  "processes_started": 2,
+  "result_files": 2,
+  "invalid": [
+    "3.5 map01: overrun increment straddles a window edge"
+  ],
+  "stops": []
+}

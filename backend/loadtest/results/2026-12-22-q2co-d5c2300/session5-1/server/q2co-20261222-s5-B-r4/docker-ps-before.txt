@@ -1,0 +1,47 @@
+hp-control-plane-control-plane-1 hosting-platform/control-plane:fe2ab3292c7c Up 2 days
+hp-control-plane-db-1 postgres:17-alpine Up 2 days (healthy)
+rpg-alertmanager quay.io/prometheus/alertmanager:v0.35.1 Up 12 days
+rpg-alloy grafana/alloy:v1.11.3 Up 12 days
+rpg-docker-proxy tecnativa/docker-socket-proxy:0.3.0 Up 12 days
+rpg-gameserver rpg-mmo/gameserver-dotnet:dev Up 46 minutes
+rpg-gameserver-map02 rpg-mmo/gameserver-dotnet:dev Up 46 minutes
+rpg-gateway rpg-mmo/gateway:dev Up 46 minutes
+rpg-lgtm grafana/otel-lgtm:0.11.15 Up 7 days (healthy)
+rpg-mmo-meta-postgres-game-roles-1 postgres:16.4-alpine Exited (0) 46 minutes ago
+rpg-mmo-test-cloud-postgres-game-roles-1 postgres:16.4-alpine Exited (0) 48 minutes ago
+rpg-nakama heroiclabs/nakama:3.40.0 Up 46 minutes (healthy)
+rpg-node-exporter quay.io/prometheus/node-exporter:v1.10.2 Up 8 days
+rpg-postgres postgres:16.4-alpine Up 8 days (healthy)
+rpg-postgres-exporter-game quay.io/prometheuscommunity/postgres-exporter:v0.21.1 Up 8 days
+rpg-postgres-exporter-meta quay.io/prometheuscommunity/postgres-exporter:v0.21.1 Up 12 days
+rpg-postgres-game postgres:16.4-alpine Up 8 days (healthy)
+rpg-redis redis:7.4-alpine Up 8 days (healthy)
+rpg-redis-exporter oliver006/redis_exporter:v1.99.0 Up 12 days
+rpg-status-page louislam/uptime-kuma:1.23.16 Up 5 days (healthy)
+rpg-t-bklaunch-postgres-game-roles-1 postgres:16.4-alpine Exited (0) 3 hours ago
+rpg-t-q2co-postgres-game-roles-1 postgres:16.4-alpine Exited (0) 23 minutes ago
+rpg-tc-gameserver rpg-mmo/gameserver-dotnet:20e0f82411cd68181bcac06847fddcffae5ea805 Up 48 minutes
+rpg-tc-gateway rpg-mmo/gateway:20e0f82411cd68181bcac06847fddcffae5ea805 Up 48 minutes
+rpg-tc-nakama heroiclabs/nakama:3.40.0 Up 8 days (healthy)
+rpg-tc-postgres postgres:16.4-alpine Up 8 days (healthy)
+rpg-tc-postgres-game postgres:16.4-alpine Up 8 days (healthy)
+rpg-tc-redis redis:7.4-alpine Up 8 days (healthy)
+rpg-tenant-watch quay.io/prometheus/node-exporter:v1.10.2 Up 6 hours
+rpgt-bklaunch-gameserver e29e642870f0 Up 3 hours
+rpgt-bklaunch-gateway 728172aa00a6 Up 3 hours
+rpgt-bklaunch-nakama heroiclabs/nakama:3.40.0 Up 3 hours (healthy)
+rpgt-bklaunch-postgres postgres:16.4-alpine Up 3 hours (healthy)
+rpgt-bklaunch-postgres-game postgres:16.4-alpine Up 3 hours (healthy)
+rpgt-bklaunch-redis redis:7.4-alpine Up 3 hours (healthy)
+rpgt-q2co-gameserver rpg-mmo/gameserver-dotnet:dev Up 23 minutes
+rpgt-q2co-gameserver-map02 rpg-mmo/gameserver-dotnet:dev Up 23 minutes
+rpgt-q2co-gateway rpg-mmo/gateway:dev Up 23 minutes
+rpgt-q2co-nakama heroiclabs/nakama:3.40.0 Up 23 minutes (healthy)
+rpgt-q2co-postgres postgres:16.4-alpine Up 23 minutes (healthy)
+rpgt-q2co-postgres-game postgres:16.4-alpine Up 23 minutes (healthy)
+rpgt-q2co-redis redis:7.4-alpine Up 23 minutes (healthy)
+studio-hub-api-1 studio-os/api:l13-6d05ac6f1605 Up 2 days (healthy)
+studio-hub-console-1 studio-os/console:l13-6d05ac6f1605 Up 2 days (healthy)
+studio-hub-db-1 6dd3eb276d9d Up 13 days (healthy)
+studio-hub-migrate-1 studio-os/api:l13-6d05ac6f1605 Exited (0) 2 days ago
+studio-hub-proxy-1 caddy:2-alpine Up 13 days

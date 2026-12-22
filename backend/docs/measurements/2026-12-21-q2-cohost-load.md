@@ -1315,3 +1315,417 @@ seven-day burn-in, which section 11 did not name.
 4. **Section numbers.** Section 11 says execution status belongs in section 12. With this addendum
    in section 12, the session 5 result is written as section 13. No further amendment is made after
    session 5 data exists.
+
+## 13. Session 5 result: INCONCLUSIVE under 11.3 (drift check and sampler share failed); no valid B run failed P1-P10 — `q2co-20261222-s5-B-r2..r4` (2026-12-22 UTC)
+
+**Verdict: INCONCLUSIVE under 11.3.** The mechanical reading of `summarize5.py` agrees, and I re-derived
+it from `summary5.json` (13.12). Three valid B runs (`q2co-20261222-s5-B-r2`, `B-r3`, `B-r4`) passed
+P1-P10 on both containers, with **0** overruns in every cell, so the single-FAIL condition of 11.3 does
+not hold, and no stop rule fired. PASS needs two more conditions, and both **failed**: the fixed drift
+check (ns medians 63.0 and 72.0, `|n2-n1| = 9.0` against 5.0; paired shares +11.5 and -14.5 points,
+`|s2-s1| = 26.0` against 2.0) and the sampler share bound (+11.5 and -14.5 points against +-3.0). The
+control is therefore not valid and the co-hosting comparison is INCONCLUSIVE too. The one run that
+counted overruns, `q2co-20261222-s5-B-r1`, is **INVALID** (an increment straddles the window start) and
+was repeated once. The three overrun increments in it are aligned with sampler, host, GC and group-duration
+data in 13.7; they are coincidence data and assign no cause. **No pass, no capacity, no CCU, no price follows (ADR-7).
+The two-container cell stays open; #566 stays open; K1 condition 11 stays OPEN.** The redesigned samplers cost
+**0.26-0.31% of two vCPUs** by direct measurement (13.2), a small number, but the host's own background load (a
+pre-tenant host busy median of **99%** of two vCPUs, with the VM's CI runner busy throughout) moved the registered host-busy
+medians by more than the cost being measured, so the pre-registered share arm could not resolve it.
+
+Evidence: `../../loadtest/results/2026-12-22-q2co-d5c2300/session5-1/` (`summary5.json`, `analysis5.json`,
+`attempt-notes.md`, per-run `session/analysis-<run>.json`, `server/<run>/`, `generator/<run>/`, `tenant/`,
+`cleanup/`). Earlier attempts: `../../loadtest/results/2026-12-22-q2co-{43f9c8d,ee7fbee,994f2b4,fcc25a6}/session5-1/`.
+Helpers: `2026-12-21-q2-cohost-load/{session5.py,host-sampler5.py,standard-arm5.sh,standard-gen5.sh,analyze5.py,summarize5.py}`,
+as run at anchor commit `d5c2300a` (no helper changed after it). Session 4's offline overrun attribution, recorded in
+13.7: `../../loadtest/results/2026-12-21-q2co-fb78ea4/session4-offline-overruns/` (`overruns4.md`, `overruns4.json`).
+Sections 1-12 are unchanged by this section.
+
+### 13.1 Validity (read before any value)
+
+**Attempts.** Session 5 took five controller starts. Four stopped before any timed run; each stop came from
+a helper or operations defect, none from a rule, and each fix was committed before the next start
+(section 11: "the task lead commits this section and helpers before any VM data"). The results directory name
+carries the anchor commit of the helpers (section 11.2: no `session5-*` results under
+`2026-12-22-q2co-<shortsha>/`).
+
+| Anchor | Outcome | Cause | Fix before the next start |
+|---|---|---|---|
+| `43f9c8d8` | STOPPED at the F14 smoke on `map_01`, 17:14:30Z; tenant window 17:11:25Z-17:14:45Z; no timed run | `host-sampler5.py` recorded `hist: null` whenever `gameserver_tick_overruns_total` was absent; the server exports that counter only after its first increment | `ee7fbee4`: a complete scrape without the series reads `overruns: 0.0` and records `overruns_series_present: false` (`host-sampler4.py` read it as 0 too); present-to-absent still reads as a decrease, so the INVALID rule on counter resets is intact |
+| `ee7fbee4` | STOPPED at the hold renew, 17:28:33Z (SSH timeout); no generator start, no tenant, no data | the preflight SSH had relied on another lane's temporary security-group rule, which was removed meanwhile | none (this session adds its own rule at the next preflight); the hold was cleared by hand with the unchanged hold-clear script, one temporary rule added and revoked, 0 remaining |
+| `994f2b4f` | STOPPED at the F14 smoke on `map_01`, 17:42:38Z; tenant window 17:40:10Z-17:42:52Z | the smoke required the analyzer's full validity including the P10 ratio, and the 15 s window gives 15/14 = 1.071 (the 1 Hz scrapes span 14 s) | `fcc25a68`: the smoke ignores only the received-ratio item, which brings it back to the sample-count wording of 11.1 for the smoke |
+| `fcc25a68` | STOPPED in the first smoke with an empty reason, 17:59:36Z; tenant window 17:58:08Z-17:59:51Z | the controller read the generator start marker between file creation and the write of its line, and `ts('')` raised `ValueError('')` | `d5c2300a`: wait for a complete line (30 s), `repr` and traceback on a stop, salvage pull of the run directories |
+| `d5c2300a` | **RAN**, all registered arms, 0 cleanup errors | | |
+
+**Each helper fix changed no rule.** Section 11 is byte-identical to its registration commit `43f9c8d8` (the
+only difference is the blank line before the section 12 heading), `analyze5.py`, `summarize5.py`,
+`standard-arm5.sh` and `standard-gen5.sh` are unchanged since `43f9c8d8`, and the only files that changed
+are `host-sampler5.py` (the absent-counter read above) and `session5.py` (the smoke item, the marker wait, the stop
+diagnostics, and an anchor check that requires the anchor to descend from `43f9c8d8` and section 11 to match both commits).
+`ee7fbee4` also narrowed the controller's existing-evidence refusal from any `session5-*` directory in the
+repository to the anchor's own `2026-12-22-q2co-<anchor>/` directory, which is the literal 11.2 wording; it is not a
+rule change, because no timed data existed before the run at `d5c2300a` and each stopped attempt's notes stay in their
+own anchor directory.
+No arm, rate, expected value, stop rule, verdict rule or analysis rule moved, and no value from a stopped attempt
+is used anywhere below. Evidence of the four stopped attempts is kept append-only in their own directories.
+
+**Operating window of the session that ran.** The run lead's CI-window rule asked for a quiet CI queue before the
+hold. GO was given 19:24:25Z, and the controller started at the 40 minute cap, 20:05:10Z, because the queue never
+cleared: the VM's self-hosted CI runner was online and busy in every one of the 35 polls, the second org runner
+was offline, and queued workflow runs rose from 1 to 8 (`session/ci-window.log`). The deploy hold was taken
+20:05:53Z (both paths free before) and cleared 20:43:15Z. A CI job already running is not stopped by the hold, and
+`cd.yml` itself was not active before or after any run (`session/cd-by-run.json`: 14 of 14 `false`).
+
+| Item | Value |
+|---|---|
+| Source | helpers and tenant scripts at anchor `d5c2300a`; pre-registration `43f9c8d8` plus pre-data addendum `e7dd621c` (section 12) |
+| Hosts | the shared `m7i-flex.large` server (MemTotal 7776 MiB, 2 vCPU) and the separate-host generator `rpg-mmo-loadgen-i1` (`c7i-flex.large`), same VPC |
+| Tenant | `q2co`, Standard, 2 map servers; provisioned 20:09:09Z; start to ready **23.8 s**, both `/status` ready 20:09:35Z |
+| F14 smoke | 5 players for 15 s on `map_01` then `map_02`, passed by 20:11:47Z and 20:13:21Z: 5/5 joined, sealed and verified each time; the only analyzer item was the received ratio 1.071 (15/14, 11.1 smoke wording applies) |
+| Timed phase | 20:13:21Z-20:42:44Z (**29.4 min**, cap 3 h); all load ended before 09:30Z |
+| Run order as executed | `ns-r1`, `c0-r1`, `A-r1`, `B-r1` (INVALID), `B-r2` (repeat of slot 1), `A-r2`, `B-r3`, `A-r3`, `B-r4`, `Ap-r1`, `c0-r2`, `ns-r2` |
+| Clocks | chrony synchronised on both hosts before and after every run; largest offset 6.3 µs |
+| Memory, disk, OOM | host headroom minimum **61.3%** of MemTotal in every timed run (S3 line 10%); `oom_kill` delta 0 in every run; root disk free 5 655-5 665 MiB after the runs (S4 line 512 MiB); swap in use constant at about 835 MiB (pre-existing) and `pswpout` delta 0 in every window that read it |
+| Co-tenants | the VM ran another lane's six-container tenant (`bklaunch`) for the whole session; its `StartedAt` and restart count are identical before the tenant and after teardown (`session/vm-pre-tenant.json`, `session/vm-after-teardown.json`) |
+| Samplers | cgroup v2 files, 30 samples per 60 s window per container, median spacing **2.0 s**, 1 Hz `/metrics` and `/status`, 1 Hz `vmstat`; the layout probe passed on all seven containers; no cgroup read error and no missing sampler CPU record in any window |
+
+**Run validity (11.1, 11.3).** 12 timed runs, **11 valid, 1 INVALID**:
+
+- **`q2co-20261222-s5-B-r1` is INVALID:** `3.5 map01: overrun increment straddles a window edge`. The `map_01`
+  overrun counter stepped in the scrape interval 20:21:18.369Z-20:21:19.369Z, which contains the window start
+  (20:21:19.121Z). By 11.1 an increment whose interval straddles an edge cannot be assigned inside or outside the
+  window, so the run is INVALID and repeated once. The repeat is **`B-r2`**: the controller numbers a repeat with
+  the next run number, so the three B slots are `B-r2`, `B-r3` and `B-r4`. No second INVALID repeat, no
+  operational stop. If that one increment had been counted inside the window, `map_01` would have read 2
+  increments (the second is inside the window, 13.7), which P2 allows; the registered rule is applied, not this
+  count, and the run stays INVALID.
+- **Valid A: 3** (`A-r1..r3`). **Valid B: 3** (`B-r2..r4`). **`Ap-r1`** valid. **ns/c0 pairs: 2 valid**
+  (`ns-r1` with `c0-r1`, `c0-r2` with `ns-r2`). S1-S4 did not fire in any run, valid or not (the S1-S4 evidence of
+  `B-r1` was read).
+- **Both smokes passed** under the 11.1 smoke wording (sample counts and 5/5/5 shape); the analyzer's received-ratio
+  item (1.071) is a 15 s fence-post and is not applied to them.
+- **P10 bias, kept as registered.** The 1 Hz `snapshots_sent` delta spans one second less than the window, so the
+  received ratio carries an upward bias of 60/59 = 1.017 on a 60 s arm; every loaded run reads 1.016-1.017,
+  inside the 1.05 validity bound and far above the 0.95 gate. `analyze5.py` and the bounds are not changed.
+
+### 13.2 Sampler share (the measured sampler arm)
+
+Registered in 11.2: `ns` (tenant up, no players, no host-sampler or HTTP/PG sampler, only `vmstat 1` and the
+controller's `/proc/stat` delta) against `c0` (the same idle tenant, all session 5 samplers), before and after
+the loaded arms. Share = c0 minus ns host-busy median, in percentage points of two vCPUs; fixed bounds: each share
+at most 3.0 points, and direct server-sampler CPU at most 3.0% of two vCPUs (3.6 CPU-seconds per 60 s) in every valid
+timed arm; a negative share below -3.0 means the background shift obscured the cost.
+
+| Pair | ns median (host busy, % of 2 vCPU) | c0 median | Share (points) | Registered bound | Reading |
+|---|---|---|---|---|---|
+| 1: `ns-r1` / `c0-r1` | 63.0 | 74.5 | **+11.5** | at most +3.0 | **FAIL** |
+| 2: `c0-r2` / `ns-r2` | 72.0 | 57.5 | **-14.5** | at least -3.0 | **FAIL** (background obscures the cost) |
+| Median of the two shares | | | -1.5 | | not interpretable: the two shares disagree in sign by 26 points |
+
+**Direct sampler CPU** (the sampler processes' own `utime+stime` from `/proc/<pid>/stat` at the window edges, with
+start time checked against PID reuse): the host sampler used **0.31-0.36 CPU-seconds per 60 s window**, `vmstat`
+0.00-0.01, the window observer 0.00; the sum is **0.31-0.37 CPU-seconds, that is 0.26-0.31% of two vCPUs** in the nine
+valid arms that ran the samplers (maximum 0.308% in `B-r2`). The bound of 3.0% (3.6 CPU-seconds) holds with a factor
+of about 10, and the expectation of below 1% of two vCPUs (below 1.2 CPU-seconds) was **hit**. The generator's
+`vmstat` and window observer read 0.00 CPU-seconds.
+
+Two further readings, not gated and not used for the verdict:
+
+- **`/proc/stat` window delta** (the window observer's `(user+nice+system)/total` over the same 60 s, reported
+  by `summarize5.py`): ns 52.5% and 53.1%, c0 52.3% and 53.1%, so the c0 minus ns shares are **-0.22 and +0.03
+  points**. This instrument gives the same level in all four idle windows. The `vmstat` medians of the same
+  windows (63.0, 74.5, 57.5, 72.0) do not.
+- **Why the registered medians swing (my reading, not registered):** the 1 s `us+sy` series on this host is
+  wide-spread and bursty. Over the whole `server-vmstat.log` of each idle run (about 96 rows, longer than the 60 s
+  window): minimum 6-11%, maximum 88-100%, mean 52-55%, but median 46, 75, 71 and 71% (ns-r1, c0-r1, ns-r2, c0-r2),
+  against window medians of 63.0, 74.5, 72.0 and 57.5%. A median of such a series moves with where the window
+  falls. I did not measure what produced the bursts.
+
+What the arm decides: the sampler's **direct** cost is 0.26-0.31% of two vCPUs and well inside its bound. What it
+cannot decide: the **host-level** share, because the registered statistic (a median of 1 s samples) moved by 9 to
+17 points between idle windows, far above a 0.3% effect; the two idle windows with samplers differ from each other
+by 17 points. Neither the +11.5 nor the -14.5 is a measured sampler cost. The 0.3% is process CPU only; **dockerd's
+share of serving any call is not measured here** (session 5 has no `docker stats` loop, only one all-container
+snapshot before and after each window, and no `top` snapshot). Container-level evidence that the sampler change
+removed the session 4 database-sampler load: the `postgres-game` container's CPU median was **0.03%** of one core in
+`B-r2` (session 4: 5.2% in `B-r2`, mostly the sampler's own `psql` sessions, section 10.7).
+
+### 13.3 Drift check (11.2) and the control rule
+
+The old defect (stated in 11.2): comparing raw `c0-r2` against `c0-r1` host busy within 3 points on a host dominated
+by sampler and co-tenant load, with no sampler-free noise control. The fixed rule (11.2): `|n2-n1| <= 5.0`,
+`|s2-s1| <= 2.0`, `|c0 steal median difference| <= 1.0`, `|c0 MemAvailable median difference| <= 150 MiB`.
+
+| Check | Measured | Limit | Result |
+|---|---|---|---|
+| `abs(n2-n1)`, ns host busy | 72.0 - 63.0 = **9.0** | 5.0 | **FAIL** |
+| `abs(s2-s1)`, paired share | abs(-14.5 - 11.5) = **26.0** | 2.0 | **FAIL** |
+| c0 steal median difference | 0.0 | 1.0 | pass |
+| c0 MemAvailable median difference | -96.6 MiB | 150 MiB | pass |
+| Raw c0 busy difference (reported, no gate) | 57.5 - 74.5 = -17.0 points | none | |
+
+The drift check **fails**, so under 11.2-11.3 the **control is not valid** and the co-hosting comparison is INCONCLUSIVE
+for attribution. A, B and Ap passed P1-P10 in every valid run; the control rule's other half is therefore met and
+only the drift half fails.
+
+**Control comparison (3.4), reported whatever the verdict (3.9 item 3); not counted, because the control is invalid:**
+
+| Container | Reference | Reference median p99 (range) | B median p99 (range) | B minus reference | Threshold (range + max(0.5, 50% median)) | Exceeds? | Counted as an effect? |
+|---|---|---|---|---|---|---|---|
+| `map_01` | A, same container | 2.27 ms (2.22-2.34) | 2.31 ms (2.30-2.44) | **+0.03 ms** | 1.26 ms | no | no (control invalid) |
+| `map_02` | A' (`Ap-r1`), one run | 2.50 ms | 4.05 ms (3.79-4.13) | **+1.55 ms** | 1.25 ms | **yes** | no (control invalid) |
+
+On `map_01` the difference is far below the threshold. On `map_02` the raw difference **exceeds the threshold
+against a reference of one run**. The record does not read this as "no effect on `map_02`": the comparison is not
+valid, so the rule counts nothing, and it neither counts nor excludes an effect. Side by side, no rule attached
+(reference median, then B median): CPU median 12.03 / 12.36% (`map_01`), 11.14 / 10.85% (`map_02`); mean tick
+0.32 / 0.34 ms and 0.35 / 0.41 ms; interval p99 75.54 / 75.61 ms and 75.12 / 75.68 ms; KiB/s 30.22 / 30.31 and
+29.54 / 29.86; host busy 77.0 / 83.0% and 79.0 / 83.0%. The p99 is read from a histogram with bucket edges at 1, 2.5,
+5, 10 and 25 ms, so a few ticks moving across the 2.5 ms edge move the interpolated p99 by more than 1 ms
+(10.6 and 3.2 of 3.10 apply). Session 4 read the same shape on `map_02` (B 2.87-4.13 ms against `Ap` 3.17 ms), also
+without a counted effect.
+
+### 13.4 Run table
+
+One line per container per run. CPU is % of one core from cgroup `cpu.stat` deltas (30 samples, 2 s apart); memory
+is the cgroup working set (`memory.current` minus `inactive_file`), which replaces Docker's memory column in P4
+(11.1). KiB/s is per client, downstream (50 KB/s = 48.83 KiB/s). "Gap" is loadtest's `snapshot_interval.max_ms`. Host
+busy is the server's `us+sy` median over the window, % of two vCPUs; MemAvail is the minimum over the window.
+Run ids are `q2co-20261222-s5-<arm>-r<n>`; the `ns` rows list the whole host (no container is sampled). The
+`gamestate` column is the peak procfs socket count on the Postgres 5432 listener, an upper bound (11.1).
+
+| Run | Container | Load | Valid | Tick p99 ms | Mean ms | Highest bucket ms | Overruns | Hz | CPU med / max % | Mem max MiB | KiB/s | Interval p99 ms | Max gap ms | Received ratio | Joined / sealed / verified | Host busy % | MemAvail min MiB | `gamestate` peak |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `ns-r1` | both | no load, no sampler | yes | - | - | - | - | - | - | - | - | - | - | - | - | 63.0 | 4931 | - |
+| `c0-r1` | map_01 | idle | yes | 0.49 | 0.020 | 0.5 | 0 | 59.99 | 0.72 / 0.81 | 46.3 | - | - | - | - | - | 74.5 | 4889 | 4 |
+| `c0-r1` | map_02 | idle | yes | 0.50 | 0.023 | 1.0 | 0 | 60.00 | 0.80 / 1.09 | 49.9 | - | - | - | - | - | 74.5 | 4889 | 4 |
+| `A-r1` | map_01 | 25 | yes | 2.27 | 0.322 | 10.0 | 0 | 59.99 | 10.19 / 25.97 | 56.5 | 30.22 | 75.88 | 101.58 | 1.017 | 25/25/25 | 77.0 | 4858 | 5 |
+| `A-r1` | map_02 | idle | yes | 0.49 | 0.026 | 0.5 | 0 | 60.00 | 0.86 / 1.11 | 46.8 | - | - | - | - | - | 77.0 | 4858 | 5 |
+| `B-r1` | map_01 | 25 | **NO** | 2.35 | 0.334 | 25.0 | n/a (edge) | 60.00 | 12.18 / 26.95 | 60.7 | 28.36 | 76.59 | 110.68 | 1.017 | 25/25/25 | 84.5 | 4849 | 8 |
+| `B-r1` | map_02 | 25 | **NO** | 3.85 | 0.397 | 25.0 | 1 | 60.00 | 12.11 / 27.42 | 56.5 | 30.33 | 76.10 | 91.11 | 1.017 | 25/25/25 | 84.5 | 4849 | 8 |
+| `B-r2` | map_01 | 25 | yes | 2.31 | 0.340 | 10.0 | 0 | 60.00 | 12.36 / 27.98 | 71.5 | 30.31 | 75.61 | 109.63 | 1.017 | 25/25/25 | 84.0 | 4825 | 8 |
+| `B-r2` | map_02 | 25 | yes | 4.05 | 0.425 | 25.0 | 0 | 59.99 | 10.85 / 26.93 | 59.8 | 30.93 | 75.61 | 98.57 | 1.017 | 25/25/25 | 84.0 | 4825 | 8 |
+| `A-r2` | map_01 | 25 | yes | 2.22 | 0.312 | 5.0 | 0 | 59.99 | 12.56 / 31.06 | 56.8 | 31.14 | 75.54 | 103.44 | 1.017 | 25/25/25 | 76.5 | 4837 | 8 |
+| `A-r2` | map_02 | idle | yes | 0.49 | 0.024 | 0.5 | 0 | 60.00 | 0.75 / 0.92 | 56.4 | - | - | - | - | - | 76.5 | 4837 | 8 |
+| `B-r3` | map_01 | 25 | yes | 2.30 | 0.323 | 5.0 | 0 | 59.99 | 10.62 / 27.41 | 67.8 | 31.01 | 74.83 | 100.44 | 1.017 | 25/25/25 | 83.0 | 4827 | 8 |
+| `B-r3` | map_02 | 25 | yes | 4.13 | 0.412 | 25.0 | 0 | 59.99 | 11.07 / 27.29 | 67.4 | 29.86 | 76.31 | 93.33 | 1.017 | 25/25/25 | 83.0 | 4827 | 8 |
+| `A-r3` | map_01 | 25 | yes | 2.34 | 0.320 | 25.0 | 0 | 60.00 | 12.03 / 28.31 | 74.9 | 29.39 | 75.27 | 99.37 | 1.016 | 25/25/25 | 79.5 | 4811 | 8 |
+| `A-r3` | map_02 | idle | yes | 0.49 | 0.024 | 0.5 | 0 | 60.00 | 0.80 / 0.98 | 64.8 | - | - | - | - | - | 79.5 | 4811 | 8 |
+| `B-r4` | map_01 | 25 | yes | 2.44 | 0.350 | 25.0 | 0 | 60.00 | 13.08 / 27.27 | 73.0 | 28.63 | 76.61 | 101.59 | 1.017 | 25/25/25 | 83.0 | 4805 | 8 |
+| `B-r4` | map_02 | 25 | yes | 3.79 | 0.405 | 25.0 | 0 | 60.00 | 10.62 / 27.46 | 68.9 | 29.09 | 75.68 | 96.51 | 1.017 | 25/25/25 | 83.0 | 4805 | 8 |
+| `Ap-r1` | map_01 | idle | yes | 0.50 | 0.023 | 1.0 | 0 | 60.00 | 0.82 / 0.99 | 68.3 | - | - | - | - | - | 79.0 | 4807 | 5 |
+| `Ap-r1` | map_02 | 25 | yes | 2.50 | 0.350 | 10.0 | 0 | 59.99 | 11.14 / 24.92 | 71.5 | 29.54 | 75.12 | 102.55 | 1.017 | 25/25/25 | 79.0 | 4807 | 5 |
+| `c0-r2` | map_01 | idle | yes | 0.50 | 0.022 | 1.0 | 0 | 60.00 | 0.81 / 1.17 | 68.2 | - | - | - | - | - | 57.5 | 4770 | 5 |
+| `c0-r2` | map_02 | idle | yes | 0.50 | 0.024 | 1.0 | 0 | 60.00 | 0.76 / 0.84 | 67.9 | - | - | - | - | - | 57.5 | 4770 | 5 |
+| `ns-r2` | both | no load, no sampler | yes | - | - | - | - | - | - | - | - | - | - | - | - | 72.0 | 4846 | - |
+
+CFS throttled periods: **0** in every window of every container. Every loaded process had 0 failed players and 25
+graceful leaves. Every window had 60 one-second histogram samples, 30 cgroup samples per container (median
+spacing 2.0 s), about 3 540 ticks (the 60 Hz liveness signal) and the clock offsets above. Server steal median
+was 0 and generator busy median 5% (A, Ap) and 8-9% (B), SQLSTATE `53300` 0 lines on both servers in every run,
+`entities` 325 during load (300 enemies plus 25 bots) and 6 per idle map. `B-r1` is listed because it is
+evidence; its figures enter no aggregate. The `ns` rows have no overrun or tick data by design.
+
+### 13.5 Absolute rules (3.3), per valid B run and container
+
+| Rule | B-r2 map_01 | B-r2 map_02 | B-r3 map_01 | B-r3 map_02 | B-r4 map_01 | B-r4 map_02 | A runs, map_01 |
+|---|---|---|---|---|---|---|---|
+| P1 p99 `< 8.33 ms` (16.67 ms reading: also below) | 2.31 pass | 4.05 pass | 2.30 pass | 4.13 pass | 2.44 pass | 3.79 pass | 2.22-2.34 pass |
+| P2 overruns `<= 2` in window | 0 pass | 0 pass | 0 pass | 0 pass | 0 pass | 0 pass | 0 pass |
+| P3 `< 48.83 KiB/s` | 30.31 pass | 30.93 pass | 31.01 pass | 29.86 pass | 28.63 pass | 29.09 pass | 29.39-31.14 pass |
+| P4 working set `< 256 MiB`, no OOM, no restart | 71.5 pass | 59.8 pass | 67.8 pass | 67.4 pass | 73.0 pass | 68.9 pass | 56.5-74.9 pass |
+| P5 max gap `<= 250 ms` | 109.63 pass | 98.57 pass | 100.44 pass | 93.33 pass | 101.59 pass | 96.51 pass | 99.37-103.44 pass |
+| P6 interval p99 `<= 133.3 ms` | 75.61 pass | 75.61 pass | 74.83 pass | 76.31 pass | 76.61 pass | 75.68 pass | 75.27-75.88 pass |
+| P7 0 failed, 25/25/25 | pass | pass | pass | pass | pass | pass | pass |
+| P8 headroom `>= 10%` | 62.0% pass | 62.0% pass | 62.1% pass | 62.1% pass | 61.8% pass | 61.8% pass | 61.9-62.5% pass |
+| P9 `gamestate` `< 20`, no `53300` | 8 pass | 8 pass | 8 pass | 8 pass | 8 pass | 8 pass | 5-8 pass |
+| P10 ratio `>= 0.95` (validity `<= 1.05`) | 1.017 pass | 1.017 pass | 1.017 pass | 1.017 pass | 1.017 pass | 1.017 pass | 1.016-1.017 pass |
+
+All of P1-P10 pass in all six valid B cells and in the loaded container of every valid A run and of `Ap-r1`
+(`map_02`, p99 2.50 ms). P9 is a conservative bound (a procfs socket count, 11.1): a count under 20 proves the
+role count was under 20. P2's zeros: the counter reads 0 in all six B cells, with the caveat of 3.10 that the
+overrun counter is proven live only at higher player counts; here it is proven live by `B-r1` (13.7), in which
+it stepped three times at 25 players per map. The B-r1 cells are not in this table (INVALID).
+
+### 13.6 Expected (3.2) against measured
+
+A prediction that missed is marked here and not edited in 3.2 (3.9 item 5). The cgroup working set and CPU are
+different readouts from the `docker stats` values 3.2 was written against, so size comparisons carry that caveat.
+
+| Quantity | Expected | Measured (valid runs) | Hit? |
+|---|---|---|---|
+| Tick p99 per loaded container | 1.0 (0.9-1.5) ms | A 2.22-2.34, Ap 2.50, B `map_01` 2.30-2.44, B `map_02` 3.79-4.13 | **missed** (higher), as in session 4 |
+| Mean; highest bucket | 0.23 (0.2-0.3) ms; at most 5 (2.5-10) | 0.31-0.43 ms; 5-25 ms (25 ms in 5 of 10 valid loaded cells with 0 overruns) | **missed** |
+| Overruns per container per window | 0 (0-1) | 0 in all 10 valid loaded cells; 3 increments in INVALID `B-r1` | **hit** in valid cells |
+| Achieved Hz | 60.00 (59.9-60.0) | 59.99-60.00 | hit |
+| CPU median / max of a loaded container | 7.6 / 17 (6-10 / 12-30) | 10.2-13.1 / 24.9-31.1 | median **missed** (above); max hit except `A-r2` (31.06) |
+| CFS throttled periods | 0 | 0 | hit |
+| Memory max of a loaded container (working set) | 50 (45-60) MiB | 56.5-74.9 | **missed** in 7 of 10 valid loaded cells |
+| Idle `map_02` in A: CPU / memory / tick bucket | 0.8 (0.5-1.5)% / 22 (17-30) MiB; every tick at most 0.5 ms | 0.75-0.86% / 46.8-64.8 MiB; highest bucket 0.5 ms | CPU and bucket hit; memory **missed** |
+| Downstream per client | 28.4 (27-30) KiB/s | 28.63-31.14 | hit in 5 of 10 valid loaded cells; the other 5 are 30.22-31.14 |
+| Snapshot interval p99 | 70 (68-75) ms | 74.83-76.61 | **missed** in 9 of 10 valid loaded cells (by up to 1.6 ms) |
+| Max gap | 100 (80-170) ms | 93.33-109.63 | hit |
+| Received ratio | 1.01 (0.99-1.03) | 1.016-1.017 (includes the 60/59 bias) | hit |
+| Failed / sealed / verified | 0; 25/25 | 0; 25/25/25 everywhere | hit |
+| Co-hosting effect (B-A p99) | none, at most 0.3 ms | `map_01` +0.03 ms; `map_02` +1.55 ms against one `Ap` run; neither counted (control invalid) | `map_01` hit; `map_02` difference **missed** |
+| Host busy median (11.2 expected ns 20-21.5, c0 20-24.5) | ns 20-21.5%, c0 20-24.5% | ns 63.0 / 72.0, c0 74.5 / 57.5; A 76.5-79.5, B 83.0-84.0 | **missed**; pre-tenant median 99% |
+| Direct sampler CPU | below 1% of two vCPUs (1.2 CPU-s per 60 s) | 0.26-0.31% (0.31-0.37 CPU-s) | **hit** |
+| Steal, server / generator | at most 1% median | 0 / 0 | hit |
+| Generator busy median | A 7 (4-14), B 14 (8-26) | A 5, B 8-9 | hit |
+| `gamestate` peak | A 5 (3-8), B 10 (6-16) | A 5-8, B 8 | hit |
+| Shared services | at most 1% CPU (Postgres game 2%), memory near idle | gateway 0.05%, Nakama 0.02%, Postgres meta 0.002%, Postgres game 0.03%, Redis 0.58% (`B-r2`, median) | hit |
+| Start to ready | 30 (15-90) s | 23.8 s | hit |
+| OOM kills, restarts | 0, 0 | 0, 0 | hit |
+| MemAvailable drop from the pre-tenant baseline | c0 250, A 280, B 310 MiB | **not evaluable**: the baseline moved (13.9) | not evaluable |
+
+### 13.7 Overrun attribution
+
+**Session 5 overruns.** Across all 12 timed runs the overrun counter moved only in `B-r1` (INVALID): three
+increments, each in a different scrape interval, all at 25 players per map with the ramp complete. Every other
+run, including the three valid B runs, read 0 on both maps. Alignment with the sampler, host, cgroup, GC and
+group-duration data (`session/analysis-q2co-20261222-s5-B-r1.json`, `overrun_alignment`; 1 Hz `/metrics` scrapes
+keep the `gc`, `phase` and `group_duration` lines):
+
+| Interval (UTC) | Map | Window | Run queue / host busy / steal | Sampler calls in the interval | GC collections in the interval (gen0 counter) and pause | Critical-group runs (about 60 in the interval) | World-group runs (about 15) |
+|---|---|---|---|---|---|---|---|
+| 20:21:18.369-19.369 | `map_01` | **straddles the start** (19.121) | 14 / 89% / 0 | `/status` and `/metrics` at 18.372-18.377; cgroup read at 18.369-18.372 | 1 (generation-1 counter also +1), **9.93 ms** | one in 10-25 ms (sum 29.2 ms), 59 below 10 ms | all below 2.5 ms |
+| 20:21:23.369-24.369 | `map_01` | inside | 10 / 93% / 0 | `/status` and `/metrics` at 23.370-23.382 | 1, **3.67 ms** | all at most 2.5 ms (sum 11.6 ms) | all at most 1 ms |
+| 20:21:24.369-25.369 | `map_02` | inside | 3 / 90% / 0 | `/status` and `/metrics` at 24.382-24.386 | 1, **3.47 ms** | all at most 1 ms (sum 9.5 ms) | all at most 0.5 ms |
+
+What the data shows, and no more: (1) the host was **89-93% busy with a run queue of 14, 10 and 3 on two
+vCPUs** at the three overrun seconds, steal 0, no CFS throttling on any tenant container; its pre-tenant median busy
+had been 99%. (2) Every interval holds one GC collection with a pause of 3.5-9.9 ms, but collections are frequent and not
+specific to these seconds: the `map_01` generation-0 counter rose from 53 to 61 between 20:21:18.369Z and
+20:21:24.369Z (8 collections in 6 s, 5 of them in seconds with no overrun) with a mean pause of 7.1 ms, and each pause
+is below the 16.67 ms budget on its own. (3) In the first `map_01` interval one
+critical-group run fell in the 10-25 ms bucket, which is long enough to be the late tick (a 9.93 ms pause plus
+ordinary work); in the second `map_01` interval and in the `map_02` interval **every group run was at most 2.5
+ms**, so the overrunning tick time is not visible in the group histograms there. Tick phases outside the group
+timers (structural changes, inline input, snapshot gather) are not separately recorded, and a tick thread
+descheduled on a host with a run queue of 10 would also read as a late tick. (4) Each sampler call is 1-8 ms
+long, and the `/status` and `/metrics` calls run once per second, so a sampler call falls in every interval by
+construction (the cgroup read, every 2 s, falls in some): coincidence with a sampler call is expected and does not
+separate the sampler from the other loads.
+
+**What this decides:** under the registered B rule this run decides nothing (it is INVALID); counting the
+straddling increment, `map_01` would read 2 and `map_02` 1, both within P2. **What it cannot decide:** whether the host's background load (a CI job or the other tenant),
+the GC pause, the sampler or co-hosting caused the late ticks; counter increments localize an overrun to one scrape
+interval and give no event time (11.3); no sampler-free arm ran with load, and the 0.3% direct cost bounds only the
+sampler's own CPU. The window-median host busy of `B-r1` (84.5%) is within 1.5 points of the next three B windows
+(83.0-84.0%), which had **no** overrun, so the host-busy median does not separate the windows with overruns
+from those without. All of this is coincidence data, not a rate.
+
+**Session 4's offline attribution** (`session4-offline-overruns/overruns4.md`, written from the committed session 4
+evidence with no VM; recorded here per the task, not edited into section 10): the three `map_01` increments of
+`q2co-20261221-s4-B-r1` were at 06:19:30Z, 06:19:32Z and 06:19:34Z with 25 players after the ramp, host busy
+92%, 95% and 90%, run queue 11, 0 and 8, steal 0%; the cumulative tick histogram gained one count in 25-50 ms and one
+in 50-75 ms (no new count above 25 ms for the third). `B-r2` `map_02` had three increments, the first (06:23:55Z)
+before the window while 23 players were still ramping. The `docker stats` and PostgreSQL sampler calls were 4.1 s
+apart and bracket each event; the sampler process used 0.30 CPU-seconds in 83 s (0.18% of two vCPUs), but that
+excludes `dockerd`, which a `top` snapshot found at 91% of one core. **It decided:** the three increments were
+distinct steps inside the registered window at 25 players. **It could not decide:** any cause (sampler, `dockerd`,
+co-tenant, game server or co-hosting): there was no GC or group-duration data per second (only before and after
+`/metrics`), no host busy before the tenant existed, and no sampler-free arm. Session 5 closes the three
+instrument gaps (per-second GC and group-duration lines, a pre-tenant `vmstat`, an `ns` arm) but, by 13.2, did not
+resolve the host-level sampler share, and the one session 5 overrun window came from a different, equally saturated
+host state.
+
+### 13.8 Footprint (3.9 item 4)
+
+Map servers idle: 0.72-0.86% CPU median, 46.3-68.3 MiB working set (it rises over the session as each server has
+carried players). Loaded: 10.2-13.1% CPU median, 56.5-74.9 MiB max. The other five services in `B-r2`, CPU median and
+working set median: gateway 0.05% / 4.7 MiB, Nakama 0.02% / 19.1, Postgres meta 0.002% / 43.2, Postgres game 0.03% /
+43.5, Redis 0.58% / 4.3. Tenant seven-service working set sum: c0 197.0 then 243.6 MiB, A 207.8-248.3, B 236.1-248.7.
+It rises with every run, mostly the map servers.
+
+**MemAvailable drop is not evaluable.** MemAvailable was **4 550 MiB** before the tenant (`session/vm-pre-tenant.json`),
+at least 4 770 MiB in every timed window and **5 157 MiB after teardown**: the host's available memory rose by
+607 MiB across the session while the tenant was running, so the co-tenants and the page cache moved more than
+the tenant's own footprint. The expectation of 3.2 cannot be tested and no "memory outside the cgroups" residual is
+computed. Root disk free read 5 805 MiB before the tenant and 5 813 MiB after teardown: no tenant disk footprint is
+separable on a VM at 89% full.
+
+### 13.9 Limitations
+
+- Everything in 3.10 applies: one shared burstable VM and one day, synthetic bots that never attack, 60 s windows,
+  one container shape, dev-stack images, a bucket-bound histogram, policy gate values.
+- **Background load dominated.** The pre-tenant host busy median was **99%** of two vCPUs (60 one-second rows
+  before provisioning, `session/pre-tenant-server-vmstat.log`; steal 0) against 16-17.5% in I1 and the
+  20-21.5% this section expected for ns. The 28 all-container `docker stats` snapshots before and after the windows
+  sum to 10-50% of one core, at most 25% of two vCPUs, so most of the load was **outside the containers**. The VM's
+  CI runner was busy in every poll of the CI window; **a CI job is the likely source but which process it was is not
+  recorded**, and the other lane's tenant ran beside the session. The deploy hold does not stop a CI job already
+  running, so the CI-window rule could not clear while a long job ran. This is an operational limit for any repeat.
+- **The share arm could not resolve its own effect.** The registered statistic (a median of 1 s `us+sy`) swung
+  by 9-17 points between idle windows (13.2); the unregistered `/proc/stat` mean over the same windows is stable
+  and shows no difference. No rule was changed after data. A repeat needs a quiet host, a different registered statistic
+  or an ns/c0 interleave short enough to share one background state.
+- **`dockerd` is not measured.** Session 4 saw the daemon at 91% of one core under the old samplers; session 5 does
+  not call the daemon in a loop but did not measure the daemon either. The container-level evidence is the
+  Postgres game container's CPU (0.03% against 5.2%).
+- **The `map_02` B-minus-`Ap` difference (+1.55 ms) rests on one `Ap` run** and a bucketed p99; it is neither counted
+  nor excluded (13.3).
+- **P10 bias** of 60/59 (13.1) and a **15 s smoke ratio** of 15/14 are known fence-posts of the registered
+  analyzer; neither is corrected.
+- **Run numbering.** The controller numbers a repeat of an INVALID run with the next run number: `B-r2` is the repeat of
+  slot 1, so there is no `B-r1` with data in any aggregate.
+- **`attacks_received`.** Not re-examined; section 10.8 stands.
+- Evidence handling: no IP, host name, DNS name, account id, instance id, secret or key path is committed; the
+  security-group rule ids are masked as `<resource>` and the counts are kept (`cleanup/rules.json`: 4 created, 4
+  revoked, 0 remaining). An audit scan over the 1 102 files of the result directory found 0 IPv4 values, 0 instance,
+  security-group or rule ids, 0 cloud host or DNS names, 0 key paths and 0 secrets. Helpers read `RPG_VM_SSH_KEY`
+  and `Q2CO_OPERATOR_CIDR` from the environment.
+
+### 13.10 Teardown and burn-in window (session 5)
+
+| Item | Evidence / final state |
+|---|---|
+| Tenant | `stop`, `deprovision` and `purge` verified 20:42:58Z (`cleanup/teardown-output.json`); server and generator session directories absent 20:43:06Z and 20:43:08Z |
+| Temporary rules | 4 created (two SSH `/32`, two game UDP from the generator `/32`), 4 revoked by rule id, 0 remaining (`cleanup/rules.json`, 20:43:14Z-20:43:28Z). Independent check 20:44:18Z: 0 `q2co` rules on either security group |
+| Hold | taken 20:05:53Z, cleared 20:43:15Z; both paths absent after the clear |
+| Generator | `rpg-mmo-loadgen-i1` read `stopped` at 20:43:50Z (`cleanup/generator-stopped.json`) and again at the independent check 20:44:18Z |
+| Independent verification (20:44:18Z, not by the controller) | generator `stopped`; 0 `q2co` rules; `session/vm-after-teardown.json` (before the hold clear) shows no `q2co` container, volume or network; 0 cleanup errors |
+| Co-tenant and meta stack | the other lane's six `bklaunch` containers unchanged (`StartedAt`, restart count); no `rpg-mmo-meta` container changed state in any run (S2 did not fire) |
+
+**Burn-in tenant window of session 5: first provision 2026-12-22T20:09:09Z to teardown verified
+2026-12-22T20:42:58Z**, planned load from this lane (section 12 item 3). It lies outside 09:41Z-16:02Z, and the teardown
+finished long before 09:30Z. The four stopped attempts add the tenant windows 17:11:25Z-17:14:45Z,
+17:40:10Z-17:42:52Z and 17:58:08Z-17:59:51Z (the `ee7fbee4` attempt created no tenant), recorded in their own
+`attempt-notes.md`. No `rpg-mmo-meta` event was observed in any window.
+
+### 13.11 What follows from this result
+
+- **No pass exists.** The six B cells passed P1-P10, but the PASS conditions of 11.3 include a passing drift check and a
+  sampler share within 3.0 points, and both failed. The record does not round that to PASS.
+- **No fail exists.** No valid B run failed any rule; no S1-S4 fired. Session 4's FAIL on P2 is neither reversed nor
+  explained by this session: no valid B run here reproduced its 3 overruns, and no cause was found for either.
+- TIER-SIZING 3.2 run 2 and READINESS K1 condition 11 get a dated line naming `q2co-20261222-s5-*` and this verdict;
+  the two-container cell stays open, **#566 stays open**, and no capacity, CCU or price follows (ADR-7).
+- What a repeat would need, from 13.9: a host with no co-resident CI runner or tenant (or a recorded per-process
+  host profile), a registered share statistic that is stable under a bursty host (the mean over the window, or a
+  longer paired interleave), and the `map_02` reference arm repeated three times.
+
+### 13.12 Mechanical verdict re-derived from `summary5.json` (11.3)
+
+| 11.3 condition | Field in `summary5.json` | Reading |
+|---|---|---|
+| Any valid B run fails P1-P10, or S1-S4 fires during A/B (verdict FAIL) | `B_rule_failures` = `[]`, `A_rule_failures` = `[]`, `stop_rules` = `[]` | not met |
+| Three valid B runs, each container passing P1-P10 | `valid_B_runs` = 3; 6 of 6 cells pass | met |
+| Three valid A runs passing P1-P10 | `valid_A_runs` = 3 | met |
+| Fixed drift check | `drift.ok` = `false` (`ns_busy_diff_pts` 9.0, `paired_share_diff_pts` -26.0) | **not met** |
+| Sampler share within 3.0 points; direct bound | `sampler_share.ok` = `false`; direct max 0.308% | share **not met**, direct met |
+| Two valid ns/c0 pairs | `runs`: `ns-r1`, `c0-r1`, `c0-r2`, `ns-r2` all valid | met |
+| Teardown completed, no stop rule | `cleanup/result.json`, `stop_rules` = `[]` | met |
+| **Result** | `rule_outcome_mechanical_3_9` = `INCONCLUSIVE`; `comparison_outcome` = `INCONCLUSIVE` | **INCONCLUSIVE**: not FAIL, not PASS |
+
+### 13.13 Summary
+
+One throwaway Standard tenant on the shared `m7i-flex.large` ran the registered session 5 order (ns, c0, A x3, B x3 plus one
+INVALID B repeat, Ap, c0, ns) with 25 sealed bots per loaded map server in 29.4 minutes, after four stopped attempts whose
+fixes changed no rule. Eleven of twelve timed runs were valid. Every valid A, B and Ap cell passed P1-P10 (B tick
+p99 2.30-4.13 ms against 8.33, 0 overruns in all six B cells, 28.63-31.01 KiB/s against 48.83). The redesigned samplers
+cost 0.26-0.31% of two vCPUs, but the host was about 99% busy before the tenant existed and a registered median of 1 s
+`us+sy` swung 9-17 points between idle windows, so the fixed drift check and the sampler share bound both failed. **The
+result is INCONCLUSIVE under 11.3.** The session 4 overruns stay unexplained: the one overrun window of session 5 (INVALID
+`B-r1`) coincides with a host 89-93% busy and carries no cause. #566 and K1 condition 11 stay open; no capacity, CCU or
+price follows.
