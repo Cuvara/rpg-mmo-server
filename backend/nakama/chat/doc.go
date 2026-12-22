@@ -26,11 +26,28 @@
 // BeforeChannelMessageSend runs, in this order, on every client message:
 //
 //  1. mute and ban check (ModerationReader);
-//  2. rate limit, one token bucket per user, keyed "<game>/<user id>";
-//  3. content shape: a JSON object with exactly one member, "text", a string;
-//  4. length: at most MaxMessageUTF16 (200) UTF-16 code units, refused, not truncated;
-//  5. word filter: Filter.Mask with MaskChar '*', one per UTF-16 code unit;
-//  6. rewrite: the content becomes {"text": <masked>, "game": <session game>}.
+//  2. channel authorization, re-checked on every send (see below);
+//  3. rate limit, one token bucket per user, keyed "<game>/<user id>";
+//  4. content shape: a JSON object with exactly one member, "text", a string;
+//  5. length: at most MaxMessageUTF16 (200) UTF-16 code units, refused, not truncated;
+//  6. word filter: Filter.Mask with MaskChar '*', one per UTF-16 code unit;
+//  7. rewrite: the content becomes {"text": <masked>, "game": <session game>}.
+//
+// # Send-time channel re-check
+//
+// A join check alone is not enough: a user keeps the Nakama channel presence
+// after leaving the party or the guild, and after a block, so the send hook
+// decodes the channel id and applies the same checks as BeforeListChannelMessages
+// on every message. A zone or party room must be of the session game, a known map
+// (when MapCatalog is set) or a party the user belongs to (a nil PartyReader
+// refuses). A whisper room needs a whisper_room record of the session game that
+// lists the user, and no block in either direction between the pair (when
+// BlockReader is set). A guild channel needs a group of the session game with the
+// user as member. A direct-message id, an id that does not decode and anything
+// else are refused with ErrChatDenied, as is every other cause. The check runs
+// before the rate limit so a refused send spends no token, like a muted one; the
+// history read of a whisper room also refuses when a block exists. A send with no
+// user id (server-side) skips the whole pipeline.
 //
 // AfterChannelMessageSend then, for a send to a whisper room only, calls
 // nk.NotificationSend to the other user: non-persistent, subject

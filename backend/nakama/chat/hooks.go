@@ -254,9 +254,23 @@ func parseSendContent(raw string) (string, error) {
 func rateKey(s session) string { return s.game + "/" + s.userID }
 
 // BeforeChannelMessageSend is the RegisterBeforeRt hook of "ChannelMessageSend".
-// The order is fixed by ADR-37 decision 2: mute and ban check, rate limit,
-// content shape, length, word filter, rewrite. The returned envelope carries
-// {"text": <masked>, "game": <session game>} and nothing else from the client.
+// The order is mute and ban check (ADR-37 decision 2), channel authorization,
+// rate limit, content shape, length, word filter, rewrite. The returned envelope
+// carries {"text": <masked>, "game": <session game>} and nothing else from the
+// client.
+//
+// Channel authorization runs on every send, not only at join: presence in a
+// Nakama channel outlives the right to be there. A user who left the party or the
+// guild, or who is now blocked by the whisper partner, still holds the channel
+// presence and could keep sending. The check is the one BeforeListChannelMessages
+// makes (authorizeChannel); a channel the caller may not use, a direct-message id
+// and an id that does not decode are all refused with ErrChatDenied.
+//
+// The channel check sits after the moderation check and before the rate limit on
+// purpose: a refused send never spent a token, like a muted one, so an
+// unauthorized sender cannot drain the bucket it needs for its real channels. The
+// price is that refused sends are not rate limited; each costs at most one cheap
+// read, and Nakama's own socket limits bound the flood.
 //
 // A send with no user id in ctx is let through unchanged: that is a server-side
 // send (nk.ChannelMessageSend), if Nakama routes one through this hook at all.
@@ -273,6 +287,16 @@ func (h *Hooks) BeforeChannelMessageSend(ctx context.Context, logger runtime.Log
 		return nil, err
 	}
 	if err := h.checkModeration(ctx, logger, nk, s); err != nil {
+		return nil, err
+	}
+	ch, ok := decodeChannelID(send.GetChannelId())
+	if !ok {
+		return nil, ErrChatDenied
+	}
+	if err := h.authorizeChannel(ctx, logger, nk, s, send.GetChannelId(), ch); err != nil {
+		if errors.Is(err, ErrChatBadChannel) {
+			err = ErrChatDenied // a send names no channel it may probe
+		}
 		return nil, err
 	}
 	if !h.deps.Limiter.AllowAt(rateKey(s), h.deps.Now()) {
@@ -367,9 +391,11 @@ func decodeChannelID(id string) (channelID, bool) {
 //   - an id it cannot decode, and any direct-message id (mode 4);
 //   - a room that is not a zone or party room of the session game passing the
 //     join checks, or a whisper room (w.<h>) with no whisper_room record that
-//     lists the caller;
+//     lists the caller, or whose partner is blocked in either direction;
 //   - a group that is not a guild of the session game with the caller as member;
 //   - a muted or banned caller, as a join would.
+//
+// The checks are authorizeChannel, the same ones every send makes.
 func (h *Hooks) BeforeListChannelMessages(ctx context.Context, logger runtime.Logger, _ *sql.DB, nk runtime.NakamaModule, in *api.ListChannelMessagesRequest) (*api.ListChannelMessagesRequest, error) {
 	s, err := h.caller(ctx)
 	if err != nil {
@@ -383,42 +409,78 @@ func (h *Hooks) BeforeListChannelMessages(ctx context.Context, logger runtime.Lo
 	if err := h.checkModeration(ctx, logger, nk, s); err != nil {
 		return nil, err
 	}
+	if err := h.authorizeChannel(ctx, logger, nk, s, id, ch); err != nil {
+		return nil, err
+	}
+	return in, nil
+}
+
+// authorizeChannel decides whether the session user may use a decoded channel
+// now, for a history read or a send. id is the raw channel id (the key of the
+// whisper_room record), ch its decoding. It does not check mute or ban; the
+// callers do that first. It returns nil for a zone or party room of the session
+// game the user passes the join check for, a whisper room whose record lists the
+// user and has no block between the pair, and a guild channel of the session game
+// the user belongs to. ErrChatBadChannel is a structural refusal, ErrChatDenied
+// every other one, ErrChatInternal a reader failure.
+func (h *Hooks) authorizeChannel(ctx context.Context, logger runtime.Logger, nk runtime.NakamaModule, s session, id string, ch channelID) error {
 	switch ch.mode {
 	case channelModeRoom:
 		if ch.subject != "" || ch.subcontext != "" {
-			return nil, ErrChatBadChannel
+			return ErrChatBadChannel
 		}
 		if isWhisperRoomLabel(ch.label) {
-			users, found, err := h.whisperUsers(ctx, nk, s.game, id)
-			if err != nil {
-				return nil, internal(logger, "whisper room", err)
-			}
-			if !found || !containsUser(users, s.userID) {
-				return nil, ErrChatDenied
-			}
-			return in, nil
+			return h.authorizeWhisper(ctx, logger, nk, s, id)
 		}
 		room, err := ParseRoom(ch.label)
 		if err != nil {
-			return nil, ErrChatBadChannel
+			return ErrChatBadChannel
 		}
-		if err := h.authorizeRoom(ctx, logger, nk, s, room); err != nil {
-			return nil, err
-		}
-		return in, nil
+		return h.authorizeRoom(ctx, logger, nk, s, room)
 	case channelModeGroup:
 		if ch.subcontext != "" || ch.label != "" {
-			return nil, ErrChatBadChannel
+			return ErrChatBadChannel
 		}
-		if err := h.authorizeGuild(ctx, logger, nk, s, ch.subject); err != nil {
-			return nil, err
-		}
-		return in, nil
+		return h.authorizeGuild(ctx, logger, nk, s, ch.subject)
 	case channelModeDM:
-		return nil, ErrChatDenied
+		return ErrChatDenied
 	default:
-		return nil, ErrChatBadChannel
+		return ErrChatBadChannel
 	}
+}
+
+// authorizeWhisper checks a whisper room by its channel id: the whisper_room
+// record of the session game must list the caller, and (when Blocks is set)
+// neither user may have blocked the other. The record is the only proof of
+// membership, so a third user, and the same pair in another game, are refused. A
+// block is refused with the same ErrChatDenied as a non-member, so it is not
+// revealed.
+func (h *Hooks) authorizeWhisper(ctx context.Context, logger runtime.Logger, nk runtime.NakamaModule, s session, id string) error {
+	users, found, err := h.whisperUsers(ctx, nk, s.game, id)
+	if err != nil {
+		return internal(logger, "whisper room", err)
+	}
+	if !found || !containsUser(users, s.userID) {
+		return ErrChatDenied
+	}
+	if h.deps.Blocks == nil {
+		return nil
+	}
+	for _, other := range users {
+		if other == s.userID {
+			continue
+		}
+		for _, pair := range [2][2]string{{s.userID, other}, {other, s.userID}} {
+			blocked, err := h.deps.Blocks.Blocked(ctx, nk, s.game, pair[0], pair[1])
+			if err != nil {
+				return internal(logger, "block check", err)
+			}
+			if blocked {
+				return ErrChatDenied
+			}
+		}
+	}
+	return nil
 }
 
 func containsUser(users []string, userID string) bool {

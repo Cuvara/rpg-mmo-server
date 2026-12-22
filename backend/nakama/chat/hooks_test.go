@@ -404,6 +404,10 @@ func TestParseWhisperTarget(t *testing.T) {
 
 const zoneChannel = "2...zone.cuvara.map_01"
 
+// zoneChannelFor is the zone channel id of a game, the one a session of that
+// game may send to.
+func zoneChannelFor(game string) string { return "2...zone." + game + ".map_01" }
+
 func textContent(text string) string {
 	b, _ := json.Marshal(map[string]string{"text": text})
 	return string(b)
@@ -520,7 +524,7 @@ func TestSendRateLimit(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := e.send(ctxFor(userA, gameOther), sendEnv(zoneChannel, textContent("hi"))); err != nil {
+		if _, err := e.send(ctxFor(userA, gameOther), sendEnv(zoneChannelFor(gameOther), textContent("hi"))); err != nil {
 			t.Errorf("same user in another game refused: %v", err)
 		}
 	})
@@ -560,7 +564,8 @@ func TestSendFilterAndRewrite(t *testing.T) {
 			if game == "" {
 				game = gameDefault
 			}
-			out, err := e.send(ctxFor(userA, tt.game), sendEnv(zoneChannel, textContent(tt.text)))
+			channel := zoneChannelFor(game)
+			out, err := e.send(ctxFor(userA, tt.game), sendEnv(channel, textContent(tt.text)))
 			wantCode(t, err, 0)
 			got := sentContent(t, out)
 			if got["text"] != tt.wantText {
@@ -572,7 +577,7 @@ func TestSendFilterAndRewrite(t *testing.T) {
 			if len(got) != 2 {
 				t.Errorf("content has extra members: %v", got)
 			}
-			if out.GetChannelMessageSend().GetChannelId() != zoneChannel {
+			if out.GetChannelMessageSend().GetChannelId() != channel {
 				t.Errorf("channel id = %q, want unchanged", out.GetChannelMessageSend().GetChannelId())
 			}
 			if out.GetCid() != "8" {
@@ -585,7 +590,7 @@ func TestSendFilterAndRewrite(t *testing.T) {
 		e := newEnv(t, func(e *testEnv) {
 			e.deps.Filter = NewFilter(WordList{gameOther: {"potato"}})
 		})
-		out, err := e.send(ctxFor(userA, gameOther), sendEnv(zoneChannel, textContent("potato hell")))
+		out, err := e.send(ctxFor(userA, gameOther), sendEnv(zoneChannelFor(gameOther), textContent("potato hell")))
 		wantCode(t, err, 0)
 		if got := sentContent(t, out)["text"]; got != "****** hell" {
 			t.Errorf("text = %q, want only the game's own list applied", got)
@@ -652,6 +657,251 @@ func TestSendNilEnvelopeMember(t *testing.T) {
 	e := newEnv(t)
 	_, err := e.send(ctxFor(userA, ""), &rtapi.Envelope{})
 	wantCode(t, err, 3)
+}
+
+// TestSendRechecksChannel covers the send-time channel authorization: the join
+// check is not enough, because a user keeps the channel presence after leaving
+// the party or the guild or after a block.
+func TestSendRechecksChannel(t *testing.T) {
+	partyChannel := "2...party.cuvara." + partyID
+	guildChannel := "3." + guildID + ".."
+	whisperChannel := "2..." + independentWhisperRoom(gameDefault, userA, userB)
+
+	// joinWhisper creates the whisper_room record the way a client would.
+	joinWhisper := func(t *testing.T, e *testEnv) {
+		t.Helper()
+		out, err := e.join(ctxFor(userA, ""), joinEnv(rtapi.ChannelJoin_ROOM, "whisper."+userB))
+		wantCode(t, err, 0)
+		if got := "2..." + out.GetChannelJoin().GetTarget(); got != whisperChannel {
+			t.Fatalf("whisper channel = %q, want %q", got, whisperChannel)
+		}
+	}
+
+	tests := []struct {
+		name    string
+		user    string
+		game    string
+		channel string
+		setup   func(*testing.T, *testEnv) // runs after the join, before the send
+		tweak   func(*testEnv)
+		want    int
+	}{
+		{name: "party member sends", user: userA, channel: partyChannel},
+		{name: "party non-member refused", user: userC, channel: partyChannel, want: 7},
+		{
+			name: "party member who left is refused", user: userA, channel: partyChannel, want: 7,
+			setup: func(_ *testing.T, e *testEnv) { e.party.members[gameDefault+"/"+partyID] = []string{userB} },
+		},
+		{name: "party room of another game refused", user: userA, channel: "2...party.example1." + partyID, want: 7},
+		{name: "party room with no reader refused", user: userA, channel: partyChannel, want: 7, tweak: func(e *testEnv) { e.deps.Parties = nil }},
+		{
+			name: "party reader failure is internal", user: userA, channel: partyChannel, want: 13,
+			setup: func(_ *testing.T, e *testEnv) { e.party.err = errors.New("db down") },
+		},
+		{name: "zone of another game refused", user: userA, channel: "2...zone.example1.map_01", want: 7},
+		{
+			name: "unknown map refused when catalog set", user: userA, channel: "2...zone.cuvara.map_99", want: 7,
+			tweak: func(e *testEnv) { e.deps.Maps = fakeMaps{"cuvara/map_01": true} },
+		},
+		{name: "guild member sends", user: userA, channel: guildChannel},
+		{
+			name: "guild member who left is refused", user: userA, channel: guildChannel, want: 7,
+			setup: func(_ *testing.T, e *testEnv) { e.guild.members[guildID] = nil },
+		},
+		{name: "guild non-member refused", user: userB, channel: guildChannel, want: 7},
+		{name: "guild of another game refused", user: userA, channel: "3." + otherGuildID + "..", want: 7},
+		{name: "guild of another game refused in that game too", user: userA, game: gameOther, channel: guildChannel, want: 7},
+		{name: "guild with no reader refused", user: userA, channel: guildChannel, want: 7, tweak: func(e *testEnv) { e.deps.Guilds = nil }},
+		{name: "unknown guild refused", user: userA, channel: "3.cccccccc-cccc-4ccc-8ccc-cccccccccccc..", want: 7},
+		{name: "guild id with trailing parts refused", user: userA, channel: "3." + guildID + ".x.y", want: 7},
+		{name: "whisper member sends", user: userA, channel: whisperChannel, setup: joinWhisper},
+		{name: "whisper partner sends", user: userB, channel: whisperChannel, setup: joinWhisper},
+		{name: "whisper third user refused", user: userC, channel: whisperChannel, setup: joinWhisper, want: 7},
+		{name: "whisper room with no record refused", user: userA, channel: whisperChannel, want: 7},
+		{name: "whisper room of another game refused", user: userA, game: gameOther, channel: whisperChannel, setup: joinWhisper, want: 7},
+		{
+			name: "whisper refused after the caller blocked the partner", user: userA, channel: whisperChannel, want: 7,
+			setup: func(t *testing.T, e *testEnv) {
+				joinWhisper(t, e)
+				e.block.blocked[gameDefault+"/"+userA+">"+userB] = true
+			},
+		},
+		{
+			name: "whisper refused after the partner blocked the caller", user: userA, channel: whisperChannel, want: 7,
+			setup: func(t *testing.T, e *testEnv) {
+				joinWhisper(t, e)
+				e.block.blocked[gameDefault+"/"+userB+">"+userA] = true
+			},
+		},
+		{
+			name: "whisper refused for the partner after the caller blocked them", user: userB, channel: whisperChannel, want: 7,
+			setup: func(t *testing.T, e *testEnv) {
+				joinWhisper(t, e)
+				e.block.blocked[gameDefault+"/"+userA+">"+userB] = true
+			},
+		},
+		{
+			name: "block in another game does not matter", user: userA, channel: whisperChannel,
+			setup: func(t *testing.T, e *testEnv) {
+				joinWhisper(t, e)
+				e.block.blocked[gameOther+"/"+userA+">"+userB] = true
+			},
+		},
+		{
+			name: "whisper with no block reader sends", user: userA, channel: whisperChannel,
+			setup: func(t *testing.T, e *testEnv) {
+				joinWhisper(t, e)
+				e.block.blocked[gameDefault+"/"+userA+">"+userB] = true
+			},
+			tweak: func(e *testEnv) { e.deps.Blocks = nil },
+		},
+		{
+			name: "whisper record failure is internal", user: userA, channel: whisperChannel, want: 13,
+			setup: func(t *testing.T, e *testEnv) {
+				joinWhisper(t, e)
+				e.nk.storageErr = errors.New("db down")
+			},
+		},
+		{
+			name: "block reader failure is internal", user: userA, channel: whisperChannel, want: 13,
+			setup: func(t *testing.T, e *testEnv) {
+				joinWhisper(t, e)
+				e.block.err = errors.New("db down")
+			},
+		},
+		{name: "direct message id refused", user: userA, channel: "4." + userA + "." + userB + ".", want: 7},
+		{name: "undecodable: empty", user: userA, channel: "", want: 7},
+		{name: "undecodable: no dots", user: userA, channel: "zone", want: 7},
+		{name: "undecodable: bad mode", user: userA, channel: "x...zone.cuvara.map_01", want: 7},
+		{name: "undecodable: too few parts", user: userA, channel: "2..zone.cuvara.map_01", want: 7},
+		{name: "unknown mode refused", user: userA, channel: "5...zone.cuvara.map_01", want: 7},
+		{name: "room with a subject refused", user: userA, channel: "2." + userA + "..zone.cuvara.map_01", want: 7},
+		{name: "unknown room name refused", user: userA, channel: "2...lobby", want: 7},
+		{name: "raw w. room with no record refused", user: userA, channel: "2...w.0123456789abcdef0123456789abcdef01234567", want: 7},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var tweaks []func(*testEnv)
+			if tt.tweak != nil {
+				tweaks = append(tweaks, tt.tweak)
+			}
+			e := newEnv(t, tweaks...)
+			if tt.setup != nil {
+				tt.setup(t, e)
+			}
+			out, err := e.send(ctxFor(tt.user, tt.game), sendEnv(tt.channel, textContent("hello")))
+			wantCode(t, err, tt.want)
+			if tt.want != 0 {
+				if out != nil {
+					t.Error("refused send returned an envelope")
+				}
+				return
+			}
+			if got := out.GetChannelMessageSend().GetChannelId(); got != tt.channel {
+				t.Errorf("channel id = %q, want %q (unchanged)", got, tt.channel)
+			}
+		})
+	}
+
+	t.Run("refusal is ErrChatDenied for a structural problem too", func(t *testing.T) {
+		e := newEnv(t)
+		for _, channel := range []string{"", "zone", "2...lobby", "4." + userA + "." + userB + "."} {
+			if _, err := e.send(ctxFor(userA, ""), sendEnv(channel, textContent("hi"))); !errors.Is(err, ErrChatDenied) {
+				t.Errorf("channel %q: error = %v, want ErrChatDenied", channel, err)
+			}
+		}
+	})
+
+	t.Run("leave after join: member sends, then is refused", func(t *testing.T) {
+		e := newEnv(t)
+		_, err := e.join(ctxFor(userA, ""), joinEnv(rtapi.ChannelJoin_ROOM, "party.cuvara."+partyID))
+		wantCode(t, err, 0)
+		_, err = e.send(ctxFor(userA, ""), sendEnv(partyChannel, textContent("before")))
+		wantCode(t, err, 0)
+		e.party.members[gameDefault+"/"+partyID] = []string{userB}
+		_, err = e.send(ctxFor(userA, ""), sendEnv(partyChannel, textContent("after")))
+		wantCode(t, err, 7)
+		if !errors.Is(err, ErrChatDenied) {
+			t.Errorf("error = %v, want ErrChatDenied", err)
+		}
+	})
+
+	t.Run("guild leave after join: member sends, then is refused", func(t *testing.T) {
+		e := newEnv(t)
+		_, err := e.join(ctxFor(userA, ""), joinEnv(rtapi.ChannelJoin_GROUP, guildID))
+		wantCode(t, err, 0)
+		_, err = e.send(ctxFor(userA, ""), sendEnv(guildChannel, textContent("before")))
+		wantCode(t, err, 0)
+		e.guild.members[guildID] = nil
+		_, err = e.send(ctxFor(userA, ""), sendEnv(guildChannel, textContent("after")))
+		wantCode(t, err, 7)
+	})
+
+	t.Run("whisper block after join: sends, then is refused both ways", func(t *testing.T) {
+		e := newEnv(t)
+		joinWhisper(t, e)
+		for _, user := range []string{userA, userB} {
+			if _, err := e.send(ctxFor(user, ""), sendEnv(whisperChannel, textContent("before"))); err != nil {
+				t.Fatalf("send by %s before the block: %v", user, err)
+			}
+		}
+		e.block.blocked[gameDefault+"/"+userB+">"+userA] = true
+		for _, user := range []string{userA, userB} {
+			_, err := e.send(ctxFor(user, ""), sendEnv(whisperChannel, textContent("after")))
+			wantCode(t, err, 7)
+		}
+	})
+
+	t.Run("whisper block after join also refuses the history read", func(t *testing.T) {
+		e := newEnv(t)
+		joinWhisper(t, e)
+		if _, err := e.history(ctxFor(userA, ""), whisperChannel); err != nil {
+			t.Fatalf("history before the block: %v", err)
+		}
+		e.block.blocked[gameDefault+"/"+userA+">"+userB] = true
+		for _, user := range []string{userA, userB} {
+			_, err := e.history(ctxFor(user, ""), whisperChannel)
+			wantCode(t, err, 7)
+		}
+	})
+
+	t.Run("send with no user id still passes through on an unauthorized channel", func(t *testing.T) {
+		e := newEnv(t)
+		in := sendEnv("4."+userA+"."+userB+".", `{"text":"system"}`)
+		out, err := e.send(ctxFor("", ""), in)
+		wantCode(t, err, 0)
+		if out != in {
+			t.Error("a send with no user id must be returned unchanged")
+		}
+	})
+
+	t.Run("muted caller is refused as muted before the channel check", func(t *testing.T) {
+		e := newEnv(t, func(e *testEnv) { e.mod.muted[gameDefault+"/"+userC] = true })
+		_, err := e.send(ctxFor(userC, ""), sendEnv(partyChannel, textContent("x"))) // C is no party member
+		if !errors.Is(err, ErrChatMuted) {
+			t.Errorf("error = %v, want ErrChatMuted", err)
+		}
+	})
+}
+
+// TestSendRefusedChannelSpendsNoToken fixes the documented order: the channel
+// check runs before the rate limit, so a refused send costs no token.
+func TestSendRefusedChannelSpendsNoToken(t *testing.T) {
+	e := newEnv(t)
+	partyChannel := "2...party.cuvara." + partyID
+	for i := 0; i < 20; i++ {
+		_, err := e.send(ctxFor(userC, ""), sendEnv(partyChannel, textContent("hi"))) // C is no member
+		if !errors.Is(err, ErrChatDenied) {
+			t.Fatalf("send %d error = %v, want ErrChatDenied", i, err)
+		}
+	}
+	for i := 1; i <= ChatSendBurst; i++ {
+		if _, err := e.send(ctxFor(userC, ""), sendEnv(zoneChannel, textContent("hi"))); err != nil {
+			t.Fatalf("authorized send %d refused after refused ones: %v", i, err)
+		}
+	}
+	_, err := e.send(ctxFor(userC, ""), sendEnv(zoneChannel, textContent("hi")))
+	wantCode(t, err, 8)
 }
 
 // ---------------------------------------------------------------------------
