@@ -159,7 +159,7 @@ public class RedisServerRegistryTests
         Assert.True(hash.ContainsKey("identity_key"));
         Assert.Equal("", hash["identity_key"]);
         Assert.Equal(GameId.DefaultGameId, hash["game_id"]);
-        Assert.Equal(10, hash.Count);
+        Assert.Equal(11, hash.Count);
         // Still findable: an identity-less server is a server, not a broken entry.
         Assert.True(await db.SetContainsAsync("servers:map:map_noid", serverId));
     }
@@ -354,7 +354,7 @@ public class RedisServerRegistryTests
         await reg.RegisterAsync(Info(serverId, mapId) with { GameId = gameId }, RegistrationScope.HashOnly, default);
 
         Assert.Equal(gameId, (await db.HashGetAsync(RedisServerRegistry.ServerKey(serverId), "game_id")).ToString());
-        Assert.Equal(10, await db.HashLengthAsync(RedisServerRegistry.ServerKey(serverId)));
+        Assert.Equal(11, await db.HashLengthAsync(RedisServerRegistry.ServerKey(serverId)));
         Assert.NotNull(await db.KeyTimeToLiveAsync(RedisServerRegistry.ServerKey(serverId)));
         Assert.False(await db.KeyExistsAsync(RedisServerRegistry.MapIndexKey(gameId, mapId)));
         Assert.False(await db.KeyExistsAsync(RedisServerRegistry.MapKey(mapId)));
