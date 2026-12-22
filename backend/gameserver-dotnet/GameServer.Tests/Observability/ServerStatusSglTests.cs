@@ -41,6 +41,7 @@ public class ServerStatusSglTests
         Assert.True(root.TryGetProperty("sgl", out JsonElement obj), "/status has no sgl object");
         Assert.Equal(SglIdentity.Id, obj.GetProperty("id").GetString());
         Assert.Equal(SglIdentity.Version, obj.GetProperty("version").GetString());
+        Assert.Equal(GameServer.Content.EngineContract.Version, obj.GetProperty("engine_contract").GetString());
         Assert.Equal("tree-abc", obj.GetProperty("tree_id").GetString());
         Assert.Equal("git-tree", obj.GetProperty("tree_id_kind").GetString());
         Assert.Equal("run-42", obj.GetProperty("build_id").GetString());
@@ -75,6 +76,7 @@ public class ServerStatusSglTests
         Assert.True(root.TryGetProperty("sgl", out JsonElement obj));
         Assert.Equal(JsonValueKind.Object, obj.ValueKind);
         Assert.Equal("refuse", obj.GetProperty("sgl_mismatch").GetString());
+        Assert.Equal(GameServer.Content.EngineContract.Version, obj.GetProperty("engine_contract").GetString());
     }
 
     [Fact]

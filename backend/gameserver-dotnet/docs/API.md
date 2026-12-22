@@ -161,6 +161,11 @@ check-and-set script are pinned by the shared fixtures in
   refuses a registration or a lookup because of them. A reader treats an absent or
   empty field (an entry written by an older pod) as "unknown", not as a mismatch.
   The same values are on `/status` under `sgl` (`docs/METRICS.md`).
+- **Every entry carries `engine_contract`** (the eleventh hash field, after `sgl_version`).
+  `RedisServerRegistry` writes `GameServer.Content.EngineContract.Version`
+  (`MAJOR.MINOR`) as `engine_contract` and always passes it as `ARGV[13]`; this server
+  never omits it. A reader treats an absent or empty field (an entry written by an older
+  pod) as "unknown", not as a mismatch. It is also on `/status` as `sgl.engine_contract`.
 - **The map index is per game.** A map-indexed server adds its id to
   `servers:map:{map_id}` for the default game and to
   `servers:map:{game}:{map_id}` for any other game. A dungeon pod writes the hash
