@@ -1,0 +1,147 @@
+name: Release sgl-template asset
+
+# Build the reproducible customer drop-in for each Shared.GameLogic tag.
+# Tags pushed by publish-shared-gamelogic.yml with GITHUB_TOKEN do not trigger
+# other workflows, so those tags must be dispatched here by hand. Both a tag
+# push and workflow_dispatch are owner gates for publishing a customer asset.
+
+on:
+  push:
+    tags: ['sgl-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'sgl tag to release (e.g. sgl-v0.4.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sgl-template-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish sgl-template asset
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Validate tag and release tooling
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^sgl-v[0-9A-Za-z.+-]+$ ]]; then
+            echo "::error::Invalid tag '$TAG'; expected sgl-v*"
+            exit 1
+          fi
+          if ! git rev-parse "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG is not present locally after checkout"
+            exit 1
+          fi
+          if [ ! -f tools/sgl-template/release-asset.sh ]; then
+            echo "::error::Tag $TAG predates the release-asset tooling and is unsupported"
+            exit 1
+          fi
+
+      - name: Run export and customer tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/sgl-export-test.log"
+          if bash tools/sgl-template/tests/export_test.sh >"$log" 2>&1; then
+            test_rc=0
+          else
+            test_rc=$?
+          fi
+          cat "$log"
+          if grep -q '^NOT_RUN dotnet-test:' "$log"; then
+            echo "::error::export_test did not run the customer dotnet tests"
+            exit 1
+          fi
+          last_line="$(tail -n 1 "$log")"
+          failed="$(printf '%s\n' "$last_line" | sed -nE 's/.*export_test: [0-9]+ passed, ([0-9]+) failed.*/\1/p')"
+          if [ "$test_rc" -ne 0 ] || [ -z "$failed" ] || [ "$failed" -gt 0 ]; then
+            echo "::error::export_test failed (exit $test_rc; summary: $last_line)"
+            exit 1
+          fi
+
+      - name: Build release asset
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sgl-asset"
+          bash tools/sgl-template/release-asset.sh "$TAG" "$RUNNER_TEMP/sgl-asset"
+          archive="$(find "$RUNNER_TEMP/sgl-asset" -maxdepth 1 -type f -name '*.tar.gz' -print -quit)"
+          sha256="${archive}.sha256"
+          if [ -z "$archive" ] || [ ! -f "$sha256" ]; then
+            echo "::error::release-asset.sh did not produce the expected archive and sha256"
+            exit 1
+          fi
+          {
+            echo "archive=$archive"
+            echo "sha256=$sha256"
+          } >> "$GITHUB_OUTPUT"
+        id: asset
+
+      - name: Summarize asset
+        env:
+          ARCHIVE: ${{ steps.asset.outputs.archive }}
+          SHA256: ${{ steps.asset.outputs.sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "- Archive: $(basename "$ARCHIVE")" >> "$GITHUB_STEP_SUMMARY"
+          echo "- SHA-256: $(cat "$SHA256")" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          ARCHIVE: ${{ steps.asset.outputs.archive }}
+          SHA256: ${{ steps.asset.outputs.sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#sgl-v}"
+          notes="$RUNNER_TEMP/sgl-release-notes.md"
+          archive_name="$(basename "$ARCHIVE")"
+          sha_name="$(basename "$SHA256")"
+          cat >"$notes" <<EOF
+          ## UPM Install
+
+          \`\`\`json
+          "com.rpgmmo.shared-gamelogic": "https://github.com/Cuvara/rpg-mmo-server.git?path=/backend/gameserver-dotnet/Shared.GameLogic#${TAG}"
+          \`\`\`
+
+          ## sgl-template asset
+
+          Download \`${archive_name}\` and \`${sha_name}\`. Verify it with \`sha256sum -c ${sha_name}\`, then extract it into the Unity project root with \`tar -xzf ${archive_name} -C <UnityProject>\`.
+
+          See [RELEASE-ASSET.md](https://github.com/Cuvara/rpg-mmo-server/blob/${TAG}/tools/sgl-template/RELEASE-ASSET.md) for the customer import and Unity check.
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ARCHIVE" "$SHA256" --clobber
+          else
+            gh release create "$TAG" "$ARCHIVE" "$SHA256" \
+              --verify-tag \
+              --title "Shared.GameLogic ${VERSION}" \
+              --notes-file "$notes"
+          fi

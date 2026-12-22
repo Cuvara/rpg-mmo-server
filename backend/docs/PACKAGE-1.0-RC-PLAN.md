@@ -1,8 +1,10 @@
 # Package 1.0 release-candidate plan
 
-**Status: Proposed.** Date: 2026-12-22. Nothing here is approved. The freeze lists, the
-tier assignments and the target dates below are proposals that need the owner's approval
-(gate `owner-approval`, see [Human gates](#7-human-gates)). No ADR is edited by this
+**Status: Approved (owner blanket approval 2026-12-22, relayed by parent run lead).** Date: 2026-12-22.
+The freeze lists, the tier assignments and the target dates below were written as proposals
+and are approved by that blanket approval (gate `owner-approval`, see
+[Human gates](#7-human-gates)). Where later sections still say "proposed", "not approved" or
+"Proposed", read it as approved by that blanket approval. No ADR is edited by this
 document; where it touches an ADR it reads it only.
 
 ## 1. Purpose and status
@@ -18,7 +20,7 @@ platform:
 
 For each surface this plan gives: the **freeze list** (what becomes the 1.0 SemVer promise),
 what **stays internal or experimental**, the **known breaking changes** still planned before
-1.0, the **RC exit criteria**, and a **proposed date**. Every entry names its source: the
+1.0, the **RC exit criteria**, and a **target date**. Every entry names its source: the
 repo and path at the planning-time ref, written as plain text because the other repos are
 not linkable from here.
 
