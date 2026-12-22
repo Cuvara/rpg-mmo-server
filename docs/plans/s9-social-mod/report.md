@@ -4,7 +4,7 @@ PASS: PR <pending>, CI <pending>
 
 Candidate SHA: 451dcb7d54918c27a3acb2056997e1adc656ea0a   (`git rev-parse HEAD` in the QA tree: 451dcb7d54918c27a3acb2056997e1adc656ea0a - equal)
 QA agent: claude (claude-opus-5-5)   Implementers: claude-sonnet-5-5 per task (codex disabled by owner; same-family review, noted per task by the gate)
-Tree: C:/Workspaces/UnityIndie/int-s9-social-mod-server (branch feat/social/s9-social-mod)
+Tree: ${RPG_FACTORY_WORKSPACE}/int-s9-social-mod-server (branch feat/social/s9-social-mod)
 
 ## Acceptance criteria
 Integration QA for integration:server is recorded PASS at 451dcb7d (verdict current at HEAD, not rerun in this
@@ -14,7 +14,7 @@ it-matchmaking, sgl-version-sync) shows review PASS and QA PASS at 451dcb7d in `
 
 ## Checks
 Fresh fast tier run in this session on the integration checkout at 451dcb7d (`run-checks.py --repo server
---repo-path C:/Workspaces/UnityIndie/int-s9-social-mod-server --paths <all server task paths>`), rerun because
+--repo-path ${RPG_FACTORY_WORKSPACE}/int-s9-social-mod-server --paths <all server task paths>`), rerun because
 the shared evidence store had been overwritten by another plan. Summary: PASS 20, HUMAN_REQUIRED 15, FAIL 0.
 
 | Tier | Module | Check | State | Evidence / reason | Time |
@@ -53,7 +53,7 @@ the shared evidence store had been overwritten by another plan. Summary: PASS 20
 | extended | server.deploy-compose | compose-passthrough-tests | **HUMAN_REQUIRED** | extended check - ask the user (trigger: gameserver service environment edits), then rerun with --approve compose-passthrough-tests | - |
 | external | server.deploy-compose | flow-check | **HUMAN_REQUIRED** | external: cd backend/deploy && make flow-up && make flow-check (human gate local-stack) | - |
 | external | server.deploy-compose | publish-images | **HUMAN_REQUIRED** | external: publish-images.yml (push to develop / core-baseline-* tags) | - |
-| fast | runner | canonical-checkout-guard | **PASS** | canonical checkout C:\Workspaces\UnityIndie\rpg-mmo-server unchanged | - |
+| fast | runner | canonical-checkout-guard | **PASS** | canonical checkout ${RPG_FACTORY_WORKSPACE}/rpg-mmo-server unchanged | - |
 
 ## Regressions
 - Full suites ran for every touched module: gateway go-test 1167 passed / 0 failed / 1 skipped; nakama go-test
@@ -76,7 +76,7 @@ Fixed: server.gateway/go-test (plan known_failing: transfer TestCoordinatedAssig
   under machine load; gateway transfer miniredis test flaky locally.
 
 ## Gate
-Command: `factory-pipeline.py gate C:\Users\duycu\.claude\plans\s9-social-mod.plan.json`   Result: READY (READY_FOR_PR, exit 0)
+Command: `factory-pipeline.py gate <plan>/s9-social-mod.plan.json`   Result: READY (READY_FOR_PR, exit 0)
 - Blockers: none
 - Open notes: netcode ci-unity/ci-samples/ci HUMAN_REQUIRED, release-ready STALE; server extended/external checks
   as in the table; uitoolkit ci-unity/ci HUMAN_REQUIRED, release-ready STALE; every task SAME_MODEL review (codex disabled by owner)
