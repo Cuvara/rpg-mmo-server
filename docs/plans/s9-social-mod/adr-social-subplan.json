@@ -1,0 +1,33 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:\\Users\\duycu\\.claude\\plans\\s9-social-mod.plan.json",
+  "task": "adr-social",
+  "subtasks": [
+    {
+      "id": "adr37-text",
+      "kind": "docs",
+      "objective": "Append ADR-37 'Social, moderation and matchmaking on Nakama' (Status: proposed; the plan calls it ADR-36, but ADR-36 is reserved by plan s9-extensibility, so use ADR-37) to backend/docs/ARCHITECTURE-DECISIONS.md, after ADR-35, following the structure and tone of ADR-33/34/35 in that file. Sections: Context, Decision 1-6, Consequences, Alternatives rejected, Follow-ups, Approval gate. Decisions: (1) client transport for chat, notifications and matchmaker: amend ADR-3 so the client may open a Nakama realtime socket for chat, notifications and matchmaker only (gameplay stays KCP/UDP per ADR-32, gateway stays a redirector); reject HTTP RPC + polling. (2) channel model: zone = room channel per game+map, party = room per storage party id with a membership check in a before-hook, guild = Nakama group channel, whisper = Nakama direct message; every send passes the authoritative server profanity filter (a Nakama Go word list), a per-user rate limit and a mute check (RegisterBeforeRt for ChannelJoin and ChannelMessageSend). (3) moderation records and audit trail in game-scoped Nakama storage; Nakama native ban (UsersBanId/UsersUnbanId) plus lazy expiry lift for timed bans; Nakama-to-gateway enforcement: recommended path is the gateway asking Nakama server-to-server at MsgAuth (http key RPC) and polling a moderation event cursor to kick live sessions, reusing the existing events:kick session_superseded event shape with no new field; reject a Redis client inside the Nakama plugin. (4) friends and guild scoping under ADR-33: game id in group metadata and in friend-edge storage; client direct group/friend APIs blocked by before-hooks (RegisterBeforeAddFriends, RegisterBeforeCreateGroup, RegisterBeforeJoinGroup etc.) and replaced by game-scoped RPCs. (5) matchmaker-to-instance: RegisterMatchmakerMatched hook writes a match record; the gateway resolves a match id through the existing EnterWorldRequest.party_id field (prefix or lookup), so wire.proto and protocol_version do not change - state this explicitly and justify it; ticket rules (party leader only, party size), cancel, server-side timeout (RegisterBeforeRt MatchmakerAdd/MatchmakerRemove). (6) the SGL ChatHooks client-side filter is advisory/UX only; the Nakama server filter is authoritative. Each decision names the exact Nakama runtime API used, verified against nakama-common v1.47.0 (source in $(go env GOMODCACHE)/github.com/heroiclabs/nakama-common@v1.47.0/runtime/runtime.go and api/rtapi protos) - never cite an API that is not there - and the owning module (backend/nakama, backend/gateway, backend/shared, Netcode Runtime/Social and Runtime/SocialNakama behind the Nakama SDK define, Shared.GameLogic). Read the existing gateway code (events:kick, EnterWorld party_id handling in backend/gateway and backend/shared/messages, wire.proto) and the existing nakama plugin (backend/nakama: auth, economy, party RPCs, storage party ids) so every claim about current code is true. Approval gate: owner approval of ADR-37 is a human gate; dependent tasks may start after review PASS but no implementation PR merges before approval. Add a one-line entry to the ADR index/table of contents in the same file if one exists.",
+      "paths": ["backend/docs/ARCHITECTURE-DECISIONS.md"],
+      "acceptance": [
+        "ADR-37 section with Status proposed, Context, Decision 1-6, Consequences, Alternatives rejected, Follow-ups",
+        "Each decision names a Nakama API present in nakama-common v1.47.0 and the owning module",
+        "States no wire.proto/protocol_version change and justifies it for matchmaking",
+        "Owner approval named as the human gate"
+      ],
+      "grade": "heavy",
+      "grade_reason": "Cross-module contract decisions (ADR-3 amendment, Nakama-to-gateway enforcement, tenant scoping); a wrong guess is costly."
+    },
+    {
+      "id": "api-evidence",
+      "kind": "docs",
+      "objective": "Write docs/plans/s9-social-mod/adr-social-api-evidence.md: an evidence table verifying, against nakama-common v1.47.0 (the version in backend/nakama/go.mod; source at $(go env GOMODCACHE)/github.com/heroiclabs/nakama-common@v1.47.0, runtime/runtime.go and rtapi/api protos), every Nakama runtime API the social ADR relies on, with file:line citations into that module source: Initializer RegisterBeforeRt / RegisterAfterRt with the rt message names for ChannelJoin, ChannelMessageSend, ChannelMessageUpdate, MatchmakerAdd, MatchmakerRemove, PartyMatchmakerAdd; RegisterMatchmakerMatched and its MatchmakerEntry fields; RegisterBeforeAddFriends, RegisterBeforeAddFriends/ListFriends/DeleteFriends/BlockFriends, RegisterBeforeCreateGroup/JoinGroup/AddGroupUsers/UpdateGroup/ListGroups and similar group hooks; NakamaModule methods ChannelMessageSend, ChannelIdBuild, StreamUserKick/SessionDisconnect, UsersBanId, UsersUnbanId, GroupCreate, GroupUsersAdd, GroupUsersKick, GroupsList, FriendsAdd, FriendsList, FriendsDelete, StorageRead/Write/List, NotificationSend, MatchmakerAdd-related, plus the http_key server-to-server RPC call path. For each: present yes/no, exact signature, and a note. Also record what is NOT available (for example no runtime hook for ban expiry, no built-in chat filter) since the ADR's design depends on those gaps. Also record repo facts with file:line: where events:kick and the session_superseded reason are defined in backend/gateway or backend/shared, the EnterWorldRequest.party_id field in backend/shared/proto/wire.proto, how the gateway uses party_id today, and the existing Nakama plugin modules and party storage ids in backend/nakama.",
+      "paths": ["docs/plans/s9-social-mod/adr-social-api-evidence.md"],
+      "acceptance": [
+        "Every API listed with present yes/no, signature and file:line in nakama-common v1.47.0",
+        "Repo facts for events:kick, party_id and nakama plugin cited with file:line"
+      ],
+      "grade": "standard",
+      "grade_reason": "Bounded research and doc write inside one area; needs care but no contract decision."
+    }
+  ]
+}
