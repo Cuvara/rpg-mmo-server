@@ -93,6 +93,13 @@ public sealed record RegistrationOptions
     /// <see cref="global::Shared.GameLogic.SglIdentity.Version"/>. Provenance only.
     /// </summary>
     public string SglVersion { get; init; } = global::Shared.GameLogic.SglIdentity.Version;
+
+    /// <summary>
+    /// The engine contract version (<c>MAJOR.MINOR</c>) published in the registry's
+    /// <c>engine_contract</c> field. Defaults to
+    /// <see cref="global::GameServer.Content.EngineContract.Version"/>. Provenance only.
+    /// </summary>
+    public string EngineContract { get; init; } = global::GameServer.Content.EngineContract.Version;
 }
 
 /// <summary>
@@ -200,7 +207,8 @@ public sealed class RegistrationService : IAsyncDisposable
         _options.IdentityKey,
         GameServer.Games.GameId.GameOrDefault(_options.GameId),
         _options.SglId,
-        _options.SglVersion);
+        _options.SglVersion,
+        _options.EngineContract);
 
     /// <summary>
     /// Register immediately, then start the heartbeat loop.

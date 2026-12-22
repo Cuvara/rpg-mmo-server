@@ -1,5 +1,122 @@
 # Gateway — Design Decisions
 
+## SGL compatibility at EnterWorld (2026-12-22)
+
+### Context
+
+The registry carries each pod's `sgl_id` (the `Shared.GameLogic` content id) and its
+`engine_contract` (`MAJOR.MINOR`). The client now sends both in `EnterWorldRequest`
+(`sgl_id`, `engine_contract`). Until now only the game server compared the join's id with
+its own, after the client had been sent to it and had dialled it. A client on the wrong
+build then learned it at the game server, with no hint of what the fleet runs.
+
+> **This supersedes** the statement "The registry reader itself never compares" in
+> `backend/shared/docs/DESIGN.md` (registry `sgl_id` / `sgl_version` notes). The gateway's
+> registry reader now compares at EnterWorld. That shared file is outside the gateway
+> task: the integration commit must keep the sentence in line with this section (task
+> gw-wire already reworded it to point here; confirm that in the integration commit).
+
+### Decision 1 - a pure compatibility function, one policy
+
+`registry.CheckCompat(policy, client, server)` is pure and deterministic. It returns a
+`CompatDecision` with an outcome (`match`, `not_checked`, `mismatch_refused`,
+`mismatch_warned`), a reason (`sgl_version_mismatch` or `engine_contract_mismatch`, empty
+without a mismatch) and the server judged. Rules:
+
+- SGL id: both set means exact string equality. Empty means "not checked".
+- Engine contract: same MAJOR, and server MINOR >= client MINOR. A newer server serves an
+  older client of the same MAJOR; an older server never serves a newer client.
+- The SGL id reason wins when both dimensions mismatch.
+- The policy is two flags. `--require-sgl-id` (default false) turns an empty **client**
+  value into a mismatch. `--sgl-mismatch=refuse|warn` (default `refuse`) decides what a
+  mismatch does.
+
+**Why an empty value is "not checked" by default.** Clients that predate the fields, and
+pods that predate the registry fields, must keep working through a rollout. Failing closed
+on empty would take a fleet offline for a field it has not shipped yet. `--require-sgl-id`
+is the switch an operator throws once every client sends the fields.
+
+**Why a malformed server value is a mismatch.** An empty server value says "unknown". A
+non-empty value that is not `MAJOR.MINOR` says the pod is misconfigured, and the gateway
+cannot prove compatibility. Admitting would hide a deployment fault; refusing surfaces it
+(the refusal log line names the value). A malformed **client** value is a mismatch for the
+same reason, even when the server value is empty. Client strings are untrusted: logs cut
+them at 128 bytes (`registry.LogValue`).
+
+### Decision 2 - selection prefers a compatible server; refusal only when none is
+
+`FindServerFor(ctx, game, map, client)` replaces the compat-blind lookup (`FindServerGame`
+is `FindServerFor` with an empty client, which the default policy admits). After the usual
+defence-in-depth checks (scope, wrong map, wrong game), the servers are split into
+compatible (decision has no mismatch: `match` or `not_checked`; a warned mismatch is **not**
+compatible here) and the rest.
+
+- At least one compatible server: the existing capacity and selection rule runs over the
+  compatible set only. `multiServer` is still computed over **all** servers of the map, so
+  the #203 rule (lowest `ServerID`, load-blind, when the map has more than one server)
+  is kept inside the compatible set. A mixed fleet therefore assigns the compatible server
+  whatever the `ServerID` order or load.
+- All compatible servers full: `ErrNoServerAvailable`, **not** a mismatch. The client is
+  compatible and the map is full; the existing "do not retry" semantics apply.
+- Servers exist, none compatible: pick the best candidate with the same rule over all
+  servers, preferring one with capacity. In `refuse` mode return a `CompatError` carrying
+  the decision for that candidate. In `warn` mode return the candidate if it has capacity
+  (else the usual all-full error); the warned admission is counted and logged at mint.
+- No servers: unchanged, the allocation path.
+
+`selectRegisteredServer` keeps its signature and stays compat-blind for the allocation
+code; the compat-aware variant is separate, so the allocation path cannot change by
+accident.
+
+### Decision 3 - the same check after allocation and on the dungeon path
+
+Allocation stays compat-blind and single-flight per `(game, map_id)`: followers of other
+builds share one allocation and one pod. After it, the caller checks the allocated server
+with `CheckBuild`. A refused client gets the typed error; the pod stays registered and
+serves compatible clients.
+
+**No `rememberMismatch`.** The allocation-mismatch memory records a fleet fact ("this fleet
+does not serve this map") with a TTL, and refuses every client for that map. A build
+mismatch is a **per-client** fact: the next client may carry the right build. Remembering it
+would refuse compatible clients for the whole TTL.
+
+`transfer.assignMapServer` always runs `CheckBuild` on the server it ends up with, before
+the transport check and before minting, so a preselected server (a reused slot reservation,
+the coordinated path) is judged the same way. On the coordinated path the check also runs
+before `ReserveSlot`: a refused client holds no slot. The dungeon path
+(`DungeonAllocator.CheckBuild`, `DungeonDeps.Client`) checks an existing party instance and
+a fresh allocation before minting. No path mints a token for a refused client.
+
+### Decision 4 - the reply echoes the server's build
+
+On refusal the response carries `server_sgl_id` and `server_engine_contract` of the best
+candidate; on success, of the assigned server (also when the client was admitted
+unchecked). The client can say "the server runs X" instead of a bare error. See `API.md`
+for the table. The refusal strings are client-safe by construction: `clientSafeAssignError`
+maps a `CompatError` to its typed reason first and never forwards the error text.
+
+### Decision 5 - warn mode is the rollout path
+
+`--sgl-mismatch=warn` admits a mismatching client, counts `mismatch_warned` and logs one
+`WARN` line naming both values. Run it first to see how many clients and pods would be
+refused, then switch to `refuse`. One counter, `gateway_sgl_compat_total{outcome}`, with
+the four outcomes; exactly one increment per EnterWorld that reaches a decision. One log
+line per refusal (`enter world refused: sgl compatibility`); the generic assignment-error
+line is not written for it.
+
+### Defence in depth
+
+The game server's own check of the join's `sgl_id` against its own stays. The gateway check is earlier and gives a typed answer;
+it does not replace the server's. A client that bypasses the gateway's decision, or a race
+with a pod replacement, still meets the server check.
+
+### Not done
+
+- Deploy passthrough of `--require-sgl-id` and `--sgl-mismatch` (manifests, compose, env
+  files) is not part of this change. It is an open question for the run lead; until then
+  both flags keep their defaults (admit legacy clients, refuse mismatches).
+- The game server and the registry writer are unchanged by this section.
+
 ## 2026-12-16 — Tenant allocation scope and the GameServerAllocation seam
 
 The scope key is the existing **game id** (ADR-33): a tenant hosts one or more

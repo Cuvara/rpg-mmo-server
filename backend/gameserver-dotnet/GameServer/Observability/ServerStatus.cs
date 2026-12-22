@@ -1157,6 +1157,14 @@ public sealed class SglStatus
     public string Version { get; set; } = "";
 
     /// <summary>
+    /// <see cref="global::GameServer.Content.EngineContract.Version"/>: the engine contract
+    /// version (<c>MAJOR.MINOR</c>) this server implements, the same value it publishes in the
+    /// registry field <c>engine_contract</c>. Compiled in, so it defaults to that constant.
+    /// </summary>
+    [JsonPropertyName("engine_contract")]
+    public string EngineContract { get; set; } = global::GameServer.Content.EngineContract.Version;
+
+    /// <summary>
     /// <c>GAMESERVER_SGL_TREE_ID</c>. Provenance only, never compared; empty when unset.
     /// </summary>
     [JsonPropertyName("tree_id")]
@@ -1201,6 +1209,7 @@ public sealed class SglStatus
     {
         Id = sglId,
         Version = sglVersion,
+        EngineContract = global::GameServer.Content.EngineContract.Version,
         TreeId = env(ServerEnv.SglTreeId) ?? "",
         TreeIdKind = env(ServerEnv.SglTreeIdKind) ?? "",
         BuildId = env(ServerEnv.BuildId) ?? "",

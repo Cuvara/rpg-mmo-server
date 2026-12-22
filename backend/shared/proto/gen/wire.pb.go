@@ -643,9 +643,23 @@ type EnterWorldRequest struct {
 	// minted for this session, which is where ownership was checked. Empty means
 	// the account's default character (slot 0) -- the behaviour of every client
 	// that predates character slots. Introduced in protocol version 3.
-	CharacterId   string `protobuf:"bytes,3,opt,name=character_id,json=characterId,proto3" json:"character_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CharacterId string `protobuf:"bytes,3,opt,name=character_id,json=characterId,proto3" json:"character_id,omitempty"`
+	// The Shared.GameLogic content id this client was built against:
+	// `SglIdentity.Id`, format `sgl1-sha256:<64 lowercase hex>`. Additive; no
+	// protocol version bump. Empty means "not advertised". The gateway compares
+	// this id with the selected game server and refuses a different non-empty id
+	// with `error = "sgl_version_mismatch"`; an empty value is admitted and
+	// counted unless the gateway runs with `--require-sgl-id`.
+	SglId string `protobuf:"bytes,4,opt,name=sgl_id,json=sglId,proto3" json:"sgl_id,omitempty"`
+	// The engine contract this client implements, in `MAJOR.MINOR` format.
+	// Additive; no protocol version bump. Empty means "not advertised" and is
+	// admitted and counted unless the gateway runs with `--require-sgl-id`.
+	// When both sides advertise a value, the gateway requires equal MAJOR and a
+	// server MINOR greater than or equal to the client's MINOR; otherwise it
+	// refuses with `error = "engine_contract_mismatch"`.
+	EngineContract string `protobuf:"bytes,5,opt,name=engine_contract,json=engineContract,proto3" json:"engine_contract,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *EnterWorldRequest) Reset() {
@@ -699,6 +713,20 @@ func (x *EnterWorldRequest) GetCharacterId() string {
 	return ""
 }
 
+func (x *EnterWorldRequest) GetSglId() string {
+	if x != nil {
+		return x.SglId
+	}
+	return ""
+}
+
+func (x *EnterWorldRequest) GetEngineContract() string {
+	if x != nil {
+		return x.EngineContract
+	}
+	return ""
+}
+
 // EnterWorldResponse contains the game server address and join token.
 //
 // `transport` names the realtime gameplay transport the target game server
@@ -740,8 +768,18 @@ type EnterWorldResponse struct {
 	// REQUIRES identity must refuse the join rather than continue unverified:
 	// there is no negotiation and no fallback (ADR-22 decision 3).
 	ServerPublicKey []byte `protobuf:"bytes,6,opt,name=server_public_key,json=serverPublicKey,proto3" json:"server_public_key,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The game server's own Shared.GameLogic content id, echoed so the client
+	// can name the server build on success and on every refusal. Additive; no
+	// protocol version bump. Empty means the server did not advertise it, so the
+	// client must treat the SGL id as not checked.
+	ServerSglId string `protobuf:"bytes,7,opt,name=server_sgl_id,json=serverSglId,proto3" json:"server_sgl_id,omitempty"`
+	// The game server's engine contract in `MAJOR.MINOR` format, echoed so a
+	// client can name the server build on success and on every refusal. Additive;
+	// no protocol version bump. Empty means the server did not advertise a
+	// contract, so the client must treat it as not checked.
+	ServerEngineContract string `protobuf:"bytes,8,opt,name=server_engine_contract,json=serverEngineContract,proto3" json:"server_engine_contract,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *EnterWorldResponse) Reset() {
@@ -807,6 +845,20 @@ func (x *EnterWorldResponse) GetServerPublicKey() []byte {
 		return x.ServerPublicKey
 	}
 	return nil
+}
+
+func (x *EnterWorldResponse) GetServerSglId() string {
+	if x != nil {
+		return x.ServerSglId
+	}
+	return ""
+}
+
+func (x *EnterWorldResponse) GetServerEngineContract() string {
+	if x != nil {
+		return x.ServerEngineContract
+	}
+	return ""
 }
 
 // JoinTokenRequest is sent by the client to authenticate with a game server.
@@ -2825,11 +2877,13 @@ const file_wire_proto_rawDesc = "" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05error\x18\x03 \x01(\tR\x05error\x12)\n" +
-	"\x10protocol_version\x18\x04 \x01(\rR\x0fprotocolVersion\"h\n" +
+	"\x10protocol_version\x18\x04 \x01(\rR\x0fprotocolVersion\"\xa8\x01\n" +
 	"\x11EnterWorldRequest\x12\x15\n" +
 	"\x06map_id\x18\x01 \x01(\tR\x05mapId\x12\x19\n" +
 	"\bparty_id\x18\x02 \x01(\tR\apartyId\x12!\n" +
-	"\fcharacter_id\x18\x03 \x01(\tR\vcharacterId\"\xc7\x01\n" +
+	"\fcharacter_id\x18\x03 \x01(\tR\vcharacterId\x12\x15\n" +
+	"\x06sgl_id\x18\x04 \x01(\tR\x05sglId\x12'\n" +
+	"\x0fengine_contract\x18\x05 \x01(\tR\x0eengineContract\"\xa1\x02\n" +
 	"\x12EnterWorldResponse\x12\x1f\n" +
 	"\vserver_addr\x18\x01 \x01(\tR\n" +
 	"serverAddr\x12\x1d\n" +
@@ -2837,7 +2891,9 @@ const file_wire_proto_rawDesc = "" +
 	"join_token\x18\x02 \x01(\tR\tjoinToken\x12\x1c\n" +
 	"\ttransport\x18\x03 \x01(\tR\ttransport\x12\x14\n" +
 	"\x05error\x18\x04 \x01(\tR\x05error\x12*\n" +
-	"\x11server_public_key\x18\x06 \x01(\fR\x0fserverPublicKeyJ\x04\b\x05\x10\x06R\vsession_key\"j\n" +
+	"\x11server_public_key\x18\x06 \x01(\fR\x0fserverPublicKey\x12\"\n" +
+	"\rserver_sgl_id\x18\a \x01(\tR\vserverSglId\x124\n" +
+	"\x16server_engine_contract\x18\b \x01(\tR\x14serverEngineContractJ\x04\b\x05\x10\x06R\vsession_key\"j\n" +
 	"\x10JoinTokenRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12)\n" +
 	"\x10protocol_version\x18\x02 \x01(\rR\x0fprotocolVersion\x12\x15\n" +

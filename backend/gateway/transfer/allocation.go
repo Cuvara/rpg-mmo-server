@@ -27,6 +27,11 @@ type AssignOptions struct {
 	ReservationTTL time.Duration
 	Metrics        *metrics.Metrics
 	Logger         *slog.Logger
+
+	// Client is the build the client advertised in EnterWorldRequest. The zero
+	// value is a legacy client: admitted unless the registry's policy requires
+	// an SGL id.
+	Client registry.ClientBuild
 }
 
 // AssignMapCharacterWithCoordinator enables reservations without instrumentation.
@@ -40,7 +45,7 @@ func AssignMapCharacterWithCoordinator(ctx context.Context, userID, characterID,
 func AssignMapCharacterWithOptions(ctx context.Context, userID, characterID, gameID, mapID string, reg *registry.RegistryService, keys jwt.Keyring, opts AssignOptions) (result AssignResult, err error) {
 	c := opts.Coordinator
 	if c == nil {
-		return assignMapServer(ctx, userID, characterID, gameID, mapID, reg, keys, storage.ServerInfo{})
+		return assignMapServer(ctx, userID, characterID, gameID, mapID, reg, keys, storage.ServerInfo{}, opts.Client)
 	}
 	gameID = constants.GameOrDefault(gameID)
 	ttl := opts.ReservationTTL
@@ -75,7 +80,7 @@ func AssignMapCharacterWithOptions(ctx context.Context, userID, characterID, gam
 		return AssignResult{}, fmt.Errorf("assign map: %w: lookup reservation: %w", registry.ErrServerStarting, lookupErr)
 	}
 	if srv.ServerID == "" {
-		srv, err = reg.FindServerGame(ctx, gameID, mapID)
+		srv, err = reg.FindServerFor(ctx, gameID, mapID, opts.Client)
 		if err != nil {
 			return AssignResult{}, fmt.Errorf("assign map: %w", err)
 		}
@@ -152,6 +157,12 @@ func AssignMapCharacterWithOptions(ctx context.Context, userID, characterID, gam
 	if constants.GameOrDefault(srv.GameID) != gameID || srv.MapID != mapID {
 		return AssignResult{}, fmt.Errorf("assign map: %w: reserved server changed game or map", registry.ErrFleetMapMismatch)
 	}
+	// The SGL compatibility check runs before ReserveSlot so a refused client
+	// holds no slot. A reused reservation's server is judged the same way: the
+	// fleet may have rolled to another build since the reservation was made.
+	if _, err := checkClientBuild(reg, opts.Client, srv); err != nil {
+		return AssignResult{}, fmt.Errorf("assign map: %w", err)
+	}
 	if err := checkGameplayTransport(srv); err != nil {
 		return AssignResult{}, fmt.Errorf("assign map: %w", err)
 	}
@@ -173,7 +184,7 @@ func AssignMapCharacterWithOptions(ctx context.Context, userID, characterID, gam
 	if r.ServerID != srv.ServerID {
 		return AssignResult{}, fmt.Errorf("assign map: %w: reservation changed server", registry.ErrServerStarting)
 	}
-	result, err = assignMapServer(ctx, userID, characterID, gameID, mapID, reg, keys, srv)
+	result, err = assignMapServer(ctx, userID, characterID, gameID, mapID, reg, keys, srv, opts.Client)
 	if err != nil && !r.Existing {
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()

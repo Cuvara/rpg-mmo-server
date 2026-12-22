@@ -1,0 +1,1890 @@
+{
+ "schema": "rpg.testlab.hostguard.v1",
+ "ok": true,
+ "failed": [],
+ "not_applicable": [],
+ "stack_mode": "external",
+ "rows": [
+  {
+   "id": "P1",
+   "status": "PASS",
+   "detail": "no --backend process and no session event in the last 120 s (residents allowed)",
+   "measured": {
+    "residents": 0,
+    "backends": 0
+   },
+   "host": "client"
+  },
+  {
+   "id": "P2",
+   "status": "PASS",
+   "detail": "AnyDesk mean CPU < 0.5 % and max < 1.0 % (the G3 cap) of host over 24 samples",
+   "measured": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "host": "client"
+  },
+  {
+   "id": "P3",
+   "status": "PASS",
+   "detail": "ACTIVE rpg-mmo-server:test-measure-g3-owner-ws-soak-a6-g3-ws-soak (${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-a6-g3-ws-soak) originalPath='${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-a6-g3-ws-soak' [8d3609ba-bc01-4e98-91a0-372cab25e825::${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-a6-g3-ws-soak] agent=claude terminal=live/1 prompt='Read your task spec at <user home>\\\\.local\\\\state\\\\rpg-factory\\\\pipeline\\\\s6-h8-g3'; allowed; working agent with live terminal; SETTLED counts=abandoned/failed/released:19,abandoned/failed/retained:9,failed/failed/missing:5,failed/failed/released:63,failed/failed/retained:11,stopped/failed/released:153,succeeded/completed/missing:64,succeeded/completed/release_unknown:2,succeeded/completed/released:1677,succeeded/completed/retained:101; retained-unverifiable SETTLED by terminal inventory: 18 (inventory 12 terminals at 2026-12-22T03:48:09.072Z)",
+   "measured": {
+    "agents": [
+     {
+      "repo": "rpg-mmo-server",
+      "displayName": "test-measure-g3-owner-ws-soak-a6-g3-ws-soak",
+      "path": "${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-a6-g3-ws-soak",
+      "originalPath": "${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-a6-g3-ws-soak",
+      "worktreeId": "8d3609ba-bc01-4e98-91a0-372cab25e825::${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-a6-g3-ws-soak",
+      "agentType": "claude",
+      "terminalVerdict": "live",
+      "liveTerminalCount": 1,
+      "prompt": "Read your task spec at <user home>\\.local\\state\\rpg-factory\\pipeline\\s6-h8-g3",
+      "state": "working",
+      "activity": "ACTIVE",
+      "reason": "working agent with live terminal",
+      "allowed": true
+     }
+    ],
+    "allow_list": {
+     "entries": [
+      {
+       "entry": "test-measure-g3-owner-ws-soak-a6-g3-ws-soak",
+       "matched": [
+        {
+         "repo": "rpg-mmo-server",
+         "displayName": "test-measure-g3-owner-ws-soak-a6-g3-ws-soak",
+         "path": "${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-a6-g3-ws-soak",
+         "worktreeId": "8d3609ba-bc01-4e98-91a0-372cab25e825::${RPG_FACTORY_WORKSPACE}/test-measure-g3-owner-ws-soak-a6-g3-ws-soak"
+        }
+       ],
+       "error": null
+      }
+     ],
+     "errors": []
+    },
+    "supervised_workers_available": true,
+    "supervised_worker_count": 2104,
+    "run_coverage": [
+     {
+      "run": "run_dd4a54eafab3",
+      "count": 0,
+      "scope_pages": [
+       {
+        "run": "run_dd4a54eafab3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_5e1f2615a1f8",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_5e1f2615a1f8",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_5cf07d59686d",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_5cf07d59686d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_4bfba95f1726",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_4bfba95f1726",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d6db976087a1",
+      "count": 1,
+      "scope_pages": [
+       {
+        "run": "run_d6db976087a1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_0ce696bd1f03",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_0ce696bd1f03",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b2b6e988c625",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_b2b6e988c625",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d9ed8d45b1ea",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_d9ed8d45b1ea",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_85a40758f8c4",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_85a40758f8c4",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_8243d53b7abb",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_8243d53b7abb",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_30665545a2c6",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_30665545a2c6",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6374cf8b7a6e",
+      "count": 13,
+      "scope_pages": [
+       {
+        "run": "run_6374cf8b7a6e",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_8d51a87687bc",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_8d51a87687bc",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_5484c8316d7d",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_5484c8316d7d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_956756f46a6e",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_956756f46a6e",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_1b0e6a55829b",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_1b0e6a55829b",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_4e413638513e",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_4e413638513e",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_050c77b81246",
+      "count": 19,
+      "scope_pages": [
+       {
+        "run": "run_050c77b81246",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_482aa3b6720f",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_482aa3b6720f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2da44c4ff3a3",
+      "count": 13,
+      "scope_pages": [
+       {
+        "run": "run_2da44c4ff3a3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_034cd55c3984",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_034cd55c3984",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_be32973bd6c1",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_be32973bd6c1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d37ad0cdd7a3",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_d37ad0cdd7a3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_213baaea4134",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_213baaea4134",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b34b39ed8db1",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_b34b39ed8db1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_fb031fccd312",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_fb031fccd312",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_cafbdee99a45",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_cafbdee99a45",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_efff490a6176",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_efff490a6176",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ced7854f0e67",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_ced7854f0e67",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c7e7ffee9d6a",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_c7e7ffee9d6a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_1c64c0b1838c",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_1c64c0b1838c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6e035ce51b3c",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_6e035ce51b3c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2fe92db35aa7",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_2fe92db35aa7",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_335aeba77b66",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_335aeba77b66",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d2b8a047cf31",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_d2b8a047cf31",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_59ce4ceb00c2",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_59ce4ceb00c2",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_f2fbfb3db011",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_f2fbfb3db011",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6df6448b167c",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_6df6448b167c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_f019bfa8f072",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_f019bfa8f072",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e4a82d4c1830",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_e4a82d4c1830",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_958d38d4779f",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_958d38d4779f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_916ab8dbdda0",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_916ab8dbdda0",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c0dfa8fa37df",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_c0dfa8fa37df",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_928dcef0a854",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_928dcef0a854",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_07a8fbbc6e78",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_07a8fbbc6e78",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e887deebb90e",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_e887deebb90e",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_28012e3ea4d6",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_28012e3ea4d6",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ff58d9d3fb8a",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_ff58d9d3fb8a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_0ba43f092ee6",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_0ba43f092ee6",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ae8f7752d6c1",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_ae8f7752d6c1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_089cb0e71a8e",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_089cb0e71a8e",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_7d794175cddd",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_7d794175cddd",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_02b859e2a6b8",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_02b859e2a6b8",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_cab138cdc7a6",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_cab138cdc7a6",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_8451b897fe67",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_8451b897fe67",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_caf2cdd4350b",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_caf2cdd4350b",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_a745d0474de1",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_a745d0474de1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_48f047dd14b2",
+      "count": 14,
+      "scope_pages": [
+       {
+        "run": "run_48f047dd14b2",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c58fa9c5718b",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_c58fa9c5718b",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ab01484790b7",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_ab01484790b7",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_403763c42319",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_403763c42319",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_606723b0c48d",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_606723b0c48d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_1a8ccc12b412",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_1a8ccc12b412",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_a9f299ac9980",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_a9f299ac9980",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_3cc0835e911d",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_3cc0835e911d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_842c5dd45ce3",
+      "count": 13,
+      "scope_pages": [
+       {
+        "run": "run_842c5dd45ce3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_0ddd04fe60ba",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_0ddd04fe60ba",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_f62f2580229c",
+      "count": 14,
+      "scope_pages": [
+       {
+        "run": "run_f62f2580229c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6b4016c3172a",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_6b4016c3172a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_680787272746",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_680787272746",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_5f7d0f882578",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_5f7d0f882578",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_67440c0e988a",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_67440c0e988a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_9aa800129cb0",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_9aa800129cb0",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6df9095921b0",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_6df9095921b0",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c01277aa686f",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_c01277aa686f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_380dd177ce84",
+      "count": 13,
+      "scope_pages": [
+       {
+        "run": "run_380dd177ce84",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_4c95d4000c08",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_4c95d4000c08",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2fb2ccb871bd",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_2fb2ccb871bd",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_50e2259307e5",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_50e2259307e5",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_3772dee43edd",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_3772dee43edd",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c479b28d1349",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_c479b28d1349",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_194e51d5eab3",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_194e51d5eab3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_8dcdf14ba0f3",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_8dcdf14ba0f3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_5f2be02a02bc",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_5f2be02a02bc",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e89fc03183c4",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_e89fc03183c4",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_09ca2ad9babf",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_09ca2ad9babf",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_4980b840a014",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_4980b840a014",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d4333e184105",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_d4333e184105",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ef06c8f3b43b",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_ef06c8f3b43b",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d595dc392052",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_d595dc392052",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_9e8e18bb91fa",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_9e8e18bb91fa",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b8d664685006",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_b8d664685006",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ec129b9011dc",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_ec129b9011dc",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_99e66cc55ae9",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_99e66cc55ae9",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_9c3cd5574bf8",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_9c3cd5574bf8",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_52896759a905",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_52896759a905",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_212a54b82612",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_212a54b82612",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_712aa9871132",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_712aa9871132",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c8f4f9076ba4",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_c8f4f9076ba4",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b40e0ffb7737",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_b40e0ffb7737",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2a173575654a",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_2a173575654a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_fa2c0a0d4433",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_fa2c0a0d4433",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_0e6af5fc4cc9",
+      "count": 123,
+      "scope_pages": [
+       {
+        "run": "run_0e6af5fc4cc9",
+        "source": "flag"
+       },
+       {
+        "run": "run_0e6af5fc4cc9",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b5e0457fa07a",
+      "count": 25,
+      "scope_pages": [
+       {
+        "run": "run_b5e0457fa07a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_561d0c22f74c",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_561d0c22f74c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b6c37d3a2676",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_b6c37d3a2676",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_9bffc019a809",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_9bffc019a809",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_b9f6ca767084",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_b9f6ca767084",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e7c4a315a381",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_e7c4a315a381",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_272b524abb0e",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_272b524abb0e",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_1f20f5f92806",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_1f20f5f92806",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_5b493464d294",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_5b493464d294",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_37fd9c8fc9c3",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_37fd9c8fc9c3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_1af33bff3a45",
+      "count": 22,
+      "scope_pages": [
+       {
+        "run": "run_1af33bff3a45",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_44141d6632a5",
+      "count": 13,
+      "scope_pages": [
+       {
+        "run": "run_44141d6632a5",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_7b90db51f364",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_7b90db51f364",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_3b64602d0ec3",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_3b64602d0ec3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_a070a8181d93",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_a070a8181d93",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_bfbdbbeac584",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_bfbdbbeac584",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_064afa57f8df",
+      "count": 15,
+      "scope_pages": [
+       {
+        "run": "run_064afa57f8df",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_0b0276c7d8d7",
+      "count": 24,
+      "scope_pages": [
+       {
+        "run": "run_0b0276c7d8d7",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_96c80dd698d5",
+      "count": 2,
+      "scope_pages": [
+       {
+        "run": "run_96c80dd698d5",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_c78a5e3035ef",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_c78a5e3035ef",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d2d3ef1edecc",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_d2d3ef1edecc",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_7ead2cea487e",
+      "count": 5,
+      "scope_pages": [
+       {
+        "run": "run_7ead2cea487e",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_548655c3dab2",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_548655c3dab2",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2792c58eb754",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_2792c58eb754",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_8bb9eb05a832",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_8bb9eb05a832",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_dfeaffdf392c",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_dfeaffdf392c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_cdc66a37215d",
+      "count": 16,
+      "scope_pages": [
+       {
+        "run": "run_cdc66a37215d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_211da4e2dded",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_211da4e2dded",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e920e028857f",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_e920e028857f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_1f92695f3b58",
+      "count": 21,
+      "scope_pages": [
+       {
+        "run": "run_1f92695f3b58",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_f43fe1d3764a",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_f43fe1d3764a",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ebc37f7ef1e6",
+      "count": 6,
+      "scope_pages": [
+       {
+        "run": "run_ebc37f7ef1e6",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_103336b9ad95",
+      "count": 1,
+      "scope_pages": [
+       {
+        "run": "run_103336b9ad95",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6c66dc7ec851",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_6c66dc7ec851",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_756600224c37",
+      "count": 3,
+      "scope_pages": [
+       {
+        "run": "run_756600224c37",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e5207aa7fa74",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_e5207aa7fa74",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6c67d97c294f",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_6c67d97c294f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_4880b5cf7ea1",
+      "count": 11,
+      "scope_pages": [
+       {
+        "run": "run_4880b5cf7ea1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_7b1c8f8cd69d",
+      "count": 7,
+      "scope_pages": [
+       {
+        "run": "run_7b1c8f8cd69d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_149c4936db8f",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_149c4936db8f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d3d8b3ac7e34",
+      "count": 9,
+      "scope_pages": [
+       {
+        "run": "run_d3d8b3ac7e34",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_09cab671100d",
+      "count": 20,
+      "scope_pages": [
+       {
+        "run": "run_09cab671100d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_8a70886cb6e0",
+      "count": 29,
+      "scope_pages": [
+       {
+        "run": "run_8a70886cb6e0",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_a313439a8092",
+      "count": 14,
+      "scope_pages": [
+       {
+        "run": "run_a313439a8092",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_f916f77b7147",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_f916f77b7147",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_8f88d3998225",
+      "count": 121,
+      "scope_pages": [
+       {
+        "run": "run_8f88d3998225",
+        "source": "flag"
+       },
+       {
+        "run": "run_8f88d3998225",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ef29a68df3b2",
+      "count": 31,
+      "scope_pages": [
+       {
+        "run": "run_ef29a68df3b2",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_ae80448f68ed",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_ae80448f68ed",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_3a5c134e5fb4",
+      "count": 21,
+      "scope_pages": [
+       {
+        "run": "run_3a5c134e5fb4",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_2613ca11ecb8",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_2613ca11ecb8",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_fa030f3802f0",
+      "count": 31,
+      "scope_pages": [
+       {
+        "run": "run_fa030f3802f0",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_7ba4806e4762",
+      "count": 17,
+      "scope_pages": [
+       {
+        "run": "run_7ba4806e4762",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_31b3b00831ab",
+      "count": 32,
+      "scope_pages": [
+       {
+        "run": "run_31b3b00831ab",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6aec0a139e45",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_6aec0a139e45",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d3ee21563b1f",
+      "count": 12,
+      "scope_pages": [
+       {
+        "run": "run_d3ee21563b1f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_d3a9acc6cc31",
+      "count": 8,
+      "scope_pages": [
+       {
+        "run": "run_d3a9acc6cc31",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_85071e934548",
+      "count": 15,
+      "scope_pages": [
+       {
+        "run": "run_85071e934548",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_6dd4329beba5",
+      "count": 17,
+      "scope_pages": [
+       {
+        "run": "run_6dd4329beba5",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_eab58a41efeb",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_eab58a41efeb",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_e06fd4fcc4b3",
+      "count": 10,
+      "scope_pages": [
+       {
+        "run": "run_e06fd4fcc4b3",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_12586cc3a96c",
+      "count": 20,
+      "scope_pages": [
+       {
+        "run": "run_12586cc3a96c",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_51db1a063c2d",
+      "count": 41,
+      "scope_pages": [
+       {
+        "run": "run_51db1a063c2d",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_293127b20e10",
+      "count": 4,
+      "scope_pages": [
+       {
+        "run": "run_293127b20e10",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_da5923859b3f",
+      "count": 45,
+      "scope_pages": [
+       {
+        "run": "run_da5923859b3f",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_a5d208c44909",
+      "count": 192,
+      "scope_pages": [
+       {
+        "run": "run_a5d208c44909",
+        "source": "flag"
+       },
+       {
+        "run": "run_a5d208c44909",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_61ea527817b1",
+      "count": 107,
+      "scope_pages": [
+       {
+        "run": "run_61ea527817b1",
+        "source": "flag"
+       },
+       {
+        "run": "run_61ea527817b1",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_edcde6bd5b0b",
+      "count": 18,
+      "scope_pages": [
+       {
+        "run": "run_edcde6bd5b0b",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_4ec8e243f875",
+      "count": 64,
+      "scope_pages": [
+       {
+        "run": "run_4ec8e243f875",
+        "source": "flag"
+       }
+      ]
+     },
+     {
+      "run": "run_legacy_local",
+      "count": 0,
+      "scope_pages": [
+       {
+        "run": "run_legacy_local",
+        "source": "flag"
+       }
+      ]
+     }
+    ],
+    "terminal_inventory": {
+     "complete": true,
+     "size": 12,
+     "checked_at": "2026-12-22T03:48:09.072Z",
+     "error": null
+    },
+    "settled_rows_omitted": 2104
+   },
+   "host": "client"
+  },
+  {
+   "id": "P4",
+   "status": "PASS",
+   "detail": "build tools mean <= 2.0 %, MsMpEng mean < 5.0 % of host",
+   "measured": {
+    "build_mean_pct": 0.0,
+    "av_mean_pct": 0.0
+   },
+   "host": "client"
+  },
+  {
+   "id": "P5",
+   "status": "PASS",
+   "detail": "host CPU mean <= 50.0 %",
+   "measured": {
+    "mean_pct": 3.21,
+    "shared_host": false
+   },
+   "host": "client"
+  },
+  {
+   "id": "P6",
+   "status": "PASS",
+   "detail": "remote scratch stack running, not restarting, not unhealthy, each up >= 600 s (rpgs-gameserver, rpgs-gateway)",
+   "measured": {
+    "containers": [
+     {
+      "name": "rpgs-gameserver",
+      "found": true,
+      "status": "running",
+      "health": "none",
+      "restart_count": 0,
+      "uptime_s": 794.0
+     },
+     {
+      "name": "rpgs-gateway",
+      "found": true,
+      "status": "running",
+      "health": "none",
+      "restart_count": 0,
+      "uptime_s": 856.0
+     }
+    ]
+   },
+   "host": "server"
+  },
+  {
+   "id": "P7",
+   "status": "PASS",
+   "detail": "window announced: 03:40Z 210min",
+   "measured": {
+    "window_min": 90.0
+   },
+   "host": "client"
+  }
+ ],
+ "window_min": 90.0,
+ "sample_s": 120.0,
+ "samples": 24,
+ "anydesk_pids": [],
+ "anydesk_baseline": {
+  "mean_pct": 0.0,
+  "max_pct": 0.0,
+  "samples": 24,
+  "sample_s": 120.0,
+  "g3_threshold_pct": 0.5,
+  "label": "policy, unvalidated"
+ },
+ "paths": {
+  "ad_trace": "<user home>\\AppData\\Roaming\\AnyDesk\\ad.trace",
+  "connection_trace": "<user home>\\AppData\\Roaming\\AnyDesk\\connection_trace.txt"
+ },
+ "checked_epoch": 1797911120.833666
+}
