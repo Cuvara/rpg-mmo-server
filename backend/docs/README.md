@@ -12,7 +12,6 @@ Index of `backend/docs/`. Module-level docs live in each module's own `docs/`.
 ## Packages and releases
 
 - [PACKAGE-COMPATIBILITY.md](PACKAGE-COMPATIBILITY.md) — canonical package compatibility matrix: engine contract x SGL, netcode, dots, uitoolkit; support window.
-- [PACKAGE-1.0-RC-PLAN.md](PACKAGE-1.0-RC-PLAN.md) — 1.0 RC plan, status Proposed.
 - [RELEASE-RUNBOOK.md](RELEASE-RUNBOOK.md) — cross-repo release order, verification and rollback.
 
 ## Core status and readiness
