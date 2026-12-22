@@ -99,6 +99,14 @@ public sealed class ChatFilterTests
     }
 
     [Fact]
+    public void RuleWordWithControlCharacterMatchesTextNormalisedToSpace()
+    {
+        var rules = new ChatFilterRules(new[] { "bad\tword" });
+        Assert.Equal(ChatFilterOutcome.Modified, Filter("bad word", rules, out string filtered));
+        Assert.Equal("********", filtered);
+    }
+
+    [Fact]
     public void CustomMaskCharacterIsUsed()
     {
         var rules = new ChatFilterRules(new[] { "bad" }, maskChar: '#');

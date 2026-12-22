@@ -21,8 +21,10 @@ namespace Shared.GameLogic.Chat
 
         /// <summary>
         /// Creates a rule set. Each blocked word is trimmed (<see cref="char.IsWhiteSpace(char)"/>)
-        /// and folded char by char with <see cref="char.ToLowerInvariant(char)"/>; null, empty
-        /// and duplicate entries (after folding) are dropped. Words are stored sorted by length
+        /// and folded char by char with <see cref="char.ToLowerInvariant(char)"/>; control
+        /// characters (for example a tab) become a space, so a phrase written with a tab still
+        /// matches text normalised to a space; null, empty and duplicate entries (after
+        /// folding) are dropped. Words are stored sorted by length
         /// descending, then ordinal, so the longest match wins. The input list is copied.
         /// </summary>
         /// <param name="blockedWords">Blocked words or phrases; null means none.</param>
@@ -124,7 +126,11 @@ namespace Shared.GameLogic.Chat
             var buffer = new char[end - start];
             for (int i = 0; i < buffer.Length; i++)
             {
-                buffer[i] = char.ToLowerInvariant(raw[start + i]);
+                char c = raw[start + i];
+
+                // Text is normalised so control characters become a space; do the same to the
+                // rule word, otherwise a phrase written with a tab could never match.
+                buffer[i] = char.IsControl(c) ? ' ' : char.ToLowerInvariant(c);
             }
 
             return new string(buffer);
