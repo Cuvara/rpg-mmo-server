@@ -78,8 +78,9 @@ func TestGatewayTokenRPC_CharacterID(t *testing.T) {
 			if err != nil {
 				t.Fatalf("gatewayToken: %v", err)
 			}
-			if tt.payload == "" && st.readCalls != 0 {
-				t.Errorf("default character read storage %d times, want 0", st.readCalls)
+			// The only read for a default character is the moderation lookup.
+			if tt.payload == "" && st.readCalls != 1 {
+				t.Errorf("default character read storage %d times, want 1 (moderation only)", st.readCalls)
 			}
 			var resp GatewayTokenResponse
 			if err := json.Unmarshal([]byte(out), &resp); err != nil {

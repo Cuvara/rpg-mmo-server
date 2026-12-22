@@ -9,6 +9,7 @@ import (
 
 	"github.com/duycuong/rpg-mmo/nakama/character"
 	"github.com/duycuong/rpg-mmo/nakama/gamectx"
+	"github.com/duycuong/rpg-mmo/nakama/moderation"
 	"github.com/duycuong/rpg-mmo/shared/gameid"
 	"github.com/duycuong/rpg-mmo/shared/jwt"
 	"github.com/heroiclabs/nakama-common/runtime"
@@ -132,16 +133,31 @@ func gatewayToken(ctx context.Context, logger runtime.Logger, roster character.S
 		return "", err
 	}
 
+	// ADR-37 decision 3: refuse a banned caller before anything is signed. The
+	// check covers the game ban of the resolved game and the stack-wide account
+	// ban, and reads fresh storage (no cache) because this is the token mint.
+	// Every failure to answer refuses: a missing store or a read error must not
+	// let a banned user through.
+	if roster == nil {
+		logger.Error("gateway_token: no storage to check moderation for %s", userID)
+		return "", ErrInternal
+	}
+	banned, err := moderation.IsBanned(ctx, roster, game, userID)
+	if err != nil {
+		logger.Error("gateway_token: moderation check for %s: %v", userID, err)
+		return "", ErrInternal
+	}
+	if banned {
+		logger.Warn("gateway_token: banned user %s refused in game %s", userID, game)
+		return "", ErrBanned
+	}
+
 	// ADR-31: a selected character must be the caller's. Checked here, at the
 	// only place the claim is minted, so the gateway and game server can trust
 	// `cid` without a roundtrip. "Not yours" and "does not exist" both answer
 	// character.ErrCharacterNotFound, so this is not an oracle for other
 	// players' character ids.
 	if req.CharacterID != "" {
-		if roster == nil {
-			logger.Error("gateway_token: no storage to check character %s for %s", req.CharacterID, userID)
-			return "", ErrInternal
-		}
 		owns, err := character.Owns(ctx, roster, game, userID, req.CharacterID)
 		if err != nil {
 			logger.Error("gateway_token: %v", err)
@@ -154,10 +170,6 @@ func gatewayToken(ctx context.Context, logger runtime.Logger, roster character.S
 	}
 
 	if !gameid.IsDefaultGame(game) {
-		if roster == nil {
-			logger.Error("gateway_token: no storage to ensure profile for game %s user %s", game, userID)
-			return "", ErrInternal
-		}
 		displayName, _ := ctx.Value(runtime.RUNTIME_CTX_USERNAME).(string)
 		if _, err := EnsureGameProfile(ctx, roster, game, userID, displayName); err != nil {
 			logger.Error("gateway_token: %v", err)
