@@ -364,6 +364,7 @@ public class RegistrationServiceUnitTests
             await service.StartAsync(cts.Token);
             Assert.Equal(global::Shared.GameLogic.SglIdentity.Id, registry.LastInfo!.SglId);
             Assert.Equal(global::Shared.GameLogic.SglIdentity.Version, registry.LastInfo.SglVersion);
+            Assert.Equal(global::GameServer.Content.EngineContract.Version, registry.LastInfo.EngineContract);
             Assert.StartsWith("sgl1-sha256:", registry.LastInfo.SglId);
         }
         finally { cts.Cancel(); }
@@ -375,13 +376,14 @@ public class RegistrationServiceUnitTests
         var registry = new MemoryRegistry();
         using var cts = new CancellationTokenSource();
         await using var service = new RegistrationService(registry,
-            Options with { SglId = "sgl1-sha256:" + new string('a', 64), SglVersion = "9.9.9" },
+            Options with { SglId = "sgl1-sha256:" + new string('a', 64), SglVersion = "9.9.9", EngineContract = "9.1" },
             () => [], NullLogger.Instance, TimeSpan.FromDays(1));
         try
         {
             await service.StartAsync(cts.Token);
             Assert.Equal("sgl1-sha256:" + new string('a', 64), registry.LastInfo!.SglId);
             Assert.Equal("9.9.9", registry.LastInfo.SglVersion);
+            Assert.Equal("9.1", registry.LastInfo.EngineContract);
         }
         finally { cts.Cancel(); }
     }

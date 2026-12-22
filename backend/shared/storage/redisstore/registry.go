@@ -19,10 +19,12 @@ import (
 //	servers:admitted:{game}:{server_id} SET admitted users, registry TTL (game-server writer)
 //
 // Hash fields: server_id, map_id, addr, transport, capacity, player_count,
-// identity_key, game_id, sgl_id, sgl_version (ten fields). Empty/absent game_id
-// means the default game, whose map index keeps the original
-// servers:map:{map_id} key. sgl_id and sgl_version are provenance only; an
-// entry written by an older pod lacks them and reads back with both empty.
+// identity_key, game_id, sgl_id, sgl_version, engine_contract (eleven fields).
+// Empty/absent game_id means the default game, whose map index keeps the
+// original servers:map:{map_id} key. sgl_id and sgl_version are provenance
+// only, and engine_contract is the engine contract version MAJOR.MINOR the pod
+// implements; an entry written by an older pod lacks them and reads back with
+// each absent field empty.
 // The names and their value encodings are a CROSS-LANGUAGE
 // CONTRACT — the C# game server writes these entries and this Go code reads
 // them with no translation layer — so a change here is a change in
@@ -50,19 +52,23 @@ const (
 	// by the C# game server. Absent on entries from older pods; never compared.
 	fieldSglID      = "sgl_id"
 	fieldSglVersion = "sgl_version"
+	// Engine contract version MAJOR.MINOR (C# GameServer.Content.EngineContract.Version),
+	// written by the C# game server. Absent on entries from older pods.
+	fieldEngineContract = "engine_contract"
 )
 
 // registryHashFields is the ordered cross-language registry hash contract.
 var registryHashFields = []string{
 	fieldServerID, fieldMapID, fieldAddr, fieldTransport,
 	fieldCapacity, fieldPlayerCount, fieldIdentityKey, fieldGameID,
-	fieldSglID, fieldSglVersion,
+	fieldSglID, fieldSglVersion, fieldEngineContract,
 }
 
 const registerScriptSource = `-- ADR-33 S1: register a server only if servers:id:{id} is absent or names the same game.
 -- KEYS[1] servers:id:{server_id}; KEYS[2] (optional) the map index key.
--- ARGV[1] default game id; ARGV[2] ttl in ms; ARGV[3..12] server_id, map_id, addr,
--- transport, capacity, player_count, identity_key, game_id, sgl_id, sgl_version.
+-- ARGV[1] default game id; ARGV[2] ttl in ms; ARGV[3..13] server_id, map_id, addr,
+-- transport, capacity, player_count, identity_key, game_id, sgl_id, sgl_version,
+-- engine_contract.
 if redis.call('EXISTS', KEYS[1]) == 1 then
 	local current = redis.call('HGET', KEYS[1], 'game_id')
 	if not current or current == '' then
@@ -72,7 +78,7 @@ if redis.call('EXISTS', KEYS[1]) == 1 then
 		return 0
 	end
 end
-redis.call('HSET', KEYS[1], 'server_id', ARGV[3], 'map_id', ARGV[4], 'addr', ARGV[5], 'transport', ARGV[6], 'capacity', ARGV[7], 'player_count', ARGV[8], 'identity_key', ARGV[9], 'game_id', ARGV[10], 'sgl_id', ARGV[11], 'sgl_version', ARGV[12])
+redis.call('HSET', KEYS[1], 'server_id', ARGV[3], 'map_id', ARGV[4], 'addr', ARGV[5], 'transport', ARGV[6], 'capacity', ARGV[7], 'player_count', ARGV[8], 'identity_key', ARGV[9], 'game_id', ARGV[10], 'sgl_id', ARGV[11], 'sgl_version', ARGV[12], 'engine_contract', ARGV[13])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
 if #KEYS > 1 then
 	redis.call('SADD', KEYS[2], ARGV[3])
@@ -139,7 +145,7 @@ func (r *ServerRegistry) Register(ctx context.Context, info storage.ServerInfo) 
 		[]string{serverKey(info.ServerID), MapIndexKey(gameID, info.MapID)},
 		constants.DefaultGameID, r.ttl.Milliseconds(), info.ServerID, info.MapID,
 		info.Addr, info.Transport, info.Capacity, info.PlayerCount, info.IdentityKey, gameID,
-		info.SglID, info.SglVersion,
+		info.SglID, info.SglVersion, info.EngineContract,
 	).Int64()
 	if err != nil {
 		return fmt.Errorf("redis register server %s for game %s: %w", info.ServerID, gameID, err)
@@ -325,6 +331,8 @@ func infoFromFields(f map[string]string) storage.ServerInfo {
 		// reads as "" and is not an error. Provenance only, never compared.
 		SglID:      f[fieldSglID],
 		SglVersion: f[fieldSglVersion],
+		// Absent on entries written by a pod that predates the field; reads as "".
+		EngineContract: f[fieldEngineContract],
 	}
 }
 
