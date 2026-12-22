@@ -1138,3 +1138,156 @@ the failure is not attributed to co-hosting. The host was about 71% CPU-busy bef
 `dockerd` serving the samplers and co-tenants. That load was not separated, and it is the main open
 question for a repeat. No capacity, CCU or price follows. TIER-SIZING 3.2 run 2, READINESS condition 11
 and #566 stay open on this result.
+## 11. Session 5 pre-registration (2026-12-22, before any session 5 data)
+
+This section is registered before session 5 data and carries the same claim as section 1: one real
+Standard tenant with `map_01` and `map_02` each carrying 25 sealed players at once is an UNKNOWN
+co-hosting cell that must be closed before the first Standard customer goes live. It remains one
+fixed 25 + 25 cell on the shared test VM. It is not a capacity, CCU, price, isolation or 2 x 50
+claim. P1-P10 are unchanged from section 3.3: P1 p99 `< 8.33 ms`; P2 at most **2 overrun
+increments in each 60 s window**; P3 `< 48.83 KiB/s` per client; P4 memory `< 256 MiB`, no OOM or
+restart; P5 max gap `<= 250 ms`; P6 interval p99 `<= 2 x (1 / SIM_WORLD_HZ)`; P7 zero failed and
+25/25 joined, sealed and verified; P8 host MemAvailable `>= 10%`; P9 peak `gamestate` `< 20` and no
+SQLSTATE `53300`; and P10 received ratio `>= 0.95` (with `<= 1.05` for validity).
+
+### 11.1 Instrument change and validity
+
+Session 4's old instrument was a `docker stats --no-stream` loop (about one call every 4 s) plus a
+1 Hz `docker exec psql` loop. Its B-r1 `map_01` window counted three overruns while the host was
+already 71% busy at c0; `dockerd` was recorded at 91% of one core, and no sampler-free control
+measured the share. The parallel offline analysis is at
+`backend/loadtest/results/2026-12-21-q2co-fb78ea4/session4-offline-overruns/overruns4.md`, with
+machine-readable alignment in `overruns4.json`. It aligns each increment interval with sampler
+calls, steal and run queue, and identifies absent GC/phase evidence; coincidence in the old
+evidence cannot prove causation or measure the sampler's share.
+
+Session 5 resolves all seven running tenant containers once at run start with `docker inspect`. It
+requires `/sys/fs/cgroup` to be a `cgroup2fs` mount and expects the systemd-driver path
+`/sys/fs/cgroup/system.slice/docker-<id>.scope`. Session 4's helper probed both that path and the
+cgroupfs-driver path `/sys/fs/cgroup/docker/<id>` without recording which one answered, so the
+layout is not assumed. Exactly one of the two must hold for all seven containers, with every
+named field present. The layout found, the mount type and each path are written to
+`cgroup-layout.json` per run. One Python process reads
+`cpu.stat` (`usage_usec`, `nr_throttled`, `throttled_usec`), `memory.current`, and `memory.stat`
+(`anon`, `file`, and working set = `max(0, memory.current - inactive_file)`) at a **2 s** rate.
+This rate halves the accounting reads relative to 1 Hz while retaining about 30 samples per
+60 s window; it replaces daemon calls with small local file reads in one process. Working set is
+the replacement for Docker's Linux memory column in P4; `memory.current`, anon and file remain
+separate raw columns. CPU is a usage delta per monotonic interval, percent of one core. `/metrics`
+and `/status` remain 1 Hz; `vmstat 1` remains on both hosts. The all-container `docker stats
+--no-stream` command runs once before and once after a window for co-tenant context only. There is
+no docker-stats loop. PostgreSQL connections are counted from
+`/proc/<postgres-pid>/net/tcp` and `tcp6` at the 1 Hz sampler rate, matching the 5432 listener;
+this is an upper bound on `gamestate` because procfs has no role label. P9 therefore uses the peak
+socket count as a conservative bound and says so. A count under 20 proves the sampled role count
+was under 20; a count at least 20 can include other roles and cannot prove a role-specific breach.
+As with the old 1 Hz SQL sample, connections born and closed between samples can be missed; no
+claim about every instantaneous peak follows. The host sampler and both hosts' `vmstat` processes
+record `utime+stime` from `/proc/<pid>/stat` at window start and end, with process starttime to
+detect PID reuse. A sleeping window observer reads these files and `/proc/stat` only at the two
+edges, records its own CPU too, and writes CPU-seconds and percent of two vCPUs. The observer is
+present in ns and c0; it has no repeating sampler loop.
+
+The old 1.5-8 s docker-stats spacing validity check is replaced by a fixed cgroup-sample check:
+at least 25 cgroup samples in every 60 s loaded window and median spacing **1.5-3.5 s**. The
+existing 50 one-second histogram and host-memory samples, vmstat, ratio, clock, container-set and
+other section 3.5 gates remain in force; the old 12 docker-stats samples requirement is replaced
+by 25 cgroup samples per container. `ns` deliberately has no HTTP/cgroup/socket/1 Hz memory
+sampler: it requires vmstat, clean start/after status and two memory/OOM snapshots from the
+window observer, not the full-sampler sample-count gates. The five-player, 15 s F14 smoke
+requires at least 10 HTTP/host samples and 5 cgroup samples. A failed mount or layout check at
+run start (before any load) is an operational stop of the session, not an INVALID run, because
+a repeat would read the same host. A cgroup read error during a window, a missing sampler CPU
+record or a missing procfs socket series makes that run INVALID; it is repeated once under
+section 3.5.
+P2 uses scrapes bracketing both 60 s window edges within 1.5 s. A counter increment whose scrape
+interval straddles an edge cannot be assigned inside or outside and makes the run INVALID for
+one repeat; zero movement across an edge is unambiguous. Counter resets are INVALID. This avoids
+silently dropping the first or last part of the 60 s overrun window.
+
+### 11.2 Fixed drift check and measured sampler share
+
+The old defect was comparing raw `c0-r2` versus `c0-r1` host busy within 3 points on a host
+dominated by sampler and co-tenant load, without a measured sampler-free noise control. Session 4
+failed this rule by 0.5 points (3.5 measured). The replacement is fixed now. Let `n1,n2` be the
+valid ns host-busy medians and `c1,c2` the adjacent valid c0 medians; define `s1=c1-n1` and
+`s2=c2-n2`, all in percentage points of two vCPUs. Drift passes only if **`abs(n2-n1) <= 5.0`**,
+**`abs(s2-s1) <= 2.0`**, `abs(c0 steal median difference) <= 1.0` and
+`abs(c0 MemAvailable median difference) <= 150 MiB`. Five points bounds independent background
+drift; two points bounds instability of the paired instrument increment instead of counting
+every background change as sampler drift. These are policy tolerances fixed before data, not
+estimated confidence intervals. The old raw c0 busy difference is still reported without a gate.
+
+Before the loaded arms, and again after them, the controller interleaves the sampler-share arm:
+`ns-r1`, `c0-r1`, `A-r1`, `B-r1`, `A-r2`, `B-r2`, `A-r3`, `B-r3`, optional `Ap-r1`, `c0-r2`,
+`ns-r2`. `ns` has the tenant up with no players, no host-sampler or HTTP/PG sampler, only
+`vmstat 1` and the controller's `/proc/stat` delta. `c0` has the same idle tenant and all session
+5 samplers. The sampler share is the c0 minus ns host-busy median in percentage points of the
+2-vCPU host; report s1, s2 and their median, not just a pooled subtraction. Also report the direct
+CPU-seconds and percent-of-2-vCPU of each sampler and their sum. The fixed absolute bound is
+**each share <= 3.0 points**, and summed direct server-sampler CPU **<= 3.0% of two vCPUs** in
+every valid timed arm (3.6 CPU-seconds per 60 s). A negative pair below -3.0 points means the
+background shift obscures the cost and is also INVALID for P2 attribution. Failure of either
+share/direct bound prevents PASS and makes attribution INCONCLUSIVE; valid absolute B failures
+are still reported. Expected direct sampler cost is below 1% of two vCPUs (below 1.2 CPU-seconds
+per 60 s), because the repeating commands are local reads plus four loopback HTTP requests per
+second. The expected idle host busy is **20-21.5% in ns**, and **20-24.5% in c0**: I1's idle
+control was **16-17.5% of two vCPUs** on this VM (section 3.1 / I1 5.1-5.2), plus about **4 points**
+for an idle Standard tenant (density idle refit 4.01 points per Starter tenant, section 3.2),
+then at most 3 points for samplers. These are expectations, not new absolute gates. The
+offline analysis found that session 4 never recorded host busy before the tenant existed, so
+session 5 records 60 one-second `vmstat` rows on the server after setup and before provisioning
+(`session/pre-tenant-server-vmstat.log`; the since-boot first row is dropped). That median splits
+ns into co-tenant load and the idle tenant's share; it is context, not a gate. Session 4's c0
+about 71% with the old samplers is an observed defect, not an expectation.
+
+The ordinary controls are A x3 (`map_01` loaded, `map_02` idle), B x3 (both maps loaded), and the
+optional Ap x1 (`map_02` loaded alone), with the order above, run ids
+`q2co-20261222-s5-<arm>-r<n>`, and a three-hour timed cap. S1-S4 stop on OOM, restart/state change,
+headroom below 10%, or root disk below 512 MiB. A second INVALID repeat of one slot stops the
+session. The tenant is removed, the generator is stopped and verified stopped, temporary rules are
+revoked by rule id, and the deploy hold is cleared in `finally`; the exact UTC tenant window is
+recorded. The controller refuses to start unless this pre-registration commit is an ancestor of
+`HEAD`, no `session5-*` results exist under
+`backend/loadtest/results/2026-12-22-q2co-<shortsha>/`, the deploy hold is free, and either the
+three-hour cap plus 45 minutes for setup/teardown fits before 09:30Z or the start is after 16:15Z
+(nightly-smoke rule 2.5 item 3). It rechecks before provisioning and each arm, stops scheduling
+arms by 09:15Z to reserve 15 minutes for purge, and uses a monotonic three-hour timed cap.
+Helpers require `RPG_VM_SSH_KEY` and `Q2CO_OPERATOR_CIDR`, with no default key or operator address;
+`Q2CO_LOOPBACK_HOST` explicitly supplies the local-only metrics endpoint. All evidence is masked
+under section 2.5 item 8, retaining the float-fraction fix of section 8.2. The task lead commits
+this section and helpers before any VM data. `session5.py --selftest` provides the offline
+generator plan, synthetic cgroup parser and analyzer fixture without AWS/SSH; `--plan` prints
+only the generator commands. Actual execution status belongs in section 12.
+
+### 11.3 Validity, verdict and attribution
+
+Validity is read before value. PASS requires three valid B runs with every B container passing
+P1-P10, three valid A controls passing P1-P10, the fixed drift check, sampler share within 3.0
+points, two valid ns/c0 pairs, completed teardown and no stop rule. The **single verdict is FAIL**
+if any valid B run fails P1-P10 or S1-S4 fires during A/B, regardless of drift/control status;
+otherwise it is PASS only when all PASS conditions hold, and INCONCLUSIVE in every other case.
+INCONCLUSIVE includes
+fewer than three valid B runs, an operational stop or a failed/missing control. A failed drift check
+makes the control invalid and therefore makes the result INCONCLUSIVE for attribution; a failing B
+run still makes the absolute result FAIL. Thus a failing B plus a failed drift check is recorded as
+**verdict FAIL; co-hosting comparison INCONCLUSIVE**, never two alternative verdicts. This resolves the
+two-reading ambiguity in section 10.4 and keeps P1-P10 as the only absolute gates.
+
+For every overrun second, analysis records the histogram counter increment and aligns that second
+with the sampler call interval, host `vmstat` steal and run queue, the cgroup CPU sample, and any
+recorded server GC/tick-phase evidence. It reports coincidence and the evidence's limits; it does
+not label a cause unless the registered control and sampler-share rules support that attribution.
+The run cannot conclude a player-count ceiling, price, capacity, behavior on another host shape,
+2 x 50 or mixed player counts, isolation, or whether a procfs socket belonged specifically to the
+`gamestate` role. Counter increments localize an overrun to the interval between scrapes, not an
+exact event timestamp; multiple increments in one interval are not assigned invented seconds.
+Tick phases run structural changes, inline critical input/movement, due simulation groups and
+world-rate snapshot gather; encode/send happen off-tick. An overrun counts a late base-tick
+loop against the critical-rate budget, not a particular histogram bucket or GC event. Raw GC
+and phase metrics (`/metrics` lines naming `gc`, `phase` or `group_duration`) are kept in every
+1 Hz scrape, so a GC count or a group-duration bucket that moves in the same scrape interval as
+an overrun increment is visible; session 4 had them only before and after each run. Map-server
+logs are retained per run. Absence of those instruments is explicitly unknown, not zero. It
+cannot separate an unmeasured co-tenant spike from server work when both move together. Sections 1-10 are unchanged, and **section 11 has no amendment after any session 5 data
+exists**.
