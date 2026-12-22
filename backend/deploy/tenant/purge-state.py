@@ -132,6 +132,7 @@ def plan(args):
     require(backup.parent != backup, 'Backup root cannot be a filesystem root')
     proof = verify_export(manifest, tenant) if manifest else {'waiver_id': waiver}
     local = [backup / tenant, watch / (tenant + '.targets'),
+             watch / (tenant + '.json'),
              state / 'volumes' / (tenant + '.anonymous'),
              state / 'retired' / (tenant + '.tls'),
              state / 'retired' / (tenant + '.secrets.age'),

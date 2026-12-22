@@ -68,6 +68,32 @@ curl -s "127.0.0.1:${PROMETHEUS_PORT:-9090}/api/v1/query" --get --data-urlencode
 ss -ltnp | grep -E ':(19190|9090)\b'
 ```
 
+**Why the tenant job is not in `prometheus.yaml`.** The bundled Prometheus runs inside
+`lgtm` on the compose bridge network. Tenant metric ports are bound to `127.0.0.1` on the
+host, which that container cannot reach, and publishing them would widen the exposure. The
+tenant `scrape_configs` therefore live in `monitoring/prometheus-tenant.yaml`, which only the
+host-network `tenant-scrape` agent reads; `prometheus.yaml` carries a pointer comment. The
+one new host socket is the agent's own web listener, `127.0.0.1:19190` (loopback, not a
+Docker-published port, and no tenant port is published or re-bound).
+
+**Remote-write bind requirement.** The agent writes to `http://127.0.0.1:${PROMETHEUS_PORT}`,
+so `PROMETHEUS_BIND` must be `127.0.0.1` (the default) or `0.0.0.0` while `tenant-scrape`
+runs. A specific non-loopback address makes the receiver unreachable on loopback and every
+tenant sample is dropped once the 128 MiB WAL fills. The URL is not rendered from
+`PROMETHEUS_BIND` by design.
+
+**Tenant series and platform alerts.** Every tenant series carries a `tenant` label and reuses
+platform `service` values and metric names (`gateway`, `gameserver`, `gameserver_tick_*`,
+`gameserver_players_online`). The platform rules in `monitoring/alerts.yaml` that could match
+them (`GatewayTargetDown`, `GameServerTargetDown`, `GameServerMapTargetDown`,
+`GameServerTickOverrun`, `NakamaRewardsNotLanding`, `NakamaRewardPathSilent`,
+`GatewayRedisUnreachable`) select `tenant=""`, so tenant series are excluded: a healthy tenant
+cannot mask a dead platform gateway and tenant overruns cannot fire or dilute the platform
+alert. Tenant paging on the remote-written series is a follow-up; today tenants are paged by the
+`tenant-watch` probe rules (see "Tenant watch"). Cases are in `monitoring/alerts_test.yaml`
+(rule-test semantics are NOT_AVAILABLE locally: `promtool` is not installed; run the command
+under "Offline validation" where Docker is available).
+
 The scrape `sample_limit` is 250 samples per target. A target that exceeds it
 fails as a whole (`up=0` and a sample-limit error); partial samples are not
 stored. The host planning cap is 100 tenants, matching the tenant allocation
@@ -121,7 +147,9 @@ absent and the agent target list must drop that tenant after discovery refresh.
 Old historical samples remain until retention expires.
 
 The bundled Prometheus defaults to 15 days and 20 GB TSDB retention, overridable
-with `PROMETHEUS_RETENTION_TIME` and `PROMETHEUS_RETENTION_SIZE` in Compose.
+with `PROMETHEUS_RETENTION_TIME` and `PROMETHEUS_RETENTION_SIZE` in Compose; the flags
+`--storage.tsdb.retention.time` and `--storage.tsdb.retention.size` are always passed by
+`monitoring/run-prometheus.sh`.
 The first limit reached wins. Fifteen days preserves two weeks of comparisons;
 20 GB bounds blocks on a small VM while leaving space for Loki and the WAL.
 The size limit is not a filesystem quota: allow additional free space for WAL,
@@ -134,7 +162,8 @@ are the check and its helper:
 | File | Mounted at | Purpose |
 |------|-----------|---------|
 | `prometheus.yaml` | `/otel-lgtm/prometheus.yaml` | Scrape config (the documented override point of the image), `rule_files:` and the `alerting:` block that points at Alertmanager |
-| `run-prometheus.sh` | `/otel-lgtm/run-prometheus.sh` | Copied startup script, adds the optional external URL; must be executable (git mode 100755) |
+| `run-prometheus.sh` | `/otel-lgtm/run-prometheus.sh` | Copied startup script, adds the explicit TSDB retention flags and the optional external URL; must be executable (git mode 100755) |
+| `prometheus-tenant.yaml` | `/etc/prometheus/tenant.yaml` (in `tenant-scrape`, not `lgtm`) | Tenant scrape job, allowlist and remote_write for the host-network agent (see "Tenant metrics") |
 | `alerts.yaml` | `/otel-lgtm/alerts.yaml` | Prometheus alerting rules (see "Alerting") |
 | `alertmanager.yml` | `/etc/alertmanager/alertmanager.yml` (in `alertmanager`) | Alert routing: info is dropped, warning/critical go to Discord |
 | `grafana-dashboards.yaml` | `/otel-lgtm/grafana/conf/provisioning/dashboards/rpg-dashboards.yaml` | Extra dashboard provider, added *alongside* the image's own |

@@ -1810,6 +1810,7 @@ run_case 'tenant log labels, bounded rotation and compose overlay' bash "$HERE/l
 run_case 'tenant tiers: provisioning, port blocks, connection budgets and compose' bash "$HERE/tier_provision_test.sh"
 run_case 'tenant tier changes: dry run, upgrade and guarded downgrade' bash "$HERE/tier_upgrade_test.sh"
 run_case 'tenant logs fetch: logs_test.sh passes (arguments, isolation, caps, redaction, JSON)' bash "$HERE/logs_test.sh"
+run_case 'tenant watch registry and file_sd: watch_test.sh passes (targets, tenant id validation, file_sd, deprovision removal)' env -u TENANT_STATE_DIR -u TENANT_WATCH_DIR bash "$HERE/watch_test.sh"
 
 if (( failures != 0 || cases == 0 )); then
     printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"

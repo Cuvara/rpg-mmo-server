@@ -1181,6 +1181,9 @@ services:
 
   # Host networking reaches tenant loopback metrics without publishing a port.
   # v3.5.0 is an explicit Prometheus 3 LTS assumption; see MONITORING.md.
+  # remote_write targets 127.0.0.1:${PROMETHEUS_PORT}: PROMETHEUS_BIND must be
+  # 127.0.0.1 or 0.0.0.0 while this service runs (a specific other address makes
+  # the receiver unreachable here and samples are dropped).
   tenant-scrape:
     profiles: ["tenant-watch"]
     image: quay.io/prometheus/prometheus:v3.5.0

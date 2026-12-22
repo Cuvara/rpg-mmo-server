@@ -75,7 +75,7 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tenant/state/volumes/<id>.anonymous` | Ledger of the tenant's anonymous Docker volumes (one 64-hex name per line, mode 600, gitignored); see [Anonymous volumes](#anonymous-volumes) |
 | `tenant/state/purged/<id>.json` | Latest purge record of a tenant (mode 600 file in a 0700 directory, gitignored, no secrets); a later lifecycle archives it as `<id>.<UTC>.json`; see [Purge a tenant](#purge-a-tenant) |
 | `tenant/watch/<id>.targets` | Watch target file of a started tenant: one `<service> <port> <path>` line per service, mode 0644, no secret (gitignored). The host tenant-watch probe reads this file. See [Decision](#decision-how-a-tenant-is-watched) |
-| `tenant/watch/<id>.json` | Prometheus file_sd target groups generated from the same registry, mode 0644; host Prometheus reads this file. |
+| `tenant/watch/<id>.json` | Prometheus file_sd target groups generated from the same registry, mode 0644; the host-network `tenant-scrape` agent (`monitoring/prometheus-tenant.yaml`) reads this file. Written by `start --apply`, removed by `stop`, `deprovision --apply` and `purge --apply`. |
 | `monitoring/tenant-watch.sh` | The host probe that reads the target files; runs as the `tenant-watch` compose service |
 | `tenant/state/.lock/` | Lock directory held during `--apply` operations; contains `pid` (informational) |
 | `tls/make-self-signed.sh` | Generates the tenant certificate and key; provision calls it |
@@ -444,7 +444,7 @@ tenant/tenant.sh purge <id> --waiver <waiver-id> --json   # one JSON object on s
 | Runtime directory | `$TENANT_RUNTIME_DIR/<id>` (the tmpfs TLS key), if present |
 | Registry row | Already removed by `deprovision`; the plan reports it as `absent` and purge refuses if it reappears |
 | Local backup copies | `<TENANT_BACKUP_ROOT>/<id>/` (default `/var/backups/rpg-mmo-tenants`) and this tenant's rows in the shared run manifests `<root>/runs/*.tsv`; the header and other tenants' rows stay, including when the tenant id is `tenant` |
-| Watch file | `tenant/watch/<id>.targets` (`TENANT_WATCH_DIR`), if present |
+| Watch files | `tenant/watch/<id>.targets` and `tenant/watch/<id>.json` (`TENANT_WATCH_DIR`), if present |
 
 **What it keeps.** Release history `state/history/<id>.tsv`: it holds image references and never env contents, so it carries no secret and is retained as the tenant's deploy trail. The rotation log `state/history/<id>.secrets.tsv` is retained for the same reason: key names and results only, no values. Off-host sets also carry the encrypted secret store (`secrets/<id>.env.age`, `secrets/tls.key.age`); like the dumps they stay until the bucket lifecycle expires them, and the recovery key still opens them until then.
 **Off-host backup sets are not deleted**: the backup role has no delete permission (see
@@ -2090,6 +2090,12 @@ Lifecycle:
 | `start --apply` | Written, after compose `up -d` succeeds. A failure to write prints a warning and does not undo the start |
 | `stop --apply` | Removed, before compose `down`, so a deliberate stop does not page |
 | `deprovision` | Removed with `--apply`, together with the registry row |
+
+A tier upgrade does not rewrite the watch files, and a tenant started before the Nakama and file_sd
+change has no `<id>.json`: the `gameserver-map02` target of an upgraded tenant, and every target of an
+older tenant, appear only at the next `start --apply`. Until then that tenant is not scraped by
+`tenant-scrape`. Stop and purge remove both files; any path that leaves them behind at purge time is
+cleaned by `purge --apply`, so a reallocated port block cannot inherit another tenant's labels.
 
 `tenant.sh status` prints `Watch: on|off` and `--json` has `"watched"`. The dry run of `start`, `stop` and
 `deprovision` prints both file paths that would be written or removed.
