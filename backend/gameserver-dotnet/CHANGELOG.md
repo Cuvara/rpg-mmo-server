@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Compiled engine contract version `0.2` on both `GameServer.Content.EngineContract.Version` and `Shared.GameLogic.SglIdentity.EngineContract`, with same-major/server-minor compatibility checks and freshness tests against `tools/sgl-template/engine-contract-version`.
+
 - `/status` now exposes `schema_ahead`, `schema_db_version`, and `schema_binary_version`, with the `gameserver_schema_ahead` gauge for rollback visibility.
 
 - `GameServer.Tests/Bench/IdleEnemyRetentionBench` (#557): opt-in (`BENCH_IDLE_RETENTION=1`) bench that drives the tick loop and enemy spawner with no player for `BENCH_IDLE_MINUTES` (default 60) simulated minutes and reads `GC.GetTotalMemory(true)` after a forced full collection every 10 minutes, enemies on and off. It measures retained memory, which `docker stats` on an idle container cannot separate from garbage because the idle server barely collects. Skipped in ordinary `dotnet test`.
