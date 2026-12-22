@@ -17,6 +17,8 @@ All paths are relative to your Unity project root (the folder that holds `Assets
 | `SglTools/Shared.GameLogic.Tests/platform/` | **platform (frozen)** | Platform-owned project files and build props. Do not edit. |
 | `SglTools/engine-contract.txt` | platform (frozen) | Engine contract `MAJOR.MINOR` and the engine commit. |
 | `SglTools/sgl-id.sh` | platform (frozen) | Prints the SGL identity. |
+| `SglTools/sgl-golden.sh` | platform (frozen) | Regenerates the golden vectors, or checks them with `--check`. |
+| `SglTools/Shared.GameLogic.Tests/Generator/` | you (starting point from the engine) | Builders that regenerate seven golden vector files. Run only with `SGL_GOLDEN_REGEN=1`. |
 | `SglTools/sgl-identity.py` | platform (frozen) | Computes and checks the SGL content id (`SglIdentity.cs`). Needs Python 3, nothing else. |
 | `.github/workflows/sgl-ci.yml` | platform template | Customer CI; you may extend it. Goes to your repository root. |
 
@@ -92,8 +94,42 @@ dotnet test SglTools/Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Plat
 ```
 
 `SglPath` is relative to the Unity project root (or absolute); the default is `Packages/com.rpgmmo.shared-gamelogic`.
-The tests replay every golden vector in the package's `GoldenVectors/`. The generators that produced the engine's
-vectors are not shipped: regenerate vectors for your own logic your own way and keep the JSON format.
+The tests replay every golden vector in the package's `GoldenVectors/`. When you change a rule the vectors cover, the
+replay fails on the stale vectors; regenerate them (next section).
+
+## Regenerating golden vectors
+
+The generator sources are in `SglTools/Shared.GameLogic.Tests/Generator/` (class `GoldenVectorRegenerator`, test
+`Regenerate`). The test is skipped unless `SGL_GOLDEN_REGEN=1`, so a normal `dotnet test` never rewrites a file. Run it
+through the command, from the Unity project root:
+
+```
+bash SglTools/sgl-golden.sh [--sgl-path <path>] [--check]
+```
+
+- Without `--check` it regenerates `vec2`, `movement`, `combat`, `validation`, `motor3d`, `projectile` and
+  `hitbox_rewind` (`.json`) in place in the package's `GoldenVectors/`, then prints `git diff --stat` of that folder.
+  The generator writes to `SGL_GOLDEN_OUT` when that variable is set, else to the package `GoldenVectors/`.
+- With `--check` it regenerates into a temp directory, writes nothing, and exits 1 if any committed vector differs.
+- `--sgl-path` is relative to the Unity project root (or absolute); the default is `Packages/com.rpgmmo.shared-gamelogic`.
+
+`aoi.json` and `snapshot_merger.json` have no generator and stay replay-only. Edit them by hand or with your own tool
+and keep the format.
+
+`sgl-identity.py` hashes only `.cs` files, so regenerating vectors does not change `SglIdentity.cs`. A rule change in a
+`.cs` file does, and needs `sgl-identity.py --write`.
+
+Workflow for a rule change:
+
+1. Edit the rule.
+2. Run the replay tests. They fail on the stale vectors; that is the intended signal.
+3. Run `bash SglTools/sgl-golden.sh`.
+4. Review the diff. It is the review artefact: it says client prediction changed.
+5. Regenerate `SglIdentity.cs` (`sgl-identity.py --write`, see "SGL content id").
+6. Commit the vectors and the code together.
+
+On a clean export, the template generator output equals the engine's committed vectors byte for byte (the
+`tools/sgl-template/tests/export_test.sh` drift guard).
 
 ## Printing the SGL identity
 

@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Golden vector generator in the SGL customer template (D5). `tools/sgl-template/template/SglTools/Shared.GameLogic.Tests/Generator/` ports the engine builders for `vec2`, `movement`, `combat`, `validation`, `motor3d`, `projectile` and `hitbox_rewind`; the `Regenerate` test is skipped unless `SGL_GOLDEN_REGEN=1`. New command `SglTools/sgl-golden.sh [--sgl-path <path>] [--check]` regenerates in place and prints the `git diff --stat`, or with `--check` compares against a temp regeneration and exits 1 on drift. `aoi.json` and `snapshot_merger.json` stay replay-only. `tools/sgl-template/tests/export_test.sh` gains a drift guard (clean export: template output equals the engine vectors) and a scratch-export rule-change demo (replay fails on stale vectors, passes after `sgl-golden.sh`). Docs: template `README.md` and `SglTools/README.md` ("Regenerating golden vectors"). No engine generator, committed vector or gameplay value changes.
+
 - `/status` now exposes `schema_ahead`, `schema_db_version`, and `schema_binary_version`, with the `gameserver_schema_ahead` gauge for rollback visibility.
 
 - `GameServer.Tests/Bench/IdleEnemyRetentionBench` (#557): opt-in (`BENCH_IDLE_RETENTION=1`) bench that drives the tick loop and enemy spawner with no player for `BENCH_IDLE_MINUTES` (default 60) simulated minutes and reads `GC.GetTotalMemory(true)` after a forced full collection every 10 minutes, enemies on and off. It measures retained memory, which `docker stats` on an idle container cannot separate from garbage because the idle server barely collects. Skipped in ordinary `dotnet test`.
