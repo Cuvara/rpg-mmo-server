@@ -15,14 +15,23 @@ import (
 )
 
 const (
-	FriendCollection           = "friend"
-	StateInviteSent            = "invite_sent"
-	StateInviteReceived        = "invite_received"
-	StateFriend                = "friend"
-	StateBlocked               = "blocked"
-	NotificationFriendRequest  = 1101
+	// FriendCollection is the bare storage collection name. Use gamectx.Scoped(game,
+	// FriendCollection) for the per-game collection.
+	FriendCollection = "friend"
+	// StateInviteSent marks the inviter's edge of a pending invitation.
+	StateInviteSent = "invite_sent"
+	// StateInviteReceived marks the invitee's edge of a pending invitation.
+	StateInviteReceived = "invite_received"
+	// StateFriend marks both edges of an accepted friendship.
+	StateFriend = "friend"
+	// StateBlocked marks the blocker's edge. The blocked user keeps no edge.
+	StateBlocked = "blocked"
+	// NotificationFriendRequest is the notification code of a new invitation.
+	NotificationFriendRequest = 1101
+	// NotificationFriendAccepted is the notification code of an accepted invitation.
 	NotificationFriendAccepted = 1102
-	maxWriteAttempts           = 5
+
+	maxWriteAttempts = 5
 )
 
 // BlockReader is sufficient for chat's bidirectional block lookup.
@@ -41,11 +50,15 @@ type Store interface {
 
 var _ Store = runtime.NakamaModule(nil)
 
+// edge is one directed friend record. version is the storage version read, not stored.
 type edge struct {
 	State   string `json:"state"`
 	Since   int64  `json:"since"`
 	version string
 }
+
+// MutationResponse is the result of a friend_* mutation: the target and the caller's
+// resulting edge state, empty when the edge no longer exists.
 type MutationResponse struct {
 	UserID string `json:"user_id"`
 	State  string `json:"state"`
@@ -54,6 +67,7 @@ type MutationResponse struct {
 func validState(s string) bool {
 	return s == StateInviteSent || s == StateInviteReceived || s == StateFriend || s == StateBlocked
 }
+
 func validID(s string) bool {
 	if len(s) != 36 || s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' {
 		return false
@@ -61,6 +75,9 @@ func validID(s string) bool {
 	_, err := hex.DecodeString(s[:8] + s[9:13] + s[14:18] + s[19:23] + s[24:])
 	return err == nil
 }
+
+// readPair reads both directed edges of a and b in one batch. Index 0 is a's edge
+// toward b and index 1 is b's edge toward a. A missing edge is the zero edge.
 func readPair(ctx context.Context, nk BlockReader, game, a, b string) ([2]edge, error) {
 	var pair [2]edge
 	collection := gamectx.Scoped(game, FriendCollection)
@@ -105,24 +122,38 @@ type mutationResult struct {
 	notification int
 }
 
-// Add sends an invitation, or accepts an incoming invitation atomically.
+// Add sends an invitation, or accepts an incoming invitation atomically. A crossed
+// pair of invitations becomes a friendship. It returns ErrBlocked when either user
+// blocked the other.
 func Add(ctx context.Context, nk Store, game, userID, targetID string, now time.Time) (MutationResponse, error) {
 	r, err := mutate(ctx, nk, game, userID, targetID, now, "add")
 	return r.MutationResponse, err
 }
+
+// Accept turns an incoming invitation from targetID into a friendship. It returns
+// ErrNoInvite when there is none and ErrBlocked when either user blocked the other.
 func Accept(ctx context.Context, nk Store, game, userID, targetID string, now time.Time) (MutationResponse, error) {
 	r, err := mutate(ctx, nk, game, userID, targetID, now, "accept")
 	return r.MutationResponse, err
 }
+
+// Remove cancels, declines, unfriends or unblocks: it deletes the caller's edge toward
+// targetID and the target's edge unless the target holds a block.
 func Remove(ctx context.Context, nk Store, game, userID, targetID string, now time.Time) (MutationResponse, error) {
 	r, err := mutate(ctx, nk, game, userID, targetID, now, "remove")
 	return r.MutationResponse, err
 }
+
+// Block marks targetID as blocked for userID and deletes the target's edge toward
+// userID unless the target also blocked userID.
 func Block(ctx context.Context, nk Store, game, userID, targetID string, now time.Time) (MutationResponse, error) {
 	r, err := mutate(ctx, nk, game, userID, targetID, now, "block")
 	return r.MutationResponse, err
 }
 
+// mutate applies one friend action ("add", "accept", "remove" or "block") to the pair
+// (a, b) with a version-checked MultiUpdate, retrying on a version conflict, and sends
+// the matching notification after the commit.
 func mutate(ctx context.Context, nk Store, game, a, b string, now time.Time, action string) (mutationResult, error) {
 	result := mutationResult{MutationResponse: MutationResponse{UserID: b}}
 	if !validID(b) {
@@ -252,4 +283,6 @@ func mutate(ctx context.Context, nk Store, game, a, b string, now time.Time, act
 	return result, ErrFriendBusy
 }
 
+// notificationLoggerKey carries the runtime logger to mutate for best-effort
+// notification failures.
 type notificationLoggerKey struct{}

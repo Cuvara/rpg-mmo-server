@@ -13,30 +13,44 @@ import (
 	"github.com/heroiclabs/nakama-common/runtime"
 )
 
+// RPC ids registered by Register.
 const (
-	RPCFriendAdd    = "friend_add"
+	// RPCFriendAdd is the friend_add RPC id.
+	RPCFriendAdd = "friend_add"
+	// RPCFriendAccept is the friend_accept RPC id.
 	RPCFriendAccept = "friend_accept"
+	// RPCFriendRemove is the friend_remove RPC id.
 	RPCFriendRemove = "friend_remove"
-	RPCFriendBlock  = "friend_block"
-	RPCFriendList   = "friend_list"
+	// RPCFriendBlock is the friend_block RPC id.
+	RPCFriendBlock = "friend_block"
+	// RPCFriendList is the friend_list RPC id.
+	RPCFriendList = "friend_list"
 )
 
+// mutationRequest is the payload of the four mutation RPCs.
 type mutationRequest struct {
 	UserID string `json:"user_id"`
 	GameID string `json:"game_id,omitempty"`
 }
+
+// ListRequest is the friend_list payload. State filters one storage page, Limit
+// defaults to 100 and is capped at 100, and Cursor continues a previous page.
 type ListRequest struct {
 	State  string `json:"state,omitempty"`
 	Limit  int    `json:"limit,omitempty"`
 	Cursor string `json:"cursor,omitempty"`
 	GameID string `json:"game_id,omitempty"`
 }
+
+// Friend is one edge of the caller as friend_list returns it.
 type Friend struct {
 	UserID   string `json:"user_id"`
 	Username string `json:"username"`
 	State    string `json:"state"`
 	Since    int64  `json:"since"`
 }
+
+// ListResponse is one page of friend_list. Cursor is empty on the last page.
 type ListResponse struct {
 	Friends []Friend `json:"friends"`
 	Cursor  string   `json:"cursor"`
@@ -98,6 +112,8 @@ func List(ctx context.Context, nk Store, game, userID string, req ListRequest) (
 	return result, nil
 }
 
+// sessionGame resolves the game of the session, hiding configuration failures behind
+// ErrInternal.
 func sessionGame(ctx context.Context, logger runtime.Logger, payloadGame string) (string, error) {
 	game, err := gamectx.GameFromContext(ctx, payloadGame)
 	if errors.Is(err, gamectx.ErrGamesConfig) {
@@ -108,6 +124,8 @@ func sessionGame(ctx context.Context, logger runtime.Logger, payloadGame string)
 	}
 	return game, err
 }
+
+// decodePayload decodes a JSON object payload, treating an empty payload as {}.
 func decodePayload(payload string, into interface{}) error {
 	payload = strings.TrimSpace(payload)
 	if payload == "" {
@@ -121,6 +139,8 @@ func decodePayload(payload string, into interface{}) error {
 	}
 	return nil
 }
+
+// mutationRPC is the shared body of the four mutation RPCs.
 func mutationRPC(ctx context.Context, logger runtime.Logger, nk Store, payload, action string) (string, error) {
 	userID, _ := ctx.Value(runtime.RUNTIME_CTX_USER_ID).(string)
 	if userID == "" {
@@ -150,18 +170,28 @@ func mutationRPC(ctx context.Context, logger runtime.Logger, nk Store, payload, 
 	}
 	return string(value), nil
 }
+
+// FriendAddRPC is the friend_add RPC: invite a user, or accept their invitation.
 func FriendAddRPC(ctx context.Context, logger runtime.Logger, _ *sql.DB, nk runtime.NakamaModule, payload string) (string, error) {
 	return mutationRPC(ctx, logger, nk, payload, "add")
 }
+
+// FriendAcceptRPC is the friend_accept RPC: accept an incoming invitation.
 func FriendAcceptRPC(ctx context.Context, logger runtime.Logger, _ *sql.DB, nk runtime.NakamaModule, payload string) (string, error) {
 	return mutationRPC(ctx, logger, nk, payload, "accept")
 }
+
+// FriendRemoveRPC is the friend_remove RPC: cancel, decline, unfriend or unblock.
 func FriendRemoveRPC(ctx context.Context, logger runtime.Logger, _ *sql.DB, nk runtime.NakamaModule, payload string) (string, error) {
 	return mutationRPC(ctx, logger, nk, payload, "remove")
 }
+
+// FriendBlockRPC is the friend_block RPC: block a user.
 func FriendBlockRPC(ctx context.Context, logger runtime.Logger, _ *sql.DB, nk runtime.NakamaModule, payload string) (string, error) {
 	return mutationRPC(ctx, logger, nk, payload, "block")
 }
+
+// listRPC is the body of friend_list.
 func listRPC(ctx context.Context, logger runtime.Logger, nk Store, payload string) (string, error) {
 	userID, _ := ctx.Value(runtime.RUNTIME_CTX_USER_ID).(string)
 	if userID == "" {
@@ -188,6 +218,8 @@ func listRPC(ctx context.Context, logger runtime.Logger, nk Store, payload strin
 	}
 	return string(value), nil
 }
+
+// FriendListRPC is the friend_list RPC: list the caller's edges in the session game.
 func FriendListRPC(ctx context.Context, logger runtime.Logger, _ *sql.DB, nk runtime.NakamaModule, payload string) (string, error) {
 	return listRPC(ctx, logger, nk, payload)
 }
