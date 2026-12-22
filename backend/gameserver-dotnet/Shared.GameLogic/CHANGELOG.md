@@ -15,6 +15,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `EconomyLevels`, `MapGeometryValidation`). Values are static properties, never `const`, so
   a replaced body is not baked into compiled callers. The change is additive: no rule member
   changed and golden vectors are unchanged. Nothing calls the hooks yet.
+- Client-side chat filter (ADR-37 decision 6): `Chat/ChatFilter`, `ChatFilterRules`,
+  `ChatFilterOutcome` and `ChatWordAction` (namespace `Shared.GameLogic.Chat`), plus the hook
+  `EngineHooks/ChatHooks` whose default body delegates to `ChatFilter`. The filter trims,
+  caps the length (default 200 UTF-16 code units), and masks or rejects whole-word matches of
+  a configurable word list; the default list is empty. It is advisory: the Nakama word list is
+  authoritative. The engine does not call it, so the contract baseline has no new line and
+  `classification.tsv` has no new rule. Golden vectors are unchanged. `SglIdentity.Id` was
+  regenerated.
 
 ### Changed
 - Package version 0.10.0. The new sources change the SGL content id (`SglIdentity.Id`), which
