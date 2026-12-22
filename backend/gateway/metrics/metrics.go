@@ -61,6 +61,9 @@ const (
 	LatencyGameNotRoutable         = "game_not_routable"
 	LatencyCharacterMismatch       = "character_mismatch"
 	LatencyNoAssignment            = "no_assignment"
+	// LatencySglMismatch is an EnterWorld refused by the SGL compatibility
+	// check (sgl_version_mismatch or engine_contract_mismatch).
+	LatencySglMismatch = "sgl_mismatch"
 )
 
 // LatencyBuckets covers fast local auth and slow game-server allocation waits.
@@ -157,7 +160,26 @@ type Metrics struct {
 	KickPublishTotal         *prometheus.CounterVec
 	DuplicateLoginKicksTotal *prometheus.CounterVec
 	GatewayKickPublishTotal  *prometheus.CounterVec
+
+	// SglCompatTotal counts EnterWorld SGL compatibility decisions, labelled by
+	// outcome (the SglCompat* constants). It is the rollout instrument for
+	// --require-sgl-id and --sgl-mismatch: not_checked going flat says legacy
+	// clients are gone, mismatch_warned says what refuse mode would refuse.
+	SglCompatTotal *prometheus.CounterVec
 }
+
+// Outcome label values for gateway_sgl_compat_total. They equal the
+// registry.CompatOutcome values; metrics cannot import registry (registry
+// imports metrics), so the set is repeated here and pinned by a test.
+const (
+	SglCompatMatch           = "match"
+	SglCompatNotChecked      = "not_checked"
+	SglCompatMismatchRefused = "mismatch_refused"
+	SglCompatMismatchWarned  = "mismatch_warned"
+)
+
+// sglCompatOutcomes is the closed label set of gateway_sgl_compat_total.
+var sglCompatOutcomes = []string{SglCompatMatch, SglCompatNotChecked, SglCompatMismatchRefused, SglCompatMismatchWarned}
 
 // Reason label values for gateway_rate_limited_total.
 const (
@@ -290,13 +312,17 @@ func New(reg prometheus.Registerer) *Metrics {
 			Name: "gateway_gateway_kick_publish_total",
 			Help: "Gateway-to-gateway supersede publishes by result.",
 		}, []string{"result"}),
+		SglCompatTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "gateway_sgl_compat_total",
+			Help: "EnterWorld SGL compatibility decisions by outcome (match, not_checked, mismatch_refused, mismatch_warned).",
+		}, []string{"outcome"}),
 	}
 	m.authDurationObservers = make(map[string]prometheus.Observer, 6)
 	for _, label := range []string{LatencyOK, LatencyMalformedRequest, LatencyProtocolVersionMismatch, LatencyInvalidToken, LatencyGameNotConfigured, LatencySessionStore} {
 		m.authDurationObservers[label] = m.AuthDurationSeconds.WithLabelValues(label)
 	}
-	m.sessionSetupDurationObservers = make(map[string]prometheus.Observer, 7)
-	for _, label := range []string{LatencyOK, LatencyNotAuthenticated, LatencyMalformedRequest, LatencyInvalidMapID, LatencyGameNotRoutable, LatencyCharacterMismatch, LatencyNoAssignment} {
+	m.sessionSetupDurationObservers = make(map[string]prometheus.Observer, 8)
+	for _, label := range []string{LatencyOK, LatencyNotAuthenticated, LatencyMalformedRequest, LatencyInvalidMapID, LatencyGameNotRoutable, LatencyCharacterMismatch, LatencyNoAssignment, LatencySglMismatch} {
 		m.sessionSetupDurationObservers[label] = m.SessionSetupDurationSeconds.WithLabelValues(label)
 	}
 	if reg != nil {
@@ -324,6 +350,7 @@ func New(reg prometheus.Registerer) *Metrics {
 			m.KickPublishTotal,
 			m.DuplicateLoginKicksTotal,
 			m.GatewayKickPublishTotal,
+			m.SglCompatTotal,
 		)
 		// Preserve zero baselines for the non-game counters.
 		m.RateLimitedTotal.WithLabelValues(RateLimitReasonConnection)
@@ -332,6 +359,9 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.KickPublishTotal.WithLabelValues(ResultFail)
 		m.GatewayKickPublishTotal.WithLabelValues(ResultOK)
 		m.GatewayKickPublishTotal.WithLabelValues("error")
+		for _, outcome := range sglCompatOutcomes {
+			m.SglCompatTotal.WithLabelValues(outcome)
+		}
 	}
 	m.SetGames([]string{constants.DefaultGameID})
 	return m
@@ -572,6 +602,21 @@ func (m *Metrics) RateLimited(reason string) {
 		return
 	}
 	m.RateLimitedTotal.WithLabelValues(reason).Inc()
+}
+
+// SglCompat records one EnterWorld SGL compatibility decision. outcome must be
+// one of the SglCompat* constants; any other value is ignored so a caller can
+// never mint a new series.
+func (m *Metrics) SglCompat(outcome string) {
+	if m == nil {
+		return
+	}
+	for _, known := range sglCompatOutcomes {
+		if outcome == known {
+			m.SglCompatTotal.WithLabelValues(outcome).Inc()
+			return
+		}
+	}
 }
 
 // RelayEvent records one event delivered by the relay.
