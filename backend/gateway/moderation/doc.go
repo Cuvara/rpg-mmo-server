@@ -18,13 +18,16 @@
 // so a gateway restarted with a stable --instance-id resumes after the last
 // applied event instead of skipping what happened while it was down. A stream
 // with no stored cursor starts at the newest event, never at the beginning of
-// the feed: the MsgAuth check covers every login after a gap, and replaying a
-// year of bans on every fresh gateway would only cost Nakama reads.
+// the feed: the MsgAuth check refuses a banned login after the gap (a login
+// admitted fail-open is rechecked by the server package once Nakama answers),
+// and replaying a year of bans on every fresh gateway would only cost Nakama
+// reads.
 //
 // Delivery is at least once: the cursor is saved after the page is applied.
-// A replayed event is harmless because the Sink evicts only logins older than
-// the action (plus a grace window), and the game server ignores a kick whose
-// join-token id names no live connection.
+// A replayed event is harmless: for a kick the Sink evicts only logins older
+// than the action (plus a grace window); for a ban it re-checks the user's
+// current status and spares a newer login only when the ban was lifted; and
+// the game server ignores a kick whose join-token id names no live connection.
 //
 // This package must not import gateway/server (and server does not import it);
 // cmd/gateway wires the two together.

@@ -167,9 +167,18 @@ answer (fail open). Banned players can get in while this lasts.
 3. If a ban bypass is unacceptable during the outage, set
    `GATEWAY_MODERATION_FAIL=closed` and restart: logins are then refused with
    `moderation_unavailable` (`error_closed` rises) until Nakama recovers.
-4. After recovery nothing needs replaying: the poller delivers bans issued during
-   the outage and evicts users who slipped in. `gateway_moderation_polls_total{result="error"}`
-   should stop rising. Confirm with `gateway_moderation_evictions_total`.
+4. After recovery nothing needs replaying. Every connection admitted fail-open
+   keeps re-checking in the background (2s, doubling to a 30s cap) and is evicted
+   with `account_banned` once Nakama reports the user banned, including users
+   banned before the outage. The poller delivers bans issued during the outage;
+   for a ban it re-checks the user's status before the 5s grace rule may spare a
+   login made after the ban. So within about 30s of recovery, plus one poll
+   interval, every banned user who slipped in is gone.
+   `gateway_moderation_polls_total{result="error"}` should stop rising. Confirm
+   with `gateway_moderation_evictions_total{kind="ban"}` and the log lines
+   `moderation recheck: fail-open login is banned, evicting` and
+   `moderation recheck passed for a fail-open login`. Recheck retries are not in
+   `gateway_moderation_checks_total`.
 
 ### Poller errors, or a ban that did not evict
 
@@ -181,7 +190,8 @@ answer (fail open). Banned players can get in while this lasts.
   `gateway:moderation_cursor:{gatewayID}:{scope}:{game}` in the session store; to
   force a restart from the newest event, delete them. Never set one to an old value
   by hand: it replays history, which the 5s grace rule limits but does not
-  forgive for a long gap.
+  forgive for a long gap (a replayed ban re-checks the user's current status
+  before it spares a later login, so it evicts users who are still banned).
 - Users report `moderation_unavailable`: the gateway runs fail-closed and Nakama is
   unreachable. Restore Nakama, or set `GATEWAY_MODERATION_FAIL=open` if availability
   matters more than ban enforcement.

@@ -379,21 +379,54 @@ func TestEvictModerated_LoginAfterActionNotEvicted(t *testing.T) {
 	}
 }
 
+// TestEvictModerated_RemoteSessionAfterActionNotPublished covers a session on
+// another gateway that started after at+ModerationKickGrace. A kick spares it;
+// a ban spares it only when Nakama says the ban is lifted (or no checker is
+// wired, the pre-check behaviour), because a fail-open login may have created it.
 func TestEvictModerated_RemoteSessionAfterActionNotPublished(t *testing.T) {
-	r, _ := startModerationKickRig(t)
-	ctx := context.Background()
-	at := time.Now()
-	if _, err := r.sessions.CreateGameSession(ctx, constants.DefaultGameID, "u3"); err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		name        string
+		kind        string
+		checker     *fakeModerationChecker // nil = no checker wired
+		wantPublish bool
+	}{
+		{name: "kick", kind: ModerationKindKick, checker: &fakeModerationChecker{}},
+		{name: "ban without checker", kind: ModerationKindBan},
+		{name: "ban lifted", kind: ModerationKindBan, checker: &fakeModerationChecker{}},
+		{name: "ban still banned", kind: ModerationKindBan, wantPublish: true,
+			checker: &fakeModerationChecker{banned: map[string]bool{constants.DefaultGameID + "/u3": true}}},
+		{name: "ban recheck error", kind: ModerationKindBan, wantPublish: true,
+			checker: &fakeModerationChecker{err: errors.New("nakama unreachable")}},
 	}
-	if err := r.sessions.UpdateGameSession(ctx, constants.DefaultGameID, "u3", func(sd *session.SessionData) {
-		sd.GatewayID, sd.ServerID, sd.JoinTokenJTI = "gw-other", "srv1", "jti-late"
-		sd.CreatedAt = at.Add(ModerationKickGrace + 2*time.Second).Unix()
-	}); err != nil {
-		t.Fatal(err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var opts []Option
+			if tt.checker != nil {
+				opts = append(opts, WithModeration(tt.checker, ModerationPolicy{Timeout: 50 * time.Millisecond}))
+			}
+			r, _ := startModerationKickRig(t, opts...)
+			ctx := context.Background()
+			at := time.Now()
+			if _, err := r.sessions.CreateGameSession(ctx, constants.DefaultGameID, "u3"); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.sessions.UpdateGameSession(ctx, constants.DefaultGameID, "u3", func(sd *session.SessionData) {
+				sd.GatewayID, sd.ServerID, sd.JoinTokenJTI = "gw-other", "srv1", "jti-late"
+				sd.CreatedAt = at.Add(ModerationKickGrace + 2*time.Second).Unix()
+			}); err != nil {
+				t.Fatal(err)
+			}
+			r.gw.EvictModerated(ctx, constants.DefaultGameID, "u3", tt.kind, at)
+			if !tt.wantPublish {
+				r.expectNoEvent(t)
+				return
+			}
+			if ev := r.expectEvent(t); ev.JTI != "jti-late" || ev.OldGateway != "gw-other" {
+				t.Errorf("events:kick payload = %+v, want jti-late from gw-other", ev)
+			}
+			r.expectNoEvent(t)
+		})
 	}
-	r.gw.EvictModerated(ctx, constants.DefaultGameID, "u3", ModerationKindBan, at)
-	r.expectNoEvent(t)
 }
 
 func TestEvictModerated_NoGameServerJoinPublishesNothing(t *testing.T) {

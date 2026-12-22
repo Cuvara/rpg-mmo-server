@@ -193,7 +193,8 @@ func (p *Poller) pollStream(ctx context.Context, s *stream) bool {
 			s.cursor = next
 		}
 		// Saved after the page is applied: a crash in between replays the
-		// page, which the Sink's grace rule makes harmless.
+		// page, which the Sink makes harmless (grace rule for kicks, status
+		// re-check for bans).
 		if advanced || p.now().Sub(s.savedAt) >= cursorRefreshEvery {
 			p.save(ctx, s)
 		}

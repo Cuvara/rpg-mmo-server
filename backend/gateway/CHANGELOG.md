@@ -16,8 +16,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `moderation_events` per configured game plus the account feed, closes the
   user's live socket with `MsgKick`/`MsgDisconnect` reason `account_banned` or
   `moderator_kick`, and publishes one `session_superseded` on `events:kick` in the
-  existing shape. Cursors persist in the session store under the gateway
-  instance id. New metrics: `gateway_moderation_checks_total`,
+  existing shape. A kick spares a login made more than 5s after it; a ban spares
+  one only when a re-check says the ban was lifted (banned or no answer evicts).
+  A login admitted fail-open is re-checked in the background (2s, doubling to a
+  30s cap) until Nakama answers, and is evicted with `account_banned` when the
+  user is banned; the recheck stops on close, re-auth and shutdown. Cursors
+  persist in the session store under the gateway instance id. New metrics: `gateway_moderation_checks_total`,
   `gateway_moderation_check_duration_seconds`, `gateway_moderation_polls_total`,
   `gateway_moderation_evictions_total`; `gateway_auth_duration_seconds` gains
   `banned` and `moderation_unavailable`. No `wire.proto` change. Invalid

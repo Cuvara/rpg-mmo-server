@@ -41,10 +41,27 @@ If Nakama gives no answer in time (timeout, connection error, non-2xx):
 
 Open is the default because moderation is an enforcement layer on top of a game
 that must stay playable: a Nakama outage must not lock every player out. The cost
-is explicit: **while Nakama is unreachable, a banned user can log in**. The poller
-closes that gap after the fact (Decision 3), because a ban that happened during an
-outage is delivered by the feed once Nakama is back and evicts the live session.
-Choose `closed` where a ban bypass is worse than an outage. Any other value of
+is explicit: **while Nakama is unreachable, a banned user can log in**. Two
+mechanisms close that gap once Nakama answers again:
+
+- **Fail-open recheck.** A connection admitted fail-open is marked unchecked
+  (`ClientConn.ModerationUnchecked`) and gets **one** background recheck. It asks
+  `moderation_check` again, each try under the policy timeout, first after 2s
+  and then with doubling delays capped at 30s, until Nakama answers. Banned: the
+  connection is evicted like a ban event but **without the grace rule** (Decision
+  5): `MsgKick`/`MsgDisconnect` `account_banned` on the socket, plus one
+  `session_superseded` on `events:kick` when its session names a server and a
+  `jti`. Not banned: the mark is cleared and the recheck ends. The recheck also
+  ends when the connection closes, when its identity changes (re-auth into another
+  game or user, eviction, teardown; it is bound to the login's session token), and
+  on `Shutdown`, which waits for it. This covers a user banned **before** the
+  outage, whose ban event was applied before the login and never arrives again.
+- **Ban events re-check.** A ban issued during the outage is delivered by the feed
+  once Nakama is back (Decision 3). Its action time is before the fail-open login,
+  so the grace rule alone would spare that login; for a ban the gateway asks
+  Nakama first (Decision 5).
+
+Choose `closed` where even this window is worse than an outage. Any other value of
 the variable is a startup error, not a silent default, so a typo cannot select
 the opposite posture.
 
@@ -61,9 +78,10 @@ is counted and logged and does not stop the others.
 
 - **Start at newest.** With no stored cursor the poller asks Nakama for the
   newest event id and starts after it: a gateway that boots must not replay
-  history and evict users banned a month ago who have since logged in again
-  (a login after a ban is refused at MsgAuth, so a connected user is by
-  construction not banned as of the check). If Nakama is down at boot the poller
+  history and evict users banned a month ago whose ban has since been lifted and
+  who logged in again (a login that the MsgAuth check answered is not banned as of
+  the check; a fail-open login is covered by its own recheck, Decision 2). If
+  Nakama is down at boot the poller
   retries each tick; an unknown start is never read as "from the beginning".
 - **Cursor persistence.** Cursors are stored in the session store (Redis in
   production, memory in dev) under
@@ -89,12 +107,13 @@ is counted and logged and does not stop the others.
 1. Read the game-scoped session first. Closing the local socket runs the
    disconnect cleanup that deletes it.
 2. **Local socket.** Find this gateway's connection for the user and game and, if
-   it authenticated before `at` + grace, evict it exactly once (the CAS guard the
+   it authenticated before `at` + grace (or the grace rule does not apply,
+   Decision 5), evict it exactly once (the CAS guard the
    duplicate-login path uses, so two paths cannot evict the same socket twice):
    `MsgKick` then `MsgDisconnect` with reason `account_banned` (ban) or
    `moderator_kick` (kick), then release the session it owns.
 3. **Game server.** If the session names a server and a join-token `jti` and was
-   created before `at` + grace, publish **one** `session_superseded` on
+   created before `at` + grace (or the grace rule does not apply), publish **one** `session_superseded` on
    `events:kick` in the existing `SessionSupersededEvent` shape (game, user,
    server, jti, old gateway, this gateway). No new field, so game servers need no
    change. No `gateway_kick` is published: each gateway polls the feed itself and
@@ -107,12 +126,31 @@ so two gateways publishing for one session is safe.
 
 ### Decision 5 — the grace rule
 
-Neither step evicts a login that started after `at + ModerationKickGrace` (5s).
-`at` is the event's `seq` (Nakama time, nanoseconds); the grace covers clock skew
-between Nakama and the gateway and the settle window. The rule makes replay and
-late delivery safe: a **ban** is enforced at MsgAuth, so a login after it is
-refused and cannot exist; a **kick** is not a ban, so a user who logged in again
-after the kick must not be evicted by a replayed kick event.
+The rule: a login (socket or session) that started at or after
+`at + ModerationKickGrace` (5s) is spared. `at` is the event's `seq` (Nakama time,
+nanoseconds); the grace covers clock skew between Nakama and the gateway and the
+settle window. It makes replay and late delivery safe, and it applies differently
+per kind:
+
+- **kick**: the rule always applies. A kick is not a ban, so a user who logged in
+  again after the kick must not be evicted by a replayed or late kick event.
+- **ban**: a login after a ban can exist, because the MsgAuth check may have
+  failed open during a partition. So when a checker is configured and the rule
+  would spare a socket or a session, `EvictModerated` first asks
+  `moderation_check` for the user's current status, under the policy timeout:
+
+  | Answer | Effect |
+  |---|---|
+  | banned | evict without the rule (socket and game-server publish) |
+  | not banned (the ban was lifted since) | the rule applies: a replayed old ban must not evict a user who was unbanned and logged in again |
+  | error or timeout | evict without the rule: a ban event is authoritative, so the failure goes toward enforcement |
+
+  The re-check runs only when the rule would change the outcome, so a ban that
+  finds only older logins costs no extra Nakama call. Without a checker the rule
+  applies as for a kick.
+
+A fail-open recheck (Decision 2) never applies the rule: it acts on its own login
+only, and only on a "banned" answer.
 
 ### Metrics
 
@@ -133,6 +171,13 @@ after the kick must not be evicted by a replayed kick event.
 - Nakama sees one `moderation_check` per login and `(games + 1) / interval` poll
   calls per gateway. Both are cheap reads; neither touches the gameplay path.
 - Shutdown cancels the poller and waits for it before the stores are closed.
+  `Gateway.Shutdown` also waits for running fail-open rechecks; each ends on
+  shutdown, and an in-flight check is bounded by the policy timeout.
+- Fail-open rechecks are not counted in `gateway_moderation_checks_total`, which
+  counts logins; an eviction by a recheck is counted in
+  `gateway_moderation_evictions_total{kind="ban"}`. During an outage each fail-open
+  connection retries at most once per 30s once the backoff reaches its cap
+  (about 30s after login).
 - Not covered here: mutes (chat is enforced by Nakama's chat hook, not the
   gateway) and bans on a game server that no gateway has a session for.
 

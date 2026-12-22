@@ -117,6 +117,14 @@ type Gateway struct {
 	// Immutable after New.
 	moderation       ModerationChecker
 	moderationPolicy ModerationPolicy
+	// moderationRecheckInitial/Max bound the retry schedule of the background
+	// recheck of a login admitted fail-open; zero means the defaults. Set only
+	// by tests (withModerationRecheckBackoff). Immutable after New.
+	moderationRecheckInitial time.Duration
+	moderationRecheckMax     time.Duration
+	// moderationRechecks counts running rechecks so Shutdown can wait for
+	// them. Add happens under mu after a done check, so it never races Wait.
+	moderationRechecks sync.WaitGroup
 
 	mu        sync.Mutex
 	listener  net.Listener
@@ -582,6 +590,10 @@ func (g *Gateway) Shutdown() {
 	}
 	g.mu.Unlock()
 
+	// Every recheck selects on g.done and on its connection, both closed
+	// above; an in-flight check is bounded by the policy timeout.
+	g.moderationRechecks.Wait()
+
 	g.connLimiter.Stop()
 
 	if g.relay != nil {
@@ -989,7 +1001,8 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 	userID := claims.UserID
 	// The moderation check runs before ClaimGameSession: a banned user must get
 	// no session, and must not evict a live login through the duplicate path.
-	if refusal, latency := g.checkModeration(cc, game, userID); refusal != "" {
+	refusal, latency, moderationUnchecked := g.checkModeration(cc, game, userID)
+	if refusal != "" {
 		latencyResult = latency
 		g.metrics.AuthResult(game, false)
 		g.sendAuthRefusalAndClose(cc, refusal)
@@ -1060,6 +1073,11 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 		return
 	}
 	g.metrics.AuthResult(game, true)
+	if moderationUnchecked {
+		// Admitted fail-open: keep asking Nakama in the background, so a ban
+		// this login slipped past is enforced once Nakama answers again.
+		g.startModerationRecheck(cc, game, userID, token)
+	}
 
 	// Once per session: MsgAuth is sent once per connection, and a client that
 	// re-authenticates on a live socket is the duplicate-login case above, which

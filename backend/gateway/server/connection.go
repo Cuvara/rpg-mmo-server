@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net"
@@ -61,6 +62,14 @@ type ClientConn struct {
 	// login after a ban or kick is never evicted by that action. Guarded by mu,
 	// set and cleared with userID.
 	authenticatedAt time.Time
+	// moderationRecheckCancel stops the background moderation recheck of a
+	// login admitted fail-open (startModerationRecheck). Nil when no recheck
+	// runs. Guarded by mu; any identity change (re-auth, teardown, eviction)
+	// cancels it, so a recheck never acts on a login it was not started for.
+	moderationRecheckCancel context.CancelFunc
+	// moderationUnchecked is set while the current login was admitted because
+	// the moderation check failed open and no recheck has answered yet.
+	moderationUnchecked atomic.Bool
 
 	sendCh chan messages.Envelope
 	done   chan struct{}
@@ -307,6 +316,7 @@ func (c *ClientConn) setAuthenticatedGameAt(userID, characterID, game string, st
 	if c.duplicateEvicted.Load() {
 		return
 	}
+	c.stopModerationRecheckLocked()
 	c.userID = userID
 	c.characterID = characterID
 	c.game = constants.GameOrDefault(game)
@@ -403,6 +413,7 @@ func (c *ClientConn) clearSessionIdentity() (game, userID, token string) {
 	defer c.mu.Unlock()
 	game, userID = constants.GameOrDefault(c.game), c.userID
 	token = c.sessionToken
+	c.stopModerationRecheckLocked()
 	c.game = ""
 	c.joinTokenJTI = ""
 	c.sessionToken = ""
@@ -412,6 +423,57 @@ func (c *ClientConn) clearSessionIdentity() (game, userID, token string) {
 	c.state = StateConnected
 	return game, userID, token
 }
+
+// authenticatedSince returns when the current identity's MsgAuth arrived, and
+// whether the connection still is (game, userID).
+func (c *ClientConn) authenticatedSince(game, userID string) (time.Time, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.userID != userID || constants.GameOrDefault(c.game) != game {
+		return time.Time{}, false
+	}
+	return c.authenticatedAt, true
+}
+
+// armModerationRecheck records cancel as the recheck of the login (userID,
+// token) and marks it unchecked. It returns false, recording nothing, when the
+// connection is no longer that login or is being evicted. A recheck already
+// running for an earlier login is cancelled.
+func (c *ClientConn) armModerationRecheck(userID, token string, cancel context.CancelFunc) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.userID != userID || c.sessionToken != token || c.duplicateEvicted.Load() {
+		return false
+	}
+	c.stopModerationRecheckLocked()
+	c.moderationRecheckCancel = cancel
+	c.moderationUnchecked.Store(true)
+	return true
+}
+
+// finishModerationRecheck clears the unchecked mark and stops the recheck,
+// when the connection is still the login identified by token.
+func (c *ClientConn) finishModerationRecheck(token string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.sessionToken == token {
+		c.stopModerationRecheckLocked()
+	}
+}
+
+// stopModerationRecheckLocked cancels the running recheck, if any, and clears
+// the unchecked mark. Caller holds mu.
+func (c *ClientConn) stopModerationRecheckLocked() {
+	if c.moderationRecheckCancel != nil {
+		c.moderationRecheckCancel()
+		c.moderationRecheckCancel = nil
+	}
+	c.moderationUnchecked.Store(false)
+}
+
+// ModerationUnchecked reports whether the current login was admitted because
+// the moderation check failed open and the recheck has not answered yet.
+func (c *ClientConn) ModerationUnchecked() bool { return c.moderationUnchecked.Load() }
 
 // SetReadDeadline sets the read deadline on the underlying connection.
 func (c *ClientConn) SetReadDeadline(t time.Time) error { return c.conn.SetReadDeadline(t) }
