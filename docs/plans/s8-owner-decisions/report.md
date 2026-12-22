@@ -1,4 +1,4 @@
-PASS: PR pending, CI pending (self-hosted runners paused by a deploy hold)
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/647, CI pending (6 checks queued; self-hosted runners cuvara-vm-1/2 paused by a deploy hold until about 20:37Z; runs 51146871924, 51146871936, 51146871975)
 
 # Run report - s8-owner-decisions / server (integration)
 
@@ -51,7 +51,7 @@ Command: `factory-pipeline.py gate s8-owner-decisions.plan.json`   Result: READY
 - Commands the gate printed: `git push -u origin docs/legal/s8-owner-decisions`; `gh pr create --base develop --head docs/legal/s8-owner-decisions ...`; `gh pr checks <pr> --watch`
 
 ## PR
-- URL: pending
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/647
 - Title: docs(readiness): record owner decisions of 2026-12-22 (K3 CONDITIONAL GO, G3, ADR rows 27-35, RC plan approved)
 - Base: develop   Head: docs/legal/s8-owner-decisions
 
@@ -59,9 +59,14 @@ Command: `factory-pipeline.py gate s8-owner-decisions.plan.json`   Result: READY
 Command: `gh pr checks <pr> --watch`
 | Check | State | Link |
 |---|---|---|
-| pending | pending | - |
+| PostgreSQL and Redis restore rehearsal | pending | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51146871975/job/157956772847 |
+| Proto bindings up to date | pending | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51146871924/job/157956775276 |
+| Test & Build | pending | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51146871936/job/157956774278 |
+| Test deploy contracts offline | pending | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51146871924/job/157956776038 |
+| Test deploy shell scripts offline | pending | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51146871924/job/157956775971 |
+| Test shared / backend/shared | pending | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51146871924/job/157956776206 |
 
-Final state: not run - self-hosted runners paused by a deploy hold.
+Final state: pending - 6 of 6 checks queued; self-hosted runners paused by a deploy hold (by design). Not watched to completion on the run lead's instruction.
 
 ## Cost
 - Sessions: 5 for this repo's task (task lead, implementer, review, QA, integrator) plus one earlier integrator session
