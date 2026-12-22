@@ -252,6 +252,41 @@ classified below is reported as `internal error` and logged server-side.
 > error (`assign map: find servers: dial tcp 10.0.1.7:6379: ...`). Clients that
 > string-matched on `assign map: ...` must switch to the values above.
 
+### Entering a matchmaker match instance (ADR-37 decision 5)
+
+A party that Nakama's matchmaker made enters its dungeon through the same
+`MsgEnterWorld` frame as a storage party. There is **no wire change**:
+`EnterWorldRequest.party_id` carries `m:<match id>` instead of a storage party id,
+`map_id` carries the content id the match was made for, and `wire.proto` and the
+protocol version are unchanged. Storage party ids never contain `:`, so the prefix is
+unambiguous. A bare `m:` names no match: the gateway refuses it as an unknown match
+and never reads it as a storage party id.
+
+How the gateway resolves it (a match is read through Nakama's server-to-server
+`match_get` RPC, with `NAKAMA_URL` / `NAKAMA_HTTP_KEY` / `NAKAMA_TLS_PIN` as for
+`party_get`):
+
+1. The session's game and the bare match id (prefix stripped) go to `match_get`.
+2. The caller must be one of the match's `members` (every matched party expanded).
+3. The match's `content` must equal the requested `map_id`.
+4. The match's `expires_at` must be in the future by the gateway's own clock.
+5. The first member to arrive allocates **one** dungeon instance keyed by the full
+   `m:<match id>`; every other member is handed the same server address and gets
+   their own join token. The instance index never mixes with storage parties.
+
+The client sees only existing error strings (no new string, so no client change):
+
+| Situation | Error string | Retry |
+|-----------|--------------|-------|
+| unknown match, a match of another game, bare `m:` | `party does not exist` | No |
+| match expired (Nakama code 9, or `expires_at` already past) | `party does not exist` | No |
+| caller is not a member of the match | `not a member of that party` | No |
+| member, but `map_id` is not the match's content | `not a member of that party` | No |
+| Nakama or the network failed (internal error, timeout, undecodable reply) | `internal error` | Yes |
+
+A non-member is refused before the content is compared, so a non-member never learns
+which content a match is for. No allocation happens for any refusal above.
+
 ## Session teardown
 
 A session record is destroyed when:
@@ -619,6 +654,7 @@ it disconnects and shows a generic message, as the table above already requires.
 |---------|-------|------------|
 | `server_down` (`registry.ServerDownEvent`) | published by the registry watcher to the gateway's event stream `gateway:server_down` (Redis Streams on the Redis backend, ADR-5; not Pub/Sub) | `{"game_id", "server_id", "map_id"}`. `game_id` is always written, `cuvara` included; it is the game the server was tracked under, so it survives the registry entry's expiry. A consumer reads an absent `game_id` as `cuvara` (`SubscribeServerDown` normalises it) |
 | `party_get` request (`transfer.NakamaParty.IsMember`) | gateway → Nakama RPC, dungeon entry only | inner payload `{"party_id", "game_id"}`, `game_id` from the session's game and always written (`cuvara` included) |
+| `match_get` request (`transfer.NakamaParty.GetMatch`) | gateway → Nakama RPC, dungeon entry with a `party_id` of the form `m:<match id>` only | inner payload `{"match_id", "game_id"}`, `match_id` is the bare id (no `m:`), `game_id` from the session's game and always written (`cuvara` included); the gateway reads `content`, `members`, `expires_at` and `game_id` |
 | `moderation_check` request (`moderation.Client.Check`) | gateway → Nakama RPC, once per `MsgAuth` when moderation is enabled | inner payload `{"user_id", "game_id"}`; the gateway reads only `banned` from the reply |
 | `moderation_events` request (`moderation.Client.Events`) | gateway → Nakama RPC, polled | inner payload `{"scope", "game_id", "cursor", "limit"}`; `scope` is `game` (one stream per configured game) or `account` (`game_id` = `cuvara`) |
 | `session_superseded` for a moderation action | `events:kick` | the existing `SessionSupersededEvent`, `game_id` = the moderated game; no new field |
@@ -649,7 +685,10 @@ it disconnects and shows a generic message, as the table above already requires.
 | `transfer.JoinKeyrings` / `NewJoinKeyrings(defaultKeys, games)` / `For(game)` | `gateway/transfer` | One join-token keyring per game; `For` never falls back to `cuvara`'s keys |
 | `transfer.GenerateJoinTokenCharacter(userID, serverID, characterID, gameID, keys)` | `gateway/transfer` | Adds `gid` for a non-default game, omits it for `cuvara` |
 | `transfer.AssignMapCharacter(ctx, userID, characterID, gameID, mapID, reg, keys)` / `DungeonDeps.GameID` | `gateway/transfer` | Map and dungeon assignment for a game; `keys` must be that game's keyring |
-| `transfer.PartyMembership.IsMember(ctx, gameID, partyID, userID)` | `gateway/transfer` | Sends `game_id` in the `party_get` payload |
+| `transfer.PartyMembership.IsMember(ctx, gameID, partyID, userID)` | `gateway/transfer` | Sends `game_id` in the `party_get` payload; for a `party_id` of the form `m:<match id>` it answers from `match_get` instead |
+| `transfer.EntryChecker.CheckEntry(ctx, gameID, partyID, userID, contentID)` → `transfer.Entry{Member, Deadline}` | `gateway/transfer` | Optional interface on a `PartyMembership`; `AssignDungeon` uses it when present. `transfer.NakamaParty` implements it. `Deadline` is zero for a storage party and the match's `expires_at` for a match |
+| `transfer.MatchIDFromPartyID(partyID)` / `transfer.MatchPartyPrefix` (`"m:"`) | `gateway/transfer` | Bare match id from `m:<id>`; false for any other value, including a bare `m:` |
+| `transfer.ErrMatchExpired` / `transfer.ErrMatchContentMismatch` | `gateway/transfer` | Wrap `ErrPartyUnknown` / `ErrNotAPartyMember`, so the existing client strings apply |
 | `server.WithGameJoinTokenSecret(game, spec) Option` | `gateway/server` | A non-default game's join secret (`JOIN_TOKEN_SECRET_<GAME>`); for `cuvara` it is `WithJoinTokenSecret`. An invalid spec leaves the game unroutable |
 | `(*ClientConn).IdentityGame()` | `gateway/server` | User, state and game read under one lock |
 | `server.WithModeration(ModerationChecker, ModerationPolicy) Option` | `gateway/server` | Enables the `MsgAuth` ban check; `ModerationPolicy{FailClosed, Timeout}` (timeout <= 0 means 1s). A nil checker skips the check (no call, no metric) |

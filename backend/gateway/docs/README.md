@@ -44,7 +44,7 @@ Unity Client --[TCP/TLS]--> Gateway          (auth, map assignment)
 | Event Relay | Consumes the cross-server event stream (log-only sink — see DESIGN.md) | 🟡 |
 | Moderation | Ban check at `MsgAuth` (`banned` / `moderation_unavailable`) and live eviction of banned or kicked users from Nakama's event feed (ADR-37). On when `NAKAMA_URL` and `NAKAMA_HTTP_KEY` are set | ✅ |
 | Allocator | Agones allocation when a map has **no** live server (a full map is refused, never given a second instance — ADR-2) | ⬜ stub |
-| Dungeon transfer | Party → dungeon instance | ⬜ stub |
+| Dungeon transfer | Party → dungeon instance; a matchmaker match (`party_id` = `m:<match id>`, ADR-37) → one instance per match | ⬜ stub |
 
 ## Run
 
@@ -66,7 +66,7 @@ go run ./cmd/gateway/ --backend=redis --instance-id=gw-1
 | `--tenant-scope` | `GATEWAY_TENANT_SCOPE` (empty, unscoped) | Comma-separated game ids this gateway may allocate for; flag overrides env, including an explicit empty flag. Invalid scope or any `GAMES` entry outside a configured scope is fatal |
 | `--backend` | auto (see below) | `memory` or `redis` |
 | `--instance-id` | hostname | Consumer name inside the `gateway` event-stream consumer group |
-| `--nakama-url` | `NAKAMA_URL` (unset) | Nakama base URL for two server-to-server calls made with `NAKAMA_HTTP_KEY`: party membership at dungeon entry, and moderation (ban check at `MsgAuth`, ban/kick feed poll). Unset disables both; map play is unaffected. An `https` URL needs `NAKAMA_TLS_PIN` (PEM of Nakama's certificate); a pin on a plaintext URL is fatal. See [Moderation](#moderation-adr-37) |
+| `--nakama-url` | `NAKAMA_URL` (unset) | Nakama base URL for two server-to-server calls made with `NAKAMA_HTTP_KEY`: party membership (`party_get`) or matchmaker match membership (`match_get`, a `party_id` of the form `m:<match id>`, ADR-37) at dungeon entry, and moderation (ban check at `MsgAuth`, ban/kick feed poll). Unset disables both; map play is unaffected. An `https` URL needs `NAKAMA_TLS_PIN` (PEM of Nakama's certificate); a pin on a plaintext URL is fatal. See [Moderation](#moderation-adr-37) |
 | `--allocator` | `ALLOCATOR` (`none`) | `none` or `agones` — allocate a GameServer when **no** live server serves a map. A map whose servers are all full is refused, not expanded |
 | `--allocator-namespace` | `rpg-realtime` | Namespace holding the Agones fleets |
 | `--allocator-fleet-map` | `map-servers-dotnet-dev` | Fleet used for map allocations. Must name a fleet that exists — the allocator does not validate it, so a wrong value fails at the first allocation, not at start-up |
@@ -238,7 +238,7 @@ in-process single-flight. See [API.md](API.md) and [RUNBOOK.md](RUNBOOK.md).
 | `ALLOCATOR_FLEET_MAP_<GAME>` / `ALLOCATOR_FLEET_DUNGEON_<GAME>` | *(none)* | Agones fleets for non-default game `<game>` (ADR-33 D7); `cuvara` keeps `ALLOCATOR_FLEET_MAP` / `ALLOCATOR_FLEET_DUNGEON`. Unset = that kind fails with `ErrKindNotConfigured` naming the game and setting. Only with `--allocator=agones` |
 | `ALLOCATOR_NAMESPACE_<GAME>` | `<ALLOCATOR_NAMESPACE>-<game>` | Namespace holding that game's fleets (ADR-33 D7). Allocated GameServer names must start with `<game>-` |
 | `GATEWAY_TLS_CERT` / `GATEWAY_TLS_KEY` | *(empty)* | TLS on the gateway listener (ADR-23). Both empty = plaintext. Setting one is fatal |
-| `NAKAMA_URL` / `NAKAMA_HTTP_KEY` / `NAKAMA_TLS_PIN` | *(unset)* | Nakama server-to-server channel (dungeon party check and moderation). URL unset, or key empty, disables moderation with a startup WARN (`moderation check disabled`): banned players are then **not** refused and live sessions are **not** evicted. The key also accepts `NAKAMA_HTTP_KEY_FILE` |
+| `NAKAMA_URL` / `NAKAMA_HTTP_KEY` / `NAKAMA_TLS_PIN` | *(unset)* | Nakama server-to-server channel (dungeon party check, matchmaker match entry via `match_get`, and moderation; match entry needs the same three settings as party entry). URL unset, or key empty, disables moderation with a startup WARN (`moderation check disabled`): banned players are then **not** refused and live sessions are **not** evicted. The key also accepts `NAKAMA_HTTP_KEY_FILE` |
 | `GATEWAY_MODERATION_FAIL` | `open` | What a login does when the ban check gets no answer: `open` admits it, `closed` refuses it with `moderation_unavailable`. Any other value is **fatal** at startup |
 | `GATEWAY_MODERATION_POLL` | `5s` | Poll interval of the ban/kick event feed. Must be a positive duration; invalid is **fatal** |
 | `GATEWAY_MODERATION_TIMEOUT` | `1s` | Deadline of the ban check at `MsgAuth`. Must be a positive duration; invalid is **fatal**. It adds to login latency whenever Nakama is slow |

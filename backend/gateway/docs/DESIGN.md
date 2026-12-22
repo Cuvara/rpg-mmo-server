@@ -1,5 +1,81 @@
 # Gateway — Design Decisions
 
+## 2026-12-22 — Matchmaker match entry through `party_id` (ADR-37 decision 5)
+
+### Context
+
+Nakama's matchmaker groups players into a match and stores a match record
+(`backend/nakama/matchmaking`). Those players must land in **one** dungeon
+instance. ADR-26 already does that for a storage party: members share an instance
+keyed by the party id, elected by an allocation claim. The match needs the same
+guarantee without a wire change, a new frame or a new client error string.
+
+### Decisions
+
+- **Prefix dispatch in `party_id`.** `EnterWorldRequest.party_id` = `m:<match id>`
+  names a match; anything else is a storage party. Storage party ids are hex and
+  never contain `:`. `MatchIDFromPartyID` returns the bare id; a bare `m:` returns
+  false and is treated as an unknown match, never as a storage party id.
+  `wire.proto` and the protocol version do not change. `MatchPartyPrefix` lives in
+  `gateway/transfer` for now because ADR-37 places it in `backend/shared`, which is
+  outside the paths of this task; a follow-up moves it. It must equal
+  `matchmaking.MatchPartyPrefix` in `backend/nakama`, and a test pins the literal.
+- **`match_get` contract.** `NakamaParty.GetMatch` calls the server-to-server RPC
+  `match_get` with the same HTTP client as `party_get` (same `NAKAMA_URL`,
+  `NAKAMA_HTTP_KEY`, `NAKAMA_TLS_PIN` rules; no second constructor). The body is
+  the same double-encoded JSON string: `{"game_id", "match_id"}`, with the bare id.
+  The reply carries `match_id`, `game_id`, `content`, `members`, `created_at`,
+  `expires_at` (Unix seconds).
+- **Error classes.** Nakama code 5 (not found) or HTTP 404 → `ErrPartyUnknown`.
+  Code 9 (failed precondition: expired) → `ErrMatchExpired`, which wraps
+  `ErrPartyUnknown`. A reply for another game → `ErrPartyUnknown`. A reply whose
+  `expires_at` is not in the future by the **gateway's** clock → `ErrMatchExpired`,
+  so a Nakama clock that runs behind cannot extend the entry window. Every other
+  failure (codes 13, 7, 3, other non-2xx, decode failure, transport, a reply for a
+  different match id) is a wrapped error that matches no sentinel, so the client
+  gets the retryable `internal error` and not a refusal, exactly like
+  `classifyPartyError`.
+- **`EntryChecker`.** `PartyMembership` keeps its method set, because test doubles
+  in the `server` package implement it. A new optional interface,
+  `EntryChecker.CheckEntry(ctx, gameID, partyID, userID, contentID) (Entry, error)`,
+  adds the content check and the deadline. `NakamaParty` implements both:
+  `IsMember` answers an `m:` id from `match_get` (a bare `m:` returns
+  `ErrPartyUnknown` with no call; every other id goes to `party_get` unchanged), and
+  `CheckEntry` checks membership first, then content. `AssignDungeon` uses
+  `EntryChecker` when the membership implements it, `IsMember` otherwise. Order
+  matters: a non-member gets `ErrNotAPartyMember` and never learns the content; a
+  member who asks for other content gets `ErrMatchContentMismatch`, which wraps
+  `ErrNotAPartyMember`. Both reach the client through the existing
+  `enterWorldErrorMessage` mapping (`not a member of that party`,
+  `party does not exist`); `server/` needs no change.
+- **Index key is the full `m:<id>`.** `AssignDungeon` keeps the whole `partyID`
+  string as the instance index and claim key. A match and a storage party can
+  never collide, and the ADR-26 election gives one `AllocateDungeon` per match.
+- **TTL bounded by the match deadline.** For a match, `Entry.Deadline` is the
+  match's `expires_at`. The claim TTL and the match → instance mapping TTL become
+  `min(configured TTL, time.Until(deadline))`, floored at 1s. After the deadline
+  `match_get` refuses everyone, so a longer mapping would only point at an instance
+  nobody can enter. A deadline already past when checked returns `ErrMatchExpired`
+  with no claim and no allocation. A storage party has a zero deadline and keeps
+  `DefaultInstanceTTL` and `DefaultAllocationClaimTTL` unchanged. `DungeonDeps.Now`
+  is the injectable clock; nil means `time.Now`.
+- **Unclaimed instances are not reaped by the gateway.** If a match is allocated
+  and nobody enters before the deadline, the gateway does nothing more: the
+  game server's empty-dungeon shutdown ends the instance. The gateway keeps no
+  timer or per-match state beyond the index entry, so it stays stateless (ADR-3).
+- **`registry/` is unchanged.** `AllocateDungeon(game, contentID)` already
+  allocates one instance; the election makes it one per match id.
+
+### Consequences
+
+- Match entry needs the same Nakama channel as dungeon entry and moderation. With
+  `NAKAMA_URL` or `NAKAMA_HTTP_KEY` unset, dungeon entry is off and so is match
+  entry. The startup line `dungeon entry enabled` now carries `match_entry=true`.
+- Each match entry costs one `match_get` call per member, and storage parties still
+  cost one `party_get`. Neither is on the login or gameplay path.
+- The client sees no new error string; a client that already handles the party
+  errors handles match entry.
+
 ## 2026-12-22 — Moderation: a ban check at MsgAuth and live eviction (ADR-37 decision 3)
 
 ### Context

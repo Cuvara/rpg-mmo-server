@@ -56,7 +56,7 @@ func main() {
 	allocatorMode := flag.String("allocator", "", "Game server allocator: none or agones (overrides ALLOCATOR; default none)")
 	allocNamespace := flag.String("allocator-namespace", "", "Kubernetes namespace holding the Agones fleets (overrides ALLOCATOR_NAMESPACE)")
 	allocFleetMap := flag.String("allocator-fleet-map", "", "Agones Fleet for map servers (overrides ALLOCATOR_FLEET_MAP)")
-	nakamaURL := flag.String("nakama-url", "", "Base URL of Nakama (overrides NAKAMA_URL), used for two server-to-server calls with NAKAMA_HTTP_KEY: party membership before allocating a dungeon instance, and moderation (a ban check at MsgAuth plus a poll of the ban/kick feed, ADR-37). Unset = dungeons are unavailable and moderation is disabled; map play is unaffected. Auth tokens are still verified locally (ADR-3); the ban check is the one Nakama call on the login path, bounded by GATEWAY_MODERATION_TIMEOUT and governed by GATEWAY_MODERATION_FAIL")
+	nakamaURL := flag.String("nakama-url", "", "Base URL of Nakama (overrides NAKAMA_URL), used for two server-to-server calls with NAKAMA_HTTP_KEY: party membership (party_get) or matchmaker match membership (match_get, a party_id of the form m:<match id>) before allocating a dungeon instance, and moderation (a ban check at MsgAuth plus a poll of the ban/kick feed, ADR-37). Unset = dungeons are unavailable and moderation is disabled; map play is unaffected. Auth tokens are still verified locally (ADR-3); the ban check is the one Nakama call on the login path, bounded by GATEWAY_MODERATION_TIMEOUT and governed by GATEWAY_MODERATION_FAIL")
 	allocFleetDungeon := flag.String("allocator-fleet-dungeon", "", "Agones Fleet for dungeon servers (overrides ALLOCATOR_FLEET_DUNGEON). No default: no dungeon fleet is deployed yet, and unset makes a dungeon allocation fail immediately and legibly")
 	metricsAddr := flag.String("metrics-addr", "", "Prometheus metrics listen address, e.g. :9102 (overrides METRICS_ADDR; \"off\" or an empty METRICS_ADDR disables it)")
 	allocWaitTimeout := flag.Duration("allocation-wait-timeout", 0, "How long to wait for a freshly allocated game server to register itself before failing the join as retryable (overrides ALLOCATION_WAIT_TIMEOUT; default 15s). The wait blocks the client connection's read loop, which is also what records its MsgPong, so a value above 20s (pongTimeout-pingInterval) would let the heartbeat disconnect the client mid-allocation; the gateway refuses to start above it")
@@ -501,7 +501,9 @@ func main() {
 				os.Exit(2)
 			}
 			partyMembers = pm
-			log.Info("dungeon entry enabled", "nakama_url", nURL, "nakama_tls_pin", pin != "")
+			// One NakamaParty serves party_get and match_get, so enabling
+			// dungeon entry also enables matchmaker match entry (ADR-37 decision 5).
+			log.Info("dungeon entry enabled", "nakama_url", nURL, "nakama_tls_pin", pin != "", "match_entry", true)
 
 			// The same pin rules apply, so a wrong URL/pin combination was
 			// already refused above; an error here is still fatal.

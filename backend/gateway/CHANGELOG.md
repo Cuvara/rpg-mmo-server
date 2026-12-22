@@ -6,6 +6,25 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Matchmaker match entry (ADR-37 decision 5). An `EnterWorldRequest.party_id` of
+  the form `m:<match id>` is resolved through Nakama's `match_get` RPC instead of
+  `party_get`: the caller must be one of the match's members and the requested
+  `map_id` must be the match's content, and the match must not be expired by the
+  gateway's clock. The first member allocates one dungeon instance keyed by the full
+  `m:<id>`; every other member gets the same server address. The instance and claim
+  TTLs are bounded by the match's `expires_at` (floored at 1s), and an unentered
+  instance is left to the game server's empty-dungeon shutdown. Refusals reuse the
+  existing client strings (`party does not exist` for an unknown or expired match,
+  `not a member of that party` for a non-member or a content mismatch); a Nakama
+  failure stays a retryable `internal error`. New `transfer.EntryChecker` optional
+  interface (`PartyMembership` is unchanged), `transfer.NakamaParty.GetMatch`,
+  `transfer.MatchIDFromPartyID`, `transfer.ErrMatchExpired`,
+  `transfer.ErrMatchContentMismatch` and `DungeonDeps.Now`. The startup line
+  `dungeon entry enabled` gains `match_entry=true`, and the `--nakama-url` help
+  mentions `match_get`. Needs the same `NAKAMA_URL` / `NAKAMA_HTTP_KEY` /
+  `NAKAMA_TLS_PIN` as party entry and a Nakama plugin that registers `match_get`.
+  No `wire.proto` change and no protocol version change; a storage party's flow and
+  TTLs are unchanged.
 - Moderation enforcement (ADR-37 decision 3). When `NAKAMA_URL` and
   `NAKAMA_HTTP_KEY` are set, `MsgAuth` asks Nakama's `moderation_check` after the
   game check and before the session claim, and refuses a banned user with the

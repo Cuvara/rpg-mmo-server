@@ -125,6 +125,25 @@ unique so each running gateway has its own kick consumer group. During a
 rolling deploy an older gateway still uses jti and retains its pre-world
 limitation until it is upgraded.
 
+## Matchmaker match entry (ADR-37)
+
+A `MsgEnterWorld` whose `party_id` is `m:<match id>` is resolved through Nakama's
+`match_get` RPC. It needs the same settings as dungeon party entry and moderation:
+`NAKAMA_URL`, `NAKAMA_HTTP_KEY` and, for an `https` URL, `NAKAMA_TLS_PIN`, plus the
+Nakama plugin that registers `match_get`. With any of them missing, dungeon entry
+is disabled (startup WARN `dungeon entry stays disabled` or no `dungeon entry
+enabled` line) and so is match entry. The startup line `dungeon entry enabled`
+carries `match_entry=true` when match entry is on.
+
+Players report `party does not exist` or `not a member of that party` on a match:
+the match is unknown, expired (the entry window closed), of another game, or the
+user is not a member or asked for other content. These are refusals, not outages;
+check the match record in Nakama. Players report `internal error` on a match entry:
+`match_get` failed (Nakama down, wrong key, pin mismatch, or a plugin without
+`match_get`); the log line starts `match lookup:`. A match that was allocated and
+never entered is not cleaned up by the gateway: the game server's empty-dungeon
+shutdown ends the instance.
+
 ## Moderation (ADR-37)
 
 Enabled when `NAKAMA_URL` and `NAKAMA_HTTP_KEY` are set (https also needs
