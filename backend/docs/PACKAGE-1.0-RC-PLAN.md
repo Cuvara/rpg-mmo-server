@@ -3,7 +3,8 @@
 **Status: Approved (owner blanket approval 2026-12-22, relayed by parent run lead).** Date: 2026-12-22.
 The freeze lists, the tier assignments and the target dates below were written as proposals
 and are approved by that blanket approval (gate `owner-approval`, see
-[Human gates](#7-human-gates)); the "proposed" wording below is kept as written. No ADR is edited by this
+[Human gates](#7-human-gates)). Where later sections still say "proposed", read it as approved by that
+blanket approval. No ADR is edited by this
 document; where it touches an ADR it reads it only.
 
 ## 1. Purpose and status
@@ -19,7 +20,7 @@ platform:
 
 For each surface this plan gives: the **freeze list** (what becomes the 1.0 SemVer promise),
 what **stays internal or experimental**, the **known breaking changes** still planned before
-1.0, the **RC exit criteria**, and a **proposed date**. Every entry names its source: the
+1.0, the **RC exit criteria**, and a **target date**. Every entry names its source: the
 repo and path at the planning-time ref, written as plain text because the other repos are
 not linkable from here.
 
@@ -452,17 +453,17 @@ Status column is the state at the planning refs (section 2) unless noted.
 | E5 | CI green on each package's default branch at the RC commit (Netcode `develop`, UnityDots `main`, UIToolkit `main`; hosting-platform `main`; this repo `develop`) | all | green at the planning refs (section 2); must be re-read at the RC commit |
 | E6 | Migration notes from the current 0.x to 1.0 in each CHANGELOG, old and new call side by side | all | dots and uitoolkit have the form (`### Migration` in 0.35.0, `MIGRATION-0.8.md`); netcode has no Migration section for 0.53.0; SGL has none |
 | E7 | CHANGELOG release headings correct (no `[Unreleased]` content that is already tagged) | all | SGL fails today (see 3.5); the other three are clean |
-| E8 | Freeze list and tier assignments approved by the owner, and this document set to `Accepted` | all | **not approved** (gate `owner-approval`) |
+| E8 | Freeze list and tier assignments approved by the owner, and this document set to `Accepted` | all | **approved** by the owner blanket approval of 2026-12-22 (gate `owner-approval`); the status line reads Approved |
 | E9 | Public surface matches the approved list: every type moved to `internal` in 3.1 is done, `README` install sections show the OpenUPM route and the current version | netcode, dots, uitoolkit | open |
 | E10 | Docs agree with the source: dots `ROADMAP.md` and `SUPPORT-MATRIX.md` reconciled (3.2); `documentationUrl` set in `package.json` (empty in all three) | dots, others | open |
 | E11 | Hosting contract: freeze list re-based on `origin/main` (0.19.0 or later), pending-owner-decision items in 3.4 decided, `info.version` set to the RC value | hosting | open |
 | E12 | SGL: client-reference gap in 3.5 decided, contract version decision made, `contract-baseline.txt` regenerated if the contract changes (`SGL_CONTRACT_REGEN=1`) | SGL | open |
 | E13 | RC soak: the RC tags pinned in `IndieRPGMMOAdventure` (pin-bump) and in the hosting builder, with no contract or API change between RC and 1.0 other than fixes | all | open |
 
-## 5. Proposed target dates (needs owner approval)
+## 5. Target dates (approved 2026-12-22)
 
-**All dates below are proposals. None is approved. They need the owner's approval at gate
-`owner-approval`.**
+**The dates below were written as proposals and are approved by the owner blanket approval of
+2026-12-22 (gate `owner-approval`).**
 
 Inputs, and how reliable each is:
 
@@ -476,9 +477,9 @@ Inputs, and how reliable each is:
 - OpenUPM review latency is not known to me; the plan assumes it needs time and puts the submission
   early.
 
-| Date (proposed) | Milestone | Reason |
+| Target date | Milestone | Reason |
 |-----------------|-----------|--------|
-| 2027-01-12 (Tue) | Gate `owner-approval`: freeze list, tiers and these dates approved; this document becomes `Accepted` | Leaves the pre-RC work below its own four weeks, and decides the open questions of section 3 before code moves |
+| 2027-01-12 (Tue) | Gate `owner-approval`: freeze list, tiers and these dates were approved early, by the blanket approval of 2026-12-22; this date is the latest point to decide the open questions of section 3 | Leaves the pre-RC work below its own four weeks, and decides the open questions of section 3 before code moves |
 | 2027-01-15 (Fri) | Next 0.x tags carrying `LICENSE` (netcode, uitoolkit) and the install docs; owner opens the OpenUPM PRs | The listing is an exit criterion (E2) and its lead time is unknown, so it should not wait for the RC |
 | 2027-01-15 to 2027-02-05 | Pre-RC work: trim public surface (E9), migration notes (E6), SUPPORT-POLICY and compatibility matrix (E3, E4), hosting and SGL decisions (E11, E12) | Everything that is a breaking change must land before the RC, not after |
 | **2027-02-08 (Mon) or 2027-02-09 (Tue)** | **RC cut.** Pre-release tags on all three packages, SGL and the contract, in Sprint 10 | About two weeks before launch, so the platform launches on code that has had an RC soak |
@@ -510,7 +511,7 @@ Agents prepare; the owner decides and pushes.
 
 | Gate | Who | What |
 |------|-----|------|
-| `owner-approval` | owner | Approves the freeze lists and tier assignments of section 3, the unresolved decisions named there (encoding default, Crypto and Json visibility, hosting `/v0` prefix and scopes, SGL package id and licence, engine contract version, client-reference baseline gap) and the dates of section 5. Until then this document stays **Proposed** and no RC work that depends on it starts. |
+| `owner-approval` | owner | Approves the freeze lists and tier assignments of section 3, the unresolved decisions named there (encoding default, Crypto and Json visibility, hosting `/v0` prefix and scopes, SGL package id and licence, engine contract version, client-reference baseline gap) and the dates of section 5. Met by the owner blanket approval of 2026-12-22: this document is **Approved**. |
 | `tag-push` | owner only | Every tag: the 0.x tags that carry `LICENSE`, the RC tags and the 1.0 tags, for each package and for SGL. Tags trigger each package's `release.yml` (for UnityDots and UIToolkit this includes an npm publish to GitHub Packages that cannot be undone; read each `release.yml` before the first tag). No agent tags, releases or publishes. |
 | `openupm-submission` | owner | Opens the pull request to `openupm/openupm` for each package from the prepared `Documentation~/OPENUPM.md`. No agent opens an outward PR. |
 | `rc-promotion` (proposed addition) | owner | Go or no-go to turn the RC into 1.0 after the soak. The brief names the three gates above; this fourth one is proposed here because 1.0 must not tag itself. |
