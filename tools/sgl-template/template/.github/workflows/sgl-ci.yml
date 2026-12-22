@@ -47,56 +47,103 @@ jobs:
     name: Banned-API scan (sgl-scan)
     runs-on: ubuntu-latest
     env:
-      SGL_SCAN_TOKEN: ${{ secrets.SGL_SCAN_TOKEN }}
+      # The all-zero digest is a placeholder: the platform replaces it with the digest of the
+      # published public sgl-scan image (publish gate). While it is unreplaced the job fails on purpose.
+      # A customer may override the image with the repository variable SGL_SCAN_IMAGE.
+      SGL_SCAN_IMAGE: ${{ vars.SGL_SCAN_IMAGE || 'ghcr.io/cuvara/sgl-scan@sha256:0000000000000000000000000000000000000000000000000000000000000000' }}
     steps:
-      - name: Check token
-        id: gate
-        run: |
-          if [ -z "$SGL_SCAN_TOKEN" ]; then
-            # Deliberately not a failure: customers without the token still get the tests.
-            # The skip is made visible instead.
-            echo "::warning::sgl-scan SKIPPED: SGL_SCAN_TOKEN not set (Cuvara/hosting-platform is private). Ask the platform for a read token to enable it."
-            echo "sgl-scan SKIPPED: SGL_SCAN_TOKEN not set" >> "$GITHUB_STEP_SUMMARY"
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        if: steps.gate.outputs.run == 'true'
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        if: steps.gate.outputs.run == 'true'
-        with:
-          dotnet-version: 10.0.x
-      - name: Fetch sgl-scan at the pinned commit
-        if: steps.gate.outputs.run == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-          repository: Cuvara/hosting-platform
-          ref: 9f26f40884c274eaccb92fd3e11e0e23e8d8c909
-          token: ${{ secrets.SGL_SCAN_TOKEN }}
-          path: .sgl-scan-src
-          sparse-checkout: builder/sgl-scan
-      - name: Run sgl-scan
-        if: steps.gate.outputs.run == 'true'
-        # Exit codes: 0 clean, 1 findings, 2 error. sgl-scan at this pin wants a folder named
-        # Shared.GameLogic (or one that contains it), so the package folder is copied under that name.
-        # The scanner is moved out of the workspace and built under $RUNNER_TEMP, so no
-        # Directory.Build.props, Directory.Packages.props or NuGet.config of the customer reaches its build.
+      # Never skips and never warns-and-passes: an unpinned or placeholder image reference fails the job.
+      - name: Check image reference
         run: |
-          mv .sgl-scan-src "$RUNNER_TEMP/sgl-scan-src"
-          mkdir -p "$RUNNER_TEMP/sgl-scan-in"
-          cp -a "$UNITY_PROJECT/$SGL_PATH" "$RUNNER_TEMP/sgl-scan-in/Shared.GameLogic"
-          cd "$RUNNER_TEMP"
-          dotnet run --project "$RUNNER_TEMP/sgl-scan-src/builder/sgl-scan/src/SglScan" -- "$RUNNER_TEMP/sgl-scan-in"
+          fail() {
+            echo "::error::sgl-scan image reference rejected: $1"
+            echo "sgl-scan FAILED: $1" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          if ! printf '%s' "$SGL_SCAN_IMAGE" | grep -Eq '^[^@[:space:]]+@sha256:[0-9a-f]{64}$'; then
+            fail "SGL_SCAN_IMAGE '$SGL_SCAN_IMAGE' must be pinned by digest (name@sha256:<64 hex>). Set the repository variable SGL_SCAN_IMAGE to ghcr.io/cuvara/sgl-scan@sha256:<digest>."
+          fi
+          if printf '%s' "${SGL_SCAN_IMAGE##*@sha256:}" | grep -Eq '^0{64}$'; then
+            fail "placeholder digest not replaced yet (all zeros). Set the repository variable SGL_SCAN_IMAGE to ghcr.io/cuvara/sgl-scan@sha256:<digest> of the published image."
+          fi
+      # Exit codes: 0 clean, 1 findings, 2 usage or compile error. The step propagates the container exit code.
+      # sgl-scan wants a folder named Shared.GameLogic (or one that contains it), so the package folder is
+      # mounted read-only under that name. The container has no network and a read-only root filesystem,
+      # so nothing of the customer's build configuration reaches the scanner.
+      - name: Run sgl-scan
+        run: |
+          host_dir="$GITHUB_WORKSPACE/$UNITY_PROJECT/$SGL_PATH"
+          if [ ! -d "$host_dir" ]; then
+            echo "::error::SGL_PATH folder '$UNITY_PROJECT/$SGL_PATH' does not exist. Set UNITY_PROJECT and SGL_PATH at the top of this workflow."
+            exit 1
+          fi
+          host_dir="$(cd "$host_dir" && pwd)"
+          set +e
+          docker run --rm --network none --read-only \
+            -v "$host_dir:/scan/Shared.GameLogic:ro" \
+            "$SGL_SCAN_IMAGE" /scan
+          rc=$?
+          set -e
+          echo "sgl-scan exit code: $rc (0 clean, 1 findings, 2 usage or compile error)" >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
 
   unity-client:
     name: Unity client compile check (customer gate)
     runs-on: ubuntu-latest
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
     steps:
-      - name: Placeholder
+      - name: Check Unity secrets
         run: |
-          echo "This job is the customer's own gate: it must prove that the Unity client still compiles against the embedded SGL package."
-          echo "Wire it to your Unity build or compile workflow (for example game-ci/unity-builder). The platform does not run it for you."
+          missing=""
+          [ -n "$UNITY_LICENSE" ] || missing="$missing UNITY_LICENSE"
+          [ -n "$UNITY_EMAIL" ] || missing="$missing UNITY_EMAIL"
+          [ -n "$UNITY_PASSWORD" ] || missing="$missing UNITY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Unity client compile check cannot run, missing repository secrets:$missing. This job is the customer gate: a hosted customer CI must prove that the Unity client compiles against the embedded SGL. Set the secrets as described in https://game.ci/docs/github/activation"
+            echo "Unity client compile check FAILED: missing secrets:$missing (see https://game.ci/docs/github/activation)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          lfs: false
+      - name: Read Unity version
+        id: unity
+        run: |
+          version_file="$UNITY_PROJECT/ProjectSettings/ProjectVersion.txt"
+          if [ ! -f "$version_file" ]; then
+            echo "::error::$version_file not found. Set UNITY_PROJECT at the top of this workflow to the folder of the Unity project."
+            exit 1
+          fi
+          version="$(tr -d '\r' < "$version_file" | sed -n 's/^m_EditorVersion:[[:space:]]*//p' | head -n1 | tr -d '[:space:]')"
+          if [ -z "$version" ]; then
+            echo "::error::No m_EditorVersion value in $version_file."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ env.UNITY_PROJECT }}/Library
+          key: Library-${{ runner.os }}-${{ hashFiles(format('{0}/Packages/packages-lock.json', env.UNITY_PROJECT)) }}
+          restore-keys: |
+            Library-${{ runner.os }}-
+      # A player build compiles every script assembly of the project, including the embedded SGL package,
+      # so a compile error fails the job. The build output is not uploaded.
+      - name: Compile the Unity client
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.UNITY_PROJECT }}
+          unityVersion: ${{ steps.unity.outputs.version }}
+          targetPlatform: StandaloneLinux64
+          versioning: None
+          allowDirtyBuild: true
