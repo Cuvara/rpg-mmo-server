@@ -1,0 +1,16 @@
+# First hold attempt. Copied from the operator terminal output: the run wrote
+# hold-set.log/hold-set.json, which the second (successful) attempt overwrote.
+2026-12-22T17:13:16.314Z
+present /var/lib/rpg-deploy-control/deploy-hold
+absent /home/gha-runner/deploy-hold
+set_exit=3
+{"status": "existing_hold_refused", "path": "/var/lib/rpg-deploy-control/deploy-hold", "contents": "owner=cohost-load\ntask=q2-cohost-load\nexpires=2026-12-22T17:32:49Z\nnote=registered session 2\n"}
+owner=cohost-load
+task=q2-cohost-load
+expires=2026-12-22T17:32:49Z
+note=registered session 2
+40
+# Read-only poll of the hold path afterwards (90 s interval):
+owner=cohost-load task=q2-cohost-load expires=2026-12-22T17:32:49Z note=registered session 2 17:13:57
+ABSENT 17:15:29
+# 2026-12-22T17:15:55Z: last five develop cd.yml runs completed/success; 29 containers running.

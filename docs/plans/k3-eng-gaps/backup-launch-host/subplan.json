@@ -1,0 +1,73 @@
+{
+ "schema": "rpg-factory.pipeline-subplan/1",
+ "plan": "C:\\Users\\duycu\\.claude\\plans\\s8-k3-eng-gaps.plan.json",
+ "task": "backup-launch-host",
+ "subtasks": [
+  {
+   "id": "timer-install",
+   "kind": "test",
+   "placement": "shared",
+   "grade": "heavy",
+   "grade_reason": "data backup on a shared live host (db-backup-restore, shared-infra): a wrong drop-in, recipient or env file loses or leaks tenant data and the R8 burn-in runs on the same host",
+   "objective": "Load rpg-factory:factory-core then rpg-factory:server-ops (mode implement). Work only in your paths; do NOT commit (the task lead commits). Python: 'C:\\Users\\duycu\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe'. Never kill processes by image name (no taskkill /IM, no pkill by name); stop only your own PID tree. Human gates db-backup-restore and shared-infra: owner blanket approval relayed by the run lead, test VM only. Announce each gated command in one line before running it.\n\nREAD FIRST: backend/deploy/docs/PILOT-ONBOARDING.md step 1.2 (hold) and step 5 (5.1 exactly), TENANTS.md (provision, Secrets at rest, Restore a tenant), DISASTER-RECOVERY.md 'Per-tenant backups', backend/deploy/tenant/backup-tenants.sh, backend/deploy/systemd/rpg-tenant-backup.{service,timer}, rpg-notify-failure@.service, tenant-backup.env.example, the drill records 2026-12-14-tenant-backups.md and 2026-12-15-tenant-restore.md, and the record pattern plus hold.py of 2026-12-20-tenant-secrets.md and its directory.\n\nACCESS (set up by the task lead): ssh with the operator key used in the earlier drill records, -o BatchMode=yes, user ubuntu, host = the cloud test VM address used in the earlier drill records. Use the address in commands only, never in a file you write. The task lead added a temporary SSH ingress rule; do not add, change or revoke any security-group rule.\n\nFACTS the task lead found (verify): the VM deploy checkout is /home/ubuntu/rpg-mmo-server at 358aad27 (same as this branch base); its tenant/state is not readable by ubuntu without sudo. Root disk 48G, 6.7G free (86%). /etc/systemd/system has rpg-tenant-retired-prune.{service,timer} and a .service.d drop-in but no rpg-tenant-backup or rpg-notify-failure units. /etc/rpg-mmo has offsite.env and offsite-recipients.txt (the host offsite config; never print values) but no tenant-backup.env. Hold dir /var/lib/rpg-deploy-control exists (no hold at 17:01Z). R8 burn-in runs on this host until 2026-12-24T02:33Z (rpg-burn-in-collect.timer hourly): no heavy I/O.\n\nSTEPS. First write the plan section of backend/deploy/docs/drills/2026-12-23-tenant-backup-launch-host.md (before any VM change): state found, the expected values (units, drop-ins, env file keys by name, timer next run in the 04:45-04:55 UTC window of 2026-12-23, expected first scheduled set: 3 age ciphertexts + manifest per tenant), safety and cleanup. The file date follows the plan; execution starts 2026-12-22 UTC. Then: (1) check the last develop CD runs are finished (gh run list --workflow cd.yml --branch develop --limit 5), check both hold paths (DEPLOY_HOLD_FILE via gh variable list, legacy /home/gha-runner/deploy-hold), take the hold with a copied hold.py (owner backup-launch-host, task s8-k3-eng-gaps/backup-launch-host, a short expiry); record the set line. Capture a baseline of every container (id, state, start time, restart count, image) as before.json. (2) tenant.sh list (sudo as needed): if no tenant is registered, provision a throwaway tenant id 'bklaunch' with the normal provisioner from the VM deploy checkout (tenant.sh provision bklaunch --apply, TLS default, no --firewall, no endpoint) and start it (tenant.sh start bklaunch --apply; reuse existing local images, build nothing heavy; if the plugin is missing use --build-plugin only if it is light, otherwise record the blocker). Confirm healthy with tenant.sh status. It stays registered: the scheduled run must back it up and Part B seeds it later. (3) Install the three units only if missing (PILOT-ONBOARDING 5.1 commands, from the VM deploy checkout). Create /etc/rpg-mmo/tenant-backup.env root-only 0600 from the example with TENANT_OFFSITE_S3_BASE = the host offsite S3 URI from offsite.env plus '/tenants' (same per-tenant layout as the 2026-12-14 and 2026-12-15 drills) and OFFSITE_AGE_RECIPIENTS_FILE=/etc/rpg-mmo/offsite-recipients.txt or OFFSITE_AGE_RECIPIENTS from it, plus the AWS region if offsite.env carries one; compose it on the VM with sed/awk so no value is printed. Prove the recipients are public only (each line starts 'age1' or is an ssh public key; grep -c 'AGE-SECRET-KEY' on the env file, recipients file and /etc/rpg-mmo must be 0; record counts only). Never put RPG_DEPLOY_DIR in the env file. (4) Drop-ins exactly as step 5.1 says: sudo systemctl edit (or write /etc/systemd/system/<unit>.d/override.conf with the same content non-interactively) for rpg-tenant-backup.service and rpg-notify-failure@.service with Environment=\"RPG_DEPLOY_DIR=<pwd -P of the VM deploy dir>\"; daemon-reload; record systemctl show rpg-tenant-backup.service -p Environment -p EnvironmentFiles -p DropInPaths and systemctl show rpg-notify-failure@rpg-tenant-backup.service.service -p Environment -p DropInPaths (env-file path only, never contents). Do not continue if a path is wrong. Also run the dry run 'bash tenant/backup-tenants.sh --tenant bklaunch' with the env file exported in a sudo child shell so the plan prints the full off-host path; record it with the bucket redacted to '<offsite>'. (5) sudo systemctl enable --now rpg-tenant-backup.timer; record systemctl list-timers rpg-tenant-backup.timer --no-pager and systemctl show rpg-tenant-backup.timer -p NextElapseUSecRealtime -p LastTriggerUSec. Do NOT start the service on demand. (6) after.json container comparison (only bklaunch containers new), burn-in collector timer last/next and newest sample show no gap; release the hold (record the clear line). Leave the timer enabled and bklaunch running. Remove drill-only temp files on the VM except what Part A observation needs (say what stays). (7) Record results with UTC times and a 'Pending: scheduled run' section the next subtask fills, plus residual risk (for example K1 condition 4 second recipient/identity copy: confirm or record open, cross-store consistency, disk headroom). Evidence files go in backend/deploy/docs/drills/2026-12-23-tenant-backup-launch-host/. RULE: the record and its directory contain NO IP address, host name, bucket name, account id, rule id or secret: grep -rnE '([0-9]{1,3}\\.){3}[0-9]{1,3}|s3://[a-z0-9]|ec2-|compute\\.amazonaws|ip-[0-9]+-|AGE-SECRET-KEY|[0-9]{12}' on the record and directory and fix every hit. If a script or unit needs a fix, do not change it: stop and report the exact defect to the task lead. Report: gated commands run, UTC windows, hold lines, systemctl show output, timer next run, tenants, container diff, anything not done with the reason.",
+   "paths": [
+    "backend/deploy/docs/drills/2026-12-23-tenant-backup-launch-host.md",
+    "backend/deploy/docs/drills/2026-12-23-tenant-backup-launch-host/"
+   ],
+   "checks": [
+    "deploy hold set before and cleared after the VM step, both lines recorded",
+    "systemctl show output proves both drop-ins point at the actual deploy directory before the timer is enabled",
+    "timer enabled, list-timers next run recorded; no on-demand start",
+    "redaction grep on the record and directory: 0 hits"
+   ],
+   "acceptance": [
+    "rpg-tenant-backup.timer enabled on the cloud test VM with verified drop-ins",
+    "at least one registered tenant exists for the scheduled run"
+   ]
+  },
+  {
+   "id": "timer-observe",
+   "kind": "test",
+   "placement": "shared",
+   "deps": ["timer-install"],
+   "grade": "heavy",
+   "grade_reason": "reads backup results on a shared live host under a deploy hold; a wrong reading of the manifest or a leaked object name is costly",
+   "objective": "Load rpg-factory:factory-core then rpg-factory:server-ops (mode implement). Work only in your paths; do NOT commit. Same access, Python and kill rules as subtask timer-install (read its section of the record first). Run only after the scheduled run window (2026-12-23 04:45-04:55 UTC plus the run time). Take the hold (copied hold.py, record lines), then record the first timer-triggered run of rpg-tenant-backup.service: systemctl show rpg-tenant-backup.timer -p LastTriggerUSec -p NextElapseUSecRealtime, systemctl show rpg-tenant-backup.service -p Result -p ExecMainStatus -p ExecMainStartTimestamp -p ExecMainExitTimestamp, the journal summary (sudo journalctl -u rpg-tenant-backup.service --since <window> --no-pager, redacted: bucket to '<offsite>', encrypted object names to their prefix), proof it was timer-triggered not on demand (journal 'Triggering' line or the timer LastTrigger matching the service start), the newest run manifest under /var/backups/rpg-mmo-tenants/runs/ (every row: tenant, step, result, offsite_set_id), the off-host object count of that set (aws s3 ls on the VM with its instance role: count and sizes only, names redacted to prefix) and the set manifest.txt line count. Expected: exit 0, Result=success, 3 ciphertexts + manifest.txt for bklaunch. If the run failed, record the failure exactly and report to the task lead; do not start the service by hand. Confirm the timer is still enabled with the next run on 2026-12-24. Release the hold. Fill the record's 'Scheduled run' section, update its residual risk, and run the same redaction grep as timer-install (0 hits).",
+   "paths": [
+    "backend/deploy/docs/drills/2026-12-23-tenant-backup-launch-host.md",
+    "backend/deploy/docs/drills/2026-12-23-tenant-backup-launch-host/"
+   ],
+   "checks": [
+    "one scheduled (timer-triggered) run recorded with exit 0 and a manifest",
+    "hold lines recorded",
+    "redaction grep: 0 hits"
+   ],
+   "acceptance": [
+    "one recorded scheduled run with its manifest, object count and exit status"
+   ]
+  },
+  {
+   "id": "restore-run",
+   "kind": "test",
+   "placement": "shared",
+   "deps": ["timer-observe"],
+   "grade": "heavy",
+   "grade_reason": "data restore on a shared live host with tight disk (db-backup-restore): a wrong restore target or a full disk loses tenant or burn-in data",
+   "objective": "Load rpg-factory:factory-core then rpg-factory:server-ops (mode implement). Work only in your paths; do NOT commit. Same access, Python and kill rules as timer-install. Heavy I/O only after 2026-12-24T02:33Z (R8 burn-in end) unless the task lead says otherwise. READ: backend/docs/TIER-SIZING.md, the game-state schema (GameServer/Persistence/Migrations under backend/gameserver-dotnet) and the Nakama tables the 2026-12-15 restore drill seeded, TENANTS.md 'Restore a tenant', restore-tenant.sh, the 2026-12-15 restore record (helpers load_data/checks), the 2026-12-23 launch-host record. FIRST, before any seeding, write the plan section of backend/deploy/docs/drills/2026-12-24-tenant-restore-realistic.md (file date follows the plan): the target set size and its basis (accounts, characters and state for the largest offered plan's player figure with retained history, from TIER-SIZING.md and the schema; not smaller than 100x the 12.5 MB of 2026-12-15, so >= 1.25 GB plaintext, unless the basis says otherwise), expected RPO and RTO with the reason, the disk budget (free disk now: about 6.7 GB on the root volume at 2026-12-22; count source DB growth, local dumps, ciphertexts, the restore tenant's DB copy, the download work directory, WAL; use /dev/shm for the identity only; if the budget does not fit with a safety margin, reduce to the largest size that fits, say why, and tell the task lead before seeding), safety and cleanup. Check disk-hygiene state and df before seeding. Seed bklaunch's gamestate and Nakama data with a script in backend/deploy/docs/drills/2026-12-24-tenant-restore-realistic/ (synthetic data only); record counts and md5 per table (as the 2026-12-15 helpers do) and the last-write time. Take the hold for every VM step. Run a backup of that size: an on-demand 'sudo systemctl start rpg-tenant-backup.service' (loads the env file; backs up every registered tenant) or the next timer run; record set id, plaintext and ciphertext sizes. Provision a second throwaway tenant id on the same VM for the restore; restore-tenant.sh needs the same tenant id as the source for the offsite prefix, so read restore-tenant.sh and choose the documented way to restore set X of bklaunch into a different id (for example TENANT_OFFSITE_S3_BASE/prefix override or a copy), and if the script cannot do it, stop and report the exact gap to the task lead (a script fix with a test is the task lead's call). The age identity comes from the owner PC only, into /dev/shm 0600 on the VM, shredded right after (ask the task lead where it is; never print, log or commit it). Run restore-tenant.sh dry run then --apply, then the counts/md5 checks, then the sealed smoke (TENANTS.md snippet with -sealed -encoding proto); record RPO, RTO, set size, counts before and after, SMOKE. Cleanup: stop, down --volumes and deprovision the restore tenant and bklaunch (purge per TENANTS.md if needed), remove seeded data, local dumps and work dirs, keep the timer enabled, confirm df back near the start value, release the hold. Redaction grep as timer-install: 0 hits.",
+   "paths": [
+    "backend/deploy/docs/drills/2026-12-24-tenant-restore-realistic.md",
+    "backend/deploy/docs/drills/2026-12-24-tenant-restore-realistic/"
+   ],
+   "checks": [
+    "target size and expected RPO/RTO written before the run; measured set size meets the target",
+    "restore SMOKE=PASS sealed; row counts equal before and after",
+    "hold lines recorded",
+    "redaction grep: 0 hits"
+   ],
+   "acceptance": [
+    "tenant restore drill at the recorded realistic size with RPO, RTO and SMOKE=PASS",
+    "throwaway tenants and seeded data cleaned up; the timer stays enabled"
+   ]
+  }
+ ]
+}
