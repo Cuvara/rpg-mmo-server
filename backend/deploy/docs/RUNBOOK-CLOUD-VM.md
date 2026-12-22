@@ -173,6 +173,13 @@ sets it). On this stack `ALERTMANAGER_DISCORD_WEBHOOK_URL` is set in `.env` (fou
 delivering on 2026-12-14, [alerting drill](drills/2026-12-14-alerting.md)). When it is
 unset, alerts stay in the Alertmanager UI at `127.0.0.1:9093`.
 
+Alertmanager runs on this VM, so it cannot report the VM itself going down. The external
+`host-down-probe.yml` workflow (GitHub-hosted runners, repository secrets `HOST_PROBE_TARGET` and
+`HOST_PROBE_WEBHOOK_URL`) is written to cover that case by probing the public gateway port. It is not
+deployed or drilled on this VM yet: set-up and drill are in
+[ONCALL.md](ONCALL.md#host-down-probe-setup), design in
+[MONITORING.md](MONITORING.md#host-down-probe).
+
 **Disable** (keeps the data volumes `lgtm-data`, `alertmanager-data`, `alloy-data`):
 
 ```bash
