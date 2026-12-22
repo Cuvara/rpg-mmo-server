@@ -394,3 +394,32 @@ internal static class World3DDrivers
         return history.TryGetAt(7, t, GoldenVectors.Float(c.renderAlpha), out pos);
     }
 }
+
+/// <summary>
+/// One customer-opcode vector (ADR-36). <c>kind</c> selects the operation:
+/// <c>range</c> (the four <c>GameplayOpcodes</c> predicates over <c>opcode</c>) or
+/// <c>push</c> (<c>CommandReply.TryAddPush</c> after <c>priorPushes</c> accepted pushes).
+/// Fields the kind does not use are zero. Push payload byte <c>i</c> is <c>(byte)(i * 7 + 1)</c>.
+/// </summary>
+public sealed class CommandOpcodeCase
+{
+    public string name = "";
+    public string kind = "";
+
+    // range
+    public long opcode;
+    public bool expectedIsCustomerRequest;
+    public bool expectedIsCustomerPush;
+    public bool expectedIsKnownRequest;
+    public bool expectedIsKnownPush;
+
+    // push
+    public int pushBufferLength;
+    public int maxPushes;
+    public int priorPushes;
+    public int priorPayloadLength;
+    public long pushOpcode;
+    public int payloadLength;
+    public bool expectedAccepted;
+    public int expectedPushCount;
+}

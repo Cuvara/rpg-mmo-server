@@ -13,7 +13,7 @@
 RESULT: FEASIBLE. The engine compiles against the class-(a)-only stub with 0 errors.
 
 ## Stub
-SGL source files read:                       46
+SGL source files read:                       50
 SGL source compile errors (control, must be 0): 0
 baseline lines:                              548
 baseline lines found in the SGL sources:     539
