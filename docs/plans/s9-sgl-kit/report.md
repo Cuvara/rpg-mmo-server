@@ -1,4 +1,4 @@
-PASS: PR pending, CI pending (updated after CI settles)
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/645, CI green (15 of 15 checks pass)
 
 # Run report - s9-sgl-kit / server (integration)
 
@@ -85,13 +85,31 @@ Command: `factory-pipeline.py gate s9-sgl-kit.plan.json --allow-same-model`   Re
 - Commands the gate printed: `git push -u origin feat/sgl/sgl-kit`; `gh pr create --base develop --head feat/sgl/sgl-kit --title ... --body-file docs/plans/s9-sgl-kit/report.md`; `gh pr checks <pr> --watch`
 
 ## PR
-- URL: pending
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/645
 - Title: sgl-template: release archive on sgl-v* releases, shipped golden-vector generator, four authoring guides (Sprint 6 epic D: D3, D5, D10)
 - Base: develop   Head: feat/sgl/sgl-kit
 
 ## CI
 Command: `gh pr checks <pr> --watch`
-Pending at commit time.
+| Check | State | Link |
+|---|---|---|
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634379/job/157712422795 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634379/job/157712422985 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634379/job/157709235858 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634173/job/157707219884 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634379/job/157707221786 |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634215/job/157714464745 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634215/job/157707221486 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634379/job/157707221312 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634379/job/157707221748 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634379/job/157708230954 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634379/job/157708230990 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634379/job/157708230922 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634379/job/157707221940 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634379/job/157708231086 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51075634379/job/157708231042 |
+
+Final state: green (head 6f2e81ff85322063eaef8eeb97f57f297ce1c355)
 
 ## Cost
 - Sessions: task leads for d3-release-asset, d5-golden-generator, d10-guides and unity-verify with their implementer and verify sessions, one d3 fix round, and two integrator sessions
