@@ -30,7 +30,7 @@ entries, nothing else:
 | `Packages/com.rpgmmo.shared-gamelogic/` | `backend/gameserver-dotnet/Shared.GameLogic` of the ref, verbatim (every file, including `.meta`, `.asmdef`, `package.json`, `GoldenVectors/`). Default SGL path. |
 | `GameContent/` | `backend/content` of the ref. Default content path. |
 | `SglTools/Shared.GameLogic.Tests/` | `template/SglTools/Shared.GameLogic.Tests` (customer xUnit tests plus the platform-owned `platform/` projects) |
-| `SglTools/README.md`, `SglTools/.gitignore`, `SglTools/sgl-id.sh` | `template/SglTools/` |
+| `SglTools/README.md`, `SglTools/.gitignore`, `SglTools/sgl-id.sh`, `SglTools/sgl-golden.sh` | `template/SglTools/` |
 | `SglTools/sgl-identity.py` | `template/SglTools/sgl-identity.py`, a verbatim copy of `tools/sgl-identity/sgl-identity.py` (the export test asserts byte equality) |
 | `SglTools/engine-contract.txt` | generated (see below) |
 | `.github/workflows/sgl-ci.yml` | `template/.github/workflows/sgl-ci.yml` |
@@ -194,7 +194,7 @@ It reads git objects only. As long as the customer has not edited the package, t
 - A customer `NuGet.config` or `global.json` above `SglTools/Shared.GameLogic.Tests/platform/` is not shadowed for
   local runs. The platform's own `Directory.Build.props`, `Directory.Build.targets` and `Directory.Packages.props`
   only cover files below `platform/`. The hosted platform build ignores customer build files anyway.
-- Golden vector generators are not shipped. The tests replay the vector files in the package's `GoldenVectors/`.
+- Golden vector generators are shipped for seven files (`vec2`, `movement`, `combat`, `validation`, `motor3d`, `projectile`, `hitbox_rewind`), run with `SglTools/sgl-golden.sh`. `aoi.json` and `snapshot_merger.json` have no generator and are replay-only.
 - The unity-client CI job is a placeholder, and the sgl-scan job has not run in real CI.
 - `Shared.GameLogic.csproj` inside the package is exported only to keep the tree id identical. Platform builds and
   the customer tests never use it; they use `SglTools/Shared.GameLogic.Tests/platform/Sgl.Platform.csproj`.

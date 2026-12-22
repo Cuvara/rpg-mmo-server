@@ -2,7 +2,9 @@
 # Check for tools/sgl-template/export.sh. Exports HEAD to a temp dir and asserts the exact embeddable layout,
 # the SGL identity (tree id equality, sgl-id.sh with default and explicit paths, the content id from
 # sgl-identity.py: verbatim copy, --check passes, same id as the engine), engine-contract.txt,
-# relative out-dir handling, the refusal cases and (if dotnet exists) the customer tests.
+# relative out-dir handling, the refusal cases and (if dotnet exists) the customer tests,
+# golden-vector drift detection/restoration (including a moved package), and a scratch rule-change
+# demo that fails stale replays, regenerates vectors, passes replays and builds netstandard2.1.
 # Usage: bash tools/sgl-template/tests/export_test.sh      (any cwd inside the repo)
 set -euo pipefail
 
@@ -35,7 +37,8 @@ expected_files() {
     git ls-tree -r --name-only "HEAD:$SGL" | sed "s|^|$PKG/|"
     git ls-tree -r --name-only HEAD:backend/content | sed 's|^|GameContent/|'
     git ls-tree -r --name-only "HEAD:$TPL/SglTools/Shared.GameLogic.Tests" | sed 's|^|SglTools/Shared.GameLogic.Tests/|'
-    printf '%s\n' SglTools/README.md SglTools/.gitignore SglTools/sgl-id.sh SglTools/sgl-identity.py SglTools/engine-contract.txt \
+    # Generator/ sources are already included by the recursive test-folder listing above.
+    printf '%s\n' SglTools/README.md SglTools/.gitignore SglTools/sgl-id.sh SglTools/sgl-identity.py SglTools/sgl-golden.sh SglTools/engine-contract.txt \
       .github/workflows/sgl-ci.yml
   } | LC_ALL=C sort
 }
@@ -226,6 +229,10 @@ check "unknown-ref-fails" "$([ "$rc" -ne 0 ] && [ ! -e "$work/badref" ] && echo 
 # --- customer tests ---
 dotnet_note=""
 if command -v dotnet >/dev/null 2>&1; then
+  # Preserve committed, pristine exports before the test builds create bin/ and obj/.
+  cp -a "$out" "$work/golden"
+  cp -a "$out" "$work/rule"
+
   # dotnet_check <name> <dir> <log> [extra dotnet args...]
   dotnet_check() {
     local name="$1" dir="$2" log="$3" drc line p f
@@ -249,10 +256,100 @@ if command -v dotnet >/dev/null 2>&1; then
   pkg_status="$(cd "$out" && git status --porcelain --untracked-files=all -- "$PKG")"
   check "dotnet-test-leaves-package-clean" "$([ -z "$pkg_status" ] && echo 0 || echo 1)" \
     "$(printf '%s' "$pkg_status" | head -n 3)"
+
+  # golden_check <name> <dir> <log> [sgl-golden args...]
+  golden_check() {
+    local name="$1" dir="$2" log="$3" grc
+    shift 3
+    if (cd "$dir" && bash SglTools/sgl-golden.sh --check "$@") >"$log" 2>&1; then grc=0; else grc=$?; fi
+    if [ "$grc" -eq 0 ] && grep -Fxq 'sgl-golden: check passed (7 files identical)' "$log"; then
+      grep -Fx 'sgl-golden: check passed (7 files identical)' "$log"
+      ok "$name"
+    else
+      bad "$name" "exit $grc; expected seven identical generated files"
+      tail -n 20 "$log"
+    fi
+  }
+
+  # Clean regeneration is byte-identical to the engine blobs exported from HEAD, without writes.
+  golden_check "golden-check-clean-export" "$out" "$work/golden-clean.log"
+  pkg_status="$(cd "$out" && git status --porcelain --untracked-files=all -- "$PKG")"
+  check "golden-check-leaves-package-clean" "$([ -z "$pkg_status" ] && echo 0 || echo 1)" \
+    "$(printf '%s' "$pkg_status" | head -n 3)"
+
+  # Negative self-check: flip one hex digit in just one vector, then restore the engine blob.
+  movement="$work/golden/$PKG/GoldenVectors/movement.json"
+  movement_blob="$(git rev-parse "HEAD:$SGL/GoldenVectors/movement.json")"
+  sed '0,/0x00000000/s//0x00000001/' "$movement" >"$work/edited-movement.json"
+  mv "$work/edited-movement.json" "$movement"
+  edited_blob="$(git hash-object --no-filters "$movement")"
+  if (cd "$work/golden" && bash SglTools/sgl-golden.sh --check) >"$work/golden-edited.log" 2>&1; then rc=0; else rc=$?; fi
+  check "golden-check-detects-edited-vector" \
+    "$([ "$edited_blob" != "$movement_blob" ] && [ "$rc" -eq 1 ] && grep -Fxq 'sgl-golden: differs: movement.json' "$work/golden-edited.log" && echo 0 || echo 1)" \
+    "exit $rc: $(tail -n 5 "$work/golden-edited.log")"
+  if (cd "$work/golden" && bash SglTools/sgl-golden.sh) >"$work/golden-restore.log" 2>&1; then rc=0; else rc=$?; fi
+  restored_blob="$(git hash-object --no-filters "$movement")"
+  check "golden-regen-restores-edited-vector" "$([ "$rc" -eq 0 ] && [ "$restored_blob" = "$movement_blob" ] && echo 0 || echo 1)" \
+    "exit $rc; engine $movement_blob restored $restored_blob; $(tail -n 5 "$work/golden-restore.log")"
+  golden_check "golden-check-restored-vector" "$work/golden" "$work/golden-restored-check.log"
+  golden_check "golden-check-moved-sglpath" "$work/moved" "$work/golden-moved.log" --sgl-path Packages/my.sgl
+
+  # Rule-change demo: change only a scratch package, never the engine or committed vectors.
+  rule_constants="$work/rule/$PKG/Components/GameConstants.cs"
+  sed 's/public const float AttackRange = 3\.0f;/public const float AttackRange = 4.0f;/' \
+    "$rule_constants" >"$work/rule-constants.cs"
+  if ! cmp -s "$rule_constants" "$work/rule-constants.cs" \
+     && grep -Eq '^[[:space:]]*public const float AttackRange = 4\.0f;' "$work/rule-constants.cs"; then
+    mv "$work/rule-constants.cs" "$rule_constants"
+    ok "golden-rule-change-edit-applied"
+  else
+    bad "golden-rule-change-edit-applied" "expected AttackRange = 3.0f to change to 4.0f"
+  fi
+  if (cd "$work/rule" && SGL_GOLDEN_REGEN=0 dotnet test \
+      SglTools/Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Platform.csproj --nologo) >"$work/golden-rule-stale.log" 2>&1; then rc=0; else rc=$?; fi
+  line="$(grep -E '(Passed!|Failed!)' "$work/golden-rule-stale.log" | tail -n1 || true)"
+  p="$(printf '%s' "$line" | sed -n 's/.*Passed:[[:space:]]*\([0-9][0-9]*\).*/\1/p')"
+  f="$(printf '%s' "$line" | sed -n 's/.*Failed:[[:space:]]*\([0-9][0-9]*\).*/\1/p')"
+  p="${p:-0}"; f="${f:-0}"
+  echo "golden-rule-change-replay-fails-stale counts: Passed=$p Failed=$f (exit $rc)"
+  if [ "$rc" -ne 0 ] && [ "$f" -gt 0 ]; then
+    ok "golden-rule-change-replay-fails-stale"
+  else
+    bad "golden-rule-change-replay-fails-stale" "exit $rc passed=$p failed=$f; expected failing replays"
+    tail -n 20 "$work/golden-rule-stale.log"
+  fi
+
+  if (cd "$work/rule" && bash SglTools/sgl-golden.sh) >"$work/golden-rule-regen.log" 2>&1; then rc=0; else rc=$?; fi
+  cat "$work/golden-rule-regen.log"
+  check "golden-rule-change-regen-reports-vector-diff" \
+    "$([ "$rc" -eq 0 ] && grep -Eq 'GoldenVectors/[^[:space:]]+\.json[[:space:]]+\|' "$work/golden-rule-regen.log" && echo 0 || echo 1)" \
+    "exit $rc; expected git diff --stat to name a vector file"
+  SGL_GOLDEN_REGEN=0 dotnet_check "golden-rule-change-replay-passes-after-regen" "$work/rule" "$work/golden-rule-replay.log"
+  golden_check "golden-rule-change-check-passes" "$work/rule" "$work/golden-rule-check.log"
+
+  # The platform project pins C# 9.0 and compiles the modified package source for Unity's API surface.
+  if (cd "$work/rule" && dotnet build SglTools/Shared.GameLogic.Tests/platform/Sgl.Platform.csproj \
+      --nologo --framework netstandard2.1) >"$work/golden-rule-build.log" 2>&1; then rc=0; else rc=$?; fi
+  if [ "$rc" -eq 0 ]; then
+    ok "golden-rule-change-sgl-compiles-netstandard21"
+  else
+    bad "golden-rule-change-sgl-compiles-netstandard21" "exit $rc (platform LangVersion=9.0)"
+    tail -n 20 "$work/golden-rule-build.log"
+  fi
+
+  # JSON-only regeneration needs no identity update; the scratch .cs rule edit does.
+  if [ -n "$py" ]; then
+    if (cd "$work/rule" && "$py" SglTools/sgl-identity.py --sgl-dir "$PKG" --write \
+        && "$py" SglTools/sgl-identity.py --sgl-dir "$PKG" --check) >"$work/golden-rule-identity.log" 2>&1; then rc=0; else rc=$?; fi
+    check "golden-rule-change-identity-check-passes" "$rc" "exit $rc: $(tail -n 5 "$work/golden-rule-identity.log")"
+  else
+    echo "NOT_RUN golden-rule-change-identity-check-passes: no working Python 3 (set PYTHON=)"
+  fi
 else
   echo "NOT_RUN dotnet-test: dotnet not on PATH"
   dotnet_note=", dotnet-test NOT_RUN"
 fi
 
+echo "NOT_RUN golden-client-replay: Unity EditMode replay is a Unity batch; human step: copy the regenerated package from the scratch rule-change export into a Unity client project's Packages/com.rpgmmo.shared-gamelogic, open Unity 6000.3.9f1, open Window > General > Test Runner > EditMode, run the golden-vector replay tests such as Netcode ClientExecutedGoldenVectorTests, and expect all tests to pass."
 echo "export_test: $pass passed, $fail failed$dotnet_note$note_identity"
 [ "$fail" -eq 0 ]

@@ -4,7 +4,8 @@ namespace Shared.GameLogic.Tests;
 /// Guards against a vector file that nothing replays. If the engine ships a new file in
 /// the SGL package's <c>GoldenVectors/</c> and this project has no replay for it, the
 /// conformance gate would silently cover less than it claims. Fails until a replay is
-/// added (engine updates arrive with the matching test update).
+/// added (engine updates arrive with the matching test update). A new vector file needs a
+/// replay here and, if it is generated, a builder in <c>Generator/</c>.
 /// </summary>
 public class VectorCoverageTests
 {
