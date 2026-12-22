@@ -4,7 +4,7 @@ PASS: PR pending, CI pending
 
 Candidate SHA: c3095eccaa51b60d7cc817d74fd509f0d35ce281   (`git rev-parse HEAD` in the QA tree: c3095eccaa51b60d7cc817d74fd509f0d35ce281 - equal)
 QA agent: claude (codex disabled by owner)   Implementers: b-client-inventory, o1-scrape (merged as 0056ce2b and c3095ecc)
-Tree: C:/Workspaces/UnityIndie/feat-platform-builder-r1-int-server
+Tree: ${RPG_FACTORY_WORKSPACE}/feat-platform-builder-r1-int-server
 
 Task base: 2daf9cc7 (merge base with origin/develop). Diff: 24 files, +2582 / -44.
 
@@ -20,7 +20,7 @@ Task base: 2daf9cc7 (merge base with origin/develop). Diff: 24 files, +2582 / -4
 | o1-scrape | Live scrape check on the cloud test VM named with exact commands, graded HUMAN_REQUIRED unless the gate was passed | PASS (criterion) / live check HUMAN_REQUIRED | Commands named in MONITORING.md "Tenant metrics" (targets API, `up{job="tenant"}`, `count by (tenant,service)`, `ss -ltnp`). Live run needs the shared VM slot; requested after the PR. |
 
 ## Checks
-Registry fast tier, `run-checks.py --repo server --repo-path C:/Workspaces/UnityIndie/feat-platform-builder-r1-int-server --tier fast`, evidence run server-20261223T002846-47492-aaff0445.json:
+Registry fast tier, `run-checks.py --repo server --repo-path ${RPG_FACTORY_WORKSPACE}/feat-platform-builder-r1-int-server --tier fast`, evidence run server-20261223T002846-47492-aaff0445.json:
 | Tier | Check | State | Evidence |
 |---|---|---|---|
 | fast | server.gameserver-dotnet/dotnet-build | PASS | exit 0, 19.7 s |
@@ -89,6 +89,11 @@ Final state: pending
 
 ## Live tenant scrape (cloud test VM)
 Pending: requested from the run lead after the PR (needs the VM slot and the measurement deploy hold). Does not block the PR.
+
+## Merge note (develop sync)
+PR 646 was CONFLICTING with develop (358aad27, PRs 644 and 645), so no CI ran on b60abe50. Merge commit 2443d639 merges origin/develop into feat/platform/builder-r1 (no rebase, no force-push). The only conflict was backend/gameserver-dotnet/CHANGELOG.md: both sides' Unreleased "Added" entries were kept (this plan's SGL client inventory entry first, then the develop entries); no line from either side was dropped. backend/deploy/CHANGELOG.md and backend/deploy/docker-compose.yml auto-merged. Nothing else changed. The run lead recorded a delta review PASS for b-client-inventory at 2443d639.
+
+Re-QA at 2443d639: fast tier dotnet-build, go-vet-integration, shell-syntax, compose-config, monitoring-parse PASS; contract filter 28 passed, 3 skipped. Full dotnet-test (4055 tests) failed on network-timing tests under concurrent machine load: run server-20261223T012841 (1 failed: NetworkAdversityTests.MovementDistanceSurvivesJitter), server-20261223T014011 (1 failed: EntityLifecycleTests.AbortedJoin_DoesNotDisturbAnotherPlayersOnlineCount), server-20261223T015553 (5 failed: TransferMapTests, AtomicAdmissionTests, DeltaSnapshotWireTests, EntityIntervalUnderAdversityTests, NetworkAdversityTests). All 45 tests in those classes plus KcpGameplayTests and SealedRefusalNamesItselfTests pass when run alone, and the merge touches none of their files. Linux CI on PR 646 decides.
 
 ## Cost
 - Sessions: 1 integrator session (claude) for this QA pass; an earlier codex integrator session returned BLOCKED for unfinished long checks.
