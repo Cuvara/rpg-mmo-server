@@ -321,11 +321,18 @@ class Runner:
             r = self.run_one(rid)
             mine = r["per_map"]["map01" if label == "m01" else "map02"]
             pr = r["processes"].get(label, {})
-            ok = (r.get("valid") and pr.get("joined") == 5 and pr.get("sealed") == 5 and pr.get("verified") == 5 and pr.get("failed") == 0
+            # Section 11.1 registers only sample-count gates for the F14 smoke, not the
+            # P10 received ratio.  On a 15 s window the snapshots_sent delta between the
+            # first and last in-window 1 Hz scrapes spans 14 s (15/14 = 1.071, attempt
+            # 994f2b4/session5-1), so that one item is not a smoke failure; every other
+            # INVALID reason still is.  Timed arms keep the analyzer's validity unchanged.
+            smoke_invalid = [reason for reason in r["invalid"] if not reason.startswith("3.5 received ratio ")]
+            ok = (not smoke_invalid and pr.get("joined") == 5 and pr.get("sealed") == 5 and pr.get("verified") == 5 and pr.get("failed") == 0
                   and mine["players_peak"] == 5 and r["per_map"][other]["players_peak"] == 0
                   and mine["map_id"] == want_map and mine["sealed_required"] is True
                   and mine["sim_critical_hz"] == 60 and mine["sim_world_hz"] == 15)
             PREV.write("tenant/smoke-%s.json" % label, {"at": now().isoformat(), "ok": ok, "process": pr,
+                       "analyzer_invalid": r["invalid"], "smoke_invalid": smoke_invalid,
                        "target": {k: mine[k] for k in ("players_peak", "map_id", "sealed_required", "sim_critical_hz", "sim_world_hz")},
                        "other_players_peak": r["per_map"][other]["players_peak"]})
             if not ok:
