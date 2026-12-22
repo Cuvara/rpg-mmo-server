@@ -1,0 +1,16 @@
+{
+  "schema": "rpg.testlab.hostguard.v1",
+  "interval_s": 1.0,
+  "top_n": 10,
+  "samples": 3727,
+  "errors": [],
+  "sampler_cpu_pct_of_host": {
+    "mean": 0.1136,
+    "max": 0.4977
+  },
+  "sweep_ms": {
+    "mean": 23.0,
+    "max": 121.1
+  },
+  "note": "evidence only (INFO); cost is the sampler process, not the WMI provider or the Python reader"
+}
