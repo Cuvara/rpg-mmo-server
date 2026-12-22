@@ -19,7 +19,7 @@ ORIGINAL_URLOPEN = urllib.request.urlopen
 
 def fetch_webhook():
     ssh_host = os.environ["PROBE_SSH_HOST"]
-    key = os.environ.get("PROBE_SSH_KEY", r"C:\Users\duycu\.ssh\oracle_a1")
+    key = os.environ["PROBE_SSH_KEY"]
     try:
         result = subprocess.run(
             [

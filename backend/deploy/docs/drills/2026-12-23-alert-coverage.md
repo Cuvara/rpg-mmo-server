@@ -209,8 +209,10 @@ The only addition is tenant-watch. No control-plane recreate occurred.
 
 Removed: the VM drill archive, extracted shell files, hold helper and drill directory; active local
 probe state; local archive and bytecode scratch. Kept: tenant-watch and its textfile volume, the two
-repository secrets, the evidence snapshot, and the existing temporary SSH ingress rule owned by the
-task lead. The task lead must revoke that SSH rule; this worker did not revoke it.
+repository secrets and the evidence snapshot. The task lead's temporary SSH ingress rule (TCP 22,
+operator /32) was added at 13:59:36 UTC and revoked at 16:16:50 UTC on 2026-12-22 (CloudTrail
+`AuthorizeSecurityGroupIngress` / `RevokeSecurityGroupIngress`); a describe afterwards returned 0
+matching rules. One read-only VM inspection ran at 15:47:34 UTC after the hold was cleared (no mutation).
 No env backup exists because no env edit was made.
 
 The [gated-command ledger](2026-12-23-alert-coverage/gated-commands.md) lists every live command phase, including failed observations.

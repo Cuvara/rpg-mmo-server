@@ -1,7 +1,7 @@
 # Draft comment for #579 (verdict: KEEP OPEN)
 
 Evidence update from the alert coverage drill on the cloud test VM, 2026-12-22 UTC.
-Record: `backend/deploy/docs/drills/2026-12-23-alert-coverage.md`; the follow-up for gaps 1-3 is appended to `backend/deploy/docs/drills/2026-12-15-alert-webhook-coverage.md` (item 4 of the original audit, host down, is the part this drill touches).
+Record: `backend/deploy/docs/drills/2026-12-23-alert-coverage.md`; the follow-up for gaps 1-3 is appended to `backend/deploy/docs/drills/2026-12-15-alert-webhook-coverage.md` (host down, gap 1 of "Gaps and follow-up items" in that file, is the part this drill touches; issue #579 item 4 is the audit as a whole).
 
 **What is now proven**
 - The three rules of this issue were drilled under load in #601 (merged `e37a046`). This drill adds nothing for them.
