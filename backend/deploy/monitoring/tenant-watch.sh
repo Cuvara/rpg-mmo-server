@@ -27,7 +27,7 @@ run_once() {
             if [ -z "${port:-}" ] || [ -z "${path:-}" ] || [ -n "${extra:-}" ]; then
                 echo "tenant-watch: malformed line in $file" >&2; continue
             fi
-            case "$service" in gameserver|gateway) ;; *) echo "tenant-watch: malformed service in $file" >&2; continue ;; esac
+            case "$service" in gameserver|gameserver-map02|gateway|nakama) ;; *) echo "tenant-watch: malformed service in $file" >&2; continue ;; esac
             case "$port" in ''|*[!0-9]*) echo "tenant-watch: malformed port in $file" >&2; continue ;; esac
             [ "$port" -ge 1 ] 2>/dev/null && [ "$port" -le 65535 ] 2>/dev/null || { echo "tenant-watch: port out of range in $file" >&2; continue; }
             case "$path" in /*) ;; *) echo "tenant-watch: malformed path in $file" >&2; continue ;; esac

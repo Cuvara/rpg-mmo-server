@@ -8,6 +8,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 # Loading the script by path would otherwise write tools/sgl-identity/__pycache__/ for it.
@@ -36,6 +37,8 @@ class SglIdentityTests(unittest.TestCase):
         put(self.root, "package.json", '{"version": "1.2.3"}')
         put(self.root, "A.cs", "class A {}\nint x;\n")
         put(self.root, "Sub/B.cs", "class B {}\n")
+        self.contract = os.path.join(self.root, "engine-contract-version")
+        put(self.root, "engine-contract-version", "0.2\n")
 
     def id(self):
         return sgl.compute_id(self.root)
@@ -43,7 +46,9 @@ class SglIdentityTests(unittest.TestCase):
     def run_main(self, *args):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = sgl.main(["--sgl-dir", self.root] + list(args))
+            code = sgl.main(
+                ["--sgl-dir", self.root, "--engine-contract-file", self.contract] + list(args)
+            )
         return code, out.getvalue(), err.getvalue()
 
     def test_known_vector(self):
@@ -125,6 +130,85 @@ class SglIdentityTests(unittest.TestCase):
         put(self.root, "package.json", '{"version": "1.2.4"}')
         self.assertEqual(1, self.run_main("--check")[0])
 
+    def test_engine_contract_bare_format(self):
+        put(self.root, "engine-contract-version", "\n# engine version\n\n0.2\n")
+        self.assertEqual(0, self.run_main("--write")[0])
+        with open(os.path.join(self.root, "SglIdentity.cs"), encoding="utf-8") as handle:
+            self.assertIn('public const string EngineContract = "0.2";', handle.read())
+
+    def test_engine_contract_key_value_format(self):
+        put(self.root, "engine-contract-version", "# customer metadata\nengine_commit=abc\ncontract=0.2\n")
+        self.assertEqual(0, self.run_main("--write")[0])
+        with open(os.path.join(self.root, "SglIdentity.cs"), encoding="utf-8") as handle:
+            self.assertIn('public const string EngineContract = "0.2";', handle.read())
+
+    def test_engine_contract_invalid_value_exits_two(self):
+        for value in ("0", "0.2.1", "contract=", "contract=0.2.1", "-1.2", "0.x", "０.２", "", "# comment\n"):
+            with self.subTest(value=value):
+                put(self.root, "engine-contract-version", value + "\n")
+                code, _, err = self.run_main("--write")
+                self.assertEqual(2, code)
+                self.assertIn(self.contract, err)
+                self.assertFalse(os.path.exists(os.path.join(self.root, "SglIdentity.cs")))
+
+    def test_engine_contract_missing_file_exits_two(self):
+        missing = os.path.join(self.root, "missing-contract")
+        code, _, err = self.run_main("--write", "--engine-contract-file", missing)
+        self.assertEqual(2, code)
+        self.assertIn(missing, err)
+        self.assertIn("--engine-contract-file", err)
+
+    def test_print_does_not_require_engine_contract_file(self):
+        os.remove(self.contract)
+        code, out, err = self.run_main("--print")
+        self.assertEqual(0, code)
+        self.assertEqual(self.id() + "\n", out)
+        self.assertEqual("", err)
+
+    def test_check_fails_when_engine_contract_is_stale(self):
+        self.assertEqual(0, self.run_main("--write")[0])
+        put(self.root, "engine-contract-version", "0.3\n")
+        code, _, err = self.run_main("--check")
+        self.assertEqual(1, code)
+        self.assertRegex(err, r"Fix: python3 \S*sgl-identity\.py --write")
+        put(self.root, "engine-contract-version", "0.2\n")
+        self.assertEqual(0, self.run_main("--check")[0])
+
+    def test_engine_contract_line_does_not_change_id(self):
+        before = self.id()
+        self.assertEqual(0, self.run_main("--write")[0])
+        self.assertEqual(before, self.id())
+        put(self.root, "engine-contract-version", "1.3\n")
+        self.assertEqual(0, self.run_main("--write")[0])
+        self.assertEqual(before, self.id())
+
+    def test_default_engine_contract_resolution_order(self):
+        script_repo = os.path.join(self.root, "engine")
+        cwd = os.path.join(self.root, "customer")
+        script = os.path.join(script_repo, "tools", "sgl-identity", "sgl-identity.py")
+        repo_contract = os.path.join(script_repo, *sgl.DEFAULT_ENGINE_CONTRACT_REL.split("/"))
+        cwd_contract = os.path.join(cwd, *sgl.DEFAULT_ENGINE_CONTRACT_REL.split("/"))
+        sibling_contract = os.path.join(os.path.dirname(script), "engine-contract.txt")
+        put(script_repo, sgl.DEFAULT_ENGINE_CONTRACT_REL, "0.2\n")
+        put(cwd, sgl.DEFAULT_ENGINE_CONTRACT_REL, "0.3\n")
+        put(os.path.dirname(script), "engine-contract.txt", "contract=0.4\n")
+        with mock.patch.object(sgl, "__file__", script), mock.patch.object(sgl.os, "getcwd", return_value=cwd):
+            self.assertEqual(repo_contract, sgl._default_engine_contract_file())
+            os.remove(repo_contract)
+            self.assertEqual(cwd_contract, sgl._default_engine_contract_file())
+            os.remove(cwd_contract)
+            self.assertEqual(sibling_contract, sgl._default_engine_contract_file())
+            os.remove(sibling_contract)
+            self.assertIsNone(sgl._default_engine_contract_file())
+
+    def test_missing_default_engine_contract_exits_two(self):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(sgl, "_default_engine_contract_file", return_value=None):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = sgl.main(["--sgl-dir", self.root, "--write"])
+        self.assertEqual(2, code)
+        self.assertIn("--engine-contract-file", err.getvalue())
+
     def test_check_tolerates_crlf_checkout_of_generated_file(self):
         self.run_main("--write")
         path = os.path.join(self.root, "SglIdentity.cs")
@@ -142,6 +226,7 @@ class SglIdentityTests(unittest.TestCase):
         self.assertIn("generated by tools/sgl-identity, do not edit", text)
         self.assertIn('public const string Id = "' + self.id() + '";', text)
         self.assertIn('public const string Version = "1.2.3";', text)
+        self.assertIn('public const string EngineContract = "0.2";', text)
 
     def _symlink(self, target, rel, directory=False):
         """Create a symlink under the fixture root, or skip where symlinks cannot be made."""

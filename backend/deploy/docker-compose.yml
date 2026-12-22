@@ -483,6 +483,16 @@ services:
       # the defaults keep the production value.
       GATEWAY_CONN_RATE_PER_MIN: ${GATEWAY_CONN_RATE_PER_MIN:-10}
       GATEWAY_CONN_BURST: ${GATEWAY_CONN_BURST:-10}
+      # SGL compatibility check at EnterWorld. The defaults keep today's behaviour.
+      #   GATEWAY_REQUIRE_SGL_ID  true refuses an EnterWorld whose client sends no SGL id or
+      #                           engine contract (legacy clients). false admits them.
+      #   GATEWAY_SGL_MISMATCH    refuse rejects a client whose SGL id or engine contract
+      #                           does not match; warn admits it and only logs and counts
+      #                           the mismatch, for a rollout.
+      # Watch gateway_sgl_compat_total{outcome="not_checked"} go flat before turning require
+      # on. Setting GATEWAY_REQUIRE_SGL_ID=true in production is a human decision.
+      GATEWAY_REQUIRE_SGL_ID: ${GATEWAY_REQUIRE_SGL_ID:-false}
+      GATEWAY_SGL_MISMATCH: ${GATEWAY_SGL_MISMATCH:-refuse}
       # ---------------------------------------------------------------------
       # Gateway-hop TLS (ADR-23) — OFF, and pinned explicitly.
       # ---------------------------------------------------------------------
@@ -961,6 +971,8 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: ${GRAFANA_ANONYMOUS:-false}
       PROMETHEUS_ENV: ${PROMETHEUS_ENV:-${COMPOSE_PROJECT_NAME:-dev}}
       PROMETHEUS_EXTERNAL_URL: ${PROMETHEUS_EXTERNAL_URL:-}
+      PROMETHEUS_RETENTION_TIME: ${PROMETHEUS_RETENTION_TIME:-15d}
+      PROMETHEUS_RETENTION_SIZE: ${PROMETHEUS_RETENTION_SIZE:-20GB}
     # Bind addresses are parameterised for VPS deploys: Grafana defaults to
     # 0.0.0.0 (put it behind a firewall rule / reverse proxy — see
     # docs/MONITORING.md §Deploying to a VPS), while the OTLP ingest and the
@@ -1176,6 +1188,40 @@ services:
       - ./monitoring/tenant-watch.sh:/tenant-watch.sh:ro
       - ${TENANT_WATCH_DIR:-./tenant/watch}:/watch:ro
       - tenant-watch-textfile:/textfile
+
+  # Host networking reaches tenant loopback metrics without publishing a port.
+  # v3.5.0 is an explicit Prometheus 3 LTS assumption; see MONITORING.md.
+  # remote_write targets 127.0.0.1:${PROMETHEUS_PORT}: PROMETHEUS_BIND must be
+  # 127.0.0.1 or 0.0.0.0 while this service runs (a specific other address makes
+  # the receiver unreachable here and samples are dropped).
+  tenant-scrape:
+    profiles: ["tenant-watch"]
+    image: quay.io/prometheus/prometheus:v3.5.0
+    container_name: ${COMPOSE_NAME_PREFIX:-rpg}-tenant-scrape
+    network_mode: host
+    user: "65534:65534"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    deploy:
+      resources:
+        limits:
+          cpus: "${TENANT_SCRAPE_CPU_LIMIT:-0.5}"
+          memory: "${TENANT_SCRAPE_MEM_LIMIT:-256M}"
+          pids: 64
+    # Prometheus expands environment variables in external_labels, not URLs.
+    # Render this one numeric port before exec, into the writable tmpfs.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        sed 's/__PROMETHEUS_PORT__/${PROMETHEUS_PORT:-9090}/g' /etc/prometheus/tenant.yaml > /agent/prometheus.yaml
+        exec /bin/prometheus --agent --config.file=/agent/prometheus.yaml --storage.agent.path=/agent/wal --web.listen-address=127.0.0.1:19190
+    tmpfs:
+      - /agent:rw,noexec,nosuid,nodev,size=128m,uid=65534,gid=65534,mode=0700
+    volumes:
+      - ./monitoring/prometheus-tenant.yaml:/etc/prometheus/tenant.yaml:ro
+      - ${TENANT_WATCH_DIR:-./tenant/watch}:/watch:ro
 
   # ------------------------------------------------------------ log shipping
   # Container logs -> the Loki inside `lgtm`. Two services, one decision: the

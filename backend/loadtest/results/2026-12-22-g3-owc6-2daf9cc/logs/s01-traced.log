@@ -1,0 +1,31 @@
+[10:50:23] run 20261222T035016Z-S01-0ok1: scenario S01 v2 - Bootstrap and readiness: three real clients join one world
+[10:50:33] stack preflight docker ok [server]: docker reachable on the stack host
+[10:50:33] stack preflight stack-sh ok [server]: stack.sh present, has STACK_SCRATCH_EXTRA_ENV, LF line endings
+[10:50:33] stack preflight port-postgres ok [server]: postgres (TCP) port 6432 held by the scratch stack
+[10:50:33] stack preflight port-postgres-game ok [server]: postgres game (TCP) port 6433 held by the scratch stack
+[10:50:33] stack preflight port-redis ok [server]: redis (TCP) port 7399 held by the scratch stack
+[10:50:33] stack preflight port-nakama-grpc ok [server]: nakama grpc (TCP) port 8349 held by the scratch stack
+[10:50:33] stack preflight port-nakama ok [server]: nakama (TCP) port 8350 held by the scratch stack
+[10:50:33] stack preflight port-nakama-console ok [server]: nakama console (TCP) port 8351 held by the scratch stack
+[10:50:33] stack preflight port-nakama-metrics ok [server]: nakama metrics (TCP) port 9500 held by the scratch stack
+[10:50:33] stack preflight port-gateway ok [server]: gateway (TCP) port 9000 held by the scratch stack
+[10:50:33] stack preflight port-game ok [server]: game server (UDP) port 9300 held by the scratch stack
+[10:50:33] stack preflight port-gateway-metrics ok [server]: gateway metrics (TCP) port 9502 held by the scratch stack
+[10:50:33] stack preflight port-gameserver ok [server]: gameserver status (TCP) port 9501 held by the scratch stack
+[10:50:33] stack preflight port-loki ok [server]: loki (TCP) port 4100 free
+[10:50:33] stack preflight forward-9501 ok [client]: local forward port 9501 free
+[10:50:33] stack preflight forward-9502 ok [client]: local forward port 9502 free
+[10:50:33] stack preflight forward-9000 ok [client]: local forward port 9000 free
+[10:50:33] stack preflight forward-8350 ok [client]: local forward port 8350 free
+[10:50:38] stack: ensuring scratch stack (10 settings, build=False)
+[10:51:03] stack: stack.sh --scratch up --no-build exit=0 in 6.6s (settings changed)
+[10:51:18] client 0: launched pid 21668 device testlab-20261222T035016Z-S01-0ok1-0
+[10:51:19] client 1: launched pid 4012 device testlab-20261222T035016Z-S01-0ok1-1
+[10:51:20] client 2: launched pid 1504 device testlab-20261222T035016Z-S01-0ok1-2
+[10:51:27] all 3 clients in world after 6.0s: ['a5dc7443-ba4c-41b9-98bc-96416cae69e8', '33a77d27-5047-4dfe-97f7-dcc81bdc466a', 'de225156-b232-4a63-95da-87cbbd80d848']
+[10:51:27] scenario clock starts in 3s; duration 15s
+[10:51:43] redis: {'session_keys': 3, 'map_members': ['gs-dotnet-map_01'], 'taken_mono': 47112.9693293}
+[10:51:46] client exit codes: {0: 0, 1: 0, 2: 0}
+[10:51:51] host guard: sampling 14 s more, to the window end
+[10:52:50] snapshot trace: {'store': 'tmpfs', 'container_path': '/tmp/testlab-snapshot-trace.csv', 'copied': True, 'path': '${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T035016Z-S01-0ok1\\server\\snapshot-trace.csv', 'bytes': 94652, 'error': None, 'files': {'snapshot-trace.csv': {'copied': True, 'bytes': 94652, 'error': None}, 'snapshot-trace.csv.delivery.csv': {'copied': True, 'bytes': 86895, 'error': None}, 'snapshot-trace.csv.kcp.csv': {'copied': True, 'bytes': 5904, 'error': None}}, 'missing': [], 'host': 'server', 'final_status': {'snapshot_trace_rows_written': 909, 'snapshot_trace_rows_dropped': 0, 'snapshot_delivery_rows_written': 909, 'snapshot_delivery_rows_dropped': 0, 'kcp_sample_rows_written': 60, 'kcp_sample_rows_dropped': 0}, 'tail_check': {'snapshot_trace': {'file': 'snapshot-trace.csv', 'rows_in_file': 909, 'complete_last_line': True, 'rows_written': 909, 'consistent': True}, 'snapshot_delivery': {'file': 'snapshot-trace.csv.delivery.csv', 'rows_in_file': 909, 'complete_last_line': True, 'rows_written': 909, 'consistent': True}, 'kcp_sample': {'file': 'snapshot-trace.csv.kcp.csv', 'rows_in_file': 60, 'complete_last_line': True, 'rows_written': 60, 'consistent': True}}, 'fetch_attempts': 1, 'stable': True, 'quiet': True, 'quiet_polls': 1, 'sizes_before': {'snapshot-trace.csv': 94652, 'snapshot-trace.csv.delivery.csv': 86895, 'snapshot-trace.csv.kcp.csv': 5904}, 'sizes_after': {'snapshot-trace.csv': 94652, 'snapshot-trace.csv.delivery.csv': 86895, 'snapshot-trace.csv.kcp.csv': 5904}, 'rows_moved_during_copy': {'snapshot_trace': 0, 'snapshot_delivery': 0, 'kcp_sample': 0}, 'unstable_reasons': []}
+[10:52:52] RESULT PASS: 13 pass, 0 fail, 0 inconclusive, 2 info -> ${RPG_FACTORY_WORKSPACE}\.testlab-runs\runs\20261222T035016Z-S01-0ok1\report.md

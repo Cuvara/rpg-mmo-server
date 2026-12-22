@@ -10,6 +10,10 @@ No template repository is needed and none is created. IndieRPGMMOAdventure (publ
 Unity project uses the Cuvara packages. The tool directory keeps its name `sgl-template` so the history of this PR stays
 readable; "template" here means "the files a customer starts from".
 
+Related documents: the customer authoring guides ([template/SglTools/docs/guides/README.md](template/SglTools/docs/guides/README.md):
+add a skill, an item, an enemy, change a rule hook) are exported with the template. The release archive built from an
+`sgl-v` tag is described in [RELEASE-ASSET.md](RELEASE-ASSET.md).
+
 ## What the exporter does
 
 `export.sh <out-dir> [--ref <git-ref>]` writes a fresh directory. It reads only git objects of the ref (default
@@ -30,7 +34,7 @@ entries, nothing else:
 | `Packages/com.rpgmmo.shared-gamelogic/` | `backend/gameserver-dotnet/Shared.GameLogic` of the ref, verbatim (every file, including `.meta`, `.asmdef`, `package.json`, `GoldenVectors/`). Default SGL path. |
 | `GameContent/` | `backend/content` of the ref. Default content path. |
 | `SglTools/Shared.GameLogic.Tests/` | `template/SglTools/Shared.GameLogic.Tests` (customer xUnit tests plus the platform-owned `platform/` projects) |
-| `SglTools/README.md`, `SglTools/.gitignore`, `SglTools/sgl-id.sh` | `template/SglTools/` |
+| `SglTools/README.md`, `SglTools/.gitignore`, `SglTools/sgl-id.sh`, `SglTools/sgl-golden.sh` | `template/SglTools/` |
 | `SglTools/sgl-identity.py` | `template/SglTools/sgl-identity.py`, a verbatim copy of `tools/sgl-identity/sgl-identity.py` (the export test asserts byte equality) |
 | `SglTools/engine-contract.txt` | generated (see below) |
 | `.github/workflows/sgl-ci.yml` | `template/.github/workflows/sgl-ci.yml` |
@@ -80,8 +84,14 @@ Both work in Git Bash on Windows and on Linux. The check exports `HEAD` (so comm
   a stale copy (one `.cs` file edited) must fail `--check`; needs a working `python3`, `python` or `py` (override with
   `PYTHON=`), else `NOT_RUN sgl-identity` is printed;
 - `SglTools/engine-contract.txt` has `contract` and `engine_commit` and no other key;
+- in the exported tree `SglTools/sgl-identity.py --sgl-dir <package> --check` passes (it reads `engine-contract.txt`
+  next to the script), the exported `SglIdentity.cs` `EngineContract` equals the `contract=` value of
+  `engine-contract.txt`, and a changed `contract=` makes `--check` fail (`NOT_RUN` without Python, like the other
+  `sgl-identity` steps);
 - a relative out-dir lands under the caller's current directory;
 - exporting into a non-empty directory is refused and changes nothing; an unknown `--ref` fails;
+- the exported workflow has no `SGL_SCAN_TOKEN`, uses the scanner image by digest, pins actions by SHA and names the
+  Unity secrets;
 - if `dotnet` is on PATH, the customer tests pass, with the default `SglPath` and with `-p:SglPath=` for a moved
   package folder. A run with 0 passed tests is a failure. Without dotnet the line `NOT_RUN dotnet-test: dotnet not on
   PATH` is printed.
@@ -108,7 +118,7 @@ are taken from the engine side as they are. Step by step: `SglTools/README.md`, 
 
 ## SGL content id
 
-The package carries `SglIdentity.cs` (generated; `SglIdentity.Id`, `SglIdentity.Version`). The id is a content hash of
+The package carries `SglIdentity.cs` (generated; `SglIdentity.Id`, `SglIdentity.Version`, `SglIdentity.EngineContract`). The id is a content hash of
 the package's `*.cs` files, independent of line endings and `.meta` files, so the engine's folder and a customer copy
 give the same id. Record format and rationale: `backend/gameserver-dotnet/docs/DESIGN.md`. The generator is
 `tools/sgl-identity/sgl-identity.py`; the template ships a verbatim copy as `SglTools/sgl-identity.py`, and the customer
@@ -120,6 +130,14 @@ python3 SglTools/sgl-identity.py --sgl-dir Packages/com.rpgmmo.shared-gamelogic 
 ```
 
 Engine side: `python3 tools/sgl-identity/sgl-identity.py --write`.
+
+`SglIdentity.EngineContract` is the engine contract `MAJOR.MINOR` the SGL targets, compiled into the package. It is not
+part of the content id. The tool reads it from, in order: `--engine-contract-file`; `tools/sgl-template/engine-contract-version`
+(engine tree); `SglTools/engine-contract.txt` next to the script (customer tree, written by the exporter). A copy
+therefore regenerates `SglIdentity.cs` with the contract of the engine drop it came from, and `--check` fails when
+`EngineContract` is stale. The engine compares it with its own contract: same MAJOR, server MINOR at least the SGL's.
+After you take an engine drop that changes the contract, replace `engine-contract.txt` with the new export and run
+`--write` again.
 
 ## engine-contract.txt
 
@@ -137,8 +155,10 @@ engine_commit=<40-hex commit of the exported ref>
   `engine-contract-version` when the contract changes: MINOR for an additive change (a new hook or frozen member), MAJOR
   for a removed or changed one. The value of `engine-contract.txt` in a customer's project is the contract their SGL was
   exported against.
-- It lives in `SglTools/`, outside the SGL and content paths, so the builder does not read it. How the builder learns
-  the target contract is up to the ADR 0002 amendment.
+- `SglTools/sgl-identity.py` also reads it (default source of `SglIdentity.EngineContract`, see "SGL content id"), so
+  the customer's `--write` and `--check` need this file next to the script. Only the `contract=` line is used.
+- It lives in `SglTools/`, outside the SGL and content paths, so the builder does not read it. The engine learns the
+  contract an SGL targets from the compiled `SglIdentity.EngineContract`, not from this file.
 
 ## What the customer may edit
 
@@ -154,7 +174,8 @@ The customer owns the rule bodies. The engine is compiled against the customer's
   points). `GameConstants.DefaultTickRate` is a class (a) contract constant: the client derives its integration step from
   it and it is a default-parameter value, so it stays a `const` with its meaning (ticks per second).
 - **`SglIdentity` is generated, not edited.** It is class (g) in the engine contract: the engine reads
-  `SglIdentity.Id` and `SglIdentity.Version`, whose values change with every SGL edit, so they are not in the baseline.
+  `SglIdentity.Id`, `SglIdentity.Version` and `SglIdentity.EngineContract`, whose values change with every SGL edit or
+  engine drop, so they are not in the baseline.
   The customer regenerates the file with `SglTools/sgl-identity.py`; an SGL without it fails the engine's stub gate.
 - **A hook value is never a `const`.** It is a static property or method. A `const` is inlined into the engine and
   breaks the stub.
@@ -178,23 +199,49 @@ sgl_version=<version from its package.json>
 
 It reads git objects only. As long as the customer has not edited the package, the tree id equals the engine's.
 
-## Customer CI notes
+## Customer CI workflow
 
-- The `sgl-scan` job checks out `Cuvara/hosting-platform` at a pinned commit. That repository is private, so the job
-  needs a read token in the repository secret `SGL_SCAN_TOKEN`. Without the secret the job does not fail; it is
-  skipped visibly instead: a `::warning::` annotation and a line `sgl-scan SKIPPED: SGL_SCAN_TOKEN not set` in the job
-  summary.
-- sgl-scan at the pinned commit wants a folder named `Shared.GameLogic` (or one that contains it). The job copies the
-  package folder to a temporary `Shared.GameLogic/` before scanning. The builder needs the same mapping, or sgl-scan
-  should accept any folder name.
-- The `unity-client` job is a placeholder. It prints what the customer must wire for their own Unity client.
+The export carries `.github/workflows/sgl-ci.yml`. It has three jobs. All actions are pinned by full commit SHA.
+
+- `test` runs the customer golden-vector tests in `SglTools/`.
+- `sgl-scan` runs the published scanner image against the package folder. It needs no token and no private checkout.
+  The image comes from the job env `SGL_SCAN_IMAGE`: the repository variable `SGL_SCAN_IMAGE` if set, else the template
+  default `ghcr.io/cuvara/sgl-scan@sha256:` followed by 64 zeros. That default is a placeholder. The platform replaces
+  it with the published digest after the owner publish gate. While the placeholder is in place, or the reference is not
+  pinned by `@sha256:<64 hex>`, the job fails with an error that says so. It never skips. The job mounts
+  `$UNITY_PROJECT/$SGL_PATH` read-only at `/scan/Shared.GameLogic` and runs
+  `docker run --rm --network none --read-only ... /scan`. Exit code 0 is clean, 1 is findings, 2 is a usage or compile
+  error. The job fails on 1 and 2.
+- `unity-client` is the customer gate. It is a real compile with `game-ci/unity-builder` (v6.0.1), target
+  `StandaloneLinux64`. The Unity version is read from `ProjectSettings/ProjectVersion.txt` (`m_EditorVersion`) of
+  `UNITY_PROJECT`. The `Library` cache is keyed on `Packages/packages-lock.json`. The build output is not uploaded. If
+  a required secret is missing, the job fails with an error that names every missing one.
+
+What the customer sets:
+
+| Name | Kind | Required | Meaning |
+|------|------|----------|---------|
+| `UNITY_LICENSE` | repository secret | yes | Unity license for game-ci activation |
+| `UNITY_EMAIL` | repository secret | yes | Unity account email |
+| `UNITY_PASSWORD` | repository secret | yes | Unity account password |
+| `SGL_SCAN_IMAGE` | repository variable | no | Overrides the scanner image reference. It must be pinned by digest |
+| `UNITY_PROJECT` | workflow env | no | Unity project folder, when it is not the repository root |
+| `SGL_PATH` | workflow env | no | Package folder inside the Unity project, when it was moved |
+
+Activation steps for the Unity secrets: https://game.ci/docs/github/activation
+
+The published image is `ghcr.io/cuvara/sgl-scan`, always used by digest. The digest is pending the owner publish gate:
+dispatch of `sgl-scan-image.yml` in `Cuvara/hosting-platform`, the package made public, the digest recorded (see
+`builder/sgl-scan/README.md`, section "Publication", in that repository). The scanner is defence in depth. It is not a
+sandbox.
 
 ## Limitations
 
 - A customer `NuGet.config` or `global.json` above `SglTools/Shared.GameLogic.Tests/platform/` is not shadowed for
   local runs. The platform's own `Directory.Build.props`, `Directory.Build.targets` and `Directory.Packages.props`
   only cover files below `platform/`. The hosted platform build ignores customer build files anyway.
-- Golden vector generators are not shipped. The tests replay the vector files in the package's `GoldenVectors/`.
-- The unity-client CI job is a placeholder, and the sgl-scan job has not run in real CI.
+- Golden vector generators are shipped for seven files (`vec2`, `movement`, `combat`, `validation`, `motor3d`, `projectile`, `hitbox_rewind`), run with `SglTools/sgl-golden.sh`. `aoi.json` and `snapshot_merger.json` have no generator and are replay-only.
+- The CI workflow has not run in real CI yet. The `sgl-scan` job fails until the image digest is published. The
+  `unity-client` job needs a Unity license.
 - `Shared.GameLogic.csproj` inside the package is exported only to keep the tree id identical. Platform builds and
   the customer tests never use it; they use `SglTools/Shared.GameLogic.Tests/platform/Sgl.Platform.csproj`.

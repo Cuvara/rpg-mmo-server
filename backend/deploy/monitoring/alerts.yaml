@@ -33,11 +33,11 @@ groups:
       - alert: NakamaRewardsNotLanding
         expr: |
           sum by (game, map_id) (
-            rate(gameserver_nakama_reward_outcomes_total{outcome=~"partial|not_granted|unknown"}[5m])
+            rate(gameserver_nakama_reward_outcomes_total{tenant="", outcome=~"partial|not_granted|unknown"}[5m])
           )
           /
           clamp_min(
-            sum by (game, map_id) (rate(gameserver_nakama_reward_outcomes_total[5m])),
+            sum by (game, map_id) (rate(gameserver_nakama_reward_outcomes_total{tenant=""}[5m])),
             0.001
           ) > 0.5
         for: 10m
@@ -75,9 +75,9 @@ groups:
       # regression test in alerts_test.yaml.
       - alert: NakamaRewardPathSilent
         expr: |
-          sum by (game, map_id) (gameserver_players_online) > 0
+          sum by (game, map_id) (gameserver_players_online{tenant=""}) > 0
           unless on (game, map_id)
-          sum by (game, map_id) (rate(gameserver_nakama_reward_outcomes_total[15m])) > 0
+          sum by (game, map_id) (rate(gameserver_nakama_reward_outcomes_total{tenant=""}[15m])) > 0
         for: 30m
         labels:
           severity: info
@@ -94,11 +94,18 @@ groups:
 
   - name: realtime-availability
     rules:
+      # Platform rules select `tenant=""`: series scraped from tenant stacks
+      # (prometheus-tenant.yaml, remote-written into this Prometheus) carry a
+      # `tenant` label and reuse the `service` and metric names below. An absent
+      # label matches empty, so platform series still match and tenant series do
+      # not. Without it one healthy tenant gateway would mask a dead platform
+      # gateway. Tenant alerting is a follow-up (docs/MONITORING.md).
+      #
       # Dev scrapes host and container variants; only one need be running.
       # Two minutes filters brief restarts. Check the process and /metrics first;
       # a missing scrape is not proof that the gameplay listener itself is down.
       - alert: GatewayTargetDown
-        expr: max(up{service="gateway"}) == 0
+        expr: max(up{service="gateway", tenant=""}) == 0
         for: 2m
         labels:
           severity: critical
@@ -111,7 +118,7 @@ groups:
             In a partial dev stack this also fires when no gateway was started.
 
       - alert: GameServerTargetDown
-        expr: max(up{service="gameserver"}) == 0
+        expr: max(up{service="gameserver", tenant=""}) == 0
         for: 2m
         labels:
           severity: critical
@@ -127,7 +134,7 @@ groups:
       # in containers mode. DNS removal of map02 removes its target, so this
       # rule cannot detect that disappearance; GameServerTargetDown covers all-down.
       - alert: GameServerMapTargetDown
-        expr: up{service="gameserver", job=~"gameserver-container|gameserver-map02"} == 0
+        expr: up{service="gameserver", tenant="", job=~"gameserver-container|gameserver-map02"} == 0
         for: 2m
         labels:
           severity: warning
@@ -151,9 +158,9 @@ groups:
       # scrapes contribute to both sides of this ratio.
       - alert: GameServerTickOverrun
         expr: |
-          sum by (game, map_id) (rate(gameserver_tick_overruns_total[5m]))
+          sum by (game, map_id) (rate(gameserver_tick_overruns_total{tenant=""}[5m]))
           /
-          sum by (game, map_id) (rate(gameserver_tick_duration_seconds_count[5m])) > 0.05
+          sum by (game, map_id) (rate(gameserver_tick_duration_seconds_count{tenant=""}[5m])) > 0.05
         for: 10m
         labels:
           severity: warning
@@ -290,7 +297,7 @@ groups:
       # The gateway's periodic 15s Redis probe catches a broken consumer-side path
       # even when the exporter can still reach Redis. Check that path first.
       - alert: GatewayRedisUnreachable
-        expr: gateway_redis_up == 0
+        expr: gateway_redis_up{tenant=""} == 0
         for: 2m
         labels:
           severity: critical

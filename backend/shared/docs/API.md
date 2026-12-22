@@ -367,7 +367,7 @@ func (s *EventStream) Close() error
 | Purpose | Key | Type | TTL |
 |---------|-----|------|-----|
 | Session | `session:{user_id}` (caller-built, `constants.SessionKeyPrefix`) | string | `constants.SessionTTL` (1h) |
-| Server record | `servers:id:{server_id}` | hash, ten fields: `server_id`, `map_id`, `addr`, `transport`, `capacity`, `player_count`, `identity_key`, `game_id`, `sgl_id`, `sgl_version` | `constants.ServerHeartbeatTTL` (15s) |
+| Server record | `servers:id:{server_id}` | hash, eleven fields: `server_id`, `map_id`, `addr`, `transport`, `capacity`, `player_count`, `identity_key`, `game_id`, `sgl_id`, `sgl_version`, `engine_contract` | `constants.ServerHeartbeatTTL` (15s) |
 | Map index, default game | `servers:map:{map_id}` | set of server ids | none (pruned lazily) |
 | Map index, other game | `servers:map:{game}:{map_id}` | set of server ids | none (pruned lazily) |
 | Event stream | `events:{stream}` | stream | none |
@@ -392,10 +392,16 @@ never compares them (the join-time SGL check is the game server's). An entry wri
 pod that predates them has neither field and reads back with both empty, never an error.
 Writers always pass both script arguments, as empty strings when unknown.
 
+`engine_contract` is the engine contract version `MAJOR.MINOR` the writing game server
+implements (C# `GameServer.Content.EngineContract.Version`), read into
+`storage.ServerInfo.EngineContract`. The register script writes it as `ARGV[13]`, and the
+C# writer always passes that argument. An entry written by a pod that predates the field
+reads back with it empty, never an error.
+
 `Register` is a single Lua check-and-set (`testdata/multigame/register.lua`, byte-identical
 to the Go and C# copies): if `servers:id:{id}` exists and its `game_id` (absent = default)
 differs from the caller's, it returns 0 and writes nothing, surfaced as `ErrGameMismatch`;
-otherwise it does `HSET` of the ten fields, `PEXPIRE` and `SADD` to the game's map index.
+otherwise it does `HSET` of the eleven fields, `PEXPIRE` and `SADD` to the game's map index.
 The script spans two keys in different hash slots, so the registry needs a standalone Redis
 (or a Sentinel-managed primary); it does not work on Redis Cluster (`docs/DESIGN.md`).
 `FindByMapID` reads `servers:map:{map_id}` as before; `FindByGameAndMapID` reads the game's
