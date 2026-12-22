@@ -33,6 +33,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `CommandReply.TryAddPush` (opcode outside 2000-2999, push count cap, exact data room and one
   byte over, empty payload, zero or negative cap, buffer smaller than one header). Replayed by
   the engine tests and by the customer template (`CustomerOpcodeGoldenVectorTests`).
+- Custom content fields (ADR-36 decision 4), in `Content/CustomFields/` (namespace
+  `Shared.GameLogic.Content`). A content set may declare typed fields (`bool`, `int`, `float`,
+  `string`, `enum`, `ref`) on items, abilities, stats and statuses in `custom-fields.json`, and
+  entries carry values in a `custom` member. New public types: `CustomFieldTarget`,
+  `CustomFieldType`, `CustomFieldTargets`, `CustomJsonKind`, `CustomJsonValue` (a parser-neutral
+  JSON tree; SGL still has no JSON dependency), `CustomFieldEntry`, `CustomFieldError` (its
+  `ToString()` is the ADR line `<file>: <path>: <code> <message>`), `CustomFieldCodes` (`CF101`
+  to `CF106`, `CF201` to `CF205`, `CF301`, the schema file name and the limits),
+  `CustomFieldDeclaration`, `CustomFieldHandle` and `CustomFieldTable`.
+  `CustomFieldTable.TryCreate` is the one pure, deterministic validator both the server loader
+  and the Netcode client reader call: it returns ordered, path-qualified errors, never throws on
+  bad content, and skips entry and `ref` checks for targets the caller did not load. The table
+  is read through allocation-free `TryGetField`, `TryGetBool`, `TryGetInt`, `TryGetFloat`,
+  `TryGetString`, `TryGetEnum`, `TryGetRef` and `HasEnumValue`; an enum value is its name and
+  no member returns an ordinal. `ContentDatabase` gains `CustomFields` (never null,
+  `CustomFieldTable.Empty` from every existing constructor) and one constructor overload that
+  takes the table. `EngineHooks/ContentHooks` gains `ValidateCustomFields`, whose default
+  accepts every table. Content that declares no custom fields loads exactly as before.
+- Golden vector file `GoldenVectors/custom_fields.json` (new; the existing vector files are
+  byte-identical): valid documents using all six types on all four targets with the expected
+  value of every lookup (including defaulted and absent values), an enum-identity case, an
+  item-only (client) case, and invalid cases covering every code from `CF101` to `CF205` with
+  their expected file, JSON path and code.
 
 ### Changed
 - Engine contract version `0.2` -> `0.3` (MINOR, additive; `tools/sgl-template/engine-contract-version`):
