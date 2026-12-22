@@ -304,6 +304,20 @@ services:
       # first. Runbook: docs/RUNBOOK-CLOUD-VM.md §13.
       NAKAMA_TLS_CERT: ${NAKAMA_TLS_CERT:-}
       NAKAMA_TLS_KEY: ${NAKAMA_TLS_KEY:-}
+      # ---------------------------------------------------------------------
+      # Matchmaking (ADR-37 decision 5). All four optional; empty = the
+      # plugin default (MATCHMAKING_*) or the Nakama default (NAKAMA_MATCHMAKER_*).
+      # ---------------------------------------------------------------------
+      # The plugin reads MATCHMAKING_CONTENT (JSON) and MATCHMAKING_TICKET_TTL
+      # (Go duration, plugin default 5m) ONLY from the Nakama runtime env, not
+      # the process env, so the entrypoint forwards them as --runtime.env flags.
+      # Per-content player counts are gameplay values owned by the game config;
+      # none are shipped here.
+      MATCHMAKING_CONTENT: ${MATCHMAKING_CONTENT:-}
+      MATCHMAKING_TICKET_TTL: ${MATCHMAKING_TICKET_TTL:-}
+      # Nakama matchmaker settings (--matchmaker.interval_sec / .max_intervals).
+      NAKAMA_MATCHMAKER_INTERVAL_SEC: ${NAKAMA_MATCHMAKER_INTERVAL_SEC:-}
+      NAKAMA_MATCHMAKER_MAX_INTERVALS: ${NAKAMA_MATCHMAKER_MAX_INTERVALS:-}
     entrypoint:
       - /bin/sh
       - -ec
@@ -328,6 +342,23 @@ services:
           set -- --socket.ssl_certificate "$${NAKAMA_TLS_CERT}" \
                  --socket.ssl_private_key "$${NAKAMA_TLS_KEY}"
           echo "nakama: TLS ON for :7350 (console :7351 and metrics :9100 stay PLAINTEXT — ADR-24)"
+        fi
+        # Matchmaking knobs (ADR-37 decision 5): appended only when non-empty.
+        # UNVERIFIED on a running Nakama 3.40.0: whether a --runtime.env value
+        # containing commas (the MATCHMAKING_CONTENT JSON) survives Nakama's flag
+        # parsing. If the plugin logs a matchmaking config error, use a Nakama
+        # YAML config file instead.
+        if [ -n "$${MATCHMAKING_CONTENT}" ]; then
+          set -- "$$@" --runtime.env "MATCHMAKING_CONTENT=$${MATCHMAKING_CONTENT}"
+        fi
+        if [ -n "$${MATCHMAKING_TICKET_TTL}" ]; then
+          set -- "$$@" --runtime.env "MATCHMAKING_TICKET_TTL=$${MATCHMAKING_TICKET_TTL}"
+        fi
+        if [ -n "$${NAKAMA_MATCHMAKER_INTERVAL_SEC}" ]; then
+          set -- "$$@" --matchmaker.interval_sec "$${NAKAMA_MATCHMAKER_INTERVAL_SEC}"
+        fi
+        if [ -n "$${NAKAMA_MATCHMAKER_MAX_INTERVALS}" ]; then
+          set -- "$$@" --matchmaker.max_intervals "$${NAKAMA_MATCHMAKER_MAX_INTERVALS}"
         fi
         exec /nakama/nakama "$$@" \
           --name rpg-nakama-local \

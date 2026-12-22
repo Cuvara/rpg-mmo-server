@@ -156,6 +156,53 @@ spec:
                   name: nakama-config
                   key: games
                   optional: true
+            # Matchmaking knobs (ADR-37 decision 5) — all OFF by default and no
+            # value ships in this file. Each reads an OPTIONAL `nakama-config`
+            # key, like GAMES above: an absent key leaves the variable unset.
+            #   MATCHMAKING_CONTENT           key matchmaking-content
+            #     JSON {"<game>":{"<content>":{"min_players":N,"max_players":M}}}.
+            #     Unset = the plugin has no content, so every ticket is refused
+            #     as unknown content. The player counts are gameplay values
+            #     owned by the game's configuration, so none are set here.
+            #   MATCHMAKING_TICKET_TTL        key matchmaking-ticket-ttl
+            #     Go duration. Unset = the plugin default (5m).
+            #   NAKAMA_MATCHMAKER_INTERVAL_SEC   key matchmaker-interval-sec
+            #   NAKAMA_MATCHMAKER_MAX_INTERVALS  key matchmaker-max-intervals
+            #     Nakama's own matchmaker settings. Unset = Nakama's default.
+            #
+            # The plugin reads the first two ONLY from the Nakama runtime env
+            # (RUNTIME_CTX_ENV), not from the process env, so a plain container
+            # variable is invisible to it. The start script below therefore
+            # passes them as `--runtime.env KEY=VALUE` flags.
+            #
+            # To set one (create nakama-config first if absent, see GAMES):
+            #   kubectl -n rpg-k8s-data patch configmap nakama-config --type=merge \
+            #     -p '{"data":{"matchmaking-ticket-ttl":"<duration>"}}'
+            #   kubectl -n rpg-k8s-data rollout restart deployment/nakama
+            - name: MATCHMAKING_CONTENT
+              valueFrom:
+                configMapKeyRef:
+                  name: nakama-config
+                  key: matchmaking-content
+                  optional: true
+            - name: MATCHMAKING_TICKET_TTL
+              valueFrom:
+                configMapKeyRef:
+                  name: nakama-config
+                  key: matchmaking-ticket-ttl
+                  optional: true
+            - name: NAKAMA_MATCHMAKER_INTERVAL_SEC
+              valueFrom:
+                configMapKeyRef:
+                  name: nakama-config
+                  key: matchmaker-interval-sec
+                  optional: true
+            - name: NAKAMA_MATCHMAKER_MAX_INTERVALS
+              valueFrom:
+                configMapKeyRef:
+                  name: nakama-config
+                  key: matchmaker-max-intervals
+                  optional: true
           # Do NOT set LEADERBOARD_MIGRATE=recreate here: it deletes every
           # kills_alltime record. If the plugin refuses to load with
           # "leaderboard kills_alltime exists with authoritative=false", use
@@ -184,6 +231,29 @@ spec:
                 set -- --socket.ssl_certificate "${NAKAMA_TLS_CERT}" \
                        --socket.ssl_private_key "${NAKAMA_TLS_KEY}"
                 echo "nakama: TLS ON for :7350 (console/metrics stay plaintext — ADR-24)"
+              fi
+              # Matchmaking knobs (ADR-37 decision 5). A flag is added only when
+              # its variable is non-empty, so an absent ConfigMap key leaves the
+              # plugin or Nakama default in force. The two MATCHMAKING_* values
+              # go through --runtime.env because the plugin reads them from the
+              # Nakama runtime env only.
+              #
+              # UNVERIFIED on a running Nakama 3.40.0: whether a --runtime.env
+              # value containing commas (the MATCHMAKING_CONTENT JSON) survives
+              # Nakama's flag parsing intact. If the plugin logs a matchmaking
+              # config error at start, move the value to a Nakama YAML config
+              # file (runtime.env list) instead.
+              if [ -n "${MATCHMAKING_CONTENT:-}" ]; then
+                set -- "$@" --runtime.env "MATCHMAKING_CONTENT=${MATCHMAKING_CONTENT}"
+              fi
+              if [ -n "${MATCHMAKING_TICKET_TTL:-}" ]; then
+                set -- "$@" --runtime.env "MATCHMAKING_TICKET_TTL=${MATCHMAKING_TICKET_TTL}"
+              fi
+              if [ -n "${NAKAMA_MATCHMAKER_INTERVAL_SEC:-}" ]; then
+                set -- "$@" --matchmaker.interval_sec "${NAKAMA_MATCHMAKER_INTERVAL_SEC}"
+              fi
+              if [ -n "${NAKAMA_MATCHMAKER_MAX_INTERVALS:-}" ]; then
+                set -- "$@" --matchmaker.max_intervals "${NAKAMA_MATCHMAKER_MAX_INTERVALS}"
               fi
               exec /nakama/nakama "$@" \
                 --name rpg-nakama-k8s \
