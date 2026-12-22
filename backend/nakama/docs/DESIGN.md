@@ -576,3 +576,96 @@ publish every path behaves as before ADR-34: `gold` only, 10 gold per kill.
   `inventory_changed` event.
 - Multi-instance rate limits: `catalog_get` and `purchase_validate` limits are
   per process, like the other limiters (ADR-8).
+
+## 2026-12-22 — Social wire-up: moderation, chat, friends, guild, matchmaking (ADR-37)
+
+The five packages were built as independent legs. This note records how `InitModule`
+puts them together and the choices that are not visible inside any one package. The
+contract is `API.md` → *Social, moderation and matchmaking (ADR-37)*.
+
+### Hook ownership: one before-hook per API
+
+Nakama keeps **one** before-hook per API, so registering a second hook for the same API
+silently replaces or conflicts with the first. Ownership is therefore fixed:
+
+| API | Owner |
+|-----|-------|
+| Friend APIs (`AddFriends` … `ImportSteamFriends`), `StatusFollow` | `friends` |
+| Group APIs (`CreateGroup` … `ListUserGroups`) | `guild` |
+| `ChannelJoin`, `ChannelMessageSend` (before and after), `ChannelMessageUpdate`, `ListChannelMessages` | `chat` |
+| `MatchmakerAdd` (before and after), `MatchmakerRemove`, `PartyMatchmakerAdd`, `PartyMatchmakerRemove`, `MatchCreate`, `MatchJoin`, `MatchDataSend` | `matchmaking` |
+| `WriteStorageObjects`, `DeleteStorageObjects` | `ledger`, which **composes** the guards |
+
+The storage hooks are the one API several packages need. `moderation` and `guild` export
+predicates only (`moderation.IsProtectedCollection`, `guild.IsGuildCollection`) and do not
+register storage hooks themselves (`guild.BeforeWriteStorageObjects` exists but is not
+registered); `ledger` calls `econ.IsSystemCollection`, then `moderation.IsProtectedCollection`,
+then `guild.IsGuildCollection`. Economy and moderation refusals share the
+`system_collection: <collection>` error; guild keeps `guild.ErrGuildCollection`. Every
+refusal is code 7. `main_test.go` asserts that no realtime id or before-hook is registered twice.
+
+### Reader adapters: which way each fails
+
+`chat` and `matchmaking` take small interfaces so they do not import each other's
+storage. `main.go` supplies the adapters:
+
+| Dependency | Adapter | On a read error |
+|------------|---------|-----------------|
+| Party membership (chat party rooms) | `chat.SocialPartyReader()` over the storage party of `social` | **Closed**: code 13, join or send refused |
+| Guild membership and game (chat guild channel) | Nakama groups: metadata `game`, member list | **Closed**: code 13. An unknown group answers like another game's group, so ids cannot be probed |
+| Mute and ban (chat) | `moderation.Cache` (10 s), both scopes | **Closed**: code 13 (the cache never stores an error) |
+| Block (chat whispers) | `friends.Blocked` | **Closed**: code 13 on the whisper join; the send re-check refuses too |
+| Ban (matchmaking tickets) | `moderation.IsBanned`, uncached | **Closed**: code 13, no ticket |
+| Map catalog (chat zone rooms) | none (`nil`) | **Open by design**: any well-formed map id is accepted |
+
+The only fail-open choice in the running plugin is the map catalog. A zone room carries
+no secret: joining `zone.<game>.<map_id>` for a map that does not exist reaches nobody.
+The guard that matters is the game in the room name, and that is checked.
+
+### Moderation cache versus uncached gates
+
+`moderation.Cache` (10 s, bounded to 100000 entries, re-evaluates the cached `until`
+values on every read so a ban still ends on time) is used **only** on the chat path,
+which reads moderation on every join and send. A new mute or ban therefore takes up to
+10 s to reach chat on each Nakama instance (the ADR-37 figure).
+
+Every **gate** reads storage fresh: `gateway_token` (so no token is minted for a banned
+user), `moderation_check` (the gateway at `MsgAuth`), `moderation_get`, and the matchmaker
+ticket. A gate is the point where a decision is final for a login or a queue slot, and
+those calls are rare compared with chat sends, so the extra read costs little and a
+stale answer would cost a banned player a session.
+
+### Known limitations
+
+- **Map catalog is `nil`.** `chat` accepts any well-formed map id for a zone room. A real
+  catalog needs the game's map list in Nakama, which no leg owns yet.
+- **Default word list only.** The filter is `chat.DefaultWords` (`ass`, `damn`, `hell`,
+  `shit`): a small English placeholder, not a moderation policy. The list is a snapshot at
+  construction; per-game lists exist in the package (`chat.WordList`) but are not
+  configured from env. The authoritative filter is this Go list; the client-side filter in
+  `Shared.GameLogic` is cosmetic only.
+- **Per-process limiters.** The chat send limiter (1/s, burst 5), the `report_player`
+  limiter and the friends and guild buckets live in process memory (ADR-8). N Nakama
+  instances give one user N times the rate, and N moderation caches can each lag a mute by
+  10 s. Accepted for the single-instance MVP.
+- **Game-scope ban and kick end no Nakama socket.** A presence does not carry the session
+  variable `game`, so only an account-scope ban or kick disconnects Nakama sockets. A game
+  ban still refuses chat, social RPCs and new tokens, and the gateway evicts its own
+  sockets from the event feed.
+- **The event feed settles for 2 s.** `moderation_events` holds back the newest 2 s so a
+  reader cannot move its cursor past an event that commits late. An action that takes
+  longer than that to commit can still be skipped; the gateway's `MsgAuth` check bounds
+  the loss to one live session.
+- **No client RPC to read a missed match record.** A client that was offline when
+  `match_found` was sent cannot ask for it later.
+- **Expiry sweep needs a caller.** `moderation_lift_expired` runs only when something
+  calls it (`RUNBOOK.md` → *Moderation operations*). Until the sweep or a lazy read runs,
+  an expired account ban still holds Nakama's native ban, so the user cannot authenticate
+  even though the timer is over.
+- **Nakama behaviours not yet proven on a running server** (they are `to verify` in the
+  package docs and in ADR-37 section 9, and are not claimed here): index query syntax and
+  paging, that `MultiUpdate` updates storage indexes, that `UsersBanId` ends live sockets
+  and `UsersUnbanId` clears the ban, the notification stream mode used to list a user's
+  sockets, that a server-side `ChannelMessageSend` bypasses the realtime hook, the
+  `ChannelJoin` target rewrite, the realtime hook ids, and what a `MatchmakerMatched`
+  return of `""` does. The integration legs verify them.

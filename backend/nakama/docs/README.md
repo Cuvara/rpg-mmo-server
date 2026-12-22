@@ -27,8 +27,13 @@ Depends on: `github.com/duycuong/rpg-mmo/shared` (via `replace ../shared`) and
 | Economy — character inventory, vendors, loot execution | Game server (ADR-34) | — |
 | Leaderboard — `kills_alltime` (authoritative), server-only score writes | Done | season management planned |
 | Social — **party** (create/join/leave/get, max 4, storage-backed) | ✅ | `social/party.go` |
-| Social — friends, chat, guild, presence | Planned | — |
-| Matchmaking, notifications | Planned | — |
+| Social — **friends** (per-game edges, `friend_*` RPCs, direct friend APIs refused, filtered `StatusFollow`) (ADR-37) | ✅ | `friends/` |
+| Social — **guild** (`guild_*` RPCs over Nakama groups, direct group APIs refused, storage guard) (ADR-37) | ✅ | `guild/` |
+| Social — **chat** (realtime hooks: zone/party/guild rooms, per-game whispers, mute/ban, filter, rate limit; no RPC) (ADR-37) | ✅ (map catalog `nil`, default word list) | `chat/` |
+| Moderation — ban, mute, lift, kick, audit, reports, gateway event feed, `report_player` (ADR-37) | ✅ | `moderation/` |
+| Matchmaking — matchmaker tickets, processor, match record, `match_get` (ADR-37) | ✅ (needs `MATCHMAKING_CONTENT`) | `matchmaking/` |
+| Social — presence beyond the filtered `StatusFollow`, ready-check | Planned | — |
+| Notifications — persistent push, read tracking | Planned (non-persistent nudges exist for friends, guild, whispers and matchmaking) | — |
 
 ## Layout
 
@@ -62,6 +67,11 @@ nakama/
     party.go         # party_create / party_join / party_leave / party_get
     errors.go        # client-facing runtime errors + gRPC codes
     ratelimit.go     # per-user bucket for the party mutations
+  moderation/       # ADR-37: records, audit, event feed, moderation_* RPCs, report_player, Cache, IsProtectedCollection
+  friends/           # ADR-37: friend_* RPCs, direct friend API before-hooks, StatusFollow filter
+  guild/             # ADR-37: guild_* RPCs over Nakama groups, group API before-hooks, guard predicate
+  chat/              # ADR-37: realtime chat hooks, word filter, whisper rooms, send limiter
+  matchmaking/       # ADR-37: matchmaker hooks, processor, matched callback, match_get
   docs/              # README / API / DESIGN / RUNBOOK
 ```
 
@@ -122,6 +132,8 @@ nakama:
 | `JWT_SECRET` | `dev-secret-change-me` (from `shared/config`) | HS256 secret for realtime tokens. MUST match the Gateway and gameserver-dotnet, otherwise every realtime token is rejected. |
 | `ECONOMY_FAKE_PURCHASES` | absent (off) | `true` enables the `fake` store of `purchase_validate` (any client can then grant itself a bundle that lists a `fake` product). **Dev and tests only — never on staging or production.** Runtime env only. |
 | `GAMES` | absent = `cuvara` only | ADR-33 allow-list of games this Nakama serves, comma-separated (`cuvara,foo`). When set it is **exactly** the listed games — `cuvara` is not implied, so list it to keep serving the existing game. Each entry must match `^[a-z][a-z0-9]{1,23}$`; an invalid entry makes `InitModule` fail at start-up (`configure allowed games: …`). The start-up log prints `allowed games: [...]`. |
+| `MATCHMAKING_CONTENT` | absent (no content) | ADR-37 queueable content per game, JSON `{"<game>":{"<content>":{"min_players":N,"max_players":M}}}` (`2 <= min_players <= max_players <= 64`). With none, every matchmaker ticket is refused as `unknown content` and start-up logs a warning. A bad value makes `InitModule` fail (`matchmaking: load config`). Runtime env only. |
+| `MATCHMAKING_TICKET_TTL` | `5m` | Go duration after which an unmatched ticket record expires and the processor skips it. Runtime env only. |
 
 The plugin reads env vars from the Nakama runtime environment
 (`runtime.RUNTIME_CTX_ENV`) first and falls back to the process environment via

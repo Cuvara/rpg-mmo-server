@@ -6,6 +6,37 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Social, moderation and matchmaking wire-up (ADR-37).** `InitModule` now registers the
+  packages `moderation`, `friends`, `guild`, `matchmaking` and `chat`; every RPC, before-hook
+  and realtime id is registered exactly once (`main_test.go`). Contract: `docs/API.md` →
+  *Social, moderation and matchmaking (ADR-37)*; wiring choices and limitations:
+  `docs/DESIGN.md` (2026-12-22); operator steps: `docs/RUNBOOK.md` → *Moderation operations*.
+  - **RPCs.** Server-only (`runtime.http_key`): `moderation_ban`, `moderation_mute`,
+    `moderation_lift`, `moderation_kick`, `moderation_get`, `moderation_check`,
+    `moderation_events`, `moderation_audit_list`, `moderation_reports_list`,
+    `moderation_report_resolve`, `moderation_lift_expired`, `match_get`. Client session:
+    `report_player`, `friend_add`, `friend_accept`, `friend_remove`, `friend_block`,
+    `friend_list`, `guild_create`, `guild_invite`, `guild_accept`, `guild_leave`,
+    `guild_kick`, `guild_promote`, `guild_demote`, `guild_list`, `guild_get`.
+  - **Moderation storage indexes** registered at start-up: `moderation_event_seq.<game>` per
+    game in `GAMES`, `account_moderation_event_seq` and `account_moderation_ban_until`.
+  - **Realtime and API hooks.** Chat: `ChannelJoin`, `ChannelMessageSend` (before and after),
+    `ChannelMessageUpdate`, `ListChannelMessages`. Friends: seven direct friend API
+    before-hooks and `StatusFollow`. Guild: thirteen direct group API before-hooks.
+    Matchmaking: `MatchmakerAdd` (before and after), `MatchmakerRemove`, the matchmaker
+    processor and matched callback, and disabled `PartyMatchmakerAdd`,
+    `PartyMatchmakerRemove`, `MatchCreate`, `MatchJoin` and `MatchDataSend`.
+  - **Reader adapters in `main.go`.** Chat gets the default word list, a per-user send
+    limiter (1 message/s, burst 5), the storage party reader, a guild reader over Nakama
+    group metadata `game`, a moderation reader over one shared 10 s `moderation.Cache`, and
+    `friends.Blocked` as the block reader; the map catalog is `nil` (any well-formed map id).
+    The matchmaker ban check is `moderation.IsBanned`, uncached.
+  - **Storage guard composed in `ledger`.** `BeforeWriteStorageObjects` and
+    `BeforeDeleteStorageObjects` now refuse client writes and deletes of moderation
+    collections (`moderation.IsProtectedCollection`, `system_collection: <collection>`) and
+    guild collections (`guild.IsGuildCollection`, `guild collections are server-owned`) next
+    to the economy system collections, all code 7, with tests. Nakama allows one hook per
+    API, so `ledger` composes the predicates instead of each package registering its own.
 - **Economy v1, Nakama leg (ADR-34).** Contract: `docs/API.md` → *Economy v1*; rationale:
   `docs/DESIGN.md` (2026-11-26). Nakama owns account-held currencies; character-held
   currencies and items stay with the game server and are handed over as deliveries. With no
@@ -263,6 +294,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   board by default, and deletes+recreates only on opt-in.
 
 ### Changed
+- **Storage before-hooks of `ledger` now guard three collection families** (economy system,
+  moderation, guild) instead of the economy ones only. A client write or delete of
+  `moderation`, `moderation_audit`, `moderation_event`, `moderation_report`,
+  `account_moderation`, `account_moderation_audit`, `account_moderation_event`,
+  `guild_member` or `guild_invite` (bare or `<game>.<name>`) is refused with code 7. This
+  closes the gap the `moderation` package documents: a client could forge its own account
+  record or event rows.
+- **Docs and module status** (`docs/API.md`, `docs/DESIGN.md`, `docs/RUNBOOK.md`,
+  `docs/README.md`, `CLAUDE.md`): social, matchmaking and moderation are no longer listed as
+  planned or not started, and the 2026-09-12 note that chat was "not built" is superseded by
+  the ADR-37 chat hooks (Nakama's realtime socket for chat only; the party stays
+  storage-backed).
+
 - **`BeforeAuthenticateEmail` and the after-authenticate hooks are game-aware (ADR-33).**
   `BeforeAuthenticateEmail` refuses a disallowed `vars.game` (code 3) before validating
   credentials; `AfterAuthenticateDevice` / `AfterAuthenticateEmail` create the profile in

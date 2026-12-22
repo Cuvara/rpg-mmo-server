@@ -51,17 +51,37 @@ This module contains Nakama Go runtime plugins. All code runs inside Nakama proc
   reasons: this client has no Nakama socket (its two realtime sockets go to the gateway and
   the game server, ADR-3), and the **gateway** must be able to ask "is this user in that
   party" over `runtime.http_key` before allocating a dungeon instance (ADR-26 decision 3),
-  which realtime party state cannot answer. Chat and ready-check are therefore not built
-  either; they were part of the same rejected shape.
-- **Friends**: AddFriends, AcceptFriend, ListFriends, BlockFriend
-- **Chat**: JoinChat (room/group/DM), WriteChatMessage, broadcast to channel
-- **Guild**: Nakama Groups API (create, join, promote, kick)
-- **Presence**: StatusFollow, StatusUpdate for online/offline tracking
+  which realtime party state cannot answer. Ready-check is not built.
+- **Friends, guild, chat, moderation, matchmaking: IMPLEMENTED and wired in `main.go` on
+  2026-12-22 (ADR-37)**, in packages `friends/`, `guild/`, `chat/`, `moderation/` and
+  `matchmaking/`. Contract: `docs/API.md` → *Social, moderation and matchmaking (ADR-37)*;
+  rationale and limitations: `docs/DESIGN.md` (2026-12-22); operator steps: `docs/RUNBOOK.md`
+  → *Moderation operations*. Rules to keep:
+  - **Everything is per game** (`gamectx.Scoped`): friend edges, guilds (Nakama groups with
+    metadata `game`), chat rooms, tickets and matches. Only the **account ban** is stack-wide.
+  - **Clients use the RPCs, not Nakama's own friend and group APIs**: the direct APIs are
+    refused by before-hooks (code 7). `friends` and `guild` own those hooks.
+  - **One before-hook per Nakama API.** Never register a second hook for an API another
+    package owns. The storage hooks belong to `ledger`, which composes
+    `econ.IsSystemCollection`, `moderation.IsProtectedCollection` and
+    `guild.IsGuildCollection`; add a new server-owned collection there, not in a new hook.
+  - **Chat has no RPC.** The client uses Nakama's realtime socket for chat; the hooks do the
+    work (mute/ban, room checks on every send, rate limit, 200 UTF-16 unit limit, word
+    filter). `DIRECT_MESSAGE` joins are always refused; whispers are per-game rooms
+    `w.<sha256(game|lo|hi)>`. `StatusFollow` is filtered to the caller's friends.
+  - **Moderation RPCs are server-only** (`runtime.http_key`); `report_player` is the only
+    client RPC. Gates (`gateway_token`, `moderation_check`, matchmaker ticket) read
+    storage uncached; only the chat path uses the 10 s `moderation.Cache`.
+  - **Matchmaking** runs on Nakama's matchmaker with a processor and `match_get`; Nakama's
+    party-matchmaker and match messages are disabled. Content comes from
+    `MATCHMAKING_CONTENT` (none built in).
+  - Not done: a real map catalog for zone rooms (`nil`, any well-formed map id), per-game
+    word lists (default list only), a client RPC to read a missed match record, presence
+    beyond the filtered `StatusFollow`.
 
 ### 6. Matchmaking
-- Queue management for dungeon/PvP matching
-- Party-aware matching (match full parties or fill)
-- Skill-based or level-based filtering
+- Implemented (see section 5): solo and party-leader tickets, player-count packing, match
+  record + `match_get` for the gateway. Skill-based or level-based filtering is not built.
 
 ### 7. Notifications
 - Push notifications for friend requests, party invites, rewards
@@ -114,12 +134,7 @@ nakama/
     season.go          # archive, reset, rewards
   social/
     party.go           # Party as storage-backed RPCs (NOT the realtime Party API -- see above)
-    friends.go         # Friends operations
-    chat.go            # Chat channel management
-    guild.go           # Groups API
-    presence.go        # Online status
-  matchmaking/
-    queue.go           # Matchmaking logic
+  friends/ guild/ chat/ moderation/ matchmaking/   # ADR-37 social surface — as built, wired in main.go
   notification/
     notification.go    # Push + WS notifications
   internal/

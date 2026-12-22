@@ -304,6 +304,148 @@ for each remaining purchase.
 | `cap_exceeded` on `purchase_validate` | The paid bundle would pass a cap; nothing granted | Raise or remove the cap in the catalog, or grant manually with `admin_wallet_adjust` and record the ticket; the client can resubmit the same receipt after a cap change |
 | `system_collection: <collection>` | A client tried to write or delete an economy collection | Working as intended (before-hooks) |
 
+## Moderation operations (ADR-37)
+
+Every `moderation_*` RPC is **server-only**: call it with `runtime.http_key`, never with a
+player session (a session gets code `7`). `report_player` is the only client RPC. The
+payload and error contract is `API.md` → *Social, moderation and matchmaking (ADR-37)*.
+The hub (or an operator on the Nakama host network) makes the calls; keep the key out of
+shell history and logs, and use a placeholder in every ticket.
+
+```bash
+N=http://localhost:7350; HKEY=<NAKAMA_HTTP_KEY>   # never paste the real key anywhere shared
+rpc(){ curl -s -H 'Content-Type: application/json' -X POST "$N/v2/rpc/$1?http_key=$HKEY&unwrap" --data-binary "$2"; }
+```
+
+Every payload takes `game_id` (empty = the default game `cuvara`); it must be in `GAMES`.
+`actor` (who is acting, 1..128 bytes) and `reason` (1..256 bytes) are required on every
+change and are written to the audit trail. `user_id` is the Nakama user id.
+
+### Game scope or account scope
+
+| Scope | Effect | Use for |
+|-------|--------|---------|
+| `game` (default) | Bans, mutes or kicks the user **in `game_id` only**. The same user plays other games unaffected. A ban refuses new tokens, chat, social RPCs and matchmaking in that game, and the gateway ends the user's session in that game | Misbehaviour in one game |
+| `account` | One stack-wide record. Bans the user in **every** game and applies Nakama's native ban, so the user cannot authenticate at all. Mute is not available | Fraud, cheating tools, abuse that is not game specific |
+
+An account ban acts on every game of the stack. The RPC cannot tell who calls it, so the
+hub must restrict `scope: "account"` bans to the platform operator.
+
+### Ban, mute, lift, kick
+
+```bash
+# Ban in one game for 24 hours (86400 s). Use "permanent":true instead of duration_seconds for no expiry.
+rpc moderation_ban '{"game_id":"cuvara","user_id":"<user uuid>","actor":"ops:alice","reason":"RMT advertising","duration_seconds":86400}'
+# -> {"ok":true,"until":<unix>,"scope":"game"}
+
+# Ban the account in every game, permanently.
+rpc moderation_ban '{"user_id":"<user uuid>","actor":"ops:alice","reason":"chargeback fraud","permanent":true,"scope":"account"}'
+
+# Mute in a game for one hour (game scope only).
+rpc moderation_mute '{"game_id":"cuvara","user_id":"<user uuid>","actor":"ops:alice","reason":"spam","duration_seconds":3600}'
+
+# Lift: what is "ban", "mute" or "all" ("mute" is not valid with scope account).
+rpc moderation_lift '{"game_id":"cuvara","user_id":"<user uuid>","actor":"ops:alice","reason":"appeal accepted","what":"all"}'
+rpc moderation_lift '{"user_id":"<user uuid>","actor":"ops:alice","reason":"appeal accepted","scope":"account","what":"ban"}'
+# -> {"ok":true,"lifted":true}   ("lifted":false means there was nothing to lift)
+
+# Kick: end the user's live sessions without a ban. The user may log in again at once.
+rpc moderation_kick '{"game_id":"cuvara","user_id":"<user uuid>","actor":"ops:alice","reason":"AFK in dungeon"}'
+```
+
+A timed restriction takes **exactly one** of `duration_seconds` (1 to 315360000, ten years)
+and `permanent:true`; giving both or neither is code `3`. Calls are not idempotent by an
+id: a repeated ban replaces the ban timer (it does not take the larger of the two; a mute on the same record is kept) and writes another audit entry.
+On code `10` (version conflict) read the state with `moderation_get` and resend if the
+change is still wanted.
+
+### Look up a user and the history
+
+```bash
+rpc moderation_get   '{"game_id":"cuvara","user_id":"<user uuid>"}'    # status + both records
+rpc moderation_check '{"game_id":"cuvara","user_id":"<user uuid>"}'    # status only (what the gateway calls)
+rpc moderation_audit_list '{"game_id":"cuvara","user_id":"<user uuid>","limit":50}'
+rpc moderation_audit_list '{"scope":"account","user_id":"<user uuid>"}'   # account-scope history
+```
+
+`banned` is true when the game ban **or** the account ban is active. `ban_until` is the
+later of the two; `9999-12-31T23:59:59Z` (`253402300799`) means permanent. The audit list
+pages in storage key order and filters in Go, so a page can hold fewer than `limit`
+entries while `cursor` is non-empty: pass the returned `cursor` back until it is empty.
+
+### Reports
+
+Players call `report_player`; an operator works the queue:
+
+```bash
+rpc moderation_reports_list '{"game_id":"cuvara","status":"open","limit":50}'
+rpc moderation_report_resolve '{"game_id":"cuvara","report_id":"<report id>","actor":"ops:alice","resolution":"muted 1h","note":"see audit"}'
+```
+
+Resolve writes the resolved report and an audit entry together. Code `10` means another
+operator resolved it first. The list pages the same way as the audit list.
+
+### How an expired account ban is lifted
+
+A **game** ban or mute needs no lift: every check compares the timer with the clock. A
+timed **account** ban also holds Nakama's native ban, and a banned account cannot
+authenticate, so the user cannot trigger anything that would unban them. It is lifted
+(`UsersUnbanId`, record cleared, `lift_expired` audit, `lift` event) by:
+
+- the **lazy lift**: `moderation_get` or `moderation_check` for that user, once the timer
+  has passed, and
+- the **sweep**: `moderation_lift_expired`.
+
+The sweep needs a caller. **Whoever runs the hub or a cron must call it periodically**
+(every few minutes is enough; a ban that has just expired waits at most one period):
+
+```bash
+rpc moderation_lift_expired '{"limit":100}'    # -> {"lifted":<n>,"failed":<n>}
+```
+
+A non-zero `failed` is logged by Nakama as `moderation: sweep could not lift account ban
+of user …`; the next sweep retries it. One call reads at most 10 index pages of `limit`
+rows, so more than `10 × limit` permanently failing bans would stall it. A permanent ban
+(`253402300799`) is never lifted by the sweep; use `moderation_lift`.
+
+### How the gateway learns of bans and kicks
+
+The Nakama side is two server-only RPCs the gateway calls with the same `http_key`:
+
+- `moderation_check {game_id, user_id}` at `MsgAuth`: answers the `Status` (both scopes),
+  lifting an expired account ban first. A read failure is code `13` and the gateway must
+  refuse.
+- `moderation_events {game_id, scope, cursor, limit}`: the feed of `ban`, `kick`, `mute`
+  and `lift` events. The gateway starts with an empty cursor (which returns the newest
+  event id and no events), then polls with the last id. `scope: "account"` is the account
+  stream; any other value reads the stream of `game_id`. An account event applies to every
+  game; the gateway fans it out. Events become visible 2 s after they are written, so a
+  ban or kick reaches a session after the gateway poll interval plus about 2 s plus the
+  stream delivery (ADR-37 section 3 states the poll and delivery only).
+
+`gateway_token` also refuses a banned user (code `7` `account banned`), reading storage
+without a cache, so a banned user gets no new token. A token minted before the ban stays
+valid until its expiry (one hour), which is why the gateway checks at `MsgAuth` and ends
+live sessions from the feed. The gateway side (poller, eviction, `GATEWAY_MODERATION_POLL`)
+is documented in `backend/gateway/docs`, not here.
+
+Nakama's own sockets: an **account** ban or kick also disconnects the user's Nakama
+realtime sessions (chat, presence). A **game** ban or kick does not, because a presence
+does not say which game it belongs to: chat is refused by the hooks instead (mute and ban
+are re-checked on every join and send, through a 10 s cache, so a new mute applies to chat
+within about 10 s on each Nakama instance).
+
+### Checks after deploy
+
+1. Log shows `moderation: registered 11 server rpcs, report_player and N event indexes`
+   (`N` = allowed games + 2). A start-up error `moderation: register event index …` means
+   the storage index registration failed; see Troubleshooting.
+2. `rpc moderation_get '{"user_id":"<a test user>"}'` returns a `Status` with all zeros and
+   both records `null`.
+3. With a session token instead of the http key, the same call returns code `7`. A client
+   write to `moderation` or `account_moderation` is refused with `system_collection:
+   <collection>`.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Action |
@@ -335,3 +477,17 @@ for each remaining purchase.
 | A purchase "did not arrive" | Look for `purchases/<store>.<transaction_id>` (system-owned, `<game>.purchases` for a non-default game) | Present: granted (account part in the wallet, rest as `deliveries/purchase.<store>.<transaction_id>`). Absent: never granted — the client may resubmit the same receipt safely |
 | Client storage write refused with `system_collection: …` | The client wrote to an economy collection | Working as intended; clients never write economy state |
 | Players log in with no profile | `StorageWrite` failing (DB pressure / permissions) | Check Nakama logs for `after authenticate …: ensure profile:` errors and PostgreSQL health |
+| A moderation, friend, guild, chat or `match_get` RPC answers `RPC function not found` | The loaded `.so` predates the ADR-37 wire-up | Rebuild and redeploy the plugin (see the `RPC function not found` row above) |
+| Nakama fails to start with `moderation: register event index for game …` or `register account ban index` | `RegisterStorageIndex` was refused (index limits, or an index of that name with a different definition) | Read the wrapped error; `InitModule` aborts on it. Fix the `GAMES` list or the index conflict and restart |
+| Nakama fails to start with `matchmaking: load config` | `MATCHMAKING_CONTENT` is not valid JSON, has unknown fields, an invalid game or content id, `min_players` below 2, `max_players` below `min_players` or above 64, or `MATCHMAKING_TICKET_TTL` is not a positive duration | Fix the runtime env value and restart |
+| Every matchmaker ticket is refused with `unknown content` | `MATCHMAKING_CONTENT` is unset or has no entry for that game and content (Nakama logs a warning at start-up) | Set it; no content is built in |
+| A moderation RPC returns code `7` | It was called with a session token instead of `?http_key=` | Call it server-to-server with the http key |
+| A moderation RPC returns code `10` | Version conflict: another change touched the same record | Read `moderation_get`, resend if still wanted |
+| `moderation_ban` with `scope:"account"` succeeded but the user still chats | The Nakama socket was not disconnected (a failure is logged as a warning and never fails the RPC), or the user is on a gateway that has not polled yet | Check the Nakama log for the session disconnect warning; the chat hooks refuse a banned user on the next join or send (10 s cache) |
+| An expired account ban still blocks login | Neither the sweep nor a lazy read has run for that user | Call `moderation_check` for the user, or run `moderation_lift_expired`; set up the periodic sweep |
+| Gateway never reacts to a ban or kick | `moderation_events` returns no event: the gateway cursor is ahead (it starts at the newest event), or the event is younger than 2 s, or it is scoped to another game | Call `moderation_events` with an empty cursor to see the newest id; compare `game_id` and `scope` with the gateway's |
+| Nakama logs `moderation: skipped invalid row …` | A row in an event or ban index is not a genuine moderation object (wrong owner, key or id): a client wrote to a moderation collection before the guard was deployed | Find and delete the row with the Nakama console; deploy the build whose `ledger` hooks refuse client writes to moderation collections |
+| Client gets code `7` `chat: you are muted` or `chat: you are banned` | Working as intended; the 10 s cache means a lift can take up to 10 s to reach chat | Check `moderation_get`; wait for the cache |
+| Client gets code `7` `chat: not permitted` joining a room | Wrong game in the room name, not in that party or guild, a block between whisperers, or a `DIRECT_MESSAGE` join (always refused) | The code is the same on purpose; check the room kind in `API.md` → *Chat* |
+| Client gets code `7` `use the friend_* RPCs` or `direct group API is disabled, use the guild RPCs` | The client called a direct Nakama friend or group API | Use `friend_*` and `guild_*` RPCs |
+| Client write to `guild_member`, `guild_invite` or a moderation collection refused | Storage guard in `ledger` | Working as intended |

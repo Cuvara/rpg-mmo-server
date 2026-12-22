@@ -1057,6 +1057,302 @@ per-process caveat as the other limiters (`shared/ratelimit`, ADR-8).
 | `admin.WalletAdjustRPC`, `DeliverRPC`, `DeliveryListPendingRPC`, `DeliveryAckRPC`, `LedgerListRPC`, `PurchaseListRPC` | The operator and delivery RPCs |
 | `purchase.ValidateRPC`, `NewValidateRPC(Validator)` | `purchase_validate` with the Apple/Google validators (no Steam client), or with an injected validator |
 
+## Social, moderation and matchmaking (ADR-37)
+
+> **Wired in `main.go`** (`InitModule`) on 2026-12-22. The contract below is taken from
+> the package code (`moderation/`, `friends/`, `guild/`, `chat/`, `matchmaking/`), not
+> from the ADR. Rationale and the wiring choices: `DESIGN.md` (2026-12-22). Operator
+> steps: `RUNBOOK.md` → *Moderation operations*.
+
+### Conventions
+
+| Item | Value |
+|------|-------|
+| Payloads and responses | JSON objects, `snake_case` fields exactly as listed |
+| **Client session** RPC | Needs a Nakama session. A `runtime.http_key` call has no user id and gets code `16` (friends, guild, `report_player`) |
+| **Server-only** RPC | Called by the hub or the gateway with `runtime.http_key`. A client session gets code `7` (`server-to-server only` for `match_get`; `econ.ErrServerOnly` for `moderation_*`). The caller check runs **before** the payload is parsed |
+| Game | A client session's game is the session variable `game`; a non-empty payload `game_id` must equal it (code `7`) and be in `GAMES` (code `3`). A server caller has no session: `game_id` selects the game (empty = `cuvara`) and must be in `GAMES` |
+| Errors | `*runtime.Error` with a gRPC-style code: `3` invalid argument/payload, `5` not found, `6` already exists, `7` permission denied, `8` rate limited, `9` failed precondition, `10` aborted (version conflict, retry), `13` internal (detail only in the Nakama log), `16` unauthenticated |
+| Rate limits | In process memory, per user (`shared/ratelimit`, ADR-8). With N Nakama instances a user gets N times the rate |
+
+### Moderation (`moderation/`)
+
+Two record scopes. **Game scope** (`moderation`, `moderation_audit`, `moderation_event`,
+`moderation_report`, scoped per game with `gamectx.Scoped`) acts in one game only: a ban
+or mute in game A is invisible in game B. **Account scope** (`account_moderation`,
+`account_moderation_audit`, `account_moderation_event`) is one record per user for the
+whole stack: an account ban refuses the user in every game and applies Nakama's native ban
+(`UsersBanId`). A user is banned in a game when the game record **or** the account record
+is active. A timer is active while `until > now`; `9999-12-31T23:59:59Z`
+(`253402300799`) is the permanent sentinel.
+
+Common request rules of the server-only RPCs: `actor` is 1..128 bytes, `reason` is
+1..256 bytes, `user_id` is required, `scope` is `"game"` (default) or `"account"`. A timed
+ban or mute takes exactly one of `duration_seconds` (1..315360000, ten years) and
+`permanent: true`; both, or neither, is code `3`. Every state change writes the record,
+an append-only audit object and a gateway event in one `MultiUpdate`. A version conflict
+returns code `10` after one attempt (no retry loop).
+
+| RPC | Caller | Request | Response |
+|-----|--------|---------|----------|
+| `moderation_ban` | server-only | `{game_id, user_id, actor, reason, duration_seconds, permanent, scope}` | `{"ok":true,"until":<unix>,"scope":"game"\|"account"}` |
+| `moderation_mute` | server-only | `{game_id, user_id, actor, reason, duration_seconds, permanent}` (game scope only) | `{"ok":true,"until":<unix>}` |
+| `moderation_lift` | server-only | `{game_id, user_id, actor, reason, scope, what}` where `what` is `ban`, `mute` or `all` (`mute` is not valid for `scope: "account"`) | `{"ok":true,"lifted":<bool>}` (`false` when there was nothing to lift) |
+| `moderation_kick` | server-only | `{game_id, user_id, actor, reason, scope}` | `{"ok":true}`. Writes the audit and a `kick` event, no record. The user may log in again at once |
+| `moderation_get` | server-only | `{game_id, user_id}` | `Status` (below) plus `"game_record":{mute_until,ban_until,reason,actor,updated_at}\|null` and `"account_record":{ban_until,reason,actor,updated_at,native_ban}\|null` |
+| `moderation_check` | server-only (gateway at `MsgAuth`) | `{game_id, user_id}` | `Status` |
+| `moderation_events` | server-only (gateway poller) | `{game_id, scope, cursor, limit}` | `{"events":[Event],"cursor":"<event id>"}` |
+| `moderation_audit_list` | server-only | `{game_id, user_id?, scope, limit, cursor}` | `{"entries":[Audit],"cursor":"<storage cursor>"}` |
+| `moderation_reports_list` | server-only | `{game_id, status?, limit, cursor}` with `status` `open` or `resolved` | `{"reports":[Report],"cursor":"<storage cursor>"}` |
+| `moderation_report_resolve` | server-only | `{game_id, report_id, actor, resolution, note?}`; `resolution` 1..64 bytes, `note` at most 500 bytes | `{"ok":true}` |
+| `moderation_lift_expired` | server-only (periodic sweep) | `{game_id, limit}` | `{"lifted":<int>,"failed":<int>}` |
+| `report_player` | **client session** | `{target_user_id, reason, note?, channel_id?, message_id?}` | `{"report_id":"<32 hex>"}` |
+
+`Status` (every `*_until` is `0` when that restriction is not active at that instant;
+`muted` covers the game mute only, so a chat check must refuse when `banned` is true too):
+
+```json
+{"banned":false,"game_banned":false,"account_banned":false,"muted":false,
+ "ban_until":0,"game_ban_until":0,"account_ban_until":0,"mute_until":0}
+```
+
+`Audit`: `{audit_id, action, scope, actor, reason, user_id, before, after, created_at}`.
+`action` is `ban`, `mute`, `lift_ban`, `lift_mute`, `kick`, `lift_expired` or
+`report_resolve`; `before` and `after` are the record snapshots (`null` when none).
+`Event`: `{seq, event_id, kind, user_id, scope, until, what?, created_at}`; `kind` is
+`ban`, `kick`, `mute` or `lift` (a `lift` carries `what` = `ban` or `mute`). `seq` is a
+nanosecond timestamp and `event_id` is `"%020d-%08x"` of it, so ids order by time.
+`Report`: `{report_id, reporter_id, target_user_id, reason, note?, channel_id?,
+message_id?, status, created_at, resolved_at?, actor?, resolution?, resolution_note?}`.
+
+Behaviour that is not obvious from the table:
+
+- **`moderation_get` and `moderation_check` lift lazily.** They first lift an expired
+  native account ban (`UsersUnbanId`, record cleared, `lift_expired` audit and a `lift`
+  event), then read both scopes. A failed lift is logged and ignored (the timer already
+  says the ban is over); a failed read is code `13` (fail closed: the gateway must refuse).
+- **`moderation_events` is a cursor feed.** Scope `"account"` reads the account stream,
+  anything else the stream of `game_id`. An **empty cursor returns no events** and the id
+  of the newest settled event (`""` when there is none): the gateway starts from there. A
+  cursor must be an event id (`^[0-9]{20}-[0-9a-f]{8}$`, else code `3`) and returns the
+  events after it, ascending, `limit` 1..500 (default 100); with nothing newer the cursor
+  comes back unchanged. Only events older than 2 s (`EventSettleWindow`) are returned,
+  so a reader cannot pass an event that commits late. Rows that are not genuine events
+  (owner, key, id or `seq` wrong) are skipped with a warning.
+- **`moderation_audit_list` and `moderation_reports_list` page storage in key order and
+  filter in Go.** A filtered page can hold fewer than `limit` entries while `cursor` is
+  non-empty: keep paging until the cursor is empty. `limit` 1..500, default 100, more is
+  code `3`. One call reads at most 10 storage pages.
+- **`moderation_lift_expired`** sweeps due native account bans (`ban_until` index,
+  `native_ban` true), lifting each like the lazy lift. A due ban that keeps failing is
+  counted in `failed` and logged. The permanent sentinel never qualifies.
+- **`moderation_report_resolve`** is version checked and writes the resolved report plus a
+  `report_resolve` audit in one `MultiUpdate`. Code `5` for an unknown report, code `10`
+  for a report that is already resolved or lost a race.
+- **Ending sessions.** An account-scope `moderation_ban` and `moderation_kick` also
+  disconnect every Nakama realtime session of the user (notification-stream presences,
+  `SessionDisconnect`), after the write committed; a failure there is logged and never
+  fails the RPC. A game-scope ban or kick disconnects no Nakama socket, because a
+  presence does not say which game it belongs to. Lifts and the sweep never disconnect.
+  The gateway and the game server end their own sessions from the event feed.
+- **`report_player`** needs a session (code `16` otherwise), refuses a report about oneself
+  (code `3`), takes the game from the session, and writes only a system-owned report object
+  (permissions `0/0`, create-only). `target_user_id`, `channel_id` and `message_id` are at
+  most 128 bytes, `reason` 1..64 bytes, `note` at most 500 bytes. Rate limit: burst `3`,
+  then 1 per minute, per user, code `8`.
+
+### Gateway and token enforcement
+
+| Where | Call | Cache | Failure |
+|-------|------|-------|---------|
+| `gateway_token` (`auth`) | `moderation.IsBanned(game, user)`, both scopes | none | Banned: code `7` `account banned`. Storage failure: code `13` (refused, no token) |
+| Gateway at `MsgAuth` | `moderation_check` over `runtime.http_key` | none | Gateway policy (ADR-37) |
+| Gateway live sessions | `moderation_events` poll | n/a | Gateway acts on `ban` and `kick` events |
+| Matchmaker ticket | `moderation.IsBanned` | none | Banned: code `7` `banned`. Read failure: code `13` |
+| Chat hooks | `moderation.Cache` (10 s) | 10 s | Read failure: code `13` |
+
+### Friends (`friends/`)
+
+All five are **client session** RPCs. Friendship is **per game**: an edge is a storage
+record in `Scoped(game, "friend")`, owned by one user and keyed by the other user's UUID,
+value `{state, since}`. Only the server writes edges, and the two directions of a pair
+change together in one version-checked `MultiUpdate` (retried on a conflict). States:
+`invite_sent`, `invite_received`, `friend`, `blocked`; a missing edge is no relation.
+Every payload may carry `game_id` (must equal the session game). `user_id` must be a UUID
+(code `3`) and not the caller (code `3`); an unknown target is code `5`.
+
+| RPC | Request | Response | Behaviour |
+|-----|---------|----------|-----------|
+| `friend_add` | `{user_id}` | `{"user_id","state"}` | Invites, or accepts an incoming invitation (a crossed pair becomes `friend`). Adding an existing invitation or friend is a no-op that returns the state |
+| `friend_accept` | `{user_id}` | `{"user_id","state"}` | Accepts an incoming invitation; code `9` `no incoming friend invitation` when there is none |
+| `friend_remove` | `{user_id}` | `{"user_id","state"}` | Cancels, declines, unfriends or unblocks the caller's edge. Never clears a block the target holds. `state` is `""` when the edge is gone |
+| `friend_block` | `{user_id}` | `{"user_id","state"}` | Writes `blocked` for the caller and deletes the target's edge unless the target also blocked |
+| `friend_list` | `{state?, limit?, cursor?, game_id?}` | `{"friends":[{"user_id","username","state","since"}],"cursor":""}` | One storage page of the caller's edges, `limit` 1..100 (default 100), optional `state` filter (applied after the page, so a page can be short while `cursor` is non-empty) |
+
+`state` in a mutation response is the caller's resulting edge state. Errors: `16` no
+session, `3` bad payload/user id/self, `5` user not found, `8` rate limited, `9` blocked
+in either direction (`friend interaction unavailable`) or no invitation, `10` the pair
+kept changing (retry), `13` internal.
+
+Rate limits: `friend_add`, `friend_accept`, `friend_remove` and `friend_block` share one
+bucket (0.5/s, burst 10); `friend_list` has its own (2/s, burst 20). Both per user.
+
+Notifications: `friend_add` of a new invitation sends a `friend_request`, and an accept
+sends `friend_accepted`, to the other user. They are **non-persistent**, content
+`{game, kind, ids}` (`ids` holds the acting user), best effort after the commit. A client
+drops a notification whose `game` is not its own and reads durable state with `friend_list`.
+
+### Guild (`guild/`)
+
+All nine are **client session** RPCs. A guild is a Nakama group created only by the
+server, with metadata `{"game", "display_name"}` and group name `Scoped(game, name)`;
+every read compares the metadata game with the session game, so a guild of another game
+answers `guild not found`. One guild per user per game (create-only `guild_member/current`
+record). Roles: `leader` (Nakama SUPERADMIN), `officer` (ADMIN), `member`. Request fields
+are optional per RPC; the one shared struct is `{game_id?, name?, description?, user_id?,
+guild_id?, name_prefix?, limit?, cursor?}` and unknown fields are ignored.
+
+| RPC | Request | Response | Who |
+|-----|---------|----------|-----|
+| `guild_create` | `{name, description?}` | `GuildView` | Anyone not in a guild; becomes leader. Name 1..64 runes, no `.`, no control characters; description at most 256 runes. Guild size limit `DefaultMaxMembers` (100) |
+| `guild_invite` | `{user_id}` | `{"guild_id","user_id"}` | Leader, officer. Writes an invite record and a non-persistent `guild_invite` notification |
+| `guild_accept` | `{guild_id}` | `GuildView` | The invited user; consumes the invite |
+| `guild_leave` | `{}` | `{"guild_id","user_id"}` (sole member leaving deletes the guild: `{"user_id"}`) | Any member; the last leader cannot leave while others remain |
+| `guild_kick` | `{user_id}` | `{"guild_id","user_id"}` | Leader kicks officer or member; officer kicks member |
+| `guild_promote` | `{user_id}` | `{"guild_id","user_id","role"}` | Leader only: member to officer, officer to leader (the leadership transfer) |
+| `guild_demote` | `{user_id}` | `{"guild_id","user_id","role"}` | Leader only: officer to member |
+| `guild_list` | `{name_prefix?, limit?, cursor?}` | `{"guilds":[GuildView],"cursor":""}` | Any session. `limit` default 20, max 100 (larger is clamped). Guilds of other games are dropped after the page, so a page can be short while `cursor` is non-empty. `name_prefix` may not hold `%`, `_` or control characters |
+| `guild_get` | `{guild_id?}` | `{"guild":GuildView,"members":[{"user_id","username","role"}]}` | The named guild, or the caller's own when `guild_id` is empty |
+
+`GuildView` is `{"guild_id","name","description"?,"member_count","max_count"}`.
+`role` in a response is the target's role after the call.
+
+Errors: `16` no session, `3` invalid payload/name/`guild_id`/`user_id`/self target, `5`
+guild not found (also another game's guild) or `no invite for this guild`, `6` name
+taken, `7` role not permitted (`permission denied`), `8` rate limited, `9`
+already in a guild / not a member of this guild / guild full / last leader cannot leave,
+`10` concurrent change (retry), `13` internal.
+
+Rate limits: the seven mutations share one bucket (0.5/s, burst 20); `guild_list` and
+`guild_get` share another (2/s, burst 30). Both per user.
+
+### Matchmaking (`matchmaking/`)
+
+Matchmaking runs on Nakama's matchmaker, without a Nakama realtime party and without a
+change to `wire.proto`. Configuration is the runtime env: `MATCHMAKING_CONTENT` (JSON
+`{"<game>":{"<content>":{"min_players":N,"max_players":M}}}`, `min_players >= 2`,
+`max_players <= 64`, no built-in content: with none, every ticket is refused as `unknown
+content`) and `MATCHMAKING_TICKET_TTL` (Go duration, default `5m`). A bad value fails
+`InitModule`.
+
+| RPC | Caller | Request | Response |
+|-----|--------|---------|----------|
+| `match_get` | server-only (gateway, when `party_id` is `m:<match id>`) | `{game_id, match_id}` (`match_id` with or without the `m:` prefix; 32 lowercase hex) | `{"match_id","game_id","content","members":[user id],"created_at","expires_at"}` |
+
+`match_get` errors: `7` `server-to-server only` for a client session, `3` empty payload,
+bad JSON or empty `match_id`, `5` unknown match, malformed id, a match of another game or
+a game outside `GAMES` (indistinguishable on purpose), `9` `match expired` (a match record
+is enterable for 120 s from `created_at`), `13` internal. There is no client RPC to read a
+missed match record: the client relies on the `match_found` notification.
+
+Realtime hooks (ids are checked against the `rtapi.Envelope` message names at start-up,
+so a typo fails `InitModule` instead of registering a hook that never runs):
+
+| Hook | Behaviour |
+|------|-----------|
+| `BeforeRt MatchmakerAdd` | Needs a session (code `16`). Accepts a ticket only from a solo player or the **leader** of a storage party (`social`). The only client value used is the string property `content`; every other client property, `min_count`, `max_count`, `count_multiple` and `query` are overwritten with server values (`game`, `content`, `party_id`, `party_version`, numeric `party_size`; `min_count` 2, `max_count` the content's `max_players`; query scoped to game and content). Refusals: `7` `banned` (ban check through `moderation.IsBanned`, uncached, fail closed), `3` `unknown content`, `9` `only the party leader can queue`, `9` `party already fills the content` |
+| `AfterRt MatchmakerAdd` | Writes the ticket record (one per user and game, `Scoped(game, "mm_ticket")/current`, a requeue overwrites it) with an expiry |
+| `BeforeRt MatchmakerRemove` | Deletes the caller's ticket record when it is the cancelled ticket, so the processor skips it. Never refuses; a failed read or delete is logged and the cancel proceeds |
+| Matchmaker processor | Matches on player counts (a ticket stands for a whole party, a party is never split), per game and content; skips expired, missing or stale tickets and tells their owners |
+| `MatchmakerMatched` | Re-checks tickets and parties, writes a system-owned match record (`Scoped(game, "match")/<match id>`, `expires_at` = `created_at` + 120 s) and deletes the ticket records in one `MultiUpdate`, then notifies every member. Returns `""` always (a relayed match). A refusal sends `match_cancelled`, never an error |
+| `BeforeRt PartyMatchmakerAdd`, `PartyMatchmakerRemove`, `MatchCreate`, `MatchJoin`, `MatchDataSend` | **Disabled**: return `nil, nil`, the message never reaches Nakama and the client gets no reply |
+
+Notifications (non-persistent, subject = `kind`, content always carries `game` and
+`kind`):
+
+| `kind` | Code | Extra content |
+|--------|------|---------------|
+| `match_found` | 3701 | `match_id`, `party_id` (`m:<match id>`), `content`, `expires_at` |
+| `matchmaker_timeout` | 3702 | `ticket`, `reason` (`expired` or `party_changed`) |
+| `match_cancelled` | 3703 | `reason` (`party_changed`, `ticket_gone` or `conflict`). The client queues again |
+
+The client enters the match with the unchanged `EnterWorldRequest` and `party_id` set to
+`m:<match id>`; the gateway resolves it with `match_get`.
+
+### Chat (`chat/`)
+
+Chat has **no RPC**: the client uses Nakama's realtime socket and these hooks enforce the
+rules. Every hook needs a session user (a send with no user id, i.e. server-side, skips the
+pipeline) and resolves the session game.
+
+Room kinds:
+
+| Kind | Client `ChannelJoin` target / type | Rule |
+|------|------------------------------------|------|
+| Zone | `zone.<game>.<map_id>`, type `ROOM` | Game must be the session game; map id well formed (the map catalog is not set, so any well-formed id is accepted) |
+| Party | `party.<game>.<party id>`, type `ROOM` | Game must be the session game; caller must be in the **storage** party (`social`), never a Nakama realtime party |
+| Guild | the Nakama group id, type `GROUP` | Group metadata `game` must be the session game and the caller a member |
+| Whisper | `whisper.<target user id>`, type `ROOM` | The hook rewrites the target to the per-game room `w.<sha256(game\|lo\|hi)[:40 hex]>` (`lo`/`hi` = the two user ids in byte order) and records it in the system-owned, create-only `Scoped(game, "whisper_room")` record. A raw `w.` or malformed `whisper.` target is refused. The target must exist and may not block, or be blocked by, the caller (same `permission denied` as any refusal) |
+| Direct message | type `DIRECT_MESSAGE` | **Always refused** (code `7`): a Nakama direct channel is keyed by the user pair for the whole stack, so its history would span games |
+
+| Hook | Behaviour |
+|------|-----------|
+| `BeforeRt ChannelJoin` | Mute and ban check first, then the room checks above. Refusals use code `7` `chat: not permitted` for every "not allowed" cause (other game, not a member, unknown group, blocked), so rooms and groups cannot be probed |
+| `BeforeRt ChannelMessageSend` | In order: mute and ban check, channel re-check (the join check, on **every** send, because a user keeps the presence after leaving a party or guild), per-user rate limit, content shape `{"text": "<string>"}` and nothing else, length at most 200 UTF-16 code units (refused, not truncated), word filter (`*` per UTF-16 unit, default word list only), rewrite to `{"text": <masked>, "game": <session game>}`. A refused send spends no rate-limit token |
+| `AfterRt ChannelMessageSend` | For a whisper room only: non-persistent notification to the other user, subject `whisper`, code `2001`, content `{game, kind:"whisper", from}`, no message text |
+| `BeforeRt ChannelMessageUpdate` | Returns `nil, nil`: edits are off |
+| `BeforeListChannelMessages` | Applies the same checks to the channel id of a REST history call; an id that does not decode, a direct-message id, another game's room and a muted or banned caller are refused |
+
+Errors: `7` `chat: not permitted`, `7` `chat: you are muted`, `7` `chat: you are banned`
+(ban wins over mute), `8` `chat: sending too fast`, `3` `chat: content must be {"text":
+"<string>"}`, `3` `chat: invalid channel`, `3` message too long or empty, `13`
+`internal error`. Rate limit: 1 message/s, burst 5, per user and game (key
+`<game>/<user id>`).
+
+### Refused direct Nakama APIs
+
+Nakama allows **one** before-hook per API, so each API below belongs to one package.
+Every hook returns the error unconditionally; server runtime calls (the RPCs above) do not
+pass before-hooks.
+
+| Package | Refused client APIs | Error |
+|---------|---------------------|-------|
+| `friends` | `AddFriends`, `DeleteFriends`, `BlockFriends`, `ListFriends`, `ListFriendsOfFriends`, `ImportFacebookFriends`, `ImportSteamFriends` | code `7` `use the friend_* RPCs` |
+| `guild` | `CreateGroup`, `UpdateGroup`, `DeleteGroup`, `JoinGroup`, `LeaveGroup`, `AddGroupUsers`, `KickGroupUsers`, `BanGroupUsers`, `PromoteGroupUsers`, `DemoteGroupUsers`, `ListGroups`, `ListGroupUsers`, `ListUserGroups` | code `7` `direct group API is disabled, use the guild RPCs` |
+
+`friends` also registers `BeforeRt StatusFollow`: it keeps only the `user_ids` that are
+friend edges of the caller in the session game, drops duplicates and the caller, and
+clears `usernames`, so a client cannot follow a stranger, a pending or blocked user, or
+another game's friend (an empty result is valid; status itself stays per account).
+
+### Storage guard (`ledger` before-hooks)
+
+`BeforeWriteStorageObjects` and `BeforeDeleteStorageObjects` (`ledger`) compose three
+guards, because Nakama allows one hook per API. A client request that names a protected
+collection, bare or `<game>.<name>`, is refused with code `7`:
+
+| Collections | Predicate | Error |
+|-------------|-----------|-------|
+| Economy system collections | `econ.IsSystemCollection` | `system_collection: <collection>` |
+| `moderation`, `moderation_audit`, `moderation_event`, `moderation_report`, `account_moderation`, `account_moderation_audit`, `account_moderation_event` | `moderation.IsProtectedCollection` | `system_collection: <collection>` |
+| `guild_member`, `guild_invite` | `guild.IsGuildCollection` | `guild collections are server-owned` |
+
+The match is on the part after the last `.`, so it fails closed for any game id. Without
+the moderation guard a client could write its own account record or forge event rows
+(the feed rejects forged rows, but must not have to).
+
+### Exported Go API (social)
+
+| Symbol | Description |
+|--------|-------------|
+| `moderation.Register(ctx, logger, initializer)` | Registers the eleven server RPCs, `report_player` and the storage indexes (`moderation_event_seq.<game>` per allowed game, `account_moderation_event_seq`, `account_moderation_ban_until`) |
+| `moderation.Ban`, `Mute`, `Lift`, `Kick`, `LiftIfExpired`, `GetStatus`, `IsBanned`, `IsMuted`, `LoadRecords`, `NewCache`, `Cache` | Actions and lookups; `Cache` has a 10 s TTL (`CacheTTL`) and never caches an error |
+| `moderation.IsProtectedCollection`, `Collection`, `EventIndex`, `ServerRPCs` | Guard predicate, scoped names, the server-only id list |
+| `friends.Register(initializer)` | Five RPCs, seven before-hooks, `BeforeRt StatusFollow`; `friends.Blocked` is the block reader |
+| `guild.RegisterRPCs(initializer)`, `guild.RegisterHooks(initializer)`, `guild.IsGuildCollection` | Nine RPCs, thirteen before-hooks, the guard predicate |
+| `matchmaking.Register(ctx, logger, initializer, Options{Bans, Now})` | Hooks, processor, matched hook, `match_get`, the disabled messages |
+| `chat.Register(initializer, Deps{Filter, Limiter, Parties, Guilds, Moderation, Blocks, Maps, Now, Logger})` | Five hooks; `chat.DefaultWords`, `NewSendLimiter`, `SocialPartyReader`, `WhisperRoomName` |
+
 ## Game identity (ADR-33)
 
 A client selects its game once, at login, through Nakama session variables:
