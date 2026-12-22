@@ -1858,6 +1858,13 @@ requests back to back, refilled at **`CommandLimits.RefillPerSecond` = 5/s**; at
 request is answered `rate_limited` at once and not run. All placeholders pending real client
 measurements.
 
+**Customer commands (pointer, non-normative).** ADR-36 reserves request opcodes 1000-1999 and
+push opcodes 2000-2999 on this channel for a customer's own commands. An opcode with no
+registered handler is answered `unknown_opcode`, a payload above the engine cap
+`invalid_payload`, and a request over a rate limit `rate_limited`; the contract above (one
+`command_result` per `command`, same ordering) is unchanged. The rules and limits are in
+ADR-36 in `backend/docs/ARCHITECTURE-DECISIONS.md`, not here.
+
 **Threads.** Decode, version gate, rate limit and opcode check run on the connection's read
 loop and never block. Handlers — and every character-store call — run on the connection's
 worker task, never on the tick thread; world access (the pick-up's take, the rollback's

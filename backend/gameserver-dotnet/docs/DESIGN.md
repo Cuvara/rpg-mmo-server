@@ -3601,3 +3601,47 @@ is admitted and counted unless `GAMESERVER_REQUIRE_SGL_ID=1`. Every join reply, 
 and refusal alike, carries the server's id in `JoinTokenResponse.sgl_id`. The field is
 additive, so `WireProtocol.ProtocolVersion` does not change. Normative rules:
 `docs/API.md`, "Shared.GameLogic identity".
+
+## Customer command dispatch (2026-12-22, ADR-36)
+
+Requests in 1000-1999 reach the customer's `CommandHooks` through
+`Commands/CommandRouter.Customer.cs`. `CommandRouter.cs` only decides "customer or not" by
+comparing with the range constants, never through a customer predicate.
+
+**Boot table.** `CustomerCommandTable.Build` asks the hooks once, at boot, which opcodes are
+registered, each opcode's rate class (0-7) and each used class's burst and refill per minute.
+A hook that throws, a class outside 0-7 or a limit below 1 stops boot with a message naming
+the opcode or class. A limit above the engine ceiling (burst 10, refill 300 per minute) is
+clamped and logged at Warning. The read loop does array lookups only; no customer code runs
+there.
+
+**Check order, read loop.** Protocol 3 gate, then the shared per-connection bucket
+(`rate_limited`), then registered opcode (`unknown_opcode`), then request payload size
+(`invalid_payload`, 4096 bytes), then the rate-class bucket (`rate_limited`), then the
+bounded worker queue (`rate_limited` when full). Every refusal is one `command_result`.
+
+**Per-connection state, lazily allocated.** The eight rate-class buckets and the customer
+buffers (256-byte session state and its scratch copy, response buffer, push storage, and an
+engine-owned copy of checked pushes) are allocated with the connection's first customer
+command and reused. A connection that never sends one pays nothing.
+
+**Threads.** The handler runs synchronously on the connection's existing worker, one command
+at a time, so its `ref struct` arguments never cross an `await`. It writes session state into
+the scratch copy; the engine copies scratch to the committed state only after an accepted
+outcome.
+
+**Untrusted output.** Before anything is sent the engine checks the error code
+(`^[a-z][a-z0-9_]{0,31}$`), response length, push count, each push opcode (2000-2999) and
+payload size. A failed check, or a handler that throws, answers `unavailable`, sends no push,
+keeps the previous state and logs a Warning at most once a minute per opcode. A slow handler
+(over 5 ms) is logged the same way. Valid pushes go out on the control lane before the
+`command_result`.
+
+**Zero-allocation dispatch core.** No closure, delegate, LINQ, boxing or string formatting on
+the success path; the worker delegate is built once per connection. The response is copied
+to a right-sized array for the result message, which is the one allocation per accepted
+command.
+
+**Limits are placeholders.** Payload caps, push count, state size, bucket sizes and the 5 ms
+warning are ADR-36 proposals, none measured. Metrics carry no opcode label: see
+`docs/METRICS.md`, `gameserver_commands_customer_*`.
