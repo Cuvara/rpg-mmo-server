@@ -42,6 +42,33 @@ type AssignResult struct {
 	// decision belongs. Failing the assignment instead would take a whole map
 	// offline for a registry-encoding bug.
 	ServerPublicKey []byte
+
+	// ServerSglID and ServerEngineContract are the assigned server's SGL content
+	// id and engine contract from its registry entry, echoed verbatim in
+	// EnterWorldResponse. Empty for a server that publishes neither.
+	ServerSglID          string
+	ServerEngineContract string
+
+	// Compat is the SGL compatibility decision that admitted this assignment
+	// (match, not_checked or mismatch_warned; a refused decision never produces
+	// a result, it is returned as a *registry.CompatError).
+	Compat registry.CompatDecision
+}
+
+// buildChecker is the SGL compatibility half of registry.RegistryService.
+type buildChecker interface {
+	CheckBuild(client registry.ClientBuild, server storage.ServerInfo) registry.CompatDecision
+}
+
+// checkClientBuild runs the SGL compatibility check for client against srv
+// before any token is minted. A refused decision is returned as a
+// *registry.CompatError; an admitted one is returned for the result.
+func checkClientBuild(reg buildChecker, client registry.ClientBuild, srv storage.ServerInfo) (registry.CompatDecision, error) {
+	d := reg.CheckBuild(client, srv)
+	if !d.Admitted() {
+		return d, &registry.CompatError{Decision: d}
+	}
+	return d, nil
 }
 
 // identityKeyOf decodes a registry entry's identity key for delivery to the
@@ -108,17 +135,26 @@ func AssignMapKeyring(ctx context.Context, userID, mapID string, reg *registry.R
 // account's default character and omits the claim. gameID selects the registry
 // partition and gid claim; joinKeys must belong to that game.
 func AssignMapCharacter(ctx context.Context, userID, characterID, gameID, mapID string, reg *registry.RegistryService, joinKeys jwt.Keyring) (AssignResult, error) {
-	return assignMapServer(ctx, userID, characterID, gameID, mapID, reg, joinKeys, storage.ServerInfo{})
+	return assignMapServer(ctx, userID, characterID, gameID, mapID, reg, joinKeys, storage.ServerInfo{}, registry.ClientBuild{})
 }
 
-func assignMapServer(ctx context.Context, userID, characterID, gameID, mapID string, reg *registry.RegistryService, joinKeys jwt.Keyring, selected storage.ServerInfo) (AssignResult, error) {
+// assignMapServer mints a join token for selected, or for the server the
+// registry picks for client when selected is empty. The SGL compatibility check
+// ALWAYS runs on the final server, preselected or not, before the transport
+// check and before any token is minted: a refused client never consumes a
+// single-use token.
+func assignMapServer(ctx context.Context, userID, characterID, gameID, mapID string, reg *registry.RegistryService, joinKeys jwt.Keyring, selected storage.ServerInfo, client registry.ClientBuild) (AssignResult, error) {
 	srv := selected
 	var err error
 	if srv.ServerID == "" {
-		srv, err = reg.FindServerGame(ctx, gameID, mapID)
+		srv, err = reg.FindServerFor(ctx, gameID, mapID, client)
 		if err != nil {
 			return AssignResult{}, fmt.Errorf("assign map: %w", err)
 		}
+	}
+	decision, err := checkClientBuild(reg, client, srv)
+	if err != nil {
+		return AssignResult{}, fmt.Errorf("assign map: %w", err)
 	}
 	if err := checkGameplayTransport(srv); err != nil {
 		return AssignResult{}, fmt.Errorf("assign map: %w", err)
@@ -144,5 +180,9 @@ func assignMapServer(ctx context.Context, userID, characterID, gameID, mapID str
 		Transport:       srv.Transport,
 		JTI:             claims.Jti,
 		ServerPublicKey: identityKeyOf(srv),
+
+		ServerSglID:          srv.SglID,
+		ServerEngineContract: srv.EngineContract,
+		Compat:               decision,
 	}, nil
 }

@@ -12,13 +12,13 @@ namespace GameServer.Registry;
 /// <code>
 ///   servers:id:{server_id}   HASH  server_id, map_id, addr, transport,
 ///                                  capacity, player_count, identity_key, game_id,
-///                                  sgl_id, sgl_version (+ TTL)
+///                                  sgl_id, sgl_version, engine_contract (+ TTL)
 ///   servers:map:{map_id}     SET   default-game server ids on that map (no TTL)
 ///   servers:map:{game}:{map_id} SET server ids for another game (no TTL)
 ///   servers:admitted:{game}:{server_id} SET current connection user ids (+ registry TTL)
 ///
 /// Hash fields: server_id, map_id, addr, transport, capacity, player_count,
-/// identity_key, game_id, sgl_id, sgl_version. Mirrors shared/storage/redisstore/registry.go byte for byte.
+/// identity_key, game_id, sgl_id, sgl_version, engine_contract. Mirrors shared/storage/redisstore/registry.go byte for byte.
 /// </code>
 /// The hash is the source of truth: a server disappears on its own once it stops
 /// heartbeating, and the gateway prunes the map index lazily on lookup. Key
@@ -60,20 +60,25 @@ public sealed class RedisServerRegistry : IServerRegistry
     // both readers treat as "", never as an error. The gateway never compares them.
     private const string FieldSglId = "sgl_id";
     private const string FieldSglVersion = "sgl_version";
+    // The engine contract version (MAJOR.MINOR) this pod implements,
+    // GameServer.Content.EngineContract.Version. Same provenance rules as sgl_id:
+    // absent on entries written by older pods, read as "" by both readers.
+    private const string FieldEngineContract = "engine_contract";
 
     internal static readonly string[] HashFields =
     [
         FieldServerId, FieldMapId, FieldAddr, FieldTransport,
         FieldCapacity, FieldPlayerCount, FieldIdentityKey, FieldGameId,
-        FieldSglId, FieldSglVersion,
+        FieldSglId, FieldSglVersion, FieldEngineContract,
     ];
 
     // Shared verbatim with shared/testdata/multigame/register.lua and the Go registry.
     // A single key writes only the hash; the optional second key adds map membership.
     internal const string RegisterLua = @"-- ADR-33 S1: register a server only if servers:id:{id} is absent or names the same game.
 -- KEYS[1] servers:id:{server_id}; KEYS[2] (optional) the map index key.
--- ARGV[1] default game id; ARGV[2] ttl in ms; ARGV[3..12] server_id, map_id, addr,
--- transport, capacity, player_count, identity_key, game_id, sgl_id, sgl_version.
+-- ARGV[1] default game id; ARGV[2] ttl in ms; ARGV[3..13] server_id, map_id, addr,
+-- transport, capacity, player_count, identity_key, game_id, sgl_id, sgl_version,
+-- engine_contract.
 if redis.call('EXISTS', KEYS[1]) == 1 then
 	local current = redis.call('HGET', KEYS[1], 'game_id')
 	if not current or current == '' then
@@ -83,7 +88,7 @@ if redis.call('EXISTS', KEYS[1]) == 1 then
 		return 0
 	end
 end
-redis.call('HSET', KEYS[1], 'server_id', ARGV[3], 'map_id', ARGV[4], 'addr', ARGV[5], 'transport', ARGV[6], 'capacity', ARGV[7], 'player_count', ARGV[8], 'identity_key', ARGV[9], 'game_id', ARGV[10], 'sgl_id', ARGV[11], 'sgl_version', ARGV[12])
+redis.call('HSET', KEYS[1], 'server_id', ARGV[3], 'map_id', ARGV[4], 'addr', ARGV[5], 'transport', ARGV[6], 'capacity', ARGV[7], 'player_count', ARGV[8], 'identity_key', ARGV[9], 'game_id', ARGV[10], 'sgl_id', ARGV[11], 'sgl_version', ARGV[12], 'engine_contract', ARGV[13])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
 if #KEYS > 1 then
 	redis.call('SADD', KEYS[2], ARGV[3])
@@ -162,17 +167,18 @@ return 1
 ";
 
     // Reuse both canonical scripts in one Redis call. KEYS: hash, admitted set,
-    // optional map index. ARGV: register arguments, then the admitted user ids.
+    // optional map index. ARGV: the 13 register arguments (ARGV[1..13], the last
+    // being engine_contract), then the admitted user ids from ARGV[14].
     // The wrapper preserves the shared register.lua contract and removes the
     // re-registration window where a new count could coexist with an old set.
-    private const string RegisterWithAdmissionsLua =
+    internal const string RegisterWithAdmissionsLua =
         "local function register(KEYS, ARGV)\n" + RegisterLua + "end\n" +
         "local function publish(KEYS, ARGV)\n" + PublishAdmissionsLua + "end\n" +
         "local registerKeys = { KEYS[1] }\n" +
         "if #KEYS > 2 then registerKeys[2] = KEYS[3] end\n" +
         "if register(registerKeys, ARGV) == 0 then return 0 end\n" +
         "local admissions = { ARGV[1], ARGV[10], ARGV[2] }\n" +
-        "for i = 13, #ARGV do admissions[#admissions + 1] = ARGV[i] end\n" +
+        "for i = 14, #ARGV do admissions[#admissions + 1] = ARGV[i] end\n" +
         "return publish({ KEYS[1], KEYS[2] }, admissions)\n";
 
     private const string GameDeregisterLua = @"
@@ -282,7 +288,7 @@ return map or ARGV[3]
         GameId.DefaultGameId, (long)ttl.TotalMilliseconds,
         info.ServerId, info.MapId, info.Addr, info.Transport,
         info.Capacity, info.PlayerCount, info.IdentityKey, GameId.GameOrDefault(info.GameId),
-        info.SglId, info.SglVersion,
+        info.SglId, info.SglVersion, info.EngineContract ?? "",
     ];
 
     private IDatabase Db => _mux.GetDatabase();
@@ -315,11 +321,12 @@ return map or ARGV[3]
             throw new RegistryGameMismatchException(info.ServerId, gameId);
 
         _logger.LogInformation(
-            "Registered {ServerId} in Redis: game={GameId} map={MapId} addr={Addr} transport={Transport} capacity={Capacity} ttl={Ttl}s scope={Scope} identity={IdentityKey} sgl={SglId} sgl_version={SglVersion}",
+            "Registered {ServerId} in Redis: game={GameId} map={MapId} addr={Addr} transport={Transport} capacity={Capacity} ttl={Ttl}s scope={Scope} identity={IdentityKey} sgl={SglId} sgl_version={SglVersion} engine_contract={EngineContract}",
             info.ServerId, gameId, info.MapId, info.Addr, info.Transport, info.Capacity, (int)_ttl.TotalSeconds, scope,
             string.IsNullOrEmpty(info.IdentityKey) ? "(none)" : info.IdentityKey,
             string.IsNullOrEmpty(info.SglId) ? "(none)" : info.SglId,
-            string.IsNullOrEmpty(info.SglVersion) ? "(none)" : info.SglVersion);
+            string.IsNullOrEmpty(info.SglVersion) ? "(none)" : info.SglVersion,
+            string.IsNullOrEmpty(info.EngineContract) ? "(none)" : info.EngineContract);
     }
 
     /// <inheritdoc />
@@ -420,7 +427,7 @@ return map or ARGV[3]
         return new ServerInfo(
             Field(FieldServerId), Field(FieldMapId), Field(FieldAddr), Field(FieldTransport),
             capacity, playerCount, Field(FieldIdentityKey), GameId.GameOrDefault(Field(FieldGameId)),
-            Field(FieldSglId), Field(FieldSglVersion));
+            Field(FieldSglId), Field(FieldSglVersion), Field(FieldEngineContract));
     }
 
     /// <inheritdoc />

@@ -5,6 +5,14 @@ client. You keep it inside your own Unity client project, as an embedded Unity p
 repository. The platform generated these files from an engine commit (`SglTools/engine-contract.txt`). Design
 background: ADR 0002 in Cuvara/hosting-platform. IndieRPGMMOAdventure (public) is the reference client.
 
+## Where to go next
+
+- **Authoring guides:** [docs/guides/README.md](docs/guides/README.md) has step-by-step guides to add a skill, an item
+  or an enemy, and to change a rule hook. Each ends with a new test and regenerating the golden vectors.
+- **Release archive:** the platform can give you this export as a reproducible release archive built from an `sgl-v` tag
+  of the engine. How it is built and checked is described in `tools/sgl-template/RELEASE-ASSET.md` in the engine
+  repository (that file is not part of the export).
+
 ## Layout
 
 All paths are relative to your Unity project root (the folder that holds `Assets/` and `Packages/`).
@@ -17,6 +25,8 @@ All paths are relative to your Unity project root (the folder that holds `Assets
 | `SglTools/Shared.GameLogic.Tests/platform/` | **platform (frozen)** | Platform-owned project files and build props. Do not edit. |
 | `SglTools/engine-contract.txt` | platform (frozen) | Engine contract `MAJOR.MINOR` and the engine commit. |
 | `SglTools/sgl-id.sh` | platform (frozen) | Prints the SGL identity. |
+| `SglTools/sgl-golden.sh` | platform (frozen) | Regenerates the golden vectors, or checks them with `--check`. |
+| `SglTools/Shared.GameLogic.Tests/Generator/` | you (starting point from the engine) | Builders that regenerate seven golden vector files. Run only with `SGL_GOLDEN_REGEN=1`. |
 | `SglTools/sgl-identity.py` | platform (frozen) | Computes and checks the SGL content id (`SglIdentity.cs`). Needs Python 3, nothing else. |
 | `.github/workflows/sgl-ci.yml` | platform template | Customer CI; you may extend it. Goes to your repository root. |
 
@@ -92,8 +102,42 @@ dotnet test SglTools/Shared.GameLogic.Tests/platform/Shared.GameLogic.Tests.Plat
 ```
 
 `SglPath` is relative to the Unity project root (or absolute); the default is `Packages/com.rpgmmo.shared-gamelogic`.
-The tests replay every golden vector in the package's `GoldenVectors/`. The generators that produced the engine's
-vectors are not shipped: regenerate vectors for your own logic your own way and keep the JSON format.
+The tests replay every golden vector in the package's `GoldenVectors/`. When you change a rule the vectors cover, the
+replay fails on the stale vectors; regenerate them (next section).
+
+## Regenerating golden vectors
+
+The generator sources are in `SglTools/Shared.GameLogic.Tests/Generator/` (class `GoldenVectorRegenerator`, test
+`Regenerate`). The test is skipped unless `SGL_GOLDEN_REGEN=1`, so a normal `dotnet test` never rewrites a file. Run it
+through the command, from the Unity project root:
+
+```
+bash SglTools/sgl-golden.sh [--sgl-path <path>] [--check]
+```
+
+- Without `--check` it regenerates `vec2`, `movement`, `combat`, `validation`, `motor3d`, `projectile` and
+  `hitbox_rewind` (`.json`) in place in the package's `GoldenVectors/`, then prints `git diff --stat` of that folder.
+  The generator writes to `SGL_GOLDEN_OUT` when that variable is set, else to the package `GoldenVectors/`.
+- With `--check` it regenerates into a temp directory, writes nothing, and exits 1 if any committed vector differs.
+- `--sgl-path` is relative to the Unity project root (or absolute); the default is `Packages/com.rpgmmo.shared-gamelogic`.
+
+`aoi.json` and `snapshot_merger.json` have no generator and stay replay-only. Edit them by hand or with your own tool
+and keep the format.
+
+`sgl-identity.py` hashes only `.cs` files, so regenerating vectors does not change `SglIdentity.cs`. A rule change in a
+`.cs` file does, and needs `sgl-identity.py --write`.
+
+Workflow for a rule change:
+
+1. Edit the rule.
+2. Run the replay tests. They fail on the stale vectors; that is the intended signal.
+3. Run `bash SglTools/sgl-golden.sh`.
+4. Review the diff. It is the review artefact: it says client prediction changed.
+5. Regenerate `SglIdentity.cs` (`sgl-identity.py --write`, see "SGL content id").
+6. Commit the vectors and the code together.
+
+On a clean export, the template generator output equals the engine's committed vectors byte for byte (the
+`tools/sgl-template/tests/export_test.sh` drift guard).
 
 ## Printing the SGL identity
 
@@ -117,8 +161,8 @@ tree id of the commit you build your client from with the tree id of the deploye
 
 ## SGL content id
 
-`SglIdentity.cs` at the package root holds the SGL content id and the package version as constants
-(`SglIdentity.Id`, `SglIdentity.Version`). The id is `sgl1-sha256:` plus a SHA-256 over one record per `*.cs` file in
+`SglIdentity.cs` at the package root holds the SGL content id, the package version and the engine contract version as
+constants (`SglIdentity.Id`, `SglIdentity.Version`, `SglIdentity.EngineContract`). The id is `sgl1-sha256:` plus a SHA-256 over one record per `*.cs` file in
 the package: the file's path relative to the package root, a NUL byte, the SHA-256 of the file with CRLF replaced by LF,
 and an LF; records sorted by path. `.meta`, `.json`, `bin/`, `obj/` and `SglIdentity.cs` itself are not part of it. It
 is a content id, not a git tree id: it does not change with line endings (Windows checkout with `autocrlf`) or with
@@ -135,6 +179,12 @@ the `package.json` version, and commit the result. The `sgl-ci` workflow runs `-
 fresh export passes `--check` unchanged. A failing `--check` prints the exact `--write` command to run. The header of
 `SglIdentity.cs` names the engine's script path `tools/sgl-identity/`; it is the same text in every copy, so in your
 project use the `SglTools/sgl-identity.py` form above.
+
+`SglIdentity.EngineContract` is the engine contract `MAJOR.MINOR` (for example `0.2`) your SGL targets. It is not part of
+the id. `sgl-identity.py` reads it from `SglTools/engine-contract.txt` (the `contract=` line), which sits next to the
+script, so the regenerate commands above need no extra option. `--check` also fails when `EngineContract` no longer
+matches that file. The engine accepts your SGL when its own contract has the same MAJOR and a MINOR at least as high as
+yours.
 
 ## Connecting the repository in the Hub
 
@@ -178,3 +228,7 @@ Take the platform-owned files (`SglTools/Shared.GameLogic.Tests/platform/`, `Sgl
 change that touches both the engine's and your `.cs` files, run `--write` again: `SglIdentity.cs` is generated, so
 resolve a conflict in it by regenerating, not by merging. You choose when to merge, so you decide which
 contract version you run.
+
+When an engine drop changes the contract (`contract=` in the new `SglTools/engine-contract.txt`), take the new
+`engine-contract.txt` with the drop, then run the `--write` command again and commit `SglIdentity.cs`. Until you do,
+`--check` fails and `sgl-ci` is red.

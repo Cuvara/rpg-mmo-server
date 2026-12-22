@@ -231,6 +231,13 @@ under `Shared.GameLogic/` or `GameServer/` is written.
 
 ## Versioning
 
+The engine contract version is compiled into both sides:
+`Shared.GameLogic.SglIdentity.EngineContract` and
+`GameServer.Content.EngineContract.Version`. Both mirror
+`tools/sgl-template/engine-contract-version`. Compatibility requires a valid
+`MAJOR.MINOR`, the same MAJOR and a server MINOR greater than or equal to the SGL
+MINOR (`EngineContract.IsCompatible`). The gateway compares these values at join (plan s9-sgl-join-compat) and refuses an incompatible client.
+
 The hooks are an additive change: no SGL member was removed or changed signature.
 
 - **Engine contract version 0.1 -> 0.2** (`tools/sgl-template/engine-contract-version`),

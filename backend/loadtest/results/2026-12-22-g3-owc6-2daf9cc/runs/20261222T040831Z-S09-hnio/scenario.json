@@ -1,0 +1,174 @@
+{
+  "clients": 3,
+  "map": "map_01",
+  "seed": 9,
+  "duration_s": 3600.0,
+  "start_delay_s": 3,
+  "sample_hz": 20,
+  "server_sample_hz": 5,
+  "fresh_server": true,
+  "screenshots_s": [
+    60,
+    180,
+    295
+  ],
+  "anomaly_screenshots": 3,
+  "overlay": true,
+  "jump": {
+    "max_speed": 6.0,
+    "factor": 3.0,
+    "slack": 0.25
+  },
+  "client_defaults": {
+    "steps": [],
+    "actions": []
+  },
+  "per_client": [
+    {
+      "steps": [
+        {
+          "t0": 2,
+          "t1": 298,
+          "mode": "circle",
+          "rate": 0.6
+        }
+      ]
+    },
+    {
+      "steps": [
+        {
+          "t0": 2,
+          "t1": 60,
+          "mode": "toward_nearest_enemy",
+          "stop_distance": 3
+        },
+        {
+          "t0": 60,
+          "t1": 120,
+          "mode": "away_from_nearest_enemy"
+        },
+        {
+          "t0": 120,
+          "t1": 180,
+          "mode": "toward_point",
+          "px": -10,
+          "py": -10
+        },
+        {
+          "t0": 180,
+          "t1": 240,
+          "mode": "toward_point",
+          "px": 10,
+          "py": 10
+        },
+        {
+          "t0": 240,
+          "t1": 298,
+          "mode": "toward_client",
+          "target_client": 0,
+          "stop_distance": 2
+        }
+      ],
+      "actions": [
+        {
+          "t0": 2,
+          "t1": 298,
+          "kind": "cast_nearest_enemy",
+          "interval_s": 0.8
+        }
+      ]
+    },
+    {
+      "steps": [],
+      "actions": [
+        {
+          "t0": 2,
+          "t1": 298,
+          "kind": "cast_nearest_enemy",
+          "interval_s": 1.0
+        }
+      ]
+    }
+  ],
+  "bots": null,
+  "disruptions": [],
+  "assertions": [
+    {
+      "id": "in_world",
+      "check": "clients_in_world"
+    },
+    {
+      "id": "completed",
+      "check": "clients_completed"
+    },
+    {
+      "id": "logs_clean",
+      "check": "client_log_clean"
+    },
+    {
+      "id": "memory",
+      "check": "memory_growth",
+      "max_server_mib_per_min": 2.0
+    },
+    {
+      "id": "entities",
+      "check": "entity_stability",
+      "skip_first_s": 60,
+      "max_growth_ratio": 0.1
+    },
+    {
+      "id": "tick",
+      "check": "server_tick"
+    },
+    {
+      "id": "kcp",
+      "check": "kcp_health"
+    },
+    {
+      "id": "render_jumps",
+      "check": "render_jumps",
+      "max_local": 0,
+      "max_remote_per_client_min": 2.0
+    },
+    {
+      "id": "snapshots",
+      "check": "snapshot_cadence",
+      "max_gap_ms": 250
+    },
+    {
+      "id": "snapshot_order",
+      "check": "snapshot_order",
+      "title": "received world ticks never go backwards or repeat within a session"
+    },
+    {
+      "id": "prediction_snaps",
+      "check": "prediction_bound",
+      "title": "local prediction hard snaps per client-minute"
+    },
+    {
+      "id": "enemy_budget",
+      "check": "enemy_budget",
+      "title": "live enemies never exceed the server's hard budget"
+    },
+    {
+      "id": "entity_lifecycle",
+      "check": "entity_lifecycle",
+      "title": "removed entities leave the screen; reused ids start at their spawn (C3)"
+    },
+    {
+      "id": "cross_client_convergence",
+      "check": "cross_client_convergence",
+      "title": "clients draw a remote entity in the same place at the same render tick (C4)"
+    }
+  ],
+  "join_timeout_s": 120,
+  "snapshot_trace": true,
+  "repeat_cycle_s": 300,
+  "schema": "rpg.testlab.scenario.v1",
+  "id": "S09",
+  "version": 5,
+  "title": "Soak: repeated movement and combat cycles, leak and drift checks",
+  "requires_clean_host": true,
+  "description": "Default 300 s; pass --duration for a longer soak. Memory slope of the server container, entity-count drift, accumulated errors and render jumps over the whole run. The 300 s movement and combat cycle repeats for the whole duration (repeat_cycle_s), so a run with --duration 3600 stays active for the hour. Soaks recorded before version 4 (20261022T112220Z-S09-eeoa, 20261022T163744Z-S09-sfj5, 20261022T175111Z-S09-y6vg) ran the cycle once: 5 minutes active, then 55 minutes of idle players. Version 5 adds requires_clean_host: the run refuses to start on a failed host preflight and the host guard grades INVALID when AnyDesk session, foreign build or a blind guard touches the window (no threshold or pass rule changed).",
+  "_path": "${RPG_FACTORY_WORKSPACE}\\rpg-factory\\testlab\\scenarios\\S09-soak.json"
+}

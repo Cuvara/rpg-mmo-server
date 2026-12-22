@@ -77,6 +77,8 @@ go run ./cmd/gateway/ --backend=redis --instance-id=gw-1
 | `--join-token-secret` | `JOIN_TOKEN_SECRET` (**required**, no fallback) | HS256 secret for gateway→gameserver join tokens (default game). Comma-separated to rotate. Unset is **fatal** at startup. Sharing any key with `JWT_SECRET` or another game's join secret is **fatal** (see `JOIN_TOKEN_SECRET_<GAME>`) |
 | `--conn-rate-per-min` | `GATEWAY_CONN_RATE_PER_MIN` (`10`) | Accepted connections per minute per source IP. `0` disables |
 | `--msg-rate-per-sec` | `GATEWAY_MSG_RATE_PER_SEC` (`60`) | Inbound frames per second per connection. `0` disables |
+| `--require-sgl-id` | `GATEWAY_REQUIRE_SGL_ID` (`false`) | Refuse an EnterWorld whose client sends no `sgl_id` / `engine_contract` (`sgl_version_mismatch` / `engine_contract_mismatch`). Default `false` admits legacy clients. Flag overrides env, including an explicit `--require-sgl-id=false`; an env value that is not a boolean is fatal. Turn on only after `gateway_sgl_compat_total{outcome="not_checked"}` has gone flat (see `DESIGN.md` "SGL compatibility at EnterWorld") |
+| `--sgl-mismatch` | `GATEWAY_SGL_MISMATCH` (`refuse`) | What an SGL id or engine contract mismatch does at EnterWorld: `refuse` (terminal error to the client) or `warn` (admit, log one warn line, count `mismatch_warned`) for a rollout. Case-sensitive; any other value is fatal. The policy is logged at startup |
 
 **Removed transport settings.** `--transport` / `GATEWAY_TRANSPORT`,
 `--allocator-transport` / `ALLOCATOR_TRANSPORT` and `--transport-key` no longer
@@ -279,6 +281,8 @@ including the debug lines.
 | `auth failed` | warn (error for `reason=session_store`) | **first per connection**, then debug |
 | `enter world assigned` | info | once per session |
 | `enter world failed` | warn / error | once per attempt |
+| `enter world refused: sgl compatibility` | warn | once per refused attempt, instead of `enter world failed`; names `reason`, `client_sgl_id`, `client_engine_contract` (capped at 128 bytes), `server_id`, `server_sgl_id`, `server_engine_contract` |
+| `enter world admitted despite sgl mismatch (warn mode)` | warn | once per admission under `--sgl-mismatch=warn`, same fields |
 | `duplicate login detected`, `client evicted`, `published session supersede` | info | once per eviction |
 | `session expired` | info | once per session (the identity is cleared with it) |
 | `client disconnect` / `client disconnected` | info when the connection had a session, else debug | once per session |
@@ -343,7 +347,8 @@ curl localhost:9102/readyz      # 200 "ready", or 503 "not ready: redis"
 | `gateway_stream_group_loss_total` | counter | — |
 | `gateway_kick_publish_total` | counter | `result=ok\|fail` |
 | `gateway_auth_duration_seconds` | histogram | `result=ok\|malformed_request\|protocol_version_mismatch\|invalid_token\|game_not_configured\|session_store` |
-| `gateway_session_setup_duration_seconds` | histogram | `result=ok\|not_authenticated\|malformed_request\|invalid_map_id\|game_not_routable\|character_mismatch\|no_assignment` |
+| `gateway_session_setup_duration_seconds` | histogram | `result=ok\|not_authenticated\|malformed_request\|invalid_map_id\|game_not_routable\|character_mismatch\|no_assignment\|sgl_mismatch` |
+| `gateway_sgl_compat_total` | counter | `outcome=match\|not_checked\|mismatch_refused\|mismatch_warned` — one per EnterWorld that reached an SGL compatibility decision, all four zero-primed. `not_checked` going flat is the evidence for `--require-sgl-id`; `mismatch_warned` under `--sgl-mismatch=warn` is what refuse mode would refuse |
 
 **Latency histograms (READINESS-GATES G6).** `gateway_auth_duration_seconds` measures
 `MsgAuth` received to `MsgAuthResp` sent. Read the auth p99 gate as
