@@ -34,6 +34,10 @@ RENEW_MINUTES = 60            # one renewal at most, expiry at most 60 min after
 MIN_HOLD_LEFT_SEC = 25*60     # stop rule 3: no cell with less than 25 min of hold left
 CELL_SEC = 15*60              # planned VM time per cell
 SMOKE_WINDOW = ((9, 41), (16, 2))   # nightly smoke rule, UTC: no tenant or load containers
+# Pre-data addendum 2026-12-22: the scheduled s8 tenant backup (about 2026-12-23T04:52Z, short, small I/O);
+# no cell may overlap 04:45Z-05:05Z that day (record section 2.3).
+BLOCKED_WINDOWS = ((dt.datetime(2026, 12, 23, 4, 45, tzinfo=dt.timezone.utc),
+                    dt.datetime(2026, 12, 23, 5, 5, tzinfo=dt.timezone.utc), 's8 tenant backup'),)
 BINARIES = {name: Path(os.environ.get('TEMP', '/tmp'))/('g5-dc1-cells-'+name)
             for name in ('loadtest', 'churnjudge')}
 SERVER = 'i-0e0b34428ab071e3c'
@@ -242,6 +246,10 @@ def guard(cell, rerun):
         raise RuntimeError('BLOCKED: stop rule 3: less than 25 min of hold left ('+str(left)+' s)')
     if smoke_overlap(dt.datetime.now(dt.timezone.utc), CELL_SEC):
         raise RuntimeError('BLOCKED: stop rule 3: the nightly smoke window (09:41Z-16:02Z) would be entered')
+    now = dt.datetime.now(dt.timezone.utc)
+    for lo, hi, why in BLOCKED_WINDOWS:
+        if now < hi and now + dt.timedelta(seconds=CELL_SEC) > lo:
+            raise RuntimeError('BLOCKED: stop rule 3: the '+why+' window ('+lo.isoformat()+' to '+hi.isoformat()+') would be entered')
     return left
 
 

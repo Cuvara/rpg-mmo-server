@@ -10,7 +10,7 @@ facts() {
   docker inspect rpg-gameserver rpg-gameserver-map02 --format '{{.Name}} id={{.Id}} image={{.Image}} started={{.State.StartedAt}} restarts={{.RestartCount}} oom={{.State.OOMKilled}} status={{.State.Status}} quota={{.HostConfig.NanoCpus}}'
 }
 cotenants() {
-  for c in $(docker ps -a --format '{{.Names}}' | grep -E '^(rpg-tc-|studio-hub|rpg-gameserver-map02)' | sort); do
+  for c in $(docker ps -a --format '{{.Names}}' | grep -E '^(rpg-tc-|studio-hub|rpg-gameserver-map02|rpgt-)' | sort); do
     docker inspect "$c" --format '{{.Name}} {{.Id}} {{.State.StartedAt}} {{.RestartCount}} {{.State.Status}}'
   done
 }
