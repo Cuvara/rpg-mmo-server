@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-22T17:42:07.995362+00:00",
+  "event": "run-finished",
+  "run": "q2co-20261222-s5-smoke-m01",
+  "start_exit": 0,
+  "generator_exit": 0,
+  "stop_exit": 0,
+  "processes_started": 1,
+  "result_files": 1,
+  "invalid": [
+    "3.5 received ratio map01: 1.0714285714285714"
+  ],
+  "stops": []
+}

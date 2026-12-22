@@ -1,0 +1,119 @@
+{
+  "planned_start": "2026-12-22T20:10:42.562000+00:00",
+  "start": {
+    "t": "2026-12-22T20:10:42.562Z",
+    "monotonic_s": 1267879.336910906,
+    "host_cpu_ticks": [
+      67926718,
+      23285,
+      9498336,
+      172746513,
+      493850,
+      0,
+      471407,
+      36396
+    ],
+    "processes": {
+      "host-sampler": {
+        "pid": 2783744,
+        "utime": 15,
+        "stime": 5,
+        "starttime": 126785936
+      },
+      "vmstat": {
+        "pid": 2783777,
+        "utime": 0,
+        "stime": 0,
+        "starttime": 126785989
+      },
+      "window-observer": {
+        "pid": 2785025,
+        "utime": 5,
+        "stime": 1,
+        "starttime": 126787611
+      }
+    },
+    "clock_ticks_per_second": 100,
+    "mem": {
+      "MemTotal": 7962800,
+      "MemFree": 852640,
+      "MemAvailable": 4505800,
+      "Cached": 3291540,
+      "SwapTotal": 4194300,
+      "SwapFree": 3337796,
+      "Shmem": 179572
+    },
+    "vm": {
+      "pswpin": 1320007,
+      "pswpout": 2596660,
+      "oom_kill": 0
+    }
+  },
+  "end": {
+    "t": "2026-12-22T20:10:57.563Z",
+    "monotonic_s": 1267894.337429962,
+    "host_cpu_ticks": [
+      67929177,
+      23285,
+      9498709,
+      172746648,
+      493851,
+      0,
+      471428,
+      36396
+    ],
+    "processes": {
+      "host-sampler": {
+        "pid": 2783744,
+        "utime": 21,
+        "stime": 7,
+        "starttime": 126785936
+      },
+      "vmstat": {
+        "pid": 2783777,
+        "utime": 0,
+        "stime": 0,
+        "starttime": 126785989
+      },
+      "window-observer": {
+        "pid": 2785025,
+        "utime": 6,
+        "stime": 1,
+        "starttime": 126787611
+      }
+    },
+    "clock_ticks_per_second": 100,
+    "mem": {
+      "MemTotal": 7962800,
+      "MemFree": 1104760,
+      "MemAvailable": 4744056,
+      "Cached": 3277604,
+      "SwapTotal": 4194300,
+      "SwapFree": 3337796,
+      "Shmem": 179812
+    },
+    "vm": {
+      "pswpin": 1320010,
+      "pswpout": 2596660,
+      "oom_kill": 0
+    }
+  },
+  "processes": {
+    "host-sampler": {
+      "cpu_seconds": 0.08,
+      "percent_of_2vCPU": 0.2666574393259998,
+      "wall_seconds": 15.000519055873156
+    },
+    "vmstat": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 15.000519055873156
+    },
+    "window-observer": {
+      "cpu_seconds": 0.01,
+      "percent_of_2vCPU": 0.03333217991574997,
+      "wall_seconds": 15.000519055873156
+    }
+  },
+  "host_busy_percent_of_2vCPU": 94.74740715958515
+}

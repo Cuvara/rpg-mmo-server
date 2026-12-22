@@ -936,8 +936,14 @@ schedules most of them inside the MVP line.
     formally not valid (drift check failed by 0.5 points of host busy, `q2co-20261221-s4-c0-r2` against
     `q2co-20261221-s4-c0-r1`) and the host read 71.0% busy with no player, mostly `dockerd` serving the
     samplers, not separated. The final wording is **FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading.** Record `backend/docs/measurements/2026-12-21-q2-cohost-load.md` sections 8-10.
-    Next: a new pre-registration that measures the sampler cost first, then repeats the B arm. No
-    capacity, CCU or price follows (ADR-7).
+    *Status 2026-12-22: still OPEN, not done.* The repeat with the redesigned cgroup-file samplers ran as
+    session 5 (`q2co-20261222-s5-*`; four earlier attempts stopped on helper or SSH defects before any timed run)
+    with result **INCONCLUSIVE under its 11.3 rules**: three valid B runs (`q2co-20261222-s5-B-r2..r4`) passed
+    P1-P10 on both containers with 0 overruns (tick p99 2.30-4.13 ms against 8.33 ms), but the fixed drift check
+    and the sampler-share bound failed on a host about 99% busy before the tenant existed, so the control is
+    invalid and there is no passing cell. Record `backend/docs/measurements/2026-12-21-q2-cohost-load.md`
+    sections 11-13; #566 stays open. Next: a repeat on a host without a co-resident CI job, with a share
+    statistic that is stable under a bursty host. No capacity, CCU or price follows (ADR-7).
 
 **C. During the pilot (tracked, not blocking).**
 

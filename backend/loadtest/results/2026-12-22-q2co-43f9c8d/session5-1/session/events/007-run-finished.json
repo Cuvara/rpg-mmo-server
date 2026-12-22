@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-22T17:14:00.360405+00:00",
+  "event": "run-finished",
+  "run": "q2co-20261222-s5-smoke-m01",
+  "start_exit": 0,
+  "generator_exit": 0,
+  "stop_exit": 0,
+  "processes_started": 1,
+  "result_files": 1,
+  "invalid": [
+    "3.5 map01: missing bracketing overrun scrapes",
+    "3.5 tick samples map01: None",
+    "3.5 received ratio map01: None",
+    "3.5 map02: missing bracketing overrun scrapes",
+    "3.5 tick samples map02: None"
+  ],
+  "stops": []
+}

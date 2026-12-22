@@ -1,0 +1,6 @@
+{
+  "at": "2026-12-22T20:07:41.137315+00:00",
+  "exit": 0,
+  "stdout": "COMPOSE_PROJECT_NAME=tmp\nDBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus\nDOCKER_CLI_PLUGIN_ORIGINAL_CLI_COMMAND=docker\nDOCKER_CLI_PLUGIN_SOCKET=@docker_cli_02db0a710fea710de80d2449b8b47867\nHOME=/home/ubuntu\nLANG=C.UTF-8\nLOGNAME=ubuntu\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin\nPWD=/home/ubuntu\nSHELL=/bin/bash\nSHLVL=0\nSSH_CLIENT=<identifier> 24253 22\nSSH_CONNECTION=<identifier> 24253 <identifier> 22\nUSER=ubuntu\nXDG_RUNTIME_DIR=/run/user/1000\nXDG_SESSION_CLASS=user\nXDG_SESSION_ID=23774\nXDG_SESSION_TYPE=tty\n_=/usr/bin/python3\n",
+  "stderr": ""
+}

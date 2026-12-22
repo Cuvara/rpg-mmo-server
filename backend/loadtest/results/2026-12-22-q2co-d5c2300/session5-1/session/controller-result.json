@@ -1,0 +1,99 @@
+{
+  "at": "2026-12-22T20:43:50.464122+00:00",
+  "controller": "RAN",
+  "reason": null,
+  "runs": [
+    {
+      "run": "q2co-20261222-s5-smoke-m01",
+      "generator_exit": 0,
+      "invalid": [
+        "3.5 received ratio map01: 1.0714285714285714"
+      ],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-smoke-m02",
+      "generator_exit": 0,
+      "invalid": [
+        "3.5 received ratio map02: 1.0714285714285714"
+      ],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-ns-r1",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-c0-r1",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-A-r1",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-B-r1",
+      "generator_exit": 0,
+      "invalid": [
+        "3.5 map01: overrun increment straddles a window edge"
+      ],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-B-r2",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-A-r2",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-B-r3",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-A-r3",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-B-r4",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-Ap-r1",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-c0-r2",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    },
+    {
+      "run": "q2co-20261222-s5-ns-r2",
+      "generator_exit": 0,
+      "invalid": [],
+      "stops": []
+    }
+  ],
+  "cleanup_errors": [],
+  "note": "no verdict here (A3.2); validity and rules are in analyze5.py output and the record"
+}
