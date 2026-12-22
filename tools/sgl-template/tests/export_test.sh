@@ -2,7 +2,9 @@
 # Check for tools/sgl-template/export.sh. Exports HEAD to a temp dir and asserts the exact embeddable layout,
 # the SGL identity (tree id equality, sgl-id.sh with default and explicit paths, the content id from
 # sgl-identity.py: verbatim copy, --check passes, same id as the engine), engine-contract.txt,
-# relative out-dir handling, the refusal cases and (if dotnet exists) the customer tests.
+# relative out-dir handling, content checks on the exported sgl-ci.yml (no private token, scan image by digest,
+# Unity compile action and secrets, every action pinned by SHA), the refusal cases and (if dotnet exists) the
+# customer tests.
 # Usage: bash tools/sgl-template/tests/export_test.sh      (any cwd inside the repo)
 set -euo pipefail
 
@@ -209,6 +211,19 @@ check "contract-value" "$(grep -qx "contract=$want_contract" "$ec" && echo 0 || 
 check "contract-engine-commit" "$(grep -qx "engine_commit=$head_commit" "$ec" && echo 0 || echo 1)" "want engine_commit=$head_commit"
 check "contract-only-known-keys" "$([ "$keys" = "contract engine_commit " ] && echo 0 || echo 1)" "keys: $keys"
 check "contract-no-crlf" "$(grep -q "$(printf '\r')" "$ec" && echo 1 || echo 0)"
+
+# --- exported customer workflow (.github/workflows/sgl-ci.yml) ---
+wf="$out/.github/workflows/sgl-ci.yml"
+tok="$(grep -rl 'SGL_SCAN_TOKEN' "$out" --exclude-dir=.git || true)"
+check "workflow-no-scan-token-anywhere" "$([ -z "$tok" ] && echo 0 || echo 1)" "$tok"
+check "workflow-no-private-platform-repo" "$(grep -q 'hosting-platform' "$wf" && echo 1 || echo 0)"
+check "workflow-scan-image-by-digest" "$(grep -Eq 'ghcr\.io/cuvara/sgl-scan@sha256:[0-9a-f]{64}' "$wf" && echo 0 || echo 1)"
+check "workflow-unity-builder-pinned" "$(grep -Eq '^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*game-ci/unity-builder@[0-9a-f]{40}([[:space:]]|$)' "$wf" && echo 0 || echo 1)"
+unpinned="$(grep -E '^[[:space:]]*(-[[:space:]]+)?uses:' "$wf" | grep -Ev 'uses:[[:space:]]*[^@[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' || true)"
+check "workflow-all-actions-pinned-by-sha" "$([ -z "$unpinned" ] && grep -Eq '^[[:space:]]*(-[[:space:]]+)?uses:' "$wf" && echo 0 || echo 1)" "$unpinned"
+unity_missing=""
+for s in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do grep -q "$s" "$wf" || unity_missing="$unity_missing $s"; done
+check "workflow-names-unity-secrets" "$([ -z "$unity_missing" ] && echo 0 || echo 1)" "missing:$unity_missing"
 
 # --- refusal: non-empty out dir ---
 before="$(tree_digest "$out")"
