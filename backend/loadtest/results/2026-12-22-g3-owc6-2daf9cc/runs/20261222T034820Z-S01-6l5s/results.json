@@ -1,0 +1,898 @@
+{
+  "schema": "rpg.testlab.result.v1",
+  "run_id": "20261222T034820Z-S01-6l5s",
+  "analysis": {
+    "run_id": "20261222T034820Z-S01-6l5s",
+    "run_dir": "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s",
+    "run_dir_name": "20261222T034820Z-S01-6l5s",
+    "analyzed_utc": "20261222T035015Z",
+    "factory_sha": "c706d263d74abc7db6463bdb16f4d7dcf517a9ce",
+    "provenance": "PASS"
+  },
+  "scenario": {
+    "id": "S01",
+    "version": 2,
+    "title": "Bootstrap and readiness: three real clients join one world"
+  },
+  "outcome": "PASS",
+  "qualifications": [],
+  "exit_code": 0,
+  "harness_error": null,
+  "repos": {
+    "factory": {
+      "path": "${RPG_FACTORY_WORKSPACE}\\rpg-factory",
+      "head": "c706d263d74abc7db6463bdb16f4d7dcf517a9ce",
+      "dirty": false
+    },
+    "server": {
+      "path": "<vm home>/g3c6-server",
+      "host": "server",
+      "head": "2daf9cc7714dc182ada9cfe764ecb1851525632a",
+      "branch": "develop",
+      "dirty": true
+    },
+    "client": {
+      "path": "${RPG_FACTORY_WORKSPACE}\\.wt-client-g3win",
+      "head": "4e5465cd72d5dced3372fdb1336026ab6cdaf806",
+      "branch": "HEAD",
+      "dirty": true
+    }
+  },
+  "player": {
+    "exe": "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\builds\\g3win-client-4e5465c\\StandaloneWindows64\\IndieRPGMMOAdventure.exe",
+    "exists": true,
+    "testlab_assembly": true,
+    "testlab_dll": {
+      "sha256": "af8a336c4bc382d3",
+      "mtime": 1797910298.269585
+    },
+    "di_dll": {
+      "sha256": "9bfcf7988488e089",
+      "mtime": 1797910298.1437366
+    },
+    "build": {
+      "client_head": "4e5465cd72d5dced3372fdb1336026ab6cdaf806",
+      "client_dirty": true,
+      "project": "${RPG_FACTORY_WORKSPACE}\\.wt-client-g3win",
+      "built_utc": "20261222T033147Z",
+      "defines": [
+        "CUVARA_TESTLAB"
+      ],
+      "embedded_packages": [
+        {
+          "name": "com.gdk.3rd",
+          "version": "0.0.1",
+          "cs_sha256": "cf5d890073ae6c7b",
+          "git": true
+        },
+        {
+          "name": "com.gdk.core",
+          "version": "0.0.3",
+          "cs_sha256": "f8dffabc1f747263",
+          "git": true
+        }
+      ],
+      "netcode": {
+        "embedded": false,
+        "version": "https://github.com/Cuvara/Netcode.git#v0.53.0",
+        "sha": "07b50e313b7b9f5855176bfa7f2b0e73ba014e74",
+        "dirty": false,
+        "source": "Packages/packages-lock.json (manifest pin)"
+      },
+      "note": "validate step PASS in build-client-20261222T032717Z-validate.log (process hung on exit, killed); player step run by g3win/build_player.py"
+    }
+  },
+  "stack": {
+    "env": {
+      "GAMESERVER_DEBUG_ENTITIES": "on",
+      "GATEWAY_CONN_RATE_PER_MIN": "0",
+      "JWT_SECRET": "<lab secret>",
+      "JOIN_TOKEN_SECRET": "<lab secret>",
+      "GAMESERVER_PUBLIC_ADDR": "<stack public host>:9300",
+      "GAMESERVER_MAP_ID": "map_01",
+      "GAMESERVER_ID": "gs-dotnet-map_01",
+      "GAMESERVER_ENEMY_SEED": "1",
+      "REDIS_PORT": 7399
+    },
+    "env_hash": "8d58edaedbb960c4",
+    "actions": [
+      "reused healthy scratch stack (settings unchanged)",
+      "docker restart rpgs-gameserver (fresh world for this scenario)"
+    ],
+    "server_repo": "<vm home>/g3c6-server",
+    "server_runtime": "docker",
+    "stack_host": {
+      "mode": "external",
+      "server_host": "server host (external, over SSH)",
+      "client_host": "this PC"
+    },
+    "stack_ports": {
+      "REDIS_PORT": 7399
+    },
+    "health": {
+      "ok": true,
+      "status_ok": true,
+      "nakama": 200,
+      "gateway_port_open": true,
+      "host": "server"
+    }
+  },
+  "stack_host": {
+    "mode": "external",
+    "server_host": "server host (external, over SSH)",
+    "client_host": "this PC"
+  },
+  "attribution": {
+    "mode": "external",
+    "host_guard": "client",
+    "host_load": "client",
+    "players": "client",
+    "host_preflight": {
+      "P1-P5, P7": "client",
+      "P6": "server"
+    },
+    "server_stats": "server",
+    "server_status": "server",
+    "server_metrics": "server",
+    "redis": "server",
+    "snapshot_trace": "server",
+    "stack_containers": "server"
+  },
+  "server_runtime": {
+    "runtime": "docker",
+    "build_kind": null,
+    "dotnet_sdk": null,
+    "dotnet_runtime": null,
+    "exe_sha256": null,
+    "source_sha": null,
+    "image_id": "sha256:1565857b205276c099f002268f56a715d3c5e81ff2fc84121bcb0456cc27b074"
+  },
+  "probe_counts": {
+    "entities": 47,
+    "entities_failed": 0,
+    "status": 24,
+    "status_failed": 0,
+    "stats": 4
+  },
+  "counts": {
+    "PASS": 13,
+    "FAIL": 0,
+    "INCONCLUSIVE": 0,
+    "INVALID": 0,
+    "INFO": 2
+  },
+  "assertions": [
+    {
+      "id": "in_world",
+      "check": "clients_in_world",
+      "title": "every client reached IN WORLD",
+      "status": "PASS",
+      "measured": 3,
+      "threshold": 3,
+      "source": "client events.ndjson 'in_world' / net_state InWorld (NetworkClientState.InWorld)",
+      "sampling": "per client",
+      "rationale": "every launched client must complete auth, gateway redirect and KCP join",
+      "detail": {
+        "missing": []
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-0\\events.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-1\\events.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-2\\events.ndjson"
+      ]
+    },
+    {
+      "id": "spawn_overlap",
+      "check": "spawn_overlap",
+      "title": "no player starts on top of another (#469)",
+      "status": "PASS",
+      "measured": {
+        "spawns": 4,
+        "judged": 4,
+        "unjudged": 0,
+        "overlapping": 0,
+        "min_nearest": 2.113
+      },
+      "threshold": {
+        "min_distance": 0.5,
+        "max_overlapping": 0
+      },
+      "source": "server /debug/entities: first appearance or respawn (dead -> alive, or HP from below half to full) of each player, distance to every other live player in the same sample",
+      "sampling": "33 server samples",
+      "rationale": "every new or respawned player used to start on the same point (rpg-mmo-server#469); GAMESERVER_SPAWN_SCATTER spreads them. A placement with no other live player in the world cannot land on one: it is counted as unjudged, and PASS speaks for the judged placements (at least min_judged of them)",
+      "detail": {
+        "overlapping": [],
+        "spawns": [
+          {
+            "st": -2.76,
+            "id": "9fbd9f6d-0737-402b-97f8-e36f336eefb5",
+            "x": 0.53,
+            "y": 0,
+            "nearest_player": 2.113
+          },
+          {
+            "st": -2.76,
+            "id": "d1de6775-3dc0-4226-8fb4-b87e7d6edc84",
+            "x": -1.567,
+            "y": -0.277,
+            "nearest_player": 2.115
+          },
+          {
+            "st": -2.76,
+            "id": "a1cfdb88-42b8-4f78-a60b-de268047973c",
+            "x": -0.496,
+            "y": 1.847,
+            "nearest_player": 2.113
+          },
+          {
+            "st": 13.48,
+            "id": "d1de6775-3dc0-4226-8fb4-b87e7d6edc84",
+            "x": -0.947,
+            "y": -1.823,
+            "nearest_player": 2.346
+          }
+        ]
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\server\\entities.ndjson"
+      ]
+    },
+    {
+      "id": "identities",
+      "check": "distinct_user_ids",
+      "title": "three distinct Nakama users",
+      "status": "PASS",
+      "measured": 3,
+      "threshold": 3,
+      "source": "client summary.json user_id (Nakama)",
+      "sampling": "per client",
+      "rationale": "a shared identity makes logins evict each other",
+      "detail": {
+        "user_ids": [
+          "9fbd9f6d-0737-402b-97f8-e36f336eefb5",
+          "d1de6775-3dc0-4226-8fb4-b87e7d6edc84",
+          "a1cfdb88-42b8-4f78-a60b-de268047973c"
+        ]
+      },
+      "artifacts": []
+    },
+    {
+      "id": "one_server",
+      "check": "same_game_server",
+      "title": "all clients assigned the same game server",
+      "status": "PASS",
+      "measured": [
+        "<stack host>:9300"
+      ],
+      "threshold": "1 address",
+      "source": "player.log 'assigned to' (GatewayClient)",
+      "sampling": "per client",
+      "rationale": "ADR-2: one live server per map; clients on different servers never see each other",
+      "detail": {
+        "by_client": {
+          "0": "<stack host>:9300",
+          "1": "<stack host>:9300",
+          "2": "<stack host>:9300"
+        }
+      },
+      "artifacts": []
+    },
+    {
+      "id": "players_online",
+      "check": "players_online",
+      "title": "server reports every client online",
+      "status": "PASS",
+      "measured": 3,
+      "threshold": 3,
+      "source": "gameserver /status players_online",
+      "sampling": "1 Hz, 11 samples, max",
+      "rationale": "every client must be a live player on the server",
+      "detail": {},
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\server\\status.ndjson"
+      ]
+    },
+    {
+      "id": "redis",
+      "check": "redis",
+      "title": "one session per user, one server per map",
+      "status": "PASS",
+      "measured": {
+        "session_keys": 3,
+        "map_members": 1
+      },
+      "threshold": {
+        "session_keys": 3,
+        "map_members": 1
+      },
+      "source": "redis SCAN session:* and SMEMBERS servers:map:<map> (taken while clients were in world)",
+      "sampling": "once, mid-run",
+      "rationale": "gateway holds one session per user; ADR-2 one server per map",
+      "detail": {
+        "session_keys": 3,
+        "map_members": [
+          "gs-dotnet-map_01"
+        ],
+        "taken_mono": 46998.8027015
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\redis.json"
+      ]
+    },
+    {
+      "id": "completed",
+      "check": "clients_completed",
+      "title": "every client ran the scenario to the end",
+      "status": "PASS",
+      "measured": 3,
+      "threshold": 3,
+      "source": "client summary.json outcome",
+      "sampling": "per client",
+      "rationale": "a client that crashed, aborted or errored did not run the scenario",
+      "detail": {
+        "not_completed": {}
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-0\\summary.json",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-1\\summary.json",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-2\\summary.json"
+      ]
+    },
+    {
+      "id": "logs_clean",
+      "check": "client_log_clean",
+      "title": "no exception in any player log",
+      "status": "PASS",
+      "measured": 0,
+      "threshold": 0,
+      "source": "player.log",
+      "sampling": "whole log",
+      "rationale": "exceptions in the player are defects even when the scenario completes",
+      "detail": {
+        "lines": {}
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-0",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-1",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-2"
+      ]
+    },
+    {
+      "id": "snapshots",
+      "check": "snapshot_cadence",
+      "title": "snapshots arrive at the world rate",
+      "status": "PASS",
+      "measured": {
+        "0": {
+          "rate_hz": 15.0,
+          "p99_gap_ms": 69.8,
+          "max_gap_ms": 70.3,
+          "ok": true
+        },
+        "1": {
+          "rate_hz": 15.0,
+          "p99_gap_ms": 69.9,
+          "max_gap_ms": 74.1,
+          "ok": true
+        },
+        "2": {
+          "rate_hz": 15.0,
+          "p99_gap_ms": 70.2,
+          "max_gap_ms": 73.4,
+          "ok": true
+        }
+      },
+      "threshold": {
+        "rate_hz": 15.0,
+        "rate_tolerance": 0.2,
+        "max_gap_ms": 250
+      },
+      "source": "client snapshots.ndjson receive times (NetworkClient.SnapshotReceived, monotonic)",
+      "sampling": "every snapshot",
+      "rationale": "snapshots ship at SIM_WORLD_HZ; a long gap is a visible freeze followed by a catch-up jump",
+      "detail": {},
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-0\\snapshots.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-1\\snapshots.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-2\\snapshots.ndjson"
+      ]
+    },
+    {
+      "id": "kcp",
+      "check": "kcp_health",
+      "title": "no dropped datagrams or closed sessions",
+      "status": "PASS",
+      "measured": {
+        "dropped": 0.0,
+        "sessions_closed": 0.0,
+        "sessions_rejected": 0.0
+      },
+      "threshold": {
+        "dropped": 0,
+        "sessions_closed": 0,
+        "rejected": 0
+      },
+      "source": "/metrics gameserver_kcp_* counters, delta scenario start -> scenario end (clients still in world)",
+      "sampling": "2 scrapes",
+      "rationale": "drops and closed sessions inside the scenario window are lost gameplay traffic or disconnects; teardown after the window is excluded (metrics-after.txt)",
+      "detail": {
+        "by_reason": {}
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\server"
+      ]
+    },
+    {
+      "id": "tick",
+      "check": "server_tick",
+      "title": "server holds its tick rate",
+      "status": "PASS",
+      "measured": {
+        "min_achieved_hz": 59.96,
+        "tick_p99_ms_bucket_upper": 0.5,
+        "overruns_delta": null
+      },
+      "threshold": {
+        "min_rate": 58.8,
+        "p99_ms": 16.67
+      },
+      "source": "/status achieved_tick_hz; /metrics gameserver_tick_duration_seconds histogram delta",
+      "sampling": "status 1 Hz; histogram start->end of run",
+      "rationale": "tick budget = 1/SIM_CRITICAL_HZ; the load generator shares this host, so tick numbers are lower bounds of unknown tightness (ADR-7)",
+      "detail": {},
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\server\\status.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\server\\metrics-start.txt",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\server\\metrics-end.txt"
+      ]
+    },
+    {
+      "id": "snapshot_order",
+      "check": "snapshot_order",
+      "title": "received world ticks never go backwards or repeat within a session",
+      "status": "PASS",
+      "measured": {
+        "backward": 0,
+        "duplicates": 0
+      },
+      "threshold": {
+        "max_backward": 0,
+        "max_duplicates": 0
+      },
+      "source": "client snapshots.ndjson (tick, main-thread t) and C2 delivery.csv (world_tick, applied_us); sessions from events.ndjson net_state InWorld",
+      "sampling": "every received snapshot",
+      "rationale": "the server's world tick only grows within one connection; a tick received out of order or twice is applied out of order or twice (stale state, interpolation running backwards)",
+      "detail": {
+        "per_client": {
+          "0": {
+            "snapshots.ndjson": {
+              "rows": 312,
+              "sessions": 1,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            },
+            "delivery.csv": {
+              "rows": 312,
+              "sessions": 1,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            }
+          },
+          "1": {
+            "snapshots.ndjson": {
+              "rows": 295,
+              "sessions": 1,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            },
+            "delivery.csv": {
+              "rows": 295,
+              "sessions": 1,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            }
+          },
+          "2": {
+            "snapshots.ndjson": {
+              "rows": 275,
+              "sessions": 1,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            },
+            "delivery.csv": {
+              "rows": 275,
+              "sessions": 1,
+              "backward": 0,
+              "duplicates": 0,
+              "examples": []
+            }
+          }
+        }
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-0\\snapshots.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-1\\snapshots.ndjson",
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\client-2\\snapshots.ndjson"
+      ]
+    },
+    {
+      "id": "provenance",
+      "check": "provenance",
+      "title": "run provenance (commits, image, player, scenario, evidence hashes)",
+      "status": "PASS",
+      "measured": {
+        "run_id": "20261222T034820Z-S01-6l5s",
+        "factory": "c706d263d74abc7db6463bdb16f4d7dcf517a9ce",
+        "server": "2daf9cc7714dc182ada9cfe764ecb1851525632a",
+        "server_image": "sha256:1565857b205276c099f002268f56a715d3c5e81ff2fc84121bcb0456cc27b074",
+        "server_image_revision": "2daf9cc7714dc182ada9cfe764ecb1851525632a",
+        "client": "4e5465cd72d5dced3372fdb1336026ab6cdaf806",
+        "netcode": "07b50e313b7b9f5855176bfa7f2b0e73ba014e74",
+        "player_exe": "9806abde4a406ed6",
+        "scenario": "S01",
+        "scenario_version": 2,
+        "evidence_files": 54
+      },
+      "threshold": "complete and matching the run directory",
+      "source": "run.json provenance vs the files in the run directory",
+      "sampling": "whole run",
+      "rationale": "evidence is only evidence for what it was recorded against; an analysis of a run whose provenance is missing or does not match cannot vouch for any commit",
+      "detail": {
+        "problems": []
+      },
+      "artifacts": [
+        "${RPG_FACTORY_WORKSPACE}\\.testlab-runs\\runs\\20261222T034820Z-S01-6l5s\\run.json"
+      ]
+    },
+    {
+      "id": "host_quiet",
+      "check": "host_quiet",
+      "title": "host-wide stalls (environment)",
+      "status": "INFO",
+      "measured": {
+        "host_stalls": 0,
+        "host_stalls_info_30ms": 0,
+        "single_process_freezes_1s": 0,
+        "clients_with_frames": 3,
+        "load_start": {
+          "cpu_load_pct": 2.0,
+          "free_mem_mb": 18702
+        },
+        "load_end": {
+          "cpu_load_pct": 5.0,
+          "free_mem_mb": 18706
+        }
+      },
+      "threshold": null,
+      "source": "client frames.csv, frames >= 250 ms ending within 250 ms in >= 2 processes (graded count); INFO tiers: >= 30 ms within 50 ms in >= 2 processes, single-process >= 1 s",
+      "sampling": "every frame",
+      "rationale": "a stall shared by separate processes is the host, not the game; checks it explains are INCONCLUSIVE, and the run should be repeated on a quiet host",
+      "detail": {
+        "stalls": [],
+        "info_stalls_30ms": {
+          "rule": ">= 30 ms frames ending within 50 ms in >= 2 client processes; INFO",
+          "largest": []
+        },
+        "single_process_freezes": {
+          "rule": "one client frame >= 1000 ms outside a graded host-wide stall; INFO, never PRODUCT",
+          "events": []
+        }
+      },
+      "artifacts": []
+    },
+    {
+      "id": "host_guard",
+      "check": "host_guard",
+      "title": "host guard (AnyDesk session, foreign load, guard blind, clock-rate step)",
+      "status": "INFO",
+      "measured": {
+        "fired": [],
+        "samples": 19,
+        "samples_in_window": 13,
+        "anydesk_cpu_pct": {
+          "mean": 0.0,
+          "max": 0.0
+        },
+        "g3": {
+          "threshold_pct": 0.5,
+          "baseline": null,
+          "label": "policy, unvalidated"
+        },
+        "host_cpu_pct": {
+          "mean": 18.96,
+          "max": 49.34
+        },
+        "guard_own_cpu_pct": {
+          "mean": 0.0252,
+          "max": 0.1249
+        },
+        "new_processes_per_interval_max": 0
+      },
+      "threshold": "no guard fires inside the window",
+      "source": "host/guard.ndjson + host/anydesk-events.ndjson and server/status.ndjson current_tick / _mono (lab/hostguard.py)",
+      "sampling": "13 samples in window",
+      "rationale": "a contaminated window cannot show that the game, not the host, caused or avoided a freeze; policy limits in testlab/docs/THRESHOLDS.md",
+      "detail": {
+        "fired": [],
+        "window_utc": [
+          "2026-12-22T03:49:06.271Z",
+          "2026-12-22T03:50:11.271Z"
+        ],
+        "stats": {
+          "samples": 19,
+          "samples_in_window": 13,
+          "anydesk_cpu_pct": {
+            "mean": 0.0,
+            "max": 0.0
+          },
+          "g3": {
+            "threshold_pct": 0.5,
+            "baseline": null,
+            "label": "policy, unvalidated"
+          },
+          "host_cpu_pct": {
+            "mean": 18.96,
+            "max": 49.34
+          },
+          "guard_own_cpu_pct": {
+            "mean": 0.0252,
+            "max": 0.1249
+          },
+          "new_processes_per_interval_max": 0
+        },
+        "guard_not_applicable": [],
+        "clock_rate": {
+          "source": "server/status.ndjson current_tick / harness _mono",
+          "valid_intervals": 10,
+          "excluded_intervals": 0,
+          "median_ticks_per_harness_s": 60.007,
+          "max_window_deviation_pct": 0.42,
+          "rate_deviation_limit_pct": 5.0,
+          "sustained_limit_s": 2.0,
+          "achieved_tick_min_ratio": 0.98,
+          "stall_exclusion_pad_s": 3.0,
+          "stall_deviation_pct": 35.0
+        },
+        "guard_cost": {
+          "schema": "rpg.testlab.hostguard.v1",
+          "interval_s": 5.0,
+          "samples": 19,
+          "events": 132,
+          "no_anydesk": null,
+          "errors": [],
+          "paths": {
+            "ad_trace": "<user home>\\AppData\\Roaming\\AnyDesk\\ad.trace",
+            "connection_trace": "<user home>\\AppData\\Roaming\\AnyDesk\\connection_trace.txt"
+          },
+          "baseline_pids": [],
+          "sampler_cpu_pct_of_host": {
+            "mean": 0.0252,
+            "max": 0.1249
+          },
+          "python_threads_cpu_pct_of_host": 0.0016,
+          "note": "the sampler's CPU is its own process; the WMI provider that answers the AnyDesk command-line query runs in a system process and is not included",
+          "ad_trace_excerpt": {
+            "written": true,
+            "lines": 0,
+            "since": "2026-12-22T02:48:38.948Z",
+            "source": "ad.trace"
+          }
+        },
+        "preflight_failed": null,
+        "preflight_not_applicable": null,
+        "anydesk_outgoing_sessions": {
+          "sessions": [],
+          "count_events": 1,
+          "active_s_in_window": 0.0,
+          "active_fraction_of_window": 0.0,
+          "source": "host/ad-trace-excerpt.txt + host/anydesk-events.ndjson"
+        }
+      },
+      "artifacts": []
+    }
+  ],
+  "clients": [
+    {
+      "index": 0,
+      "user_id": "9fbd9f6d-0737-402b-97f8-e36f336eefb5",
+      "outcome": "completed",
+      "frames": {
+        "count": 7686,
+        "mean_ms": 1.951485180880413,
+        "p50_ms": 1.999900909140706,
+        "p95_ms": 2.699596108868718,
+        "p99_ms": 3.3946996554732323,
+        "max_ms": 14.48920089751482,
+        "long_frames": 0,
+        "long_frame_ms": 33.4,
+        "percentile_bucket_ms": 0.1
+      },
+      "net": {
+        "snapshots": 312,
+        "keyframes": 11,
+        "max_snapshot_gap_ms": 70.27439999999885,
+        "rtt_ms": 137,
+        "state_changes": 4,
+        "final_state": "InWorld"
+      },
+      "render": {
+        "jumps": 1,
+        "local_jumps": 0,
+        "max_step": 1.6531291,
+        "max_step_speed": 716.4473,
+        "threshold": {
+          "max_speed": 6,
+          "factor": 3,
+          "slack": 0.25
+        }
+      },
+      "prediction": {
+        "present": true,
+        "snaps": 0,
+        "smoothed": 0,
+        "reconciles": 311,
+        "max_correction": 0,
+        "tick_hz": 60
+      },
+      "input": {
+        "moves_read": 270,
+        "casts_planned": 0,
+        "jumps_planned": 0,
+        "casts_read": 0
+      },
+      "screenshots": [
+        "client-0\\shots\\c0-008162-t2.0.png",
+        "client-0\\shots\\c0-013712-t13.0.png",
+        "client-0\\shots\\c0-013773-anomaly1.png"
+      ]
+    },
+    {
+      "index": 1,
+      "user_id": "d1de6775-3dc0-4226-8fb4-b87e7d6edc84",
+      "outcome": "completed",
+      "frames": {
+        "count": 7792,
+        "mean_ms": 1.9248469720121992,
+        "p50_ms": 1.8999008461833,
+        "p95_ms": 2.699900884181261,
+        "p99_ms": 3.2952947076410055,
+        "max_ms": 10.611600242555141,
+        "long_frames": 0,
+        "long_frame_ms": 33.4,
+        "percentile_bucket_ms": 0.1
+      },
+      "net": {
+        "snapshots": 295,
+        "keyframes": 10,
+        "max_snapshot_gap_ms": 74.10340000000204,
+        "rtt_ms": 140,
+        "state_changes": 4,
+        "final_state": "InWorld"
+      },
+      "render": {
+        "jumps": 1,
+        "local_jumps": 1,
+        "max_step": 1.66536725,
+        "max_step_speed": 587.554749,
+        "threshold": {
+          "max_speed": 6,
+          "factor": 3,
+          "slack": 0.25
+        }
+      },
+      "prediction": {
+        "present": true,
+        "snaps": 1,
+        "smoothed": 0,
+        "reconciles": 294,
+        "max_correction": 1.66536725,
+        "tick_hz": 60
+      },
+      "input": {
+        "moves_read": 255,
+        "casts_planned": 0,
+        "jumps_planned": 0,
+        "casts_read": 0
+      },
+      "screenshots": [
+        "client-1\\shots\\c1-006599-t2.0.png",
+        "client-1\\shots\\c1-012211-t13.0.png",
+        "client-1\\shots\\c1-012268-anomaly1.png"
+      ]
+    },
+    {
+      "index": 2,
+      "user_id": "a1cfdb88-42b8-4f78-a60b-de268047973c",
+      "outcome": "completed",
+      "frames": {
+        "count": 7823,
+        "mean_ms": 1.9173469393493026,
+        "p50_ms": 1.8999008461833,
+        "p95_ms": 2.599199302494526,
+        "p99_ms": 3.398603992536664,
+        "max_ms": 11.17740198969841,
+        "long_frames": 0,
+        "long_frame_ms": 33.4,
+        "percentile_bucket_ms": 0.1
+      },
+      "net": {
+        "snapshots": 275,
+        "keyframes": 10,
+        "max_snapshot_gap_ms": 73.41900000000123,
+        "rtt_ms": 139,
+        "state_changes": 4,
+        "final_state": "InWorld"
+      },
+      "render": {
+        "jumps": 1,
+        "local_jumps": 0,
+        "max_step": 1.65210235,
+        "max_step_speed": 626.7465,
+        "threshold": {
+          "max_speed": 6,
+          "factor": 3,
+          "slack": 0.25
+        }
+      },
+      "prediction": {
+        "present": true,
+        "snaps": 0,
+        "smoothed": 0,
+        "reconciles": 274,
+        "max_correction": 0,
+        "tick_hz": 60
+      },
+      "input": {
+        "moves_read": 238,
+        "casts_planned": 0,
+        "jumps_planned": 0,
+        "casts_read": 0
+      },
+      "screenshots": [
+        "client-2\\shots\\c2-005304-t2.0.png",
+        "client-2\\shots\\c2-010941-t13.0.png",
+        "client-2\\shots\\c2-010996-anomaly1.png"
+      ]
+    }
+  ],
+  "frame_gc": {
+    "0": {
+      "frames_with_alloc": 0,
+      "gc_alloc_b": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "gc_collections": 67,
+      "stall_frames": [],
+      "stalls_with_gc": 0
+    },
+    "1": {
+      "frames_with_alloc": 0,
+      "gc_alloc_b": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "gc_collections": 67,
+      "stall_frames": [],
+      "stalls_with_gc": 0
+    },
+    "2": {
+      "frames_with_alloc": 0,
+      "gc_alloc_b": {
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "gc_collections": 67,
+      "stall_frames": [],
+      "stalls_with_gc": 0
+    }
+  }
+}

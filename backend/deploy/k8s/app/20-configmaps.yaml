@@ -49,6 +49,11 @@ data:
   # debug|info|warn|error, default info). The gateway already writes JSON lines
   # on stdout, so the log collector gets a real `level` label from it.
   log-level: "info"
+  # OPTIONAL keys, DELIBERATELY ABSENT: require-sgl-id (env
+  # GATEWAY_REQUIRE_SGL_ID) and sgl-mismatch (env GATEWAY_SGL_MISMATCH). This
+  # file is applied unchanged to dev and staging, so an absent key leaves the
+  # gateway defaults (admit legacy clients, refuse mismatches). A cluster opts
+  # in by patching this ConfigMap; see 40-gateway.yaml.
 ---
 apiVersion: v1
 kind: ConfigMap
