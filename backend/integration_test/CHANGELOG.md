@@ -6,6 +6,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `matchmaking_e2e_test.go` drives two matched users through the production Nakama
+  `match_get` client, dungeon allocator, gateway, and real C# game server, proving
+  shared instance assignment and refusal of non-members and expired matches.
 - `moderation_e2e_test.go` covers the gateway moderation path (ADR-37 decision 3) against a stub Nakama HTTP server (`httptest`) that answers `moderation_check` and `moderation_events` in the exact double-encoded RPC envelope `gateway/moderation/client.go` uses. `TestModeration_BannedUserRefusedAtAuth` proves a banned user is refused at `MsgAuth` with `banned` and the socket closed, with no session left, while a clean user is admitted. `TestModeration_BanKicksLiveGatewaySocketAndGameServerSession` wires the production `moderation.Client` and `moderation.Poller` into the in-process gateway with the real C# game server and miniredis: a ban event in the feed closes the gateway socket with `MsgKick`/`MsgDisconnect` (`account_banned`), kicks the KCP session through `events:kick` (the game server's fixed `duplicate_login` reason, `players_kicked` counted) and a re-login is refused.
 - `TestAllocationAdmissions_RealGameServer` ramps a self-registering C# server to capacity through one or two Redis-backed gateways, waits for real admission/count publications in the game-server-owned `servers:admitted:` registry namespace with live reservations, races excess users for the final slots across gateways, and rejects overflow (#612).
 - `TestAllocScopeConcurrentCrossGateway` combines a cold-map allocator with tenant scope and 16 concurrent players across two gateways sharing Redis; it checks one allocation, tenant join tokens and reservations, foreign-tenant refusal, the `ServerAllocator` seam, and allocation result counters without a game-server process.
