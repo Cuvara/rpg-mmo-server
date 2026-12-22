@@ -51,6 +51,13 @@ namespace GameServer.Registry;
 /// field <c>sgl_version</c> (Go <c>shared/storage.ServerInfo.SglVersion</c>). Provenance
 /// only, same rules as <paramref name="SglId"/>: empty means an older pod, never compared.
 /// </param>
+/// <param name="EngineContract">
+/// The engine contract version (<c>MAJOR.MINOR</c>) this pod implements,
+/// <see cref="global::GameServer.Content.EngineContract.Version"/>, published in the hash
+/// field <c>engine_contract</c> (Go <c>shared/storage.ServerInfo.EngineContract</c>). Empty
+/// means an entry written by a pod predating the field. The writer always sends it,
+/// as an empty string when empty.
+/// </param>
 public sealed record ServerInfo(
     string ServerId,
     string MapId,
@@ -61,4 +68,5 @@ public sealed record ServerInfo(
     string IdentityKey = "",
     string GameId = global::GameServer.Games.GameId.DefaultGameId,
     string SglId = "",
-    string SglVersion = "");
+    string SglVersion = "",
+    string EngineContract = "");

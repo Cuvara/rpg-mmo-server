@@ -24,11 +24,12 @@ public class RedisServerRegistryTests
     /// <summary>The Shared.GameLogic identity this test binary was built against.</summary>
     private const string TestSglId = global::Shared.GameLogic.SglIdentity.Id;
     private const string TestSglVersion = global::Shared.GameLogic.SglIdentity.Version;
+    private const string TestEngineContract = global::GameServer.Content.EngineContract.Version;
 
     private static ServerInfo Info(string serverId, string mapId, int players = 0,
         string identityKey = TestIdentityKey) =>
         new(serverId, mapId, "10.0.0.5:9200", "kcp", 100, players, identityKey,
-            GameId.DefaultGameId, TestSglId, TestSglVersion);
+            GameId.DefaultGameId, TestSglId, TestSglVersion, TestEngineContract);
 
     /// <summary>
     /// The TTL <see cref="ConnectAsync"/> uses unless a test asks for another. Named rather
@@ -43,6 +44,34 @@ public class RedisServerRegistryTests
         var mux = await ConnectionMultiplexer.ConnectAsync(options);
         var reg = new RedisServerRegistry(mux, ttl ?? Ttl, NullLogger.Instance);
         return (reg, mux);
+    }
+
+    // ARGV[13] (engine_contract) is always passed, also when empty, and the combined
+    // register+admissions script starts the admitted user ids at ARGV[14], so the engine
+    // contract never lands in the admitted set.
+    [SkippableTheory]
+    [InlineData("")]
+    [InlineData(TestEngineContract)]
+    public async Task RegisterWithAdmissions_WritesEngineContract_AndKeepsItOutOfTheAdmittedSet(
+        string engineContract)
+    {
+        _redis.SkipUnlessAvailable(nameof(RegisterWithAdmissions_WritesEngineContract_AndKeepsItOutOfTheAdmittedSet));
+        var (reg, mux) = await ConnectAsync();
+        await using var _ = reg;
+
+        string serverId = $"gs-ec-{Guid.NewGuid():N}"[..16];
+        var info = Info(serverId, "map_ec") with { EngineContract = engineContract };
+        await reg.RegisterWithAdmissionsAsync(info, RegistrationScope.MapIndexed, ["alice", "bob"], default);
+
+        var db = mux.GetDatabase();
+        var hash = (await db.HashGetAllAsync($"servers:id:{serverId}"))
+            .ToDictionary(e => e.Name.ToString(), e => e.Value.ToString());
+        Assert.Equal(11, hash.Count);
+        Assert.Equal(engineContract, hash["engine_contract"]);
+        Assert.Equal("2", hash["player_count"]);
+        Assert.Equal(new[] { "alice", "bob" },
+            (await db.SetMembersAsync($"servers:admitted:{GameId.DefaultGameId}:{serverId}"))
+                .Select(v => v.ToString()).Order());
     }
 
     [SkippableFact]
@@ -75,7 +104,8 @@ public class RedisServerRegistryTests
         // Provenance only: the gateway reads these into storage.ServerInfo and never compares them.
         Assert.Equal(TestSglId, hash["sgl_id"]);
         Assert.Equal(TestSglVersion, hash["sgl_version"]);
-        Assert.Equal(10, hash.Count); // no extra fields the gateway would not expect
+        Assert.Equal(TestEngineContract, hash["engine_contract"]);
+        Assert.Equal(11, hash.Count); // no extra fields the gateway would not expect
 
         // The map index is a plain SET of ids, with no TTL of its own.
         Assert.True(await db.SetContainsAsync("servers:map:map_shape", serverId));
