@@ -11,6 +11,8 @@ args=(
   --enable-feature=exemplar-storage
   --enable-feature=native-histograms
   --storage.tsdb.path=/data/prometheus
+  --storage.tsdb.retention.time=${PROMETHEUS_RETENTION_TIME:-15d}
+  --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-20GB}
   --config.file=./prometheus.yaml
 )
 if [[ -n "${PROMETHEUS_EXTERNAL_URL:-}" ]]; then

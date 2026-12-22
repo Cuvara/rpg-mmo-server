@@ -43,11 +43,117 @@ files, and that was the first attempt. It was dropped in favour of the official
   Cloud (below) is the documented one.
 
 Trade-off: it is a *dev* stack. Single binary set, single node, no HA. Loki's
-retention is the one policy we did tune (7 days, see "Logs"); Prometheus, Tempo
-and Pyroscope keep the image's defaults. Production goes to Grafana Cloud or
+retention is 7 days (see "Logs"); Prometheus retention is 15 days / 20 GB.
+Tempo and Pyroscope keep the image's defaults. Production goes to Grafana Cloud or
 kube-prometheus-stack — see the graduation paths at the bottom.
 
 ## What we own
+
+### Tenant metrics
+
+`tenant_watch_register` writes one `/watch/<tenant>.json` Prometheus file_sd registry per
+started tenant. `tenant-scrape` is a pinned `quay.io/prometheus/prometheus:v3.5.0`
+agent (the repository has no local image or bundled version metadata to verify a
+different tag). It uses host networking because tenant metrics bind only to
+`127.0.0.1`; its web listener is `127.0.0.1:19190`, and it publishes no Docker
+port. The agent reads the registry, keeps the bounded allowlist in
+`monitoring/prometheus-tenant.yaml`, and remote-writes to the loopback-published
+bundled Prometheus. Start the human-gated path with:
+
+```bash
+docker compose --profile monitoring --profile tenant-watch up -d tenant-scrape
+curl -s 127.0.0.1:19190/api/v1/targets
+curl -s "127.0.0.1:${PROMETHEUS_PORT:-9090}/api/v1/query" --get --data-urlencode 'query=up{job="tenant"}'
+curl -s "127.0.0.1:${PROMETHEUS_PORT:-9090}/api/v1/query" --get --data-urlencode 'query=count by (tenant,service)({job="tenant"})'
+ss -ltnp | grep -E ':(19190|9090)\b'
+```
+
+**Why the tenant job is not in `prometheus.yaml`.** The bundled Prometheus runs inside
+`lgtm` on the compose bridge network. Tenant metric ports are bound to `127.0.0.1` on the
+host, which that container cannot reach, and publishing them would widen the exposure. The
+tenant `scrape_configs` therefore live in `monitoring/prometheus-tenant.yaml`, which only the
+host-network `tenant-scrape` agent reads; `prometheus.yaml` carries a pointer comment. The
+one new host socket is the agent's own web listener, `127.0.0.1:19190` (loopback, not a
+Docker-published port, and no tenant port is published or re-bound).
+
+**Remote-write bind requirement.** The agent writes to `http://127.0.0.1:${PROMETHEUS_PORT}`,
+so `PROMETHEUS_BIND` must be `127.0.0.1` (the default) or `0.0.0.0` while `tenant-scrape`
+runs. A specific non-loopback address makes the receiver unreachable on loopback and every
+tenant sample is dropped once the 128 MiB WAL fills. The URL is not rendered from
+`PROMETHEUS_BIND` by design.
+
+**Tenant series and platform alerts.** Every tenant series carries a `tenant` label and reuses
+platform `service` values and metric names (`gateway`, `gameserver`, `gameserver_tick_*`,
+`gameserver_players_online`). The platform rules in `monitoring/alerts.yaml` that could match
+them (`GatewayTargetDown`, `GameServerTargetDown`, `GameServerMapTargetDown`,
+`GameServerTickOverrun`, `NakamaRewardsNotLanding`, `NakamaRewardPathSilent`,
+`GatewayRedisUnreachable`) select `tenant=""`, so tenant series are excluded: a healthy tenant
+cannot mask a dead platform gateway and tenant overruns cannot fire or dilute the platform
+alert. Tenant paging on the remote-written series is a follow-up; today tenants are paged by the
+`tenant-watch` probe rules (see "Tenant watch"). Cases are in `monitoring/alerts_test.yaml`
+(rule-test semantics are NOT_AVAILABLE locally: `promtool` is not installed; run the command
+under "Offline validation" where Docker is available).
+
+The scrape `sample_limit` is 250 samples per target. A target that exceeds it
+fails as a whole (`up=0` and a sample-limit error); partial samples are not
+stored. The host planning cap is 100 tenants, matching the tenant allocation
+slots. Count histogram buckets and label combinations as separate series.
+
+Budget 64 allowlisted series per target (including histogram buckets and bounded
+reason/result combinations), plus 10 synthetic `up`/`scrape_*` series. Thus
+`targets x (64 + 10)` is 222 series for starter (3 targets), 296 for standard
+(4 targets), and at most 29,600 at the 100-tenant allocation cap. These are
+planning estimates, not measurements or an enforced series quota. The hard
+per-scrape bound is `targets x (250 + 10)`: 780 / 1,040 per tenant, or 104,000
+for 100 standard tenants. Label churn can create more historical series; the
+sample limit is not a TSDB series quota. Investigate excess using the count
+query above and reduce tenant admission or label dimensions before raising
+limits. `label_limit: 40` rejects a scrape with too many retained labels.
+The label allowlist retains tenant, stack, service, map_id and bounded operational
+dimensions; player/entity/session/connection identities and unknown labels drop.
+Do not add identity labels to existing families: dropping them can create
+duplicate labelsets, which also fail the target scrape.
+
+Game server names come from `gameserver-dotnet/docs/METRICS.md`; gateway names
+come from `gateway/metrics/metrics.go`. Nakama names are based on upstream
+[`v3.40.0/server/metrics.go`](https://github.com/heroiclabs/nakama/blob/v3.40.0/server/metrics.go):
+`GaugeSessions` emits `sessions`, and `Api`/`ApiRpc` increment
+`overall_request_errors`. The allowlist accepts the `nakama_` prefix and optional
+counter `_total` suffix. Exact live exposition remains unverified; compare
+`curl -fsS http://127.0.0.1:<NAKAMA_METRICS_PORT>/metrics` on the VM before
+grading these counters. Do not assume the older `nakama_api_count` example
+below matches the pinned server. Synthetic scrape series are generated by
+Prometheus and are unaffected by metric relabeling.
+
+Prometheus v3.5.0 is a pinned 3.x LTS choice supporting agent mode and underscore
+escaping; equality with the version inside LGTM 0.11.15 is an **assumption**, not
+verified locally (Docker daemon unavailable, no image pull performed). The
+agent renders the receiver port into a tmpfs config because Prometheus does
+not expand environment variables in remote_write URLs. Its 128 MiB WAL tmpfs
+is bounded and lost on restart; a receiver outage can exhaust it and cause
+sample loss. This collector is not durable buffering. Port 19190 is outside
+the tenant allocation range 20000-29919 and all Compose defaults; run one agent
+per host. The registry is mounted read-only, with no tenant secrets.
+
+Live scrape on the cloud test VM is **HUMAN_REQUIRED**. Run the commands above
+from the host deploy directory only after the external gate is approved and
+LGTM is running. Expect three targets for starter and four for standard, all
+UP, with tenant/stack/service labels (both maps use service=gameserver).
+Inspect target errors and agent logs, check the Nakama exposition, and verify
+all tenant metric ports with `ss -ltnp`: every one must show 127.0.0.1, as must
+19190 and the receiver port. The receiver has no tenant scrape targets itself;
+query its remote-written series. After deprovision, the tenant JSON must be
+absent and the agent target list must drop that tenant after discovery refresh.
+Old historical samples remain until retention expires.
+
+The bundled Prometheus defaults to 15 days and 20 GB TSDB retention, overridable
+with `PROMETHEUS_RETENTION_TIME` and `PROMETHEUS_RETENTION_SIZE` in Compose; the flags
+`--storage.tsdb.retention.time` and `--storage.tsdb.retention.size` are always passed by
+`monitoring/run-prometheus.sh`.
+The first limit reached wins. Fifteen days preserves two weeks of comparisons;
+20 GB bounds blocks on a small VM while leaving space for Loki and the WAL.
+The size limit is not a filesystem quota: allow additional free space for WAL,
+head chunks and compaction. This policy covers all bundled Prometheus series.
 
 Files under `backend/deploy/monitoring/`. Six are mounted into the `lgtm` image,
 one into the `alertmanager` container and one into the `alloy` container; two more
@@ -56,7 +162,8 @@ are the check and its helper:
 | File | Mounted at | Purpose |
 |------|-----------|---------|
 | `prometheus.yaml` | `/otel-lgtm/prometheus.yaml` | Scrape config (the documented override point of the image), `rule_files:` and the `alerting:` block that points at Alertmanager |
-| `run-prometheus.sh` | `/otel-lgtm/run-prometheus.sh` | Copied startup script, adds the optional external URL; must be executable (git mode 100755) |
+| `run-prometheus.sh` | `/otel-lgtm/run-prometheus.sh` | Copied startup script, adds the explicit TSDB retention flags and the optional external URL; must be executable (git mode 100755) |
+| `prometheus-tenant.yaml` | `/etc/prometheus/tenant.yaml` (in `tenant-scrape`, not `lgtm`) | Tenant scrape job, allowlist and remote_write for the host-network agent (see "Tenant metrics") |
 | `alerts.yaml` | `/otel-lgtm/alerts.yaml` | Prometheus alerting rules (see "Alerting") |
 | `alertmanager.yml` | `/etc/alertmanager/alertmanager.yml` (in `alertmanager`) | Alert routing: info is dropped, warning/critical go to Discord |
 | `grafana-dashboards.yaml` | `/otel-lgtm/grafana/conf/provisioning/dashboards/rpg-dashboards.yaml` | Extra dashboard provider, added *alongside* the image's own |

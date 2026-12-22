@@ -5,7 +5,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Tenant monitoring now uses the P3 `.targets` registry to generate per-tenant
+  file_sd JSON and a host-networked Prometheus agent (`tenant-scrape`) that
+  filters the gateway, game-server and Nakama allowlist before remote-writing
+  to LGTM. The agent, retention flags, loopback-only path, cardinality budget,
+  and human-gated VM checks are documented in `docs/MONITORING.md`.
+- `tenant_watch_register` / `tenant_watch_unregister` write and remove
+  `<tenant>.json` file_sd files from the same `.targets` registry, which now
+  includes Nakama and standard-tier `gameserver-map02`. `tenant-watch.sh`
+  accepts those services; `tests/tenant/watch_test.sh` covers generation,
+  validation and lifecycle cleanup. `docs/TENANTS.md` documents the registry.
+
 ### Changed
+- Fix round for the tenant scrape: platform alert rules in `monitoring/alerts.yaml` that tenant series could reach (`GatewayTargetDown`, `GameServerTargetDown`, `GameServerMapTargetDown`, `GameServerTickOverrun`, `NakamaRewardsNotLanding`, `NakamaRewardPathSilent`, `GatewayRedisUnreachable`) now select `tenant=""`, so remote-written tenant series cannot mask a dead platform target or feed the platform overrun ratio; `alerts_test.yaml` gains cases (promtool not run locally). `tenant/purge-state.py` also purges `watch/<id>.json`. `tests/tenant/tenant_test.sh` runs `watch_test.sh`. `tests/test_monitoring_config.py` expects the explicit retention flags and covers the retention overrides. `docs/MONITORING.md` and `docs/TENANTS.md` state why the tenant job lives in `prometheus-tenant.yaml`, the `PROMETHEUS_BIND` requirement, the 127.0.0.1:19190 listener and the upgrade/restart behaviour of the watch files.
 - Offsite database dump retention is 35 days (`db_dumps_offsite`, StudioHub `docs/retention.md`): `db/offsite-backup.sh` defaults `OFFSITE_RETENTION_DAYS` to 35 (was 30), and `docs/DISASTER-RECOVERY.md` documents `OFFSITE_PRUNE_MODE=lifecycle` with `OFFSITE_RETENTION_DAYS=35` for Variant B instead of `36500` (still accepted, superseded). `docs/RUNBOOK-CLOUD-VM.md` section 8 points to the new settings. The cloud test VM's `/etc/rpg-mmo/offsite.env` still needs the operator migration steps.
 
 ### Fixed
