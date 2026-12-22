@@ -1,0 +1,31 @@
+{
+  "client_head": "4e5465cd72d5dced3372fdb1336026ab6cdaf806",
+  "client_dirty": true,
+  "project": "${RPG_FACTORY_WORKSPACE}\\.wt-client-g3win",
+  "built_utc": "20261222T033147Z",
+  "defines": [
+    "CUVARA_TESTLAB"
+  ],
+  "embedded_packages": [
+    {
+      "name": "com.gdk.3rd",
+      "version": "0.0.1",
+      "cs_sha256": "cf5d890073ae6c7b",
+      "git": true
+    },
+    {
+      "name": "com.gdk.core",
+      "version": "0.0.3",
+      "cs_sha256": "f8dffabc1f747263",
+      "git": true
+    }
+  ],
+  "netcode": {
+    "embedded": false,
+    "version": "https://github.com/Cuvara/Netcode.git#v0.53.0",
+    "sha": "07b50e313b7b9f5855176bfa7f2b0e73ba014e74",
+    "dirty": false,
+    "source": "Packages/packages-lock.json (manifest pin)"
+  },
+  "note": "validate step PASS in build-client-20261222T032717Z-validate.log (process hung on exit, killed); player step run by g3win/build_player.py"
+}

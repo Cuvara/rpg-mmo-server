@@ -1,0 +1,35 @@
+{
+  "env": {
+    "GAMESERVER_DEBUG_ENTITIES": "on",
+    "GATEWAY_CONN_RATE_PER_MIN": "0",
+    "JWT_SECRET": "<lab secret>",
+    "JOIN_TOKEN_SECRET": "<lab secret>",
+    "GAMESERVER_PUBLIC_ADDR": "<stack public host>:9300",
+    "GAMESERVER_MAP_ID": "map_01",
+    "GAMESERVER_ID": "gs-dotnet-map_01",
+    "GAMESERVER_ENEMY_SEED": "1",
+    "REDIS_PORT": 7399
+  },
+  "env_hash": "8d58edaedbb960c4",
+  "actions": [
+    "stack.sh --scratch up exit=0 in 19.0s (settings changed)"
+  ],
+  "server_repo": "<vm home>/g3c6-server",
+  "server_runtime": "docker",
+  "stack_host": {
+    "mode": "external",
+    "server_host": "server host (external, over SSH)",
+    "client_host": "this PC"
+  },
+  "stack_ports": {
+    "REDIS_PORT": 7399
+  },
+  "stamped_revision": "2daf9cc7714dc182ada9cfe764ecb1851525632a",
+  "health": {
+    "ok": true,
+    "status_ok": true,
+    "nakama": 200,
+    "gateway_port_open": true,
+    "host": "server"
+  }
+}

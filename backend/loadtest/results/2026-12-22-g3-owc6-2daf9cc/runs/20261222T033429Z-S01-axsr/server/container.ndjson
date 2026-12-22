@@ -1,0 +1,4 @@
+{"cpu_pct": 0.89, "mem": "16.09MiB / 256MiB", "mem_bytes": 16871587, "mono": 46148.246168, "st": null}
+{"cpu_pct": 0.79, "mem": "17.31MiB / 256MiB", "mem_bytes": 18150850, "mono": 46158.2304532, "st": null}
+{"cpu_pct": 2.75, "mem": "22.23MiB / 256MiB", "mem_bytes": 23309844, "mono": 46168.0422971, "st": 5.792771100001119}
+{"cpu_pct": 3.0, "mem": "27.56MiB / 256MiB", "mem_bytes": 28898754, "mono": 46177.7913524, "st": 15.541826400003629}
