@@ -1,0 +1,10 @@
+# GENERATED - do not edit.
+# client origin/develop 4e5465cd72d5dced3372fdb1336026ab6cdaf806
+# netcode v0.53.0 07b50e313b7b9f5855176bfa7f2b0e73ba014e74
+# dots v0.35.0 1807fae6746dae131d3ec075378f224e1f494024
+# sgl pin https://github.com/Cuvara/rpg-mmo-server.git?path=/backend/gameserver-dotnet/Shared.GameLogic#sgl-v0.10.0
+# Signatures resolve against this tree's compiled Shared.GameLogic.
+# Unity binding is best effort: third-party Unity assemblies are unavailable.
+# Defines: UNITY_EDITOR,UNITY_5_3_OR_NEWER,UNITY_2019_1_OR_NEWER,UNITY_2020_1_OR_NEWER,UNITY_2021_1_OR_NEWER,UNITY_2022_1_OR_NEWER,UNITY_2023_1_OR_NEWER,UNITY_6000_0_OR_NEWER; union with no Unity defines.
+# Regenerate from backend/gameserver-dotnet: SGL_CLIENT_INVENTORY_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract.ClientInventoryTests"
+# file-key	diagnostic	message
