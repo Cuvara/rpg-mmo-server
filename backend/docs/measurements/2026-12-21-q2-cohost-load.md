@@ -1362,6 +1362,10 @@ only difference is the blank line before the section 12 heading), `analyze5.py`,
 `standard-arm5.sh` and `standard-gen5.sh` are unchanged since `43f9c8d8`, and the only files that changed
 are `host-sampler5.py` (the absent-counter read above) and `session5.py` (the smoke item, the marker wait, the stop
 diagnostics, and an anchor check that requires the anchor to descend from `43f9c8d8` and section 11 to match both commits).
+`ee7fbee4` also narrowed the controller's existing-evidence refusal from any `session5-*` directory in the
+repository to the anchor's own `2026-12-22-q2co-<anchor>/` directory, which is the literal 11.2 wording; it is not a
+rule change, because no timed data existed before the run at `d5c2300a` and each stopped attempt's notes stay in their
+own anchor directory.
 No arm, rate, expected value, stop rule, verdict rule or analysis rule moved, and no value from a stopped attempt
 is used anywhere below. Evidence of the four stopped attempts is kept append-only in their own directories.
 
@@ -1455,7 +1459,7 @@ by sampler and co-tenant load, with no sampler-free noise control. The fixed rul
 | Check | Measured | Limit | Result |
 |---|---|---|---|
 | `abs(n2-n1)`, ns host busy | 72.0 - 63.0 = **9.0** | 5.0 | **FAIL** |
-| `abs(s2-s1)`, paired share | -14.5 - 11.5 = **-26.0** | 2.0 | **FAIL** |
+| `abs(s2-s1)`, paired share | abs(-14.5 - 11.5) = **26.0** | 2.0 | **FAIL** |
 | c0 steal median difference | 0.0 | 1.0 | pass |
 | c0 MemAvailable median difference | -96.6 MiB | 150 MiB | pass |
 | Raw c0 busy difference (reported, no gate) | 57.5 - 74.5 = -17.0 points | none | |
@@ -1475,7 +1479,7 @@ On `map_01` the difference is far below the threshold. On `map_02` the raw diffe
 against a reference of one run**. The record does not read this as "no effect on `map_02`": the comparison is not
 valid, so the rule counts nothing, and it neither counts nor excludes an effect. Side by side, no rule attached
 (reference median, then B median): CPU median 12.03 / 12.36% (`map_01`), 11.14 / 10.85% (`map_02`); mean tick
-0.32 / 0.34 ms and 0.35 / 0.42 ms; interval p99 75.54 / 75.61 ms and 75.12 / 75.68 ms; KiB/s 30.22 / 30.31 and
+0.32 / 0.34 ms and 0.35 / 0.41 ms; interval p99 75.54 / 75.61 ms and 75.12 / 75.68 ms; KiB/s 30.22 / 30.31 and
 29.54 / 29.86; host busy 77.0 / 83.0% and 79.0 / 83.0%. The p99 is read from a histogram with bucket edges at 1, 2.5,
 5, 10 and 25 ms, so a few ticks moving across the 2.5 ms edge move the interpolated p99 by more than 1 ms
 (10.6 and 3.2 of 3.10 apply). Session 4 read the same shape on `map_02` (B 2.87-4.13 ms against `Ap` 3.17 ms), also
