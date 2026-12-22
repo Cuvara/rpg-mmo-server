@@ -1,0 +1,158 @@
+{
+  "clients": 3,
+  "map": "map_01",
+  "seed": 4,
+  "duration_s": 40,
+  "start_delay_s": 3,
+  "sample_hz": 20,
+  "server_sample_hz": 5,
+  "fresh_server": true,
+  "screenshots_s": [
+    10,
+    25,
+    38
+  ],
+  "anomaly_screenshots": 3,
+  "overlay": true,
+  "jump": {
+    "max_speed": 6.0,
+    "factor": 3.0,
+    "slack": 0.25
+  },
+  "client_defaults": {
+    "steps": [],
+    "actions": []
+  },
+  "per_client": [
+    {
+      "steps": [],
+      "actions": [
+        {
+          "t0": 5,
+          "t1": 38,
+          "kind": "cast_nearest_enemy",
+          "interval_s": 0.6,
+          "range": 12
+        }
+      ]
+    },
+    {
+      "steps": [
+        {
+          "t0": 5,
+          "t1": 35,
+          "mode": "toward_nearest_enemy",
+          "stop_distance": 3
+        }
+      ],
+      "actions": [
+        {
+          "t0": 5,
+          "t1": 38,
+          "kind": "cast_nearest_enemy",
+          "interval_s": 0.6,
+          "range": 12
+        }
+      ]
+    },
+    {
+      "steps": [
+        {
+          "t0": 5,
+          "t1": 35,
+          "mode": "circle",
+          "rate": 0.8
+        }
+      ],
+      "actions": [
+        {
+          "t0": 5,
+          "t1": 38,
+          "kind": "cast_forward",
+          "interval_s": 1.0
+        },
+        {
+          "t0": 6,
+          "t1": 38,
+          "kind": "jump",
+          "interval_s": 3.0
+        }
+      ]
+    }
+  ],
+  "bots": null,
+  "disruptions": [],
+  "assertions": [
+    {
+      "id": "in_world",
+      "check": "clients_in_world"
+    },
+    {
+      "id": "spawn_overlap",
+      "check": "spawn_overlap",
+      "min_distance": 0.5,
+      "title": "no player starts on top of another (#469)"
+    },
+    {
+      "id": "completed",
+      "check": "clients_completed"
+    },
+    {
+      "id": "logs_clean",
+      "check": "client_log_clean"
+    },
+    {
+      "id": "combat",
+      "check": "combat_effect",
+      "min_damaged": 3
+    },
+    {
+      "id": "render_jumps",
+      "check": "render_jumps",
+      "max_local": 0,
+      "max_remote_per_client_min": 2.0
+    },
+    {
+      "id": "snapshots",
+      "check": "snapshot_cadence",
+      "max_gap_ms": 250
+    },
+    {
+      "id": "kcp",
+      "check": "kcp_health"
+    },
+    {
+      "id": "tick",
+      "check": "server_tick"
+    },
+    {
+      "id": "snapshot_order",
+      "check": "snapshot_order",
+      "title": "received world ticks never go backwards or repeat within a session"
+    },
+    {
+      "id": "prediction_snaps",
+      "check": "prediction_bound",
+      "title": "local prediction hard snaps per client-minute"
+    },
+    {
+      "id": "enemy_budget",
+      "check": "enemy_budget",
+      "title": "live enemies never exceed the server's hard budget"
+    },
+    {
+      "id": "entity_lifecycle",
+      "check": "entity_lifecycle",
+      "title": "removed entities leave the screen; reused ids start at their spawn (C3)"
+    }
+  ],
+  "join_timeout_s": 120,
+  "snapshot_trace": false,
+  "repeat_cycle_s": null,
+  "schema": "rpg.testlab.scenario.v1",
+  "id": "S04",
+  "version": 4,
+  "title": "Combat: scripted projectile casts through the real cast path damage enemies",
+  "description": "MainScene's only attack is the projectile skillshot (Q / right mouse). The testlab presses it through IGameplayInputSource and aims at the nearest enemy, so AbilityId, aim, projectile prediction and the server's hit resolution all run on the production path.",
+  "_path": "${RPG_FACTORY_WORKSPACE}\\rpg-factory\\testlab\\scenarios\\S04-combat.json"
+}
