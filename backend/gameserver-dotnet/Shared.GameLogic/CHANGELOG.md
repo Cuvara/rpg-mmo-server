@@ -7,6 +7,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Client-side chat filter (ADR-37 decision 6): `Chat/ChatFilter`, `ChatFilterRules`,
+  `ChatFilterOutcome` and `ChatWordAction` (namespace `Shared.GameLogic.Chat`), plus the hook
+  `EngineHooks/ChatHooks` whose default body delegates to `ChatFilter`. The filter trims,
+  caps the length (default 200 UTF-16 code units), and masks or rejects whole-word matches of
+  a configurable word list; the default list is empty. It is advisory: the Nakama word list is
+  authoritative. The engine does not call it, so the contract baseline has no new line and
+  `classification.tsv` has no new rule. Golden vectors are unchanged. `SglIdentity.Id` was
+  regenerated. It targets the next MINOR release (package.json is bumped at the release step).
+
+## [0.10.0] - 2026-12-09
+
+### Added
 - Engine hooks in `EngineHooks/` (namespace `Shared.GameLogic.EngineHooks`): `CombatHooks`,
   `StatusHooks`, `TuningHooks` and `ContentHooks`. Each is a public static class whose
   members the engine calls with a frozen signature; the body is customer-replaceable, and

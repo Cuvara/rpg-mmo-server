@@ -177,6 +177,12 @@ gap.
   Interfaces would need a mutable registration point and virtual calls on the tick path for
   no gain. Static calls allocate nothing and stay NativeAOT-safe. Rationale: ADR-35.
 
+**`ChatHooks` is a client-facing hook** (ADR-37 decision 6). It lives in the same namespace
+and follows the hook rules: static class, frozen signature, default body delegates to the
+rule (`Chat/ChatFilter`). The engine does not reference it. So it has no baseline line and no
+classification rule, and the stub gate does not cover it. The authoritative chat filter is the
+Nakama word list.
+
 **How a customer replaces a rule.** Edit the hook body, or the rule member it delegates
 to. Do not rename a hook, change its parameters or `in` modifiers, or remove it: the
 compat check fails on the baseline line, and the stub gate fails on the engine compile.
@@ -239,6 +245,12 @@ The hooks are an additive change: no SGL member was removed or changed signature
 - **Shared.GameLogic package 0.9.0 -> 0.10.0** (new public API). The SGL content id
   (`SglIdentity.Id`) changes with the new files, so a server built from these sources
   refuses clients on the old SGL with `sgl_version_mismatch` until the client pin moves.
+- `ChatHooks` and `Chat/` are not in sgl-v0.10.0 (already tagged). They ship in the next
+  free MINOR sgl-v (0.11.0 at the time of writing); the version bump and the tag are the
+  sgl-release human gate. The engine contract version does not change, because the engine
+  does not reference them. `SglIdentity.Id` changes now, while `SglIdentity.Version` stays
+  0.10.0 until the bump. A server built from develop after this merge therefore refuses
+  clients pinned to sgl-v0.10.0 with `sgl_version_mismatch` until the client pin moves.
 - The wire `protocol_version` and `wire.proto` do not change.
 
 Decision record:

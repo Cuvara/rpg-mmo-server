@@ -129,6 +129,54 @@ Format constraints (fixed by ADR-10, both readers must agree):
   fixture diff in the same PR — which is exactly the review signal that the
   client's prediction changed.
 
+## Client-side chat filter (2026-12-22)
+
+`Shared.GameLogic/Chat/` holds a pure chat filter, exposed through the hook
+`EngineHooks/ChatHooks` (ADR-35 shape: static class, frozen signature, default body
+delegates to the rule). Decision record: ADR-37 decision 6.
+
+### Authoritative versus advisory
+
+The Nakama Go word list is the authoritative filter. Only it decides what other players
+receive. The SGL filter is advisory and client-side: the client pre-checks a message before
+send and can filter what it displays. The game server engine does not call it, so it has no
+line in the contract baseline and no rule in `classification.tsv`. The SGL default word list
+is empty; a customer supplies words through `ChatFilterRules`.
+
+### Algorithm
+
+`ChatFilter.Filter(text, rules, out filtered)`:
+
+1. Null `text` is rejected as empty. Null `rules` throws `ArgumentNullException`.
+2. Trim leading and trailing whitespace and control chars.
+3. An empty range is `RejectedEmpty`.
+4. A trimmed length above `MaxLength` is `RejectedTooLong`. A message of exactly `MaxLength` passes.
+5. Control chars inside the range read as a space.
+6. Scan for blocked words, longest first. A match is case-folded per char
+   (`char.ToLowerInvariant`) and needs a non-letter-or-digit boundary on both sides.
+7. A match with action `Reject` gives `RejectedBlockedWord`. With `Mask`, each char of the
+   match becomes `MaskChar` (default `*`).
+8. No change gives `Clean` and returns the same string instance. Any change gives `Modified`.
+
+### The 200 cap
+
+`ChatFilterRules.DefaultMaxLength` is 200 UTF-16 code units. It must equal the cap in the
+authoritative Nakama chat hook. If the two differ, a message the client accepts is rejected by
+the server, or the reverse. Change both together.
+
+### Allocation
+
+The `Clean` path allocates nothing: no `ToLower` on the string, no substring, no arrays, no
+LINQ, no closures. Only the `Modified` path builds one new string.
+
+### Limitations
+
+- No NFC or NFKC normalisation. Composed and decomposed forms of one letter compare unequal.
+- No leetspeak or homoglyph handling (`a55` does not match `ass`).
+- Length and masking count UTF-16 code units, not grapheme clusters. A surrogate pair counts
+  as two, and masking one replaces both halves.
+- Whole-word matching only: `ass` does not match inside `class`.
+
 ## Performance
 
 ### NativeAOT
