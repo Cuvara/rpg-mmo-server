@@ -1,0 +1,240 @@
+{
+  "run": "q2co-20261222-s5-ns-r1",
+  "arm": "ns",
+  "valid": true,
+  "invalid": [],
+  "stops": [],
+  "per_map": {
+    "map01": {
+      "loaded": false,
+      "tick": null,
+      "rules": {}
+    },
+    "map02": {
+      "loaded": false,
+      "tick": null,
+      "rules": {}
+    }
+  },
+  "processes": {},
+  "window": [
+    "2026-12-22T20:13:52.867000+00:00",
+    "2026-12-22T20:14:52.867000+00:00"
+  ],
+  "server_vmstat": {
+    "n": 60,
+    "busy_med": 63.0,
+    "busy_max": 89,
+    "st_med": 0.0,
+    "st_max": 1
+  },
+  "generator_vmstat": {
+    "n": 60,
+    "busy_med": 0.0,
+    "busy_max": 1,
+    "st_med": 0.0,
+    "st_max": 0
+  },
+  "pg_peaks": {},
+  "sqlstate_53300": "rpgt-q2co-gameserver sqlstate_53300_lines=0\nrpgt-q2co-gameserver-map02 sqlstate_53300_lines=0",
+  "processes_started": 0,
+  "docker_stats": {},
+  "tenant_mem_sum_mib": 0,
+  "host": {
+    "n": 2,
+    "avail_min_mib": 4931.22265625,
+    "avail_med_mib": 4936.17578125,
+    "headroom_min_pct": 63.414527553122014
+  },
+  "oom_kill_delta_run": 0,
+  "headroom_min_pct_run": 63.414527553122014,
+  "overrun_alignment": {},
+  "clean_start": true,
+  "disk_free_after_mib": 5665.0,
+  "clock_offsets_s": {
+    "server-before": 3.099e-06,
+    "server-after": 1.173e-06,
+    "generator-before": 6.06e-07,
+    "generator-after": 3.99e-07
+  },
+  "cgroup_samples": 0,
+  "cgroup_spacing_s": null,
+  "sampler_cpu": {
+    "vmstat": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.00056231813505
+    },
+    "window-observer": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.00056231813505
+    }
+  },
+  "generator_sampler_cpu": {
+    "vmstat": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.00056842199996
+    },
+    "window-observer": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.00056842199996
+    }
+  },
+  "window_cpu": {
+    "planned_start": "2026-12-22T20:13:52.867000+00:00",
+    "start": {
+      "t": "2026-12-22T20:13:52.867Z",
+      "monotonic_s": 1268069.641831629,
+      "host_cpu_ticks": [
+        67948174,
+        23285,
+        9501487,
+        172759221,
+        494081,
+        0,
+        471525,
+        36398
+      ],
+      "processes": {
+        "vmstat": {
+          "pid": 2798768,
+          "utime": 0,
+          "stime": 0,
+          "starttime": 126805037
+        },
+        "window-observer": {
+          "pid": 2800009,
+          "utime": 5,
+          "stime": 0,
+          "starttime": 126806663
+        }
+      },
+      "clock_ticks_per_second": 100,
+      "mem": {
+        "MemTotal": 7962800,
+        "MemFree": 1380116,
+        "MemAvailable": 5049572,
+        "Cached": 3294720,
+        "SwapTotal": 4194300,
+        "SwapFree": 3339132,
+        "Shmem": 176220
+      },
+      "vm": {
+        "pswpin": 1320294,
+        "pswpout": 2596660,
+        "oom_kill": 0
+      }
+    },
+    "end": {
+      "t": "2026-12-22T20:14:52.868Z",
+      "monotonic_s": 1268129.642393947,
+      "host_cpu_ticks": [
+        67953665,
+        23285,
+        9502219,
+        172764803,
+        494107,
+        0,
+        471545,
+        36400
+      ],
+      "processes": {
+        "vmstat": {
+          "pid": 2798768,
+          "utime": 0,
+          "stime": 0,
+          "starttime": 126805037
+        },
+        "window-observer": {
+          "pid": 2800009,
+          "utime": 5,
+          "stime": 0,
+          "starttime": 126806663
+        }
+      },
+      "clock_ticks_per_second": 100,
+      "mem": {
+        "MemTotal": 7962800,
+        "MemFree": 1372488,
+        "MemAvailable": 5059716,
+        "Cached": 3312264,
+        "SwapTotal": 4194300,
+        "SwapFree": 3339368,
+        "Shmem": 176236
+      },
+      "vm": {
+        "pswpin": 1320374,
+        "pswpout": 2596660,
+        "oom_kill": 0
+      }
+    },
+    "processes": {
+      "vmstat": {
+        "cpu_seconds": 0.0,
+        "percent_of_2vCPU": 0.0,
+        "wall_seconds": 60.00056231813505
+      },
+      "window-observer": {
+        "cpu_seconds": 0.0,
+        "percent_of_2vCPU": 0.0,
+        "wall_seconds": 60.00056231813505
+      }
+    },
+    "host_busy_percent_of_2vCPU": 52.50147641947186
+  },
+  "host_busy_procstat_pct": 52.50147641947186,
+  "container_footprint": {
+    "rpgt-q2co-gameserver": {
+      "samples": 0,
+      "cpu_med_pct_one_core": null,
+      "cpu_max_pct_one_core": null,
+      "memory_med_mib": null,
+      "memory_max_mib": null
+    },
+    "rpgt-q2co-gameserver-map02": {
+      "samples": 0,
+      "cpu_med_pct_one_core": null,
+      "cpu_max_pct_one_core": null,
+      "memory_med_mib": null,
+      "memory_max_mib": null
+    },
+    "rpgt-q2co-gateway": {
+      "samples": 0,
+      "cpu_med_pct_one_core": null,
+      "cpu_max_pct_one_core": null,
+      "memory_med_mib": null,
+      "memory_max_mib": null
+    },
+    "rpgt-q2co-nakama": {
+      "samples": 0,
+      "cpu_med_pct_one_core": null,
+      "cpu_max_pct_one_core": null,
+      "memory_med_mib": null,
+      "memory_max_mib": null
+    },
+    "rpgt-q2co-postgres-game": {
+      "samples": 0,
+      "cpu_med_pct_one_core": null,
+      "cpu_max_pct_one_core": null,
+      "memory_med_mib": null,
+      "memory_max_mib": null
+    },
+    "rpgt-q2co-redis": {
+      "samples": 0,
+      "cpu_med_pct_one_core": null,
+      "cpu_max_pct_one_core": null,
+      "memory_med_mib": null,
+      "memory_max_mib": null
+    },
+    "rpgt-q2co-postgres": {
+      "samples": 0,
+      "cpu_med_pct_one_core": null,
+      "cpu_max_pct_one_core": null,
+      "memory_med_mib": null,
+      "memory_max_mib": null
+    }
+  }
+}
