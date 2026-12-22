@@ -24,6 +24,12 @@ const (
 	AccountAuditCollection  = "account_moderation_audit"
 	AccountEventCollection  = "account_moderation_event"
 
+	// StreamModeNotifications is the value of Nakama's server-side stream mode
+	// for a user's notification stream (subject = user id). Every socket of a
+	// user is present on it. The value is Nakama server code that nakama-common
+	// does not export: it is "to verify on a running Nakama" (doc.go).
+	StreamModeNotifications uint8 = 0
+
 	// RecordKey is the key of the per-user current record in both scopes.
 	RecordKey = "current"
 

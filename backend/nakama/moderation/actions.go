@@ -82,6 +82,7 @@ func Ban(ctx context.Context, store Store, game, userID, actor, reason string, u
 		}
 		after.BanUntil, after.NativeBan, after.Reason, after.Actor, after.UpdatedAt = until, true, reason, actor, at.Unix()
 		c.before, c.after, c.version = before, &after, version
+		c.disconnect = true
 		if before == nil || !before.NativeBan {
 			c.native = nativeBan
 		}
@@ -191,8 +192,11 @@ func Lift(ctx context.Context, store Store, game, userID, actor, reason, scope, 
 }
 
 // Kick writes an audit and a kick event in the given scope (game by default)
-// and changes no record. The gateway acts on the event; this package ends no
-// session itself.
+// and changes no record. The gateway acts on the event and evicts its own
+// sockets and game connections. In account scope Kick also disconnects every
+// Nakama realtime session of the user after the commit; in game scope it
+// disconnects none, because a runtime.Presence carries no session variables and
+// so the sessions of one game cannot be told apart.
 func Kick(ctx context.Context, store Store, game, userID, actor, reason, scope string) error {
 	if err := requireAction(userID, actor, reason); err != nil {
 		return err
@@ -211,6 +215,7 @@ func Kick(ctx context.Context, store Store, game, userID, actor, reason, scope s
 			return err
 		}
 		c.before, c.after = current, current
+		c.disconnect = true
 	} else {
 		current, _, err := LoadGameRecord(ctx, store, game, userID)
 		if err != nil {
@@ -277,6 +282,9 @@ type change struct {
 	entries               []entry
 	at                    time.Time
 	native                nativeOp
+	// disconnect ends every Nakama realtime session of the user after the commit
+	// (account-scope ban and kick only).
+	disconnect bool
 }
 
 func commit(ctx context.Context, store Store, c change) error {
@@ -332,7 +340,40 @@ func commit(ctx context.Context, store Store, c change) error {
 		}
 		return result
 	}
+	if c.disconnect {
+		disconnectSessions(ctx, store, c.userID)
+	}
 	return nil
+}
+
+// disconnectSessions ends every Nakama realtime session of a user: it lists the
+// presences on the user's notification stream (hidden ones too) and calls
+// SessionDisconnect for each session id. It runs after the MultiUpdate
+// committed, so a failure is logged and never fails the action: the record, the
+// audit and the event are already written, and the gateway acts on the event.
+// Kicking an account or banning it at account scope is the only caller; game
+// scope disconnects none, because runtime.Presence carries no session variables
+// and the sessions of one game cannot be told apart.
+func disconnectSessions(ctx context.Context, store Store, userID string) {
+	presences, err := store.StreamUserList(StreamModeNotifications, userID, "", "", true, true)
+	if err != nil {
+		logf(ctx, "moderation: list sessions of user %s failed: %v", userID, err)
+		return
+	}
+	seen := make(map[string]bool, len(presences))
+	for _, presence := range presences {
+		if presence == nil {
+			continue
+		}
+		sessionID := presence.GetSessionId()
+		if sessionID == "" || seen[sessionID] {
+			continue
+		}
+		seen[sessionID] = true
+		if err := store.SessionDisconnect(ctx, sessionID, runtime.PresenceReasonDisconnect); err != nil {
+			logf(ctx, "moderation: disconnect session %s of user %s failed: %v", sessionID, userID, err)
+		}
+	}
 }
 
 // compensateNative undoes the native call after a failed MultiUpdate, so Nakama

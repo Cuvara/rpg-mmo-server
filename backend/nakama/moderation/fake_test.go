@@ -12,6 +12,7 @@ import (
 
 	"github.com/duycuong/rpg-mmo/nakama/internal/nkfake"
 	"github.com/heroiclabs/nakama-common/api"
+	"github.com/heroiclabs/nakama-common/runtime"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -19,7 +20,28 @@ const (
 	methodStorageIndexList = "StorageIndexList"
 	methodUsersBan         = "UsersBanId"
 	methodUsersUnban       = "UsersUnbanId"
+	methodStreamUserList   = "StreamUserList"
+	methodSessionDisc      = "SessionDisconnect"
 )
+
+func isOwnMethod(method string) bool {
+	switch method {
+	case methodUsersBan, methodUsersUnban, methodStorageIndexList, methodStreamUserList, methodSessionDisc:
+		return true
+	}
+	return false
+}
+
+type fakePresence struct{ user, session string }
+
+func (p fakePresence) GetHidden() bool                   { return false }
+func (p fakePresence) GetPersistence() bool              { return false }
+func (p fakePresence) GetUsername() string               { return p.user }
+func (p fakePresence) GetStatus() string                 { return "" }
+func (p fakePresence) GetReason() runtime.PresenceReason { return runtime.PresenceReasonUnknown }
+func (p fakePresence) GetUserId() string                 { return p.user }
+func (p fakePresence) GetSessionId() string              { return p.session }
+func (p fakePresence) GetNodeId() string                 { return "node" }
 
 type fakeFailure struct {
 	err       error
@@ -33,16 +55,21 @@ type fakeStore struct {
 	banned   map[string]bool
 	calls    map[string]int
 	failures map[string]*fakeFailure
+	// sessions maps a user id to the session ids listed on the notification
+	// stream; disconnected records the SessionDisconnect calls in order.
+	sessions     map[string][]string
+	disconnected []string
+	listArgs     []string
 }
 
 var _ Store = (*fakeStore)(nil)
 
 func newFakeStore() *fakeStore {
-	return &fakeStore{Fake: nkfake.New(), banned: make(map[string]bool), calls: make(map[string]int), failures: make(map[string]*fakeFailure)}
+	return &fakeStore{Fake: nkfake.New(), banned: make(map[string]bool), calls: make(map[string]int), failures: make(map[string]*fakeFailure), sessions: make(map[string][]string)}
 }
 
 func (f *fakeStore) FailOn(method string, err error, times int) {
-	if method != methodUsersBan && method != methodUsersUnban && method != methodStorageIndexList {
+	if !isOwnMethod(method) {
 		f.Fake.FailOn(method, err, times)
 		return
 	}
@@ -52,7 +79,7 @@ func (f *fakeStore) FailOn(method string, err error, times int) {
 }
 
 func (f *fakeStore) Calls(method string) int {
-	if method != methodUsersBan && method != methodUsersUnban && method != methodStorageIndexList {
+	if !isOwnMethod(method) {
 		return f.Fake.Calls(method)
 	}
 	f.mu.Lock()
@@ -93,6 +120,45 @@ func (f *fakeStore) UsersUnbanId(_ context.Context, users []string) error {
 		delete(f.banned, user)
 	}
 	return nil
+}
+
+// StreamUserList lists the seeded sessions of the stream subject. It records
+// the arguments it was called with so a test can check the stream selection.
+func (f *fakeStore) StreamUserList(mode uint8, subject, subcontext, label string, includeHidden, includeNotHidden bool) ([]runtime.Presence, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.enterLocked(methodStreamUserList); err != nil {
+		return nil, err
+	}
+	f.listArgs = append(f.listArgs, fmt.Sprintf("%d|%s|%s|%s|%t|%t", mode, subject, subcontext, label, includeHidden, includeNotHidden))
+	var out []runtime.Presence
+	for _, session := range f.sessions[subject] {
+		out = append(out, fakePresence{user: subject, session: session})
+	}
+	return out, nil
+}
+
+func (f *fakeStore) SessionDisconnect(_ context.Context, sessionID string, _ ...runtime.PresenceReason) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.enterLocked(methodSessionDisc); err != nil {
+		return err
+	}
+	f.disconnected = append(f.disconnected, sessionID)
+	return nil
+}
+
+// seedSessions registers the sessions a user has on the notification stream.
+func (f *fakeStore) seedSessions(user string, sessions ...string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sessions[user] = sessions
+}
+
+func (f *fakeStore) disconnectedSessions() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.disconnected...)
 }
 
 func (f *fakeStore) isNativeBanned(user string) bool {

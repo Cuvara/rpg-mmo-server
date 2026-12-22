@@ -418,7 +418,11 @@ type liftExpiredRequest struct {
 }
 
 // moderation_lift_expired sweeps due account bans through the ban_until index.
-// Each hit is re-checked in Go and lifted exactly like the lazy lift.
+// Each hit is re-checked in Go and lifted exactly like the lazy lift. One call
+// reads at most maxIndexPages index pages of limit rows and follows the index
+// cursor, so rows that keep failing do not hide the due bans behind them; more
+// than maxIndexPages*limit permanently failing rows would still stall the sweep
+// (the response reports them as failed).
 func liftExpiredRPC(ctx context.Context, logger runtime.Logger, store Store, payload string) (string, error) {
 	var req liftExpiredRequest
 	if err := decode(payload, &req); err != nil {
@@ -431,7 +435,7 @@ func liftExpiredRPC(ctx context.Context, logger runtime.Logger, store Store, pay
 	if err != nil {
 		return "", err
 	}
-	due, err := listDueAccountBans(ctx, store, limit, now().Unix())
+	due, err := listDueAccountBans(ctx, logger, store, limit, now().Unix())
 	if err != nil {
 		return "", err
 	}

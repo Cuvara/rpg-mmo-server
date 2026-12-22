@@ -7,8 +7,10 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/heroiclabs/nakama-common/api"
 	"github.com/heroiclabs/nakama-common/runtime"
 )
 
@@ -83,7 +85,7 @@ func cursorSeq(cursor string) (int64, error) {
 // eventsRPC implements moderation_events. An empty cursor returns no events and
 // the newest settled event id (empty when there is none); a cursor returns the
 // events after it, ascending by id, up to limit.
-func eventsRPC(ctx context.Context, _ runtime.Logger, store Store, payload string) (string, error) {
+func eventsRPC(ctx context.Context, logger runtime.Logger, store Store, payload string) (string, error) {
 	var req eventsRequest
 	if err := decode(payload, &req); err != nil {
 		return "", err
@@ -107,7 +109,7 @@ func eventsRPC(ctx context.Context, _ runtime.Logger, store Store, payload strin
 	settled := now().UnixNano() - int64(EventSettleWindow)
 
 	if req.Cursor == "" {
-		rows, err := listEvents(ctx, store, index, queryEventsBetween(0, settled), 1, orderSeqDescending)
+		rows, err := listEvents(ctx, logger, store, index, queryEventsBetween(0, settled), 1, orderSeqDescending)
 		if err != nil {
 			return "", err
 		}
@@ -124,7 +126,7 @@ func eventsRPC(ctx context.Context, _ runtime.Logger, store Store, payload strin
 	if err != nil {
 		return "", err
 	}
-	rows, err := listEvents(ctx, store, index, queryEventsBetween(after, settled), limit+eventFetchSlack, orderSeqAscending)
+	rows, err := listEvents(ctx, logger, store, index, queryEventsBetween(after, settled), limit+eventFetchSlack, orderSeqAscending)
 	if err != nil {
 		return "", err
 	}
@@ -145,49 +147,148 @@ func eventsRPC(ctx context.Context, _ runtime.Logger, store Store, payload strin
 	return encode(eventsResponse{Events: events, Cursor: cursor})
 }
 
-func listEvents(ctx context.Context, store Store, index, query string, limit int, order string) ([]Event, error) {
-	objects, _, err := store.StorageIndexList(ctx, "", index, query, limit, []string{order}, "")
-	if err != nil {
-		return nil, storageError("list moderation events", err)
+// maxIndexPages bounds how many index pages one call reads while it looks for
+// valid rows behind rejected ones.
+const maxIndexPages = 10
+
+// systemOwned reports whether a storage row belongs to the system user. Nakama
+// lists the system owner as the nil UUID; an empty owner is accepted too.
+func systemOwned(userID string) bool {
+	return userID == "" || userID == SystemUserID
+}
+
+// validEvent decodes one index row and reports whether it is a genuine event of
+// the feed: system owned, key equal to the event id, id in the canonical
+// format, and seq equal to the id prefix. Only the server writes events, but a
+// client may write into a collection nobody has protected yet (see
+// IsProtectedCollection); a forged row must neither be returned nor move a
+// cursor, so every other row is rejected here.
+func validEvent(object *api.StorageObject) (Event, bool) {
+	var event Event
+	if object == nil || !systemOwned(object.UserId) {
+		return event, false
 	}
-	if objects == nil {
-		return nil, nil
+	if err := json.Unmarshal([]byte(object.Value), &event); err != nil {
+		return Event{}, false
 	}
-	events := make([]Event, 0, len(objects.Objects))
-	for _, object := range objects.Objects {
-		var event Event
-		if err := json.Unmarshal([]byte(object.Value), &event); err != nil || event.EventID == "" {
-			return nil, fmt.Errorf("%w: invalid moderation event %s", ErrInternal, object.Key)
+	if event.EventID == "" || object.Key != event.EventID || !eventIDPattern.MatchString(event.EventID) {
+		return Event{}, false
+	}
+	if prefix, err := strconv.ParseInt(event.EventID[:20], 10, 64); err != nil || prefix != event.Seq {
+		return Event{}, false
+	}
+	return event, true
+}
+
+// listEvents returns up to limit valid events. Rejected rows are logged and
+// skipped, never an error, and the index cursor is followed (at most
+// maxIndexPages pages) so rejected rows cannot starve a page.
+func listEvents(ctx context.Context, logger runtime.Logger, store Store, index, query string, limit int, order string) ([]Event, error) {
+	events := make([]Event, 0, limit)
+	cursor := ""
+	for page := 0; page < maxIndexPages; page++ {
+		objects, next, err := store.StorageIndexList(ctx, "", index, query, limit, []string{order}, cursor)
+		if err != nil {
+			return nil, storageError("list moderation events", err)
 		}
-		events = append(events, event)
+		if objects == nil {
+			return events, nil
+		}
+		for _, object := range objects.Objects {
+			event, ok := validEvent(object)
+			if !ok {
+				if object != nil {
+					logger.Warn("moderation: skipped invalid row %s/%s in event index %s", object.Collection, object.Key, index)
+				}
+				continue
+			}
+			events = append(events, event)
+		}
+		if len(events) >= limit || next == "" {
+			return events, nil
+		}
+		cursor = next
 	}
 	return events, nil
 }
 
+// validAccountRecord decodes one row of the account record index and reports
+// whether it is a record the sweep may act on: owned by a user (never the
+// system), stored under the account record key and collection.
+func validAccountRecord(object *api.StorageObject) (AccountRecord, bool) {
+	var record AccountRecord
+	if object == nil || systemOwned(object.UserId) || object.Key != RecordKey || object.Collection != AccountRecordCollection {
+		return record, false
+	}
+	if err := json.Unmarshal([]byte(object.Value), &record); err != nil {
+		return AccountRecord{}, false
+	}
+	return record, true
+}
+
 // listDueAccountBans returns the user ids whose account record holds the native
 // ban and whose timer has passed at nowUnix. The permanent sentinel never
-// qualifies, whatever the index returned.
-func listDueAccountBans(ctx context.Context, store Store, limit int, nowUnix int64) ([]string, error) {
-	objects, _, err := store.StorageIndexList(ctx, "", AccountBanUntilIndex, queryDueAccountBans(nowUnix), limit,
-		[]string{orderBanUntilAscending}, "")
-	if err != nil {
-		return nil, storageError("list due account bans", err)
-	}
-	if objects == nil {
-		return nil, nil
-	}
+// qualifies, whatever the index returned. It reads up to maxIndexPages index
+// pages of limit rows, so a page of rows that fail to lift does not hide the
+// ones behind it; it collects every candidate before the caller lifts any,
+// because lifting changes the index.
+func listDueAccountBans(ctx context.Context, logger runtime.Logger, store Store, limit int, nowUnix int64) ([]string, error) {
 	var users []string
-	for _, object := range objects.Objects {
-		var record AccountRecord
-		if err := json.Unmarshal([]byte(object.Value), &record); err != nil {
-			return nil, fmt.Errorf("%w: invalid account moderation record %s", ErrInternal, object.Key)
+	seen := make(map[string]bool)
+	cursor := ""
+	for page := 0; page < maxIndexPages; page++ {
+		objects, next, err := store.StorageIndexList(ctx, "", AccountBanUntilIndex, queryDueAccountBans(nowUnix), limit,
+			[]string{orderBanUntilAscending}, cursor)
+		if err != nil {
+			return nil, storageError("list due account bans", err)
 		}
-		if object.UserId == "" || object.UserId == SystemUserID {
-			continue
+		if objects == nil {
+			return users, nil
 		}
-		if record.NativeBan && !active(record.BanUntil, time.Unix(nowUnix, 0)) {
-			users = append(users, object.UserId)
+		for _, object := range objects.Objects {
+			record, ok := validAccountRecord(object)
+			if !ok {
+				if object != nil {
+					logger.Warn("moderation: skipped invalid row %s/%s in account ban index", object.Collection, object.Key)
+				}
+				continue
+			}
+			if record.NativeBan && !active(record.BanUntil, time.Unix(nowUnix, 0)) && !seen[object.UserId] {
+				seen[object.UserId] = true
+				users = append(users, object.UserId)
+			}
 		}
+		if next == "" {
+			return users, nil
+		}
+		cursor = next
 	}
 	return users, nil
+}
+
+// protectedNames are the base names of every moderation collection.
+var protectedNames = []string{
+	RecordCollection, AuditCollection, EventCollection, ReportCollection,
+	AccountRecordCollection, AccountAuditCollection, AccountEventCollection,
+}
+
+// IsProtectedCollection reports whether a storage collection is written by the
+// moderation package only: the game record, audit, event and report collections
+// in any game scope and the three account collections. It matches on the part
+// after the last '.', like econ.IsSystemCollection, so it fails closed for any
+// game id. A client write or delete touching such a collection must be refused
+// by the storage before-hooks (nakama-wireup composes this into the ledger
+// hooks next to econ.IsSystemCollection): the event feed, the sweep and the
+// status lookups trust these rows.
+func IsProtectedCollection(name string) bool {
+	base := name
+	if i := strings.LastIndexByte(name, '.'); i >= 0 {
+		base = name[i+1:]
+	}
+	for _, protected := range protectedNames {
+		if base == protected {
+			return true
+		}
+	}
+	return false
 }

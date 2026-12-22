@@ -52,7 +52,7 @@ func loadRecords(ctx context.Context, r Reader, game, userID string, withGame, w
 		if object == nil || object.Version == "" || object.Key != RecordKey {
 			return out, fmt.Errorf("%w: invalid moderation storage response", ErrInternal)
 		}
-		if object.UserId != "" && object.UserId != userID {
+		if object.UserId != userID {
 			return out, fmt.Errorf("%w: moderation record owner mismatch", ErrInternal)
 		}
 		switch object.Collection {

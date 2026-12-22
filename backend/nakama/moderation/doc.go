@@ -139,7 +139,8 @@
 //	moderation_lift {game_id,user_id,actor,reason,scope,what}
 //	  -> {"ok":true,"lifted":bool}      what = "ban"|"mute"|"all" ("mute" not in account scope)
 //	moderation_kick {game_id,user_id,actor,reason,scope}
-//	  -> {"ok":true}                    audit + kick event, no record change
+//	  -> {"ok":true}                    audit + kick event, no record change; account scope
+//	  also disconnects the user's Nakama sessions (see "Ending sessions")
 //	moderation_get {game_id,user_id}
 //	  -> Status plus {"game_record":GameRecord|null,"account_record":AccountRecord|null}
 //	moderation_check {game_id,user_id}  (gateway, at MsgAuth)
@@ -173,7 +174,55 @@
 // started while the event becomes visible at commit, so without the window a
 // reader that had seen a newer event could pass an older one that commits later.
 // The cost is up to EventSettleWindow of extra delay on a kick or ban reaching the
-// gateway; the gateway also checks moderation at MsgAuth.
+// gateway; the gateway also checks moderation at MsgAuth. The worst-case delay
+// from a ban or kick to the end of the user's gateway and game-server session is
+// therefore the gateway poll interval plus the stream delivery plus
+// EventSettleWindow (ADR-37 states the first two only).
+//
+// The feed trusts its rows, so moderation_events returns only genuine events: a row
+// must be owned by the system user, its storage key must equal its event_id, the
+// id must have the form "<20 digit seq>-<8 hex>", and seq must equal the id prefix.
+// Other rows are logged at warn level and skipped; they never fail the page and
+// never move the cursor. Index paging follows the index cursor (at most 10 pages
+// per call) so a run of rejected rows cannot starve a page. The same owner, key
+// and collection filter applies to every account record the sweep reads from the
+// ban_until index, and LoadRecords requires the record owner to be the user asked
+// about.
+//
+// IsProtectedCollection(name) reports the collections only this package may write:
+// moderation, moderation_audit, moderation_event, moderation_report,
+// account_moderation, account_moderation_audit and account_moderation_event, bare
+// or with any "<game>." prefix (the base name after the last '.' decides, like
+// econ.IsSystemCollection). Nothing in this package can stop a client from writing
+// to these collections: nakama-wireup must compose the predicate into the storage
+// before-hooks that refuse client writes and deletes (the ledger hooks, next to
+// econ.IsSystemCollection). Until it does, a user can forge its own account record
+// (which can only cost its own native ban a premature unban call) and write forged
+// event rows, which the feed rejects as above.
+//
+// moderation_lift_expired reads at most 10 index pages of limit rows per call, so
+// a due ban that keeps failing to lift does not hide the ones behind it. More than
+// 10*limit permanently failing due bans would still stall the sweep; every
+// failure is counted in "failed" and logged.
+//
+// Ending sessions (two paths). A kick, and an account-scope ban, end the user's
+// sessions twice over:
+//
+//  1. Gateway and game server, through the event feed: the gateway evicts its own
+//     sockets and game connections when it reads the kick or ban event.
+//  2. Nakama realtime sockets (chat, presence), directly, after the MultiUpdate
+//     committed: the package lists the presences on the user's notification stream
+//     (StreamModeNotifications = 0, subject = user id, hidden and visible) with
+//     StreamUserList and calls SessionDisconnect(PresenceReasonDisconnect) for
+//     each distinct session id. A list or disconnect failure is logged and never
+//     fails the RPC, because the record, audit and event are already written.
+//
+// Account scope (ban and kick) disconnects ALL the user's Nakama sessions. Game
+// scope (ban, kick, mute) disconnects none: runtime.Presence (nakama-common
+// v1.47.0) exposes no session variables, so the sessions that belong to one game
+// cannot be told apart from the others; the gateway path still applies. Lifts and
+// the expiry sweep never disconnect. Neither path has been run against a running
+// Nakama here (NOT_RUN); the integration leg (it-moderation) covers it.
 //
 // moderation_audit_list and moderation_reports_list page a system-owned
 // collection in storage key order and filter in Go (user_id, status). A filtered
@@ -206,6 +255,14 @@
 //     bounds are applied in Go on the integer seq and the string event id. A
 //     descending order that is ignored would make the empty-cursor answer return an
 //     old event instead of the newest.
+//   - That the notification stream is mode 0 (StreamModeNotifications, Nakama server
+//     code that nakama-common does not export), keyed by the user id as subject, and
+//     that StreamUserList with includeHidden and includeNotHidden true lists every
+//     socket of the user; and that SessionDisconnect ends a socket by session id.
+//   - That a MultiUpdate storage write updates the storage indexes. Every event
+//     is written through MultiUpdate and the whole feed depends on it.
+//   - That an index stores booleans, so that "+value.native_ban:true" matches the
+//     records written with native_ban true.
 //   - Whether UsersBanId ends the user's live sockets and sessions, or only blocks
 //     the next authenticate. The gateway kick path does not depend on it.
 //   - Whether UsersUnbanId lifts the ban completely.

@@ -24,6 +24,8 @@ type Store interface {
 	) ([]*api.StorageObjectAck, []*runtime.WalletUpdateResult, error)
 	UsersBanId(ctx context.Context, userIDs []string) error
 	UsersUnbanId(ctx context.Context, userIDs []string) error
+	StreamUserList(mode uint8, subject, subcontext, label string, includeHidden, includeNotHidden bool) ([]runtime.Presence, error)
+	SessionDisconnect(ctx context.Context, sessionID string, reason ...runtime.PresenceReason) error
 }
 
 var _ Store = runtime.NakamaModule(nil)
