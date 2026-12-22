@@ -111,6 +111,21 @@ type Gateway struct {
 	// players. Immutable after the gateway starts serving.
 	minProtocolVersion uint32
 
+	// moderation answers "is this user banned in this game" at MsgAuth
+	// (ADR-37 decision 3). Nil skips the check; cmd/gateway logs that once at
+	// startup. moderationPolicy decides a check that errors or times out.
+	// Immutable after New.
+	moderation       ModerationChecker
+	moderationPolicy ModerationPolicy
+	// moderationRecheckInitial/Max bound the retry schedule of the background
+	// recheck of a login admitted fail-open; zero means the defaults. Set only
+	// by tests (withModerationRecheckBackoff). Immutable after New.
+	moderationRecheckInitial time.Duration
+	moderationRecheckMax     time.Duration
+	// moderationRechecks counts running rechecks so Shutdown can wait for
+	// them. Add happens under mu after a done check, so it never races Wait.
+	moderationRechecks sync.WaitGroup
+
 	mu        sync.Mutex
 	listener  net.Listener
 	conns     map[*ClientConn]struct{}
@@ -575,6 +590,10 @@ func (g *Gateway) Shutdown() {
 	}
 	g.mu.Unlock()
 
+	// Every recheck selects on g.done and on its connection, both closed
+	// above; an in-flight check is bounded by the policy timeout.
+	g.moderationRechecks.Wait()
+
 	g.connLimiter.Stop()
 
 	if g.relay != nil {
@@ -980,6 +999,15 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 		return
 	}
 	userID := claims.UserID
+	// The moderation check runs before ClaimGameSession: a banned user must get
+	// no session, and must not evict a live login through the duplicate path.
+	refusal, latency, moderationUnchecked := g.checkModeration(cc, game, userID)
+	if refusal != "" {
+		latencyResult = latency
+		g.metrics.AuthResult(game, false)
+		g.sendAuthRefusalAndClose(cc, refusal)
+		return
+	}
 	// The character this login plays (ADR-31). Nakama checked ownership when it
 	// minted the token; the gateway only carries the claim forward into the join
 	// token. Empty = the account's default character (every pre-protocol-3 token).
@@ -1045,6 +1073,11 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 		return
 	}
 	g.metrics.AuthResult(game, true)
+	if moderationUnchecked {
+		// Admitted fail-open: keep asking Nakama in the background, so a ban
+		// this login slipped past is enforced once Nakama answers again.
+		g.startModerationRecheck(cc, game, userID, token)
+	}
 
 	// Once per session: MsgAuth is sent once per connection, and a client that
 	// re-authenticates on a live socket is the duplicate-login case above, which
@@ -1098,6 +1131,10 @@ func (g *Gateway) logAuthFailure(cc *ClientConn, level slog.Level, userID, reaso
 // evicted.
 const (
 	KickReasonDuplicateLogin = "duplicate_login"
+	// KickReasonAccountBanned evicts a user after a moderation ban (ADR-37).
+	KickReasonAccountBanned = "account_banned"
+	// KickReasonModeratorKick evicts a user after a moderation kick (ADR-37).
+	KickReasonModeratorKick = "moderator_kick"
 )
 
 // kickLocalUser finds a local connection for userID and evicts it with

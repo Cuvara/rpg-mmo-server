@@ -42,6 +42,7 @@ Unity Client --[TCP/TLS]--> Gateway          (auth, map assignment)
 | Server Registry | Live servers per map, capacity-checked pick: least-loaded normally, **lowest `ServerID`** when a map has more than one live server (ADR-2 violated — #203) | ✅ |
 | Map Assignment | `MsgEnterWorld` → server addr + 30s join token | ✅ |
 | Event Relay | Consumes the cross-server event stream (log-only sink — see DESIGN.md) | 🟡 |
+| Moderation | Ban check at `MsgAuth` (`banned` / `moderation_unavailable`) and live eviction of banned or kicked users from Nakama's event feed (ADR-37). On when `NAKAMA_URL` and `NAKAMA_HTTP_KEY` are set | ✅ |
 | Allocator | Agones allocation when a map has **no** live server (a full map is refused, never given a second instance — ADR-2) | ⬜ stub |
 | Dungeon transfer | Party → dungeon instance | ⬜ stub |
 
@@ -65,6 +66,7 @@ go run ./cmd/gateway/ --backend=redis --instance-id=gw-1
 | `--tenant-scope` | `GATEWAY_TENANT_SCOPE` (empty, unscoped) | Comma-separated game ids this gateway may allocate for; flag overrides env, including an explicit empty flag. Invalid scope or any `GAMES` entry outside a configured scope is fatal |
 | `--backend` | auto (see below) | `memory` or `redis` |
 | `--instance-id` | hostname | Consumer name inside the `gateway` event-stream consumer group |
+| `--nakama-url` | `NAKAMA_URL` (unset) | Nakama base URL for two server-to-server calls made with `NAKAMA_HTTP_KEY`: party membership at dungeon entry, and moderation (ban check at `MsgAuth`, ban/kick feed poll). Unset disables both; map play is unaffected. An `https` URL needs `NAKAMA_TLS_PIN` (PEM of Nakama's certificate); a pin on a plaintext URL is fatal. See [Moderation](#moderation-adr-37) |
 | `--allocator` | `ALLOCATOR` (`none`) | `none` or `agones` — allocate a GameServer when **no** live server serves a map. A map whose servers are all full is refused, not expanded |
 | `--allocator-namespace` | `rpg-realtime` | Namespace holding the Agones fleets |
 | `--allocator-fleet-map` | `map-servers-dotnet-dev` | Fleet used for map allocations. Must name a fleet that exists — the allocator does not validate it, so a wrong value fails at the first allocation, not at start-up |
@@ -236,6 +238,10 @@ in-process single-flight. See [API.md](API.md) and [RUNBOOK.md](RUNBOOK.md).
 | `ALLOCATOR_FLEET_MAP_<GAME>` / `ALLOCATOR_FLEET_DUNGEON_<GAME>` | *(none)* | Agones fleets for non-default game `<game>` (ADR-33 D7); `cuvara` keeps `ALLOCATOR_FLEET_MAP` / `ALLOCATOR_FLEET_DUNGEON`. Unset = that kind fails with `ErrKindNotConfigured` naming the game and setting. Only with `--allocator=agones` |
 | `ALLOCATOR_NAMESPACE_<GAME>` | `<ALLOCATOR_NAMESPACE>-<game>` | Namespace holding that game's fleets (ADR-33 D7). Allocated GameServer names must start with `<game>-` |
 | `GATEWAY_TLS_CERT` / `GATEWAY_TLS_KEY` | *(empty)* | TLS on the gateway listener (ADR-23). Both empty = plaintext. Setting one is fatal |
+| `NAKAMA_URL` / `NAKAMA_HTTP_KEY` / `NAKAMA_TLS_PIN` | *(unset)* | Nakama server-to-server channel (dungeon party check and moderation). URL unset, or key empty, disables moderation with a startup WARN (`moderation check disabled`): banned players are then **not** refused and live sessions are **not** evicted. The key also accepts `NAKAMA_HTTP_KEY_FILE` |
+| `GATEWAY_MODERATION_FAIL` | `open` | What a login does when the ban check gets no answer: `open` admits it, `closed` refuses it with `moderation_unavailable`. Any other value is **fatal** at startup |
+| `GATEWAY_MODERATION_POLL` | `5s` | Poll interval of the ban/kick event feed. Must be a positive duration; invalid is **fatal** |
+| `GATEWAY_MODERATION_TIMEOUT` | `1s` | Deadline of the ban check at `MsgAuth`. Must be a positive duration; invalid is **fatal**. It adds to login latency whenever Nakama is slow |
 | `GATEWAY_CONN_RATE_PER_MIN` | `10` | Per-IP connection rate limit (`0` disables) |
 | `GATEWAY_CONN_BURST` | `10` | Per-IP burst |
 | `GATEWAY_MSG_RATE_PER_SEC` | `60` | Per-connection inbound message rate (`0` disables) |
@@ -342,7 +348,11 @@ curl localhost:9102/readyz      # 200 "ready", or 503 "not ready: redis"
 | `gateway_session_checks_total` | counter | `game`, `result=ok\|expired\|store_error` |
 | `gateway_stream_group_loss_total` | counter | — |
 | `gateway_kick_publish_total` | counter | `result=ok\|fail` |
-| `gateway_auth_duration_seconds` | histogram | `result=ok\|malformed_request\|protocol_version_mismatch\|invalid_token\|game_not_configured\|session_store` |
+| `gateway_moderation_checks_total` | counter | `result=ok\|banned\|error_open\|error_closed` |
+| `gateway_moderation_check_duration_seconds` | histogram | — |
+| `gateway_moderation_polls_total` | counter | `scope=game\|account`, `result=ok\|error` |
+| `gateway_moderation_evictions_total` | counter | `kind=ban\|kick`, `path=local\|game_server` |
+| `gateway_auth_duration_seconds` | histogram | `result=ok\|malformed_request\|protocol_version_mismatch\|invalid_token\|game_not_configured\|session_store\|banned\|moderation_unavailable` |
 | `gateway_session_setup_duration_seconds` | histogram | `result=ok\|not_authenticated\|malformed_request\|invalid_map_id\|game_not_routable\|character_mismatch\|no_assignment` |
 
 **Latency histograms (READINESS-GATES G6).** `gateway_auth_duration_seconds` measures
@@ -368,6 +378,30 @@ allocations. Queries that select on `result` alone, and
 the `events:kick` stream (ADR-20). A `fail` is a duplicate login whose old
 game-server connection will NOT be kicked — the new login proceeds regardless —
 so `rate(gateway_kick_publish_total{result="fail"}[5m]) > 0` is alert-worthy.
+
+### Moderation (ADR-37)
+
+With `NAKAMA_URL` and `NAKAMA_HTTP_KEY` set the gateway enforces Nakama's bans:
+
+- **At login.** `MsgAuth` calls Nakama's `moderation_check` after the game check
+  and before the session is claimed. A banned user is refused with
+  `AuthResponse.Error = "banned"`. If Nakama does not answer within
+  `GATEWAY_MODERATION_TIMEOUT`, `GATEWAY_MODERATION_FAIL` decides: `open` admits
+  (default), `closed` refuses with `moderation_unavailable`.
+- **While connected.** A poller reads Nakama's `moderation_events` every
+  `GATEWAY_MODERATION_POLL`. A ban or kick closes the user's socket here
+  (`MsgKick` + `MsgDisconnect`, reason `account_banned` or `moderator_kick`) and
+  publishes one `session_superseded` on `events:kick` so the game server drops the
+  user's KCP connection.
+- **Restarts.** Poller cursors live in the session store under the gateway's
+  instance id. Set a **stable `--instance-id`** (a StatefulSet pod name, not a
+  random pod name) so a restart resumes where it stopped instead of starting at
+  the newest event.
+
+Startup logs `moderation enabled` with the fail policy, timeout and poll interval,
+or a WARN `moderation check disabled` naming the missing setting. The gateway
+refuses to start on an invalid `GATEWAY_MODERATION_*` value. Design:
+`DESIGN.md` (2026-12-22); client handling: `API.md` (Moderation).
 
 ### Liveness vs readiness
 

@@ -61,6 +61,10 @@ const (
 	LatencyGameNotRoutable         = "game_not_routable"
 	LatencyCharacterMismatch       = "character_mismatch"
 	LatencyNoAssignment            = "no_assignment"
+	// LatencyBanned and LatencyModerationUnavailable are MsgAuth refusals by
+	// the moderation check (ADR-37 decision 3).
+	LatencyBanned                = "banned"
+	LatencyModerationUnavailable = "moderation_unavailable"
 )
 
 // LatencyBuckets covers fast local auth and slow game-server allocation waits.
@@ -157,6 +161,18 @@ type Metrics struct {
 	KickPublishTotal         *prometheus.CounterVec
 	DuplicateLoginKicksTotal *prometheus.CounterVec
 	GatewayKickPublishTotal  *prometheus.CounterVec
+
+	// ModerationChecksTotal counts MsgAuth moderation checks by result (ok,
+	// banned, error_open, error_closed). error_open is a login admitted while
+	// Nakama could not answer, so a rising rate is a ban that may not hold.
+	ModerationChecksTotal *prometheus.CounterVec
+	// ModerationCheckDurationSeconds measures the moderation_check round trip.
+	ModerationCheckDurationSeconds prometheus.Histogram
+	// ModerationPollsTotal counts moderation event polls by scope and result.
+	ModerationPollsTotal *prometheus.CounterVec
+	// ModerationEvictionsTotal counts moderation evictions by kind (ban, kick)
+	// and path (local socket, game_server kick publish).
+	ModerationEvictionsTotal *prometheus.CounterVec
 }
 
 // Reason label values for gateway_rate_limited_total.
@@ -290,9 +306,26 @@ func New(reg prometheus.Registerer) *Metrics {
 			Name: "gateway_gateway_kick_publish_total",
 			Help: "Gateway-to-gateway supersede publishes by result.",
 		}, []string{"result"}),
+		ModerationChecksTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "gateway_moderation_checks_total",
+			Help: "MsgAuth moderation checks by result (ok, banned, error_open, error_closed).",
+		}, []string{"result"}),
+		ModerationCheckDurationSeconds: prometheus.NewHistogram(prometheus.HistogramOpts{
+			Name:    "gateway_moderation_check_duration_seconds",
+			Help:    "Time spent on one moderation_check call to Nakama, including failures and timeouts.",
+			Buckets: LatencyBuckets,
+		}),
+		ModerationPollsTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "gateway_moderation_polls_total",
+			Help: "Moderation event polls by scope (game, account) and result (ok, error).",
+		}, []string{"scope", "result"}),
+		ModerationEvictionsTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "gateway_moderation_evictions_total",
+			Help: "Moderation evictions by kind (ban, kick) and path (local, game_server).",
+		}, []string{"kind", "path"}),
 	}
-	m.authDurationObservers = make(map[string]prometheus.Observer, 6)
-	for _, label := range []string{LatencyOK, LatencyMalformedRequest, LatencyProtocolVersionMismatch, LatencyInvalidToken, LatencyGameNotConfigured, LatencySessionStore} {
+	m.authDurationObservers = make(map[string]prometheus.Observer, 8)
+	for _, label := range []string{LatencyOK, LatencyMalformedRequest, LatencyProtocolVersionMismatch, LatencyInvalidToken, LatencyGameNotConfigured, LatencySessionStore, LatencyBanned, LatencyModerationUnavailable} {
 		m.authDurationObservers[label] = m.AuthDurationSeconds.WithLabelValues(label)
 	}
 	m.sessionSetupDurationObservers = make(map[string]prometheus.Observer, 7)
@@ -324,6 +357,10 @@ func New(reg prometheus.Registerer) *Metrics {
 			m.KickPublishTotal,
 			m.DuplicateLoginKicksTotal,
 			m.GatewayKickPublishTotal,
+			m.ModerationChecksTotal,
+			m.ModerationCheckDurationSeconds,
+			m.ModerationPollsTotal,
+			m.ModerationEvictionsTotal,
 		)
 		// Preserve zero baselines for the non-game counters.
 		m.RateLimitedTotal.WithLabelValues(RateLimitReasonConnection)
@@ -332,6 +369,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.KickPublishTotal.WithLabelValues(ResultFail)
 		m.GatewayKickPublishTotal.WithLabelValues(ResultOK)
 		m.GatewayKickPublishTotal.WithLabelValues("error")
+		m.preCreateModerationSeries()
 	}
 	m.SetGames([]string{constants.DefaultGameID})
 	return m

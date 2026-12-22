@@ -6,6 +6,28 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Moderation enforcement (ADR-37 decision 3). When `NAKAMA_URL` and
+  `NAKAMA_HTTP_KEY` are set, `MsgAuth` asks Nakama's `moderation_check` after the
+  game check and before the session claim, and refuses a banned user with the
+  `AuthResponse` error `banned`. A check that gets no answer follows
+  `GATEWAY_MODERATION_FAIL` (`open` default admits, `closed` refuses with
+  `moderation_unavailable`); the deadline is `GATEWAY_MODERATION_TIMEOUT`
+  (default 1s). A cursor poller (`GATEWAY_MODERATION_POLL`, default 5s) reads
+  `moderation_events` per configured game plus the account feed, closes the
+  user's live socket with `MsgKick`/`MsgDisconnect` reason `account_banned` or
+  `moderator_kick`, and publishes one `session_superseded` on `events:kick` in the
+  existing shape. A kick spares a login made more than 5s after it; a ban spares
+  one only when a re-check says the ban was lifted (banned or no answer evicts).
+  A login admitted fail-open is re-checked in the background (2s, doubling to a
+  30s cap) until Nakama answers, and is evicted with `account_banned` when the
+  user is banned; the recheck stops on close, re-auth and shutdown. Cursors
+  persist in the session store under the gateway instance id. New metrics: `gateway_moderation_checks_total`,
+  `gateway_moderation_check_duration_seconds`, `gateway_moderation_polls_total`,
+  `gateway_moderation_evictions_total`; `gateway_auth_duration_seconds` gains
+  `banned` and `moderation_unavailable`. No `wire.proto` change. Invalid
+  `GATEWAY_MODERATION_*` values stop startup; without `NAKAMA_URL` or key the
+  gateway warns and skips moderation. The `--nakama-url` help no longer claims
+  the gateway never calls Nakama on the login path.
 - Support file-backed gateway secrets (`JWT_SECRET_FILE`,
   `JOIN_TOKEN_SECRET_FILE`, `JOIN_TOKEN_SECRET_<GAME>_FILE`,
   `REDIS_PASSWORD_FILE`, and `NAKAMA_HTTP_KEY_FILE`) for tmpfs delivery.
