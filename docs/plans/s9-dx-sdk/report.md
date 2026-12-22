@@ -1,4 +1,4 @@
-PASS: PR pending, CI pending
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/648, CI green (16/16 checks pass at dfff37c7)
 
 # Run report - s9-dx-sdk / server (integration)
 
@@ -74,7 +74,7 @@ Command: `factory-pipeline.py gate s9-dx-sdk.plan.json --allow-same-model` (Code
 - Commands the gate printed: not printed - gate NOT READY because of non-server repos; the run lead authorised the server push and PR (`git push -u origin feat/sdk/s9-dx-sdk`, `gh pr create --base develop`).
 
 ## PR
-- URL: pending
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/648
 - Title: feat(sdk): customer SGL CI template with public sgl-scan image, Unity compile gate and throwaway repo generator
 - Base: develop   Head: feat/sdk/s9-dx-sdk
 
@@ -82,9 +82,24 @@ Command: `factory-pipeline.py gate s9-dx-sdk.plan.json --allow-same-model` (Code
 Command: `gh pr checks <pr> --watch`
 | Check | State | Link |
 |---|---|---|
-| pending | pending | pending |
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170761224/job/158044495836 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170761224/job/158044495980 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170761224/job/158041838858 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170768272/job/158039714005 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170761224/job/158039691544 |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170769530/job/158046827989 |
+| SglIdentity.cs is fresh | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170740629/job/158039620344 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170769530/job/158039717043 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170761224/job/158039690864 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170761224/job/158039691577 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170761224/job/158040897343 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170761224/job/158040897385 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170761224/job/158040897413 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170761224/job/158039691736 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170761224/job/158040897168 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51170761224/job/158040897360 |
 
-Final state: pending
+Final state: green - 16 of 16 checks pass on dfff37c7 (report commit; code identical to 2b7ed9d0)
 
 ## Cost
 - Sessions: 1 integrator session (this report); task sessions recorded in the plan state
