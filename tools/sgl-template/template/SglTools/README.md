@@ -5,6 +5,14 @@ client. You keep it inside your own Unity client project, as an embedded Unity p
 repository. The platform generated these files from an engine commit (`SglTools/engine-contract.txt`). Design
 background: ADR 0002 in Cuvara/hosting-platform. IndieRPGMMOAdventure (public) is the reference client.
 
+## Where to go next
+
+- **Authoring guides:** [docs/guides/README.md](docs/guides/README.md) has step-by-step guides to add a skill, an item
+  or an enemy, and to change a rule hook. Each ends with a new test and regenerating the golden vectors.
+- **Release archive:** the platform can give you this export as a reproducible release archive built from an `sgl-v` tag
+  of the engine. How it is built and checked is described in `tools/sgl-template/RELEASE-ASSET.md` in the engine
+  repository (that file is not part of the export).
+
 ## Layout
 
 All paths are relative to your Unity project root (the folder that holds `Assets/` and `Packages/`).

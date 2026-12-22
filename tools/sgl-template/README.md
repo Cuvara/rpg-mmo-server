@@ -10,6 +10,10 @@ No template repository is needed and none is created. IndieRPGMMOAdventure (publ
 Unity project uses the Cuvara packages. The tool directory keeps its name `sgl-template` so the history of this PR stays
 readable; "template" here means "the files a customer starts from".
 
+Related documents: the customer authoring guides ([template/SglTools/docs/guides/README.md](template/SglTools/docs/guides/README.md):
+add a skill, an item, an enemy, change a rule hook) are exported with the template. The release archive built from an
+`sgl-v` tag is described in [RELEASE-ASSET.md](RELEASE-ASSET.md).
+
 ## What the exporter does
 
 `export.sh <out-dir> [--ref <git-ref>]` writes a fresh directory. It reads only git objects of the ref (default

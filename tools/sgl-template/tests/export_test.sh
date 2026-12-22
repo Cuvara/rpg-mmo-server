@@ -38,6 +38,7 @@ expected_files() {
     git ls-tree -r --name-only HEAD:backend/content | sed 's|^|GameContent/|'
     git ls-tree -r --name-only "HEAD:$TPL/SglTools/Shared.GameLogic.Tests" | sed 's|^|SglTools/Shared.GameLogic.Tests/|'
     # Generator/ sources are already included by the recursive test-folder listing above.
+    git ls-tree -r --name-only "HEAD:$TPL/SglTools/docs" 2>/dev/null | sed 's|^|SglTools/docs/|' || true
     printf '%s\n' SglTools/README.md SglTools/.gitignore SglTools/sgl-id.sh SglTools/sgl-identity.py SglTools/sgl-golden.sh SglTools/engine-contract.txt \
       .github/workflows/sgl-ci.yml
   } | LC_ALL=C sort
