@@ -1,4 +1,4 @@
-PASS: PR pending, CI pending
+PASS: https://github.com/Cuvara/rpg-mmo-server/pull/642, CI green (15 of 15 checks pass)
 
 # Run report - s9-dx-pkg-docs / server (integration)
 Candidate SHA: 5104b34de6ba8665b97f51d8f7d3e335ff173dad   (`git rev-parse HEAD` in the QA tree: 5104b34de6ba8665b97f51d8f7d3e335ff173dad - equal)
@@ -60,14 +60,32 @@ Command: `python3 -B rpg-factory/scripts/factory-pipeline.py gate C:\Users\duycu
 - origin/develop is 9 commits ahead of the topic (G3 measurement docs, PR #641); none touch `backend/docs/README.md` or `backend/docs/PACKAGE-*.md`, and `git merge-tree` reports a clean merge.
 
 ## PR
-- URL: opened from this report; the URL is added to the first line when CI settles
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/642
 - Title: docs(packages): MIT licenses, OpenUPM install, support policies and the 1.0 RC plan
 - Base: develop   Head: docs/packages/s9-dx-pkg-docs
 - Merge order: this PR should merge first; the package `Documentation~/SUPPORT-POLICY.md` files link to `backend/docs/PACKAGE-COMPATIBILITY.md` on server develop.
 
 ## CI
 Command: `gh pr checks <pr> --watch`
-Pending at report commit; final results are added when CI settles.
+| Check | State | Link |
+|---|---|---|
+| Build gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072995/job/157556131140 |
+| Build smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072995/job/157556131396 |
+| Integration tests / backend/integration_test | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072995/job/157553658743 |
+| PostgreSQL and Redis restore rehearsal | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072946/job/157559061247 |
+| Proto bindings up to date | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072995/job/157551530835 |
+| Publish AOT | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072907/job/157557479034 |
+| Test & Build | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072907/job/157551529106 |
+| Test deploy contracts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072995/job/157551531041 |
+| Test deploy shell scripts offline | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072995/job/157551530114 |
+| Test gateway / backend/gateway | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072995/job/157552603871 |
+| Test loadtest / backend/loadtest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072995/job/157552604450 |
+| Test nakama / backend/nakama | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072995/job/157552604256 |
+| Test shared / backend/shared | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072995/job/157551530625 |
+| Test smoketest / backend/smoketest | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072995/job/157552604365 |
+| Test verify probe / backend/deploy/k8s/verify/probe | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51030072995/job/157552604190 |
+
+Final state: green - 15 of 15 pass. `PostgreSQL and Redis restore rehearsal` failed on the first attempt with a Docker Hub `502 Bad Gateway` while pulling the redis image (infrastructure, not this diff; its scheduled develop runs pass); it passed on `gh run rerun 51030072946 --failed`.
 
 ## Cost
 - Sessions: integrator 2 (first run stopped at gate NOT_READY; this run); task sessions not counted here
