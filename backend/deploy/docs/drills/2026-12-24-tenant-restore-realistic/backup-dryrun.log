@@ -1,0 +1,2 @@
+[tenant-backup] DRY RUN: tenant bklaunch containers rpgt-bklaunch-{postgres,postgres-game,redis}; dumps /var/backups/rpg-mmo-tenants/bklaunch; offsite <offsite>/rpg-mmo/test-cloud/tenants/bklaunch
+dry_exit=0

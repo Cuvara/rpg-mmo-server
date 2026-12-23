@@ -1,0 +1,8 @@
+owner=backup-launch-host
+task=s8-k3-eng-gaps/backup-launch-host
+expires=2026-12-23T04:37:40Z
+note=ctx_296a4ea2c348
+{"action": "clear", "time": "2026-12-23T03:23:57.310537+00:00", "path": "/var/lib/rpg-deploy-control/deploy-hold", "owner": "backup-launch-host", "task": "s8-k3-eng-gaps/backup-launch-host", "absent": true}
+clear_exit=0
+absent /var/lib/rpg-deploy-control/deploy-hold
+absent /home/gha-runner/deploy-hold
