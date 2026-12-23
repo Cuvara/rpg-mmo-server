@@ -46,7 +46,7 @@ the one that is "yours".
 | Tenant TLS by default (#564, PR #575) | Implemented: per-tenant self-signed pair, pinned by clients | Step 3 relies on it. Certificate rotation is manual, no expiry alert |
 | `GAMESERVER_SEALED=require` on a tenant | **Written by `provision` by default** (`--no-sealed` writes `off`, local tests only) | Step 3.4 checks it in the env file |
 | Public endpoint of a tenant (backlog 2.6) | `tenant.sh endpoint` writes `GAMESERVER_PUBLIC_ADDR=<public-host>:<game-udp-port>` and plans (or with `--firewall aws-sg` applies) the three ingress rules | Step 3.4 runs it; step 3.6 checks binds and the rules |
-| Tenant watch (#567, PR #591) | Implemented: `start --apply` registers the tenant; the platform stack's opt-in `tenant-watch` service probes it. `tenant.sh check` reports a host with registered tenants and no running watch as NOT READY, and `provision`/`start --apply` warn loudly (drilled on the cloud test VM: `drills/2026-12-23-alert-coverage.md`, watch running, `tenant.sh check` READY) | Step 3.8 **requires** starting the profile and records `tenant.sh check` plus registration, probe series and rules |
+| Tenant watch (#567, PR #591) | Implemented: `start --apply` registers the tenant; the platform stack's opt-in `tenant-watch` service probes it. `tenant.sh check` reports a host with registered tenants and no running watch as NOT READY, and `provision`/`start --apply` warn loudly (drilled on the cloud test VM: `drills/2026-12-23-alert-coverage.md`, watch running, `tenant.sh check` READY with 0 registered tenants; the NOT READY path is covered by tests only) | Step 3.8 **requires** starting the profile and records `tenant.sh check` plus registration, probe series and rules |
 | Tenant restore (backlog 10.6) | Implemented (`restore-tenant.sh`) and drilled: 2026-12-15 at 12.5 MB, then 2026-12-23 at 214.7 MB on the launch host (`drills/2026-12-24-tenant-restore-realistic.md`, SMOKE=PASS, 9/9 tables equal, RTO 5 min 5 s, RPO 11 min 50 s) | The launch host's free disk cannot restore a much larger tenant on the same host; a full-size restore needs a host with more disk |
 | StudioHub org provisioning (backlog 6.9) | Implemented in StudioHub PR #17 (`studio.org.provision`, forced password change), present on `origin/main`. The local `main` checkout read during the dry run was stale; the Hub on the cloud VM was built from an older commit (`studiohub-aws-vm.md`) | Step 2 needs a Hub that contains PR #17. Verify first (step 2.1). The customer-accounts decision (ADR 0002) is still "Proposed, owner review pending" |
 | Exposed ports (#560, PR #582) | Merged: internal ports bind loopback by default | Step 3.6 verifies it per tenant and adds the provider firewall review |
@@ -63,7 +63,7 @@ condition ([`READINESS-REVIEW.md` §6.1 and §7](../../docs/READINESS-REVIEW.md)
 |---|---|---|
 | 1 Exposed ports | Step 3.6 | Merged (PR #582). Per tenant: the firewall listing of step 3.6 |
 | 2 TLS on the tenant path, sealed on every tenant | Steps 3.3, 3.4, 3.7, 4 | Merged (PR #575) for TLS. This procedure sets `require`; the evidence is the step 3.7 log line and the sealed smoke. The readiness review status line is updated by the task lead from the dry run record |
-| 3 Tenant backups and a tenant restore drill | Step 5 | Launch host (cloud test VM): `rpg-tenant-backup.timer` enabled with verified drop-ins, first scheduled run 2026-12-23 04:52Z exit 0 (`drills/2026-12-23-tenant-backup-launch-host.md`). Restore drill repeated at 214.7 MB (`drills/2026-12-24-tenant-restore-realistic.md`), below the planned 1.25 GB because of host disk. Every other tenant host still needs step 5 |
+| 3 Tenant backups and a tenant restore drill | Step 5 | Launch host (cloud test VM): `rpg-tenant-backup.timer` enabled with verified drop-ins, first scheduled run 2026-12-23 04:52Z exit 0 (`drills/2026-12-23-tenant-backup-launch-host.md`). Restore drill repeated at 214.7 MB (`drills/2026-12-24-tenant-restore-realistic.md`), below the planned 1.25 GB because of host disk. Every other tenant host still needs step 5. Both restores ran on the same host, so the offer still must not say "backed up" until a restore on a second host is recorded |
 | 4 Key custody (second age recipient and identity copy) | Step 5 | Open at signing. Confirm before the first set matters |
 | 5 Alert delivery and how a tenant is watched | Steps 1.4, 3.8 | Test stack drilled; tenant watch v0 merged (PR #591). Host-down probe (`host-down-probe.yml`) drilled from outside the VM on 2026-12-22 (`drills/2026-12-23-alert-coverage.md`: one `[host-down]` and one `[host-recovered]` message delivered); the first GitHub-run drill and scheduled run are pending until the workflow is on `develop`. `ONCALL_WEBHOOK_URL` and the node-exporter tenant-watch mount are still open (same record). Step 3.8 verifies the platform probe and tenant-labelled alerts; this onboarding drill has not exercised them on the VM |
 | 6 Tenant deploy path (#561, #562) | Step 3.7 | Fixed in code and drilled on a throwaway tenant (`drills/2026-12-15-tenant-deploy.md`) |
@@ -672,12 +672,14 @@ and the off-host set (the unit's script output is in the journal):
 ```bash
 sudo journalctl -u rpg-tenant-backup.service -n 100 --no-pager
 sudo cat /var/backups/rpg-mmo-tenants/runs/<newest>.tsv          # every tenant row: result=success, offsite_set_id=<set-id>
-aws s3 ls "<TENANT_OFFSITE_S3_BASE>/<tenant>/<set-id>/"            # 3 age ciphertexts + manifest.txt
+aws s3 ls "<TENANT_OFFSITE_S3_BASE>/<tenant>/<set-id>/"            # 3 age ciphertexts + manifest.txt + secrets/ (2 tenant-secret ciphertexts)
 ```
 
 **What the set is not:** the three stores are dumped separately (no cross-store consistency), and
-**restoring a tenant set is UNTESTED** (backlog 10.6, DR document). The honest customer wording is
-"encrypted dumps are copied off the host daily; a restore has not been rehearsed". Do not write "backed up"
+a tenant restore has been rehearsed **only on the same host** (2026-12-23 at 214.7 MB,
+[`drills/2026-12-24-tenant-restore-realistic.md`](drills/2026-12-24-tenant-restore-realistic.md); 2026-12-15 at
+12.5 MB), never on a second host. The honest customer wording is "encrypted dumps are copied off the host
+daily; a restore has been rehearsed on the same host, not yet on a replacement host". Do not write "backed up"
 until the owner records a tenant restore on a second host.
 
 **Evidence:** run manifest row (tenant, step, result, set id), the off-host object count and manifest sizes,
