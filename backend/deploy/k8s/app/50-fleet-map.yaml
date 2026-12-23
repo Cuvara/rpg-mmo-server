@@ -323,6 +323,25 @@ spec:
                       name: rpg-app-secrets
                       key: redis-password
                       optional: true
+                # Analytics export (ADR 0004). The key is the per-tenant pseudonym
+                # key (64 lowercase hex): a SECRET, so it comes from the Secret.
+                # Absent or empty = analytics disabled (events counted no_sink);
+                # a malformed value exits 2. Both entries are optional: an absent
+                # key is a defined state, not an error.
+                - name: ANALYTICS_PLAYER_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: rpg-app-secrets
+                      key: analytics-player-key
+                      optional: true
+                # Approximate MAXLEN of events:analytics; absent = 20000, valid
+                # range 1000..1000000, anything else exits 2.
+                - name: ANALYTICS_STREAM_MAXLEN
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gameserver-config
+                      key: analytics-stream-maxlen
+                      optional: true
                 # /metrics + /healthz. Not an Agones port — and if one is ever
                 # added, it must NOT be named "game".
                 - name: METRICS_ADDR

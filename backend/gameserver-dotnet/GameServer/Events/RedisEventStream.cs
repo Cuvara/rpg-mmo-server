@@ -69,6 +69,11 @@ public sealed class RedisEventStream : IEventStream, IAsyncDisposable
     private readonly int _maxLen;
     private readonly ILogger _logger;
     private readonly GameMetrics? _metrics;
+    private readonly string _label;
+    private readonly int _queueCapacity;
+    private readonly Action? _onDropped;
+    private readonly Action? _onPublishFailure;
+    private readonly Action? _onPublished;
 
     private readonly Channel<(string Stream, GameEvent Event)> _queue;
     private readonly CancellationTokenSource _cts = new();
@@ -129,14 +134,37 @@ public sealed class RedisEventStream : IEventStream, IAsyncDisposable
     /// lifetimes (the registry deregisters during host drain, the event stream flushes
     /// after it), and sharing would couple their shutdown ordering for the price of one
     /// idle connection.
+    /// <para>
+    /// A second instance (the analytics stream, ADR 0004 section 1) passes its own
+    /// <paramref name="maxLen"/>, a <paramref name="streamLabel"/> for its log lines and the
+    /// <paramref name="onDropped"/> / <paramref name="onPublishFailure"/> callbacks, so its
+    /// drops are counted by its owner instead of in the <c>gameserver_events_*</c> counters.
+    /// </para>
     /// </remarks>
+    /// <param name="addr">Redis host:port.</param>
+    /// <param name="password">Redis AUTH password, or null.</param>
+    /// <param name="logger">Logger for drop and failure lines.</param>
+    /// <param name="metrics">Game metrics; used for drops and failures only when the matching
+    /// callback is null.</param>
+    /// <param name="maxLen">Approximate stream bound (<c>XADD MAXLEN ~</c>).</param>
+    /// <param name="streamLabel">Name of this stream in log lines; null means <c>game</c>.</param>
+    /// <param name="onDropped">When set, replaces <see cref="GameMetrics.RecordEventDropped"/>
+    /// for this instance: called once per event dropped by the queue.</param>
+    /// <param name="onPublishFailure">When set, replaces
+    /// <see cref="GameMetrics.RecordEventPublishFailure"/> for this instance: called once per
+    /// event dropped after the retry budget.</param>
+    /// <param name="onPublished">When set, called once per event the sink took (after the
+    /// <c>XADD</c> succeeded), so an owner can count deliveries rather than hand-offs.</param>
     public static async Task<RedisEventStream> ConnectAsync(
         string addr, string? password, ILogger logger, GameMetrics? metrics = null,
-        int maxLen = DefaultMaxLen)
+        int maxLen = DefaultMaxLen, string? streamLabel = null,
+        Action? onDropped = null, Action? onPublishFailure = null, Action? onPublished = null)
     {
         var options = RedisServerRegistry.BuildOptions(addr, password);
         var mux = await ConnectionMultiplexer.ConnectAsync(options);
-        return new RedisEventStream(mux, logger, metrics, maxLen, ownsMux: true);
+        return new RedisEventStream(mux, sink: null, logger, metrics, maxLen, ownsMux: true,
+            DefaultQueueCapacity, retryDelays: null, streamLabel, onDropped, onPublishFailure,
+            onPublished);
     }
 
     /// <summary>Wrap an existing multiplexer (shared pool, tests).</summary>
@@ -144,26 +172,31 @@ public sealed class RedisEventStream : IEventStream, IAsyncDisposable
         IConnectionMultiplexer mux, ILogger logger, GameMetrics? metrics = null,
         int maxLen = DefaultMaxLen, bool ownsMux = false)
         : this(mux, sink: null, logger, metrics, maxLen, ownsMux,
-               DefaultQueueCapacity, retryDelays: null)
+               DefaultQueueCapacity, retryDelays: null,
+               streamLabel: null, onDropped: null, onPublishFailure: null, onPublished: null)
     {
     }
 
     /// <summary>
     /// Test seam: everything except the Redis call itself — queue bounding, drop-oldest
-    /// counting, retry/backoff, never-throw — exercised against an injected sink.
+    /// counting, retry/backoff, never-throw — exercised against an injected sink. The
+    /// optional label and callbacks are the same as on <see cref="ConnectAsync"/>.
     /// </summary>
     internal RedisEventStream(
         Func<string, GameEvent, Task> sink, ILogger logger, GameMetrics? metrics = null,
-        int queueCapacity = DefaultQueueCapacity, TimeSpan[]? retryDelays = null)
+        int queueCapacity = DefaultQueueCapacity, TimeSpan[]? retryDelays = null,
+        string? streamLabel = null, Action? onDropped = null, Action? onPublishFailure = null,
+        Action? onPublished = null)
         : this(mux: null, sink, logger, metrics, DefaultMaxLen, ownsMux: false,
-               queueCapacity, retryDelays)
+               queueCapacity, retryDelays, streamLabel, onDropped, onPublishFailure, onPublished)
     {
     }
 
     private RedisEventStream(
         IConnectionMultiplexer? mux, Func<string, GameEvent, Task>? sink, ILogger logger,
         GameMetrics? metrics, int maxLen, bool ownsMux, int queueCapacity,
-        TimeSpan[]? retryDelays)
+        TimeSpan[]? retryDelays, string? streamLabel, Action? onDropped,
+        Action? onPublishFailure, Action? onPublished)
     {
         _mux = mux;
         _ownsMux = ownsMux;
@@ -172,6 +205,11 @@ public sealed class RedisEventStream : IEventStream, IAsyncDisposable
         _metrics = metrics;
         _maxLen = maxLen > 0 ? maxLen : DefaultMaxLen;
         _retryDelays = retryDelays ?? DefaultRetryDelays;
+        _label = string.IsNullOrEmpty(streamLabel) ? EventStreams.Game : streamLabel;
+        _queueCapacity = queueCapacity;
+        _onDropped = onDropped;
+        _onPublishFailure = onPublishFailure;
+        _onPublished = onPublished;
 
         // DropOldest + the itemDropped callback: the drop is COUNTED, never silent.
         // Oldest-first for the same reason EventPublisher chose it — under a backlog the
@@ -206,14 +244,15 @@ public sealed class RedisEventStream : IEventStream, IAsyncDisposable
     private void OnDropped()
     {
         long dropped = Interlocked.Increment(ref _dropped);
-        _metrics?.RecordEventDropped();
+        if (_onDropped is not null) _onDropped();
+        else _metrics?.RecordEventDropped();
         // First drop is the alert; after that one line per 1000 keeps a dead Redis from
         // turning the log into the backlog it is reporting on.
         if (dropped == 1 || dropped % 1000 == 0)
         {
             _logger.LogWarning(
-                "Event stream queue full or closed: {Dropped} event(s) dropped oldest-first " +
-                "so far (queue bound {Capacity})", dropped, DefaultQueueCapacity);
+                "Event stream {Stream} queue full or closed: {Dropped} event(s) dropped " +
+                "oldest-first so far (queue bound {Capacity})", _label, dropped, _queueCapacity);
         }
     }
 
@@ -233,6 +272,7 @@ public sealed class RedisEventStream : IEventStream, IAsyncDisposable
             {
                 await _sink(stream, evt);
                 Interlocked.Increment(ref _published);
+                _onPublished?.Invoke();
                 long streak = Interlocked.Exchange(ref _consecutiveFailures, 0);
                 if (streak > 0)
                 {
@@ -259,7 +299,8 @@ public sealed class RedisEventStream : IEventStream, IAsyncDisposable
             {
                 long failures = Interlocked.Increment(ref _publishFailures);
                 Interlocked.Increment(ref _consecutiveFailures);
-                _metrics?.RecordEventPublishFailure();
+                if (_onPublishFailure is not null) _onPublishFailure();
+                else _metrics?.RecordEventPublishFailure();
                 if (failures == 1 || failures % 1000 == 0)
                 {
                     _logger.LogWarning(ex,

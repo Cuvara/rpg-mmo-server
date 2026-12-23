@@ -908,6 +908,11 @@ services:
       # "no available server for map <id>".
       REDIS_ADDR: redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      # Analytics export (ADR 0004). ANALYTICS_PLAYER_KEY is a SECRET (64 lowercase hex,
+      # the per-tenant pseudonym key); empty = analytics disabled, a malformed value is
+      # exit 2. ANALYTICS_STREAM_MAXLEN empty = 20000, otherwise 1000..1000000 or exit 2.
+      ANALYTICS_PLAYER_KEY: ${ANALYTICS_PLAYER_KEY:-}
+      ANALYTICS_STREAM_MAXLEN: ${ANALYTICS_STREAM_MAXLEN:-}
       # ADVERTISED TO CLIENTS, and it is NOT the listen address. The container
       # listens on :9000 but is published on GAMESERVER_CONTAINER_PORT, and the
       # gateway hands this value back verbatim in MsgEnterWorldResp.ServerAddr —
