@@ -50,14 +50,20 @@ if [ "$ACT" = setup ]; then
     docker image inspect "$i" --format "$i id={{.Id}} revision={{index .Config.Labels \"org.opencontainers.image.revision\"}}"
   done > "$EV/session/images.txt"
   (umask 077; mkdir -p "$SHM"; age-keygen -o "$SHM/identity" > /dev/null 2>&1); chmod 600 "$SHM/identity"
+  # Seed the session registry with a read-only copy of the host's live tenant registry, so the
+  # throwaway tenant gets a port block no live tenant holds. The live registry is never written.
+  (umask 077; mkdir -p "$TENANT_STATE_DIR")
+  LIVE_REG=/srv/hosting-tenants/backend/deploy/tenant/state/tenants.tsv
+  if sudo test -f "$LIVE_REG"; then sudo cat "$LIVE_REG" > "$TENANT_STATE_DIR/tenants.tsv"; echo "seeded rows=$(($(wc -l < "$TENANT_STATE_DIR/tenants.tsv")-1))" > "$EV/session/registry-seed.txt"; fi
   cd "$BASE/deploy"
   bash "$T" provision "$TID" --tls-host "$PRIV" > "$EV/session/provision-dry.txt" 2>&1
   bash "$T" provision "$TID" --tls-host "$PRIV" --apply > "$EV/session/provision-apply.txt" 2>&1
   bash "$T" endpoint "$TID" --host "$PRIV" --apply > "$EV/session/endpoint.txt" 2>&1
   # Declared deviation (record 2.1): limiter off for this throwaway tenant only.
   printf 'GATEWAY_CONN_RATE_PER_MIN=0\n' >> "$TENANT_STATE_DIR/env/$TID.env"
-  bash "$T" start "$TID" --apply > "$EV/session/start.txt" 2>&1
   ports
+  for p in "$GW" "$GWM" "$GS" "$GSM" "$NK" "$NKM"; do if ss -Hltun | awk '{print $5}' | grep -qE ":$p$"; then echo "BLOCKED: port $p in use" >&2; exit 75; fi; done
+  bash "$T" start "$TID" --apply > "$EV/session/start.txt" 2>&1
   for _ in $(seq 1 90); do
     curl -sf "http://127.0.0.1:$GSM/status" > /dev/null 2>&1 && curl -sf "http://127.0.0.1:$GWM/metrics" > /dev/null 2>&1 && break; sleep 2
   done

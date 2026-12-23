@@ -57,7 +57,7 @@ def results_dir():
                  capture_output=True, text=True).stdout.strip()
     if not sha:
         sys.exit('the pre-registration commit of the record is not found')
-    return REPO / f'backend/loadtest/results/2026-12-23-g6-nakama-login-{sha[:7]}'
+    return REPO / f'backend/loadtest/results/2026-12-23-g6-nakama-login/{sha[:7]}'
 
 
 ROOT = results_dir()
@@ -313,7 +313,7 @@ def cmd_authorize_ssh(role='server'):
 
 
 def cmd_build():
-    if sp.run(['git', '-C', str(REPO), 'status', '--porcelain', '--', 'backend/loadtest', 'backend/shared'],
+    if sp.run(['git', '-C', str(REPO), 'status', '--porcelain', '--', 'backend/loadtest', 'backend/shared', ':!backend/loadtest/results'],
               capture_output=True, text=True).stdout.strip():
         raise RuntimeError('BLOCKED: loadtest/shared tree is not clean')
     head = sp.run(['git', '-C', str(REPO), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
