@@ -1061,9 +1061,94 @@ compose profile `tenant-watch`. It is opt-in per tenant host
   healthy), and `rpg_tenant_watch_targets` for the number of targets read. A tenant that is stopped
   or deprovisioned has no series, so its alert resolves. `tenant.sh status <id>` prints
   `Watch: on` or `Watch: off` for the target file.
-- **Limits.** Gateway liveness is its metrics listener, not the client TCP listener. One host only.
-  A host whose `monitoring` profile is down watches nothing. `TenantWatchStale` covers a probe that
-  stopped, not one that never started.
+- **Readiness check.** `TenantWatchStale` cannot fire for a probe that never started, so the host
+  checks it directly. `./tenant/tenant.sh check [--json]` is read-only and needs no `--apply`. It counts
+  the tenants registered on this host and asks Docker whether the `${COMPOSE_NAME_PREFIX:-rpg}-tenant-watch`
+  container is running:
+  - 0 registered tenants: `Host: READY (no registered tenants; tenant watch not required)`, exit 0.
+  - 1 or more tenants and the watch running: `Host: READY (tenant watch running, N registered tenant(s))`, exit 0.
+  - 1 or more tenants and the watch not running, or Docker unavailable: `Host: NOT READY: tenant watch is not
+    running on a host with N registered tenant(s). Start it: docker compose --profile monitoring --profile
+    tenant-watch up -d (PILOT-ONBOARDING.md step 3.8)` on stderr, exit 1.
+
+  `--json` prints `{"ready", "registered_tenants", "tenant_watch_running", "reason"}`. After a successful
+  `provision --apply` and `start --apply`, `tenant.sh` runs the same check and prints a loud `WARNING`
+  block on stderr when the host is not ready. The warning does not change the exit status of the verb,
+  because the mutating action already succeeded. A host is not ready for a customer until `check` exits 0
+  ([PILOT-ONBOARDING.md](PILOT-ONBOARDING.md) step 3.8).
+- **Limits.** Gateway liveness is its metrics listener, not the client TCP listener. The probe watches
+  the tenants of the host it runs on, so every tenant host needs its own platform `monitoring` and
+  `tenant-watch` profiles and its own Alertmanager (see
+  [Host-down coverage](#host-down-coverage-split)). A host whose `monitoring` profile is down watches
+  nothing. `TenantWatchStale` covers a probe that stopped, not one that never started; `tenant.sh check`
+  covers the one that never started, but only when someone runs it or a provision or start verb runs it.
+  Nothing pages for a host that nobody checks.
+
+#### Host-down probe
+
+**Status: written and tested offline; not deployed or drilled live.** The repository secrets are not set
+and the workflow has not run against the test VM. The live set-up and drill belong to a later task
+(`alert-vm`). Do not read this section as a working page until that drill record exists.
+
+Alertmanager runs on the host it watches, so a host that is down also takes Alertmanager down: no rule
+fires and nothing is sent. `host-down-probe.yml` runs outside the host, on GitHub-hosted runners, and
+posts straight to the on-call Discord webhook without going through Alertmanager.
+
+- **What it covers.** One host: the one that runs the hosting-platform control plane (the cloud test VM).
+  It opens a TCP connection (or completes a TLS handshake, `HOST_PROBE_MODE=tls`, without verifying the
+  certificate name) to the public gateway port of that host. A port that is already public is the only
+  thing it touches. It proves the host and the gateway port accept connections from the internet. It does
+  not prove logins, joins, game servers, UDP gameplay or any tenant.
+- **Schedule and latency.** The cron is `7,22,37,52 * * * *`, every 15 minutes. GitHub may delay or drop
+  scheduled runs under load, so detection latency is 15 minutes at best and can be much longer. It is
+  best effort, not an SLA. GitHub also disables scheduled workflows after 60 days without repository
+  activity. After a down attempt the script retries (`HOST_PROBE_ATTEMPTS`, default 3, `HOST_PROBE_RETRY_DELAY`,
+  default 20 s) before it declares the host down, so one lost connection does not page.
+- **Secrets, by name only.** Repository secrets (not Environment secrets) `HOST_PROBE_TARGET`
+  (`<host>:<port>` of the gateway TCP endpoint) and `HOST_PROBE_WEBHOOK_URL` (a Discord webhook for the
+  same on-call channel Alertmanager uses; the value of `ALERTMANAGER_DISCORD_WEBHOOK_URL` may be reused).
+  Optional repository variable `HOST_PROBE_MODE` (`tcp`, the default, or `tls`). The target is never a
+  variable or a literal in the repository, because the repository and its logs are public. Both secrets
+  reach the script only through the step's `env:`. The script masks them with `::add-mask::` first,
+  prints no target, host, port or webhook, and redacts every error text. Setup commands:
+  [ONCALL.md](ONCALL.md#host-down-probe-setup).
+- **State and deduplication.** The script keeps `host-probe-state.json` (`rpg-host-probe-state/1`:
+  `state`, `since`, `last_check`, `last_notified`; no secret) in the Actions cache, restored at the start
+  of a run and saved at the end. One outage sends exactly one `[host-down]` message and, when the host
+  answers again, one `[host-recovered]` message with the outage duration. A down host that stays down
+  sends nothing more, and neither does an up host that stays up. A missing or corrupt state counts as
+  unknown. If the message cannot be delivered (non-2xx or a network error) the run fails with a redacted
+  `::error::` and the state does not advance, so the next run tries the message again. Cache eviction (GitHub
+  removes caches not used for 7 days) resets the state to unknown: a host that is down at that moment sends
+  one more `[host-down]`.
+- **Drill.** `workflow_dispatch` with `drill=true` runs the probe for the report and posts one message that
+  starts with `[DRILL]` through the real webhook, without needing the host to be down. A drill never changes
+  the saved state and never suppresses a real message. Dispatching it is a human gate (`workflow-dispatch`):
+  `gh workflow run host-down-probe.yml -f drill=true`.
+- **Message.** It names a label (`HOST_PROBE_LABEL`, default `control-plane host (cloud test VM)`), the UTC
+  time, the attempts and the run URL. It never contains the target.
+- **Limits.** A GitHub outage, a revoked or rotated webhook, a changed gateway port or an unreachable runner
+  region all look like silence or a false down. A delivery failure is visible only in the run, which nobody
+  reads unless they look at Actions. The probe tells that the port answers, not that the service is healthy.
+
+#### Host-down coverage split
+
+Decision (gap 3 of the [alert webhook coverage drill](drills/2026-12-15-alert-webhook-coverage.md)):
+
+| Host | Host down is detected by | Delivered through |
+|------|--------------------------|-------------------|
+| The host that runs the hosting-platform control plane (the cloud test VM) | The external [host-down probe](#host-down-probe) on GitHub-hosted runners | Straight to the Discord webhook (`HOST_PROBE_WEBHOOK_URL`) |
+| Each additional tenant host | The control plane's SSH prober (hosting-platform `docs/operations/host-down-alerts.md` and `adding-a-host.md`), with `ONCALL_WEBHOOK_URL` set to the Alertmanager on the test VM (loopback, because the control plane runs there) | The test VM's Alertmanager, then Discord |
+
+Each additional tenant host also runs the platform `monitoring` and `tenant-watch` profiles
+(`docker compose --profile monitoring --profile tenant-watch up -d`) with its **own** Alertmanager, whose
+webhook is the same Discord webhook secret (`ALERTMANAGER_DISCORD_WEBHOOK_URL`). That Alertmanager pages
+the tenant alerts of its host. It cannot page its own host going down.
+
+Limit: if the test VM is down, the SSH prober is down with it, so the additional hosts have no host-down page
+until the VM is back. The external GitHub probe is what pages then, for the VM only. Two hosts down together
+produce one page, the VM's. This split is a decision in writing; no additional tenant host exists or has been
+drilled yet.
 
 #### node-exporter
 
@@ -1096,7 +1181,7 @@ Alerts are grouped by `alertname, job, game, map_id`, first notification after
 30s, a changed group after 5m, a repeat every 4h while still firing.
 
 Who is paged, escalation, the alert sources (rules, failed backup, failed operation,
-host down and certificate expiry still unwired) and the limits are in
+host down, written but not yet deployed live; certificate expiry still unwired) and the limits are in
 [ONCALL.md](ONCALL.md). Scripts and systemd jobs raise an alert through
 `monitoring/notify.sh`, which posts to this Alertmanager and never needs the webhook;
 systemd units opt in with `OnFailure=rpg-notify-failure@%n.service`.

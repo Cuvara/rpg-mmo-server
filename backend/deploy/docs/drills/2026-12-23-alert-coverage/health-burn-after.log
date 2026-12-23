@@ -1,0 +1,14 @@
+2026-12-22T15:43:35Z
+CP_HEALTH
+docker_health=not_configured
+/healthz HTTP 200
+/health HTTP 404
+/readyz HTTP 200
+BURN_AFTER
+NextElapseUSecRealtime=Tue 2026-12-22 16:07:43 UTC
+LastTriggerUSec=Tue 2026-12-22 15:07:30 UTC
+{"sample_count": 135, "newest_timestamps": ["2026-12-22T12:07:31Z", "2026-12-22T13:07:31Z", "2026-12-22T14:07:07Z", "2026-12-22T15:07:31Z"], "recent_max_gap_seconds": 3624.0}
+WATCH_HEARTBEAT
+AFTER_TIME
+2026-12-22T15:43:36Z
+cat: can't open '/textfile/tenant-watch.prom': No such file or directory

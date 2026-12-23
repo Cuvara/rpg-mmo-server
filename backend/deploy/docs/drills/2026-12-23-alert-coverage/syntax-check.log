@@ -1,0 +1,4 @@
+Command: Python -B, py_compile.compile(doraise=True) for edited Python files, JSON parse for evidence JSON; bytecode in a temporary directory.
+RPG_FACTORY_WORKSPACE=C:/Workspaces/UnityIndie
+{"python_files": 2, "json_files": 7, "syntax_errors": 0}
+exit=0

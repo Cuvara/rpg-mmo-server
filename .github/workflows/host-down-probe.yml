@@ -1,0 +1,79 @@
+# Host-down probe: an external check of the host that runs the hosting-platform
+# control plane (the cloud test VM).
+#
+# Why it runs here: Prometheus and Alertmanager run on that host, so when the host
+# dies they die with it and nothing pages. This workflow runs on GitHub-hosted
+# runners, outside the host, opens a TCP connection (or a TLS handshake) to the
+# host's public gateway endpoint, retries before it declares the host down, and
+# posts straight to the on-call Discord webhook: one [host-down] message per
+# outage and one [host-recovered] message when it ends. The last result is kept in
+# the Actions cache, so a long outage does not page every run.
+#
+# Best effort, not an SLA: the schedule is every 15 minutes, but GitHub may delay
+# scheduled runs, or drop them, when its runners are under load, so the detection
+# latency is 15 minutes nominal and can be much longer. GitHub also disables a
+# scheduled workflow after 60 days without repository activity; re-enable it in the
+# Actions tab when that happens.
+#
+# Secrets (repository level, Actions; names only, never a value in this file):
+#   HOST_PROBE_TARGET       "<host>:<port>" of the public gateway endpoint
+#   HOST_PROBE_WEBHOOK_URL  Discord webhook of the on-call channel
+# Optional repository variable HOST_PROBE_MODE: tcp (default) or tls.
+# Setup: backend/deploy/docs/ONCALL.md. Script: backend/deploy/monitoring/host-probe/.
+#
+# Drill: run this workflow by hand (workflow_dispatch) with drill=true. It sends one
+# message labelled [DRILL] through the real webhook and leaves the saved state
+# unchanged; the host does not need to be down. A manual dispatch is a human gate.
+
+name: Host-down probe
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      drill:
+        description: Send one labelled drill message through the real delivery path
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: host-down-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Probe the control-plane host
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: backend/deploy/monitoring/host-probe
+
+      - name: Restore the last probe state
+        uses: actions/cache/restore@v4
+        with:
+          path: host-probe-state.json
+          key: host-probe-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: host-probe-state-
+
+      - name: Probe the host and notify on a change
+        env:
+          HOST_PROBE_TARGET: ${{ secrets.HOST_PROBE_TARGET }}
+          HOST_PROBE_WEBHOOK_URL: ${{ secrets.HOST_PROBE_WEBHOOK_URL }}
+          HOST_PROBE_MODE: ${{ vars.HOST_PROBE_MODE }}
+          HOST_PROBE_DRILL: ${{ inputs.drill }}
+          HOST_PROBE_STATE_FILE: host-probe-state.json
+        run: python3 backend/deploy/monitoring/host-probe/host_probe.py
+
+      - name: Save the probe state
+        if: always() && hashFiles('host-probe-state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: host-probe-state.json
+          key: host-probe-state-${{ github.run_id }}-${{ github.run_attempt }}
