@@ -21,7 +21,9 @@ export const RUN_RELEASE = process.env.DEMO_RUN_RELEASE === '1'
 export const RUN_ROLLBACK = process.env.DEMO_RUN_ROLLBACK === '1'
 export const PROVISION_TIMEOUT_MS = (Number(process.env.DEMO_PROVISION_TIMEOUT_S) || 300) * 1000
 
-export const SHOT_DIR = resolve(__dirname, '..', 'screenshots')
+export const SHOT_DIR = clean(process.env.DEMO_SHOT_DIR) ? resolve(clean(process.env.DEMO_SHOT_DIR)) : resolve(__dirname, '..', 'screenshots')
+/** Optional caption burnt into every screenshot (e.g. a local-preview label). */
+export const SHOT_LABEL = clean(process.env.DEMO_SHOT_LABEL)
 export const STATE_DIR = clean(process.env.DEMO_STATE_DIR) || join(tmpdir(), 'demo-walkthrough-state')
 const SESSION_FILE = join(STATE_DIR, 'session.json')
 const MEMO_FILE = join(STATE_DIR, 'memo.json')
@@ -147,6 +149,14 @@ export async function settle(page: Page): Promise<void> {
 export async function capture(page: Page, step: string, extraMasks: Locator[] = []): Promise<void> {
   await settle(page)
   await markSensitiveInputs(page)
+  if (SHOT_LABEL) {
+    await page.evaluate((label) => {
+      const el = document.createElement('div')
+      el.textContent = label
+      el.setAttribute('style', 'position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:6px 12px;background:#b45309;color:#fff;font:600 14px system-ui,sans-serif;text-align:center')
+      document.body.appendChild(el)
+    }, SHOT_LABEL)
+  }
   const mask = [...maskLocators(page), ...extraMasks]
   await scanOutsideMasks(page, mask)
   mkdirSync(SHOT_DIR, { recursive: true })

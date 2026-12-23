@@ -95,7 +95,7 @@ test('02-login', async ({ browser }) => {
     await page.goto(`${CONSOLE_URL}/login`, { waitUntil: 'domcontentloaded' })
     await submitLogin(page)
     await saveSession(ctx)
-    await expect(page.getByRole('button', { name: /^Account menu for / })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Account menu for / }).or(page.getByRole('button', { name: 'Sign out' }))).toBeVisible()
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await capture(page, '02-login')
   } finally { await ctx.close() }

@@ -36,6 +36,9 @@ environment.
 | `DEMO_HOSTING_STACK_PATH` | no | Operator console path `integrations/hosting/<tenant>/<stack>`. Steps 07 and 08 need it: release and rollback live in the operator hosting console, not in the customer console. |
 | `DEMO_RUN_RELEASE`, `DEMO_RUN_ROLLBACK` | no | `1` sends the real release or rollback. Default is read-only: the typed-confirmation dry-run preview. |
 | `PLAYWRIGHT_NODE_MODULES`, `STUDIOHUB_DIR` | no | Where to find `@playwright/test`. |
+| `DEMO_SHOT_DIR` | no | Where the PNGs go (default `../screenshots`). The local S11 preview uses `../screenshots/local-s11`. |
+| `DEMO_SHOT_LABEL` | no | Caption burnt into the top of every screenshot, e.g. `UNMERGED S11 branch, local preview, not the live VM`. |
+| `DEMO_ALLOW_LOCAL` | no | `1` allows a localhost URL (local preview or dry run only). |
 
 All values come from the environment. None is written to a title, annotation, log or `results.json`.
 
