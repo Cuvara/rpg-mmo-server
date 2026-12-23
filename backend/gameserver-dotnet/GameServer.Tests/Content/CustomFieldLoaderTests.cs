@@ -334,6 +334,75 @@ public sealed class CustomFieldLoaderTests
         Assert.Same(t, withVendors.Content.CustomFields);
     }
 
+    [Fact]
+    public void NakamaSourcedSnapshot_ServesRepositoryCustomMembers_AndTheSchema()
+    {
+        // The Nakama path rewrites items through WriteLegacyItem; the repository "custom"
+        // member of each item with the same id must be carried over, byte for byte in value.
+        const string published = """
+            {"schema":"cuvara.economy-catalog/1","default_locale":"en",
+             "currencies":[{"id":"gold","name":{"en":"Gold"},"holder":"account","kind":"soft","cap":0}],
+             "items":[
+               {"id":"iron_sword","name":{"en":"Iron Sword"},"slot":"weapon","rarity":"uncommon","stack_max":1,"attack":7},
+               {"id":"steel_sword","name":{"en":"Steel Sword"},"slot":"weapon","rarity":"rare","stack_max":1,"attack":12},
+               {"id":"minor_health_potion","name":{"en":"Potion"},"slot":"none","rarity":"common","stack_max":20},
+               {"id":"catalog_only","name":{"en":"Catalog Only"},"slot":"none","rarity":"common","stack_max":1}],
+             "reward_tables":[{"id":"default","mob_types":["*"],"entries":[{"resource_id":"gold","delta":10}]}],
+             "loot_tables":[],"vendors":[],"offers":[],"bundles":[]}
+            """;
+        LoadedContent repository = ContentLoader.Load(FixtureDirectory());
+        CatalogSnapshot snapshot =
+            CatalogSnapshotFactory.FromPublished(1, "catalog-1", Bytes(published), repository);
+        Assert.Equal(CatalogSource.Nakama, snapshot.Source);
+
+        using JsonDocument served = JsonDocument.Parse(snapshot.ContentBytes);
+        Assert.True(served.RootElement.TryGetProperty("customFields", out _));
+        using JsonDocument source = JsonDocument.Parse(File.ReadAllBytes(
+            Path.Combine(FixtureDirectory(), ContentLoader.ItemsFileName)), ParseOptions);
+
+        var expected = new Dictionary<string, string>();
+        foreach (JsonElement entry in source.RootElement.GetProperty("items").EnumerateArray())
+            expected[entry.GetProperty("id").GetString()!] = entry.GetProperty("custom").GetRawText();
+
+        int withCustom = 0;
+        foreach (JsonElement item in served.RootElement.GetProperty("items").EnumerateArray())
+        {
+            string id = item.GetProperty("id").GetString()!;
+            if (expected.TryGetValue(id, out string? raw))
+            {
+                Assert.True(item.TryGetProperty("custom", out JsonElement custom), id + " lost its custom member");
+                Assert.Equal(JsonSerializer.Serialize(JsonDocument.Parse(raw).RootElement),
+                    JsonSerializer.Serialize(custom));
+                withCustom++;
+            }
+            else
+            {
+                Assert.False(item.TryGetProperty("custom", out _), id + " must not gain a custom member");
+            }
+        }
+
+        Assert.Equal(3, withCustom);
+        Assert.Equal(4, served.RootElement.GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
+    public void NakamaSourcedSnapshot_WithoutCustomMembers_ServesNoCustomKey()
+    {
+        // The shipped content has no custom members, so the Nakama item rewrite is unchanged
+        // (the CatalogSnapshotTests hashes stay identical); this pins the absence directly.
+        LoadedContent repository = ContentLoader.Load(ContentLoader.ResolveDefaultDirectory()
+            ?? throw new DirectoryNotFoundException("backend/content not found"));
+        CatalogSnapshot seed = CatalogSnapshotFactory.LoadSeed(ContentLoader.ResolveDefaultDirectory()!);
+        using JsonDocument seedDoc = JsonDocument.Parse(seed.ContentBytes);
+        string economy = seedDoc.RootElement.GetProperty("economy").GetRawText();
+        CatalogSnapshot published = CatalogSnapshotFactory.FromPublished(1, "catalog-1", Bytes(economy), repository);
+
+        using JsonDocument served = JsonDocument.Parse(published.ContentBytes);
+        Assert.False(served.RootElement.TryGetProperty("customFields", out _));
+        foreach (JsonElement item in served.RootElement.GetProperty("items").EnumerateArray())
+            Assert.False(item.TryGetProperty("custom", out _));
+    }
+
     // ── no schema file: behaviour unchanged ─────────────────────────────────────
 
     [Fact]

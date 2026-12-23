@@ -280,7 +280,12 @@ public static class CatalogSnapshotFactory
                 {
                     writer.WritePropertyName("items");
                     writer.WriteStartArray();
-                    foreach (var item in catalog.Items) WriteLegacyItem(writer, item);
+                    // Repository items carry their ADR-36 "custom" member; this rewrite would drop it,
+                    // so look it up by id once per compose (boot/refresh path, not tick).
+                    var custom = CustomMembersById(legacy.RootElement);
+                    foreach (var item in catalog.Items)
+                        WriteLegacyItem(writer, item,
+                            custom != null && custom.TryGetValue(item.Id, out var member) ? member : default);
                     writer.WriteEndArray();
                 }
                 else
@@ -309,7 +314,26 @@ public static class CatalogSnapshotFactory
         return stream.ToArray();
     }
 
-    private static void WriteLegacyItem(Utf8JsonWriter writer, ItemDefinition item)
+    /// <summary>Maps repository item id to its "custom" member; null when no item carries one.</summary>
+    private static Dictionary<string, JsonElement>? CustomMembersById(JsonElement legacyRoot)
+    {
+        var items = Property(legacyRoot, "items");
+        if (items.ValueKind != JsonValueKind.Array) return null;
+        Dictionary<string, JsonElement>? map = null;
+        foreach (var entry in items.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.Object) continue;
+            var id = Property(entry, "id");
+            var custom = Property(entry, "custom");
+            if (id.ValueKind != JsonValueKind.String || custom.ValueKind == JsonValueKind.Undefined) continue;
+            string? key = id.GetString();
+            if (key == null) continue;
+            (map ??= new Dictionary<string, JsonElement>(StringComparer.Ordinal))[key] = custom;
+        }
+        return map;
+    }
+
+    private static void WriteLegacyItem(Utf8JsonWriter writer, ItemDefinition item, JsonElement custom)
     {
         writer.WriteStartObject();
         writer.WriteString("id", item.Id);
@@ -320,6 +344,11 @@ public static class CatalogSnapshotFactory
         writer.WriteNumber("attack", item.Attack);
         writer.WriteNumber("defense", item.Defense);
         writer.WriteNumber("levelRequirement", item.LevelRequirement);
+        if (custom.ValueKind != JsonValueKind.Undefined)
+        {
+            writer.WritePropertyName("custom");
+            custom.WriteTo(writer);
+        }
         writer.WriteEndObject();
     }
 
