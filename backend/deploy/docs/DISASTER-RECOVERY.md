@@ -1501,7 +1501,7 @@ no-delete role, see [Variant B](#variant-b-no-delete-role-retention-by-bucket-li
 | `OFFSITE_AGE_RECIPIENTS_FILE` | optional | File of public recipients only |
 | `TENANT_STATE_DIR`, `TENANT_BACKUP_ROOT` | optional | Registry directory, local dump root |
 | `OFFSITE_S3_ENDPOINT`, `OFFSITE_RETENTION_DAYS`, `OFFSITE_PRUNE_MODE`, `OFFSITE_KEEP_MIN`, `OFFSITE_MAX_AGE_HOURS`, `BACKUP_KEEP` | optional | Passed to the existing helpers; omit to keep their defaults (do not set empty) |
-| `AWS_PROFILE`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | optional | S3 credentials, if the host has no provider |
+| `AWS_PROFILE`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | optional | Accepted by the loader, but leave the credential keys unset: offsite uses the instance role and no credential value belongs on disk (see [Release backup through sudo](#release-backup-through-sudo-platform-deploy-account)) |
 | `ALERTMANAGER_URL` | optional | Alertmanager for failure alerts (default `http://127.0.0.1:9093`) |
 
 The private age identity of the **dumps** must never be installed on the host; the file holds public
@@ -1576,6 +1576,93 @@ the run lock` and does not page a tenant failure. A dry run takes no lock.
 sends `monitoring/notify.sh --resolve` with the same labels, so a RESOLVED notice
 means a later good run. With no later run the alert expires after 25 hours. See
 [ONCALL.md](ONCALL.md#reusable-notification-helper).
+
+#### Release backup through sudo (platform deploy account)
+
+The hosting platform takes a backup before each tenant release as the deploy
+account (`hp-deploy`), which cannot read the backup root or the offsite settings.
+The backup root `TENANT_BACKUP_ROOT` stays `root:root 0700` and is never made
+group-writable. The offsite settings stay in `/etc/rpg-mmo/tenant-backup.env`
+(`root:root 0600`) and are never copied to the deploy account. The platform calls
+exactly:
+
+```bash
+sudo -n /usr/local/sbin/rpg-tenant-backup --apply --tenant <id>
+```
+
+| Part | What it is |
+|------|------------|
+| Sudoers rule | `/etc/sudoers.d/rpg-tenant-backup` (`root:root 0440`, validated with `visudo -c`). Allows only that wrapper path, as root, `NOPASSWD`, with the argument string `--apply --tenant <id>` (a whole-string regular expression). Nothing else runs as root. |
+| Wrapper | `/usr/local/sbin/rpg-tenant-backup`. Checks the arguments again, then runs `tenant/backup-tenants.sh --apply --tenant <id>` from a root-owned copy under `/usr/local/lib/rpg-tenant-backup/` with a clean environment. The caller cannot set the code path, the state directory, the env file or any variable. |
+| Code copy | Root-owned copy of `backup-tenants.sh` and the scripts it needs. The platform tree belongs to the deploy account, so sudo never runs code from it. |
+| Installer | Bootstrap phase `tenant-backup` installs the copy, the wrapper and the rule. |
+| Env file | `/etc/rpg-mmo/tenant-backup.env`, read by `backup-tenants.sh` when it runs as root. The root timer unit uses the same file. |
+
+Offsite upload uses the instance role. The env file holds no credential values:
+leave the `AWS_*` credential keys unset.
+
+**`backup-tenants.sh` refuses the env file** unless it is a regular file (not a
+symlink), owned by the running uid (root) and mode `0600` or `0400`. It also
+refuses a malformed line, a key outside its allowlist and a duplicate key. A
+missing file is a refusal too, so the run fails closed before any backup work.
+Messages name a key or a line number, never a value, and the success line only
+counts the keys it loaded. The file is parsed, never sourced.
+
+**Upgrade an existing host before its timer checkout moves to this loader.**
+Older bootstraps rendered `/etc/rpg-mmo/tenant-backup.env` as `root:ubuntu 0640`.
+The root loader refuses that mode, so the nightly `rpg-tenant-backup.service` fails
+from the first run after `/opt/rpg-mmo/deploy` is updated. Fix the file first, then
+update the checkout and rerun phase `tenant-backup`:
+
+```bash
+sudo chown root:root /etc/rpg-mmo/tenant-backup.env && sudo chmod 0600 /etc/rpg-mmo/tenant-backup.env
+sudo stat -c '%U:%G %a' /etc/rpg-mmo/tenant-backup.env   # root:root 600
+```
+
+**The tenant secrets identity is read in place, never copied.** The wrapper points
+root at the deploy account's identity
+(`/home/hp-deploy/.config/rpg-mmo/tenant-secrets/identity`, `hp-deploy` 0600).
+`tenant/secrets.sh` accepts an identity owned by another uid only when the
+effective uid is 0, and then only as a regular file that is not a symlink, has no
+group or other permission bits, and lies outside the code directory and the state
+directory. A non-root caller may still use only an identity it owns. Do not make a
+root-owned copy of the key.
+
+**Ciphertext sources must be regular files.** Root copies the encrypted store
+(`state/secrets/<id>.env.age`) and the TLS key ciphertext
+(`state/tls/<id>/tls.key.age`) from the deploy account's state directory into the
+backup root. If either is a symlink or not a regular file, the tenant fails at step
+`env` and nothing is copied. The copy itself does not follow a symlink swapped in
+after the check.
+
+**Refresh after a merge.** The code copy does not follow the repository. After a
+merge that changes `backup-tenants.sh`, a script it needs, the wrapper or the
+sudoers template, rerun the phase from a clean archive of the merged commit, under
+a short deploy hold:
+
+```bash
+bash backend/deploy/aws/bootstrap/bootstrap.sh --dry-run --phase tenant-backup
+bash backend/deploy/aws/bootstrap/bootstrap.sh --apply --phase tenant-backup
+sudo -l -U hp-deploy   # lists the wrapper rule and nothing else new
+```
+
+The rerun overwrites the copy, the wrapper and the rule. It does not touch the env
+file, the backup root or the timer. Procedure and file layout:
+[`aws/bootstrap/OPERATOR-STEPS.md`](../aws/bootstrap/OPERATOR-STEPS.md#tenant-backup-wrapper-tenant-backup-phase).
+
+| Message | Cause | Action |
+|---------|-------|--------|
+| `tenant-backup: refusing env file <path>: owner uid <n> is not the running uid <n>` | The env file is not owned by root | `chown root:root` the file |
+| `tenant-backup: refusing env file <path>: mode <m>, expected 0600 or 0400` | Wrong mode | `chmod 0600` the file |
+| `tenant-backup: refusing env file <path>: does not exist` | No env file at the default path or at `TENANT_BACKUP_ENV_FILE` | Render it from `systemd/tenant-backup.env.example`, then `0600 root:root` |
+| `tenant-backup: refusing env file <path>: is a symlink` / `line <n> is malformed` / `key <KEY> is not allowed` / `key <KEY> appears more than once` | Bad file content | Fix the named line or key; do not paste values into tickets |
+| `rpg-tenant-backup: refusing: <path> has an untrusted owner` / `is group- or other-writable` / `is a symlink` / `is not a regular file` | A file or directory of the code copy, or a parent up to `/`, is not root-owned, is writable by others or is a symlink | Rerun phase `tenant-backup`; check who changed the path |
+| `rpg-tenant-backup: refusing: uid <n> is not the owner uid` | The wrapper did not run as root | Call it through `sudo -n`, not directly |
+| `tenant: Tenant secrets identity must have no group or other permissions` (tenant log, step `env`) | The deploy account's identity has group or other bits | `chmod 0600` the identity as `hp-deploy` |
+| `tenant: Tenant secrets identity is missing: <path>` (tenant log, step `env`) | No identity at the wrapper's path, or it is a symlink | Restore the identity file there, as a regular file owned by `hp-deploy` |
+| `tenant: encrypted tenant secrets for <id> are not a regular file` / `TLS key ciphertext for <id> is not a regular file` (tenant log, step `env`) | A symlink or other non-regular file in the tenant state directory | Replace it with the real ciphertext file; check who changed it |
+| `usage: rpg-tenant-backup --apply --tenant <id>` (exit 2) | Arguments are not exactly `--apply --tenant <id>` or the tenant id is invalid | Fix the call |
+| `sudo: a password is required` / `sudo: a terminal is required` | The sudoers rule is missing or the arguments do not match it | Run `sudo -l -U hp-deploy`; rerun phase `tenant-backup` |
 
 **Log redaction.** The local run log masks secrets only: `REDIS_PASSWORD`, every
 `POSTGRES_*PASSWORD` key in the tenant env file, and AWS credentials. Database names

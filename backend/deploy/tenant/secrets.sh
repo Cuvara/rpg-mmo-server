@@ -37,6 +37,11 @@ tenant_secret_keys() {
     } | LC_ALL=C sort -u
 }
 
+# The effective uid of this process. A function, not a variable, so a caller
+# cannot choose it through the environment; the test suite redefines it after
+# sourcing to reach the root branch of tenant_secrets_config without root.
+tenant_effective_uid() { id -u; }
+
 tenant_secrets_config() {
     [[ ${TENANT_SECRETS_CONFIGURED:-0} != 1 || ! -f ${TEMP_SECRETS_RECIPIENTS:-} ]] || return 0
     local identity=${TENANT_SECRETS_IDENTITY:-${HOME:-/root}/.config/rpg-mmo/tenant-secrets/identity}
@@ -44,11 +49,17 @@ tenant_secrets_config() {
     [[ -n $identity && -f $identity && ! -L $identity ]] || tenant_fail "Tenant secrets identity is missing: $identity"
     [[ -r $identity ]] || tenant_fail "Tenant secrets identity is not readable: $identity"
     [[ $(stat -c '%F' -- "$identity" 2>/dev/null || printf '') == 'regular file' ]] || tenant_fail 'Tenant secrets identity must be a regular file'
-    uid=$(id -u)
+    uid=$(tenant_effective_uid)
     owner=$(stat -c '%u' -- "$identity" 2>/dev/null || printf '')
     mode=$(stat -c '%a' -- "$identity" 2>/dev/null || printf '')
-    [[ $owner == "$uid" ]] || tenant_fail "Tenant secrets identity must be owned by the effective user: $identity"
+    [[ $owner =~ ^[0-9]+$ ]] || tenant_fail "Tenant secrets identity owner cannot be read: $identity"
     [[ $mode =~ ^[0-7]+$ ]] && (( (8#$mode & 077) == 0 )) || tenant_fail 'Tenant secrets identity must have no group or other permissions'
+    # A non-root caller may use only its own identity. Root (the release backup
+    # wrapper, which reads the deploy account's identity in place) may use an
+    # identity owned by another uid, still only as a regular file that is not a
+    # symlink and has no group or other bits (checked above). The key is never
+    # copied.
+    [[ $owner == "$uid" || $uid == 0 ]] || tenant_fail "Tenant secrets identity must be owned by the effective user: $identity"
     path=$(realpath -m -- "$identity")
     deploy=$(realpath -m -- "${DEPLOY_DIR:-$(pwd)}")
     state=$(realpath -m -- "${STATE_DIR:-$deploy/tenant/state}")

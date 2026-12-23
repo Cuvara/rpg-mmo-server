@@ -7,6 +7,9 @@ OnFailure=rpg-notify-failure@%n.service
 [Service]
 Type=oneshot
 Environment=RPG_DEPLOY_DIR=/opt/rpg-mmo/deploy
+# Must be root:root 0600 (or 0400): when it runs as root, backup-tenants.sh
+# also reads this file itself and refuses any other owner, mode, a symlink,
+# an unknown key or a malformed line. Keys set here already win over the file.
 EnvironmentFile=/etc/rpg-mmo/tenant-backup.env
 WorkingDirectory=/
 # systemd does not expand Environment variables in WorkingDirectory. Resolve
