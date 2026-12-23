@@ -214,6 +214,30 @@ redact_log() {
     done
 }
 
+# Under the sudo wrapper root reads the encrypted store and the TLS key
+# ciphertext from the deploy account's state directory. A symlink or any other
+# non-regular file there could point root at a file the deploy account cannot
+# read, so such a source fails the tenant and nothing is copied from it.
+backup_source_unsafe() { [[ -L $1 || ( -e $1 && ! -f $1 ) ]]; }
+
+# Copy one ciphertext without following a symlink: the source is checked, cp
+# -P copies a symlink swapped in after the check as a link, never its target,
+# and the copy is then refused and removed.
+backup_copy_regular() {
+    local source=$1 target=$2
+    ! backup_source_unsafe "$source" && [[ -f $source ]] || {
+        printf '[tenant-backup] refusing %s: not a regular file\n' "${source##*/}" >&2
+        return 1
+    }
+    rm -f -- "$target" || return 1
+    cp -P -- "$source" "$target" || return 1
+    if [[ -L $target || ! -f $target ]]; then
+        rm -f -- "$target"
+        printf '[tenant-backup] refusing %s: changed to a non-regular file while copied\n' "${source##*/}" >&2
+        return 1
+    fi
+}
+
 prune_logs() {
     local dir=$1 name index=0
     local -a names=()
@@ -307,6 +331,12 @@ for i in "${!IDS[@]}"; do
         if [[ -n $(tenant_env_plain_secrets "$STATE_DIR/env/$id.env") || -f $STATE_DIR/tls/$id/tls.key ]]; then
             tenant_fail "plaintext secrets in $STATE_DIR/env/$id.env; run: tenant.sh secrets-migrate $id --apply"
         fi
+        if backup_source_unsafe "$(tenant_secrets_path "$id")"; then
+            tenant_fail "encrypted tenant secrets for $id are not a regular file"
+        fi
+        if backup_source_unsafe "$STATE_DIR/tls/$id/tls.key.age"; then
+            tenant_fail "TLS key ciphertext for $id is not a regular file"
+        fi
         tenant_secrets_load "$(tenant_secrets_path "$id")"
         (
         env_file=$STATE_DIR/env/$id.env
@@ -342,10 +372,10 @@ for i in "${!IDS[@]}"; do
         [[ $set_id =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || exit 1
         mkdir -p -- "$ROOT/$id/secrets" || exit 1
         # Replace only ciphertext; never persist the decrypted environment.
-        cp -- "$(tenant_secrets_path "$id")" "$ROOT/$id/secrets/$id.env.age" || exit 1
+        backup_copy_regular "$(tenant_secrets_path "$id")" "$ROOT/$id/secrets/$id.env.age" || exit 1
         rm -f -- "$ROOT/$id/secrets/tls.key.age"
-        if [[ -f $STATE_DIR/tls/$id/tls.key.age ]]; then
-            cp -- "$STATE_DIR/tls/$id/tls.key.age" "$ROOT/$id/secrets/tls.key.age" || exit 1
+        if [[ -e $STATE_DIR/tls/$id/tls.key.age || -L $STATE_DIR/tls/$id/tls.key.age ]]; then
+            backup_copy_regular "$STATE_DIR/tls/$id/tls.key.age" "$ROOT/$id/secrets/tls.key.age" || exit 1
         fi
         read -r -a aws_cmd <<< "${OFFSITE_AWS_CMD:-aws}"
         endpoint=()

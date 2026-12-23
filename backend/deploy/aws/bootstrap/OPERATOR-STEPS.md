@@ -116,6 +116,24 @@ env file, the backup root, the systemd units or the timer: the root timer
 renderer writes it `root:root 0600`, unlike the other `/etc/rpg-mmo` files
 (`root:ubuntu 0640`).
 
+**Upgrade an existing host first.** Bootstraps before the root-only loader
+rendered `/etc/rpg-mmo/tenant-backup.env` as `root:ubuntu 0640`, and
+`backup-tenants.sh` running as root now refuses any mode but `0600` or `0400` and
+any owner but root. Before you update the timer checkout `/opt/rpg-mmo/deploy` (or
+run this phase) on such a host, fix the file, or the next nightly backup fails
+before any work:
+
+```bash
+sudo chown root:root /etc/rpg-mmo/tenant-backup.env && sudo chmod 0600 /etc/rpg-mmo/tenant-backup.env
+sudo stat -c '%U:%G %a' /etc/rpg-mmo/tenant-backup.env   # root:root 600
+```
+
+**The identity stays the deploy account's.** The wrapper passes the `hp-deploy`
+identity path to root, which reads it in place. `tenant/secrets.sh` accepts an
+identity owned by another uid only as root, and only as a regular file that is not
+a symlink and has no group or other bits. Keep it `hp-deploy` 0600; never make a
+root-owned copy of the key.
+
 ## Before `--apply`
 
 1. Deploy the AWS footprint with the CloudFormation template and record the new

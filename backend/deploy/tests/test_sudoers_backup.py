@@ -8,11 +8,13 @@ contract environment, and that bootstrap installs it all root-owned.
 """
 
 import base64
+import io
 import os
 import pathlib
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -612,6 +614,175 @@ class ContainerSudoTests(unittest.TestCase):
         start = next(i for i, line in enumerate(out) if "may run the following commands" in line)
         commands = [line.strip() for line in out[start + 1:] if line.strip()]
         self.assertEqual(commands, ["(root) NOPASSWD: " + WRAPPER_PATH + " " + ARG_PATTERN])
+
+
+# End to end with the REAL closure: bootstrap.sh --apply --phase tenant-backup
+# installs the wrapper, the code copy and the sudoers rule in a throwaway
+# ubuntu:24.04, and hp-deploy then runs the release backup through sudo against
+# a registered fixture tenant whose identity is hp-deploy-owned 0600. No stub
+# replaces backup-tenants.sh, so a root-only rule anywhere on the path (as the
+# identity owner rule was) shows up here. Only age, docker and aws are fakes, on
+# the wrapper's fixed PATH. The fake docker answers `docker info` and fails
+# everything else, so a run that passes step env stops at step postgres.
+# Exit 98: the input tree could not be unpacked; 99: sudo could not be installed.
+E2E_SCRIPT = r"""
+set -u
+mkdir -p /repo && tar -xf - -C /repo || exit 98
+apt-get update -qq >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq sudo >/dev/null 2>&1 || exit 99
+groupadd hp-deploy; useradd --create-home --gid hp-deploy hp-deploy
+bash /repo/backend/deploy/aws/bootstrap/bootstrap.sh --apply --container --phase tenant-backup >/tmp/bootstrap.log 2>&1
+echo "CASE bootstrap rc=$?"; tail -n 20 /tmp/bootstrap.log | sed 's/^/OUT /'
+install -d -m 0755 -o root -g root /opt/fake
+install -m 0644 -o root -g root /repo/fake/fake-age.sh /opt/fake/fake-age.sh
+# Nothing from the checkout stays: the wrapper must run only the installed copy.
+rm -rf /repo
+printf '#!/bin/bash\nexec /bin/bash /opt/fake/fake-age.sh "$@"\n' > /usr/local/bin/age
+printf '#!/bin/bash\nexec /bin/bash /opt/fake/fake-age.sh keygen "$@"\n' > /usr/local/bin/age-keygen
+printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> /var/log/fake-docker.log\n[[ ${1:-} == info ]]\n' > /usr/local/bin/docker
+printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> /var/log/fake-aws.log\nexit 1\n' > /usr/local/bin/aws
+chown root:root /usr/local/bin/age /usr/local/bin/age-keygen /usr/local/bin/docker /usr/local/bin/aws
+chmod 0755 /usr/local/bin/age /usr/local/bin/age-keygen /usr/local/bin/docker /usr/local/bin/aws
+state=/srv/hosting-tenants/backend/deploy/tenant/state
+identity=/home/hp-deploy/.config/rpg-mmo/tenant-secrets/identity
+mkdir -p "$state" && chown -R hp-deploy:hp-deploy /srv/hosting-tenants
+runuser -u hp-deploy -- bash -c '
+  set -e
+  umask 077
+  mkdir -p "$(dirname "$1")" "$2/env" "$2/secrets" "$2/tls/alpha"
+  printf "AGE-SECRET-KEY-E2E-FIXTURE-ONLY\n" > "$1"; chmod 0600 "$1"
+  printf "environment\tdeploy_dir\tcompose_project\tname_prefix\tports\n" > "$2/tenants.tsv"
+  printf "tenant-alpha\t/srv/hosting-tenants/alpha\trpg-t-alpha\tcustom-alpha\t21000\n" >> "$2/tenants.tsv"
+  printf "%s\n" POSTGRES_USER=pg-user POSTGRES_DB=pg-db POSTGRES_GAME_USER=pg-user POSTGRES_GAME_DB=pg-db > "$2/env/alpha.env"
+  printf "%s\n" REDIS_PASSWORD=redis-secret-marker POSTGRES_PASSWORD=pg-secret-marker |
+    /usr/local/bin/age -R /dev/null > "$2/secrets/alpha.env.age"
+  printf "TLS-PRIVATE-marker\n" | /usr/local/bin/age -R /dev/null > "$2/tls/alpha/tls.key.age"
+' _ "$identity" "$state" || { echo 'CASE fixture rc=1'; exit 0; }
+install -d -m 0755 -o root -g root /etc/rpg-mmo
+printf 'TENANT_OFFSITE_S3_BASE=s3://fixture-bucket/tenants\n' > /etc/rpg-mmo/tenant-backup.env
+root=/var/backups/rpg-mmo-tenants
+run_backup() {
+  name=$1
+  rm -rf "$root/runs"
+  out=$(runuser -u hp-deploy -- sudo -n /usr/local/sbin/rpg-tenant-backup --apply --tenant alpha </dev/null 2>&1)
+  rc=$?
+  printf 'CASE %s rc=%s\n' "$name" "$rc"
+  printf '%s\n' "$out" | sed 's/^/OUT /'
+  manifest=$(find "$root/runs" -name '*.tsv' -type f 2>/dev/null | head -n 1)
+  [[ -z $manifest ]] && return
+  sed 's/^/MANIFEST /' "$manifest"
+  log=$(awk -F '\t' '$1 == "alpha" {print $6}' "$manifest")
+  [[ -n $log && -f $root/$log ]] && sed 's/^/LOG /' "$root/$log"
+}
+# Upgrade case: the mode older bootstraps rendered is refused before any work.
+chown root:hp-deploy /etc/rpg-mmo/tenant-backup.env; chmod 0640 /etc/rpg-mmo/tenant-backup.env
+run_backup env-0640
+chown root:root /etc/rpg-mmo/tenant-backup.env; chmod 0600 /etc/rpg-mmo/tenant-backup.env
+# Root still refuses a foreign identity with group bits.
+chmod 0640 "$identity"
+run_backup identity-0640
+chmod 0600 "$identity"
+run_backup identity-0600
+printf 'CASE root-mode rc=0\nOUT %s\n' "$(stat -c '%U:%G %a' "$root")"
+printf 'CASE identity-mode rc=0\nOUT %s\n' "$(stat -c '%U:%G %a' "$identity")"
+printf 'CASE docker-calls rc=0\n'; sed 's/^/OUT /' /var/log/fake-docker.log 2>/dev/null
+printf 'CASE identity-copies rc=0\n'
+grep -rlF AGE-SECRET-KEY-E2E-FIXTURE-ONLY / --exclude-dir=proc --exclude-dir=sys --exclude-dir=dev 2>/dev/null | sed 's/^/OUT /'
+"""
+
+
+def e2e_input_tar():
+    """The public inputs only: the bootstrap tree, the closure and the fake age."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        def add(source, name):
+            info = archive.gettarinfo(str(source), arcname=name)
+            info.uid = info.gid = 0
+            info.uname = info.gname = "root"
+            info.mode = 0o755 if info.isdir() else 0o644
+            with open(source, "rb") as handle:
+                archive.addfile(info, handle)
+
+        for path in sorted(BOOTSTRAP_DIR.rglob("*")):
+            relative = path.relative_to(DEPLOY).as_posix()
+            if path.is_file() and "__pycache__" not in relative and not re.search(r"(^|/)\.env$", relative):
+                add(path, "backend/deploy/" + relative)
+        for relative in CLOSURE:
+            add(DEPLOY / relative, "backend/deploy/" + relative)
+        add(DEPLOY / "tests" / "tenant" / "fake-age.sh", "fake/fake-age.sh")
+    return buffer.getvalue()
+
+
+@unittest.skipUnless(DOCKER, "docker is unavailable (%s); run on a host with a Docker daemon "
+                             "to exercise the real closure" % DOCKER_PROBE_FAILURE)
+class ContainerEndToEndTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        result = subprocess.run([DOCKER, "run", "--rm", "-i", "ubuntu:24.04", "bash", "-c", E2E_SCRIPT],
+                                input=e2e_input_tar(), capture_output=True, timeout=900)
+        if result.returncode == 99:
+            raise unittest.SkipTest("could not install sudo in ubuntu:24.04 (no package network?)")
+        cls.raw = result.stdout.decode(errors="replace") + result.stderr.decode(errors="replace")
+        if result.returncode != 0:
+            raise AssertionError("container exited %d: %s" % (result.returncode, cls.raw))
+        cls.cases = {}
+        name = None
+        for line in result.stdout.decode(errors="replace").splitlines():
+            match = re.fullmatch(r"CASE (\S+) rc=(\d+)", line)
+            if match:
+                name = match.group(1)
+                cls.cases[name] = {"rc": int(match.group(2)), "OUT": [], "MANIFEST": [], "LOG": []}
+                continue
+            for prefix in ("OUT", "MANIFEST", "LOG"):
+                if name and (line == prefix or line.startswith(prefix + " ")):
+                    cls.cases[name][prefix].append(line[len(prefix) + 1:])
+                    break
+
+    def case(self, name):
+        self.assertIn(name, self.cases, self.raw)
+        return self.cases[name]
+
+    def manifest_row(self, name):
+        rows = [line.split("\t") for line in self.case(name)["MANIFEST"] if line.startswith("alpha\t")]
+        self.assertEqual(len(rows), 1, self.case(name))
+        return rows[0]
+
+    def test_bootstrap_installs_the_real_closure(self):
+        self.assertNotIn("fixture", self.cases, self.raw)
+        self.assertEqual(self.case("bootstrap")["rc"], 0, self.case("bootstrap")["OUT"])
+
+    def test_sudo_backup_with_foreign_identity_gets_past_env(self):
+        case = self.case("identity-0600")
+        row = self.manifest_row("identity-0600")
+        # Step env (identity, store decrypt, plaintext check) and step config passed;
+        # the fake docker stops the run at step postgres, as designed.
+        self.assertEqual(row[1:3], ["postgres", "failed"], case)
+        self.assertEqual(case["rc"], 1, case)
+        self.assertFalse(any("identity" in line for line in case["LOG"]), case["LOG"])
+        self.assertTrue(any(line.split()[:1] == ["info"] for line in self.case("docker-calls")["OUT"]),
+                        self.case("docker-calls"))
+
+    def test_root_still_refuses_a_group_readable_identity(self):
+        case = self.case("identity-0640")
+        self.assertEqual(case["rc"], 1, case)
+        self.assertEqual(self.manifest_row("identity-0640")[1:3], ["env", "failed"])
+        self.assertTrue(any("must have no group or other permissions" in line for line in case["LOG"]),
+                        case["LOG"])
+
+    def test_old_env_file_mode_is_refused_before_any_work(self):
+        case = self.case("env-0640")
+        self.assertEqual(case["rc"], 1, case)
+        self.assertEqual(case["MANIFEST"], [], case)
+        self.assertTrue(any("mode 640, expected 0600 or 0400" in line for line in case["OUT"]), case["OUT"])
+
+    def test_modes_and_no_key_copy(self):
+        self.assertEqual(self.case("root-mode")["OUT"], ["root:root 700"])
+        self.assertEqual(self.case("identity-mode")["OUT"], ["hp-deploy:hp-deploy 600"])
+        self.assertEqual(self.case("identity-copies")["OUT"],
+                         ["/home/hp-deploy/.config/rpg-mmo/tenant-secrets/identity"])
+
+    def test_no_secret_in_output_or_logs(self):
+        for marker in ("redis-secret-marker", "pg-secret-marker", "TLS-PRIVATE-marker"):
+            self.assertNotIn(marker, self.raw)
 
 
 if __name__ == "__main__":

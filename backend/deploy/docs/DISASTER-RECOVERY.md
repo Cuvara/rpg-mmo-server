@@ -1608,6 +1608,33 @@ missing file is a refusal too, so the run fails closed before any backup work.
 Messages name a key or a line number, never a value, and the success line only
 counts the keys it loaded. The file is parsed, never sourced.
 
+**Upgrade an existing host before its timer checkout moves to this loader.**
+Older bootstraps rendered `/etc/rpg-mmo/tenant-backup.env` as `root:ubuntu 0640`.
+The root loader refuses that mode, so the nightly `rpg-tenant-backup.service` fails
+from the first run after `/opt/rpg-mmo/deploy` is updated. Fix the file first, then
+update the checkout and rerun phase `tenant-backup`:
+
+```bash
+sudo chown root:root /etc/rpg-mmo/tenant-backup.env && sudo chmod 0600 /etc/rpg-mmo/tenant-backup.env
+sudo stat -c '%U:%G %a' /etc/rpg-mmo/tenant-backup.env   # root:root 600
+```
+
+**The tenant secrets identity is read in place, never copied.** The wrapper points
+root at the deploy account's identity
+(`/home/hp-deploy/.config/rpg-mmo/tenant-secrets/identity`, `hp-deploy` 0600).
+`tenant/secrets.sh` accepts an identity owned by another uid only when the
+effective uid is 0, and then only as a regular file that is not a symlink, has no
+group or other permission bits, and lies outside the code directory and the state
+directory. A non-root caller may still use only an identity it owns. Do not make a
+root-owned copy of the key.
+
+**Ciphertext sources must be regular files.** Root copies the encrypted store
+(`state/secrets/<id>.env.age`) and the TLS key ciphertext
+(`state/tls/<id>/tls.key.age`) from the deploy account's state directory into the
+backup root. If either is a symlink or not a regular file, the tenant fails at step
+`env` and nothing is copied. The copy itself does not follow a symlink swapped in
+after the check.
+
 **Refresh after a merge.** The code copy does not follow the repository. After a
 merge that changes `backup-tenants.sh`, a script it needs, the wrapper or the
 sudoers template, rerun the phase from a clean archive of the merged commit, under
@@ -1631,6 +1658,9 @@ file, the backup root or the timer. Procedure and file layout:
 | `tenant-backup: refusing env file <path>: is a symlink` / `line <n> is malformed` / `key <KEY> is not allowed` / `key <KEY> appears more than once` | Bad file content | Fix the named line or key; do not paste values into tickets |
 | `rpg-tenant-backup: refusing: <path> has an untrusted owner` / `is group- or other-writable` / `is a symlink` / `is not a regular file` | A file or directory of the code copy, or a parent up to `/`, is not root-owned, is writable by others or is a symlink | Rerun phase `tenant-backup`; check who changed the path |
 | `rpg-tenant-backup: refusing: uid <n> is not the owner uid` | The wrapper did not run as root | Call it through `sudo -n`, not directly |
+| `tenant: Tenant secrets identity must have no group or other permissions` (tenant log, step `env`) | The deploy account's identity has group or other bits | `chmod 0600` the identity as `hp-deploy` |
+| `tenant: Tenant secrets identity is missing: <path>` (tenant log, step `env`) | No identity at the wrapper's path, or it is a symlink | Restore the identity file there, as a regular file owned by `hp-deploy` |
+| `tenant: encrypted tenant secrets for <id> are not a regular file` / `TLS key ciphertext for <id> is not a regular file` (tenant log, step `env`) | A symlink or other non-regular file in the tenant state directory | Replace it with the real ciphertext file; check who changed it |
 | `usage: rpg-tenant-backup --apply --tenant <id>` (exit 2) | Arguments are not exactly `--apply --tenant <id>` or the tenant id is invalid | Fix the call |
 | `sudo: a password is required` / `sudo: a terminal is required` | The sudoers rule is missing or the arguments do not match it | Run `sudo -l -U hp-deploy`; rerun phase `tenant-backup` |
 

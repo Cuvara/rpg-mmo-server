@@ -392,6 +392,55 @@ identity_refusal() {
     chmod 600 "$path"
     [[ $(snapshot) == "$before" && ! -e $TENANT_STATE_DIR/env/sample.env ]] && grep -Fq 'identity' "$WORK/stderr"
 }
+# Source the library directly so the effective-uid seam can be redefined after
+# sourcing (it is a function, never an environment variable). The stat shim
+# reports the identity as owned by another uid when SECRETS_FX_FOREIGN_IDENTITY=1.
+identity_config_as() {
+    local effective=$1
+    (
+        cd "$WORK/deploy" || exit 1
+        export DEPLOY_DIR=$WORK/deploy STATE_DIR=$TENANT_STATE_DIR TMPDIR=$WORK/case-$cases
+        # shellcheck source=../../tenant/lib.sh
+        source "$WORK/deploy/tenant/lib.sh"
+        eval "tenant_effective_uid() { printf '%s\\n' '$effective'; }"
+        [[ $(tenant_effective_uid) == "$effective" ]] || exit 3
+        tenant_secrets_config
+        [[ $TENANT_SECRETS_CONFIGURED == 1 && $TENANT_SECRETS_IDENTITY_RESOLVED == "$(realpath -m -- "$TENANT_SECRETS_IDENTITY")" ]]
+    )
+}
+identity_foreign_owner() {
+    local kind=$1 path=$TENANT_SECRETS_IDENTITY secret copies
+    export SECRETS_FX_FOREIGN_IDENTITY=1
+    case "$kind" in
+        root-0600) chmod 600 "$path" ;;
+        root-0640) chmod 640 "$path" ;;
+        root-0604) chmod 604 "$path" ;;
+        root-symlink)
+            ln -s "$path" "$WORK/case-$cases/identity-link" || return 1
+            TENANT_SECRETS_IDENTITY=$WORK/case-$cases/identity-link ;;
+        non-root) chmod 600 "$path" ;;
+    esac
+    export TENANT_SECRETS_IDENTITY
+    case "$kind" in
+        root-0600)
+            expect_exit 0 identity_config_as 0 || return 1
+            # The key is read in place: nothing in the case tree (TMPDIR and
+            # STATE_DIR live there) holds a copy of it.
+            secret=$(grep -m1 '^AGE-SECRET-KEY-' "$path") || return 1
+            copies=$(grep -rlF -- "$secret" "$WORK/case-$cases" || true)
+            [[ -z $copies ]] || { printf 'identity key copied to: %s\n' "$copies"; return 1; } ;;
+        root-0640|root-0604)
+            expect_exit 1 identity_config_as 0 || { chmod 600 "$path"; return 1; }
+            chmod 600 "$path"
+            grep -Fq 'Tenant secrets identity must have no group or other permissions' "$WORK/stderr" ;;
+        root-symlink)
+            expect_exit 1 identity_config_as 0 || return 1
+            grep -Fq 'Tenant secrets identity is missing' "$WORK/stderr" ;;
+        non-root)
+            expect_exit 1 identity_config_as "$(( $(id -u) + 2 ))" || return 1
+            grep -Fq 'Tenant secrets identity must be owned by the effective user' "$WORK/stderr" ;;
+    esac
+}
 runtime_refusal() {
     local kind=$1
     expect_exit 0 bash "$TENANT" provision sample --apply || return 1
@@ -588,6 +637,9 @@ run_case 'start refuses a legacy plaintext env with the exact migration hint' le
 run_case 'compose refuses container creation before secrets are loaded' compose_guard
 run_case 'compose receives file paths without exporting secret values' subshell_environment
 for kind in missing permissions deploy state owner; do run_case "identity refuses $kind" identity_refusal "$kind"; done
+run_case 'root accepts a foreign-owned 0600 identity in place, without a copy' identity_foreign_owner root-0600
+for kind in root-0640 root-0604 root-symlink; do run_case "root refuses a foreign-owned identity: $kind" identity_foreign_owner "$kind"; done
+run_case 'non-root refuses a foreign-owned 0600 identity (direct library call)' identity_foreign_owner non-root
 for kind in mode symlink filesystem owner; do run_case "runtime root refuses $kind" runtime_refusal "$kind"; done
 run_case 'retirement moves ciphertext, removes runtime keys, and reuse reads retired secrets' retire_store
 run_case 'failed env rename preserves the old config and migration can retry' interrupted_migrate before

@@ -178,6 +178,29 @@ missing_store() {
     [[ $STATUS == 1 && $(remote_manifest_count) == 1 ]] || return 1
     grep -Fq $'alpha\tenv\tfailed\t' "$(manifest)"
 }
+# A symlink in the state directory points at a valid ciphertext elsewhere, so
+# only the source check can stop it; a directory stands for any other type.
+unsafe_source() {
+    local kind=$1 source
+    new_case
+    case $kind in
+        secrets-symlink) source=$FX/state/secrets/alpha.env.age ;;
+        tls-symlink|tls-directory) source=$FX/state/tls/alpha/tls.key.age ;;
+    esac
+    mv -- "$source" "$FX/elsewhere.age"
+    case $kind in
+        *-symlink) ln -s -- "$FX/elsewhere.age" "$source" ;;
+        *-directory) mkdir -- "$source" ;;
+    esac
+    run --apply
+    [[ $STATUS == 1 && $(remote_manifest_count) == 1 ]] || return 1
+    [[ -n $(find "$FX/s3/bucket/fixture-bucket/tenants/beta" -name manifest.txt) ]] || return 1
+    [[ ! -e $FX/s3/bucket/fixture-bucket/tenants/alpha ]] || return 1
+    grep -Fq $'alpha\tenv\tfailed\t' "$(manifest)" || return 1
+    [[ -z $(find "$FX/backups/alpha" -name '*.age' 2>/dev/null) ]] || return 1
+    ! grep -Fq custom-alpha "$FX/docker.log" &&
+        grep -Fq 'not a regular file' "$FX/backups/$(awk -F '\t' '$1 == "alpha" {print $6}' "$(manifest)")"
+}
 legacy_tenant() {
     new_case
     rm "$FX/state/secrets/alpha.env.age"
@@ -462,6 +485,9 @@ check 'unknown selected tenant fails before writes' unknown_filter
 check 'offsite failure alerts once and continues' offsite_fails
 check 'ciphertext upload failure fails the tenant backup' secret_upload_fails
 check 'missing encrypted store fails one tenant and continues' missing_store
+for kind in secrets-symlink tls-symlink tls-directory; do
+    check "unsafe ciphertext source ($kind) fails one tenant before any copy and continues" unsafe_source "$kind"
+done
 check 'legacy tenant fails with its migration command while other tenants back up' legacy_tenant
 check 'secrets never enter output, argv logs, manifest or tenant logs' no_secrets
 check 'failed tenant log preserves helper error, is private and is linked from result and manifest' failure_log
