@@ -542,7 +542,7 @@ public sealed class GameMetrics : IDisposable
             _customerRejectTags[i] = With("reason", CustomerRejectReasons[i]);
         _customerCommandsReceived = _meter.CreateCounter<long>(
             "gameserver.commands.customer.received",
-            description: "Customer-range CommandRequests (ADR-36, opcodes 1000-1999) that passed the shared " +
+            description: "Customer-range CommandRequests (ADR-36, opcodes 1000-1999) counted before the shared " +
                          "bucket, registered or not. No opcode label.");
         _customerCommandsAccepted = _meter.CreateCounter<long>(
             "gameserver.commands.customer.accepted",
@@ -550,8 +550,8 @@ public sealed class GameMetrics : IDisposable
         _customerCommandsRejected = _meter.CreateCounter<long>(
             "gameserver.commands.customer.rejected",
             description: "Customer commands answered ok = false, labelled by reason: unknown_opcode, " +
-                         "invalid_payload, rate_limited, unavailable or customer_error (a customer code that " +
-                         "is not a GameplayErrors code). The customer's own code is never a label value.");
+                         "invalid_payload, rate_limited, unavailable or customer_error (a handler Fail code " +
+                         "outside the other four reasons). The customer's own code is never a label value.");
         _customerCommandDuration = _meter.CreateHistogram<double>(
             "gameserver.commands.customer.duration",
             unit: "ms",
@@ -1716,7 +1716,7 @@ public sealed class GameMetrics : IDisposable
     private long _customerRejectedCount;
     private long _customerDurationCount;
 
-    /// <summary>Record a customer-range request that passed the shared bucket.</summary>
+    /// <summary>Record a customer-range request, counted before the shared bucket.</summary>
     public void RecordCustomerCommandReceived()
     {
         Interlocked.Increment(ref _customerReceivedCount);
