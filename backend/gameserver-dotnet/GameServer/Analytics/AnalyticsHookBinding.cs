@@ -4,7 +4,8 @@ namespace GameServer.Analytics;
 
 /// <summary>
 /// The engine side of the SGL custom-event hook (ADR 0004 section 4,
-/// <see cref="AnalyticsHooks"/>): installs the engine sink once at startup and gives the
+/// <see cref="AnalyticsHooks"/>): installs the engine sink and the engine reject sink (which
+/// counts the events <see cref="AnalyticsHooks.Emit"/> drops) once at startup and gives the
 /// custom-event emitter allocation-free access to a <see cref="CustomEventData"/> payload.
 ///
 /// <para>This class is the only engine code that reads <see cref="AnalyticsHooks"/> and
@@ -21,33 +22,36 @@ namespace GameServer.Analytics;
 public static class AnalyticsHookBinding
 {
     /// <summary>Most slots in one <see cref="CustomEventData"/> (ADR 0004 section 3).</summary>
-    public const int MaxSlots = CustomEventData.MaxSlots;
+    public static int MaxSlots => CustomEventData.MaxSlots;
 
     /// <summary>Most serialized data bytes in one custom event (ADR 0004 section 3).</summary>
-    public const int MaxDataBytes = AnalyticsHooks.MaxDataBytes;
+    public static int MaxDataBytes => AnalyticsHooks.MaxDataBytes;
 
     /// <summary>Most serialized bytes of one whole custom event (ADR 0004 section 3).</summary>
-    public const int MaxEventBytes = AnalyticsHooks.MaxEventBytes;
+    public static int MaxEventBytes => AnalyticsHooks.MaxEventBytes;
 
     /// <summary>The SGL default of the reserved envelope bytes.</summary>
-    public const int DefaultEventEnvelopeBytes = AnalyticsHooks.DefaultEventEnvelopeBytes;
+    public static int DefaultEventEnvelopeBytes => AnalyticsHooks.DefaultEventEnvelopeBytes;
 
     /// <summary>Most declared event names per game (ADR 0004 section 3).</summary>
-    public const int MaxEventNames = AnalyticsHooks.MaxEventNames;
+    public static int MaxEventNames => AnalyticsHooks.MaxEventNames;
 
     /// <summary>Most declared data keys per game (ADR 0004 section 3).</summary>
-    public const int MaxDataKeys = AnalyticsHooks.MaxDataKeys;
+    public static int MaxDataKeys => AnalyticsHooks.MaxDataKeys;
 
     /// <summary>True when an engine sink is installed.</summary>
     public static bool IsInstalled => AnalyticsHooks.Sink != null;
 
     /// <summary>
     /// Checks the game's declared allowlists once and, when they are valid, sets the envelope
-    /// reserve and then the sink, so <see cref="AnalyticsHooks.Emit"/> never sees the sink
-    /// before the envelope. On failure nothing is set and no custom event leaves the process.
-    /// May allocate (startup only).
+    /// reserve, then the reject sink, then the sink, so <see cref="AnalyticsHooks.Emit"/> never
+    /// sees the sink before the envelope and never rejects an event uncounted once the sink is
+    /// set. On failure nothing is set and no custom event leaves the process. May allocate
+    /// (startup only).
     /// </summary>
     /// <param name="sink">The engine sink. Not null.</param>
+    /// <param name="rejectSink">The engine reject sink (<see cref="AnalyticsHooks.RejectSink"/>),
+    /// which counts <c>not_allowed</c> and <c>too_large</c> drops. Not null.</param>
     /// <param name="envelopeBytes">Bytes reserved for the event envelope and the
     /// <c>name</c>/<c>data</c> framing (<see cref="AnalyticsHooks.EventEnvelopeBytes"/>); at
     /// least 0 and below <see cref="MaxEventBytes"/>.</param>
@@ -55,12 +59,13 @@ public static class AnalyticsHookBinding
     /// <param name="eventNameCount">The number of declared event names, for the startup log.</param>
     /// <param name="dataKeyCount">The number of declared data keys, for the startup log.</param>
     /// <returns>True when the sink is installed.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="sink"/> or
-    /// <paramref name="errors"/> is null.</exception>
-    public static bool Install(AnalyticsSink sink, int envelopeBytes, List<string> errors,
-        out int eventNameCount, out int dataKeyCount)
+    /// <exception cref="ArgumentNullException"><paramref name="sink"/>,
+    /// <paramref name="rejectSink"/> or <paramref name="errors"/> is null.</exception>
+    public static bool Install(AnalyticsSink sink, AnalyticsRejectSink rejectSink, int envelopeBytes,
+        List<string> errors, out int eventNameCount, out int dataKeyCount)
     {
         ArgumentNullException.ThrowIfNull(sink);
+        ArgumentNullException.ThrowIfNull(rejectSink);
         ArgumentNullException.ThrowIfNull(errors);
 
         // One read each: the customer bodies must return a cached list, and the counts logged
@@ -80,17 +85,20 @@ public static class AnalyticsHookBinding
             return false;
 
         AnalyticsHooks.EventEnvelopeBytes = envelopeBytes;
+        AnalyticsHooks.RejectSink = rejectSink;
         AnalyticsHooks.Sink = sink;
         return true;
     }
 
     /// <summary>
     /// Clears the sink, so <see cref="AnalyticsHooks.Emit"/> returns
-    /// <see cref="AnalyticsEmitResult.NoSink"/> again, and restores the default envelope reserve.
+    /// <see cref="AnalyticsEmitResult.NoSink"/> again, then the reject sink, and restores the
+    /// default envelope reserve.
     /// </summary>
     public static void Uninstall()
     {
         AnalyticsHooks.Sink = null;
+        AnalyticsHooks.RejectSink = null;
         AnalyticsHooks.EventEnvelopeBytes = DefaultEventEnvelopeBytes;
     }
 
@@ -110,9 +118,10 @@ public static class AnalyticsHookBinding
 
     /// <summary>
     /// True when a reject reason is a size limit (drop counter <c>too_large</c>); every other
-    /// reason other than <see cref="AnalyticsRejectReason.None"/> is <c>not_allowed</c>.
+    /// reason other than <see cref="AnalyticsRejectReason.None"/> (including
+    /// <see cref="AnalyticsRejectReason.EntityInvalid"/>) is <c>not_allowed</c>.
     /// </summary>
-    /// <param name="reason">The reason from <see cref="Validate"/>.</param>
+    /// <param name="reason">The reason from <see cref="Validate"/> or the reject sink.</param>
     public static bool IsSizeRejection(AnalyticsRejectReason reason) =>
         reason == AnalyticsRejectReason.DataTooLarge || reason == AnalyticsRejectReason.EventTooLarge;
 

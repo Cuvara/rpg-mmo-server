@@ -91,10 +91,13 @@ If the Unity project is not the repository root, set `UNITY_PROJECT` in `.github
 - The frozen parts of `AnalyticsHooks`: the signatures of `Emit`, `Validate`, `ValidateDeclarations`,
   `DataBytesUpperBound` and the `IsValidName`, `IsValidKey`, `IsValidToken`, `IsAllowedName`, `IsAllowedKey` helpers; the
   type `CustomEventData` and its members; the enums `AnalyticsEmitResult`, `AnalyticsRejectReason` and
-  `CustomEventValueKind`; the `AnalyticsSink` delegate; the `const` limits (`MaxEventNames`, `MaxDataKeys`,
-  `MaxNameLength`, `MaxKeyLength`, `MaxTokenLength`, `MaxDataBytes`, `MaxEventBytes`, `DefaultEventEnvelopeBytes`,
-  `CustomEventData.MaxSlots`); and the `Sink` and `EventEnvelopeBytes` properties, which the engine sets. The limits
-  are the platform's, not yours: they stay `const` on purpose, and the engine enforces them.
+  `CustomEventValueKind` (including the `EntityInvalid` reason, which only `Emit` reports); the `AnalyticsSink` and
+  `AnalyticsRejectSink` delegates; the limits (`MaxEventNames`, `MaxDataKeys`, `MaxNameLength`, `MaxKeyLength`,
+  `MaxTokenLength`, `MaxDataBytes`, `MaxEventBytes`, `DefaultEventEnvelopeBytes`, `CustomEventData.MaxSlots`), which
+  are static properties like every hook value, never `const`; and the `Sink`, `RejectSink` and `EventEnvelopeBytes`
+  properties, which the engine sets once at startup. The limits, the two sinks and their bodies are the platform's,
+  not yours: keep them as shipped, because the engine enforces the limits and counts the rejected events through
+  `RejectSink`.
 - The engine's wire protocol and the server runtime. You cannot change them from here.
 - Banned APIs: the `sgl-scan` check rejects code that is not deterministic or not safe to run on the server (for
   example reflection, file or network access, wall-clock time, unsupervised threads).

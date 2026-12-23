@@ -42,7 +42,8 @@ Back to the [guide index](README.md).
 | `AnalyticsHooks.Validate(string name, in CustomEventData data)` | Runs every check and returns an `AnalyticsRejectReason` (`None` means valid). Allocates nothing. | Frozen |
 | `CustomEventData` | Value type with up to 8 inline slots (key, kind, value). Build it with `AddInteger`, `AddNumber`, `AddBoolean`, `AddToken`. | Frozen |
 | `AnalyticsHooks.Sink` | Delegate the **engine** sets once at startup. `null` on the Unity client and in tests. | Engine (frozen) |
-| `AnalyticsHooks.Max*` constants | The limits (next section). | Platform (frozen, `const`) |
+| `AnalyticsHooks.RejectSink` | Delegate (`AnalyticsRejectSink`) the **engine** sets once at startup, to count the events `Emit` rejects, with the reason. `null` on the Unity client and in tests. | Engine (frozen) |
+| `AnalyticsHooks.Max*`, `CustomEventData.MaxSlots` | The limits (next section). Static properties, not `const`. | Platform (frozen) |
 
 The engine calls your allowlist properties once at startup. It does not call `Emit`; your rules do.
 
@@ -50,11 +51,13 @@ The engine calls your allowlist properties once at startup. It does not call `Em
 
 `Emit` checks in this order and stops at the first answer:
 
-1. `Sink` is `null`: returns `AnalyticsEmitResult.NoSink` and does nothing. It does not validate. This is the result on
-   the Unity client and in every test that does not set a sink. Shared code that the client replays for prediction
-   therefore cannot produce events.
-2. `entityId` is null or empty, or `Validate(name, data)` is not `None`: returns `Rejected`.
-3. Otherwise it hands the event to the engine sink and returns what the sink returns.
+1. `Sink` is `null`: returns `AnalyticsEmitResult.NoSink` and does nothing. It does not validate and does not call
+   `RejectSink`. This is the result on the Unity client and in every test that does not set a sink. Shared code that
+   the client replays for prediction therefore cannot produce events.
+2. `entityId` is null or empty: tells `RejectSink` (when set) the reason `EntityInvalid` and returns `Rejected`.
+3. `Validate(name, data)` is not `None`: tells `RejectSink` (when set) that reason and returns `Rejected`.
+4. Otherwise it hands the event to the engine sink and returns what the sink returns. `RejectSink` is not called, even
+   when the sink itself returns `Rejected` or `RateLimited`: the engine counts those on its own.
 
 | Result | Meaning |
 |--------|---------|
@@ -86,7 +89,8 @@ exist for safety, and you will rarely meet them.
 
 ### Why an `Emit` is rejected
 
-`Emit` returns only `Rejected`. To learn the reason in a test or while you build the event, call `Validate`:
+`Emit` returns only `Rejected`; the engine learns the reason through `RejectSink`. To learn it in a test or while you
+build the event, call `Validate` (or set your own `RejectSink` in a test):
 
 | `AnalyticsRejectReason` | Cause |
 |-------------------------|-------|
@@ -100,6 +104,7 @@ exist for safety, and you will rarely meet them.
 | `TokenInvalid` | A `token` value does not match the token pattern (null, empty, uppercase, space, too long, ...). |
 | `DataTooLarge` | `DataBytesUpperBound(data)` is above 512. |
 | `EventTooLarge` | Envelope reserve + name + data is above 1024. |
+| `EntityInvalid` | `entityId` is null or empty. Only `Emit` reports it (through `RejectSink`); `Validate` never returns it. |
 
 The engine counts every drop by reason (`not_allowed`, `too_large`, `no_sink`, `rate_session`, `rate_process`,
 `queue_full`, `publish_failed`). Those counters are a platform metric; your code does not read them.
@@ -328,7 +333,7 @@ change (see "Updating from the engine" in [`SglTools/README.md`](../../README.md
 
 - [ ] No personal data in any event name, key or value.
 - [ ] Names and keys match the patterns, appear in the allowlists, and stay within 32 names and 32 keys.
-- [ ] Only the two allowlist property bodies changed in `AnalyticsHooks.cs`. No signature, enum, delegate or `const` limit changed.
+- [ ] Only the two allowlist property bodies changed in `AnalyticsHooks.cs`. No signature, enum, delegate, limit, `Sink` or `RejectSink` changed, and no `const` was added.
 - [ ] `Emit` is called once per event, on the server path, and its result is not used in simulation logic.
 - [ ] A new test in `SglTools/Shared.GameLogic.Tests/` passes, including `ValidateDeclarations`.
 - [ ] `bash SglTools/sgl-golden.sh --check` passes (vectors unchanged).
