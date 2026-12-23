@@ -25,7 +25,7 @@ usage() {
 Usage: bootstrap.sh [--dry-run|--apply] [--force] [--container] [--phase NAME]...
                     [--env-file DEST=PRIVATE_FILE] [--render-env TEMPLATE=DEST]
 
-Phases: packages docker sysctl users sudoers files checkout env systemd tls runner platform
+Phases: packages docker sysctl users sudoers files tenant-backup checkout env systemd tls runner platform
 The default is --dry-run and all phases. --apply is required for changes.
 --container skips Docker Engine, swap/sysctl activation, systemd and runners.
 Runtime-only inputs include RPG_DEPLOY_KEY_FILE, RPG_HOST_NAME,
@@ -331,6 +331,45 @@ phase_files() {
   write_file /home/ghrunner/hooks/job-completed.sh 0755 ghrunner ghrunner $'#!/bin/bash\ndocker builder prune -f --keep-storage 2gb >/dev/null 2>&1 || true\ndocker image prune -f >/dev/null 2>&1 || true\nexit 0'
 }
 
+# Root-owned copy of the tenant backup code, relative to backend/deploy. Keep in
+# sync with CLOSURE in host/rpg-tenant-backup.
+TENANT_BACKUP_LIB=/usr/local/lib/rpg-tenant-backup
+TENANT_BACKUP_CLOSURE=(
+  tenant/backup-tenants.sh
+  tenant/lib.sh
+  tenant/secrets.sh
+  db/backup.sh
+  db/redis-backup.sh
+  db/offsite-backup.sh
+  monitoring/notify.sh
+)
+
+# The platform transport runs as hp-deploy, which owns /srv/hosting-tenants.
+# sudo must never execute code hp-deploy can write, so the deploy account gets
+# one sudoers rule for a root-owned wrapper that runs this root-owned copy.
+# Touches only the copy, the wrapper and /etc/sudoers.d/rpg-tenant-backup, so
+# it can run alone; a rerun overwrites all three (refresh after a merge).
+phase_tenant_backup() {
+  note 'phase root-owned tenant backup wrapper, code copy and sudoers rule'
+  ensure_root
+  local template="$SCRIPT_DIR/templates/sudoers-tenant-backup" relative directory
+  [[ -f $template ]] || die "template is missing: $template"
+  [[ -f $SCRIPT_DIR/host/rpg-tenant-backup ]] || die "source file is missing: $SCRIPT_DIR/host/rpg-tenant-backup"
+  for relative in "${TENANT_BACKUP_CLOSURE[@]}"; do
+    [[ -f $REPO_ROOT/backend/deploy/$relative ]] || die "source file is missing: $REPO_ROOT/backend/deploy/$relative"
+  done
+  ensure_dir "$TENANT_BACKUP_LIB" 0755 root root
+  for directory in tenant db monitoring; do
+    ensure_dir "$TENANT_BACKUP_LIB/$directory" 0755 root root
+  done
+  for relative in "${TENANT_BACKUP_CLOSURE[@]}"; do
+    copy_file "$REPO_ROOT/backend/deploy/$relative" "$TENANT_BACKUP_LIB/$relative" 0644 root root
+  done
+  copy_file "$SCRIPT_DIR/host/rpg-tenant-backup" /usr/local/sbin/rpg-tenant-backup 0755 root root
+  install_sudoer rpg-tenant-backup "$(<"$template")"
+  action visudo -c
+}
+
 phase_checkout() {
   note 'phase rpg-mmo-server checkout'
   ensure_root
@@ -365,6 +404,9 @@ phase_checkout() {
 env_owner() {
   ENV_MODE=0600 ENV_OWNER=root ENV_GROUP=root
   case $1 in
+    # Offsite settings for the root tenant backup: root only (backup-tenants.sh
+    # refuses any other owner or a mode other than 0600/0400).
+    /etc/rpg-mmo/tenant-backup.env) ;;
     /etc/rpg-mmo/*) ENV_MODE=0640; ENV_GROUP=ubuntu ;;
     /etc/rpg-meta-deploy.conf) ENV_MODE=0644 ;;
     /home/ubuntu/studio-hub/.env|/home/ubuntu/rpg-mmo-server/backend/deploy/.env) ENV_OWNER=ubuntu; ENV_GROUP=ubuntu ;;
@@ -705,7 +747,7 @@ while (($#)); do
 done
 
 for phase in "${PHASES[@]}"; do
-  case $phase in all|packages|docker|sysctl|users|sudoers|files|checkout|env|systemd|tls|runner|platform) ;;
+  case $phase in all|packages|docker|sysctl|users|sudoers|files|tenant-backup|checkout|env|systemd|tls|runner|platform) ;;
     *) die "unknown phase: $phase" ;;
   esac
 done
@@ -718,6 +760,7 @@ phase_selected users && phase_users
 phase_selected checkout && phase_checkout
 phase_selected env && phase_env
 phase_selected files && phase_files
+phase_selected tenant-backup && phase_tenant_backup
 phase_selected sudoers && phase_sudoers
 phase_selected systemd && phase_systemd
 phase_selected tls && phase_tls

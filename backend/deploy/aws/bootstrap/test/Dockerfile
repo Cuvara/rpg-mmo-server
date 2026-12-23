@@ -9,5 +9,10 @@ COPY backend/deploy/host /repo/backend/deploy/host
 COPY backend/deploy/systemd /repo/backend/deploy/systemd
 COPY backend/deploy/meta-deploy.sh /repo/backend/deploy/meta-deploy.sh
 COPY backend/deploy/tls/make-self-signed.sh /repo/backend/deploy/tls/make-self-signed.sh
+# Tenant backup code closure for the tenant-backup phase. Copy the scripts by
+# name so no tenant state or local env file in the checkout reaches the image.
+COPY backend/deploy/tenant/backup-tenants.sh backend/deploy/tenant/lib.sh backend/deploy/tenant/secrets.sh /repo/backend/deploy/tenant/
+COPY backend/deploy/db/backup.sh backend/deploy/db/redis-backup.sh backend/deploy/db/offsite-backup.sh /repo/backend/deploy/db/
+COPY backend/deploy/monitoring/notify.sh /repo/backend/deploy/monitoring/notify.sh
 RUN bash backend/deploy/aws/bootstrap/test/run-dry-run.sh
 CMD ["bash", "backend/deploy/aws/bootstrap/bootstrap.sh", "--dry-run"]

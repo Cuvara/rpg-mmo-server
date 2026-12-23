@@ -23,7 +23,7 @@ bash backend/deploy/aws/bootstrap/bootstrap.sh --dry-run
 bash backend/deploy/aws/bootstrap/bootstrap.sh --apply --phase packages --phase docker --phase sysctl --phase users
 bash backend/deploy/aws/bootstrap/bootstrap.sh --apply --phase checkout
 bash backend/deploy/aws/bootstrap/bootstrap.sh --apply --phase env
-bash backend/deploy/aws/bootstrap/bootstrap.sh --apply --phase files --phase sudoers --phase systemd --phase tls --phase platform
+bash backend/deploy/aws/bootstrap/bootstrap.sh --apply --phase files --phase tenant-backup --phase sudoers --phase systemd --phase tls --phase platform
 # Run the runner phase only after the group restrictions and rootless setup below.
 bash backend/deploy/aws/bootstrap/bootstrap.sh --apply --phase runner
 ```
@@ -40,6 +40,71 @@ The `hp-deploy-tenant-tls` sudoers rule deliberately reproduces the captured
 VM's unrestricted `chown 65532:65532 *` permission. `hp-deploy` already belongs
 to the root-equivalent docker group; review both permissions together when
 hardening the host instead of treating this chown rule as a tenant boundary.
+
+## Tenant backup wrapper (`tenant-backup` phase)
+
+The hosting platform takes a backup before each tenant release. Its transport
+runs as `hp-deploy`, but the tenant backup root `/var/backups/rpg-mmo-tenants`
+is `root:root 0700` and the offsite settings live in the root-only
+`/etc/rpg-mmo/tenant-backup.env` (`root:root 0600`). Neither changes: the
+directory is never made group-writable and the offsite settings are never
+copied to `hp-deploy`. Instead the platform calls exactly:
+
+```bash
+sudo -n /usr/local/sbin/rpg-tenant-backup --apply --tenant <id>
+```
+
+The `tenant-backup` phase installs three things and touches no other path:
+
+| Path | Owner and mode | Source |
+|------|----------------|--------|
+| `/usr/local/lib/rpg-tenant-backup/` | dirs `root:root 0755`, files `root:root 0644` | `backend/deploy/{tenant/backup-tenants.sh,tenant/lib.sh,tenant/secrets.sh,db/backup.sh,db/redis-backup.sh,db/offsite-backup.sh,monitoring/notify.sh}`, same layout |
+| `/usr/local/sbin/rpg-tenant-backup` | `root:root 0755` | `host/rpg-tenant-backup` |
+| `/etc/sudoers.d/rpg-tenant-backup` | `root:root 0440` | `templates/sudoers-tenant-backup`, checked with `visudo -c -f` before install and `visudo -c` after |
+
+The sudoers rule is the single line
+
+```
+hp-deploy ALL=(root) NOPASSWD: /usr/local/sbin/rpg-tenant-backup ^--apply --tenant [a-z0-9][a-z0-9-]*$
+```
+
+The argument part is a sudo 1.9.10+ regular expression that must match the
+whole argument string, so `hp-deploy` can run nothing else as root, as nobody
+else, and with no other arguments. The wrapper checks again: exactly
+`--apply --tenant <id>` with the tenant id rule of `backup-tenants.sh`, run as
+root, and every file of the code copy and every directory from it up to `/`
+owned by root, not group- or other-writable and not a symlink. It then runs
+`/usr/local/lib/rpg-tenant-backup/tenant/backup-tenants.sh` under `env -i` with
+a fixed `PATH`, `HOME`, `LANG`, `TENANT_BACKUP_ENV_FILE`, `TENANT_STATE_DIR`
+(the platform's tenant state) and `TENANT_SECRETS_IDENTITY` (the `hp-deploy`
+tenant secrets identity). The caller sets no variable.
+
+**Why a root-owned copy.** The platform tree `/srv/hosting-tenants` belongs to
+`hp-deploy`. A rule that pointed at a script in that tree would let `hp-deploy`
+edit the script and then run any code as root. sudo therefore only ever runs
+code that root owns; the tenant state the copy reads stays data.
+
+The copy does not follow the platform tree or the operator checkout by itself.
+**Refresh it after every merge that changes a file of the closure** (or the
+wrapper or the sudoers template), from a clean archive of the merged commit,
+under a short deploy hold:
+
+```bash
+git archive --format=tar --prefix=rpg-mmo-server/ <commit> > /tmp/rpg-tenant-backup.tar
+# On the VM, as root, in an empty private directory:
+tar -xf rpg-tenant-backup.tar
+bash rpg-mmo-server/backend/deploy/aws/bootstrap/bootstrap.sh --dry-run --phase tenant-backup
+bash rpg-mmo-server/backend/deploy/aws/bootstrap/bootstrap.sh --apply --phase tenant-backup
+sudo -l -U hp-deploy   # lists the wrapper rule; nothing else is new
+```
+
+The rerun overwrites the copy, the wrapper and the rule. It does not touch the
+env file, the backup root, the systemd units or the timer: the root timer
+`rpg-tenant-backup.service` keeps running the operator checkout with its
+`EnvironmentFile=`. Render the env file with
+`--render-env tenant-backup.env.example=/etc/rpg-mmo/tenant-backup.env`; the
+renderer writes it `root:root 0600`, unlike the other `/etc/rpg-mmo` files
+(`root:ubuntu 0640`).
 
 ## Before `--apply`
 
@@ -243,7 +308,8 @@ wsl.exe -e bash -c 'shellcheck backend/deploy/aws/bootstrap/bootstrap.sh backend
 ```
 
 The Dockerfile runs a complete dry run and real container-safe package, user,
-sudoers and file installation, followed by a rerun. It prints explicit `SKIP`
+sudoers, file and tenant-backup installation, followed by a rerun and a check
+of the wrapper, code copy and sudoers rule ownership, modes and listing. It prints explicit `SKIP`
 lines for engine/daemon, systemd activation, swap/sysctl and runners. It cannot
 prove EC2 IAM, S3, GitHub registration, rootless Docker, TLS/ACME reachability,
 data restore or a cutover. The bootstrap script makes no AWS API calls.
