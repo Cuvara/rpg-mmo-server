@@ -9,8 +9,8 @@ namespace Shared.GameLogic
     /// </summary>
     public static class SglIdentity
     {
-        public const string Id = "sgl1-sha256:76940bea4dde2f61688823d5b1fa0333d298b3364f786f425eb87de757f896b5";
-        public const string Version = "0.11.0";
+        public const string Id = "sgl1-sha256:c3025fe396c73827ff0fe8066e30bb57caace3a7539e38cbca366b8dcf8fdbc3";
+        public const string Version = "0.12.0";
         public const string EngineContract = "0.2";
     }
 }

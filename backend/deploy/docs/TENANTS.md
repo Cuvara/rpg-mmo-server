@@ -74,7 +74,8 @@ reapplies the game-state role and starts the writers again. See [Restore a tenan
 | `tenant/state/retired/<id>.tls/` | Certificate directory of a deprovisioned tenant (`tls.crt`, `tls.key.age`), kept so `--reuse-secrets` restores the same pin (gitignored) |
 | `tenant/state/volumes/<id>.anonymous` | Ledger of the tenant's anonymous Docker volumes (one 64-hex name per line, mode 600, gitignored); see [Anonymous volumes](#anonymous-volumes) |
 | `tenant/state/purged/<id>.json` | Latest purge record of a tenant (mode 600 file in a 0700 directory, gitignored, no secrets); a later lifecycle archives it as `<id>.<UTC>.json`; see [Purge a tenant](#purge-a-tenant) |
-| `tenant/watch/<id>.targets` | Watch target file of a started tenant: one `<service> <port> <path>` line per service, mode 0644, no secret (gitignored). See [Decision](#decision-how-a-tenant-is-watched) |
+| `tenant/watch/<id>.targets` | Watch target file of a started tenant: one `<service> <port> <path>` line per service, mode 0644, no secret (gitignored). The host tenant-watch probe reads this file. See [Decision](#decision-how-a-tenant-is-watched) |
+| `tenant/watch/<id>.json` | Prometheus file_sd target groups generated from the same registry, mode 0644; the host-network `tenant-scrape` agent (`monitoring/prometheus-tenant.yaml`) reads this file. Written by `start --apply`, removed by `stop`, `deprovision --apply` and `purge --apply`. |
 | `monitoring/tenant-watch.sh` | The host probe that reads the target files; runs as the `tenant-watch` compose service |
 | `tenant/state/.lock/` | Lock directory held during `--apply` operations; contains `pid` (informational) |
 | `tls/make-self-signed.sh` | Generates the tenant certificate and key; provision calls it |
@@ -445,7 +446,7 @@ tenant/tenant.sh purge <id> --waiver <waiver-id> --json   # one JSON object on s
 | Runtime directory | `$TENANT_RUNTIME_DIR/<id>` (the tmpfs TLS key), if present |
 | Registry row | Already removed by `deprovision`; the plan reports it as `absent` and purge refuses if it reappears |
 | Local backup copies | `<TENANT_BACKUP_ROOT>/<id>/` (default `/var/backups/rpg-mmo-tenants`) and this tenant's rows in the shared run manifests `<root>/runs/*.tsv`; the header and other tenants' rows stay, including when the tenant id is `tenant` |
-| Watch file | `tenant/watch/<id>.targets` (`TENANT_WATCH_DIR`), if present |
+| Watch files | `tenant/watch/<id>.targets` and `tenant/watch/<id>.json` (`TENANT_WATCH_DIR`), if present |
 
 **What it keeps.** Release history `state/history/<id>.tsv`: it holds image references and never env contents, so it carries no secret and is retained as the tenant's deploy trail. The rotation log `state/history/<id>.secrets.tsv` is retained for the same reason: key names and results only, no values. Off-host sets also carry the encrypted secret store (`secrets/<id>.env.age`, `secrets/tls.key.age`); like the dumps they stay until the bucket lifecycle expires them, and the recovery key still opens them until then.
 **Off-host backup sets are not deleted**: the backup role has no delete permission (see
@@ -1442,10 +1443,8 @@ UDP port. The dry run does the same checks and writes nothing.
 
 ### Watch and other limits of the Standard tier
 
-- **Watch covers `map_01` only.** `start --apply` writes one `gameserver` target (the `map_01` metrics port) and
-  `tenant-watch` emits one series per `(tenant, service)`; a second `gameserver` line would duplicate a series.
-  A dead `map_02` server pages nobody. Following up needs a change in `monitoring/tenant-watch.sh`, which this
-  work did not make.
+- **Watch covers both maps for Standard.** `start --apply` writes `gameserver-map02` for the second map;
+  tenant-watch probes it and file_sd maps it to the `gameserver` service label.
 - **Capacity is not measured.** Two map servers loaded at once on one host is still open (TIER-SIZING.md, 3.2
   closing run 2). Do not quote a player ceiling or a tier CCU for a Standard tenant.
 
@@ -1997,7 +1996,7 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_FIREWALL_CIDR` | `0.0.0.0/0`; IPv4 source range of the three rules |
 | `TENANT_FIREWALL_REGION` | unset; AWS region passed as `--region`; when set must match `^[a-z0-9-]+$`, otherwise exits `2` before env writes or AWS calls |
 | `TENANT_AWS_BIN` | `aws`; AWS CLI executable (tests point it at a stub) |
-| `TENANT_WATCH_DIR` | `<deploy>/tenant/watch`; directory of the `<id>.targets` files. `tenant.sh` writes it and the platform `tenant-watch` service mounts it, so both must use the same path |
+| `TENANT_WATCH_DIR` | `<deploy>/tenant/watch`; directory of `<id>.targets` and `<id>.json`. `tenant.sh` writes it; the platform tenant-watch probe and tenant Prometheus scraper must use the same path |
 | `TENANT_IMAGE_KEEP` | `3` live images kept per tenant (`deploy`); integer `>= 1` |
 | `TENANT_OFFSITE_S3_BASE` | required for backup/restore; `s3://bucket/prefix`; restore appends `/<id>` and replaces ambient `OFFSITE_S3_URI` |
 | `TENANT_SECRETS_IDENTITY`, `TENANT_SECRETS_RECIPIENTS_FILE`, `TENANT_AGE_CMD`, `TENANT_AGE_KEYGEN_CMD`, `TENANT_RUNTIME_DIR`, `TENANT_RUNTIME_FS_CHECK` | age identity and recovery recipients, age commands and the tmpfs runtime root; defaults and rules in [Operator commands](#operator-commands) |
@@ -2074,40 +2073,60 @@ Options:
 - **(b) A `/status` probe per tenant**, run by the platform monitoring stack.
 - **(c) An operator checklist**: a person looks at `tenant.sh status` on a schedule.
 
-**Chosen: (b), as a host-network probe that writes a node-exporter textfile.**
+**Chosen: host-network monitoring combining file_sd scraping with a host-network probe.**
 
-- Tenant metrics ports bind `127.0.0.1` (#560). The platform Prometheus container sits on its own
-  compose network and cannot reach them. (a) would need Prometheus to join every tenant network
-  or the binds to widen; both break the isolation between tenants and between a tenant and the platform
-  (#560, `TENANT-ISOLATION.md`). The probe uses `network_mode: host`, so it reaches the loopback ports
-  without any of that.
-- It reuses the pinned `node-exporter` image and the existing `node` scrape. Prometheus gets no new job,
-  no per-tenant config and no reload when a tenant comes or goes.
+- Tenant metrics ports bind `127.0.0.1` (#560). Host networking lets the scraper and probe reach those
+  ports without widening binds or joining tenant networks (#560, `TENANT-ISOLATION.md`).
+- The host Prometheus scraper uses generated `<id>.json` file_sd files. It runs with host networking, so
+  loopback-only tenant metrics remain private and no tenant port is published. The `.targets` file remains
+  the input to the pinned `node-exporter` tenant-watch probe.
 - It needs no secret and opens no port: `/status` and `/metrics` are unauthenticated loopback
   endpoints, and the probe publishes nothing.
-- (a) is rejected for the reach and isolation reason above. (c) is rejected because it does not page.
+- An operator checklist alone is rejected because it does not page.
 
 Lifecycle:
 
-| Verb | Effect on `tenant/watch/<id>.targets` |
+| Verb | Effect on `tenant/watch/<id>.targets` and `<id>.json` |
 |------|---------------------------------------|
 | `provision` | None. A provisioned tenant that never started is not watched (it would page as down) |
 | `start --apply` | Written, after compose `up -d` succeeds. A failure to write prints a warning and does not undo the start |
 | `stop --apply` | Removed, before compose `down`, so a deliberate stop does not page |
 | `deprovision` | Removed with `--apply`, together with the registry row |
 
+A tier upgrade does not rewrite the watch files, and a tenant started before the Nakama and file_sd
+change has no `<id>.json`: the `gameserver-map02` target of an upgraded tenant, and every target of an
+older tenant, appear only at the next `start --apply`. Until then that tenant is not scraped by
+`tenant-scrape`. Stop and purge remove both files; any path that leaves them behind at purge time is
+cleaned by `purge --apply`, so a reallocated port block cannot inherit another tenant's labels.
+
 `tenant.sh status` prints `Watch: on|off` and `--json` has `"watched"`. The dry run of `start`, `stop` and
-`deprovision` prints the file path that would be written or removed.
+`deprovision` prints both file paths that would be written or removed.
 
 Target file format, one line per service, fields separated by one space:
 
 ```text
-gameserver 20012 /status
-gateway 20003 /metrics
+gameserver 20003 /status
+gateway 20001 /metrics
+nakama 20010 /metrics
 ```
 
-The ports are the tenant's allocated `GAMESERVER_METRICS_PORT` and `GATEWAY_METRICS_PORT`. Malformed lines
-and ids are logged and skipped by the probe.
+Standard tier (20-port row) appends `gameserver-map02 20019 /status`; Starter uses the three lines above.
+The ports are the tenant's allocated metrics ports (`GAMESERVER_METRICS_PORT`, `GATEWAY_METRICS_PORT`,
+`NAKAMA_METRICS_PORT`, and standard `GAMESERVER_MAP02_METRICS_PORT`). `tenant_watch_register` writes
+`<id>.targets` and `<id>.json` with a separate atomic rename for each; JSON groups carry `tenant`, `stack` (`rpg-t-<id>`) and `service`
+labels. `gameserver-map02` maps to service `gameserver` in file_sd. Malformed lines and ids are logged and
+skipped by the probe. `.targets` remains space-separated `service port path`, without comments.
+The file_sd JSON array is generated from those same lines, with one group per target, for example:
+
+```json
+[{"targets":["127.0.0.1:20003"],"labels":{"tenant":"example","stack":"rpg-t-example","service":"gameserver","__metrics_path__":"/metrics"}}]
+```
+
+All JSON scrape paths are `/metrics`; `/status` is only the game server liveness probe path. Game server
+metrics already carry `map_id` to distinguish maps. The generator rejects unknown services, invalid ports,
+tenant ids outside `^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$`, and projects other than `rpg-t-<id>`.
+Both files are published by temp-file rename with mode 0644, removed on stop/deprovision, and their paths
+are printed without writes in dry runs. The tenant scraper reads `*.json`; tenant-watch reads `*.targets`.
 
 The probe runs as the `tenant-watch` service in its **own** compose profile, opt-in per tenant host
 (`docker compose --profile monitoring --profile tenant-watch up -d`). It is not in `monitoring`: the CD stack

@@ -1,0 +1,37 @@
+# CI window before session 5 (rule from the run lead): GO 2026-12-22T19:24:25Z, cap 40 min, controller start 2026-12-22T20:05:10Z
+# one line per 45 s poll: UTC, org runners cuvara-vm-1/2 status and busy, queued workflow runs summed over Cuvara repos
+2026-12-22T19:24:59Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:25:24Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:27:08Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:28:14Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:29:20Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:30:24Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:31:29Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:32:34Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=3
+2026-12-22T19:33:40Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:35:25Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:36:40Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:37:47Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:38:59Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:40:06Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:41:12Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:42:17Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:43:29Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:44:45Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:46:09Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=2
+2026-12-22T19:47:14Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:48:18Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:49:26Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:50:30Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:51:35Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:52:39Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:53:43Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:54:50Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=1
+2026-12-22T19:55:56Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=8
+2026-12-22T19:57:06Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=8
+2026-12-22T19:58:24Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=8
+2026-12-22T19:59:58Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=8
+2026-12-22T20:01:05Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=8
+2026-12-22T20:02:11Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=8
+2026-12-22T20:03:20Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=8
+2026-12-22T20:04:48Z runners=cuvara-vm-1:online:busy=true,cuvara-vm-2:offline:busy=false queued=8

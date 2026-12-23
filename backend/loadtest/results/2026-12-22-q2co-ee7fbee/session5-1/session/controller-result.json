@@ -1,0 +1,17 @@
+{
+  "at": "2026-12-22T17:29:17.209357+00:00",
+  "controller": "STOPPED",
+  "reason": "remote exit 255: ssh: connect to host <identifier> port 22: Connection timed out\r\n",
+  "runs": [],
+  "cleanup_errors": [
+    {
+      "step": "final-vm-facts",
+      "error": "remote exit 255: ssh: connect to host <identifier> port 22: Connection timed out\r\n"
+    },
+    {
+      "step": "hold-clear",
+      "error": "remote exit 255: ssh: connect to host <identifier> port 22: Connection timed out\r\n"
+    }
+  ],
+  "note": "no verdict here (A3.2); validity and rules are in analyze5.py output and the record"
+}

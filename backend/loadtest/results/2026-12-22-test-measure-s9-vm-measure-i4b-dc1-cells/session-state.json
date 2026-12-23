@@ -1,0 +1,48 @@
+{
+  "initial_instances": {
+    "i-0e0b34428ab071e3c": "running",
+    "i-06c39713c4bc8202d": "stopped"
+  },
+  "hold_file": "/var/lib/rpg-deploy-control/deploy-hold",
+  "hold_acquired": false,
+  "generator_started": true,
+  "attempt": 1,
+  "prepare_utc": "2026-12-22T18:07:53Z",
+  "hold_renewals": 0,
+  "cells_done": [
+    "dc0",
+    "dc1a",
+    "dc1b",
+    "dc1c",
+    "dc1d"
+  ],
+  "series_stopped": null,
+  "invalid_pending": null,
+  "prepared": true,
+  "run_window_start_utc": "2026-12-22T18:09:42Z",
+  "hold_cleared_utc": "2026-12-22T19:19:05Z",
+  "final_instances": {
+    "i-0e0b34428ab071e3c": "running",
+    "i-06c39713c4bc8202d": "stopped"
+  },
+  "run_window_end_utc": "2026-12-22T19:20:10Z",
+  "cleanup_verified": true,
+  "ssh_rule_checks": [
+    {
+      "group_id": "sg-028ae3cac9bf9e296",
+      "rule_ids": [
+        "sgr-091749e9d737bae1d"
+      ],
+      "group_rules_observed": 9,
+      "remaining": []
+    },
+    {
+      "group_id": "sg-0ba3b602ecdcea981",
+      "rule_ids": [
+        "sgr-003fbd35db457d9b1"
+      ],
+      "group_rules_observed": 2,
+      "remaining": []
+    }
+  ]
+}

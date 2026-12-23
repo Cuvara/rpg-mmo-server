@@ -1,0 +1,9 @@
+{
+  "at": "2026-12-22T20:23:08.542404+00:00",
+  "event": "run-invalid",
+  "run": "q2co-20261222-s5-B-r1",
+  "reasons": [
+    "3.5 map01: overrun increment straddles a window edge"
+  ],
+  "repeat": true
+}

@@ -83,6 +83,8 @@ new_case() {
     printf 'beta-player-data\n' > "$TENANT_BACKUP_ROOT/beta/meta/meta.dump"
     printf 'alpha-watch\n' > "$TENANT_WATCH_DIR/alpha.targets"
     printf 'beta-watch\n' > "$TENANT_WATCH_DIR/beta.targets"
+    printf '[{"targets":["127.0.0.1:20001"],"labels":{"tenant":"alpha"}}]\n' > "$TENANT_WATCH_DIR/alpha.json"
+    printf '[{"targets":["127.0.0.1:20101"],"labels":{"tenant":"beta"}}]\n' > "$TENANT_WATCH_DIR/beta.json"
     printf 'tenant\tstep\tresult\toffsite_set_id\tlocal_dumps\tlog_file\nalpha\toffsite\tsuccess\t20261215T010203Z\tmeta/a.dump\talpha/logs/a.log\nbeta\toffsite\tsuccess\t20261215T020304Z\tmeta/b.dump\tbeta/logs/b.log\n' > "$TENANT_BACKUP_ROOT/runs/run.tsv"
     : > "$TENANT_BACKUP_ROOT/.backup-tenants.lock"
     python3 - "$PURGE_FX/export" <<'PY'
@@ -111,7 +113,7 @@ PY
 }
 isolated() {
     [[ -f $TENANT_STATE_DIR/env/beta.env && -f $TENANT_STATE_DIR/volumes/beta.anonymous &&
-       -f $TENANT_BACKUP_ROOT/beta/meta/meta.dump && -f $TENANT_WATCH_DIR/beta.targets &&
+       -f $TENANT_BACKUP_ROOT/beta/meta/meta.dump && -f $TENANT_WATCH_DIR/beta.targets && -f $TENANT_WATCH_DIR/beta.json &&
        -f $PURGE_FX/volumes/rpg-t-beta_meta && -f $PURGE_FX/volumes/rpg-main_meta &&
        -f $PURGE_FX/volumes/$(printf '%064d' 0 | tr 0 b) ]] || return 1
     grep -q '^tenant-beta' "$TENANT_STATE_DIR/tenants.tsv" || return 1
@@ -165,7 +167,7 @@ happy() {
            ! -e $TENANT_STATE_DIR/retired/alpha.secrets.age && ! -e $TENANT_RUNTIME_DIR/alpha &&
            -f $TENANT_STATE_DIR/history/alpha.secrets.tsv &&
            ! -e $TENANT_STATE_DIR/volumes/alpha.anonymous && ! -e $TENANT_BACKUP_ROOT/alpha &&
-           ! -e $TENANT_WATCH_DIR/alpha.targets && ! -e $PURGE_FX/volumes/rpg-t-alpha_meta &&
+           ! -e $TENANT_WATCH_DIR/alpha.targets && ! -e $TENANT_WATCH_DIR/alpha.json && ! -e $PURGE_FX/volumes/rpg-t-alpha_meta &&
            ! -e $PURGE_FX/volumes/$(printf '%064d' 0 | tr 0 a) &&
            -f $TENANT_STATE_DIR/history/alpha.tsv ]] || return 1
         ! grep -q '^alpha' "$TENANT_BACKUP_ROOT/runs/run.tsv" || return 1
@@ -225,6 +227,7 @@ header_named_tenant() {
     mv "$TENANT_STATE_DIR/volumes/alpha.anonymous" "$TENANT_STATE_DIR/volumes/tenant.anonymous" || return 1
     mv "$TENANT_BACKUP_ROOT/alpha" "$TENANT_BACKUP_ROOT/tenant" || return 1
     mv "$TENANT_WATCH_DIR/alpha.targets" "$TENANT_WATCH_DIR/tenant.targets" || return 1
+    mv "$TENANT_WATCH_DIR/alpha.json" "$TENANT_WATCH_DIR/tenant.json" || return 1
     mv "$PURGE_FX/volumes/rpg-t-alpha_meta" "$PURGE_FX/volumes/rpg-t-tenant_meta" || return 1
     printf 'rpg-t-tenant\n' > "$PURGE_FX/volumes/rpg-t-tenant_meta"
     sed -i 's/^alpha\t/tenant\t/' "$TENANT_BACKUP_ROOT/runs/run.tsv"

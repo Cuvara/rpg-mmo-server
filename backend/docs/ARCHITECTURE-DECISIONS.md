@@ -3796,6 +3796,16 @@ description is "open-world maps + instanced dungeons"; half of it has no plumbin
 | 24 | Meta-hop (Nakama) confidentiality | **Nakama terminates TLS itself** (`--socket.ssl_certificate`), behind `NAKAMA_TLS_CERT`/`NAKAMA_TLS_KEY`, **defaulting off** and pinned at every deploy path; `NAKAMA_URL` moves to `https://` in the same change because the **C# game server is a second consumer of this hop** (`NakamaClient.cs`, compose only — absent under Agones). Measured: the flag covers port 7350 **including the `/ws` realtime socket**, TLS-only, and does **NOT** cover the console (7351) or metrics (9100), both published on `0.0.0.0` in compose; upstream explicitly warns against direct SSL termination and we take it anyway because an edge terminator buys nothing on a single-node box. **The larger finding is not confidentiality**: both Nakama static keys sit at their published defaults and both authenticate — `defaulthttpkey` reaches the server-only reward and leaderboard RPCs — and `cd.yml` never wrote `NAKAMA_HTTP_KEY` at all, so every deployed compose environment ran the default. CD now fails on a missing or default key. **No `InsecureSkipVerify` anywhere, including dev**: dev runs the flag off rather than on with a disabled check. Credentials in URLs (the `/ws` token, `http_key`) survive TLS into access logs and are an upstream API shape we cannot fix |
 | 25 | Game-server identity | **Accepted 2026-09-12; BACKEND IMPLEMENTED 2026-09-13** (decisions 1-5; decision 6 as a reporting contract that resolves to the weaker truth everywhere, because ADR-23 TLS is off; decisions 7-8 outstanding, and the Unity IL2CPP probe has NOT been run). The game server signs the sealed handshake with an **Ed25519 key it generates per pod at startup**, whose public half travels pod -> registry -> gateway -> `enter_world_resp`. Replaces a residual that no configuration can close: the ADR-22 binding is a **symmetric** HMAC under `JOIN_TOKEN_SECRET` (`SealedTranscriptSigner.cs:21-32`, `SealedCrypto.cs:98-107`), which is the key the gateway **mints join tokens with** (`gateway/transfer/join_token.go:17-23`, `shared/config/config.go:25-28`) - so a client able to verify is a client able to forge, and `binding_verified=false` (`shared/sealed/client.go:101-120`) is permanent for every shipped player. Consequence today: the sealed hop is confidential against a **passive** eavesdropper and offers **nothing** against an active one. Per-pod, not per-fleet, because the peer is an Agones replica whose address is composed at scheduling time (ADR-16): rotation is pod replacement, and a fleet-wide private key mounted into the most player-exposed process is the worst-isolated secret available. **The key is delivered over the gateway hop, so it is exactly as trustworthy as that hop** - plaintext everywhere today, ADR-23's TLS implemented and off because it needs certificate distribution - therefore a client reports `server_identity_verified` only when the key arrived over an authenticated hop, and reports the weaker truth otherwise. New field numbers only (`server_signature = 4`); the transcript bytes do not change; old clients do not break; no negotiation, no fallback. **TLS on the gameplay hop rejected** (no stable address to certify, deletes machinery live in production, does not apply to KCP), **pinning a fleet key in the player rejected as the default** (rotation becomes an app-store release - ADR-23 Option B), **doing nothing rejected** (an always-false boolean is a dead end, not a backlog item). Ed25519 under Unity IL2CPP is an unrun go/no-go probe, asserting the NEGATIVE case |
 | 26 | Dungeon instancing | **Accepted 2026-09-12 as the target model; NOT implemented.** Implements ADR-14 stage 6. Entry reuses `MsgEnterWorld` with a new **`party_id`**; there is no `MsgEnterDungeon`, because a second message type duplicates the auth, budget, rate-limit and error paths `handleEnterWorld` already owns. **The instance is keyed by the PARTY, not the content id** (`dungeon:party:{party_id} -> ServerInfo`): the first member allocates, the rest are handed the same address. **ADR-2 does not apply and must not be extended to cover it** - two servers on one `map_id` split a shared world, whereas each dungeon instance is a distinct logical world by design; keying by content would give the whole game one shared dungeon. Membership is verified against Nakama's `party_get` over the internal HTTP key **once per entry, never per tick**, and is **not mirrored** into the gateway or Redis - a mirror of an authority is a second authority that disagrees under partition. **A "checkpoint" here is the player at the boundary, not encounter progress**: a crash costs the run and nothing of the character, and the `dungeon_checkpoints` table named in `shared/CLAUDE.md` stays deferred, because it is only worth building once there is an encounter worth losing. **A dungeon server must not save `map_id` or position** - `player_states` holds one row per player and `PlayerSpawn` discards another map's coordinates, so a normal save would stamp the dungeon over the origin and silently teleport the player to a spawn point as the price of entering; the cost of that choice is that **position inside a dungeon is not durable**. The pod **shuts itself down** when the last member's 60s hold expires, because the pod is the only party that knows both facts and a pod outliving its party can never be allocated again. Return is the existing `MsgTransferMap`. **The measured allocation leak is CLOSED (2026-09-13):** a pod allocated and then never joined never satisfied decision 6 (`everHadPlayer` stays false) and Agones does not reclaim an Allocated pod, so the instance leaked. A second rule, `ShouldShutdownUnjoinedInstance`, is the **exact complement of decision 6 on `everHadPlayer`** -- the two can never both fire -- and releases a dungeon pod that has been `Allocated` (read from the sidecar's `status.state`, not assumed) for longer than `GAMESERVER_JOIN_DEADLINE_SECONDS` with no player and no handshake in flight. **90s, not the 30s join-token TTL the ADR proposed**: the gateway mints that token *after* allocating and after a 15s registration wait, so the last legitimate arrival is ~45s past `Allocated`. `Stopwatch`, never wall clock (#153). **A dungeon pod self-registers NOTHING** - `RegistrationService` writes `servers:map:{map_id}` for every server today and nothing gates it on mode, which on a dungeon pod would both advertise an instance to `FindServer` and, on a fleet pinning no map id, write the empty key. Notable knock-on: a dungeon fleet pins **no** `GAMESERVER_MAP_ID`, so it is the first fleet here that **should** carry spare Ready pods and ADR-18's `cluster.autoscaler` check must not fail it. Rejected: a new message type, content-keyed instances, mirrored membership, encounter checkpoints now, saving normally, a sweeper |
+| 27 | Replication importance | **Accepted 2026-09-18.** Replication importance orders what is sent; it does not decide how much, and it is off by default. Extends ADR-13 and sits above the per-connection downlink budget; constrained by ADR-7 (unknown player ceiling) and the measurements in `BENCHMARK.md` Part XIII |
+| 28 | 3D world | **Accepted 2026-10-02** (user decision: full 3D movement with jumping). The world is 3D: x/y stay the ground plane, z is height, and collision is static geometry shared by server and client. Ships in wire protocol version 3 with ADR-29..31; constrained by ADR-10 and ADR-19 |
+| 29 | Skillshot combat | **Accepted 2026-10-02** (user decisions: action/skillshot combat, maximum rewind 200 ms). Projectiles are server entities, the client predicts its own, and hits are lag-compensated by at most 200 ms. Protocol version 3 |
+| 30 | Gameplay extension | **Accepted 2026-10-02.** Gameplay grows through content and opcodes, not through the realtime schema. Protocol version 3 |
+| 31 | Character roster | **Accepted 2026-10-02** (user decision: multiple character slots). Characters are a roster of slots per account; Nakama owns the roster and wallet, the game server owns character state, bag and equipment. Extends ADR-1 |
+| 32 | Gameplay transport | **Accepted 2026-10-08** (user decision; the project is pre-release, so there is no TCP fallback and no rollback path to TCP). Realtime gameplay transport is KCP/UDP only. Supersedes every statement that gameplay runs over TCP by default with KCP as an opt-in (ADR-8 consequence 1, ADR-16 `--allocator-transport` note, ADR-21 item 1, root `CLAUDE.md` transport rows). Does not change ADR-3, ADR-22/25 or ADR-23 |
+| 33 | Multi-game stack | **Accepted 2026-11-13** (owner decisions: several future games run on shared stacks; every recommended answer accepted; the existing game's id is `cuvara`). One backend stack serves many games: a game id travels with the session, the registry, the metrics and the Nakama data. Extends ADR-31 and ADR-19 |
+| 34 | Economy core | **Accepted 2026-11-26** (owner decision: data-driven economy managed from the web hub). Every value is a catalog resource, every change is a changeset, and the hub publishes the catalog. Extends ADR-1, ADR-6, ADR-30, ADR-31 and ADR-33 |
+| 35 | Engine hooks | **Accepted 2026-12-09** (owner decision: a customer owns the rule bodies of their game, the platform owns the engine). The engine reaches game rules only through static engine hooks, and a stub gate proves it. Extends ADR-10 and ADR-12; contract in `gameserver-dotnet/docs/SGL-ENGINE-CONTRACT.md` |
+| 37 | Social, moderation, matchmaking | **Accepted 2026-12-22 (owner, blanket approval; review round 1 revision confirmed via parent run lead); NOT implemented.** Amends ADR-3: the client may open a Nakama realtime socket for chat, notifications and the matchmaker only. Chat (zone room, party room, guild group channel, whisper as a game-scoped room, never a Nakama DM) passes `RegisterBeforeRt` hooks with the authoritative Nakama word list, a 200 UTF-16 unit cap, `*` masking, a per-user rate limit and a mute check; the SGL filter is advisory. Moderation records are game-scoped storage, plus one stack-level record for account bans (with `UsersBanId`); every check reads both. The gateway asks Nakama at `MsgAuth` and polls per-game and account moderation event cursors, fanning account bans and operator kicks out to every game in its scope and kicking through the unchanged `events:kick` `session_superseded` shape. Notifications are non-persistent. Friends and guilds are game-scoped behind RPCs. `RegisterMatchmakerProcessor` matches on summed party size, not ticket count. A matched group enters an instance as `party_id = m:<match id>`: **no `wire.proto` or `protocol_version` change** |
 
 ---
 
@@ -5843,3 +5853,653 @@ delivery inbox. The kill-reward batcher stays in memory in v1; its durable outbo
 - **S**: tell the hosting builder about contract 0.2 (ADR 0002 section 1); `SglTools/engine-contract.txt` carries it in each export.
 
 **Note 2026-12-14 (drill L12).** [`deploy/docs/drills/2026-12-14-sgl-e2e-l12.md`](../deploy/docs/drills/2026-12-14-sgl-e2e-l12.md) is the first end-to-end proof of the SGL identity check on a tenant: a customer SGL with one changed damage rule and its golden vectors was built into a game server image and deployed to a test tenant with the tenant scripts. The server applied the new rule (16 per hit, control 8, 8 again after rollback), a client with the old SGL id was refused with `sgl_version_mismatch`, and the rollback took 4.68 s. The Hub path remains **unproven**: no build id or release id exists, because no hosting-platform server implements builds, releases or rollback ([hosting-platform#6](https://github.com/Cuvara/hosting-platform/issues/6)) and the VM Hub has no hosting integration ([StudioHub#15](https://github.com/Cuvara/StudioHub/issues/15)). The drill also did not exercise the gateway TLS hop (rpg-mmo-server#564) or a Unity client.
+
+---
+
+## ADR-37 — Social, moderation and matchmaking on Nakama
+
+**Status:** Accepted (approved-by: owner, blanket approval 2026-12-22, revision confirmed via
+parent run lead).
+
+Amends ADR-3 (the client gets a third connection, to Nakama's realtime socket, for chat,
+notifications and the matchmaker only). Extends ADR-20 (the `events:kick` stream carries a
+moderation kick in the existing `session_superseded` shape), ADR-26 (a matched group enters
+an instance through the existing `party_id` field) and ADR-33 (every social record is scoped
+by game). Plan: `s9-social-mod`. Every Nakama runtime API named below was read in
+`github.com/heroiclabs/nakama-common@v1.47.0` (`runtime/runtime.go`, `rtapi/realtime.proto`,
+`api/api.proto`), the version `backend/nakama/go.mod` and `go.sum` pin.
+
+**Context.** The game has a party and nothing else social. Players cannot chat, add friends,
+form guilds or queue for a match, and operators cannot mute, ban or kick anyone. The owner
+wants all of these on Nakama, which already owns accounts, the wallet and the party, and
+wants each of them to work on a stack that serves several games (ADR-33). Three constraints
+shape the design. ADR-3 says the client talks to Nakama over HTTP only, so there is no
+socket for chat or a matchmaker today. The gateway verifies tokens locally and never asks
+Nakama whether a user may log in, so a ban in Nakama does not reach a gateway or a game
+server. Nakama's native social objects (groups, friend edges, direct-message channels,
+bans) are keyed by account, and one account is shared by every game on a stack.
+
+**Current state.** What the code at `develop` @ `2daf9cc` does. Paths are relative to
+`backend/`.
+
+- **Nakama plugin.** `nakama/main.go` registers the `gateway_token` RPC, the authenticate and
+  session-refresh before-hooks (`nakama/auth/hooks.go`), the economy RPCs of ADR-34 behind
+  `econ.RequireServerCaller` (`nakama/econ/caller.go:23`), storage before-hooks that refuse
+  client writes to system collections (`nakama/main.go:125`), the character roster RPCs and
+  four party RPCs (`nakama/main.go:135-148`). It registers no `RegisterBeforeRt`, no
+  `RegisterMatchmakerMatched`, no friend or group hook and no chat or moderation RPC.
+- **Party.** A party is two storage records written in one `MultiUpdate`: the system-owned
+  `scoped(game, "party")` record keyed by a random 128-bit hex id, and the per-user
+  `scoped(game, "party_member")` index under key `current` (`nakama/social/party.go`,
+  package doc). `MaxPartyMembers` is 4. Party mutations share one in-process limiter per user
+  (`nakama/social/ratelimit.go`). The package doc gives two reasons for storage instead of
+  Nakama's realtime Party API: the client has no Nakama socket (ADR-3), and the gateway must
+  check membership server-to-server. Decision 1 removes the first reason. The second still
+  holds, so the storage party stays authoritative.
+- **Gateway and Nakama.** The gateway calls Nakama in one place: `party_get` over
+  `runtime.http_key`, before it allocates a dungeon instance
+  (`gateway/transfer/party.go:183`, endpoint built at `:200`). That client is built only when
+  `NAKAMA_URL` and `NAKAMA_HTTP_KEY` are set (`gateway/cmd/gateway/main.go:464-482`). The
+  `--nakama-url` help text says the gateway "never calls Nakama on the login path"
+  (`gateway/cmd/gateway/main.go:58`). `handleAuth` (`gateway/server/server.go:913`) verifies
+  the token against the `JWT_SECRET` keyring and creates the session with no Nakama call.
+- **Kick path.** On a duplicate login the gateway publishes `session_superseded` on
+  `events:kick` with `{game_id, user_id, server_id, jti, old_gateway, new_gateway}`
+  (`gateway/server/kick.go:13-24`, published at `:30-75`), and `gateway_superseded` on
+  `events:gateway_kick` to the gateway that owns the old socket. The C# `RedisKickConsumer`
+  closes the gameplay connection whose join-token jti the event names, and an event that
+  names no live connection is a no-op (`gameserver-dotnet/GameServer/Events/RedisKickConsumer.cs`,
+  class doc). The gateway evicts its own socket with `MsgKick{reason}` then `MsgDisconnect`
+  (`gateway/server/server.go:1151`). The only reason value today is `duplicate_login`
+  (`gateway/server/server.go:1100`, `gateway/docs/API.md` kick table).
+- **Party id on the wire.** `EnterWorldRequest{map_id=1, party_id=2, character_id=3}`
+  (`shared/proto/wire.proto:234-244`). A non-empty `party_id` sends the request to
+  `assignDungeon` (`gateway/server/server.go:1294-1296`), and `transfer.AssignDungeon`
+  checks membership through the `PartyMembership` interface, then keys the instance index by
+  that party id (`gateway/transfer/dungeon.go:97-171`). The gateway does not check the
+  format of the id. `KickMessage{reason=1}` is a free string (`shared/proto/wire.proto:1111`).
+- **Client side.** `Shared.GameLogic` has no chat code. A search for `ChatHooks` under
+  `backend/` finds no hit. The local Netcode checkout (`v0.51.0`) has no `Runtime/Social` folder.
+
+### Decision 1 — The client opens a Nakama realtime socket for chat, notifications and the matchmaker only
+
+**This amends ADR-3.** The client may hold a third connection, Nakama's realtime socket,
+next to its gateway TCP connection and its KCP/UDP gameplay connection. The socket carries
+exactly three features: chat channels, in-app notifications and matchmaker tickets.
+Gameplay stays on KCP/UDP to the game server (ADR-32). The gateway stays a redirector: it
+proxies nothing, and no chat, notification or matchmaker traffic passes through it or
+through a game server.
+
+- **Nakama APIs.** The socket is Nakama's own `/ws` endpoint. Hooks use
+  `initializer.RegisterBeforeRt(id, fn)` and `initializer.RegisterAfterRt(id, fn)`. A
+  before-hook that returns `nil` turns a realtime message off. Server pushes use
+  `nk.NotificationsSend` (and `nk.NotificationSend` for one user), always with
+  `persistent = false` and a `game` field in the content (decision 4).
+- **Realtime messages the plugin turns off** (before-hook returns `nil`): `MatchCreate`,
+  `MatchJoin`, `MatchDataSend` (no gameplay on Nakama), and `PartyCreate`, `PartyJoin`,
+  `PartyMatchmakerAdd`, `PartyMatchmakerRemove` (the storage party is the only party; the
+  `party_id` of a Nakama realtime party, and of `MatchmakerEntry.GetPartyId()`, is a
+  different id from the storage party id). A `ChannelJoin` of type `DIRECT_MESSAGE` is
+  refused (decision 2), so the plugin never uses a Nakama direct-message channel. Every
+  other realtime message that this ADR uses has its own hook below. `RegisterBeforeRt` takes a free string id, so the plugin checks
+  at start that every id it registers is a known message name and fails loudly otherwise.
+- **Transport security.** The socket uses Nakama's TLS when `NAKAMA_TLS_CERT` is set
+  (ADR-24). The socket authenticates with the client's existing Nakama session token. The
+  ADR-33 `game` session variable therefore travels with every realtime message, and hooks
+  read it from `runtime.RUNTIME_CTX_VARS` through `gamectx.GameFromContext`.
+- **Owning modules.** `backend/nakama` (hooks, the new `chat`, `moderation` and
+  `matchmaking` packages next to `social`). Netcode `Runtime/Social` holds the
+  transport-neutral client interfaces (chat, friends, guild, matchmaking, notifications).
+  Netcode `Runtime/SocialNakama` implements them on the Nakama Unity SDK socket and compiles
+  only behind the Nakama SDK scripting define, so a project without the SDK still compiles
+  Netcode.
+
+### Decision 2 — Channel model, and every send passes the server filter, a rate limit and a mute check
+
+| Channel | Nakama object | Name or target | Join check (before-hook on `ChannelJoin`) |
+|---|---|---|---|
+| Zone | room channel (`ChannelJoin.type = ROOM`) | `zone.<game>.<map_id>` | `<game>` equals the session game; `<map_id>` is a map of that game's content |
+| Party | room channel | `party.<game>.<party id>` | `<game>` equals the session game, and the caller is in that storage party (`social.GetParty` plus `Party.IsMember`, the same read `party_get` makes) |
+| Guild | group channel (`type = GROUP`) | Nakama group id | the group's metadata `game` equals the session game (decision 4), and the caller is a member (`nk.UserGroupsList`) |
+| Whisper | room channel, **not** a Nakama direct message | client sends `whisper.<target user id>`; the hook rewrites it to `w.<pair hash>` | the target exists (`nk.UsersGetId`), the target is not the caller, and neither user blocked the other in this game (decision 4) |
+
+- **Join.** `RegisterBeforeRt("ChannelJoin", ...)` refuses any join of type
+  `DIRECT_MESSAGE`, any room name that does not match the three room patterns above, any
+  join from a muted or banned user (decision 3) and any check in the table that fails. The
+  zone check does not prove that the player is on that map now, because Nakama cannot read
+  the gateway's session. Listening to another zone of the same game is accepted: zone chat
+  is public inside a game.
+- **Whisper is a game-scoped room.** A Nakama direct-message channel is keyed by the user
+  pair for the whole stack, so its persisted history would be shared by every game on the
+  stack, and a modified client of one game could read another game's whispers. The plugin
+  therefore never opens one. For a whisper join the before-hook:
+  1. checks the table row, then computes the room name `w.<h>`, where `<h>` is the first 40
+     hex digits of SHA-256 over `<game>|<lower user id>|<higher user id>`. The game is part
+     of the hash, so two games never share a whisper room or its history;
+  2. builds the room's channel id with `nk.ChannelIdBuild(ctx, "", "w.<h>", runtime.Room)`
+     and writes, if absent, a system-owned `scoped(game, "whisper_room")` record (permissions
+     0/0) keyed by that channel id, with the two user ids;
+  3. returns the `ChannelJoin` envelope with `target` rewritten to `w.<h>`.
+
+  A client that sends a raw `w.` name is refused, because only the hook builds one. The
+  history check below reads the `whisper_room` record by the request's channel id and
+  requires the caller to be one of its two users. Room names stay short (`w.` plus 40 hex
+  digits; `party.<game>.<32 hex>` is at most 63 bytes), but Nakama's room-name length limit
+  is server behaviour; the chat leg verifies it and hashes a zone name the same way if a
+  long `map_id` exceeds it.
+- **Whisper delivery.** The target is usually not joined to the room. For a send to a `w.`
+  room, `RegisterAfterRt("ChannelMessageSend", ...)` calls `nk.NotificationSend` to the
+  other user, non-persistent, with content `{game, kind: "whisper", from}` and no message
+  text. The target's client joins `whisper.<from>` and reads the history through the
+  checked history call.
+- **Send.** `RegisterBeforeRt("ChannelMessageSend", ...)` runs on every client message,
+  in this order:
+  1. **Mute and ban check.** The caller's game record and account record (decision 3) are
+     read through a per-process cache with a 10 s lifetime; a muted or banned caller is
+     refused.
+  2. **Rate limit.** A per-user token bucket from `shared/ratelimit` (default 1 message/s,
+     burst 5), in Nakama process memory, with the same multi-instance caveat as the party
+     limiter.
+  3. **Shape and length.** The content must be a JSON object `{"text": "<string>"}`. A text
+     longer than **200 UTF-16 code units** is refused, not truncated.
+  4. **Authoritative filter.** Words on the Nakama word list are masked with the mask
+     character **`*`**, one `*` per UTF-16 code unit of the match, so the masked text keeps
+     its length. The word list is Go data in the plugin (`backend/nakama/chat`), per game,
+     with an operator-replaceable copy in game-scoped storage.
+  5. **Rewrite.** The hook returns the envelope with the filtered text and a server-set
+     `game` field, so the stored and delivered message is the filtered one.
+- **Contract values** (identical on the client and the server, see decision 6): length cap
+  200 UTF-16 code units; mask character `*`; the authoritative word list lives in Nakama Go.
+- **Edits, removals and history.** `RegisterBeforeRt("ChannelMessageUpdate", ...)` returns
+  `nil` (no edits in v1). `ChannelMessageRemove` is allowed for the sender's own message.
+  `RegisterBeforeListChannelMessages` applies the join check of the table to the REST history
+  call, so a client cannot read a channel it could not join. It refuses a channel id that is
+  not a zone, party, guild or recorded whisper room of the session game, which also refuses
+  the history of any Nakama direct-message channel.
+- **System messages.** Server-side messages (guild events, moderation notices in a channel)
+  use `nk.ChannelIdBuild` and `nk.ChannelMessageSend`. The design expects that a server-side
+  send does not pass the client before-hook. That is Nakama server behaviour, which
+  nakama-common cannot show, so the chat leg verifies it on a running Nakama. If it does
+  pass the hook, the hook lets a send with no client session through.
+- **Moderator removal.** `nk.ChannelMessageRemove` deletes a reported message.
+- **Owning module.** `backend/nakama` (`chat` package, hooks registered in `main.go`).
+
+### Decision 3 — Moderation records in game-scoped storage, Nakama's native ban for account bans, and a gateway that asks Nakama
+
+**Records and audit.**
+
+There are two record scopes, because an account ban acts on every game on the stack and a
+game record cannot express that.
+
+- **Game scope.** One record per game and user: `scoped(game, "moderation")`, key
+  `current`, owner the user, `PermissionRead 1` (the user may see their own status),
+  `PermissionWrite 0`. It holds `mute_until`, `ban_until` (zero means none, a far-future
+  value means permanent), a reason code and the actor.
+- **Account scope.** One record per user in the stack-level collection
+  `account_moderation`, key `current`, same owner and permissions. It holds `ban_until`, a
+  reason code and the actor. The name is not passed through `gamectx.Scoped`, so it is one
+  record for the whole stack, as the account itself is (ADR-33 D4 Option B: accounts shared
+  across games). A non-default game's scoped names contain a `.` and cannot equal it, and no
+  code passes `account_moderation` to `gamectx.Scoped` for the default game, which a test
+  in the moderation leg asserts.
+- **Audit and events.** Every change writes a create-only audit object and a create-only
+  moderation event in the same scope as the record: `scoped(game, "moderation_audit")` and
+  `scoped(game, "moderation_event")` for a game action, `account_moderation_audit` and
+  `account_moderation_event` for an account action. An audit object holds actor, action,
+  reason, before and after. An event is keyed by a time-ordered id with a sortable `seq`
+  field and holds `{kind, user_id, scope}`, with `kind` one of `ban`, `kick`, `mute` or
+  `lift`. The record, audit and event writes go in one `nk.MultiUpdate`, the same pattern as
+  ADR-34's `admin_audit`. A kick writes no record, only the audit object and the event.
+- Nakama has no built-in mute, no timed ban and no chat rate limit, so all three are plugin
+  data and plugin checks.
+- **Operator actions** are server-only RPCs behind `econ.RequireServerCaller`, called by the
+  hub: `moderation_mute`, `moderation_ban`, `moderation_kick`, `moderation_lift`,
+  `moderation_get` and `moderation_audit_list`. `moderation_ban` and `moderation_kick` take
+  `scope` (`game` or `account`). `moderation_kick` ends the user's live sessions without a
+  ban, so the user may log in again at once. Players report others with the client RPC
+  `report_player`, rate-limited per user, which writes a report object and changes nothing
+  else.
+- The storage before-hooks of ADR-34 decision 9 (`RegisterBeforeWriteStorageObjects`,
+  `RegisterBeforeDeleteStorageObjects`) also refuse client writes to all these collections.
+
+**Game ban and account ban.**
+
+- **A game ban is the default** and is only the record. Nakama does not block a login for
+  it. The plugin enforces it wherever the user id is known: `gateway_token` refuses to mint
+  for a banned user, the chat hooks of decision 2 refuse, the social RPCs refuse, and the
+  gateway refuses at `MsgAuth` (below). The client reads its own record to show a ban
+  screen.
+- **An account ban** (`scope = account`) blocks the account in every game on the stack. The
+  plugin writes the `account_moderation` record and calls `nk.UsersBanId(ctx, userIDs)`, so
+  Nakama itself refuses authentication. Only the platform operator may issue it, because it
+  acts across games (ADR-33).
+- **Every check reads both scopes.** `gateway_token`, `moderation_check`, the chat hooks and
+  the social RPCs refuse a user whose game record for the session game **or** whose account
+  record is banned. The account record is read by user id alone, so a ban issued while the
+  user played game X also refuses a token, a login or a chat send in game Y.
+- **Lazy expiry lift.** A timed account ban is lifted with `nk.UsersUnbanId(ctx, userIDs)`
+  by the first server-side read of the `account_moderation` record that finds `ban_until` in
+  the past (`moderation_check`, `moderation_get`, `moderation_lift`), and that read writes
+  the account audit object and a `lift` event. Because a banned account cannot
+  authenticate, no client call can trigger the lift. The hub therefore also calls the
+  server-only `moderation_lift_expired` RPC periodically. It finds due bans through a
+  storage index on `ban_until` over `account_moderation`
+  (`initializer.RegisterStorageIndex`, read with `nk.StorageIndexList`). A game ban needs no lift: every check compares
+  `ban_until` with the current time.
+- Two ban behaviours are Nakama server behaviour that nakama-common cannot show, and the
+  moderation leg verifies both on a running Nakama before code depends on them: that
+  `UsersBanId` also ends the account's live realtime sockets, and that `UsersUnbanId`
+  clears the ban. If the first does not hold, the plugin also calls `nk.SessionDisconnect`
+  for each live session.
+
+**Enforcement on the gateway and the game server.**
+
+1. **At `MsgAuth`.** After the token verification and before the session is created
+   (`gateway/server/server.go:913`), the gateway calls the server-only RPC
+   `moderation_check {user_id, game_id}` over `runtime.http_key`, on the same HTTP client
+   as `party_get`. The RPC reads the game record for `game_id` and the account record. A
+   banned user gets `AuthResponse{ok=false}` with a new error string and the connection
+   closes. This check is needed because a gateway token lives
+   `constants.SessionTTL` (1 hour), so a token minted before the ban still verifies. When
+   `NAKAMA_URL` is unset, the check is skipped with a startup warning. When Nakama does not
+   answer, the default is to let the login through and count it in a metric, because a
+   Nakama outage must not lock every player out. `GATEWAY_MODERATION_FAIL=closed` refuses
+   instead.
+2. **Live sessions.** Each gateway polls the server-only RPC `moderation_events
+   {scope, game_id, cursor}` (default every 5 s, `GATEWAY_MODERATION_POLL`), starting at the
+   newest event when the gateway starts. It keeps one cursor per game in its scope
+   (`games.IDs()`, ADR-33) for the game events, and one cursor for the account events. The
+   RPC reads events after the cursor through a storage index on `seq`
+   (`initializer.RegisterStorageIndex`, `nk.StorageIndexList`); plain `nk.StorageList` is
+   used only if the moderation leg shows on a running Nakama that its order follows the
+   key. The check at `MsgAuth` covers every login after a gap. The gateway acts on `ban`
+   and `kick` events and ignores `mute` and `lift`.
+   - **Target games.** A game event targets its own game. An account event targets every
+     game in the gateway's scope: this is the fan-out, done by each gateway, so an account
+     ban or kick reaches the user's sessions in every game.
+   - **For each target game** the gateway:
+     - finds its own socket for that user with the existing `findUserConn(game, user)` and
+       evicts it through `sendKickAndClose` with `MsgKick{reason}` then `MsgDisconnect`.
+       The reason is `account_banned` for a ban and `moderator_kick` for a kick;
+     - reads the game-scoped session with `SessionManager.GetGameSession(ctx, game, user)`
+       (`gateway/session/manager.go:196`), which reads the key `constants.SessionKey(game,
+       user)` (`shared/constants/keys.go:32`): `session:{user_id}` for the default game,
+       `session:{game}:{user_id}` for any other game. When that session has a `server_id`
+       and a `join_token_jti`, the gateway publishes `session_superseded` on `events:kick`
+       with the existing fields: `game_id` = the target game, `old_gateway` = the session's
+       gateway, `new_gateway` = this gateway. **No field is added to
+       `SessionSupersededEvent`.** The game server closes the gameplay connection whose jti
+       the event names, as it does for a duplicate login.
+
+   Every gateway polls and may publish the same kick. That is safe, because the game
+   server ignores an event whose jti names no live connection. Bans and kicks are rare, so
+   the extra events cost nothing that matters.
+3. The worst-case delay from a ban or kick to the eviction is one poll interval plus one
+   stream delivery.
+
+- **Owning modules.** `backend/nakama` (`moderation` package, storage, RPCs, the hooks that
+  enforce it). `backend/gateway` (the `MsgAuth` check, the event poller, the kick). The new
+  reason strings `account_banned` and `moderator_kick` and the new auth error string are
+  constants in
+  `backend/shared`, documented in `gateway/docs/API.md`. They are new values of existing
+  string fields.
+
+### Decision 4 — Friends and guilds are scoped by game, and the client uses RPCs instead of Nakama's direct APIs
+
+**Guilds** are Nakama groups.
+
+- `guild_create` calls `nk.GroupCreate` with the metadata
+  `{"game": <game>, "display_name": <name>}` and the group name
+  `gamectx.Scoped(game, name)`. Nakama's group names are unique per stack, so a name taken
+  in one game would otherwise block it in every other game.
+- `guild_join`, `guild_leave`, `guild_kick`, `guild_promote`, `guild_list` and `guild_get`
+  check the metadata `game` against the session game first. They then call
+  `nk.GroupUserJoin`, `nk.GroupUserLeave`, `nk.GroupUsersKick`, `nk.GroupUsersPromote`,
+  `nk.GroupsGetId`, `nk.GroupUsersList` or `nk.UserGroupsList`. `guild_list` calls
+  `nk.GroupsList`, which has no metadata filter, and drops every group whose metadata
+  `game` is not the session game.
+- Client requests cannot set group metadata (`CreateGroupRequest` and `UpdateGroupRequest`
+  have no metadata field), so only these server calls set the game.
+- One guild per user per game is enforced with a create-only
+  `scoped(game, "guild_member")` index, the same pattern as `party_member`.
+- The guild chat channel is the group channel of decision 2.
+
+**Friends** are game-scoped storage edges, not Nakama's friend graph.
+
+- `scoped(game, "friend")` holds one record per direction, owner the user, key the other
+  user's id, value `{state, since}`, with `state` one of `invite_sent`, `invite_received`,
+  `friend` or `blocked`.
+- Both directions change in one `nk.MultiUpdate` with version checks, as party records do.
+- `friend_add`, `friend_accept`, `friend_remove`, `friend_block` and `friend_list` are the
+  RPCs. Reads use `nk.StorageRead` and `nk.StorageList`.
+- A friend request and an acceptance are pushed with `nk.NotificationsSend`. Online status
+  for friends uses the realtime `StatusFollow` message on the socket.
+  `RegisterBeforeRt("StatusFollow", ...)` keeps only the `user_ids` that are `friend` edges
+  of the caller in the session game and clears `usernames`, so a client cannot follow a stranger or another game's
+  friend.
+
+**Notifications carry no game data at rest.** Nakama notifications are per account, not per
+game, and a persistent one would be listed by `ListNotifications` in every game. Every
+plugin notification (friend, guild, whisper, match, timeout) is therefore sent with
+`persistent = false`. Its content is `{game, kind, ids}` and never message text. The
+durable state lives in game-scoped storage (friend edges, guild index, match record,
+whisper room) and the client reads it by RPC when it connects. The client drops a
+notification whose `game` is not its own.
+
+**Blocked client APIs.** Before-hooks return an error for every direct group and friend API.
+Their before-hook registrations in nakama-common v1.47.0 are:
+
+- groups: `RegisterBeforeCreateGroup`, `RegisterBeforeUpdateGroup`,
+  `RegisterBeforeDeleteGroup`, `RegisterBeforeJoinGroup`, `RegisterBeforeLeaveGroup`,
+  `RegisterBeforeAddGroupUsers`, `RegisterBeforeKickGroupUsers`,
+  `RegisterBeforeBanGroupUsers`, `RegisterBeforePromoteGroupUsers`,
+  `RegisterBeforeDemoteGroupUsers`, `RegisterBeforeListGroups`,
+  `RegisterBeforeListGroupUsers` and `RegisterBeforeListUserGroups`;
+- friends: `RegisterBeforeAddFriends`, `RegisterBeforeDeleteFriends`,
+  `RegisterBeforeBlockFriends`, `RegisterBeforeListFriends`,
+  `RegisterBeforeListFriendsOfFriends`, `RegisterBeforeImportFacebookFriends` and
+  `RegisterBeforeImportSteamFriends`.
+
+Server runtime calls do not pass these hooks. Native friend edges that Nakama creates during
+a social login are not read by anything in this design.
+
+- **Owning module.** `backend/nakama` (`social` package, next to the party code).
+
+### Decision 5 — The matchmaker writes a match record, and the match id enters an instance through `party_id`
+
+**Tickets.**
+
+- `RegisterBeforeRt("MatchmakerAdd", ...)` accepts a ticket only from a player with no party
+  or from the leader of a storage party. A party member who is not the leader is refused.
+- The hook overwrites the client's properties with server values:
+  - `string_properties`: `game` (the session game), `content` (the requested map or content
+    id, checked against that game's content) and `party_id` (the storage party id, or
+    empty);
+  - `numeric_properties`: `party_size`, read from the party record. A client never supplies
+    this value.
+- The hook prefixes the query with `+properties.game:<game> +properties.content:<content>`,
+  so tickets never match across games or content.
+- A party whose `party_size` already reaches the content's player cap is refused: it enters
+  the instance directly with its storage party id (ADR-26) and has no one to queue for.
+- `RegisterAfterRt("MatchmakerAdd", ...)` reads the ticket id from the `MatchmakerTicket`
+  reply and writes a ticket record to `scoped(game, "mm_ticket")`: ticket, user, party id,
+  party version and `expires_at`.
+
+**Player counts, not ticket counts.** `MatchmakerAdd.min_count` and `max_count` count
+matched users, and a `MatchmakerAdd` ticket is one user, the leader. That ticket stands for
+the whole party, so these fields cannot express the content's player bounds: a match of two tickets
+may hold two players or eight. Nakama's party-aware ticket path (`PartyMatchmakerAdd`)
+needs a Nakama realtime party, which decision 1 turns off, and the v1.47.0 `NakamaModule`
+has no server call that adds a party ticket. The design therefore keeps the ticket counts
+out of the way and matches on players itself:
+
+- **Ticket bounds are translated.** The hook sets `min_count = 2` and `max_count` = the
+  content's player cap. Every ticket has at least one player, so a valid match never has
+  more tickets than the cap, and the ticket bounds never exclude a match that the player
+  bounds allow. `count_multiple` is cleared.
+- **The processor matches on players.** `initializer.RegisterMatchmakerProcessor(fn)`
+  receives the complete ticket pool as `[]runtime.MatchmakerEntry` every matchmaker
+  interval and returns the matches to make. It groups entries by the `game` and `content`
+  properties. Inside a group it takes entries oldest first (`GetCreateTime()`) and packs
+  them so that the summed `party_size` lies between the content's minimum and maximum
+  player counts, with at least two tickets per match. A party is never split, because one
+  party is one entry. Entries that do not fit stay in the pool for the next interval.
+- The processor replaces Nakama's own candidate search. Whether Nakama still applies a
+  ticket's query and count bounds to the processor's output, and whether it needs a
+  configuration flag to call the processor, is server behaviour that the matchmaking leg
+  verifies on a running Nakama. The packing re-checks the `game` and `content` properties
+  itself, so it does not depend on the query.
+
+- **Cancel.** The client cancels with `MatchmakerRemove`.
+  `RegisterBeforeRt("MatchmakerRemove", ...)` checks that the ticket record belongs to the
+  caller and deletes the record.
+- **Server-side timeout.** The `NakamaModule` of v1.47.0 has no call that removes a ticket
+  from the pool, so the timeout works through matching instead. The processor skips an
+  entry whose ticket record is expired, missing, or whose party version is older than the
+  current party record. A ticket that has timed out or whose party changed can therefore
+  never match. The plugin pushes a `matchmaker_timeout` notification so the client removes
+  the ticket. Whether Nakama drops a session's tickets when the session ends is server
+  behaviour that the matchmaking leg verifies.
+
+**Match record.**
+
+- `initializer.RegisterMatchmakerMatched(fn)` receives the matched `[]runtime.MatchmakerEntry`.
+  It reads each entry's `GetPresence()`, `GetTicket()` and `GetProperties()`. `GetPartyId()`
+  is always empty, because Nakama parties are off.
+- The hook writes one system-owned `scoped(game, "match")` record with permissions 0/0. The
+  key is a random 128-bit hex match id. The value holds the content id, the members,
+  `created_at` and an `expires_at` 120 s later, which is the window to enter. An entry is a
+  leader's ticket, so the members are expanded from it: a solo entry adds its user, and an
+  entry with a storage `party_id` adds every member of that party, read with
+  `social.GetParty` at the party version the ticket record names. If that version is no
+  longer current, the hook writes no record and notifies the members to queue again.
+- The hook returns `""`, so it names no authoritative Nakama match. The match id reaches
+  every member, not only the leaders, through `nk.NotificationsSend`, and the client ignores the id or token in
+  the `MatchmakerMatched` message. What Nakama puts in that message for an empty return is
+  server behaviour that nakama-common cannot show. The matchmaking leg verifies it on a
+  running Nakama, and the design does not depend on it.
+
+**Entering the instance.**
+
+- The client sends the unchanged `EnterWorldRequest`, with `map_id` set to the content id
+  and `party_id` set to **`m:<match id>`**.
+- Storage party ids are hex and never contain `:`, so the prefix is unambiguous.
+- The gateway's `PartyMembership` implementation dispatches on the prefix:
+  - **`m:` ids** go to the server-only RPC `match_get {game_id, match_id}` over
+    `runtime.http_key`. It refuses an unknown or expired match and answers membership from
+    the match record.
+  - **Other ids** go to `party_get`, as today.
+- `transfer.AssignDungeon` is unchanged. Its instance index is keyed by the full
+  `m:<match id>` string, so a match instance and a party instance cannot collide, and the
+  election that lets one member allocate and the others wait works the same for a match.
+- The gateway refuses a request whose `map_id` differs from the match record's content id.
+- The `m:` prefix is a constant in `backend/shared`.
+
+**No `wire.proto` change and no `protocol_version` change.** This ADR changes neither
+`shared/proto/wire.proto` nor `WireProtocolVersion`. Every gateway-hop and gameplay-hop
+message keeps its fields and their meaning. The justification for the matchmaker is:
+
+1. **No peer parses the value.** `party_id` is already "the id of the group whose
+   instance this is" (ADR-26 decision 1). Only the gateway interprets it. A match id is a
+   new value of that string, not a new field and not a new meaning that a peer must parse.
+   The client copies the value it received in the notification.
+2. **A version number would protect no one.** `protocol_version` exists so that a peer
+   which cannot read a schema is refused. Here every component reads every message it
+   receives exactly as before.
+3. **Old peers fail in a defined way.** An older gateway that gets an `m:` id sends it to
+   `party_get`. It gets `ErrPartyUnknown` and refuses the entry cleanly. An older client
+   never queues, so it never sends an `m:` id.
+4. **A new field would cost a release on every repository.** A `match_id` field would need a
+   protocol bump, a Netcode `Wire.cs` resync, a client pin bump and an ordered rollout, and
+   it would add nothing that the prefix does not do (ADR-30: gameplay grows through content
+   and opcodes, not through the realtime schema).
+
+- **Owning modules.** `backend/nakama` (`matchmaking` package: the hooks, the processor,
+  the match record, `match_get`). `backend/gateway` (`transfer`: the prefix dispatch in
+  `PartyMembership` and the `map_id` check). `backend/shared` (the `m:` prefix constant).
+  Netcode `Runtime/Social` and `Runtime/SocialNakama` (ticket add and cancel, the match
+  notification, handing `m:<id>` to the existing enter-world call).
+
+### Decision 6 — The SGL chat filter is advisory; the Nakama filter is authoritative
+
+- A new `ChatHooks` class in `Shared.GameLogic` (the client-side `ChatFilter` of task
+  `chat-sgl`) checks and masks text on the client before a send. It is user experience only:
+  - it refuses an over-length message before the round trip;
+  - it shows the player a masked preview;
+  - it lets a game add its own client-side words.
+- The Nakama hook of decision 2 runs on every send whatever the client did, so a modified
+  client gains nothing by skipping the client-side filter.
+- **Contract values**, identical in the SGL filter and the Nakama hook:
+  - length cap: 200 UTF-16 code units;
+  - mask character: `*`.
+- **Word lists differ on purpose.** The SGL default word list is **empty**, and the client
+  supplies its own list. The authoritative word list lives in Nakama Go. A word that only the
+  server knows is still masked, because the server rewrites the message.
+- `ChatHooks` is a pure static class with no allocation on a hot path and no Unity
+  reference (ADR-10). It is not an engine hook: the game server never calls it, so it is not
+  class (a) of ADR-35 and does not change the engine contract version.
+- Adding it is a new public API in `Shared.GameLogic`, which needs a MINOR `sgl-v` tag. Take
+  the next free version from `origin/develop` when the tag is cut.
+- **Owning modules.** `Shared.GameLogic` (the filter). Netcode `Runtime/Social` (calls it
+  before a send). `backend/nakama` (the authoritative filter).
+
+**Consequences.**
+
+- **Three connections per client.** The client holds a gateway TCP connection, a KCP/UDP
+  gameplay connection and a Nakama realtime socket. Nakama's socket count now scales with
+  online players, not with login rate, and it must be sized and monitored as such.
+- **Nakama is on more paths.** The gateway calls Nakama at every `MsgAuth` when `NAKAMA_URL`
+  is set. This adds one internal RPC to the login latency. The `--nakama-url` help text and
+  the gateway's `CLAUDE.md` ("NONE at runtime", "zero network calls to Nakama") become false
+  and are corrected in the gateway leg. Under the default fail-open setting, an outage of
+  Nakama lets banned players log in until it recovers.
+- **Kick reasons.** On the gameplay hop a banned or kicked player is closed with the game
+  server's existing reason `duplicate_login`, because the event shape is unchanged. The
+  true reason arrives on the gateway hop (`account_banned` or `moderator_kick`) and from
+  Nakama. A client shows the reason from the gateway hop.
+- **An account action costs every gateway one extra poll.** Each gateway polls the account
+  events next to its per-game events and fans an account ban or kick out to every game in
+  its scope. A gateway scoped to a subset of the stack's games kicks only in that subset;
+  the gateways that serve the other games do the same for theirs.
+- **Whisper history is per game.** A whisper is a room whose name hashes the game and the
+  user pair, and the history call is checked against the `whisper_room` record, so a
+  client of one game cannot read another game's whispers. Nakama's direct-message
+  channels are never used. The cost is one storage record per whispering pair and per
+  game, and a notification per whisper so the target joins the room.
+- **Notifications and status are per account.** A live notification reaches every socket of
+  the account, including one opened by another game. It carries only `game`, `kind` and
+  ids, and no text, so another game's client learns at most that something happened.
+  Online status from `StatusFollow` is per account: a friend shows online while playing any
+  game on the stack.
+- **In-process limits.** The chat rate limit and the mute cache live in Nakama process
+  memory. With N Nakama instances, a user gets N times the rate, and a new mute takes
+  effect within 10 s. This is the same accepted caveat as the party limiter.
+- **The party package doc goes stale.** Its first reason for storage parties ("there is no
+  Nakama socket") stops being true. The second reason (the gateway checks membership
+  server-to-server) keeps the storage party authoritative, and the doc is updated.
+- **A queued party is fixed.** A party that changes while queued is never matched, because
+  the processor skips the stale ticket. The player must queue again.
+- **The plugin owns matching.** With a processor registered, Nakama's own candidate search
+  no longer forms matches. Fairness, wait-time and packing quality are plugin code, and
+  the matchmaking leg tests them with a synthetic pool.
+- **Wire.** No wire, protocol-version or Redis registry change. `events:kick` keeps its
+  payload, and `MsgKick` and `AuthResponse` get new values of existing string fields.
+
+**Alternatives rejected.**
+
+- **Chat transport (decision 1).**
+  - *HTTP RPC plus polling for chat, notifications and the matchmaker*: chat latency equals
+    the poll interval. Every idle client costs a meta-Postgres read per poll. Nakama's
+    matchmaker and presence exist only on the socket, so they would be rebuilt by hand.
+  - *Chat through the gateway*: the gateway becomes a proxy for a second traffic class,
+    against ADR-3, and it scales with chat volume.
+  - *Chat over KCP through the game server*: social traffic would share the tick thread.
+    Guild and whisper chat cross servers and need a relay that Nakama already is.
+- **Kick path (decision 3).**
+  - *A Redis client in the Nakama plugin that publishes to `events:kick` directly*: it gives
+    the plugin Redis credentials and knowledge of the ADR-4 key layout. It also makes Nakama
+    a second writer of a stream that the gateway owns (ADR-1, one writer per datum), and a
+    deployment where Nakama cannot reach Redis loses the kick.
+  - *Only Nakama's native ban*: it reaches neither the gateway nor the game server, and an
+    already minted gateway token stays valid for up to an hour.
+  - *A shorter gateway token lifetime instead of the check at `MsgAuth`*: it moves token
+    refresh traffic onto every client to shorten a window that one RPC per login closes.
+  - *Native ban for every ban*: a Nakama ban is per account, so a ban in one game would lock
+    the player out of every game on the stack (ADR-33).
+  - *Account bans recorded only in each game's collection*: the ban would have to be copied
+    into every game's record and event stream, a game added later would miss it, and a
+    check in a game without the copy would let the player in. One stack-level record, read
+    by every check, cannot miss a game.
+  - *Kick only through a ban and an immediate lift*: it leaves a false ban in the audit
+    trail and a window in which a login is refused. A `kick` event is one write.
+- **Whisper (decision 2).**
+  - *Nakama direct messages with a server-set `game` field and client-side filtering*: the
+    persisted history of a direct-message channel is shared by every game on the stack,
+    and a modified client reads it unfiltered.
+- **Scoping (decision 4).**
+  - *Nakama's friend graph with a list of games in the edge metadata*: `FriendsAdd` takes
+    metadata and `FriendMetadataUpdate` exists in v1.47.0, but there is one edge per user
+    pair for the whole stack, a block is stack-wide, and a metadata update has no version
+    check, so two games updating one edge race.
+  - *Direct client group APIs with after-hooks that filter by game*: an after-hook runs after
+    the reply is built and cannot remove another game's groups from it. A before-hook can
+    only refuse.
+- **Matchmaking (decision 5).**
+  - *A new `match_id` field in `EnterWorldRequest`*: a protocol bump and a release on every
+    repository for no gain (decision 5).
+  - *A Nakama authoritative match or relayed match for the instance*: it puts gameplay
+    on Nakama, against ADR-32 and the game server's ownership of gameplay.
+  - *A custom matchmaker in the gateway or Redis*: it duplicates Nakama's matchmaker, its
+    query language and its session cleanup.
+  - *`RegisterMatchmakerOverride` with ticket-count bounds clamped to the content's player
+    bounds*: Nakama forms candidates by ticket count, so a candidate of two tickets may hold
+    eight players or two. The override can only drop a candidate, not re-pack it, so a
+    valid group of parties may never be offered. The processor sees the whole pool and
+    packs by players.
+  - *Nakama realtime parties with `PartyMatchmakerAdd`*: Nakama would count party members,
+    but it needs a second party object, kept in sync with the storage party that the
+    gateway checks (decision 1 turns realtime parties off), and the v1.47.0 `NakamaModule`
+    has no server call that adds a party ticket.
+  - *One ticket per party member with a shared `party_id` property*: Nakama could place the
+    members of one party in different matches.
+- **Filter (decision 6).**
+  - *Filter only on the client*: a modified client sends anything.
+  - *The same word list shipped in SGL*: every word-list change would become a package tag
+    and a client release. The server list changes with a storage write.
+
+**Follow-ups.**
+
+- **M**: Nakama chat leg (`chat-nakama`): `ChannelJoin`, `ChannelMessageSend`,
+  `ChannelMessageUpdate` and `ListChannelMessages` hooks, the whisper room with its
+  `whisper_room` record and after-send notification, the refusal of `DIRECT_MESSAGE`
+  joins, the word list and masking with the contract values, the rate limit, and the
+  realtime messages that are turned off.
+- **M**: Nakama moderation leg: game and account records, audit, events, operator RPCs
+  including `moderation_kick`, `report_player`, `moderation_check` reading both scopes,
+  `moderation_events` for both scopes, `moderation_lift_expired` with its storage index,
+  the `gateway_token` refusal, and a real-Nakama test that `UsersBanId` ends live
+  sockets.
+- **M**: Gateway leg: the `MsgAuth` check with `GATEWAY_MODERATION_FAIL`, the event poller
+  with `GATEWAY_MODERATION_POLL` (a cursor per game and one for account events, the
+  account fan-out over `games.IDs()`), the game-scoped session read through
+  `GetGameSession`, the kick through `sendKickAndClose` and `events:kick`, the
+  `m:` dispatch in `PartyMembership` with the `map_id` check, metrics, and corrected
+  `--nakama-url` help text, `CLAUDE.md`, `docs/API.md` and `DESIGN.md`.
+- **M**: Nakama social leg: guild and friend RPCs, the blocking before-hooks, the
+  `guild_member` index, non-persistent notifications, the `StatusFollow` hook.
+- **M**: Nakama matchmaking leg: `MatchmakerAdd` and `MatchmakerRemove` hooks, the ticket
+  record, the processor with player-count packing, the matched hook with party expansion,
+  `match_get`, the timeout notification.
+- **S**: `backend/shared` constants: `account_banned`, `moderator_kick`, the auth error
+  string and the `m:` prefix.
+- **M**: SGL leg (`chat-sgl`): `ChatHooks` with the contract values and an empty default
+  word list, golden vectors, and the next free `sgl-v` MINOR tag.
+- **M**: Netcode leg: `Runtime/Social` interfaces and `Runtime/SocialNakama` on the Nakama
+  SDK socket behind its define, then the client pin bump and the chat, friends, guild and
+  queue screens in IndieRPGMMOAdventure.
+- **S**: Update the `nakama/social/party.go` package doc (decision 1).
+- **S**: Verify on a running Nakama 3.x, before code depends on it, each behaviour that
+  nakama-common v1.47.0 cannot show (`docs/plans/s9-social-mod/adr-social-api-evidence.md`
+  section 9): the `RegisterMatchmakerMatched` return semantics, whether a server-side
+  `ChannelMessageSend` bypasses the before-hook, `UsersBanId` session disconnect and
+  `UsersUnbanId` lift, whether an `http_key` RPC has a user id in `ctx`, `StorageList`
+  ordering, the `RegisterBeforeRt` id strings, whether a `ChannelJoin` before-hook may
+  rewrite `target`, the room-name length limit, and how Nakama calls the matchmaker
+  processor (configuration, and whether ticket bounds still apply). Each leg records its result in its
+  module docs; a result that contradicts this ADR goes back to the owner.
+- **M**: Live channel presence. Joins are checked only at entry, so a user who leaves a
+  party, is blocked by a whisper peer, or is muted or game-banned keeps presence in a channel
+  already joined. The chat leg removes that presence (for example with
+  `nk.StreamUserLeave` on the channel stream) when the membership, block or moderation record
+  changes, or documents why the send-time checks are enough.
+
+**Approval gate.** Owner approval of this ADR is a human gate for plan `s9-social-mod`.
+**The gate is satisfied:** the owner approved ADR-37 on 2026-12-22, relayed by the parent run
+lead. Implementation PRs of plan `s9-social-mod` may merge after their own review. Any change
+to a decision above, a contract value in decisions 2 and 6, or the no-wire-change rule of
+decision 5 needs a new owner approval.
+
+The owner also confirmed the review round 1 revision of decisions 2, 3, 4 and 5 (game-scoped
+whisper rooms, the stack-level account ban record and fan-out, the operator kick,
+non-persistent notifications, and `RegisterMatchmakerProcessor`), relayed by the parent run
+lead on 2026-12-22.

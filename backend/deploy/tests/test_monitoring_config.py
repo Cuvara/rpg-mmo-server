@@ -52,12 +52,12 @@ class MonitoringConfigTests(unittest.TestCase):
                  for r in g["rules"]}
         rule = rules["GameServerMapTargetDown"]
         self.assertEqual(rule["expr"],
-                         'up{service="gameserver", job=~"gameserver-container|gameserver-map02"} == 0')
+                         'up{service="gameserver", tenant="", job=~"gameserver-container|gameserver-map02"} == 0')
         self.assertEqual(rule["for"], "2m")
         self.assertEqual(rule["labels"]["severity"], "warning")
         self.assertIn("$labels.instance", rule["annotations"]["summary"])
         self.assertEqual(rules["GameServerTargetDown"]["expr"],
-                         'max(up{service="gameserver"}) == 0')
+                         'max(up{service="gameserver", tenant=""}) == 0')
         for name in ("GameServerTickOverrun", "NakamaRewardsNotLanding", "NakamaRewardPathSilent"):
             self.assertIn("sum by (game, map_id)", rules[name]["expr"])
             self.assertNotIn("job=", rules[name]["expr"])
@@ -113,11 +113,14 @@ class MonitoringConfigTests(unittest.TestCase):
             stock = ["./prometheus/prometheus", "--web.enable-remote-write-receiver",
                      "--web.enable-otlp-receiver", "--enable-feature=exemplar-storage",
                      "--enable-feature=native-histograms", "--storage.tsdb.path=/data/prometheus",
+                     "--storage.tsdb.retention.time=15d", "--storage.tsdb.retention.size=20GB",
                      "--config.file=./prometheus.yaml"]
             for url in (None, "", "https://monitor.example/prometheus?a=one two&b=three"):
                 with self.subTest(url=url):
                     env = dict(os.environ, PROMETHEUS_VERSION="test")
                     env.pop("PROMETHEUS_EXTERNAL_URL", None)
+                    env.pop("PROMETHEUS_RETENTION_TIME", None)
+                    env.pop("PROMETHEUS_RETENTION_SIZE", None)
                     if url is not None:
                         env["PROMETHEUS_EXTERNAL_URL"] = url
                     result = subprocess.run([bash, "run-prometheus.sh"], cwd=temp,
@@ -126,6 +129,19 @@ class MonitoringConfigTests(unittest.TestCase):
                     args = (temp / "argv").read_bytes().decode().split("\0")[:-1]
                     expected = stock + ([f"--web.external-url={url}", "--web.route-prefix=/"] if url else [])
                     self.assertEqual(args, expected)
+
+            # Retention overrides reach argv, replacing only their own flag.
+            with self.subTest(retention="override"):
+                env = dict(os.environ, PROMETHEUS_VERSION="test",
+                           PROMETHEUS_RETENTION_TIME="30d", PROMETHEUS_RETENTION_SIZE="50GB")
+                env.pop("PROMETHEUS_EXTERNAL_URL", None)
+                result = subprocess.run([bash, "run-prometheus.sh"], cwd=temp,
+                                        env=env, capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                args = (temp / "argv").read_bytes().decode().split("\0")[:-1]
+                expected = [a.replace("retention.time=15d", "retention.time=30d")
+                             .replace("retention.size=20GB", "retention.size=50GB") for a in stock]
+                self.assertEqual(args, expected)
 
 
 if __name__ == "__main__":

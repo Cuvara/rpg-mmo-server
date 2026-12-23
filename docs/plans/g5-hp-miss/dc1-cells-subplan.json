@@ -1,0 +1,85 @@
+{
+  "schema": "rpg-factory.pipeline-subplan/1",
+  "plan": "C:/Users/duycu/.claude/plans/s9-vm-measure.plan.json",
+  "task": "i4b-dc1-cells",
+  "subtasks": [
+    {
+      "id": "prereg",
+      "kind": "docs",
+      "grade": "standard",
+      "grade_reason": "Measurement pre-registration that repeats an existing record's cell shape and helpers; needs expected values, a combined count rule and helper adaptation, but no harness redesign.",
+      "objective": "Pre-register, BEFORE any data, a new record backend/docs/measurements/2026-12-22-g5-dc1-cells.md for 4 extra DC1 cells plus one same-session DC0 control, and copy+adapt the run helpers into backend/docs/measurements/2026-12-22-g5-dc1-cells/. Run nothing on any VM. Read first: backend/docs/measurements/2026-12-21-g5-dc1-rerun.md (sections 1-3 are the template: cell flags 2.2, VM rules 2.3, validity 2.4, expected values 3.2, outcome table 3.4; results 5-6; limitations 7), docs/plans/g5-hp-miss/attribution.md, backend/docs/MEASUREMENT.md, and the evidence/helpers in backend/loadtest/results/2026-12-21-test-measure-g5-hp-miss-dc1-rerun/ (README.md, driver.py, server-arm.sh, gen-arm.sh, analyze.py, report.py). RECORD CONTENT: Status line 'PRE-REGISTERED (2026-12-22), not run'. Section 1: claim (same as 2026-12-21 1.4), the finding (2026-12-14 miss `00020`, 1 hp difference in 199 DC1 samples) and the 2026-12-21 not-reproduced result (DC0 0/200, DC1 0/200, run ids g5-dc1-rerun-dc0-20261221T035158Z and g5-dc1-rerun-dc1-20261221T040552Z), why more cells (run lead decision 2026-12-21: 3-5 extra DC1 cells; one run per cell has low power). Section 2: cells in this order: DC0 control first (no netem), then DC1a, DC1b, DC1c, DC1d (each exactly the 2026-12-21 DC1 definition: netem ingress 5 % loss on the generator only, netem-ingress-guard.sh apply ... --loss 5 --duration 720 --detach; flags of 2026-12-21 section 2.2 unchanged). Server: the image currently deployed on the stack, provided it logs hold_state and 'reconnected, hold cancelled' (2026-12-21 used revision 385edcf5); record its image id, revision label and digest before the first cell; no recreate or tag move expected. Generator: separate-host instance rpg-mmo-loadgen-i1 (instance id i-06c39713c4bc8202d, already named in the 2026-12-21 record), start for the session, stop afterwards, never terminate; loadtest and churnjudge Linux binaries built from this branch at the pre-registration commit (it contains the churnjudge Hz-scaled margin fix 56ed271e) with CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath, vcs.modified=false, sha256 and go version -m recorded. Run ids g5-dc1-cells-<cell>-<UTC stamp at generator start>, cell lower-case dc0, dc1a, dc1b, dc1c, dc1d. Results path backend/loadtest/results/2026-12-22-test-measure-s9-vm-measure-i4b-dc1-cells/<run id>/, append-only. Deploy hold owner/task i4b-dc1-cells, expiry at most 2 h 30 min (session about 5 x 15 min plus setup and cleanup); renewal at most once, recorded. VM rules: copy 2026-12-21 section 2.3 (shared VM, R8 burn-in collector until 2026-12-24T02:02:40Z, record run window UTC start = first cell restart and end = last cleanup verification, temporary SSH /32 rules only if needed and revoked, no IPs/private addresses/key paths/secrets in any file, never kill by image name, never start Docker Desktop, leave cotenants unchanged), plus: start only after the q2c-cohost-rerun session has cleared its hold and stopped its generator; no tenant or load containers on the VM 09:41Z-16:02Z (nightly smoke rule). Validity per cell: copy 2026-12-21 section 2.4. Section 3: expected values with units per cell type (copy the 2026-12-21 3.2 table; DC1 rows apply to each DC1x; reuse 2026-12-21 measured values only as context). Outcome table: copy 2026-12-21 3.4 verbatim and apply per cell. STOP RULES: (1) any cell with outcome (b) restore-defect candidate or a hold defect: finish that cell's cleanup, stop the series (no further cells), clean up the session, record it; the issue draft is a separate step. (2) an invalid cell may be rerun once as a new labelled run id (suffix -r2) only if the hold has at least 25 min left; otherwise stop. (3) do not start a cell when less than 25 min of hold remain or when the nightly smoke window would be entered. (4) a DC0 control that is invalid and cannot be rerun leaves the DC1 cells reportable only against absolute bounds, stated as such. COMBINED COUNT RULE (write precisely): count only valid, included cells and their evaluated (not unevaluable) samples. Pool DC1 separately from DC0. DC1 pool = 2026-12-14 DC1 (199 evaluated, 1 unexplained difference, no event field: unattributed), 2026-12-21 DC1 (200, 0), and each new DC1x. Report per pool: N evaluated samples, D hp differences, E explained by post-resume events (outcome a), U unexplained (b candidates), C unevaluable-coverage differences; and the not-reproduced count K = number of valid DC1 runs after 2026-12-14 with D = 0, out of M valid DC1 runs after 2026-12-14. Report the rule-of-three 95 % upper bound 3/N_new on the per-sample miss rate for the DC1 runs after 2026-12-14 when their U + C = 0, next to the 2026-12-14 point rate 1/199; state that this bounds the rate under this cell shape, it does not attribute the 2026-12-14 miss, and an explained difference in a new cell supports mechanism (a) without retroactively explaining 00020. Pre-registered reading: if U = 0 and C = 0 over at least 3 valid new DC1 cells, the record states 'not reproduced in K of M DC1 runs after 2026-12-14 (N samples)' plus the bound; the miss stays unattributed unless a new cell shows outcome (a) or (b). Expected value (hypothesis): with 4 new DC1 cells, N_new about 1000 (200 + 4 x 200); if the true rate were 1/199, P(0 differences in 1000 samples) is about 0.7 %. HELPERS: copy driver.py, server-arm.sh, gen-arm.sh, analyze.py, report.py from the 2026-12-21 results dir into backend/docs/measurements/2026-12-22-g5-dc1-cells/ and adapt only what must change: cell list (dc0, dc1a-dc1d with dc1* meaning netem), run-id prefix g5-dc1-cells-, results root 2026-12-22-test-measure-s9-vm-measure-i4b-dc1-cells, hold owner/task i4b-dc1-cells and expiry, remote working directory name, a stop-rule check between cells, the combined-count table in report.py (reading the 2026-12-14 and 2026-12-21 counts as constants with their run ids). Keep every redaction rule of the originals; add none that weaken them. Each helper must pass python -B -m py_compile or bash -n. Section 4+ placeholder: 'Not run.' Write no results files. Do not commit.",
+      "paths": [
+        "backend/docs/measurements/2026-12-22-g5-dc1-cells.md",
+        "backend/docs/measurements/2026-12-22-g5-dc1-cells/"
+      ],
+      "checks": [
+        "python -B -m py_compile on each new .py helper",
+        "bash -n on each new .sh helper"
+      ],
+      "acceptance": [
+        "record sections 1-3 complete with 4 DC1 cells, DC0 control, run ids, expected values with units, stop rules and the combined count rule",
+        "adapted helpers compile and keep the original redaction rules"
+      ]
+    },
+    {
+      "id": "cells-run",
+      "kind": "test",
+      "deps": [
+        "prereg"
+      ],
+      "grade": "heavy",
+      "grade_reason": "Load run on a shared cloud VM with deploy hold, network fault injection, secrets handling and a readiness-gate verdict; a wrong step is costly to find.",
+      "objective": "Run the pre-registered cells of backend/docs/measurements/2026-12-22-g5-dc1-cells.md on the AWS cloud test stack exactly as its sections 1-3 say (do not edit them; append deviations), using the helpers in backend/docs/measurements/2026-12-22-g5-dc1-cells/. Start only when the task lead says the VM is free. Write results to backend/loadtest/results/2026-12-22-test-measure-s9-vm-measure-i4b-dc1-cells/. After the last cell (or a stop rule): stop generator rpg-mmo-loadgen-i1 and verify it reads stopped, revoke every temporary rule with absence checks, clear the deploy hold and record its absence, record the run window. Fill sections 4+ (session, results validity before value per cell, hp attribution per difference with evidence or the combined not-reproduced count, deviations, cleanup, limitations, cost). If outcome (b) or a hold defect appears, write the evidence and an issue draft at docs/plans/g5-hp-miss/issue-draft-2026-12-22.md and stop. Scrub IPs, host names and key paths. Do not commit.",
+      "paths": [
+        "backend/docs/measurements/2026-12-22-g5-dc1-cells.md",
+        "backend/docs/measurements/2026-12-22-g5-dc1-cells/",
+        "backend/loadtest/results/2026-12-22-test-measure-s9-vm-measure-i4b-dc1-cells/",
+        "docs/plans/g5-hp-miss/issue-draft-2026-12-22.md"
+      ],
+      "acceptance": [
+        "cells ran under the deploy hold with the DAMAGE-event harness; every hp difference attributed or the combined not-reproduced count recorded",
+        "generator stopped and verified, temporary rules revoked, hold cleared, run window recorded"
+      ]
+    },
+    {
+      "id": "gate-docs",
+      "kind": "docs",
+      "deps": [
+        "cells-run"
+      ],
+      "grade": "light",
+      "grade_reason": "Doc edits that copy results already in the new record into the gate rows, the attribution notes and the changelog.",
+      "objective": "Update G5 with the named runs of backend/docs/measurements/2026-12-22-g5-dc1-cells.md: backend/docs/READINESS-GATES.md G5 Status, Gap, the G5 evidence-table row and the paragraphs that mention the DC1 miss; backend/docs/READINESS-REVIEW.md G5 row and the DC1 hp-miss bullet; docs/plans/g5-hp-miss/attribution.md (a dated section with the combined count and what it does and does not show); backend/CHANGELOG.md [Unreleased]. Lead with the new result, keep earlier text as history, cite run ids and paths next to each number, no capacity claims.",
+      "paths": [
+        "backend/docs/READINESS-GATES.md",
+        "backend/docs/READINESS-REVIEW.md",
+        "docs/plans/g5-hp-miss/attribution.md",
+        "backend/CHANGELOG.md"
+      ],
+      "acceptance": [
+        "G5 row, review row and attribution.md name the new runs and the combined count"
+      ]
+    },
+    {
+      "id": "fix-counts",
+      "kind": "docs",
+      "deps": [
+        "gate-docs"
+      ],
+      "grade": "light",
+      "grade_reason": "Wording fixes to sample counts named exactly by the verify review; no new data.",
+      "objective": "Fix the verify FAIL findings at 33b59ee6. The four 2026-12-22 DC1 cells (dc1a-dc1d) have 800 evaluated DC1 samples (4 x 200); 1000 is only the pooled DC1 count after 2026-12-14 including the 2026-12-21 run; DC0 is 200 in this session, 600 pooled. Fix every place that says '1000 new DC1 samples' for the new cells: backend/docs/READINESS-REVIEW.md lines ~66 and ~312, backend/docs/READINESS-GATES.md lines ~92 and ~137, backend/CHANGELOG.md lines ~9 and ~31. Wording: '0 hp differences in 800 DC1 samples in these cells (1000 DC1 samples after 2026-12-14 with the 2026-12-21 run)', with DC0 stated as 200 in this session (600 pooled where pooled is meant). grep each file for '1000' afterwards and confirm every remaining use is the pooled count. In backend/docs/measurements/2026-12-22-g5-dc1-cells.md (sections after data only, never sections 1-3 content): line ~7 'A pre-data addendum ... was added' becomes 'Two pre-data addenda (section 2.3)'; line ~545 'The two addendum commits are docs-only' becomes a statement that they change no generator source (backend/loadtest, backend/shared) and ce7ea4e5 also changes the helpers driver.py and server-arm.sh; in section 7.2 (cleanup) add a sentence that cleanup-state.json run_window_start_utc 18:09:42Z is the driver's pre-restart stamp, while the recorded run window start 18:09:47.809Z is restart-utc.txt per the pre-registered definition. Do not edit results files. Do not commit.",
+      "paths": [
+        "backend/docs/READINESS-GATES.md",
+        "backend/docs/READINESS-REVIEW.md",
+        "backend/CHANGELOG.md",
+        "backend/docs/measurements/2026-12-22-g5-dc1-cells.md"
+      ],
+      "acceptance": [
+        "no '1000 new DC1 samples' wording for the four new cells remains; 800 for these cells, 1000 only as the pooled count",
+        "three record nits fixed"
+      ]
+    }
+  ]
+}

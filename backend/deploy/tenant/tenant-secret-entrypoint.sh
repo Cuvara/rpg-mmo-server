@@ -41,6 +41,22 @@ nakama)
         set -- --socket.ssl_certificate "$NAKAMA_TLS_CERT" \
             --socket.ssl_private_key "$NAKAMA_TLS_KEY"
     fi
+    # Matchmaking knobs (ADR-37 decision 5): appended only when non-empty.
+    # Mirrors docker-compose.yml so the tenant drift check holds.
+    # UNVERIFIED on a running Nakama 3.40.0: whether a --runtime.env value
+    # containing commas (the MATCHMAKING_CONTENT JSON) survives flag parsing.
+    if [ -n "${MATCHMAKING_CONTENT:-}" ]; then
+        set -- "$@" --runtime.env "MATCHMAKING_CONTENT=$MATCHMAKING_CONTENT"
+    fi
+    if [ -n "${MATCHMAKING_TICKET_TTL:-}" ]; then
+        set -- "$@" --runtime.env "MATCHMAKING_TICKET_TTL=$MATCHMAKING_TICKET_TTL"
+    fi
+    if [ -n "${NAKAMA_MATCHMAKER_INTERVAL_SEC:-}" ]; then
+        set -- "$@" --matchmaker.interval_sec "$NAKAMA_MATCHMAKER_INTERVAL_SEC"
+    fi
+    if [ -n "${NAKAMA_MATCHMAKER_MAX_INTERVALS:-}" ]; then
+        set -- "$@" --matchmaker.max_intervals "$NAKAMA_MATCHMAKER_MAX_INTERVALS"
+    fi
     exec /nakama/nakama "$@" \
         --name rpg-nakama-local \
         --database.address "$POSTGRES_USER:$db_password@postgres:5432/$POSTGRES_DB" \

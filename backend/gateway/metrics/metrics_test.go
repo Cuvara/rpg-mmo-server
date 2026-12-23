@@ -33,7 +33,7 @@ func TestMetrics_LatencyObservers(t *testing.T) {
 			observe func(string, time.Duration)
 			labels  []string
 		}{
-			{"auth", m.AuthDurationSeconds, m.ObserveAuthDuration, []string{LatencyOK, LatencyMalformedRequest, LatencyProtocolVersionMismatch, LatencyInvalidToken, LatencyGameNotConfigured, LatencySessionStore}},
+			{"auth", m.AuthDurationSeconds, m.ObserveAuthDuration, []string{LatencyOK, LatencyMalformedRequest, LatencyProtocolVersionMismatch, LatencyInvalidToken, LatencyGameNotConfigured, LatencySessionStore, LatencyBanned, LatencyModerationUnavailable}},
 			{"session_setup", m.SessionSetupDurationSeconds, m.ObserveSessionSetupDuration, []string{LatencyOK, LatencyNotAuthenticated, LatencyMalformedRequest, LatencyInvalidMapID, LatencyGameNotRoutable, LatencyCharacterMismatch, LatencyNoAssignment, LatencySglMismatch}},
 		} {
 			t.Run(fmt.Sprintf("%s/registered_%t", tc.name, register), func(t *testing.T) {

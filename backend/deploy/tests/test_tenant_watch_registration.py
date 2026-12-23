@@ -97,7 +97,7 @@ case "${1:-}" in
             *" ps --all --quiet "*) echo fixture-container ;;
             *" ps "*) printf 'gateway\trunning\thealthy\n' ;;
             *" down "*)
-                if [[ -e $TENANT_WATCH_DIR/acme.targets ]]; then echo present; else echo absent; fi >> "$w/down-watch.log" ;;
+                if [[ -e $TENANT_WATCH_DIR/acme.targets || -e $TENANT_WATCH_DIR/acme.json ]]; then echo present; else echo absent; fi >> "$w/down-watch.log" ;;
             *" up "*) exit 0 ;;
             *) exit 99 ;;
         esac ;;
@@ -165,15 +165,26 @@ chmod +x "$TENANT_WATCH_TEST_WORK/bin/chown" "$TENANT_WATCH_TEST_WORK/bin/sudo"
         self.provision("standard")
         self.tenant("start", "acme", "--apply")
         self.shell(r'''
-test "$(wc -l < "$TENANT_WATCH_DIR/acme.targets")" = 2
+ports=$(awk -F '\t' '$1 == "tenant-acme" {print $5}' "$TENANT_STATE_DIR/tenants.tsv")
+IFS=, read -r -a row_ports <<< "$ports"
+test "${#row_ports[@]}" = 20
+test "$(wc -l < "$TENANT_WATCH_DIR/acme.targets")" = 4
 test "$(grep -c '^gameserver ' "$TENANT_WATCH_DIR/acme.targets")" = 1
+test "$(grep -c '^gameserver-map02 ' "$TENANT_WATCH_DIR/acme.targets")" = 1
 grep -Fxq 'gameserver 20003 /status' "$TENANT_WATCH_DIR/acme.targets"
+grep -Fxq "gameserver-map02 ${row_ports[19]} /status" "$TENANT_WATCH_DIR/acme.targets"
+grep -Fxq "nakama ${row_ports[10]} /metrics" "$TENANT_WATCH_DIR/acme.targets"
+test -f "$TENANT_WATCH_DIR/acme.json"
+test "$(stat -c %a "$TENANT_WATCH_DIR/acme.json")" = 644
+test "$(grep -c '"service":"gameserver"' "$TENANT_WATCH_DIR/acme.json")" = 2
+grep -q '"stack":"rpg-t-acme"' "$TENANT_WATCH_DIR/acme.json"
+grep -q "127.0.0.1:${row_ports[19]}" "$TENANT_WATCH_DIR/acme.json"
 grep -q 'compose.map02.yml' "$TENANT_WATCH_TEST_WORK/docker.log"
 ''')
 
     def test_provision_does_not_register(self):
         self.provision()
-        self.shell('test ! -e "$TENANT_WATCH_DIR/acme.targets"')
+        self.shell('test ! -e "$TENANT_WATCH_DIR/acme.targets"; test ! -e "$TENANT_WATCH_DIR/acme.json"')
 
     def test_start_registers_exact_registry_ports_and_permissions(self):
         self.provision()
@@ -181,11 +192,13 @@ grep -q 'compose.map02.yml' "$TENANT_WATCH_TEST_WORK/docker.log"
         self.shell(r'''
 ports=$(awk -F '\t' '$1 == "tenant-acme" {print $5}' "$TENANT_STATE_DIR/tenants.tsv")
 IFS=, read -r -a row_ports <<< "$ports"
-printf 'gameserver %s /status\ngateway %s /metrics\n' "${row_ports[3]}" "${row_ports[1]}" > "$TENANT_WATCH_TEST_WORK/expected"
+printf 'gameserver %s /status\ngateway %s /metrics\nnakama %s /metrics\n' "${row_ports[3]}" "${row_ports[1]}" "${row_ports[10]}" > "$TENANT_WATCH_TEST_WORK/expected"
 cmp "$TENANT_WATCH_TEST_WORK/expected" "$TENANT_WATCH_DIR/acme.targets"
 test "$(stat -c %a "$TENANT_WATCH_DIR/acme.targets")" = 644
+test "$(stat -c %a "$TENANT_WATCH_DIR/acme.json")" = 644
 test "$(stat -c %a "$TENANT_WATCH_DIR")" = 755
-test "$(find "$TENANT_WATCH_DIR" -type f | wc -l)" = 1
+test "$(find "$TENANT_WATCH_DIR" -type f | wc -l)" = 2
+test "$(grep -c '"tenant":"acme"' "$TENANT_WATCH_DIR/acme.json")" = 3
 ''')
 
     def test_start_dry_run_writes_nothing(self):
@@ -193,19 +206,20 @@ test "$(find "$TENANT_WATCH_DIR" -type f | wc -l)" = 1
         self.shell('cp "$TENANT_STATE_DIR/tenants.tsv" "$TENANT_WATCH_TEST_WORK/before"; : > "$TENANT_WATCH_TEST_WORK/docker.log"')
         output = self.tenant("start", "acme")
         self.assertIn(self.work + "/watch/acme.targets", output)
+        self.assertIn(self.work + "/watch/acme.json", output)
         self.shell('test ! -e "$TENANT_WATCH_DIR"; test ! -s "$TENANT_WATCH_TEST_WORK/docker.log"; cmp "$TENANT_WATCH_TEST_WORK/before" "$TENANT_STATE_DIR/tenants.tsv"')
 
     def test_stop_unregisters_before_compose_down(self):
         self.provision()
         self.tenant("start", "acme", "--apply")
         self.tenant("stop", "acme", "--apply")
-        self.shell('test ! -e "$TENANT_WATCH_DIR/acme.targets"; test "$(cat "$TENANT_WATCH_TEST_WORK/down-watch.log")" = absent')
+        self.shell('test ! -e "$TENANT_WATCH_DIR/acme.targets"; test ! -e "$TENANT_WATCH_DIR/acme.json"; test "$(cat "$TENANT_WATCH_TEST_WORK/down-watch.log")" = absent')
 
     def test_deprovision_unregisters(self):
         self.provision()
         self.tenant("start", "acme", "--apply")
         self.tenant("deprovision", "acme", "--apply")
-        self.shell('test ! -e "$TENANT_WATCH_DIR/acme.targets"; ! grep -q "^tenant-acme" "$TENANT_STATE_DIR/tenants.tsv"')
+        self.shell('test ! -e "$TENANT_WATCH_DIR/acme.targets"; test ! -e "$TENANT_WATCH_DIR/acme.json"; ! grep -q "^tenant-acme" "$TENANT_STATE_DIR/tenants.tsv"')
 
     def test_status_reports_watched_true_then_false(self):
         self.provision()

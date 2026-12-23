@@ -97,7 +97,7 @@ transport.
 
 | Id | Message | Precondition | Behavior |
 |----|---------|--------------|----------|
-| 1 | `MsgAuth` | none — the only frame accepted without a session | Verify JWT locally (`session.VerifyClientJWT`, shared secret, no Nakama call), admit the token's game (`gid`, absent = `cuvara`) through `GAMES`, atomically claim the session with a new owner token (TTL=1h), kick the previous login, and verify ownership before replying `MsgAuthResp{OK}`. Keys stay `session:{user_id}` for `cuvara`, `session:{game}:{user_id}` otherwise. Invalid token/payload returns `MsgAuthResp{OK:false, Error}`; an unconfigured game returns `game not configured` without session access |
+| 1 | `MsgAuth` | none — the only frame accepted without a session | Verify JWT locally (`session.VerifyClientJWT`, shared secret, no Nakama call), admit the token's game (`gid`, absent = `cuvara`) through `GAMES`, atomically claim the session with a new owner token (TTL=1h), kick the previous login, and verify ownership before replying `MsgAuthResp{OK}`. Keys stay `session:{user_id}` for `cuvara`, `session:{game}:{user_id}` otherwise. Invalid token/payload returns `MsgAuthResp{OK:false, Error}`; an unconfigured game returns `game not configured` without session access. When moderation is enabled (`NAKAMA_URL` and `NAKAMA_HTTP_KEY` set), the gateway also asks Nakama whether the user is banned, **after** the game check and **before** the session claim: a banned user gets `MsgAuthResp{OK:false, Error:"banned"}`, and, only with `GATEWAY_MODERATION_FAIL=closed` and no answer from Nakama, `Error:"moderation_unavailable"`. See [Moderation](#moderation-adr-37) |
 | 3 | `MsgEnterWorld` | live session | Validate `MapID` (also the dungeon content id when `PartyID` is set) against `^[A-Za-z0-9_-]{1,64}$` → require a join keyring for the session's game → least-loaded live server for **(game, `MapID`)** with `PlayerCount < Capacity`; a map with **no** live server may be allocated from that game's fleet (waited for), a map whose servers are all full is refused → 30s join token (`sid` claim = server id, `gid` for a non-default game), minted last with that game's join secret → `MsgEnterWorldResp`. The game is the session's verified `gid` (absent = `cuvara`); the request never names it (ADR-33). Before the token, the client's `sgl_id` / `engine_contract` are checked against the chosen server; the lookup prefers a compatible server and refuses only when none is (see [SGL compatibility at EnterWorld](#sgl-compatibility-at-enterworld-added-2026-12-22)) |
 | 9 | `MsgDisconnect` | live session | Destroy the session record, half-close the socket |
 | 11 | `MsgPing` | **none — handled before the session check** | Reply `MsgPong{Timestamp echoed, ServerTime}` |
@@ -152,6 +152,8 @@ therefore part of the contract, not an implementation detail.
 | Reason | Emitted when |
 |---|---|
 | `duplicate_login` | The same user authenticated **in the same game** on another connection. The old gateway socket is evicted locally or through `events:gateway_kick` (`gateway_superseded`), guarded by `old_session_token` (legacy events use jti). A session that entered a world also emits the unchanged `session_superseded` on `events:kick` so the game server can evict the old gameplay connection by jti. A login to another game does not supersede this game's session (ADR-33) |
+| `account_banned` | A moderation **ban** event reached this gateway (game ban or account-wide ban, ADR-37) for a user connected here. Sent as `MsgKick` + `MsgDisconnect`. The user cannot log in again until the ban ends or is lifted |
+| `moderator_kick` | A moderation **kick** event (an operator removed the user from the game) reached this gateway. Same two frames. The user may log in again at once: a kick is not a ban |
 
 **Game-server kick payload** (`server.SessionSupersededEvent`, JSON,
 `events:kick`): `{game_id, user_id, server_id, jti, old_gateway, new_gateway}`.
@@ -251,6 +253,44 @@ classified below is reported as `internal error` and logged server-side.
 > Changed 2026-08-06: `MsgEnterWorld` previously replied with the raw wrapped
 > error (`assign map: find servers: dial tcp 10.0.1.7:6379: ...`). Clients that
 > string-matched on `assign map: ...` must switch to the values above.
+
+### Entering a matchmaker match instance (ADR-37 decision 5)
+
+A party that Nakama's matchmaker made enters its dungeon through the same
+`MsgEnterWorld` frame as a storage party. There is **no wire change**:
+`EnterWorldRequest.party_id` carries `m:<match id>` instead of a storage party id,
+`map_id` carries the content id the match was made for, and `wire.proto` and the
+protocol version are unchanged. Storage party ids never contain `:`, so the prefix is
+unambiguous. A bare `m:` names no match: the gateway refuses it as an unknown match
+and never reads it as a storage party id.
+
+How the gateway resolves it (a match is read through Nakama's server-to-server
+`match_get` RPC, with `NAKAMA_URL` / `NAKAMA_HTTP_KEY` / `NAKAMA_TLS_PIN` as for
+`party_get`):
+
+1. The session's game and the bare match id (prefix stripped) go to `match_get`.
+2. The caller must be one of the match's `members` (every matched party expanded).
+3. The match's `content` must equal the requested `map_id`.
+4. The match's `expires_at` must be in the future by the gateway's own clock.
+5. The first member to arrive allocates **one** dungeon instance keyed by the full
+   `m:<match id>`; every other member is handed the same server address and gets
+   their own join token. The instance index never mixes with storage parties.
+   The match → instance mapping expires at the match's `expires_at` (floored at
+   1s); the allocation claim keeps its default TTL, so it cannot lapse during a
+   slow allocation and elect a second allocator.
+
+The client sees only existing error strings (no new string, so no client change):
+
+| Situation | Error string | Retry |
+|-----------|--------------|-------|
+| unknown match, a match of another game, bare `m:`; also a Nakama plugin with no `match_get` RPC (HTTP 404 / code 5) | `party does not exist` | No |
+| match expired (Nakama code 9, or `expires_at` already past) | `party does not exist` | No |
+| caller is not a member of the match | `not a member of that party` | No |
+| member, but `map_id` is not the match's content | `not a member of that party` | No |
+| Nakama or the network failed (internal error, timeout, undecodable reply) | `internal error` | Yes |
+
+A non-member is refused before the content is compared, so a non-member never learns
+which content a match is for. No allocation happens for any refusal above.
 
 ## SGL compatibility at EnterWorld (added 2026-12-22)
 
@@ -661,12 +701,56 @@ start-up. For the two wait knobs a non-positive env value is also ignored; for
 `--allocation-mismatch-ttl` a negative value is honoured, because negative means
 "disabled" there. They only apply when `--allocator=agones`.
 
+## Moderation (ADR-37)
+
+Two additions to the gateway hop, both new **values of existing string fields**.
+`wire.proto` does not change and the protocol version is not bumped.
+
+### Auth refusals
+
+`MsgAuthResp{OK:false, Error}` gains two strings. The gateway sends the reply and
+closes the connection (reply-once-then-close, as for other auth refusals); no
+session is created and no earlier login of the same user is evicted.
+
+| `AuthResponse.Error` | Meaning | Client action |
+|---|---|---|
+| `banned` | The user is banned in this game or on the whole account (ADR-37). The reply does not say which, for how long, or why | Show a banned screen. **Do not retry automatically** |
+| `moderation_unavailable` | Nakama did not answer the ban check in time and the gateway runs `GATEWAY_MODERATION_FAIL=closed`. Not a statement about the user | Show a generic "try again later". A retry after a short back-off is fine |
+
+With the default `GATEWAY_MODERATION_FAIL=open` a Nakama outage never refuses a
+login, so `moderation_unavailable` is only ever seen on a fail-closed deployment.
+
+### Live eviction
+
+When a ban or kick for a connected user reaches the gateway, it sends the usual
+two eviction frames (`MsgKick` then `MsgDisconnect`, same reason) with reason
+`account_banned` (ban) or `moderator_kick` (kick), then closes the socket. It
+also publishes one `session_superseded` on `events:kick`, unchanged in shape
+(see above), so the game server drops the user's KCP connection by `jti`. No
+gateway-to-gateway event is published: every gateway reads the Nakama feed itself.
+
+**Client contract.** On `account_banned` or `moderator_kick`, in either frame:
+
+- Do **not** reconnect automatically. The standard reconnect loop that follows an
+  unexplained disconnect must skip these two reasons.
+- Treat the `MsgDisconnect` that follows `MsgKick` as the same eviction, as for
+  every other reason.
+- After `account_banned`, a manual login attempt is answered `banned` until the
+  ban ends. After `moderator_kick`, a manual login is accepted.
+
+A client that does not know the reasons treats them as an unrecognised reason:
+it disconnects and shows a generic message, as the table above already requires.
+
 ## Events and internal calls carrying the game (ADR-33)
 
 | Payload | Where | Game field |
 |---------|-------|------------|
 | `server_down` (`registry.ServerDownEvent`) | published by the registry watcher to the gateway's event stream `gateway:server_down` (Redis Streams on the Redis backend, ADR-5; not Pub/Sub) | `{"game_id", "server_id", "map_id"}`. `game_id` is always written, `cuvara` included; it is the game the server was tracked under, so it survives the registry entry's expiry. A consumer reads an absent `game_id` as `cuvara` (`SubscribeServerDown` normalises it) |
 | `party_get` request (`transfer.NakamaParty.IsMember`) | gateway → Nakama RPC, dungeon entry only | inner payload `{"party_id", "game_id"}`, `game_id` from the session's game and always written (`cuvara` included) |
+| `match_get` request (`transfer.NakamaParty.GetMatch`) | gateway → Nakama RPC, dungeon entry with a `party_id` of the form `m:<match id>` only | inner payload `{"match_id", "game_id"}`, `match_id` is the bare id (no `m:`), `game_id` from the session's game and always written (`cuvara` included); the gateway reads `content`, `members`, `expires_at` and `game_id` |
+| `moderation_check` request (`moderation.Client.Check`) | gateway → Nakama RPC, once per `MsgAuth` when moderation is enabled | inner payload `{"user_id", "game_id"}`; the gateway reads only `banned` from the reply |
+| `moderation_events` request (`moderation.Client.Events`) | gateway → Nakama RPC, polled | inner payload `{"scope", "game_id", "cursor", "limit"}`; `scope` is `game` (one stream per configured game) or `account` (`game_id` = `cuvara`) |
+| `session_superseded` for a moderation action | `events:kick` | the existing `SessionSupersededEvent`, `game_id` = the moderated game; no new field |
 
 ## Go API additions
 
@@ -694,9 +778,20 @@ start-up. For the two wait knobs a non-positive env value is also ignored; for
 | `transfer.JoinKeyrings` / `NewJoinKeyrings(defaultKeys, games)` / `For(game)` | `gateway/transfer` | One join-token keyring per game; `For` never falls back to `cuvara`'s keys |
 | `transfer.GenerateJoinTokenCharacter(userID, serverID, characterID, gameID, keys)` | `gateway/transfer` | Adds `gid` for a non-default game, omits it for `cuvara` |
 | `transfer.AssignMapCharacter(ctx, userID, characterID, gameID, mapID, reg, keys)` / `DungeonDeps.GameID` | `gateway/transfer` | Map and dungeon assignment for a game; `keys` must be that game's keyring |
-| `transfer.PartyMembership.IsMember(ctx, gameID, partyID, userID)` | `gateway/transfer` | Sends `game_id` in the `party_get` payload |
+| `transfer.PartyMembership.IsMember(ctx, gameID, partyID, userID)` | `gateway/transfer` | Sends `game_id` in the `party_get` payload; for a `party_id` of the form `m:<match id>` it answers from `match_get` instead |
+| `transfer.EntryChecker.CheckEntry(ctx, gameID, partyID, userID, contentID)` → `transfer.Entry{Member, Deadline}` | `gateway/transfer` | Optional interface on a `PartyMembership`; `AssignDungeon` uses it when present. `transfer.NakamaParty` implements it. `Deadline` is zero for a storage party and the match's `expires_at` for a match |
+| `transfer.MatchIDFromPartyID(partyID)` / `transfer.MatchPartyPrefix` (`"m:"`) | `gateway/transfer` | Bare match id from `m:<id>`; false for any other value, including a bare `m:` |
+| `transfer.ErrMatchExpired` / `transfer.ErrMatchContentMismatch` | `gateway/transfer` | Wrap `ErrPartyUnknown` / `ErrNotAPartyMember`, so the existing client strings apply |
 | `server.WithGameJoinTokenSecret(game, spec) Option` | `gateway/server` | A non-default game's join secret (`JOIN_TOKEN_SECRET_<GAME>`); for `cuvara` it is `WithJoinTokenSecret`. An invalid spec leaves the game unroutable |
 | `(*ClientConn).IdentityGame()` | `gateway/server` | User, state and game read under one lock |
+| `server.WithModeration(ModerationChecker, ModerationPolicy) Option` | `gateway/server` | Enables the `MsgAuth` ban check; `ModerationPolicy{FailClosed, Timeout}` (timeout <= 0 means 1s). A nil checker skips the check (no call, no metric) |
+| `(*Gateway).EvictModerated(ctx, game, userID, kind, at)` | `gateway/server` | Applies one ban or kick: closes the local socket and publishes one `session_superseded`. A kick skips both for a login that started after `at` + `ModerationKickGrace` (5s); a ban skips them only when a re-check of `moderation_check` says the ban was lifted (banned or no answer evicts). Satisfies `moderation.Sink`. Other kinds are ignored |
+| `server.AuthErrorBanned` / `AuthErrorModerationUnavailable` | `gateway/server` | The two new `AuthResponse.Error` strings |
+| `server.KickReasonAccountBanned` / `KickReasonModeratorKick` | `gateway/server` | The two new `MsgKick` / `MsgDisconnect` reasons |
+| `moderation.NewClient(baseURL, httpKey, pinPath, timeout)` | `gateway/moderation` | Nakama moderation RPC client (`Check`, `Banned`, `Events`); TLS pin rules as `transfer.NewNakamaPartyTLS` |
+| `moderation.NewPoller(PollerConfig)` / `(*Poller).Run(ctx)` | `gateway/moderation` | Event feed poller; blocks until `ctx` is done |
+| `moderation.NewSessionStoreCursors(store, gatewayID, ttl)` | `gateway/moderation` | Poller cursors in the session store under `gateway:moderation_cursor:{gatewayID}:{scope}:{game}` |
+| `(*metrics.Metrics).ModerationCheck(result)` / `ObserveModerationCheck(d)` / `ModerationPollResult(scope, ok)` / `ModerationEviction(kind, path)` | `gateway/metrics` | Nil-safe moderation recorders |
 | `server.MaxHandlerBlockingWait` | `gateway/server` | `pongTimeout - pingInterval`: the longest a handler may block the read loop before starving the heartbeat |
 | `server.EnterWorldBudget` | `gateway/server` | `MaxHandlerBlockingWait - 2s`: the single deadline over the whole `MsgEnterWorld` assignment path, so its stacked legs (lookup retries + allocation call + registration wait ≈ 35s worst case) cannot outlive the heartbeat window (issue #235) |
 | `registry.RetryTotalTimeout` | `gateway/registry` | Total cap on transient-error retry loops (lookup/get); exported so the guard test derives the stacked enter_world worst case from the constants the code runs on |

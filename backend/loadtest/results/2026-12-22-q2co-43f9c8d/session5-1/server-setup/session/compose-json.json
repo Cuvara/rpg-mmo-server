@@ -1,0 +1,6 @@
+{
+  "at": "2026-12-22T17:09:56.626806+00:00",
+  "exit": 0,
+  "stdout": "{\n  \"name\": \"tmp\",\n  \"networks\": {\n    \"default\": {\n      \"name\": \"tmp_default\",\n      \"ipam\": {}\n    }\n  },\n  \"services\": {\n    \"probe\": {\n      \"command\": null,\n      \"entrypoint\": null,\n      \"image\": \"unused\",\n      \"networks\": {\n        \"default\": null\n      }\n    }\n  }\n}",
+  "stderr": ""
+}
