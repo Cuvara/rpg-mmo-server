@@ -1529,12 +1529,60 @@ for approval when the hold was set is refused (red) by the re-check at the start
 `cd-red` issue. An expired hold is ignored with a warning and the file stays until
 someone removes it.
 
+**Preferred way to set the hold.** `deploy-hold.sh set` writes the file exclusively
+(it refuses when a hold already exists or `expires` is not in the future), starts
+`ci-runner-gate.service` at once instead of waiting for the next 20 s timer tick, and
+prints `hold_file=<path>` and `runner_worker_running=yes|no|unknown`:
+
+```bash
+# On the VM as ubuntu, from the deploy directory. DEPLOY_HOLD_FILE is the resolved path
+# from above. The hold directory belongs to gha-runner, so the file is written as that
+# user while the gate trigger (sudo systemctl) runs as the calling sudoer:
+DEPLOY_HOLD_FILE="$hold_file" ./deploy-hold.sh set --as gha-runner \
+  --owner <who> --task <task id> --expires <UTC ISO time> [--note <text>]
+```
+
+Without `--as` the caller writes the file itself (only where it can write the hold
+directory).
+
+`--as <user>` writes the hold through `sudo -n -u <user>`. The manual `sudo -u
+gha-runner sh -c ...` commands above remain the fallback; the timer then runs the gate
+within 20 s. A failed gate trigger is only a warning for the same reason.
+
+**What the CI runner gate does under a hold** (`host/ci-runner-gate`, installed to
+`/usr/local/sbin` by `bootstrap.sh`, run by `ci-runner-gate.timer`):
+
+- Each idle `actions.runner.Cuvara.cuvara-vm-*` unit is stopped at once, so it takes no
+  new job. Queued jobs wait at GitHub.
+- A runner that has its own `Runner.Worker` is **never stopped**. Stopping the unit
+  cancels the running job: in actions/runner (commit
+  `55f52e57985ab40b2bce0e5747564787525abaae`) `RunnerService.js` `gracefulShutdown`
+  sends SIGINT to the listener and `JobDispatcher.ShutdownAsync` cancels the running
+  job and signals the Worker. The gate polls every second and stops that unit about 1 s
+  after its Worker exits (up to `CI_RUNNER_GATE_MAX_WAIT`, 900 s per run; the next
+  timer tick resumes the wait). Each runner is judged alone.
+- An unattributable Worker, a `pgrep` error or an empty runner directory counts as busy
+  (fail closed: nothing is stopped).
+- A job that still starts under a hold is parked by the job-started hook before any
+  step runs.
+- When the hold is gone the gate restarts the units it paused.
+
+The VM runs this behaviour only after the next normal bootstrap (`bootstrap.sh`
+copies `host/ci-runner-gate` and the systemd units); until then the old gate, which
+pauses only when no Worker runs at all, is installed.
+
+A job that was already running when the hold was set **keeps running** and still
+competes for the host. Hence checklist step 3.
+
 Checklist for measure and server-ops tasks on this VM:
 
 1. Set the hold first, with an `expires=` no later than the run plus a margin. Never
    set a hold without `expires` (it then stays until removed, and `deploy-hold` warns).
+   Prefer `deploy-hold.sh set` (above).
 2. Read the file back (check command above).
-3. Then check for CD runs that started before the hold:
+3. Wait until `runner_worker_running=no` (`deploy-hold.sh set` prints it; re-check with
+   `pgrep -u ghrunner -x Runner.Worker`, no output and exit 1 means none). Do not start
+   the measurement while a Worker runs. Then check for CD runs that started before the hold:
    `gh run list --workflow cd.yml --branch develop --limit 5`. A run that is
    `in_progress` past its approval cannot be stopped by the hold: wait for it or
    cancel it. A run that is `queued` or `waiting` (for approval) is refused by the
