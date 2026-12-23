@@ -19,7 +19,9 @@ readonly OWNER_UID=0
 # --- end constants ---
 
 # Dependency closure of tenant/backup-tenants.sh --apply, relative to LIB
-# (same layout as backend/deploy in the repository).
+# (same layout as backend/deploy in the repository). .env.example is the public
+# template (no values) from which tenant/secrets.sh learns the allowed MINIO_*
+# secret keys; without it a tenant store holding those keys would be refused.
 readonly CLOSURE=(
   tenant/backup-tenants.sh
   tenant/lib.sh
@@ -28,6 +30,7 @@ readonly CLOSURE=(
   db/redis-backup.sh
   db/offsite-backup.sh
   monitoring/notify.sh
+  .env.example
 )
 
 usage() {

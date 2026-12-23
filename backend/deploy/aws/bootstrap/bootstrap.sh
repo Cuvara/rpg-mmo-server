@@ -342,6 +342,7 @@ TENANT_BACKUP_CLOSURE=(
   db/redis-backup.sh
   db/offsite-backup.sh
   monitoring/notify.sh
+  .env.example
 )
 
 # The platform transport runs as hp-deploy, which owns /srv/hosting-tenants.
@@ -365,6 +366,14 @@ phase_tenant_backup() {
   for relative in "${TENANT_BACKUP_CLOSURE[@]}"; do
     copy_file "$REPO_ROOT/backend/deploy/$relative" "$TENANT_BACKUP_LIB/$relative" 0644 root root
   done
+  # Record which commit the copy came from, only when the operator names it.
+  # A copy refreshed without a commit must not keep a stale record.
+  if [[ -n ${RPG_TENANT_BACKUP_COMMIT:-} ]]; then
+    [[ $RPG_TENANT_BACKUP_COMMIT =~ ^[0-9a-f]{40}$ ]] || die 'RPG_TENANT_BACKUP_COMMIT must be a 40-character lowercase hex commit id'
+    write_file "$TENANT_BACKUP_LIB/COMMIT" 0644 root root "$RPG_TENANT_BACKUP_COMMIT"
+  elif ((APPLY)); then
+    rm -f -- "$TENANT_BACKUP_LIB/COMMIT"
+  fi
   copy_file "$SCRIPT_DIR/host/rpg-tenant-backup" /usr/local/sbin/rpg-tenant-backup 0755 root root
   install_sudoer rpg-tenant-backup "$(<"$template")"
   action visudo -c

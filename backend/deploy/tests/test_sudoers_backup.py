@@ -37,6 +37,7 @@ CLOSURE = [
     "db/redis-backup.sh",
     "db/offsite-backup.sh",
     "monitoring/notify.sh",
+    ".env.example",
 ]
 PRODUCTION_CONSTANTS = [
     "readonly LIB=/usr/local/lib/rpg-tenant-backup",
@@ -132,11 +133,20 @@ class WrapperStaticTests(unittest.TestCase):
         self.assertEqual(listed, CLOSURE)
         self.assertIn("TENANT_BACKUP_LIB=" + LIB + "\n", bootstrap)
         dockerfile = DOCKERFILE.read_text(encoding="utf-8")
+        copies = [line for line in dockerfile.splitlines() if line.startswith("COPY ")]
+        copied = " ".join(copies)
         for relative in CLOSURE:
-            self.assertIn("backend/deploy/" + relative, dockerfile)
-        # Tenant state and env files never reach the rehearsal image.
-        self.assertNotRegex(dockerfile, r"COPY backend/deploy/tenant(/)? ")
-        self.assertNotIn(".env ", dockerfile)
+            self.assertIn("backend/deploy/" + relative, copied)
+        # Tenant state and env files never reach the rehearsal image: no COPY of a
+        # bare .env, of tenant/state or of a whole tenant/ or db/ directory.
+        for line in copies:
+            sources = line.split()[1:-1]
+            for source in sources:
+                self.assertNotRegex(source, r"(^|/)\.env$", line)
+                self.assertNotRegex(source, r"tenant/state", line)
+                self.assertNotRegex(source, r"^backend/deploy/(tenant|db|monitoring)/?$", line)
+                self.assertNotRegex(source, r"^backend/deploy/?$", line)
+                self.assertNotRegex(source, r"^\.$", line)
 
     def test_exec_line(self):
         text = WRAPPER.read_text(encoding="utf-8")
@@ -152,6 +162,30 @@ class WrapperStaticTests(unittest.TestCase):
         self.assertTrue(text.startswith("#!/bin/bash\n"))
         self.assertNotIn("eval", text)
         self.assertNotIn("source ", text)
+
+    @unittest.skipUnless(BASH, "bash is not available")
+    def test_secret_keys_from_closure_copy_match_repo_tree(self):
+        # tenant/secrets.sh learns the MINIO_* secret keys from .env.example next to
+        # tenant/. A closure-only copy must list the same keys as the repository tree.
+        def keys(root):
+            env = {k: v for k, v in os.environ.items() if k not in ("EXAMPLE", "DEPLOY_DIR")}
+            result = subprocess.run(
+                [BASH, "-c", 'source "$1/tenant/secrets.sh"; tenant_secret_keys', "_", posix(root)],
+                capture_output=True, text=True, timeout=30, env=env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout.splitlines()
+
+        repo_keys = keys(DEPLOY)
+        self.assertTrue([k for k in repo_keys if k.startswith("MINIO_")], repo_keys)
+        with tempfile.TemporaryDirectory() as tmp:
+            for relative in CLOSURE:
+                target = pathlib.Path(tmp) / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(DEPLOY / relative, target)
+            self.assertEqual(keys(tmp), repo_keys)
+            # Without the template the MINIO_* keys vanish: the closure bug this pins.
+            (pathlib.Path(tmp) / ".env.example").unlink()
+            self.assertFalse([k for k in keys(tmp) if k.startswith("MINIO_")])
 
     def test_rehearsal_runs_the_phase_twice(self):
         text = REHEARSAL.read_text(encoding="utf-8")
@@ -404,6 +438,25 @@ class BootstrapPlanTests(unittest.TestCase):
                       "/etc/sudoers.d/rpg-tenant-backup", result.stdout)
         self.assertIn("[dry-run] visudo -c", result.stdout)
 
+    def test_commit_record_is_written_only_when_given(self):
+        sha = "0123456789abcdef0123456789abcdef01234567"
+        env = dict(os.environ, RPG_TENANT_BACKUP_COMMIT=sha)
+        result = subprocess.run([BASH, posix(BOOTSTRAP), "--dry-run", "--phase", "tenant-backup"],
+                                capture_output=True, text=True, timeout=60, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("[dry-run] write %s/COMMIT (mode 0644, owner root:root)" % LIB, result.stdout)
+        self.assertNotIn(sha, result.stdout)
+        self.assertNotIn("COMMIT", self.dry_run("--phase", "tenant-backup").stdout)
+
+    def test_bad_commit_is_refused(self):
+        for value in ("abc", "0123456789ABCDEF0123456789ABCDEF01234567", "g" * 40, "a" * 41):
+            with self.subTest(value=value):
+                env = dict(os.environ, RPG_TENANT_BACKUP_COMMIT=value)
+                result = subprocess.run([BASH, posix(BOOTSTRAP), "--dry-run", "--phase", "tenant-backup"],
+                                        capture_output=True, text=True, timeout=60, env=env)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("RPG_TENANT_BACKUP_COMMIT must be", result.stderr)
+
     def test_env_file_renders_root_only(self):
         result = self.dry_run("--phase", "env",
                               "--render-env", "tenant-backup.env.example=/etc/rpg-mmo/tenant-backup.env",
@@ -413,16 +466,33 @@ class BootstrapPlanTests(unittest.TestCase):
         self.assertRegex(result.stdout, r"-> /etc/rpg-mmo/offsite.env \(0640 root:ubuntu;")
 
 
+# A reachable daemon can need 20-30 s to answer `docker info` (seen on WSL with a
+# cold start while other containers run), so a 30 s probe timeout wrongly skipped
+# the container tests. Allow 120 s and record why a probe failed.
+DOCKER_PROBE_TIMEOUT = 120
+DOCKER_PROBE_FAILURE = ""
+
+
 def docker_ready():
+    global DOCKER_PROBE_FAILURE
     docker = shutil.which("docker")
     if not docker:
+        DOCKER_PROBE_FAILURE = "no docker CLI on PATH"
         return None
     try:
         probe = subprocess.run([docker, "info", "--format", "{{.ServerVersion}}"],
-                               capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
+                               capture_output=True, text=True, timeout=DOCKER_PROBE_TIMEOUT)
+    except OSError as error:
+        DOCKER_PROBE_FAILURE = "cannot run the docker CLI: %s" % error
         return None
-    return docker if probe.returncode == 0 else None
+    except subprocess.TimeoutExpired:
+        DOCKER_PROBE_FAILURE = "docker info gave no answer in %d s" % DOCKER_PROBE_TIMEOUT
+        return None
+    if probe.returncode != 0:
+        DOCKER_PROBE_FAILURE = "docker info exited %d: %s" % (
+            probe.returncode, probe.stderr.strip().splitlines()[-1:] or "no message")
+        return None
+    return docker
 
 
 DOCKER = docker_ready()
@@ -441,7 +511,7 @@ install -m 0440 -o root -g root /tmp/rule /etc/sudoers.d/rpg-tenant-backup
 visudo -c >/dev/null; echo "CASE visudo-all rc=$?"
 groupadd hp-deploy; useradd --create-home --gid hp-deploy hp-deploy
 lib=/usr/local/lib/rpg-tenant-backup
-for f in tenant/backup-tenants.sh tenant/lib.sh tenant/secrets.sh db/backup.sh db/redis-backup.sh db/offsite-backup.sh monitoring/notify.sh; do
+for f in tenant/backup-tenants.sh tenant/lib.sh tenant/secrets.sh db/backup.sh db/redis-backup.sh db/offsite-backup.sh monitoring/notify.sh .env.example; do
   install -d -m 0755 -o root -g root "$(dirname "$lib/$f")"
   printf '#!/bin/bash\n' > "$lib/$f"
 done
@@ -476,8 +546,8 @@ case_run list sudo -n -l
 """
 
 
-@unittest.skipUnless(DOCKER, "docker is unavailable (no CLI or no reachable daemon); "
-                             "run on a host with a Docker daemon to exercise real sudo")
+@unittest.skipUnless(DOCKER, "docker is unavailable (%s); run on a host with a Docker daemon "
+                             "to exercise real sudo" % DOCKER_PROBE_FAILURE)
 class ContainerSudoTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

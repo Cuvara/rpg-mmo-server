@@ -14,5 +14,7 @@ COPY backend/deploy/tls/make-self-signed.sh /repo/backend/deploy/tls/make-self-s
 COPY backend/deploy/tenant/backup-tenants.sh backend/deploy/tenant/lib.sh backend/deploy/tenant/secrets.sh /repo/backend/deploy/tenant/
 COPY backend/deploy/db/backup.sh backend/deploy/db/redis-backup.sh backend/deploy/db/offsite-backup.sh /repo/backend/deploy/db/
 COPY backend/deploy/monitoring/notify.sh /repo/backend/deploy/monitoring/notify.sh
+# The public template (no values) that tenant/secrets.sh reads for its key list.
+COPY backend/deploy/.env.example /repo/backend/deploy/.env.example
 RUN bash backend/deploy/aws/bootstrap/test/run-dry-run.sh
 CMD ["bash", "backend/deploy/aws/bootstrap/bootstrap.sh", "--dry-run"]

@@ -58,7 +58,7 @@ The `tenant-backup` phase installs three things and touches no other path:
 
 | Path | Owner and mode | Source |
 |------|----------------|--------|
-| `/usr/local/lib/rpg-tenant-backup/` | dirs `root:root 0755`, files `root:root 0644` | `backend/deploy/{tenant/backup-tenants.sh,tenant/lib.sh,tenant/secrets.sh,db/backup.sh,db/redis-backup.sh,db/offsite-backup.sh,monitoring/notify.sh}`, same layout |
+| `/usr/local/lib/rpg-tenant-backup/` | dirs `root:root 0755`, files `root:root 0644` | `backend/deploy/{tenant/backup-tenants.sh,tenant/lib.sh,tenant/secrets.sh,db/backup.sh,db/redis-backup.sh,db/offsite-backup.sh,monitoring/notify.sh,.env.example}`, same layout; plus `COMMIT` when `RPG_TENANT_BACKUP_COMMIT` is set (see below) |
 | `/usr/local/sbin/rpg-tenant-backup` | `root:root 0755` | `host/rpg-tenant-backup` |
 | `/etc/sudoers.d/rpg-tenant-backup` | `root:root 0440` | `templates/sudoers-tenant-backup`, checked with `visudo -c -f` before install and `visudo -c` after |
 
@@ -97,6 +97,16 @@ bash rpg-mmo-server/backend/deploy/aws/bootstrap/bootstrap.sh --dry-run --phase 
 bash rpg-mmo-server/backend/deploy/aws/bootstrap/bootstrap.sh --apply --phase tenant-backup
 sudo -l -U hp-deploy   # lists the wrapper rule; nothing else is new
 ```
+
+`.env.example` is the public template (keys only, no values) that
+`tenant/secrets.sh` reads to learn which `MINIO_*` secret keys a tenant store may
+hold; without it in the copy the wrapper run would refuse such a store.
+
+Set `RPG_TENANT_BACKUP_COMMIT=<40-hex commit id>` for the `--apply` run to record
+the source in `/usr/local/lib/rpg-tenant-backup/COMMIT` (`root:root 0644`). Without
+it no `COMMIT` file is written and a stale one from an earlier run is removed. The
+record is informational: the offsite manifest still reports its git sha as
+`unknown`, because the copy is not a git checkout.
 
 The rerun overwrites the copy, the wrapper and the rule. It does not touch the
 env file, the backup root, the systemd units or the timer: the root timer
