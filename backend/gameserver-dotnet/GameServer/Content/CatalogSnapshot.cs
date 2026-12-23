@@ -97,7 +97,7 @@ public static class CatalogSnapshotFactory
         byte[] bytes = stream.ToArray();
         string hash = ContentLoader.ComputeHash(bytes);
         var content = new ContentDatabase(snapshot.Catalog.Items, snapshot.Content.Abilities,
-            snapshot.Content.Stats, snapshot.Content.Statuses, hash);
+            snapshot.Content.Stats, snapshot.Content.Statuses, snapshot.Content.CustomFields, hash);
         return new CatalogSnapshot(snapshot.Version, snapshot.CatalogHash, snapshot.Source, snapshot.Catalog,
             content, snapshot.Loot, bytes, hash);
     }
@@ -143,8 +143,10 @@ public static class CatalogSnapshotFactory
         ContentDatabase content;
         try
         {
+            // The custom field table (ADR-36) is the repository's: it was validated with the
+            // repository content and is read by id, so it survives the catalog's item set.
             content = new ContentDatabase(catalog.Items, repository.Database.Abilities,
-                repository.Database.Stats, repository.Database.Statuses, "pending");
+                repository.Database.Stats, repository.Database.Statuses, repository.Database.CustomFields, "pending");
         }
         catch (ArgumentException ex)
         {
@@ -156,7 +158,8 @@ public static class CatalogSnapshotFactory
         if (errors.Count != 0) throw CatalogJson.Invalid("catalog", errors);
         byte[] served = ComposeContent(version, ownedBytes, repository.CanonicalBytes, catalog, source);
         string contentHash = ContentLoader.ComputeHash(served);
-        content = new ContentDatabase(catalog.Items, content.Abilities, content.Stats, content.Statuses, contentHash);
+        content = new ContentDatabase(catalog.Items, content.Abilities, content.Stats, content.Statuses,
+            content.CustomFields, contentHash);
         return new CatalogSnapshot(version, hash, source, catalog, content, loot, served, contentHash);
     }
 
@@ -271,7 +274,7 @@ public static class CatalogSnapshotFactory
         using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
-            foreach (string key in new[] { "items", "abilities", "stats", "statuses" })
+            foreach (string key in new[] { "items", "abilities", "stats", "statuses", "customFields" })
             {
                 if (key == "items" && source == CatalogSource.Nakama)
                 {
