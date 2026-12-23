@@ -1,6 +1,6 @@
 # Tier sizing — draft customer tiers from measured cells only (I5)
 
-**Status: DRAFT, 2026-12-14 (G1 rows updated 2026-12-17 from the G1 A/B record; tenant density rows updated 2026-12-17 from the density record; Standard co-hosted rows updated 2026-12-21 from the Q2 record, result FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading, no passing cell; session 5 of 2026-12-22 added INCONCLUSIVE under the Q2 11.3 rules, still no passing cell).** Task I5 of the hosting backlog. This document turns the
+**Status: DRAFT, 2026-12-14 (G1 rows updated 2026-12-17 from the G1 A/B record; tenant density rows updated 2026-12-17 from the density record; Standard co-hosted rows updated 2026-12-21 from the Q2 record, result FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading, no passing cell; session 5 of 2026-12-22 added INCONCLUSIVE under the Q2 11.3 rules, still no passing cell; the other-CPU-quota attempt of 2026-12-23 ended INCONCLUSIVE, host busy, no cell run, so those cells stay UNKNOWN).** Task I5 of the hosting backlog. This document turns the
 measurements that exist into a draft tier list. It adds no measurement and runs nothing.
 
 **What this document is not.**
@@ -26,6 +26,7 @@ Sources (all in this repository):
 |---|---|
 | I1 | `backend/docs/measurements/2026-12-10-load-i1.md` (raw: `backend/loadtest/results/2026-12-10-develop-7f3ded9-load-i1/`) |
 | G1 A/B | `backend/docs/measurements/2026-12-16-g1-ab.md` (raw: `backend/loadtest/results/2026-12-16-g1-ab-0bce2f3/`): A/B of three images on a dedicated server host, 2026-12-16 |
+| G1 CPU shapes | `backend/docs/measurements/2026-12-23-g1-cpu-shapes.md` (raw: `backend/loadtest/results/2026-12-23-g1-cpu-shapes-95ea3b8/`): 0.5 and 2 vCPU container shapes on the shared test VM, 2026-12-23. **INCONCLUSIVE, host busy; no cell ran** (sections 5-6) |
 | Density | `backend/docs/measurements/2026-12-17-tenant-density.md` (raw: `backend/loadtest/results/2026-12-17-density-c854df9/`, second session, sections 12-16; the first session `2026-12-17-density-9ba863a/` was BLOCKED before any timed run, sections 4-10): Starter tenant stacks provisioned by the real tenant scripts on a dedicated host, 2026-12-16 UTC |
 | Q2 | `backend/docs/measurements/2026-12-21-q2-cohost-load.md` (raw: `backend/loadtest/results/2026-12-21-q2co-fb78ea4/session4-2/`, section 10; sessions 1-3 measured nothing and their run ids are void): one throwaway Standard tenant (two map-server containers, one stack) on the shared `m7i-flex.large` test VM, 25 + 25 sealed bots, 2026-12-21. **Verdict FAIL on P2 under 3.9 (B rule), INCONCLUSIVE under 3.9 (control invalid); not PASS on either reading** (section 10 and 3.2). **Session 5 (2026-12-22, raw `backend/loadtest/results/2026-12-22-q2co-d5c2300/session5-1/`, section 13; four earlier attempts stopped on helper or SSH defects before any timed run): INCONCLUSIVE under 11.3** (`q2co-20261222-s5-*`) |
 | D1 | `backend/docs/measurements/2026-12-09-load-d1.md` |
@@ -189,7 +190,7 @@ G4 (client frame time) is a client gate and does not depend on the server contai
 | Zone | ap-southeast-2b | I1 §2 |
 | Generator host (separate) | `c7i-flex.large`, 2 vCPU, same VPC and AZ. I1: `i-06c39713c4bc8202d`; D1: `i-05860f90c113e8bd8`; I3: `i-0af6322052dc37bb5` | I1 §4; D1 §2; I3 §3.4 |
 | What ran on it | One loaded map-server container (`rpg-gameserver`, 1 vCPU / 256 MiB) and the rest of the `rpg-mmo-meta` stack idle (Nakama, gateway with TLS, `rpg-gameserver-map02`, two Postgres, Redis, monitoring), plus the `rpg-tc-*` test-cloud stack and `studio-hub` | I1 §2 ("Co-tenants") |
-| Idle host busy (control) | `us+sy` 16.0% (`i1-20261210-c0-idle-r1`) and 17.5% (`i1-20261210-c0-idle-r2`) of 2 vCPU | I1 §5.1 |
+| Idle host busy (control) | `us+sy` 16.0% (`i1-20261210-c0-idle-r1`) and 17.5% (`i1-20261210-c0-idle-r2`) of 2 vCPU. Later the same VM read higher with no player: 71.0% and 74.5% (`q2co-20261221-s4-c0-r1`, `-r2`), and on 2026-12-23 the pre-run host gate read medians of 48.5-65.5% over 20 checks with one idle server container (gate readings of `g1cs-20261223-c0-idle-r1` and `-r2`, both NOT RUN, not a control) | I1 §5.1; Q2 §10.4; G1 CPU shapes record §5.2 |
 | Host busy median / max with one loaded container | 22.5 / 45% at 25; 26.5 / 51% at 50; 38.0 / 68% at 100; 44.5 / 77% at 125; 52.5 / 84% at 150; 69.0 / 87% at 200 | I1 §5.2 |
 | Host steal max; `load1` max | 1% at every level; `load1` max 0.78 at 25, 2.26 at 100, 2.81 at 150 | I1 §5.2 |
 | Co-tenant CPU during the runs | `rpg-tc-*` median 1.5-5.4% of one core (max 22.0%); `studio-hub-*` 0.1% (max 24.9%); monitoring 2.1-3.2% (max 15.7%) | I1 §5.3 |
@@ -475,6 +476,15 @@ in the window), against 6 gen1 at 100-150 (I1 §7.1).
   moves a host figure.
 - **One container shape.** Only 1 vCPU / 256 MiB was swept (I1 §3.8). Other CPU quotas are
   UNKNOWN. Closing run: the I1 sweep repeated at another `GAMESERVER_CPU_LIMIT`.
+  **Attempt 2026-12-23 (G1 CPU shapes record, sections 5-6): INCONCLUSIVE, host busy; no cell
+  ran.** It was pre-registered for 0.5 vCPU / 256 MiB and 2 vCPU / 512 MiB with a 1-vCPU anchor
+  at 100 players on the shared test VM, separate-host generator. The pre-run host gate (`us + sy`
+  median at most 40% of 2 vCPU over the 20 s settle) failed 20 of 20 checks in two 10-minute
+  windows (medians 48.5-65.5% with only an idle server container of the session running), so both
+  control attempts are NOT RUN (`g1cs-20261223-c0-idle-r1`, `g1cs-20261223-c0-idle-r2`) and no tick,
+  CPU or throttling figure exists for either shape. 0.5 and 2 vCPU stay **UNKNOWN**; the closing
+  run is unchanged (a quieter window on that VM, or a new pre-registration on another host
+  arrangement, record section 12).
 - **No sealing or GC share.** Neither has an arm that turns it off (I1 §9).
 - **Gateway and TLS hop not in the path of the I1 cells.** `-join direct` (I1 §8). The G6 leg (section 2.1, G6 row) covers the gateway with TLS on, separately and without Nakama login.
 - **Max tick is a bucket bound** (I1 §9).
@@ -528,6 +538,7 @@ For a reviewer who wants to grep. Raw results live under `backend/loadtest/resul
 | #557 idle memory (`07d649c0` against the fix, dev PC) | `m557-20261215-idle-before`, `m557-20261215-idle-noenemies`, `m557-20261215-idle-after`, `m557-20261215-loaded2-base`, `m557-20261215-loaded2-fix`, `m557-20261215-retain-bench` |
 | Q2 co-hosted Standard tenant (`fb78ea48`; session 4 of `2026-12-21-q2-cohost-load.md`, section 10) | `q2co-20261221-s4-c0-r1`, `q2co-20261221-s4-A-r1..r3`, `q2co-20261221-s4-B-r1..r3`, `q2co-20261221-s4-Ap-r1`, `q2co-20261221-s4-c0-r2` (10 timed runs, all valid). Sessions 1-3 issued no valid run id; the session-3 ids (`session3-run2` .. `run10`) are void |
 | Q2 co-hosted Standard tenant, session 5 (anchor `d5c2300a`; `2026-12-21-q2-cohost-load.md`, section 13; raw `backend/loadtest/results/2026-12-22-q2co-d5c2300/session5-1/`) | `q2co-20261222-s5-ns-r1`, `s5-c0-r1`, `s5-A-r1..r3`, `s5-B-r1` (INVALID, window edge), `s5-B-r2..r4`, `s5-Ap-r1`, `s5-c0-r2`, `s5-ns-r2` (12 timed runs, 11 valid), plus smokes `s5-smoke-m01`, `s5-smoke-m02`. Four earlier attempts (anchors `43f9c8d8`, `ee7fbee4`, `994f2b4f`, `fcc25a68`) stopped before any timed run and issued no valid run id |
+| G1 CPU shapes (pre-registration `95ea3b83`; `2026-12-23-g1-cpu-shapes.md`, sections 5-6; raw `backend/loadtest/results/2026-12-23-g1-cpu-shapes-95ea3b8/`) | `g1cs-20261223-c0-idle-r1`, `g1cs-20261223-c0-idle-r2`: both **NOT RUN** (host busy at the pre-run gate). No cell id (`g1cs-20261223-cpu050-*`, `cpu100-*`, `cpu200-*`) was issued a window; none carries a number |
 | Rendered-client soak (outside this repo's measurements) | `20261023T071851Z-S09-i9fl` (Gates G3) |
 
 Related: `READINESS-GATES.md`, `ARCHITECTURE-DECISIONS.md` (ADR-7), `deploy/docs/TENANT-ISOLATION.md`,

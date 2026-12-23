@@ -5,6 +5,12 @@ this session, controls included; the commit that adds them is the proof of order
 and later are added after the runs and must not change sections 1-3 except to mark which
 expectations were wrong.
 
+**Status update (2026-12-23): SESSION ENDED INCONCLUSIVE, host busy; no load cell ran.
+Sections 4-12 were added after the session; sections 1-3 are unchanged since the pre-run commit
+`95ea3b83`.** The pre-run host gate (3.6) failed 20 of 20 checks in two 10-minute windows, so
+both control attempts are NOT RUN and neither shape is bracketed. The paragraph above is the
+original status and describes the state at that commit.
+
 ## 1. Claim under test
 
 On the shared cloud test VM, with the load generator on a **separate host** in the same VPC,
@@ -475,3 +481,257 @@ cleared, generator stopped (verified), rule revoked (verified).
   `c0-idle-r2`. A hold pauses the CI runners on that host, so it covers the run window only.
 - Nothing on the VM is restarted, deployed, pruned or removed except our container, our session
   directory and our env file (shredded). No upgrade and no new paid resource.
+
+## 4. Session facts
+
+Raw evidence: [`backend/loadtest/results/2026-12-23-g1-cpu-shapes-95ea3b8/`](../../loadtest/results/2026-12-23-g1-cpu-shapes-95ea3b8/)
+(`session-state.json`, `summary.json`, `server/<run id>/`, `generator/<run id>/`, `cleanup/`).
+The session ran through the Claude Code Agent-tool fallback, because the Orca runtime was not
+running all session; that changes no rule of sections 1-3.
+
+### 4.1 Order of commits and VM actions
+
+| Event | UTC | Source |
+|---|---|---|
+| Pre-registration commit `95ea3b83` (sections 1-3 and helpers) | 2026-12-23T05:56:35Z | `git log` |
+| Commit `fb5e8011` (removes two `__pycache__` files of the helpers; no other file) | 2026-12-23T05:57:01Z | `git log`, `git show --stat fb5e8011` |
+| Generator binary built at `fb5e8011`, clean tree | 2026-12-23T06:06:15Z | `build-metadata.txt` |
+| First VM action (`prepare`) | 2026-12-23T06:30:50Z | `session-state.json` `prepare_utc` |
+
+So every VM action and every reading below comes after the pre-registration commit.
+
+### 4.2 The run window (UTC, 2026-12-23)
+
+| Item | Start | End | Source |
+|---|---|---|---|
+| VM slot granted by the run lead | 06:30Z | 08:30Z (hard end) | 3.9 |
+| Deploy hold (owner and task `g1-cpu-shapes`, `expires=2026-12-23T08:30:00Z`) | set 06:30:51Z | cleared 07:02:24Z | `deploy-hold.txt`, `cleanup/hold.txt` |
+| Separate-host generator | started from `stopped` 06:30:58Z | stopped, verified `stopped` 07:03:35Z | `generator-start.json`, `session-state.json`, `cleanup/verify.txt` |
+| Temporary UDP 9600 ingress rule (generator `/32` only) | created 06:31:06Z | revoked, 0 remaining, 07:02:34Z | `udp-rule.json`, `cleanup/rules.json` |
+| Temporary SSH `/32` rule on the generator's group (4.4 item 1) | created 06:37:53Z | revoked, 0 remaining, 07:02:53Z | `ssh-access-generator.json`, `cleanup/rules.json` |
+| `g1cs-20261223-c0-idle-r1` attempt (container up to removal) | 06:39:37Z | 06:49:30Z | `server/<run id>/container-*-utc.txt` |
+| `g1cs-20261223-c0-idle-r2` attempt | 06:51:42Z | 07:01:35Z | same |
+| Session ended (`INCONCLUSIVE: host busy`) | 07:02:01Z | | `session-state.json` `session_end` |
+| Cleanup verified | 07:03:58Z | | `session-state.json`, `cleanup/verify.txt` (`errors: []`) |
+| First load run start / last load run end | **none** | **none** | `cleanup/verify.txt` `first_run_start_utc` and `last_run_end_utc` are `null` |
+
+The hold was held for 31 min 33 s and the generator ran for 32 min 37 s. No cell started a load
+generator process. The hold was released about 88 minutes before the end of the slot.
+
+### 4.3 Build, binary and host read at the session
+
+- **Image**: `prepare` read the pinned id
+  `sha256:a73d8d9817c5e48d3e388d17eeca2d508432fa1a53e71f4114011048947af381`, revision label
+  `fe029dd4cba450170b63102b1afff2760839e8bb`, repo digest
+  `rpg-mmo/gameserver-dotnet@sha256:a73d8d9817c5e48d3e388d17eeca2d508432fa1a53e71f4114011048947af381`,
+  image created 2026-12-23T01:47:16Z. The stack's `rpg-gameserver` ran the same id and revision
+  with 1 vCPU / 256 MiB (`session/image-check.txt`, `server/session/stack-gameserver.txt`). Both
+  attempt containers were created from that id with 1 vCPU, 256 MiB, 256 pids, read-only, all
+  capabilities dropped, user 65532 (`container-after.txt`), and were not OOM-killed or restarted.
+- **Binary**: `loadtest` sha256 `a901d5dcc383751779b7461435646797a5e1419851603c3ed1b423dced78a6c2`,
+  go1.27.0, `vcs.revision=fb5e8011…`, `vcs.modified=false` (`build-metadata.txt`); the
+  generator's copy has the same hash (`generator/session/binary-sha256.txt`).
+- **`/status` read-back** before each attempt matched 2.1: `sim_critical_hz` 60,
+  `sim_world_hz` 15, `sealed_required` true, `aoi_radius` 50, `importance_profile` legacy,
+  `capacity` 450, `players_online` 0, `connections` 0 (`status-before.json`). Start state:
+  `ready players_online=0 connections=0 current_tick 60 -> 121` (r1) and `1 -> 61` (r2)
+  (`ready.txt`).
+- **`ProcessorCount`**: neither `/status` nor the server log shows it, so 2.2 stays the stated
+  runtime rule, not an observation.
+- **Hold file**: the path read from the repository setting was
+  `/var/lib/rpg-deploy-control/deploy-hold` (`hold-path.txt`); no other task's hold was present
+  at any poll (`hold-polls.ndjson`, three polls 06:07-06:30Z).
+- **CI**: no `cd.yml` or `Nightly remote smoke` run was in progress at `inspect`, `prepare` or
+  before either attempt (`ci/*.json`, all 80 listed runs `completed`).
+- **Host**: the shared test VM read 2 vCPU, Docker 29.10.1 with cgroup v2 (`server/session/`);
+  root filesystem 91% used at pre-flight 06:07Z (`preflight-server.txt`). Server and generator
+  clocks NTP-synchronised (`server/session/chrony.txt`, `generator/session/time-sync.txt`).
+
+### 4.4 Departures from sections 2-3, and why
+
+1. **Generator SSH rule.** No existing rule covered the operator on the generator's security
+   group, so `prepare` stopped at the generator SSH step (06:38:47Z). A temporary `/32` SSH rule
+   was added with `driver.py authorize-ssh generator` (README step 4; 2.1 allows it) and the
+   remaining `prepare` steps were re-run unchanged from a private copy of the tail of
+   `_prepare_rest`. No helper file changed (`session-state.json` `deviations`). The rule was
+   revoked and verified at cleanup (4.2).
+2. **Binary commit.** 2.1 names the pre-registration commit (`95ea3b83`). The binary was built at
+   `fb5e8011`, whose only change is the removal of two compiled helper caches; `backend/loadtest`
+   and `backend/shared` are identical between the two (`git diff 95ea3b8 fb5e8011 -- backend/loadtest
+   backend/shared` is empty). No load ran with it.
+3. **Run id `g1cs-20261223-c0-idle-r2`.** 3.5 and 3.7 reserve `c0-idle-r2` for the closing
+   control after `cpu100-p100-r3`. Here the driver numbered the one retry of the **opening**
+   control slot as `k=2`, so `c0-idle-r2` names a second attempt at the first control, not an
+   end-of-session control. Both ids are NOT RUN; neither is a control reading.
+4. **End of the series.** 3.9 (f) pauses the series after a failed gate. After the manual look
+   (06:50:39Z, 4.5) one retry of the gate was made; when it failed too, the session was ended and
+   the VM released (07:02:01Z) instead of keeping the deploy hold, which pauses the CI runners on
+   that host, with no cell able to start. The remaining slot time (to 08:30Z) was not used.
+5. **Receipt field.** `session-state.json` reads `hold_acquired: false` after the clear; the hold
+   content written at 06:30:51Z is in `deploy-hold.txt` and its clearing in `cleanup/hold.txt`.
+
+## 5. Results: validity before value
+
+### 5.1 Every cell
+
+| Run id | Role (3.7) | Validity | Reason |
+|---|---|---|---|
+| `g1cs-20261223-c0-idle-r1` | opening control, `cpu100` | **NOT RUN** | host busy: pre-run host gate failed for 10 min (`server/…/NOT_RUN.txt`) |
+| `g1cs-20261223-c0-idle-r2` | retry of the opening control slot (4.4 item 3) | **NOT RUN** | host busy: pre-run host gate failed for 10 min |
+| `g1cs-20261223-cpu100-p100-r1..r3` (anchor) | | **NOT RUN** | series ended host busy before the first cell |
+| `g1cs-20261223-cpu050-p025`, `p050`, `p100` (`r1..r3`) and every bracket level | | **NOT RUN** | same |
+| `g1cs-20261223-cpu200-p100`, `p150`, `p200` (`r1..r3`) and every bracket level | | **NOT RUN** | same |
+| closing control | | **NOT RUN** | same |
+
+**No run is valid and no run is INVALID: no window was measured.** `summary.json` lists only
+the two NOT RUN controls, with empty `levels` and `brackets`. No tick, CPU, throttling,
+bandwidth or memory figure of this session exists, and none is written anywhere.
+
+### 5.2 The pre-run host gate readings (validity instrument, not results)
+
+The gate (3.6): over the 20 s settle the server host's `vmstat` median `us + sy` must be at most
+40% of 2 vCPU and `load1` at most 3.0, re-checked every 60 s for up to 10 min. Each check is
+20 one-second samples (`server/<run id>/gate-<n>-vmstat.log`, `gate-<n>-loadavg.txt`), read with
+the attempt's idle `cpu100` container running and no `loadtest` process.
+
+| Run id | Checks | `us + sy` median per check (% of 2 vCPU) | `load1` per check | Steal max | Verdict |
+|---|---|---|---|---|---|
+| `g1cs-20261223-c0-idle-r1` (06:39:45-06:49:28Z) | 10 | 59.0, 49.5, 57.0, 51.5, 59.5, 53.0, 58.0, 65.5, 55.0, 48.5 | 0.92-1.74 | 1% | 10 of 10 fail on `us + sy` |
+| `g1cs-20261223-c0-idle-r2` (06:51:50-07:01:33Z) | 10 | 63.5, 53.5, 51.0, 55.0, 58.0, 48.5, 50.5, 56.5, 54.0, 48.5 | 0.87-2.00 | 1% | 10 of 10 fail on `us + sy` |
+
+- **20 of 20 checks failed**, every one on `us + sy` (medians 48.5-65.5%); `load1` passed in all
+  20 (0.87-2.00 against 3.0), and steal stayed at or below 1%, iowait at or below 2%.
+- The 400 one-second samples are bimodal: 138 below 25%, 54 at 25-49%, 208 at 50% or above
+  (range 4-98%). In the first check the host alternates between about 10% and 65-80% in runs of
+  about 5 s (`gate-1-vmstat.log` of `c0-idle-r1`). That shape is periodic co-tenant work, not a
+  steady background; its source is not identified (section 8).
+- **Co-tenants**: every container's name, id, state, health and restart count were identical
+  before and after each attempt (`cotenants-before.txt` and `cotenants-after.txt`); none
+  restarted or became unhealthy, so stop rule 3.9 (b) did not apply.
+
+### 5.3 Controls, drift check, anchor tie and the zero checks
+
+- **Controls**: both NOT RUN. The **drift check is not evaluated** (no r1 to compare with).
+- **Anchor tie (3.4)**: **not evaluated**; no anchor run. The session neither ties to I1 nor is
+  shown not to tie.
+- **Overrun counter**: not demonstrated live in this session (`summary.json`
+  `overrun_counter_demonstrated: false`); no run could read it.
+- **CFS throttling positive control** (`cpu050` from 75): not run.
+
+## 6. Bracket and throttling per shape
+
+| Shape | 8.33 ms bracket | 16.67 ms bracket | Throttled share | Outcome |
+|---|---|---|---|---|
+| `cpu050` (0.5 vCPU / 256 MiB) | **NOT BRACKETED** | **NOT BRACKETED** | not measured | **INCONCLUSIVE**: host busy at the pre-run gate, no cell run (`g1cs-20261223-c0-idle-r1`, `g1cs-20261223-c0-idle-r2` NOT RUN) |
+| `cpu200` (2 vCPU / 512 MiB) | **NOT BRACKETED** | **NOT BRACKETED** | not measured | **INCONCLUSIVE**: same reason and run ids |
+| `cpu100` anchor at 100 (1 vCPU / 256 MiB) | not run | not run | not measured | **INCONCLUSIVE**: same reason and run ids |
+
+These are the 3.8 outcome "INCONCLUSIVE with reason and run ids". They are not FAIL and not
+PASS for any level of any shape.
+
+## 7. Expected versus measured
+
+Only quantities that were read are compared. Every per-shape expectation of 3.3 and 3.3.1 is
+**not tested** (no cell ran); they stay as written and are not marked right or wrong.
+
+| Expectation (section) | Expected | Read | Mark |
+|---|---|---|---|
+| Control host busy (3.4) | 16-40% of 2 vCPU, "today's host is busier" | gate medians 48.5-65.5% with our idle container only (5.2) | **[WRONG]**: above the top of the range in 20 of 20 checks |
+| Host `load1` (2.1 fact at 05:21Z: 4.76; gate bound 3.0) | not an expected value; the gate bound | 0.87-2.00 at every check | `load1` was **not** the binding part of the gate; `us + sy` was |
+| Number of runs (3.7) | 26-35 runs, about 65-90 min of load | 0 runs, 0 min of load | **[WRONG]**: no cell started |
+| Steal (3.4 control) | below 1% | at most 1% | consistent |
+| Co-tenant events (3.9 b) | none implied | none (5.2) | consistent |
+| Control idle entities (3.4) | 6 | not read: `status-before.json` was taken before the settle (2 at tick 123 for r1, 0 at tick 1 for r2) | not tested |
+
+## 8. Attribution of the host busy
+
+What paid for the 48.5-65.5% is **not attributed**. What the evidence rules out and what it
+leaves:
+
+- **Not this session's server.** The only container of ours was the idle `cpu100` `g1cs-gs`,
+  0 players, 0 connections; no `loadtest` process ran on either host. 3.4 expects such a
+  container at about 1% of its 1-vCPU quota, about 0.5 points of the host's 2 vCPU; its own
+  share was not sampled, because no control window ran.
+- **Not CI deploys.** No `cd.yml` or `Nightly remote smoke` run was in progress (4.3).
+- **Not a co-tenant restart or health change** (5.2).
+- **Left: co-tenant work.** The manual look at 06:50Z (`session-state.json` `resumes`) recorded
+  the host at about 50% `us + sy` with our container removed, and `dockerd` alone at 0.75-1.1 of
+  a core, read as Docker API activity of other lanes. That reading is the operator's note, not a
+  sampled file; the `ps` snapshots in `top-before.txt` give `dockerd`'s lifetime average (34.1%),
+  which says nothing about the minute. Which co-tenant drives the periodic ~5 s bursts is not
+  measured.
+- The same shared VM read 71.0% and 74.5% busy with no player in the Q2 controls of 2026-12-21
+  (`q2co-20261221-s4-c0-r1`, `q2co-20261221-s4-c0-r2`) and about 99% before the tenant existed in
+  Q2 session 5 on 2026-12-22 (`TIER-SIZING.md` 3.2). This session's readings fit that history;
+  I1's 16.0-17.5% (`i1-20261210-c0-idle-r1`, `-r2`) is no longer this host's idle state.
+
+## 9. Gate readings
+
+| Gate | `cpu050` | `cpu200` | `cpu100` anchor |
+|---|---|---|---|
+| G1 base-tick p99 `< 8.33 ms` (ASSUMPTION) | NOT READ | NOT READ | NOT READ |
+| G1 base-tick p99 `< 16.67 ms` | NOT READ | NOT READ | NOT READ |
+| G1 zero sustained overruns | NOT READ (counter not demonstrated) | NOT READ | NOT READ |
+| G2 downstream (reported only) | NOT READ | NOT READ | NOT READ |
+
+Run ids: `g1cs-20261223-c0-idle-r1`, `g1cs-20261223-c0-idle-r2` (both NOT RUN, host busy). No
+gate value or status changes from this session; G1's "other container CPU shapes" item stays
+open.
+
+## 10. What still cannot be concluded
+
+Everything 3.10 lists, and in addition, because no cell ran:
+
+- **Nothing about either shape.** No bracket, no throttling share, no CPU or memory reading for
+  0.5 or 2 vCPU. `TIER-SIZING.md`'s other-quota cells stay UNKNOWN.
+- **Nothing about the session tie to I1.** No anchor ran, so whether today's host reproduces
+  I1's 100-player reading is unknown.
+- **No players-per-server figure (ADR-7)**, as before.
+- **Not real combat, not co-hosting, not a dedicated host**: unchanged from 3.10.
+- **Not why the host was busy** (section 8).
+- **Not whether a quieter window exists on this VM.** Two 10-minute windows on one morning were
+  read; nothing about other times of day.
+
+## 11. Clean-up evidence
+
+Files under [`cleanup/`](../../loadtest/results/2026-12-23-g1-cpu-shapes-95ea3b8/cleanup/).
+
+- **Deploy hold**: absent after the clear at 07:02:24Z (`hold.txt`: `deploy-hold-absent`). Only
+  this task's hold was touched.
+- **Server host**: `g1cs-gs` absent, env files shredded, session directory absent, UDP 9600 free
+  (`hosts.txt`). The stack's `rpg-gameserver` and every other container were not touched.
+- **Generator host**: generator env file shredded, session directory absent (`hosts.txt`).
+- **Generator instance**: stop requested at cleanup (`generator-stop.json`: `running` ->
+  `stopping`); read back `stopped` at 07:03:35Z (`session-state.json`
+  `generator_final_state`, `verify.txt` `final_instances`). The server instance stays `running`
+  (it is the shared VM).
+- **Rules**: the temporary UDP rule (1 created, 0 remaining, 07:02:34Z) and the generator SSH
+  rule (1 created, 0 remaining, 07:02:53Z) are revoked and verified; no server SSH rule was
+  created (`rules.json`).
+- **Verify**: `verify-cleanup` returned `errors: []` at 07:03:58Z (`verify.txt`).
+- **Confidentiality**: `driver.py audit` over the results directory, this record and the helper
+  sources printed zero hits before the evidence commit `5e6ff0a3` (153 files) and again after
+  this write-up (the task lead's report holds the count).
+- No image was built or pulled, nothing was pruned, deployed or restarted on the VM, and no
+  paid resource was added or upgraded.
+
+## 12. Next attempt (options, not decided)
+
+Choosing among these is a plan decision for the run lead. None is pre-registered here, and
+**any change to the 40% host gate or to the host roles is a new pre-registration, not an
+amendment of sections 1-3**.
+
+1. **A quieter window on the shared VM.** Same record, same helpers and gate, a new session with
+   new run ids (a new date prefix). It needs a window in which the host reads at most 40% busy
+   for 20 s with nothing of ours loaded; this morning offered none in 20 minutes, and the Q2
+   controls of 2026-12-21/22 (section 8) suggest such windows are not common now. A cheap
+   read-only `inspect` sampling of host busy at several times of day before asking for a slot
+   would say whether one exists.
+2. **The G1 A/B role reversal.** The separate `c7i-flex.large` instance as the dedicated server
+   host (nothing else on it, as the G1 A/B of 2026-12-16), the generator on the shared VM. That
+   removes the co-tenants from the server's CPU but changes the host family, puts the generator
+   on the busy host (its 70% median validity bound would need checking per level), and makes
+   `cpu200` "this code given a whole dedicated 2-vCPU host", still not a quota-bound reading
+   (2.3). It cannot tie to I1 through an anchor on the same host; the G1 A/B's dedicated-host
+   readings (`g1ab-20261216-b-p100-r1..r3`) would be the reference instead. This is a new
+   pre-registration.
