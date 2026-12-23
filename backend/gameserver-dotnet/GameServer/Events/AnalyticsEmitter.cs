@@ -58,10 +58,15 @@ public readonly record struct AnalyticsCounters(
 /// per-process bucket (100 events per second, burst 100) applies to every type:
 /// <c>custom</c>, <c>level</c> and <c>session_end</c>, except the <c>session_end</c> events of
 /// <see cref="EndAllSessions"/> at shutdown (bounded by the player count; the queue bound
-/// stays). A <c>custom</c> event must also pass
-/// the SGL allowlists and size limits again (<see cref="AnalyticsHookBinding.Validate"/>:
-/// <see cref="AnalyticsHooks.Sink"/> has a public getter, so a caller can bypass
-/// <see cref="AnalyticsHooks.Emit"/>) and name a connected player. Every drop is counted by
+/// stays). A <c>custom</c> event is checked twice before it is queued: first by the SGL
+/// <see cref="AnalyticsHookBinding.Validate"/> (a first filter only: in a customer build its
+/// body is customer source, and <see cref="AnalyticsHooks.Sink"/> has a public getter, so a
+/// caller can bypass <see cref="AnalyticsHooks.Emit"/>), then by the engine-owned
+/// <see cref="AnalyticsCustomEventRules.Check"/> against the <see cref="AnalyticsAllowlist"/>
+/// this emitter captured once in its constructor and the real envelope size. It must also name
+/// a connected player. The drain measures the serialized <c>data</c> object and the whole event
+/// again (<see cref="AnalyticsHookBinding.MaxDataBytes"/>,
+/// <see cref="AnalyticsHookBinding.MaxEventBytes"/>). Every drop is counted by
 /// <see cref="AnalyticsDropReason"/>, here and in <see cref="GameMetrics"/>.</para>
 ///
 /// <para><b>Threading.</b> Nothing blocks the caller: the caller thread validates, takes the
@@ -77,6 +82,9 @@ public readonly record struct AnalyticsCounters(
 /// </summary>
 public sealed class AnalyticsEmitter : IAsyncDisposable
 {
+    /// <summary>The SGL first filter of a custom event (the signature of <see cref="AnalyticsHookBinding.Validate"/>).</summary>
+    internal delegate AnalyticsRejectReason CustomEventFilter(string name, in CustomEventData data);
+
     /// <summary>The <c>schema</c> field value.</summary>
     public const string SchemaName = "cuvara.analytics-event";
 
@@ -215,6 +223,9 @@ public sealed class AnalyticsEmitter : IAsyncDisposable
     private readonly ArrayBufferWriter<byte> _buffer = new(AnalyticsHookBinding.MaxEventBytes * 2);
     private readonly Utf8JsonWriter _writer;
 
+    private readonly AnalyticsAllowlist _allowlist;
+    private readonly int _envelopeBytes;
+
     private readonly long[] _drops = new long[AnalyticsDropReasons.Count];
     private long _published;
     private int _disposed;
@@ -252,6 +263,11 @@ public sealed class AnalyticsEmitter : IAsyncDisposable
         _countOnHandOff = countOnHandOff;
         GameId = global::GameServer.Games.GameId.GameOrDefault(gameId);
         _writer = new Utf8JsonWriter(_buffer);
+        // The one read of the declared lists (Program.cs builds the emitter before
+        // AnalyticsHookBinding.Install, which validates the same static declarations); the
+        // engine checks and freezes them here and never reads the SGL lists per event.
+        _allowlist = AnalyticsAllowlist.Capture(AnalyticsHooks.AllowedEventNames, AnalyticsHooks.AllowedDataKeys);
+        _envelopeBytes = EnvelopeReserveBytes(gameId);
         CustomSink = OnCustomEvent;
         CustomRejectSink = OnCustomEventRejected;
 
@@ -345,6 +361,22 @@ public sealed class AnalyticsEmitter : IAsyncDisposable
     public string GameId { get; }
 
     /// <summary>
+    /// The custom-event allowlists this emitter enforces, captured and checked once in the
+    /// constructor. When <see cref="AnalyticsAllowlist.Errors"/> is not empty both lists are
+    /// empty and every custom event is <c>not_allowed</c>.
+    /// </summary>
+    public AnalyticsAllowlist Allowlist => _allowlist;
+
+    /// <summary>
+    /// The SGL first filter of <see cref="OnCustomEvent"/>, <see cref="AnalyticsHookBinding.Validate"/>
+    /// by default. Tests replace it with a filter that accepts everything, to model a customer
+    /// SGL whose <c>Validate</c> returns <c>None</c>; the engine check still runs.
+    /// </summary>
+    internal CustomEventFilter FirstFilter { get; set; } = DefaultFirstFilter;
+
+    private static readonly CustomEventFilter DefaultFirstFilter = AnalyticsHookBinding.Validate;
+
+    /// <summary>
     /// <see cref="OnCustomEvent"/> as one cached <see cref="AnalyticsSink"/> delegate, for
     /// <see cref="AnalyticsHookBinding.Install"/>.
     /// </summary>
@@ -414,10 +446,17 @@ public sealed class AnalyticsEmitter : IAsyncDisposable
         if (!Enabled || string.IsNullOrEmpty(userId)) return;
         try
         {
-            if (_stays.TryGetValue(userId, out Stay? open))
+            // Lookup and mark under the gate (join path only, not hot): a concurrent EndSession
+            // either removes the stay before this join, which then opens a new one, or after
+            // the mark. Marking a stay already removed would leave the join with no open stay.
+            Stay? open;
+            lock (_staysGate)
             {
-                open.Connected = true;
-                return;
+                if (_stays.TryGetValue(userId, out open))
+                {
+                    open.Connected = true;
+                    return;
+                }
             }
 
             string playerId = AnalyticsPseudonym.PlayerId(_key!, userId);
@@ -574,7 +613,9 @@ public sealed class AnalyticsEmitter : IAsyncDisposable
     /// <summary>
     /// The engine sink of the SGL custom-event hook (signature of <see cref="AnalyticsSink"/>).
     /// Order: disabled gives <c>no_sink</c> and <see cref="AnalyticsEmitResult.NoSink"/>; a
-    /// failed re-validation gives <c>too_large</c> (size) or <c>not_allowed</c> and
+    /// failed SGL first filter (<see cref="AnalyticsHookBinding.Validate"/>) or a failed engine
+    /// check (<see cref="AnalyticsCustomEventRules.Check"/> with <see cref="Allowlist"/>) gives
+    /// <c>too_large</c> (size) or <c>not_allowed</c> and
     /// <see cref="AnalyticsEmitResult.Rejected"/>; an entity that is not a connected player
     /// gives <c>not_allowed</c> and <see cref="AnalyticsEmitResult.Rejected"/>; an empty
     /// per-player bucket gives <c>rate_session</c> and an empty process bucket
@@ -602,7 +643,11 @@ public sealed class AnalyticsEmitter : IAsyncDisposable
                 return AnalyticsEmitResult.Rejected;
             }
 
-            AnalyticsRejectReason reject = AnalyticsHookBinding.Validate(name, in data);
+            // The SGL filter first (customer source in a customer build), then the engine
+            // check, which never reads SGL rule code or the SGL lists.
+            AnalyticsRejectReason reject = FirstFilter(name, in data);
+            if (reject == AnalyticsRejectReason.None)
+                reject = AnalyticsCustomEventRules.Check(name, in data, _allowlist, _envelopeBytes);
             if (reject != AnalyticsRejectReason.None)
             {
                 CountDrop(AnalyticsHookBinding.IsSizeRejection(reject)
@@ -826,7 +871,9 @@ public sealed class AnalyticsEmitter : IAsyncDisposable
 
     /// <summary>
     /// Serializes one event with the reused writer (drain task only). Returns null when the
-    /// result is above <see cref="AnalyticsHookBinding.MaxEventBytes"/>.
+    /// bytes written for the <c>data</c> object are above
+    /// <see cref="AnalyticsHookBinding.MaxDataBytes"/> or the whole event is above
+    /// <see cref="AnalyticsHookBinding.MaxEventBytes"/> (counted <c>too_large</c>).
     /// </summary>
     private byte[]? Serialize(in Pending item)
     {
@@ -849,7 +896,10 @@ public sealed class AnalyticsEmitter : IAsyncDisposable
             default:
                 _writer.WriteString(PropName, item.Name ?? string.Empty);
                 _writer.WritePropertyName(PropData);
+                long dataStart = _writer.BytesCommitted + _writer.BytesPending;
                 WriteData(_writer, in item.Data);
+                long dataBytes = _writer.BytesCommitted + _writer.BytesPending - dataStart;
+                if (dataBytes > AnalyticsHookBinding.MaxDataBytes) return null;
                 break;
         }
         _writer.WriteEndObject();

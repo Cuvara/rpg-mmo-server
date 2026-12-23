@@ -332,6 +332,230 @@ public sealed class AnalyticsCustomSinkTests : IDisposable
         metrics.Dispose();
     }
 
+    // ── Engine check behind a customer SGL that validates nothing ───────────
+
+    /// <summary>A first filter that accepts everything: a customer SGL whose Validate returns None.</summary>
+    private static readonly AnalyticsEmitter.CustomEventFilter AcceptAll =
+        static (string name, in CustomEventData data) => AnalyticsRejectReason.None;
+
+    public enum BadEvent
+    {
+        EmailToken,
+        ChatLineToken,
+        EmptyToken,
+        LongToken,
+        UnknownKey,
+        DuplicateKey,
+        BadKeyPattern,
+        BadName,
+        UndeclaredName,
+        NaN,
+        PositiveInfinity,
+        NegativeInfinity,
+        TooManySlots,
+        OversizedData,
+    }
+
+    private static (string Name, CustomEventData Data, AnalyticsDropReason Reason) Build(BadEvent kind)
+    {
+        var data = new CustomEventData();
+        string name = Quest;
+        AnalyticsDropReason reason = AnalyticsDropReason.NotAllowed;
+        switch (kind)
+        {
+            case BadEvent.EmailToken:
+                data.AddToken("quest_id", "player@example.com");
+                break;
+            case BadEvent.ChatLineToken:
+                data.AddToken("quest_id", "meet me at the north gate");
+                break;
+            case BadEvent.EmptyToken:
+                data.AddToken("quest_id", "");
+                break;
+            case BadEvent.LongToken:
+                data.AddToken("quest_id", new string('a', AnalyticsHookBinding.MaxTokenLength + 1));
+                break;
+            case BadEvent.UnknownKey:
+                data.AddInteger("not_declared", 1);
+                break;
+            case BadEvent.DuplicateKey:
+                data.AddInteger("gold", 1);
+                data.AddInteger("gold", 2);
+                break;
+            case BadEvent.BadKeyPattern:
+                data.AddInteger("Gold", 1);
+                break;
+            case BadEvent.BadName:
+                name = "Quest-Completed";
+                data.AddInteger("gold", 1);
+                break;
+            case BadEvent.UndeclaredName:
+                name = "not.declared";
+                data.AddInteger("gold", 1);
+                break;
+            case BadEvent.NaN:
+                data.AddNumber("ratio", double.NaN);
+                break;
+            case BadEvent.PositiveInfinity:
+                data.AddNumber("ratio", double.PositiveInfinity);
+                break;
+            case BadEvent.NegativeInfinity:
+                data.AddNumber("ratio", double.NegativeInfinity);
+                break;
+            case BadEvent.TooManySlots:
+                for (int i = 0; i <= CustomEventData.MaxSlots; i++) data.AddInteger("gold", i);
+                break;
+            case BadEvent.OversizedData:
+                data = OversizedData();
+                reason = AnalyticsDropReason.TooLarge;
+                break;
+        }
+        return (name, data, reason);
+    }
+
+    /// <summary>
+    /// The installed sink called directly (the public <see cref="AnalyticsHooks.Sink"/> getter,
+    /// so <see cref="AnalyticsHooks.Emit"/> is bypassed) under a first filter that passes
+    /// everything: the engine check alone refuses the event, counts it by reason and
+    /// publishes nothing.
+    /// </summary>
+    [Theory]
+    [InlineData(BadEvent.EmailToken)]
+    [InlineData(BadEvent.ChatLineToken)]
+    [InlineData(BadEvent.EmptyToken)]
+    [InlineData(BadEvent.LongToken)]
+    [InlineData(BadEvent.UnknownKey)]
+    [InlineData(BadEvent.DuplicateKey)]
+    [InlineData(BadEvent.BadKeyPattern)]
+    [InlineData(BadEvent.BadName)]
+    [InlineData(BadEvent.UndeclaredName)]
+    [InlineData(BadEvent.NaN)]
+    [InlineData(BadEvent.PositiveInfinity)]
+    [InlineData(BadEvent.NegativeInfinity)]
+    [InlineData(BadEvent.TooManySlots)]
+    [InlineData(BadEvent.OversizedData)]
+    public async Task SinkCalledDirectly_UnderAnAcceptAllSgl_TheEngineCheckRefusesAndCounts(BadEvent kind)
+    {
+        var stream = new AnalyticsRecordingStream();
+        var emitter = NewEmitter(stream);
+        emitter.FirstFilter = AcceptAll;
+        emitter.PlayerConnected(User, Map);
+        Install(emitter);
+
+        var (name, data, reason) = Build(kind);
+        AnalyticsSink sink = AnalyticsHooks.Sink!;
+        Assert.Equal(AnalyticsEmitResult.Rejected, sink(User, name, in data));
+
+        Assert.Equal(1, emitter.Dropped(reason));
+        Assert.Equal(1, TotalDropped(emitter));
+
+        await emitter.DisposeAsync();
+        Assert.Empty(stream.Events);
+        Assert.Equal(0, emitter.Published);
+    }
+
+    [Fact]
+    public async Task SinkCalledDirectly_UnderAnAcceptAllSgl_ValidDataIsStillPublished()
+    {
+        var stream = new AnalyticsRecordingStream();
+        var emitter = NewEmitter(stream);
+        emitter.FirstFilter = AcceptAll;
+        emitter.PlayerConnected(User, Map);
+        Install(emitter);
+
+        var data = ValidData();
+        Assert.Equal(AnalyticsEmitResult.Accepted, AnalyticsHooks.Sink!(User, Quest, in data));
+
+        await emitter.DisposeAsync();
+        Assert.Equal(1, emitter.Published);
+        Assert.Equal(0, TotalDropped(emitter));
+        Assert.Single(stream.Events);
+    }
+
+    /// <summary>
+    /// The allowlists are the engine's copy from the emitter's construction: a list the SGL
+    /// declares later is not read per event.
+    /// </summary>
+    [Fact]
+    public async Task SinkCalledDirectly_AllowlistIsTheCopyCapturedAtStartup()
+    {
+        var stream = new AnalyticsRecordingStream();
+        var emitter = NewEmitter(stream);
+        emitter.FirstFilter = AcceptAll;
+        emitter.PlayerConnected(User, Map);
+        Install(emitter);
+
+        AnalyticsHooks.SetAllowlistsForTests(["late.name", Quest], ["late_key", "gold"]);
+
+        var late = new CustomEventData();
+        late.AddInteger("gold", 1);
+        Assert.Equal(AnalyticsEmitResult.Rejected, AnalyticsHooks.Sink!(User, "late.name", in late));
+        var lateKey = new CustomEventData();
+        lateKey.AddInteger("late_key", 1);
+        Assert.Equal(AnalyticsEmitResult.Rejected, AnalyticsHooks.Sink!(User, Quest, in lateKey));
+        Assert.Equal(2, emitter.Dropped(AnalyticsDropReason.NotAllowed));
+
+        // "ratio" is no longer declared in SGL, but it is in the engine copy.
+        var ratio = new CustomEventData();
+        ratio.AddNumber("ratio", 0.5);
+        Assert.Equal(AnalyticsEmitResult.Accepted, AnalyticsHooks.Sink!(User, Quest, in ratio));
+
+        await emitter.DisposeAsync();
+        Assert.Equal(1, emitter.Published);
+        Assert.Equal(2, TotalDropped(emitter));
+    }
+
+    /// <summary>The engine check on the direct-sink path allocates nothing, on every reject reason.</summary>
+    [Fact]
+    public async Task SinkCalledDirectly_EngineRejectPath_AllocatesNothing()
+    {
+        var metrics = new GameMetrics(Map, "test.analytics.engine." + Guid.NewGuid().ToString("N"));
+        var emitter = NewEmitter(new AnalyticsRecordingStream(), metrics);
+        emitter.FirstFilter = AcceptAll;
+        emitter.PlayerConnected(User, Map);
+        Install(emitter);
+
+        BadEvent[] kinds = Enum.GetValues<BadEvent>();
+        var names = new string[kinds.Length];
+        var payloads = new CustomEventData[kinds.Length];
+        for (int k = 0; k < kinds.Length; k++)
+        {
+            var built = Build(kinds[k]);
+            names[k] = built.Name;
+            payloads[k] = built.Data;
+        }
+        AnalyticsSink sink = AnalyticsHooks.Sink!;
+
+        static int Batch(int n, AnalyticsSink sink, string[] names, CustomEventData[] payloads)
+        {
+            int rejected = 0;
+            for (int i = 0; i < n; i++)
+            {
+                for (int k = 0; k < names.Length; k++)
+                {
+                    if (sink(User, names[k], in payloads[k]) == AnalyticsEmitResult.Rejected) rejected++;
+                }
+            }
+            return rejected;
+        }
+
+        const int Warmup = 500;
+        const int Iterations = 2_000;
+        Assert.Equal(Warmup * kinds.Length, Batch(Warmup, sink, names, payloads));
+        long droppedBefore = TotalDropped(emitter);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int rejected = Batch(Iterations, sink, names, payloads);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(Iterations * kinds.Length, rejected);
+        Assert.Equal(droppedBefore + Iterations * kinds.Length, TotalDropped(emitter));
+        Assert.Equal(0L, allocated);
+
+        await emitter.DisposeAsync();
+        metrics.Dispose();
+    }
+
     // ── Disabled emitter, no sink ───────────────────────────────────────────
 
     [Fact]

@@ -1385,8 +1385,17 @@ if (!analyticsSinkInstalled)
         logger.LogError("analytics: custom-event declarations refused: {Error}", error);
     }
 }
+// The engine enforces its own copy of the allowlists, captured and checked in engine code
+// when the emitter was built (AnalyticsAllowlist). A declaration the engine refuses leaves
+// both lists empty: every custom event is then not_allowed, even if the SGL check passed.
+foreach (string error in analytics.Allowlist.Errors)
+{
+    logger.LogError("analytics: custom-event declarations refused by the engine check: {Error}", error);
+}
 string analyticsCustom = analyticsSinkInstalled
-    ? $"custom names {analyticsEventNames}, keys {analyticsDataKeys}"
+    ? analytics.Allowlist.Errors.Count == 0
+        ? $"custom names {analyticsEventNames}, keys {analyticsDataKeys}"
+        : $"custom sink installed, every custom event refused ({analytics.Allowlist.Errors.Count} engine declaration error(s))"
     : $"custom sink NOT installed ({analyticsInstallErrors.Count} declaration error(s))";
 logger.LogInformation("  Analytics: {Analytics}",
     analytics.Enabled

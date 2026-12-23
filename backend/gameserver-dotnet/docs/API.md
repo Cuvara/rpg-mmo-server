@@ -222,6 +222,20 @@ user id); it is never written, only its pseudonym.
 | `name` | string | A declared event name, `^[a-z][a-z0-9_.]{0,31}$`, from the game's allowlist (at most 32 names). |
 | `data` | object | At most 8 keys, each a declared key `^[a-z][a-z0-9_.]{0,23}$` (allowlist of at most 32 keys per game). Values: integer (int64), number (finite double), boolean, or token `^[a-z0-9_.:-]{1,32}$`. No arrays, nested objects or free text. At most 512 bytes serialized; the whole event at most 1024 bytes. |
 
+**Who enforces the limits.** The engine enforces every rule in the table in its
+own code. The SGL `AnalyticsHooks.Validate` runs first, but in a customer build
+it is customer source, and the sink is reachable through the public
+`AnalyticsHooks.Sink` getter, so it is a first filter only. Every custom event
+that reaches the sink is checked again before it is queued
+(`AnalyticsCustomEventRules.Check`): the name, key and token patterns, at most 8
+keys and no duplicate, finite numbers, and the data and event sizes against the
+real envelope of this server. The allowlists it uses are the engine's copy, read
+once and checked when the emitter is built: a declaration the engine refuses (an
+invalid or duplicate entry, more than 32 names or keys) leaves both lists empty,
+every custom event is then `not_allowed`, and the startup log names each error.
+Before `XADD` the drain measures the serialized `data` object and the whole
+event again and drops either one above its limit as `too_large`.
+
 ```json
 {"schema":"cuvara.analytics-event","schema_version":1,"event_id":"0193f2a4-6c1e-7b3a-9d2e-4f5a6b7c8da0","type":"custom","occurred_at":"2026-12-23T01:02:03.004Z","game_id":"cuvara","player_id":"a4aa5484998d8bde985479ba4b235fdc","name":"quest.completed","data":{"quest_id":"q.forest:01","gold":250,"ratio":0.75,"elite":true}}
 ```
