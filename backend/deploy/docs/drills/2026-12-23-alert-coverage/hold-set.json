@@ -1,0 +1,1 @@
+{"action": "set", "time": "2026-12-22T14:52:44.784743+00:00", "path": "/var/lib/rpg-deploy-control/deploy-hold", "owner": "alert-vm-drill", "task": "alert-vm/alert-vm", "expires": "2026-12-22T16:52:44Z", "mode": "0o640", "readback_equal": true}

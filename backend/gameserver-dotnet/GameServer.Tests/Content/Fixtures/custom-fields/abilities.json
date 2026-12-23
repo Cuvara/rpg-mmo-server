@@ -1,0 +1,14 @@
+{
+  "abilities": [
+    {
+      "id": 1, "name": "Bolt", "delivery": "entity", "range": 8,
+      "effects": [ { "kind": "damage", "power": 10 } ], "cooldownTicks": 30,
+      "custom": { "school": "fire", "passive": false, "power_scale": 1.5, "reaction_status": 1 }
+    },
+    {
+      "id": 2, "name": "Chill Bolt", "delivery": "entity", "range": 6,
+      "effects": [ { "kind": "damage", "power": 8 } ], "cooldownTicks": 45,
+      "custom": { "school": "frost" }
+    }
+  ]
+}

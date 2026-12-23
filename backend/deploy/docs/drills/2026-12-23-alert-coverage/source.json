@@ -1,0 +1,25 @@
+{
+  "source_revision": "a99a7be700bfaac91eec7ae941cf6eaa0f3392f9",
+  "plan_created_utc": "2026-12-22T14:21:45.439Z",
+  "readiness_archive_paths": [
+    "backend/deploy/tenant/tenant.sh",
+    "backend/deploy/tenant/lib.sh",
+    "backend/deploy/tenant/secrets.sh"
+  ],
+  "readiness_environment": {
+    "TENANT_STATE_DIR": "<deploy>/tenant/state",
+    "TENANT_WATCH_DIR": "<deploy>/tenant/watch",
+    "TENANT_ENVIRONMENTS_TSV": "<deploy>/environments.tsv"
+  },
+  "test_suites": "NOT_RUN: assigned verify session owns test suites",
+  "secrets": [
+    {
+      "name": "HOST_PROBE_TARGET",
+      "updatedAt": "2026-12-22T15:27:38Z"
+    },
+    {
+      "name": "HOST_PROBE_WEBHOOK_URL",
+      "updatedAt": "2026-12-22T15:27:44Z"
+    }
+  ]
+}

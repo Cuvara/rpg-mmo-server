@@ -1,0 +1,8 @@
+env_keys=TENANT_OFFSITE_S3_BASE OFFSITE_AGE_RECIPIENTS_FILE AWS_DEFAULT_REGION OFFSITE_PRUNE_MODE OFFSITE_RETENTION_DAYS TENANT_SECRETS_RECIPIENTS_FILE 
+env_empty_assignments=0
+dry_run_time=2026-12-22T17:21:07.776Z
+[tenant-backup] DRY RUN: tenant bklaunch containers rpgt-bklaunch-{postgres,postgres-game,redis}; dumps /var/backups/rpg-mmo-tenants/bklaunch; offsite <offsite>/rpg-mmo/test-cloud/tenants/bklaunch
+dry_run_exit=0
+service_home=unset identity_path=/root/.config/rpg-mmo/tenant-secrets/identity
+identity_stat root:root 600 regular file
+step4_exit=0

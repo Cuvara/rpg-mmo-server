@@ -109,6 +109,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `deprovision <id>` | `--apply`, `--force`, `--firewall aws-sg` | Only with `--apply`: removes row, retires env file and certificate directory, removes the tenant's recorded anonymous volumes and their ledger | `docker ps -a` (read only) with `--apply` unless `--force`; `docker volume inspect` and `docker volume rm` of recorded anonymous volumes only | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; firewall revoke failure with `--firewall aws-sg`; lock timeout |
 | `endpoint <id>` | `--host <public-dns-or-ip>` or `--close`, `--apply`, `--firewall aws-sg` | Only with `--apply`: `TENANT_PUBLIC_HOST` and `GAMESERVER_PUBLIC_ADDR` in the env file | No (`aws ec2 *-security-group-ingress` only with `--apply --firewall aws-sg`) | With `--apply` | Tenant not registered; invalid host, group id, CIDR or region; `--firewall aws-sg --apply` without `TENANT_FIREWALL_SG_ID` or without the AWS CLI; an AWS error other than duplicate/not-found (env changes stay); lock timeout |
 | `list` | `--json` | No | No | No | Malformed registry row |
+| `check` | `--json` | No | `docker inspect` of the platform `tenant-watch` container (read only) | No | The host has one or more registered tenants and the tenant watch is not running (or Docker is unavailable): `Host: NOT READY`. See [Tenant watch readiness](#tenant-watch-readiness) |
 | `status <id>` | `--json` | No | `docker compose ps --all` (read only) | No | Tenant not registered; env file unreadable; compose failed or printed malformed output; certificate of a TLS tenant unreadable |
 | `start <id>` | `--apply`, `--build-plugin` | No (`--build-plugin --apply` writes `modules/nakama.so`) | `docker compose up -d` only with `--apply`; `docker build` only with `--build-plugin --apply` | With `--apply` | Tenant not registered; env file unreadable; `modules/nakama.so` missing or empty (see [Nakama plugin](#nakama-plugin)); plugin build failed; preflight failed; compose failed; lock timeout |
 | `stop <id>` | `--apply` | Only with `--apply`: anonymous volume ledger | With `--apply`: `docker ps -a`, `docker inspect` and `docker volume inspect` (record), `docker compose down`, then `docker volume rm` of the recorded anonymous volumes | With `--apply` | Tenant not registered; env file unreadable; the anonymous volumes could not be recorded (containers retained); compose failed; lock timeout |
@@ -123,7 +124,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 | `logs <id>` | `--since <time>` (required), `--until <time>`, `--service <name>`, `--max-lines N`, `--max-bytes N`, `--json` | No | `docker ps -a`, `docker inspect`, `docker logs` (read only) | No | Tenant not registered or env file unreadable; Docker read failed; a container with a mismatched project, tenant id or service label; Python 3 missing. Invalid arguments exit `2` |
 | `read-analytics-events <id> <after> <count>` | None: exactly these three arguments, no flag | No | `docker ps`, `docker inspect` and one `docker exec` of `redis-cli` (read only) in the tenant's Redis container | No | Tenant not registered; no or more than one running Redis container of the tenant; a malformed reply or payload; a timeout; the output would pass 1 MiB with not one entry. Invalid arguments exit `2` |
 
-`--json` is accepted only by `list`, `status`, `history`, `export`, `purge` and `logs` (`read-analytics-events` takes no flag at all); `--apply` only by `start`, `stop`
+`--json` is accepted only by `list`, `check`, `status`, `history`, `export`, `purge` and `logs` (`read-analytics-events` takes no flag at all); `--apply` only by `start`, `stop`
 (and `provision`/`deprovision`/`deploy`/`endpoint`/`export`/`purge`/`secrets-migrate`/`rotate` through their scripts); `--dir` only by `export`; `--export-manifest` and `--waiver` only by `purge`; `--firewall` only by `endpoint` and `deprovision`; `--build-plugin` only by `start`; `--since`, `--until`, `--service`, `--max-lines` and `--max-bytes` only by `logs`. Any other combination, an unknown
 verb or a missing id exits `2` with usage on stderr.
 
@@ -149,6 +150,7 @@ the tenant to replace the hostless `GAMESERVER_PUBLIC_ADDR=:<game-udp-port>` wit
 ./tenant/tenant.sh list
 ./tenant/tenant.sh list --json
 ./tenant/tenant.sh status acme --json
+./tenant/tenant.sh check                 # is the tenant watch running on this host? exit 1 if not
 
 # Teardown: stop first, then deprovision
 ./tenant/tenant.sh stop acme --apply
@@ -2234,14 +2236,64 @@ has no tenants and its bundle does not stage `tenant/watch`. Rules, series and h
 `tenant-watch` service mounts the same variable. Both default to `<deploy>/tenant/watch`; if you set it for
 one, set it for the other, or the probe reads an empty directory and watches nothing (no alert fires for that).
 
+### Tenant watch readiness
+
+`TenantWatchStale` cannot fire for a probe that never started. A host with registered tenants and no
+running `tenant-watch` therefore pages nobody (gap 2 of the
+[alert webhook coverage drill](drills/2026-12-15-alert-webhook-coverage.md)). `tenant.sh check [--json]`
+closes it. It is read-only and needs no `--apply`. It counts the tenants in the registry on this host (the
+rows `list` reads, in any state other than retired, purged or deprovisioned) and asks Docker whether
+`${COMPOSE_NAME_PREFIX:-rpg}-tenant-watch` is running:
+
+| Registered tenants | Watch | Result | Exit |
+|---|---|---|---|
+| 0 | any | `Host: READY (no registered tenants; tenant watch not required)` | 0 |
+| 1 or more | running | `Host: READY (tenant watch running, N registered tenant(s))` | 0 |
+| 1 or more | not running, or Docker unavailable | `Host: NOT READY: tenant watch is not running on a host with N registered tenant(s). Start it: docker compose --profile monitoring --profile tenant-watch up -d (PILOT-ONBOARDING.md step 3.8)` on stderr | 1 |
+
+`--json` prints `{"ready":bool,"registered_tenants":N,"tenant_watch_running":bool,"reason":"..."}`. After a
+successful `provision --apply` and `start --apply`, `tenant.sh` runs the same check and prints a loud
+`WARNING` block on stderr when the host is not ready. It does not change the exit status of those verbs,
+because the mutating action already succeeded. [PILOT-ONBOARDING.md](PILOT-ONBOARDING.md) step 3.8 makes a
+passing `check` the evidence that the watch is running. The check proves the container runs; it does not
+prove that the probe reads the right directory (`TENANT_WATCH_DIR` must still agree) or that alerts reach
+Discord. Query `rpg_tenant_probe_up` as step 3.8 says.
+
+### Additional tenant hosts
+
+Decision, task `alert-coverage` of plan `k3-eng-gaps` (gap 3 of the same drill; this replaces the open
+question of how a second tenant host is alerted). A tenant host is any host that runs `tenant.sh`. The
+tenant watch is per host: each host's probe reads that host's `tenant/watch` directory and reports to that
+host's Prometheus. So:
+
+- **Every tenant host runs the platform `monitoring` and `tenant-watch` profiles**
+  (`docker compose --profile monitoring --profile tenant-watch up -d`) with **its own Alertmanager**, whose
+  Discord webhook is the same secret as the test VM's (`ALERTMANAGER_DISCORD_WEBHOOK_URL`). Tenant alerts of
+  that host (`TenantGameServerDown`, `TenantGatewayDown`, `TenantWatchStale`, the host disk and memory rules)
+  page the one on-call channel. `tenant.sh check` is the readiness test on each host.
+- **Host down of an additional host is detected by the hosting-platform control plane SSH prober**
+  (hosting-platform `docs/operations/host-down-alerts.md`, `adding-a-host.md`), with `ONCALL_WEBHOOK_URL`
+  set to the Alertmanager on the test VM. That is loopback, because the control plane runs on the test VM.
+  The alert goes through the test VM's Alertmanager to Discord.
+- **The external GitHub probe covers the host that runs the control plane itself** (the test VM), through
+  `.github/workflows/host-down-probe.yml` ([MONITORING.md, Host-down probe](MONITORING.md#host-down-probe)).
+- **Limit:** if the test VM is down, the SSH prober is down with it. The GitHub probe is then the only page,
+  and it names the VM only. Additional hosts have no host-down page until the VM is back.
+
+Nothing of this is live: no additional tenant host exists, and neither the SSH prober wiring nor the GitHub
+probe has been run against a real host (live work is task `alert-vm`). The coverage table is in
+[MONITORING.md](MONITORING.md#host-down-coverage-split).
+
 Limits of v0:
 
 - **Gateway liveness is its metrics listener** (`/metrics`), not the client TCP listener. A gateway
   whose metrics server runs but whose game-facing listener is broken looks up.
-- **One host.** The probe and the tenant files live on the host that runs `tenant.sh`.
+- **The probe watches its own host.** It and the tenant files live on the host that runs `tenant.sh`;
+  other tenant hosts follow [Additional tenant hosts](#additional-tenant-hosts).
 - **A stack whose `monitoring` profile is down watches nothing**, because Prometheus and Alertmanager are not running.
 - **`TenantWatchStale` covers a probe that stopped, not one that never ran.** If the `tenant-watch`
-  profile was never started, the metric does not exist and no rule fires.
+  profile was never started, the metric does not exist and no rule fires; `tenant.sh check` reports this
+  state, but only when it runs.
 - The probe checks that the loopback port answers; it does not check players can join. The deploy smoketest does that.
 
 Capacity columns: the other half of #567, adding capacity columns to `environments.tsv`, is **not done here**.

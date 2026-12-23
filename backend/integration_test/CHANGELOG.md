@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `customer_command_e2e_test.go` (`TestCustomerCommand_UnregisteredRange`, JSON and Proto subtests) sends commands over the real gateway auth and EnterWorld redirect and a KCP session to the real C# game server, joined at protocol 3 with the gateway's join token: a Cuvara `InventoryRequest` (opcode 1) answers ok; customer-range requests (opcodes 1000 and 1999, ADR-36) answer `unknown_opcode`, one `CommandResult` each with `seq` echoed; a 4097-byte customer payload (`CommandLimits.MaxRequestPayload` is 4096) answers `unknown_opcode`, and a Cuvara command afterwards still answers ok. The shipped binary registers no customer handler (`CommandHooks.IsRegistered` is false for every opcode) and `CommandRouter.AdmitCustomer` checks registration before size, so `invalid_payload`, `rate_limited` on a customer class and handler outcomes are unreachable here; `GameServer.Tests` covers them with a test hook table. Five requests per subtest stay inside the shared per-connection burst of 10.
 - `matchmaking_e2e_test.go` drives two matched users through the production Nakama
   `match_get` client, dungeon allocator, gateway, and real C# game server, proving
   shared instance assignment and refusal of non-members and expired matches.

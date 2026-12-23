@@ -1,0 +1,10 @@
+2026-12-22T17:22:04.326Z
+NextElapseUSecRealtime=Tue 2026-12-22 18:07:46 UTC
+LastTriggerUSec=Tue 2026-12-22 17:07:40 UTC
+Result=success
+"ts":"2026-12-22T15:07:31Z"
+"ts":"2026-12-22T16:07:51Z"
+"ts":"2026-12-22T17:07:41Z"
+bash: line 1: /var/lib/rpg-burn-in/snapshots.jsonl: Permission denied
+/dev/root        48G   41G  6.6G  87% /
+Mem:            7776        2471         215         114        5523        5305

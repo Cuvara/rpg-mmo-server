@@ -67,6 +67,10 @@ namespace GameServer.Observability;
 /// gameserver.commands.received        -> gameserver_commands_received_total
 /// gameserver.commands.accepted        -> gameserver_commands_accepted_total
 /// gameserver.commands.rejected        -> gameserver_commands_rejected_total{reason}
+/// gameserver.commands.customer.received -> gameserver_commands_customer_received_total
+/// gameserver.commands.customer.accepted -> gameserver_commands_customer_accepted_total
+/// gameserver.commands.customer.rejected -> gameserver_commands_customer_rejected_total{reason}
+/// gameserver.commands.customer.duration -> gameserver_commands_customer_duration_milliseconds
 /// economy.outbox.pending              -> economy_outbox_pending
 /// economy.reconciler.retries          -> economy_reconciler_retries_total
 /// economy.compensations               -> economy_compensations_total
@@ -149,6 +153,12 @@ public sealed class GameMetrics : IDisposable
     private readonly Counter<long> _commandsReceived;
     private readonly Counter<long> _commandsAccepted;
     private readonly Counter<long> _commandsRejected;
+    private readonly Counter<long> _customerCommandsReceived;
+    private readonly Counter<long> _customerCommandsAccepted;
+    private readonly Counter<long> _customerCommandsRejected;
+    private readonly Histogram<double> _customerCommandDuration;
+    private readonly TagList[] _customerRejectTags;
+    private readonly long[] _customerRejectCounts = new long[CustomerRejectReasons.Length];
     private readonly Counter<long> _economyRetries;
     private readonly Counter<long> _economyCompensations;
     private readonly Counter<long> _economyRefusals;
@@ -550,6 +560,26 @@ public sealed class GameMetrics : IDisposable
             "gameserver.commands.rejected",
             description: "CommandRequests answered ok = false, labelled by reason (the CommandResult " +
                          "error code, or protocol_version for a peer below protocol 3).");
+
+        _customerRejectTags = new TagList[CustomerRejectReasons.Length];
+        for (int i = 0; i < CustomerRejectReasons.Length; i++)
+            _customerRejectTags[i] = With("reason", CustomerRejectReasons[i]);
+        _customerCommandsReceived = _meter.CreateCounter<long>(
+            "gameserver.commands.customer.received",
+            description: "Customer-range CommandRequests (ADR-36, opcodes 1000-1999) counted before the shared " +
+                         "bucket, registered or not. No opcode label.");
+        _customerCommandsAccepted = _meter.CreateCounter<long>(
+            "gameserver.commands.customer.accepted",
+            description: "Customer commands answered ok = true.");
+        _customerCommandsRejected = _meter.CreateCounter<long>(
+            "gameserver.commands.customer.rejected",
+            description: "Customer commands answered ok = false, labelled by reason: unknown_opcode, " +
+                         "invalid_payload, rate_limited, unavailable or customer_error (a handler Fail code " +
+                         "outside the other four reasons). The customer's own code is never a label value.");
+        _customerCommandDuration = _meter.CreateHistogram<double>(
+            "gameserver.commands.customer.duration",
+            unit: "ms",
+            description: "Wall-clock duration of one customer CommandHooks.Handle call.");
 
         _economyRetries = _meter.CreateCounter<long>("economy.reconciler.retries", description: "Outbox recovery attempts; unfinished rows are never abandoned.");
         _economyCompensations = _meter.CreateCounter<long>("economy.compensations", description: "Confirmed cross-store refunds.");
@@ -1711,6 +1741,90 @@ public sealed class GameMetrics : IDisposable
     /// <summary>Commands refused for one reason since start.</summary>
     public long CommandsRejectedFor(string reason) =>
         _commandRejectCounts.TryGetValue(reason, out long[]? c) ? Interlocked.Read(ref c[0]) : 0;
+
+    /// <summary>
+    /// The fixed reason vocabulary of <c>gameserver.commands.customer.rejected</c> (ADR-36
+    /// decision 3). A customer's own error code is never a value; it is counted as
+    /// <see cref="CustomerReasonCustomerError"/>.
+    /// </summary>
+    public static readonly string[] CustomerRejectReasons =
+    [
+        "unknown_opcode", "invalid_payload", "rate_limited", "unavailable", "customer_error"
+    ];
+
+    /// <summary>Reason for a <c>Fail</c> whose code is not a <c>GameplayErrors</c> code.</summary>
+    public const string CustomerReasonCustomerError = "customer_error";
+
+    private long _customerReceivedCount;
+    private long _customerAcceptedCount;
+    private long _customerRejectedCount;
+    private long _customerDurationCount;
+
+    /// <summary>Record a customer-range request, counted before the shared bucket.</summary>
+    public void RecordCustomerCommandReceived()
+    {
+        Interlocked.Increment(ref _customerReceivedCount);
+        _customerCommandsReceived.Add(1, _mapTags);
+    }
+
+    /// <summary>Record a customer command answered <c>ok = true</c>.</summary>
+    public void RecordCustomerCommandAccepted()
+    {
+        Interlocked.Increment(ref _customerAcceptedCount);
+        _customerCommandsAccepted.Add(1, _mapTags);
+    }
+
+    /// <summary>
+    /// Record a customer command answered <c>ok = false</c>. <paramref name="reason"/> outside
+    /// <see cref="CustomerRejectReasons"/> is counted as <c>customer_error</c>, so the series
+    /// count stays fixed. Allocation-free.
+    /// </summary>
+    public void RecordCustomerCommandRejected(string reason)
+    {
+        int index = CustomerRejectReasons.Length - 1;
+        for (int i = 0; i < CustomerRejectReasons.Length; i++)
+        {
+            if (string.Equals(CustomerRejectReasons[i], reason, StringComparison.Ordinal))
+            {
+                index = i;
+                break;
+            }
+        }
+
+        Interlocked.Increment(ref _customerRejectedCount);
+        Interlocked.Increment(ref _customerRejectCounts[index]);
+        _customerCommandsRejected.Add(1, _customerRejectTags[index]);
+    }
+
+    /// <summary>Record the duration of one <c>CommandHooks.Handle</c> call.</summary>
+    public void RecordCustomerCommandDuration(double milliseconds)
+    {
+        Interlocked.Increment(ref _customerDurationCount);
+        _customerCommandDuration.Record(milliseconds, _mapTags);
+    }
+
+    /// <summary>Customer-range commands received since start.</summary>
+    public long CustomerCommandsReceived => Interlocked.Read(ref _customerReceivedCount);
+
+    /// <summary>Customer commands answered ok since start.</summary>
+    public long CustomerCommandsAccepted => Interlocked.Read(ref _customerAcceptedCount);
+
+    /// <summary>Customer commands refused since start, every reason.</summary>
+    public long CustomerCommandsRejected => Interlocked.Read(ref _customerRejectedCount);
+
+    /// <summary>Customer commands refused for one reason since start (0 for a reason outside the vocabulary).</summary>
+    public long CustomerCommandsRejectedFor(string reason)
+    {
+        for (int i = 0; i < CustomerRejectReasons.Length; i++)
+        {
+            if (string.Equals(CustomerRejectReasons[i], reason, StringComparison.Ordinal))
+                return Interlocked.Read(ref _customerRejectCounts[i]);
+        }
+        return 0;
+    }
+
+    /// <summary>Handler duration samples recorded since start.</summary>
+    public long CustomerCommandDurationCount => Interlocked.Read(ref _customerDurationCount);
 
     private static readonly string[] EconomyRefusalReasons =
     [

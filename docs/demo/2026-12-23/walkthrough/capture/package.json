@@ -1,0 +1,6 @@
+{
+  "name": "walkthrough-capture",
+  "private": true,
+  "description": "Standalone Playwright capture suite for the S12 owner demo walkthrough. No dependencies: run.mjs borrows an installed @playwright/test.",
+  "version": "0.0.0"
+}

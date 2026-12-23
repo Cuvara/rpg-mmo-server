@@ -1,0 +1,6 @@
+delete failed: <offsite>/rpg-mmo/test-cloud/tenants/bkrestore/20261223T030746Z/manifest.txt An error occurred (AccessDenied) when calling the DeleteObject operation: User: <arn> is not authorized to perform: s3:DeleteObj
+delete failed: <offsite>/rpg-mmo/test-cloud/tenants/bkrestore/20261223T030746Z/meta-20261223T030647Z.dump.age An error occurred (AccessDenied) when calling the DeleteObject operation: User: <arn> is not authorized to per
+delete failed: <offsite>/rpg-mmo/test-cloud/tenants/bkrestore/20261223T030746Z/redis-20261223T030745Z.rdb.age An error occurred (AccessDenied) when calling the DeleteObject operation: User: <arn> is not authorized to per
+delete failed: <offsite>/rpg-mmo/test-cloud/tenants/bkrestore/20261223T030746Z/gamestate-20261223T030650Z.dump.age An error occurred (AccessDenied) when calling the DeleteObject operation: User: <arn> is not authorized t
+rm_exit=1
+4

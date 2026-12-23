@@ -1,0 +1,35 @@
+units_step_start=2026-12-22T17:20:54.803Z
+installed rpg-notify-failure@.service (identical to checkout)
+installed rpg-tenant-backup.service (identical to checkout)
+installed rpg-tenant-backup.timer (identical to checkout)
+env_file /etc/rpg-mmo/tenant-backup.env root:root 600
+env_keys=OFFSITE_AGE_RECIPIENTS_FILE AWS_DEFAULT_REGION OFFSITE_PRUNE_MODE OFFSITE_RETENTION_DAYS TENANT_SECRETS_RECIPIENTS_FILE 
+env_rpg_deploy_dir_lines=0
+env_base_shape_ok=1
+env_empty_assignments=0
+recipient_lines=1
+recipient_lines_age1=1
+recipient_lines_ssh_public=0
+secret_key_lines_env=0
+secret_key_lines_recipients=0
+secret_key_lines_etc_rpg_mmo=0
+--- /etc/systemd/system/rpg-tenant-backup.service.d/override.conf
+[Service]
+Environment="RPG_DEPLOY_DIR=/home/ubuntu/rpg-mmo-server/backend/deploy"
+--- /etc/systemd/system/rpg-notify-failure@.service.d/override.conf
+[Service]
+Environment="RPG_DEPLOY_DIR=/home/ubuntu/rpg-mmo-server/backend/deploy"
+daemon_reload=2026-12-22T17:20:55.609Z
+--- systemctl show rpg-tenant-backup.service -p Environment -p EnvironmentFiles -p DropInPaths
+Environment=RPG_DEPLOY_DIR=/home/ubuntu/rpg-mmo-server/backend/deploy
+EnvironmentFiles=/etc/rpg-mmo/tenant-backup.env (ignore_errors=no)
+DropInPaths=/etc/systemd/system/rpg-tenant-backup.service.d/override.conf
+--- systemctl show rpg-notify-failure@rpg-tenant-backup.service.service -p Environment -p DropInPaths
+Environment=RPG_DEPLOY_DIR=/home/ubuntu/rpg-mmo-server/backend/deploy ALERTMANAGER_URL=http://<loopback>:9093
+DropInPaths=/etc/systemd/system/rpg-notify-failure@.service.d/override.conf
+--- systemd-analyze verify
+--- timer state (not enabled by this step)
+disabled
+inactive
+units_step_end=2026-12-22T17:20:55.774Z
+step3_exit=0
