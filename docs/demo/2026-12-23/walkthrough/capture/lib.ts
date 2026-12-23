@@ -184,7 +184,10 @@ export async function authedPage(browser: Browser, path = '/'): Promise<{ ctx: B
   const ctx = await browser.newContext({ ...CONTEXT_OPTIONS, ...(existsSync(SESSION_FILE) ? { storageState: SESSION_FILE } : {}) })
   const page = await ctx.newPage()
   await page.goto(`${CONSOLE_URL}${path}`, { waitUntil: 'domcontentloaded' })
-  if (onLogin(page)) {
+  // The console is an SPA: an expired or missing session redirects to /login client-side after the first paint, so
+  // wait for the app to settle before deciding. Otherwise a failed login shows up later as a misleading "not deployed".
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined)
+  if (onLogin(page) || (await page.getByRole('heading', { name: 'Sign in' }).isVisible())) {
     await submitLogin(page)
     await ctx.storageState({ path: SESSION_FILE })
     if (path !== '/') await page.goto(`${CONSOLE_URL}${path}`, { waitUntil: 'domcontentloaded' })
