@@ -3,7 +3,7 @@ using Shared.GameLogic.EngineHooks;
 namespace GameServer.Tests.Analytics;
 
 /// <summary>
-/// Serializes every test that sets <see cref="AnalyticsHooks"/> static state (the sink,
+/// Serializes every test that sets <see cref="AnalyticsHooks"/> static state (the sinks,
 /// <see cref="AnalyticsHooks.EventEnvelopeBytes"/>, the allowlists). Other tests that set
 /// that state must join this collection, or they race these.
 /// </summary>
@@ -17,7 +17,8 @@ public sealed class AnalyticsHooksCollection
 /// <summary>
 /// The SGL custom-event hook (ADR 0004 sections 3 and 4): <see cref="AnalyticsHooks.Emit"/>
 /// returns NoSink without a sink, reaches a sink when the event is valid, and rejects every
-/// limit and allowlist rule of section 3; the accepted path allocates nothing.
+/// limit and allowlist rule of section 3, telling <see cref="AnalyticsHooks.RejectSink"/> the
+/// reason; the accepted and rejected paths allocate nothing.
 /// </summary>
 [Collection(AnalyticsHooksCollection.Name)]
 public sealed class AnalyticsHooksTests : IDisposable
@@ -49,7 +50,14 @@ public sealed class AnalyticsHooksTests : IDisposable
     private static CustomEventData s_lastData;
     private static AnalyticsEmitResult s_sinkResult;
 
+    // Recording reject sink state, static for the same reason.
+    private static int s_rejectCalls;
+    private static string? s_lastRejectEntityId;
+    private static string? s_lastRejectName;
+    private static AnalyticsRejectReason s_lastRejectReason;
+
     private readonly AnalyticsSink? _savedSink;
+    private readonly AnalyticsRejectSink? _savedRejectSink;
     private readonly int _savedEnvelopeBytes;
     private readonly string[] _savedNames;
     private readonly string[] _savedKeys;
@@ -57,6 +65,7 @@ public sealed class AnalyticsHooksTests : IDisposable
     public AnalyticsHooksTests()
     {
         _savedSink = AnalyticsHooks.Sink;
+        _savedRejectSink = AnalyticsHooks.RejectSink;
         _savedEnvelopeBytes = AnalyticsHooks.EventEnvelopeBytes;
         _savedNames = AnalyticsHooks.AllowedEventNames.ToArray();
         _savedKeys = AnalyticsHooks.AllowedDataKeys.ToArray();
@@ -66,8 +75,13 @@ public sealed class AnalyticsHooksTests : IDisposable
         s_lastName = null;
         s_lastData = default;
         s_sinkResult = AnalyticsEmitResult.Accepted;
+        s_rejectCalls = 0;
+        s_lastRejectEntityId = null;
+        s_lastRejectName = null;
+        s_lastRejectReason = AnalyticsRejectReason.None;
 
         AnalyticsHooks.Sink = null;
+        AnalyticsHooks.RejectSink = null;
         AnalyticsHooks.EventEnvelopeBytes = AnalyticsHooks.DefaultEventEnvelopeBytes;
         AnalyticsHooks.SetAllowlistsForTests(TestNames, TestKeys);
     }
@@ -75,6 +89,7 @@ public sealed class AnalyticsHooksTests : IDisposable
     public void Dispose()
     {
         AnalyticsHooks.Sink = _savedSink;
+        AnalyticsHooks.RejectSink = _savedRejectSink;
         AnalyticsHooks.EventEnvelopeBytes = _savedEnvelopeBytes;
         AnalyticsHooks.SetAllowlistsForTests(_savedNames, _savedKeys);
     }
@@ -103,6 +118,14 @@ public sealed class AnalyticsHooksTests : IDisposable
         return s_sinkResult;
     }
 
+    private static void RecordingRejectSink(string? entityId, string? name, AnalyticsRejectReason reason)
+    {
+        s_rejectCalls++;
+        s_lastRejectEntityId = entityId;
+        s_lastRejectName = name;
+        s_lastRejectReason = reason;
+    }
+
     private static CustomEventData ValidData()
     {
         var data = new CustomEventData();
@@ -115,12 +138,32 @@ public sealed class AnalyticsHooksTests : IDisposable
 
     private static void UseRecordingSink() => AnalyticsHooks.Sink = RecordingSink;
 
+    private static void UseRecordingRejectSink() => AnalyticsHooks.RejectSink = RecordingRejectSink;
+
+    /// <summary>
+    /// Asserts that <paramref name="name"/> and <paramref name="data"/> fail validation with
+    /// <paramref name="expected"/>; that Emit rejects them without a reject sink; and that
+    /// Emit with a reject sink tells it exactly once, with the same reason and arguments.
+    /// </summary>
     private static void AssertRejected(string name, in CustomEventData data, AnalyticsRejectReason expected)
     {
         Assert.Equal(expected, AnalyticsHooks.Validate(name, in data));
         UseRecordingSink();
+
+        // Without a reject sink: still Rejected, only uncounted.
+        AnalyticsHooks.RejectSink = null;
         Assert.Equal(AnalyticsEmitResult.Rejected, AnalyticsHooks.Emit(Player, name, in data));
         Assert.Equal(0, s_calls);
+        Assert.Equal(0, s_rejectCalls);
+
+        // With a reject sink: told once, with the reason.
+        UseRecordingRejectSink();
+        Assert.Equal(AnalyticsEmitResult.Rejected, AnalyticsHooks.Emit(Player, name, in data));
+        Assert.Equal(0, s_calls);
+        Assert.Equal(1, s_rejectCalls);
+        Assert.Equal(expected, s_lastRejectReason);
+        Assert.Same(Player, s_lastRejectEntityId);
+        Assert.Same(name, s_lastRejectName);
     }
 
     // ---- NoSink, Accepted, pass-through ----------------------------------------------
@@ -133,6 +176,21 @@ public sealed class AnalyticsHooksTests : IDisposable
         Assert.Null(AnalyticsHooks.Sink);
         Assert.Equal(AnalyticsEmitResult.NoSink, AnalyticsHooks.Emit(Player, QuestCompleted, in data));
         Assert.Equal(0, s_calls);
+    }
+
+    [Fact]
+    public void Emit_WithNullSink_DoesNotCallRejectSink()
+    {
+        // A reject sink without a sink: nothing leaves and nothing is counted, even for an
+        // event that would be rejected.
+        UseRecordingRejectSink();
+        var valid = ValidData();
+        var empty = new CustomEventData();
+
+        Assert.Equal(AnalyticsEmitResult.NoSink, AnalyticsHooks.Emit(Player, QuestCompleted, in valid));
+        Assert.Equal(AnalyticsEmitResult.NoSink, AnalyticsHooks.Emit("", QuestCompleted, in valid));
+        Assert.Equal(AnalyticsEmitResult.NoSink, AnalyticsHooks.Emit(Player, "Not Valid", in empty));
+        Assert.Equal(0, s_rejectCalls);
     }
 
     [Fact]
@@ -155,6 +213,7 @@ public sealed class AnalyticsHooksTests : IDisposable
         Assert.Equal(AnalyticsEmitResult.Accepted, AnalyticsHooks.Emit(Player, QuestCompleted, in data));
 
         Assert.Equal(1, s_calls);
+        Assert.Equal(0, s_rejectCalls);
         Assert.Same(Player, s_lastEntityId);
         Assert.Same(QuestCompleted, s_lastName);
         Assert.Equal(4, s_lastData.Count);
@@ -177,11 +236,16 @@ public sealed class AnalyticsHooksTests : IDisposable
     public void Emit_ReturnsTheSinkResult(AnalyticsEmitResult sinkResult)
     {
         UseRecordingSink();
+        UseRecordingRejectSink();
         s_sinkResult = sinkResult;
         var data = ValidData();
 
         Assert.Equal(sinkResult, AnalyticsHooks.Emit(Player, QuestCompleted, in data));
         Assert.Equal(1, s_calls);
+
+        // The engine sink owns its own Rejected and RateLimited counting: the reject sink
+        // hears only about events Emit rejected before the sink.
+        Assert.Equal(0, s_rejectCalls);
     }
 
     [Fact]
@@ -206,6 +270,55 @@ public sealed class AnalyticsHooksTests : IDisposable
 
         Assert.Equal(AnalyticsEmitResult.Rejected, AnalyticsHooks.Emit(entityId!, QuestCompleted, in data));
         Assert.Equal(0, s_calls);
+        Assert.Equal(0, s_rejectCalls);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void Emit_NullOrEmptyEntityId_TellsRejectSinkEntityInvalid(string? entityId)
+    {
+        UseRecordingSink();
+        UseRecordingRejectSink();
+        var data = ValidData();
+
+        Assert.Equal(AnalyticsEmitResult.Rejected, AnalyticsHooks.Emit(entityId!, QuestCompleted, in data));
+        Assert.Equal(0, s_calls);
+        Assert.Equal(1, s_rejectCalls);
+        Assert.Equal(AnalyticsRejectReason.EntityInvalid, s_lastRejectReason);
+        Assert.Equal(entityId, s_lastRejectEntityId);
+        Assert.Same(QuestCompleted, s_lastRejectName);
+    }
+
+    [Fact]
+    public void Emit_NullEntityIdAndInvalidName_ReportsEntityInvalidFirst()
+    {
+        UseRecordingSink();
+        UseRecordingRejectSink();
+        var data = new CustomEventData();
+
+        Assert.Equal(AnalyticsEmitResult.Rejected, AnalyticsHooks.Emit(null!, "Not Valid", in data));
+        Assert.Equal(1, s_rejectCalls);
+        Assert.Equal(AnalyticsRejectReason.EntityInvalid, s_lastRejectReason);
+    }
+
+    [Fact]
+    public void RejectReason_ExistingValuesAreStable_EntityInvalidIsLast()
+    {
+        // Values are only appended; the numeric values below are part of the contract.
+        Assert.Equal(0, (int)AnalyticsRejectReason.None);
+        Assert.Equal(1, (int)AnalyticsRejectReason.NameInvalid);
+        Assert.Equal(2, (int)AnalyticsRejectReason.NameNotAllowed);
+        Assert.Equal(3, (int)AnalyticsRejectReason.TooManyKeys);
+        Assert.Equal(4, (int)AnalyticsRejectReason.KeyInvalid);
+        Assert.Equal(5, (int)AnalyticsRejectReason.KeyNotAllowed);
+        Assert.Equal(6, (int)AnalyticsRejectReason.DuplicateKey);
+        Assert.Equal(7, (int)AnalyticsRejectReason.NumberNotFinite);
+        Assert.Equal(8, (int)AnalyticsRejectReason.TokenInvalid);
+        Assert.Equal(9, (int)AnalyticsRejectReason.DataTooLarge);
+        Assert.Equal(10, (int)AnalyticsRejectReason.EventTooLarge);
+        Assert.Equal(11, (int)AnalyticsRejectReason.EntityInvalid);
+        Assert.Equal(AnalyticsRejectReason.EntityInvalid, Enum.GetValues<AnalyticsRejectReason>().Max());
     }
 
     // ---- name: pattern and allowlist ------------------------------------------------
@@ -665,6 +778,7 @@ public sealed class AnalyticsHooksTests : IDisposable
     public void Emit_AcceptedPath_AllocatesNothing()
     {
         UseRecordingSink();
+        UseRecordingRejectSink();
         const int Iterations = 10_000;
 
         // Warm up so first-call JIT and tier-up are not counted as steady state.
@@ -678,6 +792,43 @@ public sealed class AnalyticsHooksTests : IDisposable
         // The zero below is not vacuous: every iteration reached the sink.
         Assert.Equal(Iterations, accepted);
         Assert.Equal(Iterations, s_calls);
+        Assert.Equal(0, s_rejectCalls);
+        Assert.Equal(0L, allocated);
+    }
+
+    private static int EmitRejectedBatch(int iterations)
+    {
+        int rejected = 0;
+        for (int i = 0; i < iterations; i++)
+        {
+            var data = new CustomEventData();
+            data.AddInteger("gold", i);
+            data.AddToken("zone", (i & 1) == 0 ? "Upper" : "z1"); // TokenInvalid on even i
+            data.AddInteger("silver", i);                        // KeyNotAllowed on odd i
+            if (AnalyticsHooks.Emit((i % 3) == 0 ? "" : Player, QuestCompleted, in data) == AnalyticsEmitResult.Rejected)
+                rejected++;
+        }
+        return rejected;
+    }
+
+    [Fact]
+    public void Emit_RejectedPathWithRejectSink_AllocatesNothing()
+    {
+        UseRecordingSink();
+        UseRecordingRejectSink();
+        const int Iterations = 10_000;
+
+        Assert.Equal(1_000, EmitRejectedBatch(1_000));
+        s_rejectCalls = 0;
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int rejected = EmitRejectedBatch(Iterations);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Not vacuous: every iteration was rejected and reached the reject sink, never the sink.
+        Assert.Equal(Iterations, rejected);
+        Assert.Equal(Iterations, s_rejectCalls);
+        Assert.Equal(0, s_calls);
         Assert.Equal(0L, allocated);
     }
 }

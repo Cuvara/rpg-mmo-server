@@ -191,22 +191,33 @@ hands it to the engine sink, and the engine reads the declarations and installs 
 - **Surface.** `AnalyticsHooks` (static class), `CustomEventData` (a struct with up to
   `MaxSlots` = 8 inline slots of key, kind and value; no array, no allocation),
   `CustomEventValueKind` (`Integer`, `Number`, `Boolean`, `Token`), `AnalyticsEmitResult`
-  (`Accepted`, `NoSink`, `Rejected`, `RateLimited`), `AnalyticsRejectReason` and the delegate
-  `AnalyticsSink`.
+  (`Accepted`, `NoSink`, `Rejected`, `RateLimited`), `AnalyticsRejectReason` (the last value,
+  `EntityInvalid`, only `Emit` reports) and the delegates `AnalyticsSink` and
+  `AnalyticsRejectSink`.
 - **Customer values.** `AllowedEventNames` and `AllowedDataKeys` are static properties whose
   bodies the customer replaces (at most 32 each, `^[a-z][a-z0-9_.]{0,31}$` for names,
   1 to 24 characters for keys). The default bodies return empty lists, so the default game
   exports no custom event. They are properties, never `const`, like every hook value.
-- **Engine-set values.** `Sink` and `EventEnvelopeBytes` are set once at startup. `Sink` is
-  null on the Unity client and in tests, and then `Emit` returns `NoSink` and does nothing.
-- **Contract constants.** The limits (`MaxEventNames`, `MaxDataKeys`, `MaxDataBytes` = 512,
-  `MaxEventBytes` = 1024, `DefaultEventEnvelopeBytes`, `CustomEventData.MaxSlots`) are
-  `const` on purpose: they are ADR limits that the engine and the customer must agree on, not
-  rules a customer replaces, so their values are in the baseline like `DefaultTickRate`.
+- **Engine-set values.** `Sink`, `RejectSink` and `EventEnvelopeBytes` are set once at
+  startup. `Sink` is null on the Unity client and in tests, and then `Emit` returns `NoSink`
+  and does nothing (validation is skipped and `RejectSink` is not called). With a sink set,
+  `Emit` calls `RejectSink` (when set) with the reason for each event it rejects itself: a
+  null or empty entity id (`EntityInvalid`) or a failed `Validate`. The engine maps the reason
+  to the `not_allowed` or `too_large` drop counter. `RejectSink` is not called when the event
+  reaches `Sink`, whatever `Sink` returns.
+- **Contract values.** The limits (`MaxEventNames`, `MaxDataKeys`, `MaxNameLength`,
+  `MaxKeyLength`, `MaxTokenLength`, `MaxDataBytes` = 512, `MaxEventBytes` = 1024,
+  `DefaultEventEnvelopeBytes`, `CustomEventData.MaxSlots`) are ADR limits that the engine and
+  the customer must agree on, not rules a customer replaces. Like every value under
+  `EngineHooks/` they are static get-only properties, never `const`
+  (`EngineHooksTests.EngineHooks_DeclareNoConst`), so the baseline holds their signatures,
+  not their values. The values are fixed by the engine-owned bodies and by
+  `AnalyticsHooksTests`.
 - **Engine side.** `GameServer/Analytics/AnalyticsHookBinding.cs` is the only engine file
-  that references these types. `Install(sink, envelopeBytes, errors, out names, out keys)`
-  runs `ValidateDeclarations` once and sets `EventEnvelopeBytes`, then `Sink`; on failure it
-  sets nothing. `Uninstall()` clears the sink. Its allocation-free readers (`Count`,
+  that references these types. `Install(sink, rejectSink, envelopeBytes, errors, out names,
+  out keys)` runs `ValidateDeclarations` once and sets `EventEnvelopeBytes`, then
+  `RejectSink`, then `Sink`; on failure it sets nothing. `Uninstall()` clears the sink and the
+  reject sink. Its allocation-free readers (`Count`,
   `Overflowed`, `GetKey`, `GetKind`, `GetInteger`, `GetNumber`, `GetBoolean`, `GetToken`)
   and its wrappers of `Validate`, `DataBytesUpperBound` and `IsValidToken` are what the
   custom-event emitter uses, so every member the engine needs is in the baseline now. The
@@ -259,7 +270,7 @@ under `Shared.GameLogic/` or `GameServer/` is written.
 
   Regenerate the baseline first, and run this separately. The proof reads the committed
   baseline, and a concurrent regeneration in the same run can leave it reading the old one.
-- **Result today: FEASIBLE.** 0 stub errors, 0 engine errors, 0 of 559 engine references
+- **Result today: FEASIBLE.** 0 stub errors, 0 engine errors, 0 of 561 engine references
   absent from the stub. Proof that the gate can fail: the `TuningHooks.AttackRange` call in
   `GameServer/Input/InputHandler.cs` was reverted to `GameConstants.AttackRange` for one
   run. The gate failed with
@@ -289,10 +300,14 @@ The hooks are an additive change: no SGL member was removed or changed signature
   `SglIdentity.Id` changed with the new files. A server built from this version therefore
   refuses clients pinned to sgl-v0.11.0 with `sgl_version_mismatch` until the client pin moves.
 - **Engine contract version 0.2 -> 0.3** for `AnalyticsHooks`, a MINOR bump because the
-  contract only grew: 47 baseline lines were added and none was removed or changed (548 ->
-  595). All 47 are in `Shared.GameLogic.EngineHooks`: 6 types (`AnalyticsHooks`,
-  `CustomEventData`, `AnalyticsSink`, `AnalyticsEmitResult`, `AnalyticsRejectReason`,
-  `CustomEventValueKind`), 6 consts, 10 methods, 6 properties and 19 enum values.
+  contract only grew: against sgl-v0.12.0 (origin/develop) 50 baseline signatures were added
+  and none was removed or changed (548 -> 598). All 50 are in `Shared.GameLogic.EngineHooks`:
+  7 types (`AnalyticsHooks`, `CustomEventData`, `AnalyticsSink`, `AnalyticsRejectSink`,
+  `AnalyticsEmitResult`, `AnalyticsRejectReason`, `CustomEventValueKind`), 10 methods,
+  13 properties (the six limits the engine reads, `AllowedEventNames`, `AllowedDataKeys`,
+  `Sink`, `RejectSink`, `EventEnvelopeBytes`, `CustomEventData.Count` and `Overflowed`) and
+  20 enum values; no const. `MaxNameLength`, `MaxKeyLength` and `MaxTokenLength` are public
+  but not referenced by the engine, so they are not in the baseline.
   `classification.tsv` needs no new rule: the `Shared.GameLogic.EngineHooks` namespace rule
   already classes them (a). An SGL that declares engine contract 0.3 does not load on a 0.2
   engine; a 0.3 engine still loads 0.1 and 0.2 SGLs.
@@ -330,18 +345,18 @@ in `backend/docs/ARCHITECTURE-DECISIONS.md`.
 <!-- Generated by GameServer.Tests/Contract (ContractInventoryTests). Do not edit by hand.
      Regenerate: SGL_CONTRACT_REGEN=1 dotnet test --filter "FullyQualifiedName~GameServer.Tests.Contract" -->
 
-Compiled 150 GameServer source files with zero errors. 559 Shared.GameLogic types and members are referenced by the engine; 40 more are shape-only members of referenced class (a) structs and enums. The baseline holds 595 class (a) signatures.
+Compiled 150 GameServer source files with zero errors. 561 Shared.GameLogic types and members are referenced by the engine; 41 more are shape-only members of referenced class (a) structs and enums. The baseline holds 598 class (a) signatures.
 
 | Namespace | Referenced | (a) | (b) | (c) | (g) | Shape-only | Baseline lines |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `Shared.GameLogic` | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
 | `Shared.GameLogic.Components` | 93 | 92 | 1 | 0 | 0 | 7 | 99 |
 | `Shared.GameLogic.Content` | 182 | 182 | 0 | 0 | 0 | 1 | 183 |
-| `Shared.GameLogic.EngineHooks` | 59 | 59 | 0 | 0 | 0 | 14 | 73 |
+| `Shared.GameLogic.EngineHooks` | 61 | 61 | 0 | 0 | 0 | 15 | 76 |
 | `Shared.GameLogic.Gameplay` | 106 | 106 | 0 | 0 | 0 | 0 | 106 |
 | `Shared.GameLogic.Systems` | 93 | 93 | 0 | 0 | 0 | 9 | 102 |
 | `Shared.GameLogic.World` | 23 | 23 | 0 | 0 | 0 | 9 | 32 |
-| **Total** | 559 | 555 | 1 | 0 | 3 | 40 | 595 |
+| **Total** | 561 | 557 | 1 | 0 | 3 | 41 | 598 |
 
 ### `Shared.GameLogic`
 
@@ -654,18 +669,13 @@ Compiled 150 GameServer source files with zero errors. 559 Shared.GameLogic type
 
 | Signature | Engine files | Class | Reason |
 |---|---:|:---:|---|
-| `const Shared.GameLogic.EngineHooks.AnalyticsHooks.DefaultEventEnvelopeBytes : public int = 320` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
-| `const Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxDataBytes : public int = 512` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
-| `const Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxDataKeys : public int = 32` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
-| `const Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxEventBytes : public int = 1024` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
-| `const Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxEventNames : public int = 32` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
-| `const Shared.GameLogic.EngineHooks.CustomEventData.MaxSlots : public int = 8` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `enumvalue Shared.GameLogic.EngineHooks.AnalyticsEmitResult.Accepted : byte = 0` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `enumvalue Shared.GameLogic.EngineHooks.AnalyticsEmitResult.NoSink : byte = 1` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `enumvalue Shared.GameLogic.EngineHooks.AnalyticsEmitResult.RateLimited : byte = 3` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `enumvalue Shared.GameLogic.EngineHooks.AnalyticsEmitResult.Rejected : byte = 2` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.DataTooLarge : byte = 9` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.DuplicateKey : byte = 6` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.EntityInvalid : byte = 11` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.EventTooLarge : byte = 10` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.KeyInvalid : byte = 4` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `enumvalue Shared.GameLogic.EngineHooks.AnalyticsRejectReason.KeyNotAllowed : byte = 5` | shape | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
@@ -709,10 +719,17 @@ Compiled 150 GameServer source files with zero errors. 559 Shared.GameLogic type
 | `method Shared.GameLogic.EngineHooks.TuningHooks.MaxBankedMovementTicks(int) : public static int` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.AnalyticsHooks.AllowedDataKeys : public static System.Collections.Generic.IReadOnlyList<string> { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.AnalyticsHooks.AllowedEventNames : public static System.Collections.Generic.IReadOnlyList<string> { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.DefaultEventEnvelopeBytes : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.AnalyticsHooks.EventEnvelopeBytes : public static int { get; set; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxDataBytes : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxDataKeys : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxEventBytes : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.MaxEventNames : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.AnalyticsHooks.RejectSink : public static Shared.GameLogic.EngineHooks.AnalyticsRejectSink { get; set; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.AnalyticsHooks.Sink : public static Shared.GameLogic.EngineHooks.AnalyticsSink { get; set; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.CombatHooks.MaxRewindMs : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.CustomEventData.Count : public int { readonly get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `property Shared.GameLogic.EngineHooks.CustomEventData.MaxSlots : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.CustomEventData.Overflowed : public bool { readonly get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.StatusHooks.DefaultCapacity : public static int { get; }` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `property Shared.GameLogic.EngineHooks.TuningHooks.AttackRange : public static float { get; }` | 3 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
@@ -722,13 +739,14 @@ Compiled 150 GameServer source files with zero errors. 559 Shared.GameLogic type
 | `type class Shared.GameLogic.EngineHooks.ContentHooks : public static` | 6 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type class Shared.GameLogic.EngineHooks.StatusHooks : public static` | 5 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type class Shared.GameLogic.EngineHooks.TuningHooks : public static` | 4 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
+| `type delegate Shared.GameLogic.EngineHooks.AnalyticsRejectSink : public invoke void(string, string, Shared.GameLogic.EngineHooks.AnalyticsRejectReason)` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type delegate Shared.GameLogic.EngineHooks.AnalyticsSink : public invoke Shared.GameLogic.EngineHooks.AnalyticsEmitResult(string, string, in Shared.GameLogic.EngineHooks.CustomEventData)` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type enum Shared.GameLogic.EngineHooks.AnalyticsEmitResult : public underlying byte` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type enum Shared.GameLogic.EngineHooks.AnalyticsRejectReason : public underlying byte` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type enum Shared.GameLogic.EngineHooks.CustomEventValueKind : public underlying byte` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 | `type struct Shared.GameLogic.EngineHooks.CustomEventData : public` | 1 | a | Engine hook: frozen signature the engine calls; the body is the customer's rule |
 
-59 referenced: (a) 59, (b) 0, (c) 0, (g) 0; 14 shape-only.
+61 referenced: (a) 61, (b) 0, (c) 0, (g) 0; 15 shape-only.
 
 ### `Shared.GameLogic.Gameplay`
 

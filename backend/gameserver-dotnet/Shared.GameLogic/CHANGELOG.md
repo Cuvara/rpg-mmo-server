@@ -22,11 +22,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   512 bytes serialized, whole event at most 1024 bytes) without allocation, and
   `AnalyticsRejectReason` names the failed rule. `Emit` changes no simulation state, so golden
   vectors are unchanged.
+- Engine-set reject hook: delegate `AnalyticsRejectSink(string? entityId, string? name,
+  AnalyticsRejectReason reason)` and property `AnalyticsHooks.RejectSink` (null on the Unity
+  client and in tests). With a sink set, `Emit` calls it once with the reason for each event
+  it rejects itself, so the engine can count `not_allowed` and `too_large` drops; it is not
+  called on `NoSink`, nor when the event reaches `Sink`, whatever `Sink` returns. A null
+  `RejectSink` leaves the result `Rejected`. Allocation-free.
+- `AnalyticsRejectReason.EntityInvalid`, appended as the last value (11): `Emit` reports a
+  null or empty entity id with it. `Validate` never returns it. Existing values keep their
+  numbers.
+- The limits (`CustomEventData.MaxSlots`, `AnalyticsHooks.MaxEventNames`, `MaxDataKeys`,
+  `MaxNameLength`, `MaxKeyLength`, `MaxTokenLength`, `MaxDataBytes`, `MaxEventBytes`,
+  `DefaultEventEnvelopeBytes`) are static get-only properties, not `const`, like every hook
+  value under `EngineHooks/`. Names and values are unchanged.
 
 ### Changed
 - Package version 0.13.0 and engine contract 0.3 (`SglIdentity.EngineContract`, from
   `tools/sgl-template/engine-contract-version`): the engine now references the new hook, and
-  the contract baseline gained 47 lines, all additions in `Shared.GameLogic.EngineHooks`.
+  the contract baseline gained 50 signatures (548 -> 598 against 0.12.0), all additions in
+  `Shared.GameLogic.EngineHooks`; none was removed or changed.
   `SglIdentity.Id` was regenerated with `tools/sgl-identity/sgl-identity.py --write`.
   The ADR 0004 text names 0.10.0 -> 0.11.0; that is outdated, the release is 0.12.0 -> 0.13.0.
 

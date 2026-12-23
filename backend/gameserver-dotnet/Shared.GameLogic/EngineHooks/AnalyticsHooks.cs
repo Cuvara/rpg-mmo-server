@@ -34,10 +34,12 @@ namespace Shared.GameLogic.EngineHooks
     }
 
     /// <summary>
-    /// Why a custom event is not valid (<see cref="AnalyticsHooks.Validate"/>).
+    /// Why a custom event is not valid (<see cref="AnalyticsHooks.Validate"/>), or why
+    /// <see cref="AnalyticsHooks.Emit"/> rejected it (<see cref="AnalyticsHooks.RejectSink"/>).
     /// <see cref="None"/> means valid. The engine maps reasons to drop counters:
     /// <see cref="DataTooLarge"/> and <see cref="EventTooLarge"/> are <c>too_large</c>; the
-    /// others are <c>not_allowed</c>.
+    /// others are <c>not_allowed</c>. New values are only ever appended, so the numeric value of
+    /// an existing reason never changes.
     /// </summary>
     public enum AnalyticsRejectReason : byte
     {
@@ -82,6 +84,13 @@ namespace Shared.GameLogic.EngineHooks
         /// bound is above <see cref="AnalyticsHooks.MaxEventBytes"/>.
         /// </summary>
         EventTooLarge,
+
+        /// <summary>
+        /// The entity id passed to <see cref="AnalyticsHooks.Emit"/> is null or empty.
+        /// <see cref="AnalyticsHooks.Validate"/> never returns it; only <see cref="AnalyticsHooks.Emit"/>
+        /// reports it, through <see cref="AnalyticsHooks.RejectSink"/>.
+        /// </summary>
+        EntityInvalid,
     }
 
     /// <summary>
@@ -116,6 +125,21 @@ namespace Shared.GameLogic.EngineHooks
     public delegate AnalyticsEmitResult AnalyticsSink(string entityId, string name, in CustomEventData data);
 
     /// <summary>
+    /// The engine reject sink for custom events. The game server sets one at startup through
+    /// <see cref="AnalyticsHooks.RejectSink"/>, to count the events
+    /// <see cref="AnalyticsHooks.Emit"/> rejects before they reach <see cref="AnalyticsSink"/>
+    /// (drop counters <c>not_allowed</c> and <c>too_large</c>, ADR 0004 sections 3 and 4). It is
+    /// called once per rejected event, on the thread that called <see cref="AnalyticsHooks.Emit"/>,
+    /// and must not allocate, block or throw.
+    /// </summary>
+    /// <param name="entityId">The entity id as passed to <see cref="AnalyticsHooks.Emit"/>; may be
+    /// null or empty (<see cref="AnalyticsRejectReason.EntityInvalid"/>).</param>
+    /// <param name="name">The event name as passed to <see cref="AnalyticsHooks.Emit"/>; may be
+    /// null or invalid. Do not export it: it has not passed validation.</param>
+    /// <param name="reason">Why the event was rejected; never <see cref="AnalyticsRejectReason.None"/>.</param>
+    public delegate void AnalyticsRejectSink(string? entityId, string? name, AnalyticsRejectReason reason);
+
+    /// <summary>
     /// The data of one custom event: up to <see cref="MaxSlots"/> inline slots of key, kind and
     /// value, with no array and no allocation. Keys and tokens are stored as the string
     /// references the caller passes in. <c>default(CustomEventData)</c> is an empty, valid
@@ -125,8 +149,11 @@ namespace Shared.GameLogic.EngineHooks
     /// </summary>
     public struct CustomEventData
     {
-        /// <summary>Most keys in one event (ADR 0004 section 3). A contract constant.</summary>
-        public const int MaxSlots = 8;
+        /// <summary>
+        /// Most keys in one event (ADR 0004 section 3). A contract value: a static property, not a
+        /// <c>const</c>, so the engine reads the shipped value instead of inlining it.
+        /// </summary>
+        public static int MaxSlots => 8;
 
         private int _count;
         private bool _overflowed;
@@ -366,35 +393,36 @@ namespace Shared.GameLogic.EngineHooks
     /// data or raw Nakama user id (ADR 0004 section 3).</para>
     ///
     /// <para><b>Threads.</b> <see cref="Emit"/> and <see cref="Validate"/> read
-    /// <see cref="Sink"/>, <see cref="EventEnvelopeBytes"/> and the allowlists, which the
+    /// <see cref="Sink"/>, <see cref="RejectSink"/>, <see cref="EventEnvelopeBytes"/> and the
+    /// allowlists, which the
     /// engine sets once at startup, before any rule runs. They are safe to call from any
     /// thread after that.</para>
     /// </summary>
     public static class AnalyticsHooks
     {
-        /// <summary>Most event names in <see cref="AllowedEventNames"/>. A contract constant.</summary>
-        public const int MaxEventNames = 32;
+        /// <summary>Most event names in <see cref="AllowedEventNames"/>. A contract value.</summary>
+        public static int MaxEventNames => 32;
 
-        /// <summary>Most data keys in <see cref="AllowedDataKeys"/> per game. A contract constant.</summary>
-        public const int MaxDataKeys = 32;
+        /// <summary>Most data keys in <see cref="AllowedDataKeys"/> per game. A contract value.</summary>
+        public static int MaxDataKeys => 32;
 
-        /// <summary>Longest event name, in characters. A contract constant.</summary>
-        public const int MaxNameLength = 32;
+        /// <summary>Longest event name, in characters. A contract value.</summary>
+        public static int MaxNameLength => 32;
 
-        /// <summary>Longest data key, in characters. A contract constant.</summary>
-        public const int MaxKeyLength = 24;
+        /// <summary>Longest data key, in characters. A contract value.</summary>
+        public static int MaxKeyLength => 24;
 
-        /// <summary>Longest token value, in characters. A contract constant.</summary>
-        public const int MaxTokenLength = 32;
+        /// <summary>Longest token value, in characters. A contract value.</summary>
+        public static int MaxTokenLength => 32;
 
-        /// <summary>Most bytes of the serialized <c>data</c> object. A contract constant.</summary>
-        public const int MaxDataBytes = 512;
+        /// <summary>Most bytes of the serialized <c>data</c> object. A contract value.</summary>
+        public static int MaxDataBytes => 512;
 
-        /// <summary>Most bytes of the whole serialized event. A contract constant.</summary>
-        public const int MaxEventBytes = 1024;
+        /// <summary>Most bytes of the whole serialized event. A contract value.</summary>
+        public static int MaxEventBytes => 1024;
 
         /// <summary>The default of <see cref="EventEnvelopeBytes"/>.</summary>
-        public const int DefaultEventEnvelopeBytes = 320;
+        public static int DefaultEventEnvelopeBytes => 320;
 
         // Allowlist storage behind the default property bodies. Replaced only through the
         // internal test seam below; never written by the engine.
@@ -409,6 +437,18 @@ namespace Shared.GameLogic.EngineHooks
         /// <see cref="Emit"/> returns <see cref="AnalyticsEmitResult.NoSink"/> and does nothing.
         /// </summary>
         public static AnalyticsSink? Sink { get; set; }
+
+        /// <summary>
+        /// Engine-set: the sink told about every event <see cref="Emit"/> rejects itself (a null
+        /// or empty entity id, or a failed <see cref="Validate"/>), with the reason, so the
+        /// engine can count drops. The game server sets it once at startup, next to
+        /// <see cref="Sink"/>. It is null on the Unity client and in tests; then a rejected event
+        /// is still <see cref="AnalyticsEmitResult.Rejected"/>, only uncounted. It is not called
+        /// when <see cref="Sink"/> is null (nothing is counted then) nor when the event reaches
+        /// <see cref="Sink"/>, whatever <see cref="Sink"/> returns. The signature and the body
+        /// are engine-owned.
+        /// </summary>
+        public static AnalyticsRejectSink? RejectSink { get; set; }
 
         /// <summary>
         /// Customer hook value: the declared event names, at most <see cref="MaxEventNames"/>,
@@ -454,8 +494,11 @@ namespace Shared.GameLogic.EngineHooks
         /// Hook: emits one custom event for a player. Allocation-free and without effect on
         /// simulation state. The signature is frozen; the body is engine-owned.
         /// The order is: no sink gives <see cref="AnalyticsEmitResult.NoSink"/> (validation is
-        /// skipped: nothing leaves, nothing is counted); a null or empty
-        /// <paramref name="entityId"/> or a failed <see cref="Validate"/> gives
+        /// skipped and <see cref="RejectSink"/> is not called: nothing leaves, nothing is
+        /// counted); a null or empty <paramref name="entityId"/> calls <see cref="RejectSink"/>
+        /// with <see cref="AnalyticsRejectReason.EntityInvalid"/> and gives
+        /// <see cref="AnalyticsEmitResult.Rejected"/>; a failed <see cref="Validate"/> calls
+        /// <see cref="RejectSink"/> with its reason and gives
         /// <see cref="AnalyticsEmitResult.Rejected"/>; otherwise the sink's result.
         /// </summary>
         /// <param name="entityId">The player entity id (the Nakama user id). The logic never
@@ -471,10 +514,17 @@ namespace Shared.GameLogic.EngineHooks
                 return AnalyticsEmitResult.NoSink;
 
             if (string.IsNullOrEmpty(entityId))
+            {
+                RejectSink?.Invoke(entityId, name, AnalyticsRejectReason.EntityInvalid);
                 return AnalyticsEmitResult.Rejected;
+            }
 
-            if (Validate(name, in data) != AnalyticsRejectReason.None)
+            AnalyticsRejectReason reason = Validate(name, in data);
+            if (reason != AnalyticsRejectReason.None)
+            {
+                RejectSink?.Invoke(entityId, name, reason);
                 return AnalyticsEmitResult.Rejected;
+            }
 
             return sink(entityId, name, in data);
         }
