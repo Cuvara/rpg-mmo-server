@@ -1,0 +1,7 @@
+29.1.3
+ Server Version: 29.1.3
+ Storage Driver: overlayfs
+ Cgroup Driver: systemd
+ Cgroup Version: 2
+ CPUs: 2
+ Total Memory: 3.723GiB

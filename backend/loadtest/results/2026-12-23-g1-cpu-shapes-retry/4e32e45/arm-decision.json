@@ -1,0 +1,37 @@
+{
+  "decision": "reversal",
+  "utc": "2026-12-23T11:49:14Z",
+  "checks": [
+    {
+      "check": "g1csr-20261223-gate-1",
+      "busy_med": 52.5,
+      "load1": 1.14,
+      "pass": false
+    },
+    {
+      "check": "g1csr-20261223-gate-2",
+      "busy_med": 54.0,
+      "load1": 1.17,
+      "pass": false
+    },
+    {
+      "check": "g1csr-20261223-gate-3",
+      "busy_med": 70.0,
+      "load1": 1.29,
+      "pass": false
+    },
+    {
+      "check": "g1csr-20261223-gate-4",
+      "busy_med": 47.0,
+      "load1": 1.16,
+      "pass": false
+    },
+    {
+      "check": "g1csr-20261223-gate-5",
+      "busy_med": 63.5,
+      "load1": 0.91,
+      "pass": false
+    }
+  ],
+  "free_plan_reversal_allowed": true
+}

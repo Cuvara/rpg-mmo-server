@@ -1,0 +1,1 @@
+stack_image=absent (no rpg-gameserver on this host)
