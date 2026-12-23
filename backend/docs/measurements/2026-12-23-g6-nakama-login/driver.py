@@ -716,6 +716,7 @@ def main(argv):
     table = {'inspect': cmd_inspect, 'build': cmd_build, 'prepare': cmd_prepare, 'cells': cmd_cells, 'fetch': cmd_fetch,
              'cleanup': cmd_cleanup, 'revoke-rule': cmd_revoke_rule, 'finish-cloud': cmd_finish_cloud,
              'verify-cleanup': cmd_verify_cleanup, 'audit': cmd_audit, 'analyze': cmd_analyze, 'hold-status': hold_status,
+             'prepare-resume': lambda: prepare_rest(state()),
              'authorize-ssh': lambda: cmd_authorize_ssh(rest[0] if rest else 'server')}
     if cmd not in table:
         print(__doc__)

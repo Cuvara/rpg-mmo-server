@@ -47,7 +47,7 @@ if [ "$ACT" = setup ]; then
   cp "$SRC_DEPLOY/modules/nakama.so" "$BASE/deploy/modules/nakama.so"
   sha256sum "$BASE/deploy/modules/nakama.so" | cut -d' ' -f1 > "$EV/session/nakama-so-sha256.txt"
   for i in rpg-mmo/gameserver-dotnet:dev rpg-mmo/gateway:dev heroiclabs/nakama:3.40.0 postgres:16.4-alpine redis:7.4-alpine; do
-    docker image inspect "$i" --format "$i id={{.Id}} revision={{index .Config.Labels \"org.opencontainers.image.revision\"}}"
+    docker image inspect "$i" --format "$i id={{.Id}} revision={{with .Config.Labels}}{{index . \"org.opencontainers.image.revision\"}}{{end}}"
   done > "$EV/session/images.txt"
   (umask 077; mkdir -p "$SHM"; age-keygen -o "$SHM/identity" > /dev/null 2>&1); chmod 600 "$SHM/identity"
   # Seed the session registry with a read-only copy of the host's live tenant registry, so the
