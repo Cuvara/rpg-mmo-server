@@ -1,0 +1,582 @@
+[
+  {
+    "id": "hub-site-public",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `apps/site/src/app/**`, `apps/site/src/components/**` @main. CI run 51200880487; `apps/site/src/lib/content.test.ts`, `sitemap-paths.test.ts`; `e2e/journeys/a-public-site.spec.ts`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-site-contact",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `apps/site/src/app/contact/` @main. CI run 51200880487; `contact-logic.test.ts`, `forwarding.test.ts`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-signup-reset",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "partial",
+    "evidence": "Where: `apps/site/src/app/signup`, `verify-email`, `forgot-password`, `reset-password`, `_accounts/` @main. CI run 51200880487; `_accounts/account-logic.test.ts`, `signup-email.test.ts`, `e2e/journeys/n-signup-reset.spec.ts`. Works with the fake and dev-outbox mail transports. No production mail adapter ships, so production mail stays queued (CHANGELOG)",
+    "gap": "No production mail adapter: verification and reset mails are queued, not delivered, in production.",
+    "suggested_fix": "Add a production mail transport behind the existing mail interface and run the sign-up journey once against a mail sandbox.",
+    "est_size": "M"
+  },
+  {
+    "id": "hub-console-login",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `apps/console/src/pages/core/` @main. CI run 51200880487; `apps/console/src/pages/core/profile.test.tsx`, `apps/console/src/lib/session.test.tsx`, `e2e/journeys/b-auth.spec.ts`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-console-home",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `apps/console/src/pages/customer/CustomerHomePage.tsx`, `apps/console/src/shell/CustomerShell.tsx` @main. CI run 51200880487; `apps/console/src/app/customer-shell.test.tsx`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-console-stacks",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `apps/console/src/pages/customer/CustomerStacksPage.tsx`, `CustomerCreateStackPage.tsx`, `CustomerStackDetailPage.tsx` @main. CI run 51200880487; `apps/console/src/pages/customer/customer-stacks.test.tsx`, `customer-create-stack.test.tsx`; `apps/api/src/customer-stack-create.test.ts`; `e2e/journeys/r-create-stack.spec.ts`, `m-portal-real.spec.ts` (hosting-platform server with a fake tenant host)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-console-logs",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `apps/console/src/pages/customer/CustomerStackLogsPage.tsx` @main. CI run 51200880487; `apps/console/src/pages/customer/customer-stack-logs.test.tsx`; `e2e/journeys/v-stack-logs.spec.ts` (fake platform; no live host read is named in the sources read)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-console-metrics",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `apps/console/src/pages/customer/CustomerStackMetricsPage.tsx` @main. CI run 51200880487; `apps/console/src/pages/customer/customer-stack-metrics.test.tsx`; `e2e/journeys/w-stack-metrics.spec.ts`. Against the fake platform only: the live Prometheus query is NOT_RUN (hosting-platform CHANGELOG, see row hp-metrics)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-console-usage",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `apps/console/src/modules/integration-hosting/UsagePage.tsx` @main. CI run 51200880487; `apps/console/src/modules/integration-hosting/usage.test.tsx`, `usage-logic.test.ts`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-console-billing",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `apps/console/src/pages/customer/CustomerBillingPage.tsx`, `modules/billing/src/` @main. CI run 51200880487; `apps/console/src/pages/customer/customer-billing.test.tsx`, `modules/billing/src/checkout.test.ts`, `selfservice-records.test.ts`; `e2e/journeys/s-selfservice.spec.ts`, `t-billing-states.spec.ts`. Fake provider. Paddle sandbox: run 50612042405 passed 1 of 1 (journey U). No live production payment run is named",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-console-invoices",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `apps/console/src/pages/customer/CustomerBillingPage.tsx`, `modules/billing/src/invoices.ts` @main. CI run 51200880487; `apps/api/src/billing-invoice-routes.test.ts`; `e2e/journeys/p-billing-invoices.spec.ts`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-billing-dunning",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `modules/billing/src/dunning.ts`, `apps/api/src/billing-dunning.ts` @main. CI run 51200880487; `modules/billing/src/dunning.test.ts`, `apps/api/src/billing-dunning.test.ts`; `e2e/journeys/q-billing-dunning.spec.ts`. Grace period 14 days (owner decision, CHANGELOG)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-billing-entitlement",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `modules/billing/src/entitlement.ts`, `apps/api/src/billing-entitlement.ts` @main. CI run 51200880487; `modules/billing/src/entitlement.test.ts`, `apps/api/src/billing-entitlement.test.ts`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-console-team",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `apps/console/src/pages/customer/CustomerTeamPage.tsx`, `CustomerInvitePage.tsx` @main. CI run 51200880487; `apps/console/src/pages/customer/customer-team.test.tsx`; `apps/api/src/team-invites.test.ts`; `e2e/journeys/o-team-invites.spec.ts`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-console-account-deletion",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `apps/console/src/pages/customer/AccountDeletionPage.tsx` @main. CI run 51200880487; `apps/console/src/pages/customer/account-deletion.test.tsx`; `apps/api/src/account-deletion.test.ts`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hub-console-agent-tokens",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "unverified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `apps/console/src/pages/customer/AgentTokensPage.tsx`, `modules/integration-hosting/src/agent-tokens.ts` @feat/agents/s11-ai-agent-kit (StudioHub `bfef7b60`). Tests exist (`apps/console/src/pages/customer/AgentTokensPage.test.tsx`, `modules/integration-hosting/src/agent-tokens.test.ts`, `e2e/journeys/x-agent-tokens.spec.ts`) but no CI run exists for `bfef7b60`. Needs hosting-platform contract 0.21.0, also unmerged",
+    "gap": "Unmerged; no CI run for the branch tip; the platform side (contract 0.21.0) is also unmerged, so the page cannot create a real token yet.",
+    "suggested_fix": "Merge the hosting-platform S11 PR first, then the StudioHub S11 PR; confirm CI is green on the merge commit.",
+    "est_size": "S"
+  },
+  {
+    "id": "hub-legal-draft",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "parked",
+    "evidence": "Where: `apps/site/src/app/terms`, `privacy`, `dpa`, `vi/*`, `_legal/`; text in `docs/legal/` @main. CI run 51200880487; `apps/site/src/app/_legal/legal-content.test.ts`, `legal-pages.test.ts`, `legal-nav.test.ts`. Pages and navigation work. Every page is marked \"Draft - not reviewed by a lawyer\", version `draft-2026-12`",
+    "gap": "Texts are drafts, not reviewed by a lawyer; they cannot be the binding terms for paying customers.",
+    "suggested_fix": "parked by owner 2026-12-23",
+    "est_size": "M"
+  },
+  {
+    "id": "hub-docs",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "partial",
+    "evidence": "Where: `docs/guides/*.md` (21 guides, incl. `create-stack.md`, `customer-stack-logs.md`, `customer-stack-metrics.md`, `billing-dunning.md`, `mcp.md`) @main. Files exist at `a3c75a8f`. No docs section is served by the site at main: the site has no `/docs` route until `/docs/ai-agents` (unmerged, see row s11-docs-page)",
+    "gap": "Guides are repo markdown only; customers cannot read them on the site.",
+    "suggested_fix": "Add a `/docs` index to the site that renders the customer guides; the S11 `/docs/ai-agents` page can be its first entry.",
+    "est_size": "M"
+  },
+  {
+    "id": "hub-studio-os-mcp",
+    "area": "StudioHub",
+    "repo": "StudioHub",
+    "status": "verified",
+    "evidence": "Where: `packages/mcp/src/` @main. CI run 51200880487; `packages/mcp/src/mcp.test.ts`, `tools.test.ts`, `target.test.ts`, `config.test.ts`. Internal staff tool. It is not the customer MCP server `@cuvara/mcp` (section 3)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-contract",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `api/openapi.yaml`, `server/test/contract/openapi-contract.test.ts` @main. `openapi-contract.test.ts` has no exclusion list (CHANGELOG, contract 0.17.0); CI run 51224010609 (lint, server, sgl-scan success on `964fc22d`). The re-run on merge commit `872ec028` was queued when read",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-hosts",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/http/hosts.ts` @main. `server/test/http/hosts.test.ts`, `server/test/runner/hosts.test.ts`; CI run 51224010609",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-multihost",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/fleet/`, `server/src/runner/` @main. `server/test/fleet/fleet.test.ts`, `host-health.test.ts`, `server/test/unit/host-workers.test.ts`; CI run 51224010609; acceptance record `docs/acceptance/2026-12-16-multi-host.md`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-tokens-scopes",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/tokens/`, `server/src/http/authz.ts` @main. `server/test/http/api-tokens.test.ts`, `authz-contract.test.ts`, `server/test/unit/api-token.test.ts`; CI run 51224010609",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-tenants",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/tenancy/`, `server/src/http/index.ts` @main. `server/test/http/create-tenant.test.ts`, `server/test/stores/tenants.test.ts`; CI run 51224010609",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-stack-lifecycle",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/http/stacks.ts`, `stack-health.ts`, `server/src/runner/` @main. `server/test/http/stacks.test.ts`, `stack-health.test.ts`, `events-audit.test.ts`, `server/test/runner/tenant/executor.test.ts`; CI run 51224010609; live acceptance `docs/acceptance/2026-12-15-control-plane-vm.md`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-credential-reveal",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/http/stacks.ts` @main. `server/test/http/reveal-credentials.test.ts`, `server/test/secrets/no-secret-leak.test.ts`; CI run 51224010609",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-stack-export",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/http/exports.ts`, `server/src/runner/exports.ts` @main. `server/test/http/exports.test.ts`, `server/test/runner/tenant/export.test.ts`; CI run 51224010609; hand-off runbook `docs/operations/tenant-export-handoff.md`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-logs",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/http/stack-logs.ts`, `server/src/runner/tenant/logs.ts` @main. `server/test/http/stack-logs.test.ts`, `server/test/runner/tenant/logs.test.ts`, `server/test/unit/logs-rate-limit.test.ts`; CI run 51224010609; redaction is pattern based, not a guarantee (CHANGELOG)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-metrics",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "partial",
+    "evidence": "Where: `server/src/http/stack-metrics.ts` @main. `server/test/http/stack-metrics.test.ts`, `server/test/runner/tenant/host-reads.test.ts`; CI run 51224010609. A live Prometheus query on a host is NOT_RUN (CHANGELOG)",
+    "gap": "The live Prometheus read on a real tenant host was never run; only fakes are tested.",
+    "suggested_fix": "Run one live read against a test tenant host and record it under `docs/acceptance/`.",
+    "est_size": "S"
+  },
+  {
+    "id": "hp-audit-operations",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/http/operations.ts`, `server/src/stores/audit.ts` @main. `server/test/http/events-audit.test.ts`, `server/test/stores/events-audit.test.ts`; CI run 51224010609",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-repo-connection",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "partial",
+    "evidence": "Where: `server/src/runner/github/`, `server/src/http/build-release-requests.ts` @main. `server/test/runner/github.test.ts`, `server/test/stores/repository-connections.test.ts`; CI run 51224010609. Without `setup_state` only an `operator` token may connect (no issuer exists yet, contract 0.17.0). GitHub App installation not yet restricted to one repository (hub drill record)",
+    "gap": "No `setup_state` issuer, so a customer cannot connect a repository without an operator token; the GitHub App is not restricted to one repository.",
+    "suggested_fix": "Add the `setup_state` issuer to the customer flow and restrict the App installation to the chosen repository.",
+    "est_size": "M"
+  },
+  {
+    "id": "hp-builder",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "partial",
+    "evidence": "Where: `server/builder/build-sgl.sh`, `server/src/runner/build/`, `server/src/http/builds.ts` @main. `server/test/http/builds.test.ts`, `server/test/runner/build.test.ts`, `server/builder/test/test_cases.py`, `server/test/builder/build-sgl.test.ts`; CI run 51224010609. Live: `docs/acceptance/2026-12-20-build-release-hub.md` (fourth drill passed; first three stopped at builder defects, since fixed). v0 limits: the steps `contract_check`, `client_compile_check`, `customer_tests`, `content_validation` and `publish` are recorded `skipped`; images stay local on one shared build host (CHANGELOG)",
+    "gap": "Five build steps are recorded as skipped and images are not published; builds run on one shared build host.",
+    "suggested_fix": "Implement the skipped steps (start with `contract_check` and `customer_tests`), add an image publish step, then plan a second build host.",
+    "est_size": "L"
+  },
+  {
+    "id": "hp-sgl-scan",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `builder/sgl-scan/src/SglScan/`, `builder/sgl-scan/action/` @main. `builder/sgl-scan/tests/SglScan.Tests/CaseTests.cs`, `EngineFixtureTests.cs`, `CliTests.cs`; CI run 51225492932 (SGL scan image) and the `sgl-scan` job of run 51224010609. The scanner image is not published (publication is a workflow dispatch plus owner steps)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-release-runner",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/runner/release/executor.ts`, `server/src/http/releases.ts` @main. `server/test/http/releases.test.ts`, `server/test/runner/release.test.ts`, `server/test/runner/tenant/release-guard.test.ts`; CI run 51224010609; live hub drill `docs/acceptance/2026-12-20-build-release-hub.md` (new and old damage rule observed through the StudioHub)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-rollback",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/runner/release/executor.ts`, `server/src/runner/tenant/release-guard.ts` @main. `server/test/runner/release.test.ts`, `release-guard.test.ts`; CI run 51224010609; explicit rollback in the hub drill record",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-metering",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/metering/` @main. `server/test/metering/ccu.test.ts`, `collector.test.ts`, `rollup.test.ts`, `byte-sources.test.ts`, `build-minutes.test.ts`, `build-records.test.ts`; CI run 51224010609",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-usage-api",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `server/src/http/index.ts`, `server/src/http/operations.ts`, `server/src/metering/export.ts` @main. `server/test/http/usage-api.test.ts`; CI run 51224010609",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-analytics-export",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "missing",
+    "evidence": "Where: ADR `docs/decisions/0004-analytics-events-export.md` @main. At main only the ADR exists (status Accepted 2026-12-23, follow-up tasks F1 to F6 may start). Code exists on local, unmerged branches `feat/analytics/s10-analytics-export-f5a-sink-api` (tip `5ffaa76` when read) and `feat/analytics/s10-analytics-export-f5b-delivery` (tip `4c12550`, contract 0.22.0). Those branches were not read beyond the contract version, and they are not on `origin/main`",
+    "gap": "No analytics export at `origin/main`; code sits on local unmerged branches.",
+    "suggested_fix": "Push and review the F1 to F6 PRs in order, merge, then add the export to the SDK and the StudioHub console.",
+    "est_size": "L"
+  },
+  {
+    "id": "hp-runbooks",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "unverified",
+    "evidence": "Where: `docs/operations/*.md` @main. 10 files at `872ec028`. Docs only: no test or CI run checks them. The live drills they cite are `docs/acceptance/2026-12-15-control-plane-vm.md`, `2026-12-16-multi-host.md` and `2026-12-20-build-release-hub.md`",
+    "gap": "No test or run checks the runbooks as written; they are verified only through the drills they cite.",
+    "suggested_fix": "Walk each runbook once on a test host (or add a link and command check in CI) and record the result.",
+    "est_size": "M"
+  },
+  {
+    "id": "hp-sdk",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "Where: `sdk/com.cuvara.hosting/Runtime/`, `sdk/codegen/`, `sdk/mock/` @main (merged by PR #34). CI runs 51225492775 (sdk: build, codegen-check, spec-lint, unit, aot) and 51225492801 (sdk-contract: contract, aot-mock) on `622c08b3`; `sdk/contract-tests/Tests/OperationCoverageTests.cs`, `sdk/com.cuvara.hosting/Tests~/Unit/Contract/OperationCountTests.cs`, `HostingClientContractTests.cs`. Staged in this repo",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "hp-sdk-public-package",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "unverified",
+    "evidence": "Where: public repository `Cuvara/com.cuvara.hosting`, tag `v0.1.0` (commit `7a47771c`, 2026-12-23), read on 2026-12-23. `gh repo view` shows PUBLIC, default branch `main`; `git ls-remote --tags` lists `refs/tags/v0.1.0`; `package.json` at the tag has name `com.cuvara.hosting`, version `0.1.0`. `gh run list -R Cuvara/com.cuvara.hosting` shows no CI runs and the tag has no `.github` directory, so no CI run or passing test is named for the public repo itself. The package content was not compared file by file with the staged copy `sdk/com.cuvara.hosting` @main, whose CI runs are in row hp-sdk. `package.json` lists `com.cuvara.netcode` only as `x-manualDependencies` (install it separately)",
+    "gap": "The public repository exists and carries tag v0.1.0, but it has no CI run: nothing proves the published package builds or tests green, or that it matches the staged copy.",
+    "suggested_fix": "Add CI to the public repo (a build plus the EditMode tests, or a check that the package matches the staged copy at `sdk/com.cuvara.hosting`), then re-run it on v0.1.0 or a patch tag.",
+    "est_size": "S"
+  },
+  {
+    "id": "hp-sdk-editor",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "unverified",
+    "evidence": "Where: `sdk/com.cuvara.hosting/Editor/` @main. EditMode tests exist (`sdk/com.cuvara.hosting/Tests/Editor/HostingWindowTests.cs`, `HostingSessionTests.cs`, `TokenStoreTests.cs`, `ConnectionProfileWriterTests.cs`) but the sdk workflows named above run no Unity Editor; no passing Editor run is named. Contract-level coverage: `sdk/contract-tests/Tests/EditorWindowOperationTests.cs` (in run 51225492801)",
+    "gap": "No Unity Editor test run exists, so the window and keychain store are untested in CI.",
+    "suggested_fix": "Add a Unity EditMode job to the sdk workflow (batchmode) and run the four Editor test files.",
+    "est_size": "M"
+  },
+  {
+    "id": "hp-agent-token-ops",
+    "area": "hosting-platform",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `server/src/http/api-tokens.ts`, `server/src/tokens/presets.ts`, `server/src/stores/api-token-calls.ts` @feat/agents/s11-ai-agent-kit (hosting-platform `4335cd32`). CI run 51230330407 (`API contract`: jobs `server` (typecheck, build, `npm test`), `sgl-scan`, `lint` all success on `4335cd32`); tests `server/test/http/agent-tokens.test.ts`, `server/test/tokens/agent-token-store.test.ts`, `rate-limit-tokens.test.ts`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "s11-marketplace",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `agent-skills/.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, `plugins/*/plugin.json` @s11. CI run 51230330447 (Agent skills, success on `4335cd32`); report records `claude plugin validate --strict` pass for all three (`docs/plans/s11-ai-agent-kit/report.md`)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "s11-plugin-cuvara",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `agent-skills/plugins/cuvara/skills/` @s11. CI run 51230330447; `agent-skills/tools/test/` (report: 104 tests, 103 pass, 1 skipped, 0 fail, local run)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "s11-plugin-dots",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `agent-skills/plugins/cuvara-dots/` @s11. CI run 51230330447. Installed only after the user answers `yes` to the router banner",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "s11-plugin-uitoolkit",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `agent-skills/plugins/cuvara-uitoolkit/` @s11. CI run 51230330447",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "s11-mcp-server",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `mcp/src/core/tools.ts`, `mcp/src/tool-map.json`, `mcp/src/transports/` @s11. CI run 51230330431 (`MCP server`, job `mcp`: typecheck, `npm test`, `npm run drift-check`, `npm pack --dry-run` all success on `4335cd32`); tests `mcp/test/core/tools.test.ts`, `confirm.test.ts`, `server.test.ts`, `mcp/test/transports/*.test.ts` (report: 9 files, 177 tests passed locally). The offline eval job (row s11-evals-offline) also starts the real server",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "s11-mcp-tools",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `mcp/src/tool-map.json` @s11. Map gate `mcp/test/core/tool-map.test.ts` and drift check `mcp/scripts/drift-check.mjs` both ran in CI run 51230330431 (`npm test`, `npm run drift-check` success on `4335cd32`). 21 of the 44 mapped contract operations are excluded on purpose, by scope: 7 `operator` (6 host operations and `createTenant`), 6 `admin` (`issueApiToken`, `revokeApiToken`, `createStack`, `deleteStack`, `exportStack`, `revealStackCredentials`), 4 `operate` (`connectRepository`, `disconnectRepository`, `startStack`, `stopStack`) and 4 `read` (`listApiTokens`, `exportUsage`, `listStackExports`, `getStackExport`). The tool map gives these reasons: staff-only (operator), O-1 admin or portal-only, least privilege, a human GitHub App proof, and open question Q-1 (start and stop are in neither preset). The 22 mapped operations present in the branch contract need only `read` (17) or `operate` (5); no `admin` or `operator` operation is mapped (`getStackMetrics`, the 23rd, is `pending_contract`)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "s11-agent-tokens",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `mcp/src/core/token.ts`, platform `server/src/tokens/presets.ts` @s11. `mcp/test/core/token.test.ts` ran in CI run 51230330431 and `server/test/http/agent-tokens.test.ts` in CI run 51230330407 (both success on `4335cd32`; see row hp-agent-token-ops). Eval scenarios `token-refusal.mjs`, `presets.mjs`, `rate-limit.mjs`, `no-token-leak.mjs` run in the offline job (row s11-evals-offline)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "s11-evals-offline",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `evals/offline/`, `evals/test/` @s11. CI run 51230330325, job `mcp-offline` success on `4335cd32`; report: `node offline/run.mjs` 40 scenarios, 40 PASS; `--broken` run 39 PASS, 1 FAIL as asserted",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
+  },
+  {
+    "id": "s11-evals-skill",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "partial",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `agent-skills/plugins/*/evals/cases/` @s11. In CI run 51230330325 the job `skill-evals` was skipped. Report: only samples ran (`cuvara` 2 of 41 cases at 1.00, add-ons 14 of 14 at 1.00); the full suites need model calls and an owner budget (open question Q-11)",
+    "gap": "The full 55-case suites have never run; only a sample passed. The CI job is skipped.",
+    "suggested_fix": "Owner approves the model-call budget (Q-11), run the full suites once, record scores, enable the CI job.",
+    "est_size": "M"
+  },
+  {
+    "id": "s11-evals-live",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "partial",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `evals/live/`, `.github/workflows/agent-evals-live.yml` @s11. `evals/live/test/live.test.mjs` runs against a fake platform. A run against a real scratch tenant is NOT_RUN: owner gate, secrets not set (report section 5). Without secrets it prints `NOT_AVAILABLE` and exits 3",
+    "gap": "Never run against a real scratch tenant (owner gate, secrets not set).",
+    "suggested_fix": "Owner provisions a scratch tenant and secrets (human gate), then dispatch the live workflow once and record the result.",
+    "est_size": "M"
+  },
+  {
+    "id": "s11-docs-page",
+    "area": "s11-plugin",
+    "repo": "StudioHub",
+    "status": "unverified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `apps/site/src/app/docs/ai-agents/page.tsx` @s11 (StudioHub `bfef7b60`). `apps/site/src/app/docs/ai-agents/page.test.ts` (9 cases, e.g. no invented control-plane URL, separates the customer MCP from the internal Studio OS MCP) exists; no CI run for `bfef7b60`",
+    "gap": "Unmerged; no CI run for the branch tip.",
+    "suggested_fix": "Open the StudioHub PR so CI runs, then merge after the hosting-platform PR.",
+    "est_size": "S"
+  },
+  {
+    "id": "s11-llms-txt",
+    "area": "s11-plugin",
+    "repo": "StudioHub",
+    "status": "unverified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `apps/site/public/llms.txt`, `llms-full.txt`, `apps/site/src/app/llms.test.ts` @s11 (StudioHub `bfef7b60`); generator `agent-skills/docs/llms/build.mjs` (hosting-platform `4335cd32`). `build.test.mjs` (report: 9 pass) and `llms.test.ts` exist; CI run 51230330447 covers the plugin tools. No CI run for StudioHub `bfef7b60`",
+    "gap": "Unmerged; no CI run for the StudioHub branch tip; the generated files must match the generator output.",
+    "suggested_fix": "Open the StudioHub PR so CI runs and add a CI check that `llms.txt` equals the generator output.",
+    "est_size": "S"
+  },
+  {
+    "id": "s11-agent-docs",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "unverified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `agent-skills/templates/AGENTS.md`, `agent-skills/docs/quickstart-prompts.md` @s11. Files exist; no test asserts their wording beyond the plugin validators in run 51230330447",
+    "gap": "No test checks the template or the prompts; only file presence is validated.",
+    "suggested_fix": "Add a test that the template names the required rules (no secrets, confirm for destructive tools) and that the prompts reference existing tools.",
+    "est_size": "S"
+  },
+  {
+    "id": "s11-publication-plugin",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "missing",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `agent-skills/README.md` @s11. The plugin is called \"private staging\"; nothing is published to npm or to a plugin directory (plugin directory, npm package of the plugin and of `@cuvara/mcp`)",
+    "gap": "Customers cannot install the plugin or the MCP server from a public location (plugin directory or npm).",
+    "suggested_fix": "Owner decides the public repository (human gate), then publish a tagged release of the plugin and the MCP package.",
+    "est_size": "M"
+  },
+  {
+    "id": "s11-publication-api-url",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "parked",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `agent-skills/README.md` @s11. There is no public API URL or domain yet, so the plugin and the MCP server have no default `api_url`",
+    "gap": "No public API URL or domain exists, so the plugin and the MCP server have no default `api_url`; a user must supply one.",
+    "suggested_fix": "parked by owner 2026-12-23",
+    "est_size": "S"
+  }
+]
