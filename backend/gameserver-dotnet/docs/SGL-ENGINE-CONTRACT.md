@@ -170,6 +170,13 @@ gap.
   `EngineHooks` and `Gameplay` namespace rules. The engine does not reference them until the
   server dispatch change (`x2-server-dispatch`) lands, so the baseline holds no line for
   them yet.
+  `ContentHooks.ValidateCustomFields` (ADR-36 decision 4) is the hook where a customer
+  rejects a validated custom-field table with its own rules (error code `CF301`); its default
+  accepts every table. The table it receives is the `CustomFieldTable` accessor
+  (`Shared.GameLogic/Content/CustomFields/`), which also serves allocation-free typed
+  reads (`TryGetBool`, `TryGetInt`, `TryGetFloat`, `TryGetString`, `TryGetEnum`,
+  `TryGetRef`) to SGL hooks, reached through `ContentDatabase.CustomFields`. Like the command
+  types, the engine does not reference them yet, so the baseline holds no line for them.
 - **Static, frozen-signature surface.** Each hook keeps the parameter types and `in`
   modifiers of the rule member it stands for. The engine calls only hooks for rules;
   `GameServer/` references no class (b) member.
@@ -246,7 +253,9 @@ The hooks are an additive change: no SGL member was removed or changed signature
   22 members) and 1 for `DefaultTickRate`, which moved from (c) to (a). Removing or changing a baseline line is a MAJOR bump.
 - **Engine contract version 0.2 -> 0.3** (ADR-36): MINOR, additive. `CommandHooks`,
   `CommandContext`, `CommandReply`, `CommandOutcome` and the `GameplayOpcodes` range members
-  are new; no baseline line is removed or changed.
+  are new; no baseline line is removed or changed. The custom field schema (`CustomField*`
+  types, `ContentDatabase.CustomFields`, the additive `ContentDatabase` constructor and
+  `ContentHooks.ValidateCustomFields`) ships in the same release and adds no further bump.
 - **Shared.GameLogic package 0.9.0 -> 0.10.0** (new public API). The SGL content id
   (`SglIdentity.Id`) changes with the new files, so a server built from these sources
   refuses clients on the old SGL with `sgl_version_mismatch` until the client pin moves.

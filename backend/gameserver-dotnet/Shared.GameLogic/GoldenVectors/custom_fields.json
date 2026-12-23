@@ -1,0 +1,1043 @@
+{
+  "$comment": [
+    "ADR-36 decision 4 golden vectors: custom content fields. One fixture for the server loader and the",
+    "Netcode client reader. Both parse 'document' with their own JSON parser, build CustomFieldEntry values",
+    "(items.json -> items[], abilities.json -> abilities[], stats.json -> stats[], statuses.json -> statuses[],",
+    "the entry id is 'id', the value is the 'custom' member) and call CustomFieldTable.TryCreate with",
+    "'loadedTargets'. Entries of every array in the document are passed, loaded or not: the validator ignores",
+    "the unloaded ones.",
+    "'valid' cases must produce no error; 'values' lists every lookup to replay (value is text; floats are",
+    "exactly representable). 'invalid' cases must produce exactly the listed errors, in order.",
+    "A JSON object may repeat a member name on purpose (the duplicate 'custom' member case)."
+  ],
+  "valid": [
+    {
+      "name": "all_types_all_targets",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "rarity_tier", "type": "int", "min": 0, "max": 5, "default": 0 },
+            { "target": "item", "name": "tradable", "type": "bool", "default": true },
+            { "target": "item", "name": "weight", "type": "float", "min": 0, "max": 100 },
+            { "target": "item", "name": "flavor", "type": "string", "maxLength": 16 },
+            { "target": "item", "name": "grade", "type": "enum", "values": ["common", "rare"], "required": true },
+            { "target": "item", "name": "set_bonus_item", "type": "ref", "ref": "item" },
+            { "target": "ability", "name": "school", "type": "enum", "values": ["fire", "frost"], "required": true },
+            { "target": "ability", "name": "passive", "type": "bool" },
+            { "target": "ability", "name": "cooldown_bonus", "type": "int" },
+            { "target": "ability", "name": "power_scale", "type": "float", "min": 0.5 },
+            { "target": "ability", "name": "cast_text", "type": "string" },
+            { "target": "ability", "name": "reaction_status", "type": "ref", "ref": "status" },
+            { "target": "stat", "name": "display_order", "type": "int", "min": 0, "required": true },
+            { "target": "stat", "name": "hidden", "type": "bool", "default": false },
+            { "target": "stat", "name": "scale", "type": "float", "default": 1.5 },
+            { "target": "stat", "name": "tooltip", "type": "string", "maxLength": 32 },
+            {
+              "target": "stat",
+              "name": "stat_kind",
+              "type": "enum",
+              "values": ["primary", "derived"],
+              "default": "primary"
+            },
+            { "target": "stat", "name": "base_stat", "type": "ref", "ref": "stat" },
+            { "target": "status", "name": "is_debuff", "type": "bool" },
+            { "target": "status", "name": "stacks", "type": "int", "min": 1, "max": 99, "default": 1 },
+            { "target": "status", "name": "tick_scale", "type": "float" },
+            { "target": "status", "name": "icon_tint", "type": "string", "maxLength": 16 },
+            { "target": "status", "name": "school", "type": "enum", "values": ["fire", "frost"] },
+            { "target": "status", "name": "source_item", "type": "ref", "ref": "item" },
+            { "target": "item", "name": "linked_ability", "type": "ref", "ref": "ability" },
+            { "target": "ability", "name": "rarity_tier", "type": "int" }
+          ]
+        },
+        "items": [
+          {
+            "id": "iron_sword",
+            "custom": {
+              "rarity_tier": 2,
+              "tradable": false,
+              "weight": 2.5,
+              "flavor": "sharp",
+              "grade": "common",
+              "set_bonus_item": "steel_sword",
+              "linked_ability": 1
+            }
+          },
+          { "id": "steel_sword", "custom": { "grade": "rare" } }
+        ],
+        "abilities": [
+          {
+            "id": 1,
+            "custom": {
+              "school": "fire",
+              "passive": true,
+              "cooldown_bonus": -3,
+              "power_scale": 1.5,
+              "cast_text": "Ignite",
+              "reaction_status": 1,
+              "rarity_tier": 4
+            }
+          },
+          { "id": 2, "custom": { "school": "frost" } }
+        ],
+        "stats": [
+          {
+            "id": 1,
+            "key": "level",
+            "custom": {
+              "display_order": 1,
+              "hidden": true,
+              "scale": 0.5,
+              "tooltip": "Level",
+              "stat_kind": "derived",
+              "base_stat": 2
+            }
+          },
+          { "id": 2, "key": "mana", "custom": { "display_order": 2 } }
+        ],
+        "statuses": [
+          {
+            "id": 1,
+            "custom": {
+              "is_debuff": true,
+              "stacks": 3,
+              "tick_scale": 0.25,
+              "icon_tint": "red",
+              "school": "frost",
+              "source_item": "iron_sword"
+            }
+          },
+          { "id": 2 }
+        ]
+      },
+      "schemaVersion": 1,
+      "expectedFields": [
+        "item.rarity_tier",
+        "item.tradable",
+        "item.weight",
+        "item.flavor",
+        "item.grade",
+        "item.set_bonus_item",
+        "ability.school",
+        "ability.passive",
+        "ability.cooldown_bonus",
+        "ability.power_scale",
+        "ability.cast_text",
+        "ability.reaction_status",
+        "stat.display_order",
+        "stat.hidden",
+        "stat.scale",
+        "stat.tooltip",
+        "stat.stat_kind",
+        "stat.base_stat",
+        "status.is_debuff",
+        "status.stacks",
+        "status.tick_scale",
+        "status.icon_tint",
+        "status.school",
+        "status.source_item",
+        "item.linked_ability",
+        "ability.rarity_tier"
+      ],
+      "values": [
+        { "target": "item", "id": "iron_sword", "field": "rarity_tier", "found": true, "value": "2" },
+        { "target": "item", "id": "iron_sword", "field": "tradable", "found": true, "value": "false" },
+        { "target": "item", "id": "iron_sword", "field": "weight", "found": true, "value": "2.5" },
+        { "target": "item", "id": "iron_sword", "field": "flavor", "found": true, "value": "sharp" },
+        { "target": "item", "id": "iron_sword", "field": "grade", "found": true, "value": "common" },
+        { "target": "item", "id": "iron_sword", "field": "set_bonus_item", "found": true, "value": "steel_sword" },
+        { "target": "item", "id": "iron_sword", "field": "linked_ability", "found": true, "value": "1" },
+        { "target": "item", "id": "steel_sword", "field": "rarity_tier", "found": true, "value": "0" },
+        { "target": "item", "id": "steel_sword", "field": "tradable", "found": true, "value": "true" },
+        { "target": "item", "id": "steel_sword", "field": "weight", "found": false, "value": "" },
+        { "target": "item", "id": "steel_sword", "field": "flavor", "found": false, "value": "" },
+        { "target": "item", "id": "steel_sword", "field": "set_bonus_item", "found": false, "value": "" },
+        { "target": "item", "id": "steel_sword", "field": "grade", "found": true, "value": "rare" },
+        { "target": "item", "id": "ghost", "field": "rarity_tier", "found": false, "value": "" },
+        { "target": "item", "id": "iron_sword", "field": "no_such_field", "found": false, "value": "" },
+        { "target": "ability", "id": "1", "field": "school", "found": true, "value": "fire" },
+        { "target": "ability", "id": "1", "field": "passive", "found": true, "value": "true" },
+        { "target": "ability", "id": "1", "field": "cooldown_bonus", "found": true, "value": "-3" },
+        { "target": "ability", "id": "1", "field": "power_scale", "found": true, "value": "1.5" },
+        { "target": "ability", "id": "1", "field": "cast_text", "found": true, "value": "Ignite" },
+        { "target": "ability", "id": "1", "field": "reaction_status", "found": true, "value": "1" },
+        { "target": "ability", "id": "1", "field": "rarity_tier", "found": true, "value": "4" },
+        { "target": "ability", "id": "2", "field": "school", "found": true, "value": "frost" },
+        { "target": "ability", "id": "2", "field": "passive", "found": false, "value": "" },
+        { "target": "ability", "id": "2", "field": "rarity_tier", "found": false, "value": "" },
+        { "target": "ability", "id": "9", "field": "school", "found": false, "value": "" },
+        { "target": "stat", "id": "1", "field": "display_order", "found": true, "value": "1" },
+        { "target": "stat", "id": "1", "field": "hidden", "found": true, "value": "true" },
+        { "target": "stat", "id": "1", "field": "scale", "found": true, "value": "0.5" },
+        { "target": "stat", "id": "1", "field": "tooltip", "found": true, "value": "Level" },
+        { "target": "stat", "id": "1", "field": "stat_kind", "found": true, "value": "derived" },
+        { "target": "stat", "id": "1", "field": "base_stat", "found": true, "value": "2" },
+        { "target": "stat", "id": "2", "field": "hidden", "found": true, "value": "false" },
+        { "target": "stat", "id": "2", "field": "scale", "found": true, "value": "1.5" },
+        { "target": "stat", "id": "2", "field": "stat_kind", "found": true, "value": "primary" },
+        { "target": "stat", "id": "2", "field": "tooltip", "found": false, "value": "" },
+        { "target": "stat", "id": "2", "field": "base_stat", "found": false, "value": "" },
+        { "target": "status", "id": "1", "field": "is_debuff", "found": true, "value": "true" },
+        { "target": "status", "id": "1", "field": "stacks", "found": true, "value": "3" },
+        { "target": "status", "id": "1", "field": "tick_scale", "found": true, "value": "0.25" },
+        { "target": "status", "id": "1", "field": "icon_tint", "found": true, "value": "red" },
+        { "target": "status", "id": "1", "field": "school", "found": true, "value": "frost" },
+        { "target": "status", "id": "1", "field": "source_item", "found": true, "value": "iron_sword" },
+        { "target": "status", "id": "2", "field": "stacks", "found": true, "value": "1" },
+        { "target": "status", "id": "2", "field": "is_debuff", "found": false, "value": "" },
+        { "target": "status", "id": "2", "field": "icon_tint", "found": false, "value": "" },
+        { "target": "status", "id": "2", "field": "source_item", "found": false, "value": "" }
+      ]
+    },
+    {
+      "name": "enum_identity_before",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [{ "target": "item", "name": "element", "type": "enum", "values": ["fire", "frost", "storm"] }]
+        },
+        "items": [{ "id": "a", "custom": { "element": "frost" } }, { "id": "b", "custom": { "element": "storm" } }]
+      },
+      "schemaVersion": 1,
+      "expectedFields": ["item.element"],
+      "values": [
+        { "target": "item", "id": "a", "field": "element", "found": true, "value": "frost" },
+        { "target": "item", "id": "b", "field": "element", "found": true, "value": "storm" }
+      ]
+    },
+    {
+      "name": "enum_identity_reordered_and_shrunk",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [{ "target": "item", "name": "element", "type": "enum", "values": ["storm", "frost"] }]
+        },
+        "items": [{ "id": "a", "custom": { "element": "frost" } }, { "id": "b", "custom": { "element": "storm" } }]
+      },
+      "schemaVersion": 1,
+      "expectedFields": ["item.element"],
+      "values": [
+        { "target": "item", "id": "a", "field": "element", "found": true, "value": "frost" },
+        { "target": "item", "id": "b", "field": "element", "found": true, "value": "storm" }
+      ]
+    },
+    {
+      "name": "client_item_only",
+      "loadedTargets": ["item"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "rarity_tier", "type": "int", "default": 0 },
+            { "target": "item", "name": "linked_ability", "type": "ref", "ref": "ability" },
+            { "target": "ability", "name": "school", "type": "enum", "values": ["fire"], "required": true }
+          ]
+        },
+        "items": [{ "id": "a", "custom": { "rarity_tier": 3, "linked_ability": 99 } }, { "id": "b" }],
+        "abilities": [{ "id": 1 }, { "id": 2, "custom": "not an object" }]
+      },
+      "schemaVersion": 1,
+      "expectedFields": ["item.rarity_tier", "item.linked_ability", "ability.school"],
+      "values": [
+        { "target": "item", "id": "a", "field": "rarity_tier", "found": true, "value": "3" },
+        { "target": "item", "id": "a", "field": "linked_ability", "found": true, "value": "99" },
+        { "target": "item", "id": "b", "field": "rarity_tier", "found": true, "value": "0" },
+        { "target": "item", "id": "b", "field": "linked_ability", "found": false, "value": "" },
+        { "target": "ability", "id": "1", "field": "school", "found": false, "value": "" }
+      ]
+    },
+    {
+      "name": "no_schema_no_custom",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "items": [{ "id": "a" }, { "id": "b", "custom": {} }],
+        "abilities": [{ "id": 1 }],
+        "stats": [{ "id": 1, "key": "level" }],
+        "statuses": [{ "id": 1, "custom": {} }]
+      },
+      "schemaVersion": 0,
+      "expectedFields": [],
+      "values": [{ "target": "item", "id": "a", "field": "anything", "found": false, "value": "" }]
+    },
+    {
+      "name": "empty_fields_array",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "customFields": { "schemaVersion": 1, "fields": [] }, "items": [{ "id": "a" }] },
+      "schemaVersion": 1,
+      "expectedFields": [],
+      "values": []
+    }
+  ],
+  "invalid": [
+    {
+      "name": "cf101_version_mismatch",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": { "schemaVersion": 2, "fields": [{ "target": "item", "name": "n", "type": "int" }] },
+        "items": [{ "id": "a", "custom": { "nope": 1 } }]
+      },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.schemaVersion", "code": "CF101" }]
+    },
+    {
+      "name": "cf101_version_missing",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "customFields": { "fields": [] } },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.schemaVersion", "code": "CF101" }]
+    },
+    {
+      "name": "cf101_version_not_integer",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "customFields": { "schemaVersion": 1.0, "fields": [] } },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.schemaVersion", "code": "CF101" }]
+    },
+    {
+      "name": "cf101_version_not_number",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "customFields": { "schemaVersion": "1", "fields": [] } },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.schemaVersion", "code": "CF101" }]
+    },
+    {
+      "name": "cf101_schema_not_object",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "customFields": [] },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields", "code": "CF101" }]
+    },
+    {
+      "name": "cf101_fields_missing",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "customFields": { "schemaVersion": 1 } },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.fields", "code": "CF101" }]
+    },
+    {
+      "name": "cf101_fields_not_array",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "customFields": { "schemaVersion": 1, "fields": {} } },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.fields", "code": "CF101" }]
+    },
+    {
+      "name": "cf102_unknown_target",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "customFields": { "schemaVersion": 1, "fields": [{ "target": "weapon", "name": "n", "type": "int" }] } },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF102" }]
+    },
+    {
+      "name": "cf102_missing_target",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "customFields": { "schemaVersion": 1, "fields": [{ "name": "n", "type": "int" }] } },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF102" }]
+    },
+    {
+      "name": "cf103_name_not_lower_ascii",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "Rarity", "type": "int" },
+            { "target": "item", "name": "1st", "type": "int" },
+            { "target": "item", "name": "a-b", "type": "int" },
+            { "target": "item", "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "type": "int" },
+            { "target": "item", "name": "", "type": "int" }
+          ]
+        }
+      },
+      "expected": [
+        { "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF103" },
+        { "file": "custom-fields.json", "path": "customFields.fields[1]", "code": "CF103" },
+        { "file": "custom-fields.json", "path": "customFields.fields[2]", "code": "CF103" },
+        { "file": "custom-fields.json", "path": "customFields.fields[3]", "code": "CF103" },
+        { "file": "custom-fields.json", "path": "customFields.fields[4]", "code": "CF103" }
+      ]
+    },
+    {
+      "name": "cf103_name_missing",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "customFields": { "schemaVersion": 1, "fields": [{ "target": "item", "type": "int" }] } },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF103" }]
+    },
+    {
+      "name": "cf103_duplicate_name",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "n", "type": "int" },
+            { "target": "ability", "name": "n", "type": "int" },
+            { "target": "item", "name": "n", "type": "bool" }
+          ]
+        }
+      },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.fields[2]", "code": "CF103" }]
+    },
+    {
+      "name": "cf104_unknown_type",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "a", "type": "int" },
+            { "target": "item", "name": "b", "type": "bool" },
+            { "target": "item", "name": "c", "type": "integer" }
+          ]
+        }
+      },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.fields[2]", "code": "CF104" }]
+    },
+    {
+      "name": "cf104_missing_type",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "customFields": { "schemaVersion": 1, "fields": [{ "target": "item", "name": "n" }] } },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF104" }]
+    },
+    {
+      "name": "cf105_declaration_not_object",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "customFields": { "schemaVersion": 1, "fields": [3, "x", null] } },
+      "expected": [
+        { "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[1]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[2]", "code": "CF105" }
+      ]
+    },
+    {
+      "name": "cf105_required_not_bool",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": { "schemaVersion": 1, "fields": [{ "target": "item", "name": "n", "type": "int", "required": "yes" }] }
+      },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF105" }]
+    },
+    {
+      "name": "cf105_unknown_parameter",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "a", "type": "bool", "min": 1 },
+            { "target": "item", "name": "b", "type": "string", "max": 2 },
+            { "target": "item", "name": "c", "type": "int", "maxLength": 3 },
+            { "target": "item", "name": "d", "type": "enum", "values": ["x"], "ref": "item" },
+            { "target": "item", "name": "e", "type": "int", "color": "red" }
+          ]
+        }
+      },
+      "expected": [
+        { "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[1]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[2]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[3]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[4]", "code": "CF105" }
+      ]
+    },
+    {
+      "name": "cf105_min_above_max",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "a", "type": "int", "min": 5, "max": 3 },
+            { "target": "item", "name": "b", "type": "float", "min": 2.5, "max": 1.5 }
+          ]
+        }
+      },
+      "expected": [
+        { "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[1]", "code": "CF105" }
+      ]
+    },
+    {
+      "name": "cf105_bound_not_valid",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "a", "type": "int", "min": 1.5 },
+            { "target": "item", "name": "b", "type": "int", "max": 3000000000 },
+            { "target": "item", "name": "c", "type": "float", "min": "x" },
+            { "target": "item", "name": "d", "type": "float", "max": 1e999 },
+            { "target": "item", "name": "e", "type": "int", "min": null }
+          ]
+        }
+      },
+      "expected": [
+        { "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[1]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[2]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[3]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[4]", "code": "CF105" }
+      ]
+    },
+    {
+      "name": "cf105_max_length_out_of_range",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "a", "type": "string", "maxLength": 0 },
+            { "target": "item", "name": "b", "type": "string", "maxLength": 257 },
+            { "target": "item", "name": "c", "type": "string", "maxLength": 2.5 },
+            { "target": "item", "name": "d", "type": "string", "maxLength": "9" },
+            { "target": "item", "name": "e", "type": "string", "maxLength": 256 }
+          ]
+        }
+      },
+      "expected": [
+        { "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[1]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[2]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[3]", "code": "CF105" }
+      ]
+    },
+    {
+      "name": "cf105_enum_values_invalid",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "a", "type": "enum" },
+            { "target": "item", "name": "b", "type": "enum", "values": "x" },
+            { "target": "item", "name": "c", "type": "enum", "values": [] },
+            { "target": "item", "name": "d", "type": "enum", "values": ["x", "x"] },
+            { "target": "item", "name": "e", "type": "enum", "values": ["Fire"] },
+            { "target": "item", "name": "f", "type": "enum", "values": [3] }
+          ]
+        }
+      },
+      "expected": [
+        { "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[1]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[2]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[3]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[4]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[5]", "code": "CF105" }
+      ]
+    },
+    {
+      "name": "cf105_ref_invalid",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "a", "type": "ref" },
+            { "target": "item", "name": "b", "type": "ref", "ref": "loot" },
+            { "target": "item", "name": "c", "type": "ref", "ref": 3 },
+            { "target": "item", "name": "d", "type": "ref", "ref": "item", "default": "x" }
+          ]
+        }
+      },
+      "expected": [
+        { "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[1]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[2]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[3]", "code": "CF105" }
+      ]
+    },
+    {
+      "name": "cf105_required_with_default",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [{ "target": "item", "name": "n", "type": "int", "required": true, "default": 1 }]
+        }
+      },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF105" }]
+    },
+    {
+      "name": "cf105_default_invalid",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "a", "type": "int", "default": "x" },
+            { "target": "item", "name": "b", "type": "int", "max": 5, "default": 7 },
+            { "target": "item", "name": "c", "type": "enum", "values": ["x"], "default": "y" },
+            { "target": "item", "name": "d", "type": "bool", "default": 1 },
+            { "target": "item", "name": "e", "type": "string", "maxLength": 2, "default": "abc" },
+            { "target": "item", "name": "f", "type": "float", "default": null }
+          ]
+        }
+      },
+      "expected": [
+        { "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[1]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[2]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[3]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[4]", "code": "CF105" },
+        { "file": "custom-fields.json", "path": "customFields.fields[5]", "code": "CF105" }
+      ]
+    },
+    {
+      "name": "cf106_too_many_fields",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "f00", "type": "int" },
+            { "target": "item", "name": "f01", "type": "int" },
+            { "target": "item", "name": "f02", "type": "int" },
+            { "target": "item", "name": "f03", "type": "int" },
+            { "target": "item", "name": "f04", "type": "int" },
+            { "target": "item", "name": "f05", "type": "int" },
+            { "target": "item", "name": "f06", "type": "int" },
+            { "target": "item", "name": "f07", "type": "int" },
+            { "target": "item", "name": "f08", "type": "int" },
+            { "target": "item", "name": "f09", "type": "int" },
+            { "target": "item", "name": "f10", "type": "int" },
+            { "target": "item", "name": "f11", "type": "int" },
+            { "target": "item", "name": "f12", "type": "int" },
+            { "target": "item", "name": "f13", "type": "int" },
+            { "target": "item", "name": "f14", "type": "int" },
+            { "target": "item", "name": "f15", "type": "int" },
+            { "target": "item", "name": "f16", "type": "int" },
+            { "target": "item", "name": "f17", "type": "int" },
+            { "target": "item", "name": "f18", "type": "int" },
+            { "target": "item", "name": "f19", "type": "int" },
+            { "target": "item", "name": "f20", "type": "int" },
+            { "target": "item", "name": "f21", "type": "int" },
+            { "target": "item", "name": "f22", "type": "int" },
+            { "target": "item", "name": "f23", "type": "int" },
+            { "target": "item", "name": "f24", "type": "int" },
+            { "target": "item", "name": "f25", "type": "int" },
+            { "target": "item", "name": "f26", "type": "int" },
+            { "target": "item", "name": "f27", "type": "int" },
+            { "target": "item", "name": "f28", "type": "int" },
+            { "target": "item", "name": "f29", "type": "int" },
+            { "target": "item", "name": "f30", "type": "int" },
+            { "target": "item", "name": "f31", "type": "int" },
+            { "target": "item", "name": "f32", "type": "int" },
+            { "target": "item", "name": "f33", "type": "int" },
+            { "target": "item", "name": "f34", "type": "int" },
+            { "target": "item", "name": "f35", "type": "int" },
+            { "target": "item", "name": "f36", "type": "int" },
+            { "target": "item", "name": "f37", "type": "int" },
+            { "target": "item", "name": "f38", "type": "int" },
+            { "target": "item", "name": "f39", "type": "int" },
+            { "target": "item", "name": "f40", "type": "int" },
+            { "target": "item", "name": "f41", "type": "int" },
+            { "target": "item", "name": "f42", "type": "int" },
+            { "target": "item", "name": "f43", "type": "int" },
+            { "target": "item", "name": "f44", "type": "int" },
+            { "target": "item", "name": "f45", "type": "int" },
+            { "target": "item", "name": "f46", "type": "int" },
+            { "target": "item", "name": "f47", "type": "int" },
+            { "target": "item", "name": "f48", "type": "int" },
+            { "target": "item", "name": "f49", "type": "int" },
+            { "target": "item", "name": "f50", "type": "int" },
+            { "target": "item", "name": "f51", "type": "int" },
+            { "target": "item", "name": "f52", "type": "int" },
+            { "target": "item", "name": "f53", "type": "int" },
+            { "target": "item", "name": "f54", "type": "int" },
+            { "target": "item", "name": "f55", "type": "int" },
+            { "target": "item", "name": "f56", "type": "int" },
+            { "target": "item", "name": "f57", "type": "int" },
+            { "target": "item", "name": "f58", "type": "int" },
+            { "target": "item", "name": "f59", "type": "int" },
+            { "target": "item", "name": "f60", "type": "int" },
+            { "target": "item", "name": "f61", "type": "int" },
+            { "target": "item", "name": "f62", "type": "int" },
+            { "target": "item", "name": "f63", "type": "int" },
+            { "target": "item", "name": "f64", "type": "int" },
+            { "target": "ability", "name": "ok", "type": "int" }
+          ]
+        }
+      },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.fields[64]", "code": "CF106" }]
+    },
+    {
+      "name": "cf106_too_many_enum_values",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            {
+              "target": "item",
+              "name": "e",
+              "type": "enum",
+              "values": [
+                "v00",
+                "v01",
+                "v02",
+                "v03",
+                "v04",
+                "v05",
+                "v06",
+                "v07",
+                "v08",
+                "v09",
+                "v10",
+                "v11",
+                "v12",
+                "v13",
+                "v14",
+                "v15",
+                "v16",
+                "v17",
+                "v18",
+                "v19",
+                "v20",
+                "v21",
+                "v22",
+                "v23",
+                "v24",
+                "v25",
+                "v26",
+                "v27",
+                "v28",
+                "v29",
+                "v30",
+                "v31",
+                "v32",
+                "v33",
+                "v34",
+                "v35",
+                "v36",
+                "v37",
+                "v38",
+                "v39",
+                "v40",
+                "v41",
+                "v42",
+                "v43",
+                "v44",
+                "v45",
+                "v46",
+                "v47",
+                "v48",
+                "v49",
+                "v50",
+                "v51",
+                "v52",
+                "v53",
+                "v54",
+                "v55",
+                "v56",
+                "v57",
+                "v58",
+                "v59",
+                "v60",
+                "v61",
+                "v62",
+                "v63",
+                "v64"
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [{ "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF106" }]
+    },
+    {
+      "name": "cf201_undeclared_value",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": { "schemaVersion": 1, "fields": [{ "target": "item", "name": "n", "type": "int", "default": 0 }] },
+        "items": [{ "id": "a", "custom": { "n": 1 } }, { "id": "b", "custom": { "nope": 1, "n": 2 } }]
+      },
+      "expected": [{ "file": "items.json", "path": "items[1] (id 'b'): custom.nope", "code": "CF201" }]
+    },
+    {
+      "name": "cf201_no_schema_file",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "items": [{ "id": "a", "custom": {} }, { "id": "b", "custom": { "x": 1 } }],
+        "abilities": [{ "id": 1, "custom": { "y": true } }]
+      },
+      "expected": [
+        { "file": "items.json", "path": "items[1] (id 'b'): custom.x", "code": "CF201" },
+        { "file": "abilities.json", "path": "abilities[0] (id 1): custom.y", "code": "CF201" }
+      ]
+    },
+    {
+      "name": "cf201_field_of_other_target",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": { "schemaVersion": 1, "fields": [{ "target": "ability", "name": "school", "type": "bool" }] },
+        "items": [{ "id": "a", "custom": { "school": true } }]
+      },
+      "expected": [{ "file": "items.json", "path": "items[0] (id 'a'): custom.school", "code": "CF201" }]
+    },
+    {
+      "name": "cf202_custom_not_object",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": { "schemaVersion": 1, "fields": [{ "target": "item", "name": "n", "type": "int" }] },
+        "items": [
+          { "id": "a", "custom": "x" },
+          { "id": "b", "custom": null },
+          { "id": "c", "custom": [1] },
+          { "id": "d", "custom": 4 }
+        ]
+      },
+      "expected": [
+        { "file": "items.json", "path": "items[0] (id 'a'): custom", "code": "CF202" },
+        { "file": "items.json", "path": "items[1] (id 'b'): custom", "code": "CF202" },
+        { "file": "items.json", "path": "items[2] (id 'c'): custom", "code": "CF202" },
+        { "file": "items.json", "path": "items[3] (id 'd'): custom", "code": "CF202" }
+      ]
+    },
+    {
+      "name": "cf202_no_schema_custom_not_object",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": { "items": [{ "id": "a", "custom": [] }] },
+      "expected": [{ "file": "items.json", "path": "items[0] (id 'a'): custom", "code": "CF202" }]
+    },
+    {
+      "name": "cf202_duplicate_custom_member",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": { "schemaVersion": 1, "fields": [{ "target": "item", "name": "n", "type": "int" }] },
+        "items": [{ "id": "a", "custom": { "n": 1, "n": 2 } }]
+      },
+      "expected": [{ "file": "items.json", "path": "items[0] (id 'a'): custom.n", "code": "CF202" }]
+    },
+    {
+      "name": "cf202_wrong_json_type",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "flag", "type": "bool" },
+            { "target": "item", "name": "count", "type": "int" },
+            { "target": "item", "name": "ratio", "type": "float" },
+            { "target": "item", "name": "label", "type": "string" },
+            { "target": "item", "name": "kind", "type": "enum", "values": ["x"] },
+            { "target": "item", "name": "other", "type": "ref", "ref": "item" },
+            { "target": "ability", "name": "fk", "type": "ref", "ref": "ability" }
+          ]
+        },
+        "items": [
+          { "id": "a", "custom": { "flag": 1, "count": "3", "ratio": true, "label": 5, "kind": ["x"], "other": 3 } },
+          { "id": "b" }
+        ],
+        "abilities": [{ "id": 1, "custom": { "fk": "1" } }]
+      },
+      "expected": [
+        { "file": "items.json", "path": "items[0] (id 'a'): custom.flag", "code": "CF202" },
+        { "file": "items.json", "path": "items[0] (id 'a'): custom.count", "code": "CF202" },
+        { "file": "items.json", "path": "items[0] (id 'a'): custom.ratio", "code": "CF202" },
+        { "file": "items.json", "path": "items[0] (id 'a'): custom.label", "code": "CF202" },
+        { "file": "items.json", "path": "items[0] (id 'a'): custom.kind", "code": "CF202" },
+        { "file": "items.json", "path": "items[0] (id 'a'): custom.other", "code": "CF202" },
+        { "file": "abilities.json", "path": "abilities[0] (id 1): custom.fk", "code": "CF202" }
+      ]
+    },
+    {
+      "name": "cf203_numeric_and_text_limits",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "count", "type": "int", "min": 0, "max": 5 },
+            { "target": "item", "name": "ratio", "type": "float", "min": 0, "max": 1.5 },
+            { "target": "item", "name": "label", "type": "string", "maxLength": 4 },
+            { "target": "item", "name": "kind", "type": "enum", "values": ["x", "y"] },
+            { "target": "ability", "name": "fk", "type": "ref", "ref": "ability" }
+          ]
+        },
+        "items": [
+          { "id": "a", "custom": { "count": 7 } },
+          { "id": "b", "custom": { "count": -1 } },
+          { "id": "c", "custom": { "count": 1.5 } },
+          { "id": "d", "custom": { "count": 1e2 } },
+          { "id": "e", "custom": { "count": 3000000000 } },
+          { "id": "f", "custom": { "ratio": 2.5 } },
+          { "id": "g", "custom": { "ratio": 1e999 } },
+          { "id": "h", "custom": { "label": "abcde" } },
+          { "id": "i", "custom": { "label": "\u00e9\u00e9\u00e9" } },
+          { "id": "j", "custom": { "kind": "z" } },
+          { "id": "k", "custom": { "count": 5, "ratio": 1.5, "label": "abcd", "kind": "y" } }
+        ],
+        "abilities": [
+          { "id": 1, "custom": { "fk": -1 } },
+          { "id": 2, "custom": { "fk": 1.5 } },
+          { "id": 3, "custom": { "fk": 5000000000 } }
+        ]
+      },
+      "expected": [
+        { "file": "items.json", "path": "items[0] (id 'a'): custom.count", "code": "CF203" },
+        { "file": "items.json", "path": "items[1] (id 'b'): custom.count", "code": "CF203" },
+        { "file": "items.json", "path": "items[2] (id 'c'): custom.count", "code": "CF203" },
+        { "file": "items.json", "path": "items[3] (id 'd'): custom.count", "code": "CF203" },
+        { "file": "items.json", "path": "items[4] (id 'e'): custom.count", "code": "CF203" },
+        { "file": "items.json", "path": "items[5] (id 'f'): custom.ratio", "code": "CF203" },
+        { "file": "items.json", "path": "items[6] (id 'g'): custom.ratio", "code": "CF203" },
+        { "file": "items.json", "path": "items[7] (id 'h'): custom.label", "code": "CF203" },
+        { "file": "items.json", "path": "items[8] (id 'i'): custom.label", "code": "CF203" },
+        { "file": "items.json", "path": "items[9] (id 'j'): custom.kind", "code": "CF203" },
+        { "file": "abilities.json", "path": "abilities[0] (id 1): custom.fk", "code": "CF203" },
+        { "file": "abilities.json", "path": "abilities[1] (id 2): custom.fk", "code": "CF203" },
+        { "file": "abilities.json", "path": "abilities[2] (id 3): custom.fk", "code": "CF203" }
+      ]
+    },
+    {
+      "name": "cf204_required_missing",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "a", "type": "int", "required": true },
+            { "target": "item", "name": "b", "type": "bool", "required": true },
+            { "target": "ability", "name": "school", "type": "enum", "values": ["fire"], "required": true }
+          ]
+        },
+        "items": [{ "id": "x", "custom": { "a": 1 } }, { "id": "y" }, { "id": "z", "custom": { "b": false, "a": 2 } }],
+        "abilities": [{ "id": 3 }, { "id": 4, "custom": { "school": "fire" } }]
+      },
+      "expected": [
+        { "file": "items.json", "path": "items[0] (id 'x'): custom", "code": "CF204" },
+        { "file": "items.json", "path": "items[1] (id 'y'): custom", "code": "CF204" },
+        { "file": "items.json", "path": "items[1] (id 'y'): custom", "code": "CF204" },
+        { "file": "abilities.json", "path": "abilities[0] (id 3): custom", "code": "CF204" }
+      ]
+    },
+    {
+      "name": "cf205_dangling_ref",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "mate", "type": "ref", "ref": "item" },
+            { "target": "ability", "name": "reaction", "type": "ref", "ref": "status" },
+            { "target": "stat", "name": "base", "type": "ref", "ref": "stat" },
+            { "target": "status", "name": "link", "type": "ref", "ref": "ability" }
+          ]
+        },
+        "items": [{ "id": "a", "custom": { "mate": "b" } }, { "id": "b", "custom": { "mate": "ghost" } }],
+        "abilities": [{ "id": 1, "custom": { "reaction": 7 } }, { "id": 2, "custom": { "reaction": 1 } }],
+        "stats": [{ "id": 1, "key": "level", "custom": { "base": 1 } }, { "id": 2, "key": "mana", "custom": { "base": 9 } }],
+        "statuses": [{ "id": 1 }, { "id": 8, "custom": { "link": 2 } }]
+      },
+      "expected": [
+        { "file": "items.json", "path": "items[1] (id 'b'): custom.mate", "code": "CF205" },
+        { "file": "abilities.json", "path": "abilities[0] (id 1): custom.reaction", "code": "CF205" },
+        { "file": "stats.json", "path": "stats[1] (id 2): custom.base", "code": "CF205" }
+      ]
+    },
+    {
+      "name": "invalid_declaration_values_skipped",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "n", "type": "integer" },
+            { "target": "item", "name": "ok", "type": "int", "max": 5 }
+          ]
+        },
+        "items": [{ "id": "a", "custom": { "n": 1, "ok": 9, "other": 2 } }]
+      },
+      "expected": [
+        { "file": "custom-fields.json", "path": "customFields.fields[0]", "code": "CF104" },
+        { "file": "items.json", "path": "items[0] (id 'a'): custom.ok", "code": "CF203" },
+        { "file": "items.json", "path": "items[0] (id 'a'): custom.other", "code": "CF201" }
+      ]
+    },
+    {
+      "name": "error_order_schema_then_files_in_order",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "n", "type": "int", "max": 5 },
+            { "target": "weapon", "name": "x", "type": "int" },
+            { "target": "ability", "name": "school", "type": "enum", "values": ["fire"], "required": true },
+            { "target": "stat", "name": "k", "type": "bool" },
+            { "target": "status", "name": "w", "type": "string", "maxLength": 2 }
+          ]
+        },
+        "items": [{ "id": "a", "custom": { "n": 9 } }, { "id": "b", "custom": { "zz": 1, "n": 8 } }],
+        "abilities": [{ "id": 1, "custom": { "school": "ice" } }, { "id": 2 }],
+        "stats": [{ "id": 1, "key": "level", "custom": { "k": 5 } }],
+        "statuses": [{ "id": 1, "custom": { "w": "abc" } }, { "id": 2, "custom": 5 }]
+      },
+      "expected": [
+        { "file": "custom-fields.json", "path": "customFields.fields[1]", "code": "CF102" },
+        { "file": "items.json", "path": "items[0] (id 'a'): custom.n", "code": "CF203" },
+        { "file": "items.json", "path": "items[1] (id 'b'): custom.zz", "code": "CF201" },
+        { "file": "items.json", "path": "items[1] (id 'b'): custom.n", "code": "CF203" },
+        { "file": "abilities.json", "path": "abilities[0] (id 1): custom.school", "code": "CF203" },
+        { "file": "abilities.json", "path": "abilities[1] (id 2): custom", "code": "CF204" },
+        { "file": "stats.json", "path": "stats[0] (id 1): custom.k", "code": "CF202" },
+        { "file": "statuses.json", "path": "statuses[0] (id 1): custom.w", "code": "CF203" },
+        { "file": "statuses.json", "path": "statuses[1] (id 2): custom", "code": "CF202" }
+      ]
+    },
+    {
+      "name": "client_item_only_reports_item_errors_only",
+      "loadedTargets": ["item"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "n", "type": "int", "max": 5 },
+            { "target": "item", "name": "r", "type": "ref", "ref": "ability" },
+            { "target": "ability", "name": "school", "type": "enum", "values": ["fire"], "required": true }
+          ]
+        },
+        "items": [{ "id": "a", "custom": { "n": 9, "r": 77 } }, { "id": "b", "custom": { "r": "x" } }],
+        "abilities": [{ "id": 1 }, { "id": 2, "custom": { "nope": 1 } }]
+      },
+      "expected": [
+        { "file": "items.json", "path": "items[0] (id 'a'): custom.n", "code": "CF203" },
+        { "file": "items.json", "path": "items[1] (id 'b'): custom.r", "code": "CF202" }
+      ]
+    },
+    {
+      "name": "ref_to_loaded_target_checked_in_item_only_mode",
+      "loadedTargets": ["item"],
+      "document": {
+        "customFields": { "schemaVersion": 1, "fields": [{ "target": "item", "name": "mate", "type": "ref", "ref": "item" }] },
+        "items": [{ "id": "a", "custom": { "mate": "nobody" } }]
+      },
+      "expected": [{ "file": "items.json", "path": "items[0] (id 'a'): custom.mate", "code": "CF205" }]
+    },
+    {
+      "name": "adr_example_lines",
+      "loadedTargets": ["item", "ability", "stat", "status"],
+      "document": {
+        "customFields": {
+          "schemaVersion": 1,
+          "fields": [
+            { "target": "item", "name": "rarity_tier", "type": "int", "min": 0, "max": 5, "default": 0 },
+            { "target": "ability", "name": "school", "type": "enum", "values": ["fire", "frost"], "required": true },
+            { "target": "status", "name": "icon_tint", "type": "integer" }
+          ]
+        },
+        "items": [
+          { "id": "i0" },
+          { "id": "i1" },
+          { "id": "i2" },
+          { "id": "i3" },
+          { "id": "iron_sword", "custom": { "rarity_tier": 7 } }
+        ],
+        "abilities": [{ "id": 3 }]
+      },
+      "expected": [
+        { "file": "custom-fields.json", "path": "customFields.fields[2]", "code": "CF104" },
+        { "file": "items.json", "path": "items[4] (id 'iron_sword'): custom.rarity_tier", "code": "CF203" },
+        { "file": "abilities.json", "path": "abilities[0] (id 3): custom", "code": "CF204" }
+      ]
+    }
+  ]
+}

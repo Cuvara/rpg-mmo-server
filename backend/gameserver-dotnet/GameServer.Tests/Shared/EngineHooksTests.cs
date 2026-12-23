@@ -438,6 +438,56 @@ public class EngineHooksTests
         Assert.Equal(mapId != "broken", expected); // the cases above hold one invalid map
     }
 
+    [Fact]
+    public void ContentHooks_ValidateCustomFields_DefaultAcceptsEverythingAndAppendsNothing()
+    {
+        // ADR-36 decision 4: the default body accepts every table and appends no error.
+        var errors = new List<string> { "previous" };
+
+        Assert.True(ContentHooks.ValidateCustomFields(CustomFieldTable.Empty, errors));
+        Assert.Equal(new[] { "previous" }, errors);
+
+        // A table with fields is accepted as well.
+        var schema = CustomJsonValue.Object(new[]
+        {
+            new KeyValuePair<string, CustomJsonValue>("schemaVersion", CustomJsonValue.Number("1")),
+            new KeyValuePair<string, CustomJsonValue>("fields", CustomJsonValue.Array(new[]
+            {
+                CustomJsonValue.Object(new[]
+                {
+                    new KeyValuePair<string, CustomJsonValue>("target", CustomJsonValue.String("item")),
+                    new KeyValuePair<string, CustomJsonValue>("name", CustomJsonValue.String("rarity_tier")),
+                    new KeyValuePair<string, CustomJsonValue>("type", CustomJsonValue.String("int")),
+                }),
+            })),
+        });
+        var schemaErrors = new List<CustomFieldError>();
+        Assert.True(CustomFieldTable.TryCreate(schema, Array.Empty<CustomFieldEntry>(), CustomFieldTargets.All, schemaErrors, out var table));
+        Assert.Empty(schemaErrors);
+        Assert.True(ContentHooks.ValidateCustomFields(table, errors));
+        Assert.Equal(new[] { "previous" }, errors);
+    }
+
+    [Fact]
+    public void ContentHooks_ValidateCustomFields_DefaultAllocatesNothing()
+    {
+        var errors = new List<string>();
+        var table = CustomFieldTable.Empty;
+        long sink = 0;
+
+        // One warm-up pass compiles the path before the counter starts.
+        if (ContentHooks.ValidateCustomFields(table, errors)) sink++;
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++)
+            if (ContentHooks.ValidateCustomFields(table, errors)) sink++;
+        long after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Equal(1001L, sink);
+        Assert.Equal(0L, after - before);
+        Assert.Empty(errors);
+    }
+
     // ── CommandHooks (ADR-36) ───────────────────────────────────────────────────
 
     [Theory]
