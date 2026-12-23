@@ -17,6 +17,13 @@ Where a step could not be captured on the live VM, its section says so and has n
   build the live VM runs) against its e2e fakes (fake billing provider, fake hosting platform, test servers on
   localhost). The worktree was temporary and removed afterwards, and no StudioHub file changed. These six images are in
   `screenshots/local-fakes/` and each carries the burnt-in caption "local preview from StudioHub e2e fakes, not the live VM".
+- **Live VM, second round** (2026-12-23 ~08:59Z, same build): after vm-deploy gave the demo organization a complimentary
+  entitlement (concierge override, no plan and no price) and linked a test tenant, the console accepted a stack create,
+  but the hosting runner failed it at its tenant isolation preflight ("Tenant isolation preflight failed"). Two live
+  images show that state: the stack list and the failed stack's status page, in `screenshots/live/`, each with the
+  caption "live VM; stack create failed at the runner isolation preflight, recorded as a gap". Logs, metrics, release
+  and rollback of a running stack stay unreachable live. The operator console (release, rollback) was not captured
+  live either: the staff account has MFA enrolled and no authenticator code was available unattended.
 - Screenshots are 1440x900 (full page for the site pages), with sensitive values masked or redacted by the suite.
   How the suite works, its masking and its text scan: [capture/README.md](capture/README.md).
 
@@ -41,6 +48,10 @@ An earlier live run was exit 1 (4 passed, 1 failed, 10 skipped): step 02 failed 
 
 Local-fakes preview (steps 03-08, StudioHub `main` `a3c75a8`, e2e runner with its lock): exit 0, **2 tests, 2 passed,
 0 failed** (one test covers 03-06 as the customer, one covers 07-08 as the operator). Not part of the live counts above.
+
+Live second round (steps 04a and 04, temporary spec outside the repo that imports `capture/lib.ts`, same masks and text
+scan): exit 0, **5 tests: 2 passed, 0 failed, 3 skipped** (passed: 04a stack list, 04 failed stack status; skipped: the
+three operator steps, not run because of the MFA blocker above).
 
 Local S11 preview: 3 tests, 3 passed (an earlier attempt failed 1 of 3 on a cold Vite start and passed after a
 warm-up). Those results are not part of the live counts above.
@@ -71,6 +82,8 @@ was blacked out after capture (a rectangle drawn on the PNG); the suite does not
 The suite reports this step as skipped. The demo organization has no active plan, so the console refuses the create
 with "Choose an active plan before creating a stack." and a Go to billing link. Choosing a plan touches prices (a human
 gate), so it was not done. The image is the refusal page, not a created stack. Click: Stacks, then Create stack.
+In the second live round the organization had a complimentary entitlement and the create was accepted, but the runner
+failed the stack at its isolation preflight (see 04).
 
 ![03 stack create, local fakes](screenshots/local-fakes/03-stack-create.png)
 
@@ -80,9 +93,19 @@ generated e2e name. Click: Stacks, Create stack, pick a tier, Continue, enter a 
 
 ### 04 Stack status (live: not captured; local preview from StudioHub e2e fakes, not the live VM)
 
+![04a stack list, live](screenshots/live/04a-stack-list.png)
+
+Live VM, second round: the Stacks list of the demo organization with one stack, status `failed`. Click: Stacks.
+
+![04 stack status, live](screenshots/live/04-stack-status-failed.png)
+
+Live VM, second round: the failed stack's page. Status `failed`, service health `unknown`, Start and Stop disabled and
+"The stack failed. Contact your Studio contact for help." The host-health value and the credentials area are masked.
+The create was accepted by the console; the hosting runner failed it at its tenant isolation preflight, a host-side
+check that could not be fixed safely in the demo timebox. This is recorded as a gap. Click: Stacks, then the stack name.
+
 ![04 stack status](screenshots/local-fakes/04-stack-status.png)
 
-Live: not captured. The demo account has no stack, because stack creation needs an active plan (see 03).
 Local preview from StudioHub e2e fakes, not the live VM. The stack page of the new stack after provisioning reached
 `running`: stack id, status badge, service health (Gateway, Nakama HTTP, Game UDP) and the Start and Stop buttons. The
 host-health value and the credentials area are masked (dark bars). Click: Stacks, then the stack name.
@@ -91,7 +114,7 @@ host-health value and the credentials area are masked (dark bars). Click: Stacks
 
 ![05 stack logs](screenshots/local-fakes/05-stack-logs.png)
 
-Live: not captured, same reason as 04. Local preview from StudioHub e2e fakes, not the live VM. The Logs page of the
+Live: not captured; the only live stack failed at the runner preflight (see 04). Local preview from StudioHub e2e fakes, not the live VM. The Logs page of the
 stack: 24-hour window, a service filter, Refresh and Download, and three log lines that the fake platform returns. The
 log lines are made-up sample text. Click: the stack, then Logs; pick a service, Refresh or Download.
 
@@ -99,7 +122,7 @@ log lines are made-up sample text. Click: the stack, then Logs; pick a service, 
 
 ![06 stack metrics](screenshots/local-fakes/06-stack-metrics.png)
 
-Live: not captured, same reason as 04. Local preview from StudioHub e2e fakes, not the live VM. The Metrics page with
+Live: not captured; the only live stack failed at the runner preflight (see 04). Local preview from StudioHub e2e fakes, not the live VM. The Metrics page with
 its four groups: Players online, Tick time, Errors and Egress, with a range selector. The data is generated by the fake.
 The "Tick overruns" and "Errors" charts are covered by dark boxes: the capture suite's text masks over-matched the
 chart blocks, so those two charts are hidden, not wrong. Click: the stack, then Metrics; change the Range.
@@ -108,8 +131,8 @@ chart blocks, so those two charts are hidden, not wrong. Click: the stack, then 
 
 ![07 release](screenshots/local-fakes/07-release.png)
 
-Live: not captured. Release exists only in the operator hosting console, and there is no operator login for the demo
-(secrets gate). Local preview from StudioHub e2e fakes, not the live VM. The operator Hosting stack page after a build
+Live: not captured. Release exists only in the operator hosting console. The staff login has MFA enrolled and no
+authenticator code was available unattended, and the only live stack failed (see 04). Local preview from StudioHub e2e fakes, not the live VM. The operator Hosting stack page after a build
 was started on the Deploy page and promoted to the stack: the "Game logic" section shows the new deployed build, its
 versions and commit, and the SGL pin line is masked (dark bar). Release history is below the first screen. Click:
 Hosting, Deploy game logic, Start build (type the tenant id), Promote build (type the stack id), then open the stack.
