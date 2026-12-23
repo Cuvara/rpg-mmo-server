@@ -687,7 +687,7 @@
     "repo": "IndieRPGMMOAdventure",
     "feature": "Gameplay panel (pickup, inventory toggle)",
     "status": "verified",
-    "evidence": "Assets/Scripts/UI/Gameplay/Resources/GameplayPanelView.uxml, Assets/Tests/Editor/InventoryTests.cs",
+    "evidence": "Assets/Tests/Editor/InventoryTests.cs tests Presenter_ShowsTheServersView_AndClicksBecomeCommands and Presenter_PushesStatCaptions_AndTogglesTheInventory drive GameplayPanelPresenter through a fake IGameplayPanelView; Assets/Tests/Editor/ContainerResolutionTests.cs checks GameplayPanelDriver registration; view Assets/Scripts/UI/Gameplay/Resources/GameplayPanelView.uxml has no binding test (presenter logic only)",
     "gap": "",
     "suggested_fix": "",
     "est_size": null
@@ -957,6 +957,17 @@
     "est_size": "S"
   },
   {
+    "id": "netcode-golden-vector-replay",
+    "area": "sgl",
+    "repo": "Netcode",
+    "feature": "Client-side golden vector replay (vec2, movement, combat, validation; motor3d, projectile, snapshot_merger; aoi and hitbox_rewind stay server-only on purpose)",
+    "status": "partial",
+    "evidence": "Tests/Editor/GoldenVectorTests.cs, Tests/Editor/ClientExecutedGoldenVectorTests.cs; CI run 51197002586 (jobs Unity Tests and Headless tests (dotnet) passed); both jobs pin sgl-v0.7.0 (.github/workflows/ci.yml lines 241, 339, 520; package.json x-manualDependencies), latest is sgl-v0.12.0",
+    "gap": "The replay passes but runs against sgl-v0.7.0 while the latest tag is sgl-v0.12.0 and the client pins sgl-v0.10.0; vectors added or changed after sgl-v0.7.0 are not replayed on the client side, and the client repo itself runs no golden vector test (finding F8).",
+    "suggested_fix": "Bump the SGL pin in Netcode package.json x-manualDependencies and the three sgl-v0.7.0 references in .github/workflows/ci.yml to the latest sgl tag, then rerun CI; optionally add a client-repo test that replays the vectors at the client's own SGL pin.",
+    "est_size": "S"
+  },
+  {
     "id": "netcode-client-pin",
     "area": "pin",
     "repo": "Netcode",
@@ -1064,6 +1075,17 @@
     "evidence": "Documentation~/SUPPORT-MATRIX.md; OpenUPM listing and support policy are on main after the tag",
     "gap": "The OpenUPM listing and support policy are on main after tag v0.35.0; submission is a human gate.",
     "suggested_fix": "Cut the next tag that includes the 8 docs commits on main and have the owner submit the OpenUPM listing.",
+    "est_size": "S"
+  },
+  {
+    "id": "dots-golden-vector-seam",
+    "area": "sgl",
+    "repo": "UnityDots",
+    "feature": "Golden vector replay through the simulation seam (movement via ISimulationModel.TryMove)",
+    "status": "partial",
+    "evidence": "Tests/Editor.GameLogic/SimulationSeamGoldenVectorTests.cs; CI run 51035952440; the CI rows pin sgl-v0.7.0 (.github/workflows/ci.yml lines 173, 319, 674), latest is sgl-v0.12.0",
+    "gap": "The seam replay covers movement only and runs against sgl-v0.7.0 while the latest tag is sgl-v0.12.0 (finding F8).",
+    "suggested_fix": "Move the sgl-v0.7.0 pins in UnityDots .github/workflows/ci.yml to the latest sgl tag and rerun CI.",
     "est_size": "S"
   },
   {
