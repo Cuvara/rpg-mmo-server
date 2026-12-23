@@ -1192,10 +1192,10 @@
     "area": "figma",
     "repo": "UIToolkit",
     "feature": "Real Figma import through Unity's UI Toolkit Connector on Unity 6000.6",
-    "status": "unverified",
+    "status": "parked",
     "evidence": "Documentation~/FIGMA-REAL-IMPORT.md (lab procedure), Tools~/FigmaLab/create-lab-project.py (generator, self-test test_create_lab_project.py runs in CI); Documentation~/CI.md states there is no real Figma import in CI; Documentation~/FIGMA-CONNECTOR-AUDIT.md says the connector was verified on 6000.3.9f1 and not re-verified on 6000.6, the lab evidence checklist is still to be filled and node-id bindings (G4) are deferred until a real import is recorded",
     "gap": "No recorded real import on Unity 6000.6; the lab evidence checklist is empty and G4 node-id bindings wait for it.",
-    "suggested_fix": "Run Tools~/FigmaLab/create-lab-project.py with a real Figma frame on Unity 6000.6.7f1, fill the evidence checklist in Documentation~/FIGMA-REAL-IMPORT.md and record the result in FIGMA-CONNECTOR-AUDIT.md.",
+    "suggested_fix": "out of MVP scope (owner 2026-12-23)",
     "est_size": "M"
   },
   {
