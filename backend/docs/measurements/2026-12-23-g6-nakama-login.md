@@ -140,9 +140,9 @@ user and a device row in the tenant's meta Postgres, and the auth module's after
 | `login_total` p50 difference nak - pre, ms **[WRONG at 25 and 50: +4.65 and -3.86 ms; section 7 row 2]** | 8-40 | 8-40 | 10-60 | same |
 | `login_total` p99 difference nak - pre, ms **[WRONG at 50: +274.8 ms; section 7 row 3]** | <= 120 | <= 120 | <= 200 | host tail plus Postgres commit tail |
 | `login_total` p50 `pre-ramp`, ms | 30-80 | 30-80 | 30-90 | 2026-12-16 initial p50 27.1-52.2 ms on the shared stack |
-| Gateway auth `ok` p99, server, both arms, ms | <= 10 | <= 10 | <= 25 | 2026-12-16: 3.67-4.91 ms; a token from Nakama is verified the same way |
+| Gateway auth `ok` p99, server, both arms, ms **[WRONG at 25: 15.25 ms, `g6n-nak-churn-p25-r1-20261223T102203Z`; section 7 row 4]** | <= 10 | <= 10 | <= 25 | 2026-12-16: 3.67-4.91 ms; a token from Nakama is verified the same way |
 | Share of `ok` auth in `le="0.1"`, both arms | 100 % | 100 % | >= 99 % | the gate |
-| `nak-*` / `pre-*` gateway auth p99 ratio | <= 2 | <= 2 | <= 2 | same verify path; the busy host adds noise |
+| `nak-*` / `pre-*` gateway auth p99 ratio **[WRONG at 25 churn: 3.13; section 7 row 5]** | <= 2 | <= 2 | <= 2 | same verify path; the busy host adds noise |
 | Login failures (`failures_by_phase` sum) | 0 | 0 | 0 | limiter off, capacity 100 not exceeded, each bot its own Nakama user (rate limit per user) |
 | Churn rejoins OK / drops | all | all | all | JWT reused, as 2026-12-16 |
 | Rejoin `login_total` p50, `nak-churn`, ms | 55-75 | 55-75 | 55-80 | 2026-12-16 rejoin 62.7-64.0 ms; Nakama is not on the rejoin path |
@@ -151,7 +151,7 @@ user and a device row in the tenant's meta Postgres, and the auth module's after
 The working hypothesis: **Nakama adds tens of milliseconds to a first login and moves nothing on
 the gateway side.** **[WRONG for the first half: the median difference is under 5 ms at 25 and 50; section 7 row 2]** A Nakama mean share under 5 ms at every level would make the hypothesis wrong
 (a TLS handshake alone exceeds that), as would gateway auth p99 in a `nak-*` cell above twice its
-control.
+control. **[WRONG for the second half in one cell: `g6n-nak-churn-p25-r1-20261223T102203Z` reads 15.25 ms against its control `g6n-pre-ramp-p25-r1-20261223T101159Z` at 4.88 ms, ratio 3.13; the other four valid `nak-*` cells read 0.97 to 1.02; section 7 row 5]**
 
 ### 3.4 Control arm and bounds
 
@@ -236,8 +236,8 @@ cells. Only round 1 ran; round 2 is NOT_RUN except its first control.
 | 10:08:38Z | Generator started from `stopped` |
 | 10:10:03Z - 10:47:56Z | Cells (5.1) |
 | 10:50Z | Cutoff: 8 round-2 cells NOT_RUN |
-| 10:58:47Z | Tenant containers, networks and named volumes (bot accounts) gone (4.4) |
 | **10:55:52Z** | **Deploy hold cleared** |
+| 10:58:47Z | Tenant containers, networks and named volumes (bot accounts) gone (section 11) |
 | 11:00:12Z | Generator verified `stopped` |
 | 11:01:00Z | All five temporary security-group rules revoked, 0 remaining (`cleanup/rules.json`) |
 
@@ -253,7 +253,7 @@ cells. Only round 1 ran; round 2 is NOT_RUN except its first control.
 - Every tenant container kept its id and `StartedAt`, `restarts=0`, `oom=false`, before and after
   every cell (`containers-diff.txt` = `same` in all 12 runs).
 - Nakama accounts in the tenant's meta database: 1 before the first cell (Nakama's system user), 376
-  after the last: 375 bot accounts, all removed with the volume (4.4).
+  after the last: 375 bot accounts, all removed with the volume (section 11).
 - CD: two `cd.yml` runs (`51307150683`, `51310260492`) were in progress during several cells; their
   "Deploy to ...", "Deploy manual rpg-mmo-meta" and "Chain test-cloud deploy" jobs were **skipped by
   the hold** and nothing was deployed to the VM, so rule 3.6 item 5 does not apply.
@@ -293,7 +293,7 @@ in every cell (rule 3.6 item 4 not hit). Pre-run host check medians 34-78 %: no 
 | `nak-ramp-p25-r2`, `nak-churn-p25-r2`, `pre-ramp-p50-r2`, `nak-ramp-p50-r2`, `nak-churn-p50-r2`, `pre-ramp-p100-r2`, `nak-ramp-p100-r2`, `nak-churn-p100-r2` | **NOT_RUN** (10:50Z cutoff) | - |
 
 Every load cell joined all its bots (25/25, 50/50, 100/100), `failures_by_phase` empty, 0 non-`ok`
-gateway auth, 0 Nakama `gateway_token` RPC errors, 0 Nakama `rate limited` log lines. Steal median 0.
+gateway auth, 0 Nakama `gateway_token` RPC errors, 0 Nakama `rate limited` log lines (these two zeros are **not proven able to move in this session**: `nakama_Rpc_errors{rpc_id="gateway_token"}` exists in the scrape but was never seen non-zero, and no cell forced a refused call; the `rate limited` line is written by the auth module's `gateway_token` limiter (`backend/nakama/auth/token.go`, `logger.Warn("gateway_token rate limited: user %s", ...)`), by source only, not observed in a log here). Steal median 0.
 
 ### 5.2 Gateway auth (server, `result="ok"`, bucket deltas, ms)
 
@@ -309,8 +309,20 @@ gateway auth, 0 Nakama `gateway_token` RPC errors, 0 Nakama `rate limited` log l
 | `g6n-nak-churn-p100-r1-20261223T104110Z` | 260 | 259 | 260 (100 %) | 0.87 / 4.56 / 4.94 |
 | `g6n-pre-ramp-p25-r2-20261223T104601Z` | 25 | 25 | 25 (100 %) | 0.69 / 4.29 / 4.86 |
 
-`nak-*` / `pre-*` p99 ratio: 0.97 at 25, 0.99 at 50 (pairs in 5.4). The one p99 above 5 ms (15.25 ms,
-`nak-churn-p25-r1`) is a single observation in the 10-25 ms bucket out of 65.
+`nak-*` / `pre-*` p99 ratio, all five valid `nak-*` cells, each against the `pre-ramp` control of the same level in round 1 (`g6n-pre-ramp-p25-r1-20261223T101159Z`, `g6n-pre-ramp-p50-r1-20261223T102524Z`, `g6n-pre-ramp-p100-r1-20261223T103433Z`; p99 from the bucket deltas in the table above):
+
+| `nak-*` cell | p99 ms | control p99 ms | ratio |
+|---|---|---|---|
+| `g6n-nak-ramp-p25-r1-20261223T101948Z` | 4.75 | 4.88 | 0.97 |
+| `g6n-nak-churn-p25-r1-20261223T102203Z` | 15.25 | 4.88 | **3.13** |
+| `g6n-nak-ramp-p50-r1-20261223T102847Z` | 4.75 | 4.82 | 0.99 |
+| `g6n-nak-churn-p50-r1-20261223T103111Z` | 4.90 | 4.82 | 1.02 |
+| `g6n-nak-churn-p100-r1-20261223T104110Z` | 4.94 | 4.86 | 1.02 |
+
+The 3.13 is above the pre-registered bound of 2 (section 3.3). Its p99 rank falls on a single
+observation in the 10-25 ms bucket out of 65, so the value is above 10 ms however the bucket is
+interpolated; the other 64 observations are at or under 5 ms (64 in `le=0.005`). The gate (`< 100 ms`) is not affected. One cell, one round: this record does not
+attribute the observation.
 
 ### 5.3 Nakama, server side (Nakama's Prometheus summaries)
 
@@ -374,8 +386,8 @@ Churn rejoins (no Nakama on the path): 40/40, 79/79 and 160/160 rejoined; rejoin
 | 1 | Nakama mean share (3.2 b) 8-60 ms | residuals -6.34 to -41.82 ms in every cell, Nakama and control alike | **WRONG (method)**: `join` (KCP dial to `MsgJoinTokenResp`) and `in_world` (`MsgJoinToken` sent to first snapshot) overlap, so the sum of phase means exceeds `login_total`, and the overlap varies with load (-7.7 to -12.0 ms in the three controls). The residual is not a gap, and its nak - pre difference (+3.79 ms at 25, -14.24 ms at 50) is not reported as a Nakama share |
 | 2 | `login_total` p50 difference 8-40 ms | +4.65 (25), -3.86 (50) ms | **WRONG**: Nakama's server-side cost is about 5-6 ms (5.3) and within control drift |
 | 3 | p99 difference <= 120 ms | -13.87 (25), +274.82 (50) | **WRONG at 50** |
-| 4 | Gateway auth `ok` p99 <= 10 / 25 ms, 100 % in `le=0.1` | 4.75-15.25 ms, 100 % | as expected (15.25 at 25 is one observation over the 10 ms row; the gate is unaffected) |
-| 5 | nak/pre auth p99 ratio <= 2 | 0.97, 0.99 | as expected |
+| 4 | Gateway auth `ok` p99 <= 10 / 25 ms, 100 % in `le=0.1` | 4.75-15.25 ms, 100 % | **WRONG at 25**: `g6n-nak-churn-p25-r1-20261223T102203Z` reads 15.25 ms against <= 10 ms (one observation of 65 in the 10-25 ms bucket); the other four valid `nak-*` cells read 4.75-4.94 ms and meet the row; 100 % in `le=0.1` as expected; the gate is unaffected |
+| 5 | nak/pre auth p99 ratio <= 2 | 0.97 (25 ramp), 3.13 (25 churn), 0.99 (50 ramp), 1.02 (50 churn), 1.02 (100 churn) | **WRONG at 25 churn**: 3.13 against `g6n-pre-ramp-p25-r1-20261223T101159Z` (one observation of 65, row 4); as expected in the other four valid cells. This also meets the falsifier of the second half of the hypothesis (3.3), so the hypothesis is marked WRONG for that half in one cell |
 | 6 | Login failures 0; churn rejoins all | 0; 279/279 | as expected |
 | 7 | Rejoin `login_total` p50 55-80 ms | 61.8-63.2 ms | as expected |
 | 8 | `pre-ramp` `login_total` p50 30-90 ms | 49.1-54.5 ms | as expected |
