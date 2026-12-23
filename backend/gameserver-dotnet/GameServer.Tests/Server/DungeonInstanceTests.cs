@@ -6,9 +6,11 @@ using GameServer.Agones;
 using GameServer.Net;
 using GameServer.Net.Transport;
 using GameServer.Observability;
+using GameServer.Persistence;
 using GameServer.Registry;
 using GameServer.Server;
 using GameServer.Tests.Infrastructure;
+using Shared.GameLogic.Components;
 
 namespace GameServer.Tests.Server;
 
@@ -507,6 +509,147 @@ public class DungeonInstanceTests
         Assert.False(h.Server.EverHadPlayer);
     }
 
+    // ── Decision 6 on the decision 7 return: MsgTransferMap out ──────────────
+
+    /// <summary>
+    /// The normal end of a run: the last party member sends <c>MsgTransferMap</c> home. A
+    /// transfer removes the entity outright and schedules no hold, so no hold expiry will
+    /// ever fire, and the join deadline does not apply to a pod that had a player. The
+    /// transfer path itself must therefore end the instance, exactly as a kick does.
+    ///
+    /// <para>The hold window is set far longer than the wait, so a shutdown here cannot
+    /// have come from a hold expiring: the transfer is the only cause left.</para>
+    /// </summary>
+    [Fact]
+    public async Task LastMemberTransferringOut_ShutsTheInstanceDown()
+    {
+        var agones = new RecordingAgonesSdk();
+        await using var h = await Harness.StartAsync(
+            mode: "dungeon", agones: agones, hold: TimeSpan.FromMinutes(5));
+
+        using var client = await h.JoinAsync("delver-home");
+        var resp = await Harness.TransferAsync(client, FallbackMapId);
+        Assert.True(resp.Ok, resp.Error);
+
+        await h.WaitForShutdownAsync();
+        Assert.Equal(1, agones.ShutdownCalls);
+        Assert.Equal(0, h.Server.PendingHolds);
+    }
+
+    /// <summary>
+    /// One member goes home while another is still in the instance: the pod must stay up
+    /// for the one still playing. When that member goes home too, the pod finishes.
+    /// </summary>
+    [Fact]
+    public async Task TransferOutWithAMemberStillConnected_DoesNotShutDown()
+    {
+        var agones = new RecordingAgonesSdk();
+        await using var h = await Harness.StartAsync(
+            mode: "dungeon", agones: agones, hold: TimeSpan.FromMinutes(5));
+
+        using var leaver = await h.JoinAsync("delver-leaver");
+        using var stayer = await h.JoinAsync("delver-stayer");
+
+        Assert.True((await Harness.TransferAsync(leaver, FallbackMapId)).Ok);
+        await h.WaitForAsync(() => h.Server.EntityCount == 1);
+
+        await h.AssertStaysUpAsync("the instance shut down with a member still connected");
+        Assert.Equal(0, agones.ShutdownCalls);
+
+        // The control in the other direction: the same pod does finish once the second
+        // member transfers out, so the assertion above is not about a pod that never stops.
+        Assert.True((await Harness.TransferAsync(stayer, FallbackMapId)).Ok);
+        await h.WaitForShutdownAsync();
+        Assert.Equal(1, agones.ShutdownCalls);
+    }
+
+    /// <summary>
+    /// A map server whose last player transfers to another map stays up: a quiet map is
+    /// not a finished one (ADR-2). This stops the first test passing against a server
+    /// that simply shuts down after any transfer.
+    /// </summary>
+    [Fact]
+    public async Task MapServerLastPlayerTransferringOut_DoesNotShutDown()
+    {
+        var agones = new RecordingAgonesSdk();
+        await using var h = await Harness.StartAsync(mode: "map", agones: agones);
+
+        using var client = await h.JoinAsync("wanderer-leaving");
+        Assert.True((await Harness.TransferAsync(client, "map_elsewhere")).Ok);
+        await h.WaitForAsync(() => h.Server.EntityCount == 0);
+
+        await h.AssertStaysUpAsync();
+        Assert.Equal(0, agones.ShutdownCalls);
+    }
+
+    /// <summary>
+    /// The refusals stay refusals on a dungeon: an empty map id, or the instance's own id,
+    /// leaves the player in place and the instance up.
+    /// </summary>
+    [Fact]
+    public async Task RefusedTransfers_LeaveThePlayerInPlaceAndTheInstanceUp()
+    {
+        var agones = new RecordingAgonesSdk();
+        await using var h = await Harness.StartAsync(mode: "dungeon", agones: agones);
+
+        using var client = await h.JoinAsync("delver-confused");
+
+        var empty = await Harness.TransferAsync(client, "");
+        Assert.False(empty.Ok);
+        Assert.Contains("map_id is required", empty.Error);
+
+        var own = await Harness.TransferAsync(client, "dungeon_test");
+        Assert.False(own.Ok);
+        Assert.Contains("already on this map", own.Error);
+
+        Assert.Equal(1, h.Server.EntityCount);
+        Assert.False(h.Server.ShutdownStarted);
+        Assert.Equal(0, agones.ShutdownCalls);
+    }
+
+    /// <summary>
+    /// The save at the boundary on the way out (ADR-26 decision 5). The transfer handler
+    /// forces a save before it removes the entity; on a dungeon that save is
+    /// <see cref="PlayerSaveScope.StatsOnly"/>: the HP the run cost
+    /// is written, and the origin map's id and coordinates stay as the origin map left
+    /// them, so the return join restores the player where they stood.
+    ///
+    /// <para><c>DungeonPersistenceTests</c> covers the saver in isolation; this covers the
+    /// host's own transfer path, which is the save the return depends on.</para>
+    /// </summary>
+    [Fact]
+    public async Task TransferOutOfADungeon_SavesHpOnly_LeavingTheOriginRowIntact()
+    {
+        const string userId = "delver-saved";
+        const float originX = 42.5f, originY = -17.25f;
+        var store = new MemoryPlayerStore();
+        await store.SavePlayerAsync(
+            new PlayerState(userId, originX, originY, 100, 100, FallbackMapId), default);
+
+        await using var h = await Harness.StartAsync(
+            mode: "dungeon", hold: TimeSpan.FromMinutes(5), playerStore: store);
+
+        using var client = await h.JoinAsync(userId);
+
+        // Damage inside the dungeon, and a position far from the origin one.
+        h.Server.World.UpdateComponents(w =>
+        {
+            var hd = w.Resolve(userId);
+            w.HealthOf(hd).Hp = 60;
+            w.PositionOf(hd).Value = new Vec2(-400f, 380f);
+        });
+
+        Assert.True((await Harness.TransferAsync(client, FallbackMapId)).Ok);
+        await h.WaitForAsync(() => h.Server.EntityCount == 0);
+
+        var row = await store.LoadPlayerAsync(userId, default);
+        Assert.NotNull(row);
+        Assert.Equal(60, row!.Hp);
+        Assert.Equal(FallbackMapId, row.MapId);
+        Assert.Equal(originX, row.X);
+        Assert.Equal(originY, row.Y);
+    }
+
     // ── Harness ─────────────────────────────────────────────────────────────
 
     private sealed class Harness : IAsyncDisposable
@@ -526,7 +669,8 @@ public class DungeonInstanceTests
             TimeSpan? hold = null,
             string? mapId = null,
             TimeSpan? joinDeadline = null,
-            TimeProvider? joinClock = null)
+            TimeProvider? joinClock = null,
+            IPlayerStore? playerStore = null)
         {
             string effectiveMapId = mapId ?? (mode == "dungeon" ? "dungeon_test" : "map_test");
             var options = new ServerOptions
@@ -542,6 +686,7 @@ public class DungeonInstanceTests
                 HoldTtl = hold ?? ShortHold,
                 DungeonJoinDeadline = joinDeadline ?? ServerOptions.DefaultDungeonJoinDeadline,
                 JoinDeadlineClock = joinClock,
+                PlayerStore = playerStore,
                 SaveInterval = TimeSpan.FromHours(1),
                 AgonesSdk = agones,
                 ServerRegistry = registry,
@@ -585,6 +730,32 @@ public class DungeonInstanceTests
             var resp = WireProtocol.GetPayload<JoinTokenResponse>(reply!);
             Assert.True(resp.Ok, resp.Error);
             return client;
+        }
+
+        /// <summary>
+        /// Send <c>MsgTransferMap</c> on a joined client and return the reply, skipping the
+        /// snapshots the tick loop pushes in between (a reply is not guaranteed to be the
+        /// next frame on the wire; see <c>TransferMapTests.ReadUntilAsync</c>).
+        /// </summary>
+        public static async Task<TransferMapResponse> TransferAsync(KcpTestClient client, string mapId)
+        {
+            var stream = client.GetStream();
+            var req = WireProtocol.NewEnvelope(
+                MsgType.TransferMap, new TransferMapRequest { MapId = mapId }, WireEncoding.Json);
+            await stream.WriteAsync(WireProtocol.Encode(req));
+            await stream.FlushAsync();
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            while (true)
+            {
+                var env = await WireProtocol.DecodeAsync(stream, cts.Token);
+                Assert.NotNull(env);
+                if (env!.Type == (byte)MsgType.TransferMapResp)
+                    return WireProtocol.GetPayload<TransferMapResponse>(env);
+                Assert.True(
+                    env.Type is (byte)MsgType.Snapshot or (byte)MsgType.Pong or (byte)MsgType.Resync,
+                    $"unexpected message type {env.Type} while waiting for TransferMapResp");
+            }
         }
 
         /// <summary>Poll until <paramref name="predicate"/> holds, or fail loudly.</summary>
