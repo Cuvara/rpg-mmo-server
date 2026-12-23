@@ -12,7 +12,7 @@ All times are UTC on 2026-12-23.
 
 | System | Source | Commit | Image tag on the VM | State |
 |---|---|---|---|---|
-| Game stack (gateway, game servers map_01 and map02, Nakama plugin) | rpg-mmo-server `origin/develop` | `fe029dd4cba4` | `rpg-mmo/*:dev` (manual stack) and `rpg-mmo/*:fe029dd4cba4…` (CD stack) | Already current at task start; **not redeployed** |
+| Game stack (gateway, game servers map_01 and map02, Nakama plugin) | rpg-mmo-server `origin/develop` | `fe029dd4cba4` | `rpg-mmo/*:dev` (manual stack) and `rpg-mmo/*:fe029dd4cba450170b63102b1afff2760839e8bb` (CD stack, full 40-character sha) | Already current at task start; **not redeployed** |
 | Nakama | upstream | `heroiclabs/nakama:3.40.0` | same | unchanged |
 | StudioHub API and console | StudioHub `origin/main` | `a3c75a8f4d57` | `studio-os/api:s12-a3c75a8f4d57`, `studio-os/console:s12-a3c75a8f4d57` | Redeployed (was a 2026-12-20 build `l13-6d05ac6f1605`) |
 | StudioHub public site | StudioHub `origin/main` | `a3c75a8f4d57` | `studio-os/site:s12-a3c75a8f4d57` | **New**: first deployment of the site on this VM |
@@ -24,9 +24,15 @@ admitted and counted. A client pinned to an older SGL release that sends its id 
 
 ### S11 AI agent kit: not deployed
 
-The S11 branches (`feat/agents/s11-ai-agent-kit`) were not merged into `main` in time. StudioHub's S11 branch
-also conflicted with `main` in the hosting contract, so it was not deployed. The hub and the control plane share
-that contract, so both systems run `main`; they were not mixed across branches. The S11 pages are therefore **not
+The task plan asked for the S11 branches (`feat/agents/s11-ai-agent-kit`) on the VM. They were not deployed, by
+decision of the parent run lead `run_0e6af5fc4cc9` at about 05:23Z: "S11 will not be merged by 06:00Z: use
+main+main and S11 branch screenshots labelled UNMERGED".
+
+- Deploying both S11 branches was rejected. At decision time they lacked 43 (StudioHub) and 83 (hosting-platform)
+  commits of `main`, among them the `/privacy` and `/dpa` pages.
+- Merging `main` into StudioHub's S11 branch conflicts in the hosting contract. That merge was in progress in the
+  S11 lane and not ready by the 06:00Z cut-off.
+- The hub and the control plane share that contract, so both run `main`; they were not mixed across branches. The S11 pages are therefore **not
 deployed: S11 branch not yet reconciled with main**. `/docs/ai-agents`, `/llms.txt` and the console agent-token
 page are absent on the VM. The walkthrough shows them from a local or preview run labelled UNMERGED.
 
@@ -85,7 +91,8 @@ External HTTP checks, run from outside the VM (the operator workstation) after t
 | `https://site.<vm-host>/terms` | 200 |
 | `https://site.<vm-host>/privacy` | 200 |
 | `https://site.<vm-host>/dpa` | 200 |
-| `https://site.<vm-host>/docs`, `/docs/ai-agents`, `/llms.txt` | 404: S11 pages, not deployed (see above) |
+| `https://site.<vm-host>/docs/ai-agents`, `/llms.txt` | 404: S11 pages, not deployed (see above) |
+| `https://site.<vm-host>/docs` | 404: no `/docs` index route exists on `main` or on the S11 branch |
 
 ## Remote smoke
 
@@ -97,7 +104,8 @@ Each run was `nightly-remote-smoke.yml`, started by `workflow_dispatch` on `deve
 | 51259879964 | 05:50Z (after the recreate) | `fe029dd4` | success | 5 | 0 | 5 |
 
 The PASS steps are `nakama_health`, `device_auth`, `gateway_token_rpc`, `gateway_auth` and `gameserver_join`.
-`gameserver_join` is the KCP join with sealed transport and 16 snapshots (2 keyframes, 14 deltas). The SKIP steps
+`gameserver_join` is the KCP join with sealed transport: 16 snapshots in each run (run 51237827662: 2 keyframes and 14 deltas; run 51259879964: 1
+keyframe and 15 deltas). The SKIP steps
 are `nakama_account`, `nakama_profile`, `gamestate_migrations`, `gamestate_player_row` and `gamestate_reload`.
 They need database access, which the remote smoke turns off with `SMOKE_SKIP_DB`.
 
@@ -109,7 +117,7 @@ login requires MFA.
 
 - Organisation slug `s12-demo` ("S12 Demo Studio"), tenant link `s12-demo`, terms and DPA versions
   `draft-2026-12`.
-- Owner `demo.owner`, role `org_owner`, customer account with no staff role and no MFA. The generated temporary
+- One owner account, role `org_owner` (its login name is in the run lead's private state), customer account with no staff role and no MFA. The generated temporary
   password was replaced at first sign-in, so the password-change gate is cleared.
 - The credentials are kept only in a mode-600 file in the hub's secrets directory on the VM and in the run lead's
   private state. They are not in this repository.
@@ -129,8 +137,10 @@ the repository variable `DEPLOY_HOLD_FILE`.
 
 - At 02:54Z the VM was held by another lane (`s8-k3-eng-gaps/backup-launch-host`). This task waited until that
   hold was cleared, at about 03:24Z.
-- Hold 1 was meant to stay in place for the whole demo. It was cleared early because a deploy hold also pauses
-  the self-hosted CI runners (`ci-runner-gate`), which blocked CI for every lane.
+- The plan asked for a hold that stays in place through the demo. The parent run lead `run_0e6af5fc4cc9` waived
+  that at about 03:35Z ("URGENT: release the VM hold while idle"). A standing hold pauses the self-hosted CI
+  runners through `ci-runner-gate`, so it blocks CI for every lane. Hold 1 was cleared at once, and hold 2 was
+  taken only for the recreate.
 - Hold 2 covered only the hub and control-plane recreate.
 - No CD run was in flight at either hold. The last `cd.yml` run was 51217660333, success, on `fe029dd4`.
 - **No hold is in place now.**
@@ -148,7 +158,8 @@ Use these windows as planned load and planned downtime in the R8 addendum.
 | 05:37:24Z to 05:37:50Z | Redeploy downtime | StudioHub API, console, site | API and console recreated; the site started for the first time; Caddy reloaded its configuration |
 | 05:38:31Z to 05:38:34Z | Redeploy downtime | Hosting-platform control plane | container recreated; its database was not restarted |
 | none | Redeploy downtime | Game stack (both projects) | not redeployed; game servers, gateway, Nakama, PostgreSQL and Redis kept running |
-| 04:45Z to 12:00Z | Planned demo load | Game stack, StudioHub, site | client capture, console walkthrough and smoke runs; light and interactive, not a load test |
-| 06:30Z to 08:30Z | Quiet gap inside the demo window | whole VM | the s14 `g1-cpu-shapes` lane has the VM: no demo load and no deploy |
+| 04:45Z to 06:30Z | Planned demo load | Game stack, StudioHub, site | client capture, console walkthrough and smoke runs; light and interactive, not a load test |
+| 06:30Z to 08:30Z | Quiet, no demo load | whole VM | the s14 `g1-cpu-shapes` lane has the VM: no demo load and no deploy |
+| 08:30Z to 12:00Z | Planned demo load | Game stack, StudioHub, site | as 04:45Z to 06:30Z, including the owner demo |
 
 The two smoke runs (03:28Z and 05:50Z) are each under one minute of single-client traffic.
