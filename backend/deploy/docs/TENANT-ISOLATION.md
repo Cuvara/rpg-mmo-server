@@ -146,6 +146,14 @@ Exit codes of `noisy-neighbour.sh`: `0` PASS (nothing FAILed and nothing NOT_MEA
 
 A PASS from one run on one scratch host does not prove isolation under production load. r3 FAILed on end-to-end database probe latency; r4 resolved that for the harness path: the persistent in-container probes passed in every phase and the exec-only controls rose with the old probes. r4 measured idle B in 20-sample bursts at the default limits. The optional second arm with explicit CPU limits on A was not run (`*_CPU_LIMIT` keys are copied from the env template and used by compose, so it is possible), and no tenant I/O-limit setting exists, so none was tried; that is a finding, and the tenant scripts were not changed. A future run should add a loaded-B workload and fix thresholds before measurement.
 
+## Host ports across tenant trees
+
+The static `ports` check compares two env files, and the allocator in `tenant/provision-tenant.sh` reads only its own tree's registry (`tenant/state/tenants.tsv`) plus `environments.tsv`. Two tenant trees with separate registries on one Docker host cannot see each other's blocks there. In the s12 drill a fresh provision chose slot 0 while another tree's tenant containers published ports 20000 to 20010, and `preflight-isolation.sh` (check 3) refused it correctly.
+
+The allocator now also consults the live host for a fresh block (and for the stored block of `--reuse-secrets` when the tenant has no registry row): host ports published by running containers (`docker ps`, `docker port`) and TCP and UDP listeners from `ss -ltun`. Ports held by containers of the tenant's own compose project never count. A slot with any other held port is skipped (`Live port check: skipped slot N (port P held on this host)`). Under `--apply` the check fails closed when Docker is unavailable; `TENANT_PORT_CHECK=skip` bypasses it explicitly. Details: [TENANTS.md, Live host ports](TENANTS.md#live-host-ports).
+
+This only steers the allocator. `preflight-isolation.sh` stays the authority on ports and container names and still runs before anything is written; a port taken between allocation and start is still refused there. Two tenant trees on one host also need distinct tenant ids, because the container names `rpgt-<id>-*` would collide (the preflight checks container names).
+
 ## Known gaps
 
 A compose-per-tenant setup on one host separates names, networks, volumes, credentials and cgroup limits. It cannot close the gaps below. The harness does not measure them away, and a PASS does not cover them.

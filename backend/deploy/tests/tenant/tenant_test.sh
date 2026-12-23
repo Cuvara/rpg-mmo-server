@@ -29,8 +29,9 @@ mkdir "$WORK/bin" "$WORK/pytools" || exit 1
 # The shim records every call (docker.log: arguments; docker-callers.log: calling
 # script; docker-calls.log: caller, working directory, arguments) and answers from
 # fixture files: docker-ps.out for `ps`, volumes-<project>.out for `volume ls`,
-# compose-ps.out for `compose ... ps`. docker-fail, volume-fail and compose-fail
-# make the matching command fail.
+# compose-ps.out for `compose ... ps`, port-<container>.out for `port <container>`
+# and project-<container>.out for the compose-project label `inspect`. docker-fail,
+# volume-fail and compose-fail make the matching command fail.
 cat > "$WORK/bin/docker" <<'SHIM'
 #!/usr/bin/env bash
 w=$TENANT_DOCKER_WORK caller=${TENANT_DOCKER_CALLER:-unknown}
@@ -56,6 +57,9 @@ case "${1:-}" in
             done
         fi
         cat "$w/docker-ps.out" ;;
+    port)
+        file=$w/port-${2:-}.out
+        [[ ! -f $file ]] || cat "$file" ;;
     volume)
         if [[ ${2:-} == inspect ]]; then
             file=$w/label-${!#}.out
@@ -76,6 +80,13 @@ case "${1:-}" in
             esac
         done ;;
     inspect)
+        # Exactly the live-port owner lookup; the anonymous-volume mount lookup
+        # also names the project label and must reach its own fixture below.
+        if [[ ${2:-} == --format && ${3:-} == '{{index .Config.Labels "com.docker.compose.project"}}' ]]; then
+            file=$w/project-${!#}.out
+            [[ ! -f $file ]] || cat "$file"
+            exit 0
+        fi
         if [[ -e $w/anonymous-fixtures && ${2:-} == --format ]]; then
             cat "$w/mounts-${!#}.out"; exit $?
         fi
@@ -103,6 +114,15 @@ esac
 exit 0
 SHIM
 chmod +x "$WORK/bin/docker" || exit 1
+# The live port check reads `ss -ltun`: answer from ss.out so host listeners
+# never leak into the allocation under test.
+: > "$WORK/ss.out"
+cat > "$WORK/bin/ss" <<'SHIM'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/ss.log"
+cat "$TENANT_DOCKER_WORK/ss.out"
+SHIM
+chmod +x "$WORK/bin/ss" || exit 1
 # Ownership is an offline contract: never chown fixture keys away from the test
 # operator (snapshots must remain readable). Record the exact owner request and
 # exercise both root and non-root paths, without using the host's sudo policy.
@@ -359,10 +379,11 @@ force_deprovision() {
     rm -f -- "$WORK/docker-fail"
     if [[ $mode == containers ]]; then
         printf 'rpg-t-%s-gateway-1\nrpg-t-%s-redis-1\n' "$id" "$id" > "$WORK/docker-ps.out"
-    else
-        : > "$WORK/docker-fail"
     fi
+    # Provision --apply fails closed without docker ps (live port check), so
+    # Docker fails only for the deprovision under test.
     apply_tenant "$id" || return 1
+    if [[ $mode != containers ]]; then : > "$WORK/docker-fail"; fi
     awk -F '\t' -v id="tenant-$id" '$1 != id' "$TENANT_STATE_DIR/tenants.tsv" > "$WORK/force-remaining.tsv"
     before=$(sha256sum "$TENANT_STATE_DIR/env/bravo.env")
     expect_exit 0 bash "$DEPROVISION" --force "$id" --apply || return 1
@@ -387,7 +408,7 @@ docker_calls_read_only() {
     while IFS=$'\t' read -r caller cwd args; do
         case "$caller" in
             "$PROVISION")
-                printf '%s\n' "$args" | grep -Eq '^(volume ls -q --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+|compose .* config --(environment|format json))$' || return 1 ;;
+                printf '%s\n' "$args" | grep -Eq '^(volume ls -q --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+|compose .* config --(environment|format json)|ps --format \{\{\.Names\}\}|port [A-Za-z0-9_.-]+|inspect --format \{\{index \.Config\.Labels "com\.docker\.compose\.project"\}\} [A-Za-z0-9_.-]+)$' || return 1 ;;
             "$DEPROVISION")
                 printf '%s\n' "$args" | grep -Eq '^(ps -a --filter label=com\.docker\.compose\.project=rpg-t-[a-z0-9-]+ --format \{\{\.Names\}\}|inspect --format .* rpg-t-[a-z0-9-]+)$' || return 1 ;;
             *) printf '    unexpected docker caller: %s\n' "$caller"; return 1 ;;
@@ -542,7 +563,11 @@ refused() {
     [[ $before == "$after" && ! -d $TENANT_STATE_DIR/.lock ]] || { printf '    state changed or lock left behind\n'; return 1; }
     grep -Eq -- "$pattern" "$WORK/stderr" || { printf '    stderr lacks /%s/: %s\n' "$pattern" "$(cat "$WORK/stderr")"; return 1; }
 }
-reset_docker() { rm -f -- "$WORK/docker-fail" "$WORK/volume-fail" "$WORK/compose-fail"; : > "$WORK/docker-ps.out"; }
+reset_docker() {
+    rm -f -- "$WORK/docker-fail" "$WORK/volume-fail" "$WORK/compose-fail" "$WORK"/port-*.out "$WORK"/project-*.out
+    : > "$WORK/docker-ps.out"
+    : > "$WORK/ss.out"
+}
 make_retired() {
     reset_docker
     apply_tenant "$1" && expect_exit 0 bash "$DEPROVISION" "$1" --apply
@@ -1085,6 +1110,96 @@ volume_check_unavailable() {
     (( rc == 0 )) || return 1
     TENANT_VOLUME_CHECK=bogus refused 'TENANT_VOLUME_CHECK must be auto or skip' vcheck --apply
 }
+# Live host port check. Each case uses a private state dir and the stock
+# environments.tsv, so slot 0 (20000-20017) is free in every registry and only
+# the live check can move the allocation. The fixtures model the s12 incident:
+# another tenant tree's containers publish slot 0 from their own registry.
+live_case() {
+    local rc
+    cp -- "$WORK/docker-ps.out" "$WORK/docker-ps.saved" && cp -- "$WORK/ss.out" "$WORK/ss.saved" || return 1
+    reset_docker
+    export TENANT_STATE_DIR=$WORK/live-$1 TENANT_ENVIRONMENTS_TSV=$WORK/live-environments.tsv
+    cp -- "$DEPLOY/environments.tsv" "$TENANT_ENVIRONMENTS_TSV" || return 1
+    shift
+    "$@"
+    rc=$?
+    reset_docker
+    mv -- "$WORK/docker-ps.saved" "$WORK/docker-ps.out" && mv -- "$WORK/ss.saved" "$WORK/ss.out" || return 1
+    return $rc
+}
+# A container of another compose project publishes 20000/tcp and 20002/udp.
+live_foreign_container() {
+    printf 'rpgt-bklaunch-gateway-1\n' > "$WORK/docker-ps.out"
+    printf '8000/tcp -> 0.0.0.0:20000\n8000/tcp -> [::]:20000\n9000/udp -> 0.0.0.0:20002\n' > "$WORK/port-rpgt-bklaunch-gateway-1.out"
+    printf 'rpg-t-bklaunch\n' > "$WORK/project-rpgt-bklaunch-gateway-1.out"
+    # Its docker-proxy listeners, as ss reports them.
+    printf 'Netid State Recv-Q Send-Q Local Address:Port Peer Address:Port\ntcp LISTEN 0 4096 0.0.0.0:20000 0.0.0.0:*\nudp UNCONN 0 0 0.0.0.0:20002 0.0.0.0:*\n' > "$WORK/ss.out"
+}
+live_foreign_skips() {
+    local id=lp-foreign
+    live_foreign_container
+    expect_exit 0 bash "$PROVISION" $id || return 1
+    [[ ! -e $TENANT_STATE_DIR ]] &&
+        grep -Fxq 'Live port check: skipped slot 0 (port 20000 held on this host)' "$WORK/stdout" &&
+        grep -Fxq 'Slot: 1' "$WORK/stdout" && grep -q '^Ports: gateway:20100 ' "$WORK/stdout" || return 1
+    expect_exit 0 bash "$PROVISION" $id --apply || return 1
+    grep -Fxq 'Live port check: skipped slot 0 (port 20000 held on this host)' "$WORK/stdout" &&
+        [[ $(ports_for $id) == 20100,* && $(env_value $id GATEWAY_CONTAINER_PORT) == 20100 ]] || return 1
+    # The query reads every running container's published ports, once each.
+    grep -Fxq 'ps --format {{.Names}}' "$TENANT_DOCKER_LOG" &&
+        grep -Fxq 'port rpgt-bklaunch-gateway-1' "$TENANT_DOCKER_LOG"
+}
+live_own_project_reuse() {
+    local id=lp-own ports_before
+    apply_tenant $id || return 1
+    ports_before=$(ports_for $id)
+    [[ $ports_before == 20000,* ]] || { printf '    precondition: %s did not get slot 0\n' "$id"; return 1; }
+    expect_exit 0 bash "$DEPROVISION" $id --apply || return 1
+    [[ -z $(ports_for $id) ]] || return 1
+    # The tenant's own containers still publish its stored block.
+    printf 'rpgt-lp-own-gateway-1\n' > "$WORK/docker-ps.out"
+    printf '8000/tcp -> 0.0.0.0:20000\n9000/udp -> 0.0.0.0:20002\n' > "$WORK/port-rpgt-lp-own-gateway-1.out"
+    printf 'tcp LISTEN 0 4096 0.0.0.0:20000 0.0.0.0:*\nudp UNCONN 0 0 0.0.0.0:20002 0.0.0.0:*\n' > "$WORK/ss.out"
+    # Control arm: the same container under another compose project is foreign.
+    printf 'rpg-t-other\n' > "$WORK/project-rpgt-lp-own-gateway-1.out"
+    expect_exit 0 bash "$PROVISION" $id --reuse-secrets || return 1
+    grep -Fxq 'Live port check: stored block 20000 not reused (port 20000 held on this host)' "$WORK/stdout" &&
+        grep -Fxq 'Slot: 1' "$WORK/stdout" || return 1
+    printf 'rpg-t-lp-own\n' > "$WORK/project-rpgt-lp-own-gateway-1.out"
+    expect_exit 0 bash "$PROVISION" $id --reuse-secrets --apply || return 1
+    [[ $(ports_for $id) == "$ports_before" ]] && ! grep -q '^Live port check:' "$WORK/stdout"
+}
+live_docker_failure() {
+    local id=lp-fail
+    : > "$WORK/docker-fail"
+    refused '^tenant: Cannot check live host ports: docker ps failed or Docker is unavailable \(TENANT_PORT_CHECK=skip explicitly bypasses this check\)$' $id --apply || return 1
+    [[ -z $(snapshot) && ! -e $TENANT_STATE_DIR/tenants.tsv ]] || return 1
+    # A dry run keeps the registry-only allocation and warns on stderr.
+    expect_exit 0 bash "$PROVISION" $id || return 1
+    grep -Fxq 'WARNING: Cannot check live host ports: docker ps failed or Docker is unavailable.' "$WORK/stderr" &&
+        grep -Fxq 'Slot: 0' "$WORK/stdout"
+}
+live_check_skip() {
+    local id=lp-skip calls
+    live_foreign_container
+    calls=$(grep -c '^ps --format' "$TENANT_DOCKER_LOG")
+    TENANT_PORT_CHECK=skip expect_exit 0 bash "$PROVISION" $id --apply || return 1
+    grep -Fxq 'Live port check: skipped (TENANT_PORT_CHECK=skip)' "$WORK/stdout" &&
+        [[ $(ports_for $id) == 20000,* && $(grep -c '^ps --format' "$TENANT_DOCKER_LOG") == "$calls" ]] || return 1
+    : > "$WORK/docker-fail"
+    TENANT_PORT_CHECK=skip expect_exit 0 bash "$PROVISION" lp-skip-nodocker --apply || return 1
+    [[ $(ports_for lp-skip-nodocker) == 20100,* ]] || return 1
+    TENANT_PORT_CHECK=bogus refused 'TENANT_PORT_CHECK must be auto or skip' lp-skip-bogus --apply
+}
+live_ss_listener() {
+    local id=lp-ss
+    # Non-docker listeners only: TCP on slot 0 and UDP inside slot 1.
+    printf 'Netid State Recv-Q Send-Q Local Address:Port Peer Address:Port\ntcp LISTEN 0 128 0.0.0.0:20000 0.0.0.0:*\nudp UNCONN 0 0 [::]:20102 [::]:*\n' > "$WORK/ss.out"
+    expect_exit 0 bash "$PROVISION" $id --apply || return 1
+    grep -Fxq 'Live port check: skipped slot 0 (port 20000 held on this host)' "$WORK/stdout" &&
+        grep -Fxq 'Live port check: skipped slot 1 (port 20102 held on this host)' "$WORK/stdout" &&
+        [[ $(ports_for $id) == 20200,* ]] && grep -Fxq -- '-ltun' "$WORK/ss.log"
+}
 lock_held_fails_fast() {
     local before start elapsed
     mkdir -p "$TENANT_STATE_DIR" && mkdir "$TENANT_STATE_DIR/.lock" || return 1
@@ -1232,7 +1347,7 @@ run_case 'deprovision apply removes only selected tenant' cleanup_one
 run_case 'first-fit reuses deprovisioned slot' reuse_slot
 run_case 'deprovision unknown tenant exits 1' expect_exit 1 bash "$DEPROVISION" unknown
 run_case 'reserved environment registry remains byte-identical' cmp -s "$WORK/environments.before" "$TENANT_ENVIRONMENTS_TSV"
-run_case 'provision only runs volume ls; deprovision only runs the read-only project ps' docker_calls_read_only
+run_case 'provision only runs volume ls and live port reads; deprovision only runs the read-only project ps' docker_calls_read_only
 run_case 'commented template limits become uncommented tenant defaults' fixture_limits commented
 run_case 'repeated CRLF limit assignments use the final value exactly once' fixture_limits repeated
 run_case 'missing template limits fail closed without state changes' fixture_limits missing
@@ -1266,6 +1381,11 @@ run_case 'a pruned-env tombstone refuses --reuse-secrets and a fresh provision r
 run_case 're-provision refuses when only a retired env file exists' retired_only_refused
 run_case 're-provision refuses when only Docker volumes exist, with or without --reuse-secrets' volumes_only_refused
 run_case 'volume check failure: dry run warns, --apply refuses, TENANT_VOLUME_CHECK=skip bypasses' volume_check_unavailable
+run_case 'live port check: a foreign container publishing slot 0 moves a fresh provision to slot 1 (dry run and --apply)' live_case foreign live_foreign_skips
+run_case 'live port check: own-project containers never count as foreign; --reuse-secrets keeps the stored block' live_case own live_own_project_reuse
+run_case 'live port check: docker ps failure refuses --apply and writes nothing; dry run warns' live_case fail live_docker_failure
+run_case 'live port check: TENANT_PORT_CHECK=skip restores the registry-only allocation' live_case skip live_check_skip
+run_case 'live port check: non-docker TCP and UDP listeners from ss move the allocation' live_case ss live_ss_listener
 run_case '--reuse-secrets with no existing state refuses: nothing to reuse' refused 'nothing to reuse' brandnew --reuse-secrets --apply
 run_case '--reuse-secrets dry run with no existing state refuses too' refused 'nothing to reuse' brandnew --reuse-secrets
 run_case '--reuse-secrets on a registered tenant keeps secrets, ports and registry byte-identical' reuse_registered

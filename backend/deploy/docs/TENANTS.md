@@ -103,7 +103,7 @@ or invalid id. The tenant id rules are in [Identity derivation](#identity-deriva
 
 | Verb | Flags | Writes state | Runs Docker | Takes lock | Exit `1` when |
 |------|-------|--------------|-------------|------------|---------------|
-| `provision <id>` | `--tier starter\|standard` (default `starter`), `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls`, `--no-sealed` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls` (read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; no `sudo -n chown` for the key without `--no-tls`; no free port block; preflight failed; template limits missing or empty; volume check failed under `--apply`; lock timeout |
+| `provision <id>` | `--tier starter\|standard` (default `starter`), `--apply`, `--reuse-secrets`, `--tls-host <host>` (repeatable), `--no-tls`, `--no-sealed` | Only with `--apply`: env file, registry row, certificate directory | `docker volume ls`; for the [live port check](#live-host-ports) `docker ps --format {{.Names}}`, `docker port` and `docker inspect` of each container, and `ss -ltun` (all read only) | With `--apply` | Existing state without `--reuse-secrets`; nothing to reuse; stored secret missing; no stored env file; stored certificate or key missing, empty or unreadable on reuse; no `sudo -n chown` for the key without `--no-tls`; no free port block (registry or live); preflight failed; template limits missing or empty; volume check failed under `--apply`; live port check failed under `--apply` (`Cannot check live host ports: docker ps failed or Docker is unavailable`); lock timeout |
 | `deprovision <id>` | `--apply`, `--force`, `--firewall aws-sg` | Only with `--apply`: removes row, retires env file and certificate directory, removes the tenant's recorded anonymous volumes and their ledger | `docker ps -a` (read only) with `--apply` unless `--force`; `docker volume inspect` and `docker volume rm` of recorded anonymous volumes only | With `--apply` | Tenant not registered; containers still exist or `docker ps` failed (without `--force`); `state/retired/<id>.tls` already exists; firewall revoke failure with `--firewall aws-sg`; lock timeout |
 | `endpoint <id>` | `--host <public-dns-or-ip>` or `--close`, `--apply`, `--firewall aws-sg` | Only with `--apply`: `TENANT_PUBLIC_HOST` and `GAMESERVER_PUBLIC_ADDR` in the env file | No (`aws ec2 *-security-group-ingress` only with `--apply --firewall aws-sg`) | With `--apply` | Tenant not registered; invalid host, group id, CIDR or region; `--firewall aws-sg --apply` without `TENANT_FIREWALL_SG_ID` or without the AWS CLI; an AWS error other than duplicate/not-found (env changes stay); lock timeout |
 | `list` | `--json` | No | No | No | Malformed registry row |
@@ -242,7 +242,10 @@ never regenerated silently.
 - Port block: if the registry row still exists, its ports are kept and no second row is
   appended (only the env file is rewritten). Without a row, the ports in the stored file
   are kept when all 18 form a free block against `environments.tsv`, the registry and
-  the reserved list; otherwise the lowest free block is allocated.
+  the reserved list, and no port of it is [held on this host](#live-host-ports) by anything
+  other than the tenant's own compose project; otherwise the lowest free block is allocated
+  (the plan says `Live port check: stored block <base> not reused (port <p> held on this host)`
+  when the live check moved it).
 - `GAME_DB_URL` and `GAMESERVER_PUBLIC_ADDR` are recomputed from the chosen ports and the
   reused password. If `TENANT_PUBLIC_HOST` is present in the live or retired env file, it is
   kept and the game address becomes `<stored-host>:<chosen-base+2>`, even if the block moves.
@@ -1340,6 +1343,42 @@ Reserved set:
 - the `stack.sh --scratch` ports: 6432 6433 7379 8349 8350 8351 9500 9000 9300 9502 9501 4100
 - the `docker-compose.override.yml` host ports: 8000 9000 9002 9101 9103
 - the k3d range 7000 to 7100
+- for a fresh block only: every port [held on this host right now](#live-host-ports)
+
+### Live host ports
+
+The registry only knows the tenants of its own tree (`tenant/state/tenants.tsv`). Two tenant
+trees with separate registries can run on one Docker host, and then each allocator would see
+the other's block as free. That is what failed in the s12 drill: a fresh provision picked slot 0
+while another tree's tenant containers published 20000 to 20010, and the
+[preflight](#preflight) refused it (`port 20000 (gateway) is published by container ...`).
+
+So a fresh allocation also skips every slot with a port that is taken on this host now:
+
+- host ports published by running containers (`docker ps --format {{.Names}}`, then
+  `docker port <name>`, the host port after the last colon, as the preflight parses it);
+- TCP and UDP listeners from `ss -ltun` (column 5, the port after the last colon or dot), when
+  `ss` exists.
+
+Ports published by containers whose `com.docker.compose.project` label is the tenant's own project
+(`rpg-t-<id>`) never count, and neither do their `docker-proxy` listeners in the `ss` list.
+A container without that label counts as foreign. The check applies to the fresh first-fit loop
+and to the stored block of `--reuse-secrets`; a tenant that still has a registry row keeps its
+block unchanged (its own containers hold it). Each skipped slot prints one line, port numbers only:
+
+```text
+Live port check: skipped slot 0 (port 20000 held on this host)
+```
+
+Failure is closed: when Docker is missing or `docker ps` fails, a dry run prints
+`WARNING: Cannot check live host ports: docker ps failed or Docker is unavailable.` on stderr and
+allocates from the registries alone; `--apply` refuses with exit `1` and writes nothing.
+`TENANT_PORT_CHECK=skip` bypasses the check explicitly and prints
+`Live port check: skipped (TENANT_PORT_CHECK=skip)` (offline harnesses with a Docker stub do this).
+
+The live check only steers the allocator. `preflight-isolation.sh` stays the authority on ports and
+names, and still runs before anything is written. Two tenant trees on one host also need distinct
+tenant ids: the container names `rpgt-<id>-*` would collide, and the preflight checks them.
 
 ## Standard tier: two map servers
 
@@ -1984,6 +2023,7 @@ Agones fleets are open. SECURITY.md has the exact list.
 | `TENANT_PREFLIGHT` | `auto` (run preflight); `skip` to omit |
 | `TENANT_LOCK_TIMEOUT` | `30` seconds to wait for the state lock; integer `>= 0`, `0` fails at once |
 | `TENANT_VOLUME_CHECK` | `auto` (query `docker volume ls`); `skip` bypasses the existing-volume check |
+| `TENANT_PORT_CHECK` | `auto` (a fresh or reused-without-row port block skips ports held on this host, see [Live host ports](#live-host-ports)); `skip` allocates from the registries alone. Any other value exits `1` |
 | `TENANT_DEPLOY_TIMEOUT` | `120` seconds to wait for health per game server service (`deploy`); integer `>= 1` |
 | `TENANT_DEPLOY_POLL` | `2` seconds between health polls; integer `>= 0`, `0` checks once without waiting |
 | `TENANT_SMOKE_TIMEOUT` | `120` seconds for the smoketest (`deploy`); integer `>= 1` |
