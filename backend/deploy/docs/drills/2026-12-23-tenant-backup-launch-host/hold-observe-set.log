@@ -1,0 +1,10 @@
+2026-12-23T05:48:15.891Z
+absent /var/lib/rpg-deploy-control/deploy-hold
+absent /home/gha-runner/deploy-hold
+{"action": "set", "time": "2026-12-23T05:48:15.945624+00:00", "path": "/var/lib/rpg-deploy-control/deploy-hold", "owner": "backup-launch-host", "task": "s8-k3-eng-gaps/backup-launch-host", "expires": "2026-12-23T07:18:15Z", "mode": "0o640", "readback_equal": true}
+set_exit=0
+owner=backup-launch-host
+task=s8-k3-eng-gaps/backup-launch-host
+expires=2026-12-23T07:18:15Z
+note=ctx_de7e00b30a39
+gha-runner:ubuntu 640

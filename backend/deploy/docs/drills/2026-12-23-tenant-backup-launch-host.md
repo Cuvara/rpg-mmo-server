@@ -253,26 +253,129 @@ address are not recorded.
 |---|---|
 | At least one registered tenant for the scheduled run | **Met**: `bklaunch`, healthy at 17:20:01 |
 | Timer enabled with verified drop-ins | **Met**: section 2.2; `UnitFileState=enabled`, `ActiveState=active` |
-| One recorded scheduled run | **Pending**: section 3 |
+| One recorded scheduled run | **Met**: 2026-12-23 04:52:32-04:52:48, `Result=success`, set `20261223T045235Z` (section 3) |
 | Hold released, other stacks untouched | **Met**: cleared 17:22:18; 0 existing containers changed; burn-in sampling continuous |
 
-## 3. Pending: scheduled run
+## 3. Scheduled run
 
-Filled by the scheduled-run subtask after **2026-12-23 04:52:23 UTC**. Record, without
-starting the service by hand:
+Observed read-only on 2026-12-23 after the 04:45-04:55 UTC window. The service was
+not started by hand. Evidence:
+[observe.log](2026-12-23-tenant-backup-launch-host/observe.log) (the script
+[observe.sh](2026-12-23-tenant-backup-launch-host/observe.sh) that produced it; the
+host name and one log-file nanosecond stamp were redacted after capture),
+[observe-extra.log](2026-12-23-tenant-backup-launch-host/observe-extra.log),
+[hold-observe-set.log](2026-12-23-tenant-backup-launch-host/hold-observe-set.log),
+[hold-observe-clear.log](2026-12-23-tenant-backup-launch-host/hold-observe-clear.log).
+The hold helper is [hold-observe.py](2026-12-23-tenant-backup-launch-host/hold-observe.py):
+the `hold.py` of section 2 with only `NOTE` changed to this dispatch.
 
-- `systemctl show rpg-tenant-backup.timer -p LastTriggerUSec -p NextElapseUSecRealtime`
-  and `systemctl show rpg-tenant-backup.service -p Result -p ExecMainStatus -p ExecMainStartTimestamp -p ExecMainExitTimestamp`
-  (expected `Result=success`, `ExecMainStatus=0`, start between 04:45 and 04:55).
-- `sudo journalctl -u rpg-tenant-backup.service --since '2026-12-23 04:40' --no-pager`
-  summary: expected `[tenant-backup] tenant bklaunch: success (offsite)` and the run
-  manifest path; no `rpg-notify-failure@rpg-tenant-backup.service.service` start.
-- The run manifest row (tenant, step, result, set id, local dump names).
-- The off-host set under `<offsite>/rpg-mmo/test-cloud/tenants/bklaunch/<set-id>/`:
-  object count (expected 4 at the top level: 3 `.age` + `manifest.txt`, plus
-  `secrets/bklaunch.env.age` and `secrets/tls.key.age`), object names redacted to their
-  prefix (`meta-…`, `gamestate-…`, `redis-…`), sizes from `manifest.txt`.
-- The burn-in sample after the run (it lists `rpg-tenant-backup.service`).
+### 3.1 Timeline
+
+| Time (UTC) | Step | Result |
+|---|---|---|
+| 04:52:32.601 | Timer fires | `systemd[1]: Starting rpg-tenant-backup.service`; `LastTriggerUSec=Wed 2026-12-23 04:52:32 UTC` |
+| 04:52:48.340 | Service ends | `Deactivated successfully`, `Finished rpg-tenant-backup.service`; 10.807 s CPU |
+| 05:44:48 | Read-only pre-check | Both hold paths absent; last three `develop` `cd.yml` runs `completed/success` (newest created 01:22:10Z) |
+| **05:48:15.946** | Hold set | `owner=backup-launch-host`, `task=s8-k3-eng-gaps/backup-launch-host`, `expires=2026-12-23T07:18:15Z`, `note=ctx_de7e00b30a39`; `gha-runner:ubuntu 640`; read back equal. Both paths absent just before |
+| 05:48:52-05:48:55 | Observation | `observe.sh` (section 3.2); `observe-extra.log` at 05:49-05:50 |
+| **05:51:29.779** | Hold cleared | Own hold cleared; both paths absent afterwards. VM drill directory removed (`drill_dir_removed`) |
+
+Hold window for the R8 addendum: **2026-12-23T05:48:15.946Z to 05:51:29.779Z**
+(3 min 14 s), read-only.
+
+### 3.2 Evidence
+
+```text
+$ systemctl show rpg-tenant-backup.timer -p LastTriggerUSec -p NextElapseUSecRealtime -p UnitFileState -p ActiveState
+NextElapseUSecRealtime=Thu 2026-12-24 04:51:41 UTC
+LastTriggerUSec=Wed 2026-12-23 04:52:32 UTC
+ActiveState=active
+UnitFileState=enabled
+
+$ systemctl show rpg-tenant-backup.service -p Result -p ExecMainStatus -p ExecMainStartTimestamp -p ExecMainExitTimestamp -p NRestarts
+Result=success
+NRestarts=0
+ExecMainStartTimestamp=Wed 2026-12-23 04:52:32 UTC
+ExecMainExitTimestamp=Wed 2026-12-23 04:52:48 UTC
+ExecMainStatus=0
+
+$ sudo journalctl -u rpg-tenant-backup.service --since '2026-12-23 04:40' --no-pager   (redacted)
+04:52:32.601918 systemd[1]: Starting rpg-tenant-backup.service - Encrypted off-host backups for every registered RPG tenant...
+04:52:48.266666 bash[1216002]: [tenant-backup] tenant bklaunch: success (offsite); log: /var/backups/rpg-mmo-tenants/bklaunch/logs/20261223T045232<ns>Z-PwAaYj.log
+04:52:48.334697 bash[1216002]: [tenant-backup] run manifest: /var/backups/rpg-mmo-tenants/runs/20261223T045232Z-1Y1751.tsv
+04:52:48.339864 systemd[1]: rpg-tenant-backup.service: Deactivated successfully.
+04:52:48.340118 systemd[1]: Finished rpg-tenant-backup.service - Encrypted off-host backups for every registered RPG tenant.
+04:52:48.340413 systemd[1]: rpg-tenant-backup.service: Consumed 10.807s CPU time.
+```
+
+**Timer-triggered, not on demand.** The timer's `LastTriggerUSec` (04:52:32) equals the
+service's `ExecMainStartTimestamp` (04:52:32). systemd 255 logs no `Triggering` line at
+the default log level, so that match is the proof, backed by two counts for
+04:40-05:00: journal lines from `systemctl` **0** (`-- No entries --`), and `sudo`
+journal lines naming `rpg-tenant-backup` **0** (of 11 `sudo` commands on the host in
+that window, none touched the unit). The fire time is 9 s after the 04:52:23 that
+`list-timers` showed at install: inside the 04:45-04:55 window, within the timer's
+default `AccuracySec=1min`.
+
+`rpg-notify-failure@rpg-tenant-backup.service.service`: `ActiveState=inactive`,
+`ExecMainStartTimestamp` empty: no failure notification was started.
+
+**Run manifest.** Two files exist under `/var/backups/rpg-mmo-tenants/runs/`:
+`20261223T030646Z-0tSI5O.tsv` (Part B's on-demand by-hand backup at 03:06Z, set
+`20261223T030746Z`, **not** this run) and the scheduled run's
+`20261223T045232Z-1Y1751.tsv`, the one the journal names. Every row of the scheduled
+run's manifest (columns 1-4; 1 row besides the header):
+
+```text
+tenant    step     result   offsite_set_id
+bklaunch  offsite  success  20261223T045235Z
+```
+
+**Off-host set** `<offsite>/rpg-mmo/test-cloud/tenants/bklaunch/20261223T045235Z/`,
+listed on the VM with its instance role (`aws s3 ls --recursive`, exit 0), names
+redacted to their prefix:
+
+| Bytes | Object |
+|---|---|
+| 49515 | `meta-<redacted>.dump.age` |
+| 17176 | `gamestate-<redacted>.dump.age` |
+| 2374 | `redis-<redacted>.rdb.age` |
+| 603 | `manifest.txt` |
+| 4670 | `secrets/bklaunch.env.age` |
+| 4920 | `secrets/tls.key.age` |
+
+Object count **6**: **4** at the top level (3 age ciphertexts + `manifest.txt`, as
+expected) plus the 2 tenant-secret ciphertexts under `secrets/`, as expected.
+`manifest.txt` has **9** lines: 6 header lines (`format=1`, `set_id=20261223T045235Z`,
+`created_utc=2026-12-23T04:52:35Z`, `git_sha=unknown`, host redacted) and 3 `file=`
+lines whose `bytes=` (49515, 17176, 2374) equal the listed sizes, each with a
+`sha256`. The off-host write ran as root through the instance role: the first root
+upload of this unit succeeded.
+
+**Burn-in.** Newest sample 05:08:03Z lists `rpg-tenant-backup.service` with
+`result=success`, `exec_main_status=0`, `last_exit_ts=2026-12-23T04:52:48Z`; collector
+`Result=success`, last trigger 05:08:02, next 06:07:47.
+
+**Read-only extras.**
+
+| Check | Expected | Found |
+|---|---|---|
+| `stat -c '%a %U:%G' /etc/rpg-mmo` | `755 root:root`, unchanged by Part A | `755 root:root` |
+| `systemctl show rpg-offsite-backup.service -p Result -p ExecMainStatus -p ExecMainExitTimestamp` | success after Part A | `Result=success`, `ExecMainStatus=0`, `ExecMainExitTimestamp=Wed 2026-12-23 03:18:55 UTC` |
+| `tenant.sh list` | `bklaunch` registered | One row, `bklaunch rpg-t-bklaunch 20000-20017 ... starter` |
+| Root disk | - | 48G, 4.4G free (91% used) at 05:48Z |
+
+### 3.3 Acceptance (scheduled run)
+
+| Expected (section 1.2 step 7) | Found |
+|---|---|
+| `Result=success`, `ExecMainStatus=0`, start 04:45-04:55 | Met: 04:52:32 start, 04:52:48 exit |
+| Journal `tenant bklaunch: success (offsite)` and a run manifest path | Met |
+| Manifest row `bklaunch offsite success <set-id>` | Met: set `20261223T045235Z` |
+| 3 ciphertexts + `manifest.txt`, plus `secrets/bklaunch.env.age`, `secrets/tls.key.age` | Met: 6 objects, 4 top level |
+| No failure notification | Met |
+| Burn-in records the unit as succeeded | Met |
+| Timer still enabled, next run on 2026-12-24 | Met: `UnitFileState=enabled`, next `Thu 2026-12-24 04:51:41 UTC` |
 
 ## 4. Residual risk
 
@@ -284,18 +387,20 @@ starting the service by hand:
   only other way in is the offsite recovery recipient (2 stanzas confirmed), so a
   host loss is recoverable only with the offline offsite identity. Moving it to
   tmpfs would make a reboot stop backups until an operator reloads it.
-- **First root upload untested.** The 2026-12-14 drill ran the unit as `ubuntu`;
-  this unit runs as root through the instance role. A root list of the base
-  succeeded; the first write is the 04:52 scheduled run.
+- **Restore of the scheduled set not exercised.** The first root upload succeeded
+  (section 3); the set `20261223T045235Z` itself was not downloaded or decrypted. Part B
+  restored its own on-demand set, which the same script wrote with the same recipients
+  plus a drill key.
 - **Reboot.** After a reboot the tenant runtime root in tmpfs is empty and `bklaunch`
   does not restart by itself; a backup then fails at the dump step and pages. The
   operator must run `tenant.sh start bklaunch --apply` with the
   `TENANT_RUNTIME_DIR` above.
 - **No cross-store consistency.** Meta, game-state and Redis are dumped one after
   another (step 5.2 "What the set is not").
-- **Disk headroom.** 6.6G free (87%) on a 48G root shared by local dumps, Docker and
-  the burn-in. The `bklaunch` set is a few MB; Part B's realistic size must be
-  checked against free disk first.
+- **Disk headroom.** 4.4G free (91%) at 2026-12-23 05:48Z (6.6G, 87% at install) on a 48G root shared by local dumps, Docker and
+  the burn-in. The scheduled `bklaunch` set is 79,258 bytes of ciphertext (6 objects).
+  A realistic-size restore does not fit this host with a 1 GB margin: see the
+  [2026-12-24 restore record](2026-12-24-tenant-restore-realistic.md), residual risk.
 - **Shared runtime root.** `/dev/shm/rpg-mmo-tenants` belongs to another user. A
   second tenant tool on this host that assumes the default will meet the same
   refusal.
