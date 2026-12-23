@@ -149,7 +149,7 @@ SHIM
     export TENANT_DEPLOY_ROOT=$WORK/deploy TENANT_WATCH_DIR=$WORK/watch
     export TENANT_ENV_EXAMPLE=$DEPLOY/.env.example
     export TENANT_ENVIRONMENTS_TSV=$DEPLOY/environments.tsv
-    export TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip TENANT_PLUGIN_CHECK=skip
+    export TENANT_PREFLIGHT=skip TENANT_VOLUME_CHECK=skip TENANT_PORT_CHECK=skip TENANT_PLUGIN_CHECK=skip
     bash "$DEPLOY/tenant/provision-tenant.sh" labels-check --no-tls --apply > "$WORK/provision.out" || return 1
     [[ $(grep -cx 'TENANT_ID=labels-check' "$TENANT_STATE_DIR/env/labels-check.env") == 1 ]]
 )
