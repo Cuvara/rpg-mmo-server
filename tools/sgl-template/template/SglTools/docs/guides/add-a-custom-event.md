@@ -45,7 +45,12 @@ Back to the [guide index](README.md).
 | `AnalyticsHooks.RejectSink` | Delegate (`AnalyticsRejectSink`) the **engine** sets once at startup, to count the events `Emit` rejects, with the reason. `null` on the Unity client and in tests. | Engine (frozen) |
 | `AnalyticsHooks.Max*`, `CustomEventData.MaxSlots` | The limits (next section). Static properties, not `const`. | Platform (frozen) |
 
-The engine calls your allowlist properties once at startup. It does not call `Emit`; your rules do.
+The engine calls your allowlist properties once at startup. It does not call `Emit` from its own logic; your rules do.
+Every frozen member in this table, and the `IsValidName`, `IsValidKey`, `IsValidToken`, `IsAllowedName` and
+`IsAllowedKey` helpers, is in the engine's `contract-baseline.txt`, so the engine's compat check and stub gate fail when
+one changes. The engine does not trust the limit values: at startup it compares every `Max*` property with its own copy
+of the platform limits and refuses to export custom events when one differs, and it checks every event again with its
+own code before it leaves the server.
 
 ### What `Emit` returns
 
@@ -148,25 +153,27 @@ already calls, so the rule must be reachable from one of those hooks or from the
 [add-a-rule-hook.md](add-a-rule-hook.md)). It must run once for that moment, on the server.
 
 Example helper, for instance in a new file `Packages/com.rpgmmo.shared-gamelogic/Systems/QuestAnalytics.cs`
-(Unity writes the `.meta` file next to it; commit both):
+(Unity writes the `.meta` file next to it; commit both). Code in the SGL package is C# 9: the platform build, the
+engine and Unity compile it with C# 9, so use a block-scoped `namespace ... { }`, not a file-scoped one.
 
 ```csharp
 using Shared.GameLogic.EngineHooks;
 
-namespace Shared.GameLogic.Systems;
-
-public static class QuestAnalytics
+namespace Shared.GameLogic.Systems
 {
-    public static void StepDone(string playerEntityId, string questId, int step, int elapsedSeconds, bool solo)
+    public static class QuestAnalytics
     {
-        CustomEventData data = default;
-        data.AddToken("quest", questId);         // a token: lowercase letters, digits and _ . : - only, 1 to 32 chars
-        data.AddInteger("step", step);
-        data.AddInteger("elapsed_s", elapsedSeconds);
-        data.AddBoolean("solo", solo);
+        public static void StepDone(string playerEntityId, string questId, int step, int elapsedSeconds, bool solo)
+        {
+            CustomEventData data = default;
+            data.AddToken("quest", questId);         // a token: lowercase letters, digits and _ . : - only, 1 to 32 chars
+            data.AddInteger("step", step);
+            data.AddInteger("elapsed_s", elapsedSeconds);
+            data.AddBoolean("solo", solo);
 
-        // The result is ignored on purpose: the server may answer Accepted, the client NoSink.
-        AnalyticsHooks.Emit(playerEntityId, "quest.step_done", data);
+            // The result is ignored on purpose: the server may answer Accepted, the client NoSink.
+            AnalyticsHooks.Emit(playerEntityId, "quest.step_done", data);
+        }
     }
 }
 ```

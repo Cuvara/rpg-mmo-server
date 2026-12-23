@@ -1,3 +1,4 @@
+using GameServer.Analytics;
 using Shared.GameLogic.EngineHooks;
 
 namespace GameServer.Tests.Analytics;
@@ -830,5 +831,308 @@ public sealed class AnalyticsHooksTests : IDisposable
         Assert.Equal(Iterations, s_rejectCalls);
         Assert.Equal(0, s_calls);
         Assert.Equal(0L, allocated);
+    }
+}
+
+/// <summary>
+/// The engine side of the custom-event hook (<see cref="AnalyticsHookBinding"/>):
+/// the ADR 0004 section 3 limits are engine constants that the SGL limit properties must equal,
+/// <see cref="AnalyticsHookBinding.Install"/> sets the envelope reserve, the
+/// reject sink and the sink only when every check passes and keeps earlier error lines, and
+/// <see cref="AnalyticsHookBinding.Uninstall"/> restores the defaults.
+/// </summary>
+[Collection(AnalyticsHooksCollection.Name)]
+public sealed class AnalyticsHookBindingTests : IDisposable
+{
+    private static readonly string[] ValidNames = { "quest.completed", "boss_kill" };
+    private static readonly string[] ValidKeys = { "quest", "gold", "elite" };
+
+    private static int s_calls;
+    private static int s_rejectCalls;
+
+    private static readonly AnalyticsSink TestSink = RecordingSink;
+    private static readonly AnalyticsRejectSink TestRejectSink = RecordingRejectSink;
+
+    private readonly AnalyticsSink? _savedSink;
+    private readonly AnalyticsRejectSink? _savedRejectSink;
+    private readonly int _savedEnvelopeBytes;
+    private readonly string[] _savedNames;
+    private readonly string[] _savedKeys;
+
+    public AnalyticsHookBindingTests()
+    {
+        _savedSink = AnalyticsHooks.Sink;
+        _savedRejectSink = AnalyticsHooks.RejectSink;
+        _savedEnvelopeBytes = AnalyticsHooks.EventEnvelopeBytes;
+        _savedNames = AnalyticsHooks.AllowedEventNames.ToArray();
+        _savedKeys = AnalyticsHooks.AllowedDataKeys.ToArray();
+
+        s_calls = 0;
+        s_rejectCalls = 0;
+        AnalyticsHooks.Sink = null;
+        AnalyticsHooks.RejectSink = null;
+        AnalyticsHooks.EventEnvelopeBytes = AnalyticsHooks.DefaultEventEnvelopeBytes;
+        AnalyticsHooks.SetAllowlistsForTests(ValidNames, ValidKeys);
+    }
+
+    public void Dispose()
+    {
+        AnalyticsHooks.Sink = _savedSink;
+        AnalyticsHooks.RejectSink = _savedRejectSink;
+        AnalyticsHooks.EventEnvelopeBytes = _savedEnvelopeBytes;
+        AnalyticsHooks.SetAllowlistsForTests(_savedNames, _savedKeys);
+    }
+
+    private static AnalyticsEmitResult RecordingSink(string entityId, string name, in CustomEventData data)
+    {
+        s_calls++;
+        return AnalyticsEmitResult.Accepted;
+    }
+
+    private static void RecordingRejectSink(string? entityId, string? name, AnalyticsRejectReason reason) =>
+        s_rejectCalls++;
+
+    private static void AssertNothingSet()
+    {
+        Assert.Null(AnalyticsHooks.Sink);
+        Assert.Null(AnalyticsHooks.RejectSink);
+        Assert.Equal(AnalyticsHooks.DefaultEventEnvelopeBytes, AnalyticsHooks.EventEnvelopeBytes);
+        Assert.False(AnalyticsHookBinding.IsInstalled);
+    }
+
+    // ── Engine-owned limits ──────────────────────────────────────────────────
+
+    [Fact]
+    public void Limits_AreTheAdrSection3Values()
+    {
+        Assert.Equal(8, AnalyticsHookBinding.MaxSlots);
+        Assert.Equal(32, AnalyticsHookBinding.MaxEventNames);
+        Assert.Equal(32, AnalyticsHookBinding.MaxDataKeys);
+        Assert.Equal(32, AnalyticsHookBinding.MaxNameLength);
+        Assert.Equal(24, AnalyticsHookBinding.MaxKeyLength);
+        Assert.Equal(32, AnalyticsHookBinding.MaxTokenLength);
+        Assert.Equal(512, AnalyticsHookBinding.MaxDataBytes);
+        Assert.Equal(1024, AnalyticsHookBinding.MaxEventBytes);
+    }
+
+    [Fact]
+    public void CompareLimits_ThisSgl_MatchesTheEngine()
+    {
+        var errors = new List<string>();
+        Assert.True(AnalyticsHookBinding.CompareLimits(
+            AnalyticsHookBinding.ReadSglLimits(), errors));
+        Assert.Empty(errors);
+        Assert.Equal(AnalyticsHookBinding.EngineLimits,
+            AnalyticsHookBinding.ReadSglLimits());
+    }
+
+    public static TheoryData<string, int> MismatchCases => new()
+    {
+        { "CustomEventData.MaxSlots", 0 },
+        { "AnalyticsHooks.MaxEventNames", 1 },
+        { "AnalyticsHooks.MaxDataKeys", 2 },
+        { "AnalyticsHooks.MaxNameLength", 3 },
+        { "AnalyticsHooks.MaxKeyLength", 4 },
+        { "AnalyticsHooks.MaxTokenLength", 5 },
+        { "AnalyticsHooks.MaxDataBytes", 6 },
+        { "AnalyticsHooks.MaxEventBytes", 7 },
+    };
+
+    private static AnalyticsHookBinding.LimitSet WithChanged(int field)
+    {
+        AnalyticsHookBinding.LimitSet e = AnalyticsHookBinding.EngineLimits;
+        return field switch
+        {
+            0 => e with { MaxSlots = e.MaxSlots + 1 },
+            1 => e with { MaxEventNames = e.MaxEventNames + 1 },
+            2 => e with { MaxDataKeys = e.MaxDataKeys + 1 },
+            3 => e with { MaxNameLength = e.MaxNameLength + 1 },
+            4 => e with { MaxKeyLength = e.MaxKeyLength + 1 },
+            5 => e with { MaxTokenLength = e.MaxTokenLength + 1 },
+            6 => e with { MaxDataBytes = 1 << 20 },
+            7 => e with { MaxEventBytes = e.MaxEventBytes - 1 },
+            _ => throw new ArgumentOutOfRangeException(nameof(field)),
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(MismatchCases))]
+    public void CompareLimits_OneMismatch_OneErrorLineNamingTheMember(string member, int field)
+    {
+        var errors = new List<string> { "earlier error" };
+        Assert.False(AnalyticsHookBinding.CompareLimits(WithChanged(field), errors));
+        Assert.Equal(2, errors.Count);
+        Assert.Equal("earlier error", errors[0]);
+        Assert.Contains(member, errors[1]);
+        Assert.Contains("ADR 0004 section 3", errors[1]);
+    }
+
+    [Fact]
+    public void CompareLimits_EveryMismatch_OneLineEach()
+    {
+        var all = new AnalyticsHookBinding.LimitSet(0, 0, 0, 0, 0, 0, 0, 0);
+        var errors = new List<string>();
+        Assert.False(AnalyticsHookBinding.CompareLimits(all, errors));
+        Assert.Equal(8, errors.Count);
+    }
+
+    // ── Install ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Install_Valid_SetsEnvelopeRejectSinkAndSink_AndReportsCounts()
+    {
+        var errors = new List<string>();
+        bool ok = AnalyticsHookBinding.Install(TestSink, TestRejectSink, 400, errors,
+            out int eventNameCount, out int dataKeyCount);
+
+        Assert.True(ok);
+        Assert.Empty(errors);
+        Assert.Equal(ValidNames.Length, eventNameCount);
+        Assert.Equal(ValidKeys.Length, dataKeyCount);
+        Assert.Equal(400, AnalyticsHooks.EventEnvelopeBytes);
+        Assert.Same(TestRejectSink, AnalyticsHooks.RejectSink);
+        Assert.Same(TestSink, AnalyticsHooks.Sink);
+        Assert.True(AnalyticsHookBinding.IsInstalled);
+
+        // The installed sink is reached through the binding's Emit forwarder.
+        var data = default(CustomEventData);
+        Assert.True(AnalyticsHookBinding.AddToken(ref data, "quest", "q_001"));
+        Assert.Equal(AnalyticsEmitResult.Accepted,
+            AnalyticsHookBinding.Emit("user-0001", "quest.completed", in data));
+        Assert.Equal(1, s_calls);
+        Assert.Equal(0, s_rejectCalls);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1023)]
+    public void Install_EnvelopeAtTheBounds_Succeeds(int envelopeBytes)
+    {
+        var errors = new List<string>();
+        Assert.True(AnalyticsHookBinding.Install(TestSink, TestRejectSink, envelopeBytes,
+            errors, out _, out _));
+        Assert.Equal(envelopeBytes, AnalyticsHooks.EventEnvelopeBytes);
+    }
+
+    [Fact]
+    public void Install_InvalidDeclarations_SetsNothing_KeepsEarlierErrors()
+    {
+        AnalyticsHooks.SetAllowlistsForTests(new[] { "Bad-Name" }, ValidKeys);
+        var errors = new List<string> { "earlier error" };
+
+        bool ok = AnalyticsHookBinding.Install(TestSink, TestRejectSink, 400, errors,
+            out int eventNameCount, out int dataKeyCount);
+
+        Assert.False(ok);
+        Assert.True(errors.Count >= 2);
+        Assert.Equal("earlier error", errors[0]);
+        Assert.Equal(1, eventNameCount);
+        Assert.Equal(ValidKeys.Length, dataKeyCount);
+        AssertNothingSet();
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1024)]
+    [InlineData(4096)]
+    public void Install_EnvelopeOutOfRange_SetsNothing_KeepsEarlierErrors(int envelopeBytes)
+    {
+        var errors = new List<string> { "earlier error" };
+
+        bool ok = AnalyticsHookBinding.Install(TestSink, TestRejectSink, envelopeBytes,
+            errors, out _, out _);
+
+        Assert.False(ok);
+        Assert.Equal(2, errors.Count);
+        Assert.Equal("earlier error", errors[0]);
+        Assert.Contains("envelope bytes", errors[1]);
+        AssertNothingSet();
+    }
+
+    [Fact]
+    public void Install_NullArguments_Throw()
+    {
+        var errors = new List<string>();
+        Assert.Throws<ArgumentNullException>(() =>
+            AnalyticsHookBinding.Install(null!, TestRejectSink, 0, errors, out _, out _));
+        Assert.Throws<ArgumentNullException>(() =>
+            AnalyticsHookBinding.Install(TestSink, null!, 0, errors, out _, out _));
+        Assert.Throws<ArgumentNullException>(() =>
+            AnalyticsHookBinding.Install(TestSink, TestRejectSink, 0, null!, out _, out _));
+        AssertNothingSet();
+    }
+
+    // ── Uninstall ────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Uninstall_RestoresNoSinkNullRejectSinkAndDefaultReserve()
+    {
+        var errors = new List<string>();
+        Assert.True(AnalyticsHookBinding.Install(TestSink, TestRejectSink, 500, errors,
+            out _, out _));
+
+        AnalyticsHookBinding.Uninstall();
+
+        AssertNothingSet();
+        var data = default(CustomEventData);
+        Assert.Equal(AnalyticsEmitResult.NoSink,
+            AnalyticsHookBinding.Emit("user-0001", "quest.completed", in data));
+        Assert.Equal(0, s_calls);
+    }
+
+    // ── Sink and reject mapping ──────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(false, false, AnalyticsEmitResult.Rejected)]
+    [InlineData(false, true, AnalyticsEmitResult.Rejected)]
+    [InlineData(true, false, AnalyticsEmitResult.RateLimited)]
+    [InlineData(true, true, AnalyticsEmitResult.Accepted)]
+    public void SinkResult_MapsConnectionAndRateLimit(bool connected, bool withinRateLimit, AnalyticsEmitResult expected) =>
+        Assert.Equal(expected, AnalyticsHookBinding.SinkResult(connected, withinRateLimit));
+
+    [Theory]
+    [InlineData(AnalyticsRejectReason.None, false)]
+    [InlineData(AnalyticsRejectReason.NameInvalid, false)]
+    [InlineData(AnalyticsRejectReason.NameNotAllowed, false)]
+    [InlineData(AnalyticsRejectReason.TooManyKeys, false)]
+    [InlineData(AnalyticsRejectReason.KeyInvalid, false)]
+    [InlineData(AnalyticsRejectReason.KeyNotAllowed, false)]
+    [InlineData(AnalyticsRejectReason.DuplicateKey, false)]
+    [InlineData(AnalyticsRejectReason.NumberNotFinite, false)]
+    [InlineData(AnalyticsRejectReason.TokenInvalid, false)]
+    [InlineData(AnalyticsRejectReason.DataTooLarge, true)]
+    [InlineData(AnalyticsRejectReason.EventTooLarge, true)]
+    [InlineData(AnalyticsRejectReason.EntityInvalid, false)]
+    public void IsSizeRejection_ClassifiesEveryReason(AnalyticsRejectReason reason, bool expected) =>
+        Assert.Equal(expected, AnalyticsHookBinding.IsSizeRejection(reason));
+
+    [Fact]
+    public void IsSizeRejection_TheoryCoversEveryReason() =>
+        Assert.Equal(12, Enum.GetValues<AnalyticsRejectReason>().Length);
+
+    // ── Forwarders ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Forwarders_ReachTheSglMembers()
+    {
+        var data = default(CustomEventData);
+        Assert.True(AnalyticsHookBinding.AddInteger(ref data, "gold", 42));
+        Assert.True(AnalyticsHookBinding.AddNumber(ref data, "quest", 1.5));
+        Assert.True(AnalyticsHookBinding.AddBoolean(ref data, "elite", true));
+        Assert.True(AnalyticsHookBinding.AddToken(ref data, "zone", "z_01"));
+        Assert.Equal(4, AnalyticsHookBinding.Count(in data));
+        Assert.Equal(42L, AnalyticsHookBinding.GetInteger(in data, 0));
+        Assert.Equal(1.5, AnalyticsHookBinding.GetNumber(in data, 1));
+        Assert.True(AnalyticsHookBinding.GetBoolean(in data, 2));
+        Assert.Equal("z_01", AnalyticsHookBinding.GetToken(in data, 3));
+
+        Assert.True(AnalyticsHookBinding.IsValidName("quest.completed"));
+        Assert.False(AnalyticsHookBinding.IsValidName("Quest"));
+        Assert.True(AnalyticsHookBinding.IsValidKey("gold"));
+        Assert.False(AnalyticsHookBinding.IsValidKey(new string('k', 25)));
+        Assert.True(AnalyticsHookBinding.IsAllowedName("boss_kill"));
+        Assert.False(AnalyticsHookBinding.IsAllowedName("boss_slain"));
+        Assert.True(AnalyticsHookBinding.IsAllowedKey("elite"));
+        Assert.False(AnalyticsHookBinding.IsAllowedKey("zone"));
     }
 }

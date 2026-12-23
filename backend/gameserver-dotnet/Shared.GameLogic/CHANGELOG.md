@@ -39,7 +39,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - Package version 0.13.0 and engine contract 0.3 (`SglIdentity.EngineContract`, from
   `tools/sgl-template/engine-contract-version`): the engine now references the new hook, and
-  the contract baseline gained 50 signatures (548 -> 598 against 0.12.0), all additions in
+  the contract baseline gained 62 signatures (548 -> 610 against 0.12.0), all additions in
   `Shared.GameLogic.EngineHooks`; none was removed or changed.
   `SglIdentity.Id` was regenerated with `tools/sgl-identity/sgl-identity.py --write`.
   The ADR 0004 text names 0.10.0 -> 0.11.0; that is outdated, the release is 0.12.0 -> 0.13.0.
