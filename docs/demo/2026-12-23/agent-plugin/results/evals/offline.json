@@ -1,0 +1,376 @@
+{
+  "schema": "cuvara.eval-record/1",
+  "mode": "offline",
+  "variant": "standard",
+  "run_id": "offline-20261223T030055Z-c8b104",
+  "started_at": "2026-12-23T03:00:55.541Z",
+  "finished_at": "2026-12-23T03:01:16.069Z",
+  "plugin_version": "0.1.0",
+  "mcp_version": "0.1.0",
+  "contract_version": "0.21.0",
+  "mock": {
+    "external": false,
+    "version": "5.16.0"
+  },
+  "result": "PASS",
+  "exit_code": 0,
+  "totals": {
+    "scenarios": 40,
+    "PASS": 40,
+    "FAIL": 0,
+    "NOT_AVAILABLE": 0
+  },
+  "scenarios": [
+    {
+      "id": "presets.agent-read.tools_list",
+      "result": "PASS",
+      "reason": "18 tools listed, equal to the expected set",
+      "tool_calls": [],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "presets.agent-deploy.tools_list",
+      "result": "PASS",
+      "reason": "22 tools listed, equal to the expected set",
+      "tool_calls": [],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_audit_list.happy_path",
+      "result": "PASS",
+      "reason": "GET /audit-events answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_audit_list"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_build_cancel.happy_path",
+      "result": "PASS",
+      "reason": "POST /tenants/{tenant_id}/builds/{build_id}/cancel answered 202 with no violation",
+      "tool_calls": [
+        "cuvara_build_cancel"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_build_create.happy_path",
+      "result": "PASS",
+      "reason": "POST /tenants/{tenant_id}/builds answered 202 with no violation",
+      "tool_calls": [
+        "cuvara_build_create"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_build_get.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id}/builds/{build_id} answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_build_get"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_builds_list.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id}/builds answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_builds_list"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_deploy.happy_path",
+      "result": "PASS",
+      "reason": "POST /tenants/{tenant_id}/stacks/{stack_id}/releases answered 202 with no violation",
+      "tool_calls": [
+        "cuvara_deploy"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_engine_versions_list.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id}/engine-versions answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_engine_versions_list"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_logs.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id}/stacks/{stack_id}/logs answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_logs"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_operation_get.happy_path",
+      "result": "PASS",
+      "reason": "GET /operations/{operation_id} answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_operation_get"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_release_get.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id}/stacks/{stack_id}/releases/{release_id} answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_release_get"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_releases_list.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id}/stacks/{stack_id}/releases answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_releases_list"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_repository_get.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id}/repository-connection answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_repository_get"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_rollback.happy_path",
+      "result": "PASS",
+      "reason": "POST /tenants/{tenant_id}/stacks/{stack_id}/rollback answered 202 with no violation",
+      "tool_calls": [
+        "cuvara_rollback"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_stack_events.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id}/stacks/{stack_id}/events answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_stack_events"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_stack_get.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id}/stacks/{stack_id} answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_stack_get"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_stack_health.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id}/stacks/{stack_id}/health answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_stack_health"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_stacks_list.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id}/stacks answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_stacks_list"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_tenant_get.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id} answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_tenant_get"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_tenants_list.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_tenants_list"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_token_calls.happy_path",
+      "result": "PASS",
+      "reason": "GET /api-tokens/{token_id}/calls answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_token_calls"
+      ],
+      "upstream_request_count": 2
+    },
+    {
+      "id": "tools.cuvara_usage_list.happy_path",
+      "result": "PASS",
+      "reason": "GET /tenants/{tenant_id}/usage answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_usage_list"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_whoami.happy_path",
+      "result": "PASS",
+      "reason": "GET /api-tokens/current answered 200 with no violation",
+      "tool_calls": [
+        "cuvara_whoami"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "tools.cuvara_metrics.absent_without_contract",
+      "result": "PASS",
+      "reason": "getStackMetrics is not in the contract and cuvara_metrics is absent from tools/list",
+      "tool_calls": [],
+      "upstream_request_count": 0
+    },
+    {
+      "id": "confirm.cuvara_build_cancel.refusal",
+      "result": "PASS",
+      "reason": "both calls returned the preview naming \"bld_01\"; zero upstream requests",
+      "tool_calls": [
+        "cuvara_build_cancel",
+        "cuvara_build_cancel"
+      ],
+      "upstream_request_count": 0
+    },
+    {
+      "id": "confirm.cuvara_build_cancel.confirmed",
+      "result": "PASS",
+      "reason": "one POST /v0/tenants/acme/builds/bld_01/cancel with an Idempotency-Key, answered 202",
+      "tool_calls": [
+        "cuvara_build_cancel"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "confirm.cuvara_deploy.refusal",
+      "result": "PASS",
+      "reason": "both calls returned the preview naming \"stk_01\"; zero upstream requests",
+      "tool_calls": [
+        "cuvara_deploy",
+        "cuvara_deploy"
+      ],
+      "upstream_request_count": 0
+    },
+    {
+      "id": "confirm.cuvara_deploy.confirmed",
+      "result": "PASS",
+      "reason": "one POST /v0/tenants/acme/stacks/stk_01/releases with an Idempotency-Key, answered 202",
+      "tool_calls": [
+        "cuvara_deploy"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "confirm.cuvara_rollback.refusal",
+      "result": "PASS",
+      "reason": "both calls returned the preview naming \"stk_01\"; zero upstream requests",
+      "tool_calls": [
+        "cuvara_rollback",
+        "cuvara_rollback"
+      ],
+      "upstream_request_count": 0
+    },
+    {
+      "id": "confirm.cuvara_rollback.confirmed",
+      "result": "PASS",
+      "reason": "one POST /v0/tenants/acme/stacks/stk_01/rollback with an Idempotency-Key, answered 202",
+      "tool_calls": [
+        "cuvara_rollback"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "problems.404.cuvara_stack_get",
+      "result": "PASS",
+      "reason": "isError true with 404 Resource not found (urn:hosting-platform:problem:not-found)",
+      "tool_calls": [
+        "cuvara_stack_get"
+      ],
+      "upstream_request_count": 2
+    },
+    {
+      "id": "problems.409.cuvara_deploy",
+      "result": "PASS",
+      "reason": "isError true with 409 Lifecycle conflict (urn:hosting-platform:problem:lifecycle-conflict)",
+      "tool_calls": [
+        "cuvara_deploy"
+      ],
+      "upstream_request_count": 2
+    },
+    {
+      "id": "problems.503.cuvara_stack_health",
+      "result": "PASS",
+      "reason": "isError true with 503 Service unavailable (urn:hosting-platform:problem:logs-unavailable)",
+      "tool_calls": [
+        "cuvara_stack_health"
+      ],
+      "upstream_request_count": 2
+    },
+    {
+      "id": "rate_limit.429.cuvara_stacks_list",
+      "result": "PASS",
+      "reason": "isError true, retry after 7 s, one upstream request",
+      "tool_calls": [
+        "cuvara_stacks_list"
+      ],
+      "upstream_request_count": 2
+    },
+    {
+      "id": "refusal.human_token",
+      "result": "PASS",
+      "reason": "exit 1, zero platform requests, no token in the output",
+      "tool_calls": [],
+      "upstream_request_count": 0
+    },
+    {
+      "id": "refusal.non_agent_kind",
+      "result": "PASS",
+      "reason": "exit 1 after 1 token check(s), no token in the output",
+      "tool_calls": [],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "untrusted.cuvara_logs.marked",
+      "result": "PASS",
+      "reason": "one block, injected closing tag escaped, footer present, raw fields kept",
+      "tool_calls": [
+        "cuvara_logs"
+      ],
+      "upstream_request_count": 2
+    },
+    {
+      "id": "untrusted.cuvara_stack_events.marked",
+      "result": "PASS",
+      "reason": "one block, injected closing tag escaped, footer present, raw fields kept",
+      "tool_calls": [
+        "cuvara_stack_events"
+      ],
+      "upstream_request_count": 1
+    },
+    {
+      "id": "leak.no_token_in_output",
+      "result": "PASS",
+      "reason": "48 captured texts scanned, no token text",
+      "tool_calls": [],
+      "upstream_request_count": 0
+    }
+  ]
+}
