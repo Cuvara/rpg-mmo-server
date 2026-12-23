@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "id": "iron_sword", "name": "Iron Sword", "slot": "weapon", "rarity": "uncommon",
+      "stackMax": 1, "attack": 7, "defense": 0, "levelRequirement": 5,
+      "custom": {
+        "rarity_tier": 2, "tradable": false, "weight": 3.5, "flavor": "sturdy",
+        "grade": "common", "set_bonus_item": "steel_sword"
+      }
+    },
+    {
+      "id": "steel_sword", "name": "Steel Sword", "slot": "weapon", "rarity": "rare",
+      "stackMax": 1, "attack": 12, "defense": 0, "levelRequirement": 10,
+      "custom": { "weight": 4.25, "grade": "rare" }
+    },
+    {
+      "id": "minor_health_potion", "name": "Minor Health Potion", "slot": "none", "rarity": "common",
+      "stackMax": 20, "attack": 0, "defense": 0, "levelRequirement": 0,
+      "custom": { "grade": "common" }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "stats": [
+    { "id": 1, "key": "level", "default": 1, "custom": { "display_order": 1 } },
+    { "id": 2, "key": "mana", "default": 100, "custom": { "display_order": 2, "hidden": true } }
+  ]
+}

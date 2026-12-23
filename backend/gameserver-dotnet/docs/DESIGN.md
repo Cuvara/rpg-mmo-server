@@ -3645,3 +3645,31 @@ command.
 **Limits are placeholders.** Payload caps, push count, state size, bucket sizes and the 5 ms
 warning are ADR-36 proposals, none measured. Metrics carry no opcode label: see
 `docs/METRICS.md`, `gameserver_commands_customer_*`.
+
+## Custom content fields at boot (2026-12-23, ADR-36 decision 4)
+
+A customer may declare typed extra fields on items, abilities, stats and statuses. The
+schema lives in an optional `custom-fields.json` beside `items.json` (single top-level key
+`customFields`); each entry carries its values in a reserved `custom` member.
+
+**Loading.** `ContentLoader` treats `custom-fields.json` as the schema, not a content
+document, and reads it and every entry's `custom` member with a `JsonDocument` walk
+(`Content/CustomFieldJson.cs`) into the parser-neutral `CustomJsonValue`. No reflection
+serializer is involved, so `JsonReflectionGuardTests` and the NativeAOT warning set are
+unaffected. Boot-only code, never on the tick path.
+
+**Validation.** `CustomFieldTable.TryCreate` runs with all four targets loaded, then
+`ContentHooks.ValidateCustomFields` (the customer's check, error code `CF301`) runs on a
+table that validated. Every error of the content load, custom field errors included, goes
+into one report and boot is refused (ADR-19 decision 2), like any other invalid content.
+
+**Reach.** The validated table is `ContentDatabase.CustomFields`. It survives
+`CatalogSnapshot` rebuilds, so `CommandHooks` read it through `context.Content`. There is
+no tick-path access to it (ADR-36 open question 4).
+
+**Served bytes.** `/content` gains a `customFields` key when the file exists. Without the
+file the served bytes and the content hash are unchanged, and so is every existing
+behaviour. With a Nakama-sourced catalog, `CatalogSnapshot` rewrites the items array and
+copies each repository item's `custom` member by id, so served items keep their values;
+catalog-only items carry none. Tests: `GameServer.Tests/Content/CustomFieldLoaderTests.cs`, fixtures in
+`GameServer.Tests/Content/Fixtures/custom-fields/`.
