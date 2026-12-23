@@ -33,6 +33,16 @@ public static class EventStreams
     /// would have produced the key <c>events:game_events</c> — a stream nothing reads.
     /// </summary>
     public const string Game = "game";
+
+    /// <summary>
+    /// The analytics event stream (ADR 0004 section 1): the Redis key
+    /// <c>events:analytics</c> (<see cref="RedisEventStream.KeyPrefix"/> + this name). The
+    /// game server and Nakama append to it; the control plane reads it with
+    /// <c>XRANGE</c>. The gateway subscribes only to <see cref="Game"/> and never reads it.
+    /// It has its own <see cref="RedisEventStream"/> instance, so its <c>MAXLEN</c> and queue
+    /// are separate from the game stream's.
+    /// </summary>
+    public const string Analytics = "analytics";
 }
 
 /// <summary>Abstraction for event streaming (Redis Streams in production).</summary>

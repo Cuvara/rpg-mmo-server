@@ -55,6 +55,8 @@ namespace GameServer.Observability;
 /// gameserver.events.published         -> gameserver_events_published_total
 /// gameserver.events.dropped           -> gameserver_events_dropped_total
 /// gameserver.events.publish_failures  -> gameserver_events_publish_failures_total
+/// gameserver.analytics.events.published -> gameserver_analytics_events_published_total
+/// gameserver.analytics.events.dropped -> gameserver_analytics_events_dropped_total{reason}
 /// gameserver.tick.processed_inputs    -> gameserver_tick_processed_inputs_total
 /// gameserver.handshakes.pending       -> gameserver_handshakes_pending
 /// gameserver.handshakes.rejected      -> gameserver_handshakes_rejected_total{reason}
@@ -125,6 +127,9 @@ public sealed class GameMetrics : IDisposable
     private readonly Counter<long> _eventsPublished;
     private readonly Counter<long> _eventsDropped;
     private readonly Counter<long> _eventPublishFailures;
+    private readonly Counter<long> _analyticsPublished;
+    private readonly Counter<long> _analyticsDropped;
+    private readonly TagList[] _analyticsDropTags;
     private readonly Counter<long> _processedInputs;
     private readonly Counter<long> _resyncsRequested;
     private readonly Counter<long> _playersKicked;
@@ -370,6 +375,25 @@ public sealed class GameMetrics : IDisposable
             "gameserver.events.publish_failures",
             description: "Events dropped after exhausting the XADD retry budget. Each is " +
                          "one event that never reached the gateway's relay.");
+
+        _analyticsPublished = _meter.CreateCounter<long>(
+            "gameserver.analytics.events.published",
+            description: "Analytics events (ADR 0004) serialized and handed to the " +
+                         "events:analytics stream.");
+
+        _analyticsDropped = _meter.CreateCounter<long>(
+            "gameserver.analytics.events.dropped",
+            description: "Analytics events (ADR 0004) dropped before or at the " +
+                         "events:analytics stream, labelled by reason: rate_session, " +
+                         "rate_process, not_allowed, too_large, no_sink, queue_full, " +
+                         "publish_failed.");
+
+        // One pre-built TagList per reason, allocated once: the record path only indexes.
+        _analyticsDropTags = new TagList[GameServer.Events.AnalyticsDropReasons.Count];
+        foreach (var reason in GameServer.Events.AnalyticsDropReasons.All)
+        {
+            _analyticsDropTags[(int)reason] = With("reason", GameServer.Events.AnalyticsDropReasons.Label(reason));
+        }
 
         _processedInputs = _meter.CreateCounter<long>(
             "gameserver.tick.processed_inputs",
@@ -1256,6 +1280,23 @@ public sealed class GameMetrics : IDisposable
     /// <summary>Record an event dropped after exhausting the publish retry budget.</summary>
     public void RecordEventPublishFailure() => _eventPublishFailures.Add(1, _mapTags);
 
+    /// <summary>
+    /// Record one analytics event handed to the <c>events:analytics</c> stream. Allocation-free.
+    /// </summary>
+    public void RecordAnalyticsPublished() => _analyticsPublished.Add(1, _mapTags);
+
+    /// <summary>
+    /// Record one dropped analytics event by reason. Allocation-free: the tag set is pre-built
+    /// per reason in the constructor.
+    /// </summary>
+    /// <param name="reason">The drop reason; an unknown value is ignored.</param>
+    public void RecordAnalyticsDropped(GameServer.Events.AnalyticsDropReason reason)
+    {
+        int i = (int)reason;
+        if ((uint)i >= (uint)_analyticsDropTags.Length) return;
+        _analyticsDropped.Add(1, _analyticsDropTags[i]);
+    }
+
     // ── Pre-join admission (workspace audit F03) ─────────────────────────────
 
     private Func<int>? _pendingHandshakesProvider;
@@ -1522,6 +1563,9 @@ public sealed class GameMetrics : IDisposable
         foreach (var reason in GameServer.Input.InputRejection.All)
             _inputsRejected.Add(0, _inputRejectionTags[(int)reason]);
         _messagesRejected.Add(0, _unknownMessageTypeTags);
+        _analyticsPublished.Add(0, _mapTags);
+        foreach (var reason in GameServer.Events.AnalyticsDropReasons.All)
+            _analyticsDropped.Add(0, _analyticsDropTags[(int)reason]);
 
         _anomalyAlerts.Add(0, _mapTags);
         _attackRateViolations.Add(0, _mapTags);
