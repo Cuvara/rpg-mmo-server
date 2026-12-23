@@ -189,6 +189,14 @@ public class GameMetricsGameLabelTests
         m.RecordCommandRejected("on_cooldown");
         m.RecordCommandRejected("protocol_version");
 
+        // Customer commands (ADR-36): every reason in the fixed vocabulary, so each rejected tag is built.
+        m.RecordCustomerCommandReceived();
+        m.RecordCustomerCommandAccepted();
+        foreach (string reason in new[]
+                 { "unknown_opcode", "invalid_payload", "rate_limited", "unavailable", "customer_error" })
+            m.RecordCustomerCommandRejected(reason);
+        m.RecordCustomerCommandDuration(1.5);
+
         // Observable gauges and counters: entities, achieved Hz, GC, process, KCP, ...
         m.SetEntityCountProvider(() => 2);
         m.SetAchievedTickHzProvider(() => 60d);

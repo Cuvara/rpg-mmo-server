@@ -33,8 +33,12 @@ const Shared.GameLogic.Gameplay.GameplayErrors.UnknownOpcode : public string = "
 const Shared.GameLogic.Gameplay.GameplayOpcodes.Buy : public uint = 7
 const Shared.GameLogic.Gameplay.GameplayOpcodes.CatalogVersionChanged : public uint = 102
 const Shared.GameLogic.Gameplay.GameplayOpcodes.Equip : public uint = 3
+const Shared.GameLogic.Gameplay.GameplayOpcodes.FirstCustomerPush : public uint = 2000
+const Shared.GameLogic.Gameplay.GameplayOpcodes.FirstCustomerRequest : public uint = 1000
 const Shared.GameLogic.Gameplay.GameplayOpcodes.Inventory : public uint = 1
 const Shared.GameLogic.Gameplay.GameplayOpcodes.InventoryChanged : public uint = 100
+const Shared.GameLogic.Gameplay.GameplayOpcodes.LastCustomerPush : public uint = 2999
+const Shared.GameLogic.Gameplay.GameplayOpcodes.LastCustomerRequest : public uint = 1999
 const Shared.GameLogic.Gameplay.GameplayOpcodes.Pickup : public uint = 2
 const Shared.GameLogic.Gameplay.GameplayOpcodes.ResourcesChanged : public uint = 101
 const Shared.GameLogic.Gameplay.GameplayOpcodes.Sell : public uint = 8
@@ -99,6 +103,8 @@ ctor Shared.GameLogic.Content.VendorDefinition(string, Shared.GameLogic.Content.
 ctor Shared.GameLogic.Content.VendorPoint(string, string, float, float, float) : public
 ctor Shared.GameLogic.Gameplay.Balance() : public
 ctor Shared.GameLogic.Gameplay.CatalogVersionChanged() : public
+ctor Shared.GameLogic.Gameplay.CommandContext(string, string, uint, bool, Shared.GameLogic.Components.Vec3, Shared.GameLogic.Content.ContentDatabase, System.Span<byte>) : public
+ctor Shared.GameLogic.Gameplay.CommandReply(System.Span<byte>, System.Span<byte>, int) : public
 ctor Shared.GameLogic.Gameplay.InventoryChanged() : public
 ctor Shared.GameLogic.Gameplay.InventoryView() : public
 ctor Shared.GameLogic.Gameplay.ItemStack() : public
@@ -281,6 +287,10 @@ method Shared.GameLogic.EngineHooks.CombatHooks.CalculateEffectDamage(in Shared.
 method Shared.GameLogic.EngineHooks.CombatHooks.CalculateEffectHeal(in Shared.GameLogic.Content.EffectSpec, in Shared.GameLogic.Components.EntityState) : public static int
 method Shared.GameLogic.EngineHooks.CombatHooks.ClampHeal(int, in Shared.GameLogic.Components.EntityState) : public static int
 method Shared.GameLogic.EngineHooks.CombatHooks.ClampRewind(ulong, ulong, float, int, int, out ulong, out float) : public static void
+method Shared.GameLogic.EngineHooks.CommandHooks.Handle(uint, System.ReadOnlySpan<byte>, in Shared.GameLogic.Gameplay.CommandContext, ref Shared.GameLogic.Gameplay.CommandReply) : public static Shared.GameLogic.Gameplay.CommandOutcome
+method Shared.GameLogic.EngineHooks.CommandHooks.IsRegistered(uint) : public static bool
+method Shared.GameLogic.EngineHooks.CommandHooks.RateClass(uint) : public static int
+method Shared.GameLogic.EngineHooks.CommandHooks.RateLimit(int, out int, out int) : public static void
 method Shared.GameLogic.EngineHooks.ContentHooks.IsValidId(string) : public static bool
 method Shared.GameLogic.EngineHooks.ContentHooks.LevelFor(Shared.GameLogic.Content.LevelCurve, long, int) : public static int
 method Shared.GameLogic.EngineHooks.ContentHooks.Validate(Shared.GameLogic.Content.ContentDatabase, System.Collections.Generic.List<string>) : public static bool
@@ -296,6 +306,7 @@ method Shared.GameLogic.EngineHooks.TuningHooks.AttackCooldownTicks(int) : publi
 method Shared.GameLogic.EngineHooks.TuningHooks.MaxBankedMovementTicks(int) : public static int
 method Shared.GameLogic.Gameplay.BuyRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.BuyRequest) : public static bool
 method Shared.GameLogic.Gameplay.CatalogVersionChanged.ToByteArray() : public byte[]
+method Shared.GameLogic.Gameplay.CommandReply.TryGetPush(int, out uint, out System.ReadOnlySpan<byte>) : public bool
 method Shared.GameLogic.Gameplay.EquipRequest.TryRead(System.ReadOnlySpan<byte>, out Shared.GameLogic.Gameplay.EquipRequest) : public static bool
 method Shared.GameLogic.Gameplay.GameplayOpcodes.IsKnownRequest(uint) : public static bool
 method Shared.GameLogic.Gameplay.InventoryChanged.ToByteArray() : public byte[]
@@ -425,6 +436,10 @@ property Shared.GameLogic.Gameplay.BuyRequest.OfferId : public string { get; set
 property Shared.GameLogic.Gameplay.BuyRequest.VendorId : public string { get; set; }
 property Shared.GameLogic.Gameplay.CatalogVersionChanged.ContentHash : public string { get; set; }
 property Shared.GameLogic.Gameplay.CatalogVersionChanged.Version : public ulong { get; set; }
+property Shared.GameLogic.Gameplay.CommandOutcome.Error : public string { get; }
+property Shared.GameLogic.Gameplay.CommandOutcome.IsOk : public bool { get; }
+property Shared.GameLogic.Gameplay.CommandReply.PushCount : public int { get; }
+property Shared.GameLogic.Gameplay.CommandReply.ResponseLength : public int { readonly get; set; }
 property Shared.GameLogic.Gameplay.EquipRequest.InstanceId : public string { get; set; }
 property Shared.GameLogic.Gameplay.EquipRequest.Slot : public string { get; set; }
 property Shared.GameLogic.Gameplay.InventoryChanged.View : public Shared.GameLogic.Gameplay.InventoryView { get; set; }
@@ -491,6 +506,7 @@ type class Shared.GameLogic.Content.StatusDefinition : public sealed
 type class Shared.GameLogic.Content.VendorDefinition : public sealed
 type class Shared.GameLogic.Content.VendorPoint : public sealed
 type class Shared.GameLogic.EngineHooks.CombatHooks : public static
+type class Shared.GameLogic.EngineHooks.CommandHooks : public static
 type class Shared.GameLogic.EngineHooks.ContentHooks : public static
 type class Shared.GameLogic.EngineHooks.StatusHooks : public static
 type class Shared.GameLogic.EngineHooks.TuningHooks : public static
@@ -555,6 +571,9 @@ type struct Shared.GameLogic.Content.EffectSpec : public readonly implements Sys
 type struct Shared.GameLogic.Content.PeriodicSpec : public readonly
 type struct Shared.GameLogic.Content.ProjectileSpec : public readonly
 type struct Shared.GameLogic.Content.StatModifier : public readonly
+type struct Shared.GameLogic.Gameplay.CommandContext : public readonly ref
+type struct Shared.GameLogic.Gameplay.CommandOutcome : public readonly
+type struct Shared.GameLogic.Gameplay.CommandReply : public ref
 type struct Shared.GameLogic.Systems.MotorParams : public
 type struct Shared.GameLogic.Systems.MotorState : public
 type struct Shared.GameLogic.Systems.ProjectileState : public
