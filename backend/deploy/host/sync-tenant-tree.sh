@@ -1,0 +1,392 @@
+#!/usr/bin/env bash
+# Refresh the platform's tenant tree on a runner host from a `git archive` of this
+# repository, and report whether the host meets the tree's prerequisites.
+#
+# The hosting-platform control plane runs the tenant scripts (backend/deploy/tenant/)
+# over SSH as a non-sudo user in a deployed copy of the repository (no .git). Nothing
+# else updates that copy, so a fix in this repository never reaches the runner until
+# this script lays it down. It is an OVERLAY: tracked files are written over the tree,
+# nothing is ever deleted, and untracked runtime state is left alone.
+#
+# Usage (run as root on the host, via sudo):
+#   sync-tenant-tree.sh --archive <file|-> --commit <40-hex sha> [--target <dir>]
+#                       [--owner <user>] [--create-identity] [--hold-ok] [--apply]
+#   --archive <file|->  tar from `git archive --format=tar <sha>` of the repository; `-` is stdin
+#   --commit <sha>      the 40-hex commit the archive was made from; recorded in <target>/COMMIT
+#   --target <dir>      deployed tree, absolute and existing (default /srv/hosting-tenants)
+#   --owner <user>      owner of the written files and of the secrets identity (default hp-deploy)
+#   --create-identity   with --apply: create a missing age identity as the owner
+#   --hold-ok           the operator holds the deploy hold: do not refuse because of it
+#   --apply             write the tree (default is a dry run: plan and prerequisite report only)
+#
+# Exit codes: 0 ok, 2 usage, 3 refused (state lock or deploy hold), 4 prerequisite missing
+# after apply, 1 other.
+set -euo pipefail
+
+usage() {
+  sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
+}
+
+die_usage() {
+  echo "sync-tenant-tree: $*" >&2
+  exit 2
+}
+
+# Environment knobs (tests and unusual hosts):
+#   SYNC_TREE_ALLOW_NONROOT=1  allow a non-root run (tests only)
+#   SYNC_TREE_HOLD_FILES       space-separated hold files (default: the two files disk-hygiene reads)
+#   SYNC_TREE_OWNER_HOME       home of --owner when getent cannot tell
+#   TENANT_AGE_CMD, TENANT_AGE_KEYGEN_CMD, TENANT_RUNTIME_DIR, TENANT_RUNTIME_FS_CHECK,
+#   TENANT_SMOKETEST_BIN       same meaning as in backend/deploy/tenant/
+HOLD_FILES=${SYNC_TREE_HOLD_FILES-/var/lib/rpg-deploy-control/deploy-hold /home/gha-runner/deploy-hold}
+
+archive=""
+commit=""
+target="/srv/hosting-tenants"
+owner="hp-deploy"
+create_identity=0
+hold_ok=0
+apply=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --archive)
+      [ $# -ge 2 ] || die_usage "--archive needs a file or -"
+      archive=$2
+      shift
+      ;;
+    --commit)
+      [ $# -ge 2 ] || die_usage "--commit needs a 40-hex sha"
+      commit=$2
+      shift
+      ;;
+    --target)
+      [ $# -ge 2 ] || die_usage "--target needs a directory"
+      target=$2
+      shift
+      ;;
+    --owner)
+      [ $# -ge 2 ] || die_usage "--owner needs a user"
+      owner=$2
+      shift
+      ;;
+    --create-identity) create_identity=1 ;;
+    --hold-ok) hold_ok=1 ;;
+    --apply) apply=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; die_usage "unknown argument: $1" ;;
+  esac
+  shift
+done
+
+# --- input validation -------------------------------------------------------------------
+[ -n "$archive" ] || die_usage "--archive is required"
+[ -n "$commit" ] || die_usage "--commit is required"
+[[ $commit =~ ^[0-9a-f]{40}$ ]] || die_usage "--commit must be a 40-character lowercase hex sha"
+[ "$archive" = "-" ] || [ -f "$archive" ] || die_usage "archive is not a file: $archive"
+[[ $target == /* ]] || die_usage "--target must be an absolute path"
+[ -d "$target" ] || die_usage "--target is not an existing directory: $target"
+target=$(cd -- "$target" && pwd -P)
+[ "$target" != "/" ] || die_usage "--target must not be /"
+if ! owner_uid=$(id -u -- "$owner" 2>/dev/null); then
+  die_usage "--owner does not exist: $owner"
+fi
+owner_gid=$(id -g -- "$owner")
+
+if [ "$(id -u)" -ne 0 ] && [ "${SYNC_TREE_ALLOW_NONROOT:-0}" != "1" ]; then
+  echo "sync-tenant-tree: must run as root (use sudo)" >&2
+  exit 1
+fi
+
+tenant_dir=$target/backend/deploy/tenant
+state_dir=$tenant_dir/state
+lock_dir=$state_dir/.lock
+
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/sync-tenant-tree.XXXXXX")
+STAGE=""
+cleanup() {
+  rm -rf -- "$WORK"
+  [ -z "$STAGE" ] || rm -rf -- "$STAGE"
+}
+trap cleanup EXIT
+
+# --- archive ----------------------------------------------------------------------------
+if [ "$archive" = "-" ]; then
+  cat > "$WORK/archive.tar"
+  archive=$WORK/archive.tar
+fi
+if ! tar -tf "$archive" > "$WORK/members.raw" 2> "$WORK/tar.err"; then
+  echo "sync-tenant-tree: cannot read archive: $(head -n 1 "$WORK/tar.err")" >&2
+  exit 1
+fi
+# Normalise a leading ./ so both `git archive` and plain tar listings work.
+sed -e 's|^\./||' "$WORK/members.raw" | grep -v '^$' | grep -vx '\.' > "$WORK/members" || true
+if grep -qE '(^/|(^|/)\.\.(/|$))' "$WORK/members"; then
+  echo "sync-tenant-tree: refused, archive has an absolute or .. path" >&2
+  exit 1
+fi
+for required in backend/deploy/tenant/tenant.sh backend/deploy/preflight-isolation.sh; do
+  if ! grep -qx -- "$required" "$WORK/members"; then
+    echo "sync-tenant-tree: refused, archive does not contain $required (not a repository archive)" >&2
+    exit 1
+  fi
+done
+member_count=$(wc -l < "$WORK/members" | tr -d ' ')
+
+# --- refusal: tenant state lock, deploy hold --------------------------------------------
+refused=0
+if [ -e "$lock_dir" ]; then
+  lock_pid=""
+  [ ! -r "$lock_dir/pid" ] || IFS= read -r lock_pid < "$lock_dir/pid" || true
+  if [[ $lock_pid =~ ^[0-9]+$ ]] && ! kill -0 "$lock_pid" 2>/dev/null; then
+    echo "sync-tenant-tree: refused, tenant state lock present at $lock_dir (pid $lock_pid is not running: a stale lock; inspect it, then remove it by hand)" >&2
+  else
+    echo "sync-tenant-tree: refused, tenant state lock held at $lock_dir (pid ${lock_pid:-unknown}); retry after the tenant operation finishes" >&2
+  fi
+  refused=1
+fi
+
+# Same rule as deploy-hold.sh and disk-hygiene.sh: an unreadable file, a file without a
+# valid expires= and a future expires= all hold; an expired hold is ignored. Hold files
+# are read as key=value data, never sourced.
+hold_found=""
+check_holds() {
+  local f content line expires now expiry
+  now=$(date -u +%s)
+  for f in $HOLD_FILES; do
+    [ -e "$f" ] || continue
+    if [ ! -f "$f" ] || [ ! -r "$f" ] || ! content=$(cat -- "$f" 2>/dev/null); then
+      hold_found="$f (unreadable)"
+      return 0
+    fi
+    expires=""
+    while IFS= read -r line || [ -n "$line" ]; do
+      line=${line%$'\r'}
+      case "$line" in
+        expires=*) expires=${line#expires=} ;;
+      esac
+    done <<< "$content"
+    if [ -z "$expires" ] || ! expiry=$(date -u -d "$expires" +%s 2>/dev/null); then
+      hold_found="$f (no valid expires=)"
+      return 0
+    elif [ "$expiry" -gt "$now" ]; then
+      hold_found="$f (until $expires)"
+      return 0
+    fi
+  done
+  return 1
+}
+if check_holds; then
+  if [ "$hold_ok" -eq 1 ]; then
+    echo "sync-tenant-tree: deploy hold present: $hold_found; continuing because of --hold-ok"
+  else
+    echo "sync-tenant-tree: refused, deploy hold in force: $hold_found; pass --hold-ok only when you hold it yourself" >&2
+    refused=1
+  fi
+fi
+if [ "$refused" -eq 1 ]; then
+  exit 3
+fi
+
+# --- paths the overlay never writes -----------------------------------------------------
+# Untracked runtime state of the tree. An archive member that matches is skipped even if
+# a future commit tracks it.
+EXCLUDES=(
+  --anchored
+  --exclude=backend/deploy/tenant/state
+  --exclude='backend/deploy/modules/*.so'
+  --no-anchored
+  --exclude=.env
+)
+
+# --- plan -------------------------------------------------------------------------------
+previous="none"
+[ ! -r "$target/COMMIT" ] || IFS= read -r previous < "$target/COMMIT" || true
+if [ "$apply" -eq 1 ]; then mode_word="apply"; else mode_word="dry run"; fi
+echo "sync-tenant-tree: $mode_word"
+echo "plan: commit $commit over $target (previous commit: $previous)"
+echo "plan: $member_count archive members, files owned by $owner, modes from the archive"
+echo "plan: overlay only, nothing deleted; never written: backend/deploy/tenant/state, backend/deploy/modules/*.so, .env"
+
+as_owner() {
+  if [ "$(id -u)" -eq "$owner_uid" ]; then
+    "$@"
+  elif command -v runuser >/dev/null 2>&1; then
+    runuser -u "$owner" -- "$@"
+  else
+    sudo -n -u "$owner" -- "$@"
+  fi
+}
+
+owner_home=${SYNC_TREE_OWNER_HOME:-}
+if [ -z "$owner_home" ]; then
+  owner_home=$(getent passwd "$owner" 2>/dev/null | cut -d: -f6 || true)
+fi
+if [ -z "$owner_home" ]; then
+  owner_home=$(eval "printf '%s' ~$owner" 2>/dev/null || true)
+fi
+identity=$owner_home/.config/rpg-mmo/tenant-secrets/identity
+
+read -r -a age_cmd <<< "${TENANT_AGE_CMD:-age}"
+read -r -a keygen_cmd <<< "${TENANT_AGE_KEYGEN_CMD:-age-keygen}"
+
+# --- apply ------------------------------------------------------------------------------
+if [ "$apply" -eq 1 ]; then
+  STAGE=$(mktemp -d "$target/.sync-tenant-tree.XXXXXX")
+  tar -xpf "$archive" -C "$STAGE" --no-same-owner
+  for required in backend/deploy/tenant/tenant.sh backend/deploy/preflight-isolation.sh; do
+    [ -f "$STAGE/$required" ] || { echo "sync-tenant-tree: refused, extracted archive lacks $required" >&2; exit 1; }
+  done
+  # Top-level entries only: the staging root itself must not become an archive member,
+  # or its 0700 mode would be laid over the target root.
+  mapfile -t top < <(cd -- "$STAGE" && find . -mindepth 1 -maxdepth 1 -printf '%P\n')
+  if [ "${#top[@]}" -gt 0 ]; then
+    tar -C "$STAGE" -cf - --owner="$owner_uid" --group="$owner_gid" --numeric-owner \
+      "${EXCLUDES[@]}" -- "${top[@]}" |
+      tar -C "$target" -xpf - --same-owner --no-overwrite-dir
+  fi
+  rm -rf -- "$STAGE"
+  STAGE=""
+  printf '%s\n' "$commit" > "$target/COMMIT.tmp"
+  chown "$owner_uid:$owner_gid" "$target/COMMIT.tmp"
+  chmod 0644 "$target/COMMIT.tmp"
+  mv -f -- "$target/COMMIT.tmp" "$target/COMMIT"
+  echo "sync-tenant-tree: commit $commit applied to $target"
+fi
+
+# --- identity (apply only) --------------------------------------------------------------
+if [ "$create_identity" -eq 1 ]; then
+  if [ "$apply" -ne 1 ]; then
+    echo "plan: --create-identity takes effect only with --apply"
+  elif [ -e "$identity" ] || [ -L "$identity" ]; then
+    echo "identity: exists, not touched"
+  elif ! command -v "${keygen_cmd[0]}" >/dev/null 2>&1; then
+    echo "identity: not created, ${keygen_cmd[0]} is not on PATH" >&2
+  else
+    # umask 077 makes the .config chain and the key private; the key never reaches stdout.
+    as_owner bash -c 'umask 077; mkdir -p -- "$1" && shift && "$@"' _ \
+      "$(dirname -- "$identity")" "${keygen_cmd[@]}" -o "$identity" 2>/dev/null
+    as_owner chmod 0600 "$identity"
+    echo "identity: created for $owner (mode 0600, directory 0700)"
+    if recipient=$(as_owner "${keygen_cmd[@]}" -y "$identity" 2>/dev/null); then
+      echo "identity recipient (public): $recipient"
+    fi
+  fi
+fi
+
+# --- prerequisite report ----------------------------------------------------------------
+missing=0
+prereq() {
+  local name=$1 status=$2 fix=${3:-}
+  if [ "$status" = ok ]; then
+    printf 'prereq %s: ok\n' "$name"
+  else
+    printf 'prereq %s: missing (%s)\n' "$name" "$fix"
+    missing=$((missing + 1))
+  fi
+}
+
+# Tenant commands run docker compose as the owner.
+if id -nG -- "$owner" 2>/dev/null | tr ' ' '\n' | grep -qx docker; then
+  prereq owner-in-docker-group ok
+else
+  prereq owner-in-docker-group missing "usermod -aG docker $owner; the runner needs a new SSH session afterwards"
+fi
+if command -v docker >/dev/null 2>&1; then
+  prereq docker ok
+else
+  prereq docker missing "install Docker Engine and the compose plugin (RUNBOOK-CLOUD-VM section 2)"
+fi
+
+# secrets.sh: age and age-keygen, then an identity outside the tree. A recovery
+# recipient file is optional (TENANT_SECRETS_RECIPIENTS_FILE), so none is required here.
+if command -v "${age_cmd[0]}" >/dev/null 2>&1; then
+  prereq age ok
+else
+  prereq age missing "install age: apt-get install age"
+fi
+if command -v "${keygen_cmd[0]}" >/dev/null 2>&1; then
+  prereq age-keygen ok
+else
+  prereq age-keygen missing "install age: apt-get install age"
+fi
+
+identity_problem=""
+if [ -L "$identity" ]; then
+  identity_problem="is a symlink"
+elif [ ! -e "$identity" ]; then
+  identity_problem="does not exist"
+elif [ ! -f "$identity" ]; then
+  identity_problem="is not a regular file"
+elif [ "$(stat -c '%u' -- "$identity")" != "$owner_uid" ]; then
+  identity_problem="is not owned by $owner"
+elif (( (8#$(stat -c '%a' -- "$identity") & 077) != 0 )); then
+  identity_problem="has group or other permissions"
+else
+  identity_real=$(realpath -m -- "$identity")
+  case "$identity_real" in
+    "$target"|"$target"/*) identity_problem="is inside the tenant tree" ;;
+  esac
+fi
+if [ -z "$identity_problem" ]; then
+  prereq age-identity ok
+else
+  prereq age-identity missing "$identity $identity_problem; rerun with --create-identity --apply, or as $owner: umask 077; mkdir -p $(dirname -- "$identity") && age-keygen -o $identity"
+fi
+
+runtime_dir=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants}
+runtime_problem=""
+fs_probe=""
+if [[ $runtime_dir != /* ]]; then
+  runtime_problem="TENANT_RUNTIME_DIR is not absolute"
+elif [ -L "$runtime_dir" ]; then
+  runtime_problem="is a symlink"
+elif [ -e "$runtime_dir" ]; then
+  fs_probe=$runtime_dir
+  if [ ! -d "$runtime_dir" ]; then
+    runtime_problem="is not a directory"
+  elif [ "$(stat -c '%u' -- "$runtime_dir")" != "$owner_uid" ]; then
+    runtime_problem="is not owned by $owner"
+  elif [ "$(stat -c '%a' -- "$runtime_dir")" != 700 ]; then
+    runtime_problem="must have mode 0700"
+  fi
+else
+  fs_probe=$(dirname -- "$runtime_dir")
+  if ! as_owner test -d "$fs_probe" || ! as_owner test -w "$fs_probe" || ! as_owner test -x "$fs_probe"; then
+    runtime_problem="$owner cannot create it (parent is not writable)"
+  fi
+fi
+if [ -z "$runtime_problem" ] && [ "${TENANT_RUNTIME_FS_CHECK:-}" != skip ]; then
+  runtime_fs=$(stat -f -c '%T' -- "$fs_probe" 2>/dev/null || echo unknown)
+  case "$runtime_fs" in
+    tmpfs|ramfs) ;;
+    *) runtime_problem="is on $runtime_fs, not tmpfs or ramfs" ;;
+  esac
+fi
+if [ -z "$runtime_problem" ]; then
+  prereq runtime-dir ok
+else
+  prereq runtime-dir missing "$runtime_dir $runtime_problem; use a tmpfs directory the owner can create, mode 0700"
+fi
+
+for tool in python3 openssl curl; do
+  if command -v "$tool" >/dev/null 2>&1; then
+    prereq "$tool" ok
+  else
+    prereq "$tool" missing "apt-get install $tool"
+  fi
+done
+
+# deploy-tenant.sh needs `go` or a prebuilt smoketest (TENANT_SMOKETEST_BIN) for a release.
+if [ -n "${TENANT_SMOKETEST_BIN:-}" ] || command -v go >/dev/null 2>&1; then
+  prereq smoketest ok
+else
+  prereq smoketest missing "install go, or set TENANT_SMOKETEST_BIN to a prebuilt smoketest binary in the runner environment"
+fi
+
+if [ "$apply" -eq 1 ] && [ "$missing" -gt 0 ]; then
+  echo "sync-tenant-tree: $missing prerequisite(s) missing after apply" >&2
+  exit 4
+fi
+if [ "$apply" -ne 1 ]; then
+  echo "sync-tenant-tree: dry run, nothing changed (add --apply to write)"
+fi

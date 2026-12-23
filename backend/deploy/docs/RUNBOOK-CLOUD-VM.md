@@ -1961,3 +1961,81 @@ worked) but every existing session token dies, and clients need the new
 **If the rehearsal is a drill,** terminate the VM and delete its security group when
 done, and prove it with `aws ec2 describe-instances` and `describe-security-groups`.
 Never stop or change the live VM to run one.
+
+---
+
+## 15. Refresh the platform tenant tree
+
+The hosting platform's control plane runs the tenant commands (`backend/deploy/tenant/`,
+`backend/deploy/preflight-isolation.sh`) over SSH, as a non-sudo user that is a member of
+`docker`, inside a **deployed copy of this repository**: a plain tree with no `.git`, laid
+out like the repository root (the examples use `/srv/hosting-tenants` and the user
+`hp-deploy`). Nothing updates that copy by itself, so a fix merged here does not reach the
+runner until you refresh the tree. `host/sync-tenant-tree.sh` does it.
+
+What it does: it overlays the tracked files of one commit over the tree and writes the
+commit sha to `<target>/COMMIT`. It never deletes a file, and it never writes
+`backend/deploy/tenant/state/` (registry, env files, TLS, secrets, history),
+`backend/deploy/modules/*.so` (the built Nakama plugin) or any `.env`, even if a later
+commit tracks one. It is a dry run unless you pass `--apply`. Both modes print a prerequisite
+report for the tree's current needs (`prereq <name>: ok|missing (<fix>)`): the owner in the
+`docker` group, `docker`, `age` and `age-keygen`, the owner's age identity under
+`~<owner>/.config/rpg-mmo/tenant-secrets/identity` (regular file, owned by the owner,
+mode 0600, outside the tree), `TENANT_RUNTIME_DIR` (default `/dev/shm/rpg-mmo-tenants`,
+tmpfs, creatable by the owner), `python3`, `openssl`, `curl` and `go` (or a prebuilt
+`TENANT_SMOKETEST_BIN`, which the root environment of the script must export for the check to see it).
+
+The script refuses (exit 3) while a tenant state lock exists at
+`<target>/backend/deploy/tenant/state/.lock`, and while a valid deploy hold exists unless
+you pass `--hold-ok`. A lock is never bypassed: wait for the tenant operation, or inspect a
+stale lock by hand. Exit codes: 0 ok, 2 usage, 3 refused, 4 a prerequisite is still missing
+after `--apply`, 1 other (not root, unreadable archive, an archive that lacks
+`backend/deploy/tenant/tenant.sh` or `backend/deploy/preflight-isolation.sh`).
+
+Take your own short deploy hold first (the "Measurement deploy hold" procedure in §12, with
+an `expires=` of at most 60 minutes), so no CD deploy or runner job runs against the tree
+while it changes. Then, from a workstation with the repository checked out at the commit to
+deploy:
+
+```bash
+sha=$(git rev-parse HEAD)          # the commit to lay down; push it first if the VM must not run unmerged code
+
+# 1. Dry run: plan, refusal check, prerequisite report. Nothing on the host changes.
+git archive --format=tar "$sha" | ssh <admin-user>@<vm-host> \
+  sudo bash /srv/hosting-tenants/backend/deploy/host/sync-tenant-tree.sh \
+  --archive - --commit "$sha" --hold-ok
+
+# 2. Apply. Add --create-identity only when the report shows age-identity missing.
+git archive --format=tar "$sha" | ssh <admin-user>@<vm-host> \
+  sudo bash /srv/hosting-tenants/backend/deploy/host/sync-tenant-tree.sh \
+  --archive - --commit "$sha" --hold-ok --apply
+```
+
+The very first refresh of a tree that predates this script has no copy of the script on
+the host. Pipe it from the workstation instead: `ssh <admin-user>@<vm-host> sudo bash -s --
+--archive <archive-on-host> --commit "$sha" --apply < backend/deploy/host/sync-tenant-tree.sh`,
+after copying the archive to the host with `scp`. Refresh once with this form and the in-tree
+copy exists from then on.
+
+`--hold-ok` says that you hold the deploy hold yourself; leave it out while no hold of your
+own exists and the script then refuses under anyone else's. `--create-identity` (with
+`--apply`) creates a missing identity as the owner with `age-keygen`, mode 0600 in a 0700
+directory, and prints only its **public** recipient line. The private key is never printed.
+Record the recipient wherever the platform keeps its recovery recipients; do not copy the
+identity off the host.
+
+Then prove the refreshed tree with a dry-run provision, as the owner (the same user the
+control plane uses), so the isolation preflight runs against the new scripts and nothing is
+written or started:
+
+```bash
+ssh <owner>@<vm-host>
+cd /srv/hosting-tenants/backend/deploy
+cat ../../COMMIT                    # the sha you just applied
+./tenant/tenant.sh provision <tenant-id>     # no --apply: dry run, prints the preflight result
+```
+
+A dry-run provision that stops at `Isolation preflight failed; nothing written or started`
+names the failing check on the lines above it; fix that cause (see `TENANT-ISOLATION.md`)
+and do not skip the preflight. Finally remove your hold file, confirm it is gone, and record
+the hold window (start, end, purpose) in the run notes.

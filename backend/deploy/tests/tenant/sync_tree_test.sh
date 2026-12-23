@@ -1,0 +1,293 @@
+#!/usr/bin/env bash
+# Offline contract tests for host/sync-tenant-tree.sh. Self-contained: every path lives in a
+# temp directory, the script runs without root (SYNC_TREE_ALLOW_NONROOT=1, --owner = the
+# current user), and PATH shims stand in for the host tools.
+set -uo pipefail
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+DEPLOY=$(cd -- "$HERE/../.." && pwd)
+SYNC=$DEPLOY/host/sync-tenant-tree.sh
+WORK=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$WORK"' EXIT
+
+ME=$(id -un)
+SHA=0123456789abcdef0123456789abcdef01234567
+SHA2=fedcba9876543210fedcba9876543210fedcba98
+REPO=$WORK/repo
+TARGET=$WORK/target
+HOME_DIR=$WORK/home
+HOLD=$WORK/hold
+RT=$WORK/runtime
+SHIMS=$WORK/shims
+ARCHIVE=$WORK/repo.tar
+PASS=0
+FAIL=0
+
+linux_host() { [[ $(uname -s) == Linux ]]; }
+
+ok() { PASS=$((PASS + 1)); printf 'ok   %s\n' "$1"; }
+bad() { FAIL=$((FAIL + 1)); printf 'FAIL %s\n' "$1"; [[ -z ${2:-} ]] || printf '     %s\n' "$2"; }
+check() { # check <name> <command...>
+    local name=$1
+    shift
+    if "$@"; then ok "$name"; else bad "$name"; fi
+}
+contains() { [[ $OUTPUT == *"$1"* ]]; }
+lacks() { [[ $OUTPUT != *"$1"* ]]; }
+
+# Host tool shims so the prerequisite report is deterministic everywhere. Real
+# age-keygen is used on Linux when present; otherwise a shim that writes a fake key.
+mkdir -p "$SHIMS"
+for tool in age docker python3 openssl curl go; do
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$SHIMS/$tool"
+    chmod +x "$SHIMS/$tool"
+done
+REAL_ID=$(command -v id)
+cat > "$SHIMS/id" <<SHIM
+#!/usr/bin/env bash
+# The test user is rarely in the docker group; report it as a member.
+if [ "\${1:-}" = -nG ]; then echo docker; exit 0; fi
+exec "$REAL_ID" "\$@"
+SHIM
+chmod +x "$SHIMS/id"
+if ! { linux_host && command -v age-keygen > /dev/null 2>&1; }; then
+    cat > "$SHIMS/age-keygen" <<'SHIM'
+#!/usr/bin/env bash
+case "${1:-}" in
+    -o) [[ ! -e ${2:-} ]] || { echo 'refusing to overwrite' >&2; exit 1; }
+        (umask 077; printf 'AGE-SECRET-KEY-FAKE-TEST-ONLY\n' > "$2")
+        echo 'Public key: age1faketestonly' >&2 ;;
+    -y) printf 'age1faketestonly\n' ;;
+    *) exit 2 ;;
+esac
+SHIM
+    chmod +x "$SHIMS/age-keygen"
+fi
+
+# A tiny "repository": tracked files only. The archive also carries paths the overlay must
+# never write (a state file, a .so, a .env) to prove the exclusion holds.
+make_archive() { # make_archive <file> [with-tenant-sh|without-tenant-sh] [extras]
+    local out=$1 variant=${2:-with-tenant-sh} extras=${3:-0}
+    rm -rf -- "$REPO"
+    mkdir -p "$REPO/backend/deploy/tenant" "$REPO/backend/deploy/modules"
+    if [[ $variant == with-tenant-sh ]]; then
+        printf '#!/usr/bin/env bash\necho tenant v2\n' > "$REPO/backend/deploy/tenant/tenant.sh"
+        chmod 755 "$REPO/backend/deploy/tenant/tenant.sh"
+    fi
+    printf '#!/usr/bin/env bash\necho preflight v2\n' > "$REPO/backend/deploy/preflight-isolation.sh"
+    chmod 755 "$REPO/backend/deploy/preflight-isolation.sh"
+    printf 'lib v2\n' > "$REPO/backend/deploy/tenant/lib.sh"
+    printf 'new tracked file\n' > "$REPO/backend/deploy/tenant/added-later.txt"
+    printf 'example\n' > "$REPO/backend/deploy/.env.example"
+    if [[ $extras == 1 ]]; then
+        mkdir -p "$REPO/backend/deploy/tenant/state/env"
+        printf 'INJECTED\n' > "$REPO/backend/deploy/tenant/state/env/injected.env"
+        printf 'INJECTED\n' > "$REPO/backend/deploy/tenant/state/tenants.tsv"
+        printf 'INJECTED\n' > "$REPO/backend/deploy/modules/x.so"
+        printf 'INJECTED\n' > "$REPO/backend/deploy/.env"
+    fi
+    tar -cf "$out" -C "$REPO" backend
+}
+
+# The deployed tree: an old copy plus untracked runtime state.
+make_target() {
+    rm -rf -- "$TARGET" "$HOME_DIR" "$RT" "$HOLD"
+    mkdir -p "$TARGET/backend/deploy/tenant/state/env" "$TARGET/backend/deploy/tenant/state/tls/acme" \
+        "$TARGET/backend/deploy/modules" "$HOME_DIR"
+    printf '#!/usr/bin/env bash\necho tenant v1\n' > "$TARGET/backend/deploy/tenant/tenant.sh"
+    chmod 755 "$TARGET/backend/deploy/tenant/tenant.sh"
+    printf 'lib v1\n' > "$TARGET/backend/deploy/tenant/lib.sh"
+    printf 'environment\tdeploy_dir\nacme\t/x\n' > "$TARGET/backend/deploy/tenant/state/tenants.tsv"
+    printf 'JWT_SECRET=state-secret\n' > "$TARGET/backend/deploy/tenant/state/env/acme.env"
+    printf 'tls-bytes\n' > "$TARGET/backend/deploy/tenant/state/tls/acme/tls.crt"
+    printf 'built-plugin\n' > "$TARGET/backend/deploy/modules/x.so"
+    printf 'SECRET=local-env\n' > "$TARGET/backend/deploy/.env"
+    printf 'untracked runtime note\n' > "$TARGET/backend/deploy/tenant/watch-note.txt"
+}
+
+snapshot() {
+    (cd "$TARGET" && { find . -type f -print0 | sort -z | xargs -0 cksum; find . | sort; })
+}
+runtime_state() {
+    (cd "$TARGET/backend/deploy" && cat tenant/state/tenants.tsv tenant/state/env/acme.env \
+        tenant/state/tls/acme/tls.crt modules/x.so .env tenant/watch-note.txt | cksum)
+}
+
+run_sync() {
+    STATUS=0
+    OUTPUT=$(env SYNC_TREE_ALLOW_NONROOT=1 SYNC_TREE_HOLD_FILES="$HOLD" SYNC_TREE_OWNER_HOME="$HOME_DIR" \
+        TENANT_RUNTIME_DIR="$RT" TENANT_RUNTIME_FS_CHECK=skip PATH="$SHIMS:$PATH" \
+        bash "$SYNC" "$@" 2>&1) || STATUS=$?
+}
+sync_args() { # the common argument set; extra arguments are appended
+    run_sync --archive "$ARCHIVE" --commit "$SHA" --target "$TARGET" --owner "$ME" "$@"
+}
+
+# ---------------------------------------------------------------------------------------
+make_archive "$ARCHIVE" with-tenant-sh 1
+make_target
+
+# 1. dry run changes nothing
+before=$(snapshot)
+sync_args
+after=$(snapshot)
+check "dry run exits 0" test "$STATUS" -eq 0
+check "dry run changes nothing" test "$before" = "$after"
+check "dry run says so" contains 'dry run'
+check "dry run prints the plan" contains "plan: commit $SHA over $TARGET"
+check "dry run reports prerequisites" contains 'prereq docker: ok'
+check "dry run reports a missing identity" contains 'prereq age-identity: missing'
+check "dry run writes no COMMIT" test ! -e "$TARGET/COMMIT"
+
+# 1b. dry run with --create-identity still creates nothing
+sync_args --create-identity
+check "dry run ignores --create-identity" test ! -e "$HOME_DIR/.config"
+
+# 2. apply without an identity: tree written, then exit 4 for the missing prerequisite
+state_before=$(runtime_state)
+sync_args --apply
+check "apply with no identity exits 4" test "$STATUS" -eq 4
+check "apply prints the applied line" contains "sync-tenant-tree: commit $SHA applied to $TARGET"
+check "apply names the missing identity" contains 'prereq age-identity: missing'
+
+# 3. the overlay: tracked files in, untracked runtime state byte-identical
+check "tracked file replaced" grep -q 'tenant v2' "$TARGET/backend/deploy/tenant/tenant.sh"
+check "tracked file added" test -f "$TARGET/backend/deploy/tenant/added-later.txt"
+check "archive mode kept (executable)" test -x "$TARGET/backend/deploy/tenant/tenant.sh"
+check "COMMIT holds the sha" test "$(cat "$TARGET/COMMIT")" = "$SHA"
+check "state, .so, .env and untracked file byte-identical" test "$state_before" = "$(runtime_state)"
+check "state file from the archive not written" test ! -e "$TARGET/backend/deploy/tenant/state/env/injected.env"
+check "state registry not overwritten by the archive" grep -q 'acme' "$TARGET/backend/deploy/tenant/state/tenants.tsv"
+check ".so not overwritten by the archive" grep -q 'built-plugin' "$TARGET/backend/deploy/modules/x.so"
+check ".env not overwritten by the archive" grep -q 'local-env' "$TARGET/backend/deploy/.env"
+check "nothing deleted" test -f "$TARGET/backend/deploy/tenant/watch-note.txt"
+check "staging directory removed" test -z "$(find "$TARGET" -maxdepth 1 -name '.sync-tenant-tree.*')"
+
+# 4. --create-identity creates a private identity and prints only the public recipient
+sync_args --apply --create-identity
+IDENTITY=$HOME_DIR/.config/rpg-mmo/tenant-secrets/identity
+check "create-identity: exit 0" test "$STATUS" -eq 0
+check "create-identity: identity exists" test -f "$IDENTITY"
+if linux_host; then
+    check "create-identity: identity mode 0600" test "$(stat -c '%a' "$IDENTITY")" = 600
+    check "create-identity: directory mode 0700" test "$(stat -c '%a' "$(dirname "$IDENTITY")")" = 700
+fi
+check "create-identity: public recipient printed" contains 'identity recipient (public): age1'
+check "create-identity: private key never printed" lacks 'AGE-SECRET-KEY'
+check "create-identity: prerequisites ok" lacks ': missing'
+check "state still byte-identical after the second apply" test "$state_before" = "$(runtime_state)"
+
+# 4b. an existing identity is never replaced
+key_before=$(cksum < "$IDENTITY")
+sync_args --apply --create-identity
+check "existing identity left alone" test "$key_before" = "$(cksum < "$IDENTITY")"
+check "existing identity reported" contains 'identity: exists, not touched'
+check "re-apply exits 0" test "$STATUS" -eq 0
+
+# 5. input validation: exit 2
+for bad_sha in abc 0123456789ABCDEF0123456789ABCDEF01234567 "${SHA}0" ''; do
+    run_sync --archive "$ARCHIVE" --commit "$bad_sha" --target "$TARGET" --owner "$ME"
+    check "bad sha '${bad_sha:0:12}' exits 2" test "$STATUS" -eq 2
+done
+run_sync --archive "$ARCHIVE" --target "$TARGET" --owner "$ME"
+check "missing --commit exits 2" test "$STATUS" -eq 2
+run_sync --commit "$SHA" --target "$TARGET" --owner "$ME"
+check "missing --archive exits 2" test "$STATUS" -eq 2
+run_sync --archive "$ARCHIVE" --commit "$SHA" --target "$WORK/nope" --owner "$ME"
+check "missing target exits 2" test "$STATUS" -eq 2
+run_sync --archive "$ARCHIVE" --commit "$SHA" --target relative/path --owner "$ME"
+check "relative target exits 2" test "$STATUS" -eq 2
+run_sync --archive "$ARCHIVE" --commit "$SHA" --target "$TARGET" --owner no-such-user-sync-test
+check "unknown owner exits 2" test "$STATUS" -eq 2
+run_sync --bogus
+check "unknown argument exits 2" test "$STATUS" -eq 2
+
+# 6. a held tenant state lock refuses (exit 3) and changes nothing
+make_target
+LOCK=$TARGET/backend/deploy/tenant/state/.lock
+mkdir -p "$LOCK"
+printf '%s\n' "$$" > "$LOCK/pid"
+before=$(snapshot)
+sync_args --apply
+check "live lock exits 3" test "$STATUS" -eq 3
+check "live lock names the lock" contains 'tenant state lock held'
+check "live lock changes nothing" test "$before" = "$(snapshot)"
+sync_args
+check "dry run also refuses under a lock" test "$STATUS" -eq 3
+sync_args --apply --hold-ok
+check "--hold-ok does not bypass a lock" test "$STATUS" -eq 3
+printf '999999\n' > "$LOCK/pid"
+sync_args --apply
+check "stale lock exits 3" test "$STATUS" -eq 3
+check "stale lock says stale" contains 'stale lock'
+rm -rf -- "$LOCK"
+
+# 7. a valid deploy hold refuses; --hold-ok proceeds; an expired hold is ignored
+make_target
+soon=$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)
+printf 'owner=test\ntask=sync\nexpires=%s\n' "$soon" > "$HOLD"
+before=$(snapshot)
+sync_args --apply
+check "valid hold exits 3" test "$STATUS" -eq 3
+check "valid hold names the hold" contains 'deploy hold in force'
+check "valid hold changes nothing" test "$before" = "$(snapshot)"
+sync_args --apply --hold-ok --create-identity
+check "--hold-ok proceeds" test "$STATUS" -eq 0
+check "--hold-ok applies the commit" test "$(cat "$TARGET/COMMIT")" = "$SHA"
+check "--hold-ok leaves the hold file alone" test -f "$HOLD"
+
+make_target
+printf 'owner=test\nexpires=%s\n' "$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)" > "$HOLD"
+sync_args
+check "expired hold ignored" test "$STATUS" -eq 0
+printf 'owner=test\n' > "$HOLD"
+sync_args
+check "hold without expires= refuses" test "$STATUS" -eq 3
+rm -f -- "$HOLD"
+
+# 8. archives that are not repository archives are refused, nothing is written
+make_target
+BAD_ARCHIVE=$WORK/no-tenant.tar
+make_archive "$BAD_ARCHIVE" without-tenant-sh
+before=$(snapshot)
+run_sync --archive "$BAD_ARCHIVE" --commit "$SHA" --target "$TARGET" --owner "$ME" --apply
+check "archive without tenant.sh exits 1" test "$STATUS" -eq 1
+check "archive without tenant.sh is named" contains 'backend/deploy/tenant/tenant.sh'
+check "archive without tenant.sh changes nothing" test "$before" = "$(snapshot)"
+printf 'not a tar\n' > "$WORK/garbage.tar"
+run_sync --archive "$WORK/garbage.tar" --commit "$SHA" --target "$TARGET" --owner "$ME" --apply
+check "unreadable archive exits 1" test "$STATUS" -eq 1
+check "unreadable archive changes nothing" test "$before" = "$(snapshot)"
+
+# 9. the archive can arrive on stdin (the documented ssh pipe)
+make_archive "$ARCHIVE" with-tenant-sh 1
+make_target
+STATUS=0
+OUTPUT=$(env SYNC_TREE_ALLOW_NONROOT=1 SYNC_TREE_HOLD_FILES="$HOLD" SYNC_TREE_OWNER_HOME="$HOME_DIR" \
+    TENANT_RUNTIME_DIR="$RT" TENANT_RUNTIME_FS_CHECK=skip PATH="$SHIMS:$PATH" \
+    bash "$SYNC" --archive - --commit "$SHA2" --target "$TARGET" --owner "$ME" --apply --create-identity \
+    < "$ARCHIVE" 2>&1) || STATUS=$?
+check "stdin archive applies" test "$STATUS" -eq 0
+check "stdin archive records its commit" test "$(cat "$TARGET/COMMIT")" = "$SHA2"
+check "stdin archive replaced tenant.sh" grep -q 'tenant v2' "$TARGET/backend/deploy/tenant/tenant.sh"
+
+# 10. without root and without the test switch the script refuses
+if [[ $(id -u) -ne 0 ]]; then
+    STATUS=0
+    OUTPUT=$(env PATH="$SHIMS:$PATH" bash "$SYNC" --archive "$ARCHIVE" --commit "$SHA" --target "$TARGET" \
+        --owner "$ME" 2>&1) || STATUS=$?
+    check "non-root without the switch exits 1" test "$STATUS" -eq 1
+    check "non-root refusal says root" contains 'must run as root'
+fi
+
+# 11. a missing tool shows up as a prerequisite line
+make_target
+export TENANT_AGE_CMD=no-such-age-tool-for-sync-test
+sync_args
+check "missing age reported" contains 'prereq age: missing'
+check "dry run with a missing prerequisite still exits 0" test "$STATUS" -eq 0
+sync_args --apply --create-identity
+check "apply with a missing prerequisite exits 4" test "$STATUS" -eq 4
+unset TENANT_AGE_CMD
+
+printf '\nsync_tree_test: %d passed, %d failed\n' "$PASS" "$FAIL"
+[[ $FAIL -eq 0 ]]
