@@ -97,7 +97,7 @@ func TestGatewayTokenRPC(t *testing.T) {
 				ctx = context.WithValue(ctx, runtime.RUNTIME_CTX_USER_ID, tt.userID) //nolint:staticcheck
 			}
 
-			out, err := GatewayTokenRPC(ctx, noopLogger{}, nil, nil, tt.payload)
+			out, err := GatewayTokenRPC(ctx, noopLogger{}, nil, newMockNakama(), tt.payload)
 			if tt.wantErr != nil {
 				if err != tt.wantErr {
 					t.Fatalf("GatewayTokenRPC() error = %v, want %v", err, tt.wantErr)

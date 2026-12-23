@@ -1,5 +1,267 @@
 # Gateway — Design Decisions
 
+## 2026-12-22 — Matchmaker match entry through `party_id` (ADR-37 decision 5)
+
+### Context
+
+Nakama's matchmaker groups players into a match and stores a match record
+(`backend/nakama/matchmaking`). Those players must land in **one** dungeon
+instance. ADR-26 already does that for a storage party: members share an instance
+keyed by the party id, elected by an allocation claim. The match needs the same
+guarantee without a wire change, a new frame or a new client error string.
+
+### Decisions
+
+- **Prefix dispatch in `party_id`.** `EnterWorldRequest.party_id` = `m:<match id>`
+  names a match; anything else is a storage party. Storage party ids are hex and
+  never contain `:`. `MatchIDFromPartyID` returns the bare id; a bare `m:` returns
+  false and is treated as an unknown match, never as a storage party id.
+  `wire.proto` and the protocol version do not change. `MatchPartyPrefix` lives in
+  `gateway/transfer` for now because ADR-37 places it in `backend/shared`, which is
+  outside the paths of this task; a follow-up moves it. It must equal
+  `matchmaking.MatchPartyPrefix` in `backend/nakama`, and a test pins the literal.
+- **`match_get` contract.** `NakamaParty.GetMatch` calls the server-to-server RPC
+  `match_get` with the same HTTP client as `party_get` (same `NAKAMA_URL`,
+  `NAKAMA_HTTP_KEY`, `NAKAMA_TLS_PIN` rules; no second constructor). The body is
+  the same double-encoded JSON string: `{"game_id", "match_id"}`, with the bare id.
+  The reply carries `match_id`, `game_id`, `content`, `members`, `created_at`,
+  `expires_at` (Unix seconds).
+- **Error classes.** Nakama code 5 (not found) or HTTP 404 → `ErrPartyUnknown`.
+  Code 9 (failed precondition: expired) → `ErrMatchExpired`, which wraps
+  `ErrPartyUnknown`. A reply for another game → `ErrPartyUnknown`. A reply whose
+  `expires_at` is not in the future by the **gateway's** clock → `ErrMatchExpired`,
+  so a Nakama clock that runs behind cannot extend the entry window. Every other
+  failure (codes 13, 7, 3, other non-2xx, decode failure, transport, a reply for a
+  different match id) is a wrapped error that matches no sentinel, so the client
+  gets the retryable `internal error` and not a refusal, exactly like
+  `classifyPartyError`.
+- **`EntryChecker`.** `PartyMembership` keeps its method set, because test doubles
+  in the `server` package implement it. A new optional interface,
+  `EntryChecker.CheckEntry(ctx, gameID, partyID, userID, contentID) (Entry, error)`,
+  adds the content check and the deadline. `NakamaParty` implements both:
+  `IsMember` answers an `m:` id from `match_get` (a bare `m:` returns
+  `ErrPartyUnknown` with no call; every other id goes to `party_get` unchanged), and
+  `CheckEntry` checks membership first, then content. `AssignDungeon` uses
+  `EntryChecker` when the membership implements it, `IsMember` otherwise. Order
+  matters: a non-member gets `ErrNotAPartyMember` and never learns the content; a
+  member who asks for other content gets `ErrMatchContentMismatch`, which wraps
+  `ErrNotAPartyMember`. Both reach the client through the existing
+  `enterWorldErrorMessage` mapping (`not a member of that party`,
+  `party does not exist`); `server/` needs no change.
+- **Index key is the full `m:<id>`.** `AssignDungeon` keeps the whole `partyID`
+  string as the instance index and claim key. A match and a storage party can
+  never collide, and the ADR-26 election gives one `AllocateDungeon` per match.
+- **Instance TTL bounded by the match deadline.** For a match, `Entry.Deadline`
+  is the match's `expires_at`. The match → instance mapping TTL becomes
+  `min(configured TTL, time.Until(deadline))`, floored at 1s. After the deadline
+  `match_get` refuses everyone, so a longer mapping would only point at an instance
+  nobody can enter. The allocation claim TTL is **not** bounded and stays
+  `DefaultAllocationClaimTTL`: a claim shortened to the deadline could lapse while
+  the winner is still in `AllocateDungeon`'s registration wait (up to the
+  allocation-wait timeout), and a polling member would then win a second election
+  and allocate a second pod. A claim that outlives the deadline is harmless, since
+  nobody gets past `match_get` to reach the election. A deadline already past when checked returns `ErrMatchExpired`
+  with no claim and no allocation. A storage party has a zero deadline and keeps
+  `DefaultInstanceTTL` and `DefaultAllocationClaimTTL` unchanged. `DungeonDeps.Now`
+  is the injectable clock; nil means `time.Now`.
+- **Unclaimed instances are not reaped by the gateway.** If a match is allocated
+  and nobody enters before the deadline, the gateway does nothing more: the
+  game server's empty-dungeon shutdown ends the instance. The gateway keeps no
+  timer or per-match state beyond the index entry, so it stays stateless (ADR-3).
+- **`registry/` is unchanged.** `AllocateDungeon(game, contentID)` already
+  allocates one instance; the election makes it one per match id.
+
+### Consequences
+
+- Match entry needs the same Nakama channel as dungeon entry and moderation. With
+  `NAKAMA_URL` or `NAKAMA_HTTP_KEY` unset, dungeon entry is off and so is match
+  entry. The startup line `dungeon entry enabled` now carries `match_entry=true`.
+- Each match entry costs one `match_get` call per member, and storage parties still
+  cost one `party_get`. Neither is on the login or gameplay path.
+- The client sees no new error string; a client that already handles the party
+  errors handles match entry.
+
+## 2026-12-22 — Moderation: a ban check at MsgAuth and live eviction (ADR-37 decision 3)
+
+### Context
+
+Nakama owns the moderation records (game bans, account bans, mutes, kicks;
+`backend/nakama/moderation`). The gateway is the one place every login passes, so
+it refuses a banned user there and removes a user who is banned or kicked while
+connected. ADR-3 still holds: tokens are verified locally and no gameplay packet
+crosses the gateway. The ban check is the **first Nakama call on the login path**;
+it is bounded and has an explicit fail policy.
+
+The code is split so neither side imports the other: `server` defines
+`ModerationChecker` and `EvictModerated`; `moderation` holds the Nakama client and
+the poller and drives `server` through a small `Sink` interface; `cmd/gateway`
+wires them. Moderation is off when `NAKAMA_URL` or `NAKAMA_HTTP_KEY` is unset: the
+gateway logs one startup warning, makes no call and adds no per-login metric.
+
+### Decision 1 — the check runs at MsgAuth, before the session is claimed
+
+`handleAuth` verifies the JWT, admits the game through `GAMES`, then calls
+`moderation_check` for `(game, user)` and decides on its `banned` field only (a
+game ban or an account ban). It runs **before** `ClaimGameSession`, so a banned
+user creates no session and cannot evict a legitimate earlier login through the
+duplicate-login path. A ban is refused with `AuthResponse.Error = "banned"`; no
+proto change and no new frame.
+
+The call has its own deadline, `GATEWAY_MODERATION_TIMEOUT` (default 1s), well
+inside the auth budget and far below the heartbeat window, because the read loop
+that carries `MsgPong` is blocked while it runs.
+
+### Decision 2 — fail policy: open by default, closed by choice
+
+If Nakama gives no answer in time (timeout, connection error, non-2xx):
+
+| `GATEWAY_MODERATION_FAIL` | Result | Metric |
+|---|---|---|
+| `open` (default) | The login is admitted and a warning is logged (once per connection, at debug after that) | `result=error_open` |
+| `closed` | The login is refused with `moderation_unavailable` | `result=error_closed` |
+
+Open is the default because moderation is an enforcement layer on top of a game
+that must stay playable: a Nakama outage must not lock every player out. The cost
+is explicit: **while Nakama is unreachable, a banned user can log in**. Two
+mechanisms close that gap once Nakama answers again:
+
+- **Fail-open recheck.** A connection admitted fail-open is marked unchecked
+  (`ClientConn.ModerationUnchecked`) and gets **one** background recheck. It asks
+  `moderation_check` again, each try under the policy timeout, first after 2s
+  and then with doubling delays capped at 30s, until Nakama answers. Banned: the
+  connection is evicted like a ban event but **without the grace rule** (Decision
+  5): `MsgKick`/`MsgDisconnect` `account_banned` on the socket, plus one
+  `session_superseded` on `events:kick` when its session names a server and a
+  `jti`. Not banned: the mark is cleared and the recheck ends. The recheck also
+  ends when the connection closes, when its identity changes (re-auth into another
+  game or user, eviction, teardown; it is bound to the login's session token), and
+  on `Shutdown`, which waits for it. This covers a user banned **before** the
+  outage, whose ban event was applied before the login and never arrives again.
+- **Ban events re-check.** A ban issued during the outage is delivered by the feed
+  once Nakama is back (Decision 3). Its action time is before the fail-open login,
+  so the grace rule alone would spare that login; for a ban the gateway asks
+  Nakama first (Decision 5).
+
+Choose `closed` where even this window is worse than an outage. Any other value of
+the variable is a startup error, not a silent default, so a typo cannot select
+the opposite posture.
+
+### Decision 3 — a cursor poller turns the Nakama feed into evictions
+
+A live session cannot be found by Nakama (it does not know the gateway), so the
+gateway polls `moderation_events` every `GATEWAY_MODERATION_POLL` (default 5s).
+One stream per configured game (`scope=game`, `game_id` = that game) plus one
+account stream (`scope=account`). Each tick, per stream, it reads pages after its
+cursor until a page is shorter than the limit (at most 10 pages per tick, the
+rest next tick), applies each `ban` or `kick` event, then persists the cursor.
+Events of other kinds, and events with no user id, are skipped. A failing stream
+is counted and logged and does not stop the others.
+
+- **Start at newest.** With no stored cursor the poller asks Nakama for the
+  newest event id and starts after it: a gateway that boots must not replay
+  history and evict users banned a month ago whose ban has since been lifted and
+  who logged in again (a login that the MsgAuth check answered is not banned as of
+  the check; a fail-open login is covered by its own recheck, Decision 2). If
+  Nakama is down at boot the poller
+  retries each tick; an unknown start is never read as "from the beginning".
+- **Cursor persistence.** Cursors are stored in the session store (Redis in
+  production, memory in dev) under
+  `gateway:moderation_cursor:{gatewayID}:{scope}:{game}` with a 7-day TTL, so a
+  dead gateway id does not leak keys. A restart with a **stable** `--instance-id`
+  resumes at the saved cursor and misses nothing. A gateway that restarts with a
+  new id starts at the newest event (above); a ban issued in that window is still
+  refused at MsgAuth, and only a session that was already live and is never
+  re-authenticated is exposed. Use a stable instance id.
+- **At-least-once.** The cursor is saved after a page is applied, so a crash
+  between the two replays the page. Replay is harmless (Decision 5).
+- **Fan-out.** An account event applies to every game in `GAMES`: the poller calls
+  `EvictModerated` once per configured game for the user.
+- **Nakama settle window.** Nakama holds back events younger than 2 seconds, so
+  the effective latency from a ban to a kick is up to the settle window plus one
+  poll interval (about 7s with defaults). Lower the poll interval for faster
+  eviction; each gateway makes `games + 1` calls per interval.
+
+### Decision 4 — eviction path
+
+`EvictModerated(ctx, game, userID, kind, at)` handles one `(game, user)`:
+
+1. Read the game-scoped session first. Closing the local socket runs the
+   disconnect cleanup that deletes it.
+2. **Local socket.** Find this gateway's connection for the user and game and, if
+   it authenticated before `at` + grace (or the grace rule does not apply,
+   Decision 5), evict it exactly once (the CAS guard the
+   duplicate-login path uses, so two paths cannot evict the same socket twice):
+   `MsgKick` then `MsgDisconnect` with reason `account_banned` (ban) or
+   `moderator_kick` (kick), then release the session it owns.
+3. **Game server.** If the session names a server and a join-token `jti` and was
+   created before `at` + grace (or the grace rule does not apply), publish **one** `session_superseded` on
+   `events:kick` in the existing `SessionSupersededEvent` shape (game, user,
+   server, jti, old gateway, this gateway). No new field, so game servers need no
+   change. No `gateway_kick` is published: each gateway polls the feed itself and
+   evicts its own sockets.
+
+The session record, not the socket, drives step 3, so the game-server kick is
+published by whichever gateway sees the event first, even if the user's socket is
+held by another gateway. The game server ignores a `jti` with no live connection,
+so two gateways publishing for one session is safe.
+
+### Decision 5 — the grace rule
+
+The rule: a login (socket or session) that started at or after
+`at + ModerationKickGrace` (5s) is spared. `at` is the event's `seq` (Nakama time,
+nanoseconds); the grace covers clock skew between Nakama and the gateway and the
+settle window. It makes replay and late delivery safe, and it applies differently
+per kind:
+
+- **kick**: the rule always applies. A kick is not a ban, so a user who logged in
+  again after the kick must not be evicted by a replayed or late kick event.
+- **ban**: a login after a ban can exist, because the MsgAuth check may have
+  failed open during a partition. So when a checker is configured and the rule
+  would spare a socket or a session, `EvictModerated` first asks
+  `moderation_check` for the user's current status, under the policy timeout:
+
+  | Answer | Effect |
+  |---|---|
+  | banned | evict without the rule (socket and game-server publish) |
+  | not banned (the ban was lifted since) | the rule applies: a replayed old ban must not evict a user who was unbanned and logged in again |
+  | error or timeout | evict without the rule: a ban event is authoritative, so the failure goes toward enforcement |
+
+  The re-check runs only when the rule would change the outcome, so a ban that
+  finds only older logins costs no extra Nakama call. Without a checker the rule
+  applies as for a kick.
+
+A fail-open recheck (Decision 2) never applies the rule: it acts on its own login
+only, and only on a "banned" answer.
+
+### Metrics
+
+| Metric | Labels | Meaning |
+|---|---|---|
+| `gateway_moderation_checks_total` | `result=ok\|banned\|error_open\|error_closed` | One per MsgAuth check (none when moderation is off) |
+| `gateway_moderation_check_duration_seconds` | — | Round trip of the check, including timeouts |
+| `gateway_moderation_polls_total` | `scope=game\|account`, `result=ok\|error` | One per stream per tick |
+| `gateway_moderation_evictions_total` | `kind=ban\|kick`, `path=local\|game_server` | A socket closed, or a game-server kick published |
+
+`gateway_auth_duration_seconds` gains `result=banned` and
+`result=moderation_unavailable`. Labels are closed sets: no user, game or event id.
+
+### Consequences
+
+- A Nakama outage costs one `GATEWAY_MODERATION_TIMEOUT` of added login latency
+  per login until the client's timeout trips; with `open` nobody is locked out.
+- Nakama sees one `moderation_check` per login and `(games + 1) / interval` poll
+  calls per gateway. Both are cheap reads; neither touches the gameplay path.
+- Shutdown cancels the poller and waits for it before the stores are closed.
+  `Gateway.Shutdown` also waits for running fail-open rechecks; each ends on
+  shutdown, and an in-flight check is bounded by the policy timeout.
+- Fail-open rechecks are not counted in `gateway_moderation_checks_total`, which
+  counts logins; an eviction by a recheck is counted in
+  `gateway_moderation_evictions_total{kind="ban"}`. During an outage each fail-open
+  connection retries at most once per 30s once the backoff reaches its cap
+  (about 30s after login).
+- Not covered here: mutes (chat is enforced by Nakama's chat hook, not the
+  gateway) and bans on a game server that no gateway has a session for.
+
 ## SGL compatibility at EnterWorld (2026-12-22)
 
 ### Context

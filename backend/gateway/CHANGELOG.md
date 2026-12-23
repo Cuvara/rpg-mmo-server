@@ -6,6 +6,51 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Matchmaker match entry (ADR-37 decision 5). An `EnterWorldRequest.party_id` of
+  the form `m:<match id>` is resolved through Nakama's `match_get` RPC instead of
+  `party_get`: the caller must be one of the match's members and the requested
+  `map_id` must be the match's content, and the match must not be expired by the
+  gateway's clock. The first member allocates one dungeon instance keyed by the full
+  `m:<id>`; every other member gets the same server address. Only the match -> instance
+  TTL is bounded by the match's `expires_at` (floored at 1s); the allocation claim
+  keeps `DefaultAllocationClaimTTL`, because a claim shortened to the deadline could
+  lapse during the winner's registration wait and let a polling member allocate a
+  second pod, while a claim outliving the deadline is harmless since `match_get`
+  refuses every entrant after it. An unentered
+  instance is left to the game server's empty-dungeon shutdown. Refusals reuse the
+  existing client strings (`party does not exist` for an unknown or expired match,
+  `not a member of that party` for a non-member or a content mismatch); a Nakama
+  failure stays a retryable `internal error`. New `transfer.EntryChecker` optional
+  interface (`PartyMembership` is unchanged), `transfer.NakamaParty.GetMatch`,
+  `transfer.MatchIDFromPartyID`, `transfer.ErrMatchExpired`,
+  `transfer.ErrMatchContentMismatch` and `DungeonDeps.Now`. The startup line
+  `dungeon entry enabled` gains `match_entry=true`, and the `--nakama-url` help
+  mentions `match_get`. Needs the same `NAKAMA_URL` / `NAKAMA_HTTP_KEY` /
+  `NAKAMA_TLS_PIN` as party entry and a Nakama plugin that registers `match_get`.
+  No `wire.proto` change and no protocol version change; a storage party's flow and
+  TTLs are unchanged.
+- Moderation enforcement (ADR-37 decision 3). When `NAKAMA_URL` and
+  `NAKAMA_HTTP_KEY` are set, `MsgAuth` asks Nakama's `moderation_check` after the
+  game check and before the session claim, and refuses a banned user with the
+  `AuthResponse` error `banned`. A check that gets no answer follows
+  `GATEWAY_MODERATION_FAIL` (`open` default admits, `closed` refuses with
+  `moderation_unavailable`); the deadline is `GATEWAY_MODERATION_TIMEOUT`
+  (default 1s). A cursor poller (`GATEWAY_MODERATION_POLL`, default 5s) reads
+  `moderation_events` per configured game plus the account feed, closes the
+  user's live socket with `MsgKick`/`MsgDisconnect` reason `account_banned` or
+  `moderator_kick`, and publishes one `session_superseded` on `events:kick` in the
+  existing shape. A kick spares a login made more than 5s after it; a ban spares
+  one only when a re-check says the ban was lifted (banned or no answer evicts).
+  A login admitted fail-open is re-checked in the background (2s, doubling to a
+  30s cap) until Nakama answers, and is evicted with `account_banned` when the
+  user is banned; the recheck stops on close, re-auth and shutdown. Cursors
+  persist in the session store under the gateway instance id. New metrics: `gateway_moderation_checks_total`,
+  `gateway_moderation_check_duration_seconds`, `gateway_moderation_polls_total`,
+  `gateway_moderation_evictions_total`; `gateway_auth_duration_seconds` gains
+  `banned` and `moderation_unavailable`. No `wire.proto` change. Invalid
+  `GATEWAY_MODERATION_*` values stop startup; without `NAKAMA_URL` or key the
+  gateway warns and skips moderation. The `--nakama-url` help no longer claims
+  the gateway never calls Nakama on the login path.
 - SGL compatibility check at EnterWorld. The gateway compares the client's
   `sgl_id` and `engine_contract` (new `EnterWorldRequest` fields) with the registry
   entry of the server it would assign: SGL ids must be equal; engine contract MAJOR

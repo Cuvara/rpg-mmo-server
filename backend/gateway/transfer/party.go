@@ -45,10 +45,17 @@ type PartyMembership interface {
 
 // NakamaParty asks Nakama's party_get RPC over the server-to-server HTTP key --
 // the same internal channel the game server already uses for rewards (ADR-24).
+//
+// It also serves matchmaker matches (ADR-37 decision 5): a party id of the form
+// "m:<match id>" is answered by the match_get RPC instead (see match.go).
 type NakamaParty struct {
 	baseURL string
 	httpKey string
 	client  *http.Client
+
+	// now is the clock GetMatch checks a match's expires_at against. Nil
+	// means time.Now; tests set it.
+	now func() time.Time
 }
 
 // NewNakamaParty builds a membership checker.
@@ -180,7 +187,19 @@ type partyGetResponse struct {
 }
 
 // IsMember implements PartyMembership.
+//
+// It dispatches on the party id (ADR-37 decision 5): an "m:<match id>" goes to
+// match_get and is answered from the match's members, a bare "m:" is an
+// unknown party without any call, and every other id goes to party_get.
 func (n *NakamaParty) IsMember(ctx context.Context, gameID, partyID, userID string) (bool, error) {
+	if strings.HasPrefix(partyID, MatchPartyPrefix) {
+		return n.isMatchMember(ctx, gameID, partyID, userID)
+	}
+	return n.isPartyMember(ctx, gameID, partyID, userID)
+}
+
+// isPartyMember answers IsMember for a storage party through party_get.
+func (n *NakamaParty) isPartyMember(ctx context.Context, gameID, partyID, userID string) (bool, error) {
 	if n == nil || n.baseURL == "" {
 		return false, fmt.Errorf("party membership: no Nakama URL configured")
 	}
