@@ -46,9 +46,12 @@ if [ "$ACT" = setup ]; then
   [ "$(docker inspect rpg-nakama --format '{{.Config.Image}}')" = heroiclabs/nakama:3.40.0 ] || { echo 'BLOCKED: nakama version' >&2; exit 75; }
   cp "$SRC_DEPLOY/modules/nakama.so" "$BASE/deploy/modules/nakama.so"
   sha256sum "$BASE/deploy/modules/nakama.so" | cut -d' ' -f1 > "$EV/session/nakama-so-sha256.txt"
-  for i in rpg-mmo/gameserver-dotnet:dev rpg-mmo/gateway:dev heroiclabs/nakama:3.40.0 postgres:16.4-alpine redis:7.4-alpine; do
-    docker image inspect "$i" --format "$i id={{.Id}} revision={{with .Config.Labels}}{{index . \"org.opencontainers.image.revision\"}}{{end}}"
+  for i in rpg-mmo/gameserver-dotnet:dev rpg-mmo/gateway:dev; do
+    docker image inspect "$i" --format "$i id={{.Id}} revision={{index .Config.Labels \"org.opencontainers.image.revision\"}}"
   done > "$EV/session/images.txt"
+  for i in heroiclabs/nakama:3.40.0 postgres:16.4-alpine redis:7.4-alpine; do
+    docker image inspect "$i" --format "$i id={{.Id}}"
+  done >> "$EV/session/images.txt"
   (umask 077; mkdir -p "$SHM"; age-keygen -o "$SHM/identity" > /dev/null 2>&1); chmod 600 "$SHM/identity"
   # Seed the session registry with a read-only copy of the host's live tenant registry, so the
   # throwaway tenant gets a port block no live tenant holds. The live registry is never written.
