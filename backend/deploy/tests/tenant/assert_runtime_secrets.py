@@ -26,10 +26,12 @@ def main():
         "postgres": {"POSTGRES_PASSWORD"},
         "postgres-game": {"POSTGRES_GAME_PASSWORD"},
         "postgres-game-roles": {"POSTGRES_GAME_PASSWORD", "POSTGRES_GAME_APP_PASSWORD"},
-        "nakama": {"POSTGRES_PASSWORD", "JWT_SECRET", "NAKAMA_CONSOLE_PASSWORD", "NAKAMA_SERVER_KEY", "NAKAMA_HTTP_KEY"},
+        "nakama": {"POSTGRES_PASSWORD", "JWT_SECRET", "NAKAMA_CONSOLE_PASSWORD", "NAKAMA_SERVER_KEY", "NAKAMA_HTTP_KEY",
+                   "REDIS_PASSWORD", "ANALYTICS_PLAYER_KEY"},
         "redis": {"REDIS_PASSWORD"},
         "gateway": {"JWT_SECRET", "JOIN_TOKEN_SECRET", "REDIS_PASSWORD"},
-        "gameserver-dotnet": {"JOIN_TOKEN_SECRET", "REDIS_PASSWORD", "NAKAMA_HTTP_KEY", "TRANSPORT_KEY", "GAME_DB_URL"},
+        "gameserver-dotnet": {"JOIN_TOKEN_SECRET", "REDIS_PASSWORD", "NAKAMA_HTTP_KEY", "TRANSPORT_KEY", "GAME_DB_URL",
+                              "ANALYTICS_PLAYER_KEY"},
         "minio": {"MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD"},
         "minio-buckets": {"MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD", "MINIO_UPLOAD_ACCESS_KEY", "MINIO_UPLOAD_SECRET_KEY"},
         "lgtm": {"GRAFANA_ADMIN_PASSWORD"},
@@ -37,6 +39,9 @@ def main():
         "postgres-exporter-meta": {"POSTGRES_PASSWORD"},
         "postgres-exporter-game": {"POSTGRES_GAME_PASSWORD"},
     }
+    # The second map server exists only in tenants provisioned with map_02.
+    if "gameserver-dotnet-map02" in services:
+        expected["gameserver-dotnet-map02"] = set(expected["gameserver-dotnet"])
     secret_names = {line.split("=", 1)[0] for line in os.environ["TENANT_AUDIT_SECRETS"].splitlines() if "=" in line}
     secret_names |= {"PGPASSWORD", "GAMESTATE_ROLE_PASSWORD", "DATA_SOURCE_PASS", "GF_SECURITY_ADMIN_PASSWORD"}
     root = os.environ["TENANT_RUNTIME_SECRETS_DIR"]

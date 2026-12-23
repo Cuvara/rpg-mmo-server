@@ -318,6 +318,25 @@ services:
       # Nakama matchmaker settings (--matchmaker.interval_sec / .max_intervals).
       NAKAMA_MATCHMAKER_INTERVAL_SEC: ${NAKAMA_MATCHMAKER_INTERVAL_SEC:-}
       NAKAMA_MATCHMAKER_MAX_INTERVALS: ${NAKAMA_MATCHMAKER_MAX_INTERVALS:-}
+      # ---------------------------------------------------------------------
+      # Analytics export (ADR 0004). All four optional.
+      # ---------------------------------------------------------------------
+      # The plugin reads these ONLY from the Nakama runtime env, not the
+      # process env, so the entrypoint forwards each non-empty value as a
+      # --runtime.env flag (same as the matchmaking knobs above).
+      # REDIS_ADDR: host:port of the stack's Redis; absent = export disabled.
+      # REDIS_PASSWORD: optional Redis AUTH password.
+      # ANALYTICS_PLAYER_KEY is a SECRET: the per-tenant pseudonym key, 64
+      # lowercase hex. Empty = analytics export disabled; a malformed value
+      # makes the plugin's InitModule fail. Tenant stacks never set it here:
+      # it arrives as a read-only runtime secret file.
+      # ANALYTICS_STREAM_MAXLEN: approximate MAXLEN of events:analytics;
+      # empty = 20000, otherwise an integer 1000..1000000.
+      # No depends_on redis: the emitter tolerates Redis being down.
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      ANALYTICS_PLAYER_KEY: ${ANALYTICS_PLAYER_KEY:-}
+      ANALYTICS_STREAM_MAXLEN: ${ANALYTICS_STREAM_MAXLEN:-}
     entrypoint:
       - /bin/sh
       - -ec
@@ -359,6 +378,20 @@ services:
         fi
         if [ -n "$${NAKAMA_MATCHMAKER_MAX_INTERVALS}" ]; then
           set -- "$$@" --matchmaker.max_intervals "$${NAKAMA_MATCHMAKER_MAX_INTERVALS}"
+        fi
+        # Analytics export (ADR 0004): runtime env only, appended when non-empty.
+        # ANALYTICS_PLAYER_KEY is a secret: never echo it.
+        if [ -n "$${REDIS_ADDR}" ]; then
+          set -- "$$@" --runtime.env "REDIS_ADDR=$${REDIS_ADDR}"
+        fi
+        if [ -n "$${REDIS_PASSWORD}" ]; then
+          set -- "$$@" --runtime.env "REDIS_PASSWORD=$${REDIS_PASSWORD}"
+        fi
+        if [ -n "$${ANALYTICS_PLAYER_KEY}" ]; then
+          set -- "$$@" --runtime.env "ANALYTICS_PLAYER_KEY=$${ANALYTICS_PLAYER_KEY}"
+        fi
+        if [ -n "$${ANALYTICS_STREAM_MAXLEN}" ]; then
+          set -- "$$@" --runtime.env "ANALYTICS_STREAM_MAXLEN=$${ANALYTICS_STREAM_MAXLEN}"
         fi
         exec /nakama/nakama "$$@" \
           --name rpg-nakama-local \
