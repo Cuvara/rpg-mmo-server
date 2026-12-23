@@ -163,10 +163,10 @@
     "id": "hub-legal-draft",
     "area": "StudioHub",
     "repo": "StudioHub",
-    "status": "partial",
+    "status": "parked",
     "evidence": "Where: `apps/site/src/app/terms`, `privacy`, `dpa`, `vi/*`, `_legal/`; text in `docs/legal/` @main. CI run 51200880487; `apps/site/src/app/_legal/legal-content.test.ts`, `legal-pages.test.ts`, `legal-nav.test.ts`. Pages and navigation work. Every page is marked \"Draft - not reviewed by a lawyer\", version `draft-2026-12`",
     "gap": "Texts are drafts, not reviewed by a lawyer; they cannot be the binding terms for paying customers.",
-    "suggested_fix": "Owner commissions a legal review, replace the drafts and bump the version marker (human gate).",
+    "suggested_fix": "parked by owner 2026-12-23",
     "est_size": "M"
   },
   {
@@ -403,10 +403,10 @@
     "id": "hp-sdk-public-package",
     "area": "hosting-platform",
     "repo": "hosting-platform",
-    "status": "missing",
-    "evidence": "Where: `sdk/README.md` @main. The SDK is staged inside hosting-platform. The public package repository is not created (owner step in `sdk/README.md`)",
-    "gap": "Customers cannot install the SDK from a package registry or public repository.",
-    "suggested_fix": "Owner creates the public package repository (human gate), then publish a tagged release and document the install line.",
+    "status": "unverified",
+    "evidence": "Where: public repository `Cuvara/com.cuvara.hosting`, tag `v0.1.0` (commit `7a47771c`, 2026-12-23), read on 2026-12-23. `gh repo view` shows PUBLIC, default branch `main`; `git ls-remote --tags` lists `refs/tags/v0.1.0`; `package.json` at the tag has name `com.cuvara.hosting`, version `0.1.0`. `gh run list -R Cuvara/com.cuvara.hosting` shows no CI runs and the tag has no `.github` directory, so no CI run or passing test is named for the public repo itself. The package content was not compared file by file with the staged copy `sdk/com.cuvara.hosting` @main, whose CI runs are in row hp-sdk. `package.json` lists `com.cuvara.netcode` only as `x-manualDependencies` (install it separately)",
+    "gap": "The public repository exists and carries tag v0.1.0, but it has no CI run: nothing proves the published package builds or tests green, or that it matches the staged copy.",
+    "suggested_fix": "Add CI to the public repo (a build plus the EditMode tests, or a check that the package matches the staged copy at `sdk/com.cuvara.hosting`), then re-run it on v0.1.0 or a patch tag.",
     "est_size": "S"
   },
   {
@@ -423,11 +423,11 @@
     "id": "hp-agent-token-ops",
     "area": "hosting-platform",
     "repo": "hosting-platform",
-    "status": "unverified",
-    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `server/src/http/api-tokens.ts`, `server/src/tokens/presets.ts`, `server/src/stores/api-token-calls.ts` @feat/agents/s11-ai-agent-kit (hosting-platform `4335cd32`). Tests exist (`server/test/http/agent-tokens.test.ts`, `server/test/tokens/agent-token-store.test.ts`, `rate-limit-tokens.test.ts`); the branch run of the `API contract` workflow (51230330407) was queued when read, so no passing server run is named",
-    "gap": "Unmerged; the branch CI run had not finished when read, so no passing server run is named.",
-    "suggested_fix": "Wait for the `API contract` run on the branch to pass (or re-run), then merge the S11 PR and re-check the 42 vs 44 operation count.",
-    "est_size": "S"
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `server/src/http/api-tokens.ts`, `server/src/tokens/presets.ts`, `server/src/stores/api-token-calls.ts` @feat/agents/s11-ai-agent-kit (hosting-platform `4335cd32`). CI run 51230330407 (`API contract`: jobs `server` (typecheck, build, `npm test`), `sgl-scan`, `lint` all success on `4335cd32`); tests `server/test/http/agent-tokens.test.ts`, `server/test/tokens/agent-token-store.test.ts`, `rate-limit-tokens.test.ts`",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
   },
   {
     "id": "s11-marketplace",
@@ -473,31 +473,31 @@
     "id": "s11-mcp-server",
     "area": "s11-plugin",
     "repo": "hosting-platform",
-    "status": "unverified",
-    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `mcp/src/core/tools.ts`, `mcp/src/tool-map.json`, `mcp/src/transports/` @s11. Tests exist (`mcp/test/core/tools.test.ts`, `confirm.test.ts`, `server.test.ts`, `mcp/test/transports/*.test.ts`) and the report records 9 files, 177 tests passed locally, but the `MCP server` workflow run 51230330431 was `in_progress` when read. The offline eval job (row s11-evals-offline) does start the real server",
-    "gap": "Unmerged; the `MCP server` workflow run had not finished when read, so no passing CI run is named.",
-    "suggested_fix": "Confirm run 51230330431 (or a re-run) is green, then merge the S11 PR.",
-    "est_size": "S"
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `mcp/src/core/tools.ts`, `mcp/src/tool-map.json`, `mcp/src/transports/` @s11. CI run 51230330431 (`MCP server`, job `mcp`: typecheck, `npm test`, `npm run drift-check`, `npm pack --dry-run` all success on `4335cd32`); tests `mcp/test/core/tools.test.ts`, `confirm.test.ts`, `server.test.ts`, `mcp/test/transports/*.test.ts` (report: 9 files, 177 tests passed locally). The offline eval job (row s11-evals-offline) also starts the real server",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
   },
   {
     "id": "s11-mcp-tools",
     "area": "s11-plugin",
     "repo": "hosting-platform",
-    "status": "unverified",
-    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `mcp/src/tool-map.json` @s11. Map gate `mcp/test/core/tool-map.test.ts`, drift check `mcp/scripts/drift-check.mjs`. 21 operations are excluded on purpose (host, tenant create, billing export, stack create and delete, credentials, token issue and revoke): agents never get admin operations",
-    "gap": "No passing CI run is named; `cuvara_metrics` is `pending_contract` because `getStackMetrics` is on main but not in the branch contract.",
-    "suggested_fix": "Rebase the branch on main, map `cuvara_metrics` to `getStackMetrics`, and run `drift-check` in CI.",
-    "est_size": "S"
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `mcp/src/tool-map.json` @s11. Map gate `mcp/test/core/tool-map.test.ts` and drift check `mcp/scripts/drift-check.mjs` both ran in CI run 51230330431 (`npm test`, `npm run drift-check` success on `4335cd32`). 21 of the 44 mapped contract operations are excluded on purpose, by scope: 7 `operator` (6 host operations and `createTenant`), 6 `admin` (`issueApiToken`, `revokeApiToken`, `createStack`, `deleteStack`, `exportStack`, `revealStackCredentials`), 4 `operate` (`connectRepository`, `disconnectRepository`, `startStack`, `stopStack`) and 4 `read` (`listApiTokens`, `exportUsage`, `listStackExports`, `getStackExport`). The tool map gives these reasons: staff-only (operator), O-1 admin or portal-only, least privilege, a human GitHub App proof, and open question Q-1 (start and stop are in neither preset). The 22 mapped operations present in the branch contract need only `read` (17) or `operate` (5); no `admin` or `operator` operation is mapped (`getStackMetrics`, the 23rd, is `pending_contract`)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
   },
   {
     "id": "s11-agent-tokens",
     "area": "s11-plugin",
     "repo": "hosting-platform",
-    "status": "unverified",
-    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `mcp/src/core/token.ts`, platform `server/src/tokens/presets.ts` @s11. `mcp/test/core/token.test.ts`; platform side `server/test/http/agent-tokens.test.ts` (see row hp-agent-token-ops). Eval scenarios `token-refusal.mjs`, `presets.mjs`, `rate-limit.mjs`, `no-token-leak.mjs` in the offline run (row s11-evals-offline)",
-    "gap": "Unmerged on both repos; the platform and MCP unit tests have no named passing CI run (only the offline eval run is green).",
-    "suggested_fix": "Merge the platform PR and the StudioHub PR, then confirm CI green for `mcp` and `server` on the merge commit.",
-    "est_size": "S"
+    "status": "verified",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `mcp/src/core/token.ts`, platform `server/src/tokens/presets.ts` @s11. `mcp/test/core/token.test.ts` ran in CI run 51230330431 and `server/test/http/agent-tokens.test.ts` in CI run 51230330407 (both success on `4335cd32`; see row hp-agent-token-ops). Eval scenarios `token-refusal.mjs`, `presets.mjs`, `rate-limit.mjs`, `no-token-leak.mjs` run in the offline job (row s11-evals-offline)",
+    "gap": "",
+    "suggested_fix": "",
+    "est_size": ""
   },
   {
     "id": "s11-evals-offline",
@@ -560,13 +560,23 @@
     "est_size": "S"
   },
   {
-    "id": "s11-publication",
+    "id": "s11-publication-plugin",
     "area": "s11-plugin",
     "repo": "hosting-platform",
     "status": "missing",
-    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `agent-skills/README.md` @s11. The plugin is called \"private staging\"; nothing is published to npm or to a plugin directory. There is no public API URL yet, so the plugin has no default `api_url`",
-    "gap": "Customers cannot install the plugin or the MCP server from a public location, and no public API URL exists to point them at.",
-    "suggested_fix": "Owner decides the public repository and API URL (human gates), then publish a tagged release and set the default `api_url`.",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `agent-skills/README.md` @s11. The plugin is called \"private staging\"; nothing is published to npm or to a plugin directory (plugin directory, npm package of the plugin and of `@cuvara/mcp`)",
+    "gap": "Customers cannot install the plugin or the MCP server from a public location (plugin directory or npm).",
+    "suggested_fix": "Owner decides the public repository (human gate), then publish a tagged release of the plugin and the MCP package.",
     "est_size": "M"
+  },
+  {
+    "id": "s11-publication-api-url",
+    "area": "s11-plugin",
+    "repo": "hosting-platform",
+    "status": "parked",
+    "evidence": "unmerged branch feat/agents/s11-ai-agent-kit. Where: `agent-skills/README.md` @s11. There is no public API URL or domain yet, so the plugin and the MCP server have no default `api_url`",
+    "gap": "No public API URL or domain exists, so the plugin and the MCP server have no default `api_url`; a user must supply one.",
+    "suggested_fix": "parked by owner 2026-12-23",
+    "est_size": "S"
   }
 ]
