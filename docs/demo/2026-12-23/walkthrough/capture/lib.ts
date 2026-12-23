@@ -92,6 +92,8 @@ export function maskLocators(page: Page): Locator[] {
     page.getByRole('button', { name: /^Account menu for / }),
     page.getByTestId('new-agent-token'),
     page.getByRole('region', { name: 'Stack credentials' }),
+    // Customer portal: organization name and slug (the small text under the name) in the 'Your organization' card.
+    page.getByRole('region', { name: 'Your organization' }).locator('li p'),
     page.locator('dt').filter({ hasText: ADDRESS_LABEL }).locator('xpath=following-sibling::dd[1]'),
     page.locator('pre, code').filter({ hasText: SENSITIVE }),
     page.getByText(SENSITIVE),

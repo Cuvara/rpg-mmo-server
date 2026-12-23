@@ -19,7 +19,8 @@ node docs/demo/2026-12-23/walkthrough/capture/run.mjs
 the config and the spec load the same single copy. It looks, in order, at `PLAYWRIGHT_NODE_MODULES`,
 `$STUDIOHUB_DIR/node_modules`, then the `feat-deploy-k3-eng-gaps` and `StudioHub` worktrees. Extra arguments go to
 `playwright test`, for example `node run.mjs -g 05-stack-logs`. `node run.mjs --list` lists the 15 tests and needs no
-environment.
+environment. The hardcoded `C:/Workspaces/UnityIndie/...` fallback paths in `run.mjs` are local conveniences for the
+owner's machine; set `PLAYWRIGHT_NODE_MODULES` or `STUDIOHUB_DIR` elsewhere.
 
 ## Environment variables
 
@@ -69,7 +70,7 @@ A step whose page or feature is not deployed (HTTP error, missing heading, site 
 ## Masking and the text scan
 
 Every screenshot passes Playwright `mask` locators for: email, password and username inputs and any input whose value
-looks sensitive; the account menu; the one-time agent token box; the stack credentials section; the value next to
+looks sensitive; the account menu; the organization name and slug in the customer portal's "Your organization" card; the one-time agent token box; the stack credentials section; the value next to
 labels such as Address, Host, Endpoint and IP; `pre`/`code` blocks and any element whose text matches an IPv4 address,
 `sslip.io`/`nip.io`, `http(s)://`, an email, a host name, the deployment host, a `cuvara_*_` token, `Bearer ...` or a
 price (`$ € £`, `USD`).
