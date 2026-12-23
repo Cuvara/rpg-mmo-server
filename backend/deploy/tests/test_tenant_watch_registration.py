@@ -79,6 +79,16 @@ printf '%s\n' "$*" >> "$w/docker.log"
 case "${1:-}" in
     volume|ps) exit 0 ;;
     inspect)
+        if [[ ${2:-} == -f ]]; then
+            # tenant.sh check: the tenant-watch container state, set per test.
+            case "$(cat "$w/watch-mode" 2>/dev/null || echo missing)" in
+                running) echo true ;;
+                stopped) echo false ;;
+                fail) echo 'Cannot connect to the Docker daemon' >&2; exit 125 ;;
+                *) echo 'Error: No such object' >&2; exit 1 ;;
+            esac
+            exit 0
+        fi
         echo '[{"Config":{"Labels":{"com.docker.compose.service":"postgres"}},"HostConfig":{"PortBindings":{}},"NetworkSettings":{"Ports":{}}}]' ;;
     compose)
         case " $* " in
@@ -87,7 +97,7 @@ case "${1:-}" in
             *" ps --all --quiet "*) echo fixture-container ;;
             *" ps "*) printf 'gateway\trunning\thealthy\n' ;;
             *" down "*)
-                if [[ -e $TENANT_WATCH_DIR/acme.targets ]]; then echo present; else echo absent; fi >> "$w/down-watch.log" ;;
+                if [[ -e $TENANT_WATCH_DIR/acme.targets || -e $TENANT_WATCH_DIR/acme.json ]]; then echo present; else echo absent; fi >> "$w/down-watch.log" ;;
             *" up "*) exit 0 ;;
             *) exit 99 ;;
         esac ;;
@@ -122,6 +132,31 @@ chmod +x "$TENANT_WATCH_TEST_WORK/bin/chown" "$TENANT_WATCH_TEST_WORK/bin/sudo"
         return self.shell("bash " + shlex.quote(self.deploy + "/tenant/tenant.sh")
                           + " " + shlex.join(args))
 
+    def run_script(self, script):
+        """Like bash() but never asserts: returns the CompletedProcess."""
+        result = subprocess.run(
+            [BASH, "-s"], input=script.replace("\r\n", "\n").encode(),
+            capture_output=True,
+        )
+        return subprocess.CompletedProcess(
+            result.args, result.returncode,
+            result.stdout.decode().replace("\r\n", "\n"),
+            result.stderr.decode().replace("\r\n", "\n"),
+        )
+
+    def tenant_run(self, *args, env=""):
+        """Run tenant.sh with any exit status; returns the CompletedProcess."""
+        return self.run_script(
+            "set -euo pipefail; " + self.exports
+            + ' export PATH="$TENANT_WATCH_TEST_WORK/bin:$PATH"; unset COMPOSE_NAME_PREFIX; ' + env + " "
+            + "bash " + shlex.quote(self.deploy + "/tenant/tenant.sh")
+            + " " + shlex.join(args) + "\n"
+        )
+
+    def watch_mode(self, mode):
+        """What the docker shim answers for the tenant-watch container."""
+        self.shell('printf %s ' + shlex.quote(mode) + ' > "$TENANT_WATCH_TEST_WORK/watch-mode"')
+
     def provision(self, tier=None):
         args = ("--tier", tier) if tier else ()
         self.tenant("provision", "acme", "--no-tls", "--apply", *args)
@@ -130,15 +165,26 @@ chmod +x "$TENANT_WATCH_TEST_WORK/bin/chown" "$TENANT_WATCH_TEST_WORK/bin/sudo"
         self.provision("standard")
         self.tenant("start", "acme", "--apply")
         self.shell(r'''
-test "$(wc -l < "$TENANT_WATCH_DIR/acme.targets")" = 2
+ports=$(awk -F '\t' '$1 == "tenant-acme" {print $5}' "$TENANT_STATE_DIR/tenants.tsv")
+IFS=, read -r -a row_ports <<< "$ports"
+test "${#row_ports[@]}" = 20
+test "$(wc -l < "$TENANT_WATCH_DIR/acme.targets")" = 4
 test "$(grep -c '^gameserver ' "$TENANT_WATCH_DIR/acme.targets")" = 1
+test "$(grep -c '^gameserver-map02 ' "$TENANT_WATCH_DIR/acme.targets")" = 1
 grep -Fxq 'gameserver 20003 /status' "$TENANT_WATCH_DIR/acme.targets"
+grep -Fxq "gameserver-map02 ${row_ports[19]} /status" "$TENANT_WATCH_DIR/acme.targets"
+grep -Fxq "nakama ${row_ports[10]} /metrics" "$TENANT_WATCH_DIR/acme.targets"
+test -f "$TENANT_WATCH_DIR/acme.json"
+test "$(stat -c %a "$TENANT_WATCH_DIR/acme.json")" = 644
+test "$(grep -c '"service":"gameserver"' "$TENANT_WATCH_DIR/acme.json")" = 2
+grep -q '"stack":"rpg-t-acme"' "$TENANT_WATCH_DIR/acme.json"
+grep -q "127.0.0.1:${row_ports[19]}" "$TENANT_WATCH_DIR/acme.json"
 grep -q 'compose.map02.yml' "$TENANT_WATCH_TEST_WORK/docker.log"
 ''')
 
     def test_provision_does_not_register(self):
         self.provision()
-        self.shell('test ! -e "$TENANT_WATCH_DIR/acme.targets"')
+        self.shell('test ! -e "$TENANT_WATCH_DIR/acme.targets"; test ! -e "$TENANT_WATCH_DIR/acme.json"')
 
     def test_start_registers_exact_registry_ports_and_permissions(self):
         self.provision()
@@ -146,11 +192,13 @@ grep -q 'compose.map02.yml' "$TENANT_WATCH_TEST_WORK/docker.log"
         self.shell(r'''
 ports=$(awk -F '\t' '$1 == "tenant-acme" {print $5}' "$TENANT_STATE_DIR/tenants.tsv")
 IFS=, read -r -a row_ports <<< "$ports"
-printf 'gameserver %s /status\ngateway %s /metrics\n' "${row_ports[3]}" "${row_ports[1]}" > "$TENANT_WATCH_TEST_WORK/expected"
+printf 'gameserver %s /status\ngateway %s /metrics\nnakama %s /metrics\n' "${row_ports[3]}" "${row_ports[1]}" "${row_ports[10]}" > "$TENANT_WATCH_TEST_WORK/expected"
 cmp "$TENANT_WATCH_TEST_WORK/expected" "$TENANT_WATCH_DIR/acme.targets"
 test "$(stat -c %a "$TENANT_WATCH_DIR/acme.targets")" = 644
+test "$(stat -c %a "$TENANT_WATCH_DIR/acme.json")" = 644
 test "$(stat -c %a "$TENANT_WATCH_DIR")" = 755
-test "$(find "$TENANT_WATCH_DIR" -type f | wc -l)" = 1
+test "$(find "$TENANT_WATCH_DIR" -type f | wc -l)" = 2
+test "$(grep -c '"tenant":"acme"' "$TENANT_WATCH_DIR/acme.json")" = 3
 ''')
 
     def test_start_dry_run_writes_nothing(self):
@@ -158,19 +206,20 @@ test "$(find "$TENANT_WATCH_DIR" -type f | wc -l)" = 1
         self.shell('cp "$TENANT_STATE_DIR/tenants.tsv" "$TENANT_WATCH_TEST_WORK/before"; : > "$TENANT_WATCH_TEST_WORK/docker.log"')
         output = self.tenant("start", "acme")
         self.assertIn(self.work + "/watch/acme.targets", output)
+        self.assertIn(self.work + "/watch/acme.json", output)
         self.shell('test ! -e "$TENANT_WATCH_DIR"; test ! -s "$TENANT_WATCH_TEST_WORK/docker.log"; cmp "$TENANT_WATCH_TEST_WORK/before" "$TENANT_STATE_DIR/tenants.tsv"')
 
     def test_stop_unregisters_before_compose_down(self):
         self.provision()
         self.tenant("start", "acme", "--apply")
         self.tenant("stop", "acme", "--apply")
-        self.shell('test ! -e "$TENANT_WATCH_DIR/acme.targets"; test "$(cat "$TENANT_WATCH_TEST_WORK/down-watch.log")" = absent')
+        self.shell('test ! -e "$TENANT_WATCH_DIR/acme.targets"; test ! -e "$TENANT_WATCH_DIR/acme.json"; test "$(cat "$TENANT_WATCH_TEST_WORK/down-watch.log")" = absent')
 
     def test_deprovision_unregisters(self):
         self.provision()
         self.tenant("start", "acme", "--apply")
         self.tenant("deprovision", "acme", "--apply")
-        self.shell('test ! -e "$TENANT_WATCH_DIR/acme.targets"; ! grep -q "^tenant-acme" "$TENANT_STATE_DIR/tenants.tsv"')
+        self.shell('test ! -e "$TENANT_WATCH_DIR/acme.targets"; test ! -e "$TENANT_WATCH_DIR/acme.json"; ! grep -q "^tenant-acme" "$TENANT_STATE_DIR/tenants.tsv"')
 
     def test_status_reports_watched_true_then_false(self):
         self.provision()
@@ -178,6 +227,164 @@ test "$(find "$TENANT_WATCH_DIR" -type f | wc -l)" = 1
         self.assertIs(json.loads(self.tenant("status", "acme", "--json"))["watched"], True)
         self.tenant("stop", "acme", "--apply")
         self.assertIs(json.loads(self.tenant("status", "acme", "--json"))["watched"], False)
+
+    # ---- tenant.sh check: host readiness of the tenant watch (gap 2) ----
+
+    START_COMMAND = "docker compose --profile monitoring --profile tenant-watch up -d"
+    NOT_READY_LINE = (
+        "Host: NOT READY: tenant watch is not running on a host with {n} registered tenant(s). "
+        "Start it: " + START_COMMAND + " (PILOT-ONBOARDING.md step 3.8)\n"
+    )
+
+    def test_check_no_tenants_is_ready(self):
+        # No registry at all, and Docker not answering: still ready, nothing to watch.
+        self.watch_mode("fail")
+        result = self.tenant_run("check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "Host: READY (no registered tenants; tenant watch not required)\n")
+        self.assertEqual(result.stderr, "")
+
+    def test_check_tenant_without_watch_is_not_ready(self):
+        self.provision()
+        for mode in ("missing", "stopped"):
+            with self.subTest(mode=mode):
+                self.watch_mode(mode)
+                result = self.tenant_run("check")
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(result.stderr, self.NOT_READY_LINE.format(n=1))
+
+    def test_check_tenant_with_running_watch_is_ready(self):
+        self.provision()
+        self.watch_mode("running")
+        result = self.tenant_run("check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "Host: READY (tenant watch running, 1 registered tenant(s))\n")
+        self.assertEqual(result.stderr, "")
+
+    def test_check_counts_every_registered_tenant(self):
+        self.provision()
+        self.tenant("provision", "beta", "--no-tls", "--apply")
+        self.watch_mode("missing")
+        result = self.tenant_run("check")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr, self.NOT_READY_LINE.format(n=2))
+
+    def test_check_docker_failing_is_not_ready(self):
+        self.provision()
+        self.watch_mode("fail")
+        result = self.tenant_run("check")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertTrue(result.stderr.startswith(self.NOT_READY_LINE.format(n=1)), result.stderr)
+        self.assertIn("Docker is unavailable", result.stderr)
+
+    def test_check_json_shape(self):
+        keys = ["ready", "registered_tenants", "tenant_watch_running", "reason"]
+        # No tenants.
+        self.watch_mode("missing")
+        result = self.tenant_run("check", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        document = json.loads(result.stdout)
+        self.assertEqual(list(document), keys)
+        self.assertEqual(document, {
+            "ready": True, "registered_tenants": 0, "tenant_watch_running": False,
+            "reason": "no registered tenants; tenant watch not required",
+        })
+        self.provision()
+        # Tenant, watch missing: JSON on stdout, exit 1, nothing on stderr.
+        result = self.tenant_run("check", "--json")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr, "")
+        document = json.loads(result.stdout)
+        self.assertEqual(list(document), keys)
+        self.assertIs(document["ready"], False)
+        self.assertEqual(document["registered_tenants"], 1)
+        self.assertIs(document["tenant_watch_running"], False)
+        self.assertIn("tenant watch is not running", document["reason"])
+        # Tenant, watch running.
+        self.watch_mode("running")
+        result = self.tenant_run("check", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            "ready": True, "registered_tenants": 1, "tenant_watch_running": True,
+            "reason": "tenant watch running, 1 registered tenant(s)",
+        })
+
+    def test_check_inspects_the_prefixed_container_and_is_read_only(self):
+        self.provision()
+        self.watch_mode("running")
+        self.shell('cp "$TENANT_STATE_DIR/tenants.tsv" "$TENANT_WATCH_TEST_WORK/before"; : > "$TENANT_WATCH_TEST_WORK/docker.log"')
+        self.assertEqual(self.tenant_run("check").returncode, 0)
+        self.assertEqual(self.tenant_run("check", env="export COMPOSE_NAME_PREFIX=pilot;").returncode, 0)
+        log = self.shell('cat "$TENANT_WATCH_TEST_WORK/docker.log"').splitlines()
+        self.assertEqual(log, [
+            "inspect -f {{.State.Running}} rpg-tenant-watch",
+            "inspect -f {{.State.Running}} pilot-tenant-watch",
+        ])
+        self.shell('cmp "$TENANT_WATCH_TEST_WORK/before" "$TENANT_STATE_DIR/tenants.tsv"; test ! -e "$TENANT_WATCH_DIR"')
+
+    def test_check_rejects_apply_and_tenant_id(self):
+        for args in (("check", "--apply"), ("check", "acme"), ("check", "--bogus")):
+            with self.subTest(args=args):
+                self.assertEqual(self.tenant_run(*args).returncode, 2)
+
+    def assertWarned(self, stderr, n=1):
+        self.assertIn("WARNING: HOST NOT READY: tenant watch is not running on a host with %d registered tenant(s)." % n, stderr)
+        self.assertIn("WARNING: Start it: " + self.START_COMMAND + " (PILOT-ONBOARDING.md step 3.8)", stderr)
+
+    def test_provision_apply_warns_when_watch_not_running_and_keeps_exit_0(self):
+        self.watch_mode("missing")
+        result = self.tenant_run("provision", "acme", "--no-tls", "--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("APPLIED: tenant state written; containers unchanged", result.stdout)
+        self.assertWarned(result.stderr)
+
+    def test_provision_apply_is_quiet_when_watch_running(self):
+        self.watch_mode("running")
+        result = self.tenant_run("provision", "acme", "--no-tls", "--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("HOST NOT READY", result.stderr)
+
+    def test_provision_failure_keeps_exit_status_and_skips_the_check(self):
+        self.provision()
+        self.watch_mode("missing")
+        self.shell(': > "$TENANT_WATCH_TEST_WORK/docker.log"')
+        result = self.tenant_run("provision", "acme", "--no-tls", "--apply")  # already registered
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertNotIn("HOST NOT READY", result.stderr)
+        self.assertNotIn("inspect -f", self.shell('cat "$TENANT_WATCH_TEST_WORK/docker.log"'))
+
+    def test_start_apply_warns_when_watch_not_running_and_keeps_exit_0(self):
+        self.provision()
+        self.watch_mode("stopped")
+        result = self.tenant_run("start", "acme", "--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("APPLIED: started rpg-t-acme", result.stdout)
+        self.assertWarned(result.stderr)
+
+    def test_start_apply_is_quiet_when_watch_running(self):
+        self.provision()
+        self.watch_mode("running")
+        result = self.tenant_run("start", "acme", "--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("HOST NOT READY", result.stderr)
+
+    def test_start_dry_run_does_not_check(self):
+        self.provision()
+        self.watch_mode("missing")
+        self.shell(': > "$TENANT_WATCH_TEST_WORK/docker.log"')
+        result = self.tenant_run("start", "acme")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("HOST NOT READY", result.stderr)
+        self.shell('test ! -s "$TENANT_WATCH_TEST_WORK/docker.log"')
+
+    def test_stop_apply_does_not_warn(self):
+        self.provision()
+        self.tenant("start", "acme", "--apply")
+        self.watch_mode("missing")
+        result = self.tenant_run("stop", "acme", "--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("HOST NOT READY", result.stderr)
 
 
 if __name__ == "__main__":

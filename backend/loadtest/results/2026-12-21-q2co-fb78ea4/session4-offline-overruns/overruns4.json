@@ -1,0 +1,1655 @@
+{
+  "decisions": {
+    "B-r1 map01 overrun_seconds": [
+      "06:19:30Z",
+      "06:19:32Z",
+      "06:19:34Z"
+    ],
+    "B-r1 map01_count_in_window": 3,
+    "B-r1 map02_count_in_window": 1,
+    "B-r2 map02_steps_in_window": 2,
+    "B-r2 map02_total_steps": 3
+  },
+  "limitations": [
+    "No per-tick timestamps; only cumulative histograms.",
+    "Docker stats records call starts and spacing, not explicit command ends or dockerd CPU.",
+    "No no-sampler arm; sampler share is measured only as process CPU, not causal attribution.",
+    "No pre-tenant host vmstat busy sample.",
+    "No per-second GC, simulation-group, or save-sweep timestamps."
+  ],
+  "offline_only": true,
+  "pre_tenant": {
+    "host_busy_before_tenant_pct": null,
+    "host_busy_before_tenant_recorded": false,
+    "mem_available_kib_before_tenant": 5536212,
+    "note": "The c0 controls measured an idle tenant stack, not the host before the tenant existed.",
+    "source": "session/vm-pre-tenant.json (no vmstat busy field)"
+  },
+  "runs": [
+    {
+      "diagnostic_note": "docker stats timestamps identify sampler calls; they do not measure dockerd CPU at the overrun tick",
+      "docker_stats_median_spacing_s": 4.0985,
+      "docker_stats_samples": 21,
+      "events": [
+        {
+          "counter_after": 1.0,
+          "counter_before": 0.0,
+          "docker_stats": {
+            "call_start": "2026-12-21T06:19:27.136Z",
+            "explicit_end_recorded": false,
+            "next_call_start": "2026-12-21T06:19:31.281Z",
+            "note": "# t= is the docker-stats call start; no command end timestamp was recorded",
+            "sample": {
+              "map_01": {
+                "cpu_pct": 28.08,
+                "memory_mib": 63.59
+              },
+              "map_02": {
+                "cpu_pct": 29.31,
+                "memory_mib": 52.72
+              }
+            },
+            "spacing_s": 4.145
+          },
+          "gc_at_second": "not recorded by the 1 Hz sampler",
+          "generator_vmstat": {
+            "busy_pct": 20.0,
+            "delta_s": 0.188,
+            "idle_pct": 80.0,
+            "run_queue": 0,
+            "sample_time": "2026-12-21T06:19:30.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 6.0,
+            "user_pct": 14.0,
+            "wait_pct": 0.0
+          },
+          "in_registered_window": true,
+          "increment": 1,
+          "measurement_window_started": true,
+          "pg_sampler": {
+            "call_start": "2026-12-21T06:19:29.888Z",
+            "explicit_end_recorded": false,
+            "gamestate": 7,
+            "next_call_start": "2026-12-21T06:19:31.056Z",
+            "note": "# t= is the psql sampler call start; no command end timestamp was recorded",
+            "roles": {
+              "checkpointer": 1,
+              "game": 2,
+              "gamestate": 7,
+              "walwriter": 1
+            },
+            "spacing_s": 1.168
+          },
+          "ramp_ended": true,
+          "save_sweep_at_second": "not recorded; only before/after save counters exist",
+          "server_vmstat": {
+            "busy_pct": 92.0,
+            "delta_s": 0.188,
+            "idle_pct": 9.0,
+            "run_queue": 11,
+            "sample_time": "2026-12-21T06:19:30.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 16.0,
+            "user_pct": 76.0,
+            "wait_pct": 0.0
+          },
+          "sim_group_at_second": "not recorded by the 1 Hz sampler",
+          "slow_tick_bucket_delta": {
+            "25-50ms": 1.0
+          },
+          "status": {
+            "connections": 25,
+            "delta_s": 0.0,
+            "entities": 325,
+            "hz": 60.02709671762821,
+            "overruns": 1.0,
+            "players": 25,
+            "sample_time": "2026-12-21T06:19:30.188Z",
+            "tick": 32283
+          },
+          "tick_bucket_interpretation": "one or more >25 ms histogram buckets incremented: 25-50ms=1",
+          "tick_duration_bucket_delta": {
+            "+Inf": 60.0,
+            "0.00050000000000000001": 43.0,
+            "0.001": 47.0,
+            "0.0025000000000000001": 56.0,
+            "0.0050000000000000001": 59.0,
+            "0.01": 59.0,
+            "0.025000000000000001": 59.0,
+            "0.050000000000000003": 60.0,
+            "0.074999999999999997": 60.0,
+            "0.10000000000000001": 60.0,
+            "0.25": 60.0,
+            "0.5": 60.0,
+            "1": 60.0
+          },
+          "time": "2026-12-21T06:19:30.188Z"
+        },
+        {
+          "counter_after": 2.0,
+          "counter_before": 1.0,
+          "docker_stats": {
+            "call_start": "2026-12-21T06:19:31.281Z",
+            "explicit_end_recorded": false,
+            "next_call_start": "2026-12-21T06:19:35.380Z",
+            "note": "# t= is the docker-stats call start; no command end timestamp was recorded",
+            "sample": {
+              "map_01": {
+                "cpu_pct": 24.37,
+                "memory_mib": 63.83
+              },
+              "map_02": {
+                "cpu_pct": 23.32,
+                "memory_mib": 52.72
+              }
+            },
+            "spacing_s": 4.099
+          },
+          "gc_at_second": "not recorded by the 1 Hz sampler",
+          "generator_vmstat": {
+            "busy_pct": 18.0,
+            "delta_s": 0.188,
+            "idle_pct": 82.0,
+            "run_queue": 0,
+            "sample_time": "2026-12-21T06:19:32.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 6.0,
+            "user_pct": 12.0,
+            "wait_pct": 0.0
+          },
+          "in_registered_window": true,
+          "increment": 1,
+          "measurement_window_started": true,
+          "pg_sampler": {
+            "call_start": "2026-12-21T06:19:31.056Z",
+            "explicit_end_recorded": false,
+            "gamestate": 7,
+            "next_call_start": "2026-12-21T06:19:32.404Z",
+            "note": "# t= is the psql sampler call start; no command end timestamp was recorded",
+            "roles": {
+              "checkpointer": 1,
+              "game": 2,
+              "gamestate": 7,
+              "walwriter": 1
+            },
+            "spacing_s": 1.348
+          },
+          "ramp_ended": true,
+          "save_sweep_at_second": "not recorded; only before/after save counters exist",
+          "server_vmstat": {
+            "busy_pct": 95.0,
+            "delta_s": 0.188,
+            "idle_pct": 5.0,
+            "run_queue": 0,
+            "sample_time": "2026-12-21T06:19:32.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 21.0,
+            "user_pct": 74.0,
+            "wait_pct": 0.0
+          },
+          "sim_group_at_second": "not recorded by the 1 Hz sampler",
+          "slow_tick_bucket_delta": {
+            "50-75ms": 1.0
+          },
+          "status": {
+            "connections": 25,
+            "delta_s": 0.0,
+            "entities": 325,
+            "hz": 59.987441839007055,
+            "overruns": 2.0,
+            "players": 25,
+            "sample_time": "2026-12-21T06:19:32.188Z",
+            "tick": 32403
+          },
+          "tick_bucket_interpretation": "one or more >25 ms histogram buckets incremented: 50-75ms=1",
+          "tick_duration_bucket_delta": {
+            "+Inf": 60.0,
+            "0.00050000000000000001": 40.0,
+            "0.001": 47.0,
+            "0.0025000000000000001": 53.0,
+            "0.0050000000000000001": 56.0,
+            "0.01": 57.0,
+            "0.025000000000000001": 59.0,
+            "0.050000000000000003": 59.0,
+            "0.074999999999999997": 60.0,
+            "0.10000000000000001": 60.0,
+            "0.25": 60.0,
+            "0.5": 60.0,
+            "1": 60.0
+          },
+          "time": "2026-12-21T06:19:32.188Z"
+        },
+        {
+          "counter_after": 3.0,
+          "counter_before": 2.0,
+          "docker_stats": {
+            "call_start": "2026-12-21T06:19:31.281Z",
+            "explicit_end_recorded": false,
+            "next_call_start": "2026-12-21T06:19:35.380Z",
+            "note": "# t= is the docker-stats call start; no command end timestamp was recorded",
+            "sample": {
+              "map_01": {
+                "cpu_pct": 24.37,
+                "memory_mib": 63.83
+              },
+              "map_02": {
+                "cpu_pct": 23.32,
+                "memory_mib": 52.72
+              }
+            },
+            "spacing_s": 4.099
+          },
+          "gc_at_second": "not recorded by the 1 Hz sampler",
+          "generator_vmstat": {
+            "busy_pct": 16.0,
+            "delta_s": 0.188,
+            "idle_pct": 84.0,
+            "run_queue": 0,
+            "sample_time": "2026-12-21T06:19:34.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 4.0,
+            "user_pct": 12.0,
+            "wait_pct": 0.0
+          },
+          "in_registered_window": true,
+          "increment": 1,
+          "measurement_window_started": true,
+          "pg_sampler": {
+            "call_start": "2026-12-21T06:19:33.604Z",
+            "explicit_end_recorded": false,
+            "gamestate": 7,
+            "next_call_start": "2026-12-21T06:19:34.752Z",
+            "note": "# t= is the psql sampler call start; no command end timestamp was recorded",
+            "roles": {
+              "checkpointer": 1,
+              "game": 2,
+              "gamestate": 7,
+              "walwriter": 1
+            },
+            "spacing_s": 1.148
+          },
+          "ramp_ended": true,
+          "save_sweep_at_second": "not recorded; only before/after save counters exist",
+          "server_vmstat": {
+            "busy_pct": 90.0,
+            "delta_s": 0.188,
+            "idle_pct": 10.0,
+            "run_queue": 8,
+            "sample_time": "2026-12-21T06:19:34.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 14.0,
+            "user_pct": 76.0,
+            "wait_pct": 0.0
+          },
+          "sim_group_at_second": "not recorded by the 1 Hz sampler",
+          "slow_tick_bucket_delta": {},
+          "status": {
+            "connections": 25,
+            "delta_s": 0.0,
+            "entities": 325,
+            "hz": 59.99591144226042,
+            "overruns": 3.0,
+            "players": 25,
+            "sample_time": "2026-12-21T06:19:34.188Z",
+            "tick": 32523
+          },
+          "tick_bucket_interpretation": "no >25 ms bucket increment; the overrun is only bounded by the 25 ms bucket (greater than 16.67 ms, at most 25 ms)",
+          "tick_duration_bucket_delta": {
+            "+Inf": 60.0,
+            "0.00050000000000000001": 45.0,
+            "0.001": 55.0,
+            "0.0025000000000000001": 58.0,
+            "0.0050000000000000001": 59.0,
+            "0.01": 59.0,
+            "0.025000000000000001": 60.0,
+            "0.050000000000000003": 60.0,
+            "0.074999999999999997": 60.0,
+            "0.10000000000000001": 60.0,
+            "0.25": 60.0,
+            "0.5": 60.0,
+            "1": 60.0
+          },
+          "time": "2026-12-21T06:19:34.188Z"
+        }
+      ],
+      "map": "map01",
+      "metrics_summary": {
+        "gc_counters_before_after": {
+          "gameserver_gc_allocated_bytes_total": {
+            "after": 1643865232.0,
+            "before": 902763328.0,
+            "delta": 741101904.0
+          },
+          "gameserver_gc_collections_total{generation=0}": {
+            "after": 83.0,
+            "before": 46.0,
+            "delta": 37.0
+          },
+          "gameserver_gc_collections_total{generation=1}": {
+            "after": 14.0,
+            "before": 10.0,
+            "delta": 4.0
+          },
+          "gameserver_gc_collections_total{generation=2}": {
+            "after": 5.0,
+            "before": 4.0,
+            "delta": 1.0
+          },
+          "gameserver_gc_heap_bytes": {
+            "after": 48023416.0,
+            "before": 34154400.0,
+            "delta": 13869016.0
+          },
+          "gameserver_gc_pause_seconds_total": {
+            "after": 0.464573,
+            "before": 0.263965,
+            "delta": 0.200608
+          }
+        },
+        "per_second_gc_recorded": false,
+        "per_second_sim_group_recorded": false,
+        "per_second_tick_histogram_recorded": true,
+        "save_counters_before_after": {
+          "gameserver_player_save_retries_total": {
+            "after": 0.0,
+            "before": 0.0,
+            "delta": 0.0
+          },
+          "gameserver_player_saves_failed_total": {
+            "after": 0.0,
+            "before": 0.0,
+            "delta": 0.0
+          },
+          "gameserver_player_saves_total{status=ok}": {
+            "after": 240.0,
+            "before": 140.0,
+            "delta": 100.0
+          }
+        },
+        "sim_group_histograms_before_after": {
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=+Inf}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.00050000000000000001}": {
+            "after": 35579.0,
+            "before": 30581.0,
+            "delta": 4998.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.001}": {
+            "after": 35647.0,
+            "before": 30616.0,
+            "delta": 5031.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.0025000000000000001}": {
+            "after": 35701.0,
+            "before": 30635.0,
+            "delta": 5066.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.0050000000000000001}": {
+            "after": 35707.0,
+            "before": 30636.0,
+            "delta": 5071.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.01}": {
+            "after": 35709.0,
+            "before": 30636.0,
+            "delta": 5073.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.025000000000000001}": {
+            "after": 35709.0,
+            "before": 30636.0,
+            "delta": 5073.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.050000000000000003}": {
+            "after": 35709.0,
+            "before": 30636.0,
+            "delta": 5073.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.074999999999999997}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.10000000000000001}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.25}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.5}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=1}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=+Inf}": {
+            "after": 8928.0,
+            "before": 7659.0,
+            "delta": 1269.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.00050000000000000001}": {
+            "after": 8852.0,
+            "before": 7625.0,
+            "delta": 1227.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.001}": {
+            "after": 8904.0,
+            "before": 7652.0,
+            "delta": 1252.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.0025000000000000001}": {
+            "after": 8927.0,
+            "before": 7659.0,
+            "delta": 1268.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.0050000000000000001}": {
+            "after": 8928.0,
+            "before": 7659.0,
+            "delta": 1269.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.01}": {
+            "after": 8928.0,
+            "before": 7659.0,
+            "delta": 1269.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.025000000000000001}": {
+            "after": 8928.0,
+            "before": 7659.0,
+            "delta": 1269.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.050000000000000003}": {
+            "after": 8928.0,
+            "before": 7659.0,
+            "delta": 1269.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.074999999999999997}": {
+            "after": 8928.0,
+            "before": 7659.0,
+            "delta": 1269.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.10000000000000001}": {
+            "after": 8928.0,
+            "before": 7659.0,
+            "delta": 1269.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.25}": {
+            "after": 8928.0,
+            "before": 7659.0,
+            "delta": 1269.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.5}": {
+            "after": 8928.0,
+            "before": 7659.0,
+            "delta": 1269.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=1}": {
+            "after": 8928.0,
+            "before": 7659.0,
+            "delta": 1269.0
+          },
+          "gameserver_sim_group_duration_seconds_count{group=critical}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_sim_group_duration_seconds_count{group=world}": {
+            "after": 8928.0,
+            "before": 7659.0,
+            "delta": 1269.0
+          },
+          "gameserver_sim_group_duration_seconds_sum{group=critical}": {
+            "after": 2.6009849560000147,
+            "before": 1.6512211600000015,
+            "delta": 0.949763796
+          },
+          "gameserver_sim_group_duration_seconds_sum{group=world}": {
+            "after": 0.7558755810000002,
+            "before": 0.48064086199999934,
+            "delta": 0.275234719
+          }
+        },
+        "tick_histograms_before_after": {
+          "gameserver_tick_duration_seconds_bucket{le=+Inf}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.00050000000000000001}": {
+            "after": 33888.0,
+            "before": 29748.0,
+            "delta": 4140.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.001}": {
+            "after": 35222.0,
+            "before": 30428.0,
+            "delta": 4794.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.0025000000000000001}": {
+            "after": 35611.0,
+            "before": 30602.0,
+            "delta": 5009.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.0050000000000000001}": {
+            "after": 35681.0,
+            "before": 30629.0,
+            "delta": 5052.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.01}": {
+            "after": 35701.0,
+            "before": 30636.0,
+            "delta": 5065.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.025000000000000001}": {
+            "after": 35708.0,
+            "before": 30636.0,
+            "delta": 5072.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.050000000000000003}": {
+            "after": 35709.0,
+            "before": 30636.0,
+            "delta": 5073.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.074999999999999997}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.10000000000000001}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.25}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.5}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=1}": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_tick_duration_seconds_count": {
+            "after": 35710.0,
+            "before": 30636.0,
+            "delta": 5074.0
+          },
+          "gameserver_tick_duration_seconds_sum": {
+            "after": 4.914028788999991,
+            "before": 3.0241908769999903,
+            "delta": 1.889837912
+          }
+        }
+      },
+      "overrun_increments_in_registered_window": 3,
+      "overrun_increments_total": 3,
+      "players_and_lifecycle": {
+        "graceful_leaves": null,
+        "join_timestamps_recorded": false,
+        "leave_timestamps_recorded": false,
+        "measurement_window_start": "2026-12-21T06:19:23.276Z",
+        "players_failed": null,
+        "players_joined": null,
+        "ramp_end": "2026-12-21T06:19:18.276Z"
+      },
+      "run": "q2co-20261221-s4-B-r1",
+      "sampler_cpu": {
+        "cpu_pct_one_core": 0.3614,
+        "cpu_pct_two_vcpu": 0.1807,
+        "cpu_s": 0.3,
+        "recorded": true,
+        "tenants": 2,
+        "wall_s": 83.0
+      },
+      "samples_1hz": 83,
+      "window": {
+        "duration_s": 60.0,
+        "graceful_leaves": null,
+        "players": 25,
+        "players_failed": null,
+        "players_joined": null,
+        "ramp_end": "2026-12-21T06:19:18.276Z",
+        "ramp_players_per_sec": 20.0,
+        "started": "2026-12-21T06:19:17.026Z",
+        "window_end": "2026-12-21T06:20:23.276Z",
+        "window_start": "2026-12-21T06:19:23.276Z"
+      }
+    },
+    {
+      "diagnostic_note": "docker stats timestamps identify sampler calls; they do not measure dockerd CPU at the overrun tick",
+      "docker_stats_median_spacing_s": 4.0985,
+      "docker_stats_samples": 21,
+      "events": [
+        {
+          "counter_after": 1.0,
+          "counter_before": 0.0,
+          "docker_stats": {
+            "call_start": "2026-12-21T06:19:31.281Z",
+            "explicit_end_recorded": false,
+            "next_call_start": "2026-12-21T06:19:35.380Z",
+            "note": "# t= is the docker-stats call start; no command end timestamp was recorded",
+            "sample": {
+              "map_01": {
+                "cpu_pct": 24.37,
+                "memory_mib": 63.83
+              },
+              "map_02": {
+                "cpu_pct": 23.32,
+                "memory_mib": 52.72
+              }
+            },
+            "spacing_s": 4.099
+          },
+          "gc_at_second": "not recorded by the 1 Hz sampler",
+          "generator_vmstat": {
+            "busy_pct": 18.0,
+            "delta_s": 0.188,
+            "idle_pct": 82.0,
+            "run_queue": 0,
+            "sample_time": "2026-12-21T06:19:32.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 6.0,
+            "user_pct": 12.0,
+            "wait_pct": 0.0
+          },
+          "in_registered_window": true,
+          "increment": 1,
+          "measurement_window_started": true,
+          "pg_sampler": {
+            "call_start": "2026-12-21T06:19:31.056Z",
+            "explicit_end_recorded": false,
+            "gamestate": 7,
+            "next_call_start": "2026-12-21T06:19:32.404Z",
+            "note": "# t= is the psql sampler call start; no command end timestamp was recorded",
+            "roles": {
+              "checkpointer": 1,
+              "game": 2,
+              "gamestate": 7,
+              "walwriter": 1
+            },
+            "spacing_s": 1.348
+          },
+          "ramp_ended": true,
+          "save_sweep_at_second": "not recorded; only before/after save counters exist",
+          "server_vmstat": {
+            "busy_pct": 95.0,
+            "delta_s": 0.188,
+            "idle_pct": 5.0,
+            "run_queue": 0,
+            "sample_time": "2026-12-21T06:19:32.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 21.0,
+            "user_pct": 74.0,
+            "wait_pct": 0.0
+          },
+          "sim_group_at_second": "not recorded by the 1 Hz sampler",
+          "slow_tick_bucket_delta": {},
+          "status": {
+            "connections": 25,
+            "delta_s": 0.0,
+            "entities": 325,
+            "hz": 59.801757992675086,
+            "overruns": 1.0,
+            "players": 25,
+            "sample_time": "2026-12-21T06:19:32.188Z",
+            "tick": 32392
+          },
+          "tick_bucket_interpretation": "no >25 ms bucket increment; the overrun is only bounded by the 25 ms bucket (greater than 16.67 ms, at most 25 ms)",
+          "tick_duration_bucket_delta": {
+            "+Inf": 60.0,
+            "0.00050000000000000001": 41.0,
+            "0.001": 50.0,
+            "0.0025000000000000001": 55.0,
+            "0.0050000000000000001": 56.0,
+            "0.01": 58.0,
+            "0.025000000000000001": 60.0,
+            "0.050000000000000003": 60.0,
+            "0.074999999999999997": 60.0,
+            "0.10000000000000001": 60.0,
+            "0.25": 60.0,
+            "0.5": 60.0,
+            "1": 60.0
+          },
+          "time": "2026-12-21T06:19:32.188Z"
+        }
+      ],
+      "map": "map02",
+      "metrics_summary": {
+        "gc_counters_before_after": {
+          "gameserver_gc_allocated_bytes_total": {
+            "after": 907860288.0,
+            "before": 135136040.0,
+            "delta": 772724248.0
+          },
+          "gameserver_gc_collections_total{generation=0}": {
+            "after": 47.0,
+            "before": 7.0,
+            "delta": 40.0
+          },
+          "gameserver_gc_collections_total{generation=1}": {
+            "after": 11.0,
+            "before": 4.0,
+            "delta": 7.0
+          },
+          "gameserver_gc_collections_total{generation=2}": {
+            "after": 4.0,
+            "before": 2.0,
+            "delta": 2.0
+          },
+          "gameserver_gc_heap_bytes": {
+            "after": 34353576.0,
+            "before": 21741296.0,
+            "delta": 12612280.0
+          },
+          "gameserver_gc_pause_seconds_total": {
+            "after": 0.273791,
+            "before": 0.051167,
+            "delta": 0.222624
+          }
+        },
+        "per_second_gc_recorded": false,
+        "per_second_sim_group_recorded": false,
+        "per_second_tick_histogram_recorded": true,
+        "save_counters_before_after": {
+          "gameserver_player_save_retries_total": {
+            "after": 0.0,
+            "before": 0.0,
+            "delta": 0.0
+          },
+          "gameserver_player_saves_failed_total": {
+            "after": 0.0,
+            "before": 0.0,
+            "delta": 0.0
+          },
+          "gameserver_player_saves_total{status=ok}": {
+            "after": 115.0,
+            "before": 15.0,
+            "delta": 100.0
+          }
+        },
+        "sim_group_histograms_before_after": {
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=+Inf}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.00050000000000000001}": {
+            "after": 35613.0,
+            "before": 30622.0,
+            "delta": 4991.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.001}": {
+            "after": 35663.0,
+            "before": 30625.0,
+            "delta": 5038.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.0025000000000000001}": {
+            "after": 35697.0,
+            "before": 30625.0,
+            "delta": 5072.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.0050000000000000001}": {
+            "after": 35699.0,
+            "before": 30625.0,
+            "delta": 5074.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.01}": {
+            "after": 35699.0,
+            "before": 30625.0,
+            "delta": 5074.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.025000000000000001}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.050000000000000003}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.074999999999999997}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.10000000000000001}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.25}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.5}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=1}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=+Inf}": {
+            "after": 8925.0,
+            "before": 7657.0,
+            "delta": 1268.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.00050000000000000001}": {
+            "after": 8888.0,
+            "before": 7650.0,
+            "delta": 1238.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.001}": {
+            "after": 8910.0,
+            "before": 7653.0,
+            "delta": 1257.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.0025000000000000001}": {
+            "after": 8922.0,
+            "before": 7655.0,
+            "delta": 1267.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.0050000000000000001}": {
+            "after": 8925.0,
+            "before": 7657.0,
+            "delta": 1268.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.01}": {
+            "after": 8925.0,
+            "before": 7657.0,
+            "delta": 1268.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.025000000000000001}": {
+            "after": 8925.0,
+            "before": 7657.0,
+            "delta": 1268.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.050000000000000003}": {
+            "after": 8925.0,
+            "before": 7657.0,
+            "delta": 1268.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.074999999999999997}": {
+            "after": 8925.0,
+            "before": 7657.0,
+            "delta": 1268.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.10000000000000001}": {
+            "after": 8925.0,
+            "before": 7657.0,
+            "delta": 1268.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.25}": {
+            "after": 8925.0,
+            "before": 7657.0,
+            "delta": 1268.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.5}": {
+            "after": 8925.0,
+            "before": 7657.0,
+            "delta": 1268.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=1}": {
+            "after": 8925.0,
+            "before": 7657.0,
+            "delta": 1268.0
+          },
+          "gameserver_sim_group_duration_seconds_count{group=critical}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_sim_group_duration_seconds_count{group=world}": {
+            "after": 8925.0,
+            "before": 7657.0,
+            "delta": 1268.0
+          },
+          "gameserver_sim_group_duration_seconds_sum{group=critical}": {
+            "after": 1.334655608999999,
+            "before": 0.4943914790000022,
+            "delta": 0.84026413
+          },
+          "gameserver_sim_group_duration_seconds_sum{group=world}": {
+            "after": 0.4314895250000003,
+            "before": 0.17554321700000003,
+            "delta": 0.255946308
+          }
+        },
+        "tick_histograms_before_after": {
+          "gameserver_tick_duration_seconds_bucket{le=+Inf}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.00050000000000000001}": {
+            "after": 34729.0,
+            "before": 30588.0,
+            "delta": 4141.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.001}": {
+            "after": 35413.0,
+            "before": 30611.0,
+            "delta": 4802.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.0025000000000000001}": {
+            "after": 35630.0,
+            "before": 30623.0,
+            "delta": 5007.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.0050000000000000001}": {
+            "after": 35680.0,
+            "before": 30625.0,
+            "delta": 5055.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.01}": {
+            "after": 35697.0,
+            "before": 30625.0,
+            "delta": 5072.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.025000000000000001}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.050000000000000003}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.074999999999999997}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.10000000000000001}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.25}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.5}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=1}": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_tick_duration_seconds_count": {
+            "after": 35700.0,
+            "before": 30625.0,
+            "delta": 5075.0
+          },
+          "gameserver_tick_duration_seconds_sum": {
+            "after": 2.876639049000006,
+            "before": 1.150132783000005,
+            "delta": 1.726506266
+          }
+        }
+      },
+      "overrun_increments_in_registered_window": 1,
+      "overrun_increments_total": 1,
+      "players_and_lifecycle": {
+        "graceful_leaves": null,
+        "join_timestamps_recorded": false,
+        "leave_timestamps_recorded": false,
+        "measurement_window_start": "2026-12-21T06:19:23.276Z",
+        "players_failed": null,
+        "players_joined": null,
+        "ramp_end": "2026-12-21T06:19:18.276Z"
+      },
+      "run": "q2co-20261221-s4-B-r1",
+      "sampler_cpu": {
+        "cpu_pct_one_core": 0.3614,
+        "cpu_pct_two_vcpu": 0.1807,
+        "cpu_s": 0.3,
+        "recorded": true,
+        "tenants": 2,
+        "wall_s": 83.0
+      },
+      "samples_1hz": 83,
+      "window": {
+        "duration_s": 60.0,
+        "graceful_leaves": null,
+        "players": 25,
+        "players_failed": null,
+        "players_joined": null,
+        "ramp_end": "2026-12-21T06:19:18.276Z",
+        "ramp_players_per_sec": 20.0,
+        "started": "2026-12-21T06:19:17.026Z",
+        "window_end": "2026-12-21T06:20:23.276Z",
+        "window_start": "2026-12-21T06:19:23.276Z"
+      }
+    },
+    {
+      "diagnostic_note": "docker stats timestamps identify sampler calls; they do not measure dockerd CPU at the overrun tick",
+      "docker_stats_median_spacing_s": 4.0954999999999995,
+      "docker_stats_samples": 21,
+      "events": [
+        {
+          "counter_after": 2.0,
+          "counter_before": 1.0,
+          "docker_stats": {
+            "call_start": "2026-12-21T06:23:52.185Z",
+            "explicit_end_recorded": false,
+            "next_call_start": "2026-12-21T06:23:56.245Z",
+            "note": "# t= is the docker-stats call start; no command end timestamp was recorded",
+            "sample": {
+              "map_01": {
+                "cpu_pct": 3.15,
+                "memory_mib": 56.21
+              },
+              "map_02": {
+                "cpu_pct": 1.89,
+                "memory_mib": 53.12
+              }
+            },
+            "spacing_s": 4.06
+          },
+          "gc_at_second": "not recorded by the 1 Hz sampler",
+          "generator_vmstat": {
+            "busy_pct": 9.0,
+            "delta_s": 0.301,
+            "idle_pct": 91.0,
+            "run_queue": 0,
+            "sample_time": "2026-12-21T06:23:55.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 4.0,
+            "user_pct": 5.0,
+            "wait_pct": 0.0
+          },
+          "in_registered_window": false,
+          "increment": 1,
+          "measurement_window_started": false,
+          "pg_sampler": {
+            "call_start": "2026-12-21T06:23:54.842Z",
+            "explicit_end_recorded": false,
+            "gamestate": 5,
+            "next_call_start": "2026-12-21T06:23:56.069Z",
+            "note": "# t= is the psql sampler call start; no command end timestamp was recorded",
+            "roles": {
+              "checkpointer": 1,
+              "game": 2,
+              "gamestate": 5,
+              "walwriter": 1
+            },
+            "spacing_s": 1.227
+          },
+          "ramp_ended": false,
+          "save_sweep_at_second": "not recorded; only before/after save counters exist",
+          "server_vmstat": {
+            "busy_pct": 93.0,
+            "delta_s": 0.301,
+            "idle_pct": 8.0,
+            "run_queue": 5,
+            "sample_time": "2026-12-21T06:23:55.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 16.0,
+            "user_pct": 77.0,
+            "wait_pct": 0.0
+          },
+          "sim_group_at_second": "not recorded by the 1 Hz sampler",
+          "slow_tick_bucket_delta": {
+            "25-50ms": 1.0
+          },
+          "status": {
+            "connections": 23,
+            "delta_s": 0.0,
+            "entities": 109,
+            "hz": 60.022512658704514,
+            "overruns": 2.0,
+            "players": 23,
+            "sample_time": "2026-12-21T06:23:55.301Z",
+            "tick": 48178
+          },
+          "tick_bucket_interpretation": "one or more >25 ms histogram buckets incremented: 25-50ms=1",
+          "tick_duration_bucket_delta": {
+            "+Inf": 60.0,
+            "0.00050000000000000001": 58.0,
+            "0.001": 58.0,
+            "0.0025000000000000001": 59.0,
+            "0.0050000000000000001": 59.0,
+            "0.01": 59.0,
+            "0.025000000000000001": 59.0,
+            "0.050000000000000003": 60.0,
+            "0.074999999999999997": 60.0,
+            "0.10000000000000001": 60.0,
+            "0.25": 60.0,
+            "0.5": 60.0,
+            "1": 60.0
+          },
+          "time": "2026-12-21T06:23:55.301Z"
+        },
+        {
+          "counter_after": 3.0,
+          "counter_before": 2.0,
+          "docker_stats": {
+            "call_start": "2026-12-21T06:24:00.388Z",
+            "explicit_end_recorded": false,
+            "next_call_start": "2026-12-21T06:24:04.521Z",
+            "note": "# t= is the docker-stats call start; no command end timestamp was recorded",
+            "sample": {
+              "map_01": {
+                "cpu_pct": 28.38,
+                "memory_mib": 66.82
+              },
+              "map_02": {
+                "cpu_pct": 29.42,
+                "memory_mib": 63.61
+              }
+            },
+            "spacing_s": 4.133
+          },
+          "gc_at_second": "not recorded by the 1 Hz sampler",
+          "generator_vmstat": {
+            "busy_pct": 18.0,
+            "delta_s": 0.301,
+            "idle_pct": 82.0,
+            "run_queue": 2,
+            "sample_time": "2026-12-21T06:24:02.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 5.0,
+            "user_pct": 13.0,
+            "wait_pct": 0.0
+          },
+          "in_registered_window": true,
+          "increment": 1,
+          "measurement_window_started": true,
+          "pg_sampler": {
+            "call_start": "2026-12-21T06:24:02.093Z",
+            "explicit_end_recorded": false,
+            "gamestate": 5,
+            "next_call_start": "2026-12-21T06:24:03.197Z",
+            "note": "# t= is the psql sampler call start; no command end timestamp was recorded",
+            "roles": {
+              "checkpointer": 1,
+              "game": 2,
+              "gamestate": 5,
+              "walwriter": 1
+            },
+            "spacing_s": 1.104
+          },
+          "ramp_ended": true,
+          "save_sweep_at_second": "not recorded; only before/after save counters exist",
+          "server_vmstat": {
+            "busy_pct": 68.0,
+            "delta_s": 0.301,
+            "idle_pct": 32.0,
+            "run_queue": 0,
+            "sample_time": "2026-12-21T06:24:02.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 19.0,
+            "user_pct": 49.0,
+            "wait_pct": 0.0
+          },
+          "sim_group_at_second": "not recorded by the 1 Hz sampler",
+          "slow_tick_bucket_delta": {},
+          "status": {
+            "connections": 25,
+            "delta_s": 0.0,
+            "entities": 325,
+            "hz": 60.00785455206549,
+            "overruns": 3.0,
+            "players": 25,
+            "sample_time": "2026-12-21T06:24:02.301Z",
+            "tick": 48599
+          },
+          "tick_bucket_interpretation": "no >25 ms bucket increment; the overrun is only bounded by the 25 ms bucket (greater than 16.67 ms, at most 25 ms)",
+          "tick_duration_bucket_delta": {
+            "+Inf": 60.0,
+            "0.00050000000000000001": 44.0,
+            "0.001": 46.0,
+            "0.0025000000000000001": 56.0,
+            "0.0050000000000000001": 57.0,
+            "0.01": 58.0,
+            "0.025000000000000001": 60.0,
+            "0.050000000000000003": 60.0,
+            "0.074999999999999997": 60.0,
+            "0.10000000000000001": 60.0,
+            "0.25": 60.0,
+            "0.5": 60.0,
+            "1": 60.0
+          },
+          "time": "2026-12-21T06:24:02.301Z"
+        },
+        {
+          "counter_after": 4.0,
+          "counter_before": 3.0,
+          "docker_stats": {
+            "call_start": "2026-12-21T06:24:04.521Z",
+            "explicit_end_recorded": false,
+            "next_call_start": "2026-12-21T06:24:08.724Z",
+            "note": "# t= is the docker-stats call start; no command end timestamp was recorded",
+            "sample": {
+              "map_01": {
+                "cpu_pct": 27.43,
+                "memory_mib": 67.07
+              },
+              "map_02": {
+                "cpu_pct": 28.13,
+                "memory_mib": 63.71
+              }
+            },
+            "spacing_s": 4.203
+          },
+          "gc_at_second": "not recorded by the 1 Hz sampler",
+          "generator_vmstat": {
+            "busy_pct": 18.0,
+            "delta_s": 0.301,
+            "idle_pct": 81.0,
+            "run_queue": 4,
+            "sample_time": "2026-12-21T06:24:06.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 6.0,
+            "user_pct": 12.0,
+            "wait_pct": 0.0
+          },
+          "in_registered_window": true,
+          "increment": 1,
+          "measurement_window_started": true,
+          "pg_sampler": {
+            "call_start": "2026-12-21T06:24:05.766Z",
+            "explicit_end_recorded": false,
+            "gamestate": 5,
+            "next_call_start": "2026-12-21T06:24:07.001Z",
+            "note": "# t= is the psql sampler call start; no command end timestamp was recorded",
+            "roles": {
+              "checkpointer": 1,
+              "game": 2,
+              "gamestate": 5,
+              "walwriter": 1
+            },
+            "spacing_s": 1.235
+          },
+          "ramp_ended": true,
+          "save_sweep_at_second": "not recorded; only before/after save counters exist",
+          "server_vmstat": {
+            "busy_pct": 94.0,
+            "delta_s": 0.301,
+            "idle_pct": 6.0,
+            "run_queue": 1,
+            "sample_time": "2026-12-21T06:24:06.000Z",
+            "steal_pct": 0.0,
+            "system_pct": 15.0,
+            "user_pct": 79.0,
+            "wait_pct": 0.0
+          },
+          "sim_group_at_second": "not recorded by the 1 Hz sampler",
+          "slow_tick_bucket_delta": {},
+          "status": {
+            "connections": 25,
+            "delta_s": 0.0,
+            "entities": 325,
+            "hz": 60.069558751912375,
+            "overruns": 4.0,
+            "players": 25,
+            "sample_time": "2026-12-21T06:24:06.301Z",
+            "tick": 48839
+          },
+          "tick_bucket_interpretation": "no >25 ms bucket increment; the overrun is only bounded by the 25 ms bucket (greater than 16.67 ms, at most 25 ms)",
+          "tick_duration_bucket_delta": {
+            "+Inf": 60.0,
+            "0.00050000000000000001": 43.0,
+            "0.001": 44.0,
+            "0.0025000000000000001": 56.0,
+            "0.0050000000000000001": 56.0,
+            "0.01": 58.0,
+            "0.025000000000000001": 60.0,
+            "0.050000000000000003": 60.0,
+            "0.074999999999999997": 60.0,
+            "0.10000000000000001": 60.0,
+            "0.25": 60.0,
+            "0.5": 60.0,
+            "1": 60.0
+          },
+          "time": "2026-12-21T06:24:06.301Z"
+        }
+      ],
+      "map": "map02",
+      "metrics_summary": {
+        "gc_counters_before_after": {
+          "gameserver_gc_allocated_bytes_total": {
+            "after": 1669498952.0,
+            "before": 918382608.0,
+            "delta": 751116344.0
+          },
+          "gameserver_gc_collections_total{generation=0}": {
+            "after": 85.0,
+            "before": 47.0,
+            "delta": 38.0
+          },
+          "gameserver_gc_collections_total{generation=1}": {
+            "after": 15.0,
+            "before": 11.0,
+            "delta": 4.0
+          },
+          "gameserver_gc_collections_total{generation=2}": {
+            "after": 5.0,
+            "before": 4.0,
+            "delta": 1.0
+          },
+          "gameserver_gc_heap_bytes": {
+            "after": 43100072.0,
+            "before": 34353576.0,
+            "delta": 8746496.0
+          },
+          "gameserver_gc_pause_seconds_total": {
+            "after": 0.634902,
+            "before": 0.273791,
+            "delta": 0.361111
+          }
+        },
+        "per_second_gc_recorded": false,
+        "per_second_sim_group_recorded": false,
+        "per_second_tick_histogram_recorded": true,
+        "save_counters_before_after": {
+          "gameserver_player_save_retries_total": {
+            "after": 0.0,
+            "before": 0.0,
+            "delta": 0.0
+          },
+          "gameserver_player_saves_failed_total": {
+            "after": 0.0,
+            "before": 0.0,
+            "delta": 0.0
+          },
+          "gameserver_player_saves_total{status=ok}": {
+            "after": 215.0,
+            "before": 115.0,
+            "delta": 100.0
+          }
+        },
+        "sim_group_histograms_before_after": {
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=+Inf}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.00050000000000000001}": {
+            "after": 52131.0,
+            "before": 47162.0,
+            "delta": 4969.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.001}": {
+            "after": 52245.0,
+            "before": 47221.0,
+            "delta": 5024.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.0025000000000000001}": {
+            "after": 52318.0,
+            "before": 47261.0,
+            "delta": 5057.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.0050000000000000001}": {
+            "after": 52321.0,
+            "before": 47263.0,
+            "delta": 5058.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.01}": {
+            "after": 52321.0,
+            "before": 47263.0,
+            "delta": 5058.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.025000000000000001}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.050000000000000003}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.074999999999999997}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.10000000000000001}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.25}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=0.5}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=critical,le=1}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=+Inf}": {
+            "after": 13081.0,
+            "before": 11816.0,
+            "delta": 1265.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.00050000000000000001}": {
+            "after": 12994.0,
+            "before": 11770.0,
+            "delta": 1224.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.001}": {
+            "after": 13051.0,
+            "before": 11799.0,
+            "delta": 1252.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.0025000000000000001}": {
+            "after": 13078.0,
+            "before": 11813.0,
+            "delta": 1265.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.0050000000000000001}": {
+            "after": 13081.0,
+            "before": 11816.0,
+            "delta": 1265.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.01}": {
+            "after": 13081.0,
+            "before": 11816.0,
+            "delta": 1265.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.025000000000000001}": {
+            "after": 13081.0,
+            "before": 11816.0,
+            "delta": 1265.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.050000000000000003}": {
+            "after": 13081.0,
+            "before": 11816.0,
+            "delta": 1265.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.074999999999999997}": {
+            "after": 13081.0,
+            "before": 11816.0,
+            "delta": 1265.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.10000000000000001}": {
+            "after": 13081.0,
+            "before": 11816.0,
+            "delta": 1265.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.25}": {
+            "after": 13081.0,
+            "before": 11816.0,
+            "delta": 1265.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=0.5}": {
+            "after": 13081.0,
+            "before": 11816.0,
+            "delta": 1265.0
+          },
+          "gameserver_sim_group_duration_seconds_bucket{group=world,le=1}": {
+            "after": 13081.0,
+            "before": 11816.0,
+            "delta": 1265.0
+          },
+          "gameserver_sim_group_duration_seconds_count{group=critical}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_sim_group_duration_seconds_count{group=world}": {
+            "after": 13081.0,
+            "before": 11816.0,
+            "delta": 1265.0
+          },
+          "gameserver_sim_group_duration_seconds_sum{group=critical}": {
+            "after": 2.7821284860000013,
+            "before": 1.879811030999991,
+            "delta": 0.902317455
+          },
+          "gameserver_sim_group_duration_seconds_sum{group=world}": {
+            "after": 0.8368124000000028,
+            "before": 0.5747713030000021,
+            "delta": 0.262041097
+          }
+        },
+        "tick_histograms_before_after": {
+          "gameserver_tick_duration_seconds_bucket{le=+Inf}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.00050000000000000001}": {
+            "after": 50405.0,
+            "before": 46263.0,
+            "delta": 4142.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.001}": {
+            "after": 51733.0,
+            "before": 46964.0,
+            "delta": 4769.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.0025000000000000001}": {
+            "after": 52179.0,
+            "before": 47193.0,
+            "delta": 4986.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.0050000000000000001}": {
+            "after": 52273.0,
+            "before": 47244.0,
+            "delta": 5029.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.01}": {
+            "after": 52308.0,
+            "before": 47261.0,
+            "delta": 5047.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.025000000000000001}": {
+            "after": 52323.0,
+            "before": 47264.0,
+            "delta": 5059.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.050000000000000003}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.074999999999999997}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.10000000000000001}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.25}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=0.5}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_tick_duration_seconds_bucket{le=1}": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_tick_duration_seconds_count": {
+            "after": 52324.0,
+            "before": 47264.0,
+            "delta": 5060.0
+          },
+          "gameserver_tick_duration_seconds_sum": {
+            "after": 5.62850181199998,
+            "before": 3.734855023999979,
+            "delta": 1.893646788
+          }
+        }
+      },
+      "overrun_increments_in_registered_window": 2,
+      "overrun_increments_total": 3,
+      "players_and_lifecycle": {
+        "graceful_leaves": null,
+        "join_timestamps_recorded": false,
+        "leave_timestamps_recorded": false,
+        "measurement_window_start": "2026-12-21T06:24:00.404Z",
+        "players_failed": null,
+        "players_joined": null,
+        "ramp_end": "2026-12-21T06:23:55.404Z"
+      },
+      "run": "q2co-20261221-s4-B-r2",
+      "sampler_cpu": {
+        "cpu_pct_one_core": 0.3855,
+        "cpu_pct_two_vcpu": 0.1928,
+        "cpu_s": 0.32,
+        "recorded": true,
+        "tenants": 2,
+        "wall_s": 83.0
+      },
+      "samples_1hz": 83,
+      "window": {
+        "duration_s": 60.0,
+        "graceful_leaves": null,
+        "players": 25,
+        "players_failed": null,
+        "players_joined": null,
+        "ramp_end": "2026-12-21T06:23:55.404Z",
+        "ramp_players_per_sec": 20.0,
+        "started": "2026-12-21T06:23:54.154Z",
+        "window_end": "2026-12-21T06:25:00.404Z",
+        "window_start": "2026-12-21T06:24:00.404Z"
+      }
+    }
+  ],
+  "schema": "q2-cohost-session4-offline-overruns/v1",
+  "server_overrun_definition": "TickLoop records an overrun when elapsed tick time exceeds the 60 Hz base period; backlog drops are separate.",
+  "source": "backend/loadtest/results/2026-12-21-q2co-fb78ea4/session4-2"
+}

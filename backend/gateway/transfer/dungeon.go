@@ -48,6 +48,9 @@ const (
 type DungeonAllocator interface {
 	AllocateDungeon(ctx context.Context, gameID, contentID string) (storage.ServerInfo, error)
 	GetServer(ctx context.Context, serverID string) (storage.ServerInfo, error)
+	// CheckBuild is the SGL compatibility check under the gateway's policy
+	// (registry.RegistryService.CheckBuild).
+	CheckBuild(client registry.ClientBuild, server storage.ServerInfo) registry.CompatDecision
 }
 
 // DungeonDeps are the collaborators AssignDungeon needs.
@@ -65,9 +68,44 @@ type DungeonDeps struct {
 	// gateway token. Empty means the default character and omits the claim.
 	CharacterID string
 
+	// Client is the build the requesting member advertised in EnterWorldRequest.
+	// It is judged against the instance before a token is minted, on both the
+	// existing-instance and the fresh-allocation path. The zero value is a
+	// legacy client.
+	Client registry.ClientBuild
+
 	// ClaimTTL and InstanceTTL default to the constants above when zero.
 	ClaimTTL    time.Duration
 	InstanceTTL time.Duration
+
+	// Now is the clock a match deadline is measured against. Nil means
+	// time.Now.
+	Now func() time.Time
+}
+
+// minEntryTTL floors the instance TTL bounded by a match deadline, so a deadline a moment
+// away never becomes a zero or negative TTL that a store would read as "no
+// expiry" or refuse.
+const minEntryTTL = time.Second
+
+func (d DungeonDeps) now() time.Time {
+	if d.Now != nil {
+		return d.Now()
+	}
+	return time.Now()
+}
+
+// checkEntry runs step 1 of AssignDungeon: EntryChecker when the membership
+// implements it, IsMember otherwise.
+func (d DungeonDeps) checkEntry(ctx context.Context, userID, partyID, contentID string) (Entry, error) {
+	if ec, ok := d.Party.(EntryChecker); ok {
+		return ec.CheckEntry(ctx, d.GameID, partyID, userID, contentID)
+	}
+	member, err := d.Party.IsMember(ctx, d.GameID, partyID, userID)
+	if err != nil {
+		return Entry{}, err
+	}
+	return Entry{Member: member}, nil
 }
 
 // AssignDungeon resolves one member's entry into a dungeon instance for their
@@ -85,7 +123,10 @@ type DungeonDeps struct {
 //  1. Verify membership FIRST (ADR-26 decision 3). A client that names someone
 //     else's party must not be able to make this gateway allocate a pod, and an
 //     allocation is the most expensive thing an unauthenticated-for-this-party
-//     request could trigger.
+//     request could trigger. When the membership implements EntryChecker, the
+//     same step checks that a match is for contentID and reads the match's
+//     entry deadline (ADR-37 decision 5). The index key stays the full party
+//     id, so a match "m:<id>" and a storage party never share an instance.
 //  2. Look up an existing instance. The common case for members 2..4.
 //  3. Claim the right to allocate. Exactly one member wins.
 //  4. Winner allocates and publishes; losers poll step 2 until the budget runs
@@ -102,11 +143,11 @@ func AssignDungeon(ctx context.Context, userID, partyID, contentID string, deps 
 		return AssignResult{}, fmt.Errorf("assign dungeon: incomplete dependencies")
 	}
 
-	member, err := deps.Party.IsMember(ctx, deps.GameID, partyID, userID)
+	entry, err := deps.checkEntry(ctx, userID, partyID, contentID)
 	if err != nil {
 		return AssignResult{}, fmt.Errorf("assign dungeon: %w", err)
 	}
-	if !member {
+	if !entry.Member {
 		return AssignResult{}, fmt.Errorf("assign dungeon: user %s party %s: %w", userID, partyID, ErrNotAPartyMember)
 	}
 
@@ -119,13 +160,38 @@ func AssignDungeon(ctx context.Context, userID, partyID, contentID string, deps 
 		instanceTTL = DefaultInstanceTTL
 	}
 
+	// A match has an entry window (ADR-37 decision 5). The match -> instance
+	// mapping must not outlive it: after the deadline match_get refuses
+	// everyone, so a mapping that survived would only point at an instance
+	// nobody can enter, and an allocated instance nobody entered is left to
+	// the game server's empty-dungeon shutdown.
+	//
+	// The claim is deliberately NOT bounded by the deadline. A claim that
+	// outlives the deadline is harmless, because match_get refuses every new
+	// entrant after it and nobody can reach the election. A claim shortened to
+	// the deadline is not harmless: it can lapse while the winner is still in
+	// AllocateDungeon's registration wait (up to the allocation-wait timeout),
+	// and a polling loser would then win a second election and allocate a
+	// second pod for the same match. A storage party has no deadline and keeps
+	// both TTLs above.
+	if !entry.Deadline.IsZero() {
+		remaining := entry.Deadline.Sub(deps.now())
+		if remaining <= 0 {
+			return AssignResult{}, fmt.Errorf("assign dungeon: party %s: %w", partyID, ErrMatchExpired)
+		}
+		instanceTTL = min(instanceTTL, max(remaining, minEntryTTL))
+	}
+
 	for {
 		serverID, err := deps.Index.Lookup(ctx, partyID)
 		switch {
 		case err == nil:
 			info, gerr := deps.Registry.GetServer(ctx, serverID)
 			if gerr == nil {
-				result, mintErr := mintForServer(info, userID, deps.CharacterID, deps.GameID, deps.JoinKeys)
+				// A compatibility refusal does NOT release the mapping: it is a
+				// fact about this member's build, and the instance still serves
+				// the rest of the party.
+				result, mintErr := mintForServer(deps.Registry, info, userID, deps.CharacterID, deps.GameID, deps.Client, deps.JoinKeys)
 				if errors.Is(mintErr, registry.ErrFleetMapMismatch) {
 					_ = deps.Index.Release(ctx, partyID)
 				}
@@ -160,7 +226,7 @@ func AssignDungeon(ctx context.Context, userID, partyID, contentID string, deps 
 			if err := deps.Index.Publish(ctx, partyID, info.ServerID, instanceTTL); err != nil {
 				return AssignResult{}, fmt.Errorf("assign dungeon: publish instance for party %s: %w", partyID, err)
 			}
-			return mintForServer(info, userID, deps.CharacterID, deps.GameID, deps.JoinKeys)
+			return mintForServer(deps.Registry, info, userID, deps.CharacterID, deps.GameID, deps.Client, deps.JoinKeys)
 		}
 
 		// Lost the election: wait for the winner's answer, bounded by the
@@ -174,9 +240,16 @@ func AssignDungeon(ctx context.Context, userID, partyID, contentID string, deps 
 	}
 }
 
-func mintForServer(info storage.ServerInfo, userID, characterID, gameID string, joinKeys jwt.Keyring) (AssignResult, error) {
+// mintForServer checks game, SGL compatibility and transport, in that order,
+// and only then mints the join token. A refused build is a *registry.CompatError
+// and mints nothing.
+func mintForServer(checker buildChecker, info storage.ServerInfo, userID, characterID, gameID string, client registry.ClientBuild, joinKeys jwt.Keyring) (AssignResult, error) {
 	if constants.GameOrDefault(info.GameID) != constants.GameOrDefault(gameID) {
 		return AssignResult{}, fmt.Errorf("assign dungeon: server %s game %q does not match requested game %q: %w", info.ServerID, constants.GameOrDefault(info.GameID), constants.GameOrDefault(gameID), registry.ErrFleetMapMismatch)
+	}
+	decision, err := checkClientBuild(checker, client, info)
+	if err != nil {
+		return AssignResult{}, fmt.Errorf("assign dungeon: %w", err)
 	}
 	if err := checkGameplayTransport(info); err != nil {
 		return AssignResult{}, fmt.Errorf("assign dungeon: %w", err)
@@ -196,5 +269,9 @@ func mintForServer(info storage.ServerInfo, userID, characterID, gameID string, 
 		Transport:       info.Transport,
 		JTI:             claims.Jti,
 		ServerPublicKey: identityKeyOf(info),
+
+		ServerSglID:          info.SglID,
+		ServerEngineContract: info.EngineContract,
+		Compat:               decision,
 	}, nil
 }

@@ -191,6 +191,12 @@ gap.
   Interfaces would need a mutable registration point and virtual calls on the tick path for
   no gain. Static calls allocate nothing and stay NativeAOT-safe. Rationale: ADR-35.
 
+**`ChatHooks` is a client-facing hook** (ADR-37 decision 6). It lives in the same namespace
+and follows the hook rules: static class, frozen signature, default body delegates to the
+rule (`Chat/ChatFilter`). The engine does not reference it. So it has no baseline line and no
+classification rule, and the stub gate does not cover it. The authoritative chat filter is the
+Nakama word list.
+
 **How a customer replaces a rule.** Edit the hook body, or the rule member it delegates
 to. Do not rename a hook, change its parameters or `in` modifiers, or remove it: the
 compat check fails on the baseline line, and the stub gate fails on the engine compile.
@@ -245,6 +251,13 @@ under `Shared.GameLogic/` or `GameServer/` is written.
 
 ## Versioning
 
+The engine contract version is compiled into both sides:
+`Shared.GameLogic.SglIdentity.EngineContract` and
+`GameServer.Content.EngineContract.Version`. Both mirror
+`tools/sgl-template/engine-contract-version`. Compatibility requires a valid
+`MAJOR.MINOR`, the same MAJOR and a server MINOR greater than or equal to the SGL
+MINOR (`EngineContract.IsCompatible`). The gateway compares these values at join (plan s9-sgl-join-compat) and refuses an incompatible client.
+
 The hooks are an additive change: no SGL member was removed or changed signature.
 
 - **Engine contract version 0.1 -> 0.2** (`tools/sgl-template/engine-contract-version`),
@@ -258,6 +271,11 @@ The hooks are an additive change: no SGL member was removed or changed signature
 - **Shared.GameLogic package 0.9.0 -> 0.10.0** (new public API). The SGL content id
   (`SglIdentity.Id`) changes with the new files, so a server built from these sources
   refuses clients on the old SGL with `sgl_version_mismatch` until the client pin moves.
+- `ChatHooks` and `Chat/` are not in sgl-v0.10.0 or sgl-v0.11.0. They ship in sgl-v0.12.0
+  (`SglIdentity.Version` is 0.12.0); the tag is the sgl-release human gate. The engine
+  contract version does not change, because the engine does not reference them.
+  `SglIdentity.Id` changed with the new files. A server built from this version therefore
+  refuses clients pinned to sgl-v0.11.0 with `sgl_version_mismatch` until the client pin moves.
 - The wire `protocol_version` and `wire.proto` do not change.
 
 Decision record:

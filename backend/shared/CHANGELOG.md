@@ -6,6 +6,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Add the eleventh `servers:id:{server_id}` hash field `engine_contract` (after
+  `sgl_version`): the engine contract version `MAJOR.MINOR` the game server implements
+  (C# `GameServer.Content.EngineContract.Version`). `storage.ServerInfo` gains
+  `EngineContract` (`json:"engine_contract,omitempty"`); the Redis register script writes
+  it as `ARGV[13]` (script text identical in Go, C# and `testdata/multigame/register.lua`),
+  `registry.json` lists eleven fields, and an entry without the field reads as empty.
+  The memory registry carries the field unchanged.
+- Add four additive wire fields so the gateway can check build compatibility at
+  EnterWorld: `EnterWorldRequest.sgl_id` (4) and `engine_contract` (5),
+  `EnterWorldResponse.server_sgl_id` (7) and `server_engine_contract` (8), in the
+  protobuf schema, both generated trees, the Go messages and the legacy JSON
+  encoding (snake_case, omitted when empty). Add
+  `ReasonEngineContractMismatch = "engine_contract_mismatch"` next to
+  `ReasonSglVersionMismatch`. No `WireProtocolVersion` bump; empty means "not checked".
 - Add exclusive `_FILE` secret inputs for `JWT_SECRET`, `JOIN_TOKEN_SECRET`,
   `TRANSPORT_KEY`, and `REDIS_PASSWORD`. Secret files are read at startup,
   trim one trailing LF/CRLF, and fail startup when unreadable, empty, or used

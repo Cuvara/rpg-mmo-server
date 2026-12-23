@@ -10,6 +10,14 @@ import (
 	"github.com/heroiclabs/nakama-common/runtime"
 )
 
+// Moderation and the before-authenticate hooks (ADR-37 decision 3): these hooks
+// deliberately do not check bans. A game ban does not block a Nakama login (the
+// account may still use the meta services and other games); it is enforced where
+// a realtime session for that game is minted, in gateway_token. An account ban
+// is applied natively with UsersBanId, so Nakama refuses the login itself. A
+// before-authenticate hook sees only the request, not a resolved user id, so it
+// could not look up a moderation record anyway.
+
 // validateAuthGame keeps invalid runtime configuration out of client errors.
 func validateAuthGame(ctx context.Context, logger runtime.Logger, vars map[string]string) error {
 	_, err := gamectx.GameFromVars(ctx, vars)

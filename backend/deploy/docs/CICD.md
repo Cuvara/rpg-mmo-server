@@ -1,6 +1,6 @@
 # CI/CD — Build automation & continuous deployment
 
-Two workflows plus one reusable building block:
+Several workflows plus one reusable building block:
 
 | Workflow | File | Trigger | Purpose |
 |----------|------|---------|---------|
@@ -8,6 +8,8 @@ Two workflows plus one reusable building block:
 | Restore rehearsal | `.github/workflows/restore-drill.yml` | pull requests to `main`/`master`/`develop`/`staging`, weekly schedule, `workflow_dispatch` | Exercise PostgreSQL and Redis backups and restores on disposable GitHub-hosted services. The runner is pinned to Ubuntu 24.04; clients use PostgreSQL 16 and Redis 7.4. |
 | Dev backup rehearsal | `.github/workflows/backup-dev.yml` | `workflow_dispatch` only | Backup dev PostgreSQL and Redis without deployment; optional isolated scratch restore. Requires Environment `dev` protection (pending admin setup, see [RUNNER.md](RUNNER.md)) and a `[self-hosted, dev]` runner. |
 | CD | `.github/workflows/cd.yml` | push to `develop`, `staging`, `release-*`; `workflow_dispatch`. A push to `develop` deploys to `test-cloud` by default (repository variable `DEVELOP_TARGET`, see [Ref → environment → runner labels](#ref--environment--runner-labels)) | Build the deployable bundle, then deploy it to a self-hosted runner. |
+| SGL template release | `.github/workflows/sgl-template-release.yml` | push of tags `sgl-v*`, `workflow_dispatch` (input `tag`) | Build the byte-reproducible `sgl-template-<version>-contract<MAJOR.MINOR>.tar.gz` plus `.sha256` with `tools/sgl-template/release-asset.sh` after `export_test.sh` passes, then create the GitHub release if missing or `gh release upload --clobber`. Tags pushed with `GITHUB_TOKEN` (`publish-shared-gamelogic.yml`) do not trigger it: dispatch by hand. See `tools/sgl-template/RELEASE-ASSET.md`. |
+| Host-down probe | `.github/workflows/host-down-probe.yml` | `schedule` (`7,22,37,52 * * * *`, every 15 minutes) and `workflow_dispatch` (input `drill`, default `false`) only. Never `push`, `pull_request`, `pull_request_target` or `workflow_run` | Probe the public gateway port of the host that runs the control plane from a GitHub-hosted runner and post `[host-down]` / `[host-recovered]` straight to the on-call Discord webhook, because Alertmanager dies with the host. `permissions: contents: read`, concurrency group `host-down-probe` (no cancel), 10-minute timeout, no self-hosted runner. GitHub may delay or drop scheduled runs, so it is best effort. Written and tested offline; not deployed or drilled live yet. See [MONITORING.md](MONITORING.md#host-down-probe) and [Host-down probe secrets](#host-down-probe-secrets). |
 | _(reusable)_ | `.github/workflows/_go-module.yml` | `workflow_call` only | vet + test (+ optional build / artifact upload) for **one** Go module. |
 
 The self-hosted runner trust boundary, ephemeral JIT lifecycle, dev soak exclusion, and backup rehearsal procedures are documented in [RUNNER.md](RUNNER.md). The dev backup workflow uses its own `backup-dev` group; it is not serialized with CD, so schedule a no-CD window (see [RUNNER.md](RUNNER.md)). It uploads metadata only and does not deploy.
@@ -1401,6 +1403,23 @@ repository-level and only the `alert` job uses it, for CD-red notices on
 to its own channel, and `ALERTMANAGER_DISCORD_WEBHOOK_URL` is already the
 variable name that `docker-compose.yml` and
 [`MONITORING.md`](MONITORING.md) ("Routing and the Discord webhook") use.
+
+#### Host-down probe secrets
+
+`host-down-probe.yml` uses two **repository** secrets and one optional **repository** variable (Settings,
+Secrets and variables, Actions; not an Environment, because the workflow has no `environment:`). Names only;
+a value never appears in the repository, a log or this document:
+
+| Name | Kind | Meaning |
+|---|---|---|
+| `HOST_PROBE_TARGET` | repository secret | `<host>:<port>` of the public gateway TCP endpoint of the host that runs the control plane. A secret, not a variable, because the repository and its logs are public |
+| `HOST_PROBE_WEBHOOK_URL` | repository secret | Discord webhook URL of the on-call channel (the value of `ALERTMANAGER_DISCORD_WEBHOOK_URL` may be reused). Separate from `DISCORD_WEBHOOK_URL` (CD-red notices) |
+| `HOST_PROBE_MODE` | repository variable, optional | `tcp` (default) or `tls` |
+
+Both secrets reach the script only through the step's `env:` block, never inside a `run:` line, and the script
+masks them with `::add-mask::`. Set them with `gh secret set <NAME> --repo <owner>/<repo>` reading the value
+from stdin, as in [ONCALL.md](ONCALL.md#host-down-probe-setup). Dispatching the workflow (including the
+`drill=true` drill) is a human gate.
 
 **`stack.sh` secure-defaults guard.** CD does not run `stack.sh` (it uses
 `compose-stack.sh` and already refuses the Nakama defaults), but `./stack.sh up` and

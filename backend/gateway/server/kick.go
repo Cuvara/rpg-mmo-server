@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/duycuong/rpg-mmo/gateway/session"
@@ -47,31 +49,51 @@ func (g *Gateway) publishSupersede(game, userID string, existing session.Session
 	if existing.ServerID == "" || existing.JoinTokenJTI == "" {
 		return
 	}
-	if g.kickStream == nil {
+	switch err := g.publishGameServerKick(game, userID, existing); {
+	case errors.Is(err, errNoKickStream):
 		g.logger.Warn("no kick stream configured", "user", userID, "server", existing.ServerID)
-		return
+	case err != nil:
+		g.logger.Error("publish supersede event", "user", userID, "server", existing.ServerID, "err", err)
+		g.metrics.KickPublishResult(false)
+	default:
+		g.metrics.KickPublishResult(true)
+		g.logger.Info("published session supersede", "user", userID, "server", existing.ServerID,
+			"old_gateway", existing.GatewayID, "new_gateway", g.sessions.GatewayID())
+	}
+}
+
+// errNoKickStream is publishGameServerKick's answer when WithKickStream was not
+// passed. Callers log it; it is not a publish failure for the metrics.
+var errNoKickStream = errors.New("no kick stream configured")
+
+// publishGameServerKick publishes one session_superseded event on
+// constants.KickEventStream for the game-server connection that existing names
+// (its server_id and join_token_jti). The game server closes the gameplay
+// connection whose jti matches, and ignores a jti with no live connection.
+//
+// Shared by the duplicate-login path (publishSupersede) and the moderation
+// path (EvictModerated); both publish the same SessionSupersededEvent shape,
+// with no field added. The caller checks that ServerID and JoinTokenJTI are
+// set, and owns logging and metrics.
+func (g *Gateway) publishGameServerKick(game, userID string, existing session.SessionData) error {
+	if g.kickStream == nil {
+		return errNoKickStream
 	}
 	payload, err := json.Marshal(SessionSupersededEvent{
 		GameID: constants.GameOrDefault(game), UserID: userID, ServerID: existing.ServerID, JTI: existing.JoinTokenJTI,
 		OldGateway: existing.GatewayID, NewGateway: g.sessions.GatewayID(),
 	})
 	if err != nil {
-		g.logger.Error("marshal supersede event", "user", userID, "err", err)
-		g.metrics.KickPublishResult(false)
-		return
+		return fmt.Errorf("marshal supersede event: %w", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), kickPublishTimeout)
 	defer cancel()
-	if err = g.kickStream.Publish(ctx, constants.KickEventStream, storage.Event{
+	if err := g.kickStream.Publish(ctx, constants.KickEventStream, storage.Event{
 		Type: constants.EventSessionSuperseded, Payload: payload,
 	}); err != nil {
-		g.logger.Error("publish supersede event", "user", userID, "server", existing.ServerID, "err", err)
-		g.metrics.KickPublishResult(false)
-		return
+		return fmt.Errorf("publish %s: %w", constants.KickEventStream, err)
 	}
-	g.metrics.KickPublishResult(true)
-	g.logger.Info("published session supersede", "user", userID, "server", existing.ServerID,
-		"old_gateway", existing.GatewayID, "new_gateway", g.sessions.GatewayID())
+	return nil
 }
 
 func (g *Gateway) publishGatewayKick(userID, oldGateway string, payload []byte) {

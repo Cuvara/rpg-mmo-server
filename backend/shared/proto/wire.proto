@@ -241,6 +241,22 @@ message EnterWorldRequest {
   // the account's default character (slot 0) -- the behaviour of every client
   // that predates character slots. Introduced in protocol version 3.
   string character_id = 3;
+
+  // The Shared.GameLogic content id this client was built against:
+  // `SglIdentity.Id`, format `sgl1-sha256:<64 lowercase hex>`. Additive; no
+  // protocol version bump. Empty means "not advertised". The gateway compares
+  // this id with the selected game server and refuses a different non-empty id
+  // with `error = "sgl_version_mismatch"`; an empty value is admitted and
+  // counted unless the gateway runs with `--require-sgl-id`.
+  string sgl_id = 4;
+
+  // The engine contract this client implements, in `MAJOR.MINOR` format.
+  // Additive; no protocol version bump. Empty means "not advertised" and is
+  // admitted and counted unless the gateway runs with `--require-sgl-id`.
+  // When both sides advertise a value, the gateway requires equal MAJOR and a
+  // server MINOR greater than or equal to the client's MINOR; otherwise it
+  // refuses with `error = "engine_contract_mismatch"`.
+  string engine_contract = 5;
 }
 
 // EnterWorldResponse contains the game server address and join token.
@@ -299,6 +315,18 @@ message EnterWorldResponse {
   // REQUIRES identity must refuse the join rather than continue unverified:
   // there is no negotiation and no fallback (ADR-22 decision 3).
   bytes server_public_key = 6;
+
+  // The game server's own Shared.GameLogic content id, echoed so the client
+  // can name the server build on success and on every refusal. Additive; no
+  // protocol version bump. Empty means the server did not advertise it, so the
+  // client must treat the SGL id as not checked.
+  string server_sgl_id = 7;
+
+  // The game server's engine contract in `MAJOR.MINOR` format, echoed so a
+  // client can name the server build on success and on every refusal. Additive;
+  // no protocol version bump. Empty means the server did not advertise a
+  // contract, so the client must treat it as not checked.
+  string server_engine_contract = 8;
 }
 
 // --- Game server handshake ---

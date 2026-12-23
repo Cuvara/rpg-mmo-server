@@ -13,6 +13,7 @@ import (
 
 	"github.com/duycuong/rpg-mmo/gateway/events"
 	"github.com/duycuong/rpg-mmo/gateway/metrics"
+	"github.com/duycuong/rpg-mmo/gateway/moderation"
 	"github.com/duycuong/rpg-mmo/gateway/registry"
 	"github.com/duycuong/rpg-mmo/gateway/server"
 	"github.com/duycuong/rpg-mmo/gateway/session"
@@ -55,7 +56,7 @@ func main() {
 	allocatorMode := flag.String("allocator", "", "Game server allocator: none or agones (overrides ALLOCATOR; default none)")
 	allocNamespace := flag.String("allocator-namespace", "", "Kubernetes namespace holding the Agones fleets (overrides ALLOCATOR_NAMESPACE)")
 	allocFleetMap := flag.String("allocator-fleet-map", "", "Agones Fleet for map servers (overrides ALLOCATOR_FLEET_MAP)")
-	nakamaURL := flag.String("nakama-url", "", "Base URL of Nakama, used ONLY to check party membership before allocating a dungeon instance (overrides NAKAMA_URL). Unset = dungeons are unavailable; map play is unaffected. The gateway still verifies auth tokens locally and never calls Nakama on the login path (ADR-3)")
+	nakamaURL := flag.String("nakama-url", "", "Base URL of Nakama (overrides NAKAMA_URL), used for two server-to-server calls with NAKAMA_HTTP_KEY: party membership (party_get) or matchmaker match membership (match_get, a party_id of the form m:<match id>) before allocating a dungeon instance, and moderation (a ban check at MsgAuth plus a poll of the ban/kick feed, ADR-37). Unset = dungeons are unavailable and moderation is disabled; map play is unaffected. Auth tokens are still verified locally (ADR-3); the ban check is the one Nakama call on the login path, bounded by GATEWAY_MODERATION_TIMEOUT and governed by GATEWAY_MODERATION_FAIL")
 	allocFleetDungeon := flag.String("allocator-fleet-dungeon", "", "Agones Fleet for dungeon servers (overrides ALLOCATOR_FLEET_DUNGEON). No default: no dungeon fleet is deployed yet, and unset makes a dungeon allocation fail immediately and legibly")
 	metricsAddr := flag.String("metrics-addr", "", "Prometheus metrics listen address, e.g. :9102 (overrides METRICS_ADDR; \"off\" or an empty METRICS_ADDR disables it)")
 	allocWaitTimeout := flag.Duration("allocation-wait-timeout", 0, "How long to wait for a freshly allocated game server to register itself before failing the join as retryable (overrides ALLOCATION_WAIT_TIMEOUT; default 15s). The wait blocks the client connection's read loop, which is also what records its MsgPong, so a value above 20s (pongTimeout-pingInterval) would let the heartbeat disconnect the client mid-allocation; the gateway refuses to start above it")
@@ -69,7 +70,15 @@ func main() {
 	connRate := flag.Float64("conn-rate-per-min", -1, "Max accepted connections per minute per source IP (overrides GATEWAY_CONN_RATE_PER_MIN; 0 disables)")
 	msgRate := flag.Float64("msg-rate-per-sec", -1, "Max inbound messages per second per connection (overrides GATEWAY_MSG_RATE_PER_SEC; 0 disables)")
 	minProtoVersion := flag.Uint("min-protocol-version", 0, "Lowest wire protocol version a client may advertise on MsgAuth (default 0, which also admits clients advertising nothing). Set to 1 once every client advertises: an unversioned client is then refused with reason \"protocol_version_mismatch\" instead of being admitted on trust. Watch gateway_unversioned_handshakes_total go flat at zero before flipping it -- flipping while it still moves locks out real players")
+	requireSglID := flag.Bool("require-sgl-id", false, "Refuse an EnterWorld whose client sends no SGL id or engine contract, with reason \"sgl_version_mismatch\" / \"engine_contract_mismatch\" (overrides GATEWAY_REQUIRE_SGL_ID; default false, which admits legacy clients). Watch gateway_sgl_compat_total{outcome=\"not_checked\"} go flat before turning it on")
+	sglMismatch := flag.String("sgl-mismatch", "", "What an SGL id or engine contract mismatch does at EnterWorld: refuse or warn (overrides GATEWAY_SGL_MISMATCH; default refuse). warn admits the client and logs and counts the mismatch, for a rollout")
 	flag.Parse()
+	requireSglIDSet := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "require-sgl-id" {
+			requireSglIDSet = true
+		}
+	})
 
 	cfg, cfgErr := config.LoadWithError()
 	if cfgErr != nil {
@@ -97,6 +106,15 @@ func main() {
 		os.Exit(1)
 	}
 	log.Info("tenant scope", "configured", scope.Configured(), "games", scope.IDs())
+	compatPolicy, compatErr := resolveCompatPolicy(sglCompatFlags{
+		requireSet: requireSglIDSet, require: *requireSglID, mismatch: *sglMismatch,
+	}, os.Getenv)
+	if compatErr != nil {
+		log.Error("invalid sgl compatibility configuration", "err", compatErr)
+		os.Exit(1)
+	}
+	log.Info("sgl compatibility policy",
+		"require_sgl_id", compatPolicy.RequireSglID, "sgl_mismatch", string(compatPolicy.Mode))
 
 	listenAddr := cfg.GatewayAddr
 	if *addr != "" {
@@ -105,6 +123,14 @@ func main() {
 
 	if err := checkRemovedTransportSettings(os.Getenv, log); err != nil {
 		log.Error("invalid transport configuration", "err", err)
+		os.Exit(1)
+	}
+
+	// Moderation tuning (ADR-37). Parsed up front and fatal when invalid: a
+	// mistyped fail policy would silently select the opposite posture.
+	modSettings, modErr := parseModerationSettings(os.Getenv)
+	if modErr != nil {
+		log.Error("invalid moderation configuration", "err", modErr)
 		os.Exit(1)
 	}
 
@@ -343,7 +369,7 @@ func main() {
 	// call below, which is the only place this binary builds a RegistryService.
 	var (
 		alloc   registry.Allocator
-		regOpts = []registry.Option{registry.WithCoordinator(allocationCoordinator), registry.WithScope(scope)}
+		regOpts = []registry.Option{registry.WithCoordinator(allocationCoordinator), registry.WithScope(scope), registry.WithCompatPolicy(compatPolicy)}
 	)
 	allocMode, err := resolveAllocator(*allocatorMode)
 	if err != nil {
@@ -460,7 +486,13 @@ func main() {
 	// Party membership is asked over Nakama's server-to-server HTTP key -- the
 	// same internal channel the game server uses for rewards (ADR-24). It is
 	// consulted once per dungeon entry and never on the login or gameplay path.
-	var partyMembers transfer.PartyMembership
+	//
+	// The same URL, key and pin also serve moderation (ADR-37): the ban check at
+	// MsgAuth and the ban/kick feed poller. Both are off when either is unset.
+	var (
+		partyMembers transfer.PartyMembership
+		modClient    *moderation.Client
+	)
 	if nURL := firstNonEmpty(*nakamaURL, os.Getenv("NAKAMA_URL")); nURL != "" {
 		nKey, nKeyErr := config.LookupSecret("NAKAMA_HTTP_KEY")
 		if nKeyErr != nil {
@@ -472,6 +504,7 @@ func main() {
 			// key reaches the server-only RPCs, and ADR-24 records that every
 			// deployed compose environment once ran it unknowingly.
 			log.Warn("NAKAMA_URL is set but NAKAMA_HTTP_KEY is empty; dungeon entry stays disabled rather than calling Nakama with no key")
+			log.Warn("moderation check disabled: NAKAMA_HTTP_KEY is empty, so banned players are NOT refused at login and live sessions are NOT evicted")
 		} else {
 			// The pin travels with the URL (ADR-24). A wrong combination is a
 			// STARTUP failure rather than a per-entry one: before this, an https
@@ -485,8 +518,27 @@ func main() {
 				os.Exit(2)
 			}
 			partyMembers = pm
-			log.Info("dungeon entry enabled", "nakama_url", nURL, "nakama_tls_pin", pin != "")
+			// One NakamaParty serves party_get and match_get, so enabling
+			// dungeon entry also enables matchmaker match entry (ADR-37 decision 5).
+			log.Info("dungeon entry enabled", "nakama_url", nURL, "nakama_tls_pin", pin != "", "match_entry", true)
+
+			// The same pin rules apply, so a wrong URL/pin combination was
+			// already refused above; an error here is still fatal.
+			mc, merr := moderation.NewClient(nURL, nKey, pin, modSettings.clientTimeout())
+			if merr != nil {
+				log.Error("moderation cannot be enabled", "err", merr)
+				os.Exit(2)
+			}
+			modClient = mc
 		}
+	} else {
+		log.Warn("moderation check disabled: NAKAMA_URL is not set, so banned players are NOT refused at login and live sessions are NOT evicted")
+	}
+	if modClient != nil {
+		log.Info("moderation enabled",
+			"fail_policy", failPolicyName(modSettings.FailClosed),
+			"check_timeout", modSettings.Timeout,
+			"poll_interval", modSettings.Poll)
 	}
 
 	gwOptions := []server.Option{
@@ -515,7 +567,37 @@ func main() {
 		server.WithMsgRateLimit(msgRatePerSec, msgBurst),
 		server.WithMinProtocolVersion(uint32(*minProtoVersion)),
 	}
-	gw = server.New(sessions, reg, cfg.JWTSecret, log, append(gwOptions, gameJoinOptions...)...)
+	gwOptions = append(gwOptions, gameJoinOptions...)
+	if modClient != nil {
+		// Only a non-nil client is wired: a typed-nil pointer inside the
+		// interface would make the server believe a checker exists.
+		gwOptions = append(gwOptions, server.WithModeration(modClient, modSettings.policy()))
+	}
+	gw = server.New(sessions, reg, cfg.JWTSecret, log, gwOptions...)
+
+	// The poller follows Nakama's ban/kick feed and evicts this gateway's live
+	// sessions. Its cursors live in the session store under this gateway's id,
+	// so a restart with a stable --instance-id resumes where it stopped.
+	var moderationDone <-chan struct{}
+	if modClient != nil {
+		poller := moderation.NewPoller(moderation.PollerConfig{
+			Source:   modClient,
+			Games:    games.IDs(),
+			Interval: modSettings.Poll,
+			Cursors:  moderation.NewSessionStoreCursors(sessionStore, gatewayID, moderation.DefaultCursorTTL),
+			Sink:     gw,
+			Metrics:  met,
+			Logger:   log,
+		})
+		done := make(chan struct{})
+		moderationDone = done
+		go func() {
+			defer close(done)
+			if err := poller.Run(rootCtx); err != nil {
+				log.Error("moderation poller stopped", "err", err)
+			}
+		}()
+	}
 
 	// Graceful shutdown on SIGINT/SIGTERM.
 	sigCh := make(chan os.Signal, 1)
@@ -530,6 +612,9 @@ func main() {
 		stopRoot()
 		if redisProbeDone != nil {
 			<-redisProbeDone
+		}
+		if moderationDone != nil {
+			<-moderationDone
 		}
 		watcher.Stop()
 		if serr := metricsSrv.Shutdown(); serr != nil {
@@ -550,11 +635,21 @@ func main() {
 		slog.Float64("conn_rate_per_min", connRatePerMin),
 		slog.Float64("msg_rate_per_sec", msgRatePerSec),
 		slog.Uint64("wire_protocol_version", uint64(messages.WireProtocolVersion)),
-		slog.Uint64("min_protocol_version", uint64(*minProtoVersion)))
+		slog.Uint64("min_protocol_version", uint64(*minProtoVersion)),
+		slog.Bool("require_sgl_id", compatPolicy.RequireSglID),
+		slog.String("sgl_mismatch", string(compatPolicy.Mode)))
 	if err := gw.Run(listenAddr); err != nil {
 		log.Error("gateway exited with error", "err", err)
 		os.Exit(1)
 	}
+}
+
+// failPolicyName names the MsgAuth moderation fail policy for logs.
+func failPolicyName(closed bool) string {
+	if closed {
+		return moderationFailClosed
+	}
+	return moderationFailOpen
 }
 
 func validateSlotReservationTTL(ttl time.Duration) error {

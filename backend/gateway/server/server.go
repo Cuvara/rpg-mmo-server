@@ -111,6 +111,21 @@ type Gateway struct {
 	// players. Immutable after the gateway starts serving.
 	minProtocolVersion uint32
 
+	// moderation answers "is this user banned in this game" at MsgAuth
+	// (ADR-37 decision 3). Nil skips the check; cmd/gateway logs that once at
+	// startup. moderationPolicy decides a check that errors or times out.
+	// Immutable after New.
+	moderation       ModerationChecker
+	moderationPolicy ModerationPolicy
+	// moderationRecheckInitial/Max bound the retry schedule of the background
+	// recheck of a login admitted fail-open; zero means the defaults. Set only
+	// by tests (withModerationRecheckBackoff). Immutable after New.
+	moderationRecheckInitial time.Duration
+	moderationRecheckMax     time.Duration
+	// moderationRechecks counts running rechecks so Shutdown can wait for
+	// them. Add happens under mu after a done check, so it never races Wait.
+	moderationRechecks sync.WaitGroup
+
 	mu        sync.Mutex
 	listener  net.Listener
 	conns     map[*ClientConn]struct{}
@@ -575,6 +590,10 @@ func (g *Gateway) Shutdown() {
 	}
 	g.mu.Unlock()
 
+	// Every recheck selects on g.done and on its connection, both closed
+	// above; an in-flight check is bounded by the policy timeout.
+	g.moderationRechecks.Wait()
+
 	g.connLimiter.Stop()
 
 	if g.relay != nil {
@@ -980,6 +999,15 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 		return
 	}
 	userID := claims.UserID
+	// The moderation check runs before ClaimGameSession: a banned user must get
+	// no session, and must not evict a live login through the duplicate path.
+	refusal, latency, moderationUnchecked := g.checkModeration(cc, game, userID)
+	if refusal != "" {
+		latencyResult = latency
+		g.metrics.AuthResult(game, false)
+		g.sendAuthRefusalAndClose(cc, refusal)
+		return
+	}
 	// The character this login plays (ADR-31). Nakama checked ownership when it
 	// minted the token; the gateway only carries the claim forward into the join
 	// token. Empty = the account's default character (every pre-protocol-3 token).
@@ -1045,6 +1073,11 @@ func (g *Gateway) handleAuth(cc *ClientConn, env messages.Envelope) {
 		return
 	}
 	g.metrics.AuthResult(game, true)
+	if moderationUnchecked {
+		// Admitted fail-open: keep asking Nakama in the background, so a ban
+		// this login slipped past is enforced once Nakama answers again.
+		g.startModerationRecheck(cc, game, userID, token)
+	}
 
 	// Once per session: MsgAuth is sent once per connection, and a client that
 	// re-authenticates on a live socket is the duplicate-login case above, which
@@ -1098,6 +1131,10 @@ func (g *Gateway) logAuthFailure(cc *ClientConn, level slog.Level, userID, reaso
 // evicted.
 const (
 	KickReasonDuplicateLogin = "duplicate_login"
+	// KickReasonAccountBanned evicts a user after a moderation ban (ADR-37).
+	KickReasonAccountBanned = "account_banned"
+	// KickReasonModeratorKick evicts a user after a moderation kick (ADR-37).
+	KickReasonModeratorKick = "moderator_kick"
 )
 
 // kickLocalUser finds a local connection for userID and evicts it with
@@ -1289,17 +1326,38 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 	// the map flow that has always existed. The branch is here rather than in a
 	// second handler so both share this budget, this auth check and these error
 	// paths -- two copies of them would drift.
+	//
+	// The client's SGL build (gateway DESIGN.md "SGL compatibility at
+	// EnterWorld") travels into both paths: the registry prefers a compatible
+	// server, and the final server is judged before any token is minted. Empty
+	// fields are a legacy client, admitted unless --require-sgl-id is set.
+	client := registry.ClientBuild{SglID: req.SglID, EngineContract: req.EngineContract}
 	var result transfer.AssignResult
 	var err error
 	if req.PartyID != "" {
-		result, err = g.assignDungeon(ctx, userID, characterID, game, req.PartyID, req.MapID, joinKeys)
+		result, err = g.assignDungeon(ctx, userID, characterID, game, req.PartyID, req.MapID, joinKeys, client)
 	} else {
 		result, err = transfer.AssignMapCharacterWithOptions(ctx, userID, characterID, game, req.MapID, g.registry, joinKeys, transfer.AssignOptions{
 			Coordinator: g.allocationCoordinator, ReservationTTL: g.slotReservationTTL,
-			Metrics: g.metrics, Logger: g.logger,
+			Metrics: g.metrics, Logger: g.logger, Client: client,
 		})
 	}
 	if cc.duplicateEvicted.Load() {
+		return
+	}
+	if decision, refused := registry.CompatRefusal(err); refused {
+		g.metrics.EnterWorldResult(game, false)
+		g.metrics.SglCompat(string(decision.Outcome))
+		g.logger.Warn("enter world refused: sgl compatibility",
+			"conn", cc.ID(), "user", userID, "game", game, "map", req.MapID, "party", req.PartyID,
+			"reason", decision.Reason,
+			"client_sgl_id", registry.LogValue(client.SglID),
+			"client_engine_contract", registry.LogValue(client.EngineContract),
+			"server_id", decision.Server.ServerID,
+			"server_sgl_id", decision.Server.SglID,
+			"server_engine_contract", decision.Server.EngineContract,
+			"dur_ms", time.Since(start).Milliseconds())
+		g.sendEnterWorldRefusal(cc, decision)
 		return
 	}
 	if err != nil {
@@ -1336,6 +1394,19 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 		return
 	}
 	g.metrics.EnterWorldResult(game, true)
+	g.metrics.SglCompat(string(result.Compat.Outcome))
+	if result.Compat.Outcome == registry.CompatMismatchWarned {
+		// --sgl-mismatch=warn admitted a client refuse mode would have refused.
+		// One line per admission so the rollout can see who it would lock out.
+		g.logger.Warn("enter world admitted despite sgl mismatch (warn mode)",
+			"conn", cc.ID(), "user", userID, "game", game, "map", req.MapID, "party", req.PartyID,
+			"reason", result.Compat.Reason,
+			"client_sgl_id", registry.LogValue(client.SglID),
+			"client_engine_contract", registry.LogValue(client.EngineContract),
+			"server_id", result.ServerID,
+			"server_sgl_id", result.ServerSglID,
+			"server_engine_contract", result.ServerEngineContract)
+	}
 	cc.SetInWorld()
 	cc.SetJoinTokenJTI(result.JTI)
 	// Report only assignments whose session association was not superseded.
@@ -1355,6 +1426,11 @@ func (g *Gateway) handleEnterWorld(cc *ClientConn, env messages.Envelope) {
 		// server_key=false so an operator can see WHY a client that requires
 		// identity refused, without having to read the registry by hand.
 		ServerPublicKey: result.ServerPublicKey,
+		// The assigned server's SGL build, echoed from its registry entry so a
+		// client can show or log what it joined. Empty for a server that
+		// publishes neither.
+		ServerSglID:          result.ServerSglID,
+		ServerEngineContract: result.ServerEngineContract,
 	})
 	if err != nil {
 		g.logger.Error("marshal enter world response", "err", err)
@@ -1438,6 +1514,11 @@ const (
 )
 
 func clientSafeAssignError(err error) string {
+	// An SGL compatibility refusal is checked first: it is terminal (the client
+	// must update, not retry) and its reason is already a client-facing token.
+	if decision, ok := registry.CompatRefusal(err); ok {
+		return decision.Reason
+	}
 	switch {
 	// ErrServerStarting is checked first: it is the more specific condition and
 	// must not be flattened into the do-not-retry message.
@@ -1486,7 +1567,7 @@ func clientSafeAssignError(err error) string {
 // dungeon fleet and no Nakama URL is a valid deployment today, and it must fail
 // a dungeon request legibly rather than panic on a nil field. That is the same
 // posture the allocator already takes for an unconfigured dungeon fleet.
-func (g *Gateway) assignDungeon(ctx context.Context, userID, characterID, game, partyID, contentID string, joinKeys sharedjwt.Keyring) (transfer.AssignResult, error) {
+func (g *Gateway) assignDungeon(ctx context.Context, userID, characterID, game, partyID, contentID string, joinKeys sharedjwt.Keyring, client registry.ClientBuild) (transfer.AssignResult, error) {
 	if g.dungeonIndex == nil || g.partyMembers == nil {
 		return transfer.AssignResult{}, fmt.Errorf("assign dungeon: %w",
 			gameerrors.New(gameerrors.ErrNotImplemented,
@@ -1500,6 +1581,7 @@ func (g *Gateway) assignDungeon(ctx context.Context, userID, characterID, game, 
 		GameID:      game,
 		JoinKeys:    joinKeys,
 		CharacterID: characterID,
+		Client:      client,
 	})
 }
 
@@ -1527,6 +1609,24 @@ func (g *Gateway) sendEnterWorldError(cc *ClientConn, msg, result string) {
 	}
 	cc.Send(resp)
 	g.observeSessionSetup(cc, result)
+}
+
+// sendEnterWorldRefusal answers an EnterWorld refused by the SGL compatibility
+// check. Error is the machine-readable reason (sgl_version_mismatch or
+// engine_contract_mismatch, both terminal); ServerSglID and ServerEngineContract
+// are the best candidate's values, so the client can tell the player which
+// build the world runs.
+func (g *Gateway) sendEnterWorldRefusal(cc *ClientConn, decision registry.CompatDecision) {
+	resp, err := cc.Reply(messages.MsgEnterWorldResp, messages.EnterWorldResponse{
+		Error:                decision.Reason,
+		ServerSglID:          decision.Server.SglID,
+		ServerEngineContract: decision.Server.EngineContract,
+	})
+	if err != nil {
+		return
+	}
+	cc.Send(resp)
+	g.observeSessionSetup(cc, metrics.LatencySglMismatch)
 }
 
 func (g *Gateway) observeSessionSetup(cc *ClientConn, result string) {

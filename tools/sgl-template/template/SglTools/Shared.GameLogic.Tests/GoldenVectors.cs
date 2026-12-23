@@ -10,11 +10,16 @@ namespace Shared.GameLogic.Tests;
 /// (ADR-10): the fixture schema, the IEEE-754 hex encoding and the fixture directory.
 ///
 /// <para>
-/// The vectors are produced by the engine. This project only REPLAYS them; it has no
-/// generator and no "fixtures are up to date" check, because the vectors are part of the
-/// engine-owned SGL package. A customer who changes game logic that a
-/// vector covers makes the replay fail here, which is the point: client prediction and
-/// the authoritative simulation must keep producing the same bits.
+/// The replay tests read these vectors; they never write them. Seven files (vec2,
+/// movement, combat, validation, motor3d, projectile, hitbox_rewind) can be regenerated
+/// from the current rules by <c>Generator/GoldenVectorRegenerator</c> (test
+/// <c>Regenerate</c>), which is skipped unless <c>SGL_GOLDEN_REGEN=1</c> and writes to
+/// <c>SGL_GOLDEN_OUT</c> when set, else to the package <c>GoldenVectors/</c>. Run it
+/// through <c>SglTools/sgl-golden.sh</c>. <c>aoi.json</c> and <c>snapshot_merger.json</c>
+/// have no generator and stay replay-only. A change to game logic that a vector covers
+/// makes the replay fail here, which is the point: client prediction and the
+/// authoritative simulation must keep producing the same bits. Regenerate the vectors,
+/// review the diff, and commit them with the rule change.
 /// </para>
 /// </summary>
 internal static class GoldenVectors

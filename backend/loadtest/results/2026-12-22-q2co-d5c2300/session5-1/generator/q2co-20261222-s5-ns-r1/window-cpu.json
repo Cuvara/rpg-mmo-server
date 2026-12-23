@@ -1,0 +1,102 @@
+{
+  "planned_start": "2026-12-22T20:13:52.867000+00:00",
+  "start": {
+    "t": "2026-12-22T20:13:52.867Z",
+    "monotonic_s": 435.669569522,
+    "host_cpu_ticks": [
+      919,
+      0,
+      710,
+      84912,
+      314,
+      0,
+      30,
+      3
+    ],
+    "processes": {
+      "vmstat": {
+        "pid": 2624,
+        "utime": 0,
+        "stime": 0,
+        "starttime": 43066
+      },
+      "window-observer": {
+        "pid": 2628,
+        "utime": 4,
+        "stime": 0,
+        "starttime": 43069
+      }
+    },
+    "clock_ticks_per_second": 100,
+    "mem": {
+      "MemTotal": 3903664,
+      "MemFree": 3112256,
+      "MemAvailable": 3365072,
+      "Cached": 455160,
+      "SwapTotal": 0,
+      "SwapFree": 0,
+      "Shmem": 2976
+    },
+    "vm": {
+      "pswpin": 0,
+      "pswpout": 0,
+      "oom_kill": 0
+    }
+  },
+  "end": {
+    "t": "2026-12-22T20:14:52.868Z",
+    "monotonic_s": 495.670137944,
+    "host_cpu_ticks": [
+      923,
+      0,
+      713,
+      96890,
+      315,
+      0,
+      30,
+      3
+    ],
+    "processes": {
+      "vmstat": {
+        "pid": 2624,
+        "utime": 0,
+        "stime": 0,
+        "starttime": 43066
+      },
+      "window-observer": {
+        "pid": 2628,
+        "utime": 4,
+        "stime": 0,
+        "starttime": 43069
+      }
+    },
+    "clock_ticks_per_second": 100,
+    "mem": {
+      "MemTotal": 3903664,
+      "MemFree": 3128888,
+      "MemAvailable": 3381716,
+      "Cached": 455164,
+      "SwapTotal": 0,
+      "SwapFree": 0,
+      "Shmem": 2976
+    },
+    "vm": {
+      "pswpin": 0,
+      "pswpout": 0,
+      "oom_kill": 0
+    }
+  },
+  "processes": {
+    "vmstat": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.00056842199996
+    },
+    "window-observer": {
+      "cpu_seconds": 0.0,
+      "percent_of_2vCPU": 0.0,
+      "wall_seconds": 60.00056842199996
+    }
+  },
+  "host_busy_percent_of_2vCPU": 0.05840146837977641
+}

@@ -1,0 +1,40 @@
+[PlayerBuilder] Build succeeded: C:\Workspaces\UnityIndie\.wt-client-g3win\Builds\CloudTest-s12\StandaloneWindows64\IndieRPGMMOAdventure.exe is 667136 bytes (uncompressed content 136090488 bytes)
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+PlayerBuilder:Build () (at Assets/BuildScripts/Editor/PlayerBuilder.cs:162)
+
+(Filename: Assets/BuildScripts/Editor/PlayerBuilder.cs Line: 162)
+
+Batchmode quit successfully invoked - shutting down!
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input Polling Thread exited.
+Input System module state changed to: Shutdown.
+[Licensing::IpcConnector] LicenseClient-<user>-notifications channel disconnected successfully.
+[Licensing::IpcConnector] LicenseClient-<user> channel disconnected successfully.
+Shut down.
+Shut down UDS service system complete
+Unity Data Store service shutdown timeout
+Unity Data Store service was successfully shut down
+UDS shutting down local client system
+AcceleratorClientConnectionCallback - disconnected - :0
+Cleanup mono
+CodeReloadManager destroyed
+10:57:16.880 |V| RiderPlugin                    | :1                             | AppDomain.CurrentDomain.DomainUnload lifetimeDefinition.Terminate
+<color=#ffaa00>warn:</color> [10:57:16:9710] <color=#B4FF32>[AI]</color> <color=#85C1E2><b>BufferedFileLogStorage</b></color> Flush called but already disposed, ignored.
+abort_threads: Failed aborting id: 0000000000006D20, mono_thread_manage will ignore it
+
+abort_threads: Failed aborting id: 00000000000061AC, mono_thread_manage will ignore it
+
+abort_threads: Failed aborting id: 0000000000006D20, mono_thread_manage will ignore it
+
+abort_threads: Failed aborting id: 00000000000061AC, mono_thread_manage will ignore it
+
+debugger-agent: Unable to listen on 3432
+Exiting batchmode successfully now!
+[ExitDontLaunchBugReporter] Exiting without the bug reporter. Application will exit with return code 0

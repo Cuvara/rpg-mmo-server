@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-22T18:00:53.994119+00:00",
+  "controller": "STOPPED",
+  "reason": "",
+  "runs": [],
+  "cleanup_errors": [],
+  "note": "no verdict here (A3.2); validity and rules are in analyze5.py output and the record"
+}

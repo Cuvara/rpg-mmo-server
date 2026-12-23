@@ -1,0 +1,85 @@
+== now 2026-12-23T05:48:52.222Z
+== timer
+NextElapseUSecRealtime=Thu 2026-12-24 04:51:41 UTC
+LastTriggerUSec=Wed 2026-12-23 04:52:32 UTC
+ActiveState=active
+UnitFileState=enabled
+NEXT                        LEFT LAST                           PASSED UNIT                    ACTIVATES
+Thu 2026-12-24 04:51:41 UTC  23h Wed 2026-12-23 04:52:32 UTC 56min ago rpg-tenant-backup.timer rpg-tenant-backup.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+== service
+Result=success
+NRestarts=0
+ExecMainStartTimestamp=Wed 2026-12-23 04:52:32 UTC
+ExecMainExitTimestamp=Wed 2026-12-23 04:52:48 UTC
+ExecMainStatus=0
+== notify-failure unit
+Result=success
+ExecMainStartTimestamp=
+ActiveState=inactive
+== journal (rpg-tenant-backup.service since 2026-12-23 04:40)
+2026-12-23T04:52:32.601918+00:00 <host> systemd[1]: Starting rpg-tenant-backup.service - Encrypted off-host backups for every registered RPG tenant...
+2026-12-23T04:52:48.266666+00:00 <host> bash[1216002]: [tenant-backup] tenant bklaunch: success (offsite); log: /var/backups/rpg-mmo-tenants/bklaunch/logs/20261223T045232<ns>Z-PwAaYj.log
+2026-12-23T04:52:48.334697+00:00 <host> bash[1216002]: [tenant-backup] run manifest: /var/backups/rpg-mmo-tenants/runs/20261223T045232Z-1Y1751.tsv
+2026-12-23T04:52:48.339864+00:00 <host> systemd[1]: rpg-tenant-backup.service: Deactivated successfully.
+2026-12-23T04:52:48.340118+00:00 <host> systemd[1]: Finished rpg-tenant-backup.service - Encrypted off-host backups for every registered RPG tenant.
+2026-12-23T04:52:48.340413+00:00 <host> systemd[1]: rpg-tenant-backup.service: Consumed 10.807s CPU time.
+== journal (systemd lines naming the timer/service since 04:40)
+2026-12-23T04:52:32.601918+00:00 <host> systemd[1]: Starting rpg-tenant-backup.service - Encrypted off-host backups for every registered RPG tenant...
+2026-12-23T04:52:48.339864+00:00 <host> systemd[1]: rpg-tenant-backup.service: Deactivated successfully.
+2026-12-23T04:52:48.340118+00:00 <host> systemd[1]: Finished rpg-tenant-backup.service - Encrypted off-host backups for every registered RPG tenant.
+2026-12-23T04:52:48.340413+00:00 <host> systemd[1]: rpg-tenant-backup.service: Consumed 10.807s CPU time.
+== run manifests (newest 5)
+total 8
+-rw------- 1 root root 255 2026-12-23T03:08:01Z 20261223T030646Z-0tSI5O.tsv
+-rw------- 1 root root 255 2026-12-23T04:52:48Z 20261223T045232Z-1Y1751.tsv
+== newest run manifest: 20261223T045232Z-1Y1751.tsv (columns tenant step result offsite_set_id)
+tenant	step	result	offsite_set_id
+bklaunch	offsite	success	20261223T045235Z
+rows_excluding_header=1
+== off-host set 20261223T045235Z
+aws_s3_ls_exit=0
+17176 gamestate-<redacted>.dump.age
+603 manifest.txt
+49515 meta-<redacted>.dump.age
+2374 redis-<redacted>.rdb.age
+4670 secrets/bklaunch.env.age
+4920 secrets/tls.key.age
+object_count=6
+top_level_count=4
+manifest_cp_exit=0
+manifest_lines=9
+== manifest.txt (redacted)
+# rpg-mmo offsite backup set
+format=1
+set_id=20261223T045235Z
+created_utc=2026-12-23T04:52:35Z
+git_sha=unknown
+host=<host>
+file=meta-<redacted>.dump.age sha256=34ecab1f825550a89a4c1be2fe1717a80c415cefeccebfd289077e4e5cb8db50 bytes=49515 source=meta-20261223T045233Z.dump
+file=gamestate-<redacted>.dump.age sha256=9ce0c47c49efc7d62c84fd2aafe8262aed1168995cab78cf0674998553f92c67 bytes=17176 source=gamestate-20261223T045233Z.dump
+file=redis-<redacted>.rdb.age sha256=30825b8eb185b144e043be6d85a8f22a09698d03364cf181d5065da727ddcb30 bytes=2374 source=redis-20261223T045234Z.rdb
+== local dumps for that set
+total 20
+drwx------ 2 root root 4096 2026-12-23T04:52:34Z gamestate
+drwx------ 2 root root 4096 2026-12-23T04:52:32Z logs
+drwx------ 2 root root 4096 2026-12-23T04:52:33Z meta
+drwx------ 2 root root 4096 2026-12-23T04:52:35Z redis
+drwx------ 2 root root 4096 2026-12-23T04:52:45Z secrets
+== burn-in collector
+Result=success
+ExecMainExitTimestamp=Wed 2026-12-23 05:08:03 UTC
+NextElapseUSecRealtime=Wed 2026-12-23 06:07:47 UTC
+LastTriggerUSec=Wed 2026-12-23 05:08:02 UTC
+== read-only extras
+755 root:root /etc/rpg-mmo
+Result=success
+ExecMainExitTimestamp=Wed 2026-12-23 03:18:55 UTC
+ExecMainStatus=0
+== tenant list
+TENANT	PROJECT	PORT_BLOCK	GATEWAY	GAME_UDP	NAKAMA_HTTP	TIER
+bklaunch	rpg-t-bklaunch	20000-20017	20000	20002	20008	starter
+/dev/root        48G   43G  4.4G  91% /
+== end 2026-12-23T05:48:55.015Z

@@ -43,11 +43,117 @@ files, and that was the first attempt. It was dropped in favour of the official
   Cloud (below) is the documented one.
 
 Trade-off: it is a *dev* stack. Single binary set, single node, no HA. Loki's
-retention is the one policy we did tune (7 days, see "Logs"); Prometheus, Tempo
-and Pyroscope keep the image's defaults. Production goes to Grafana Cloud or
+retention is 7 days (see "Logs"); Prometheus retention is 15 days / 20 GB.
+Tempo and Pyroscope keep the image's defaults. Production goes to Grafana Cloud or
 kube-prometheus-stack — see the graduation paths at the bottom.
 
 ## What we own
+
+### Tenant metrics
+
+`tenant_watch_register` writes one `/watch/<tenant>.json` Prometheus file_sd registry per
+started tenant. `tenant-scrape` is a pinned `quay.io/prometheus/prometheus:v3.5.0`
+agent (the repository has no local image or bundled version metadata to verify a
+different tag). It uses host networking because tenant metrics bind only to
+`127.0.0.1`; its web listener is `127.0.0.1:19190`, and it publishes no Docker
+port. The agent reads the registry, keeps the bounded allowlist in
+`monitoring/prometheus-tenant.yaml`, and remote-writes to the loopback-published
+bundled Prometheus. Start the human-gated path with:
+
+```bash
+docker compose --profile monitoring --profile tenant-watch up -d tenant-scrape
+curl -s 127.0.0.1:19190/api/v1/targets
+curl -s "127.0.0.1:${PROMETHEUS_PORT:-9090}/api/v1/query" --get --data-urlencode 'query=up{job="tenant"}'
+curl -s "127.0.0.1:${PROMETHEUS_PORT:-9090}/api/v1/query" --get --data-urlencode 'query=count by (tenant,service)({job="tenant"})'
+ss -ltnp | grep -E ':(19190|9090)\b'
+```
+
+**Why the tenant job is not in `prometheus.yaml`.** The bundled Prometheus runs inside
+`lgtm` on the compose bridge network. Tenant metric ports are bound to `127.0.0.1` on the
+host, which that container cannot reach, and publishing them would widen the exposure. The
+tenant `scrape_configs` therefore live in `monitoring/prometheus-tenant.yaml`, which only the
+host-network `tenant-scrape` agent reads; `prometheus.yaml` carries a pointer comment. The
+one new host socket is the agent's own web listener, `127.0.0.1:19190` (loopback, not a
+Docker-published port, and no tenant port is published or re-bound).
+
+**Remote-write bind requirement.** The agent writes to `http://127.0.0.1:${PROMETHEUS_PORT}`,
+so `PROMETHEUS_BIND` must be `127.0.0.1` (the default) or `0.0.0.0` while `tenant-scrape`
+runs. A specific non-loopback address makes the receiver unreachable on loopback and every
+tenant sample is dropped once the 128 MiB WAL fills. The URL is not rendered from
+`PROMETHEUS_BIND` by design.
+
+**Tenant series and platform alerts.** Every tenant series carries a `tenant` label and reuses
+platform `service` values and metric names (`gateway`, `gameserver`, `gameserver_tick_*`,
+`gameserver_players_online`). The platform rules in `monitoring/alerts.yaml` that could match
+them (`GatewayTargetDown`, `GameServerTargetDown`, `GameServerMapTargetDown`,
+`GameServerTickOverrun`, `NakamaRewardsNotLanding`, `NakamaRewardPathSilent`,
+`GatewayRedisUnreachable`) select `tenant=""`, so tenant series are excluded: a healthy tenant
+cannot mask a dead platform gateway and tenant overruns cannot fire or dilute the platform
+alert. Tenant paging on the remote-written series is a follow-up; today tenants are paged by the
+`tenant-watch` probe rules (see "Tenant watch"). Cases are in `monitoring/alerts_test.yaml`
+(rule-test semantics are NOT_AVAILABLE locally: `promtool` is not installed; run the command
+under "Offline validation" where Docker is available).
+
+The scrape `sample_limit` is 250 samples per target. A target that exceeds it
+fails as a whole (`up=0` and a sample-limit error); partial samples are not
+stored. The host planning cap is 100 tenants, matching the tenant allocation
+slots. Count histogram buckets and label combinations as separate series.
+
+Budget 64 allowlisted series per target (including histogram buckets and bounded
+reason/result combinations), plus 10 synthetic `up`/`scrape_*` series. Thus
+`targets x (64 + 10)` is 222 series for starter (3 targets), 296 for standard
+(4 targets), and at most 29,600 at the 100-tenant allocation cap. These are
+planning estimates, not measurements or an enforced series quota. The hard
+per-scrape bound is `targets x (250 + 10)`: 780 / 1,040 per tenant, or 104,000
+for 100 standard tenants. Label churn can create more historical series; the
+sample limit is not a TSDB series quota. Investigate excess using the count
+query above and reduce tenant admission or label dimensions before raising
+limits. `label_limit: 40` rejects a scrape with too many retained labels.
+The label allowlist retains tenant, stack, service, map_id and bounded operational
+dimensions; player/entity/session/connection identities and unknown labels drop.
+Do not add identity labels to existing families: dropping them can create
+duplicate labelsets, which also fail the target scrape.
+
+Game server names come from `gameserver-dotnet/docs/METRICS.md`; gateway names
+come from `gateway/metrics/metrics.go`. Nakama names are based on upstream
+[`v3.40.0/server/metrics.go`](https://github.com/heroiclabs/nakama/blob/v3.40.0/server/metrics.go):
+`GaugeSessions` emits `sessions`, and `Api`/`ApiRpc` increment
+`overall_request_errors`. The allowlist accepts the `nakama_` prefix and optional
+counter `_total` suffix. Exact live exposition remains unverified; compare
+`curl -fsS http://127.0.0.1:<NAKAMA_METRICS_PORT>/metrics` on the VM before
+grading these counters. Do not assume the older `nakama_api_count` example
+below matches the pinned server. Synthetic scrape series are generated by
+Prometheus and are unaffected by metric relabeling.
+
+Prometheus v3.5.0 is a pinned 3.x LTS choice supporting agent mode and underscore
+escaping; equality with the version inside LGTM 0.11.15 is an **assumption**, not
+verified locally (Docker daemon unavailable, no image pull performed). The
+agent renders the receiver port into a tmpfs config because Prometheus does
+not expand environment variables in remote_write URLs. Its 128 MiB WAL tmpfs
+is bounded and lost on restart; a receiver outage can exhaust it and cause
+sample loss. This collector is not durable buffering. Port 19190 is outside
+the tenant allocation range 20000-29919 and all Compose defaults; run one agent
+per host. The registry is mounted read-only, with no tenant secrets.
+
+Live scrape on the cloud test VM is **HUMAN_REQUIRED**. Run the commands above
+from the host deploy directory only after the external gate is approved and
+LGTM is running. Expect three targets for starter and four for standard, all
+UP, with tenant/stack/service labels (both maps use service=gameserver).
+Inspect target errors and agent logs, check the Nakama exposition, and verify
+all tenant metric ports with `ss -ltnp`: every one must show 127.0.0.1, as must
+19190 and the receiver port. The receiver has no tenant scrape targets itself;
+query its remote-written series. After deprovision, the tenant JSON must be
+absent and the agent target list must drop that tenant after discovery refresh.
+Old historical samples remain until retention expires.
+
+The bundled Prometheus defaults to 15 days and 20 GB TSDB retention, overridable
+with `PROMETHEUS_RETENTION_TIME` and `PROMETHEUS_RETENTION_SIZE` in Compose; the flags
+`--storage.tsdb.retention.time` and `--storage.tsdb.retention.size` are always passed by
+`monitoring/run-prometheus.sh`.
+The first limit reached wins. Fifteen days preserves two weeks of comparisons;
+20 GB bounds blocks on a small VM while leaving space for Loki and the WAL.
+The size limit is not a filesystem quota: allow additional free space for WAL,
+head chunks and compaction. This policy covers all bundled Prometheus series.
 
 Files under `backend/deploy/monitoring/`. Six are mounted into the `lgtm` image,
 one into the `alertmanager` container and one into the `alloy` container; two more
@@ -56,7 +162,8 @@ are the check and its helper:
 | File | Mounted at | Purpose |
 |------|-----------|---------|
 | `prometheus.yaml` | `/otel-lgtm/prometheus.yaml` | Scrape config (the documented override point of the image), `rule_files:` and the `alerting:` block that points at Alertmanager |
-| `run-prometheus.sh` | `/otel-lgtm/run-prometheus.sh` | Copied startup script, adds the optional external URL; must be executable (git mode 100755) |
+| `run-prometheus.sh` | `/otel-lgtm/run-prometheus.sh` | Copied startup script, adds the explicit TSDB retention flags and the optional external URL; must be executable (git mode 100755) |
+| `prometheus-tenant.yaml` | `/etc/prometheus/tenant.yaml` (in `tenant-scrape`, not `lgtm`) | Tenant scrape job, allowlist and remote_write for the host-network agent (see "Tenant metrics") |
 | `alerts.yaml` | `/otel-lgtm/alerts.yaml` | Prometheus alerting rules (see "Alerting") |
 | `alertmanager.yml` | `/etc/alertmanager/alertmanager.yml` (in `alertmanager`) | Alert routing: info is dropped, warning/critical go to Discord |
 | `grafana-dashboards.yaml` | `/otel-lgtm/grafana/conf/provisioning/dashboards/rpg-dashboards.yaml` | Extra dashboard provider, added *alongside* the image's own |
@@ -476,6 +583,7 @@ where the two differ.
 | Monitoring: Postgres game exporter | `postgres-exporter-game` | `postgres-exporter-game` | none |
 | Monitoring: Node exporter | `node-exporter` | `node-exporter` | none |
 | Monitoring: tenant watch probe (opt-in `tenant-watch` profile) | `tenant-watch` | `tenant-watch` | none |
+| Monitoring: tenant scrape agent (opt-in `tenant-watch` profile) | `tenant-scrape` | `tenant-scrape` | none |
 | Monitoring: Docker socket proxy | `docker-socket-proxy` | `docker-socket-proxy` | none |
 | Monitoring: the collector | `alloy` | `alloy` | `alloy` |
 | Public status page (Uptime Kuma, opt-in `status` profile, `docs/STATUS-PAGE.md`) | `status-page` | `status-page` | none |
@@ -1031,7 +1139,9 @@ Image tags are `ALERTMANAGER_VERSION`, `REDIS_EXPORTER_VERSION`,
 `POSTGRES_EXPORTER_VERSION` and `NODE_EXPORTER_VERSION` in `.env.example`.
 Every service has `*_CPU_LIMIT` / `*_MEM_LIMIT` keys there; `node-exporter` uses
 `NODE_EXPORTER_CPU_LIMIT` (0.25) and `NODE_EXPORTER_MEM_LIMIT` (64M), both
-PROVISIONAL (unmeasured) like the other exporters.
+PROVISIONAL (unmeasured) like the other exporters. `tenant-watch` reuses the
+`NODE_EXPORTER_*` keys; `tenant-scrape` has its own `TENANT_SCRAPE_CPU_LIMIT` (0.5) and
+`TENANT_SCRAPE_MEM_LIMIT` (256M), also PROVISIONAL (unmeasured).
 
 #### Tenant watch
 
@@ -1061,9 +1171,94 @@ compose profile `tenant-watch`. It is opt-in per tenant host
   healthy), and `rpg_tenant_watch_targets` for the number of targets read. A tenant that is stopped
   or deprovisioned has no series, so its alert resolves. `tenant.sh status <id>` prints
   `Watch: on` or `Watch: off` for the target file.
-- **Limits.** Gateway liveness is its metrics listener, not the client TCP listener. One host only.
-  A host whose `monitoring` profile is down watches nothing. `TenantWatchStale` covers a probe that
-  stopped, not one that never started.
+- **Readiness check.** `TenantWatchStale` cannot fire for a probe that never started, so the host
+  checks it directly. `./tenant/tenant.sh check [--json]` is read-only and needs no `--apply`. It counts
+  the tenants registered on this host and asks Docker whether the `${COMPOSE_NAME_PREFIX:-rpg}-tenant-watch`
+  container is running:
+  - 0 registered tenants: `Host: READY (no registered tenants; tenant watch not required)`, exit 0.
+  - 1 or more tenants and the watch running: `Host: READY (tenant watch running, N registered tenant(s))`, exit 0.
+  - 1 or more tenants and the watch not running, or Docker unavailable: `Host: NOT READY: tenant watch is not
+    running on a host with N registered tenant(s). Start it: docker compose --profile monitoring --profile
+    tenant-watch up -d (PILOT-ONBOARDING.md step 3.8)` on stderr, exit 1.
+
+  `--json` prints `{"ready", "registered_tenants", "tenant_watch_running", "reason"}`. After a successful
+  `provision --apply` and `start --apply`, `tenant.sh` runs the same check and prints a loud `WARNING`
+  block on stderr when the host is not ready. The warning does not change the exit status of the verb,
+  because the mutating action already succeeded. A host is not ready for a customer until `check` exits 0
+  ([PILOT-ONBOARDING.md](PILOT-ONBOARDING.md) step 3.8).
+- **Limits.** Gateway liveness is its metrics listener, not the client TCP listener. The probe watches
+  the tenants of the host it runs on, so every tenant host needs its own platform `monitoring` and
+  `tenant-watch` profiles and its own Alertmanager (see
+  [Host-down coverage](#host-down-coverage-split)). A host whose `monitoring` profile is down watches
+  nothing. `TenantWatchStale` covers a probe that stopped, not one that never started; `tenant.sh check`
+  covers the one that never started, but only when someone runs it or a provision or start verb runs it.
+  Nothing pages for a host that nobody checks.
+
+#### Host-down probe
+
+**Status: written and tested offline; not deployed or drilled live.** The repository secrets are not set
+and the workflow has not run against the test VM. The live set-up and drill belong to a later task
+(`alert-vm`). Do not read this section as a working page until that drill record exists.
+
+Alertmanager runs on the host it watches, so a host that is down also takes Alertmanager down: no rule
+fires and nothing is sent. `host-down-probe.yml` runs outside the host, on GitHub-hosted runners, and
+posts straight to the on-call Discord webhook without going through Alertmanager.
+
+- **What it covers.** One host: the one that runs the hosting-platform control plane (the cloud test VM).
+  It opens a TCP connection (or completes a TLS handshake, `HOST_PROBE_MODE=tls`, without verifying the
+  certificate name) to the public gateway port of that host. A port that is already public is the only
+  thing it touches. It proves the host and the gateway port accept connections from the internet. It does
+  not prove logins, joins, game servers, UDP gameplay or any tenant.
+- **Schedule and latency.** The cron is `7,22,37,52 * * * *`, every 15 minutes. GitHub may delay or drop
+  scheduled runs under load, so detection latency is 15 minutes at best and can be much longer. It is
+  best effort, not an SLA. GitHub also disables scheduled workflows after 60 days without repository
+  activity. After a down attempt the script retries (`HOST_PROBE_ATTEMPTS`, default 3, `HOST_PROBE_RETRY_DELAY`,
+  default 20 s) before it declares the host down, so one lost connection does not page.
+- **Secrets, by name only.** Repository secrets (not Environment secrets) `HOST_PROBE_TARGET`
+  (`<host>:<port>` of the gateway TCP endpoint) and `HOST_PROBE_WEBHOOK_URL` (a Discord webhook for the
+  same on-call channel Alertmanager uses; the value of `ALERTMANAGER_DISCORD_WEBHOOK_URL` may be reused).
+  Optional repository variable `HOST_PROBE_MODE` (`tcp`, the default, or `tls`). The target is never a
+  variable or a literal in the repository, because the repository and its logs are public. Both secrets
+  reach the script only through the step's `env:`. The script masks them with `::add-mask::` first,
+  prints no target, host, port or webhook, and redacts every error text. Setup commands:
+  [ONCALL.md](ONCALL.md#host-down-probe-setup).
+- **State and deduplication.** The script keeps `host-probe-state.json` (`rpg-host-probe-state/1`:
+  `state`, `since`, `last_check`, `last_notified`; no secret) in the Actions cache, restored at the start
+  of a run and saved at the end. One outage sends exactly one `[host-down]` message and, when the host
+  answers again, one `[host-recovered]` message with the outage duration. A down host that stays down
+  sends nothing more, and neither does an up host that stays up. A missing or corrupt state counts as
+  unknown. If the message cannot be delivered (non-2xx or a network error) the run fails with a redacted
+  `::error::` and the state does not advance, so the next run tries the message again. Cache eviction (GitHub
+  removes caches not used for 7 days) resets the state to unknown: a host that is down at that moment sends
+  one more `[host-down]`.
+- **Drill.** `workflow_dispatch` with `drill=true` runs the probe for the report and posts one message that
+  starts with `[DRILL]` through the real webhook, without needing the host to be down. A drill never changes
+  the saved state and never suppresses a real message. Dispatching it is a human gate (`workflow-dispatch`):
+  `gh workflow run host-down-probe.yml -f drill=true`.
+- **Message.** It names a label (`HOST_PROBE_LABEL`, default `control-plane host (cloud test VM)`), the UTC
+  time, the attempts and the run URL. It never contains the target.
+- **Limits.** A GitHub outage, a revoked or rotated webhook, a changed gateway port or an unreachable runner
+  region all look like silence or a false down. A delivery failure is visible only in the run, which nobody
+  reads unless they look at Actions. The probe tells that the port answers, not that the service is healthy.
+
+#### Host-down coverage split
+
+Decision (gap 3 of the [alert webhook coverage drill](drills/2026-12-15-alert-webhook-coverage.md)):
+
+| Host | Host down is detected by | Delivered through |
+|------|--------------------------|-------------------|
+| The host that runs the hosting-platform control plane (the cloud test VM) | The external [host-down probe](#host-down-probe) on GitHub-hosted runners | Straight to the Discord webhook (`HOST_PROBE_WEBHOOK_URL`) |
+| Each additional tenant host | The control plane's SSH prober (hosting-platform `docs/operations/host-down-alerts.md` and `adding-a-host.md`), with `ONCALL_WEBHOOK_URL` set to the Alertmanager on the test VM (loopback, because the control plane runs there) | The test VM's Alertmanager, then Discord |
+
+Each additional tenant host also runs the platform `monitoring` and `tenant-watch` profiles
+(`docker compose --profile monitoring --profile tenant-watch up -d`) with its **own** Alertmanager, whose
+webhook is the same Discord webhook secret (`ALERTMANAGER_DISCORD_WEBHOOK_URL`). That Alertmanager pages
+the tenant alerts of its host. It cannot page its own host going down.
+
+Limit: if the test VM is down, the SSH prober is down with it, so the additional hosts have no host-down page
+until the VM is back. The external GitHub probe is what pages then, for the VM only. Two hosts down together
+produce one page, the VM's. This split is a decision in writing; no additional tenant host exists or has been
+drilled yet.
 
 #### node-exporter
 
@@ -1096,7 +1291,7 @@ Alerts are grouped by `alertname, job, game, map_id`, first notification after
 30s, a changed group after 5m, a repeat every 4h while still firing.
 
 Who is paged, escalation, the alert sources (rules, failed backup, failed operation,
-host down and certificate expiry still unwired) and the limits are in
+host down, written but not yet deployed live; certificate expiry still unwired) and the limits are in
 [ONCALL.md](ONCALL.md). Scripts and systemd jobs raise an alert through
 `monitoring/notify.sh`, which posts to this Alertmanager and never needs the webhook;
 systemd units opt in with `OnFailure=rpg-notify-failure@%n.service`.
