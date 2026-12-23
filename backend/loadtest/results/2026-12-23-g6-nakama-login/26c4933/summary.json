@@ -1,0 +1,1916 @@
+{
+  "runs": [
+    {
+      "run": "g6n-idle-p0-r1-20261223T101003Z",
+      "arm": "idle",
+      "players": 0,
+      "round": 1,
+      "reasons": [],
+      "auth_ok": 0.0,
+      "auth_le100": 0.0,
+      "auth_le5": 0.0,
+      "auth_q": null,
+      "auth_non_ok": 0.0,
+      "setup_q": null,
+      "rate_limited_conn": 0.0,
+      "nakama_metrics": true,
+      "nk_device": {
+        "count": 0.0,
+        "mean_ms": null,
+        "window_quantiles_ms_after": {}
+      },
+      "nk_token_rpc": {
+        "count": 0.0,
+        "mean_ms": null,
+        "window_quantiles_ms_after": {}
+      },
+      "nk_errors": 0.0,
+      "nakama_rate_limited_lines": "0",
+      "accounts": [
+        "1",
+        "1"
+      ],
+      "host_busy_med": 59.5,
+      "host_busy_max": 88,
+      "host_steal_med": 0.0,
+      "gen_busy_med": null,
+      "prerun": "prerun_us_sy_median=78",
+      "containers_diff": "same",
+      "valid": true
+    },
+    {
+      "run": "g6n-pre-ramp-p25-r1-20261223T101159Z",
+      "arm": "pre-ramp",
+      "players": 25,
+      "round": 1,
+      "reasons": [],
+      "auth_ok": 25.0,
+      "auth_le100": 25.0,
+      "auth_le5": 25.0,
+      "auth_q": [
+        0.7352941176470588,
+        4.375,
+        4.875
+      ],
+      "auth_non_ok": 0.0,
+      "setup_q": [
+        3.272727272727273,
+        9.375000000000002,
+        21.25
+      ],
+      "rate_limited_conn": 0.0,
+      "nakama_metrics": true,
+      "nk_device": {
+        "count": 0.0,
+        "mean_ms": null,
+        "window_quantiles_ms_after": {}
+      },
+      "nk_token_rpc": {
+        "count": 0.0,
+        "mean_ms": null,
+        "window_quantiles_ms_after": {}
+      },
+      "nk_errors": 0.0,
+      "nakama_rate_limited_lines": "0",
+      "accounts": [
+        "1",
+        "1"
+      ],
+      "host_busy_med": 80.0,
+      "host_busy_max": 98,
+      "host_steal_med": 0.0,
+      "gen_busy_med": 6,
+      "prerun": "prerun_us_sy_median=72",
+      "containers_diff": "same",
+      "joined": [
+        25,
+        25
+      ],
+      "failures": {},
+      "initial": {
+        "gateway_dial": {
+          "count": 25,
+          "mean_ms": 4.46,
+          "p50_ms": 3.75,
+          "p95_ms": 6.64,
+          "p99_ms": 7.64,
+          "max_ms": 7.64
+        },
+        "auth": {
+          "count": 25,
+          "mean_ms": 1.44,
+          "p50_ms": 1.05,
+          "p95_ms": 3.78,
+          "p99_ms": 4.37,
+          "max_ms": 4.37
+        },
+        "enter_world": {
+          "count": 25,
+          "mean_ms": 2.96,
+          "p50_ms": 2.99,
+          "p95_ms": 6.77,
+          "p99_ms": 7.03,
+          "max_ms": 7.03
+        },
+        "join": {
+          "count": 25,
+          "mean_ms": 10.24,
+          "p50_ms": 9.25,
+          "p95_ms": 19.69,
+          "p99_ms": 24.39,
+          "max_ms": 24.39
+        },
+        "in_world": {
+          "count": 25,
+          "mean_ms": 43.91,
+          "p50_ms": 41.37,
+          "p95_ms": 74.67,
+          "p99_ms": 81.56,
+          "max_ms": 81.56
+        },
+        "login_total": {
+          "count": 25,
+          "mean_ms": 52.88,
+          "p50_ms": 51.3,
+          "p95_ms": 84.82,
+          "p99_ms": 87.31,
+          "max_ms": 87.31
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "in_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "login_total": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        }
+      },
+      "residual": -10.129999999999995,
+      "churn": null,
+      "lt_invalid": false,
+      "valid": true
+    },
+    {
+      "run": "g6n-nak-ramp-p25-r1-20261223T101419Z",
+      "arm": "nak-ramp",
+      "players": 25,
+      "round": 1,
+      "reasons": [
+        "INVALID.txt: INVALID: driver killed by workstation memory pressure at 10:15Z mid-cell; after-scrape taken late by hand"
+      ],
+      "auth_ok": 25.0,
+      "auth_le100": 25.0,
+      "auth_le5": 25.0,
+      "auth_q": [
+        0.7352941176470588,
+        4.375,
+        4.875
+      ],
+      "auth_non_ok": 0.0,
+      "setup_q": [
+        3.272727272727273,
+        7.916666666666667,
+        9.583333333333332
+      ],
+      "rate_limited_conn": 0.0,
+      "nakama_metrics": true,
+      "nk_device": {
+        "count": 25.0,
+        "mean_ms": 6.08,
+        "window_quantiles_ms_after": {
+          "0.5": 5.71,
+          "0.75": 6.69,
+          "0.95": 8.38,
+          "0.99": 14.01,
+          "0.999": 14.01
+        }
+      },
+      "nk_token_rpc": {
+        "count": 25.0,
+        "mean_ms": 0.63,
+        "window_quantiles_ms_after": {
+          "0.5": 0.39,
+          "0.75": 0.76,
+          "0.95": 1.29,
+          "0.99": 2.21,
+          "0.999": 2.21
+        }
+      },
+      "nk_errors": 0.0,
+      "nakama_rate_limited_lines": "0",
+      "accounts": [
+        "1",
+        "26"
+      ],
+      "host_busy_med": 71,
+      "host_busy_max": 98,
+      "host_steal_med": 0,
+      "gen_busy_med": 5,
+      "prerun": "prerun_us_sy_median=78",
+      "containers_diff": "same",
+      "joined": [
+        25,
+        25
+      ],
+      "failures": {},
+      "initial": {
+        "gateway_dial": {
+          "count": 25,
+          "mean_ms": 4.57,
+          "p50_ms": 4.59,
+          "p95_ms": 6.9,
+          "p99_ms": 8.06,
+          "max_ms": 8.06
+        },
+        "auth": {
+          "count": 25,
+          "mean_ms": 1.24,
+          "p50_ms": 0.89,
+          "p95_ms": 2.73,
+          "p99_ms": 2.93,
+          "max_ms": 2.93
+        },
+        "enter_world": {
+          "count": 25,
+          "mean_ms": 2.28,
+          "p50_ms": 1.71,
+          "p95_ms": 4.33,
+          "p99_ms": 5.64,
+          "max_ms": 5.64
+        },
+        "join": {
+          "count": 25,
+          "mean_ms": 10.16,
+          "p50_ms": 8.98,
+          "p95_ms": 17.7,
+          "p99_ms": 22.24,
+          "max_ms": 22.24
+        },
+        "in_world": {
+          "count": 25,
+          "mean_ms": 50.17,
+          "p50_ms": 47.9,
+          "p95_ms": 75.21,
+          "p99_ms": 77.02,
+          "max_ms": 77.02
+        },
+        "login_total": {
+          "count": 25,
+          "mean_ms": 58.36,
+          "p50_ms": 52.92,
+          "p95_ms": 84.34,
+          "p99_ms": 86.45,
+          "max_ms": 86.45
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "in_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "login_total": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        }
+      },
+      "residual": -10.060000000000002,
+      "churn": null,
+      "lt_invalid": false,
+      "valid": false
+    },
+    {
+      "run": "g6n-nak-ramp-p25-r1-20261223T101948Z",
+      "arm": "nak-ramp",
+      "players": 25,
+      "round": 1,
+      "reasons": [],
+      "auth_ok": 25.0,
+      "auth_le100": 25.0,
+      "auth_le5": 25.0,
+      "auth_q": [
+        0.5952380952380953,
+        3.75,
+        4.75
+      ],
+      "auth_non_ok": 0.0,
+      "setup_q": [
+        3.0833333333333335,
+        4.958333333333334,
+        8.75
+      ],
+      "rate_limited_conn": 0.0,
+      "nakama_metrics": true,
+      "nk_device": {
+        "count": 25.0,
+        "mean_ms": 5.57,
+        "window_quantiles_ms_after": {
+          "0.5": 5.31,
+          "0.75": 6.69,
+          "0.95": 9.86,
+          "0.99": 14.01,
+          "0.999": 14.01
+        }
+      },
+      "nk_token_rpc": {
+        "count": 25.0,
+        "mean_ms": 0.43,
+        "window_quantiles_ms_after": {
+          "0.5": 0.35,
+          "0.75": 0.63,
+          "0.95": 1.29,
+          "0.99": 2.21,
+          "0.999": 2.21
+        }
+      },
+      "nk_errors": 0.0,
+      "nakama_rate_limited_lines": "0",
+      "accounts": [
+        "26",
+        "51"
+      ],
+      "host_busy_med": 78.0,
+      "host_busy_max": 97,
+      "host_steal_med": 0.0,
+      "gen_busy_med": 6,
+      "prerun": "prerun_us_sy_median=75",
+      "containers_diff": "same",
+      "joined": [
+        25,
+        25
+      ],
+      "failures": {},
+      "initial": {
+        "gateway_dial": {
+          "count": 25,
+          "mean_ms": 3.44,
+          "p50_ms": 3.22,
+          "p95_ms": 5.48,
+          "p99_ms": 5.48,
+          "max_ms": 5.48
+        },
+        "auth": {
+          "count": 25,
+          "mean_ms": 1.02,
+          "p50_ms": 0.77,
+          "p95_ms": 2.21,
+          "p99_ms": 4.03,
+          "max_ms": 4.03
+        },
+        "enter_world": {
+          "count": 25,
+          "mean_ms": 1.38,
+          "p50_ms": 1.23,
+          "p95_ms": 2.06,
+          "p99_ms": 2.65,
+          "max_ms": 2.65
+        },
+        "join": {
+          "count": 25,
+          "mean_ms": 6.46,
+          "p50_ms": 5.99,
+          "p95_ms": 8.92,
+          "p99_ms": 10.32,
+          "max_ms": 10.32
+        },
+        "in_world": {
+          "count": 25,
+          "mean_ms": 43.96,
+          "p50_ms": 48.51,
+          "p95_ms": 65.81,
+          "p99_ms": 67.42,
+          "max_ms": 67.42
+        },
+        "login_total": {
+          "count": 25,
+          "mean_ms": 49.92,
+          "p50_ms": 55.95,
+          "p95_ms": 71.21,
+          "p99_ms": 73.44,
+          "max_ms": 73.44
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "in_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "login_total": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        }
+      },
+      "residual": -6.339999999999996,
+      "churn": null,
+      "lt_invalid": false,
+      "valid": true
+    },
+    {
+      "run": "g6n-nak-churn-p25-r1-20261223T102203Z",
+      "arm": "nak-churn",
+      "players": 25,
+      "round": 1,
+      "reasons": [],
+      "auth_ok": 65.0,
+      "auth_le100": 65.0,
+      "auth_le5": 64.0,
+      "auth_q": [
+        1.6842105263157896,
+        4.7631578947368425,
+        15.249999999999917
+      ],
+      "auth_non_ok": 0.0,
+      "setup_q": [
+        3.2033898305084745,
+        7.75,
+        15.249999999999917
+      ],
+      "rate_limited_conn": 0.0,
+      "nakama_metrics": true,
+      "nk_device": {
+        "count": 25.0,
+        "mean_ms": 4.71,
+        "window_quantiles_ms_after": {
+          "0.5": 4.28,
+          "0.75": 5.74,
+          "0.95": 9.86,
+          "0.99": 11.77,
+          "0.999": 11.77
+        }
+      },
+      "nk_token_rpc": {
+        "count": 25.0,
+        "mean_ms": 0.46,
+        "window_quantiles_ms_after": {
+          "0.5": 0.32,
+          "0.75": 0.39,
+          "0.95": 1.23,
+          "0.99": 1.48,
+          "0.999": 1.48
+        }
+      },
+      "nk_errors": 0.0,
+      "nakama_rate_limited_lines": "0",
+      "accounts": [
+        "51",
+        "76"
+      ],
+      "host_busy_med": 78,
+      "host_busy_max": 99,
+      "host_steal_med": 0,
+      "gen_busy_med": 6.0,
+      "prerun": "prerun_us_sy_median=77",
+      "containers_diff": "same",
+      "joined": [
+        25,
+        25
+      ],
+      "failures": {},
+      "initial": {
+        "gateway_dial": {
+          "count": 25,
+          "mean_ms": 3.75,
+          "p50_ms": 3.08,
+          "p95_ms": 6.48,
+          "p99_ms": 9.34,
+          "max_ms": 9.34
+        },
+        "auth": {
+          "count": 25,
+          "mean_ms": 1.36,
+          "p50_ms": 0.77,
+          "p95_ms": 3.81,
+          "p99_ms": 4.69,
+          "max_ms": 4.69
+        },
+        "enter_world": {
+          "count": 25,
+          "mean_ms": 1.53,
+          "p50_ms": 1.26,
+          "p95_ms": 3.46,
+          "p99_ms": 3.97,
+          "max_ms": 3.97
+        },
+        "join": {
+          "count": 25,
+          "mean_ms": 7.27,
+          "p50_ms": 6.2,
+          "p95_ms": 10.95,
+          "p99_ms": 15.54,
+          "max_ms": 15.54
+        },
+        "in_world": {
+          "count": 25,
+          "mean_ms": 44.31,
+          "p50_ms": 40.34,
+          "p95_ms": 72.21,
+          "p99_ms": 74.5,
+          "max_ms": 74.5
+        },
+        "login_total": {
+          "count": 25,
+          "mean_ms": 51.07,
+          "p50_ms": 44.77,
+          "p95_ms": 79.48,
+          "p99_ms": 81.52,
+          "max_ms": 81.52
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 40,
+          "mean_ms": 4.01,
+          "p50_ms": 3.43,
+          "p95_ms": 7.25,
+          "p99_ms": 8.66,
+          "max_ms": 8.66
+        },
+        "auth": {
+          "count": 40,
+          "mean_ms": 1.9,
+          "p50_ms": 1.51,
+          "p95_ms": 3.05,
+          "p99_ms": 10.46,
+          "max_ms": 10.46
+        },
+        "enter_world": {
+          "count": 40,
+          "mean_ms": 1.98,
+          "p50_ms": 1.39,
+          "p95_ms": 4.15,
+          "p99_ms": 9.48,
+          "max_ms": 9.48
+        },
+        "join": {
+          "count": 40,
+          "mean_ms": 2.75,
+          "p50_ms": 2.39,
+          "p95_ms": 4.44,
+          "p99_ms": 9.6,
+          "max_ms": 9.6
+        },
+        "in_world": {
+          "count": 40,
+          "mean_ms": 54.62,
+          "p50_ms": 56.41,
+          "p95_ms": 58.93,
+          "p99_ms": 60.47,
+          "max_ms": 60.47
+        },
+        "login_total": {
+          "count": 40,
+          "mean_ms": 62.62,
+          "p50_ms": 63.18,
+          "p95_ms": 65.67,
+          "p99_ms": 71.11,
+          "max_ms": 71.11
+        }
+      },
+      "residual": -7.149999999999999,
+      "churn": {
+        "drops": 40,
+        "rejoins_attempted": 40,
+        "rejoins_succeeded": 40,
+        "aborted": 0
+      },
+      "lt_invalid": false,
+      "valid": true
+    },
+    {
+      "run": "g6n-pre-ramp-p50-r1-20261223T102524Z",
+      "arm": "pre-ramp",
+      "players": 50,
+      "round": 1,
+      "reasons": [],
+      "auth_ok": 50.0,
+      "auth_le100": 50.0,
+      "auth_le5": 50.0,
+      "auth_q": [
+        0.6410256410256411,
+        4.090909090909091,
+        4.818181818181818
+      ],
+      "auth_non_ok": 0.0,
+      "setup_q": [
+        3.127659574468085,
+        5.833333333333334,
+        9.166666666666666
+      ],
+      "rate_limited_conn": 0.0,
+      "nakama_metrics": true,
+      "nk_device": {
+        "count": 0.0,
+        "mean_ms": null,
+        "window_quantiles_ms_after": {
+          "0.5": 4.28,
+          "0.75": 5.74,
+          "0.95": 9.86,
+          "0.99": 11.77,
+          "0.999": 11.77
+        }
+      },
+      "nk_token_rpc": {
+        "count": 0.0,
+        "mean_ms": null,
+        "window_quantiles_ms_after": {
+          "0.5": 0.32,
+          "0.75": 0.39,
+          "0.95": 1.23,
+          "0.99": 1.48,
+          "0.999": 1.48
+        }
+      },
+      "nk_errors": 0.0,
+      "nakama_rate_limited_lines": "0",
+      "accounts": [
+        "76",
+        "76"
+      ],
+      "host_busy_med": 86.0,
+      "host_busy_max": 100,
+      "host_steal_med": 0.0,
+      "gen_busy_med": 12,
+      "prerun": "prerun_us_sy_median=34",
+      "containers_diff": "same",
+      "joined": [
+        50,
+        50
+      ],
+      "failures": {},
+      "initial": {
+        "gateway_dial": {
+          "count": 50,
+          "mean_ms": 4.02,
+          "p50_ms": 3.32,
+          "p95_ms": 8.01,
+          "p99_ms": 8.61,
+          "max_ms": 8.61
+        },
+        "auth": {
+          "count": 50,
+          "mean_ms": 1.18,
+          "p50_ms": 0.85,
+          "p95_ms": 2.65,
+          "p99_ms": 4.38,
+          "max_ms": 4.38
+        },
+        "enter_world": {
+          "count": 50,
+          "mean_ms": 1.75,
+          "p50_ms": 1.37,
+          "p95_ms": 3.56,
+          "p99_ms": 5.7,
+          "max_ms": 5.7
+        },
+        "join": {
+          "count": 50,
+          "mean_ms": 7.82,
+          "p50_ms": 7.24,
+          "p95_ms": 13.06,
+          "p99_ms": 18.54,
+          "max_ms": 18.54
+        },
+        "in_world": {
+          "count": 50,
+          "mean_ms": 45.63,
+          "p50_ms": 42.18,
+          "p95_ms": 73.62,
+          "p99_ms": 75.64,
+          "max_ms": 75.64
+        },
+        "login_total": {
+          "count": 50,
+          "mean_ms": 52.68,
+          "p50_ms": 49.13,
+          "p95_ms": 81.16,
+          "p99_ms": 82.95,
+          "max_ms": 82.95
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "in_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "login_total": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        }
+      },
+      "residual": -7.720000000000006,
+      "churn": null,
+      "lt_invalid": false,
+      "valid": true
+    },
+    {
+      "run": "g6n-nak-ramp-p50-r1-20261223T102847Z",
+      "arm": "nak-ramp",
+      "players": 50,
+      "round": 1,
+      "reasons": [],
+      "auth_ok": 50.0,
+      "auth_le100": 50.0,
+      "auth_le5": 50.0,
+      "auth_q": [
+        0.5952380952380953,
+        3.75,
+        4.75
+      ],
+      "auth_non_ok": 0.0,
+      "setup_q": [
+        3.1739130434782608,
+        6.875,
+        9.375000000000002
+      ],
+      "rate_limited_conn": 0.0,
+      "nakama_metrics": true,
+      "nk_device": {
+        "count": 50.0,
+        "mean_ms": 5.18,
+        "window_quantiles_ms_after": {
+          "0.5": 4.19,
+          "0.75": 5.69,
+          "0.95": 9.43,
+          "0.99": 10.56,
+          "0.999": 10.56
+        }
+      },
+      "nk_token_rpc": {
+        "count": 50.0,
+        "mean_ms": 0.51,
+        "window_quantiles_ms_after": {
+          "0.5": 0.31,
+          "0.75": 0.45,
+          "0.95": 1.44,
+          "0.99": 2.74,
+          "0.999": 2.74
+        }
+      },
+      "nk_errors": 0.0,
+      "nakama_rate_limited_lines": "0",
+      "accounts": [
+        "76",
+        "126"
+      ],
+      "host_busy_med": 84,
+      "host_busy_max": 99,
+      "host_steal_med": 0,
+      "gen_busy_med": 10,
+      "prerun": "prerun_us_sy_median=76",
+      "containers_diff": "same",
+      "joined": [
+        50,
+        50
+      ],
+      "failures": {},
+      "initial": {
+        "gateway_dial": {
+          "count": 50,
+          "mean_ms": 3.48,
+          "p50_ms": 2.79,
+          "p95_ms": 6.88,
+          "p99_ms": 8.36,
+          "max_ms": 8.36
+        },
+        "auth": {
+          "count": 50,
+          "mean_ms": 1.09,
+          "p50_ms": 0.68,
+          "p95_ms": 2.94,
+          "p99_ms": 6.29,
+          "max_ms": 6.29
+        },
+        "enter_world": {
+          "count": 50,
+          "mean_ms": 1.84,
+          "p50_ms": 1.28,
+          "p95_ms": 5.11,
+          "p99_ms": 6.02,
+          "max_ms": 6.02
+        },
+        "join": {
+          "count": 50,
+          "mean_ms": 22.06,
+          "p50_ms": 5.51,
+          "p95_ms": 114.09,
+          "p99_ms": 252.34,
+          "max_ms": 252.34
+        },
+        "in_world": {
+          "count": 50,
+          "mean_ms": 58.19,
+          "p50_ms": 40.28,
+          "p95_ms": 183.71,
+          "p99_ms": 349.09,
+          "max_ms": 349.09
+        },
+        "login_total": {
+          "count": 50,
+          "mean_ms": 64.7,
+          "p50_ms": 45.27,
+          "p95_ms": 202.37,
+          "p99_ms": 357.77,
+          "max_ms": 357.77
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "in_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "login_total": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        }
+      },
+      "residual": -21.959999999999994,
+      "churn": null,
+      "lt_invalid": false,
+      "valid": true
+    },
+    {
+      "run": "g6n-nak-churn-p50-r1-20261223T103111Z",
+      "arm": "nak-churn",
+      "players": 50,
+      "round": 1,
+      "reasons": [],
+      "auth_ok": 129.0,
+      "auth_le100": 129.0,
+      "auth_le5": 129.0,
+      "auth_q": [
+        0.8376623376623378,
+        4.503846153846154,
+        4.900769230769231
+      ],
+      "auth_non_ok": 0.0,
+      "setup_q": [
+        3.243478260869565,
+        7.696428571428571,
+        9.539285714285713
+      ],
+      "rate_limited_conn": 0.0,
+      "nakama_metrics": true,
+      "nk_device": {
+        "count": 50.0,
+        "mean_ms": 4.68,
+        "window_quantiles_ms_after": {
+          "0.5": 4.15,
+          "0.75": 5.64,
+          "0.95": 9.16,
+          "0.99": 10.07,
+          "0.999": 10.48
+        }
+      },
+      "nk_token_rpc": {
+        "count": 50.0,
+        "mean_ms": 0.43,
+        "window_quantiles_ms_after": {
+          "0.5": 0.29,
+          "0.75": 0.41,
+          "0.95": 1.48,
+          "0.99": 1.93,
+          "0.999": 2.74
+        }
+      },
+      "nk_errors": 0.0,
+      "nakama_rate_limited_lines": "0",
+      "accounts": [
+        "126",
+        "176"
+      ],
+      "host_busy_med": 83.0,
+      "host_busy_max": 100,
+      "host_steal_med": 0.0,
+      "gen_busy_med": 11,
+      "prerun": "prerun_us_sy_median=57",
+      "containers_diff": "same",
+      "joined": [
+        50,
+        50
+      ],
+      "failures": {},
+      "initial": {
+        "gateway_dial": {
+          "count": 50,
+          "mean_ms": 3.41,
+          "p50_ms": 2.65,
+          "p95_ms": 7.06,
+          "p99_ms": 8.83,
+          "max_ms": 8.83
+        },
+        "auth": {
+          "count": 50,
+          "mean_ms": 1.03,
+          "p50_ms": 0.72,
+          "p95_ms": 2.59,
+          "p99_ms": 5.32,
+          "max_ms": 5.32
+        },
+        "enter_world": {
+          "count": 50,
+          "mean_ms": 1.81,
+          "p50_ms": 1.28,
+          "p95_ms": 3.56,
+          "p99_ms": 5.24,
+          "max_ms": 5.24
+        },
+        "join": {
+          "count": 50,
+          "mean_ms": 9.49,
+          "p50_ms": 7.51,
+          "p95_ms": 23.87,
+          "p99_ms": 36.14,
+          "max_ms": 36.14
+        },
+        "in_world": {
+          "count": 50,
+          "mean_ms": 46.46,
+          "p50_ms": 44.75,
+          "p95_ms": 74.01,
+          "p99_ms": 78.5,
+          "max_ms": 78.5
+        },
+        "login_total": {
+          "count": 50,
+          "mean_ms": 52.83,
+          "p50_ms": 50.58,
+          "p95_ms": 80.36,
+          "p99_ms": 86.69,
+          "max_ms": 86.69
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 79,
+          "mean_ms": 4.7,
+          "p50_ms": 4.14,
+          "p95_ms": 10.31,
+          "p99_ms": 13.38,
+          "max_ms": 13.38
+        },
+        "auth": {
+          "count": 79,
+          "mean_ms": 1.41,
+          "p50_ms": 1.33,
+          "p95_ms": 3.43,
+          "p99_ms": 4.15,
+          "max_ms": 4.15
+        },
+        "enter_world": {
+          "count": 79,
+          "mean_ms": 2.21,
+          "p50_ms": 1.6,
+          "p95_ms": 4.86,
+          "p99_ms": 6.61,
+          "max_ms": 6.61
+        },
+        "join": {
+          "count": 79,
+          "mean_ms": 3.13,
+          "p50_ms": 2.54,
+          "p95_ms": 7.5,
+          "p99_ms": 10.9,
+          "max_ms": 10.9
+        },
+        "in_world": {
+          "count": 79,
+          "mean_ms": 51.92,
+          "p50_ms": 53.24,
+          "p95_ms": 59.09,
+          "p99_ms": 66,
+          "max_ms": 66
+        },
+        "login_total": {
+          "count": 79,
+          "mean_ms": 60.35,
+          "p50_ms": 61.91,
+          "p95_ms": 69.67,
+          "p99_ms": 71.4,
+          "max_ms": 71.4
+        }
+      },
+      "residual": -9.370000000000005,
+      "churn": {
+        "drops": 79,
+        "rejoins_attempted": 79,
+        "rejoins_succeeded": 79,
+        "aborted": 0
+      },
+      "lt_invalid": false,
+      "valid": true
+    },
+    {
+      "run": "g6n-pre-ramp-p100-r1-20261223T103433Z",
+      "arm": "pre-ramp",
+      "players": 100,
+      "round": 1,
+      "reasons": [],
+      "auth_ok": 100.0,
+      "auth_le100": 100.0,
+      "auth_le5": 100.0,
+      "auth_q": [
+        0.6944444444444444,
+        4.285714285714285,
+        4.857142857142857
+      ],
+      "auth_non_ok": 0.0,
+      "setup_q": [
+        3.3809523809523814,
+        8.666666666666666,
+        10.0
+      ],
+      "rate_limited_conn": 0.0,
+      "nakama_metrics": true,
+      "nk_device": {
+        "count": 0.0,
+        "mean_ms": null,
+        "window_quantiles_ms_after": {
+          "0.5": 4.15,
+          "0.75": 5.64,
+          "0.95": 9.16,
+          "0.99": 10.07,
+          "0.999": 10.48
+        }
+      },
+      "nk_token_rpc": {
+        "count": 0.0,
+        "mean_ms": null,
+        "window_quantiles_ms_after": {
+          "0.5": 0.29,
+          "0.75": 0.41,
+          "0.95": 1.48,
+          "0.99": 1.93,
+          "0.999": 2.74
+        }
+      },
+      "nk_errors": 0.0,
+      "nakama_rate_limited_lines": "0",
+      "accounts": [
+        "176",
+        "176"
+      ],
+      "host_busy_med": 88.5,
+      "host_busy_max": 101,
+      "host_steal_med": 0.0,
+      "gen_busy_med": 24,
+      "prerun": "prerun_us_sy_median=37",
+      "containers_diff": "same",
+      "joined": [
+        100,
+        100
+      ],
+      "failures": {},
+      "initial": {
+        "gateway_dial": {
+          "count": 100,
+          "mean_ms": 4.14,
+          "p50_ms": 3.35,
+          "p95_ms": 7.03,
+          "p99_ms": 9.38,
+          "max_ms": 11.2
+        },
+        "auth": {
+          "count": 100,
+          "mean_ms": 1.41,
+          "p50_ms": 0.9,
+          "p95_ms": 3.62,
+          "p99_ms": 5.51,
+          "max_ms": 5.94
+        },
+        "enter_world": {
+          "count": 100,
+          "mean_ms": 2.36,
+          "p50_ms": 1.76,
+          "p95_ms": 5.26,
+          "p99_ms": 8.59,
+          "max_ms": 9.99
+        },
+        "join": {
+          "count": 100,
+          "mean_ms": 12.1,
+          "p50_ms": 8.75,
+          "p95_ms": 32.21,
+          "p99_ms": 43.11,
+          "max_ms": 71.11
+        },
+        "in_world": {
+          "count": 100,
+          "mean_ms": 48.42,
+          "p50_ms": 46.96,
+          "p95_ms": 76.73,
+          "p99_ms": 90.83,
+          "max_ms": 94.48
+        },
+        "login_total": {
+          "count": 100,
+          "mean_ms": 56.43,
+          "p50_ms": 54.52,
+          "p95_ms": 89.94,
+          "p99_ms": 100.44,
+          "max_ms": 103.47
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "in_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "login_total": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        }
+      },
+      "residual": -12.000000000000007,
+      "churn": null,
+      "lt_invalid": false,
+      "valid": true
+    },
+    {
+      "run": "g6n-nak-ramp-p100-r1-20261223T103809Z",
+      "arm": "nak-ramp",
+      "players": 100,
+      "round": 1,
+      "reasons": [
+        "host saturated (us+sy median >= 90)"
+      ],
+      "auth_ok": 100.0,
+      "auth_le100": 100.0,
+      "auth_le5": 99.0,
+      "auth_q": [
+        0.746268656716418,
+        4.500000000000001,
+        5.0
+      ],
+      "auth_non_ok": 0.0,
+      "setup_q": [
+        3.272727272727273,
+        8.181818181818182,
+        10.0
+      ],
+      "rate_limited_conn": 0.0,
+      "nakama_metrics": true,
+      "nk_device": {
+        "count": 100.0,
+        "mean_ms": 6.42,
+        "window_quantiles_ms_after": {
+          "0.5": 5.32,
+          "0.75": 6.92,
+          "0.95": 10.08,
+          "0.99": 11.42,
+          "0.999": 22.11
+        }
+      },
+      "nk_token_rpc": {
+        "count": 100.0,
+        "mean_ms": 0.7,
+        "window_quantiles_ms_after": {
+          "0.5": 0.38,
+          "0.75": 0.66,
+          "0.95": 1.52,
+          "0.99": 2.75,
+          "0.999": 4.64
+        }
+      },
+      "nk_errors": 0.0,
+      "nakama_rate_limited_lines": "0",
+      "accounts": [
+        "176",
+        "276"
+      ],
+      "host_busy_med": 90.0,
+      "host_busy_max": 100,
+      "host_steal_med": 0.0,
+      "gen_busy_med": 21,
+      "prerun": "prerun_us_sy_median=72",
+      "containers_diff": "same",
+      "joined": [
+        100,
+        100
+      ],
+      "failures": {},
+      "initial": {
+        "gateway_dial": {
+          "count": 100,
+          "mean_ms": 4.66,
+          "p50_ms": 4.46,
+          "p95_ms": 7.71,
+          "p99_ms": 8.81,
+          "max_ms": 10.02
+        },
+        "auth": {
+          "count": 100,
+          "mean_ms": 1.45,
+          "p50_ms": 1.06,
+          "p95_ms": 2.94,
+          "p99_ms": 4.55,
+          "max_ms": 18.06
+        },
+        "enter_world": {
+          "count": 100,
+          "mean_ms": 2.4,
+          "p50_ms": 1.91,
+          "p95_ms": 4.42,
+          "p99_ms": 5.95,
+          "max_ms": 15.25
+        },
+        "join": {
+          "count": 100,
+          "mean_ms": 35.33,
+          "p50_ms": 8.77,
+          "p95_ms": 106.31,
+          "p99_ms": 456.33,
+          "max_ms": 563.83
+        },
+        "in_world": {
+          "count": 100,
+          "mean_ms": 74.33,
+          "p50_ms": 51.72,
+          "p95_ms": 134.81,
+          "p99_ms": 540.36,
+          "max_ms": 618.79
+        },
+        "login_total": {
+          "count": 100,
+          "mean_ms": 82.94,
+          "p50_ms": 61.62,
+          "p95_ms": 173.36,
+          "p99_ms": 556.46,
+          "max_ms": 627.06
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "in_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "login_total": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        }
+      },
+      "residual": -35.230000000000004,
+      "churn": null,
+      "lt_invalid": false,
+      "valid": false
+    },
+    {
+      "run": "g6n-nak-churn-p100-r1-20261223T104110Z",
+      "arm": "nak-churn",
+      "players": 100,
+      "round": 1,
+      "reasons": [],
+      "auth_ok": 260.0,
+      "auth_le100": 260.0,
+      "auth_le5": 259.0,
+      "auth_q": [
+        0.8666666666666667,
+        4.559633027522936,
+        4.941284403669724
+      ],
+      "auth_non_ok": 0.0,
+      "setup_q": [
+        3.4413145539906105,
+        8.953488372093023,
+        15.249999999999917
+      ],
+      "rate_limited_conn": 0.0,
+      "nakama_metrics": true,
+      "nk_device": {
+        "count": 100.0,
+        "mean_ms": 6.06,
+        "window_quantiles_ms_after": {
+          "0.5": 5.64,
+          "0.75": 7.45,
+          "0.95": 10.27,
+          "0.99": 12.96,
+          "0.999": 22.11
+        }
+      },
+      "nk_token_rpc": {
+        "count": 100.0,
+        "mean_ms": 0.65,
+        "window_quantiles_ms_after": {
+          "0.5": 0.41,
+          "0.75": 0.72,
+          "0.95": 1.91,
+          "0.99": 2.97,
+          "0.999": 4.64
+        }
+      },
+      "nk_errors": 0.0,
+      "nakama_rate_limited_lines": "0",
+      "accounts": [
+        "276",
+        "376"
+      ],
+      "host_busy_med": 88,
+      "host_busy_max": 100,
+      "host_steal_med": 0,
+      "gen_busy_med": 28.0,
+      "prerun": "prerun_us_sy_median=56",
+      "containers_diff": "same",
+      "joined": [
+        100,
+        100
+      ],
+      "failures": {},
+      "initial": {
+        "gateway_dial": {
+          "count": 100,
+          "mean_ms": 4.23,
+          "p50_ms": 3.49,
+          "p95_ms": 7.36,
+          "p99_ms": 8.99,
+          "max_ms": 9.16
+        },
+        "auth": {
+          "count": 100,
+          "mean_ms": 1.39,
+          "p50_ms": 1.1,
+          "p95_ms": 3.05,
+          "p99_ms": 3.71,
+          "max_ms": 5.25
+        },
+        "enter_world": {
+          "count": 100,
+          "mean_ms": 2.46,
+          "p50_ms": 2.16,
+          "p95_ms": 5.05,
+          "p99_ms": 7.57,
+          "max_ms": 8.85
+        },
+        "join": {
+          "count": 100,
+          "mean_ms": 41.92,
+          "p50_ms": 11.02,
+          "p95_ms": 199.6,
+          "p99_ms": 297.37,
+          "max_ms": 319.91
+        },
+        "in_world": {
+          "count": 100,
+          "mean_ms": 81.77,
+          "p50_ms": 61.81,
+          "p95_ms": 231.51,
+          "p99_ms": 341.59,
+          "max_ms": 359.87
+        },
+        "login_total": {
+          "count": 100,
+          "mean_ms": 89.95,
+          "p50_ms": 70.97,
+          "p95_ms": 246.03,
+          "p99_ms": 354.1,
+          "max_ms": 374.36
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 160,
+          "mean_ms": 4.94,
+          "p50_ms": 4.58,
+          "p95_ms": 8.74,
+          "p99_ms": 11.29,
+          "max_ms": 11.85
+        },
+        "auth": {
+          "count": 160,
+          "mean_ms": 1.86,
+          "p50_ms": 1.41,
+          "p95_ms": 4.17,
+          "p99_ms": 7.72,
+          "max_ms": 9.26
+        },
+        "enter_world": {
+          "count": 160,
+          "mean_ms": 2.73,
+          "p50_ms": 2.19,
+          "p95_ms": 5.38,
+          "p99_ms": 9.18,
+          "max_ms": 9.94
+        },
+        "join": {
+          "count": 160,
+          "mean_ms": 12.91,
+          "p50_ms": 4.61,
+          "p95_ms": 53.97,
+          "p99_ms": 120.48,
+          "max_ms": 135.88
+        },
+        "in_world": {
+          "count": 160,
+          "mean_ms": 56.4,
+          "p50_ms": 51.88,
+          "p95_ms": 110.01,
+          "p99_ms": 189.77,
+          "max_ms": 195.45
+        },
+        "login_total": {
+          "count": 160,
+          "mean_ms": 66.04,
+          "p50_ms": 61.77,
+          "p95_ms": 125.81,
+          "p99_ms": 203.54,
+          "max_ms": 208.3
+        }
+      },
+      "residual": -41.82000000000001,
+      "churn": {
+        "drops": 160,
+        "rejoins_attempted": 160,
+        "rejoins_succeeded": 160,
+        "aborted": 0
+      },
+      "lt_invalid": false,
+      "valid": true
+    },
+    {
+      "run": "g6n-pre-ramp-p25-r2-20261223T104601Z",
+      "arm": "pre-ramp",
+      "players": 25,
+      "round": 2,
+      "reasons": [],
+      "auth_ok": 25.0,
+      "auth_le100": 25.0,
+      "auth_le5": 25.0,
+      "auth_q": [
+        0.6944444444444444,
+        4.285714285714285,
+        4.857142857142857
+      ],
+      "auth_non_ok": 0.0,
+      "setup_q": [
+        3.1739130434782608,
+        6.875,
+        9.375000000000002
+      ],
+      "rate_limited_conn": 0.0,
+      "nakama_metrics": true,
+      "nk_device": {
+        "count": 0.0,
+        "mean_ms": null,
+        "window_quantiles_ms_after": {
+          "0.5": 5.64,
+          "0.75": 7.45,
+          "0.95": 10.27,
+          "0.99": 12.96,
+          "0.999": 22.11
+        }
+      },
+      "nk_token_rpc": {
+        "count": 0.0,
+        "mean_ms": null,
+        "window_quantiles_ms_after": {
+          "0.5": 0.41,
+          "0.75": 0.72,
+          "0.95": 1.91,
+          "0.99": 2.97,
+          "0.999": 4.64
+        }
+      },
+      "nk_errors": 0.0,
+      "nakama_rate_limited_lines": "0",
+      "accounts": [
+        "376",
+        "376"
+      ],
+      "host_busy_med": 79,
+      "host_busy_max": 94,
+      "host_steal_med": 0,
+      "gen_busy_med": 5,
+      "prerun": "prerun_us_sy_median=51",
+      "containers_diff": "same",
+      "joined": [
+        25,
+        25
+      ],
+      "failures": {},
+      "initial": {
+        "gateway_dial": {
+          "count": 25,
+          "mean_ms": 4.49,
+          "p50_ms": 4.35,
+          "p95_ms": 6.91,
+          "p99_ms": 7,
+          "max_ms": 7
+        },
+        "auth": {
+          "count": 25,
+          "mean_ms": 1.38,
+          "p50_ms": 1.17,
+          "p95_ms": 3,
+          "p99_ms": 3.55,
+          "max_ms": 3.55
+        },
+        "enter_world": {
+          "count": 25,
+          "mean_ms": 2.3,
+          "p50_ms": 2,
+          "p95_ms": 5.39,
+          "p99_ms": 6,
+          "max_ms": 6
+        },
+        "join": {
+          "count": 25,
+          "mean_ms": 10.26,
+          "p50_ms": 9.1,
+          "p95_ms": 15.75,
+          "p99_ms": 19.89,
+          "max_ms": 19.89
+        },
+        "in_world": {
+          "count": 25,
+          "mean_ms": 47.15,
+          "p50_ms": 43.47,
+          "p95_ms": 77.5,
+          "p99_ms": 82.28,
+          "max_ms": 82.28
+        },
+        "login_total": {
+          "count": 25,
+          "mean_ms": 55.41,
+          "p50_ms": 53.08,
+          "p95_ms": 87.93,
+          "p99_ms": 91.93,
+          "max_ms": 91.93
+        }
+      },
+      "rejoin": {
+        "gateway_dial": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "auth": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "enter_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "join": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "in_world": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        },
+        "login_total": {
+          "count": 0,
+          "mean_ms": 0,
+          "p50_ms": 0,
+          "p95_ms": 0,
+          "p99_ms": 0,
+          "max_ms": 0
+        }
+      },
+      "residual": -10.170000000000002,
+      "churn": null,
+      "lt_invalid": false,
+      "valid": true
+    }
+  ],
+  "pairs": [
+    {
+      "players": 25,
+      "round": 1,
+      "nak": "g6n-nak-ramp-p25-r1-20261223T101948Z",
+      "pre": "g6n-pre-ramp-p25-r1-20261223T101159Z",
+      "diff_ms": {
+        "p50_ms": 4.65,
+        "p95_ms": -13.61,
+        "p99_ms": -13.87
+      },
+      "mean_share_ms": 3.79,
+      "auth_p99_ratio": 0.97,
+      "host_unpaired": false
+    },
+    {
+      "players": 50,
+      "round": 1,
+      "nak": "g6n-nak-ramp-p50-r1-20261223T102847Z",
+      "pre": "g6n-pre-ramp-p50-r1-20261223T102524Z",
+      "diff_ms": {
+        "p50_ms": -3.86,
+        "p95_ms": 121.21,
+        "p99_ms": 274.82
+      },
+      "mean_share_ms": -14.24,
+      "auth_p99_ratio": 0.99,
+      "host_unpaired": false
+    },
+    {
+      "players": 100,
+      "round": 1,
+      "nak": "g6n-nak-ramp-p100-r1-20261223T103809Z",
+      "pre": "g6n-pre-ramp-p100-r1-20261223T103433Z",
+      "excluded": "pair missing or invalid"
+    }
+  ],
+  "gate": {
+    "nak_cells_valid": 5,
+    "gate_pass": true
+  }
+}

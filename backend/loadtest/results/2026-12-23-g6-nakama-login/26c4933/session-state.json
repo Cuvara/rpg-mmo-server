@@ -1,0 +1,179 @@
+{
+  "hold_file": "/var/lib/rpg-deploy-control/deploy-hold",
+  "hold_acquired": false,
+  "hold_set_utc": "2026-12-23T09:59:41Z",
+  "hold_expires": "2026-12-23T11:15:00Z",
+  "runs": [
+    {
+      "run": "g6n-idle-p0-r1-20261223T101003Z",
+      "arm": "idle",
+      "players": 0,
+      "round": 1,
+      "start_utc": "2026-12-23T10:10:03Z",
+      "ci_busy": [],
+      "end_utc": "2026-12-23T10:11:44Z",
+      "ci_busy_after": []
+    },
+    {
+      "run": "g6n-pre-ramp-p25-r1-20261223T101159Z",
+      "arm": "pre-ramp",
+      "players": 25,
+      "round": 1,
+      "start_utc": "2026-12-23T10:11:59Z",
+      "ci_busy": [],
+      "end_utc": "2026-12-23T10:14:00Z",
+      "ci_busy_after": []
+    },
+    {
+      "run": "g6n-nak-ramp-p25-r1-20261223T101948Z",
+      "arm": "nak-ramp",
+      "players": 25,
+      "round": 1,
+      "start_utc": "2026-12-23T10:19:48Z",
+      "ci_busy": [
+        "cd.yml:51307150683:in_progress"
+      ],
+      "end_utc": "2026-12-23T10:21:47Z",
+      "ci_busy_after": [
+        "cd.yml:51307150683:in_progress"
+      ]
+    },
+    {
+      "run": "g6n-nak-churn-p25-r1-20261223T102203Z",
+      "arm": "nak-churn",
+      "players": 25,
+      "round": 1,
+      "start_utc": "2026-12-23T10:22:03Z",
+      "ci_busy": [
+        "cd.yml:51307150683:in_progress"
+      ],
+      "end_utc": "2026-12-23T10:24:58Z",
+      "ci_busy_after": [
+        "cd.yml:51307150683:in_progress"
+      ]
+    },
+    {
+      "run": "g6n-pre-ramp-p50-r1-20261223T102524Z",
+      "arm": "pre-ramp",
+      "players": 50,
+      "round": 1,
+      "start_utc": "2026-12-23T10:25:24Z",
+      "ci_busy": [
+        "cd.yml:51307150683:in_progress"
+      ],
+      "end_utc": "2026-12-23T10:27:19Z",
+      "ci_busy_after": []
+    },
+    {
+      "run": "g6n-nak-ramp-p50-r1-20261223T102847Z",
+      "arm": "nak-ramp",
+      "players": 50,
+      "round": 1,
+      "start_utc": "2026-12-23T10:28:47Z",
+      "ci_busy": [],
+      "end_utc": "2026-12-23T10:30:53Z",
+      "ci_busy_after": []
+    },
+    {
+      "run": "g6n-nak-churn-p50-r1-20261223T103111Z",
+      "arm": "nak-churn",
+      "players": 50,
+      "round": 1,
+      "start_utc": "2026-12-23T10:31:11Z",
+      "ci_busy": [],
+      "end_utc": "2026-12-23T10:34:03Z",
+      "ci_busy_after": [
+        "cd.yml:51310260492:in_progress"
+      ]
+    },
+    {
+      "run": "g6n-pre-ramp-p100-r1-20261223T103433Z",
+      "arm": "pre-ramp",
+      "players": 100,
+      "round": 1,
+      "start_utc": "2026-12-23T10:34:33Z",
+      "ci_busy": [
+        "cd.yml:51310260492:queued"
+      ],
+      "end_utc": "2026-12-23T10:36:40Z",
+      "ci_busy_after": [
+        "cd.yml:51310260492:in_progress"
+      ]
+    },
+    {
+      "run": "g6n-nak-ramp-p100-r1-20261223T103809Z",
+      "arm": "nak-ramp",
+      "players": 100,
+      "round": 1,
+      "start_utc": "2026-12-23T10:38:09Z",
+      "ci_busy": [
+        "cd.yml:51310260492:in_progress"
+      ],
+      "end_utc": "2026-12-23T10:40:29Z",
+      "ci_busy_after": [
+        "cd.yml:51310260492:in_progress"
+      ]
+    },
+    {
+      "run": "g6n-nak-churn-p100-r1-20261223T104110Z",
+      "arm": "nak-churn",
+      "players": 100,
+      "round": 1,
+      "start_utc": "2026-12-23T10:41:10Z",
+      "ci_busy": [
+        "cd.yml:51310260492:in_progress"
+      ],
+      "end_utc": "2026-12-23T10:44:34Z",
+      "ci_busy_after": []
+    },
+    {
+      "run": "g6n-pre-ramp-p25-r2-20261223T104601Z",
+      "arm": "pre-ramp",
+      "players": 25,
+      "round": 2,
+      "start_utc": "2026-12-23T10:46:01Z",
+      "ci_busy": [],
+      "end_utc": "2026-12-23T10:47:56Z",
+      "ci_busy_after": []
+    }
+  ],
+  "prepare_utc": "2026-12-23T09:59:45Z",
+  "ports": {
+    "gateway": 20100,
+    "gateway_metrics": 20101,
+    "game": 20102,
+    "game_metrics": 20103,
+    "nakama_http": 20108,
+    "nakama_metrics": 20110
+  },
+  "tenant_up_utc": "2026-12-23T10:08:26Z",
+  "generator_started": true,
+  "generator_start_utc": "2026-12-23T10:08:38Z",
+  "prepared": true,
+  "first_run_start_utc": "2026-12-23T10:10:03Z",
+  "last_run_end_utc": "2026-12-23T10:47:56Z",
+  "not_run": [
+    "nak-ramp-p25-r2",
+    "nak-churn-p25-r2",
+    "pre-ramp-p50-r2",
+    "nak-ramp-p50-r2",
+    "nak-churn-p50-r2",
+    "pre-ramp-p100-r2",
+    "nak-ramp-p100-r2",
+    "nak-churn-p100-r2"
+  ],
+  "hold_cleared_utc": "2026-12-23T10:55:52Z",
+  "generator_stopped_utc": "2026-12-23T11:00:12Z",
+  "generator_final_state": "stopped",
+  "window": {
+    "hold_set_utc": "2026-12-23T09:59:41Z",
+    "tenant_up_utc": "2026-12-23T10:08:26Z",
+    "generator_start_utc": "2026-12-23T10:08:38Z",
+    "first_run_start_utc": "2026-12-23T10:10:03Z",
+    "last_run_end_utc": "2026-12-23T10:47:56Z",
+    "hold_cleared_utc": "2026-12-23T10:55:52Z",
+    "generator_stopped_utc": "2026-12-23T11:00:12Z"
+  },
+  "cleanup_verified": false,
+  "cleanup_verified_utc": "2026-12-23T11:00:32Z"
+}
