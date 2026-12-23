@@ -122,8 +122,36 @@ login requires MFA.
 - The credentials are kept only in a mode-600 file in the hub's secrets directory on the VM and in the run lead's
   private state. They are not in this repository.
 
-The tenant link names a tenant that this deployment did not provision on the control plane. Stack pages for this
-org can therefore show no stacks.
+At first, the tenant link named a tenant that the control plane did not have. Round 2 created that tenant.
+
+### Round 2: subscription, tenant and stack (08:33Z to 08:53Z)
+
+The parent run lead `run_0e6af5fc4cc9` decided at 08:20Z to make the demo org live on the VM, with a 30 minute
+timebox. All steps ran as the system actor or the demo owner. No hold was set, because no deploy ran.
+
+- **Subscription:** the org has the hub's concierge (complimentary) override, `billing.org.override.set` with
+  `concierge=true`. It ran at about 08:44Z. No hub capability assigns a catalogue plan without a provider
+  subscription, so the entitlement has no plan id. It reads: state `none`, `concierge: true`, `canCreate` and
+  `canStart` true, reason `entitled`. No price, plan amount or payment-provider object was read or changed.
+- **Tenant:** the control plane has a new tenant `s12-demo`, created with `201`. An org-scoped API token for that
+  tenant (scopes `read`, `operate`, `admin`) is set on the demo org with `integration-hosting.org.token.set`. Its
+  value is stored only in the hub database, encrypted.
+- **Operator token:** the tenant and the org token were created with a short-lived operator-scope token. The
+  control-plane CLI `token:issue-operator` issued it twice, for principal `s12_demo_operator`. Nobody keeps its
+  value. Revoke it after the demo.
+- **Writes:** the integration setting `allowProductionWrites` was set to `true`. Without it the hub refuses
+  hosting writes when it runs with `NODE_ENV=production`. This is the test VM; set the value back to `false` when
+  the demo ends. The hub API was restarted to load it.
+- **Stack:** as the demo owner, `customer.stack.list` answers `200`. `customer.stack.create` was accepted, but the
+  runner failed the provision with `urn:hosting-platform:problem:preflight-failed` ("Tenant isolation preflight
+  failed"). That is a host-side isolation check on the runner host. The timebox ended before the cause was found.
+- **Result:** the console's stack pages show one stack in state `failed`, with its status and events. Starting a
+  stack, releases, rollback, logs and metrics of a running stack are **not available on the VM**. The walkthrough
+  shows them from the labelled local preview.
+
+Operator view: the walkthrough signs in as the existing staff owner account. Its password is a mode-600 file in
+the hub's secrets directory on the VM; the walkthrough lead has the read command. The account has MFA enrolled
+and no authenticator secret is stored on the VM. Signing in therefore needs the owner's authenticator code.
 
 ## Deploy holds
 
@@ -157,6 +185,8 @@ Use these windows as planned load and planned downtime in the R8 addendum.
 |---|---|---|---|
 | 05:37:24Z to 05:37:50Z | Redeploy downtime | StudioHub API, console, site | API and console recreated; the site started for the first time; Caddy reloaded its configuration |
 | 05:38:31Z to 05:38:34Z | Redeploy downtime | Hosting-platform control plane | container recreated; its database was not restarted |
+| 08:43:28Z to 08:43:41Z | Restart downtime | StudioHub API | API container restarted to load `allowProductionWrites` (round 2); console and site stayed up |
+| 08:44Z | Failed tenant provision | Runner host | one tenant stack provision, refused at the isolation preflight; the host Docker lists no `s12` container afterwards |
 | none | Redeploy downtime | Game stack (both projects) | not redeployed; game servers, gateway, Nakama, PostgreSQL and Redis kept running |
 | 04:45Z to 06:30Z | Planned demo load | Game stack, StudioHub, site | client capture, console walkthrough and smoke runs; light and interactive, not a load test |
 | 06:30Z to 08:30Z | Quiet, no demo load | whole VM | the s14 `g1-cpu-shapes` lane has the VM: no demo load and no deploy |
