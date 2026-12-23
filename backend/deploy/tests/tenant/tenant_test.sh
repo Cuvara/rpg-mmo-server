@@ -140,11 +140,30 @@ cat > "$WORK/bin/chown" <<'SHIM'
 printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/chown.log"
 [[ ${TENANT_TEST_CHOWN_FAIL:-0} != 1 ]]
 SHIM
+# TENANT_TEST_SUDO_STRICT=1 models the hp-deploy runner, whose only sudoers
+# rule is `/usr/bin/chown 65532\:65532 *`: it permits exactly the probe
+# `sudo -n -l /usr/bin/chown 65532:65532 -- <path>` and the call
+# `sudo -n chown 65532:65532 -- <path>`, and refuses (exit 1, logged to
+# sudo-refused.log) everything else. TENANT_TEST_SUDO_NO_CHOWN=1 models a
+# policy that allows other commands (so the old `sudo -n true` probe would
+# pass) but not chown. `-l` lists a command's permission without running it.
 cat > "$WORK/bin/sudo" <<'SHIM'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/sudo.log"
 [[ ${TENANT_TEST_SUDO_DENY:-0} != 1 && ${1:-} == -n ]] || exit 1
+if [[ ${TENANT_TEST_SUDO_STRICT:-0} == 1 ]]; then
+    if [[ $# == 6 && $2 == -l && $3 == /usr/bin/chown && $4 == 65532:65532 && $5 == -- ]]; then exit 0; fi
+    if [[ $# == 5 && $2 == chown && $3 == 65532:65532 && $4 == -- ]]; then shift; exec "$@"; fi
+    printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/sudo-refused.log"
+    exit 1
+fi
 shift
+if [[ ${1:-} == -l ]]; then
+    shift
+    [[ ${TENANT_TEST_SUDO_NO_CHOWN:-0} != 1 || ${1##*/} != chown ]] || exit 1
+    exit 0
+fi
+[[ ${TENANT_TEST_SUDO_NO_CHOWN:-0} != 1 || ${1##*/} != chown ]] || exit 1
 exec "$@"
 SHIM
 cat > "$WORK/bin/chmod" <<'SHIM'
@@ -156,6 +175,13 @@ cat > "$WORK/bin/stat" <<'SHIM'
 #!/usr/bin/env bash
 # Match the effective-user simulation for fixture identity/runtime ownership.
 path=${!#}
+# Runtime secret files and the runtime TLS key belong to the container uid on a
+# real host; report that owner so removal is proven not to depend on it.
+if [[ -n ${TENANT_TEST_RUNTIME_FILE_OWNER:-} && ${2:-} == %u && -f $path && ! -L $path &&
+      ( $path == "$TENANT_RUNTIME_DIR"/*/secrets/* || $path == "$TENANT_RUNTIME_DIR"/*/tls/tls.key ) ]]; then
+    printf '%s\n' "$TENANT_TEST_RUNTIME_FILE_OWNER"
+    exit 0
+fi
 if [[ $path == "$TENANT_SECRETS_IDENTITY" || $path == "$TENANT_RUNTIME_DIR" || $path == "$TENANT_RUNTIME_DIR/"* ]]; then
     case "${2:-}" in
         %u) printf '%s\n' "$TENANT_TEST_UID"; exit 0 ;;
@@ -1591,16 +1617,17 @@ tls_orphan_state() {
     refused 'existing state.*TLS certificate directory' orphan --apply &&
         refused 'Cannot reuse secrets without a stored env file' orphan --reuse-secrets --apply
 }
+NO_CHOWN_MESSAGE='tenant: Cannot set tenant runtime secret owner at start: sudo -n chown 65532:65532 is not permitted; nothing published'
 tls_nonroot_refuses() {
     export TENANT_STATE_DIR=$WORK/tls-no-sudo
     TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 expect_exit 1 bash "$PROVISION" secure --apply || return 1
     [[ ! -e $TENANT_RUNTIME_DIR/secure && ! -e $TENANT_STATE_DIR/secrets/secure.env.age &&
        ! -e $TENANT_STATE_DIR/env/secure.env && ! -e $TENANT_STATE_DIR/tls/secure ]] &&
-        grep -Fq 'sudo -n true failed; nothing published' "$WORK/stderr" || return 1
+        grep -Fxq "$NO_CHOWN_MESSAGE" "$WORK/stderr" || return 1
     # --no-tls still needs sudo -n chown for the runtime secret files: refuse
     # before any state is written, with the same message.
     TENANT_TEST_UID=1000 TENANT_TEST_SUDO_DENY=1 expect_exit 1 bash "$PROVISION" plain --no-tls --apply || return 1
-    grep -Fq 'sudo -n true failed; nothing published' "$WORK/stderr" &&
+    grep -Fxq "$NO_CHOWN_MESSAGE" "$WORK/stderr" &&
         [[ ! -e $TENANT_RUNTIME_DIR/plain && ! -e $TENANT_STATE_DIR/secrets/plain.env.age &&
            ! -e $TENANT_STATE_DIR/env/plain.env && ! -e $TENANT_STATE_DIR/tls/plain &&
            ! -e $TENANT_STATE_DIR/tls/secure ]] || return 1
@@ -1615,6 +1642,49 @@ tls_nonroot_sudo() {
     TENANT_TEST_UID=1000 expect_exit 0 bash "$TENANT" start secure --apply || return 1
     grep -Eq '^-n chown 65532:65532 .*/\.tls\.key\.[0-9]+$' "$WORK/sudo.log" &&
         [[ ! -e $TENANT_STATE_DIR/tls/secure/tls.key && -f $TENANT_RUNTIME_DIR/secure/tls/tls.key ]] && tls_key_not_logged "$TENANT_STATE_DIR/tls/secure/tls.key"
+}
+# The hp-deploy runner: non-root, and its only sudo right is the chown rule.
+# Provision, start, stop, start again and deprovision a TLS tenant whose
+# runtime files report the container uid 65532; no other sudo call is made.
+tls_nonroot_chown_only() {
+    export TENANT_STATE_DIR=$WORK/tls-chown-only
+    export TENANT_TEST_UID=1000 TENANT_TEST_SUDO_STRICT=1 TENANT_TEST_RUNTIME_FILE_OWNER=65532
+    reset_docker
+    : > "$WORK/sudo.log"; : > "$WORK/sudo-refused.log"
+    expect_exit 0 bash "$PROVISION" chonly --apply || return 1
+    [[ -f $TENANT_STATE_DIR/env/chonly.env && -s $TENANT_STATE_DIR/tls/chonly/tls.key.age ]] || return 1
+    expect_exit 0 bash "$TENANT" start chonly --apply || return 1
+    [[ -f $TENANT_RUNTIME_DIR/chonly/tls/tls.key && -n $(find "$TENANT_RUNTIME_DIR/chonly/secrets" -type f -print -quit) &&
+       $(stat -c %u -- "$TENANT_RUNTIME_DIR/chonly/tls/tls.key") == 65532 ]] || return 1
+    expect_exit 0 bash "$TENANT" stop chonly --apply || return 1
+    [[ ! -e $TENANT_RUNTIME_DIR/chonly ]] || return 1
+    expect_exit 0 bash "$TENANT" start chonly --apply || return 1
+    [[ -f $TENANT_RUNTIME_DIR/chonly/tls/tls.key ]] || return 1
+    expect_exit 0 bash "$DEPROVISION" chonly --apply || return 1
+    [[ ! -e $TENANT_RUNTIME_DIR/chonly && ! -e $TENANT_STATE_DIR/env/chonly.env && ! -s $WORK/sudo-refused.log ]] || {
+        cat "$WORK/sudo-refused.log"; return 1; }
+    grep -Fxq -- '-n -l /usr/bin/chown 65532:65532 -- /nonexistent-probe' "$WORK/sudo.log" &&
+        grep -Eq -- '^-n chown 65532:65532 -- .*/chonly/secrets/\.[A-Z0-9_]+\.[A-Za-z0-9]+$' "$WORK/sudo.log" &&
+        grep -Eq -- '^-n chown 65532:65532 -- .*/chonly/tls/\.tls\.key\.[0-9]+$' "$WORK/sudo.log" &&
+        ! grep -Ev -- '^-n (-l /usr/bin/chown|chown) 65532:65532 -- ' "$WORK/sudo.log"
+}
+# A policy that would pass the old `sudo -n true` probe but has no chown right
+# refuses provision with the exact missing right, before any state is written.
+tls_nonroot_no_chown() {
+    export TENANT_STATE_DIR=$WORK/tls-no-chown
+    export TENANT_TEST_UID=1000 TENANT_TEST_SUDO_NO_CHOWN=1
+    sudo -n true || return 1
+    expect_exit 1 bash "$PROVISION" nochown --apply || return 1
+    nothing_written() {
+        [[ ! -e $TENANT_RUNTIME_DIR/nochown && ! -e $TENANT_STATE_DIR/secrets/nochown.env.age &&
+           ! -e $TENANT_STATE_DIR/env/nochown.env && ! -e $TENANT_STATE_DIR/tls/nochown &&
+           ! -e $TENANT_STATE_DIR/tenants.tsv ]] &&
+            [[ -z $(find "$TENANT_RUNTIME_DIR" -maxdepth 1 -name '.tenant-tls.*' -print -quit 2>/dev/null) ]]
+    }
+    grep -Fxq "$NO_CHOWN_MESSAGE" "$WORK/stderr" && nothing_written || return 1
+    # The strict runner shim with the chown rule refused: same refusal.
+    TENANT_TEST_SUDO_NO_CHOWN=0 TENANT_TEST_SUDO_STRICT=1 TENANT_TEST_SUDO_DENY=1 expect_exit 1 bash "$PROVISION" nochown --no-tls --apply || return 1
+    grep -Fxq "$NO_CHOWN_MESSAGE" "$WORK/stderr" && nothing_written
 }
 tls_generator_owner_failure() {
     local dir=$WORK/tls-generator-failure
@@ -1695,6 +1765,8 @@ run_case 'a live certificate directory alone is existing state' tls_orphan_state
 run_case 'a retired certificate directory alone is existing state' tls_orphan_state retired
 run_case 'non-root without sudo refuses TLS provision before publishing any state' tls_nonroot_refuses
 run_case 'non-root start uses sudo -n chown and never logs the key' tls_nonroot_sudo
+run_case 'non-root runner with only the chown sudo rule provisions, starts, stops and deprovisions TLS' tls_nonroot_chown_only
+run_case 'non-root without the chown right refuses provision naming it, even when sudo -n true passes' tls_nonroot_no_chown
 run_case 'the certificate generator refuses required ownership before publishing either file' tls_generator_owner_failure
 for args in '--tls-host' '--tls-host --apply' '--no-tls --tls-host example.org'; do
     # shellcheck disable=SC2086

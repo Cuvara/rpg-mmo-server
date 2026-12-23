@@ -66,7 +66,11 @@ migrate_env() {
     if [[ $tls_pending == 1 && -f $tls/tls.key.age ]]; then
         existing=$(tenant_secrets_decrypt_text "$tls/tls.key.age") || tenant_fail 'Cannot verify existing TLS ciphertext'
         if [[ -r $tls/tls.key ]]; then value=$(cat -- "$tls/tls.key")
-        else value=$(sudo -n cat -- "$tls/tls.key"); fi
+        else
+            # Operator-only: a legacy key owned by 65532 needs sudo to read.
+            value=$(sudo -n cat -- "$tls/tls.key") ||
+                tenant_fail "Cannot read TLS private key owned by another user: sudo -n cat is not permitted; run secrets-migrate as root: $tls/tls.key"
+        fi
         [[ $existing == "$value" ]] || tenant_fail "Encrypted/plaintext TLS key conflict in $tls; repair manually"
     fi
     tenant_assert_locked

@@ -50,6 +50,8 @@ cat > "$WORK/bin/sudo" <<'SHIM'
 printf '%s\n' "$*" >> "$TENANT_DOCKER_WORK/sudo.log"
 [[ ${TENANT_TEST_SUDO_DENY:-0} != 1 && ${1:-} == -n ]] || exit 1
 shift
+# `sudo -n -l <command>` is provision's permission probe; it never runs it.
+if [[ ${1:-} == -l ]]; then exit 0; fi
 exec "$@"
 SHIM
 cat > "$WORK/bin/chmod" <<'SHIM'

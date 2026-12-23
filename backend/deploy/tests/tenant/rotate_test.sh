@@ -87,10 +87,13 @@ cat > "$WORK/bin/chown" <<'SHIM'
 [[ ${1:-} == 65532:65532 || ${1:-} == "$(id -u):$(id -g)" ]] || exit 1
 if [[ -e $ROTATE_FX/fail-tls-chown && ${!#} == */tls/.tls.key.* ]]; then exit 80; fi
 SHIM
+# `sudo -n -l <command>` is provision's permission probe for the chown it
+# runs at start; it lists, never runs, the command.
 cat > "$WORK/bin/sudo" <<'SHIM'
 #!/usr/bin/env bash
 [[ ${1:-} == -n ]] || exit 1
 shift
+if [[ ${1:-} == -l ]]; then exit 0; fi
 exec "$@"
 SHIM
 chmod +x "$WORK/bin/"* || exit 1

@@ -31,10 +31,13 @@ case " $* " in
     *" ps "*) printf 'gameserver-dotnet\trunning\thealthy\ngameserver-dotnet-map02\trunning\thealthy\n' ;;
 esac
 SHIM
+# `sudo -n -l <command>` is provision's permission probe for the chown it
+# runs at start; it lists, never runs, the command.
 cat > "$WORK/bin/sudo" <<'SHIM'
 #!/usr/bin/env bash
 [[ ${1:-} == -n ]] || exit 1
 shift
+if [[ ${1:-} == -l ]]; then exit 0; fi
 exec "$@"
 SHIM
 cat > "$WORK/bin/chown" <<'SHIM'

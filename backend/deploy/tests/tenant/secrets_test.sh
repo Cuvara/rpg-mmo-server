@@ -63,10 +63,13 @@ cat > "$WORK/bin/chown" <<'SHIM'
 printf '%s\n' "$*" >> "$SECRETS_FX_WORK/chown.log"
 [[ ${SECRETS_FX_CHOWN_FAIL:-0} != 1 ]]
 SHIM
+# `sudo -n -l <command>` is provision's permission probe for the chown it
+# runs at start; it lists, never runs, the command.
 cat > "$WORK/bin/sudo" <<'SHIM'
 #!/usr/bin/env bash
 [[ ${1:-} == -n ]] || exit 1
 shift
+if [[ ${1:-} == -l ]]; then exit 0; fi
 exec "$@"
 SHIM
 export SECRETS_REAL_STAT
@@ -79,6 +82,10 @@ elif [[ ${SECRETS_FX_FOREIGN_RUNTIME:-0} == 1 && ${2:-} == %u && ${!#} == "$TENA
     printf '%s\n' "$(( $(id -u) + 1 ))"
 elif [[ -n ${SECRETS_FX_FOREIGN_PATH:-} && ${2:-} == %u && ${!#} == "$SECRETS_FX_FOREIGN_PATH" ]]; then
     printf '%s\n' "$(( $(id -u) + 1 ))"
+elif [[ -n ${SECRETS_FX_RUNTIME_FILE_OWNER:-} && ${2:-} == %u && -f ${!#} && ! -L ${!#} &&
+        ( ${!#} == "$TENANT_RUNTIME_DIR"/*/secrets/* || ${!#} == "$TENANT_RUNTIME_DIR"/*/tls/tls.key ) ]]; then
+    # On a host these files belong to the container uid 65532.
+    printf '%s\n' "$SECRETS_FX_RUNTIME_FILE_OWNER"
 elif [[ ${SECRETS_FX_NOT_TMPFS:-0} == 1 && ${1:-} == -f && ${3:-} == %T ]]; then
     printf 'ext2/ext3\n'
 else exec "$SECRETS_REAL_STAT" "$@"; fi
@@ -497,6 +504,74 @@ for service, target in [('nakama', '/nakama/tls'), ('gateway', '/etc/gateway/tls
 PY
 }
 
+# Removal of 65532-owned runtime files is a plain unlink, proven safe first:
+# every directory owned by the caller, no sticky bit, not group or other
+# writable, and the runtime root and secrets directory exactly 0700.
+runtime_tree() {
+    local t=$TENANT_RUNTIME_DIR/sample
+    mkdir -p "$t/tls" "$t/secrets" &&
+        chmod 700 "$TENANT_RUNTIME_DIR" "$t/secrets" && chmod 755 "$t" "$t/tls" &&
+        printf 'fixture-key\n' > "$t/tls/tls.key" && chmod 400 "$t/tls/tls.key" &&
+        printf 'fixture-crt\n' > "$t/tls/tls.crt" && chmod 644 "$t/tls/tls.crt" &&
+        printf 'fixture-secret' > "$t/secrets/JWT_SECRET" && chmod 400 "$t/secrets/JWT_SECRET"
+}
+runtime_unlink() {
+    local kind=$1 t=$TENANT_RUNTIME_DIR/sample fn=tenant_runtime_tls_remove path problem
+    runtime_tree || return 1
+    export SECRETS_FX_RUNTIME_FILE_OWNER=65532
+    [[ $(stat -c %u -- "$t/secrets/JWT_SECRET") == 65532 && $(stat -c %u -- "$t/tls/tls.key") == 65532 ]] || return 1
+    case "$kind" in
+        owned)
+            expect_exit 0 library tenant_runtime_tls_remove || return 1
+            [[ ! -e $t && -d $TENANT_RUNTIME_DIR ]]
+            return ;;
+        owned-secrets)
+            expect_exit 0 library tenant_runtime_secrets_remove || return 1
+            [[ ! -e $t/secrets && -f $t/tls/tls.key ]]
+            return ;;
+        sticky-tls) chmod 1755 "$t/tls"; path=$t/tls; problem='directory has the sticky bit (mode 1755)' ;;
+        sticky-secrets)
+            chmod 1700 "$t/secrets"; path=$t/secrets; problem='directory has the sticky bit (mode 1700)'
+            fn=tenant_runtime_secrets_remove ;;
+        foreign-tls)
+            export SECRETS_FX_FOREIGN_PATH=$t/tls; path=$t/tls
+            problem="directory owned by uid $(( $(id -u) + 1 )), not the effective user $(id -u)" ;;
+        foreign-secrets)
+            export SECRETS_FX_FOREIGN_PATH=$t/secrets; path=$t/secrets fn=tenant_runtime_secrets_remove
+            problem="directory owned by uid $(( $(id -u) + 1 )), not the effective user $(id -u)" ;;
+        group-writable) chmod 775 "$t/tls"; path=$t/tls; problem='directory is writable by group or others (mode 775)' ;;
+        secrets-mode) chmod 750 "$t/secrets"; path=$t/secrets; problem='directory must have mode 0700 (mode 750)' ;;
+        *) return 1 ;;
+    esac
+    expect_exit 1 library "$fn" || return 1
+    grep -Fxq "tenant: Refusing to remove tenant runtime files: $path: $problem" "$WORK/stderr" &&
+        [[ -f $t/tls/tls.key && -f $t/tls/tls.crt && -f $t/secrets/JWT_SECRET ]]
+}
+# The same refusal through the customer verb: stop takes the containers down,
+# then refuses to unlink in a sticky TLS directory and keeps every file.
+runtime_unlink_stop_refuses_sticky() {
+    local t=$TENANT_RUNTIME_DIR/sample
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    export SECRETS_FX_RUNTIME_FILE_OWNER=65532
+    chmod 1755 "$t/tls" || return 1
+    expect_exit 1 bash "$TENANT" stop sample --apply || return 1
+    grep -Fxq "tenant: Refusing to remove tenant runtime files: $t/tls: directory has the sticky bit (mode 1755)" "$WORK/stderr" &&
+        grep -Fq 'Cannot remove tenant runtime TLS directory' "$WORK/stderr" &&
+        [[ -f $t/tls/tls.key && -f $t/secrets/JWT_SECRET ]] || return 1
+    chmod 755 "$t/tls" && expect_exit 0 bash "$TENANT" stop sample --apply && [[ ! -e $t ]]
+}
+# Start and stop with runtime files reported as owned by the container uid.
+runtime_lifecycle_container_owned() {
+    export SECRETS_FX_RUNTIME_FILE_OWNER=65532
+    expect_exit 0 bash "$TENANT" provision sample --apply || return 1
+    expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    [[ $(stat -c %u -- "$TENANT_RUNTIME_DIR/sample/tls/tls.key") == 65532 ]] || return 1
+    expect_exit 0 bash "$TENANT" stop sample --apply && [[ ! -e $TENANT_RUNTIME_DIR/sample ]] || return 1
+    expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    expect_exit 0 bash "$TENANT" deprovision sample --apply && [[ ! -e $TENANT_RUNTIME_DIR/sample ]]
+}
+
 run_case 'migration defaults to a value-free dry run without writes or a key' dry_migrate
 run_case 'apply migration encrypts, scrubs, round trips, and is byte-idempotent' apply_migrate
 run_case 'migration refuses an overlapping encrypted/plaintext conflict atomically' conflicting_store
@@ -538,5 +613,13 @@ for verb in start stop deprovision; do
         run_case "$verb refuses foreign runtime $location before any mutation" foreign_runtime_refuses_before_mutation "$verb" "$location"
     done
 done
+for kind in owned owned-secrets; do
+    run_case "runtime removal unlinks 65532-owned files in caller-owned directories ($kind)" runtime_unlink "$kind"
+done
+for kind in sticky-tls sticky-secrets foreign-tls foreign-secrets group-writable secrets-mode; do
+    run_case "runtime removal refuses $kind and removes nothing" runtime_unlink "$kind"
+done
+run_case 'stop refuses to unlink runtime files in a sticky TLS directory and keeps them' runtime_unlink_stop_refuses_sticky
+run_case 'start, stop and deprovision remove runtime files owned by the container uid' runtime_lifecycle_container_owned
 if (( failures )); then printf 'RESULT=FAIL (%d cases, %d failures)\n' "$cases" "$failures"; exit 1; fi
 printf 'RESULT=PASS (%d cases, 0 failures)\n' "$cases"

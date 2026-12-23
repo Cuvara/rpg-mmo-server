@@ -196,7 +196,11 @@ tenant_tls_key_encrypt() {
     if [[ -r $plain ]]; then
         original=$(cat -- "$plain") || tenant_fail 'Cannot read TLS private key'
     else
-        original=$(sudo -n cat -- "$plain") || tenant_fail 'Cannot read TLS private key with sudo -n cat'
+        # Only reached for a legacy plaintext key owned by another uid, which
+        # only the operator verb secrets-migrate meets. Provision and rotate
+        # generate the key owned by the caller and never need this.
+        original=$(sudo -n cat -- "$plain") ||
+            tenant_fail "Cannot read TLS private key owned by another user: sudo -n cat is not permitted; run secrets-migrate as root: $plain"
     fi
     printf '%s\n' "$original" | "${TENANT_AGE_ARGS[@]}" -R "$TEMP_SECRETS_RECIPIENTS" > "$tmp" || tenant_fail 'Cannot encrypt TLS private key'
     roundtrip=$("${TENANT_AGE_ARGS[@]}" -d -i "$TENANT_SECRETS_IDENTITY_RESOLVED" < "$tmp") || tenant_fail 'Cannot verify encrypted TLS private key'
@@ -298,7 +302,7 @@ tenant_runtime_tls_prepare() {
     fi
     chmod 400 "$key_tmp" || tenant_fail 'Cannot protect tenant runtime TLS key'
     if [[ $(id -u) == 0 ]]; then chown 65532:65532 "$key_tmp" || tenant_fail 'Cannot set tenant TLS key owner 65532:65532'
-    else sudo -n chown 65532:65532 "$key_tmp" 2>/dev/null || tenant_fail 'Cannot set tenant TLS key owner 65532:65532'; fi
+    else sudo -n chown 65532:65532 -- "$key_tmp" 2>/dev/null || tenant_fail 'Cannot set tenant TLS key owner 65532:65532'; fi
     mv -- "$key_tmp" "$tls_dir/tls.key" || tenant_fail 'Cannot publish tenant runtime TLS key'
     # Publish the certificate last. An interruption before this rename leaves a
     # certificate mismatch, forcing the next prepare to refresh both files.
@@ -361,12 +365,59 @@ tenant_runtime_secrets_prepare() {
     TENANT_RUNTIME_SECRETS_READY=1
 }
 
+# Runtime secret files and the runtime TLS key are owned by 65532 at mode
+# 0400. A non-root caller cannot overwrite them (so shred cannot work, and on
+# tmpfs it adds nothing over unlink) and needs no sudo to remove them: unlink
+# needs write access to the containing directory, not ownership of the file.
+# That holds only when the caller owns every directory involved and none has
+# the sticky bit (on a sticky directory unlink of another uid's file depends
+# on who owns the directory). Prove it before anything is removed: the
+# runtime root, then every directory under the subtree, must be owned by the
+# effective user, have no sticky bit and not be writable by group or others;
+# the runtime root and the secrets directory must be exactly 0700. A symlink
+# anywhere refuses; find never follows one. On refusal print the path and the
+# problem, remove nothing and return 1 (fail closed).
+tenant_runtime_unlink_check() {
+    local root=$1 top=$2 uid path owner mode problem
+    local -a parents=()
+    [[ $top == "$root"/* ]] || { printf 'tenant: Refusing to remove tenant runtime files outside %s: %s\n' "$root" "$top" >&2; return 1; }
+    uid=$(id -u)
+    # The runtime root and every directory between it and the subtree.
+    path=$top
+    while [[ $path != "$root" ]]; do path=${path%/*}; parents+=("$path"); done
+    for path in "${parents[@]}" "$top"; do
+        [[ ! -L $path ]] || { printf 'tenant: Refusing to remove tenant runtime files: symlink at %s\n' "$path" >&2; return 1; }
+    done
+    [[ -e $top ]] || return 0
+    while IFS= read -r -d '' path; do
+        if [[ -L $path ]]; then
+            printf 'tenant: Refusing to remove tenant runtime files: symlink at %s\n' "$path" >&2
+            return 1
+        fi
+        [[ -d $path ]] || continue
+        owner=$(stat -c '%u' -- "$path" 2>/dev/null || printf '')
+        mode=$(stat -c '%a' -- "$path" 2>/dev/null || printf '')
+        problem=''
+        if [[ $owner != "$uid" ]]; then problem="directory owned by uid ${owner:-unknown}, not the effective user $uid"
+        elif [[ ! $mode =~ ^[0-7]{3,4}$ ]]; then problem='directory mode is unreadable'
+        elif (( (8#$mode & 01000) != 0 )); then problem="directory has the sticky bit (mode $mode)"
+        elif (( (8#$mode & 022) != 0 )); then problem="directory is writable by group or others (mode $mode)"
+        elif [[ ($path == "$root" || $path == "${top%/secrets}/secrets") && $mode != 700 ]]; then
+            problem="directory must have mode 0700 (mode $mode)"
+        fi
+        if [[ -n $problem ]]; then
+            printf 'tenant: Refusing to remove tenant runtime files: %s: %s\n' "$path" "$problem" >&2
+            return 1
+        fi
+    done < <(printf '%s\0' "${parents[@]}"; find "$top" -print0)
+}
+
 tenant_runtime_secrets_remove() {
     local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} path
     path=${TENANT_RUNTIME_SECRETS_DIR:-$root/$TENANT_ID/secrets}
     [[ $TENANT_ID =~ ^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$ && $TENANT_ID != *--* && $root == /* && $root != / && ! -L $root ]] || return 1
-    [[ ! -e $root ]] || { [[ $(stat -c '%u:%a' -- "$root") == "$(id -u):700" ]] || return 1; }
     [[ $path == "$root/$TENANT_ID/secrets" && ! -L "$root/$TENANT_ID" && ! -L $path ]] || return 1
+    tenant_runtime_unlink_check "$root" "$path" || return 1
     [[ ! -e $path ]] || rm -rf -- "$path" || return 1
     rmdir -- "$root/$TENANT_ID" 2>/dev/null || true
     TENANT_RUNTIME_SECRETS_DIR=''
@@ -377,8 +428,9 @@ tenant_runtime_tls_remove() {
     local root=${TENANT_RUNTIME_DIR:-/dev/shm/rpg-mmo-tenants} path
     path=${TENANT_RUNTIME_TLS_DIR:-$root/$TENANT_ID/tls}
     [[ $TENANT_ID =~ ^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$ && $TENANT_ID != *--* && $root == /* && $root != / && ! -L $root ]] || return 1
-    [[ ! -e $root ]] || { [[ $(stat -c '%u:%a' -- "$root") == "$(id -u):700" ]] || return 1; }
     [[ $path == "$root/$TENANT_ID/tls" && ! -L "$root/$TENANT_ID" && ! -L $path ]] || return 1
+    # Covers tls/ (the 65532-owned tls.key) and secrets/ (65532-owned files).
+    tenant_runtime_unlink_check "$root" "$root/$TENANT_ID" || return 1
     rm -rf -- "$root/$TENANT_ID" || return 1
     TENANT_RUNTIME_TLS_DIR=''
     TENANT_RUNTIME_SECRETS_DIR=''
@@ -419,13 +471,28 @@ tenant_secrets_refuse_plain() {
         tenant_fail "plaintext secrets in $ENV_FILE; run: tenant.sh secrets-migrate $TENANT_ID --apply"
 }
 
+# Destroys a plaintext secret outside the runtime root (state dir env inode or
+# a legacy plaintext TLS key). Provision and rotate only pass files the caller
+# just created, so the normal lifecycle never takes the sudo branch. Only the
+# operator verb secrets-migrate can meet a file owned by another uid (a legacy
+# plaintext key chowned to 65532); it keeps sudo and fails with the missing
+# right named. Runtime-root files are removed by tenant_runtime_*_remove.
 tenant_secret_plain_remove() {
     local file=$1
-    [[ -e $file ]] || return 0
+    [[ -e $file || -L $file ]] || return 0
+    [[ ! -L $file ]] || { printf 'tenant: Refusing to destroy plaintext secret through a symlink: %s\n' "$file" >&2; return 1; }
     if [[ -O $file ]]; then
         if command -v shred >/dev/null 2>&1; then shred -f -u -- "$file"; else rm -f -- "$file"; fi
+    elif command -v shred >/dev/null 2>&1; then
+        sudo -n shred -f -u -- "$file" 2>/dev/null || {
+            printf 'tenant: Cannot destroy plaintext secret owned by another user: sudo -n shred is not permitted; run secrets-migrate as root: %s\n' "$file" >&2
+            return 1
+        }
     else
-        if command -v shred >/dev/null 2>&1; then sudo -n shred -f -u -- "$file"; else sudo -n rm -f -- "$file"; fi
+        sudo -n rm -f -- "$file" 2>/dev/null || {
+            printf 'tenant: Cannot remove plaintext secret owned by another user: sudo -n rm is not permitted; run secrets-migrate as root: %s\n' "$file" >&2
+            return 1
+        }
     fi
 }
 

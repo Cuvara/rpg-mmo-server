@@ -74,10 +74,16 @@ SAVE_CONCURRENCY=$(tenant_env_get "$BUDGET_ENV" GAMESERVER_SAVE_CONCURRENCY) || 
 tenant_db_budget_check "${#TENANT_GAMESERVER_SERVICES[@]}" "$DB_POOL" "$SAVE_CONCURRENCY"
 if [[ $APPLY == 1 ]]; then tenant_secrets_config; fi
 # Runtime secret files (and the TLS key, when TLS is on) are chowned to 65532
-# with sudo -n at start and deploy, so a non-root operator needs it with or
-# without TLS. Refuse before any state is written.
+# with `sudo -n chown 65532:65532 -- <file>` at start and deploy, so a non-root
+# operator needs exactly that right, with or without TLS, and no other sudo
+# right: removal at stop and deprovision is a plain unlink in directories the
+# caller owns (tenant_runtime_unlink_check). `sudo -l <command>` asks the
+# policy whether that one command is allowed without running it, so a runner
+# whose sudoers holds only the chown rule passes. The probe path is never
+# touched. Refuse before any state is written.
 if [[ $APPLY == 1 && $(id -u) != 0 ]]; then
-    sudo -n true 2>/dev/null || tenant_fail 'Cannot set tenant runtime secret owner at start: sudo -n true failed; nothing published'
+    sudo -n -l /usr/bin/chown 65532:65532 -- /nonexistent-probe >/dev/null 2>&1 ||
+        tenant_fail 'Cannot set tenant runtime secret owner at start: sudo -n chown 65532:65532 is not permitted; nothing published'
 fi
 tenant_lock
 declare -A RESERVED=() LIVE=() VALUES=() SEEN_SECRETS=() DEFAULT_SECRETS=() STORED_VALUES=()

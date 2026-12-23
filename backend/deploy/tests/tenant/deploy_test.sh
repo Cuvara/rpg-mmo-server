@@ -158,10 +158,13 @@ cat > "$WORK/bin/chown" <<'SHIM'
 #!/usr/bin/env bash
 [[ ${1:-} == 65532:65532 ]]
 SHIM
+# `sudo -n -l <command>` is provision's permission probe for the chown it
+# runs at start; it lists, never runs, the command.
 cat > "$WORK/bin/sudo" <<'SHIM'
 #!/usr/bin/env bash
 [[ ${1:-} == -n ]] || exit 1
 shift
+if [[ ${1:-} == -l ]]; then exit 0; fi
 exec "$@"
 SHIM
 chmod +x "$WORK/bin/docker" "$WORK/bin/curl" "$WORK/bin/go" "$WORK/bin/chown" "$WORK/bin/sudo" || exit 1
