@@ -497,6 +497,109 @@ for service, target in [('nakama', '/nakama/tls'), ('gateway', '/etc/gateway/tls
 PY
 }
 
+# --- ANALYTICS_PLAYER_KEY (ADR 0004 section 3) ---
+stored_value() { decrypt "$1" | sed -n "s/^$2=//p"; }
+# Rewrite an encrypted store without ANALYTICS_PLAYER_KEY (drop) or with the
+# value in SECRETS_FX_ANALYTICS (set). The value is environment, never argv.
+rewrite_analytics() {
+    local mode=$1 store=$2
+    # shellcheck disable=SC2034 # APPLY and TENANT_SECRETS are read by the sourced library.
+    (source "$WORK/deploy/tenant/lib.sh"; APPLY=1; tenant_setup sample; tenant_secrets_load "$store"
+        if [[ $mode == drop ]]; then unset 'TENANT_SECRETS[ANALYTICS_PLAYER_KEY]'
+        else TENANT_SECRETS[ANALYTICS_PLAYER_KEY]=$SECRETS_FX_ANALYTICS; fi
+        tenant_secrets_write "$store") > /dev/null 2>&1
+}
+# The value may appear only inside an .age store and in its own runtime file.
+analytics_value_contained() {
+    local value=$1 file
+    while IFS= read -r file; do
+        [[ $file == *.age || $file == "$TENANT_RUNTIME_DIR/"*/secrets/ANALYTICS_PLAYER_KEY ]] || { printf '    leaked into %s\n' "$file"; return 1; }
+    done < <(grep -rlF -- "$value" "$TENANT_STATE_DIR" "$TENANT_RUNTIME_DIR" "$WORK/deploy" "$WORK/stdout" "$WORK/stderr" \
+        "$SECRETS_FX_LOG" "$WORK/chown.log" 2>/dev/null)
+    return 0
+}
+analytics_provision() {
+    local first second
+    expect_exit 0 bash "$TENANT" provision sample --no-tls || return 1
+    grep -Fxq 'ANALYTICS_PLAYER_KEY=<random>' "$WORK/stdout" || return 1
+    expect_exit 0 bash "$TENANT" provision sample --no-tls --apply || return 1
+    first=$(stored_value "$TENANT_STATE_DIR/secrets/sample.env.age" ANALYTICS_PLAYER_KEY)
+    analytics_value_contained "$first" || return 1
+    expect_exit 0 bash "$TENANT" provision other --no-tls --apply || return 1
+    second=$(stored_value "$TENANT_STATE_DIR/secrets/other.env.age" ANALYTICS_PLAYER_KEY)
+    [[ $first =~ ^[0-9a-f]{64}$ && $second =~ ^[0-9a-f]{64}$ && $first != "$second" ]] || return 1
+    grep -Fxq '# ANALYTICS_PLAYER_KEY: encrypted in state/secrets/sample.env.age' "$TENANT_STATE_DIR/env/sample.env" || return 1
+    expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    [[ $(cat "$TENANT_RUNTIME_DIR/sample/secrets/ANALYTICS_PLAYER_KEY") == "$first" &&
+       $(stat -c %a "$TENANT_RUNTIME_DIR/sample/secrets/ANALYTICS_PLAYER_KEY") == 400 ]] || return 1
+    grep -Fq "65532:65532 -- $TENANT_RUNTIME_DIR/sample/secrets/.ANALYTICS_PLAYER_KEY." "$WORK/chown.log" || return 1
+    analytics_value_contained "$first" && analytics_value_contained "$second" && scan_positive_control "$first"
+}
+analytics_legacy_start() {
+    expect_exit 0 bash "$TENANT" provision sample --no-tls --apply || return 1
+    rewrite_analytics drop "$TENANT_STATE_DIR/secrets/sample.env.age" || return 1
+    [[ $(decrypt "$TENANT_STATE_DIR/secrets/sample.env.age") != *ANALYTICS_PLAYER_KEY=* ]] || return 1
+    expect_exit 0 bash "$TENANT" start sample --apply || return 1
+    [[ -f $TENANT_RUNTIME_DIR/sample/secrets/ANALYTICS_PLAYER_KEY && ! -s $TENANT_RUNTIME_DIR/sample/secrets/ANALYTICS_PLAYER_KEY &&
+       $(stat -c %a "$TENANT_RUNTIME_DIR/sample/secrets/ANALYTICS_PLAYER_KEY") == 400 ]] && grep -Fq ' up -d' "$SECRETS_FX_LOG" || return 1
+    # A refresh keeps the empty file: stale cleanup must not remove it.
+    # shellcheck disable=SC2034 # APPLY and TENANT_RUNTIME_KEEP are read by the sourced library.
+    (source "$WORK/deploy/tenant/lib.sh"; APPLY=1; tenant_setup sample; tenant_secrets_load
+        tenant_runtime_secrets_prepare; TENANT_RUNTIME_KEEP=1) > /dev/null 2>&1 || return 1
+    [[ -f $TENANT_RUNTIME_DIR/sample/secrets/ANALYTICS_PLAYER_KEY ]] || return 1
+    # Reuse provisioning accepts the legacy store and does not add the key.
+    expect_exit 0 bash "$TENANT" stop sample --apply || return 1
+    expect_exit 0 bash "$TENANT" provision sample --no-tls --reuse-secrets --apply || return 1
+    [[ $(decrypt "$TENANT_STATE_DIR/secrets/sample.env.age") != *ANALYTICS_PLAYER_KEY=* ]]
+}
+analytics_migrate() {
+    local where=$1 store before value others
+    expect_exit 0 bash "$TENANT" provision sample --no-tls --apply || return 1
+    store=$TENANT_STATE_DIR/secrets/sample.env.age
+    if [[ $where == retired ]]; then
+        expect_exit 0 bash "$TENANT" start sample --apply || return 1
+        expect_exit 0 bash "$TENANT" deprovision sample --apply || return 1
+        store=$TENANT_STATE_DIR/retired/sample.secrets.age
+    fi
+    [[ -f $store ]] || return 1
+    rewrite_analytics drop "$store" || return 1
+    others=$(decrypt "$store")
+    before=$(snapshot)
+    expect_exit 0 bash "$TENANT" secrets-migrate sample || return 1
+    grep -Fxq "sample: add ANALYTICS_PLAYER_KEY to $store" "$WORK/stdout" && grep -Fq 'DRY RUN: nothing written' "$WORK/stdout" &&
+        [[ $(snapshot) == "$before" ]] || return 1
+    expect_exit 0 bash "$TENANT" secrets-migrate sample --apply || return 1
+    grep -Fxq "sample: added ANALYTICS_PLAYER_KEY to $store" "$WORK/stdout" || return 1
+    value=$(stored_value "$store" ANALYTICS_PLAYER_KEY)
+    [[ $value =~ ^[0-9a-f]{64}$ ]] || return 1
+    # Every other record is unchanged; only the key was added.
+    [[ $(decrypt "$store" | grep -v '^ANALYTICS_PLAYER_KEY=') == "$others" ]] || return 1
+    analytics_value_contained "$value" || return 1
+    before=$(snapshot)
+    expect_exit 0 bash "$TENANT" secrets-migrate sample --apply || return 1
+    grep -Fq 'already migrated' "$WORK/stdout" && ! grep -Fq 'ANALYTICS_PLAYER_KEY' "$WORK/stdout" &&
+        [[ $(snapshot) == "$before" && $(stored_value "$store" ANALYTICS_PLAYER_KEY) == "$value" ]]
+}
+analytics_malformed() {
+    local value before
+    expect_exit 0 bash "$TENANT" provision sample --no-tls --apply || return 1
+    value=$(openssl rand -hex 32 | tr 'a-f' 'A-F')
+    SECRETS_FX_ANALYTICS=$value rewrite_analytics set "$TENANT_STATE_DIR/secrets/sample.env.age" || return 1
+    before=$(snapshot)
+    expect_exit 1 bash "$TENANT" start sample --apply || return 1
+    grep -Fq 'ANALYTICS_PLAYER_KEY is not 64 lowercase hex characters' "$WORK/stderr" &&
+        ! grep -Fq -- "$value" "$WORK/stdout" "$WORK/stderr" && [[ ! -e $SECRETS_FX_LOG && $(snapshot) == "$before" ]] || return 1
+    [[ ! -e $TENANT_RUNTIME_DIR/sample/secrets/ANALYTICS_PLAYER_KEY ]] || return 1
+    # Migration never replaces a present key, even a malformed one: it refuses.
+    expect_exit 1 bash "$TENANT" secrets-migrate sample --apply || return 1
+    ! grep -Fq -- "$value" "$WORK/stdout" "$WORK/stderr" && [[ $(snapshot) == "$before" ]]
+}
+
+run_case 'provision generates a distinct 64-hex ANALYTICS_PLAYER_KEY per tenant that leaks nowhere' analytics_provision
+run_case 'legacy store without ANALYTICS_PLAYER_KEY starts with an empty runtime file and reuses as is' analytics_legacy_start
+run_case 'secrets-migrate adds ANALYTICS_PLAYER_KEY to a live store: dry run, apply, idempotent' analytics_migrate live
+run_case 'secrets-migrate adds ANALYTICS_PLAYER_KEY to a retired store: dry run, apply, idempotent' analytics_migrate retired
+run_case 'malformed stored ANALYTICS_PLAYER_KEY fails start and migration without printing it' analytics_malformed
 run_case 'migration defaults to a value-free dry run without writes or a key' dry_migrate
 run_case 'apply migration encrypts, scrubs, round trips, and is byte-idempotent' apply_migrate
 run_case 'migration refuses an overlapping encrypted/plaintext conflict atomically' conflicting_store

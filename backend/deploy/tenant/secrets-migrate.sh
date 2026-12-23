@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Encrypt existing live and retired tenant secrets. Dry run unless --apply.
+# Encrypt existing live and retired tenant secrets, and add ANALYTICS_PLAYER_KEY
+# to a store from before ADR 0004. Dry run unless --apply.
 set -euo pipefail
+set +x
 # shellcheck source=lib.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -25,7 +27,7 @@ if [[ $APPLY == 1 ]]; then tenant_secrets_config; fi
 # Ciphertext is committed and verified before the plaintext env is replaced.
 # All comparisons and env rendering keep the original values in shell memory.
 migrate_env() {
-    local file=$1 store=$2 tls=$3 id=$4 key value line marker tmp any=0 tls_pending=0 existing
+    local file=$1 store=$2 tls=$3 id=$4 key value line marker tmp any=0 tls_pending=0 analytics_pending=0 existing
     local -A legacy=() secret_names=()
     [[ -f $file ]] || return 0
     while IFS= read -r key; do secret_names[$key]=1; done < <(tenant_secret_keys)
@@ -43,24 +45,52 @@ migrate_env() {
         fi
     done < "$file"
     [[ ! -f $tls/tls.key ]] || tls_pending=1
-    if [[ $any == 0 && $tls_pending == 0 ]]; then
+    # ADR 0004 section 3: a store from before analytics lacks
+    # ANALYTICS_PLAYER_KEY. Knowing that needs a decrypt, so the dry run also
+    # decrypts an existing store (read-only, in memory). A store that will be
+    # created from plaintext gets the key in the same write. A present key is
+    # never replaced: rotating it would unlink every exported pseudonym.
+    TENANT_SECRETS=() TENANT_SECRETS_LOADED=0
+    if [[ -f $store ]]; then
+        tenant_secrets_load "$store"
+        # A malformed present key is refused, never replaced or reported as migrated.
+        tenant_secrets_format_check "Cannot migrate $id"
+        [[ -v TENANT_SECRETS[ANALYTICS_PLAYER_KEY] ]] || analytics_pending=1
+    elif [[ $any == 1 && ! -v legacy[ANALYTICS_PLAYER_KEY] ]]; then
+        analytics_pending=1
+    fi
+    if [[ $any == 0 && $tls_pending == 0 && $analytics_pending == 0 ]]; then
         printf '%s (%s): already migrated\n' "$id" "$file"
         return
     fi
-    printf '%s (%s): encrypt secret keys:' "$id" "$file"
-    for key in $(printf '%s\n' "${!legacy[@]}" | LC_ALL=C sort); do printf ' %s' "$key"; done
-    printf '\nEncrypted secret store: %s\n' "$store"
-    if [[ $tls_pending == 1 ]]; then printf 'Encrypt TLS private key: %s/tls.key -> %s/tls.key.age\n' "$tls" "$tls"; fi
+    if [[ $any == 1 || $tls_pending == 1 ]]; then
+        printf '%s (%s): encrypt secret keys:' "$id" "$file"
+        for key in $(printf '%s\n' "${!legacy[@]}" | LC_ALL=C sort); do printf ' %s' "$key"; done
+        printf '\nEncrypted secret store: %s\n' "$store"
+        if [[ $tls_pending == 1 ]]; then printf 'Encrypt TLS private key: %s/tls.key -> %s/tls.key.age\n' "$tls" "$tls"; fi
+    fi
+    # Names only: the generated value is never printed, logged or put on argv.
+    if [[ $analytics_pending == 1 ]]; then printf '%s: add ANALYTICS_PLAYER_KEY to %s\n' "$id" "$store"; fi
     [[ $APPLY == 1 ]] || return 0
 
-    TENANT_SECRETS=() TENANT_SECRETS_LOADED=0
-    if [[ -f $store ]]; then tenant_secrets_load "$store"; fi
     for key in "${!legacy[@]}"; do
         if [[ -v TENANT_SECRETS[$key] && ${TENANT_SECRETS[$key]} != "${legacy[$key]}" ]]; then
             tenant_fail "Encrypted/plaintext secret conflict for $key in $file; repair manually"
         fi
         TENANT_SECRETS[$key]=${legacy[$key]}
     done
+    if [[ $analytics_pending == 1 && ! -v TENANT_SECRETS[ANALYTICS_PLAYER_KEY] ]]; then
+        # Same generator and validation as provisioning: 32 random bytes as 64
+        # lowercase hex, distinct from every other value in this store.
+        value=$(openssl rand -hex 32) || tenant_fail 'openssl random generation failed'
+        [[ $value =~ ^[0-9a-f]{64}$ ]] || tenant_fail 'Random secret failed validation'
+        for key in "${!TENANT_SECRETS[@]}"; do
+            [[ ${TENANT_SECRETS[$key]} != "$value" ]] || tenant_fail 'Random secret failed validation'
+        done
+        TENANT_SECRETS[ANALYTICS_PLAYER_KEY]=$value
+        value=''
+    fi
+    tenant_secrets_format_check "Cannot migrate $id"
     # Verify an existing key ciphertext too: a retry must never replace a
     # potentially different private key without detecting the conflict.
     if [[ $tls_pending == 1 && -f $tls/tls.key.age ]]; then
@@ -70,8 +100,13 @@ migrate_env() {
         [[ $existing == "$value" ]] || tenant_fail "Encrypted/plaintext TLS key conflict in $tls; repair manually"
     fi
     tenant_assert_locked
+    # tenant_secrets_write encrypts, decrypts and compares before it renames,
+    # so an interrupted write leaves the previous store intact. Running
+    # services read the new key only on their next start or deploy, which
+    # republishes /run/tenant-secrets/ANALYTICS_PLAYER_KEY from this store.
+    if [[ $any == 1 || $analytics_pending == 1 ]]; then tenant_secrets_write "$store"; fi
+    if [[ $analytics_pending == 1 ]]; then printf '%s: added ANALYTICS_PLAYER_KEY to %s\n' "$id" "$store"; fi
     if [[ $any == 1 ]]; then
-        tenant_secrets_write "$store"
         tmp=$(mktemp "$(dirname -- "$file")/.tenant-migrate.XXXXXX")
         TEMP_ENV=$tmp
         chmod 600 "$tmp"
