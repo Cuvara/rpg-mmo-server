@@ -1,4 +1,4 @@
-PASS: server PR opened from this report, CI pending at commit time (integration QA PASS at 76c7116e7a, gate READY_FOR_PR)
+BLOCKED: server PR https://github.com/Cuvara/rpg-mmo-server/pull/652 conflicts with develop (backend/deploy/CHANGELOG.md), so backend CI never ran; hub PR https://github.com/Cuvara/StudioHub/pull/46 CI green 5/5; integration QA PASS at 76c7116e7a, gate READY_FOR_PR
 
 # Run report - s8-k3-eng-gaps / server (integration)
 
@@ -73,17 +73,38 @@ Command: `python3 -B 'C:\Workspaces\UnityIndie\rpg-factory\scripts\factory-pipel
 - Commands the gate printed: `git push -u origin feat/deploy/k3-eng-gaps` and `gh pr create --base <base> --head feat/deploy/k3-eng-gaps --title 'Close the K3 engineering hard-criteria gaps: ...' --body-file <report>` for StudioHub (base main) and rpg-mmo-server (base develop), then `gh pr checks <pr> --watch`
 
 ## PR
-- URL: this pull request (opened with this file as its body)
+- URL: https://github.com/Cuvara/rpg-mmo-server/pull/652 (opened 2026-12-23 08:05Z from report commit 7c3fc411)
 - Title: Close the K3 engineering hard-criteria gaps: alert coverage (C5), tenant backups on the launch host (C3), Standard plan gate and resource-only offer text (C11/C7)
 - Base: develop   Head: feat/deploy/k3-eng-gaps
-- Companion StudioHub PR (base main, hub integration QA PASS at 46e6cbb): opened by the same integrator session; link in the final integrator report
+- Companion StudioHub PR: https://github.com/Cuvara/StudioHub/pull/46 (base main, head feat/deploy/k3-eng-gaps at 46e6cbb, hub integration QA PASS at 46e6cbb)
 
 ## CI
-Command: `gh pr checks <pr> --watch`: results are in the PR conversation and the integrator's final report (this file is the PR body, written before CI runs)
+Command: `gh pr checks <pr> --watch`
+
+Server PR #652:
+| Check | State | Link |
+|---|---|---|
+| SglIdentity.cs is fresh (SGL identity, push event) | pass | https://github.com/Cuvara/rpg-mmo-server/actions/runs/51282545694/job/158413498703 |
+| CI - Backend, CI - dotnet and other pull_request workflows | not run | GitHub reports the PR `mergeable=CONFLICTING`, `mergeStateStatus=DIRTY`, so no pull_request workflow was triggered |
+
+Conflict: `origin/develop` moved after the branch was cut (now at fe029dd4, PRs #649, #650 and #651 merged). `git merge-tree HEAD origin/develop` reports one conflicted file: `backend/deploy/CHANGELOG.md` (content conflict in `[Unreleased]`); `docs/MONITORING.md`, `docs/TENANTS.md` and `tests/test_tenant_watch_registration.py` auto-merge.
+
+StudioHub PR #46: 5/5 pass, `mergeable=MERGEABLE`
+| Check | State | Link |
+|---|---|---|
+| Build api image | pass (1m35s) | https://github.com/Cuvara/StudioHub/actions/runs/51282787702/job/158414296304 |
+| Build console image | pass (1m33s) | https://github.com/Cuvara/StudioHub/actions/runs/51282787702/job/158414296853 |
+| Build site image | pass (2m15s) | https://github.com/Cuvara/StudioHub/actions/runs/51282787702/job/158414296732 |
+| Typecheck and unit tests | pass (33m39s) | https://github.com/Cuvara/StudioHub/actions/runs/51282787702/job/158414296733 |
+| Playwright journeys | pass (18m1s) | https://github.com/Cuvara/StudioHub/actions/runs/51282787702/job/158414296871 |
+
+Final state: server not run - PR #652 conflicts with develop (backend/deploy/CHANGELOG.md), backend CI never triggered; hub green.
+
+Next step (run lead): merge `origin/develop` into `feat/deploy/k3-eng-gaps` in the server integration checkout and resolve the `[Unreleased]` CHANGELOG conflict (keep both sides' entries). Then re-run QA on the new HEAD (the changed tree invalidates the PASS at 76c7116e), re-run the gate, push, and watch `gh pr checks 652`. The integrator does not merge develop: its spec allows committing only this report.
 
 ## Cost
 - Sessions: integrator 1 (this session; Orca unreachable since about 06:20Z 2026-12-23, Claude Code Agent-tool fallback); task sessions as recorded per task in the pipeline state
 - Models: integrator claude-opus-5-5 (default effort; the Agent tool cannot set effort)
 - Tokens: not recorded
 
-VERDICT: PASS
+VERDICT: BLOCKED
