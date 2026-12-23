@@ -57,7 +57,14 @@ if [ "$ACT" = setup ]; then
   # throwaway tenant gets a port block no live tenant holds. The live registry is never written.
   (umask 077; mkdir -p "$TENANT_STATE_DIR")
   LIVE_REG=/srv/hosting-tenants/backend/deploy/tenant/state/tenants.tsv
-  if sudo test -f "$LIVE_REG"; then sudo cat "$LIVE_REG" > "$TENANT_STATE_DIR/tenants.tsv"; echo "seeded rows=$(($(wc -l < "$TENANT_STATE_DIR/tenants.tsv")-1))" > "$EV/session/registry-seed.txt"; fi
+  if sudo test -f "$LIVE_REG"; then sudo cat "$LIVE_REG" > "$TENANT_STATE_DIR/tenants.tsv"; else printf 'environment\tdeploy_dir\tcompose_project\tname_prefix\tports\n' > "$TENANT_STATE_DIR/tenants.tsv"; fi
+  # Tenants registered elsewhere on this host (published ports, no row in that registry): reserve
+  # each 100-port block that has any published port, as a placeholder row of this session only.
+  for b in $(docker ps --format '{{.Ports}}' | grep -oE ':2[0-9]{4}->' | tr -d ':->' | awk '{print int(($1-20000)/100)}' | sort -un); do
+    first=$((20000+100*b)); pl=$(seq -s, "$first" $((first+17)))
+    printf 'reserved-g6nl-%s\t/nonexistent/reserved-%s\trpg-t-reserved-g6nl-%s\trpgt-reserved-g6nl-%s\t%s\n' "$b" "$b" "$b" "$b" "$pl" >> "$TENANT_STATE_DIR/tenants.tsv"
+  done
+  echo "registry rows=$(($(wc -l < "$TENANT_STATE_DIR/tenants.tsv")-1)) (live copy plus reserved placeholders)" > "$EV/session/registry-seed.txt"
   cd "$BASE/deploy"
   bash "$T" provision "$TID" --tls-host "$PRIV" > "$EV/session/provision-dry.txt" 2>&1
   bash "$T" provision "$TID" --tls-host "$PRIV" --apply > "$EV/session/provision-apply.txt" 2>&1
