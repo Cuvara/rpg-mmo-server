@@ -46,7 +46,7 @@ the one that is "yours".
 | Tenant TLS by default (#564, PR #575) | Implemented: per-tenant self-signed pair, pinned by clients | Step 3 relies on it. Certificate rotation is manual, no expiry alert |
 | `GAMESERVER_SEALED=require` on a tenant | **Written by `provision` by default** (`--no-sealed` writes `off`, local tests only) | Step 3.4 checks it in the env file |
 | Public endpoint of a tenant (backlog 2.6) | `tenant.sh endpoint` writes `GAMESERVER_PUBLIC_ADDR=<public-host>:<game-udp-port>` and plans (or with `--firewall aws-sg` applies) the three ingress rules | Step 3.4 runs it; step 3.6 checks binds and the rules |
-| Tenant watch (#567, PR #591) | Implemented: `start --apply` registers the tenant; the platform stack's opt-in `tenant-watch` service probes it. `tenant.sh check` reports a host with registered tenants and no running watch as NOT READY, and `provision`/`start --apply` warn loudly (code and tests are in this change; not yet run on the VM) | Step 3.8 **requires** starting the profile and records `tenant.sh check` plus registration, probe series and rules |
+| Tenant watch (#567, PR #591) | Implemented: `start --apply` registers the tenant; the platform stack's opt-in `tenant-watch` service probes it. `tenant.sh check` reports a host with registered tenants and no running watch as NOT READY, and `provision`/`start --apply` warn loudly (drilled on the cloud test VM: `drills/2026-12-23-alert-coverage.md`, watch running, `tenant.sh check` READY) | Step 3.8 **requires** starting the profile and records `tenant.sh check` plus registration, probe series and rules |
 | Tenant restore (backlog 10.6) | **PENDING.** `restore-tenant.sh` is not on this branch; the DR document marks a tenant restore UNTESTED | Step 5 and step 6 must not say "backed up". Work for it is in flight on a sibling branch that is not merged into this one |
 | StudioHub org provisioning (backlog 6.9) | Implemented in StudioHub PR #17 (`studio.org.provision`, forced password change), present on `origin/main`. The local `main` checkout read during the dry run was stale; the Hub on the cloud VM was built from an older commit (`studiohub-aws-vm.md`) | Step 2 needs a Hub that contains PR #17. Verify first (step 2.1). The customer-accounts decision (ADR 0002) is still "Proposed, owner review pending" |
 | Exposed ports (#560, PR #582) | Merged: internal ports bind loopback by default | Step 3.6 verifies it per tenant and adds the provider firewall review |
@@ -65,7 +65,7 @@ condition ([`READINESS-REVIEW.md` §6.1 and §7](../../docs/READINESS-REVIEW.md)
 | 2 TLS on the tenant path, sealed on every tenant | Steps 3.3, 3.4, 3.7, 4 | Merged (PR #575) for TLS. This procedure sets `require`; the evidence is the step 3.7 log line and the sealed smoke. The readiness review status line is updated by the task lead from the dry run record |
 | 3 Tenant backups and a tenant restore drill | Step 5 | Backups: script and units exist, enrolment in step 5. Restore drill: **open**. Without it the offer says "not backed up" in writing (ADR 0001 §5) |
 | 4 Key custody (second age recipient and identity copy) | Step 5 | Open at signing. Confirm before the first set matters |
-| 5 Alert delivery and how a tenant is watched | Steps 1.4, 3.8 | Test stack drilled; tenant watch v0 merged (PR #591). Host-down probe (`host-down-probe.yml`) and the tenant-watch readiness check are written but **not deployed or drilled live yet**: until the step 1.4 drill passes, host down is not wired. Step 3.8 verifies the platform probe and tenant-labelled alerts; this onboarding drill has not exercised them on the VM |
+| 5 Alert delivery and how a tenant is watched | Steps 1.4, 3.8 | Test stack drilled; tenant watch v0 merged (PR #591). Host-down probe (`host-down-probe.yml`) drilled from outside the VM on 2026-12-22 (`drills/2026-12-23-alert-coverage.md`: one `[host-down]` and one `[host-recovered]` message delivered); the first GitHub-run drill and scheduled run are pending until the workflow is on `develop`. `ONCALL_WEBHOOK_URL` and the node-exporter tenant-watch mount are still open (same record). Step 3.8 verifies the platform probe and tenant-labelled alerts; this onboarding drill has not exercised them on the VM |
 | 6 Tenant deploy path (#561, #562) | Step 3.7 | Fixed in code and drilled on a throwaway tenant (`drills/2026-12-15-tenant-deploy.md`) |
 | 7 No player-count promise | Step 6 | Enforced by the contract checklist |
 | 8 Selling entity and pilot legal documents | Steps 2, 6 | The terms and DPA **versions** are entered in StudioHub at step 2, so the documents exist first |
@@ -586,7 +586,7 @@ Only if it is not already installed (check with `systemctl list-timers rpg-tenan
 ```bash
 sudo install -m 0644 systemd/rpg-notify-failure@.service systemd/rpg-tenant-backup.service \
   systemd/rpg-tenant-backup.timer /etc/systemd/system/
-sudo install -d -m 0750 /etc/rpg-mmo
+[ -d /etc/rpg-mmo ] || sudo install -d -m 0750 /etc/rpg-mmo   # never re-mode an existing directory
 sudo install -m 0600 systemd/tenant-backup.env.example /etc/rpg-mmo/tenant-backup.env   # then fill in
 sudoedit /etc/rpg-mmo/tenant-backup.env
 ```
@@ -594,6 +594,17 @@ sudoedit /etc/rpg-mmo/tenant-backup.env
 `/etc/rpg-mmo/tenant-backup.env` needs `TENANT_OFFSITE_S3_BASE` and `OFFSITE_AGE_RECIPIENTS` (**public**
 recipients only). The private age identity must never be on the host. K1 condition 4 asks for a second
 recipient and a second identity copy held by a different person: confirm it, or record that it is open.
+
+Leave an existing `/etc/rpg-mmo` at its current mode: on the cloud test VM it is `0755` and the
+`ubuntu`-run `rpg-offsite-backup.service` reads `offsite.env` there, so `install -d -m 0750` on the existing
+directory would break the offsite dump. The guarded line above creates it only on a fresh host.
+
+A fresh host also needs the **tenant-secrets** identity before the first provision or backup of an encrypted
+tenant: `TENANT_SECRETS_IDENTITY` (operator-owned private key file, outside the deploy and state trees; default
+`$HOME/.config/rpg-mmo/tenant-secrets/identity`) and, for the recovery recipient, `TENANT_SECRETS_RECIPIENTS_FILE`.
+This is a different key from the offsite backup identity above, which stays off the host. Set them up as in
+[TENANTS.md "Key placement and recovery recipients"](TENANTS.md#secrets-at-rest) and record the file paths
+(never the contents).
 
 Before enabling a new timer, and when checking an existing installation, set the checkout path for both
 the backup service and its failure notifier. Both units ship with a fixed default that may differ from
