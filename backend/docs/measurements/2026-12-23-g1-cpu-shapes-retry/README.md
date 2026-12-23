@@ -125,3 +125,19 @@ hex forms, any IPv4 except 127.0.0.1 and 0.0.0.0, `i-`, `sg-`, `subnet-`, `vpc-`
 `ip-10-…`/`ip-172-…` names, EC2 DNS names and `*_SECRET=` values. `audit` greps the results
 directory, the record and these helper sources for the same patterns, the known values, price-like
 text and money or credit amounts.
+
+## Post-data tooling fixes (2026-12-23, ci-runner-gate-race)
+
+These helper edits were made after the session data was recorded. They change no recorded data, no
+record `.md` and no results file.
+
+- `RUNNERS_SH` prints the full unit name (`unit=actions.runner.Cuvara.cuvara-vm-N.service`) instead of
+  the short name; `runners_after_hold` still waits for `active=active` to disappear and now matches that
+  output.
+- `wait_no_worker` waits until no `Runner.Worker` runs on the shared VM (poll every 15 s, each reading
+  saved as `shared/runners/worker-wait-<label>-<n>.txt`, `BLOCKED` after `WORKER_WAIT_MAX_SEC` = 1200 s).
+  It runs before the arm gate and before each run whose server host is the shared VM, ahead of the first
+  host-gate check.
+
+Why: in the retry session a CI job ran from 1 s after the hold was set until after it was cleared, so the
+host-gate checks were read with that job running; and the runner readings printed short names (`cuvara-vm-1`), which let the session note read them as queries of units that do not exist.
